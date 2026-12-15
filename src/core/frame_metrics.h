@@ -21,11 +21,12 @@ namespace p2sr {
 	// each sample is one frame of the game thread, from its first frame
 	// stage to the next frame's, with the moments latency is made of
 	// (#1161, docs/re/latency.md): the last read of the input before the
-	// frame renders, the end of its rendering, and its Present on the
-	// presenting thread (the render worker with mat_queue_mode 2). a frame
-	// hands its number to the presenting thread when it finishes rendering,
-	// and the next Present takes the oldest one: frames are presented once
-	// each and in order.
+	// frame renders, the end of its rendering, its Present on the
+	// presenting thread (the render worker with mat_queue_mode 2), and when
+	// the driver showed it (#1176, the client's Vulkan layer). a frame hands
+	// its number to the presenting thread when it finishes rendering, and
+	// the next Present takes the oldest one: frames are presented once each
+	// and in order.
 	class FrameMetrics {
 	public:
 		static constexpr size_t capacity{ 1u << 16 };
@@ -65,9 +66,16 @@ namespace p2sr {
 		void record_render_end( ) noexcept;
 		void record_mouse_message( ) noexcept;
 
-		// the presenting thread: the game called the device's Present and
-		// it returned (DXVK took the frame).
-		void record_present( Qpc::tick_t called, Qpc::tick_t returned ) noexcept;
+		// the presenting thread: the game calls the device's Present (the
+		// frame it shows, 0 for none: before the original Present, so the
+		// Vulkan layer can carry it to the display), and it returned (DXVK
+		// took the frame).
+		std::uint32_t present_frame( Qpc::tick_t called ) noexcept;
+		void          record_present( std::uint32_t frame, Qpc::tick_t called, Qpc::tick_t returned ) noexcept;
+
+		// the Vulkan layer's display thread (platform/vulkan_layer.h): the
+		// driver showed a frame's present (vkWaitForPresentKHR returned).
+		void record_displayed( std::uint32_t frame, Qpc::tick_t displayed ) noexcept;
 
 		void record_shadow_update( double milliseconds, bool cache_hit ) noexcept;
 
@@ -92,11 +100,13 @@ namespace p2sr {
 			Qpc::tick_t   m_render_end_qpc{ };  // 0 if the frame didn't render
 			Qpc::tick_t   m_present_qpc{ };     // Present called; 0 if none was paired
 			Qpc::tick_t   m_presented_qpc{ };   // Present returned
+			Qpc::tick_t   m_displayed_qpc{ };   // the driver showed it; 0 if not known
 			std::int32_t  m_mouse_messages{ };  // -1 while not counted
 
-			// from the input read to the present returning, in ms; < 0 if
-			// either is missing.
+			// from the input read to the present returning, and to the
+			// display, in ms; < 0 if either end is missing.
 			double input_to_present_ms( ) const noexcept;
+			double input_to_display_ms( ) const noexcept;
 		};
 
 		// a frame that finished rendering, to the presenting thread.
@@ -105,16 +115,18 @@ namespace p2sr {
 			Qpc::tick_t   m_render_end{ };
 		};
 
-		// its present, back to the game thread.
+		// its present, back to the game thread; m_called 0 for a display time
+		// (m_returned).
 		struct present_t {
 			std::uint32_t m_frame{ };
 			Qpc::tick_t   m_called{ };
 			Qpc::tick_t   m_returned{ };
 		};
 
-		// game thread, under m_samples_mutex: the presents that came back go
-		// into their frames' samples.
+		// game thread, under m_samples_mutex: the presents and display times
+		// that came back go into their frames' samples.
 		void attach_presents( ) noexcept;
+		void attach( const present_t& present ) noexcept;
 
 		mutable std::mutex      m_samples_mutex;
 		std::vector< sample_t > m_samples;
@@ -133,6 +145,7 @@ namespace p2sr {
 		// m_trace_start belongs to no frame of this trace.
 		SpscRing< handoff_t, 8 >   m_handoffs;
 		SpscRing< present_t, 16 >  m_presents;
+		SpscRing< present_t, 64 >  m_displays;  // from the layer's display thread
 		std::atomic< Qpc::tick_t > m_trace_start{ };
 
 		mutable std::mutex m_pending_mutex;

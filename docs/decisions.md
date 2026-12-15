@@ -47,10 +47,32 @@ a choice setting that offers nothing has no row. Boost is no longer always on: i
 Reflex row (`VulkanLayer::set_boost`). The vendor path runs with Low latency on or off; the layer
 loads at the start when either row is on, so a change applies at the next start, as the rows' help
 says. Defaults turned off: `no_focus_sleep` (it costs power in the background, not a win for
-everyone), `raw_mouse_thread` (no gain measured yet: the high-rate mouse test of #1166 is open) and
-`load_progress_fps` 4 → 0 (no difference above the noise in the load bench). The audit table is in
+everyone) and `load_progress_fps` 4 → 0 (no difference above the noise in the load bench);
+`raw_mouse_thread` stays on (entry above). The audit table is in
 the PR and `docs/performance.md`. `low_latency_mode` and its "Low latency mode" row are gone; a
 saved value of it is ignored.
+
+### 2026-12-15 · maintainer · Time each frame to the display, then decide the latency options on it
+**Decision:** The maintainer asked for a per-frame display time through the client's Vulkan
+layer, added to the trace and the bench, and for `d3d9.maxFrameLatency = 1`, `dxvk.latencySleep`
+and Low latency on or off to be decided again on input to display, one run per case; a winning
+DXVK option would be set at start through `DXVK_CONFIG` with a player's own value winning. A
+borderless window should follow `mat_vsync` through the same layer if that works without a device
+Reset. The layer may load by default only if it measures free.
+**Means:** (#1176, #1175) input to display in `p2sr_trace`, its summary and
+`latency_bench.ps1` (`-DxvkConfig`, `-NoLayer`); the layer loads in every game (no cost measured;
+`P2SR_NO_VULKAN_LAYER=1` leaves it out); a window presents in FIFO while `mat_vsync` is on and
+`p2sr_status` names the mode. Results and choices in `docs/performance.md`; proof in
+`docs/verification.md`; mechanics in `docs/re/latency.md`. Under the same day's rule that a
+setting is on by default only when it clearly wins in every case, neither DXVK option is set and
+Low latency stays on by default: it wins clearly uncapped and with vsync, and is even at a 240 cap. The maintainer chose to keep it on (2026-12-15).
+
+### 2026-12-15 · maintainer · Find out why loading_present logs one load of four
+**Decision:** The maintainer asked for the failing `loading_present` game test (#1186) to be
+traced to either a loading-screen regression or a stale test, and fixed at its cause. It was the
+test: it turned the detail lines on with a key hold, which is let go at the first level end.
+**Means:** `tests/game/loading_present.cfg` turns the detail lines on with
+`p2sr_setting_toggle` instead. No client code changes.
 
 ### 2026-12-15 · maintainer · Try the latest DXVK; adopt it only on a clear win
 **Decision:** The maintainer asked whether the bundled DXVK (3.0.2) should move to the latest

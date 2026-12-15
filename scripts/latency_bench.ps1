@@ -2,7 +2,8 @@
 # Latency and frame pacing (#1161): short hidden game runs of a fixed scene.
 # For each display mode it traces the frames (p2sr_trace) and keeps
 # the client's trace summary (average fps, 1% and 0.1% lows, frame time
-# standard deviation, input to present, mouse messages per frame) and the
+# standard deviation, input to present, input to display where the driver
+# says when it showed a frame (#1176), mouse messages per frame) and the
 # present path DXVK chose (present mode, swapchain images). Writes
 # summary.md, the frame logs and the runs' logs to the output folder. The
 # game runs through scripts/game_test.ps1: hidden, muted, never focused; the
@@ -12,6 +13,7 @@
 #   pwsh scripts/latency_bench.ps1
 #   pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
 #   pwsh scripts/latency_bench.ps1 -LatencyMode reflex -DriverTimings   (Video > NVIDIA Reflex On, #1177, #1180; NVIDIA's own timings)
+#   pwsh scripts/latency_bench.ps1 -DxvkConfig 'd3d9.maxFrameLatency = 1'   (a DXVK option for the run, #1176)
 param(
     [string]$Build = '',
     [string]$Game = '',
@@ -21,8 +23,8 @@ param(
     [ValidateSet('windowed', 'borderless', 'fullscreen')][string[]]$Mode = @('windowed', 'borderless', 'fullscreen'),
     # fps_max for the run; 0 is uncapped. #1158 measures at the 999 cap.
     [ValidateRange(0, 10000)][int]$FpsMax = 999,
-    # mat_vsync for the run. Only fullscreen reads it (FIFO with 1, IMMEDIATE
-    # with 0); windowed and borderless always present immediately (#1158).
+    # mat_vsync for the run: fullscreen through DXVK (FIFO with 1, IMMEDIATE
+    # with 0), windowed and borderless through the client's Vulkan layer (#1175).
     [ValidateRange(0, 1)][int]$Vsync = 0,
     [ValidateRange(3, 120)][int]$Seconds = 10,
     [ValidateRange(1, 60)][int]$SettleSeconds = 3,
@@ -42,7 +44,13 @@ param(
     [ValidateSet('', 'client', 'reflex', 'boost', 'anti_lag')][string]$LatencyMode = '',
     # collect NVIDIA's own times of each frame (p2sr_latency_timings), which
     # sets Reflex's markers while it collects; off, nothing extra runs.
-    [switch]$DriverTimings
+    [switch]$DriverTimings,
+    # DXVK_CONFIG for the run's game, e.g. 'd3d9.maxFrameLatency = 1' (#1176);
+    # it takes the place of any the client sets.
+    [string]$DxvkConfig = '',
+    # start the game without the client's Vulkan layer (P2SR_NO_VULKAN_LAYER),
+    # to measure what the layer costs: no input to display then.
+    [switch]$NoLayer
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,6 +79,7 @@ $modes = @{
     borderless = @{ Width = $screen.Width; Height = $screen.Height; Windowed = 1; NoBorder = 1 }
     fullscreen = @{ Width = $screen.Width; Height = $screen.Height; Windowed = 0; NoBorder = 0 }
 }
+$displayPattern = 'input to display \((\d+) frames\) p50 ([\d.]+) p90 ([\d.]+) p99 ([\d.]+) max ([\d.]+) ms'
 $summaryPattern = 'trace summary: frames (\d+), average ([\d.]+) fps, 1% low ([\d.]+) fps, 0\.1% low ([\d.]+) fps, frame time sd ([\d.]+) ms; input to present \((\d+) frames\) p50 ([\d.]+) p90 ([\d.]+) p99 ([\d.]+) max ([\d.]+) ms; mouse messages per frame \((\d+) frames\) average ([\d.]+) max (\d+)'
 $results = @{}
 $swapchains = @{}
@@ -128,7 +137,17 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $arguments = @{ Script = $scriptPath; DataFolder = $data; OwnDesktop = $OwnDesktop; TimeoutSeconds = 120 + $WarmupSeconds + $RunModes.Count * ($Seconds + $SettleSeconds + 10) }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
-    & (Join-Path $PSScriptRoot 'game_test.ps1') @arguments | Out-Host
+    # the game inherits this process's environment (scripts/lib/game_launcher.cs).
+    $savedConfig = $env:DXVK_CONFIG
+    $savedLayer = $env:P2SR_NO_VULKAN_LAYER
+    if ($DxvkConfig) { $env:DXVK_CONFIG = $DxvkConfig }
+    if ($NoLayer) { $env:P2SR_NO_VULKAN_LAYER = '1' }
+    try {
+        & (Join-Path $PSScriptRoot 'game_test.ps1') @arguments | Out-Host
+    } finally {
+        $env:DXVK_CONFIG = $savedConfig
+        $env:P2SR_NO_VULKAN_LAYER = $savedLayer
+    }
     $runs.Add("$Name run: $(if ($LASTEXITCODE -eq 0) { 'passed' } else { 'failed' }), logs in ``$Name/logs``")
     $trace = Join-Path $data 'logs/frame_metrics.csv'
     if (Test-Path -LiteralPath $trace) { Copy-Item -LiteralPath $trace -Destination (Join-Path $output "frame_metrics-$Name.csv") }
@@ -178,6 +197,12 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
                 MouseFrames   = [int]$values[10]
                 MouseAverage  = $values[11]
                 MouseMax      = [int]$values[12]
+                DisplayFrames = 0
+            }
+            $display = [regex]::Match($line, $displayPattern)
+            if ($display.Success) {
+                $shown = @($display.Groups | Select-Object -Skip 1 | ForEach-Object { [double]$_.Value })
+                $results[$current] | Add-Member -NotePropertyMembers @{ DisplayFrames = [int]$shown[0]; DisplayP50Ms = $shown[1]; DisplayP90Ms = $shown[2]; DisplayP99Ms = $shown[3]; DisplayMaxMs = $shown[4] } -Force
             }
             $last = $current
             $current = ''
@@ -239,10 +264,10 @@ $core = Join-Path $(if ($Build) { $Build } elseif ($onWindows) { Join-Path $repo
 $hash = if (Test-Path -LiteralPath $core) { (Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash.Substring(0, 12) } else { '?' }
 [void]$text.AppendLine("# Latency bench $(Split-Path -Leaf $output)")
 [void]$text.AppendLine()
-[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " latency mode $LatencyMode (Video rows)," })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($(if ($SameDesktop) { 'every mode on your desktop with focus blocked' } else { 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked' })), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }).")
+[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " latency mode $LatencyMode (Video rows)," })$(if ($DxvkConfig) { " DXVK_CONFIG ``$DxvkConfig``," })$(if ($NoLayer) { ' without the client''s Vulkan layer,' })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($(if ($SameDesktop) { 'every mode on your desktop with focus blocked' } else { 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked' })), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }).")
 [void]$text.AppendLine()
-[void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
-[void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---:|')
+[void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Input to display p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
+[void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---|---:|')
 $failed = $false
 foreach ($name in $Mode) {
     $result = $results[$name]
@@ -251,16 +276,17 @@ foreach ($name in $Mode) {
     $images = if ($swapchain) { $swapchain.Images } else { '-' }
     if (-not $result) {
         $failed = $true
-        [void]$text.AppendLine("| $name | no trace summary | | | | | | | $present | $images |")
+        [void]$text.AppendLine("| $name | no trace summary | | | | | | | | $present | $images |")
         continue
     }
     $latency = if ($result.LatencyFrames) { '{0:N3} / {1:N3} / {2:N3} / {3:N3} ({4} frames)' -f $result.LatencyP50Ms, $result.LatencyP90Ms, $result.LatencyP99Ms, $result.LatencyMaxMs, $result.LatencyFrames } else { 'no paired frames' }
+    $display = if ($result.DisplayFrames) { '{0:N3} / {1:N3} / {2:N3} / {3:N3} ({4} frames)' -f $result.DisplayP50Ms, $result.DisplayP90Ms, $result.DisplayP99Ms, $result.DisplayMaxMs, $result.DisplayFrames } else { 'not timed' }
     $mouse = if ($result.MouseFrames) { '{0:N2} / {1}' -f $result.MouseAverage, $result.MouseMax } else { 'not counted' }
-    [void]$text.AppendLine(('| {0} | {1} | {2:N1} | {3:N1} | {4:N1} | {5:N3} | {6} | {7} | {8} | {9} |' -f
-        $name, $result.Frames, $result.AverageFps, $result.Low1Fps, $result.Low01Fps, $result.FrameSdMs, $latency, $mouse, $present, $images))
+    [void]$text.AppendLine(('| {0} | {1} | {2:N1} | {3:N1} | {4:N1} | {5:N3} | {6} | {7} | {8} | {9} | {10} |' -f
+        $name, $result.Frames, $result.AverageFps, $result.Low1Fps, $result.Low01Fps, $result.FrameSdMs, $latency, $display, $mouse, $present, $images))
 }
 [void]$text.AppendLine()
-[void]$text.AppendLine('Input to present runs from the frame''s last input read (IInputSystem::PollInputState) to its Present returning from DXVK. The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front (docs/benchmarking.md).')
+[void]$text.AppendLine('Input to present runs from the frame''s last input read (IInputSystem::PollInputState) to its Present returning from DXVK; input to display to the driver saying it showed that present (vkWaitForPresentKHR in the client''s Vulkan layer). The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front (docs/benchmarking.md).')
 foreach ($name in $Mode) { if ($presentPaths[$name]) { [void]$text.AppendLine("- $name, as p2sr_status saw it: $($presentPaths[$name]); low latency: $(if ($lowLatency[$name]) { $lowLatency[$name] } else { 'not reported' })") } }
 foreach ($name in $Mode) { if ($timingLines[$name]) { [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($timingLines[$name])") } }
 foreach ($run in $runs) { [void]$text.AppendLine("- $run") }

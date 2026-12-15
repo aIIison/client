@@ -186,7 +186,29 @@ always being on; it raises only the GPU's clocks. Hidden game, RTX 4070 SUPER, W
 aside; `Reflex, 9641 driver waits, 0 timed out`) 1800 ticks (298.1 fps, 0.99960); Reflex alone with
 every performance row off (still `Reflex`, 9708 driver waits) 1802 (242.3 fps, 1.00054); Client
 pacing, both rows Off, 1802 (299.2 fps, 1.00064); PASS. The same run printed the Video rows this GPU
-shows: NVIDIA Reflex shown, AMD Anti-Lag 2 hidden. Unit test: `settings latency rows per GPU`.
+shows: NVIDIA Reflex shown, AMD Anti-Lag 2 hidden. Again after #1176 made the layer load in every
+game (the row now only decides the device's extensions): 1800 (299.5 fps, 0.99953), 1802 (262.9
+fps, 1.00064, still Reflex) and 1802 (299.5 fps, 1.00064), PASS. Unit test: `settings latency rows
+per GPU`.
+
+**The Vulkan layer in every game, display times and a window's vsync** (#1176, #1175;
+`tests/game/timescale.ps1 -Script tests/game/timescale_display.cfg`, `tests/game/physics.ps1`).
+The client's Vulkan layer now loads at every start. On a device without a vendor path it only
+passes DXVK's swapchain and present calls on; while `p2sr_trace` runs a thread of its own waits
+for each present to be shown (`vkWaitForPresentKHR`), which only reads; and while `mat_vsync` is on
+in a window it presents in FIFO instead of immediately. That is the stock `mat_vsync` setting
+reaching the window, as it reaches fullscreen: frames wait for the display, the time each frame
+simulates stays the real time since the previous one. Measured in the hidden 1280x720 test
+window, Windows, `fps_max 999`, trace and Low latency on throughout, 30 s stretches: no vsync 1800 ticks (793.5
+fps, 0.99977), `mat_vsync 1` through the layer 1800 (360.0 fps, 0.99957, `p2sr_status` read
+`presented in FIFO`), no vsync again 1800 (997.4 fps, 0.99977), PASS. The physics test's new
+`window_vsync` jump (every performance row on, Low latency included, trace on, FIFO through the layer) is identical on
+every tick to the jump with everything off (18 ticks in the air, peak z = 997.3), as are the
+other four. Unit tests: `present path` (the `presented in` text), `fixes_present_handoff`
+(the frame trace's frame carried to the Vulkan present), `frame_metrics_latency` and
+`frame_summary` (input to display). Nothing here is a row: `mat_vsync` is the player's own setting.
+The DXVK options measured with it in #1176 (`d3d9.maxFrameLatency`, `dxvk.latencySleep`) are not
+set (`docs/performance.md`).
 
 **Mouse thread** (#1162, #1169). `raw_mouse_thread` moves where the mouse's raw input is read
 (a client thread instead of the game thread's message pump), not what the game gets or when it

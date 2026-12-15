@@ -8,6 +8,7 @@
 #include "ui_backend.h"
 #include "user_data.h"
 #include "os.h"
+#include "vulkan_layer.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 
@@ -578,6 +579,8 @@ namespace p2sr {
 		// leave it first (already out when the game's client shutdown ran).
 		m_render.set_display( nullptr );
 		m_render.set_frame_trace( nullptr );
+		vulkan_layer( ).set_metrics( nullptr );
+		vulkan_layer( ).set_window_vsync( false );
 		m_render.set_present_timing( nullptr );
 		m_mouse_messages.stop( );
 		m_display.remove( );

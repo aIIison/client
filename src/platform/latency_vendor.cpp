@@ -75,11 +75,11 @@ namespace p2sr {
 		return 0;
 	}
 
-	std::uint64_t PresentHandoff::hand( std::uint64_t frame ) noexcept {
+	std::uint64_t PresentHandoff::hand( handed_frames_t frames ) noexcept {
 		const std::uint64_t sequence = m_handed.load( std::memory_order_relaxed ) + 1;
 		m_handed.store( sequence, std::memory_order_relaxed );
 		// nobody takes them (a full ring): start over from this one.
-		if( !m_ring.push( { sequence, frame } ) )
+		if( !m_ring.push( { sequence, frames } ) )
 			resync( sequence + 1 );
 
 		return sequence;
@@ -89,15 +89,15 @@ namespace p2sr {
 		m_first_valid.store( first_valid, std::memory_order_release );
 	}
 
-	std::uint64_t PresentHandoff::take( ) noexcept {
+	handed_frames_t PresentHandoff::take( ) noexcept {
 		const std::uint64_t first_valid = m_first_valid.load( std::memory_order_acquire );
 		while( const handed_t* handed = m_ring.front( ) ) {
 			const handed_t present = *handed;
 			m_ring.pop( );
 			if( present.m_sequence >= first_valid )
-				return present.m_frame;
+				return present.m_frames;
 		}
 
-		return 0;
+		return { };
 	}
 }

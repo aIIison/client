@@ -261,9 +261,11 @@ namespace p2sr {
 		// client_engine.cpp: the newer DXVK from the client folder (#383),
 		// before the engine loads the game's own.
 		void install_bundled_dxvk( );
-		// client_engine.cpp: the Vulkan layer for Low latency's vendor paths
-		// (#1177), in the loader's environment before the renderer starts.
-		void install_vulkan_layer( );
+		// client_engine.cpp: the client's Vulkan layer (#1177, #1176), in the
+		// loader's environment before the renderer starts, and a window's
+		// vsync through it (#1175), from mat_vsync every frame.
+		void        install_vulkan_layer( );
+		static void follow_window_vsync( void* client, const frame_event_t& event );
 		// and the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows (#1180),
 		// which show once the game's device says which path it has.
 		void        install_latency_rows( );
@@ -430,12 +432,13 @@ namespace p2sr {
 		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details (#1036)
 		// Video > NVIDIA Reflex and AMD Anti-Lag 2 (#1180). their lists are
 		// read live by the settings screen.
-		LatencyRows   m_latency_rows;
-		bool          m_latency_offered{ };
-		std::uint32_t m_latency_frames{ };
-		Store         m_store;
-		Ui            m_ui;
-		RenderHook    m_render;
+		LatencyRows      m_latency_rows;
+		bool             m_latency_offered{ };
+		std::uint32_t    m_latency_frames{ };
+		const con_var_t* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
+		Store            m_store;
+		Ui               m_ui;
+		RenderHook       m_render;
 		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan
 		// (#497); its passes run from the render hook's Present.
 		DisplayAdjustments m_display;

@@ -112,11 +112,18 @@ namespace p2sr {
 	// frame over in a ring and each vkQueuePresentKHR takes the oldest; a
 	// swapchain created inside the D3D9 Present with sequence n drops the
 	// older ones (resync), as everything before it was shown or never will be.
+	// each hand-off carries two numbers: the vendor path's frame and the
+	// frame trace's (core/frame_metrics.h, #1176), 0 for none.
 	// hand on the presenting thread, take on DXVK's.
+	struct handed_frames_t {
+		std::uint64_t m_frame{ };
+		std::uint32_t m_traced{ };
+	};
+
 	class PresentHandoff {
 	public:
-		// a D3D9 Present of frame (0 for none) starts; its sequence number.
-		std::uint64_t hand( std::uint64_t frame ) noexcept;
+		// a D3D9 Present of these frames starts; its sequence number.
+		std::uint64_t hand( handed_frames_t frames ) noexcept;
 
 		// a swapchain was created inside the D3D9 Present with this sequence
 		// (or outside any with the next one): older hand-offs are stale.
@@ -127,13 +134,13 @@ namespace p2sr {
 			return m_handed.load( std::memory_order_relaxed ) + 1;
 		}
 
-		// the frame a vkQueuePresentKHR shows; 0 for none.
-		std::uint64_t take( ) noexcept;
+		// the frames a vkQueuePresentKHR shows; zeros for none.
+		handed_frames_t take( ) noexcept;
 
 	private:
 		struct handed_t {
-			std::uint64_t m_sequence;
-			std::uint64_t m_frame;
+			std::uint64_t   m_sequence;
+			handed_frames_t m_frames;
 		};
 
 		std::atomic< std::uint64_t > m_handed{ };

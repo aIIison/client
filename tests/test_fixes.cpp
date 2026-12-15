@@ -344,15 +344,22 @@ namespace p2sr::tests {
 		// drops the older ones, which were shown or never will be.
 		bool test_present_handoff( ) {
 			PresentHandoff handoff;
-			const bool     sequences = handoff.next_sequence( ) == 1 && handoff.hand( 5 ) == 1 && handoff.hand( 6 ) == 2;
-			const bool     in_order  = handoff.take( ) == 5 && handoff.take( ) == 6 && handoff.take( ) == 0;
-			handoff.hand( 7 );
-			const std::uint64_t remade = handoff.hand( 8 );
+			const auto     frame = [ & ]( std::uint64_t which ) {
+                return handoff.hand( { which, static_cast< std::uint32_t >( which + 100 ) } );
+			};
+			const auto taken = [ & ]( std::uint64_t which ) {
+				const handed_frames_t frames = handoff.take( );
+				return frames.m_frame == which && frames.m_traced == ( which ? which + 100 : 0 );
+			};
+			const bool sequences = handoff.next_sequence( ) == 1 && frame( 5 ) == 1 && frame( 6 ) == 2;
+			const bool in_order  = taken( 5 ) && taken( 6 ) && taken( 0 );
+			frame( 7 );
+			const std::uint64_t remade = frame( 8 );
 			handoff.resync( remade );
-			const bool resynced = handoff.take( ) == 8 && handoff.take( ) == 0;
-			handoff.hand( 9 );
+			const bool resynced = taken( 8 ) && taken( 0 );
+			frame( 9 );
 			handoff.resync( handoff.next_sequence( ) );
-			return sequences && in_order && resynced && handoff.take( ) == 0;
+			return sequences && in_order && resynced && taken( 0 );
 		}
 
 		// the layer's manifest names the layer and the core's own library,

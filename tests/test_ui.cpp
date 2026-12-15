@@ -3302,7 +3302,22 @@ namespace p2sr::tests {
 				return false;
 			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
 			describe_present_path( present_path_of( parameters ), true, text, sizeof( text ) );
-			if( std::strcmp( text, "borderless window 1280x720, no vsync (the game never waits for it in a window), up to 2 frames queued in DXVK" ) != 0 )
+			if( std::strcmp( text, "borderless window 1280x720, no vsync asked (a window never asks for it), up to 2 frames queued in DXVK" ) != 0 )
+				return false;
+
+			// what the layer presented (#1175): FIFO for mat_vsync in a window,
+			// or why it can't be.
+			describe_presented_mode( 2, true, true, text, sizeof( text ) );
+			if( std::strcmp( text, "presented in FIFO (mat_vsync in a window, through the client's Vulkan layer)" ) != 0 )
+				return false;
+			describe_presented_mode( 0, true, false, text, sizeof( text ) );
+			if( std::strncmp( text, "presented in IMMEDIATE (mat_vsync can't apply", 45 ) != 0 )
+				return false;
+			describe_presented_mode( 0, false, true, text, sizeof( text ) );
+			if( std::strcmp( text, "presented in IMMEDIATE" ) != 0 )
+				return false;
+			describe_presented_mode( -1, false, false, text, sizeof( text ) );
+			if( std::strncmp( text, "no present seen", 15 ) != 0 )
 				return false;
 
 			// nothing seen yet.
