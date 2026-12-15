@@ -11,6 +11,7 @@
 #include "menu/menu_screen.h"
 #include "render_hook.h"
 #include "display_adjustments.h"
+#include "present_path.h"
 #include "game_profile.h"
 #include "pattern.h"
 #include "platform_signatures.h"
@@ -3161,6 +3162,55 @@ namespace p2sr::tests {
 			return final_pass( true, 1.8f, 1.5f, pass ) && std::fabs( pass.m_curve - monitor_gamma_curve( 1.8f ) ) < 0.0001f;
 		}
 
+		bool test_present_path( ) {
+			// fullscreen with mat_vsync 1 and no triple buffering (#1158 section 2).
+			D3DPRESENT_PARAMETERS parameters{ };
+			parameters.BackBufferWidth            = 1280;
+			parameters.BackBufferHeight           = 720;
+			parameters.BackBufferCount            = 1;
+			parameters.Windowed                   = FALSE;
+			parameters.FullScreen_RefreshRateInHz = 360;
+			parameters.PresentationInterval       = D3DPRESENT_INTERVAL_ONE;
+			present_path_t path                   = present_path_of( parameters );
+			if( !path.m_known || path.m_windowed || path.m_width != 1280 || path.m_height != 720 || path.m_refresh != 360 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
+				return false;
+
+			// the word the render hook publishes gives every field back.
+			const present_path_t round = unpack_present_path( pack_present_path( path ) );
+			if( !round.m_known || round.m_windowed || round.m_width != 1280 || round.m_height != 720 || round.m_refresh != 360 || round.m_sync != 1 || round.m_back_buffers != 1 )
+				return false;
+
+			char text[ 160 ]{ };
+			describe_present_path( path, false, text, sizeof( text ) );
+			if( std::strcmp( text, "fullscreen 1280x720 at 360 Hz, vsync on, up to 2 frames queued in DXVK" ) != 0 )
+				return false;
+
+			// triple buffering lets DXVK queue its default 3; immediate is vsync off.
+			parameters.BackBufferCount      = 2;
+			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+			path                            = present_path_of( parameters );
+			if( path.m_sync != 0 || dxvk_frame_queue( path ) != 3 )
+				return false;
+
+			// a window: no refresh rate, and the game never asks for vsync there;
+			// DEFAULT is one refresh, and 0 back buffers mean 1.
+			parameters.Windowed                   = TRUE;
+			parameters.BackBufferCount            = 0;
+			parameters.FullScreen_RefreshRateInHz = 0;
+			parameters.PresentationInterval       = D3DPRESENT_INTERVAL_DEFAULT;
+			path                                  = present_path_of( parameters );
+			if( !path.m_windowed || path.m_refresh != 0 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
+				return false;
+			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+			describe_present_path( present_path_of( parameters ), true, text, sizeof( text ) );
+			if( std::strcmp( text, "borderless window 1280x720, no vsync (the game never waits for it in a window), up to 2 frames queued in DXVK" ) != 0 )
+				return false;
+
+			// nothing seen yet.
+			describe_present_path( present_path_t{ }, false, text, sizeof( text ) );
+			return std::strncmp( text, "not known yet", 13 ) == 0 && unpack_present_path( 0 ).m_known == false;
+		}
+
 		bool test_viewport_scale_rects( ) {
 			D3DSURFACE_DESC target{ };
 			target.Format = D3DFMT_A8R8G8B8;
@@ -3354,6 +3404,7 @@ namespace p2sr::tests {
 		    { "display gamma curve", test_monitor_gamma_curve },
 		    { "display intensity", test_r_intensity_clamp },
 		    { "display final pass mode", test_final_pass_display_mode },
+		    { "present path", test_present_path },
 		    { "display viewport scale", test_viewport_scale_rects },
 		    { "display degenerate viewport", test_degenerate_viewport_clamp },
 		    { "display commit patch", test_viewport_commit_signature },

@@ -4,6 +4,7 @@
 #include "d3d9_api.h"
 #include "display_adjustments.h"
 #include "hook.h"
+#include "present_path.h"
 
 #include <atomic>
 #include <cstdint>
@@ -73,6 +74,12 @@ namespace p2sr {
 			m_display.store( display, std::memory_order_release );
 		}
 
+		// the present path the game asked for at the device's creation or
+		// its last Reset (#1167); not known before drawing( ).
+		present_path_t present_path( ) const noexcept {
+			return unpack_present_path( m_present_path.load( std::memory_order_relaxed ) );
+		}
+
 		// the frame trace (#1161): each Present of the game's device is timed
 		// for it, when called and when DXVK returns. null takes it out; it
 		// belongs to the client and outlives the hook's use of it.
@@ -130,6 +137,7 @@ namespace p2sr {
 		std::thread                        m_watcher;
 		std::atomic_bool                   m_stop{ };
 		std::atomic< render_state_t >      m_state{ render_state_t::off };
+		std::atomic< std::uint64_t >       m_present_path{ };  // pack_present_path( )
 		std::atomic< std::int32_t >        m_width{ };
 		std::atomic< std::int32_t >        m_height{ };
 		std::atomic< IDirect3DDevice9* >   m_device{ };
