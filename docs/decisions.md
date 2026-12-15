@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Number controls step in sizes that suit the value
+**Decision:** The maintainer wants the - and + buttons, and Up and Down in a number field, to move
+a number by a step that fits its size wherever a number can be stepped: small steps for small
+values, large ones for large values, with increments chosen to make sense for each setting.
+**Means:** (#1172) `ui/number_steps.h` has one path, `step_number`, that every number control
+uses: Settings, Game options, the HUD editor and custom actions' steps. A row's policy is scaled
+(the value's decade: 0.1s below 1, 1s up to 10, 10s up to 100; going down from a power of ten
+takes the smaller decade's step), fixed, or a list. A row with no policy of its own is scaled, but
+never by more than the step that crosses its range in 30 presses. `settings/row_steps.h` names the
+rows that step differently: frame rates (fps_max, the performance rows' rates) walk common caps,
+fields of view go in 1s, volumes and render scale in 5%, sensitivity in 0.01s below 1, the demo
+cache in powers of two, and the crosshair's window heights, arm length, gap and opacity their own
+way. Shift (ten steps) and Alt (a tenth) work on top of the scaled step. Typing a value still
+takes any value in range.
+
 ### 2026-12-14 · maintainer · The pre-run check sets the best value
 **Decision:** The maintainer asked that a pre-run check fix button set the best value for a run, not the nearest edge of the allowed range. For example, fps_max at 0 was offered 30.
 **Means:** a range rule can name a best value (`rule_t::m_best`): fps_max 999; cl_forwardspeed, cl_backspeed and cl_sidespeed 175; cl_mouselook 1; cl_showpos, developer and mat_fullbright 0. Rules without one (cl_fov, the player's choice) keep the nearest allowed value. Settings whose value is fixed by the rules still get the game's own value.

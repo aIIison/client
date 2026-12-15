@@ -103,8 +103,8 @@ namespace p2sr {
 	// least filled in. A scaled control's least is its finest value, or 0.1
 	// for a decimal one (less for a range under 1).
 	inline step_policy_t resolved_steps( const step_policy_t& policy, double minimum, double maximum, double finest ) noexcept {
-		const double range = maximum - minimum;
-		const double least = range > 0.0 ? std::max( finest, std::min( 0.1, decade( range, false ) / 10.0 ) ) : finest;
+		const double  range = maximum - minimum;
+		const double  least = range > 0.0 ? std::max( finest, std::min( 0.1, decade( range, false ) / 10.0 ) ) : finest;
 		step_policy_t steps = policy;
 		switch( policy.m_rule ) {
 		case step_rule_t::automatic: {

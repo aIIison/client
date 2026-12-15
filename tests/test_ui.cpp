@@ -2037,11 +2037,11 @@ namespace p2sr::tests {
 			ok = ok && rows.set( feature_t::shadow_cache, 1 ) && config.toggle( all ) && rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) && config.toggle( all ) &&
 			     client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
 
-			// a rate up to 1000 steps by 50 on a grid and takes a typed value.
+			// a rate up to 1000 walks the frame rates (#1172) and takes a typed value.
 			model.reveal( rate );
 			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
-			ok                              = ok && rate_row && rate_row->m_step == 50.0f && model.step( rate, 1 ) && config.integer( rate ) == 150 && model.set_value( rate, "144" ) &&
-			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
+			ok                              = ok && rate_row && model.step( rate, 1 ) && config.integer( rate ) == 144 && model.set_value( rate, "130" ) &&
+			     config.integer( rate ) == 130 && model.step( rate, -1 ) && config.integer( rate ) == 120 && client.values[ rate_at ] == 120;
 
 			// a section locked while a map is loaded (#1012): its feature rows
 			// and plain options are locked, the note is the heading's once, a bind can't hold

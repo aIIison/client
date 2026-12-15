@@ -1,8 +1,12 @@
 #include "config.h"
+#include "crosshair/crosshair.h"
 #include "demos/demo_stamps.h"
 #include "feature_table.h"
+#include "game_options/cvar_rows.h"
+#include "game_options/remembered_cvar.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
+#include "settings/menu_sounds.h"
 #include "settings/row_conditions.h"
 #include "settings/row_menu.h"
 #include "settings/row_steps.h"
@@ -296,6 +300,13 @@ namespace p2sr::tests {
 			     model.set_value( rate, "0" ) && model.step( rate, 1.0 ) && value( rate ) == 30.0 && model.step( rate, -1.0 ) && value( rate ) == 0.0 &&
 			     model.set_value( rate, "500" ) && model.step( rate, 1.0 ) && value( rate ) == 1000.0 && row_steps( "feature_load_progress_fps" ).m_rule == step_rule_t::automatic &&
 			     row_steps( nullptr ).m_rule == step_rule_t::automatic;
+			// the table names rows by their settings' own names.
+			const auto named = []( const char* row ) {
+				return row_steps( row ).m_rule != step_rule_t::automatic;
+			};
+			ok = ok && named( crosshair::size_setting ) && named( crosshair::gap_setting ) && named( crosshair::alpha_setting ) && named( game_options::CvarRows::slow_speed_setting ) &&
+			     named( MenuSounds::volume_setting ) && named( game_options::remembered_fov.m_setting ) && named( game_options::remembered_viewmodel_fov.m_setting ) &&
+			     named( game_options::remembered_fps_max.m_setting ) && named( game_options::remembered_fps_max.m_cvar ) && named( game_options::remembered_fov.m_cvar );
 			const auto loading = config.find( "feature_load_progress_fps" );
 			ok                 = ok && model.set_value( loading, "4" ) && model.step( loading, 1.0 ) && value( loading ) == 5.0 && model.set_value( loading, "10" ) &&
 			     model.step( loading, -1.0 ) && value( loading ) == 9.0 && model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
