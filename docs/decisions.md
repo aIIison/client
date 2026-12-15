@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Try the latest DXVK; adopt it only on a clear win
+**Decision:** The maintainer asked whether the bundled DXVK (3.0.2) should move to the latest
+release (3.2.1), and set the rule for it: change the bundled version only if the newer one is a
+clear win, or equal with no regressions, in every measured case.
+**Means:** (#1182) measured with the latency bench, one run per case: 3.2.1 lost at the 240 cap,
+borderless uncapped and with fullscreen vsync (half the 1% low), so the bundled DXVK stays 3.0.2
+(`scripts/lib/dxvk.ps1` unchanged). The numbers are in `docs/performance.md`.
+
 ### 2026-12-15 · maintainer · The latency work goes into main once it's legal and good
 **Decision:** The maintainer allowed the perf-latency work to be merged into main once it's proven legal and good. This replaces the earlier rule that it waits for full testing on its own branch.
 **Means:** #1184 merges perf-latency into main. The follow-ups (#1176, #1180, #1182) target main.
