@@ -72,11 +72,19 @@ namespace p2sr {
 			if( !cm::coop_map( client.m_game_state.m_map ) || !client.start_partner( client.m_game_state.m_map ) )
 				client.m_ui.toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
 		};
-		// Save and Load beside the slot rows; Set beside the EHM serial.
+		// Save and Load beside the slot rows; Set beside the EHM serial. a
+		// start without Instant savestates has no savestates: their row
+		// offers the restart that brings them instead (#1019).
 		row_tool_t savestates{ practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } };
 		savestates.m_act = []( void* context, std::int32_t action ) {
 			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_savestate" : "load_savestate" );
 		};
+		if( savestates_need( ) && can_restart( ) ) {
+			savestates       = { practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "restart" }, { "Restart with instant savestates" } };
+			savestates.m_act = []( void* context, std::int32_t ) {
+				static_cast< Client* >( context )->restart_game( true );
+			};
+		}
 		row_tool_t bookmarks{ practice::bookmark_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } };
 		bookmarks.m_act = []( void* context, std::int32_t action ) {
 			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_bookmark" : "load_bookmark" );

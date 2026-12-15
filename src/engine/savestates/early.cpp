@@ -78,7 +78,7 @@ namespace p2sr::savestates {
 	}
 
 	early_state_t early_state( ) {
-		early_state_t state{ g_attempted, allocator_hook::installed( ), false, 0, 0 };
+		early_state_t        state{ g_attempted, allocator_hook::installed( ), false, 0, 0 };
 		const std::uintptr_t tier0 = os::find_module( game::portal2_engine_signatures( ).tier0_module );
 		state.m_table_read         = allocator_hook::check_table( tier0, state.m_checked, state.m_foreign );
 		return state;

@@ -24,11 +24,11 @@
 // is in practice mode too and its Guest bookmarks row allows it (#1040). as
 // host a tool moves the host's own player and changes the partner's game
 // too, which practice mode allows.
-// Savestates are the game's own save and load; the engine keeps their files
-// in <user data>/savestates (#208). They are kept in memory instead (#619,
-// always since #769) when that could start: a load takes a moment, shows no loading
-// screen and works in challenge mode, where the game refuses to save; the
-// timer and the split triggers come back with it. Noclip and timescale are the game's
+// Savestates are kept in memory (#619): a load takes a moment, shows no
+// loading screen and works in challenge mode, where the game refuses to
+// save; the timer and the split triggers come back with it. They exist only
+// in a game started with Instant savestates (#1019); without them a save or
+// load only says what they need (m_instant_problem). Noclip and timescale are the game's
 // own commands and need sv_cheats, which the tools turn on only in practice
 // mode; switching to run mode puts noclip, host_timescale and sv_cheats back
 // as they were. Nothing runs per frame unless a segment loops. Everything on
@@ -38,7 +38,7 @@ namespace p2sr::practice {
 	// p2sr_practice <action> on the Controls page (#424).
 	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
 	inline constexpr const char* timescale_setting{ "practice_timescale" };
-	// #208: savestates, the game's own save and load kept in the user data.
+	// the savestate slot the save and load savestate actions use.
 	inline constexpr const char* savestate_slot_setting{ "savestate_slot" };
 	// #309: a loop between two of the map's split zones, picked in Settings.
 	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
@@ -73,8 +73,7 @@ namespace p2sr::practice {
 		Events*             m_events;
 		Config*             m_config;
 		const game_state_t* m_state;
-		const char*         m_user_data;   // where the split trigger sets are
-		const char*         m_savestates;  // <user data>/savestates, where the engine keeps them (#208); null: none
+		const char*         m_user_data;  // where the split trigger sets are
 
 		// the engine, through the client.
 		bool ( *m_run )( void* context, const char* command );
@@ -100,8 +99,8 @@ namespace p2sr::practice {
 		// instant savestates (#619): a save or load of slot (1 to 9) at the
 		// start of a later frame; Practice::instant_done hears how it went.
 		// false when one waits already. m_instant_problem: why they don't
-		// work in this session, for the player; null when they do. both
-		// null: never.
+		// work in this session, or what they need, as the player reads it;
+		// null when they do. m_instant null: no savestates.
 		bool ( *m_instant )( void* context, bool load, std::size_t slot );
 		const char* ( *m_instant_problem )( void* context );
 		// what comes back with an instant savestate besides the game; null
@@ -137,8 +136,7 @@ namespace p2sr::practice {
 		// the console commands; arguments[ 0 ] is the command's name.
 		// p2sr_bookmark save|load [1-9]
 		void bookmark( int count, const char* const* arguments, print_fn_t print, void* context );
-		// p2sr_savestate save|load [1-9]: the game's own save and load
-		// under the slot's savestate name (savestate_name).
+		// p2sr_savestate save|load [1-9]: an instant savestate.
 		void savestate( int count, const char* const* arguments, print_fn_t print, void* context );
 		// p2sr_noclip [0|1]: toggles without an argument.
 		void noclip( int count, const char* const* arguments, print_fn_t print, void* context );
@@ -223,9 +221,9 @@ namespace p2sr::practice {
 		bool host_takes_bookmarks( print_fn_t print, void* context ) const;
 		bool save_savestate( std::size_t slot, print_fn_t print, void* context );
 		bool load_savestate( std::size_t slot, print_fn_t print, void* context );
-		// m_instant is on: what a savestate does instead of the game's save
-		// and load; false when it isn't (the game's save and load go on).
-		bool instant( ) const noexcept;
+		// the row allows them and the slot is 1 to 9; false, and why said,
+		// while there are no instant savestates.
+		bool savestate_ready( std::size_t slot, print_fn_t print, void* context );
 		bool request_instant( bool load, std::size_t slot, print_fn_t print, void* context );
 		// stop_control names the bind that ends the loop, for the player.
 		bool start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );

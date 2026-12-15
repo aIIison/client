@@ -29,15 +29,15 @@ namespace p2sr::game_restart {
 	};
 
 	struct resume_t {
-		bool         m_instant{ };              // the next start installs instant savestates
+		bool         m_instant{ };               // the next start installs instant savestates
 		run_mode_t   m_mode{ run_mode_t::run };  // the mode the next start lands in
 		std::string  m_map;                      // the map played; empty at the menu
 		bool         m_challenge{ };             // that map ran in challenge mode
 		std::string  m_screen;                   // at the menu: the client screen on top (its id), empty for the main menu
 		std::string  m_chamber;                  // that screen's selected chamber or map, if any
 		coop_t       m_coop{ coop_t::none };
-		std::string  m_test_script;              // test mode only: the next start's -p2sr_test script
-		std::int64_t m_written{ };               // unix time
+		std::string  m_test_script;  // test mode only: the next start's -p2sr_test script
+		std::int64_t m_written{ };   // unix time
 	};
 
 	std::string to_json( const resume_t& resume );

@@ -100,26 +100,19 @@ namespace p2sr {
 		// game's own files are always found first; removed with the hooks.
 		bool allow_writes_to( const char* folder );
 
-		// savestates (#208) and run saves (#393), docs/re/practice.md: from
-		// now on the game's own save and load keep the client's savestate
-		// files (savestate_prefix) in savestates and its run saves
-		// (vault_save_name, container_ride_save_name) in run_saves instead of
-		// the game's save folder; every other file keeps its name. each folder
-		// becomes a search path of its own ("P2SR_SAVESTATES", "P2SR_SAVES",
-		// at the tail), since the file system writes only under one. game
-		// thread, once the engine is up (from the first frame event on);
-		// false, with the reason in p2sr_status, when the file system or its
-		// slots aren't found on this OS.
-		bool redirect_saves( const char* savestates, const char* run_saves );
+		// run saves (#393), docs/re/practice.md: from now on the game's own
+		// save and load keep the client's run saves (vault_save_name,
+		// container_ride_save_name) in run_saves instead of the game's save
+		// folder; every other file keeps its name. the folder becomes a
+		// search path of its own ("P2SR_SAVES", at the tail), since the file
+		// system writes only under one. game thread, once the engine is up
+		// (from the first frame event on); false, with the reason in
+		// p2sr_status, when the file system or its slots aren't found on
+		// this OS.
+		bool redirect_saves( const char* run_saves );
 
 		// the redirect's file system slots are known on this OS.
 		bool save_redirect_supported( ) const noexcept;
-
-		// savestate names follow the savestates row: off, they reach the
-		// game's save folder like any other save's. run saves stay redirected.
-		void set_savestates_enabled( bool enabled ) noexcept {
-			m_save_redirect.set_savestates_enabled( enabled );
-		}
 
 		// modpacks (#230, docs/re/modpacks.md): the file system's VPK list
 		// and the material system's reloads, reached once the engine is up
@@ -723,7 +716,7 @@ namespace p2sr {
 		void update_availability( );
 		// VFileSystem017, fetched the first time a feature needs it.
 		sdk::IFileSystem* file_system( );
-		// takes out the search paths redirect_saves added.
+		// takes out the search path redirect_saves added.
 		void remove_save_search_paths( );
 		void add_problem( const char* text ) noexcept;
 		void set_state( bridge_state_t state ) noexcept;
@@ -880,9 +873,8 @@ namespace p2sr {
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;
 		sdk::IFileSystem*                   m_file_system{ };
-		char                                m_demo_folder[ 260 ]{ };       // the search path start_recording added
-		char                                m_savestate_folder[ 260 ]{ };  // the search paths redirect_saves added
-		char                                m_run_save_folder[ 260 ]{ };
+		char                                m_demo_folder[ 260 ]{ };      // the search path start_recording added
+		char                                m_run_save_folder[ 260 ]{ };  // the search path redirect_saves added
 		SaveRedirect                        m_save_redirect;
 		AssetMounts                         m_asset_mounts;  // the modpacks' VPKs, out before the file system goes
 		sdk::entity_field_t< float >        m_seconds_taken;

@@ -62,6 +62,10 @@ namespace p2sr::settings {
 			// why a row is unavailable (its p2sr_status problem); null when
 			// nothing says.
 			const char* ( *m_reason )( void* context, feature_t which );
+			// what a row that works still needs, as the note under it and
+			// its own rows' (savestates in a start without Instant
+			// savestates, #1019); null or empty for nothing.
+			const char* ( *m_need )( void* context, feature_t which );
 			run_mode_t ( *m_mode )( void* context );
 
 			// every performance row off, or back on, at once

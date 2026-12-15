@@ -36,7 +36,7 @@ $set = @'
 '@
 [IO.File]::WriteAllText((Join-Path $userSets 'sp_a1_intro3.triggers.json'), $set)
 
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'cm_savestates.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
+$arguments = @{ Script = (Join-Path $PSScriptRoot 'cm_savestates.cfg'); DataFolder = $data; TimeoutSeconds = 420; InstantSavestates = $true }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }

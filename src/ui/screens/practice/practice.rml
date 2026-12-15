@@ -147,7 +147,7 @@
 				<span class="card-title detail-name">{{ name }}</span>
 				<span class="body-s text-4 mono">{{ file }}</span>
 			</div>
-			<span class="note">Savestates and noclip are enabled. Attempts don’t count as runs.</span>
+			<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don’t count as runs.</span>
 			<div class="setting" data-event-click="toggle_challenge()">
 				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Enable the chamber timer and the Restart key</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>

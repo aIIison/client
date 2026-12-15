@@ -196,13 +196,6 @@ namespace p2sr {
 		// go out like print_status's.
 		void feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context );
 
-		// -p2sr_file_savestates (#769): keep savestates in save files, as when
-		// the in-memory kind can't start. for the scripts' check of that
-		// path; call it before startup.
-		void use_file_savestates( ) noexcept {
-			m_file_savestates = true;
-		}
-
 		// a restart's resume file (#1019), which the core reads before
 		// startup: this start's instant savestates follow it, and once the
 		// menu is up the client goes back where the player was. call it
@@ -289,8 +282,12 @@ namespace p2sr {
 		// badge offers a restart that changes them, which writes the resume
 		// file, starts p2sr.exe again and quits. the next start goes back
 		// where the player was (resume_frame), and p2sr_status says which
-		// of their hooks this start has.
+		// of their hooks this start has. savestates exist only in a start
+		// with them; savestates_need says what one without them needs, for
+		// the savestate row and keys (null in a start with them).
 		void        add_instant_setting( );
+		bool        can_restart( ) const;
+		const char* savestates_need( ) const;
 		void        offer_restart( );
 		static void follow_instant_setting( void* client, setting_id_t setting );
 		bool        restart_game( bool instant );
@@ -300,8 +297,7 @@ namespace p2sr {
 		void        print_instant_status( print_fn_t print, void* context ) const;
 
 		// client_engine.cpp: the first frame, with the engine up: the engine
-		// bridge's save redirect goes in: the run saves (#393) and the
-		// savestates (#208), or the savestates row goes off.
+		// bridge's save redirect for the run saves (#393) goes in.
 		void install_save_redirect( );
 
 		// client_engine.cpp: p2sr_trace 0|1, served by the engine bridge: 1
@@ -516,24 +512,22 @@ namespace p2sr {
 		// the switchable feature rows as settings rows (#263), saved with the config.
 		settings::FeatureSettings m_feature_settings;
 		menu::MenuScreen          m_menu;
-		cm::CmScreen              m_cm;                             // the challenge mode browser the menu opens
-		cm::CmFinishScreen        m_cm_finish;                      // the run-finished panel (#326)
-		fullgame::FullgameScreen  m_fullgame_menu;                  // the Fullgame screen the menu opens
-		practice::PracticeScreen  m_practice;                       // the Practice screen the menu opens
-		practice::Practice        m_practice_tools;                 // bookmarks, savestates, noclip, timescale, segment loops (3.6)
-		std::string               m_savestate_folder;               // <user data>/savestates, where the redirect keeps them (#208)
-		std::string               m_instant_problem;                // why instant savestates (#619) are off in this run; empty while they're on
-		bool                      m_file_savestates{ };             // -p2sr_file_savestates: never install the in-memory savestates (#769)
+		cm::CmScreen              m_cm;                                  // the challenge mode browser the menu opens
+		cm::CmFinishScreen        m_cm_finish;                           // the run-finished panel (#326)
+		fullgame::FullgameScreen  m_fullgame_menu;                       // the Fullgame screen the menu opens
+		practice::PracticeScreen  m_practice;                            // the Practice screen the menu opens
+		practice::Practice        m_practice_tools;                      // bookmarks, savestates, noclip, timescale, segment loops (3.6)
+		std::string               m_instant_problem;                     // why instant savestates (#619) are off in this run; empty while they're on
 		setting_id_t              m_instant_setting{ invalid_setting };  // Settings > Practice's Instant savestates (#1019), for the next start
 		bool                      m_instant_session{ };                  // this start installed their hooks: never legal (#1019)
 		game_restart::resume_t    m_resume;                              // the restart this start came from (#1019)
 		bool                      m_resumed{ };                          // m_resume holds one, not yet gone back to
 		std::uint32_t             m_resume_frames{ };                    // frames the main menu has been up, before going back
 		std::string               m_restart_script;                      // p2sr_test_restart's script for the next start (test mode)
-		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
-		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
-		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
-		bool                      m_start_challenge{ };             // and whether it is in challenge mode
+		demos::DemosScreen        m_demos_screen;                        // the Demos screen the menu opens
+		attempts::SessionStats    m_attempts;                            // this session's attempts, for the HUD and the CM browser
+		char                      m_start_map[ max_store_map ]{ };       // start_map's map, until its level starts
+		bool                      m_start_challenge{ };                  // and whether it is in challenge mode
 		// Practice's Edit triggers: the trigger editor opens once this map starts (#877).
 		char m_edit_triggers_map[ max_store_map ]{ };
 

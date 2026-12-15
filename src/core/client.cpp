@@ -170,6 +170,13 @@ namespace p2sr {
 		feature_sources.m_reason    = []( void* context, feature_t which ) {
             return settings::feature_reason( which, static_cast< const Client* >( context )->m_errors );
 		};
+		// savestates in a start without Instant savestates (#1019).
+		feature_sources.m_need = []( void* context, feature_t which ) -> const char* {
+			const Client& client = *static_cast< const Client* >( context );
+			if( which != feature_t::savestates || !client.savestates_need( ) )
+				return nullptr;
+			return client.can_restart( ) ? "Needs Instant savestates: the button restarts the game with them" : "Needs Instant savestates: turn them on in Settings, Practice and start the game again";
+		};
 		feature_sources.m_mode            = member_callback< &Client::mode >;
 		feature_sources.m_set_performance = []( void* context, bool on ) {
 			auto& client = *static_cast< Client* >( context );
@@ -700,7 +707,6 @@ namespace p2sr {
 		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
-		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
 		// Run mode leaves out modpacks that change collision and aren't
 		// approved (#1110).
 		m_modpacks.set_approved_only( m_mode == run_mode_t::run );

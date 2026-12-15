@@ -31,11 +31,27 @@ namespace p2sr {
 	void Client::add_instant_setting( ) {
 		m_instant_setting = m_config.find( instant_setting );
 		if( m_instant_setting == invalid_setting )
-			m_instant_setting = m_config.add( { instant_setting, "client", "Practice", "Instant savestates",
-			                                    "Load in an instant instead of reloading the map, but replace the game's memory allocator, so no run counts. Applies at the next start.",
+			m_instant_setting = m_config.add( { instant_setting, "client", "Savestates", "Instant savestates",
+			                                    "Savestates in Practice mode, which load in an instant. They replace the game's memory allocator, so no run counts in a "
+			                                    "game started with them. Applies at the next start.",
 			                                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 		require( m_instant_setting != invalid_setting && m_config.add_listener( &follow_instant_setting, this ),
-		         "Instant savestates' setting couldn't be added: savestates use the game's save files" );
+		         "Instant savestates' setting couldn't be added: the game starts without savestates" );
+	}
+
+	// the boot step can start the game again: the real game, on an OS that
+	// has the relaunch.
+	bool Client::can_restart( ) const {
+		return this == &g_client && os::can_relaunch( );
+	}
+
+	// a start without their hooks has no savestates: the savestate row and
+	// keys say what brings them, the row's button a restart where it can.
+	const char* Client::savestates_need( ) const {
+		if( m_instant_session )
+			return nullptr;
+		return can_restart( ) ? "savestates need Instant savestates: Session settings has Restart with instant savestates beside Savestate slot"
+		                      : "savestates need Instant savestates: turn them on in Settings, Practice and start the game again";
 	}
 
 	// the badge's restart offer: Restart for runs while this start has the
@@ -43,7 +59,7 @@ namespace p2sr {
 	// asks for them. only where the boot step can be started again.
 	void Client::offer_restart( ) {
 		const bool next = m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
-		m_run_mode.set_instant_savestates( m_instant_session, next, this == &g_client && os::can_relaunch( ) );
+		m_run_mode.set_instant_savestates( m_instant_session, next, can_restart( ) );
 	}
 
 	void Client::follow_instant_setting( void* client, setting_id_t setting ) {
@@ -53,7 +69,7 @@ namespace p2sr {
 	}
 
 	bool Client::restart_game( bool instant ) {
-		if( this != &g_client || !os::can_relaunch( ) ) {
+		if( !can_restart( ) ) {
 			m_ui.toast( "The game can't restart itself here: close it and start it again", toast_t::warning );
 			return false;
 		}
@@ -153,9 +169,9 @@ namespace p2sr {
 	}
 
 	void Client::resume( ) {
-		m_resumed                        = false;
-		const game_restart::plan_t  plan = game_restart::plan( m_resume );
-		const game_restart::resume_t& at = m_resume;
+		m_resumed                          = false;
+		const game_restart::plan_t    plan = game_restart::plan( m_resume );
+		const game_restart::resume_t& at   = m_resume;
 		set_mode( at.m_mode );
 
 		bool went = true;
@@ -171,7 +187,8 @@ namespace p2sr {
 			break;
 		}
 
-		const char* where = plan.m_action == game_restart::action_t::start_map ? at.m_map.c_str( ) : plan.m_action == game_restart::action_t::open_screen ? at.m_screen.c_str( ) : "main_menu";
+		const char* where = plan.m_action == game_restart::action_t::start_map ? at.m_map.c_str( ) : plan.m_action == game_restart::action_t::open_screen ? at.m_screen.c_str( )
+		                                                                                                                                                  : "main_menu";
 		early_log( "[p2sr] restart: resumed %s in %s mode%s, instant savestates %s%s", where, run_mode_name( m_mode ), at.m_challenge ? ", challenge mode" : "",
 		           m_instant_session ? "on" : "off", went ? "" : " (it couldn't be opened)" );
 		console_detail( "[p2sr] restart: back at %s in %s mode\n", where, run_mode_name( m_mode ) );

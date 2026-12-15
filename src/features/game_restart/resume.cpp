@@ -47,7 +47,8 @@ namespace p2sr::game_restart {
 		resume.m_screen      = json::text( root, "screen" );
 		resume.m_chamber     = json::text( root, "chamber" );
 		const std::string co = json::text( root, "coop" );
-		resume.m_coop        = co == "online" ? coop_t::online : co == "splitscreen" ? coop_t::splitscreen : coop_t::none;
+		resume.m_coop        = co == "online" ? coop_t::online : co == "splitscreen" ? coop_t::splitscreen
+		                                                                             : coop_t::none;
 		resume.m_test_script = json::text( root, "test_script" );
 		resume.m_written     = json::integer( root, "written" );
 		out                  = resume;

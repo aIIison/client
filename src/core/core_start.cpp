@@ -59,8 +59,6 @@ namespace p2sr {
 	bool start_core( const boot::launch_options_t& options ) {
 		use_user_data( options );
 		const std::string user_data = user_data_in_use( );
-		if( options.m_file_savestates )
-			g_client.use_file_savestates( );
 		// a restart from the game (#1019): its resume file, read once, before
 		// the client decides on instant savestates. a test run's restart
 		// names the script the new start runs.
@@ -71,7 +69,7 @@ namespace p2sr {
 			early_log( "[p2sr] restart: back from a restart, %s instant savestates", resume.m_instant ? "with" : "without" );
 		}
 		const std::string test_script = resumed && !options.m_test_script.empty( ) && !resume.m_test_script.empty( ) ? resume.m_test_script : options.m_test_script;
-		const bool started = g_client.startup( { user_data.c_str( ), options.m_safe, !test_script.empty( ) } );
+		const bool        started     = g_client.startup( { user_data.c_str( ), options.m_safe, !test_script.empty( ) } );
 		early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );
 		if( !started )
 			return false;
