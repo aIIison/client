@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Find out whether instant savestates can work without the allocator hook
+
+**Decision:** The maintainer asked for a static study of whether instant savestates could copy
+the game's memory in place, under the stock allocator, with nothing installed until the player
+first uses them in Practice. If they could, #1019's restart would not be needed.
+
+**Means:** #1194 wrote `docs/re/savestates_in_place.md`. On Linux it can't work. On Windows it
+could, with limits: every load copies everything, some loads are refused, and the guards are
+installed at the first save. #1019 stays as written. A throwaway Windows prototype decides
+whether the in-place path is worth building.
+
 ### 2026-12-15 · maintainer · Render queue depth offers 1 to 2
 
 **Decision:** The maintainer asked for the Render queue depth row to offer only 1 and 2, since 0
