@@ -205,9 +205,9 @@ namespace p2sr::settings {
 		hold_t      plain_hold( setting_id_t setting ) const noexcept;
 		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
 		void        apply_plain_rows( );
-		void        apply_session( setting_id_t setting );  // a session row's value changed
-		bool        follow_performance( );                  // the switch for all of them follows the rows; true when it changed
-		bool        follow_groups( );                       // each group's row follows its members; true when one changed
+		void        apply_session( setting_id_t setting );               // a session row's value changed
+		bool        follow_performance( );                               // the switch for all of them follows the rows; true when it changed
+		bool        follow_groups( );                                    // each group's row follows its members; true when one changed
 		std::size_t group_index( setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
 
 		Config*                                   m_config{ };

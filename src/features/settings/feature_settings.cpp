@@ -74,7 +74,7 @@ namespace p2sr::settings {
 		    { feature_t::shadow_depth_reuse, "Rendering", "Reuse shadow depth maps", "Reuses shadow work the game already did this frame instead of doing it again." },
 		    { feature_t::shadow_depth_fps, "Rendering", "Shadow depth refresh rate", "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. Runs allow 0 or 30 and up." },
 		    { feature_t::partner_view_fps, "Rendering", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame. Runs allow 0 or 30 and up." },
-		    { feature_t::newer_dxvk, "Rendering", "Newer DXVK" },
+		    { feature_t::newer_dxvk, "Rendering", "Newer DXVK", "Renders through DXVK 3.0.2, the tested build that comes with the client, instead of the game's older one. Takes effect at the next start; the game's own file stays as it is." },
 		    { feature_t::raw_mouse_thread, "Input", "Mouse on its own thread", "Reads the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer lowers the frame rate. Aiming, clicks and the wheel stay the same, on the same frames." },
 		    { feature_t::xinput_throttle, "Input", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
 		    { feature_t::load_screen_delays, "Loading", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },

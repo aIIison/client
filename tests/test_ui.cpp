@@ -1940,7 +1940,7 @@ namespace p2sr::tests {
 			// follows them (one row on is on again); the other rows keep theirs.
 			const setting_id_t faster = config.find( "performance_rendering" );
 			const setting_id_t loads  = config.find( "performance_loading" );
-			ok = ok && faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) && model.toggle( faster ) && !config.toggle( faster ) &&
+			ok                        = ok && faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) && model.toggle( faster ) && !config.toggle( faster ) &&
 			     !config.toggle( config.find( "feature_shadow_cache" ) ) && !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
 			     client.values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 && config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) );
 			ok = ok && rows.set( feature_t::multicore, 1 ) && config.toggle( faster ) && rows.set( feature_t::multicore, 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
