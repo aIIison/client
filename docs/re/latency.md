@@ -176,7 +176,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 
 ### frame_ready_call, frame_start_time, frame_current_time
 
-- **Module:** `bin/engine.dll`; Linux: not found yet (#1171).
+- **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` (#1171).
 - **Function:** `CEngine::Frame` (`0x101fa230`): the call to the fps_max check `0x101fa140` at
   `0x101fa2a5`; `fst double [esi+10h]` at `0x101fa26a`, `fsub double [esi+20h]` at `0x101fa272`
   and `fstp double [esi+20h]` at `0x101fa282`: the time of the call, in `Plat_FloatTime`'s clock.
@@ -187,13 +187,31 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   [sleep_when_meeting_framerate]`), `xref_frame_ready_call` = 13 (the `E8`); `frame_start_time` =
   `0x20`, `frame_current_time` = `0x10`; `float_time_export` = `Plat_FloatTime` (tier0, a C
   export, the engine's import at `[0x103446f4]`).
-- **Signature (Linux):** none yet (#1171). GCC aligns a double in a struct to 4 bytes, so the
-  fields may sit elsewhere there; without them the precise wait and Low latency stay off and
-  `p2sr_status` says so.
+- **Function (Linux):** `CEngine::Frame` (`engine.so` `0x578eb0`, the function the frame
+  limiter's `frame_complete` and `frame_host_call` signatures already match in, docs/re/fixes.md):
+  `call Plat_FloatTime; fstp [ebp-30h]; movsd xmm0, [ebp-30h]; subsd xmm1, [ebx+1Ch]; movsd [ebx+10h],
+  xmm0; movsd [ebx+1Ch], xmm0` at `0x578edb`..`0x578efa`, CEngine in `ebx`. GCC aligns a double in
+  a struct to 4 bytes, so the call's time sits at `+0x1c` after the float at `+0x18` (MSVC pads it
+  to `+0x20`); the current time is at `+0x10` on both. The fps_max check is `0x578d80`, a cdecl
+  `bool (CEngine*, float accumulated, float* target)` (its pseudocode has the "fps_max is being
+  limited to a minimum of 30" warning and the `1.0 / fps_max` target, as `0x101fa140` on Windows),
+  called at `0x578f2e` with every argument on the stack: `P2SR_THISCALL` on Linux.
+- **Signature (Linux):** `frame_ready_call` =
+  `8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 E8 ? ? ? ? 83 C4 10` (`lea eax, [ebp-1Ch]; sub
+  esp, 4; push eax; sub esp, 4; movss [esp], xmm0; push ebx; call <check>; add esp, 10h`),
+  `xref_frame_ready_call` = 16 (the `E8`); `frame_start_time` = `0x1c`, `frame_current_time` =
+  `0x10`; `float_time_export` = `Plat_FloatTime` (`libtier0.so`'s export, the engine's import).
+- **Matches (Linux):** 1, at `0x578f1e` in the `3bdd4bf7…` engine.so docs/re/fixes.md lists, and 1
+  at `0x5793ce` in the installed build of 2026-12 (`1825b391…`), whose `CEngine::Frame` stores
+  `[ebx+1Ch]` with the same instructions (`F2 0F 5C 4B 1C F2 0F 11 43 10 F2 0F 11 43 1C`, 1 match
+  at `0x5793a0`); `frame_complete` and `frame_host_call` match once in both.
 - **Matches:** 1 (`0x101fa298`), in the function `frame_host_call`'s signature matches in.
 - **How found:** `search_bytes` of `frame_host_call`'s signature, then the pseudocode and assembly
   of its function and of the fps_max check `0x101fa140`, and of `0x10202380` / `0x10224120` for
-  what `[esi+28h]` feeds; `search_bytes` of the call site's signature.
+  what `[esi+28h]` feeds; `search_bytes` of the call site's signature. Linux: IDA 9 (idalib) on
+  the stripped engine.so: the assembly of `0x578eb0` from the address docs/re/fixes.md gives for
+  it, the pseudocode of the check `0x578d80`, then a byte search of each signature in both
+  engine.so builds.
 - **Evidence:** `search_bytes` `ev_123d96d5bdd9`, of the call site `ev_b3bceaa8f12a`,
   `procedure_pseudo_code` of `0x101fa230` `ev_6a104ab2af9f`, `procedure_assembly` of `0x101fa230`
   `ev_58c8eb9976f0`, of `0x101fa140` `ev_a5b34b2a29df`, `procedure_pseudo_code` of `0x101fa140`
@@ -204,7 +222,14 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 - **Status:** runs in the game on Windows: game time equals wall time in every stretch of
   `tests/game/timescale_latency.cfg` and the paced jump matches tick for tick
   (`docs/verification.md`, "Frame limiter wait and Low latency"); before/after numbers in
-  `docs/performance.md`.
+  `docs/performance.md`. Linux (#1171): runs in a hidden copy in WSL2 (Xvfb, DXVK on llvmpipe,
+  installed build `1825b391…`): `p2sr_status` lists `frame_limiter` as "precise wait" (712 frames
+  held) and `low_latency` as active with the client's pacing, and game time equals wall time
+  within 0.07% in 25 s stretches off, with the precise wait, with Low latency and with both, at
+  fps_max 12 with `sv_cheats 1` (the software renderer reaches about 15 fps; the engine simulates
+  at most 0.1 s a frame, so a cap under 10 fps runs game time slow whatever the client does). The
+  pacing held no frame there: frames never queued behind that renderer. A Linux machine with a GPU
+  is still owed for the pacing and a 300 fps cap.
 - **Risks:** a game update that moves the fields changes the call site's bytes or
   `frame_limiter`'s signature (`frame_host_call` reads `[esi+18h]` in the same function), so it
   fails closed first. The hook calls the engine's own check first and never holds a call longer

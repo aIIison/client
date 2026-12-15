@@ -30,9 +30,16 @@ namespace p2sr::game {
 			// Windows.
 			signatures.frame_host_call      = "83 EC 0C FF 73 18 E8 ? ? ? ? 8B 53 08 83 C4 10 E9";
 			signatures.xref_frame_host_call = 6;
-			// frame_ready_call and frame_start_time: not read on Linux yet
-			// (GCC may place the double at 0x1c); the precise wait and Low
-			// latency stay off (#1171).
+			// the precise wait and Low latency's pacing (#1171): the call to
+			// the fps_max check, (CEngine*, float accumulated, float* target)
+			// on the stack. CEngine::Frame stores Plat_FloatTime's time at
+			// [ebx+10h] and at [ebx+1Ch]: GCC aligns the double to 4 bytes,
+			// so it sits at 0x1c where MSVC's is at 0x20.
+			signatures.frame_ready_call      = "8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 E8 ? ? ? ? 83 C4 10";
+			signatures.xref_frame_ready_call = 16;
+			signatures.frame_start_time      = 0x1c;
+			signatures.frame_current_time    = 0x10;
+			signatures.float_time_export     = "Plat_FloatTime";
 
 			// flashlight buckets (#214): ClearAllFlashlightMaterialBuckets is
 			// inlined at the end of two CShadowMgr functions (engine.so
