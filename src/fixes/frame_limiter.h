@@ -6,6 +6,7 @@
 #include "portal2_context.h"
 #include "precise_wait.h"
 #include "present_timing.h"
+#include "vulkan_layer.h"
 
 #include <atomic>
 #include <cstdint>
@@ -80,7 +81,10 @@ namespace p2sr {
 	// this call. the frame time the host simulates is the real time since the
 	// last frame, as with the engine's own polls.
 	// Low latency adds the pacing (latency_pacer.h) to the same wait and
-	// raises the game thread's priority.
+	// raises the game thread's priority. where the client's Vulkan layer has a
+	// vendor's path (Reflex, Anti-Lag 2: platform/vulkan_layer.h), the
+	// driver's wait replaces the pacing: once a frame, before the input the
+	// frame reads, and the layer marks the frame's start and end.
 	class FrameLimiter {
 	public:
 		~FrameLimiter( );
@@ -143,6 +147,12 @@ namespace p2sr {
 			return m_priority.m_raised;
 		}
 
+		// what held frames back last: the client's pacing or a vendor's
+		// path through the client's Vulkan layer (#1177).
+		latency_path_t latency_path( ) const noexcept {
+			return m_path.load( std::memory_order_relaxed );
+		}
+
 		// development and tests (p2sr_pacing_test): pace at this interval
 		// whatever the Presents say; 0 gives the pacing back.
 		void force_pace_interval( double seconds ) noexcept {
@@ -151,6 +161,16 @@ namespace p2sr {
 
 		double forced_pace_interval( ) const noexcept {
 			return m_forced_interval;
+		}
+
+		// development and comparisons (p2sr_latency_vendor): false keeps the
+		// client's pacing where a vendor's path is there.
+		void set_vendor_allowed( bool allowed ) noexcept {
+			m_vendor_allowed = allowed;
+		}
+
+		bool vendor_allowed( ) const noexcept {
+			return m_vendor_allowed;
 		}
 
 	private:
@@ -163,6 +183,8 @@ namespace p2sr {
 		// frame_limiter.cpp: the wait in the fps_max check.
 		bool   frame_ready( void* engine, float accumulated, float* target ) noexcept;
 		double pace( ) noexcept;
+		bool   presents_recent( ) const noexcept;
+		void   start_frame( double at, bool vendor ) noexcept;
 		void   update_priority( bool raise ) noexcept;
 
 		using host_frame_fn_t  = void( P2SR_CDECL* )( float );
@@ -200,6 +222,12 @@ namespace p2sr {
 		std::atomic< std::uint64_t > m_waits{ };
 		std::atomic< std::uint64_t > m_paced{ };
 		std::atomic< float >         m_pace_ms{ };
+		// the vendor's path (#1177): whether this frame's driver wait ran, and
+		// whether the running frame is one the layer marks.
+		bool                           m_vendor_slept{ };
+		bool                           m_vendor_frame{ };
+		bool                           m_vendor_allowed{ true };
+		std::atomic< latency_path_t >  m_path{ };
 	};
 
 }

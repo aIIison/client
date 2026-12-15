@@ -209,6 +209,7 @@ namespace p2sr {
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL PacingTestCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL LatencyVendorCommand( const sdk::CCommand& command );
 
 		// fixes.cpp
 		void        install_game_thread( );

@@ -260,6 +260,9 @@ namespace p2sr {
 		// client_engine.cpp: the newer DXVK from the client folder (#383),
 		// before the engine loads the game's own.
 		void install_bundled_dxvk( );
+		// client_engine.cpp: the Vulkan layer for Low latency's vendor paths
+		// (#1177), in the loader's environment before the renderer starts.
+		void install_vulkan_layer( );
 		void install_instant_savestates( );
 
 		// client_engine.cpp: the first frame, with the engine up: the engine

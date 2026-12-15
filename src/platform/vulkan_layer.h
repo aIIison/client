@@ -1,0 +1,123 @@
+#pragma once
+
+#include "latency_vendor.h"
+#include "vulkan_api.h"
+
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+
+namespace p2sr {
+	// vulkan_layer.cpp: what the layer keeps per Vulkan instance and device.
+	struct layer_instance_t;
+	struct layer_device_t;
+
+	// the client's Vulkan layer (#1177). DXVK's d3d9 never enables the vendors'
+	// low-latency extensions, so the layer does it under DXVK: the boot step
+	// (boot/vulkan_layer_env.h) puts it in the Vulkan loader's environment
+	// before the game starts, from the client's own files, and the core is
+	// the layer's library. on the game's device it
+	// - enables VK_NV_low_latency2 and VK_KHR_present_id (NVIDIA) or
+	//   VK_AMD_anti_lag (AMD) at vkCreateDevice where the driver has them,
+	// - makes DXVK's swapchains latency swapchains and sets Reflex's sleep mode,
+	// - gives each vkQueuePresentKHR the present id of the game frame it shows
+	//   (DXVK's own ids are translated for its vkWaitForPresentKHR),
+	// and lets the client's frame limiter sleep through the driver and set the
+	// markers (Low latency, fixes/frame_limiter.h). anything missing (the
+	// layer, an extension, a driver call) leaves the client's pacing in charge
+	// and problem( ) says why. a device without a vendor path is passed
+	// through untouched.
+	class VulkanLayer {
+	public:
+		// the loader's entry (vkNegotiateLoaderLayerInterfaceVersion), which the
+		// core's library exports.
+		static vk::VkResult negotiate( vk::VkNegotiateLayerInterface* version ) noexcept;
+
+		// the layer's name in its manifest.
+		static constexpr const char* name{ "VK_LAYER_P2SR_low_latency" };
+
+		// boot: why the layer wasn't put in the loader's environment; null
+		// when it was.
+		void set_boot_problem( const char* problem ) noexcept {
+			m_boot_problem.store( problem, std::memory_order_release );
+		}
+
+		// the game thread, while Low latency is on: what holds frames back.
+		latency_path_t path( ) const noexcept;
+
+		// why path( ) is the client's: a fixed string, empty for a vendor path.
+		const char* problem( ) const noexcept;
+
+		// the game thread: Low latency was switched (the sleep mode follows).
+		void set_low_latency( bool enabled ) noexcept;
+
+		// the game thread, before the next frame reads its input: the
+		// driver's wait (Reflex's sleep or Anti-Lag 2's input stage). false
+		// when it couldn't (the vendor path went away: path( ) says why).
+		bool sleep( ) noexcept;
+
+		// the game thread: a frame runs from here (its id), and ends at
+		// CEngine::Frame's tail.
+		std::uint64_t frame_begin( ) noexcept;
+		void          frame_end( ) noexcept;
+
+		// the presenting thread, around the game device's D3D9 Present: the
+		// frame it shows (0 for none), and its end. one relaxed load while no
+		// device has a vendor path.
+		std::uint64_t present_begin( ) noexcept;
+		void          present_end( std::uint64_t frame ) noexcept;
+
+		// for p2sr_feature: frames the driver held, and sleeps that timed out.
+		std::uint64_t sleeps( ) const noexcept {
+			return m_sleeps.load( std::memory_order_relaxed );
+		}
+
+		std::uint64_t timeouts( ) const noexcept {
+			return m_timeouts.load( std::memory_order_relaxed );
+		}
+
+		bool loaded( ) const noexcept {
+			return m_loaded.load( std::memory_order_acquire );
+		}
+
+	private:
+		// vulkan_layer.cpp: the loader's side.
+		static vk::PFN_vkVoidFunction P2SR_STDCALL GetInstanceProcAddr( vk::VkInstance instance, const char* name );
+		static vk::PFN_vkVoidFunction P2SR_STDCALL GetDeviceProcAddr( vk::VkDevice device, const char* name );
+		static vk::VkResult P2SR_STDCALL           CreateInstance( const void* create_info, const void* allocator, vk::VkInstance* instance );
+		static void P2SR_STDCALL                   DestroyInstance( vk::VkInstance instance, const void* allocator );
+		static vk::VkResult P2SR_STDCALL           CreateDevice( vk::VkPhysicalDevice physical, const vk::VkDeviceCreateInfo* create_info, const void* allocator, vk::VkDevice* device );
+		static void P2SR_STDCALL                   DestroyDevice( vk::VkDevice device, const void* allocator );
+		static vk::VkResult P2SR_STDCALL           CreateSwapchainKHR( vk::VkDevice device, const void* create_info, const void* allocator, vk::VkSwapchainKHR* swapchain );
+		static void P2SR_STDCALL                   DestroySwapchainKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain, const void* allocator );
+		static vk::VkResult P2SR_STDCALL           QueuePresentKHR( vk::VkQueue queue, const vk::VkPresentInfoKHR* present );
+		static vk::VkResult P2SR_STDCALL           WaitForPresentKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain, std::uint64_t present_id, std::uint64_t timeout );
+
+		void            apply_sleep_mode( layer_device_t& device, vk::VkSwapchainKHR swapchain ) noexcept;
+		void            marker( layer_device_t& device, std::uint64_t frame, vk::VkLatencyMarkerNV which ) noexcept;
+		void            give_up( layer_device_t& device, const char* why ) noexcept;
+		void            wait_for_users( ) noexcept;
+		layer_device_t* enter( ) noexcept;
+		void            leave( ) noexcept;
+
+		std::mutex                  m_mutex;  // creation and destruction only
+		std::atomic< const char* >  m_boot_problem{ };
+		std::atomic< const char* >  m_device_problem{ };  // the last device's, while no device has a vendor path
+		std::atomic_bool            m_loaded{ };
+		std::atomic< layer_device_t* > m_active{ };  // the device of the game's swapchain
+		std::atomic< std::int32_t > m_users{ };   // client calls inside m_active
+		std::atomic_bool            m_low_latency{ };
+		std::atomic< std::uint32_t > m_game_thread{ };
+		std::atomic< std::uint64_t > m_sleeps{ };
+		std::atomic< std::uint64_t > m_timeouts{ };
+
+		// the game thread's frames and the presenting thread's hand-off.
+		LatencyFrames  m_frames;
+		PresentHandoff m_handoff;
+		std::int32_t   m_timeouts_in_row{ };
+		bool           m_sleep_mode{ };  // as last set, game thread
+	};
+
+	// the one layer of the process: the loader calls into it by free functions.
+	VulkanLayer& vulkan_layer( ) noexcept;
+}

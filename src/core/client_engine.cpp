@@ -10,6 +10,8 @@
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
+#include "vulkan_layer.h"
+#include "vulkan_layer_env.h"
 
 #include <cstring>
 #include <filesystem>
@@ -47,6 +49,24 @@ namespace p2sr {
 		row = row && boot::load_bundled_dxvk( core_folder( ), problem ) ? 1 : 0;
 		require( feature_t::newer_dxvk, true, "" );
 		require( problem.empty( ), ( "newer_dxvk: " + problem + "; the game's own DXVK runs" ).c_str( ) );
+	}
+
+	// the layer goes into the loader's environment now or not at all: the
+	// renderer makes its Vulkan instance once, at the engine's start. with
+	// Low latency off at the start it stays out, so the row is also the way
+	// back to a game without it; switched on later, the client's pacing runs
+	// until the next start, and p2sr_status says so.
+	void Client::install_vulkan_layer( ) {
+		if( !m_features[ static_cast< std::size_t >( feature_t::low_latency ) ] ) {
+			vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
+			return;
+		}
+
+		const std::uintptr_t core = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
+		const std::string    path = core ? os::module_path( core ) : std::string{ };
+		std::string          problem;
+		if( path.empty( ) || !boot::install_vulkan_layer( path, ( std::filesystem::u8path( m_user_data ) / "vulkan" ).u8string( ), problem ) )
+			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer manifest couldn't be written" );
 	}
 
 	void Client::install_engine( ) {

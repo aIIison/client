@@ -251,6 +251,19 @@ namespace p2sr::tests {
 			return os::environment_variable( name ) == "first" && os::environment_variable( "P2SR_TEST_NOT_SET_ANYWHERE" ).empty( );
 		}
 
+		// a list variable gains an item once, after what was there (the
+		// Vulkan layer's path and name, #1177).
+		bool test_environment_list( ) {
+			const char* const name = "P2SR_TEST_ENVIRONMENT_LIST";
+			os::add_environment_list( name, "one" );
+			os::add_environment_list( name, "two" );
+			os::add_environment_list( name, "one" );
+			const char        separator = os::environment_variable( name ).find( ';' ) != std::string::npos ? ';' : ':';
+			const std::string expected  = std::string{ "one" } + separator + "two";
+			return os::environment_variable( name ) == expected && os::join_environment_list( "", "a", ';' ) == "a" && os::join_environment_list( "x;a", "a", ';' ) == "x;a" &&
+			       os::join_environment_list( "ab", "a", ';' ) == "ab;a" && os::join_environment_list( "a;b", "b", ';' ) == "a;b" && os::join_environment_list( "x", "a", ':' ) == "x:a";
+		}
+
 		// only web pages reach the browser, and only folders the file manager.
 		// nothing valid is opened here: a test never starts a desktop program.
 		bool test_shell_refusals( ) {
@@ -594,6 +607,7 @@ namespace p2sr::tests {
 		    { "member_hook_abi", test_member_hook_abi },
 		    { "register_thunk", test_register_thunk },
 		    { "environment_default", test_environment_default },
+		    { "environment_list", test_environment_list },
 		    { "shell_refusals", test_shell_refusals },
 		    { "window_passes_releases", test_window_passes_releases },
 		    { "display_size_list", test_display_size_list },

@@ -20,7 +20,11 @@
 #include "heavy_entities.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
+#include "json.h"
 #include "latency_pacer.h"
+#include "latency_vendor.h"
+#include "vulkan_layer.h"
+#include "vulkan_layer_env.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
@@ -273,6 +277,96 @@ namespace p2sr::tests {
 			stale.present( 0.00005, 1.0 );
 
 			return never_paced && spike_ignored && pacing && released && gone && before && stale.interval( ) == 0.0 && stale.present_interval( ) == 0.0;
+		}
+
+		// Low latency's path per GPU (#1177): Reflex where the NVIDIA driver
+		// has everything it needs, Anti-Lag 2 where the AMD driver has its
+		// extension, and the client's pacing, with the vendor's reason, for
+		// everything else and every Intel GPU.
+		bool test_latency_path_choice( ) {
+			const auto choose = []( std::uint32_t vendor, bool low_latency2, bool present_id, bool timeline, bool anti_lag ) {
+				latency_device_t device{ };
+				device.m_vendor       = vendor;
+				device.m_low_latency2 = low_latency2;
+				device.m_present_id   = present_id;
+				device.m_timeline     = timeline;
+				device.m_anti_lag     = anti_lag;
+				return choose_latency_path( device );
+			};
+			const auto client_because = []( const latency_choice_t& choice, const char* word ) {
+				return choice.m_path == latency_path_t::client && std::strstr( choice.m_why, word ) != nullptr;
+			};
+
+			const bool reflex      = choose( vendor_nvidia, true, true, true, false ).m_path == latency_path_t::reflex && choose( vendor_nvidia, true, true, true, false ).m_why[ 0 ] == '\0';
+			const bool old_nvidia  = client_because( choose( vendor_nvidia, false, true, true, false ), "VK_NV_low_latency2" );
+			const bool no_ids      = client_because( choose( vendor_nvidia, true, false, true, false ), "present_id" );
+			const bool no_timeline = client_because( choose( vendor_nvidia, true, true, false, false ), "timeline" );
+			const bool anti_lag    = choose( vendor_amd, false, false, true, true ).m_path == latency_path_t::anti_lag;
+			const bool old_amd     = client_because( choose( vendor_amd, false, false, true, false ), "VK_AMD_anti_lag" );
+			const bool intel       = client_because( choose( vendor_intel, false, false, true, false ), "Intel" );
+			const bool other       = client_because( choose( 0x5143, false, false, true, false ), "no Vulkan low-latency" );
+			const bool names       = std::strcmp( latency_path_name( latency_path_t::reflex ), "Reflex" ) == 0 && std::strcmp( latency_path_name( latency_path_t::anti_lag ), "Anti-Lag 2" ) == 0 &&
+			                   std::strcmp( latency_path_name( latency_path_t::client ), "client pacing" ) == 0;
+			return reflex && old_nvidia && no_ids && no_timeline && anti_lag && old_amd && intel && other && names;
+		}
+
+		// a Present's id is its frame's, spaced apart, and always above the
+		// last one: Presents without a frame take the ids between.
+		bool test_latency_present_ids( ) {
+			return next_present_id( 0, 1 ) == frame_id_stride && next_present_id( frame_id_stride, 0 ) == frame_id_stride + 1 &&
+			       next_present_id( frame_id_stride + 1, 2 ) == 2 * frame_id_stride && next_present_id( 5000, 3 ) == 5001 && next_present_id( 0, 0 ) == 1;
+		}
+
+		// the frames' Presents (#1177): the render thread's Present shows the
+		// oldest frame that ended, the game thread's the frame running, once;
+		// a frame that never got a Present expires.
+		bool test_latency_frames( ) {
+			constexpr std::int64_t ms = 1'000'000;
+			LatencyFrames          frames;
+			const std::uint64_t    first = frames.begin( );
+			frames.end( 0 );
+			const std::uint64_t second = frames.begin( );
+			const bool          queued = first == 1 && second == 2 && frames.present( false, 1 * ms ) == 1 && frames.present( false, 1 * ms ) == 0;
+			const bool          own    = frames.present( true, 2 * ms ) == 2 && frames.present( true, 2 * ms ) == 0;
+			frames.end( 3 * ms );
+			const bool not_twice = frames.present( false, 3 * ms ) == 0 && frames.running( ) == 0 && frames.next( ) == 3;
+
+			// frame 3 never gets a Present; frame 4's still pairs.
+			frames.begin( );
+			frames.end( 10 * ms );
+			frames.begin( );
+			frames.end( 10 * ms + LatencyFrames::stale_ns );
+			const bool healed = frames.present( false, 20 * ms + LatencyFrames::stale_ns ) == 4;
+			return queued && own && not_twice && healed;
+		}
+
+		// DXVK shows the D3D9 Presents in order; a swapchain made inside one
+		// drops the older ones, which were shown or never will be.
+		bool test_present_handoff( ) {
+			PresentHandoff handoff;
+			const bool     sequences = handoff.next_sequence( ) == 1 && handoff.hand( 5 ) == 1 && handoff.hand( 6 ) == 2;
+			const bool     in_order  = handoff.take( ) == 5 && handoff.take( ) == 6 && handoff.take( ) == 0;
+			handoff.hand( 7 );
+			const std::uint64_t remade = handoff.hand( 8 );
+			handoff.resync( remade );
+			const bool resynced = handoff.take( ) == 8 && handoff.take( ) == 0;
+			handoff.hand( 9 );
+			handoff.resync( handoff.next_sequence( ) );
+			return sequences && in_order && resynced && handoff.take( ) == 0;
+		}
+
+		// the layer's manifest names the layer and the core's own library,
+		// with the path escaped as JSON.
+		bool test_vulkan_layer_manifest( ) {
+			const std::string library  = "C:\\Games\\P2SR \"Client\"\\p2sr_core.dll";
+			const std::string manifest = boot::vulkan_layer_manifest( library );
+			json::value_t     parsed;
+			if( !json::parse( manifest.data( ), manifest.size( ), parsed ) )
+				return false;
+
+			const json::value_t* layer = json::member( parsed, "layer" );
+			return layer && json::text( *layer, "library_path" ) == library && json::text( *layer, "name" ) == VulkanLayer::name && json::text( *layer, "type" ) == "GLOBAL" &&
+			       !json::text( parsed, "file_format_version" ).empty( );
 		}
 
 		// the spin margin follows a late wake-up at once and decays slowly.
@@ -2708,6 +2802,11 @@ namespace p2sr::tests {
 		    { "fixes_frame_due", test_frame_due },
 		    { "fixes_call_gap", test_call_gap },
 		    { "fixes_latency_pacer", test_latency_pacer },
+		    { "fixes_latency_path_choice", test_latency_path_choice },
+		    { "fixes_latency_present_ids", test_latency_present_ids },
+		    { "fixes_latency_frames", test_latency_frames },
+		    { "fixes_present_handoff", test_present_handoff },
+		    { "fixes_vulkan_layer_manifest", test_vulkan_layer_manifest },
 		    { "fixes_spin_margin", test_spin_margin },
 		    { "fixes_vgui_shadow_skip_maps", test_vgui_shadow_skip_maps },
 		    { "fixes_qpc", test_qpc },

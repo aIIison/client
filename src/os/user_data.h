@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdio>
@@ -36,6 +37,24 @@ namespace p2sr::os {
 	// it already set one, so a user's own setting wins. for the boot step and
 	// the core's start-up, before any game module reads it.
 	void set_environment_default( const char* name, const std::string& value );
+
+	// adds value to a list variable of this process (paths or names, split
+	// by ';' on Windows and ':' on Linux, as the Vulkan loader reads them),
+	// after what whoever started the game put there; nothing if it is in it.
+	void add_environment_list( const char* name, const std::string& value );
+
+	// list with value added at its end, split by separator; list itself when
+	// value is already one of its items.
+	inline std::string join_environment_list( const std::string& list, const std::string& value, char separator ) {
+		for( std::size_t start = 0; start <= list.size( ); ) {
+			const std::size_t end = ( std::min )( list.find( separator, start ), list.size( ) );
+			if( list.compare( start, end - start, value ) == 0 )
+				return list;
+			start = end + 1;
+		}
+
+		return list.empty( ) ? value : list + separator + value;
+	}
 
 	// one log line: the local time, the printf-style text and a newline. a
 	// line too long for size is cut, never dropped. the length, without the

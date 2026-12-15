@@ -298,6 +298,9 @@ namespace p2sr {
 		         "settings rows: no room for the listeners their conditions follow" );
 		// the bundled DXVK reads its saved row, and loads before the engine.
 		install_bundled_dxvk( );
+		// the Vulkan layer for Low latency's vendor paths, likewise.
+		if( this == &g_client )
+			install_vulkan_layer( );
 		// other server plugins are kept out from the engine's start (#933),
 		// so the hook goes in now; a test's client runs without the game.
 		// without it the bridge's detection still marks a run with one.
