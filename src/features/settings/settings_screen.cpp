@@ -30,7 +30,6 @@ namespace p2sr::settings {
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
 		    { "maximum", ui_value_t::decimal, offsetof( row_t, m_maximum ), 0 },
-		    { "step", ui_value_t::decimal, offsetof( row_t, m_step ), 0 },
 		    { "label", ui_value_t::text, offsetof( row_t, m_label ), sizeof( row_t::m_label ) },
 		    { "description", ui_value_t::text, offsetof( row_t, m_description ), sizeof( row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( row_t, m_value ), sizeof( row_t::m_value ) },

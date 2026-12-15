@@ -475,6 +475,94 @@ namespace p2sr::tests {
 			return asked && plainly && large && fine && keys;
 		}
 
+		// #1172: a step that suits the value. Each case: from, presses, to.
+		bool test_scaled_steps( ) {
+			struct case_t {
+				double        m_from;
+				double        m_steps;
+				double        m_to;
+				step_policy_t m_policy;
+				double        m_minimum;
+				double        m_maximum;
+				double        m_finest;
+			};
+			const step_policy_t scaled = scaled_steps( 0.01 );
+			const step_policy_t fine   = scaled_steps( 0.01, 0.1 );
+			const case_t        cases[]{
+                // the decade edges, both ways
+                { 1.0, -1.0, 0.9, scaled, 0.0, 1000.0, 0.01 },
+                { 0.9, 1.0, 1.0, scaled, 0.0, 1000.0, 0.01 },
+                { 1.0, 1.0, 2.0, scaled, 0.0, 1000.0, 0.01 },
+                { 10.0, -1.0, 9.0, scaled, 0.0, 1000.0, 0.01 },
+                { 9.0, 1.0, 10.0, scaled, 0.0, 1000.0, 0.01 },
+                { 10.0, 1.0, 20.0, scaled, 0.0, 1000.0, 0.01 },
+                { 100.0, -1.0, 90.0, scaled, 0.0, 1000.0, 0.01 },
+                { 0.1, -1.0, 0.09, scaled, 0.0, 1000.0, 0.01 },
+                { 0.01, -1.0, 0.0, scaled, 0.0, 1000.0, 0.01 },
+                { 0.0, 1.0, 0.01, scaled, 0.0, 1000.0, 0.01 },
+                // typed values go to the grid of their decade
+                { 0.42, 1.0, 0.5, scaled, 0.0, 1000.0, 0.01 },
+                { 15.0, -1.0, 10.0, scaled, 0.0, 1000.0, 0.01 },
+                { 95.0, 1.0, 100.0, scaled, 0.0, 1000.0, 0.01 },
+                // negative values mirror: toward zero takes the smaller decade
+                { -1.0, 1.0, -0.9, scaled, -10.0, 10.0, 0.01 },
+                { -0.9, -1.0, -1.0, scaled, -10.0, 10.0, 0.01 },
+                { -5.0, -1.0, -6.0, scaled, -10.0, 10.0, 0.01 },
+                // whole numbers never step below 1
+                { 0.0, 1.0, 1.0, scaled_steps( ), 0.0, 1000.0, 1.0 },
+                { 1.0, -1.0, 0.0, scaled_steps( ), 0.0, 1000.0, 1.0 },
+                { 3.0, 0.1, 4.0, scaled_steps( ), 0.0, 1000.0, 1.0 },
+                // Shift is ten of the scaled step, Alt a tenth
+                { 5.0, 10.0, 15.0, scaled, 0.0, 1000.0, 0.01 },
+                { 50.0, -10.0, 0.0, scaled, 0.0, 1000.0, 0.01 },
+                { 5.0, 0.1, 5.1, scaled, 0.0, 1000.0, 0.01 },
+                { 0.5, -0.1, 0.49, scaled, 0.0, 1000.0, 0.01 },
+                // the range's ends hold
+                { 900.0, 1.0, 1000.0, scaled, 0.0, 1000.0, 0.01 },
+                { 1000.0, 1.0, 1000.0, scaled, 0.0, 1000.0, 0.01 },
+                { 0.5, -10.0, 0.25, scaled, 0.25, 1.0, 0.01 },
+                // a share: sensitivity's 0.01s below 1 and 0.1s up to 10
+                { 0.5, 1.0, 0.51, fine, 0.01, 20.0, 0.01 },
+                { 1.0, -1.0, 0.99, fine, 0.01, 20.0, 0.01 },
+                { 2.5, 1.0, 2.6, fine, 0.01, 20.0, 0.01 },
+                // automatic: scaled, never more than crosses the range in 30
+                { 4.0, 1.0, 5.0, step_policy_t{ }, 0.0, 1000.0, 1.0 },
+                { 100.0, 1.0, 150.0, step_policy_t{ }, 0.0, 1000.0, 1.0 },
+                { 1.0, 1.0, 1.05, step_policy_t{ }, 0.5, 2.0, 0.01 },
+                { 3.0, 1.0, 4.0, step_policy_t{ }, 0.0, 16.0, 1.0 },
+                { 12.0, 1.0, 13.0, step_policy_t{ }, 0.0, 16.0, 1.0 },
+                // fixed and listed
+                { 90.0, 1.0, 91.0, fixed_steps( 1.0 ), 45.0, 140.0, 1.0 },
+                { 47.0, -1.0, 45.0, fixed_steps( 5.0 ), 45.0, 140.0, 1.0 },
+                { 75.0, 1.0, 120.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
+                { 75.0, -1.0, 60.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
+                { 500.0, 1.0, 999.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
+                { 999.0, 1.0, 999.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
+                { 30.0, -10.0, 30.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
+            };
+			bool ok = true;
+			for( const case_t& each : cases ) {
+				const double to = step_number( each.m_from, each.m_steps, each.m_policy, each.m_minimum, each.m_maximum, each.m_finest );
+				// on the grid: off by no more than a double's rounding.
+				if( to != each.m_to && std::fabs( to - each.m_to ) > 1e-12 * std::max( 1.0, std::fabs( each.m_to ) ) ) {
+					std::printf( "\n  %g by %g: %.17g, not %g", each.m_from, each.m_steps, to, each.m_to );
+					ok = false;
+				}
+			}
+
+			// a run of presses from 0 to 1000 and back ends on round values.
+			double value = 0.0;
+			for( int press = 0; press < 60; ++press )
+				value = step_number( value, 1.0, scaled, 0.0, 1000.0, 0.01 );
+			const bool up = value == 1000.0;
+			for( int press = 0; press < 80; ++press )
+				value = step_number( value, -1.0, scaled, 0.0, 1000.0, 0.01 );
+			// a float's 0.1 counts as 0.1.
+			const bool floats = std::fabs( step_number( static_cast< double >( 0.1f ), -1.0, scaled, 0.0, 1.0, 0.01 ) - 0.09 ) < 1e-9;
+
+			return ok && up && value == 0.0 && floats;
+		}
+
 		// Ctrl+F finds a screen's search, Escape empties it before it leaves
 		// the screen, and every other key goes where it went (#642).
 		bool test_find_field( ) {
@@ -1960,11 +2048,11 @@ namespace p2sr::tests {
 			ok = ok && rows.set( feature_t::shadow_cache, 1 ) && config.toggle( all ) && rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) && config.toggle( all ) &&
 			     client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
 
-			// a rate up to 1000 steps by 50 on a grid and takes a typed value.
+			// a rate up to 1000 walks the frame rates (#1172) and takes a typed value.
 			model.reveal( rate );
 			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
-			ok                              = ok && rate_row && rate_row->m_step == 50.0f && model.step( rate, 1 ) && config.integer( rate ) == 150 && model.set_value( rate, "144" ) &&
-			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
+			ok                              = ok && rate_row && model.step( rate, 1 ) && config.integer( rate ) == 144 && model.set_value( rate, "130" ) &&
+			     config.integer( rate ) == 130 && model.step( rate, -1 ) && config.integer( rate ) == 120 && client.values[ rate_at ] == 120;
 
 			// a section locked while a map is loaded (#1012): its feature rows
 			// and plain options are locked, the note is the heading's once, a bind can't hold
@@ -2745,10 +2833,11 @@ namespace p2sr::tests {
 			const setting_id_t scale  = config.find( "hud_scale" );
 			const bool         whole  = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) && model.step( digits, 1 ) && config.integer( digits ) == 3;
 
-			// 0.5 to 2 crosses in 30 presses of 0.05.
+			// 0.5 to 2 steps automatically, never more than crosses it in
+			// 30 presses: 0.05s.
 			model.select_page( 1 );
 
-			const bool decimal = model.rows( )[ 1 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
+			const bool decimal = model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
 			                     model.step( scale, -1 ) && std::fabs( config.decimal( scale ) - 0.95f ) < 1e-6f;
 			for( int press = 0; press < 40; ++press )
 				model.step( scale, -1 );
@@ -3355,6 +3444,7 @@ namespace p2sr::tests {
 		    { "ui screen fade", test_screen_fade },
 		    { "ui find field keys", test_find_field },
 		    { "ui number steps", test_number_steps },
+		    { "ui scaled steps", test_scaled_steps },
 		    { "ui without device", test_ui_without_device },
 		    { "ui screen entries", test_ui_screen_entries },
 		    { "ui preload queued", test_ui_preload_queued },

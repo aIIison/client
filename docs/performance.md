@@ -823,14 +823,17 @@ p2boost's `research/report.md`.
   | fullscreen, `fps_max 240` | 239.6 / 204.8 / 2.296 / 3.394 | 239.7 / 207.8 / 2.520 / 4.004 |
   | fullscreen, `mat_vsync 1` | 359.9 / 321.5 / 0.999 / 3.720 | 353.0 / 165.4 / 1.302 / 6.987 |
 
-  3.2.1 won only uncapped fullscreen, where 3.0.2's run had a bad stretch (an earlier run without the layer
-  measured 428 for the 1% low); it lost borderless uncapped, was later at the 240 cap by 0.1 to
-  0.2 ms (p99 0.6 to 0.8 ms) and halved the vsync lows (frame time SD 0.07 → 0.50 ms). 3.2's
+  3.2.1 won only uncapped fullscreen, where 3.0.2's run had a bad stretch (an earlier run without
+  the layer measured 428 for the 1% low); it lost borderless uncapped, was later at the 240 cap by
+  0.1 to 0.2 ms (p99 0.6 to 0.8 ms) and halved the vsync lows (frame time SD 0.07 → 0.50 ms). 3.2's
   `VK_EXT_present_timing` pacing applies only with vsync or DXVK's own limiter, and the vsync case
   is where it got worse. Not a win in every case, so 3.0.2 stays. The client works on 3.2.1:
   Reflex through the layer (borderless 240: 239.8 fps, 1% low 214.7, GPU end p50 2.264 ms, every
-  driver wait in time) and the present path line. 3.2.1 has no DXVK-native build for Linux, and
-  the bench reads its version as unknown (its log drops the `v`).
+  driver wait in time), the present path line, the render hooks, HUD and world overlay
+  (`tests/game/world_overlay.cfg`'s captures) and `tests/game/timescale.ps1`.
+  `tests/game/loading_present.ps1` finds one load of four on 3.2.1 and on 3.0.2 alike, so that is
+  not DXVK's. 3.2.1 has no DXVK-native build for Linux, and the bench reads its version as unknown
+  (its log drops the `v`).
 - **Main-thread kernel time** in ETW profiles (~6–8%) is largely ETW's own
   user-stack walking (`RtlpWalkFrameChain`, `RtlpLookupFunctionEntryForStackWalks`)
   plus GPU-driver work, not something the game does.
