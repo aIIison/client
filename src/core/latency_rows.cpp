@@ -16,14 +16,14 @@ namespace p2sr {
 	}
 
 	bool LatencyRows::add( Config& config ) {
-		// what it does, that it replaces Low latency's pacing rather than
-		// adding to it, and when it applies, within the Video page's
-		// description (under 160 bytes).
+		// what it does, and that it replaces Low latency's pacing rather
+		// than adding to it, within the Video page's description (under 160
+		// bytes). both apply at once (#1205).
 		m_reflex   = find_or_add( config, { reflex_setting,
 		                                    "client",
 		                                    section,
 		                                    "NVIDIA Reflex",
-		                                    "Starts frames just in time so input shows sooner; Boost also keeps clocks up. Replaces Low latency's pacing (stacked, both add delay). Applies at next start.",
+		                                    "Starts frames just in time so input shows sooner; Boost also keeps clocks up. Replaces Low latency's pacing (stacked, both add delay).",
 		                                    setting_type_t::choice,
 		                                    0.0,
 		                                    0.0,
@@ -35,7 +35,7 @@ namespace p2sr {
 		                                    "client",
 		                                    section,
 		                                    "AMD Anti-Lag 2",
-		                                    "Starts frames just in time so input shows sooner. Replaces Low latency's pacing (stacked, both only add delay). Applies at the next start.",
+		                                    "Starts frames just in time so input shows sooner. Replaces Low latency's pacing (stacked, both only add delay).",
 		                                    setting_type_t::choice,
 		                                    0.0,
 		                                    0.0,

@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · NVIDIA Reflex and AMD Anti-Lag 2 switch live
+
+- **Decision:** the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows take effect at once, with
+  no game restart, the way most games offer them. To allow that, the vendor's extension and
+  latency-capable swapchains are always enabled where the GPU supports them; the maintainer
+  accepts their idle cost without measuring it first, since most games keep them enabled too.
+- **Means:** #1205. The client's Vulkan layer enables `VK_NV_low_latency2` (with present ids and
+  latency swapchains) or `VK_AMD_anti_lag` on every device that has them; the rows switch only
+  the per-frame mode, the markers and the driver's sleep run only while a row is on, and Low
+  latency's pacing steps aside and comes back live. The rows' help drops "Applies at the next
+  start". This replaces the "a change applies at the next start" part of #1180's entry.
+  `docs/re/latency.md`, `docs/performance.md` and the wiki's Settings page were updated.
+
 ### 2026-12-15 · maintainer · The Vulkan layer works in a game run as administrator
 
 - **Decision:** a player whose Steam (and so the game) runs as administrator gets the client's

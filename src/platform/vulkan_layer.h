@@ -63,15 +63,6 @@ namespace p2sr {
 			m_boot_problem.store( problem, std::memory_order_release );
 		}
 
-		// boot: whether the game's device gets a vendor's extensions (the
-		// Video page's NVIDIA Reflex or AMD Anti-Lag 2 row on when the game
-		// starts, #1180). without
-		// them the device is the renderer's own, and a vendor's path waits for
-		// the next start.
-		void set_vendor_at_start( bool vendor ) noexcept {
-			m_vendor_at_start.store( vendor, std::memory_order_release );
-		}
-
 		// the game thread, every frame: whether a window's presents wait for
 		// the display (mat_vsync in a window, #1175).
 		void set_window_vsync( bool on ) noexcept {
@@ -107,6 +98,12 @@ namespace p2sr {
 		// Reflex's sleep mode also keeps the GPU's clocks up (On + Boost).
 		void set_boost( bool boost ) noexcept {
 			m_boost.store( boost, std::memory_order_relaxed );
+		}
+
+		// the game thread, for p2sr_feature: whether the driver's sleep mode
+		// was last set with boost.
+		bool boosting( ) const noexcept {
+			return m_sleep_mode && m_sleep_boost;
 		}
 
 		// the game thread: what holds frames back, the chosen path where
@@ -217,7 +214,6 @@ namespace p2sr {
 		std::atomic< std::uint32_t >   m_game_thread{ };
 		std::atomic< std::uint64_t >   m_sleeps{ };
 		std::atomic< std::uint64_t >   m_timeouts{ };
-		std::atomic_bool               m_vendor_at_start{ };
 		std::atomic_bool               m_window_vsync{ };
 		std::atomic< FrameMetrics* >   m_metrics{ };
 

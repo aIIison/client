@@ -1327,12 +1327,17 @@ namespace p2sr::tests {
 			};
 			bool ok = section_page( LatencyRows::section ) == video_page;
 
-			// before the GPU is known both are offered, both Off.
+			// before the GPU is known both are offered, both Off. both switch
+			// live (#1205): their help names no restart.
 			{
 				Config      config;
 				LatencyRows rows;
 				ok = ok && rows.add( config ) && shown( config, LatencyRows::reflex_setting ) && shown( config, LatencyRows::anti_lag_setting ) &&
 				     rows.chosen( config ) == latency_path_t::client && !rows.boost( config );
+				for( const char* name : { LatencyRows::reflex_setting, LatencyRows::anti_lag_setting } ) {
+					const setting_info_t* info = config.info( config.find( name ) );
+					ok                         = ok && info && !std::strstr( info->m_description, "next start" );
+				}
 			}
 
 			// NVIDIA: Reflex only, Off / On / On + Boost.
