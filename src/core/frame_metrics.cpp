@@ -24,6 +24,30 @@ namespace p2sr {
 		m_tracing.store( tracing_enabled, std::memory_order_relaxed );
 	}
 
+	void FrameMetrics::set_live( bool live ) noexcept {
+		if( live == m_live.load( std::memory_order_relaxed ) )
+			return;
+
+		if( live ) {
+			// timing starts with the next full frame, as a trace's does.
+			if( !collecting( ) ) {
+				m_current.m_start_qpc = 0;
+				m_last_input          = 0;
+				m_trace_start.store( Qpc::now( ), std::memory_order_release );
+			}
+			m_live_frames = { };
+			m_live_count  = 0;
+		}
+		m_live.store( live, std::memory_order_relaxed );
+	}
+
+	std::size_t FrameMetrics::take_latencies( latency_reading_t* out, std::size_t max ) noexcept {
+		const std::size_t count = std::min< std::size_t >( m_live_count, max );
+		std::copy_n( m_live_readings.begin( ), count, out );
+		m_live_count = 0;
+		return count;
+	}
+
 	double FrameMetrics::sample_t::input_to_present_ms( ) const noexcept {
 		if( !m_input_qpc || !m_presented_qpc || m_presented_qpc < m_input_qpc )
 			return -1.0;
@@ -39,7 +63,7 @@ namespace p2sr {
 	}
 
 	void FrameMetrics::record_frame( ) noexcept {
-		// leave diagnostics completely dormant unless the trace is on.
+		// leave diagnostics completely dormant unless a trace or a live reader is on.
 		// the first collected frame establishes a timestamp and is omitted.
 		if( !collecting( ) ) {
 			m_current.m_start_qpc = 0;
@@ -48,31 +72,39 @@ namespace p2sr {
 
 		const Qpc::tick_t now = Qpc::now( );
 		if( m_current.m_start_qpc ) {
-			sample_t sample         = m_current;
-			sample.m_qpc            = now;
-			sample.m_frame_ms       = Qpc::milliseconds( now - m_current.m_start_qpc );
-			sample.m_simulating     = m_simulating.load( std::memory_order_relaxed );
-			sample.m_coop           = m_coop.load( std::memory_order_relaxed );
-			sample.m_mouse_messages = m_counting_mouse ? m_current.m_mouse_messages : -1;
+			// a live reader's frame waits for its present and display.
+			if( m_live.load( std::memory_order_relaxed ) )
+				m_live_frames[ m_current.m_frame % live_frames ] = { m_current.m_frame, m_current.m_input_qpc };
 
-			// fold shadow work accumulated since the previous rendered frame.
-			{
-				std::lock_guard< std::mutex > pending_lock( m_pending_mutex );
-				sample.m_shadow_ms       = m_pending_shadow_ms;
-				sample.m_shadow_updates  = m_pending_shadow_updates;
-				sample.m_shadow_hits     = m_pending_shadow_hits;
-				m_pending_shadow_ms      = 0.0;
-				m_pending_shadow_updates = 0;
-				m_pending_shadow_hits    = 0;
+			if( !tracing( ) ) {
+				attach_presents( false );
+			} else {
+				sample_t sample         = m_current;
+				sample.m_qpc            = now;
+				sample.m_frame_ms       = Qpc::milliseconds( now - m_current.m_start_qpc );
+				sample.m_simulating     = m_simulating.load( std::memory_order_relaxed );
+				sample.m_coop           = m_coop.load( std::memory_order_relaxed );
+				sample.m_mouse_messages = m_counting_mouse ? m_current.m_mouse_messages : -1;
+
+				// fold shadow work accumulated since the previous rendered frame.
+				{
+					std::lock_guard< std::mutex > pending_lock( m_pending_mutex );
+					sample.m_shadow_ms       = m_pending_shadow_ms;
+					sample.m_shadow_updates  = m_pending_shadow_updates;
+					sample.m_shadow_hits     = m_pending_shadow_hits;
+					m_pending_shadow_ms      = 0.0;
+					m_pending_shadow_updates = 0;
+					m_pending_shadow_hits    = 0;
+				}
+
+				// append in constant time and overwrite only the oldest full-buffer sample.
+				std::lock_guard< std::mutex > sample_lock( m_samples_mutex );
+				m_samples[ m_cursor ] = sample;
+				m_cursor              = ( m_cursor + 1 ) % capacity;
+				m_count               = std::min( m_count + 1, capacity );
+				m_last_frame          = sample.m_frame;
+				attach_presents( true );
 			}
-
-			// append in constant time and overwrite only the oldest full-buffer sample.
-			std::lock_guard< std::mutex > sample_lock( m_samples_mutex );
-			m_samples[ m_cursor ] = sample;
-			m_cursor              = ( m_cursor + 1 ) % capacity;
-			m_count               = std::min( m_count + 1, capacity );
-			m_last_frame          = sample.m_frame;
-			attach_presents( );
 		}
 
 		m_current             = sample_t{ };
@@ -134,18 +166,33 @@ namespace p2sr {
 			m_displays.push( present_t{ frame, 0, displayed } );
 	}
 
-	void FrameMetrics::attach_presents( ) noexcept {
+	void FrameMetrics::attach_presents( bool tracing ) noexcept {
 		while( const present_t* present = m_presents.front( ) ) {
-			attach( *present );
+			attach( *present, tracing );
 			m_presents.pop( );
 		}
 		while( const present_t* displayed = m_displays.front( ) ) {
-			attach( *displayed );
+			attach( *displayed, tracing );
 			m_displays.pop( );
 		}
 	}
 
-	void FrameMetrics::attach( const present_t& present ) noexcept {
+	void FrameMetrics::attach_live( const present_t& present ) noexcept {
+		// the same spans as sample_t's input_to_present_ms and input_to_display_ms.
+		const live_frame_t& frame = m_live_frames[ present.m_frame % live_frames ];
+		if( frame.m_frame != present.m_frame || !frame.m_input || present.m_returned < frame.m_input || m_live_count >= live_readings )
+			return;
+
+		const latency_kind_t kind         = present.m_called ? latency_kind_t::to_present : latency_kind_t::to_screen;
+		m_live_readings[ m_live_count++ ] = { static_cast< float >( Qpc::milliseconds( present.m_returned - frame.m_input ) ), kind };
+	}
+
+	void FrameMetrics::attach( const present_t& present, bool tracing ) noexcept {
+		if( m_live.load( std::memory_order_relaxed ) )
+			attach_live( present );
+		if( !tracing )
+			return;
+
 		// samples hold consecutive frames, the newest just before m_cursor.
 		const std::uint32_t age = m_last_frame - present.m_frame;
 		if( age >= m_count )
@@ -164,7 +211,7 @@ namespace p2sr {
 	}
 
 	void FrameMetrics::record_shadow_update( double milliseconds, bool cache_hit ) noexcept {
-		if( !collecting( ) )
+		if( !tracing( ) )
 			return;
 
 		std::lock_guard< std::mutex > lock( m_pending_mutex );

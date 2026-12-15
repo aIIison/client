@@ -372,6 +372,14 @@ namespace p2sr::hud {
 	// the connection to the coop partner (EngineBridge::coop_connection, #612).
 	using connection_fn_t = coop_connection_t ( * )( void* context );
 
+	// the frames' latencies (#1207), from the one source behind p2sr_trace
+	// and p2sr_latency_timings: delay and render say which the performance
+	// overlay shows (the input delay or its graph, the render time); the
+	// source times only those, and stops when both are false. it writes the
+	// readings since the last call, max at most.
+	using latency_fn_t = std::size_t ( * )( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max );
+	inline constexpr std::size_t max_latency_readings{ 96 };
+
 	struct hud_sources_t {
 		Ui*                           m_ui;
 		Config*                       m_config;    // may be null
@@ -390,6 +398,9 @@ namespace p2sr::hud {
 		// m_known false, or null here, and the HUD shows no values of theirs.
 		player_state_t ( *m_demo_player )( void* context ){ };
 		void* m_demo_player_context{ };
+		// may be null: the performance overlay's latencies stay unknown.
+		latency_fn_t m_latency{ };
+		void*        m_latency_context{ };
 	};
 
 	class Hud {
@@ -601,6 +612,12 @@ namespace p2sr::hud {
 		void update_performance( float frame_time );
 		void push_performance( std::uint32_t changed );
 
+		// the overlay stops: its frames start afresh when it shows again,
+		// and no latency is timed. measure_latency: the latencies shown
+		// (delay, render) are timed, and their readings go to the overlay.
+		void stop_performance( );
+		void measure_latency( bool delay, bool render );
+
 		// the values' widths (#1206): the next narrowing due, and the
 		// narrowings due by now.
 		void note_widths( );
@@ -744,6 +761,7 @@ namespace p2sr::hud {
 		Performance m_performance;
 		std::size_t m_performance_index{ static_cast< std::size_t >( -1 ) };
 		bool        m_performance_live{ };
+		bool        m_latency_on{ };  // the latency source was last told to time
 
 		// the movement stats as shown (one row of the "movement" list), their
 		// elements' indexes in the registry, and whether they followed the

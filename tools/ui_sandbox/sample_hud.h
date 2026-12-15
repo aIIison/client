@@ -34,7 +34,11 @@
 // only the bar half a second in, so the HUD goes back down (#948); clean
 // hides the demo UI half a second in, with a notice up, so only the game is
 // left. --hud coop-long (#1127) runs a coop chamber whose trigger set has
-// long split names and splits the PB never reached.
+// long split names and splits the PB never reached. The performance
+// overlay's latencies (#1207) are sample readings: an input delay to the
+// screen and a render time every 16 frames, as with Reflex; --hud present
+// gives an input delay to the present alone, as without the client's
+// Vulkan layer, and no render time.
 namespace p2sr::sandbox {
 	class SampleHud {
 	public:
@@ -82,6 +86,9 @@ namespace p2sr::sandbox {
 		bool element_centre( const std::string& id, float& x, float& y );
 
 	private:
+		// the HUD's latency source (hud::latency_fn_t): sample readings.
+		std::size_t sample_latency( bool delay, bool render, latency_reading_t* out, std::size_t max ) const noexcept;
+
 		Ui&                      m_ui;
 		Config&                  m_config;
 		Events                   m_events;
@@ -101,6 +108,7 @@ namespace p2sr::sandbox {
 		bool                     m_clean{ };         // --hud clean
 		bool                     m_no_bar{ };        // --hud nobar
 		bool                     m_demo{ };          // --hud demo, nobar or clean
+		bool                     m_present{ };       // --hud present
 		bool                     m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
 		std::string              m_edit_state;
 		std::string              m_select{ "timer" };  // --hud-editor options: the element selected

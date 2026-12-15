@@ -202,6 +202,18 @@ frames counting; the driver's timings (`p2sr_latency_timings`) came back for 409
 On stretch. The same run unelevated (`P2SR_TEST_UNELEVATED=1`, the loader's manifest): 0.99935,
 0.99940, 1.00107, 1.00102, PASS, the same lines. AMD Anti-Lag 2 wasn't run (no AMD GPU).
 
+**Latency on the Performance HUD** (#1207; `tests/game/hud_latency.ps1`). With the input delay
+(and its 1% high), the render time and the input delay graph on, the HUD has the frame trace time
+frames and the layer read the driver's timings, as `p2sr_trace` and `p2sr_latency_timings` do;
+nothing in the game's timing changes. Hidden game, RTX 4070 SUPER, Windows, elevated (installed
+with Newer DXVK, so the layer runs), Reflex on, `fps_max 300`: the 20 s stretch with the readouts
+on gave 1200 ticks (299.6 fps, 0.99935), PASS. Over the next 10 s, with the trace and the timings
+running too, the HUD read input to screen 2.2 and 2.0 ms, 1% high 6.2 and 5.1 ms, and render
+1.8 and 1.7 ms. The trace gave input to display p50 1.770 and p99 4.988 ms, and the timings
+GPU end p50 1.641 ms. The HUD's input delay is an average over half a second, so it sits a
+little above the trace's median. Unit tests: `frame_metrics_live`, `perf_latency`,
+`perf_latency_source`.
+
 **The Vulkan layer in every game, display times and a window's vsync** (#1176, #1175;
 `tests/game/timescale.ps1 -Script tests/game/timescale_display.cfg`, `tests/game/physics.ps1`).
 The client's Vulkan layer now loads at every start. On a device without a vendor path it only

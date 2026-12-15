@@ -34,6 +34,21 @@ namespace p2sr::sandbox {
 		}
 	}
 
+	std::size_t SampleHud::sample_latency( bool delay, bool render, latency_reading_t* out, std::size_t max ) const noexcept {
+		// under two frames from the input to the screen (one to the
+		// present), wavering, and late after the hitch every two seconds.
+		std::size_t  count{ };
+		const double frame = static_cast< double >( m_frame );
+		if( delay && count < max ) {
+			const float ms = ( m_present ? 0.9f : 1.6f ) * 1000.0f / 60.0f + 2.0f + static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) + ( m_frame % 120 == 61 ? 14.0f : 0.0f );
+			out[ count++ ] = { ms, m_present ? latency_kind_t::to_present : latency_kind_t::to_screen };
+		}
+		// the driver's times come 16 frames at once.
+		for( std::size_t index = 0; render && !m_present && m_frame % 16 == 0 && index < 16 && count < max; ++index )
+			out[ count++ ] = { 5.8f + static_cast< float >( std::sin( ( frame - static_cast< double >( index ) ) * 0.21 ) * 0.6 ), latency_kind_t::render };
+		return count;
+	}
+
 	bool SampleHud::start( const std::string& badge, bool coop, bool grow, const std::string& compare, const std::string& layout ) {
 		m_grow = grow;
 		std::error_code error;
@@ -187,6 +202,10 @@ namespace p2sr::sandbox {
 		sources.m_demo_player         = []( void* context ) {
             return static_cast< SampleHud* >( context )->m_state.m_player;
 		};
+		sources.m_latency_context = this;
+		sources.m_latency         = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) {
+            return static_cast< const SampleHud* >( context )->sample_latency( delay, render, out, max );
+		};
 		// the fullgame timer's element joins the HUD as in the client; the
 		// layouts decide where it shows.
 		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||
@@ -304,9 +323,10 @@ namespace p2sr::sandbox {
 		}
 		m_state.m_tick = 1000 + ( m_grow ? 288000 : 1080 );
 
-		m_clean  = layout == "clean";
-		m_no_bar = layout == "nobar";
-		m_demo   = m_clean || m_no_bar || layout == "demo";
+		m_clean   = layout == "clean";
+		m_no_bar  = layout == "nobar";
+		m_demo    = m_clean || m_no_bar || layout == "demo";
+		m_present = layout == "present";
 		if( m_demo ) {
 			boards::PlaybackControls::sources_t playback{ };
 			playback.m_ui      = &m_ui;
