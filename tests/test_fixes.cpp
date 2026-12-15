@@ -365,7 +365,7 @@ namespace p2sr::tests {
 				return false;
 
 			const json::value_t* layer = json::member( parsed, "layer" );
-			return layer && json::text( *layer, "library_path" ) == library && json::text( *layer, "name" ) == VulkanLayer::name && json::text( *layer, "type" ) == "GLOBAL" &&
+			return layer && json::text( *layer, "library_path" ) == library && json::text( *layer, "name" ) == VulkanLayer::layer_name && json::text( *layer, "type" ) == "GLOBAL" &&
 			       !json::text( parsed, "file_format_version" ).empty( );
 		}
 

@@ -20,7 +20,7 @@ namespace p2sr::boot {
 		                    "  \"file_format_version\": \"1.1.2\",\n"
 		                    "  \"layer\": {\n"
 		                    "    \"name\": " } +
-		       json::quoted( VulkanLayer::name ) +
+		       json::quoted( VulkanLayer::layer_name ) +
 		       ",\n"
 		       "    \"type\": \"GLOBAL\",\n"
 		       "    \"library_path\": " +
@@ -46,7 +46,7 @@ namespace p2sr::boot {
 		}
 
 		os::add_environment_list( "VK_ADD_LAYER_PATH", folder );
-		os::add_environment_list( "VK_INSTANCE_LAYERS", VulkanLayer::name );
+		os::add_environment_list( "VK_INSTANCE_LAYERS", VulkanLayer::layer_name );
 		return true;
 	}
 }

@@ -283,9 +283,6 @@ namespace p2sr {
 		if( result != VK_SUCCESS )
 			return result;
 
-		// a device made for a vendor path keeps its Present hooks even when
-		// a call below fails, so its present ids stay in step.
-		const latency_path_t  made_for = choice.m_path;
 		const std::lock_guard lock{ g_layer.m_mutex };
 		for( layer_instance_t& own : g_instances ) {
 			if( own.m_key.load( std::memory_order_relaxed ) )
@@ -607,7 +604,7 @@ namespace p2sr {
 		if( const char* boot = m_boot_problem.load( std::memory_order_acquire ) )
 			return boot;
 		if( !loaded( ) )
-			return "the Vulkan loader didn't load the client's layer";
+			return "the Vulkan loader didn't load the client's layer (it skips added layers in a game run as administrator)";
 
 		const layer_device_t* device = m_active.load( std::memory_order_acquire );
 		if( device )

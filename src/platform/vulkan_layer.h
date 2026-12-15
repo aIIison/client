@@ -34,7 +34,7 @@ namespace p2sr {
 		static vk::VkResult negotiate( vk::VkNegotiateLayerInterface* version ) noexcept;
 
 		// the layer's name in its manifest.
-		static constexpr const char* name{ "VK_LAYER_P2SR_low_latency" };
+		static constexpr const char* layer_name{ "VK_LAYER_P2SR_low_latency" };
 
 		// boot: why the layer wasn't put in the loader's environment; null
 		// when it was.
