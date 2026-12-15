@@ -20,6 +20,7 @@ namespace p2sr::savestates {
 	namespace {
 
 		std::uintptr_t g_vstdlib{ };
+		bool           g_attempted{ };
 
 		// right after a module is mapped, before it runs, under the loader
 		// lock. tier0's allocator is taken over before tier0's own
@@ -56,6 +57,7 @@ namespace p2sr::savestates {
 		}
 
 		// first what the engine does from its start: reservations, files, events.
+		g_attempted = true;
 		if( !address_space::install( signatures.game_modules ) || !guards::install_files( ) || !waits::install( ) ) {
 			std::snprintf( error, size, "the system's memory and file calls couldn't be hooked" );
 			return false;
@@ -73,6 +75,13 @@ namespace p2sr::savestates {
 		hook_loaded( signatures.bink_module );
 		hook_loaded( signatures.audio_module );
 		return true;
+	}
+
+	early_state_t early_state( ) {
+		early_state_t state{ g_attempted, allocator_hook::installed( ), false, 0, 0 };
+		const std::uintptr_t tier0 = os::find_module( game::portal2_engine_signatures( ).tier0_module );
+		state.m_table_read         = allocator_hook::check_table( tier0, state.m_checked, state.m_foreign );
+		return state;
 	}
 
 }

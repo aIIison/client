@@ -5,6 +5,7 @@
 #include "files.h"
 #include "os.h"
 #include "p2sr_version.h"
+#include "relaunch.h"
 #include "text.h"
 #include "text_windows.h"
 #include "user_data.h"
@@ -199,7 +200,9 @@ namespace p2sr::boot {
 
 			const HANDLE                         job = CreateJobObjectW( nullptr, nullptr );
 			JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{ };
-			limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+			// a restart from the game (#1019) starts its p2sr.exe outside the
+			// job, so it outlives this one.
+			limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
 			if( job )
 				SetInformationJobObject( job, JobObjectExtendedLimitInformation, &limits, sizeof( limits ) );
 
@@ -236,6 +239,14 @@ namespace p2sr::boot {
 			write_log( "[p2sr] command line: %s", own_command_line.c_str( ) );
 			if( client_folder.empty( ) )
 				return fail( "p2sr.exe couldn't find its own folder." );
+
+			// a restart from the game (#1019): the game it replaces still
+			// holds the core and the game's files until it has exited.
+			std::string waited;
+			if( !os::wait_for_previous_game( 120000, waited ) )
+				return fail( "P2SR Client couldn't restart the game: " + waited + ".\n\nClose Portal 2, then start P2SR Client again." );
+			// the core's restart starts this again, as it was started.
+			os::remember_boot( own_path, own_command_line );
 
 			// a staged update (#1028) goes in before anything is loaded; the
 			// new p2sr.exe then starts over with the same command line, so

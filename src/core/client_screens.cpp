@@ -540,6 +540,8 @@ namespace p2sr {
 					off = client.m_modpacks.set_pack_enabled( name, false ) || off;
 				return off;
 			}
+			case preflight::fix_t::restart:
+				return client.restart_game( false );
 			default:
 				return false;
 			}
@@ -567,7 +569,7 @@ namespace p2sr {
 			return;
 		}
 
-		g_badge_click = { member_callback< &Client::m_preflight, &preflight::PreflightScreen::open >, this };
+		g_badge_click = { member_callback< &Client::m_preflight, &preflight::PreflightScreen::open >, this, member_callback< &Client::restart_game > };
 	}
 
 	// the coop lobby (#143): the CM browser's coop Play and Practice and a

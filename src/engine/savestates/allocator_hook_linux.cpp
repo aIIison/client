@@ -100,6 +100,12 @@ namespace p2sr::savestates::allocator_hook {
 		return g_installed;
 	}
 
+	// the imports are the game's modules', not one table: installed( ) says.
+	bool check_table( std::uintptr_t, std::size_t& checked, std::size_t& foreign ) {
+		checked = foreign = 0;
+		return false;
+	}
+
 	bool installed( ) noexcept {
 		return g_installed;
 	}

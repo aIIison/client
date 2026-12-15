@@ -187,6 +187,16 @@ namespace p2sr::preflight {
 			if( line )
 				line->m_holds = false;
 		}
+		// instant savestates replaced the game's allocator as it started: only
+		// a start without them clears it (#1019).
+		if( badge.has( reason_t::instant_savestates ) ) {
+			line_t* line = writer.add( fix_t::restart, true, "Instant savestates on",
+			                           "The game started with instant savestates, which replace its memory allocator, so no attempt counts. Restarting brings you back here without them.",
+			                           "Restart for runs" );
+			if( badge.m_restart != run_mode::restart_offer_t::for_runs )
+				wait( line, "The game started with instant savestates, which replace its memory allocator, so no attempt counts. Turn them off in Settings, Practice, and start the game again.",
+				      next_start );
+		}
 		if( badge.has( reason_t::fixes ) )
 			add_fixes( setup, writer );
 

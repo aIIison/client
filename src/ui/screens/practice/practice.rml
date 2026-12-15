@@ -112,7 +112,10 @@
 				<span class="screen-subtitle">{{ subtitle }}</span>
 			</div>
 		</div>
-		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+		<div class="screen-actions">
+			<div class="button small swap" data-class-hidden="restart_offer != 2" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>Restart with instant savestates</div>
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+		</div>
 	</div>
 
 	<div class="row browser-tools screen-body">

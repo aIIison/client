@@ -21,9 +21,18 @@ namespace p2sr {
 
 	// the engine's memory has to be in the arena from its first allocation:
 	// the hooks go in now, before the game is loaded, or not at all this run.
+	// only when the player chose them (#1019): a session with them is never
+	// legal, so a default start has none of their hooks and keeps
+	// savestates in the game's own save files.
 	void Client::install_instant_savestates( ) {
+		add_instant_setting( );
+		const bool chosen = m_resumed ? m_resume.m_instant : m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
 		if( m_file_savestates ) {
 			m_instant_problem = "the game was started with -p2sr_file_savestates";
+			return;
+		}
+		if( !chosen ) {
+			m_instant_problem = "they're off: Settings, Practice, Instant savestates starts the game with them";
 			return;
 		}
 
@@ -33,8 +42,11 @@ namespace p2sr {
 			return;
 		}
 
-		char error[ 160 ];
-		if( savestates::install_early( error, sizeof( error ) ) )
+		char       error[ 160 ];
+		const bool installed = savestates::install_early( error, sizeof( error ) );
+		// anything it hooked stays for the session, even after a failure.
+		m_instant_session = savestates::early_state( ).m_attempted;
+		if( installed )
 			return;
 
 		m_instant_problem = std::string{ "it couldn't start: " } + error;
@@ -554,6 +566,10 @@ namespace p2sr {
 		m_run_mode.set_test_mode( m_test_mode );
 		// a development build is never legal either (#1055).
 		m_run_mode.set_development_build( update_check::is_dev_build( version( ) ) );
+		// nor a session with instant savestates' hooks (#1019); the badge
+		// offers the restart that changes them.
+		offer_restart( );
+		require( !m_resumed || m_events.add_listener< frame_event_t >( &resume_frame, this ), "the restart can't go back where you were: no room for its frame listener" );
 		// development commands (#978): refused in Run mode, and one left on
 		// from practice marks the run.
 		m_run_mode.set_development_source(

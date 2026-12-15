@@ -24,6 +24,7 @@
 #include "fullgame/fullgame.h"
 #include "fullgame_screen/fullgame_screen.h"
 #include "fullgame/fullgame_hud.h"
+#include "game_restart/resume.h"
 #include "game_state.h"
 #include "hide_cm_popup.h"
 #include "hide_stock_menu.h"
@@ -202,6 +203,15 @@ namespace p2sr {
 			m_file_savestates = true;
 		}
 
+		// a restart's resume file (#1019), which the core reads before
+		// startup: this start's instant savestates follow it, and once the
+		// menu is up the client goes back where the player was. call it
+		// before startup.
+		void resume_after_restart( const game_restart::resume_t& resume ) {
+			m_resume  = resume;
+			m_resumed = true;
+		}
+
 	private:
 		// client.cpp: the install order, feature rows and shutdown order.
 		void install_features( );
@@ -273,6 +283,21 @@ namespace p2sr {
 		static void follow_latency_rows( void* client, setting_id_t setting );
 		static void offer_latency_rows( void* client, const frame_event_t& event );
 		void        install_instant_savestates( );
+
+		// client_restart.cpp: the one-click restarts (#1019). Settings >
+		// Practice's Instant savestates row applies at the next start; the
+		// badge offers a restart that changes them, which writes the resume
+		// file, starts p2sr.exe again and quits. the next start goes back
+		// where the player was (resume_frame), and p2sr_status says which
+		// of their hooks this start has.
+		void        add_instant_setting( );
+		void        offer_restart( );
+		static void follow_instant_setting( void* client, setting_id_t setting );
+		bool        restart_game( bool instant );
+		static void resume_frame( void* client, const frame_event_t& event );
+		void        resume( );
+		bool        open_resumed_screen( );
+		void        print_instant_status( print_fn_t print, void* context ) const;
 
 		// client_engine.cpp: the first frame, with the engine up: the engine
 		// bridge's save redirect goes in: the run saves (#393) and the
@@ -499,6 +524,12 @@ namespace p2sr {
 		std::string               m_savestate_folder;               // <user data>/savestates, where the redirect keeps them (#208)
 		std::string               m_instant_problem;                // why instant savestates (#619) are off in this run; empty while they're on
 		bool                      m_file_savestates{ };             // -p2sr_file_savestates: never install the in-memory savestates (#769)
+		setting_id_t              m_instant_setting{ invalid_setting };  // Settings > Practice's Instant savestates (#1019), for the next start
+		bool                      m_instant_session{ };                  // this start installed their hooks: never legal (#1019)
+		game_restart::resume_t    m_resume;                              // the restart this start came from (#1019)
+		bool                      m_resumed{ };                          // m_resume holds one, not yet gone back to
+		std::uint32_t             m_resume_frames{ };                    // frames the main menu has been up, before going back
+		std::string               m_restart_script;                      // p2sr_test_restart's script for the next start (test mode)
 		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts

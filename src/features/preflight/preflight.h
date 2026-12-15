@@ -23,6 +23,7 @@ namespace p2sr::preflight {
 		mods_off,      // switch the unverified native mods off, from the next start
 		modpacks_off,  // switch every modpack off that isn't approved
 		rule_value,    // set the line's console variable to its value: the nearest the rules allow, or the game's own
+		restart,       // start the game again without instant savestates, back where the player is (#1019)
 	};
 
 	// what the check reads: the badge, and what the badge's fixes and the

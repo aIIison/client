@@ -87,6 +87,20 @@ namespace p2sr {
 				const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
 				console_print( g_client.m_engine.teleport( player, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
+		// p2sr_test_restart <runs|instant> [script]: the badge's restart
+		// (#1019), with the script the next start runs in place of this
+		// one's (tests/game/game_restart.ps1). only under -p2sr_test.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_restart", "Restart the game for runs or with instant savestates (test mode only): p2sr_test_restart <runs|instant> [next script].",
+			                             []( const sdk::CCommand& command ) {
+				                             const bool instant = std::strcmp( command.Arg( 1 ), "instant" ) == 0;
+				                             if( !instant && std::strcmp( command.Arg( 1 ), "runs" ) != 0 ) {
+					                             console_print( "[p2sr] usage: p2sr_test_restart <runs|instant> [next script]\n" );
+					                             return;
+				                             }
+				                             g_client.m_restart_script = command.ArgC( ) >= 3 ? command.Arg( 2 ) : "";
+				                             g_client.restart_game( instant );
+			                             } );
 		// p2sr_test_crosshair_lock 0: the Crosshair section stays free in
 		// maps (#1012), for the crosshair's game tests that change it there.
 		if( client.m_test_mode )
