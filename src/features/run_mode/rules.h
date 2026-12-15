@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 // the rules' limits that the run badge reads (docs/verification.md, R-cmd
 // and R-misc): every row of the command list that names a game setting the
@@ -41,18 +42,22 @@ namespace p2sr::run_mode {
 		float       m_max;
 		float       m_value;  // finite, game and tickrate: the game's own value; range: unused
 		bool        m_whole;
+		// range: what the pre-run check sets a value outside the rules to,
+		// the best one for a run (fps_max 999, full movement speed); NaN for
+		// the allowed value nearest the player's (cl_fov is their choice).
+		float m_best{ std::numeric_limits< float >::quiet_NaN( ) };
 	};
 
 	inline constexpr rule_t rules[]{
-	    { "fps_max", rule_kind_t::range, 30.0f, 999.0f, 0.0f, false },
+	    { "fps_max", rule_kind_t::range, 30.0f, 999.0f, 0.0f, false, 999.0f },
 	    { "cl_fov", rule_kind_t::range, 45.0f, 140.0f, 0.0f, false },
-	    { "cl_forwardspeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false },
-	    { "cl_backspeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false },
-	    { "cl_sidespeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false },
-	    { "cl_mouselook", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true },
-	    { "cl_showpos", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true },
-	    { "developer", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true },
-	    { "mat_fullbright", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true },
+	    { "cl_forwardspeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false, 175.0f },
+	    { "cl_backspeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false, 175.0f },
+	    { "cl_sidespeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false, 175.0f },
+	    { "cl_mouselook", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 1.0f },
+	    { "cl_showpos", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
+	    { "developer", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
+	    { "mat_fullbright", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
 	    // the list's "Non-NaN related values", then the other settings that
 	    // turn mouse and key input into the player's view and movement.
 	    { "sensitivity", rule_kind_t::finite, 0.0f, 0.0f, 3.0f, false },

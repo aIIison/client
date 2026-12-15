@@ -191,7 +191,8 @@ namespace p2sr::tests {
 			                   model.set_value( model.find( "volume" ), "75%" ) && value_is( model, "Master volume", "75%" ) && !model.set_value( model.find( "volume" ), "loud" ) &&
 			                   value_is( model, "Master volume", "75%" );
 			game.m_log.clear( );
-			const bool fps    = model.set_value( model.find( "fps_max" ), "144" ) && game.m_log == "fps_max 144;" && model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "140" );
+			const bool fps = model.set_value( model.find( "fps_max" ), "144" ) && game.m_log == "fps_max 144;" && model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "120" ) &&
+			                 model.step( model.find( "fps_max" ), 1 ) && model.step( model.find( "fps_max" ), 1 ) && value_is( model, "FPS cap", "165" );
 			const bool invert = model.toggle( model.find( "m_pitch" ) ) && row_of( model, "Invert mouse" )->m_on && game.m_variables[ "m_pitch" ] < 0.0f;
 			// a choice off the list goes to the first one; then it steps on.
 			const bool choice = model.step( model.find( "mat_forceaniso" ), 1 ) && value_is( model, "Anisotropic filtering", "Off" ) && model.step( model.find( "mat_forceaniso" ), -1 ) &&
@@ -199,8 +200,8 @@ namespace p2sr::tests {
 			// the field of view (#210) is a plain cvar: no mat_savechanges.
 			game.m_log.clear( );
 			const std::size_t fov_index = model.find( "cl_fov" );
-			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) && game.m_log == "cl_fov 95;" &&
-			                 value_is( model, "Field of view", "95" ) && model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
+			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) && game.m_log == "cl_fov 91;" &&
+			                 value_is( model, "Field of view", "91" ) && model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
 			const bool matches = model.mismatches( ) == 0;
 
 			// a change made elsewhere shows as a difference until the page reads again.

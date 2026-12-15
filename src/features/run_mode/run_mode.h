@@ -151,6 +151,10 @@ namespace p2sr::run_mode {
 	// of whole numbers, or the game's own value.
 	float nearest_allowed( const rule_t& rule, float value, float start ) noexcept;
 
+	// what the pre-run check sets a value outside the rules to: the rule's
+	// best value for a run where it has one, else nearest_allowed( ).
+	float fix_value( const rule_t& rule, float value, float start ) noexcept;
+
 	// whether the pre-run check can put it right: everything read from the
 	// console, not the tickrate (a launch option).
 	bool fixable( const rule_t& rule ) noexcept;

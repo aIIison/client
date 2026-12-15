@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "game_options/game_options_model.h"
 #include "settings/feature_settings.h"
+#include "settings/row_steps.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "tests.h"
@@ -354,14 +355,21 @@ namespace p2sr::tests {
 			number.m_value_kind = value_kind_t::number;
 			number.m_minimum    = 45.0;
 			number.m_maximum    = 140.0;
-			number.m_step       = 5.0;
+			number.m_steps      = fixed_steps( 5.0 );
 			number.m_whole      = true;
 			step_row_t choice;
 			choice.m_value_kind = value_kind_t::choice;
 			choice.m_choices    = { { "red", "Red" }, { "blue", "Blue" } };
 			step_row_t toggle;
 			toggle.m_value_kind = value_kind_t::toggle;
+			// a row steps by its row's policy (settings/row_steps.h).
+			step_row_t sensitivity;
+			sensitivity.m_value_kind = value_kind_t::number;
+			sensitivity.m_minimum    = 0.01;
+			sensitivity.m_maximum    = 20.0;
+			sensitivity.m_steps      = settings::row_steps( "sensitivity" );
 			return stepped_value( number, "90", 1 ) == "95" && stepped_value( number, "140", 1 ) == "140" && stepped_value( number, "47", -1 ) == "45" &&
+			       stepped_value( sensitivity, "1", -1 ) == "0.99" && stepped_value( sensitivity, "2.5", 1 ) == "2.6" &&
 			       stepped_value( choice, "red", 1 ) == "blue" && stepped_value( choice, "red", -1 ) == "blue" && stepped_value( toggle, "0", 1 ) == "1" &&
 			       value_label( choice, "blue" ) == "Blue" && value_label( toggle, "1" ) == "On" && value_label( number, "60" ) == "60";
 		}
