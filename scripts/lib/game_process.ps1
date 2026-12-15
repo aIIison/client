@@ -246,8 +246,9 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
         throw 'Neither gamescope nor xvfb-run is installed; the game would show on screen.'
     }
     $env:SDL_AUDIODRIVER = 'dummy'
-    # DXVK would write its log into the game folder.
-    $env:DXVK_LOG_PATH = 'none'
+    # DXVK would write its log into the game folder; a run that keeps its
+    # logs (game_test.ps1, the latency bench's present mode) names a folder.
+    if (-not $env:DXVK_LOG_PATH) { $env:DXVK_LOG_PATH = 'none' }
     # Start-Process joins the arguments with spaces, so one with a space
     # ("Portal 2") is quoted to stay one argument.
     $arguments = @($command[1..($command.Length - 1)] | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
