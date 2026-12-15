@@ -192,3 +192,68 @@ pacing to it. It adds **no byte signature**: both run from the frame limiter's e
   wrong field would make the due time wrong: the wait never holds longer than 250 ms, and the
   engine's own check still decides when a frame runs, so the worst case is a wrong frame rate,
   never game time.
+
+## Display modes and the present path (#1167)
+
+Steps 2 and 3 of #1158. **No signature, byte pattern or hook is added**: the present path is read
+from the public D3D9 present parameters the render hook already sees, and the rest is evidence for
+what was left alone.
+
+### The present path in `p2sr_status`
+
+- **Module:** DXVK's `d3d9` device, the render hook's Present/Reset hooks (above).
+- **Function:** `IDirect3DSwapChain9::GetPresentParameters` (swap chain 0) when the hook attaches,
+  then the `D3DPRESENT_PARAMETERS` of every successful `Reset`.
+- **Used by:** `RenderHook::present_path` (`src/platform/present_path.h`): windowed or
+  fullscreen, back buffer size, `FullScreen_RefreshRateInHz`, `PresentationInterval` as a sync
+  interval, `BackBufferCount`. `p2sr_status` prints it as `present:`, with "borderless" from the
+  engine's video mode. The frames DXVK lets the CPU queue are its default maximum frame latency
+  (3) capped at `BackBufferCount + 1` (#1158 section 2, DXVK's D3D9 device).
+- **Signature:** n/a, public D3D9 state. **Confidence:** observed. **Status:** Windows verified in
+  the game (`latency_bench.ps1` prints it per mode); Linux static (the same headers).
+
+### Fullscreen refresh: the game already asks for the mode's own rate
+
+- **Module:** `engine.dll` (Windows, build 27196539, SHA-256 `a9c3aa41…`, table above).
+- **Function:** `FUN_101faef0` (RVA `0x1faef0`), the video mode set: it finds the mode for the
+  width and height (`FUN_101fa5f0`), takes the refresh rate from that entry of the engine's mode
+  list (`entry[3]`), then lets `-freq`, `-refresh` and `-refreshrate` override it, in that order
+  (the `-refresh` string at `0x10395548` has this one reference, `0x101faf8d`).
+- **In the game:** on a 360 Hz monitor, fullscreen 1280x720 made DXVK log
+  `Setting display mode: 1280x720@360` with no `-refresh`: the game asks for the monitor's own
+  rate. Forcing one number for every size would be worse: a size whose top rate is lower makes
+  DXVK retry without a rate. So the client adds no `-refresh`; a player's own still wins.
+- **Evidence:** `search_strings` `ev_634fa6f0cecb`, `xrefs` `ev_0a78c89999d9`,
+  `procedure_pseudo_code` `ev_4b0a643bd788`; the DXVK logs of #1167's bench runs.
+- **Confidence:** observed. **Status:** Windows verified (static and in the game); Linux not
+  checked (`engine.so` reads the same three switches by name, unverified).
+
+### Why fullscreen measured slower in #1163's bench
+
+- **Cause:** the size of the swapchain presented on your desktop. The test copy refuses the
+  display mode change (`scripts/lib/game_launcher.cs`), so a fullscreen 1280x720 back buffer is
+  presented into a screen-sized swapchain (`Buffer size: 2560x1440` in DXVK's log), scaled every
+  frame, while #1163's windows were 1024x576 and 1152x648 and ran on a desktop of their own.
+  DXVK's Present returned about 0.6 ms later each frame (0.62 ms against 0.04 ms for a 1280x720
+  window), which cost the fps and the lows. It is the size, not fullscreen:
+  - on your desktop, fullscreen and borderless at the same 2560x1440 swapchain, both rendering
+    1280x720 (`mat_viewportscale 0.5`): 806 and 831 fps, 1% low 553 and 547, input to present
+    p50 2.29 and 2.21 ms; a 1280x720 borderless window there: 998 fps;
+  - on a desktop of its own, a 2560x1440 borderless window runs at 999 fps with 0.70 ms: that
+    desktop is never shown, so nothing composes its frames. The cost is presenting a screen-sized
+    window on a shown desktop, most likely the composed copy of a window that isn't in front.
+- **For a player:** fullscreen at a size below the screen's changes the display mode, so its
+  swapchain is the back buffer's size and nothing is scaled; fullscreen at the screen's size and
+  borderless present the same swapchain. `latency_bench.ps1` now measures borderless and
+  fullscreen at the screen's size, and `-SameDesktop` compares them on the same desktop.
+- **Still unknown:** whether a mode gets independent flip or a composed copy on a player's screen
+  (PresentMon, with the game in front).
+
+### Borderless and `mat_vsync`
+
+- The game asks for `D3DPRESENT_INTERVAL_IMMEDIATE` in every window (#1158 section 2), and in the
+  game `mat_vsync` 0 → 1 → 0 in a borderless window made **no** device Reset (DXVK logged no new
+  `ResetSwapChain`). The interval DXVK uses comes only from the parameters of a creation or a
+  Reset, so a Reset hook can't make borderless follow `mat_vsync` while the game runs. It needs a
+  per-present switch of the present mode (DXVK's swapchains report `dynamic: yes`), which the
+  Vulkan layer of #1168 can give (#1175).

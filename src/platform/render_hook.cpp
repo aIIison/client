@@ -196,6 +196,12 @@ namespace p2sr {
 		if( SUCCEEDED( device->GetCreationParameters( &creation ) ) )
 			m_window = reinterpret_cast< void* >( creation.hFocusWindow );
 		read_back_buffer( device );
+		// the parameters the game created the device with; every later
+		// change comes through Reset.
+		com_ptr< IDirect3DSwapChain9 > swap_chain;
+		D3DPRESENT_PARAMETERS          parameters{ };
+		if( SUCCEEDED( device->GetSwapChain( 0, swap_chain.put( ) ) ) && swap_chain && SUCCEEDED( swap_chain->GetPresentParameters( &parameters ) ) )
+			m_present_path.store( pack_present_path( present_path_of( parameters ) ), std::memory_order_relaxed );
 		m_device.store( device, std::memory_order_release );
 
 		// every device shares its class's vtable; Present and Reset are
@@ -344,6 +350,8 @@ namespace p2sr {
 			// a reset is rare (video mode changes), so it is logged.
 			if( SUCCEEDED( result ) ) {
 				instance->read_back_buffer( device );
+				if( parameters )
+					instance->m_present_path.store( pack_present_path( present_path_of( *parameters ) ), std::memory_order_relaxed );
 				instance->log( "device reset, back buffer %dx%d", instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
 			} else {
 				instance->log( "device reset failed (0x%08lx)", static_cast< unsigned long >( result ) );

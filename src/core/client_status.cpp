@@ -223,6 +223,19 @@ namespace p2sr {
 			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s", m_display.installed( ) ? "waiting for the renderer" : "off" );
 		print( context, line );
 
+		// the present path the game asked DXVK for (#1167); flip or composed
+		// is the driver's call, which only PresentMon sees.
+		{
+			std::int32_t width{ };
+			std::int32_t height{ };
+			bool         windowed{ };
+			bool         borderless{ };
+			char         path[ 160 ]{ };
+			describe_present_path( m_render.present_path( ), m_engine.video_mode( width, height, windowed, borderless ) && borderless, path, sizeof( path ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   present: %s", path );
+			print( context, line );
+		}
+
 		// the menus' sounds (#584): off, or on through the engine's sound
 		// system once the bridge found it, in the pause menu too (#600).
 		const UiSounds& sounds = UiBackend::instance( ).sounds( );

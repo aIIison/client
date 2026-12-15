@@ -691,6 +691,25 @@ p2boost's `research/report.md`.
   client never does, so it was never available in the client. The verifiers
   asked for it to be practice only; the client keeps no practice-only
   performance fix, so it was removed with its surface signatures.
+- **DXVK options at start** (#1167, measured with `scripts/latency_bench.ps1`, Windows, RTX 4070
+  SUPER, a 360 Hz screen, DXVK 3.0.2, hidden game, 6 s per variant, set through `DXVK_CONFIG`).
+  None is set by the client:
+  - `d3d9.maxFrameLatency = 1`: with vsync off, nothing measurable (fullscreen 920 → 907 fps,
+    input to present p50 1.95 → 1.96 ms; at the screen's 2560x1440, 585 → 613 fps, 3.16 →
+    3.09 ms). With vsync on (fullscreen FIFO at 360 Hz) input to present stayed 5.45 ms and the
+    lows fell (1% low 309 → 201, frame time SD 0.12 → 0.62 ms). Our trace ends when DXVK's
+    Present returns, so the time a frame then waits in the queue isn't seen; the queue this
+    removes is DXVK's default 2 frames at `mat_vsync 1` (`BackBufferCount + 1`). Taken again
+    with a present-to-display time in #1176.
+  - `dxvk.latencySleep = True` (with the above): worse everywhere at 2560x1440 (613 → 474 fps,
+    input to present 3.09 → 4.09 ms). #1158 expected this: the sleep happens on the render
+    worker, a frame after the input was read.
+  - `dxvk.tearFree = True` (mailbox) in fullscreen: 920 → 842 fps, input to present 1.95 → 2.20
+    ms. The default already gives `IMMEDIATE` with vsync off and `FIFO` with it on.
+  - A shader cache in the user data folder: DXVK 3.0.2 already keeps one across starts in
+    `%LOCALAPPDATA%\dxvk` (its log: `Found cache file`, 2688 shaders); moving it would only cost
+    every player one cold start.
+  - `-refresh`: the game already asks DXVK for the mode's own top rate ([re/latency.md](re/latency.md#display-modes-and-the-present-path-1167)).
 - **Main-thread kernel time** in ETW profiles (~6–8%) is largely ETW's own
   user-stack walking (`RtlpWalkFrameChain`, `RtlpLookupFunctionEntryForStackWalks`)
   plus GPU-driver work, not something the game does.
