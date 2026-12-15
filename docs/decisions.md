@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Render queue depth offers 1 to 2
+
+**Decision:** The maintainer asked for the Render queue depth row to offer only 1 and 2, since 0
+did the same as 1 (the game's own depth).
+
+**Means:** `settings::row_minimum` gives that row a minimum of 1 without a feature table field.
+Anything that writes 0 (the switch for every performance row, `p2sr_feature`, the pre-run check)
+stores 1, a saved 0 loads as the default 1, and at 1 the row counts as off for the performance
+switch and `p2sr_performance`.
+
 ### 2026-12-15 · maintainer · Bring every player doc and picture up to date
 
 **Decision:** The maintainer asked for the player docs to match the client as it is on main after
