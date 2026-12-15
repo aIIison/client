@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · No HUD element keeps room for a part it doesn't show
+
+- **Decision:** every HUD element, Performance included, is only as large as what it shows, with
+  each option on or off: no fixed width, reserved room or gap stays behind for a part that is
+  hidden or empty. A value may still keep a width of its own so its digits don't shift the panel.
+- **Means:** #1206: a group of axes with every axis off is hidden with them; on one line a readout
+  keeps its spare room in its value, not ahead of its label; the reset segments wrap at 200dp
+  instead of always taking it; Space is only as wide as the three keys above it while they show;
+  the recording chip drops its margin without the run chip. A test (`hud every part gives space
+  back`) lays out every built-in element with its options on and off, each alone and all at once,
+  in each layout, and fails on any room left around what shows.
+
 ### 2026-12-15 · maintainer · The Vulkan layer works in a game run as administrator
 
 - **Decision:** a player whose Steam (and so the game) runs as administrator gets the client's

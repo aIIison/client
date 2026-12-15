@@ -60,3 +60,9 @@ body {
 	width: 144dp;
 	margin-left: 8dp;
 }
+
+/* with the run chip hidden there is nothing to keep apart from, so the
+   recording chip's slot takes no margin. */
+.hidden + .chip-slot.open {
+	margin-left: 0dp;
+}

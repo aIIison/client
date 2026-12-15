@@ -32,14 +32,6 @@
 	gap: 12dp;
 }
 
-/* with the axis labels off (.no-labels) the values are all the panel holds:
-   it gives back the room the labels took, and the values their reserved
-   width, so it is as wide as its values and title need. */
-.no-labels .readout-value,
-.no-labels.line .readout-axis {
-	min-width: 0dp;
-}
-
 .readout-label {
 	font-size: 13dp;
 }
@@ -53,16 +45,22 @@
 	text-align: right;
 }
 
-/* on one line a label stays next to its value, and the axis keeps its
-   width at least, the room to spare ahead of the label. */
+/* on one line a label stays next to its value, and the value keeps a
+   width of its own, so the room to spare is the value's, inside the panel,
+   never an empty edge ahead of the label (#1206). */
 .line .readout-axis {
-	justify-content: flex-end;
-	min-width: 96dp;
 	gap: 6dp;
 }
 
 .line .readout-value {
 	flex: 0 0 auto;
+	min-width: 64dp;
+}
+
+/* with the axis labels off (.no-labels) the values are all the panel holds:
+   it gives back the room the labels took, and the values their reserved
+   width, so it is as wide as its values and title need. */
+.no-labels .readout-value {
 	min-width: 0dp;
 }
 
