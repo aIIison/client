@@ -83,10 +83,20 @@ namespace p2sr::image {
 		std::uint32_t m_align;
 	};
 
+	// one library's entry in the import directory (IMAGE_IMPORT_DESCRIPTOR).
+	struct pe_import_descriptor_t {
+		std::uint32_t m_names;  // OriginalFirstThunk: the names, by RVA
+		std::uint32_t m_time_stamp;
+		std::uint32_t m_forwarder_chain;
+		std::uint32_t m_library;  // the library's name, by RVA
+		std::uint32_t m_slots;    // FirstThunk: the addresses the loader bound
+	};
+
 	static_assert( sizeof( pe_dos_header_t ) == 64, "IMAGE_DOS_HEADER is 64 bytes" );
 	static_assert( sizeof( pe_file_header_t ) == 20, "IMAGE_FILE_HEADER is 20 bytes" );
 	static_assert( sizeof( pe_optional_header_t ) == 60, "SizeOfImage sits at offset 56" );
 	static_assert( sizeof( pe_section_header_t ) == 40, "IMAGE_SECTION_HEADER is 40 bytes" );
+	static_assert( sizeof( pe_import_descriptor_t ) == 20, "IMAGE_IMPORT_DESCRIPTOR is 20 bytes" );
 	static_assert( sizeof( elf_header_t ) == 52, "Elf32_Ehdr is 52 bytes" );
 	static_assert( sizeof( elf_program_header_t ) == 32, "Elf32_Phdr is 32 bytes" );
 
@@ -96,6 +106,8 @@ namespace p2sr::image {
 	inline constexpr std::uint32_t pe_section_execute{ 0x20000000 };  // IMAGE_SCN_MEM_EXECUTE
 	inline constexpr std::uint32_t pe_section_read{ 0x40000000 };     // IMAGE_SCN_MEM_READ
 	inline constexpr std::uint32_t pe_section_write{ 0x80000000 };    // IMAGE_SCN_MEM_WRITE
+	inline constexpr std::uint32_t pe_import_directory{ 104 };        // DataDirectory[ IMAGE_DIRECTORY_ENTRY_IMPORT ] in the optional header
+	inline constexpr std::uint32_t pe_import_ordinal{ 0x80000000 };   // IMAGE_ORDINAL_FLAG32
 	inline constexpr std::uint8_t  elf_magic[ 4 ]{ 0x7f, 'E', 'L', 'F' };
 	inline constexpr std::uint8_t  elf_class32{ 1 };  // ELFCLASS32
 	inline constexpr std::uint32_t elf_load{ 1 };     // PT_LOAD
@@ -257,6 +269,38 @@ namespace p2sr::image {
 		}
 
 		return false;
+	}
+
+	// the import address table slot through which a mapped PE image calls
+	// function, imported by name from any library: what the loader bound
+	// there is what the image calls. null when it imports no such name, or
+	// module is no PE image.
+	inline void** pe_import( Address module, const char* function ) noexcept {
+		if( format( module ) != format_t::pe || !function )
+			return nullptr;
+
+		const auto* dos = module.as< const pe_dos_header_t* >( );
+		const auto* nt  = module.add( dos->m_nt_headers ).as< const pe_nt_headers_t* >( );
+		if( nt->m_file.m_optional_header_size < pe_import_directory + 2 * sizeof( std::uint32_t ) )
+			return nullptr;
+
+		const std::uint32_t directory = *Address{ &nt->m_optional }.add( pe_import_directory ).as< const std::uint32_t* >( );
+		if( !directory )
+			return nullptr;
+
+		for( const auto* library = module.add( directory ).as< const pe_import_descriptor_t* >( ); library->m_library; ++library ) {
+			if( !library->m_names || !library->m_slots )
+				continue;
+
+			const auto* names = module.add( library->m_names ).as< const std::uint32_t* >( );
+			for( std::size_t index = 0; names[ index ]; ++index ) {
+				// past the name's two-byte hint.
+				if( !( names[ index ] & pe_import_ordinal ) && std::strcmp( module.add( names[ index ] + 2 ).as< const char* >( ), function ) == 0 )
+					return module.add( library->m_slots + index * sizeof( std::uint32_t ) ).as< void** >( );
+			}
+		}
+
+		return nullptr;
 	}
 
 }

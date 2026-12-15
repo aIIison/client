@@ -34,6 +34,16 @@ generator's `/Oy-`, the client's frames lost EBP and the savestates' stack walks
 first-party MSVC target now compiles with `/Oy-` (`CMakeLists.txt`). Details are in
 `docs/re/savestates.md` under "Frame pointers".
 
+### 2026-12-15 · maintainer · The Vulkan layer works in a game run as administrator
+
+- **Decision:** a player whose Steam (and so the game) runs as administrator gets the client's
+  Vulkan layer too, without any system-wide change: no HKLM registry entries, no files outside the
+  client's folders, nothing in the game folder.
+- **Means:** in such a game the layer goes straight under the bundled DXVK through its
+  `GetProcAddress` import instead of the loader's variables (#1201, `docs/re/latency.md`, "Under
+  DXVK in a game run as administrator"). Game tests run elevated by default again;
+  `P2SR_TEST_UNELEVATED=1` stays for the normal user's path.
+
 ### 2026-12-15 · maintainer · Instant savestates only by choice, with one-click restarts; no savestates on save files
 
 **Decision:** The maintainer chose to keep the instant savestates and make them opt-in at launch,

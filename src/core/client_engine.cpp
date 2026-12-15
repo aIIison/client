@@ -61,12 +61,28 @@ namespace p2sr {
 	// Reflex or AMD Anti-Lag 2 row is on at the start (#1180); switched
 	// later, they apply at the next start, as the rows' help and
 	// p2sr_status say. P2SR_NO_VULKAN_LAYER=1 leaves it out (development:
-	// the cost measure, a driver that minds it).
+	// the cost measure, a driver that minds it). where the loader ignores
+	// its environment (a game run as administrator, #1201), the layer goes
+	// straight under the bundled DXVK, loaded just before, instead: only one
+	// of the two ways, so it never loads twice.
 	void Client::install_vulkan_layer( ) {
 		vulkan_layer( ).set_vendor_at_start( m_latency_rows.chosen( m_config ) != latency_path_t::client );
 		if( os::environment_variable( "P2SR_NO_VULKAN_LAYER" ) == "1" ) {
 			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer is off for this start (P2SR_NO_VULKAN_LAYER)" );
 			vulkan_layer( ).start_probe( );
+			return;
+		}
+
+		// P2SR_VULKAN_LAYER_UNDER_DXVK=1 takes that way in any game (tests).
+		if( os::loader_ignores_environment( ) || os::environment_variable( "P2SR_VULKAN_LAYER_UNDER_DXVK" ) == "1" ) {
+			const std::uintptr_t dxvk = os::find_module( os::dxvk_module_name );
+			if( !dxvk ) {
+				vulkan_layer( ).set_boot_problem( "in a game run as administrator the client's Vulkan layer needs Newer DXVK on" );
+				vulkan_layer( ).start_probe( );
+			} else if( !vulkan_layer( ).place_under( dxvk ) ) {
+				vulkan_layer( ).set_boot_problem( "the client's Vulkan layer couldn't be put under DXVK in a game run as administrator" );
+				vulkan_layer( ).start_probe( );
+			}
 			return;
 		}
 

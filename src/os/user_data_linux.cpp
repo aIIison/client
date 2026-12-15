@@ -58,4 +58,8 @@ namespace p2sr::os {
 		if( joined != current )
 			setenv( name, joined.c_str( ), 1 );
 	}
+
+	bool loader_ignores_environment( ) noexcept {
+		return false;
+	}
 }

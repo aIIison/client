@@ -230,9 +230,10 @@ static class Child {
 	const int SAFER_SCOPEID_USER = 2, SAFER_LEVELID_NORMALUSER = 0x20000, SAFER_LEVEL_OPEN = 1, TokenIntegrityLevel = 25, SE_GROUP_INTEGRITY = 0x20;
 
 	// P2SR_TEST_UNELEVATED=1 from an elevated shell: the game gets a normal
-	// user's token at medium integrity, as a player's game has. An elevated
-	// process makes the Vulkan loader ignore VK_ADD_LAYER_PATH, so the
-	// client's layer (#1177) is only tested this way. Zero otherwise.
+	// user's token at medium integrity, as a player's game usually has: the
+	// client's Vulkan layer (#1177) then loads through the loader's
+	// variables, not straight under DXVK as in an elevated game (#1201).
+	// Zero otherwise.
 	static IntPtr UnelevatedToken() {
 		if (Environment.GetEnvironmentVariable("P2SR_TEST_UNELEVATED") != "1") return IntPtr.Zero;
 		IntPtr level, token, sid;

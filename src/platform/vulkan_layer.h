@@ -19,7 +19,9 @@ namespace p2sr {
 	// low-latency extensions, so the layer does it under DXVK: the boot step
 	// (boot/vulkan_layer_env.h) puts it in the Vulkan loader's environment
 	// before the game starts, from the client's own files, and the core is
-	// the layer's library. on the game's device it
+	// the layer's library. where the loader ignores that environment (a
+	// game run as administrator, #1201), place_under puts it straight under
+	// DXVK instead. on the game's device it
 	// - enables VK_NV_low_latency2 and VK_KHR_present_id (NVIDIA) or
 	//   VK_AMD_anti_lag (AMD) at vkCreateDevice where the driver has them and
 	//   a vendor's mode was chosen when the game started,
@@ -45,6 +47,15 @@ namespace p2sr {
 
 		// the layer's name in its manifest.
 		static constexpr const char* layer_name{ "VK_LAYER_P2SR_low_latency" };
+
+		// boot, where the Vulkan loader ignores the layer's environment (a
+		// game run as administrator, #1201): the renderer's module (DXVK,
+		// already loaded) gets the layer's vkGetInstanceProcAddr from its
+		// GetProcAddress, and the layer calls the loader's next, so the
+		// renderer's instances and devices pass through it as through the
+		// loader's layer chain. false, changing nothing, when the module
+		// doesn't import GetProcAddress.
+		bool place_under( std::uintptr_t renderer ) noexcept;
 
 		// boot: why the layer wasn't put in the loader's environment; null
 		// when it was.
@@ -167,7 +178,9 @@ namespace p2sr {
 		}
 
 	private:
-		// vulkan_layer.cpp: the loader's side.
+		// vulkan_layer.cpp: the loader's side, and the renderer's
+		// GetProcAddress under place_under.
+		static void* P2SR_STDCALL                  FindFunction( void* module, const char* name );
 		static vk::PFN_vkVoidFunction P2SR_STDCALL GetInstanceProcAddr( vk::VkInstance instance, const char* name );
 		static vk::PFN_vkVoidFunction P2SR_STDCALL GetDeviceProcAddr( vk::VkDevice device, const char* name );
 		static vk::VkResult P2SR_STDCALL           CreateInstance( const void* create_info, const void* allocator, vk::VkInstance* instance );
