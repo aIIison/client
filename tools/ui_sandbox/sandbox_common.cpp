@@ -133,7 +133,9 @@ namespace p2sr::sandbox {
 				const std::string value = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( value == "off" || value == "on" || value == "boost" )
 					options.m_gpu_value = arguments[ ++index ];
-			} else if( argument == "--triggers" ) {
+			} else if( argument == "--available" )
+				options.m_all_available = true;
+			else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" || screen == "revert" || screen == "make" || screen == "removed" || screen == "stop" ||
@@ -380,7 +382,7 @@ namespace p2sr::sandbox {
 			// sample settings, with the row menus the client gives them.
 			m_feature_settings.use_session( &m_session_rows );
 			m_settings.set_session( &m_session_rows );
-			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice );
+			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available );
 			add_sample_settings( m_config );
 			m_feature_settings.rows_added( );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
@@ -444,7 +446,7 @@ namespace p2sr::sandbox {
 			// every page the game adds to the navigation; the list shows.
 			// the feature rows first, as the client adds them, so each
 			// switch leads its section.
-			add_sample_feature_settings( m_config, m_feature_settings );
+			add_sample_feature_settings( m_config, m_feature_settings, false, m_options.m_all_available );
 			add_sample_settings( m_config );
 			add_sample_latency_rows( m_config, m_options.m_gpu, m_options.m_gpu_value );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );

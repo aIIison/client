@@ -6,6 +6,32 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## Unreleased
+
+**New**
+- Lower input delay: Low latency (Settings > Performance, on by default) starts each frame just in
+  time when it would wait for the graphics card or the display, so what you do shows about 2 ms
+  sooner with no frame cap and about 4 ms sooner with vertical sync. Windows for now.
+- Mouse on its own thread (on by default): a 4000 or 8000 Hz mouse no longer lowers the frame
+  rate; aiming, clicks and the wheel stay the same. Windows for now.
+- NVIDIA Reflex (Off, On, On + Boost) and AMD Anti-Lag 2 (Off, On) under Settings > Video >
+  Display, shown only on a graphics card that has them. Both off by default.
+- Vertical sync works in a borderless or normal window too, not only in fullscreen.
+
+**Changed**
+- Steadier frames: the frame limiter waits on a precise timer instead of keeping a processor core
+  busy. Windows for now.
+- The Performance page is grouped into Frame rate & latency, Rendering, Input, Loading and Fixes.
+  The six rendering fixes are one Faster rendering row and the two loading fixes one Faster loads
+  row.
+- Display modes are called Exclusive fullscreen and Borderless fullscreen.
+- Number controls step in sizes that suit the value: frame caps through common rates, volumes and
+  render scale by 5%, small values in small steps and large ones in larger steps.
+- The pre-run check's fix buttons set the best value for a run (an FPS cap of 999, full movement
+  speed), or the nearest allowed value for a personal choice such as the field of view.
+- Don't sleep when unfocused is off by default, and Loading screen repaint rate is 0 (the game's
+  own rate) by default.
+
 ## 0.1.0-beta.3
 
 **New**

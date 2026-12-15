@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Bring every player doc and picture up to date
+
+**Decision:** The maintainer asked for the player docs to match the client as it is on main after
+the performance work: every wiki page checked against the code, every picture whose screen changed
+taken again from `ui_sandbox`, the README's feature list and main menu picture, and a CHANGELOG
+section for everything merged since 0.1.0-beta.3.
+
+**Means:** (#1189) the wiki's Settings (Performance and Video rewritten), What counts as a legal
+run, Troubleshooting, Fullgame, The menus and Home pages and their pictures; README and
+`docs/images/main-menu.png`; CHANGELOG's Unreleased section. `ui_sandbox --available` shows every
+feature row as installed, for pictures of the player guide, and the sandbox's sample settings
+follow the client's (comparisons, console defaults, update check, no pull-back rows).
+
 ### 2026-12-15 · maintainer · The mouse thread stays on by default
 
 **Decided:** Mouse on its own thread (`raw_mouse_thread`) stays on by default. It costs nothing,
