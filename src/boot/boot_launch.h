@@ -66,7 +66,6 @@ namespace p2sr::boot {
 		bool        m_ui_test;          // -p2sr_ui_test: open the UI test document and capture the screen
 		bool        m_no_focus_sleep;   // -p2sr_no_focus_sleep: turn no_focus_sleep on (the scripts' background games, #563)
 		bool        m_file_savestates;  // -p2sr_file_savestates: savestates in save files, never in memory (the scripts' check, #769)
-		bool        m_latency_vendor;   // -p2sr_latency_vendor: Low latency tries Reflex or Anti-Lag 2 through the client's Vulkan layer (#1177)
 	};
 
 	// the client's switches in the game's argv (the program first). they

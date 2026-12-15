@@ -188,13 +188,12 @@ namespace p2sr {
 		// else the client's pacing.
 		VulkanLayer& layer = vulkan_layer( );
 		layer.set_low_latency( low_latency );
-		// forced pacing (p2sr_pacing_test) and p2sr_latency_vendor 0 keep
-		// the client's; the frames are still marked for the driver's
-		// timings, so the two can be compared.
-		const latency_path_t device_path = low_latency ? layer.path( ) : latency_path_t::client;
-		const bool           marked      = device_path != latency_path_t::client;
-		const bool           vendor      = marked && m_vendor_allowed && !( m_forced_interval > 0.0 );
-		m_path.store( vendor ? device_path : latency_path_t::client, std::memory_order_relaxed );
+		// forced pacing (p2sr_pacing_test) keeps the client's. the frames
+		// are marked while the vendor path runs or its timings are collected.
+		const latency_path_t path   = low_latency && !( m_forced_interval > 0.0 ) ? layer.path( ) : latency_path_t::client;
+		const bool           vendor = path != latency_path_t::client;
+		const bool           marked = low_latency && layer.marking( );
+		m_path.store( path, std::memory_order_relaxed );
 		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
 			m_pacer.reset( );
 			m_seen_presents    = 0;

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <thread>
 #include <vector>
@@ -598,9 +599,23 @@ namespace p2sr {
 			std::this_thread::yield( );
 	}
 
-	latency_path_t VulkanLayer::path( ) const noexcept {
+	latency_path_t VulkanLayer::supported( ) const noexcept {
 		const layer_device_t* device = m_active.load( std::memory_order_acquire );
 		return device && device->m_swapchain.load( std::memory_order_relaxed ) ? device->m_path.load( std::memory_order_relaxed ) : latency_path_t::client;
+	}
+
+	latency_path_t VulkanLayer::path( ) const noexcept {
+		const latency_path_t have = supported( );
+		return have == m_chosen.load( std::memory_order_relaxed ) ? have : latency_path_t::client;
+	}
+
+	latency_path_t VulkanLayer::offered( ) const noexcept {
+		const layer_device_t* device = m_active.load( std::memory_order_acquire );
+		return device ? device->m_made_for : latency_path_t::client;
+	}
+
+	bool VulkanLayer::marking( ) const noexcept {
+		return m_low_latency.load( std::memory_order_relaxed ) || ( m_collecting.load( std::memory_order_relaxed ) && supported( ) == latency_path_t::reflex );
 	}
 
 	const char* VulkanLayer::problem( ) const noexcept {
@@ -610,8 +625,12 @@ namespace p2sr {
 			return "the Vulkan loader didn't load the client's layer (it skips added layers in a game run as administrator)";
 
 		const layer_device_t* device = m_active.load( std::memory_order_acquire );
+		if( device && !device->m_swapchain.load( std::memory_order_relaxed ) )
+			return "the game has no swapchain";
+		if( device && device->m_path.load( std::memory_order_relaxed ) != latency_path_t::client )
+			return "Low latency mode is set to client pacing";
 		if( device )
-			return device->m_swapchain.load( std::memory_order_relaxed ) ? device->m_why.load( std::memory_order_relaxed ) : "the game has no swapchain";
+			return device->m_why.load( std::memory_order_relaxed );
 
 		const char* why = m_device_problem.load( std::memory_order_acquire );
 		return why ? why : "the game's Vulkan device isn't up yet";
@@ -632,14 +651,18 @@ namespace p2sr {
 
 	void VulkanLayer::marker( layer_device_t& device, std::uint64_t frame, VkLatencyMarkerNV which ) noexcept {
 		const VkSwapchainKHR swapchain = device.m_swapchain.load( );
-		if( !frame || !swapchain || device.m_path.load( std::memory_order_relaxed ) != latency_path_t::reflex || !m_low_latency.load( std::memory_order_relaxed ) )
+		if( !frame || !swapchain || device.m_path.load( std::memory_order_relaxed ) != latency_path_t::reflex ||
+		    !( m_low_latency.load( std::memory_order_relaxed ) || m_collecting.load( std::memory_order_relaxed ) ) )
 			return;
 
 		VkSetLatencyMarkerInfoNV info{ VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV, nullptr, frame_present_id( frame ), which };
 		device.m_set_marker( device.m_device, swapchain, &info );
 	}
 
-	void VulkanLayer::set_low_latency( bool enabled ) noexcept {
+	void VulkanLayer::set_low_latency( bool row_on ) noexcept {
+		// the driver's low-latency mode is on only while the chosen vendor
+		// path runs: with client pacing chosen, Reflex's markers alone.
+		const bool enabled = row_on && path( ) != latency_path_t::client;
 		if( enabled == m_sleep_mode )
 			return;
 
@@ -695,39 +718,68 @@ namespace p2sr {
 		return slept;
 	}
 
-	bool VulkanLayer::timings( timings_t& out ) noexcept {
-		// the driver keeps its last 64 frames.
+	void VulkanLayer::collect_timings( bool on ) noexcept {
+		if( on ) {
+			m_sample_count = 0;
+			m_timed_up_to  = 0;
+		}
+		m_collecting.store( on, std::memory_order_relaxed );
+	}
+
+	void VulkanLayer::read_timings( layer_device_t& device ) noexcept {
+		// the driver keeps its last 64 frames; read every 16th frame, each
+		// finished frame once.
 		constexpr std::uint32_t       kept = 64;
 		VkLatencyTimingsFrameReportNV reports[ kept ]{ };
 		for( VkLatencyTimingsFrameReportNV& report : reports )
 			report.sType = VK_STRUCTURE_TYPE_LATENCY_TIMINGS_FRAME_REPORT_NV;
 		VkGetLatencyMarkerInfoNV info{ VK_STRUCTURE_TYPE_GET_LATENCY_MARKER_INFO_NV, nullptr, kept, reports };
+		const VkSwapchainKHR     swapchain = device.m_swapchain.load( );
+		if( !swapchain || !device.m_get_timings )
+			return;
 
-		layer_device_t*      device    = enter( );
-		const VkSwapchainKHR swapchain = device ? device->m_swapchain.load( ) : 0;
-		const bool           asked     = swapchain && device->m_made_for == latency_path_t::reflex && device->m_get_timings;
-		if( asked )
-			device->m_get_timings( device->m_device, swapchain, &info );
-		leave( );
-		if( !asked )
-			return false;
-
-		double        spans[ kept ];
-		std::uint32_t count = 0;
-		for( std::uint32_t index = 0; index < info.timingCount && index < kept; ++index ) {
+		device.m_get_timings( device.m_device, swapchain, &info );
+		std::uint64_t newest = m_timed_up_to;
+		for( std::uint32_t index = 0; index < info.timingCount && index < kept && m_sample_count < timing_capacity; ++index ) {
 			const VkLatencyTimingsFrameReportNV& report = reports[ index ];
 			// a frame the driver paired with a long gone start (a span over
 			// a second) says nothing about the delay.
-			if( report.simStartTimeUs && report.gpuRenderEndTimeUs > report.simStartTimeUs && report.gpuRenderEndTimeUs - report.simStartTimeUs < 1'000'000 )
-				spans[ count++ ] = static_cast< double >( report.gpuRenderEndTimeUs - report.simStartTimeUs ) / 1000.0;
+			const std::uint64_t start = report.simStartTimeUs;
+			if( report.presentID <= m_timed_up_to || !start || report.gpuRenderEndTimeUs <= start || report.gpuRenderEndTimeUs - start >= 1'000'000 )
+				continue;
+
+			const std::uint64_t ends[ timing_stages ]{ report.simEndTimeUs, report.renderSubmitEndTimeUs, report.presentEndTimeUs, report.driverEndTimeUs,
+			                                           report.osRenderQueueEndTimeUs, report.gpuRenderStartTimeUs, report.gpuRenderEndTimeUs };
+			timing_sample_t&    sample = m_samples[ m_sample_count++ ];
+			for( std::size_t stage = 0; stage < timing_stages; ++stage )
+				sample.m_stage[ stage ] = ends[ stage ] >= start ? static_cast< float >( ends[ stage ] - start ) / 1000.0f : -1.0f;
+			newest = std::max( newest, report.presentID );
 		}
-		if( !count )
+		m_timed_up_to = newest;
+	}
+
+	bool VulkanLayer::timings_summary( char* out, std::size_t size ) noexcept {
+		// the median of one stage over the frames that have it, or -1.
+		const auto percentile = [ this ]( std::size_t stage, std::size_t percent ) {
+			std::size_t count = 0;
+			for( std::size_t index = 0; index < m_sample_count; ++index ) {
+				if( m_samples[ index ].m_stage[ stage ] >= 0.0f )
+					m_scratch[ count++ ] = m_samples[ index ].m_stage[ stage ];
+			}
+			if( !count )
+				return -1.0;
+
+			float* const at = m_scratch + std::min( count - 1, count * percent / 100 );
+			std::nth_element( m_scratch, at, m_scratch + count );
+			return static_cast< double >( *at );
+		};
+		if( !m_sample_count || !size )
 			return false;
 
-		std::sort( spans, spans + count );
-		out.m_frames = count;
-		out.m_p50_ms = spans[ count / 2 ];
-		out.m_p99_ms = spans[ ( count * 99 ) / 100 ];
+		std::snprintf( out, size,
+		               "%zu frames; from the frame's start, p50 ms: simulation end %.3f, render submit end %.3f, present call end %.3f, driver end %.3f, OS queue end %.3f, GPU start %.3f, GPU end %.3f; GPU end p90 %.3f p99 %.3f",
+		               m_sample_count, percentile( 0, 50 ), percentile( 1, 50 ), percentile( 2, 50 ), percentile( 3, 50 ), percentile( 4, 50 ), percentile( 5, 50 ), percentile( 6, 50 ),
+		               percentile( 6, 90 ), percentile( 6, 99 ) );
 		return true;
 	}
 
@@ -735,8 +787,11 @@ namespace p2sr {
 		m_game_thread.store( os::current_thread_id( ), std::memory_order_relaxed );
 		const std::uint64_t frame  = m_frames.begin( );
 		layer_device_t*     device = enter( );
-		if( device )
+		if( device ) {
 			marker( *device, frame, VK_LATENCY_MARKER_SIMULATION_START_NV );
+			if( m_collecting.load( std::memory_order_relaxed ) && frame % 16 == 0 && device->m_made_for == latency_path_t::reflex )
+				read_timings( *device );
+		}
 		leave( );
 		return frame;
 	}

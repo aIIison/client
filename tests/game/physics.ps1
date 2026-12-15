@@ -9,9 +9,7 @@
 param(
     [string]$Build = '',
     [string]$Game = '',
-    [string]$Folder = '',
-    # start the game with -p2sr_latency_vendor (Reflex or Anti-Lag 2, #1177)
-    [switch]$LatencyVendor
+    [string]$Folder = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +17,6 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 if (-not $Folder) {
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'physics.cfg'); KeepData = $true; TimeoutSeconds = 300 }
-    if ($LatencyVendor) { $arguments.ExtraArguments = @('-p2sr_latency_vendor') }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }

@@ -163,16 +163,6 @@ namespace p2sr {
 			return m_forced_interval;
 		}
 
-		// development and comparisons (p2sr_latency_vendor): false keeps the
-		// client's pacing where a vendor's path is there.
-		void set_vendor_allowed( bool allowed ) noexcept {
-			m_vendor_allowed = allowed;
-		}
-
-		bool vendor_allowed( ) const noexcept {
-			return m_vendor_allowed;
-		}
-
 	private:
 		friend void FrameCompleteDispatch( void*, void* );
 
@@ -226,7 +216,6 @@ namespace p2sr {
 		// whether the running frame is one the layer marks.
 		bool                          m_vendor_slept{ };
 		bool                          m_vendor_frame{ };
-		bool                          m_vendor_allowed{ true };
 		std::atomic< latency_path_t > m_path{ };
 	};
 

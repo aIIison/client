@@ -42,14 +42,34 @@ namespace p2sr {
 			m_boot_problem.store( problem, std::memory_order_release );
 		}
 
-		// the game thread, while Low latency is on: what holds frames back.
+		// the game thread, from the Low latency mode setting: the path the
+		// player chose. a vendor's path only runs where the GPU has it.
+		void choose( latency_path_t chosen ) noexcept {
+			m_chosen.store( chosen, std::memory_order_relaxed );
+		}
+
+		// the game thread, while Low latency is on: what holds frames back,
+		// the chosen path where the game's device has it, else the client's.
 		latency_path_t path( ) const noexcept;
+
+		// the vendor path the game's device has (client for none): the
+		// choices the Low latency mode setting offers.
+		latency_path_t supported( ) const noexcept;
+
+		// the vendor path the game's device was made for, kept while it
+		// lives (client for none or no device yet).
+		latency_path_t offered( ) const noexcept;
+
+		// the game thread: whether frame_begin and its markers run this
+		// frame (the vendor path in use, or timings being collected).
+		bool marking( ) const noexcept;
 
 		// why path( ) is the client's: a fixed string, empty for a vendor path.
 		const char* problem( ) const noexcept;
 
-		// the game thread: Low latency was switched (the sleep mode follows).
-		void set_low_latency( bool enabled ) noexcept;
+		// the game thread, every frame: whether the Low latency row is on (the
+		// driver's low-latency mode follows it and the chosen path).
+		void set_low_latency( bool row_on ) noexcept;
 
 		// the game thread, before the next frame reads its input: the
 		// driver's wait (Reflex's sleep or Anti-Lag 2's input stage). false
@@ -67,16 +87,14 @@ namespace p2sr {
 		std::uint64_t present_begin( ) noexcept;
 		void          present_end( std::uint64_t frame ) noexcept;
 
-		// for p2sr_feature, on an NVIDIA device with Reflex's markers (also
-		// while p2sr_latency_vendor 0 keeps the client's pacing): the
-		// driver's own times for its last frames, from a frame's start to
-		// the GPU finishing it. false where there are none.
-		struct timings_t {
-			std::uint32_t m_frames{ };
-			double        m_p50_ms{ };
-			double        m_p99_ms{ };
-		};
-		bool timings( timings_t& out ) noexcept;
+		// development (p2sr_latency_timings), the game thread: on an NVIDIA
+		// device, collect the driver's own times of each frame
+		// (vkGetLatencyTimingsNV) from now on, whichever path runs; Reflex's
+		// markers run while it collects, its sleep only when it is chosen.
+		// summary writes each stage's median from the frame's start and
+		// false when nothing was collected.
+		void collect_timings( bool on ) noexcept;
+		bool timings_summary( char* out, std::size_t size ) noexcept;
 
 		// for p2sr_feature: frames the driver held, and sleeps that timed out.
 		std::uint64_t sleeps( ) const noexcept {
@@ -105,6 +123,7 @@ namespace p2sr {
 		static vk::VkResult P2SR_STDCALL           WaitForPresentKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain, std::uint64_t present_id, std::uint64_t timeout );
 
 		void            apply_sleep_mode( layer_device_t& device, vk::VkSwapchainKHR swapchain ) noexcept;
+		void            read_timings( layer_device_t& device ) noexcept;
 		void            marker( layer_device_t& device, std::uint64_t frame, vk::VkLatencyMarkerNV which ) noexcept;
 		void            give_up( layer_device_t& device, const char* why ) noexcept;
 		void            wait_for_users( ) noexcept;
@@ -115,9 +134,11 @@ namespace p2sr {
 		std::atomic< const char* >     m_boot_problem{ };
 		std::atomic< const char* >     m_device_problem{ };  // the last device's, while no device has a vendor path
 		std::atomic_bool               m_loaded{ };
-		std::atomic< layer_device_t* > m_active{ };  // the device of the game's swapchain
-		std::atomic< std::int32_t >    m_users{ };   // client calls inside m_active
-		std::atomic_bool               m_low_latency{ };
+		std::atomic< layer_device_t* > m_active{ };       // the device of the game's swapchain
+		std::atomic< std::int32_t >    m_users{ };        // client calls inside m_active
+		std::atomic_bool               m_low_latency{ };  // the chosen vendor path is in use
+		std::atomic< latency_path_t >  m_chosen{ latency_path_t::client };
+		std::atomic_bool               m_collecting{ };
 		std::atomic< std::uint32_t >   m_game_thread{ };
 		std::atomic< std::uint64_t >   m_sleeps{ };
 		std::atomic< std::uint64_t >   m_timeouts{ };
@@ -127,6 +148,19 @@ namespace p2sr {
 		PresentHandoff m_handoff;
 		std::int32_t   m_timeouts_in_row{ };
 		bool           m_sleep_mode{ };  // as last set, game thread
+
+		// p2sr_latency_timings, game thread: per frame, each stage's end
+		// from the frame's start, in ms (simulation, render submit, present
+		// call, driver, OS queue, GPU start, GPU end).
+		static constexpr std::size_t timing_stages{ 7 };
+		static constexpr std::size_t timing_capacity{ 4096 };
+		struct timing_sample_t {
+			float m_stage[ timing_stages ];
+		};
+		timing_sample_t m_samples[ timing_capacity ]{ };
+		float           m_scratch[ timing_capacity ]{ };
+		std::size_t     m_sample_count{ };
+		std::uint64_t   m_timed_up_to{ };
 	};
 
 	// the one layer of the process: the loader calls into it by free functions.

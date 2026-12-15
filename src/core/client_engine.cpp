@@ -13,6 +13,7 @@
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
 
+#include <iterator>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -57,12 +58,6 @@ namespace p2sr {
 	// back to a game without it; switched on later, the client's pacing runs
 	// until the next start, and p2sr_status says so.
 	void Client::install_vulkan_layer( ) {
-		// Reflex measured slower than the client's pacing here and Anti-Lag 2
-		// isn't measured yet (#1177): the layer only loads to measure them.
-		if( !m_latency_vendor ) {
-			vulkan_layer( ).set_boot_problem( "they aren't used yet: Reflex measured slower than the client's pacing here, Anti-Lag 2 isn't measured (-p2sr_latency_vendor tries them)" );
-			return;
-		}
 		if( !m_features[ static_cast< std::size_t >( feature_t::low_latency ) ] ) {
 			vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
 			return;
@@ -73,6 +68,55 @@ namespace p2sr {
 		std::string          problem;
 		if( path.empty( ) || !boot::install_vulkan_layer( path, ( std::filesystem::u8path( m_user_data ) / "vulkan" ).u8string( ), problem ) )
 			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer manifest couldn't be written" );
+	}
+
+	void Client::install_latency_mode( ) {
+		// the default is the path that measured better on NVIDIA's own
+		// timings (docs/performance.md, #1177).
+		const setting_info_t info{ "low_latency_mode",
+		                           "client",
+		                           "Frame rate & latency",
+		                           "Low latency mode",
+		                           "How Low latency starts frames just in time: the client's own pacing, or NVIDIA Reflex or AMD Anti-Lag 2 where your graphics card has them.",
+		                           setting_type_t::choice,
+		                           0.0,
+		                           0.0,
+		                           0.0,
+		                           "client",
+		                           m_latency_choices,
+		                           std::size( m_latency_choices ) };
+		m_latency_mode = m_config.find( info.m_name );
+		if( m_latency_mode == invalid_setting )
+			m_latency_mode = m_config.add( info );
+		require( m_latency_mode != invalid_setting && m_config.add_listener( &follow_latency_mode, this ) && m_events.add_listener< frame_event_t >( &offer_latency_modes, this ),
+		         "Low latency mode couldn't be added: Low latency keeps the client's pacing" );
+		if( m_latency_mode != invalid_setting )
+			vulkan_layer( ).choose( latency_path_from_id( m_config.text( m_latency_mode ) ) );
+	}
+
+	void Client::follow_latency_mode( void* client, setting_id_t setting ) {
+		const Client& self = *static_cast< const Client* >( client );
+		if( setting == self.m_latency_mode )
+			vulkan_layer( ).choose( latency_path_from_id( self.m_config.text( setting ) ) );
+	}
+
+	// once the game's device has a swapchain (DXVK makes it at the first
+	// Present), or 600 frames passed without one with a vendor path, the
+	// list keeps the client's pacing and the vendor path that device has,
+	// if any. it changes once, on the game thread, where the settings
+	// screen reads it.
+	void Client::offer_latency_modes( void* client, const frame_event_t& ) {
+		Client& self = *static_cast< Client* >( client );
+		if( self.m_latency_offered )
+			return;
+
+		const latency_path_t have = vulkan_layer( ).offered( );
+		if( have == latency_path_t::client && ++self.m_latency_frames < 600 )
+			return;
+
+		self.m_latency_offered      = true;
+		self.m_latency_choices[ 1 ] = have == latency_path_t::client ? setting_choice_t{ } : self.m_latency_choices[ have == latency_path_t::reflex ? 1 : 2 ];
+		self.m_latency_choices[ 2 ] = setting_choice_t{ };
 	}
 
 	void Client::install_engine( ) {

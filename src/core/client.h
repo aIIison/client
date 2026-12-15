@@ -201,14 +201,6 @@ namespace p2sr {
 			m_file_savestates = true;
 		}
 
-		// -p2sr_latency_vendor (#1177): load the client's Vulkan layer so Low
-		// latency tries Reflex or Anti-Lag 2. They measured slower than the
-		// client's pacing (docs/performance.md), so this is for measuring
-		// them; call it before startup.
-		void use_latency_vendor( ) noexcept {
-			m_latency_vendor = true;
-		}
-
 	private:
 		// client.cpp: the install order, feature rows and shutdown order.
 		void install_features( );
@@ -271,7 +263,12 @@ namespace p2sr {
 		// client_engine.cpp: the Vulkan layer for Low latency's vendor paths
 		// (#1177), in the loader's environment before the renderer starts.
 		void install_vulkan_layer( );
-		void install_instant_savestates( );
+		// and Low latency's mode (#1177): the setting, which offers the paths
+		// the game's device has once it is up.
+		void        install_latency_mode( );
+		static void follow_latency_mode( void* client, setting_id_t setting );
+		static void offer_latency_modes( void* client, const frame_event_t& event );
+		void        install_instant_savestates( );
 
 		// client_engine.cpp: the first frame, with the engine up: the engine
 		// bridge's save redirect goes in: the run saves (#393) and the
@@ -429,9 +426,16 @@ namespace p2sr {
 		Events       m_events;
 		Config       m_config;
 		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details (#1036)
-		Store        m_store;
-		Ui           m_ui;
-		RenderHook   m_render;
+		// Frame rate & latency > Low latency mode (#1177): the client's
+		// pacing always, then the vendor path the game's device has. the
+		// list is read live by the settings screen.
+		setting_id_t     m_latency_mode{ invalid_setting };
+		setting_choice_t m_latency_choices[ 3 ]{ { "client", "Client pacing" }, { "reflex", "NVIDIA Reflex" }, { "anti_lag", "AMD Anti-Lag 2" } };
+		bool             m_latency_offered{ };
+		std::uint32_t    m_latency_frames{ };
+		Store            m_store;
+		Ui               m_ui;
+		RenderHook       m_render;
 		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan
 		// (#497); its passes run from the render hook's Present.
 		DisplayAdjustments m_display;
@@ -492,7 +496,6 @@ namespace p2sr {
 		std::string               m_savestate_folder;               // <user data>/savestates, where the redirect keeps them (#208)
 		std::string               m_instant_problem;                // why instant savestates (#619) are off in this run; empty while they're on
 		bool                      m_file_savestates{ };             // -p2sr_file_savestates: never install the in-memory savestates (#769)
-		bool                      m_latency_vendor{ };              // -p2sr_latency_vendor: the client's Vulkan layer for Reflex and Anti-Lag 2 (#1177)
 		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts

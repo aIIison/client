@@ -17,6 +17,11 @@ namespace p2sr {
 
 	const char* latency_path_name( latency_path_t path ) noexcept;
 
+	// the Low latency mode setting's stored ids (client, reflex, anti_lag);
+	// an unknown id is the client's pacing.
+	const char*    latency_path_id( latency_path_t path ) noexcept;
+	latency_path_t latency_path_from_id( const char* id ) noexcept;
+
 	// the PCI vendor ids Vulkan reports.
 	constexpr std::uint32_t vendor_nvidia{ 0x10de };
 	constexpr std::uint32_t vendor_amd{ 0x1002 };

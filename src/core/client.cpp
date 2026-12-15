@@ -179,6 +179,7 @@ namespace p2sr {
 		m_feature_settings.use_session( &m_session_rows );
 		m_settings.set_session( &m_session_rows );
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
+		install_latency_mode( );
 		// the funnel row works wherever the rows do (the cvar is the game's).
 		m_available[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
