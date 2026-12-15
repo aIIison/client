@@ -363,7 +363,7 @@ again. Ticks were logged for 5 s after each load to catch a later reset.
 | Our CM timer | **Continues.** The first tick after each load fires `cm_timer_start` at tick 69, the attempt's original start, so the HUD went on from the save (5.36 at the save, 5.38 right after the load). The level's end before the load still fires a `cm_timer_stop`, so the Timer ends the attempt and starts it again: in this prototype splits and the attempt aren't kept. The real path keeps them with `Timer::save_state` / `restore_state`, as the instant savestates do (section 3) |
 | `map_wants_save_disable` | **Holds.** 1 again from the write-back on |
 | The player | **Holds.** Health 100 and back at the saved place after both loads; one `Host_NewGame` per load, no death reload |
-| `sv_cheats` | **1 throughout**, set by Practice itself when the mode starts (#844's cheats-on), so this run can't show that `OnRestore` left it alone; round 1 (Run mode) showed it stays 0 |
+| `sv_cheats` | **1 throughout**, set by Practice itself when the mode starts, so this run can't show that `OnRestore` left it alone; round 1 (Run mode) showed it stays 0 |
 | A tick before the write-back | None, both loads |
 | Load time | `load` to `LevelInitPostEntity`: 727 ms and 620 ms; the first tick 19 ms and 45 ms later |
 
