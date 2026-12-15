@@ -1,6 +1,8 @@
 #include "core_start.h"
 
 #include "client.h"
+#include "clock.h"
+#include "game_restart/resume.h"
 #include "os.h"
 #include "test_mode.h"
 #include "ui_backend.h"
@@ -57,9 +59,17 @@ namespace p2sr {
 	bool start_core( const boot::launch_options_t& options ) {
 		use_user_data( options );
 		const std::string user_data = user_data_in_use( );
-		if( options.m_file_savestates )
-			g_client.use_file_savestates( );
-		const bool started = g_client.startup( { user_data.c_str( ), options.m_safe, !options.m_test_script.empty( ) } );
+		// a restart from the game (#1019): its resume file, read once, before
+		// the client decides on instant savestates. a test run's restart
+		// names the script the new start runs.
+		game_restart::resume_t resume;
+		const bool             resumed = game_restart::take( user_data, unix_time( ), resume );
+		if( resumed ) {
+			g_client.resume_after_restart( resume );
+			early_log( "[p2sr] restart: back from a restart, %s instant savestates", resume.m_instant ? "with" : "without" );
+		}
+		const std::string test_script = resumed && !options.m_test_script.empty( ) && !resume.m_test_script.empty( ) ? resume.m_test_script : options.m_test_script;
+		const bool        started     = g_client.startup( { user_data.c_str( ), options.m_safe, !test_script.empty( ) } );
 		early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );
 		if( !started )
 			return false;
@@ -75,11 +85,11 @@ namespace p2sr {
 
 		// a scripted in-game check, run from the frame event. the client's
 		// start-up made the logs folder.
-		if( !options.m_test_script.empty( ) ) {
+		if( !test_script.empty( ) ) {
 			std::error_code error;
 			g_test_log = user_data + "/logs/test.log";
 			std::filesystem::remove( std::filesystem::u8path( g_test_log ), error );
-			g_test_mode.install( g_client.events( ), options.m_test_script.c_str( ), &test_log, &run_command );
+			g_test_mode.install( g_client.events( ), test_script.c_str( ), &test_log, &run_command );
 		}
 
 		if( options.m_ui_test ) {

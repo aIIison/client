@@ -21,11 +21,13 @@ namespace p2sr {
 
 	// the engine's memory has to be in the arena from its first allocation:
 	// the hooks go in now, before the game is loaded, or not at all this run.
+	// only when the player chose them (#1019): a session with them is never
+	// legal, so a default start has none of their hooks, and no savestates.
 	void Client::install_instant_savestates( ) {
-		if( m_file_savestates ) {
-			m_instant_problem = "the game was started with -p2sr_file_savestates";
+		add_instant_setting( );
+		const bool chosen = m_resumed ? m_resume.m_instant : m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
+		if( !chosen )
 			return;
-		}
 
 		// the tests' clients run in a process that never loads the game.
 		if( this != &g_client ) {
@@ -33,12 +35,15 @@ namespace p2sr {
 			return;
 		}
 
-		char error[ 160 ];
-		if( savestates::install_early( error, sizeof( error ) ) )
+		char       error[ 160 ];
+		const bool installed = savestates::install_early( error, sizeof( error ) );
+		// anything it hooked stays for the session, even after a failure.
+		m_instant_session = savestates::early_state( ).m_attempted;
+		if( installed )
 			return;
 
-		m_instant_problem = std::string{ "it couldn't start: " } + error;
-		require( false, ( "instant savestates: " + std::string{ error } ).c_str( ) );
+		m_instant_problem = std::string{ "instant savestates couldn't start: " } + error;
+		require( feature_t::savestates, false, ( "savestates unavailable: " + m_instant_problem ).c_str( ) );
 	}
 
 	void Client::install_run( ) {
@@ -258,16 +263,9 @@ namespace p2sr {
 		tool_sources.m_config    = &m_config;
 		tool_sources.m_state     = &m_game_state;
 		tool_sources.m_user_data = m_user_data.c_str( );
-		// savestates (#208): the game's own save and load, which the engine
-		// bridge keeps in this folder (install_save_redirect, at the first frame).
-		std::error_code savestate_error;
-		m_savestate_folder = ( std::filesystem::u8path( m_user_data ) / "savestates" ).u8string( );
-		std::filesystem::create_directories( std::filesystem::u8path( m_savestate_folder ), savestate_error );
-		const bool savestate_folder = std::filesystem::is_directory( std::filesystem::u8path( m_savestate_folder ), savestate_error );
-		tool_sources.m_savestates   = m_savestate_folder.c_str( );
-		tool_sources.m_context      = this;
-		tool_sources.m_run          = member_callback< &Client::run_command >;
-		tool_sources.m_teleport     = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+		tool_sources.m_context   = this;
+		tool_sources.m_run       = member_callback< &Client::run_command >;
+		tool_sources.m_teleport  = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
             return static_cast< Client* >( client )->m_engine.teleport( 0, position, angles, velocity );
 		};
 		tool_sources.m_cvar  = member_callback< &Client::variable_value >;
@@ -314,6 +312,8 @@ namespace p2sr {
 		};
 		tool_sources.m_instant_problem = []( void* client ) -> const char* {
 			const auto& self = *static_cast< const Client* >( client );
+			if( const char* need = self.savestates_need( ) )
+				return need;
 			if( !self.m_instant_problem.empty( ) )
 				return self.m_instant_problem.c_str( );
 			return self.m_engine.instant_savestates( ) ? nullptr : self.m_engine.instant_savestates_problem( );
@@ -334,15 +334,13 @@ namespace p2sr {
 		tool_sources.m_timer      = &m_timer;
 		tool_sources.m_triggers   = &m_triggers;
 		const bool practice_ready = m_practice_tools.install( tool_sources );
-		install_instant_savestates( );
-		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
+		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops, feature_t::savestates } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
 		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );
-		// the redirect itself goes in at the first frame (install_save_redirect),
-		// which takes the row away again on an OS without its slots; until
-		// then nothing can be saved anyway.
-		require( feature_t::savestates, practice_ready && savestate_folder,
-		         !practice_ready ? "savestates unavailable: the practice tools couldn't start" : "savestates unavailable: <user data>/savestates couldn't be made" );
+		// savestates are instant ones or none (#1019): a start that tried
+		// them and failed takes their row away; a start without them keeps
+		// it, saying what they need (savestates_need).
+		install_instant_savestates( );
 
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
@@ -554,6 +552,10 @@ namespace p2sr {
 		m_run_mode.set_test_mode( m_test_mode );
 		// a development build is never legal either (#1055).
 		m_run_mode.set_development_build( update_check::is_dev_build( version( ) ) );
+		// nor a session with instant savestates' hooks (#1019); the badge
+		// offers the restart that changes them.
+		offer_restart( );
+		require( !m_resumed || m_events.add_listener< frame_event_t >( &resume_frame, this ), "the restart can't go back where you were: no room for its frame listener" );
 		// development commands (#978): refused in Run mode, and one left on
 		// from practice marks the run.
 		m_run_mode.set_development_source(

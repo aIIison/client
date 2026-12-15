@@ -24,8 +24,11 @@ param(
     # points the game alone at this run's folder, which then holds the client
     # in client/ and its user data in "P2SR Client/" (p2sr-client/ on Linux).
     [switch]$Installed,
-    # more of the client's switches for this run, e.g. -p2sr_file_savestates
+    # more of the client's switches for this run, e.g. -p2sr_safe
     [string[]]$ExtraArguments = @(),
+    # start with instant savestates (Settings, Practice), which every
+    # savestate needs; a default start has none of their hooks (#1019).
+    [switch]$InstantSavestates,
     # a folder of the test's own copied into the game's test profile, its
     # first search path, before the game starts (a plugin's addons/*.vdf,
     # tests/game/plugin_block.ps1)
@@ -81,7 +84,7 @@ if ($Installed) {
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
 # the scripts' waits are frames: 60 of them a second, unless the test's own
 # settings name a rate, so that a wait lasts as long on every computer.
-Initialize-TestConfig -UserData $data -FpsMax 60
+Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
 # DXVK's own log (its version, the device it picked) goes with the client's,
 # never into the game folder.
 $gameEnvironment.DXVK_LOG_PATH = (Resolve-Path -LiteralPath (Join-Path $data 'logs')).Path

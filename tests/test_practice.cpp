@@ -209,7 +209,6 @@ namespace p2sr::tests {
 		// savestates and custom EHM do what the binds do, through the same
 		// Practice actions, and show what a bind did.
 		bool test_practice_tool_rows( ) {
-			TempFolder    folder{ "tool_rows" };
 			fake_engine_t engine;
 			Events        events;
 			Config        config;
@@ -218,7 +217,10 @@ namespace p2sr::tests {
 			engine.m_mode              = run_mode_t::practice;
 			engine.m_cheats            = 1;
 			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_savestates       = folder.path( );
+			sources.m_instant          = []( void* context, bool load, std::size_t slot ) {
+                static_cast< fake_engine_t* >( context )->m_commands.emplace_back( ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
+                return true;
+			};
 			Practice practice;
 			if( !practice.install( sources ) )
 				return false;
@@ -282,9 +284,9 @@ namespace p2sr::tests {
 			// a slot row's own value still steps, and it keeps its Reset.
 			ok = ok && model.step( slot_row, 1.0 ) && config.integer( slot_row ) == 2 && model.changed_from_default( slot_row ) && !model.act( slot_row, 2 );
 
-			// savestates: Save and Load run the game's save and load of the slot.
+			// savestates: Save and Load save and load the slot.
 			const setting_id_t savestate_row = config.find( practice::savestate_slot_setting );
-			ok                               = ok && model.act( savestate_row, 0 ) && engine.m_commands.back( ) == "save p2sr_savestate_1";
+			ok                               = ok && model.act( savestate_row, 0 ) && engine.m_commands.back( ) == "instant save 1";
 
 			// segment loop: the row shows what the bind does; without split
 			// zones on this map both refuse and the row stays off.
@@ -659,9 +661,9 @@ namespace p2sr::tests {
 			return started && timed && cheap && stopped;
 		}
 
-		// #619: instant savestates go to the bridge instead of the game's save,
-		// never in online coop (split screen works, #771); without them challenge
-		// mode says why they're off.
+		// #619: instant savestates go to the bridge, also in challenge mode,
+		// never in online coop (split screen works, #771); while they don't
+		// work a save says why.
 		bool test_practice_instant_savestates( ) {
 			fake_engine_t engine;
 			Events        events;
@@ -719,55 +721,63 @@ namespace p2sr::tests {
 			engine.m_timescale         = 2.0f;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.remove( );
-			return on && refused && ok && engine.m_commands.size( ) == 2 && engine.said( "need the in-memory kind, which isn't running: switched off" );
+			return on && refused && ok && engine.m_commands.size( ) == 2 && engine.said( "switched off" );
 		}
 
-		// #208: savestates are the game's own save and load under the slot's
-		// savestate name; a load needs the file in the savestates folder, run
-		// mode and a switched-off row refuse, and the binds use the slot setting.
+		// #1019: savestates are instant ones or none. a start without them
+		// only says what they need, a bind as a toast; run mode and a
+		// switched-off row refuse first, and the binds use the slot setting.
 		bool test_practice_savestates( ) {
-			char       name[ 32 ];
-			const bool names = savestate_name( 3, name, sizeof( name ) ) && std::strcmp( name, "p2sr_savestate_3" ) == 0 && !savestate_name( 0, name, sizeof( name ) ) &&
-			                   !savestate_name( bookmark_slots + 1, name, sizeof( name ) ) && !savestate_name( 1, name, 8 );
-
-			TempFolder    folder{ "savestates" };
 			fake_engine_t engine;
 			Events        events;
 			Config        config;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_savestates       = folder.path( );
+			sources.m_instant          = []( void* context, bool load, std::size_t slot ) {
+                static_cast< fake_engine_t* >( context )->m_commands.emplace_back( ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
+                return true;
+			};
+			// the client's answer in a start without them.
+			sources.m_instant_problem = []( void* context ) -> const char* {
+				return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f ? nullptr : "savestates need Instant savestates";
+			};
 			Practice practice;
 			if( !practice.install( sources ) )
 				return false;
 
 			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
 			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
+			const char* slot[ 3 ]{ "p2sr_savestate", "save", "0" };
 			practice.savestate( 3, save, &collect, &engine );
 			const bool run = engine.m_commands.empty( );
 
-			engine.m_mode = run_mode_t::practice;
+			engine.m_mode      = run_mode_t::practice;
+			engine.m_timescale = 2.0f;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );
-			const bool missing = engine.m_commands == std::vector< std::string >{ "save p2sr_savestate_2" } && engine.said( "savestate 2 isn't saved" );
-			// the game writes the file; the engine keeps it in the folder.
-			if( !write_file( folder.file( "p2sr_savestate_2.sav" ), "JSAV" ) )
+			if( !practice.action( "save_savestate" ) )
 				return false;
-			practice.savestate( 3, load, &collect, &engine );
-			const bool loaded = engine.m_commands.back( ) == "load p2sr_savestate_2" && engine.said( "loading savestate 2" );
+			const bool need = engine.m_commands.empty( ) && engine.said( "savestates need Instant savestates" ) && !engine.m_toasts.empty( ) &&
+			                  engine.m_toasts.back( ) == "savestates need Instant savestates";
 
-			engine.m_rows = false;
-			practice.savestate( 3, load, &collect, &engine );
-			const bool off = engine.m_commands.size( ) == 2 && engine.said( "savestates is switched off" );
+			engine.m_timescale = 1.0f;
+			engine.m_rows      = false;
+			practice.savestate( 3, save, &collect, &engine );
+			const bool off = engine.m_commands.empty( ) && engine.said( "savestates is switched off" );
 			engine.m_rows  = true;
+			practice.savestate( 3, slot, &collect, &engine );
+			const bool range = engine.m_commands.empty( ) && engine.said( "the slot is a number from 1 to 9" );
 
-			// the binds' actions: slot 2 from the setting, told in a toast.
-			if( !config.set_integer( config.find( savestate_slot_setting ), 2 ) || !practice.action( "save_savestate" ) || !practice.action( "load_savestate" ) )
+			// the binds' actions: slot 2 from the setting.
+			if( !config.set_integer( config.find( savestate_slot_setting ), 2 ) || !practice.action( "save_savestate" ) )
 				return false;
-			const bool pressed = engine.m_commands.size( ) == 4 && engine.m_commands[ 2 ] == "save p2sr_savestate_2" && engine.m_commands[ 3 ] == "load p2sr_savestate_2" &&
-			                     !engine.m_toasts.empty( ) && engine.m_toasts.back( ) == "loading savestate 2";
+			Practice::instant_done( &practice, instant_done_t{ false, 2, true, 40.0, 1024, "" } );
+			if( !practice.action( "load_savestate" ) )
+				return false;
+			const bool pressed = engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" };
+
 			practice.remove( );
-			return names && run && missing && loaded && off && pressed;
+			return run && need && off && range && pressed;
 		}
 
 		// a set of two entity rules around three zone rules, as a base set has them.

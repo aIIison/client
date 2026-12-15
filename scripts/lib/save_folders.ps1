@@ -1,5 +1,5 @@
 # Watches the game's save folders during a game test of the save redirect
-# (#208, #393), to show that the client's saves never reach them. Dot-source
+# (#393), to show that the client's saves never reach them. Dot-source
 # it: . (Join-Path $repo 'scripts/lib/save_folders.ps1')
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 

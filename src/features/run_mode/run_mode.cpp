@@ -25,6 +25,7 @@ namespace p2sr::run_mode {
 		    "A development command was used in Run mode, or was on when it began",
 		    "A setting is outside the rules, or was in this run",
 		    "Development build: its demos carry the development key, which verifiers don't accept",
+		    "Instant savestates: the game started with its memory allocator replaced, which runs can't have",
 		};
 		static_assert( sizeof( reason_texts ) / sizeof( reason_texts[ 0 ] ) == static_cast< std::size_t >( reason_t::count ), "every reason needs a text" );
 
@@ -37,7 +38,8 @@ namespace p2sr::run_mode {
 		// settings outside the rules. a modpack that isn't approved is pending
 		// approval, as unverified fixes are (#1110).
 		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
-		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build );
+		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build ) |
+		                                            bit( reason_t::instant_savestates );
 
 		// the feature values with the modpacks row left out: whether modpacks
 		// count depends on what is mounted, not on the row (#464).
@@ -51,7 +53,7 @@ namespace p2sr::run_mode {
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
 		return left.m_level == right.m_level && left.m_text == right.m_text && left.m_reasons == right.m_reasons && left.m_rules == right.m_rules &&
-		       left.m_rules_earlier == right.m_rules_earlier;
+		       left.m_rules_earlier == right.m_rules_earlier && left.m_restart == right.m_restart;
 	}
 
 	const char* level_class( badge_level_t level ) noexcept {
@@ -86,9 +88,14 @@ namespace p2sr::run_mode {
 		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u ) |
 		                        ( unapproved_modpack ? bit( reason_t::modpacks ) : 0u ) | ( game.m_test_mode ? bit( reason_t::test_mode ) : 0u ) |
 		                        ( game.m_development ? bit( reason_t::development ) : 0u ) | ( game.m_rules || rules_earlier ? bit( reason_t::rules ) : 0u ) |
-		                        ( game.m_development_build ? bit( reason_t::development_build ) : 0u );
+		                        ( game.m_development_build ? bit( reason_t::development_build ) : 0u ) |
+		                        ( game.m_instant_savestates ? bit( reason_t::instant_savestates ) : 0u );
 
 		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons, game.m_rules, rules_earlier };
+		if( game.m_restart_possible && game.m_instant_savestates )
+			badge.m_restart = restart_offer_t::for_runs;
+		else if( game.m_restart_possible && game.m_instant_next )
+			badge.m_restart = restart_offer_t::with_instant;
 		if( mode == run_mode_t::practice ) {
 			badge.m_level = badge_level_t::practice;
 			badge.m_text  = "Practice";
@@ -314,6 +321,13 @@ namespace p2sr::run_mode {
 
 	void RunMode::set_development_build( bool development_build ) {
 		m_game.m_development_build = development_build;
+		refresh( );
+	}
+
+	void RunMode::set_instant_savestates( bool session, bool next_start, bool restart_possible ) {
+		m_game.m_instant_savestates = session;
+		m_game.m_instant_next       = next_start;
+		m_game.m_restart_possible   = restart_possible;
 		refresh( );
 	}
 

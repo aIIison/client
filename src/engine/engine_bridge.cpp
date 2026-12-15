@@ -38,8 +38,6 @@ namespace p2sr {
 	namespace {
 		// the search path id of the folder demos are recorded into.
 		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
-		// and of the folder savestates are kept in (#208).
-		constexpr const char* savestate_path_id{ "P2SR_SAVESTATES" };
 		// and of the folder run saves are kept in (#393).
 		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
 
@@ -556,23 +554,20 @@ namespace p2sr {
 		return m_signatures && m_signatures->file_system_module && m_signatures->file_system_open_ex_slot;
 	}
 
-	bool EngineBridge::redirect_saves( const char* savestates, const char* run_saves ) {
+	bool EngineBridge::redirect_saves( const char* run_saves ) {
 		if( m_save_redirect.installed( ) )
 			return true;
-		if( !savestates || !savestates[ 0 ] || std::strlen( savestates ) >= sizeof( m_savestate_folder ) || !run_saves || !run_saves[ 0 ] ||
-		    std::strlen( run_saves ) >= sizeof( m_run_save_folder ) || !file_system( ) ) {
-			add_problem( "engine bridge: the file system wasn't found; savestates and run saves are off" );
+		if( !run_saves || !run_saves[ 0 ] || std::strlen( run_saves ) >= sizeof( m_run_save_folder ) || !file_system( ) ) {
+			add_problem( "engine bridge: the file system wasn't found; run saves are off" );
 			return false;
 		}
 
 		// the file system writes only under a search path (docs/re/engine_events.md).
-		m_file_system->AddSearchPath( savestates, savestate_path_id, true );
 		m_file_system->AddSearchPath( run_saves, run_save_path_id, true );
-		copy_text( m_savestate_folder, savestates );
 		copy_text( m_run_save_folder, run_saves );
-		if( !m_save_redirect.install( m_file_system, *m_signatures, savestates, run_saves ) ) {
+		if( !m_save_redirect.install( m_file_system, *m_signatures, run_saves ) ) {
 			remove_save_search_paths( );
-			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be hooked; savestates and run saves are off" );
+			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be hooked; run saves are off" );
 			return false;
 		}
 
@@ -580,12 +575,9 @@ namespace p2sr {
 	}
 
 	void EngineBridge::remove_save_search_paths( ) {
-		if( m_file_system && m_savestate_folder[ 0 ] )
-			m_file_system->RemoveSearchPath( m_savestate_folder, savestate_path_id );
 		if( m_file_system && m_run_save_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_run_save_folder, run_save_path_id );
-		m_savestate_folder[ 0 ] = '\0';
-		m_run_save_folder[ 0 ]  = '\0';
+		m_run_save_folder[ 0 ] = '\0';
 	}
 
 	void EngineBridge::stop_recording( ) {

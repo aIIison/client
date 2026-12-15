@@ -1,12 +1,14 @@
 # Practice tools
 
-Task 3.6 (#97), savestates #208, run saves #393. Format: [README](README.md).
+Task 3.6 (#97), the save redirect #208, run saves #393, instant savestates only #1019. Format: [README](README.md).
 
 Bookmarks, noclip, timescale and segment loops add no signature, slot or hook of their own.
 They use the engine bridge's teleport (`CBaseEntity::Teleport`, see [coop.md](coop.md) and #91)
-and the game's own console commands. Savestates use the game's own `save` and `load`. The
-engine bridge hooks six file system slots so that a savestate's files live in the client's user
-data, not in the game folder ([Savestates: the redirect](#savestates-the-redirect-208)).
+and the game's own console commands. Savestates are instant ones only ([savestates.md](savestates.md)):
+#1019 removed the savestates on the game's own `save` and `load`. The engine bridge hooks six
+file system slots so that the run saves (#393) live in the client's folder, not in the game
+folder ([The redirect](#the-redirect-208-393)). #208 built those hooks for the savestates on
+the game's saves; the notes on them below are kept as the evidence for the slots.
 
 ## Binaries
 
@@ -84,25 +86,23 @@ unavailable and there's no player-only fallback.
   function's pseudocode `ev_9fa4b186027b`.
 - **Confidence:** observed on Windows. Not checked on Linux.
 
-## Savestates: the redirect (#208)
+## The redirect (#208, #393)
 
-The practice tools save and load savestate N with the game's own `save p2sr_savestate_N` and
-`load p2sr_savestate_N`. The engine bridge (`src/engine/save_redirect.cpp`, installed by
-`EngineBridge::redirect_saves`) hooks six `IFileSystem` slots. Each hook rewrites a name
-only when it is a file in the game's save folder whose name starts with `p2sr_savestate_`:
-`[//<path id>/]SAVE<sep>[<digits><sep>]p2sr_savestate_<anything>`, either slash, `SAVE` in any
-case (`redirect_save_name`). Such a name becomes `<user data>/savestates/<file>`. Every other
-name passes through untouched. That includes the game's own saves and the level state files a
-save packs.
+A single player run may start from the Vault save or the Container Ride save; the client keeps
+them as `p2sr_vault` and `p2sr_containerride` (`vault_save_name`, `container_ride_save_name` in
+`save_redirect.h`). The engine bridge (`src/engine/save_redirect.cpp`, installed by
+`EngineBridge::redirect_saves`) hooks six `IFileSystem` slots. Each hook rewrites a name only
+when it is a file in the game's save folder named exactly one of those, then an extension or
+nothing: `[//<path id>/]SAVE<sep>[<digits><sep>]p2sr_vault[.<ext>]`, either slash, any case
+(`redirect_save_name`). Such a name becomes `<client folder>/saves/<file>`, where the packages
+and `install.ps1` bundle the approved saves (#398). Every other name passes through untouched:
+the game's own saves (its `vault.sav` too) and the level state files a save packs. The run
+saves only move where a file lives, so they are redirected in run mode too. The redirect is
+installed at the first frame.
 
-The run saves (#393) use the same hooks. A single player run may start from the Vault save or
-the Container Ride save; the client keeps them as `p2sr_vault` and `p2sr_containerride`
-(`vault_save_name`, `container_ride_save_name` in `save_redirect.h`). A file in the game's save
-folder named exactly one of those, then an extension or nothing (`p2sr_vault.sav`,
-`p2sr_vault.tga`), becomes `<client folder>/saves/<file>`, where the packages and `install.ps1` bundle the approved saves (#398). The game's own `vault.sav` and any
-other name keep theirs. Savestate names follow the `savestates` row (`practice_only`); the run
-saves don't, since they only move where a file lives, so they are redirected in run mode too.
-The redirect is installed at the first frame whatever the row says.
+Until #1019 the same hooks moved the savestates on the game's own saves
+(`p2sr_savestate_<slot>`) to `<user data>/savestates/`. #1019 removed those savestates, since
+they were no better than the game's own saves; the notes on them below are history.
 
 Verified in game (Windows, `tests/game/vault_save_redirect.ps1`, a hidden test copy): in run
 mode, with the `savestates` row off, `save p2sr_vault` on `sp_a1_intro1` (after
@@ -166,7 +166,8 @@ names, sizes and times) was the same before and after.
     constructor `0x100113f0` copies the name with `g_pMemAlloc`, so the hook's stack buffer
     may go once the call returns.
 - **Used by:** `SaveRedirect::install` (`src/engine/save_redirect.cpp`), through
-  `EngineBridge::redirect_saves`, for the `savestates` row (#208) and the run saves (#393).
+  `EngineBridge::redirect_saves`, for the run saves (#393). Built for the savestates on the
+  game's saves (#208), which #1019 removed.
 - **Signature (Windows):** n/a, interface slots. `file_system_open_ex_slot = 71`,
   `file_system_remove_file_slot = 18`, `file_system_rename_file_slot = 19`,
   `file_system_async_write_slot = 79` (`src/engine/signatures_windows.cpp`).
@@ -194,7 +195,8 @@ names, sizes and times) was the same before and after.
   `ev_c6d5f970f6a6` / `ev_7d33b2aee4ff`, `AsyncWrite` `ev_53295d572f71`, its job's name copy
   `ev_1785c7a061ac`.
 - **Confidence:** observed (Windows).
-- **Status:** verified in game (Windows, `tests/game/savestates.ps1`, a hidden test copy).
+- **Status:** verified in game (Windows, `tests/game/savestates.ps1`, a hidden test copy, which
+  #1019 removed with those savestates; `tests/game/vault_save_redirect.ps1` checks the run saves).
   Practice mode on `sp_a1_intro3` saved savestate 1 with `save_async` 1 and savestate 2 with
   `save_async` 0. The player was moved, then savestate 1 was loaded. The log shows "Loading game
   from SAVE\<steam id>\p2sr_savestate_1.sav..." and the player back at the saved position.
@@ -204,7 +206,7 @@ names, sizes and times) was the same before and after.
   the same before and after.
 - **Risks:** a game update that reorders `IFileSystem` moves the slots. The module check catches
   a slot that leaves the module, but not a reorder inside it; the in-game test does. When a hook
-  can't go in, every hook comes out again, the row stays unavailable and the reason is in
+  can't go in, every hook comes out again, the run saves stay off and the reason is in
   `p2sr_status`. Another tool that hooks the same slots chains with ours. The originals stay
   stored after removal, so our function keeps forwarding.
 
@@ -242,20 +244,18 @@ names, sizes and times) was the same before and after.
 
 The file system writes only under one of its search paths' roots
 ([engine_events.md](engine_events.md), the `0x10003950` check). So `redirect_saves` first
-adds `<user data>/savestates` at the tail with the path ID `P2SR_SAVESTATES`, and
-`<client folder>/saves` with `P2SR_SAVES` (`VFileSystem017` slot 10, the same call the demo
-recorder uses). It takes the paths out again,
+adds `<client folder>/saves` at the tail with the path ID `P2SR_SAVES` (`VFileSystem017` slot
+10, the same call the demo recorder uses). It takes the paths out again,
 with slot 11, when the hooks come out. At the tail every game folder is searched first, so the
 folder can't shadow a game file.
 
 ### What still lands in the game's save folder
 
-Only the savestate's own files move. The level state files a save packs (`<map>.HL1` to `.HL3`)
+Only the run save's own files move. The level state files a save packs (`<map>.HL1` to `.HL3`)
 are written in the game's `SAVE/<steam id>/` folder, as every save writes them, and the next
-save or load overwrites them. They aren't savestates, and the game reads them back from there:
-the test's load logged "Loading game from //DEFAULT_WRITE_PATH/SAVE/<steam id>/sp_a1_intro3.HL1".
-The save's screenshot (`p2sr_savestate_N.tga`) takes the savestate's name, so it moves with the
-`.sav`.
+save or load overwrites them. The game reads them back from there: #208's test load logged
+"Loading game from //DEFAULT_WRITE_PATH/SAVE/<steam id>/sp_a1_intro3.HL1". The save's
+screenshot (`p2sr_vault.tga`) takes the save's name, so it moves with the `.sav`.
 
 ### Linux
 

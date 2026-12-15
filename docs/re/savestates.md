@@ -1,7 +1,18 @@
 # Instant savestates
 
-Task #619. Format: [README](README.md). How the game's own savestates are kept in the user's folder:
-[practice.md](practice.md).
+Task #619, opt-in since #1019. Format: [README](README.md).
+
+## Only in a game started with them (#1019)
+
+They replace tier0's allocator and hook ntdll and several modules from the game's first
+allocation, so a session with them is never legal. Settings, Practice, **Instant savestates**
+(off by default) decides at the next start; the Restart buttons (`src/core/client_restart.cpp`)
+change it for one start through the resume file. A start without them installs none of their
+hooks and leaves tier0's allocator table as tier0 made it; `p2sr_status` reads the table and
+says so ("instant savestates: off this start ... N of N slots are tier0's own"). They are the
+only savestates: without them the savestate row and keys say what they need and offer the
+restart. A start with them adds the run mode reason `instant_savestates`: the badge says
+"Run · not legal" and the pre-run check offers Restart for runs.
 
 ## Binaries
 

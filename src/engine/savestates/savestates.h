@@ -39,6 +39,19 @@ namespace p2sr::savestates {
 	// loaded already; nothing is hooked then.
 	bool install_early( char* error, std::size_t size );
 
+	// what install_early left in this process, for p2sr_status (#1019).
+	// m_attempted: it ran past its first check, so hooks may be in;
+	// without it none of its hooks (ntdll's memory and file calls, the
+	// thread waits, the module guards, the allocator) was installed.
+	struct early_state_t {
+		bool        m_attempted;
+		bool        m_allocator;   // tier0's allocator goes to the arena
+		bool        m_table_read;  // tier0's table was checked below
+		std::size_t m_checked;     // its slots checked
+		std::size_t m_foreign;     // of those, the ones pointing outside tier0
+	};
+	early_state_t early_state( );
+
 	// the engine's objects a savestate stops, clears or asks (all from the
 	// engine bridge's interfaces); null ones are left alone.
 	struct engine_t {

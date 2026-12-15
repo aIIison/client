@@ -78,6 +78,22 @@ namespace p2sr::tests {
 			       fix_of( reason_t::development ) == fix_t::none && fix_of( reason_t::rules ) == fix_t::rule_value;
 		}
 
+		// instant savestates' line counts and holds a start; its button
+		// restarts for runs where the badge offers that, else it waits for
+		// the next start (#1019).
+		bool test_instant_line( ) {
+			preflight::setup_t setup = stock_setup( bit( reason_t::instant_savestates ) );
+			setup.m_badge.m_restart  = run_mode::restart_offer_t::for_runs;
+			line_t            lines[ preflight::max_lines ]{ };
+			const std::size_t count   = lines_for( setup, lines );
+			const bool        offered = count == 1 && static_cast< fix_t >( lines[ 0 ].m_fix ) == fix_t::restart && lines[ 0 ].m_can_fix && lines[ 0 ].m_counts && lines[ 0 ].m_holds &&
+			                     text_is( lines[ 0 ].m_title, "Instant savestates on" ) && text_is( lines[ 0 ].m_button, "Restart for runs" ) && preflight::problem_key( lines, count ) != 0;
+
+			setup.m_badge.m_restart = run_mode::restart_offer_t::none;
+			const std::size_t waits = lines_for( setup, lines );
+			return offered && waits == 1 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" );
+		}
+
 		// each setting outside the rules is a line of its own whose button
 		// sets the nearest allowed value; test mode's line is there but never
 		// holds a start (#978).
@@ -542,6 +558,7 @@ namespace p2sr::tests {
 		    { "preflight unverified fixes split", &test_fixes_split },
 		    { "preflight fixes that wait", &test_waiting },
 		    { "preflight rules and test mode lines", &test_rule_lines },
+		    { "preflight instant savestates line", &test_instant_line },
 		    { "preflight rule kinds", &test_rule_kinds },
 		    { "preflight screen fixes lines", &test_screen_fixes },
 		    { "preflight screen sets a rule back", &test_screen_rule_fix },

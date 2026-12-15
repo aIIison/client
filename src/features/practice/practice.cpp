@@ -7,7 +7,6 @@
 
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
 #include <string>
 #include <system_error>
 
@@ -313,10 +312,6 @@ namespace p2sr::practice {
 
 	// ---- savestates ---------------------------------------------------------------------
 
-	bool Practice::instant( ) const noexcept {
-		return m_sources.m_instant && !( m_sources.m_instant_problem && m_sources.m_instant_problem( m_sources.m_context ) );
-	}
-
 	void Practice::instant_done( void* context, const instant_done_t& done ) {
 		auto& practice = *static_cast< Practice* >( context );
 		if( done.m_slot < 1 || done.m_slot > bookmark_slots )
@@ -363,66 +358,40 @@ namespace p2sr::practice {
 		return true;
 	}
 
-	bool Practice::save_savestate( std::size_t slot, print_fn_t print, void* context ) {
-		char name[ 32 ], command[ 48 ], line[ 64 ];
-		if( !allowed( feature_t::savestates, "savestates", print, context ) || !savestate_name( slot, name, sizeof( name ) ) )
+	// savestates are instant ones or none (#1019): without them a save or
+	// load only says what they need.
+	bool Practice::savestate_ready( std::size_t slot, print_fn_t print, void* context ) {
+		if( !allowed( feature_t::savestates, "savestates", print, context ) || slot < 1 || slot > bookmark_slots )
 			return false;
 
-		if( instant( ) )
-			return request_instant( false, slot, print, context );
+		const char* problem = !m_sources.m_instant          ? "savestates aren't in this game"
+		                      : m_sources.m_instant_problem ? m_sources.m_instant_problem( m_sources.m_context )
+		                                                    : nullptr;
+		if( !problem )
+			return true;
 
-		// the game refuses to save in challenge mode (docs/re/savestates.md).
-		if( m_sources.m_state->m_challenge_mode ) {
-			const char* problem = m_sources.m_instant_problem ? m_sources.m_instant_problem( m_sources.m_context ) : nullptr;
-			char        refused[ 256 ];
-			std::snprintf( refused, sizeof( refused ), "[p2sr] savestates in challenge mode need the in-memory kind, which isn't running: %s",
-			               problem ? problem : "it isn't installed" );
-			say( print, context, refused );
-			return false;
-		}
-
-		// the game saves later in the frame and reports in its own console.
-		std::snprintf( command, sizeof( command ), "save %s", name );
-		if( !m_sources.m_run( m_sources.m_context, command ) ) {
-			say( print, context, "[p2sr] savestate: the console command couldn't run" );
-			return false;
-		}
-		std::snprintf( line, sizeof( line ), "[p2sr] saving savestate %u", static_cast< unsigned >( slot ) );
+		char line[ 256 ];
+		std::snprintf( line, sizeof( line ), "[p2sr] %s", problem );
 		say( print, context, line );
-		return true;
+		return false;
+	}
+
+	bool Practice::save_savestate( std::size_t slot, print_fn_t print, void* context ) {
+		return savestate_ready( slot, print, context ) && request_instant( false, slot, print, context );
 	}
 
 	bool Practice::load_savestate( std::size_t slot, print_fn_t print, void* context ) {
-		char name[ 32 ], command[ 48 ], line[ 64 ];
-		if( !allowed( feature_t::savestates, "savestates", print, context ) || !savestate_name( slot, name, sizeof( name ) ) )
+		if( !savestate_ready( slot, print, context ) )
 			return false;
 
-		if( instant( ) ) {
-			// one taken on another map went when that map was left.
-			if( std::strcmp( m_instant_slots[ slot - 1 ].m_map, m_sources.m_state->m_map ) != 0 ) {
-				std::snprintf( line, sizeof( line ), "[p2sr] savestate %u isn't saved on this map", static_cast< unsigned >( slot ) );
-				say( print, context, line );
-				return false;
-			}
-			return request_instant( true, slot, print, context );
-		}
-
-		// a slot that was never saved would only get the game's own error.
-		std::error_code error;
-		const bool      saved = m_sources.m_savestates && std::filesystem::is_regular_file( std::filesystem::u8path( m_sources.m_savestates ) / ( std::string{ name } + ".sav" ), error );
-		if( !saved ) {
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u isn't saved", static_cast< unsigned >( slot ) );
+		// one taken on another map went when that map was left.
+		if( std::strcmp( m_instant_slots[ slot - 1 ].m_map, m_sources.m_state->m_map ) != 0 ) {
+			char line[ 64 ];
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u isn't saved on this map", static_cast< unsigned >( slot ) );
 			say( print, context, line );
 			return false;
 		}
-		std::snprintf( command, sizeof( command ), "load %s", name );
-		if( !m_sources.m_run( m_sources.m_context, command ) ) {
-			say( print, context, "[p2sr] savestate: the console command couldn't run" );
-			return false;
-		}
-		std::snprintf( line, sizeof( line ), "[p2sr] loading savestate %u", static_cast< unsigned >( slot ) );
-		say( print, context, line );
-		return true;
+		return request_instant( true, slot, print, context );
 	}
 
 	void Practice::savestate( int count, const char* const* arguments, print_fn_t print, void* context ) {

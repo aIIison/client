@@ -119,6 +119,7 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
 		print( context, line );
 		m_run_mode.print_status( print, context );
+		print_instant_status( print, context );
 
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			format_feature_row( *this, index, nullptr, line, sizeof( line ) );

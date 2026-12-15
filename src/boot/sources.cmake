@@ -15,6 +15,8 @@ list(APPEND P2SR_BOOT_SOURCES
   src/os/text_windows.cpp
   src/os/user_data_windows.cpp
   src/os/user_data_linux.cpp
+  src/os/relaunch_windows.cpp
+  src/os/relaunch_linux.cpp
 )
 
 # the boot step's portable logic (command line, Steam library files, a

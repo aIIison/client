@@ -268,6 +268,11 @@ namespace p2sr::sandbox {
 		game.m_plugins           = state == "plugins";
 		game.m_cheats            = state == "cheats";
 		game.m_development_build = state == "devbuild";
+		// a start with instant savestates, and one without them whose
+		// setting asks for them (#1019).
+		game.m_instant_savestates = state == "instant";
+		game.m_instant_next       = state == "instant-practice";
+		game.m_restart_possible   = game.m_instant_savestates || game.m_instant_next;
 		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks", game );
 	}
 
@@ -382,7 +387,9 @@ namespace p2sr::sandbox {
 			// sample settings, with the row menus the client gives them.
 			m_feature_settings.use_session( &m_session_rows );
 			m_settings.set_session( &m_session_rows );
-			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available );
+			// --badge no-instant or instant-practice: a game started without instant savestates.
+			const bool no_savestates = m_options.m_badge == "no-instant" || m_options.m_badge == "instant-practice";
+			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates );
 			add_sample_settings( m_config );
 			m_feature_settings.rows_added( );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
@@ -419,7 +426,7 @@ namespace p2sr::sandbox {
 			};
 			if( !m_pause.start( m_options.m_badge, false, false ) )
 				std::printf( "the pause menu couldn't start\n" );
-			add_sample_tool_rows( m_settings );
+			add_sample_tool_rows( m_settings, no_savestates );
 			if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
 				std::printf( "the Session settings panel couldn't start\n" );
 		} else if( m_options.m_pause ) {

@@ -24,6 +24,26 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Instant savestates only by choice, with one-click restarts; no savestates on save files
+
+**Decision:** The maintainer chose to keep the instant savestates and make them opt-in at launch,
+with one-click restarts, over building Practice savestates on the game's own save and load
+(#1196), because that path can't cover coop or split screen. The savestates kept in the game's
+save files go away entirely: they offer nothing the game's own saves don't. A game started
+without instant savestates has no savestates at all; its savestate controls and keys stay and
+say that they need Instant savestates, and offer the restart that brings them.
+
+**Means:** #1019. Settings, Practice gains **Instant savestates**, off by default, applied at
+the next start; a default start installs none of their hooks and `p2sr_status` reads tier0's
+allocator table to show it. A start with them adds the run mode reason `instant_savestates`
+(badge "Run · not legal", a pre-run check line, the signed demo data, no board upload).
+**Restart for runs** and **Restart with instant savestates** write a resume file in the user
+data folder and start the game again where the player was (coop and split screen land on the
+main menu and say so). The savestates on the game's save files, their redirect, the
+`-p2sr_file_savestates` switch, `tests/game/savestates.ps1` and their docs are removed; the save
+redirect keeps only the run saves. `docs/re/savestates.md`, `docs/re/practice.md` and
+`docs/testing.md` were updated.
+
 ### 2026-12-15 · maintainer · Prototype the CM savestates on the game's own saves
 
 **Decision:** The maintainer asked for a throwaway Windows prototype and one hidden game run to

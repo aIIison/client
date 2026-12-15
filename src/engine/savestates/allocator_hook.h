@@ -21,6 +21,12 @@ namespace p2sr::savestates::allocator_hook {
 	bool installed( ) noexcept;
 	bool key_values_installed( ) noexcept;
 
+	// tier0's allocator table as it is now, for p2sr_status (#1019): how many
+	// of the slots install_early would patch it found, and how many of those
+	// point outside tier0. false when the table can't be read this way (it
+	// isn't found, or the OS hooks imports instead).
+	bool check_table( std::uintptr_t tier0, std::size_t& checked, std::size_t& foreign );
+
 	// an allocation the arena couldn't take went to tier0's heap: savestates
 	// taken from then on may miss it.
 	bool overflowed( ) noexcept;
