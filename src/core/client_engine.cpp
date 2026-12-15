@@ -57,16 +57,14 @@ namespace p2sr {
 	// renderer makes its Vulkan instance once, at the engine's start. it
 	// loads in every game (#1176): a window's vsync and the display times
 	// need it, and it measured free (docs/performance.md). the vendor's
-	// extensions go on the game's device only when the Video page's NVIDIA
-	// Reflex or AMD Anti-Lag 2 row is on at the start (#1180); switched
-	// later, they apply at the next start, as the rows' help and
-	// p2sr_status say. P2SR_NO_VULKAN_LAYER=1 leaves it out (development:
+	// extensions go on the game's device wherever the GPU has them, so the
+	// Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows switch live
+	// (#1205). P2SR_NO_VULKAN_LAYER=1 leaves it out (development:
 	// the cost measure, a driver that minds it). where the loader ignores
 	// its environment (a game run as administrator, #1201), the layer goes
 	// straight under the bundled DXVK, loaded just before, instead: only one
 	// of the two ways, so it never loads twice.
 	void Client::install_vulkan_layer( ) {
-		vulkan_layer( ).set_vendor_at_start( m_latency_rows.chosen( m_config ) != latency_path_t::client );
 		if( os::environment_variable( "P2SR_NO_VULKAN_LAYER" ) == "1" ) {
 			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer is off for this start (P2SR_NO_VULKAN_LAYER)" );
 			vulkan_layer( ).start_probe( );

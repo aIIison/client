@@ -318,14 +318,17 @@ and its log.
   loads the already loaded core (`LoadLibrary` / `dlopen` return it) and calls its exported
   `vkNegotiateLoaderLayerInterfaceVersion` (interface version 2; on x86 Windows exported undecorated
   from the stdcall name). Nothing is written to the game folder, the registry or any system list.
-- It is installed at every start (#1176; it was only for a vendor's mode before). The vendor's
-  extensions go on the game's device only when Low latency is on and its mode is Reflex or
-  Anti-Lag 2 when the game starts; otherwise the device is DXVK's own request, and the layer reads
-  which vendor path the GPU has for the setting's list. A change to a vendor's mode takes effect
-  at the next start (`p2sr_status` says so); back to Client pacing works at once, the driver's
-  low-latency mode off and no markers. Without the layer (`P2SR_NO_VULKAN_LAYER=1`, or the
-  manifest couldn't be written) `VulkanLayer::start_probe` makes a Vulkan instance of its own on a
-  thread at boot for the list instead.
+- It is installed at every start (#1176; it was only for a vendor's mode before). Since #1205 the
+  vendor's extensions go on the game's device wherever the GPU and driver have them, whatever the
+  rows say (on NVIDIA also `VK_KHR_present_id` and latency swapchains,
+  `VkSwapchainLatencyCreateInfoNV`). The rows then only switch the per-frame mode, live:
+  `vkSetLatencySleepModeNV` on or off (and boost) the frame after a change, Anti-Lag 2's mode in
+  `vkAntiLagUpdateAMD` likewise, and the client's pacing steps aside or comes back on the same
+  frame. Before #1205 the extensions went on only when a row was on at the start, so a change
+  took a restart. The maintainer accepted the extension's idle cost without an A/B (most games
+  keep it on; decisions.md). Without the layer (`P2SR_NO_VULKAN_LAYER=1`, or the manifest
+  couldn't be written) `VulkanLayer::start_probe` makes a Vulkan instance of its own on a thread
+  at boot for the list instead.
 - The markers run only while the vendor path is in use or `p2sr_latency_timings 1` collects the
   driver's timings (the bench's `-DriverTimings`).
 - The loader (1.3.234 and later; this PC has 1.4.357) ignores `VK_ADD_LAYER_PATH` in a process
@@ -440,9 +443,8 @@ its swapchain as `Present mode: VK_PRESENT_MODE_IMMEDIATE_KHR (dynamic: yes)`.
 Both need the layer under DXVK, so it now goes into the loader's environment at every start, not
 only for a vendor's path. What changed for a device without a vendor path is three
 functions: `vkCreateSwapchainKHR`, `vkDestroySwapchainKHR` and `vkQueuePresentKHR` pass through
-the layer (a slot lookup and a few atomic loads per present). The vendor's extensions still go on
-the device only when the Video page's NVIDIA Reflex or AMD Anti-Lag 2 row is on at the start (#1180), so the device is
-otherwise exactly DXVK's request. `P2SR_NO_VULKAN_LAYER=1` leaves the layer out for one start
+the layer (a slot lookup and a few atomic loads per present). Since #1205 the
+vendor's extensions go on every device whose GPU has them (above), so the rows switch live. `P2SR_NO_VULKAN_LAYER=1` leaves the layer out for one start
 (development: the cost measure). The cost is in `docs/performance.md`.
 
 ### Display time per frame (`p2sr_trace`)

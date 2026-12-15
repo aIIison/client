@@ -41,6 +41,29 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   built-in element with its options on and off, each alone and all at once, in each layout, and
   fails on any room left around what shows or a value without its own width.
 
+### 2026-12-15 · maintainer · NVIDIA Reflex and AMD Anti-Lag 2 switch live
+
+- **Decision:** the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows take effect at once, with
+  no game restart, the way most games offer them. To allow that, the vendor's extension and
+  latency-capable swapchains are always enabled where the GPU supports them; the maintainer
+  accepts their idle cost without measuring it first, since most games keep them enabled too.
+- **Means:** #1205. The client's Vulkan layer enables `VK_NV_low_latency2` (with present ids and
+  latency swapchains) or `VK_AMD_anti_lag` on every device that has them; the rows switch only
+  the per-frame mode, the markers and the driver's sleep run only while a row is on, and Low
+  latency's pacing steps aside and comes back live. The rows' help drops "Applies at the next
+  start". This replaces the "a change applies at the next start" part of #1180's entry.
+  `docs/re/latency.md`, `docs/performance.md` and the wiki's Settings page were updated.
+
+### 2026-12-15 · maintainer · Fix the stop after the first instant savestate load
+
+**Decision:** The maintainer asked for the cause and a fix of #1202: on main the game stopped
+right after the first instant savestate load.
+
+**Means:** The cause was the Windows build's move to Ninja (#1157): without the Visual Studio
+generator's `/Oy-`, the client's frames lost EBP and the savestates' stack walks failed. Every
+first-party MSVC target now compiles with `/Oy-` (`CMakeLists.txt`). Details are in
+`docs/re/savestates.md` under "Frame pointers".
+
 ### 2026-12-15 · maintainer · The Vulkan layer works in a game run as administrator
 
 - **Decision:** a player whose Steam (and so the game) runs as administrator gets the client's

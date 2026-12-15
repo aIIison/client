@@ -581,7 +581,7 @@ namespace p2sr {
 				break;
 			if( const latency_path_t path = m_frame_limiter.latency_path( ); path != latency_path_t::client ) {
 				const VulkanLayer& layer = vulkan_layer( );
-				std::snprintf( out, size, "%s, %llu driver waits, %llu timed out; priority %s", latency_path_name( path ), static_cast< unsigned long long >( layer.sleeps( ) ),
+				std::snprintf( out, size, "%s%s, %llu driver waits, %llu timed out; priority %s", latency_path_name( path ), layer.boosting( ) ? " + boost" : "", static_cast< unsigned long long >( layer.sleeps( ) ),
 				               static_cast< unsigned long long >( layer.timeouts( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged" );
 			} else {
 				const VulkanLayer& layer = vulkan_layer( );
