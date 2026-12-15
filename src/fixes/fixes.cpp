@@ -228,9 +228,9 @@ namespace p2sr {
 		// the frame's start in CEngine and tier0's clock (#1168).
 		require( !m_frame_limiter.installed( ) || m_frame_limiter.wait_available( ),
 		         names.frame_ready_call ? "frame_limiter: the fps_max check or tier0's Plat_FloatTime wasn't found on this build; the engine's own wait holds the cap"
-		                                : "frame_limiter: the precise wait isn't ported to this OS yet (#1171); the engine's own wait holds the cap" );
+		                                : "frame_limiter: the precise wait isn't ported to this OS yet; the engine's own wait holds the cap" );
 		require( m_frame_limiter.wait_available( ), names.frame_ready_call ? "low_latency: needs the frame limiter's wait, which isn't available on this build"
-		                                                                   : "low_latency: not ported to this OS yet (#1171)" );
+		                                                                   : "low_latency: not ported to this OS yet" );
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
 		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet" ) );
 		require( m_flashlight_buckets.install( m_modules ),
