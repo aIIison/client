@@ -95,6 +95,10 @@ function(p2sr_configure_target target)
   if(MSVC)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
     target_compile_options(${target} PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8 /external:W0)
+    # keep EBP frames: the savestates walk the stack through our hooks with
+    # RtlCaptureStackBackTrace, which follows them on x86 (#1202). /O2 drops
+    # them; the Visual Studio generator used to add /Oy- itself.
+    target_compile_options(${target} PRIVATE /Oy-)
   else()
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)
     # the game ships its own runtime libraries; ours must never clash with them.

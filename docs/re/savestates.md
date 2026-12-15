@@ -72,6 +72,20 @@ resets the mouse. **Evidence:** IDA (idalib) on copies of `bin/inputsystem.dll` 
 `bin/linux32/inputsystem.so` and `portal2/bin/client.dll` (`1b22a500…`): the press handler
 `0x10002100` posts only when the bit is clear, the release `0x100021b0` only when it is set.
 
+**Frame pointers (Windows, #1202).** Whether the engine reserved a block itself (`address_space`)
+and whether the shader API made a Direct3D object (`guard_d3d.cpp`) is told from the caller's stack,
+through `RtlCaptureStackBackTrace`. On x86 that follows the EBP chain, so every frame of ours above
+the game's must keep EBP. The client is built with `/Oy-` for that. When the Windows build moved to
+Ninja (#1157), `/O2` alone left EBP free: from our hooks the walk stopped early, the engine's own
+blocks and the shader API's objects went untracked, and the first load put back a heap whose
+neighbours weren't restored. The game then failed an access in `CShadowMgr`'s flashlight lists
+(engine.dll `0x10121a40`, under `CShadowMgr::ProjectFlashlight` `0x10126310`) and the engine ended
+with exit code 100; on a desktop of its own it spun instead. The Visual Studio generator had added
+`/Oy-` itself. **Evidence:** the same source built with each generator: the Visual Studio one
+passes a save and load about one second after `level_start`, while the Ninja one without `/Oy-`
+fails each time. A git bisect over 216 commits from #812 named #1157. The fault's address came from
+a debugger attached to a hidden test game.
+
 **Multicore rendering.** The engine's threads must be idle: the service switches `mat_queue_mode`,
 `host_thread_mode`, `snd_mix_async` and `net_queued_packet_thread` off for four frames by value.
 The multicore fix holds still meanwhile, and the queued frames fix frees its third render context,
