@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Lowest latency, every vendor path, on by default when measured
+**Decision:** The maintainer asked for the highest frame rate and the lowest input delay the
+client can reach, with NVIDIA Reflex, AMD Anti-Lag 2 and Intel XeLL used where they can be and the
+client's own method as the fallback on any GPU. New settings start on unless measurements show a
+loss, related fixes share a row instead of each getting one, and a change shown not to touch game
+time or gameplay is marked allowed, with its proof in `docs/verification.md`.
+**Means:** (#1168, on the `perf-latency` branch) the frame limiter waits for the next frame on a
+high-resolution timer and a short spin instead of the engine's sleeps and spin, inside the
+existing "Steadier frame limiter" row; a new "Low latency" row (Performance) starts frames just in
+time when they would queue behind the GPU or the display and raises the game's and the
+renderer's thread priority. Both are allowed with the proof in `docs/verification.md`. The vendor
+paths come in a second PR under the same row; Linux's field offset is #1171.
+`docs/re/latency.md` updated.
+
 ### 2026-12-14 · maintainer · High polling rate mice shouldn't cost frame rate
 **Decision:** The maintainer asked that a 4000 to 8000 Hz mouse stop lowering the frame rate on
 Windows, by reading the mouse's raw input on a client thread instead of the game thread, with the

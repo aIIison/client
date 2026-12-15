@@ -63,7 +63,7 @@ namespace p2sr::settings {
 		    { feature_t::keep_steam_logon, "Fixes", "Keep partners when Steam logon fails", "Keeps a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon." },
 		    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps", "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run ahead of real time." },
 
-		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter", "Runs the game at your frame cap instead of a little below it, by timing each frame from when the last one was due. A late frame starts the timing over; no extra frames are run to catch up." },
+		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter", "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
 		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
 		    { feature_t::multicore, "Performance", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },
 		    { feature_t::flashlight_flush, "Performance", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." },

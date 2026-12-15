@@ -174,7 +174,7 @@ namespace p2sr {
 	    { "segment_loops", 1, 1, "replay one segment of a chamber in a loop", run_status_t::practice_only, feature_group_t::practice },
 	    { "trigger_editor", 1, 1, "make and edit split triggers in-game", run_status_t::practice_only, feature_group_t::practice },
 
-	    { "frame_limiter", 1, 1, "carry fps_max deadline overshoot instead of dropping it", run_status_t::allowed, feature_group_t::performance },
+	    { "frame_limiter", 1, 1, "carry fps_max deadline overshoot instead of dropping it, and wait for the next frame on a high-resolution timer and a short spin instead of the engine's sleeps and spin", run_status_t::allowed, feature_group_t::performance },
 	    { "shadow_cache", 1, 1, "skip unchanged projected-light receiver rebuilds", run_status_t::allowed, feature_group_t::performance },
 	    { "multicore", 1, 1, "keep mat_queue_mode 2 (multicore rendering)", run_status_t::allowed, feature_group_t::performance },
 	    { "flashlight_flush", 1, 1, "flush flashlight surface buckets in O(used)", run_status_t::allowed, feature_group_t::performance },
