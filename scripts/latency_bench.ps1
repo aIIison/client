@@ -75,7 +75,7 @@ $results = @{}
 $swapchains = @{}
 $presentPaths = @{}
 $lowLatency = @{}
-$driverTimings = @{}
+$timingLines = @{}
 $runs = [Collections.Generic.List[string]]::new()
 $script:dxvkVersion = ''
 
@@ -148,7 +148,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
         # NVIDIA's own times of the mode's frames (#1177), after p2sr_status.
         $timed = [regex]::Match($line, '\[p2sr\] latency timings: (.+?)\s*$')
         if ($timed.Success -and $last) {
-            $driverTimings[$last] = $timed.Groups[1].Value
+            $timingLines[$last] = $timed.Groups[1].Value
             $last = ''
             continue
         }
@@ -253,7 +253,7 @@ foreach ($name in $Mode) {
 [void]$text.AppendLine()
 [void]$text.AppendLine('Input to present runs from the frame''s last input read (IInputSystem::PollInputState) to its Present returning from DXVK. The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front (docs/benchmarking.md).')
 foreach ($name in $Mode) { if ($presentPaths[$name]) { [void]$text.AppendLine("- $name, as p2sr_status saw it: $($presentPaths[$name]); low latency: $(if ($lowLatency[$name]) { $lowLatency[$name] } else { 'not reported' })") } }
-foreach ($name in $Mode) { if ($driverTimings[$name]) { [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($driverTimings[$name])") } }
+foreach ($name in $Mode) { if ($timingLines[$name]) { [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($timingLines[$name])") } }
 foreach ($run in $runs) { [void]$text.AppendLine("- $run") }
 $text.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
 Write-Host
