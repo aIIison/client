@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · The latency work goes into main once it's legal and good
+**Decision:** The maintainer allowed the perf-latency work to be merged into main once it's proven legal and good. This replaces the earlier rule that it waits for full testing on its own branch.
+**Means:** #1184 merges perf-latency into main. The follow-ups (#1176, #1180, #1182) target main.
+A related rule from the same day: a setting is on by default only when it's a clear win and the best choice for every user. Mixed results stay off.
+
 ### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 through a client Vulkan layer, under Low latency
 **Decision:** The maintainer asked that the vendor low-latency paths reach the game through a
 Vulkan layer of the client's own, loaded from the client's files at start and never from the game
