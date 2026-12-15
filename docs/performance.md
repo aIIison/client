@@ -699,8 +699,8 @@ p2boost's `research/report.md`.
     3.09 ms). With vsync on (fullscreen FIFO at 360 Hz) input to present stayed 5.45 ms and the
     lows fell (1% low 309 → 201, frame time SD 0.12 → 0.62 ms). Our trace ends when DXVK's
     Present returns, so the time a frame then waits in the queue isn't seen; the queue this
-    removes is DXVK's default 2 frames at `mat_vsync 1` (`BackBufferCount + 1`). Worth taking
-    again with a present-to-display time (`VK_KHR_present_wait` in #1168's Vulkan layer).
+    removes is DXVK's default 2 frames at `mat_vsync 1` (`BackBufferCount + 1`). Taken again
+    with a present-to-display time in #1176.
   - `dxvk.latencySleep = True` (with the above): worse everywhere at 2560x1440 (613 → 474 fps,
     input to present 3.09 → 4.09 ms). #1158 expected this: the sleep happens on the render
     worker, a frame after the input was read.

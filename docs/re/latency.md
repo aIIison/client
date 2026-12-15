@@ -168,4 +168,4 @@ what was left alone.
   `ResetSwapChain`). The interval DXVK uses comes only from the parameters of a creation or a
   Reset, so a Reset hook can't make borderless follow `mat_vsync` while the game runs. It needs a
   per-present switch of the present mode (DXVK's swapchains report `dynamic: yes`), which the
-  Vulkan layer of #1168 can give: a follow-up issue.
+  Vulkan layer of #1168 can give (#1175).

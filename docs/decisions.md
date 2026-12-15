@@ -36,8 +36,8 @@ borderless, and `scripts/latency_bench.ps1` now measures both at the screen's si
 `-SameDesktop`). `p2sr_status` shows the present path the game asked for. No row was added: the
 measured DXVK options (`d3d9.maxFrameLatency = 1`, `dxvk.latencySleep`, `dxvk.tearFree`), a
 moved shader cache and `-refresh` gave no measurable gain or made the lows worse
-(`docs/performance.md`, "Investigated and rejected"). Borderless following `mat_vsync` and a
-present-to-display measurement are follow-up issues.
+(`docs/performance.md`, "Investigated and rejected"). Borderless following `mat_vsync` (#1175) and a
+present-to-display measurement (#1176) are follow-up issues.
 
 ### 2026-12-14 · maintainer · High polling rate mice shouldn't cost frame rate
 **Decision:** The maintainer asked that a 4000 to 8000 Hz mouse stop lowering the frame rate on
