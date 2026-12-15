@@ -43,6 +43,12 @@ namespace p2sr::os {
 	// after what whoever started the game put there; nothing if it is in it.
 	void add_environment_list( const char* name, const std::string& value );
 
+	// whether the Vulkan loader ignores the layer variables above in this
+	// process: on Windows one above medium integrity (run as
+	// administrator), as the loader's own check; never on Linux, where it
+	// only ignores them in a setuid process.
+	bool loader_ignores_environment( ) noexcept;
+
 	// list with value added at its end, split by separator; list itself when
 	// value is already one of its items.
 	inline std::string join_environment_list( const std::string& list, const std::string& value, char separator ) {

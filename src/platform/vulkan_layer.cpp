@@ -1,6 +1,8 @@
 #include "vulkan_layer.h"
 
 #include "frame_metrics.h"
+#include "hook.h"
+#include "image.h"
 #include "os.h"
 #include "precise_wait.h"
 
@@ -19,6 +21,7 @@ namespace p2sr {
 		std::atomic< const void* >               m_key{ };
 		VkInstance                               m_instance{ };
 		PFN_vkGetInstanceProcAddr                m_next{ };
+		PFN_vkGetDeviceProcAddr                  m_next_device{ };  // the loader's, when the layer sits under the renderer
 		PFN_vkDestroyInstance                    m_destroy{ };
 		PFN_vkEnumerateDeviceExtensionProperties m_extensions{ };
 		PFN_vkGetPhysicalDeviceProperties        m_properties{ };
@@ -88,6 +91,12 @@ namespace p2sr {
 		std::array< layer_instance_t, max_instances > g_instances;
 		std::array< layer_device_t, max_devices >     g_devices;
 		VulkanLayer                                   g_layer;
+
+		// when the layer sits straight under the renderer (place_under): the
+		// renderer's import of GetProcAddress, and the loader's
+		// vkGetInstanceProcAddr it found, which the layer calls next.
+		VmtHook                                  g_lookup;
+		std::atomic< PFN_vkGetInstanceProcAddr > g_loader{ };
 
 		// the sequence of the D3D9 Present this thread is inside, 0 outside one.
 		thread_local std::uint64_t t_present_sequence{ };
@@ -271,6 +280,24 @@ namespace p2sr {
 		} ).detach( );
 	}
 
+	bool VulkanLayer::place_under( std::uintptr_t renderer ) noexcept {
+		void** const slot = image::pe_import( Address{ renderer }, "GetProcAddress" );
+		return slot && g_lookup.install( slot, reinterpret_cast< void* >( &FindFunction ) );
+	}
+
+	void* P2SR_STDCALL VulkanLayer::FindFunction( void* module, const char* name ) {
+		// the lookup itself goes through the client's own import: under
+		// Control Flow Guard a call through a pointer to kernel32's
+		// GetProcAddress isn't a valid target and ends the process.
+		void* const found = os::module_export( reinterpret_cast< std::uintptr_t >( module ), name );
+		// a name, not an ordinal (which fits in the low word).
+		if( !found || reinterpret_cast< std::uintptr_t >( name ) <= 0xffff || std::strcmp( name, "vkGetInstanceProcAddr" ) != 0 )
+			return found;
+
+		g_loader.store( reinterpret_cast< PFN_vkGetInstanceProcAddr >( found ), std::memory_order_release );
+		return reinterpret_cast< void* >( &GetInstanceProcAddr );
+	}
+
 	VkResult VulkanLayer::negotiate( VkNegotiateLayerInterface* version ) noexcept {
 		// interface 2 hands the loader the two functions; older loaders read
 		// exports by name, which the core doesn't have: they skip the layer.
@@ -303,8 +330,13 @@ namespace p2sr {
 		if( std::strcmp( name, "vkDestroyDevice" ) == 0 )
 			return reinterpret_cast< PFN_vkVoidFunction >( &DestroyDevice );
 
+		// under the renderer, the global functions (no instance) are the loader's.
 		const layer_instance_t* own = find_instance( instance );
-		return own ? own->m_next( instance, name ) : nullptr;
+		if( own )
+			return own->m_next( instance, name );
+
+		const PFN_vkGetInstanceProcAddr loader = g_loader.load( std::memory_order_acquire );
+		return !instance && loader ? loader( nullptr, name ) : nullptr;
 	}
 
 	PFN_vkVoidFunction P2SR_STDCALL VulkanLayer::GetDeviceProcAddr( VkDevice device, const char* name ) {
@@ -332,16 +364,20 @@ namespace p2sr {
 	}
 
 	VkResult P2SR_STDCALL VulkanLayer::CreateInstance( const void* create_info, const void* allocator, VkInstance* instance ) {
-		// the loader's link to the next layer, which this layer moves on by one.
+		// the loader's link to the next layer, which this layer moves on by
+		// one; under the renderer there is none, and the loader comes next.
 		const auto* chain = reinterpret_cast< const VkLayerInstanceCreateInfo* >( create_info ? find_in_chain( static_cast< const VkBaseInStructure* >( create_info )->pNext, VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO ) : nullptr );
 		while( chain && chain->function != VK_LAYER_LINK_INFO )
 			chain = reinterpret_cast< const VkLayerInstanceCreateInfo* >( find_in_chain( chain->pNext, VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO ) );
-		if( !chain || !chain->u.pLayerInfo )
-			return VK_ERROR_INITIALIZATION_FAILED;
 
-		const PFN_vkGetInstanceProcAddr next                            = chain->u.pLayerInfo->pfnNextGetInstanceProcAddr;
-		const_cast< VkLayerInstanceCreateInfo* >( chain )->u.pLayerInfo = chain->u.pLayerInfo->pNext;
-		const auto create                                               = next_function< PFN_vkCreateInstance >( next, nullptr, "vkCreateInstance" );
+		PFN_vkGetInstanceProcAddr next{ };
+		if( chain && chain->u.pLayerInfo ) {
+			next                                                            = chain->u.pLayerInfo->pfnNextGetInstanceProcAddr;
+			const_cast< VkLayerInstanceCreateInfo* >( chain )->u.pLayerInfo = chain->u.pLayerInfo->pNext;
+		} else if( !chain ) {
+			next = g_loader.load( std::memory_order_acquire );
+		}
+		const auto create = next ? next_function< PFN_vkCreateInstance >( next, nullptr, "vkCreateInstance" ) : nullptr;
 		if( !create )
 			return VK_ERROR_INITIALIZATION_FAILED;
 
@@ -354,12 +390,13 @@ namespace p2sr {
 			if( own.m_key.load( std::memory_order_relaxed ) )
 				continue;
 
-			own.m_instance   = *instance;
-			own.m_next       = next;
-			own.m_destroy    = next_function< PFN_vkDestroyInstance >( next, *instance, "vkDestroyInstance" );
-			own.m_extensions = next_function< PFN_vkEnumerateDeviceExtensionProperties >( next, *instance, "vkEnumerateDeviceExtensionProperties" );
-			own.m_properties = next_function< PFN_vkGetPhysicalDeviceProperties >( next, *instance, "vkGetPhysicalDeviceProperties" );
-			own.m_features   = next_function< PFN_vkGetPhysicalDeviceFeatures2 >( next, *instance, "vkGetPhysicalDeviceFeatures2" );
+			own.m_instance    = *instance;
+			own.m_next        = next;
+			own.m_next_device = chain ? nullptr : next_function< PFN_vkGetDeviceProcAddr >( next, *instance, "vkGetDeviceProcAddr" );
+			own.m_destroy     = next_function< PFN_vkDestroyInstance >( next, *instance, "vkDestroyInstance" );
+			own.m_extensions  = next_function< PFN_vkEnumerateDeviceExtensionProperties >( next, *instance, "vkEnumerateDeviceExtensionProperties" );
+			own.m_properties  = next_function< PFN_vkGetPhysicalDeviceProperties >( next, *instance, "vkGetPhysicalDeviceProperties" );
+			own.m_features    = next_function< PFN_vkGetPhysicalDeviceFeatures2 >( next, *instance, "vkGetPhysicalDeviceFeatures2" );
 			own.m_key.store( dispatch_key( *instance ), std::memory_order_release );
 			g_layer.m_loaded.store( true, std::memory_order_release );
 			return VK_SUCCESS;
@@ -388,16 +425,22 @@ namespace p2sr {
 		const auto* chain = reinterpret_cast< const VkLayerDeviceCreateInfo* >( create_info ? find_in_chain( create_info->pNext, VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO ) : nullptr );
 		while( chain && chain->function != VK_LAYER_LINK_INFO )
 			chain = reinterpret_cast< const VkLayerDeviceCreateInfo* >( find_in_chain( chain->pNext, VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO ) );
-		if( !chain || !chain->u.pLayerInfo )
-			return VK_ERROR_INITIALIZATION_FAILED;
 
-		VkLayerDeviceLink* const        link                          = chain->u.pLayerInfo;
-		const PFN_vkGetInstanceProcAddr next_instance                 = link->pfnNextGetInstanceProcAddr;
-		const PFN_vkGetDeviceProcAddr   next_device                   = link->pfnNextGetDeviceProcAddr;
-		const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
-
-		layer_instance_t* instance = find_instance( physical );
-		const auto        create   = next_function< PFN_vkCreateDevice >( next_instance, instance ? instance->m_instance : nullptr, "vkCreateDevice" );
+		// the next layer's functions from the loader's link, or, under the
+		// renderer, the loader's own, kept with the instance.
+		layer_instance_t*         instance = find_instance( physical );
+		VkLayerDeviceLink* const  link     = chain ? chain->u.pLayerInfo : nullptr;
+		PFN_vkGetInstanceProcAddr next_instance{ };
+		PFN_vkGetDeviceProcAddr   next_device{ };
+		if( link ) {
+			next_instance                                                 = link->pfnNextGetInstanceProcAddr;
+			next_device                                                   = link->pfnNextGetDeviceProcAddr;
+			const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
+		} else if( !chain && instance ) {
+			next_instance = instance->m_next;
+			next_device   = instance->m_next_device;
+		}
+		const auto create = next_instance && next_device ? next_function< PFN_vkCreateDevice >( next_instance, instance ? instance->m_instance : nullptr, "vkCreateDevice" ) : nullptr;
 		if( !create )
 			return VK_ERROR_INITIALIZATION_FAILED;
 
@@ -451,10 +494,11 @@ namespace p2sr {
 			// through the same link again.
 			if( existing )
 				existing->enabled = existing_was;
-			const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
-			choice                                                        = { latency_path_t::client, "the driver refused the low-latency extension at device creation" };
-			made                                                          = create_info;
-			result                                                        = create( physical, create_info, allocator, device );
+			if( link )
+				const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
+			choice = { latency_path_t::client, "the driver refused the low-latency extension at device creation" };
+			made   = create_info;
+			result = create( physical, create_info, allocator, device );
 		}
 		if( result != VK_SUCCESS )
 			return result;
@@ -755,7 +799,7 @@ namespace p2sr {
 		if( const char* boot = m_boot_problem.load( std::memory_order_acquire ) )
 			return boot;
 		if( !loaded( ) )
-			return "the Vulkan loader didn't load the client's layer (it skips added layers in a game run as administrator)";
+			return "the renderer's Vulkan instance didn't pass through the client's layer";
 
 		const layer_device_t* device = m_active.load( std::memory_order_acquire );
 		if( device && !device->m_swapchain.load( std::memory_order_relaxed ) )

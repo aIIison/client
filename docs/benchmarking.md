@@ -160,10 +160,11 @@ It needs the layer and a driver with `VK_KHR_present_wait`, which DXVK turns on 
 the summary says why there is none otherwise. In a composed window "shown" is when the compositor
 took the frame, not when light left the screen.
 
-The Vulkan loader skips the layer the vendor paths need in a process run as administrator. Run
-the bench (and `scripts/game_test.ps1`) from a normal shell, as a player starts the game; from an
-elevated one, set `P2SR_TEST_UNELEVATED=1` and the launcher starts the game with a normal user's
-token.
+A game run as administrator (an elevated shell, or an elevated Steam) gets the client's layer
+straight under the bundled DXVK, since the Vulkan loader ignores the layer's variables there
+(#1201); a normal one through the loader, as a player's usually is. To run the second way from an
+elevated shell, set `P2SR_TEST_UNELEVATED=1` and the launcher starts the game with a normal
+user's token.
 
 ```powershell
 pwsh scripts/latency_bench.ps1
