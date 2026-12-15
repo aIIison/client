@@ -1155,67 +1155,13 @@ namespace p2sr::tests {
 			return kept && shown && wider && laid_out && spaced;
 		}
 
-		// the HUD's parts an option hides give their room back (#1066): the
-		// readouts' values keep a width of their own only while their labels
-		// show, and a speed or timer panel drops its fixed width with the
-		// meter, the pace and the splits it was meant for.
+		// the speed and timer panels drop their fixed width with the meter,
+		// the pace and the splits it was meant for (#1066). the layout test
+		// below can't tell: it reads every list as shown.
 		bool test_hud_hidden_parts_free_space( ) {
-			list_log_t    log;
-			list_render_t render;
-			Rml::SetSystemInterface( &log );
-			Rml::SetRenderInterface( &render );
-			if( !Rml::Initialise( ) )
-				return false;
-
-			bool column = false, line = false;
-			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
-				const std::string     sheet    = read_text( fixture_path( "../src/ui/screens/hud/readout.rcss" ) );  // inline: no path to resolve on either OS
-				Rml::Context*         context  = Rml::CreateContext( "hud_hidden_space", { 1280, 720 } );
-				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><style>" + sheet +
-				                                                                            "</style><style>body { font-family: \"JetBrains Mono\"; font-weight: 500; display: flex; "
-				                                                                            "align-items: flex-start; } #hud-content { display: flex; flex-direction: column; } .readout-label { display: block; }</style></head>"
-				                                                                            "<body><div id=\"hud-content\"><div class=\"readout-axes\"><div class=\"readout-axis\">"
-				                                                                            "<span class=\"readout-label\">Pitch</span><span class=\"readout-value\">12.48</span>"
-				                                                                            "</div></div></div></body></rml>" )
-				                                         : nullptr;
-				Rml::Element*         panel    = document ? document->GetElementById( "hud-content" ) : nullptr;
-				if( panel ) {
-					document->Show( );
-					context->Update( );
-					const float with_labels = panel->GetClientWidth( );
-					panel->SetClass( "no-labels", true );
-					panel->GetFirstChild( )->GetFirstChild( )->GetFirstChild( )->SetProperty( "display", "none" );
-					context->Update( );
-					const float without_labels = panel->GetClientWidth( );
-					column                     = with_labels > 0.0f && without_labels < with_labels - 40.0f;
-
-					// on one line the value gives back its own reserved width too.
-					panel->SetClass( "line", true );
-					context->Update( );
-					const float line_width = panel->GetClientWidth( );
-					panel->SetClass( "no-labels", false );
-					panel->GetFirstChild( )->GetFirstChild( )->GetFirstChild( )->SetProperty( "display", "none" );
-					context->Update( );
-					line = line_width < panel->GetClientWidth( ) - 10.0f;
-				}
-				if( document )
-					document->Close( );
-			}
-			Rml::RemoveContext( "hud_hidden_space" );
-			Rml::Shutdown( );
-
-			const auto holds     = []( const char* file, const char* text ) { return read_text( fixture_path( file ) ).find( text ) != std::string::npos; };
-			const bool documents = holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"view.meter\"" ) && holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
-			                       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) && holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
-			for( const char* file : { "angles", "velocity", "position", "jump_stats", "coop_connection", "performance" } ) {
-				const std::string path = std::string{ "../src/ui/screens/hud/" } + file + ".rml";
-				if( !holds( path.c_str( ), "data-class-no-labels=\"!view.labels\"" ) )
-					return false;
-			}
-
-			if( !( column && line && documents ) )
-				std::printf( "\n  column=%d line=%d documents=%d\n", column, line, documents );
-			return column && line && documents;
+			const auto holds = []( const char* file, const char* text ) { return read_text( fixture_path( file ) ).find( text ) != std::string::npos; };
+			return holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"view.meter\"" ) && holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
+			       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) && holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
 		}
 
 		// a data-class expression of a HUD document (#1206), read the way the
@@ -1324,7 +1270,8 @@ namespace p2sr::tests {
 		// (#1066, #1206), in every built-in element: with each option on and
 		// off, each alone and all at once, in each layout, no part that shows
 		// nothing keeps a box, and what shows reaches every edge of the panel
-		// (no fixed width, room or gap left for a part that isn't there). a
+		// (no fixed width, room or gap left for a part that isn't there); each
+		// value sizes itself to its widest text (hud_element.rcss). a
 		// new part or option is covered as soon as its document binds it.
 		bool test_hud_every_part_gives_space_back( ) {
 			Events             events;
@@ -1403,6 +1350,20 @@ namespace p2sr::tests {
 					}
 					for( int child = 0; child < at->GetNumChildren( ); ++child )
 						stack.push_back( at->GetChild( child ) );
+
+					// a value keeps the width of its widest text, no more:
+					// .fits-N on it or on its numbers, or a width its option sets.
+					if( at->IsClassSet( "readout-value" ) && !at->HasAttribute( "data-style-min-width" ) ) {
+						bool fits = false;
+						for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
+							const Rml::String classes = ( child < 0 ? at : at->GetChild( child ) )->GetClassNames( );
+							fits                      = classes.find( "fits-" ) != Rml::String::npos;
+						}
+						if( !fits ) {
+							std::printf( "\n  %s: %s has no width of its own", element->m_id.c_str( ), at->GetAddress( ).c_str( ) );
+							++failures;
+						}
+					}
 				}
 
 				// the option values to try: the defaults, every toggle on and

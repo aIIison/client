@@ -2750,6 +2750,24 @@ namespace p2sr::tests {
 			return opened && parts;
 		}
 
+		// a rate past what fps_max allows reads as 999, so the overlay's rates
+		// are three digits at most and keep one width (#1206).
+		bool test_perf_rate_cap( ) {
+			hud::Performance performance;
+			hud::perf_view_t view{ };
+			view.m_low     = true;
+			view.m_min_max = true;
+			for( int frame = 0; frame < 4000; ++frame )
+				performance.frame( 0.0004f, view, false );
+
+			bool capped = true;
+			for( const hud::perf_value_t value : { hud::perf_value_t::fps, hud::perf_value_t::low, hud::perf_value_t::min, hud::perf_value_t::max } )
+				capped = capped && std::strcmp( performance.text( value ), "999" ) == 0;
+			if( !capped )
+				std::printf( "fps=%s low=%s\n", performance.text( hud::perf_value_t::fps ), performance.text( hud::perf_value_t::low ) );
+			return capped;
+		}
+
 		// one recorded tick of the player for the movement stats (#615).
 		struct recorded_tick_t {
 			std::int32_t m_tick;
@@ -3398,6 +3416,7 @@ namespace p2sr::tests {
 		    { "perf_options", test_perf_options },
 		    { "perf_cost", test_perf_cost },
 		    { "perf_preview", test_perf_preview },
+		    { "perf_rate_cap", test_perf_rate_cap },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "inputs_hold_moved", test_inputs_hold_moved },

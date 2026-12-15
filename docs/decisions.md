@@ -28,9 +28,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 - **Decision:** every HUD element, Performance included, is only as large as what it shows, with
   each option on or off: no fixed width, reserved room or gap stays behind for a part that is
-  hidden or empty. A value may still keep a width of its own so its digits don't shift the panel.
-- **Means:** #1206: a group of axes with every axis off is hidden with them; on one line a readout
-  keeps its spare room in its value, not ahead of its label; the reset segments wrap at 200dp
+  hidden or empty. A number keeps exactly the width of the widest text it can show, so its digits
+  change in place with no room to spare.
+- **Means:** #1206: a group of axes with every axis off is hidden with them; each value is as wide
+  as its widest text (`.fits-N` in `hud_element.rcss`, or from the decimals option), replacing the
+  flat 88dp and the one-line 96dp axis room; the overlay's rates read 999 at most, as fps_max
+  allows, so they are three digits; the reset segments wrap at 200dp
   instead of always taking it; Space is only as wide as the three keys above it while they show;
   the recording chip drops its margin without the run chip. A test (`hud every part gives space
   back`) lays out every built-in element with its options on and off, each alone and all at once,

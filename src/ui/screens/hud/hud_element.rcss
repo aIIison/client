@@ -66,3 +66,33 @@ body {
 .hidden + .chip-slot.open {
 	margin-left: 0dp;
 }
+
+/* a number keeps the width of the widest text it can show, so its digits
+   change in place without leaving room to spare (#1206): .fits-N for N
+   characters. the numbers' font (.mono) is monospaced, a character 0.6em
+   wide; 0.64em leaves room for the rounding at any HUD size. a value whose
+   width an option changes (the readouts' decimals) sets it the same way
+   from the option. .figures lets a number inside a line of text keep it. */
+.fits-3 {
+	min-width: 1.92em;
+	text-align: right;
+}
+
+.fits-4 {
+	min-width: 2.56em;
+	text-align: right;
+}
+
+.fits-5 {
+	min-width: 3.2em;
+	text-align: right;
+}
+
+.fits-6 {
+	min-width: 3.84em;
+	text-align: right;
+}
+
+.figures {
+	display: inline-block;
+}

@@ -159,9 +159,12 @@ namespace p2sr::hud {
 		if( !any )
 			return 0;
 
-		const frame_stats_t stats = frame_stats( m_frames );
-		const float         values[ number_count ]{ stats.m_fps, stats.m_frame_ms, stats.m_low_fps, stats.m_min_fps, stats.m_max_fps };
-		std::uint32_t       changed{ };
+		const frame_stats_t stats      = frame_stats( m_frames );
+		const auto          shown_rate = []( float fps ) {
+            return std::min< float >( fps, max_shown_fps );
+		};
+		const float   values[ number_count ]{ shown_rate( stats.m_fps ), stats.m_frame_ms, shown_rate( stats.m_low_fps ), shown_rate( stats.m_min_fps ), shown_rate( stats.m_max_fps ) };
+		std::uint32_t changed{ };
 		for( std::size_t number = 0; number < number_count; ++number ) {
 			if( ( all || shown[ number ] ) && read_axis( m_numbers[ number ], values[ number ], stats.m_known, number_decimals[ number ], false ) ) {
 				++m_formats;

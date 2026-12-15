@@ -12,13 +12,13 @@
 	     the graphs' length and tops, a title, labels and the layout. -->
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel performance" data-for="view : performance_view" data-class-line="view.layout == 1" data-class-no-labels="!view.labels">
+	<div id="hud-content" class="hud-panel performance" data-for="view : performance_view" data-class-line="view.layout == 1">
 		<span class="hud-title swap" data-class-hidden="!view.title">Performance</span>
 		<div class="readout-axes swap" data-class-hidden="!view.fps &amp;&amp; !view.frame_time &amp;&amp; !view.low &amp;&amp; !view.min_max">
-			<div class="readout-axis swap" data-class-hidden="!view.fps"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">FPS</span><span class="readout-value mono strong">{{ perf_fps }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.frame_time"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Frame time</span><span class="readout-value mono strong">{{ perf_frame_time }}<span class="perf-unit text-4"> ms</span></span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.low"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">1% low</span><span class="readout-value mono strong">{{ perf_low }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.min_max"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Min / max</span><span class="readout-value mono strong">{{ perf_min }}<span class="text-4"> / </span>{{ perf_max }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.fps"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">FPS</span><span class="readout-value mono strong fits-3">{{ perf_fps }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.frame_time"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Frame time</span><span class="readout-value mono strong"><span class="figures fits-5">{{ perf_frame_time }}</span><span class="perf-unit text-4"> ms</span></span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.low"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">1% low</span><span class="readout-value mono strong fits-3">{{ perf_low }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.min_max"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Min / max</span><span class="readout-value mono strong"><span class="figures fits-3">{{ perf_min }}</span><span class="text-4"> / </span><span class="figures fits-3">{{ perf_max }}</span></span></div>
 		</div>
 		<div class="perf-graphs swap" data-class-hidden="!view.frame_graph &amp;&amp; !view.fps_graph">
 			<div class="perf-graph swap" data-class-hidden="!view.frame_graph">
