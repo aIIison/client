@@ -213,7 +213,7 @@ namespace p2sr {
 		// input again first, as the limiter's long waits do below. while no
 		// Present comes (a load) nothing waits.
 		if( vendor && !m_vendor_slept ) {
-			m_vendor_slept = true;
+			m_vendor_slept      = true;
 			const double before = m_float_time( );
 			if( presents_recent( ) && layer.sleep( ) && m_float_time( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) {
 				m_paced.fetch_add( 1, std::memory_order_relaxed );

@@ -100,16 +100,16 @@ namespace p2sr {
 		layer_device_t* enter( ) noexcept;
 		void            leave( ) noexcept;
 
-		std::mutex                  m_mutex;  // creation and destruction only
-		std::atomic< const char* >  m_boot_problem{ };
-		std::atomic< const char* >  m_device_problem{ };  // the last device's, while no device has a vendor path
-		std::atomic_bool            m_loaded{ };
+		std::mutex                     m_mutex;  // creation and destruction only
+		std::atomic< const char* >     m_boot_problem{ };
+		std::atomic< const char* >     m_device_problem{ };  // the last device's, while no device has a vendor path
+		std::atomic_bool               m_loaded{ };
 		std::atomic< layer_device_t* > m_active{ };  // the device of the game's swapchain
-		std::atomic< std::int32_t > m_users{ };   // client calls inside m_active
-		std::atomic_bool            m_low_latency{ };
-		std::atomic< std::uint32_t > m_game_thread{ };
-		std::atomic< std::uint64_t > m_sleeps{ };
-		std::atomic< std::uint64_t > m_timeouts{ };
+		std::atomic< std::int32_t >    m_users{ };   // client calls inside m_active
+		std::atomic_bool               m_low_latency{ };
+		std::atomic< std::uint32_t >   m_game_thread{ };
+		std::atomic< std::uint64_t >   m_sleeps{ };
+		std::atomic< std::uint64_t >   m_timeouts{ };
 
 		// the game thread's frames and the presenting thread's hand-off.
 		LatencyFrames  m_frames;

@@ -13,13 +13,13 @@ namespace p2sr {
 	using namespace vk;
 
 	struct layer_instance_t {
-		std::atomic< const void* >             m_key{ };
-		VkInstance                             m_instance{ };
-		PFN_vkGetInstanceProcAddr              m_next{ };
-		PFN_vkDestroyInstance                  m_destroy{ };
+		std::atomic< const void* >               m_key{ };
+		VkInstance                               m_instance{ };
+		PFN_vkGetInstanceProcAddr                m_next{ };
+		PFN_vkDestroyInstance                    m_destroy{ };
 		PFN_vkEnumerateDeviceExtensionProperties m_extensions{ };
-		PFN_vkGetPhysicalDeviceProperties      m_properties{ };
-		PFN_vkGetPhysicalDeviceFeatures2       m_features{ };
+		PFN_vkGetPhysicalDeviceProperties        m_properties{ };
+		PFN_vkGetPhysicalDeviceFeatures2         m_features{ };
 	};
 
 	struct layer_device_t {
@@ -27,30 +27,30 @@ namespace p2sr {
 		// for its vkWaitForPresentKHR: a slot per id, the id last.
 		static constexpr std::size_t id_slots{ 128 };
 
-		std::atomic< const void* > m_key{ };
-		VkDevice                   m_device{ };
-		PFN_vkGetDeviceProcAddr    m_next{ };
-		PFN_vkDestroyDevice        m_destroy{ };
-		PFN_vkCreateSwapchainKHR   m_create_swapchain{ };
-		PFN_vkDestroySwapchainKHR  m_destroy_swapchain{ };
-		PFN_vkQueuePresentKHR      m_present{ };
-		PFN_vkWaitForPresentKHR    m_wait_for_present{ };
-		PFN_vkDestroySemaphore     m_destroy_semaphore{ };
-		PFN_vkWaitSemaphores       m_wait_semaphores{ };
+		std::atomic< const void* >  m_key{ };
+		VkDevice                    m_device{ };
+		PFN_vkGetDeviceProcAddr     m_next{ };
+		PFN_vkDestroyDevice         m_destroy{ };
+		PFN_vkCreateSwapchainKHR    m_create_swapchain{ };
+		PFN_vkDestroySwapchainKHR   m_destroy_swapchain{ };
+		PFN_vkQueuePresentKHR       m_present{ };
+		PFN_vkWaitForPresentKHR     m_wait_for_present{ };
+		PFN_vkDestroySemaphore      m_destroy_semaphore{ };
+		PFN_vkWaitSemaphores        m_wait_semaphores{ };
 		PFN_vkSetLatencySleepModeNV m_set_sleep_mode{ };
-		PFN_vkLatencySleepNV       m_latency_sleep{ };
-		PFN_vkSetLatencyMarkerNV   m_set_marker{ };
-		PFN_vkAntiLagUpdateAMD     m_anti_lag{ };
+		PFN_vkLatencySleepNV        m_latency_sleep{ };
+		PFN_vkSetLatencyMarkerNV    m_set_marker{ };
+		PFN_vkAntiLagUpdateAMD      m_anti_lag{ };
 
 		// the path the device was made for; it never changes, so the
 		// Presents keep their ids and hand-offs when a call gives up.
-		latency_path_t                  m_made_for{ };
-		std::atomic< latency_path_t >   m_path{ };
-		std::atomic< const char* >      m_why{ "" };
-		VkSemaphore                     m_semaphore{ };
-		std::uint64_t                   m_sleep_value{ };  // game thread
-		std::atomic< VkSwapchainKHR >   m_swapchain{ };
-		std::uint64_t                   m_last_id{ };  // DXVK's presenting thread
+		latency_path_t                                       m_made_for{ };
+		std::atomic< latency_path_t >                        m_path{ };
+		std::atomic< const char* >                           m_why{ "" };
+		VkSemaphore                                          m_semaphore{ };
+		std::uint64_t                                        m_sleep_value{ };  // game thread
+		std::atomic< VkSwapchainKHR >                        m_swapchain{ };
+		std::uint64_t                                        m_last_id{ };  // DXVK's presenting thread
 		std::array< std::atomic< std::uint64_t >, id_slots > m_dxvk_ids{ };
 		std::array< std::atomic< std::uint64_t >, id_slots > m_own_ids{ };
 	};
@@ -68,7 +68,7 @@ namespace p2sr {
 
 		std::array< layer_instance_t, max_instances > g_instances;
 		std::array< layer_device_t, max_devices >     g_devices;
-		VulkanLayer                                    g_layer;
+		VulkanLayer                                   g_layer;
 
 		// the sequence of the D3D9 Present this thread is inside, 0 outside one.
 		thread_local std::uint64_t t_present_sequence{ };
@@ -180,7 +180,7 @@ namespace p2sr {
 				struct {
 					VkPhysicalDeviceFeatures2Head m_head;
 					VkBool32                      m_features[ 64 ];
-				} features{ { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, nullptr }, { } };
+				} features{ { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, nullptr }, {} };
 				void** tail = &features.m_head.pNext;
 				if( has_present_id ) {
 					*tail = &present_id;
@@ -273,9 +273,9 @@ namespace p2sr {
 		if( !chain || !chain->u.pLayerInfo )
 			return VK_ERROR_INITIALIZATION_FAILED;
 
-		const PFN_vkGetInstanceProcAddr next = chain->u.pLayerInfo->pfnNextGetInstanceProcAddr;
+		const PFN_vkGetInstanceProcAddr next                            = chain->u.pLayerInfo->pfnNextGetInstanceProcAddr;
 		const_cast< VkLayerInstanceCreateInfo* >( chain )->u.pLayerInfo = chain->u.pLayerInfo->pNext;
-		const auto create                                                = next_function< PFN_vkCreateInstance >( next, nullptr, "vkCreateInstance" );
+		const auto create                                               = next_function< PFN_vkCreateInstance >( next, nullptr, "vkCreateInstance" );
 		if( !create )
 			return VK_ERROR_INITIALIZATION_FAILED;
 
@@ -325,9 +325,9 @@ namespace p2sr {
 		if( !chain || !chain->u.pLayerInfo )
 			return VK_ERROR_INITIALIZATION_FAILED;
 
-		VkLayerDeviceLink* const        link          = chain->u.pLayerInfo;
-		const PFN_vkGetInstanceProcAddr next_instance = link->pfnNextGetInstanceProcAddr;
-		const PFN_vkGetDeviceProcAddr   next_device   = link->pfnNextGetDeviceProcAddr;
+		VkLayerDeviceLink* const        link                          = chain->u.pLayerInfo;
+		const PFN_vkGetInstanceProcAddr next_instance                 = link->pfnNextGetInstanceProcAddr;
+		const PFN_vkGetDeviceProcAddr   next_device                   = link->pfnNextGetDeviceProcAddr;
 		const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
 
 		layer_instance_t* instance = find_instance( physical );
@@ -348,7 +348,7 @@ namespace p2sr {
 		// the renderer's own feature structure is switched on in place (DXVK
 		// asks for every feature its device has, so on NVIDIA it already
 		// asks for present ids); a missing one goes in front of the chain.
-		VkPhysicalDeviceFlagFeature added{ };
+		VkPhysicalDeviceFlagFeature  added{ };
 		VkPhysicalDeviceFlagFeature* existing{ };
 		VkBool32                     existing_was{ };
 		VkDeviceCreateInfo           changed = *create_info;
@@ -380,8 +380,8 @@ namespace p2sr {
 			if( existing )
 				existing->enabled = existing_was;
 			const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
-			choice                                                         = { latency_path_t::client, "the driver refused the low-latency extension at device creation" };
-			result                                                         = create( physical, create_info, allocator, device );
+			choice                                                        = { latency_path_t::client, "the driver refused the low-latency extension at device creation" };
+			result                                                        = create( physical, create_info, allocator, device );
 		}
 		if( result != VK_SUCCESS )
 			return result;

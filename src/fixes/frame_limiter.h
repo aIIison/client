@@ -224,10 +224,10 @@ namespace p2sr {
 		std::atomic< float >         m_pace_ms{ };
 		// the vendor's path (#1177): whether this frame's driver wait ran, and
 		// whether the running frame is one the layer marks.
-		bool                           m_vendor_slept{ };
-		bool                           m_vendor_frame{ };
-		bool                           m_vendor_allowed{ true };
-		std::atomic< latency_path_t >  m_path{ };
+		bool                          m_vendor_slept{ };
+		bool                          m_vendor_frame{ };
+		bool                          m_vendor_allowed{ true };
+		std::atomic< latency_path_t > m_path{ };
 	};
 
 }

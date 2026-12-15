@@ -328,7 +328,7 @@ namespace p2sr {
 		const std::uint64_t frame    = vulkan_layer( ).present_begin( );
 		const HRESULT       result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
 		vulkan_layer( ).present_end( frame );
-		const std::int64_t after    = steady_us( );
+		const std::int64_t after = steady_us( );
 		if( adjusted )
 			display->end_present( device, adjusted );
 		m_last_present_us.store( after, std::memory_order_relaxed );

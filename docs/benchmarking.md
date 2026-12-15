@@ -141,11 +141,20 @@ screen's size (on Linux gamescope's 1280x720), the window 1024x576 (#1167): the 
 change the screen's mode, so a smaller fullscreen would present into a screen-sized swapchain,
 scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-fullscreen-measured-slower-in-1163s-bench)).
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
-size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue.
+size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue, then its
+`low latency:` line: the path Low latency took (Reflex, Anti-Lag 2 or the client's pacing, and
+why). `-Commands` runs console commands before the warmup; `-Commands 'p2sr_latency_vendor 0'`
+measures the client's pacing on a GPU where Reflex or Anti-Lag 2 is there (#1177).
+
+The Vulkan loader skips the layer the vendor paths need in a process run as administrator. Run
+the bench (and `scripts/game_test.ps1`) from a normal shell, as a player starts the game; from an
+elevated one, set `P2SR_TEST_UNELEVATED=1` and the launcher starts the game with a normal user's
+token.
 
 ```powershell
 pwsh scripts/latency_bench.ps1
 pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
+pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -Commands 'p2sr_latency_vendor 0'
 ```
 
 `summary.md` in `artifacts/latency/<time>` has one row per mode: average fps, 1% and 0.1% lows

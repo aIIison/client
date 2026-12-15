@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 through a client Vulkan layer, under Low latency
+**Decision:** The maintainer asked that the vendor low-latency paths reach the game through a
+Vulkan layer of the client's own, loaded from the client's files at start and never from the game
+folder, with no new settings row: the existing Low latency row picks the best path for the GPU,
+and where the layer, the extension or the driver is missing the client's own pacing runs and
+`p2sr_status` says why.
+**Means:** (#1177, on the `perf-latency` branch) the core is the layer
+(`VK_LAYER_P2SR_low_latency`, manifest in the user data folder, added through the loader's
+environment only when Low latency is on at start). NVIDIA GPUs whose driver has
+`VK_NV_low_latency2` use Reflex, AMD GPUs whose driver has `VK_AMD_anti_lag` use Anti-Lag 2, and
+everything else, every Intel GPU included, keeps the client's pacing. The row stays allowed with
+its proof in `docs/verification.md`. `p2sr_latency_vendor 0` (development) keeps the client's
+pacing for comparisons. Borderless following `mat_vsync` (#1175) stays a follow-up.
+
 ### 2026-12-15 · maintainer · Grouped Performance page, every row on, proven rows allowed
 **Decision:** The maintainer asked that neighbouring performance fixes be merged into a few groups
 so the page has fewer separate switches, that every setting start on, and that each row the

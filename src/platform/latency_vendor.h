@@ -99,10 +99,10 @@ namespace p2sr {
 			std::int64_t  m_ended;
 		};
 
-		std::uint64_t              m_last{ };
-		std::uint64_t              m_running{ };
-		bool                       m_running_presented{ };
-		SpscRing< ended_t, 16 >    m_ended;
+		std::uint64_t           m_last{ };
+		std::uint64_t           m_running{ };
+		bool                    m_running_presented{ };
+		SpscRing< ended_t, 16 > m_ended;
 	};
 
 	// which game frame each vkQueuePresentKHR shows (#1177). DXVK presents a
