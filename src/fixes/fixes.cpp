@@ -687,7 +687,8 @@ namespace p2sr {
 		if( command.ArgC( ) == 1 ) {
 			bool any{ };
 			for( std::size_t index = 0; index < feature_count; ++index )
-				any = any || ( performance_row( index ) && client.feature_active( static_cast< feature_t >( index ) ) );
+				any = any || ( performance_row( index ) && client.feature_active( static_cast< feature_t >( index ) ) &&
+				               client.feature( static_cast< feature_t >( index ) ) > settings::row_minimum( static_cast< feature_t >( index ) ) );
 			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", any ? "on" : "off" );
 			return;
 		}

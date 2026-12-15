@@ -61,7 +61,8 @@ namespace p2sr {
 			if( !described )
 				return;
 
-			std::snprintf( line, sizeof( line ), "[p2sr]   %s (0..%d, default %d)", feature_table[ index ].m_help, feature_table[ index ].m_maximum, feature_table[ index ].m_default );
+			std::snprintf( line, sizeof( line ), "[p2sr]   %s (%d..%d, default %d)", feature_table[ index ].m_help, settings::row_minimum( which ), feature_table[ index ].m_maximum,
+			               feature_table[ index ].m_default );
 			print( context, line );
 		};
 
@@ -81,7 +82,8 @@ namespace p2sr {
 		if( arguments == 3 ) {
 			int number{ };
 			if( !parse_value( value, number ) || number > feature_table[ index ].m_maximum ) {
-				std::snprintf( line, sizeof( line ), "[p2sr] usage: p2sr_feature %s <0..%d>", feature_table[ index ].m_name, feature_table[ index ].m_maximum );
+				std::snprintf( line, sizeof( line ), "[p2sr] usage: p2sr_feature %s <%d..%d>", feature_table[ index ].m_name, settings::row_minimum( static_cast< feature_t >( index ) ),
+				               feature_table[ index ].m_maximum );
 				print( context, line );
 				return;
 			}

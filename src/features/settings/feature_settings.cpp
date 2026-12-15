@@ -369,7 +369,7 @@ namespace p2sr::settings {
 			                     descriptions[ index ],
 			                     toggle ? setting_type_t::toggle : setting_type_t::integer,
 			                     static_cast< double >( row.m_default ),
-			                     0.0,
+			                     static_cast< double >( row_minimum( label.m_feature ) ),
 			                     toggle ? 0.0 : static_cast< double >( row.m_maximum ),
 			                     nullptr };
 			// a client started again finds its settings still there.
@@ -683,7 +683,7 @@ namespace p2sr::settings {
 
 		bool on{ };
 		for( std::size_t index = 0; index < feature_count; ++index )
-			on = on || ( performance_row( static_cast< feature_t >( index ) ) && m_ids[ index ] != invalid_setting && value( index ) != 0 );
+			on = on || ( performance_row( static_cast< feature_t >( index ) ) && m_ids[ index ] != invalid_setting && value( index ) > row_minimum( static_cast< feature_t >( index ) ) );
 
 		m_writing          = true;
 		const bool written = m_config->toggle( m_performance ) != on && m_config->set_toggle( m_performance, on );
@@ -700,7 +700,7 @@ namespace p2sr::settings {
 			bool on{ };
 			for( std::size_t member = 0; member < group_rows[ slot ].m_count; ++member ) {
 				const auto index = static_cast< std::size_t >( group_rows[ slot ].m_members[ member ] );
-				on               = on || ( m_ids[ index ] != invalid_setting && value( index ) != 0 );
+				on               = on || ( m_ids[ index ] != invalid_setting && value( index ) > row_minimum( group_rows[ slot ].m_members[ member ] ) );
 			}
 
 			m_writing = true;
@@ -716,12 +716,14 @@ namespace p2sr::settings {
 		if( !m_installed || index >= feature_count || m_ids[ index ] == invalid_setting )
 			return false;
 
-		// a session row is this session's, never saved (session_rows.h).
+		// off is the row's minimum (row_minimum); a session row is this
+		// session's, never saved (session_rows.h).
+		const int  stored  = std::max< int >( value, row_minimum( which ) );
 		const bool session = m_session && m_session->session( m_ids[ index ] );
 		m_writing          = true;
-		const bool ok      = session                                 ? m_session->set( m_ids[ index ], value )
-		                     : feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], value != 0 )
-		                                                             : m_config->set_integer( m_ids[ index ], value );
+		const bool ok      = session                                 ? m_session->set( m_ids[ index ], stored )
+		                     : feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], stored != 0 )
+		                                                             : m_config->set_integer( m_ids[ index ], stored );
 		m_writing          = false;
 		follow_performance( );
 		follow_groups( );

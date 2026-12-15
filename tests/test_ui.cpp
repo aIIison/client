@@ -1,8 +1,9 @@
-#include "ui_image.h"
+﻿#include "ui_image.h"
 #include "toast_stack.h"
 #include "ui_fonts.h"
 #include "ui_images.h"
 #include "config.h"
+#include "config_file.h"
 #include "render_d3d9.h"
 #include "attempts/attempts.h"
 #include "display_format.h"
@@ -903,7 +904,7 @@ namespace p2sr::tests {
 			if( event.arguments( out ) != ui_event_t::max_arguments || std::strcmp( out[ 7 ], "7" ) != 0 )
 				return false;
 
-			// a value that fills the text up to one "é" over its end, then one more argument.
+			// a value that fills the text up to one "Ã©" over its end, then one more argument.
 			std::string long_text( ui_event_t::text_capacity - 2, 'a' );
 			long_text += "\xC3\xA9";
 			const char* full[]{ long_text.c_str( ), "after" };
@@ -2079,6 +2080,59 @@ namespace p2sr::tests {
 			crosshair_row = settings_row( model, "Custom crosshair" );
 			ok            = ok && crosshair_row && !crosshair_row->m_locked && !rows.section_lock( arm_id ) && model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 9;
 
+			rows.remove( );
+			return ok;
+		}
+
+		// the render queue's row offers 1 to 2 (1 is the game's own depth): a
+		// saved 0 loads as 1, anything that writes 0 gets 1, and at 1 the row
+		// counts as off for the switch for every performance row.
+		bool test_render_queue_minimum( ) {
+			struct client_t {
+				feature_values_t           values{ default_features( ) };
+				settings::FeatureSettings* rows{ };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
+                static_cast< client_t* >( context )->values[ static_cast< std::size_t >( which ) ] = value;
+			};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* ) {
+				return run_mode_t::practice;
+			};
+			sources.m_set_performance = []( void* context, bool on ) {
+				auto& self = *static_cast< client_t* >( context );
+				for( std::size_t index = 0; index < feature_count; ++index ) {
+					if( feature_table[ index ].m_group == feature_group_t::performance )
+						self.rows->set( static_cast< feature_t >( index ), on ? feature_table[ index ].m_default : 0 );
+				}
+			};
+
+			TempFolder folder{ "render_queue_minimum" };
+			write_file( folder.file( config_file_name ), "version = 2\nfeature_frame_queue_depth = 0\n" );
+			Config                    config;
+			settings::FeatureSettings rows;
+			client.rows                = &rows;
+			bool                  ok   = config.load( folder.path( ) ) && rows.install( config, sources );
+			const auto            at   = static_cast< std::size_t >( feature_t::frame_queue_depth );
+			const setting_id_t    row  = config.find( "feature_frame_queue_depth" );
+			const setting_id_t    all  = config.find( settings::FeatureSettings::performance_setting );
+			const setting_info_t* info = config.info( row );
+			ok                         = ok && info && info->m_minimum == 1.0 && info->m_maximum == 2.0 && config.integer( row ) == 1 && client.values[ at ] == 1;
+
+			// p2sr_feature and the switch for every performance row: 0 is 1,
+			// and the switch reads off with the row at 1.
+			ok = ok && rows.set( feature_t::frame_queue_depth, 2 ) && config.integer( row ) == 2 && rows.set( feature_t::frame_queue_depth, 0 ) && config.integer( row ) == 1 &&
+			     client.values[ at ] == 1 && !config.set_integer( row, 0 ) && config.integer( row ) == 1;
+			ok = ok && rows.set( feature_t::frame_queue_depth, 2 ) && config.toggle( all ) && config.set_toggle( all, false ) && !config.toggle( all ) && config.integer( row ) == 1 &&
+			     client.values[ at ] == 1 && config.set_toggle( all, true ) && config.toggle( all ) && config.integer( row ) == 1;
+
+			// Reset goes back to the default, 1.
+			ok = ok && rows.set( feature_t::frame_queue_depth, 2 ) && config.reset( row ) && config.integer( row ) == 1 && client.values[ at ] == 1;
 			rows.remove( );
 			return ok;
 		}
@@ -3498,6 +3552,7 @@ namespace p2sr::tests {
 		    { "settings search screen", test_settings_search_screen },
 		    { "settings feature reason", test_feature_reason },
 		    { "settings feature rows", test_feature_settings },
+		    { "settings render queue minimum", test_render_queue_minimum },
 		    { "settings edits", test_settings_edits },
 		    { "settings typed numbers", test_settings_typed_numbers },
 		    { "settings placement rows", test_settings_placement_rows },

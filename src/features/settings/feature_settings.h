@@ -39,6 +39,14 @@ namespace p2sr::settings {
 		return which == feature_t::newer_dxvk;
 	}
 
+	// a row's lowest value, its off: 0, but 1 for the render queue, where 1
+	// is the game's own depth. set( ) takes a lower value (the switch for
+	// every performance row, p2sr_feature) as this; the config loads a saved
+	// one as the default.
+	constexpr int row_minimum( feature_t which ) noexcept {
+		return which == feature_t::frame_queue_depth ? 1 : 0;
+	}
+
 	class FeatureSettings {
 	public:
 		// what the client gives: where a row's value goes, and its state.
