@@ -11,7 +11,7 @@
 #
 #   pwsh tests/game/timescale.ps1
 #   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_latency.cfg   (#1168's stretches)
-#   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_reflex.cfg -Config "video_reflex = boost"   (#1180)
+#   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_reflex.cfg   (#1205: Reflex switched live)
 #   pwsh tests/game/timescale.ps1 -Folder <a kept user data folder>   (only the report)
 param(
     [string]$Build = '',

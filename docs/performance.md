@@ -292,15 +292,15 @@ FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
 **Vendor paths (#1177).** NVIDIA Reflex (`VK_NV_low_latency2`) and AMD Anti-Lag 2
 (`VK_AMD_anti_lag`) need the game's Vulkan device to enable an extension when it is made, which
 DXVK's d3d9 doesn't on 32-bit. The client's own Vulkan layer does it
-([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) when a vendor's row is on at the
-start; with both Off, the default, the layer doesn't load and a probe at start (its own Vulkan
-instance, on a thread) finds the GPU's path. Since #1180 the paths are their own rows on the
+([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) wherever the GPU has the
+extension (#1205); without the layer, a probe at start (its own Vulkan instance, on a thread)
+finds the GPU's path. Since #1180 the paths are their own rows on the
 *Video* page, next to the FPS cap and vertical sync, as games show them: **NVIDIA Reflex** (Off,
 On, On + Boost, which also keeps the GPU's clocks up) only on an NVIDIA GPU whose driver has the
 extension, **AMD Anti-Lag 2** (Off, On) only on an AMD GPU whose driver has it, neither elsewhere
 (Intel has no Vulkan extension). A row that isn't shown reads Off. While a vendor path runs, with
 Low latency on or off, Low latency's pacing steps aside: both wait before the frame, so stacking
-them only adds delay. A change applies at the next start, when the layer loads. Both default to
+them only adds delay. A change applies on the next frames, with no restart (#1205). Both default to
 Off, as Client pacing measured better end to end:
 
 `scripts/latency_bench.ps1 -SameDesktop -LatencyMode client|reflex`, one 10 s run per case,

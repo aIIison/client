@@ -9,8 +9,8 @@ namespace p2sr {
 	// them: Reflex Off / On / On + Boost, Anti-Lag 2 Off / On. Each row shows
 	// only where the game's GPU has its path (platform/latency_vendor.h): a
 	// choice with nothing offered isn't listed. Both default to Off: Client
-	// pacing measured better (docs/performance.md, #1179). The client's
-	// Vulkan layer loads at the start, so a change applies from the next one.
+	// pacing measured better (docs/performance.md, #1179). A change applies
+	// on the next frames, with no restart (#1205).
 	// Portable and UI-free; the client and ui_sandbox use it alike.
 	class LatencyRows {
 	public:

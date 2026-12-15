@@ -447,11 +447,9 @@ namespace p2sr {
 		// the path this device can have, and what it needs turned on.
 		const latency_device_t caps   = instance ? read_device( *instance, physical, enables_timeline( *create_info ) ) : latency_device_t{ };
 		latency_choice_t       choice = instance ? choose_latency_path( caps ) : latency_choice_t{ latency_path_t::client, "the client's Vulkan layer missed the game's instance" };
-		// a vendor's extensions only for a vendor's mode chosen at the start:
-		// otherwise the device is exactly the renderer's request.
+		// a vendor's extensions wherever the GPU has them, whatever the rows
+		// say: the rows switch the per-frame mode live (#1205).
 		const latency_path_t offers = choice.m_path;
-		if( !g_layer.m_vendor_at_start.load( std::memory_order_acquire ) && choice.m_path != latency_path_t::client )
-			choice = { latency_path_t::client, "NVIDIA Reflex and AMD Anti-Lag 2 are off (Video)" };
 
 		std::vector< const char* > extensions( create_info->ppEnabledExtensionNames, create_info->ppEnabledExtensionNames + create_info->enabledExtensionCount );
 		const auto                 enable = [ & ]( const char* name ) {
@@ -806,10 +804,6 @@ namespace p2sr {
 			return "the game has no swapchain";
 		if( device && device->m_path.load( std::memory_order_relaxed ) != latency_path_t::client )
 			return "NVIDIA Reflex and AMD Anti-Lag 2 are off (Video)";
-		// the device was made without the vendor's extensions: a row
-		// switched on since takes effect at the next start.
-		if( device && device->m_offers != latency_path_t::client && device->m_offers == m_chosen.load( std::memory_order_relaxed ) )
-			return "NVIDIA Reflex or AMD Anti-Lag 2 was switched on since the game started: it starts with the next start";
 		if( device )
 			return device->m_why.load( std::memory_order_relaxed );
 
@@ -928,6 +922,9 @@ namespace p2sr {
 		if( enabled == m_sleep_mode && boost == m_sleep_boost )
 			return;
 
+		// switched on again: the earlier timeouts don't count.
+		if( enabled && !m_sleep_mode )
+			m_timeouts_in_row = 0;
 		m_sleep_mode  = enabled;
 		m_sleep_boost = boost;
 		m_low_latency.store( enabled, std::memory_order_relaxed );
