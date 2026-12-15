@@ -47,7 +47,7 @@ namespace p2sr::os {
 	// value is already one of its items.
 	inline std::string join_environment_list( const std::string& list, const std::string& value, char separator ) {
 		for( std::size_t start = 0; start <= list.size( ); ) {
-			const std::size_t end = ( std::min )( list.find( separator, start ), list.size( ) );
+			const std::size_t end = std::min< std::size_t >( list.find( separator, start ), list.size( ) );
 			if( list.compare( start, end - start, value ) == 0 )
 				return list;
 			start = end + 1;
