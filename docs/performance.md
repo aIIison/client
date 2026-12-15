@@ -90,7 +90,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is at most about 8 ms old |
 | Partner view rate (`partner_view_fps`) | 120 | 270 → 400 fps with remote view; only the partner's picture is capped |
 | Newer DXVK (`newer_dxvk`) | on | 2.03x fps in CPU-bound scenes, unchanged elsewhere; 3.2.1 lost to 3.0.2 (#1183) |
-| Mouse on its own thread (`raw_mouse_thread`) | **off** (was on) | no gain measured yet: the high-rate mouse test (#1166) is open |
+| Mouse on its own thread (`raw_mouse_thread`) | on (unchanged) | the maintainer's call: no cost and identical input on any mouse, and it removes the frame rate drop of 4000/8000 Hz mice |
 | Fewer controller probes (`xinput_throttle`) | on | +10.7% fps without a controller; a new one is found within a second |
 | Faster loads (`load_screen_delays`, `load_uncap`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer |
 | Loading screen repaint rate (`load_progress_fps`) | **0** (was 4) | no difference above the noise in the load bench |

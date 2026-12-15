@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · The mouse thread stays on by default
+
+**Decided:** Mouse on its own thread (`raw_mouse_thread`) stays on by default. It costs nothing,
+gives the game the same input on any mouse, and removes the frame rate drop of 4000/8000 Hz mice,
+so it counts as a clear win even though a 1000 Hz mouse sees no gain.
+
+**Means:** (#1180) the defaults audit keeps the row on; only no-gain rows with a cost go off.
+
 ### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 as Video settings; defaults only for clear wins
 **Decision:** The maintainer asked that the vendor low-latency paths become their own settings on
 the Video page, shown the way games show them and only on a GPU that has them (NVIDIA Reflex: Off,
