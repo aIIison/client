@@ -295,9 +295,9 @@ and its log.
   loads the already loaded core (`LoadLibrary` / `dlopen` return it) and calls its exported
   `vkNegotiateLoaderLayerInterfaceVersion` (interface version 2; on x86 Windows exported undecorated
   from the stdcall name). Nothing is written to the game folder, the registry or any system list.
-- It is installed only when Low latency is on when the game starts; otherwise `p2sr_status` says a
-  restart is needed for the vendor paths. A player can always switch the row off and restart to
-  run without it.
+- It is installed only with the launch option `-p2sr_latency_vendor` (Reflex measured slower than
+  the client's pacing, `docs/performance.md`) and when Low latency is on when the game starts;
+  otherwise `p2sr_status` says why. Without it, nothing of the layer runs.
 - The loader (1.3.234 and later; this PC has 1.4.357) skips `VK_ADD_LAYER_PATH` in a process run
   as administrator. A test game started from an elevated shell therefore runs without the layer;
   `scripts/lib/game_launcher.cs` starts it with a normal user's token when
@@ -347,4 +347,7 @@ present stage at the Vulkan present.
   `low latency: Reflex, 1156 driver waits, 0 timed out` after 7 s at `fps_max 240`, in a hidden
   game started unelevated. The same game started elevated reads `the Vulkan loader didn't load the
   client's layer`.
+- With the layer, NVIDIA's own timings (`vkGetLatencyTimingsNV`, shown in `p2sr_status`) put
+  Reflex level with the client's pacing uncapped and four times slower with vsync
+  (`docs/performance.md`), so the layer only loads with `-p2sr_latency_vendor`.
 - AMD and Intel: not run (no such GPU here); the choice is covered by `fixes_latency_path_choice`.

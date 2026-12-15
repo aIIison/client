@@ -582,7 +582,10 @@ namespace p2sr {
 			{
 				VulkanLayer&           layer = vulkan_layer( );
 				const latency_path_t   path  = m_frame_limiter.latency_path( );
-				const char*            why   = !m_frame_limiter.vendor_allowed( ) && layer.path( ) != latency_path_t::client ? "p2sr_latency_vendor 0" : layer.problem( );
+				const bool             kept  = layer.path( ) != latency_path_t::client;
+				const char*            why   = kept && m_frame_limiter.forced_pace_interval( ) > 0.0 ? "p2sr_pacing_test"
+				                               : kept && !m_frame_limiter.vendor_allowed( )          ? "p2sr_latency_vendor 0"
+				                                                                                     : layer.problem( );
 				const int              used  = path != latency_path_t::client
 				                                   ? std::snprintf( out, size, "%s, %llu driver waits, %llu timed out; priority %s", latency_path_name( path ), static_cast< unsigned long long >( layer.sleeps( ) ),
 				                                                    static_cast< unsigned long long >( layer.timeouts( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged" )

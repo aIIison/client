@@ -716,7 +716,9 @@ namespace p2sr {
 		std::uint32_t count = 0;
 		for( std::uint32_t index = 0; index < info.timingCount && index < kept; ++index ) {
 			const VkLatencyTimingsFrameReportNV& report = reports[ index ];
-			if( report.simStartTimeUs && report.gpuRenderEndTimeUs > report.simStartTimeUs )
+			// a frame the driver paired with a long gone start (a span over
+			// a second) says nothing about the delay.
+			if( report.simStartTimeUs && report.gpuRenderEndTimeUs > report.simStartTimeUs && report.gpuRenderEndTimeUs - report.simStartTimeUs < 1'000'000 )
 				spans[ count++ ] = static_cast< double >( report.gpuRenderEndTimeUs - report.simStartTimeUs ) / 1000.0;
 		}
 		if( !count )

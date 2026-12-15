@@ -143,8 +143,11 @@ scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
 size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue, then its
 `low latency:` line: the path Low latency took (Reflex, Anti-Lag 2 or the client's pacing, and
-why). `-Commands` runs console commands before the warmup; `-Commands 'p2sr_latency_vendor 0'`
-measures the client's pacing on a GPU where Reflex or Anti-Lag 2 is there (#1177).
+why). `-LatencyVendor` starts the game with `-p2sr_latency_vendor`, which loads the client's
+Vulkan layer so Low latency uses Reflex or Anti-Lag 2 where the GPU has them (#1177); on NVIDIA the
+line then also gives the driver's own frame start to GPU done times. `-Commands` runs console
+commands before the warmup: `-LatencyVendor -Commands 'p2sr_latency_vendor 0'` measures the
+client's pacing with the layer loaded, for a fair comparison.
 
 The Vulkan loader skips the layer the vendor paths need in a process run as administrator. Run
 the bench (and `scripts/game_test.ps1`) from a normal shell, as a player starts the game; from an
@@ -154,7 +157,8 @@ token.
 ```powershell
 pwsh scripts/latency_bench.ps1
 pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
-pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -Commands 'p2sr_latency_vendor 0'
+pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyVendor
+pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyVendor -Commands 'p2sr_latency_vendor 0'
 ```
 
 `summary.md` in `artifacts/latency/<time>` has one row per mode: average fps, 1% and 0.1% lows
