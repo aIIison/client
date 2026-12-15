@@ -134,7 +134,9 @@ windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, tra
 on a desktop of its own (`-OwnDesktop`). A fullscreen Reset fails there and the game quits, so
 fullscreen runs in a second game on your desktop, never shown, with its focus calls blocked, as
 `tests/game/display_fullscreen.cfg` does. `-SameDesktop` runs every mode in that one game on your
-desktop instead, to compare the modes on the same desktop. Borderless and fullscreen take the
+desktop instead; use it to compare fullscreen with the windowed modes. A desktop of its own is
+never shown, so nothing composes its frames, and there a screen-sized window costs nothing to
+present, which it does on yours. Borderless and fullscreen take the
 screen's size (on Linux gamescope's 1280x720), the window 1024x576 (#1167): the test copy can't
 change the screen's mode, so a smaller fullscreen would present into a screen-sized swapchain,
 scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-fullscreen-measured-slower-in-1163s-bench)).

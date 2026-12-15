@@ -145,19 +145,22 @@ what was left alone.
 
 ### Why fullscreen measured slower in #1163's bench
 
-- **Cause:** the test copy refuses the display mode change (`scripts/lib/game_launcher.cs`), so a
-  fullscreen 1280x720 back buffer is presented into a screen-sized swapchain
-  (`Buffer size: 2560x1440` in DXVK's log) and scaled every frame. DXVK's Present then returns
-  about 0.6 ms later each frame (0.62 ms against 0.04 ms for a 1280x720 window), which costs the
-  fps and the lows. It is the swapchain's size, not fullscreen:
-  - fullscreen and borderless at the same 2560x1440 swapchain, both rendering 1280x720
-    (`mat_viewportscale 0.5`): 806 and 831 fps, 1% low 553 and 547, input to present p50 2.29
-    and 2.21 ms;
-  - a 1280x720 borderless window on the same desktop: 998 fps.
+- **Cause:** the size of the swapchain presented on your desktop. The test copy refuses the
+  display mode change (`scripts/lib/game_launcher.cs`), so a fullscreen 1280x720 back buffer is
+  presented into a screen-sized swapchain (`Buffer size: 2560x1440` in DXVK's log), scaled every
+  frame, while #1163's windows were 1024x576 and 1152x648 and ran on a desktop of their own.
+  DXVK's Present returned about 0.6 ms later each frame (0.62 ms against 0.04 ms for a 1280x720
+  window), which cost the fps and the lows. It is the size, not fullscreen:
+  - on your desktop, fullscreen and borderless at the same 2560x1440 swapchain, both rendering
+    1280x720 (`mat_viewportscale 0.5`): 806 and 831 fps, 1% low 553 and 547, input to present
+    p50 2.29 and 2.21 ms; a 1280x720 borderless window there: 998 fps;
+  - on a desktop of its own, a 2560x1440 borderless window runs at 999 fps with 0.70 ms: that
+    desktop is never shown, so nothing composes its frames. The cost is presenting a screen-sized
+    window on a shown desktop, most likely the composed copy of a window that isn't in front.
 - **For a player:** fullscreen at a size below the screen's changes the display mode, so its
   swapchain is the back buffer's size and nothing is scaled; fullscreen at the screen's size and
   borderless present the same swapchain. `latency_bench.ps1` now measures borderless and
-  fullscreen at the screen's size, which is what a player gets from both.
+  fullscreen at the screen's size, and `-SameDesktop` compares them on the same desktop.
 - **Still unknown:** whether a mode gets independent flip or a composed copy on a player's screen
   (PresentMon, with the game in front).
 
