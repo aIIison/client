@@ -348,3 +348,27 @@ This needs a second prototype run before it becomes #1019's Practice path; the r
 prove the stats write-back (the reset may run again later, e.g. if the `read_stats` reply comes
 after the first tick on a slower computer).
 
+### Round 2: the statistics written back, in Practice
+
+The prototype (same branch) now also keeps `m_StatsThisLevel` (`+0x1644` to `+0x1650`) and the
+old `map_wants_save_disable` at the save, and writes both back with `m_iBonusChallenge` in
+`LevelInitPostEntity`. One hidden run in **Practice** (`p2sr_mode practice`, then a restart),
+otherwise as in round 1: walk, save, teleport away, wait 4 s, load; then walk, save, move, load
+again. Ticks were logged for 5 s after each load to catch a later reset.
+
+| Check | Result |
+|---|---|
+| CM seconds and steps on the first tick | **Hold.** Save 1: 5.267 s, 1 step; the first tick after the load read 5.267 and 1. Save 2: 14.367 s, 3 steps; the first tick read 14.367 and 3. Both count on (6.333 one second later, 19.433 five seconds later), and no reset came later |
+| CM portals | **Not exercised.** The run's shots placed no portal (0 at both saves), so the write-back of 0 proves nothing. It goes through the same copy as steps and seconds |
+| Our CM timer | **Continues.** The first tick after each load fires `cm_timer_start` at tick 69, the attempt's original start, so the HUD went on from the save (5.36 at the save, 5.38 right after the load). The level's end before the load still fires a `cm_timer_stop`, so the Timer ends the attempt and starts it again: in this prototype splits and the attempt aren't kept. The real path keeps them with `Timer::save_state` / `restore_state`, as the instant savestates do (section 3) |
+| `map_wants_save_disable` | **Holds.** 1 again from the write-back on |
+| The player | **Holds.** Health 100 and back at the saved place after both loads; one `Host_NewGame` per load, no death reload |
+| `sv_cheats` | **1 throughout**, set by Practice itself when the mode starts (#844's cheats-on), so this run can't show that `OnRestore` left it alone; round 1 (Run mode) showed it stays 0 |
+| A tick before the write-back | None, both loads |
+| Load time | `load` to `LevelInitPostEntity`: 727 ms and 620 ms; the first tick 19 ms and 45 ms later |
+
+**Result:** with these writes the design holds for Practice savestates in challenge mode:
+everything the game keeps for CM is back on the first tick after the load, and no hook is
+needed. Left for the real path: the Timer and splits through the existing snapshots, portals
+checked once in its own game test, and the Linux offsets.
+
