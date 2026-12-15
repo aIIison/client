@@ -1,6 +1,6 @@
 #include "relaunch.h"
 
-// the restart isn't on Linux yet (#LINUX_PORT): the boot step execs the game,
+// the restart isn't on Linux yet (#1200): the boot step execs the game,
 // so a new one has to be started from the game's process, outside the
 // Steam runtime's container. the core reports it can't, and the restart
 // buttons don't show.
