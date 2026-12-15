@@ -10,7 +10,10 @@
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
+#include "vulkan_layer.h"
+#include "vulkan_layer_env.h"
 
+#include <iterator>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -47,6 +50,81 @@ namespace p2sr {
 		row = row && boot::load_bundled_dxvk( core_folder( ), problem ) ? 1 : 0;
 		require( feature_t::newer_dxvk, true, "" );
 		require( problem.empty( ), ( "newer_dxvk: " + problem + "; the game's own DXVK runs" ).c_str( ) );
+	}
+
+	// the layer goes into the loader's environment now or not at all: the
+	// renderer makes its Vulkan instance once, at the engine's start. with
+	// Low latency off at the start it stays out, so the row is also the way
+	// back to a game without it; switched on later, the client's pacing runs
+	// until the next start, and p2sr_status says so.
+	void Client::install_vulkan_layer( ) {
+		// the layer loads only for a vendor's path: the default, client
+		// pacing, costs nothing. a probe finds what the GPU has instead.
+		const bool low_latency = m_features[ static_cast< std::size_t >( feature_t::low_latency ) ];
+		const bool vendor      = m_latency_mode != invalid_setting && latency_path_from_id( m_config.text( m_latency_mode ) ) != latency_path_t::client;
+		if( !low_latency || !vendor ) {
+			if( !low_latency )
+				vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
+			else
+				vulkan_layer( ).set_skipped( );
+			vulkan_layer( ).start_probe( );
+			return;
+		}
+
+		const std::uintptr_t core = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
+		const std::string    path = core ? os::module_path( core ) : std::string{ };
+		std::string          problem;
+		if( path.empty( ) || !boot::install_vulkan_layer( path, ( std::filesystem::u8path( m_user_data ) / "vulkan" ).u8string( ), problem ) )
+			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer manifest couldn't be written" );
+	}
+
+	void Client::install_latency_mode( ) {
+		// the default is the path that measured better on NVIDIA's own
+		// timings (docs/performance.md, #1177).
+		const setting_info_t info{ "low_latency_mode",
+		                           "client",
+		                           "Frame rate & latency",
+		                           "Low latency mode",
+		                           "How Low latency starts frames just in time: the client's own pacing, or NVIDIA Reflex or AMD Anti-Lag 2 where your graphics card has them, from the next start.",
+		                           setting_type_t::choice,
+		                           0.0,
+		                           0.0,
+		                           0.0,
+		                           "client",
+		                           m_latency_choices,
+		                           std::size( m_latency_choices ) };
+		m_latency_mode = m_config.find( info.m_name );
+		if( m_latency_mode == invalid_setting )
+			m_latency_mode = m_config.add( info );
+		require( m_latency_mode != invalid_setting && m_config.add_listener( &follow_latency_mode, this ) && m_events.add_listener< frame_event_t >( &offer_latency_modes, this ),
+		         "Low latency mode couldn't be added: Low latency keeps the client's pacing" );
+		if( m_latency_mode != invalid_setting )
+			vulkan_layer( ).choose( latency_path_from_id( m_config.text( m_latency_mode ) ) );
+	}
+
+	void Client::follow_latency_mode( void* client, setting_id_t setting ) {
+		const Client& self = *static_cast< const Client* >( client );
+		if( setting == self.m_latency_mode )
+			vulkan_layer( ).choose( latency_path_from_id( self.m_config.text( setting ) ) );
+	}
+
+	// once the vendor path is known (the layer's device, which DXVK makes
+	// at the first Present, or the probe's answer without the layer), or
+	// 600 frames passed without either, the list keeps the client's pacing
+	// and that vendor path, if any. it changes once, on the game thread, where the settings
+	// screen reads it.
+	void Client::offer_latency_modes( void* client, const frame_event_t& ) {
+		Client& self = *static_cast< Client* >( client );
+		if( self.m_latency_offered )
+			return;
+
+		latency_path_t have = latency_path_t::client;
+		if( !vulkan_layer( ).offered( have ) && ++self.m_latency_frames < 600 )
+			return;
+
+		self.m_latency_offered      = true;
+		self.m_latency_choices[ 1 ] = have == latency_path_t::client ? setting_choice_t{ } : self.m_latency_choices[ have == latency_path_t::reflex ? 1 : 2 ];
+		self.m_latency_choices[ 2 ] = setting_choice_t{ };
 	}
 
 	void Client::install_engine( ) {

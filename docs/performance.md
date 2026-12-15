@@ -268,9 +268,60 @@ run each; a frame in a hundred started up to 0.3 ms late); input to present is u
 better. In the hidden 640x360 test game at `fps_max 300`, the limiter alone reaches 298.7 to 299.1
 FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
 
-**Vendor paths.** NVIDIA Reflex (`VK_NV_low_latency2`), AMD Anti-Lag 2 (`VK_AMD_anti_lag`) and
-Intel XeLL need the game's Vulkan device to enable an extension at creation, which DXVK's d3d9
-does not; they come under the same row in #1177. Until then every GPU uses the pacing above.
+**Vendor paths (#1177).** NVIDIA Reflex (`VK_NV_low_latency2`) and AMD Anti-Lag 2
+(`VK_AMD_anti_lag`) need the game's Vulkan device to enable an extension when it is made, which
+DXVK's d3d9 doesn't on 32-bit. The client's own Vulkan layer does it
+([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) when Low latency is on and its mode
+is a vendor's at the start; with Client pacing, the default, the layer doesn't load and a probe at
+start (its own Vulkan instance, on a thread) finds the GPU's paths for the list. The row's setting
+**Low latency mode** chooses the path: Client pacing (the pacing above),
+and NVIDIA Reflex or AMD Anti-Lag 2 where the GPU's driver has them (the list offers only those);
+Intel has no Vulkan extension. The default is Client pacing, the path that measured better end to
+end:
+
+`scripts/latency_bench.ps1 -SameDesktop -LatencyMode client|reflex`, one 10 s run per case,
+2560x1440 360 Hz, RTX 4070 SUPER (driver 621.24), DXVK 3.0.2. Both runs have the layer loaded and
+Reflex's markers set; Client pacing leaves the driver's low-latency mode off. The end-to-end
+measure is NVIDIA's own (`vkGetLatencyTimingsNV`, every frame of the trace): from the frame's start
+(`SIMULATION_START`, just before its input is read) to the GPU finishing it.
+
+| Run | Avg FPS | 1% low | Frame time SD ms | Frame start to GPU end p50 / p90 / p99 ms | Input to present p50 ms |
+|---|---:|---:|---:|---|---:|
+| borderless, `fps_max 999`, Client pacing | 397.3 | 316.5 | 0.242 | **1.777** / 3.468 / 4.508 | 1.159 |
+| borderless, `fps_max 999`, Reflex | 370.1 | 225.1 | 0.421 | 2.688 / 3.475 / **4.132** | 2.742 |
+| borderless, `fps_max 240`, Client pacing | 239.7 | 211.4 | 0.077 | 3.616 / 4.518 / 5.288 | 1.002 |
+| borderless, `fps_max 240`, Reflex | 239.7 | 209.3 | 0.085 | **3.362** / **4.160** / **4.984** | 0.981 |
+| fullscreen, `mat_vsync 1`, Client pacing | 355.4 | 281.1 | 0.139 | **1.020** / **3.261** / **4.813** | 1.098 |
+| fullscreen, `mat_vsync 1`, Reflex | 360.0 | 205.0 | 0.961 | 4.034 / 5.432 / 5.498 | 4.052 |
+
+**The layer's cost** (one run each, borderless, `fps_max 999`, Client pacing, `-SameDesktop`): no
+layer 518.7 fps (1% low 398.9, 0.1% low 344.0, input to present p50 0.959 ms); layer loaded,
+markers off 561.3 (417.7, 324.8, 0.916); layer and markers 568.6 (413.3, 388.6, 0.921). No cost
+shows: the runs differ by the desktop's own variation, which also made the 397 fps above. Redone
+at 999 in the same session: Client pacing with markers ends frames on the GPU at p50 1.408 / p99
+2.938 ms against Reflex's 1.707 / 2.785 ms (542.2 fps, 1% low 326.5, 0.1% low 245.2), so the
+default stands.
+
+The driver's breakdown (p50 ms from the frame's start; simulation end, render submit end, present
+call end, driver end, GPU start, GPU end):
+
+| Run | Sim end | Submit end | Present call end | Driver end | GPU start | GPU end |
+|---|---:|---:|---:|---:|---:|---:|
+| 999, Client pacing | 0.467 | 0.865 | 1.122 | 1.672 | 0.839 | 1.777 |
+| 999, Reflex | 0.486 | 0.910 | 2.720 | 2.698 | 0.035 | 2.688 |
+| 240, Client pacing | 0.539 | 0.969 | 0.981 | 3.417 | 0.915 | 3.616 |
+| 240, Reflex | 0.524 | 0.947 | 0.955 | 3.179 | 0.904 | 3.362 |
+| vsync, Client pacing | 0.423 | 0.792 | 1.049 | 1.022 | 1.225 | 1.020 |
+| vsync, Reflex | 1.348 | 1.757 | 4.040 | 4.019 | 1.272 | 4.034 |
+
+Reflex wins at the 240 cap, by 0.25 ms at the median and 0.3 ms at p99, with the same fps. Uncapped
+its median is 0.9 ms later, as its present call waits 1.6 ms longer, with lower lows; with vsync
+every frame ends 3 ms later and the frames are uneven (SD 0.96 ms). DXVK itself leaves
+`VK_NV_low_latency2` off on 32-bit for "driver issues". So Client pacing stays the default on every
+GPU, and an NVIDIA player who caps the frame rate below what the GPU can draw may choose Reflex. Anti-Lag
+2 is not measured (no AMD GPU here); it is offered on AMD but not the default. The OS queue end
+equals the GPU end in every run, so these times stop where the frame is ready to show; the wait for
+the display after that isn't in them.
 
 ### Projected-shadow cache (`shadow_cache`)
 

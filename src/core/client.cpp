@@ -179,6 +179,7 @@ namespace p2sr {
 		m_feature_settings.use_session( &m_session_rows );
 		m_settings.set_session( &m_session_rows );
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
+		install_latency_mode( );
 		// the funnel row works wherever the rows do (the cvar is the game's).
 		m_available[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
@@ -298,6 +299,9 @@ namespace p2sr {
 		         "settings rows: no room for the listeners their conditions follow" );
 		// the bundled DXVK reads its saved row, and loads before the engine.
 		install_bundled_dxvk( );
+		// the Vulkan layer for Low latency's vendor paths, likewise.
+		if( this == &g_client )
+			install_vulkan_layer( );
 		// other server plugins are kept out from the engine's start (#933),
 		// so the hook goes in now; a test's client runs without the game.
 		// without it the bridge's detection still marks a run with one.

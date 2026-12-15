@@ -122,6 +122,8 @@ namespace p2sr {
 			                &CoopSpawnTestCommand );
 			m_commands.add( "p2sr_pacing_test", "Development: Low latency paces every frame start this many milliseconds apart, whatever the Presents say; 0 gives the pacing back: p2sr_pacing_test <ms>.",
 			                &PacingTestCommand );
+			m_commands.add( "p2sr_latency_timings", "Development: collect NVIDIA's own times of each frame (1), stop (0) or print their medians: p2sr_latency_timings [0|1].",
+			                &LatencyTimingsCommand );
 		} else {
 			require( false, "performance fixes: the console couldn't be reached; p2sr_performance is missing" );
 		}
@@ -572,9 +574,20 @@ namespace p2sr {
 				               m_frame_limiter.margin_us( ) );
 			break;
 		case feature_t::low_latency:
-			if( m_frame_limiter.low_latency( ) )
-				std::snprintf( out, size, "client pacing, interval %.3f ms, %llu frames paced; priority %s", m_frame_limiter.pace_interval_ms( ),
-				               static_cast< unsigned long long >( m_frame_limiter.paced( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged" );
+			if( !m_frame_limiter.low_latency( ) )
+				break;
+			// the vendor's path through the client's Vulkan layer (#1177), or
+			// the client's pacing and why no vendor's.
+			if( const latency_path_t path = m_frame_limiter.latency_path( ); path != latency_path_t::client ) {
+				const VulkanLayer& layer = vulkan_layer( );
+				std::snprintf( out, size, "%s, %llu driver waits, %llu timed out; priority %s", latency_path_name( path ), static_cast< unsigned long long >( layer.sleeps( ) ),
+				               static_cast< unsigned long long >( layer.timeouts( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged" );
+			} else {
+				const VulkanLayer& layer = vulkan_layer( );
+				const char*        why   = layer.path( ) != latency_path_t::client ? "p2sr_pacing_test" : layer.problem( );
+				std::snprintf( out, size, "client pacing, interval %.3f ms, %llu frames paced; priority %s; no Reflex or Anti-Lag 2: %s", m_frame_limiter.pace_interval_ms( ),
+				               static_cast< unsigned long long >( m_frame_limiter.paced( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged", why );
+			}
 			break;
 		case feature_t::multicore:
 			if( m_queue_mode )
@@ -860,6 +873,25 @@ namespace p2sr {
 		    ( milliseconds == 0.0 || !fixes->m_host.m_development || fixes->m_host.m_development( *fixes->m_host.m_client, "p2sr_pacing_test" ) ) )
 			fixes->m_frame_limiter.force_pace_interval( milliseconds / 1000.0 );
 		console_print( "[p2sr] low_latency pacing forced to %.3f ms; 0 is off (p2sr_pacing_test <0..100 ms>)\n", fixes->m_frame_limiter.forced_pace_interval( ) * 1000.0 );
+	}
+
+	void P2SR_CDECL Fixes::LatencyTimingsCommand( const sdk::CCommand& command ) {
+		Fixes* fixes = m_instance;
+		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
+			return;
+
+		VulkanLayer& layer = vulkan_layer( );
+		if( command.ArgC( ) == 2 && ( std::strcmp( command.Arg( 1 ), "0" ) == 0 || std::strcmp( command.Arg( 1 ), "1" ) == 0 ) ) {
+			layer.collect_timings( command.Arg( 1 )[ 0 ] == '1' );
+			console_print( "[p2sr] latency timings %s\n", command.Arg( 1 )[ 0 ] == '1' ? "collecting" : "stopped" );
+			return;
+		}
+
+		char summary[ 384 ];
+		if( layer.timings_summary( summary, sizeof( summary ) ) )
+			console_print( "[p2sr] latency timings: %s\n", summary );
+		else
+			console_print( "[p2sr] latency timings: none (an NVIDIA GPU with the client's Vulkan layer, after p2sr_latency_timings 1)\n" );
 	}
 
 	void P2SR_CDECL Fixes::CoopSpawnTestCommand( const sdk::CCommand& command ) {

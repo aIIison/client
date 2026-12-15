@@ -8,6 +8,7 @@
 #include "ui_backend.h"
 #include "user_data.h"
 #include "vmt.h"
+#include "vulkan_layer.h"
 
 #include <chrono>
 #include <cstdarg>
@@ -238,7 +239,8 @@ namespace p2sr {
 		Qpc::tick_t         called{ };
 		PresentTimer        timer;
 		bool                adjusted = false;
-		if( instance && device == instance->m_device.load( std::memory_order_acquire ) ) {
+		const bool          own      = instance && device == instance->m_device.load( std::memory_order_acquire );
+		if( own ) {
 			// the frame trace: one relaxed load while it isn't recording.
 			metrics = instance->m_metrics.load( std::memory_order_acquire );
 			if( metrics && metrics->collecting( ) )
@@ -269,8 +271,13 @@ namespace p2sr {
 			timer.begin( instance->m_timing.load( std::memory_order_acquire ) );
 		}
 
+		// the frame this Present shows, for the vendor's path (#1177): one
+		// relaxed load while no device has one.
+		const std::uint64_t frame = own ? vulkan_layer( ).present_begin( ) : 0;
 		// a device we don't draw on, or after remove: straight through.
 		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+		if( own )
+			vulkan_layer( ).present_end( frame );
 		timer.end( );
 		if( metrics )
 			metrics->record_present( called, Qpc::now( ) );
@@ -317,9 +324,11 @@ namespace p2sr {
 		if( display )
 			display->begin_present( device );
 		draw_ui( display );
-		const bool         adjusted = display && display->draw_final_pass( device );
-		const HRESULT      result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
-		const std::int64_t after    = steady_us( );
+		const bool          adjusted = display && display->draw_final_pass( device );
+		const std::uint64_t frame    = vulkan_layer( ).present_begin( );
+		const HRESULT       result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
+		vulkan_layer( ).present_end( frame );
+		const std::int64_t after = steady_us( );
 		if( adjusted )
 			display->end_present( device, adjusted );
 		m_last_present_us.store( after, std::memory_order_relaxed );

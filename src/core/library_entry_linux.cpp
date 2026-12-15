@@ -3,6 +3,7 @@
 #include "os.h"
 #include "text.h"
 #include "version.h"
+#include "vulkan_layer.h"
 
 #include <dlfcn.h>
 
@@ -108,4 +109,10 @@ extern "C" __attribute__( ( visibility( "default" ) ) ) int __libc_start_main( p
 // lets the boot step and tools check which build the core is.
 extern "C" __attribute__( ( visibility( "default" ) ) ) const char* p2sr_core_version( ) {
 	return p2sr::version( );
+}
+
+// the Vulkan loader's way into the client's layer (#1177): the layer's
+// manifest names this library.
+extern "C" __attribute__( ( visibility( "default" ) ) ) p2sr::vk::VkResult vkNegotiateLoaderLayerInterfaceVersion( p2sr::vk::VkNegotiateLayerInterface* version ) {
+	return p2sr::VulkanLayer::negotiate( version );
 }

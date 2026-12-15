@@ -163,6 +163,21 @@ wall time. The physics test's fourth jump, with every performance row on and the
 alone, stock) and checks simulated time equals real time; `fixes_frame_due`, `fixes_call_gap`,
 `fixes_latency_pacer`, `fixes_spin_margin`.
 
+**Low latency's vendor paths** (#1177; `tests/game/timescale.ps1 -Script
+tests/game/timescale_latency.cfg` and `tests/game/physics.ps1`, run with Reflex in use).
+Reflex's sleep and Anti-Lag 2's input stage only hold the game thread before a frame starts, in
+the same place as the frame limiter's wait, and the markers only tell the driver when each part
+of a frame ran: neither touches the time a frame simulates, which stays the real time since the
+previous frame. With Reflex in use (RTX 4070 SUPER, driver 621.24), Windows, `fps_max 300`, 30 s stretches: off 1800 ticks (0.99950), precise wait
+1800 (299.1 fps), Low latency through Reflex (`p2sr_feature` read `Reflex, 8630 driver waits, 0
+timed out`) 1802 (1.00061), paced 5 ms 1800 (197.8 fps), off 1802 (1.00061), PASS. The physics
+test's jump with every performance row on ran through Reflex (1601 driver waits) and is identical
+on every tick to the jump with everything off (18 ticks in the air, peak z = 997.3). The default
+mode is Client pacing, proven above. Unit tests:
+`fixes_latency_path_choice`, `fixes_latency_present_ids`, `fixes_latency_frames`,
+`fixes_present_handoff`, `fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it
+waits at the same point as Reflex.
+
 **Mouse thread** (#1162, #1169). `raw_mouse_thread` moves where the mouse's raw input is read
 (a client thread instead of the game thread's message pump), not what the game gets or when it
 reads it: the input system's raw mouse getter returns the sums the stock pump would have summed
@@ -408,7 +423,7 @@ asked.
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
 | `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300; with the precise wait (#1168) 1800 ticks at 299.1 fps | allowed (maintainer, 2026-12-03) |
-| `low_latency` | R-misc, R-gfx | timescale; input sampling | timescale test (alone and paced 5 ms); physics test (paced); unit tests | 1800 ticks per 30 s in every stretch; the paced jump identical on every tick; only *when* a frame starts moves, never the time it simulates (#1168) | allowed (#1168, proof here; on by default) |
+| `low_latency` | R-misc, R-gfx | timescale; input sampling | timescale test (alone and paced 5 ms); physics test (paced); unit tests | 1800 ticks per 30 s in every stretch; the paced jump identical on every tick; only *when* a frame starts moves, never the time it simulates (#1168). With Reflex (Low latency mode): 1800 to 1802 ticks per 30 s, the jump identical on every tick (#1177) | allowed (#1168, #1177, proof here; on by default; mode Client pacing by default) |
 | `raw_mouse_thread` | R-misc, R-cmd (`m_rawinput 1`, stock) | mouse movement other than the game's; input read on other frames | unit test `fixes_raw_mouse_equality`; decoder and accumulator tests in `test_os.cpp`; timescale test (#1166: on, off, on; #1169: every row on) | every read gives the same x and y as the stock pump would, and nothing is lost or counted twice; game / wall 1.00102, 0.99940 and 0.99945 (#1166); see "Mouse thread" below | allowed (#1169, proof here; on by default) |
 | `shadow_cache` | R-gfx | stale shadow receivers | physics test; p2boost's image comparison | identical ticks; rebuilds skipped only when unchanged | allowed (maintainer, 2026-12-03) |
 | `multicore` | R-cmd (`mat_queue_mode` is a stock option) | display latency | timescale and physics tests | identical ticks | allowed (maintainer, 2026-12-03) |

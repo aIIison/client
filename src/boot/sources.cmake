@@ -25,4 +25,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/boot/boot_launch.cpp
   src/boot/boot_update.cpp
   src/boot/bundled_dxvk.cpp
+  src/boot/vulkan_layer_env.cpp
 )

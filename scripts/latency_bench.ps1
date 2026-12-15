@@ -11,6 +11,7 @@
 #
 #   pwsh scripts/latency_bench.ps1
 #   pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
+#   pwsh scripts/latency_bench.ps1 -LatencyMode reflex -DriverTimings   (Low latency mode, #1177; NVIDIA's own timings)
 param(
     [string]$Build = '',
     [string]$Game = '',
@@ -31,7 +32,16 @@ param(
     # modes a desktop of their own, where they are never composed).
     [switch]$SameDesktop,
     [string]$Map = 'sp_a1_intro3',
-    [string]$OutputDirectory = ''
+    [string]$OutputDirectory = '',
+    # console commands run before the warmup, e.g. 'p2sr_pacing_test 5'
+    # to measure the client's pacing where Reflex or Anti-Lag 2 is there.
+    [string[]]$Commands = @(),
+    # Low latency mode for the run (#1177): client, reflex or anti_lag; empty
+    # keeps the default.
+    [ValidateSet('', 'client', 'reflex', 'anti_lag')][string]$LatencyMode = '',
+    # collect NVIDIA's own times of each frame (p2sr_latency_timings), which
+    # sets Reflex's markers while it collects; off, nothing extra runs.
+    [switch]$DriverTimings
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,6 +74,8 @@ $summaryPattern = 'trace summary: frames (\d+), average ([\d.]+) fps, 1% low ([\
 $results = @{}
 $swapchains = @{}
 $presentPaths = @{}
+$lowLatency = @{}
+$timingLines = @{}
 $runs = [Collections.Generic.List[string]]::new()
 $script:dxvkVersion = ''
 
@@ -73,7 +85,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $data = Join-Path $output $Name
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     # the run's settings: the client applies fps_max from its config too.
-    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = $FpsMax`n")
+    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = $FpsMax`n$(if ($LatencyMode) { "low_latency_mode = $LatencyMode`n" })")
 
     $lines = [Collections.Generic.List[string]]::new()
     $lines.Add('// written by scripts/latency_bench.ps1 (#1161); a fixed scene, no input.')
@@ -83,6 +95,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $lines.Add('p2sr_wait_event level_start 60')
     $lines.Add("fps_max $FpsMax")
     $lines.Add("mat_vsync $Vsync")
+    foreach ($command in $Commands) { $lines.Add($command) }
     if ($WarmupSeconds) { $lines.Add("p2sr_wait_seconds $WarmupSeconds") }
     foreach ($modeName in $RunModes) {
         $video = $modes[$modeName]
@@ -90,9 +103,14 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
         $lines.Add("p2sr_wait_seconds $SettleSeconds")
         $lines.Add("echo p2sr_latency_mode $modeName")
         $lines.Add('p2sr_trace 1')
+        if ($DriverTimings) { $lines.Add('p2sr_latency_timings 1') }
         $lines.Add("p2sr_wait_seconds $Seconds")
         $lines.Add('p2sr_trace 0')
         $lines.Add('p2sr_status')
+        if ($DriverTimings) {
+            $lines.Add('p2sr_latency_timings')
+            $lines.Add('p2sr_latency_timings 0')
+        }
     }
     $lines.Add('p2sr_pass')
     $scriptPath = Join-Path $output "$Name.cfg"
@@ -119,6 +137,18 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
         $asked = [regex]::Match($line, '\[p2sr\]\s+present: (.+?)\s*$')
         if ($asked.Success -and $last) {
             $presentPaths[$last] = $asked.Groups[1].Value
+            continue
+        }
+        # the path Low latency took (#1177), on the line after present:.
+        $path = [regex]::Match($line, '\[p2sr\]\s+low latency: (.+?)\s*$')
+        if ($path.Success -and $last) {
+            $lowLatency[$last] = $path.Groups[1].Value
+            continue
+        }
+        # NVIDIA's own times of the mode's frames (#1177), after p2sr_status.
+        $timed = [regex]::Match($line, '\[p2sr\] latency timings: (.+?)\s*$')
+        if ($timed.Success -and $last) {
+            $timingLines[$last] = $timed.Groups[1].Value
             $last = ''
             continue
         }
@@ -200,7 +230,7 @@ $core = Join-Path $(if ($Build) { $Build } elseif ($onWindows) { Join-Path $repo
 $hash = if (Test-Path -LiteralPath $core) { (Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash.Substring(0, 12) } else { '?' }
 [void]$text.AppendLine("# Latency bench $(Split-Path -Leaf $output)")
 [void]$text.AppendLine()
-[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync, $Seconds s per mode, $os, hidden game ($(if ($SameDesktop) { 'every mode on your desktop with focus blocked' } else { 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked' })), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }).")
+[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " Low latency mode $LatencyMode," })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($(if ($SameDesktop) { 'every mode on your desktop with focus blocked' } else { 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked' })), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }).")
 [void]$text.AppendLine()
 [void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
 [void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---:|')
@@ -222,7 +252,8 @@ foreach ($name in $Mode) {
 }
 [void]$text.AppendLine()
 [void]$text.AppendLine('Input to present runs from the frame''s last input read (IInputSystem::PollInputState) to its Present returning from DXVK. The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front (docs/benchmarking.md).')
-foreach ($name in $Mode) { if ($presentPaths[$name]) { [void]$text.AppendLine("- $name, as p2sr_status saw it: $($presentPaths[$name])") } }
+foreach ($name in $Mode) { if ($presentPaths[$name]) { [void]$text.AppendLine("- $name, as p2sr_status saw it: $($presentPaths[$name]); low latency: $(if ($lowLatency[$name]) { $lowLatency[$name] } else { 'not reported' })") } }
+foreach ($name in $Mode) { if ($timingLines[$name]) { [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($timingLines[$name])") } }
 foreach ($run in $runs) { [void]$text.AppendLine("- $run") }
 $text.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
 Write-Host

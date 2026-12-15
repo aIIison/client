@@ -24,6 +24,32 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 through a client Vulkan layer, under Low latency
+**Decision:** The maintainer asked that the vendor low-latency paths reach the game through a
+Vulkan layer of the client's own, loaded from the client's files at start and never from the game
+folder, with no new settings row: the existing Low latency row picks the best path for the GPU,
+and where the layer, the extension or the driver is missing the client's own pacing runs and
+`p2sr_status` says why.
+**Means:** (#1177, on the `perf-latency` branch) the core is the layer
+(`VK_LAYER_P2SR_low_latency`, manifest in the user data folder, added through the loader's
+environment whenever Low latency is on at the start).
+
+### 2026-12-15 · maintainer · Low latency mode is a setting; compare the paths end to end
+**Decision:** The maintainer asked that the vendor path be a player's choice on the Low latency
+row, listing only the paths the GPU has, with the better-measured path as the default, and that
+the comparison use NVIDIA's own per-frame timings (frame start or input to the GPU finishing)
+rather than fps or input to present, at the 999 cap, at 240 and with fullscreen vsync, one run
+each.
+**Means:** (#1177) a "Low latency mode" setting (`low_latency_mode`: Client pacing, NVIDIA Reflex,
+AMD Anti-Lag 2) next to the Low latency row, offering Client pacing plus the vendor path the game's
+device has. On NVIDIA's timings Reflex won only at the 240 cap (0.25 ms) and lost uncapped and
+with vsync (`docs/performance.md`), so Client pacing is the default on every GPU; Anti-Lag 2 is
+offered on AMD, unmeasured. The row stays allowed with its proof in `docs/verification.md`.
+The layer loads only when a vendor's mode is chosen at the start, so the default loads nothing of
+it; the measured cost of the layer and its markers was nil. `p2sr_latency_timings` and
+`p2sr_latency_mode` (development) collect the driver's timings and switch the mode. Borderless following
+`mat_vsync` (#1175) stays a follow-up.
+
 ### 2026-12-15 · maintainer · Grouped Performance page, every row on, proven rows allowed
 **Decision:** The maintainer asked that neighbouring performance fixes be merged into a few groups
 so the page has fewer separate switches, that every setting start on, and that each row the

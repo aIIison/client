@@ -52,7 +52,7 @@ namespace p2sr {
 		char       line[ 512 ];
 		const auto print_row = [ & ]( std::size_t index, bool described ) {
 			const auto which = static_cast< feature_t >( index );
-			char       detail[ 160 ]{ };
+			char       detail[ 256 ]{ };
 			if( performance_row( index ) && feature_available( which ) )
 				m_fixes.describe( which, detail, sizeof( detail ) );
 			format_feature_row( *this, index, detail, line, sizeof( line ) );
@@ -233,6 +233,16 @@ namespace p2sr {
 			char         path[ 160 ]{ };
 			describe_present_path( m_render.present_path( ), m_engine.video_mode( width, height, windowed, borderless ) && borderless, path, sizeof( path ) );
 			std::snprintf( line, sizeof( line ), "[p2sr]   present: %s", path );
+			print( context, line );
+		}
+
+		// what Low latency holds frames back with (#1177): a vendor's path
+		// through the client's Vulkan layer, or the client's pacing and why.
+		{
+			char detail[ 256 ]{ };
+			if( feature_available( feature_t::low_latency ) )
+				m_fixes.describe( feature_t::low_latency, detail, sizeof( detail ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   low latency: %s", detail[ 0 ] ? detail : "off" );
 			print( context, line );
 		}
 

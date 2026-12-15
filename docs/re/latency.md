@@ -273,4 +273,86 @@ what was left alone.
   `ResetSwapChain`). The interval DXVK uses comes only from the parameters of a creation or a
   Reset, so a Reset hook can't make borderless follow `mat_vsync` while the game runs. It needs a
   per-present switch of the present mode (DXVK's swapchains report `dynamic: yes`), which the
-  Vulkan layer of #1168 can give (#1175).
+  client's Vulkan layer (#1177, below) can give; that is #1175. Switching the mode under DXVK alone
+  isn't enough: DXVK waits on its presents only for the FIFO modes it chose itself, so the layer
+  would also have to pace those frames.
+
+## The client's Vulkan layer (#1177)
+
+Reflex (`VK_NV_low_latency2`) and Anti-Lag 2 (`VK_AMD_anti_lag`) are device extensions: the game's
+Vulkan device has to enable them when it is made, and the frames have to be marked on that device.
+DXVK makes the device, so the client sits between DXVK and the driver as a Vulkan layer. Nothing
+here is a signature, an offset or a hook in a game binary: the layer is the Vulkan loader's own
+documented interface, and the DXVK facts below are from DXVK 3.0.2's public source (tag `v3.0.2`)
+and its log.
+
+### How the layer loads
+
+- The core library is the layer. At boot, before the engine loads and DXVK makes its instance,
+  `Client::install_vulkan_layer` writes `<user data>/vulkan/p2sr_low_latency.json` (only when it
+  changed) naming `VK_LAYER_P2SR_low_latency` and the core's own path, and adds that folder to
+  `VK_ADD_LAYER_PATH` and the name to `VK_INSTANCE_LAYERS` in the process's environment. The loader
+  loads the already loaded core (`LoadLibrary` / `dlopen` return it) and calls its exported
+  `vkNegotiateLoaderLayerInterfaceVersion` (interface version 2; on x86 Windows exported undecorated
+  from the stdcall name). Nothing is written to the game folder, the registry or any system list.
+- It is installed only when Low latency is on and its mode is Reflex or Anti-Lag 2 when the game
+  starts: the default, Client pacing, loads nothing of it. Then `VulkanLayer::start_probe` makes a
+  Vulkan instance of its own on a thread at boot, reads the first discrete GPU's extensions with
+  the same code, and destroys it: the setting's list offers what it found. A change to a vendor's
+  mode takes effect at the next start (`p2sr_status` says so); back to Client pacing works at once,
+  the driver's low-latency mode off and no markers.
+- The markers run only while the vendor path is in use or `p2sr_latency_timings 1` collects the
+  driver's timings (the bench's `-DriverTimings`).
+- The loader (1.3.234 and later; this PC has 1.4.357) skips `VK_ADD_LAYER_PATH` in a process run
+  as administrator. A test game started from an elevated shell therefore runs without the layer;
+  `scripts/lib/game_launcher.cs` starts it with a normal user's token when
+  `P2SR_TEST_UNELEVATED=1`. `p2sr_status` names this case.
+
+### Choosing the path (`src/platform/latency_vendor.cpp`)
+
+At `vkCreateDevice` the layer reads the GPU's vendor id and extensions: Reflex needs
+`VK_NV_low_latency2`, `VK_KHR_present_id` and timeline semaphores; Anti-Lag 2 needs
+`VK_AMD_anti_lag`. Intel has no Vulkan low-latency extension (XeLL is not offered for Vulkan), so every Intel GPU
+uses the client's pacing, as does any GPU or driver missing a piece; the reason is kept for
+`p2sr_status`. If the driver refuses the device with the added extensions, the layer makes it
+again with DXVK's own request and the client's pacing runs. A device without a vendor path gets
+the driver's own present and swapchain functions: the layer costs it nothing per frame.
+
+### What DXVK 3.0.2 does that matters
+
+- It knows `VK_NV_low_latency2` but leaves it off on 32-bit builds by default
+  (`dxvk.disableNvLowLatency2`), so the layer enables it itself and DXVK never calls the latency
+  functions: the layer is their only user.
+- When `VK_KHR_present_id` is on, DXVK chains its own `VkPresentIdKHR` (one id per window, counted
+  per successful acquire) and calls `vkWaitForPresentKHR` with those ids for FIFO modes. The layer
+  replaces DXVK's ids with its own on the way down and translates them back in
+  `vkWaitForPresentKHR` (a 128-entry map), so DXVK's waits still find their presents.
+- DXVK presents from its own thread, one Vulkan present per D3D9 `Present`, in order; a swapchain
+  is remade inside an acquire on the presenting thread after a failed acquire. The layer hands the
+  game's frame id from each D3D9 `Present` (render hook) to the Vulkan present through a small
+  ring and drops the older entries when a swapchain is made inside a `Present`.
+
+### Frame ids and markers
+
+The game's frame starts in `CEngine::Frame` (the frame limiter's hook) and ends at its tail. A
+Present on the game thread belongs to the frame running; with queued rendering, a Present on the
+render thread belongs to the oldest frame that ended (entries older than 100 ms expire). The
+present id is the frame's number times 1024; a Present without a frame takes the next id above the
+last. Reflex gets `SIMULATION_START` at the frame's start, `SIMULATION_END` and `RENDERSUBMIT_START`
+at its tail, `RENDERSUBMIT_END` and `PRESENT_START` at the D3D9 `Present`, `PRESENT_END` when it
+returns, and the frame limiter calls `vkLatencySleepNV` (waiting on the layer's timeline semaphore,
+100 ms at most; three timeouts in a row give up to the client's pacing) once per frame before the
+input is read. Anti-Lag 2 gets `vkAntiLagUpdateAMD` with the input stage at the same point and the
+present stage at the Vulkan present.
+
+### Evidence
+
+- RTX 4070 SUPER, driver 621.24, DXVK 3.0.2: DXVK's log lists `VK_NV_low_latency2` and
+  `VK_KHR_present_id` among the device's enabled extensions, and `p2sr_status` reads
+  `low latency: Reflex, 1156 driver waits, 0 timed out` after 7 s at `fps_max 240`, in a hidden
+  game started unelevated. The same game started elevated reads `the Vulkan loader didn't load the
+  client's layer`.
+- NVIDIA's own timings (`vkGetLatencyTimingsNV`, `p2sr_latency_timings`) put Reflex 0.25 ms ahead
+  of the client's pacing at a 240 cap, 0.9 ms behind uncapped and 3 ms behind with vsync
+  (`docs/performance.md`), so Client pacing is the default mode.
+- AMD and Intel: not run (no such GPU here); the choice is covered by `fixes_latency_path_choice`.

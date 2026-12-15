@@ -128,6 +128,9 @@ namespace p2sr {
 		m_last_start   = 0.0;
 		m_returned_at  = 0.0;
 		m_call_gap     = call_gap_t{ };
+		m_vendor_slept = false;
+		m_vendor_frame = false;
+		m_path.store( latency_path_t::client, std::memory_order_relaxed );
 		m_wait.close( );
 
 		if( m_instance == this )
@@ -146,6 +149,11 @@ namespace p2sr {
 		// the next host call takes this back out of its frame time.
 		if( limiter )
 			limiter->m_carried = engine->m_accumulated_time;
+		// the frame the vendor's path marked ends here (#1177).
+		if( limiter && limiter->m_vendor_frame ) {
+			limiter->m_vendor_frame = false;
+			vulkan_layer( ).frame_end( );
+		}
 
 		// p2boost recorded its frame trace here; the client records it in the
 		// engine bridge instead, so p2sr_trace works on every OS and without
@@ -176,7 +184,17 @@ namespace p2sr {
 		m_timing.m_enabled.store( low_latency, std::memory_order_relaxed );
 		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
 		update_priority( low_latency );
-		if( !low_latency && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
+		// a vendor's path where the client's Vulkan layer has one (#1177),
+		// else the client's pacing.
+		VulkanLayer& layer = vulkan_layer( );
+		layer.set_low_latency( low_latency );
+		// forced pacing (p2sr_pacing_test) keeps the client's. the frames
+		// are marked while the vendor path runs or its timings are collected.
+		const latency_path_t path   = low_latency && !( m_forced_interval > 0.0 ) ? layer.path( ) : latency_path_t::client;
+		const bool           vendor = path != latency_path_t::client;
+		const bool           marked = low_latency && layer.marking( );
+		m_path.store( path, std::memory_order_relaxed );
+		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
 			m_pacer.reset( );
 			m_seen_presents    = 0;
 			m_last_returned_ns = 0;
@@ -192,13 +210,29 @@ namespace p2sr {
 			m_returned_at = 0.0;
 		}
 
-		const double interval  = low_latency ? pace( ) : 0.0;
+		// the driver's wait, once a frame, before the input the frame reads.
+		// a wait longer than the loop's own turn leaves the loop to read
+		// input again first, as the limiter's long waits do below. while no
+		// Present comes (a load) nothing waits.
+		if( vendor && !m_vendor_slept ) {
+			m_vendor_slept      = true;
+			const double before = m_float_time( );
+			if( presents_recent( ) && layer.sleep( ) && m_float_time( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) {
+				m_paced.fetch_add( 1, std::memory_order_relaxed );
+				m_returned_at = m_float_time( );
+				if( target && *target > accumulated )
+					*target = accumulated;
+				return false;
+			}
+		}
+
+		const double interval  = low_latency && !vendor ? pace( ) : 0.0;
 		const float  limit     = target ? *target : 0.0f;
 		const double due       = precise || low_latency ? frame_due( now, accumulated, limit, precise, m_last_start, interval ) : 0.0;
 		const double remaining = due > 0.0 ? due - m_float_time( ) : 0.0;
 		if( !( remaining > 0.0 ) || remaining > max_wait ) {
 			if( ready )
-				m_last_start = now;
+				start_frame( now, marked );
 			return ready;
 		}
 
@@ -232,7 +266,7 @@ namespace p2sr {
 		*Address{ engine }.add( m_start_time ).as< double* >( )   = later;
 		state->m_accumulated_time                                 = total;
 		if( m_frame_ready( engine, total, target ) && !( frame_due( later, total, target ? *target : 0.0f, precise, m_last_start, interval ) > 0.0 ) ) {
-			m_last_start = later;
+			start_frame( later, marked );
 			return true;
 		}
 
@@ -267,6 +301,21 @@ namespace p2sr {
 
 		m_pace_ms.store( static_cast< float >( m_pacer.interval( ) * 1000.0 ), std::memory_order_relaxed );
 		return m_pacer.interval( );
+	}
+
+	void FrameLimiter::start_frame( double at, bool marked ) noexcept {
+		m_last_start   = at;
+		m_vendor_slept = false;
+		// the layer marks the frame from its start to CEngine::Frame's tail.
+		if( marked ) {
+			vulkan_layer( ).frame_begin( );
+			m_vendor_frame = true;
+		}
+	}
+
+	bool FrameLimiter::presents_recent( ) const noexcept {
+		const std::int64_t returned = m_timing.m_returned_ns.load( std::memory_order_relaxed );
+		return returned && steady_ns( ) - returned <= stale_ns;
 	}
 
 	void FrameLimiter::update_priority( bool raise ) noexcept {
