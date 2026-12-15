@@ -117,6 +117,10 @@ render end and Present and counts its mouse messages, and prints a summary when 
 DXVK's present mode. PresentMon (Windows) and MangoHud (Linux) are documented, not shipped.
 `docs/benchmarking.md`, `docs/performance.md` and `docs/re/latency.md` updated.
 
+### 2026-12-15 · maintainer · Display modes named by what they do
+**Decision:** The maintainer asked that the display modes be named so the two full-screen ones are told apart. #1170 measured them as equally fast under DXVK.
+**Means:** Game options > Display mode offers Exclusive fullscreen (the display switches to the game's resolution and refresh rate), Windowed, and Borderless fullscreen (keeps the desktop's resolution and alt-tabs at once). The stored values are unchanged.
+
 ### 2026-12-15 · maintainer · Number controls step in sizes that suit the value
 **Decision:** The maintainer wants the - and + buttons, and Up and Down in a number field, to move
 a number by a step that fits its size wherever a number can be stepped: small steps for small
