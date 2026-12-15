@@ -149,65 +149,93 @@ namespace p2sr::tests {
 			       std::abs( limited.m_frames - 3000 ) <= 3 && host_frame_time( 0.004f, 0.0f ) == 0.004f && host_frame_time( 0.001f, 0.002f ) == 0.0f;
 		}
 
-		// the wait at the frame's tail (#1168): the engine as above, but the
-		// tail waits until next_frame_due (woken 0 to 20 us late, as a timer
-		// and spin do) instead of the engine polling. the next poll then runs
-		// the frame. with the limiter's due time the rate is fps_max; with a
-		// pacing interval longer than the cap it is that interval; either way
-		// the host simulates exactly the real time.
+		// the wait in the fps_max check (#1168): the engine as above, with the
+		// limiter's hook on its check. a poll that frame_due holds waits until
+		// then (woken 0 to 20 us late, as a timer and spin do) and returns "not
+		// yet"; the next poll adds the time waited and runs the frame. each
+		// frame does 0.5 ms of work in CEngine::Frame and 1 ms between its
+		// calls (single-threaded rendering presents there). with the limiter's
+		// interval the rate is fps_max; with a pacing interval longer than the
+		// cap it is that interval; either way the host simulates exactly the
+		// real time.
 		bool test_frame_wait_game_time( ) {
 			struct result_t {
 				double m_real;
 				double m_simulated;
 				int    m_frames;
+				int    m_polls;
 			};
 			const auto run = []( bool precise, double pace ) {
 				constexpr float target = 1.0f / 300.0f;
 				float           accumulated{ }, carried{ };
-				double          now{ }, simulated{ }, last_frame{ }, frame_start{ }, due{ };
-				int             frames{ };
-				for( int poll = 0; poll < 2000000 && now < 10.0; ++poll ) {
-					const double step = ( 37 + ( poll * 7919 ) % 127 ) * 0.000001;
-					// a held frame: the next poll comes when the wait returned.
-					const double next = due > now ? due + ( poll % 21 ) * 0.000001 : now + step;
-					accumulated += static_cast< float >( next - now );
-					now = next;
-					due = 0.0;
-					if( accumulated < target )
+				double          now{ }, last_poll{ }, simulated{ }, last_start{ };
+				int             frames{ }, polls{ };
+				while( polls < 2000000 && now < 10.0 ) {
+					++polls;
+					accumulated += static_cast< float >( now - last_poll );
+					last_poll = now;
+					const double due = frame_due( now, accumulated, target, precise, last_start, pace );
+					if( due > 0.0 ) {
+						now = due + ( polls % 21 ) * 0.000001;
 						continue;
-					frame_start = now;
+					}
+					if( accumulated < target ) {
+						// the engine's own spin.
+						now += ( 37 + ( polls * 7919 ) % 127 ) * 0.000001;
+						continue;
+					}
+					last_start = now;
 					simulated += host_frame_time( accumulated, carried );
-					// the tail keeps the overshoot at the frame's start; the
-					// frame's own work counts in the next poll, as the engine's
-					// clock runs from the frame's start.
 					accumulated = carry_frame_overshoot( accumulated, target, precise );
 					carried     = accumulated;
-					due         = next_frame_due( frame_start, target, carried, precise, pace );
-					now += 0.0005;
-					accumulated += 0.0005f;
-					last_frame = frame_start;
+					now += 0.0015;
 					++frames;
 				}
-				return result_t{ last_frame, simulated, frames };
+				return result_t{ last_start, simulated, frames, polls };
 			};
 
 			const result_t limited = run( true, 0.0 );
 			const result_t paced   = run( true, 0.005 );
 			const result_t alone   = run( false, 0.005 );
-			return std::abs( limited.m_simulated - limited.m_real ) < 0.001 && std::abs( limited.m_frames - 3000 ) <= 3 &&
+			const result_t stock   = run( false, 0.0 );
+			// the precise wait needs about two calls a frame, the engine's
+			// spin dozens.
+			return std::abs( limited.m_simulated - limited.m_real ) < 0.001 && std::abs( limited.m_frames - 3000 ) <= 3 && limited.m_polls < limited.m_frames * 3 &&
 			       std::abs( paced.m_simulated - paced.m_real ) < 0.001 && std::abs( paced.m_frames - 2000 ) <= 30 &&
-			       std::abs( alone.m_simulated - alone.m_real ) < 0.001 && std::abs( alone.m_frames - 2000 ) <= 30;
+			       std::abs( alone.m_simulated - alone.m_real ) < 0.001 && std::abs( alone.m_frames - 2000 ) <= 30 &&
+			       std::abs( stock.m_simulated - stock.m_real ) < 0.001 && stock.m_polls > stock.m_frames * 10;
+		}
+
+		// the outer loop's time the wait leaves before a frame (#1168): it falls
+		// to a shorter gap fast, rises to a longer one slowly, never past 2 ms,
+		// and ignores what isn't a time.
+		bool test_call_gap( ) {
+			call_gap_t gap;
+			const bool start = gap.value( ) == call_gap_t::initial;
+			gap.observe( 0.0001 );
+			const bool fell = std::abs( gap.value( ) - 0.0004 ) < 0.000001;
+			gap.observe( 0.0013 );
+			const bool slow = gap.value( ) < 0.00045;
+			for( int index = 0; index < 600; ++index )
+				gap.observe( 0.0008 );
+			const bool rose = std::abs( gap.value( ) - 0.0008 ) < 0.00001;
+			gap.observe( std::nan( "" ) );
+			gap.observe( -1.0 );
+			const bool ignored = std::abs( gap.value( ) - 0.0008 ) < 0.00001;
+			for( int index = 0; index < 600; ++index )
+				gap.observe( 1.0 );
+			return start && fell && slow && rose && ignored && gap.value( ) <= call_gap_t::maximum;
 		}
 
 		bool test_frame_due( ) {
-			constexpr double epsilon = 1e-9;
-			return std::abs( next_frame_due( 10.0, 0.004f, 0.0f, true, 0.0 ) - 10.004 ) < 1e-6 &&
-			       std::abs( next_frame_due( 10.0, 0.004f, 0.001f, true, 0.0 ) - 10.003 ) < 1e-6 &&
-			       std::abs( next_frame_due( 10.0, 0.004f, 0.0f, true, 0.006 ) - 10.006 ) < epsilon &&
-			       std::abs( next_frame_due( 10.0, 0.004f, 0.0f, true, 0.002 ) - 10.004 ) < 1e-6 &&
-			       std::abs( next_frame_due( 10.0, 0.004f, 0.0f, false, 0.002 ) - 10.002 ) < epsilon &&
-			       next_frame_due( 10.0, 0.004f, 0.0f, false, 0.0 ) == 0.0 && next_frame_due( 10.0, 0.0f, 0.0f, true, 0.0 ) == 0.0 &&
-			       next_frame_due( std::nan( "" ), 0.004f, 0.0f, true, 0.0 ) == 0.0;
+			constexpr double epsilon = 1e-6;
+			return std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.0 ) - 10.003 ) < epsilon &&
+			       frame_due( 10.0, 0.004f, 0.004f, true, 0.0, 0.0 ) == 0.0 && frame_due( 10.0, 0.005f, 0.004f, true, 0.0, 0.0 ) == 0.0 &&
+			       std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 9.999, 0.006 ) - 10.005 ) < epsilon &&
+			       std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 9.999, 0.002 ) - 10.003 ) < epsilon &&
+			       std::abs( frame_due( 10.0, 0.005f, 0.004f, false, 9.999, 0.006 ) - 10.005 ) < epsilon &&
+			       frame_due( 10.0, 0.001f, 0.004f, false, 9.999, 0.0 ) == 0.0 && frame_due( 10.0, 0.001f, 0.0f, true, 0.0, 0.0 ) == 0.0 &&
+			       frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.006 ) - 10.003 < epsilon && frame_due( std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 ) == 0.0;
 		}
 
 		// Low latency's pacing (#1168): a game that isn't held back is never
@@ -2681,6 +2709,7 @@ namespace p2sr::tests {
 		    { "fixes_frame_limiter_game_time", test_frame_limiter_game_time },
 		    { "fixes_frame_wait_game_time", test_frame_wait_game_time },
 		    { "fixes_frame_due", test_frame_due },
+		    { "fixes_call_gap", test_call_gap },
 		    { "fixes_latency_pacer", test_latency_pacer },
 		    { "fixes_spin_margin", test_spin_margin },
 		    { "fixes_vgui_shadow_skip_maps", test_vgui_shadow_skip_maps },

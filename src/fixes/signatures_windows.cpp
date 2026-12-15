@@ -20,9 +20,16 @@ namespace p2sr::game {
 			// fld [esi+18h]; push ecx; fstp [esp]; call <host frame> (#580).
 			signatures.frame_host_call      = "8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 E8 ? ? ? ? 83 C4 04 8B 46 0C 3B 46 08";
 			signatures.xref_frame_host_call = 16;
-			// CEngine::Frame: fsub/fstp double [esi+20h] (#1168, docs/re/latency.md).
-			signatures.frame_start_time  = 0x20;
-			signatures.float_time_export = "Plat_FloatTime";
+			// fld [ebp-8]; lea eax, [ebp-8]; push eax; push ecx; mov ecx, esi;
+			// fstp [esp]; call <fps_max check>; test al, al; jnz (#1168,
+			// docs/re/latency.md). CEngine::Frame keeps the time of the call
+			// in the double at [esi+20h] (fsub/fstp double [esi+20h]) and at
+			// [esi+10h] (fst double [esi+10h]).
+			signatures.frame_ready_call      = "D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 E8 ? ? ? ? 84 C0 75 ? 8B 0D";
+			signatures.xref_frame_ready_call = 13;
+			signatures.frame_start_time      = 0x20;
+			signatures.frame_current_time    = 0x10;
+			signatures.float_time_export     = "Plat_FloatTime";
 
 			signatures.shadow_manager             = "50 57 53 B9 ? ? ? ? E8 ? ? ? ? 5F 5B 5E 5D C3";
 			signatures.xref_shadow_manager_object = 4;

@@ -31,14 +31,20 @@ namespace p2sr::game {
 		// take the carried overshoot back out of the frame time.
 		const char*    frame_host_call{ };
 		std::ptrdiff_t xref_frame_host_call{ };
-		// the CEngine field (a double, tier0's Plat_FloatTime) holding when
-		// CEngine::Frame last added the real time to that interval: on a
-		// frame, when the frame started. the limiter's precise wait and Low
-		// latency's pacing (#1168) time the next frame's start from it. 0
-		// where it isn't known; both then stay off.
+		// the precise wait and Low latency's pacing (#1168): the direct call
+		// in CEngine::Frame to its fps_max check (a thiscall taking the
+		// accumulated interval and the address of the target local, which it
+		// fills; it returns whether a frame runs), xref_frame_ready_call into
+		// the signature; the CEngine field (a double in tier0's
+		// Plat_FloatTime clock) that holds when CEngine::Frame last added the
+		// real time to that interval: this call's time; the field it also
+		// stores that time in (frame_current_time); and tier0's clock. null or
+		// 0 where they aren't known; both then stay off.
+		const char*    frame_ready_call{ };
+		std::ptrdiff_t xref_frame_ready_call{ };
 		std::ptrdiff_t frame_start_time{ };
-		// tier0's clock, the one that field holds.
-		const char* float_time_export{ };
+		std::ptrdiff_t frame_current_time{ };
+		const char*    float_time_export{ };
 
 		// projected shadow cache: the xref that loads CClientShadowMgr, its
 		// UpdateProjectedTexture and DestroyShadow vtable slots, and the
