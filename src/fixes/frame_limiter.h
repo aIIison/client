@@ -2,9 +2,13 @@
 
 #include "abi.h"
 #include "hook.h"
+#include "latency_pacer.h"
 #include "portal2_context.h"
+#include "precise_wait.h"
+#include "present_timing.h"
 
 #include <atomic>
+#include <cstdint>
 
 namespace p2sr {
 
@@ -14,6 +18,41 @@ namespace p2sr {
 
 	// carry only ordinary deadline overshoot. real work and hitches reset phase.
 	float carry_frame_overshoot( float elapsed, float target, bool enabled ) noexcept;
+
+	// how long CEngine::Frame's call at now should hold before a frame runs,
+	// in tier0's clock (Plat_FloatTime): until the frame limiter's interval
+	// is reached when precise (the target less what accumulated), and no
+	// earlier than pace_interval after the last frame started when pacing
+	// (Low latency). 0 when nothing holds it: the engine's own check decides.
+	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval ) noexcept;
+
+	// the time the game's outer loop takes between a "not yet" and the
+	// engine's next call (its messages and input), in seconds: the precise
+	// wait leaves it to the loop, so the frame's input is read just before the
+	// frame. it falls fast and rises slowly: measured, a gap that rises fast
+	// follows the loop's rare long turns and leaves the input of most frames
+	// a millisecond older; a call that comes late only starts that frame late,
+	// which the limiter's carry absorbs.
+	struct call_gap_t {
+		static constexpr double initial{ 0.0005 };
+		static constexpr double maximum{ 0.002 };
+		static constexpr double fall{ 0.25 };
+		static constexpr double rise{ 1.0 / 32.0 };
+		// a wait shorter than this past the gap stays in the check.
+		static constexpr double minimum_split{ 0.0002 };
+
+		double m_value{ initial };
+
+		void   observe( double gap ) noexcept;
+		double value( ) const noexcept {
+			return m_value;
+		}
+	};
+
+	// what CEngine::Frame does with a call's time (docs/re/latency.md): the
+	// real time since its last call, rounded to a float, added to the
+	// accumulated interval. returns the new interval.
+	float accumulate_time( float accumulated, double last_call, double now ) noexcept;
 
 	// the frame time the host simulates: the accumulated interval without the
 	// overshoot the last frame carried into it, which is time an earlier frame
@@ -27,6 +66,21 @@ namespace p2sr {
 	// frames). the engine's accumulated interval is both what fps_max waits on
 	// and the host's frame time, so the carried overshoot is taken back out of
 	// the frame time at the host call: game time stays exactly real time.
+	//
+	// the wait itself (#1168): CEngine::Frame's fps_max check (frame_ready_call)
+	// goes through the limiter. while the interval isn't reached yet, the
+	// limiter waits on a high-resolution timer and a short final spin
+	// (os/precise_wait.h) instead of the engine's 1 ms sleeps and spin over
+	// many calls. far from the due time (frame_due), it waits until the outer
+	// loop's time before it (call_gap_t) and says "not yet", so the loop reads
+	// input once more and the next call comes about when the frame is due.
+	// close to it, it waits the rest and makes the engine's next call itself,
+	// with the engine's own arithmetic (accumulate_time): it adds the real
+	// time since the call to the interval, checks again and runs the frame in
+	// this call. the frame time the host simulates is the real time since the
+	// last frame, as with the engine's own polls.
+	// Low latency adds the pacing (latency_pacer.h) to the same wait and
+	// raises the game thread's priority.
 	class FrameLimiter {
 	public:
 		~FrameLimiter( );
@@ -46,12 +100,74 @@ namespace p2sr {
 			return m_frame_complete.installed( ) && m_host_call.installed( );
 		}
 
+		// the precise wait and the pacing need tier0's clock and the frame's
+		// start; false where they aren't known (not ported).
+		bool wait_available( ) const noexcept {
+			return installed( ) && m_ready_call.installed( ) && m_float_time && m_start_time;
+		}
+
+		// Low latency: the pacing and the raised priorities.
+		void set_low_latency( bool enabled ) noexcept {
+			m_low_latency.store( enabled, std::memory_order_relaxed );
+		}
+
+		bool low_latency( ) const noexcept {
+			return m_low_latency.load( std::memory_order_relaxed );
+		}
+
+		// what the presenting thread reports to the pacing; the render hook
+		// takes it (RenderHook::set_present_timing).
+		present_timing_t& present_timing( ) noexcept {
+			return m_timing;
+		}
+
+		// for p2sr_feature: frames held by the wait, the current spin margin
+		// and the pacing's interval.
+		std::uint64_t waits( ) const noexcept {
+			return m_waits.load( std::memory_order_relaxed );
+		}
+
+		std::uint64_t paced( ) const noexcept {
+			return m_paced.load( std::memory_order_relaxed );
+		}
+
+		double margin_us( ) const noexcept {
+			return static_cast< double >( m_wait.margin( ).count( ) ) / 1000.0;
+		}
+
+		float pace_interval_ms( ) const noexcept {
+			return m_pace_ms.load( std::memory_order_relaxed );
+		}
+
+		bool priority_raised( ) const noexcept {
+			return m_priority.m_raised;
+		}
+
+		// development and tests (p2sr_pacing_test): pace at this interval
+		// whatever the Presents say; 0 gives the pacing back.
+		void force_pace_interval( double seconds ) noexcept {
+			m_forced_interval = seconds > 0.0 ? seconds : 0.0;
+		}
+
+		double forced_pace_interval( ) const noexcept {
+			return m_forced_interval;
+		}
+
 	private:
 		friend void FrameCompleteDispatch( void*, void* );
 
 		static void P2SR_CDECL HostFrame( float accumulated );
 
-		using host_frame_fn_t = void( P2SR_CDECL* )( float );
+		static bool P2SR_THISCALL_HOOK FrameReady( void* engine P2SR_EDX, float accumulated, float* target );
+
+		// frame_limiter.cpp: the wait in the fps_max check.
+		bool   frame_ready( void* engine, float accumulated, float* target ) noexcept;
+		double pace( ) noexcept;
+		void   update_priority( bool raise ) noexcept;
+
+		using host_frame_fn_t  = void( P2SR_CDECL* )( float );
+		using float_time_fn_t  = double( P2SR_CDECL* )( );
+		using frame_ready_fn_t = bool( P2SR_THISCALL* )( void* engine, float accumulated, float* target );
 
 		static FrameLimiter* m_instance;
 
@@ -62,6 +178,28 @@ namespace p2sr {
 		// what the last frame's tail left in the accumulator; read and cleared
 		// by the next host call. engine thread only.
 		float m_carried{ };
+
+		// the wait (#1168). engine thread only, but for the counters.
+		CallSitePatch                m_ready_call;
+		frame_ready_fn_t             m_frame_ready{ };
+		std::ptrdiff_t               m_current_time{ };
+		double                       m_last_start{ };   // when the last frame ran, Plat_FloatTime
+		double                       m_returned_at{ };  // when the check last said "not yet" after a wait; 0 if not
+		call_gap_t                   m_call_gap;
+		float_time_fn_t              m_float_time{ };
+		std::ptrdiff_t               m_start_time{ };
+		os::PreciseWait              m_wait;
+		std::atomic_bool             m_low_latency{ };
+		present_timing_t             m_timing;
+		LatencyPacer                 m_pacer;
+		std::uint32_t                m_seen_presents{ };
+		std::int64_t                 m_last_returned_ns{ };
+		double                       m_forced_interval{ };
+		os::thread_priority_t        m_priority{ };
+		bool                         m_priority_wanted{ };
+		std::atomic< std::uint64_t > m_waits{ };
+		std::atomic< std::uint64_t > m_paced{ };
+		std::atomic< float >         m_pace_ms{ };
 	};
 
 }

@@ -236,6 +236,7 @@ namespace p2sr {
 		DisplayAdjustments* display  = nullptr;
 		FrameMetrics*       metrics  = nullptr;
 		Qpc::tick_t         called{ };
+		PresentTimer        timer;
 		bool                adjusted = false;
 		if( instance && device == instance->m_device.load( std::memory_order_acquire ) ) {
 			// the frame trace: one relaxed load while it isn't recording.
@@ -264,10 +265,13 @@ namespace p2sr {
 				instance->m_last_present_us.store( steady_us( ), std::memory_order_relaxed );
 			// monitor gamma and r_intensity, over the UI too.
 			adjusted = display && display->draw_final_pass( device );
+			// Low latency's pacing: one relaxed load while it's off.
+			timer.begin( instance->m_timing.load( std::memory_order_acquire ) );
 		}
 
 		// a device we don't draw on, or after remove: straight through.
 		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+		timer.end( );
 		if( metrics )
 			metrics->record_present( called, Qpc::now( ) );
 		if( adjusted )

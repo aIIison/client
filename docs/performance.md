@@ -225,6 +225,46 @@ call site the row stays unavailable; Linux has it since #594.
 **Result.** `fps_max 360`: 352 → 360 FPS in both A/B orders (p2boost). In the
 hidden test game at `fps_max 300`: 272 and 281 FPS against 259 to 277 off.
 
+### Precise frame wait and Low latency (`frame_limiter`, `low_latency`)
+
+**Problem.** Below the cap, `CEngine::Frame`'s fps_max check says "not yet" and the engine sleeps
+1 ms (while 2.25 ms remain) or returns at once, and the game's loop calls again: a busy spin of
+dozens of calls per frame whose last call lands anywhere in one loop turn, so frames start late
+and unevenly. With vsync or a GPU-bound game, frames also queue behind the display: the game
+samples input up to a few frames before that frame can be shown.
+
+**Change (#1168).** The frame limiter's hook now also owns the fps_max check's call
+([re/latency.md](re/latency.md#the-frame-limiters-wait-and-low-latencys-pacing-1168)): it
+waits on a high-resolution timer and a short final spin until the frame is due, leaving the game's
+loop the time it needs to read input just before the frame. Low latency (on by default) adds
+just-in-time pacing: the render hook times how long DXVK holds each Present; while frames queue,
+each frame starts at the Presents' rate instead of as soon as the cap allows, so its input is read
+when the GPU and display can take it. It also raises the game and presenting threads' priority.
+Neither changes the time a frame simulates ([verification.md](verification.md#measurements)).
+
+**Result.** `scripts/latency_bench.ps1`, borderless at the screen's size (2560x1440, 360 Hz,
+RTX 4070 SUPER), 20 s, defaults, before = `perf-latency` before #1168:
+
+| Run | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms |
+|---|---:|---:|---:|---:|---|
+| `fps_max 999`, before | 998.6 | 958.5 | 716.4 | 0.026 | 0.686 / 0.763 / 1.310 / 4.873 |
+| `fps_max 999`, after | 999.0 | 988.7 | 943.1 | 0.004 | 0.695 / 0.779 / 1.297 / 1.978 |
+| `fps_max 240`, before | 240.0 | 229.7 | 222.1 | 0.029 | 0.750 / 1.249 / 1.796 / 5.256 |
+| `fps_max 240`, after | 239.8 | 222.5 | 200.7 | 0.050 | 0.758 / 1.246 / 1.605 / 2.602 |
+| fullscreen, `mat_vsync 1` (360 Hz), before | 360.0 | 315.1 | 240.1 | 0.097 | 5.462 / 5.492 / 5.508 / 7.735 |
+| fullscreen, `mat_vsync 1` (360 Hz), after | 360.0 | 335.0 | 275.3 | 0.060 | 0.992 / 1.320 / 1.780 / 2.649 |
+
+With vsync, frames no longer wait in the queue: input reaches Present 4.5 ms sooner at the
+median, with steadier frames. Uncapped and at 999 nothing queues, so the pacing stays idle and
+the precise wait gives the steadier frames. At 240 the lows of this single run are lower (one
+run each; a frame in a hundred started up to 0.3 ms late); input to present is unchanged or
+better. In the hidden 640x360 test game at `fps_max 300`, the limiter alone reaches 298.7 to 299.1
+FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
+
+**Vendor paths.** NVIDIA Reflex (`VK_NV_low_latency2`), AMD Anti-Lag 2 (`VK_AMD_anti_lag`) and
+Intel XeLL need the game's Vulkan device to enable an extension at creation, which DXVK's d3d9
+does not; they come under the same row in #1177. Until then every GPU uses the pacing above.
+
 ### Projected-shadow cache (`shadow_cache`)
 
 **Problem.** `C_EnvProjectedTexture` calls

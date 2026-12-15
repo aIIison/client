@@ -135,6 +135,8 @@ namespace p2sr {
 		dialogue_mute,
 		// the mouse's raw input read on a client thread (#1162, appended row)
 		raw_mouse_thread,
+		// frame starts paced to the GPU and display, raised thread priorities (#1168, appended row)
+		low_latency,
 
 		count
 	};
@@ -172,7 +174,7 @@ namespace p2sr {
 	    { "segment_loops", 1, 1, "replay one segment of a chamber in a loop", run_status_t::practice_only, feature_group_t::practice },
 	    { "trigger_editor", 1, 1, "make and edit split triggers in-game", run_status_t::practice_only, feature_group_t::practice },
 
-	    { "frame_limiter", 1, 1, "carry fps_max deadline overshoot instead of dropping it", run_status_t::allowed, feature_group_t::performance },
+	    { "frame_limiter", 1, 1, "carry fps_max deadline overshoot instead of dropping it, and wait for the next frame on a high-resolution timer and a short spin instead of the engine's sleeps and spin", run_status_t::allowed, feature_group_t::performance },
 	    { "shadow_cache", 1, 1, "skip unchanged projected-light receiver rebuilds", run_status_t::allowed, feature_group_t::performance },
 	    { "multicore", 1, 1, "keep mat_queue_mode 2 (multicore rendering)", run_status_t::allowed, feature_group_t::performance },
 	    { "flashlight_flush", 1, 1, "flush flashlight surface buckets in O(used)", run_status_t::allowed, feature_group_t::performance },
@@ -223,6 +225,7 @@ namespace p2sr {
 	    { "funnel_into_portals", 1, 1, "the game's own help that eases the player into a portal they walk toward (sv_player_funnel_into_portals); off, they must line up; switching it off changes gameplay, so runs keep it on", run_status_t::practice_only, feature_group_t::client },
 	    { "dialogue_mute", 0, 1, "silence the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato) and keep other sounds from ducking under them; the lines play on in silence, so scenes, captions and their timing are unchanged and switching it off mid-line brings the rest of the line back", run_status_t::allowed, feature_group_t::client },
 	    { "raw_mouse_thread", 0, 1, "read the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer costs frame rate; the game gets the same mouse movement on the same frames, and menus, clicks and the wheel work as before (Windows, with m_rawinput 1)", run_status_t::pending_approval, feature_group_t::performance },
+	    { "low_latency", 1, 1, "start each frame just in time when frames would queue behind the GPU or the display, so less time passes between reading your input and showing the frame, and raise the game's and the renderer's thread priority; only when frames start changes, never game time", run_status_t::allowed, feature_group_t::performance },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

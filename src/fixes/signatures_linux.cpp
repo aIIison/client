@@ -30,6 +30,9 @@ namespace p2sr::game {
 			// Windows.
 			signatures.frame_host_call      = "83 EC 0C FF 73 18 E8 ? ? ? ? 8B 53 08 83 C4 10 E9";
 			signatures.xref_frame_host_call = 6;
+			// frame_ready_call and frame_start_time: not read on Linux yet
+			// (GCC may place the double at 0x1c); the precise wait and Low
+			// latency stay off (#1171).
 
 			// flashlight buckets (#214): ClearAllFlashlightMaterialBuckets is
 			// inlined at the end of two CShadowMgr functions (engine.so

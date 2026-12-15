@@ -10,6 +10,7 @@
 #include "platform_signatures.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 #include <system_error>
@@ -119,6 +120,8 @@ namespace p2sr {
 			m_commands.add( "p2sr_loads", "Print the last loads' phases: p2sr_loads [last|mark|clear]; mark starts the next load's clock now.", &LoadsCommand );
 			m_commands.add( "p2sr_coop_spawn_test", "Development: treat a split-screen partner as a remote one that follows coop_spawn_fix's schedules: p2sr_coop_spawn_test 0|1.",
 			                &CoopSpawnTestCommand );
+			m_commands.add( "p2sr_pacing_test", "Development: Low latency paces every frame start this many milliseconds apart, whatever the Presents say; 0 gives the pacing back: p2sr_pacing_test <ms>.",
+			                &PacingTestCommand );
 		} else {
 			require( false, "performance fixes: the console couldn't be reached; p2sr_performance is missing" );
 		}
@@ -219,6 +222,13 @@ namespace p2sr {
 		};
 		require( m_frame_limiter.install( m_modules ),
 		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet" ) );
+		// the precise wait and Low latency's pacing time the next frame from
+		// the frame's start in CEngine and tier0's clock (#1168).
+		require( !m_frame_limiter.installed( ) || m_frame_limiter.wait_available( ),
+		         names.frame_ready_call ? "frame_limiter: the fps_max check or tier0's Plat_FloatTime wasn't found on this build; the engine's own wait holds the cap"
+		                                : "frame_limiter: the precise wait isn't ported to this OS yet (#1171); the engine's own wait holds the cap" );
+		require( m_frame_limiter.wait_available( ), names.frame_ready_call ? "low_latency: needs the frame limiter's wait, which isn't available on this build"
+		                                                                   : "low_latency: not ported to this OS yet (#1171)" );
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
 		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet" ) );
 		require( m_flashlight_buckets.install( m_modules ),
@@ -354,6 +364,8 @@ namespace p2sr {
 		switch( which ) {
 		case feature_t::frame_limiter:
 			return m_frame_limiter.installed( );
+		case feature_t::low_latency:
+			return m_frame_limiter.wait_available( );
 		case feature_t::shadow_cache:
 			return m_shadow_cache.installed( );
 		case feature_t::multicore:
@@ -431,6 +443,7 @@ namespace p2sr {
 		};
 
 		m_frame_limiter.set_enabled( on( feature_t::frame_limiter ) );
+		m_frame_limiter.set_low_latency( on( feature_t::low_latency ) && m_frame_limiter.wait_available( ) );
 		m_shadow_cache.set_enabled( on( feature_t::shadow_cache ) );
 		if( m_partner_view.reuse_available( ) )
 			m_partner_view.set_max_fps( value( values, feature_t::partner_view_fps ) );
@@ -552,6 +565,16 @@ namespace p2sr {
 		switch( which ) {
 		case feature_t::shadow_cache:
 			std::snprintf( out, size, "%u hits", m_shadow_cache.hit_count( ) );
+			break;
+		case feature_t::frame_limiter:
+			if( m_frame_limiter.wait_available( ) )
+				std::snprintf( out, size, "precise wait, %llu frames held, spin margin %.0f us", static_cast< unsigned long long >( m_frame_limiter.waits( ) ),
+				               m_frame_limiter.margin_us( ) );
+			break;
+		case feature_t::low_latency:
+			if( m_frame_limiter.low_latency( ) )
+				std::snprintf( out, size, "client pacing, interval %.3f ms, %llu frames paced; priority %s", m_frame_limiter.pace_interval_ms( ),
+				               static_cast< unsigned long long >( m_frame_limiter.paced( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged" );
 			break;
 		case feature_t::multicore:
 			if( m_queue_mode )
@@ -823,6 +846,20 @@ namespace p2sr {
 		Fixes* fixes = m_instance;
 		if( fixes && fixes->m_host.m_client )
 			fixes->performance_command( command );
+	}
+
+	void P2SR_CDECL Fixes::PacingTestCommand( const sdk::CCommand& command ) {
+		Fixes* fixes = m_instance;
+		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
+			return;
+
+		// forcing the pacing is development, refused in Run mode (#978);
+		// giving it back works in every mode.
+		const double milliseconds = command.ArgC( ) == 2 ? std::atof( command.Arg( 1 ) ) : -1.0;
+		if( milliseconds >= 0.0 && milliseconds <= 100.0 &&
+		    ( milliseconds == 0.0 || !fixes->m_host.m_development || fixes->m_host.m_development( *fixes->m_host.m_client, "p2sr_pacing_test" ) ) )
+			fixes->m_frame_limiter.force_pace_interval( milliseconds / 1000.0 );
+		console_print( "[p2sr] low_latency pacing forced to %.3f ms; 0 is off (p2sr_pacing_test <0..100 ms>)\n", fixes->m_frame_limiter.forced_pace_interval( ) * 1000.0 );
 	}
 
 	void P2SR_CDECL Fixes::CoopSpawnTestCommand( const sdk::CCommand& command ) {
