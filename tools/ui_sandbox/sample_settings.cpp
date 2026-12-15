@@ -3,6 +3,7 @@
 #include "cm/cm_finish_board.h"
 #include "console/console.h"
 #include "game_options/cvar_rows.h"
+#include "latency_rows.h"
 #include "recorded_partner/recorded_partner.h"
 
 #include <iterator>
@@ -112,6 +113,18 @@ namespace p2sr::sandbox {
 
 		for( const setting_info_t& sample : samples )
 			config.add( sample );
+	}
+
+	void add_sample_latency_rows( Config& config, const std::string& gpu, const std::string& value ) {
+		// the config keeps pointers into the rows' lists: they live as long.
+		static LatencyRows rows;
+		const latency_path_t have = gpu == "nvidia" ? latency_path_t::reflex : gpu == "amd" ? latency_path_t::anti_lag : latency_path_t::client;
+		if( !rows.add( config ) )
+			return;
+
+		rows.offer( have );
+		if( !value.empty( ) )
+			config.set_text( config.find( have == latency_path_t::anti_lag ? LatencyRows::anti_lag_setting : LatencyRows::reflex_setting ), value.c_str( ) );
 	}
 
 	// the sandbox rows' mode is the Practice mode this stands for (--session practice).

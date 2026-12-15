@@ -184,15 +184,18 @@ namespace p2sr {
 		m_timing.m_enabled.store( low_latency, std::memory_order_relaxed );
 		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
 		update_priority( low_latency );
-		// a vendor's path where the client's Vulkan layer has one (#1177),
-		// else the client's pacing.
-		VulkanLayer& layer = vulkan_layer( );
-		layer.set_low_latency( low_latency );
-		// forced pacing (p2sr_pacing_test) keeps the client's. the frames
-		// are marked while the vendor path runs or its timings are collected.
-		const latency_path_t path   = low_latency && !( m_forced_interval > 0.0 ) ? layer.path( ) : latency_path_t::client;
+		// the vendor's path the Video page's rows chose, where the client's
+		// Vulkan layer has it (#1177, #1180), whether or not Low latency is
+		// on; the client's pacing steps aside meanwhile, as the two would
+		// only add their waits. forced pacing (p2sr_pacing_test) keeps the
+		// client's. the frames are marked while the vendor path runs or its
+		// timings are collected.
+		VulkanLayer& layer  = vulkan_layer( );
+		const bool   forced = m_forced_interval > 0.0;
+		layer.set_low_latency( !forced );
+		const latency_path_t path   = forced ? latency_path_t::client : layer.path( );
 		const bool           vendor = path != latency_path_t::client;
-		const bool           marked = low_latency && layer.marking( );
+		const bool           marked = ( low_latency || vendor ) && layer.marking( );
 		m_path.store( path, std::memory_order_relaxed );
 		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
 			m_pacer.reset( );

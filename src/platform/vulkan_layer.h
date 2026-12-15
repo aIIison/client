@@ -42,18 +42,25 @@ namespace p2sr {
 			m_boot_problem.store( problem, std::memory_order_release );
 		}
 
-		// the game thread, from the Low latency mode setting: the path the
-		// player chose. a vendor's path only runs where the GPU has it.
+		// the game thread, from the Video page's NVIDIA Reflex and AMD
+		// Anti-Lag 2 rows (#1180): the path the player chose. a vendor's
+		// path only runs where the GPU has it.
 		void choose( latency_path_t chosen ) noexcept {
 			m_chosen.store( chosen, std::memory_order_relaxed );
 		}
 
-		// the game thread, while Low latency is on: what holds frames back,
-		// the chosen path where the game's device has it, else the client's.
+		// the game thread, from the NVIDIA Reflex row (#1180): whether
+		// Reflex's sleep mode also keeps the GPU's clocks up (On + Boost).
+		void set_boost( bool boost ) noexcept {
+			m_boost.store( boost, std::memory_order_relaxed );
+		}
+
+		// the game thread: what holds frames back, the chosen path where
+		// the game's device has it, else the client's.
 		latency_path_t path( ) const noexcept;
 
 		// the vendor path the game's device has (client for none): the
-		// choices the Low latency mode setting offers.
+		// row the Video page shows.
 		latency_path_t supported( ) const noexcept;
 
 		// the vendor path the game's device was made for, or, without the
@@ -75,8 +82,9 @@ namespace p2sr {
 		// why path( ) is the client's: a fixed string, empty for a vendor path.
 		const char* problem( ) const noexcept;
 
-		// the game thread, every frame: whether the Low latency row is on (the
-		// driver's low-latency mode follows it and the chosen path).
+		// the game thread, every frame: whether a vendor path may run (not
+		// while p2sr_pacing_test forces the client's); the driver's
+		// low-latency mode follows it and the chosen path.
 		void set_low_latency( bool row_on ) noexcept;
 
 		// the game thread, before the next frame reads its input: the
@@ -158,7 +166,9 @@ namespace p2sr {
 		LatencyFrames  m_frames;
 		PresentHandoff m_handoff;
 		std::int32_t   m_timeouts_in_row{ };
-		bool           m_sleep_mode{ };  // as last set, game thread
+		bool           m_sleep_mode{ };   // as last set, game thread
+		bool           m_sleep_boost{ };  // likewise
+		std::atomic_bool m_boost{ };      // Reflex's boost, as the row asks
 
 		// p2sr_latency_timings, game thread: per frame, each stage's end
 		// from the frame's start, in ms (simulation, render submit, present

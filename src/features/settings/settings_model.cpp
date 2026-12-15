@@ -81,6 +81,11 @@ namespace p2sr::settings {
 		if( info.m_type == setting_type_t::key && info.m_owner && std::strcmp( info.m_owner, client_owner ) == 0 )
 			return false;
 
+		// a choice that offers nothing here has no row: e.g. NVIDIA Reflex on
+		// a GPU without it (core/latency_rows.h).
+		if( info.m_type == setting_type_t::choice && offered_count( info ) == 0 )
+			return false;
+
 		// a row a group's row stands for shows through that row (#1169).
 		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::single_layout_setting( info.m_name ) &&
 		       std::strcmp( info.m_name, hud::old_inputs_hold_setting ) != 0 && !FeatureSettings::grouped( info.m_name );

@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
+#include "latency_rows.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
 #include "settings/menu_sounds.h"
@@ -15,6 +16,7 @@
 #include "settings/setting_binds.h"
 #include "settings/value_bind.h"
 #include "settings/settings_model.h"
+#include "settings/settings_layout.h"
 #include "settings/settings_screen.h"
 #include "test_support.h"
 #include "tests.h"
@@ -1313,7 +1315,67 @@ namespace p2sr::tests {
 			return ok && faster && !faster->m_locked && !faster->m_note[ 0 ] && !row_for( model, config.find( "feature_shadow_depth_reuse" ) );
 		}
 
+		// #1180: NVIDIA Reflex and AMD Anti-Lag 2 sit with the Video page's
+		// frame cap, default to Off, and once the GPU's path is known only
+		// its vendor's row is listed: Reflex on NVIDIA with the extension,
+		// Anti-Lag 2 on AMD with it, neither elsewhere. a row that isn't
+		// listed reads Off, whatever was saved.
+		bool test_latency_rows( ) {
+			const auto shown = []( const Config& config, const char* name ) {
+				const setting_info_t* info = config.info( config.find( name ) );
+				return info && SettingsModel::listed( *info );
+			};
+			bool ok = section_page( LatencyRows::section ) == video_page;
+
+			// before the GPU is known both are offered, both Off.
+			{
+				Config      config;
+				LatencyRows rows;
+				ok = ok && rows.add( config ) && shown( config, LatencyRows::reflex_setting ) && shown( config, LatencyRows::anti_lag_setting ) &&
+				     rows.chosen( config ) == latency_path_t::client && !rows.boost( config );
+			}
+
+			// NVIDIA: Reflex only, Off / On / On + Boost.
+			{
+				Config      config;
+				LatencyRows rows;
+				ok = ok && rows.add( config );
+				rows.offer( latency_path_t::reflex );
+				SettingsModel      model( config );
+				const setting_id_t reflex = config.find( LatencyRows::reflex_setting );
+				ok = ok && shown( config, LatencyRows::reflex_setting ) && !shown( config, LatencyRows::anti_lag_setting ) && model.choice_count( reflex ) == 3 &&
+				     text_is( model.choice_label( reflex, 2 ), "On + Boost" ) && rows.chosen( config ) == latency_path_t::client;
+				ok = ok && config.set_text( reflex, "on" ) && rows.chosen( config ) == latency_path_t::reflex && !rows.boost( config );
+				ok = ok && config.set_text( reflex, "boost" ) && rows.chosen( config ) == latency_path_t::reflex && rows.boost( config );
+				ok = ok && !config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" );
+			}
+
+			// AMD: Anti-Lag 2 only, Off / On; a Reflex saved on another GPU reads Off.
+			{
+				Config      config;
+				LatencyRows rows;
+				ok = ok && rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "boost" ) &&
+				     config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" );
+				rows.offer( latency_path_t::anti_lag );
+				SettingsModel model( config );
+				ok = ok && !shown( config, LatencyRows::reflex_setting ) && shown( config, LatencyRows::anti_lag_setting ) &&
+				     model.choice_count( config.find( LatencyRows::anti_lag_setting ) ) == 2 && rows.chosen( config ) == latency_path_t::anti_lag && !rows.boost( config );
+			}
+
+			// Intel, or a driver without either: no row, the client's pacing.
+			{
+				Config      config;
+				LatencyRows rows;
+				ok = ok && rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "on" );
+				rows.offer( latency_path_t::client );
+				ok = ok && !shown( config, LatencyRows::reflex_setting ) && !shown( config, LatencyRows::anti_lag_setting ) && rows.chosen( config ) == latency_path_t::client;
+			}
+
+			return ok;
+		}
+
 		constexpr test_t tests[]{
+		    { "settings latency rows per GPU", test_latency_rows },
 		    { "settings row condition kinds", test_condition_kinds },
 		    { "settings row condition text", test_condition_text },
 		    { "settings row effective values", test_effective_values },

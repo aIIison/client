@@ -678,8 +678,8 @@ namespace p2sr {
 		// client pacing at the start: no layer; it loads for a vendor's path
 		// at the next start.
 		if( m_skipped.load( std::memory_order_acquire ) )
-			return m_chosen.load( std::memory_order_relaxed ) == latency_path_t::client ? "Low latency mode is set to client pacing"
-			                                                                            : "Low latency mode changed: the client's Vulkan layer loads at the next start";
+			return m_chosen.load( std::memory_order_relaxed ) == latency_path_t::client ? "NVIDIA Reflex and AMD Anti-Lag 2 are off (Video)"
+			                                                                            : "NVIDIA Reflex or AMD Anti-Lag 2 was switched on: the client's Vulkan layer loads at the next start";
 		if( const char* boot = m_boot_problem.load( std::memory_order_acquire ) )
 			return boot;
 		if( !loaded( ) )
@@ -689,7 +689,7 @@ namespace p2sr {
 		if( device && !device->m_swapchain.load( std::memory_order_relaxed ) )
 			return "the game has no swapchain";
 		if( device && device->m_path.load( std::memory_order_relaxed ) != latency_path_t::client )
-			return "Low latency mode is set to client pacing";
+			return "NVIDIA Reflex and AMD Anti-Lag 2 are off (Video)";
 		if( device )
 			return device->m_why.load( std::memory_order_relaxed );
 
@@ -698,9 +698,11 @@ namespace p2sr {
 	}
 
 	void VulkanLayer::apply_sleep_mode( layer_device_t& device, VkSwapchainKHR swapchain ) noexcept {
-		// boost keeps the GPU's clocks up: the lowest latency, as asked.
-		const bool               on = m_low_latency.load( std::memory_order_relaxed );
-		VkLatencySleepModeInfoNV mode{ VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV, nullptr, on ? VK_TRUE : VK_FALSE, on ? VK_TRUE : VK_FALSE, 0 };
+		// boost keeps the GPU's clocks up, only where the row asks for it
+		// (On + Boost, #1180).
+		const bool               on    = m_low_latency.load( std::memory_order_relaxed );
+		const bool               boost = on && m_boost.load( std::memory_order_relaxed );
+		VkLatencySleepModeInfoNV mode{ VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV, nullptr, on ? VK_TRUE : VK_FALSE, boost ? VK_TRUE : VK_FALSE, 0 };
 		if( device.m_set_sleep_mode( device.m_device, swapchain, &mode ) != VK_SUCCESS && on )
 			give_up( device, "the NVIDIA driver refused Reflex's sleep mode" );
 	}
@@ -724,10 +726,12 @@ namespace p2sr {
 		// the driver's low-latency mode is on only while the chosen vendor
 		// path runs: with client pacing chosen, Reflex's markers alone.
 		const bool enabled = row_on && path( ) != latency_path_t::client;
-		if( enabled == m_sleep_mode )
+		const bool boost   = m_boost.load( std::memory_order_relaxed );
+		if( enabled == m_sleep_mode && boost == m_sleep_boost )
 			return;
 
-		m_sleep_mode = enabled;
+		m_sleep_mode  = enabled;
+		m_sleep_boost = boost;
 		m_low_latency.store( enabled, std::memory_order_relaxed );
 		layer_device_t* device = enter( );
 		if( device ) {

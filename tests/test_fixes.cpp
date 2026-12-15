@@ -1766,11 +1766,12 @@ namespace p2sr::tests {
 			return on_windows != on_linux;
 		}
 
-		// the row: on by default, allowed with the client's proof (#1169),
-		// served by Fixes as a performance row and listed under Input.
+		// the row: off by default until a gain is measured (#1180), allowed
+		// with the client's proof (#1169), served by Fixes as a performance
+		// row and listed under Input.
 		bool test_raw_mouse_row( ) {
 			const auto& row = feature_info( feature_t::raw_mouse_thread );
-			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::performance ||
+			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::performance ||
 			    !fixes_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) || !performance_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) ||
 			    !settings::FeatureSettings::listed( feature_t::raw_mouse_thread ) )
 				return false;
@@ -1794,8 +1795,8 @@ namespace p2sr::tests {
 			bool                      ok      = rows.install( config, sources );
 			const setting_id_t        setting = config.find( "feature_raw_mouse_thread" );
 			const setting_info_t*     info    = config.info( setting );
-			ok                                = ok && info && std::strcmp( info->m_section, "Input" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && config.toggle( setting ) &&
-			     client.value == 1;
+			ok                                = ok && info && std::strcmp( info->m_section, "Input" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && !config.toggle( setting ) &&
+			     client.value == 0;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
@@ -2007,7 +2008,7 @@ namespace p2sr::tests {
 
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
 		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
-		// wait it passes on; and the row: on by default (#1169), allowed in runs, a fix
+		// wait it passes on; and the row: off by default (#1180), allowed in runs, a fix
 		// outside the performance group, and the Fixes section's "Don't sleep
 		// when unfocused" in the settings.
 		bool test_no_focus_sleep( ) {
@@ -2025,7 +2026,7 @@ namespace p2sr::tests {
 				return false;
 
 			const auto& row = feature_info( feature_t::no_focus_sleep );
-			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
 			    !fixes_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) || performance_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) ||
 			    !settings::FeatureSettings::listed( feature_t::no_focus_sleep ) )
 				return false;
@@ -2049,8 +2050,8 @@ namespace p2sr::tests {
 			bool                      ok      = rows.install( config, sources );
 			const setting_id_t        setting = config.find( "feature_no_focus_sleep" );
 			const setting_info_t*     info    = config.info( setting );
-			ok                                = ok && info && std::strcmp( info->m_section, "Fixes" ) == 0 && std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && config.toggle( setting ) &&
-			     client.value == 1;
+			ok                                = ok && info && std::strcmp( info->m_section, "Fixes" ) == 0 && std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && !config.toggle( setting ) &&
+			     client.value == 0;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };

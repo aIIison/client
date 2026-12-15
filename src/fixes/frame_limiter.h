@@ -81,10 +81,12 @@ namespace p2sr {
 	// this call. the frame time the host simulates is the real time since the
 	// last frame, as with the engine's own polls.
 	// Low latency adds the pacing (latency_pacer.h) to the same wait and
-	// raises the game thread's priority. where the client's Vulkan layer has a
-	// vendor's path (Reflex, Anti-Lag 2: platform/vulkan_layer.h), the
-	// driver's wait replaces the pacing: once a frame, before the input the
-	// frame reads, and the layer marks the frame's start and end.
+	// raises the game thread's priority. where the Video page's rows chose a
+	// vendor's path (Reflex, Anti-Lag 2: core/latency_rows.h) and the
+	// client's Vulkan layer has it (platform/vulkan_layer.h), the driver's
+	// wait runs, with Low latency on or off, and replaces the pacing: once a
+	// frame, before the input the frame reads, and the layer marks the
+	// frame's start and end.
 	class FrameLimiter {
 	public:
 		~FrameLimiter( );
