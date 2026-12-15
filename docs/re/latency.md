@@ -356,6 +356,13 @@ and its log.
   physical device, queue or device is its instance's or device's dispatch table), so the rest of
   the layer runs unchanged. It sits above the loader's implicit layers (the Steam overlay)
   instead of below them; presents and the device's extensions pass through them the same way.
+- **Control Flow Guard:** `FindFunction` looks the name up through the client's own import
+  (`os::module_export`), not through the slot's old value: the client is built with `/guard:cf`,
+  and a call through a pointer to `kernel32!GetProcAddress` failed CFG's check and ended the
+  process without an exception (reproduced in a CFG-built x86 program that loads the bundled
+  DXVK, patches the slot the same way and calls `Direct3DCreate9`: `0xC0000409`; with the direct
+  call it runs).
+- **Testing it unelevated:** `P2SR_VULKAN_LAYER_UNDER_DXVK=1` takes this way in any game.
 - **Only one way per game:** a game the loader reads the variables in gets them and no import
   change, a game it ignores them in gets the import change and no variables, so the layer is
   never in the chain twice.
@@ -363,8 +370,14 @@ and its log.
   client starts, so an elevated game has no layer and `p2sr_status` says it needs Newer DXVK;
   without the import the layer stays out and says so. Either way the probe fills the Video
   page's list, as without the layer.
-- **Confidence:** observed. **Status:** Windows verified in the game (PR for #1201); Linux n/a
-  (its loader only ignores the variables in a setuid process).
+- **Evidence:** RTX 4070 SUPER, driver 621.24, a hidden game started from an elevated shell with
+  `video_reflex = boost`: `p2sr_latency_mode` lists `video_reflex boost (shown)`, `p2sr_status`
+  reads `low latency: Reflex, 9924 driver waits, 0 timed out` and `presented in FIFO (mat_vsync
+  in a window, through the client's Vulkan layer)` with `mat_vsync 1`, IMMEDIATE with 0; game
+  time against wall time 0.99963 over 30 s at `fps_max 300`. The same run unelevated
+  (`P2SR_TEST_UNELEVATED=1`) loads it through the loader's manifest with the same lines.
+- **Confidence:** observed. **Status:** Windows verified in the game (#1201); Linux n/a (its
+  loader only ignores the variables in a setuid process).
 
 ### Choosing the path (`src/platform/latency_vendor.cpp`)
 
@@ -408,8 +421,7 @@ present stage at the Vulkan present.
 - RTX 4070 SUPER, driver 621.24, DXVK 3.0.2: DXVK's log lists `VK_NV_low_latency2` and
   `VK_KHR_present_id` among the device's enabled extensions, and `p2sr_status` reads
   `low latency: Reflex, 1156 driver waits, 0 timed out` after 7 s at `fps_max 240`, in a hidden
-  game started unelevated. The same game started elevated reads `the Vulkan loader didn't load the
-  client's layer`.
+  game started unelevated. Before #1201 the same game started elevated had no layer.
 - NVIDIA's own timings (`vkGetLatencyTimingsNV`, `p2sr_latency_timings`) put Reflex 0.25 ms ahead
   of the client's pacing at a 240 cap, 0.9 ms behind uncapped and 3 ms behind with vsync
   (`docs/performance.md`), so Client pacing is the default mode.

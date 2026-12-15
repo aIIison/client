@@ -204,9 +204,10 @@ namespace p2sr::tests {
 		// an import's slot is found by its name in any library's list, and
 		// an ordinal import or a missing name finds none.
 		bool test_pe_import( ) {
-			std::vector< std::uint8_t > pe = make_pe_image( 1024 );
-			auto*                       nt = reinterpret_cast< image::pe_nt_headers_t* >( pe.data( ) + sizeof( image::pe_dos_header_t ) );
+			std::vector< std::uint8_t > pe    = make_pe_image( 1024 );
+			auto*                       nt    = reinterpret_cast< image::pe_nt_headers_t* >( pe.data( ) + sizeof( image::pe_dos_header_t ) );
 			nt->m_file.m_optional_header_size = image::pe_import_directory + 8;
+
 			const auto put = [ & ]( std::size_t at, const void* data, std::size_t size ) {
 				std::memcpy( pe.data( ) + at, data, size );
 			};

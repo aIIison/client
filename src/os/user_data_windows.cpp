@@ -82,6 +82,7 @@ namespace p2sr::os {
 		// a TOKEN_MANDATORY_LABEL: the label's SID, whose last sub-authority
 		// is the integrity level.
 		alignas( TOKEN_MANDATORY_LABEL ) unsigned char label[ sizeof( TOKEN_MANDATORY_LABEL ) + SECURITY_MAX_SID_SIZE ]{ };
+
 		DWORD      size{ };
 		const bool read = GetTokenInformation( token, TokenIntegrityLevel, label, sizeof( label ), &size ) != 0;
 		CloseHandle( token );

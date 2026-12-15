@@ -73,7 +73,8 @@ namespace p2sr {
 			return;
 		}
 
-		if( os::loader_ignores_environment( ) ) {
+		// P2SR_VULKAN_LAYER_UNDER_DXVK=1 takes that way in any game (tests).
+		if( os::loader_ignores_environment( ) || os::environment_variable( "P2SR_VULKAN_LAYER_UNDER_DXVK" ) == "1" ) {
 			const std::uintptr_t dxvk = os::find_module( os::dxvk_module_name );
 			if( !dxvk ) {
 				vulkan_layer( ).set_boot_problem( "in a game run as administrator the client's Vulkan layer needs Newer DXVK on" );

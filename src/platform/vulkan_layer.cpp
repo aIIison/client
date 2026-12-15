@@ -95,9 +95,8 @@ namespace p2sr {
 		// when the layer sits straight under the renderer (place_under): the
 		// renderer's import of GetProcAddress, and the loader's
 		// vkGetInstanceProcAddr it found, which the layer calls next.
-		VmtHook                                    g_lookup;
-		std::atomic< PFN_vkGetInstanceProcAddr >   g_loader{ };
-		using get_proc_address_fn_t = void*( P2SR_STDCALL* )( void* module, const char* name );
+		VmtHook                                  g_lookup;
+		std::atomic< PFN_vkGetInstanceProcAddr > g_loader{ };
 
 		// the sequence of the D3D9 Present this thread is inside, 0 outside one.
 		thread_local std::uint64_t t_present_sequence{ };
@@ -287,7 +286,10 @@ namespace p2sr {
 	}
 
 	void* P2SR_STDCALL VulkanLayer::FindFunction( void* module, const char* name ) {
-		void* const found = g_lookup.previous< get_proc_address_fn_t >( )( module, name );
+		// the lookup itself goes through the client's own import: under
+		// Control Flow Guard a call through a pointer to kernel32's
+		// GetProcAddress isn't a valid target and ends the process.
+		void* const found = os::module_export( reinterpret_cast< std::uintptr_t >( module ), name );
 		// a name, not an ordinal (which fits in the low word).
 		if( !found || reinterpret_cast< std::uintptr_t >( name ) <= 0xffff || std::strcmp( name, "vkGetInstanceProcAddr" ) != 0 )
 			return found;
@@ -388,13 +390,13 @@ namespace p2sr {
 			if( own.m_key.load( std::memory_order_relaxed ) )
 				continue;
 
-			own.m_instance   = *instance;
+			own.m_instance    = *instance;
 			own.m_next        = next;
 			own.m_next_device = chain ? nullptr : next_function< PFN_vkGetDeviceProcAddr >( next, *instance, "vkGetDeviceProcAddr" );
-			own.m_destroy    = next_function< PFN_vkDestroyInstance >( next, *instance, "vkDestroyInstance" );
-			own.m_extensions = next_function< PFN_vkEnumerateDeviceExtensionProperties >( next, *instance, "vkEnumerateDeviceExtensionProperties" );
-			own.m_properties = next_function< PFN_vkGetPhysicalDeviceProperties >( next, *instance, "vkGetPhysicalDeviceProperties" );
-			own.m_features   = next_function< PFN_vkGetPhysicalDeviceFeatures2 >( next, *instance, "vkGetPhysicalDeviceFeatures2" );
+			own.m_destroy     = next_function< PFN_vkDestroyInstance >( next, *instance, "vkDestroyInstance" );
+			own.m_extensions  = next_function< PFN_vkEnumerateDeviceExtensionProperties >( next, *instance, "vkEnumerateDeviceExtensionProperties" );
+			own.m_properties  = next_function< PFN_vkGetPhysicalDeviceProperties >( next, *instance, "vkGetPhysicalDeviceProperties" );
+			own.m_features    = next_function< PFN_vkGetPhysicalDeviceFeatures2 >( next, *instance, "vkGetPhysicalDeviceFeatures2" );
 			own.m_key.store( dispatch_key( *instance ), std::memory_order_release );
 			g_layer.m_loaded.store( true, std::memory_order_release );
 			return VK_SUCCESS;
@@ -494,9 +496,9 @@ namespace p2sr {
 				existing->enabled = existing_was;
 			if( link )
 				const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
-			choice                                                        = { latency_path_t::client, "the driver refused the low-latency extension at device creation" };
-			made                                                          = create_info;
-			result                                                        = create( physical, create_info, allocator, device );
+			choice = { latency_path_t::client, "the driver refused the low-latency extension at device creation" };
+			made   = create_info;
+			result = create( physical, create_info, allocator, device );
 		}
 		if( result != VK_SUCCESS )
 			return result;
