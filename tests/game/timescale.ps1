@@ -11,12 +11,16 @@
 #
 #   pwsh tests/game/timescale.ps1
 #   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_latency.cfg   (#1168's stretches)
+#   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_reflex.cfg -Config "video_reflex = boost"   (#1180)
 #   pwsh tests/game/timescale.ps1 -Folder <a kept user data folder>   (only the report)
 param(
     [string]$Build = '',
     [string]$Game = '',
     [string]$Folder = '',
     [string]$Script = '',
+    # config.ini lines the run's user data folder starts with, for settings
+    # read at the start (the Video page's NVIDIA Reflex, #1180)
+    [string[]]$Config = @(),
     [double]$Tolerance = 0.002
 )
 
@@ -27,6 +31,11 @@ if (-not $Folder) {
     $arguments = @{ Script = $(if ($Script) { $Script } else { Join-Path $PSScriptRoot 'timescale.cfg' }); KeepData = $true; TimeoutSeconds = 400 }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
+    if ($Config) {
+        $arguments.DataFolder = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Force -Path $arguments.DataFolder | Out-Null
+        [IO.File]::WriteAllText((Join-Path $arguments.DataFolder 'config.ini'), "version = 2`n" + (($Config | ForEach-Object { "$_`n" }) -join ''))
+    }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
     $output | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) {

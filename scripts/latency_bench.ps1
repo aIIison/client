@@ -36,8 +36,9 @@ param(
     # console commands run before the warmup, e.g. 'p2sr_pacing_test 5'
     # to measure the client's pacing where Reflex or Anti-Lag 2 is there.
     [string[]]$Commands = @(),
-    # Low latency mode for the run (#1177): client, reflex or anti_lag; empty
-    # keeps the default.
+    # the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows for the run
+    # (#1177, #1180): client (both Off), reflex, boost (On + Boost) or
+    # anti_lag; empty keeps the default.
     [ValidateSet('', 'client', 'reflex', 'boost', 'anti_lag')][string]$LatencyMode = '',
     # collect NVIDIA's own times of each frame (p2sr_latency_timings), which
     # sets Reflex's markers while it collects; off, nothing extra runs.

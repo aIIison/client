@@ -24,6 +24,26 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 as Video settings; defaults only for clear wins
+**Decision:** The maintainer asked that the vendor low-latency paths become their own settings on
+the Video page, shown the way games show them and only on a GPU that has them (NVIDIA Reflex: Off,
+On, On + Boost; AMD Anti-Lag 2: Off, On), replacing the Low latency mode choice. The client's
+pacing stays the Performance page's Low latency row and steps aside while a vendor path is on,
+since stacking two waits before the frame only adds delay. Both vendor rows default to Off unless
+measured as a clear win. Every Performance and Video default was to be checked again against the
+measurements already taken: a row is on by default only when it is a clear win and the best choice
+for every user, which replaces the earlier "every row on". Low latency itself stays on by default,
+by the maintainer's own call.
+**Means:** (#1180) `video_reflex` and `video_anti_lag` (`core/latency_rows.h`) in Video > Display;
+a choice setting that offers nothing has no row. Boost is no longer always on: it follows the
+Reflex row (`VulkanLayer::set_boost`). The vendor path runs with Low latency on or off; the layer
+loads at the start when either row is on, so a change applies at the next start, as the rows' help
+says. Defaults turned off: `no_focus_sleep` (it costs power in the background, not a win for
+everyone), `raw_mouse_thread` (no gain measured yet: the high-rate mouse test of #1166 is open) and
+`load_progress_fps` 4 → 0 (no difference above the noise in the load bench). The audit table is in
+the PR and `docs/performance.md`. `low_latency_mode` and its "Low latency mode" row are gone; a
+saved value of it is ignored.
+
 ### 2026-12-15 · maintainer · Try the latest DXVK; adopt it only on a clear win
 **Decision:** The maintainer asked whether the bundled DXVK (3.0.2) should move to the latest
 release (3.2.1), and set the rule for it: change the bundled version only if the newer one is a

@@ -1343,7 +1343,7 @@ namespace p2sr::tests {
 				rows.offer( latency_path_t::reflex );
 				SettingsModel      model( config );
 				const setting_id_t reflex = config.find( LatencyRows::reflex_setting );
-				ok = ok && shown( config, LatencyRows::reflex_setting ) && !shown( config, LatencyRows::anti_lag_setting ) && model.choice_count( reflex ) == 3 &&
+				ok                        = ok && shown( config, LatencyRows::reflex_setting ) && !shown( config, LatencyRows::anti_lag_setting ) && model.choice_count( reflex ) == 3 &&
 				     text_is( model.choice_label( reflex, 2 ), "On + Boost" ) && rows.chosen( config ) == latency_path_t::client;
 				ok = ok && config.set_text( reflex, "on" ) && rows.chosen( config ) == latency_path_t::reflex && !rows.boost( config );
 				ok = ok && config.set_text( reflex, "boost" ) && rows.chosen( config ) == latency_path_t::reflex && rows.boost( config );

@@ -163,12 +163,12 @@ namespace p2sr {
 		std::atomic< std::uint64_t >   m_timeouts{ };
 
 		// the game thread's frames and the presenting thread's hand-off.
-		LatencyFrames  m_frames;
-		PresentHandoff m_handoff;
-		std::int32_t   m_timeouts_in_row{ };
-		bool           m_sleep_mode{ };   // as last set, game thread
-		bool           m_sleep_boost{ };  // likewise
-		std::atomic_bool m_boost{ };      // Reflex's boost, as the row asks
+		LatencyFrames    m_frames;
+		PresentHandoff   m_handoff;
+		std::int32_t     m_timeouts_in_row{ };
+		bool             m_sleep_mode{ };   // as last set, game thread
+		bool             m_sleep_boost{ };  // likewise
+		std::atomic_bool m_boost{ };        // Reflex's boost, as the row asks
 
 		// p2sr_latency_timings, game thread: per frame, each stage's end
 		// from the frame's start, in ms (simulation, render submit, present

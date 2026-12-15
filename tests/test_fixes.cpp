@@ -307,12 +307,7 @@ namespace p2sr::tests {
 			const bool other       = client_because( choose( 0x5143, false, false, true, false ), "no Vulkan low-latency" );
 			const bool names       = std::strcmp( latency_path_name( latency_path_t::reflex ), "Reflex" ) == 0 && std::strcmp( latency_path_name( latency_path_t::anti_lag ), "Anti-Lag 2" ) == 0 &&
 			                   std::strcmp( latency_path_name( latency_path_t::client ), "client pacing" ) == 0;
-			// the Low latency mode setting's ids round-trip; anything else is the client's pacing.
-			const bool ids = latency_path_from_id( latency_path_id( latency_path_t::reflex ) ) == latency_path_t::reflex &&
-			                 latency_path_from_id( latency_path_id( latency_path_t::anti_lag ) ) == latency_path_t::anti_lag &&
-			                 latency_path_from_id( "client" ) == latency_path_t::client && latency_path_from_id( "xell" ) == latency_path_t::client &&
-			                 latency_path_from_id( nullptr ) == latency_path_t::client;
-			return reflex && old_nvidia && no_ids && no_timeline && anti_lag && old_amd && intel && other && names && ids;
+			return reflex && old_nvidia && no_ids && no_timeline && anti_lag && old_amd && intel && other && names;
 		}
 
 		// a Present's id is its frame's, spaced apart, and always above the

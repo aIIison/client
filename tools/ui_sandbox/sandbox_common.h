@@ -104,12 +104,10 @@ namespace p2sr::sandbox {
 		bool                                                 m_practice{ };
 		std::string                                          m_practice_partner;  // --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
 		bool                                                 m_demos{ };
-		// --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency
-		// rows pretend the game has (#1180), and the row's value; none without.
-		std::string                                          m_gpu;
-		std::string                                          m_gpu_value;
 		bool                                                 m_game_options{ };
 		std::string                                          m_options_page;  // --options [video|audio|controls]
+		std::string                                          m_gpu;           // --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has (#1180); none without
+		std::string                                          m_gpu_value;     // and the shown row's value
 		bool                                                 m_triggers{ };
 		std::string                                          m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
 		bool                                                 m_pause{ };

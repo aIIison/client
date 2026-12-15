@@ -433,9 +433,9 @@ namespace p2sr {
 		LatencyRows   m_latency_rows;
 		bool          m_latency_offered{ };
 		std::uint32_t m_latency_frames{ };
-		Store            m_store;
-		Ui               m_ui;
-		RenderHook       m_render;
+		Store         m_store;
+		Ui            m_ui;
+		RenderHook    m_render;
 		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan
 		// (#497); its passes run from the render hook's Present.
 		DisplayAdjustments m_display;

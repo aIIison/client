@@ -77,6 +77,27 @@ does what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. Th
 
 Section headings below give each fix's row name.
 
+**Defaults (#1180).** A row is on by default only when the measurements below show it a clear win
+and the best choice for every user; mixed or unmeasured results stay off. The check of every
+Performance and Video row, on the numbers already taken (no new runs):
+
+| Row | Default | Why |
+|---|---|---|
+| Steadier frame limiter (`frame_limiter`) | on | exact cap (352 → 360 fps), steadier frames at every cap measured, game time exact |
+| Low latency (`low_latency`) | on | the maintainer's call (#1185): a clear win uncapped (2.6 against 4.9 ms input to display) and with vsync (3.8 against 8.2 ms), mixed at the 240 cap |
+| Render queue depth (`frame_queue_depth`) | 1 (the game's own) | 2 is faster but the moderators asked for more tests first (#1011) |
+| Faster rendering (six rows) | on | +3% to +11% fps each in the lit lobby, the picture unchanged |
+| Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is at most about 8 ms old |
+| Partner view rate (`partner_view_fps`) | 120 | 270 → 400 fps with remote view; only the partner's picture is capped |
+| Newer DXVK (`newer_dxvk`) | on | 2.03x fps in CPU-bound scenes, unchanged elsewhere; 3.2.1 lost to 3.0.2 (#1183) |
+| Mouse on its own thread (`raw_mouse_thread`) | **off** (was on) | no gain measured yet: the high-rate mouse test (#1166) is open |
+| Fewer controller probes (`xinput_throttle`) | on | +10.7% fps without a controller; a new one is found within a second |
+| Faster loads (`load_screen_delays`, `load_uncap`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer |
+| Loading screen repaint rate (`load_progress_fps`) | **0** (was 4) | no difference above the noise in the load bench |
+| Don't sleep when unfocused (`no_focus_sleep`) | **off** (was on) | full speed in the background costs power; not a win for everyone |
+| Keep partners when Steam logon fails, Real frame time above 1000 fps | on | fixes with no cost: a dropped partner, game time running ahead |
+| NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | Reflex lost to Client pacing uncapped and with vsync; Anti-Lag 2 unmeasured |
+
 ## Measuring performance
 
 so small per-frame savings are real but noisy. All numbers in this document
@@ -271,13 +292,16 @@ FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
 **Vendor paths (#1177).** NVIDIA Reflex (`VK_NV_low_latency2`) and AMD Anti-Lag 2
 (`VK_AMD_anti_lag`) need the game's Vulkan device to enable an extension when it is made, which
 DXVK's d3d9 doesn't on 32-bit. The client's own Vulkan layer does it
-([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) when Low latency is on and its mode
-is a vendor's at the start; with Client pacing, the default, the layer doesn't load and a probe at
-start (its own Vulkan instance, on a thread) finds the GPU's paths for the list. The row's setting
-**Low latency mode** chooses the path: Client pacing (the pacing above),
-and NVIDIA Reflex or AMD Anti-Lag 2 where the GPU's driver has them (the list offers only those);
-Intel has no Vulkan extension. The default is Client pacing, the path that measured better end to
-end:
+([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) when a vendor's row is on at the
+start; with both Off, the default, the layer doesn't load and a probe at start (its own Vulkan
+instance, on a thread) finds the GPU's path. Since #1180 the paths are their own rows on the
+*Video* page, next to the FPS cap and vertical sync, as games show them: **NVIDIA Reflex** (Off,
+On, On + Boost, which also keeps the GPU's clocks up) only on an NVIDIA GPU whose driver has the
+extension, **AMD Anti-Lag 2** (Off, On) only on an AMD GPU whose driver has it, neither elsewhere
+(Intel has no Vulkan extension). A row that isn't shown reads Off. While a vendor path runs, with
+Low latency on or off, Low latency's pacing steps aside: both wait before the frame, so stacking
+them only adds delay. A change applies at the next start, when the layer loads. Both default to
+Off, as Client pacing measured better end to end:
 
 `scripts/latency_bench.ps1 -SameDesktop -LatencyMode client|reflex`, one 10 s run per case,
 2560x1440 360 Hz, RTX 4070 SUPER (driver 621.24), DXVK 3.0.2. Both runs have the layer loaded and
@@ -317,9 +341,10 @@ call end, driver end, GPU start, GPU end):
 Reflex wins at the 240 cap, by 0.25 ms at the median and 0.3 ms at p99, with the same fps. Uncapped
 its median is 0.9 ms later, as its present call waits 1.6 ms longer, with lower lows; with vsync
 every frame ends 3 ms later and the frames are uneven (SD 0.96 ms). DXVK itself leaves
-`VK_NV_low_latency2` off on 32-bit for "driver issues". So Client pacing stays the default on every
-GPU, and an NVIDIA player who caps the frame rate below what the GPU can draw may choose Reflex. Anti-Lag
-2 is not measured (no AMD GPU here); it is offered on AMD but not the default. The OS queue end
+`VK_NV_low_latency2` off on 32-bit for "driver issues". So Reflex stays Off by default, and an
+NVIDIA player who caps the frame rate below what the GPU can draw may turn it on. These runs had
+boost always on; since #1180 it is the row's On + Boost. Anti-Lag 2 is not measured (no AMD GPU
+here); it is shown on AMD, Off by default. The OS queue end
 equals the GPU end in every run, so these times stop where the frame is ready to show; the wait for
 the display after that isn't in them.
 
@@ -688,7 +713,8 @@ starts at the same tick with the row on or off; see the table below.
 the renderer, for every new load stage and every 50 ms within one, while the load waits.
 
 **Change.** A hook on its one vtable slot lets at most the row's value of repaints a second
-through (default 4); the others return at once, and the next repaint shows the newest progress.
+through (default 0, the stock rate, since #1180: 4 made no difference above the noise in the
+load bench below); the others return at once, and the next repaint shows the newest progress.
 0 is the stock rate. It works on both OSes.
 
 ### Uncapped loads (`load_uncap`)

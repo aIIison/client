@@ -5,6 +5,7 @@
 #include "shell.h"
 #include "demos/stamp_summary.h"
 #include "settings/setting_binds.h"
+#include "settings/settings_model.h"
 #include "text.h"
 #include "ui_backend.h"
 
@@ -441,16 +442,23 @@ namespace p2sr {
 			const setting_id_t anti_lag = config.find( LatencyRows::anti_lag_setting );
 			if( command.ArgC( ) == 2 ) {
 				// a row that isn't offered reads Off and takes nothing else.
-				const auto        put   = [ &config ]( setting_id_t row, const char* id ) {
-                    return std::strcmp( config.text( row ), id ) == 0 || config.set_text( row, id );
+				const auto put = [ &config ]( setting_id_t row, const char* id ) {
+					return std::strcmp( config.text( row ), id ) == 0 || config.set_text( row, id );
 				};
 				const std::string mode  = command.Arg( 1 );
 				const bool        known = mode == "client" || mode == "reflex" || mode == "boost" || mode == "anti_lag";
-				const bool        set   = known && put( reflex, mode == "reflex" ? "on" : mode == "boost" ? "boost" : "off" ) && put( anti_lag, mode == "anti_lag" ? "on" : "off" );
+				const bool        set   = known && put( reflex, mode == "reflex" ? "on" : mode == "boost" ? "boost"
+				                                                                                          : "off" ) &&
+				                 put( anti_lag, mode == "anti_lag" ? "on" : "off" );
 				if( !set )
 					console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
 			}
-			console_print( "[p2sr] video_reflex %s, video_anti_lag %s\n", config.text( reflex ), config.text( anti_lag ) );
+			// whether each row is on the Video page (its GPU has the path).
+			const auto shown = [ &config ]( setting_id_t row ) {
+				const setting_info_t* info = config.info( row );
+				return info && settings::SettingsModel::listed( *info ) ? "shown" : "hidden";
+			};
+			console_print( "[p2sr] video_reflex %s (%s), video_anti_lag %s (%s)\n", config.text( reflex ), shown( reflex ), config.text( anti_lag ), shown( anti_lag ) );
 		} );
 		// a Settings row's binds (#609): what the binds its menu adds run.
 		client.m_engine.add_command( settings::toggle_command, "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.", []( const sdk::CCommand& command ) {
