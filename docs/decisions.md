@@ -37,7 +37,7 @@ Reset. The layer may load by default only if it measures free.
 `p2sr_status` names the mode. Results and choices in `docs/performance.md`; proof in
 `docs/verification.md`; mechanics in `docs/re/latency.md`. Under the same day's rule that a
 setting is on by default only when it clearly wins in every case, neither DXVK option is set and
-Low latency is now off by default: it wins uncapped and with vsync but not at a 240 cap.
+Low latency stays on by default: it wins clearly uncapped and with vsync, and is even at a 240 cap. The maintainer chose to keep it on (2026-12-15).
 
 ### 2026-12-15 · maintainer · Try the latest DXVK; adopt it only on a clear win
 **Decision:** The maintainer asked whether the bundled DXVK (3.0.2) should move to the latest

@@ -243,7 +243,7 @@ samples input up to a few frames before that frame can be shown.
 **Change (#1168).** The frame limiter's hook now also owns the fps_max check's call
 ([re/latency.md](re/latency.md#the-frame-limiters-wait-and-low-latencys-pacing-1168)): it
 waits on a high-resolution timer and a short final spin until the frame is due, leaving the game's
-loop the time it needs to read input just before the frame. Low latency (off by default since #1176) adds
+loop the time it needs to read input just before the frame. Low latency (on by default) adds
 just-in-time pacing: the render hook times how long DXVK holds each Present; while frames queue,
 each frame starts at the Presents' rate instead of as soon as the cap allows, so its input is read
 when the GPU and display can take it. It also raises the game and presenting threads' priority.
@@ -381,7 +381,7 @@ measured. So:
   at the median but borderless not, and lowers the lows in both.
 - **`dxvk.latencySleep = True`: not set.** It held the game at about 60 fps in every case. Its
   input to display looks short only because the frame then waits nowhere else.
-- **Low latency: now off by default.** It wins clearly uncapped (2.6 against 4.9 ms, both modes)
+- **Low latency: stays on by default** (the maintainer's call; even at a 240 cap, a clear win elsewhere). It wins clearly uncapped (2.6 against 4.9 ms, both modes)
   and with vsync (3.8 against 8.2 ms, both modes), but not at the 240 cap: 0.3 ms sooner in the
   first run, 0.2 ms later borderless and equal fullscreen in the second. Below the cap the GPU and
   display keep up, nothing queues, and the pacing has nothing to remove. It stays a row a player
