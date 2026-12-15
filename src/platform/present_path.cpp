@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 
 namespace p2sr {
 	namespace {
@@ -72,10 +73,28 @@ namespace p2sr {
 		char refresh[ 24 ]{ };
 		if( !path.m_windowed && path.m_refresh )
 			std::snprintf( refresh, sizeof( refresh ), " at %u Hz", static_cast< unsigned >( path.m_refresh ) );
-		// the game never asks for vsync in a window (#1158 section 2), so
-		// mat_vsync only acts in fullscreen.
-		const char* sync = path.m_sync == 0 ? path.m_windowed ? "no vsync (the game never waits for it in a window)" : "vsync off" : "vsync on";
+		// the game never asks DXVK for vsync in a window (#1158 section 2);
+		// mat_vsync acts there through the client's layer (#1175).
+		const char* sync = path.m_sync == 0 ? path.m_windowed ? "no vsync asked (a window never asks for it)" : "vsync off" : "vsync on";
 		std::snprintf( text, size, "%s %ux%u%s, %s, up to %u frames queued in DXVK", path.m_windowed ? borderless ? "borderless window" : "window" : "fullscreen",
 		               static_cast< unsigned >( path.m_width ), static_cast< unsigned >( path.m_height ), refresh, sync, static_cast< unsigned >( dxvk_frame_queue( path ) ) );
+	}
+
+	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text, std::size_t size ) noexcept {
+		if( !text || !size )
+			return;
+		if( mode < 0 ) {
+			std::snprintf( text, size, "no present seen by the client's Vulkan layer" );
+			return;
+		}
+
+		constexpr const char* names[]{ "IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED" };
+		const char*           name = mode < static_cast< std::int32_t >( std::size( names ) ) ? names[ mode ] : "another mode";
+		if( window_vsync && mode == 2 )
+			std::snprintf( text, size, "presented in %s (mat_vsync in a window, through the client's Vulkan layer)", name );
+		else if( window_vsync && !fifo_possible )
+			std::snprintf( text, size, "presented in %s (mat_vsync can't apply in this window: its swapchain can't switch to FIFO)", name );
+		else
+			std::snprintf( text, size, "presented in %s", name );
 	}
 }

@@ -24,7 +24,22 @@ namespace p2sr {
 		return sorted[ index ];
 	}
 
-	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms, const std::vector< unsigned >& mouse_messages ) {
+	namespace {
+		// p50, p90, p99 and max of times in ms, sorted here; zeros for none.
+		void spread( std::vector< double >& times, double& p50, double& p90, double& p99, double& max ) {
+			if( times.empty( ) )
+				return;
+
+			std::sort( times.begin( ), times.end( ) );
+			p50 = percentile( times, 0.5 );
+			p90 = percentile( times, 0.9 );
+			p99 = percentile( times, 0.99 );
+			max = times.back( );
+		}
+	}
+
+	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms, std::vector< double > display_ms,
+	                                  const std::vector< unsigned >& mouse_messages ) {
 		frame_summary_t summary;
 		summary.m_frames = frame_ms.size( );
 		if( !frame_ms.empty( ) ) {
@@ -42,13 +57,9 @@ namespace p2sr {
 		}
 
 		summary.m_latency_frames = latency_ms.size( );
-		if( !latency_ms.empty( ) ) {
-			std::sort( latency_ms.begin( ), latency_ms.end( ) );
-			summary.m_latency_p50_ms = percentile( latency_ms, 0.5 );
-			summary.m_latency_p90_ms = percentile( latency_ms, 0.9 );
-			summary.m_latency_p99_ms = percentile( latency_ms, 0.99 );
-			summary.m_latency_max_ms = latency_ms.back( );
-		}
+		spread( latency_ms, summary.m_latency_p50_ms, summary.m_latency_p90_ms, summary.m_latency_p99_ms, summary.m_latency_max_ms );
+		summary.m_display_frames = display_ms.size( );
+		spread( display_ms, summary.m_display_p50_ms, summary.m_display_p90_ms, summary.m_display_p99_ms, summary.m_display_max_ms );
 
 		summary.m_mouse_frames = mouse_messages.size( );
 		if( !mouse_messages.empty( ) ) {

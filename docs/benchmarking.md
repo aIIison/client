@@ -128,7 +128,7 @@ too.
 ## Latency and frame pacing
 `scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). A
 short hidden game run (through `scripts/game_test.ps1`) loads a fixed scene (`-Map`, default
-`sp_a1_intro3`) at `-FpsMax` (default 999) and `-Vsync` (`mat_vsync`, default 0; only fullscreen reads it), then for each display mode (`-Mode`, default
+`sp_a1_intro3`) at `-FpsMax` (default 999) and `-Vsync` (`mat_vsync`, default 0; a window follows it through the client's Vulkan layer, #1175), then for each display mode (`-Mode`, default
 windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, traces `-Seconds`
 (default 10) with `p2sr_trace` and keeps the trace's summary. The windowed modes run in one game
 on a desktop of its own (`-OwnDesktop`). A fullscreen Reset fails there and the game quits, so
@@ -148,7 +148,16 @@ why). `-LatencyMode client|reflex|anti_lag` sets the Low latency mode for the ru
 driver's own times of every frame (`p2sr_latency_timings`, `vkGetLatencyTimingsNV`, with Reflex's
 markers set while it collects), and the summary lists each stage's median from the frame's start: the end-to-end measure to compare the
 paths on, since input to present stops at the present call. `-Commands` runs console commands
-before the warmup.
+before the warmup. `-DxvkConfig '<options>'` sets `DXVK_CONFIG` for the run's game (e.g.
+`'d3d9.maxFrameLatency = 1'`), and `-NoLayer` starts it without the client's Vulkan layer
+(`P2SR_NO_VULKAN_LAYER=1`), to measure what the layer costs.
+
+**Input to display** (#1176) is the end-to-end measure on any GPU: from the frame's input read to
+the driver saying it showed the frame's present (`vkWaitForPresentKHR`, timed by a thread of the
+client's Vulkan layer while the trace runs; [re/latency.md](re/latency.md#display-time-per-frame-p2sr_trace)).
+It needs the layer and a driver with `VK_KHR_present_wait`, which DXVK turns on where it exists;
+the summary says why there is none otherwise. In a composed window "shown" is when the compositor
+took the frame, not when light left the screen.
 
 The Vulkan loader skips the layer the vendor paths need in a process run as administrator. Run
 the bench (and `scripts/game_test.ps1`) from a normal shell, as a player starts the game; from an
@@ -160,11 +169,12 @@ pwsh scripts/latency_bench.ps1
 pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
 pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode reflex -DriverTimings
 pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode reflex -DriverTimings -Commands 'p2sr_latency_mode client'
+pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless,fullscreen -Vsync 1 -DxvkConfig 'd3d9.maxFrameLatency = 1'
 ```
 
 `summary.md` in `artifacts/latency/<time>` has one row per mode: average fps, 1% and 0.1% lows
 (the average rate of the slowest 1% and 0.1% of frames), the frame times' standard deviation,
-input to present (p50, p90, p99, max), mouse messages per frame, and the present path DXVK chose
+input to present and input to display (p50, p90, p99, max), mouse messages per frame, and the present path DXVK chose
 (its present mode and swapchain image count, from its log). The folder also keeps each run's frame
 log, generated test script and user data (`<run>/logs`: the client's logs, `console.log`, DXVK's
 `portal2_d3d9.log`).
@@ -188,6 +198,8 @@ columns (`qpc` is the next frame's start, `frame_ms` the frame's length) it has:
 | `present_qpc`, `presented_qpc` | its `IDirect3DDevice9::Present` called and returned (DXVK took the frame) |
 | `input_to_present_ms` | `presented_qpc - input_qpc` in ms; -1 where either is missing |
 | `mouse_messages` | mouse messages the game thread took from its queue during the frame; -1 where not counted (Linux) |
+| `displayed_qpc` | the driver said the frame's present was shown (`vkWaitForPresentKHR` returned in the client's Vulkan layer); 0 where not known |
+| `input_to_display_ms` | `displayed_qpc - input_qpc` in ms; -1 where either is missing |
 
 The `*_qpc` columns are the steady clock's ticks (QueryPerformanceCounter on Windows), in
 nanoseconds on both OSes. How each point is found, and how a present is paired with its frame,

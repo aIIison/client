@@ -3,6 +3,7 @@
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
+#include "vulkan_layer.h"
 
 #include <cstdio>
 #include <cstring>
@@ -231,8 +232,17 @@ namespace p2sr {
 			bool         windowed{ };
 			bool         borderless{ };
 			char         path[ 160 ]{ };
-			describe_present_path( m_render.present_path( ), m_engine.video_mode( width, height, windowed, borderless ) && borderless, path, sizeof( path ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   present: %s", path );
+			char         presented[ 160 ]{ };
+			const auto   asked = m_render.present_path( );
+			describe_present_path( asked, m_engine.video_mode( width, height, windowed, borderless ) && borderless, path, sizeof( path ) );
+			// what the Vulkan presents use (#1175), through the client's layer.
+			const VulkanLayer& layer        = vulkan_layer( );
+			const bool         window_vsync = asked.m_windowed && m_mat_vsync && m_mat_vsync->value_integer( ) != 0;
+			if( layer.display_problem( ) && !layer.loaded( ) )
+				std::snprintf( presented, sizeof( presented ), "%s", layer.problem( ) );
+			else
+				describe_presented_mode( layer.presented_mode( ), window_vsync, layer.window_vsync_possible( ), presented, sizeof( presented ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   present: %s; %s", path, presented );
 			print( context, line );
 		}
 

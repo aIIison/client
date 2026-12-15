@@ -9,6 +9,7 @@
 #include "platform_signatures.h"
 #include "text.h"
 #include "ui_backend.h"
+#include "user_data.h"
 #include "version.h"
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
@@ -53,20 +54,19 @@ namespace p2sr {
 	}
 
 	// the layer goes into the loader's environment now or not at all: the
-	// renderer makes its Vulkan instance once, at the engine's start. with
-	// Low latency off at the start it stays out, so the row is also the way
-	// back to a game without it; switched on later, the client's pacing runs
-	// until the next start, and p2sr_status says so.
+	// renderer makes its Vulkan instance once, at the engine's start. it
+	// loads in every game (#1176): a window's vsync and the display times
+	// need it, and it measured free (docs/performance.md). the vendor's
+	// extensions go on the game's device only when Low latency is on with a
+	// vendor's mode at the start; switched later, the client's pacing runs
+	// until the next start, and p2sr_status says so. P2SR_NO_VULKAN_LAYER=1
+	// leaves it out (development: the cost measure, a driver that minds it).
 	void Client::install_vulkan_layer( ) {
-		// the layer loads only for a vendor's path: the default, client
-		// pacing, costs nothing. a probe finds what the GPU has instead.
 		const bool low_latency = m_features[ static_cast< std::size_t >( feature_t::low_latency ) ];
 		const bool vendor      = m_latency_mode != invalid_setting && latency_path_from_id( m_config.text( m_latency_mode ) ) != latency_path_t::client;
-		if( !low_latency || !vendor ) {
-			if( !low_latency )
-				vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
-			else
-				vulkan_layer( ).set_skipped( );
+		vulkan_layer( ).set_vendor_at_start( low_latency && vendor );
+		if( os::environment_variable( "P2SR_NO_VULKAN_LAYER" ) == "1" ) {
+			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer is off for this start (P2SR_NO_VULKAN_LAYER)" );
 			vulkan_layer( ).start_probe( );
 			return;
 		}
@@ -74,8 +74,21 @@ namespace p2sr {
 		const std::uintptr_t core = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
 		const std::string    path = core ? os::module_path( core ) : std::string{ };
 		std::string          problem;
-		if( path.empty( ) || !boot::install_vulkan_layer( path, ( std::filesystem::u8path( m_user_data ) / "vulkan" ).u8string( ), problem ) )
+		if( path.empty( ) || !boot::install_vulkan_layer( path, ( std::filesystem::u8path( m_user_data ) / "vulkan" ).u8string( ), problem ) ) {
 			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer manifest couldn't be written" );
+			vulkan_layer( ).start_probe( );
+		}
+	}
+
+	// mat_vsync in a window (#1175): the game asks DXVK for immediate
+	// presents in every window and never resets the device for mat_vsync
+	// there, so the layer presents in FIFO while it is on.
+	void Client::follow_window_vsync( void* client, const frame_event_t& ) {
+		Client& self = *static_cast< Client* >( client );
+		if( !self.m_mat_vsync )
+			self.m_mat_vsync = self.m_engine.find_variable( "mat_vsync" );
+		const present_path_t path = self.m_render.present_path( );
+		vulkan_layer( ).set_window_vsync( self.m_mat_vsync && path.m_known && path.m_windowed && self.m_mat_vsync->value_integer( ) != 0 );
 	}
 
 	void Client::install_latency_mode( ) {
@@ -159,7 +172,9 @@ namespace p2sr {
 		require( m_frame_metrics != nullptr, "p2sr_trace unavailable: no memory for the frame trace" );
 		m_engine.set_frame_trace( m_frame_metrics.get( ), member_callback< &Client::trace >, this );
 		m_render.set_frame_trace( m_frame_metrics.get( ) );
+		vulkan_layer( ).set_metrics( m_frame_metrics.get( ) );
 		m_render.set_present_timing( &m_fixes.present_timing( ) );
+		require( m_events.add_listener< frame_event_t >( &follow_window_vsync, this ), "mat_vsync in a window is unavailable: no room for its frame listener" );
 		// world drawing: the bridge projects its shapes into these lines every
 		// frame and the UI draws them.
 		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );
@@ -522,11 +537,16 @@ namespace p2sr {
 
 		// the trace that ended, in one line scripts/latency_bench.ps1 reads.
 		const frame_summary_t summary = m_frame_metrics->summary( );
+		// input to display (#1176): the driver's own word that a frame was
+		// shown, through the client's Vulkan layer; why there is none.
+		const char* no_display = summary.m_display_frames ? nullptr : vulkan_layer( ).display_problem( );
 		console_print( "[p2sr] trace summary: frames %u, average %.1f fps, 1%% low %.1f fps, 0.1%% low %.1f fps, frame time sd %.3f ms; "
-		               "input to present (%u frames) p50 %.3f p90 %.3f p99 %.3f max %.3f ms; mouse messages per frame (%u frames) average %.2f max %u\n",
+		               "input to present (%u frames) p50 %.3f p90 %.3f p99 %.3f max %.3f ms; mouse messages per frame (%u frames) average %.2f max %u; "
+		               "input to display (%u frames) p50 %.3f p90 %.3f p99 %.3f max %.3f ms%s%s\n",
 		               static_cast< unsigned >( summary.m_frames ), summary.m_average_fps, summary.m_low_1_fps, summary.m_low_01_fps, summary.m_frame_sd_ms,
 		               static_cast< unsigned >( summary.m_latency_frames ), summary.m_latency_p50_ms, summary.m_latency_p90_ms, summary.m_latency_p99_ms, summary.m_latency_max_ms,
-		               static_cast< unsigned >( summary.m_mouse_frames ), summary.m_mouse_average, summary.m_mouse_max );
+		               static_cast< unsigned >( summary.m_mouse_frames ), summary.m_mouse_average, summary.m_mouse_max, static_cast< unsigned >( summary.m_display_frames ),
+		               summary.m_display_p50_ms, summary.m_display_p90_ms, summary.m_display_p99_ms, summary.m_display_max_ms, no_display ? "; none: " : "", no_display ? no_display : "" );
 	}
 
 	// once per load, at its end.

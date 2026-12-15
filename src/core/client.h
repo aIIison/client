@@ -260,9 +260,11 @@ namespace p2sr {
 		// client_engine.cpp: the newer DXVK from the client folder (#383),
 		// before the engine loads the game's own.
 		void install_bundled_dxvk( );
-		// client_engine.cpp: the Vulkan layer for Low latency's vendor paths
-		// (#1177), in the loader's environment before the renderer starts.
-		void install_vulkan_layer( );
+		// client_engine.cpp: the client's Vulkan layer (#1177, #1176), in the
+		// loader's environment before the renderer starts, and a window's
+		// vsync through it (#1175), from mat_vsync every frame.
+		void        install_vulkan_layer( );
+		static void follow_window_vsync( void* client, const frame_event_t& event );
 		// and Low latency's mode (#1177): the setting, which offers the paths
 		// the game's device has once it is up.
 		void        install_latency_mode( );
@@ -433,6 +435,7 @@ namespace p2sr {
 		setting_choice_t m_latency_choices[ 3 ]{ { "client", "Client pacing" }, { "reflex", "NVIDIA Reflex" }, { "anti_lag", "AMD Anti-Lag 2" } };
 		bool             m_latency_offered{ };
 		std::uint32_t    m_latency_frames{ };
+		const con_var_t* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
 		Store            m_store;
 		Ui               m_ui;
 		RenderHook       m_render;

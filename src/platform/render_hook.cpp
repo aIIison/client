@@ -271,16 +271,18 @@ namespace p2sr {
 			timer.begin( instance->m_timing.load( std::memory_order_acquire ) );
 		}
 
-		// the frame this Present shows, for the vendor's path (#1177): one
-		// relaxed load while no device has one.
-		const std::uint64_t frame = own ? vulkan_layer( ).present_begin( ) : 0;
+		// the frame this Present shows, for the frame trace and the vendor's
+		// path (#1177): the client's Vulkan layer carries both to the
+		// Vulkan present, which DXVK makes later on its own thread (#1176).
+		const std::uint32_t traced = metrics ? metrics->present_frame( called ) : 0;
+		const std::uint64_t frame  = own ? vulkan_layer( ).present_begin( traced ) : 0;
 		// a device we don't draw on, or after remove: straight through.
 		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
 		if( own )
 			vulkan_layer( ).present_end( frame );
 		timer.end( );
 		if( metrics )
-			metrics->record_present( called, Qpc::now( ) );
+			metrics->record_present( traced, called, Qpc::now( ) );
 		if( adjusted )
 			display->end_present( device, adjusted );
 
@@ -325,7 +327,7 @@ namespace p2sr {
 			display->begin_present( device );
 		draw_ui( display );
 		const bool          adjusted = display && display->draw_final_pass( device );
-		const std::uint64_t frame    = vulkan_layer( ).present_begin( );
+		const std::uint64_t frame    = vulkan_layer( ).present_begin( 0 );
 		const HRESULT       result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
 		vulkan_layer( ).present_end( frame );
 		const std::int64_t after = steady_us( );
