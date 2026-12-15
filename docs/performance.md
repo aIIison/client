@@ -271,29 +271,47 @@ FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
 **Vendor paths (#1177).** NVIDIA Reflex (`VK_NV_low_latency2`) and AMD Anti-Lag 2
 (`VK_AMD_anti_lag`) need the game's Vulkan device to enable an extension when it is made, which
 DXVK's d3d9 doesn't on 32-bit. The client's own Vulkan layer does it
-([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)), under the same row: Reflex on an
-NVIDIA driver that has it, Anti-Lag 2 on an AMD driver that has it, the pacing above everywhere
-else (Intel has no Vulkan extension). Measured against the pacing above, Reflex was not better on
-this PC, so the layer only loads with the development launch option `-p2sr_latency_vendor`, and by
-default every GPU keeps the client's pacing; `p2sr_status` says so. `scripts/latency_bench.ps1
--SameDesktop`, 10 s, 2560x1440 360 Hz, RTX 4070 SUPER (driver 621.24), both with the layer loaded;
-"client" is `p2sr_latency_vendor 0`, which keeps Reflex's markers so the driver's own timings (frame
-start to the GPU finishing it, its last frames) compare the two:
+([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) whenever Low latency is on at the
+start. The row's setting **Low latency mode** chooses the path: Client pacing (the pacing above),
+and NVIDIA Reflex or AMD Anti-Lag 2 where the GPU's driver has them (the list offers only those);
+Intel has no Vulkan extension. The default is Client pacing, the path that measured better end to
+end:
 
-| Run | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p99 ms | Driver: frame start to GPU done p50 ms |
-|---|---:|---:|---:|---:|---|---:|
-| borderless, `fps_max 999`, client | 570.1 | 412.7 | 307.3 | 0.154 | 0.897 / 2.167 | 1.559 |
-| borderless, `fps_max 999`, Reflex | 560.2 | 330.5 | 277.5 | 0.255 | 1.716 / 2.611 | 1.672 |
-| borderless, `fps_max 240`, client | 239.7 | 211.0 | 186.5 | 0.075 | 0.806 / 1.716 | |
-| borderless, `fps_max 240`, Reflex | 239.7 | 209.7 | 183.5 | 0.081 | 0.863 / 1.780 | |
-| fullscreen, `mat_vsync 1`, client | 360.0 | 326.2 | 259.8 | 0.069 | 1.041 / 1.829 | 0.958 |
-| fullscreen, `mat_vsync 1`, Reflex | 360.0 | 215.8 | 206.7 | 1.038 | 4.072 / 5.540 | 4.268 |
+`scripts/latency_bench.ps1 -SameDesktop -LatencyMode client|reflex`, one 10 s run per case,
+2560x1440 360 Hz, RTX 4070 SUPER (driver 621.24), DXVK 3.0.2. Both runs have the layer loaded and
+Reflex's markers set; Client pacing leaves the driver's low-latency mode off. The end-to-end
+measure is NVIDIA's own (`vkGetLatencyTimingsNV`, every frame of the trace): from the frame's start
+(`SIMULATION_START`, just before its input is read) to the GPU finishing it.
 
-Reflex never beat the client's pacing: about even uncapped and at 240 with lower lows, and with
-vsync four times the delay by the driver's own count (the 240 runs are from the first round,
-without the driver's timings). DXVK itself leaves `VK_NV_low_latency2` off on 32-bit for "driver
-issues". Anti-Lag 2 is not measured (no AMD GPU here); it stays behind the launch option until
-someone measures it better (#1177's PR has the steps).
+| Run | Avg FPS | 1% low | Frame time SD ms | Frame start to GPU end p50 / p90 / p99 ms | Input to present p50 ms |
+|---|---:|---:|---:|---|---:|
+| borderless, `fps_max 999`, Client pacing | 397.3 | 316.5 | 0.242 | **1.777** / 3.468 / 4.508 | 1.159 |
+| borderless, `fps_max 999`, Reflex | 370.1 | 225.1 | 0.421 | 2.688 / 3.475 / **4.132** | 2.742 |
+| borderless, `fps_max 240`, Client pacing | 239.7 | 211.4 | 0.077 | 3.616 / 4.518 / 5.288 | 1.002 |
+| borderless, `fps_max 240`, Reflex | 239.7 | 209.3 | 0.085 | **3.362** / **4.160** / **4.984** | 0.981 |
+| fullscreen, `mat_vsync 1`, Client pacing | 355.4 | 281.1 | 0.139 | **1.020** / **3.261** / **4.813** | 1.098 |
+| fullscreen, `mat_vsync 1`, Reflex | 360.0 | 205.0 | 0.961 | 4.034 / 5.432 / 5.498 | 4.052 |
+
+The driver's breakdown (p50 ms from the frame's start; simulation end, render submit end, present
+call end, driver end, GPU start, GPU end):
+
+| Run | Sim end | Submit end | Present call end | Driver end | GPU start | GPU end |
+|---|---:|---:|---:|---:|---:|---:|
+| 999, Client pacing | 0.467 | 0.865 | 1.122 | 1.672 | 0.839 | 1.777 |
+| 999, Reflex | 0.486 | 0.910 | 2.720 | 2.698 | 0.035 | 2.688 |
+| 240, Client pacing | 0.539 | 0.969 | 0.981 | 3.417 | 0.915 | 3.616 |
+| 240, Reflex | 0.524 | 0.947 | 0.955 | 3.179 | 0.904 | 3.362 |
+| vsync, Client pacing | 0.423 | 0.792 | 1.049 | 1.022 | 1.225 | 1.020 |
+| vsync, Reflex | 1.348 | 1.757 | 4.040 | 4.019 | 1.272 | 4.034 |
+
+Reflex wins at the 240 cap, by 0.25 ms at the median and 0.3 ms at p99, with the same fps. Uncapped
+its median is 0.9 ms later, as its present call waits 1.6 ms longer, with lower lows; with vsync
+every frame ends 3 ms later and the frames are uneven (SD 0.96 ms). DXVK itself leaves
+`VK_NV_low_latency2` off on 32-bit for "driver issues". So Client pacing stays the default on every
+GPU, and an NVIDIA player who caps the frame rate below what the GPU can draw may choose Reflex. Anti-Lag
+2 is not measured (no AMD GPU here); it is offered on AMD but not the default. The OS queue end
+equals the GPU end in every run, so these times stop where the frame is ready to show; the wait for
+the display after that isn't in them.
 
 ### Projected-shadow cache (`shadow_cache`)
 
