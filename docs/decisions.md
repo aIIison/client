@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Study Practice savestates on the game's own saves, in challenge mode
+
+**Decision:** The maintainer asked for a static study of whether Practice savestates can use the
+game's own save and load, work in challenge mode with the CM timer running, and need no
+launch-time hook or allocator change. A slower load than the instant savestates is acceptable if
+the result is correct.
+
+**Means:** #1196 wrote `docs/re/savestates_engine_saves.md`. It is feasible without a hook: the
+client zeroes `map_wants_save_disable` and the player's `m_iBonusChallenge` around the save and
+writes the CM value back after the load. Loads take about 0.6 s with the load rows on. A Windows
+prototype with one hidden run checks it before it becomes #1019's Practice path.
+
 ### 2026-12-15 · maintainer · Find out whether instant savestates can work without the allocator hook
 
 **Decision:** The maintainer asked for a static study of whether instant savestates could copy
