@@ -151,7 +151,7 @@ namespace p2sr::sandbox {
 		settings::FeatureSettings::sources_t sources{ };
 		sources.m_apply     = []( void*, feature_t, int, bool ) {};
 		sources.m_available = []( void*, feature_t which ) {
-			return which != feature_t::auto_demos && which != feature_t::shadow_depth_reuse;
+			return which != feature_t::auto_demos && which != feature_t::shadow_depth_fps;
 		};
 		sources.m_reason = []( void*, feature_t which ) {
 			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";

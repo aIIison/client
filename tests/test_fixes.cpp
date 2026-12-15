@@ -947,7 +947,7 @@ namespace p2sr::tests {
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::partner_view_fps, feature_t::shadow_depth_fps,
 			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps,
-			                        feature_t::load_uncap, feature_t::low_latency };
+			                        feature_t::load_uncap, feature_t::low_latency, feature_t::raw_mouse_thread };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -958,11 +958,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			// raw_mouse_thread (#1162) is the one performance row that waits
-			// for the verifiers.
-			const auto& raw_mouse = feature_info( feature_t::raw_mouse_thread );
-			return count == std::size( rows ) + 1 && raw_mouse.m_group == feature_group_t::performance && raw_mouse.m_run_status == run_status_t::pending_approval &&
-			       static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 10;
+			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 10;
 		}
 
 		// one copy of the layout update as build 23973718 has it (docs/re/fov.md):
@@ -1671,11 +1667,11 @@ namespace p2sr::tests {
 			return on_windows != on_linux;
 		}
 
-		// the row: off by default, waiting for the verifiers, served by Fixes
-		// as a performance row and listed under Performance with its note.
+		// the row: on by default, allowed with the client's proof (#1169),
+		// served by Fixes as a performance row and listed under Input.
 		bool test_raw_mouse_row( ) {
 			const auto& row = feature_info( feature_t::raw_mouse_thread );
-			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::pending_approval || row.m_group != feature_group_t::performance ||
+			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::performance ||
 			    !fixes_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) || !performance_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) ||
 			    !settings::FeatureSettings::listed( feature_t::raw_mouse_thread ) )
 				return false;
@@ -1699,12 +1695,13 @@ namespace p2sr::tests {
 			bool                      ok      = rows.install( config, sources );
 			const setting_id_t        setting = config.find( "feature_raw_mouse_thread" );
 			const setting_info_t*     info    = config.info( setting );
-			ok                                = ok && info && std::strcmp( info->m_section, "Performance" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && !config.toggle( setting );
+			ok                                = ok && info && std::strcmp( info->m_section, "Input" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && config.toggle( setting ) &&
+			     client.value == 1;
 
-			// pending approval: the row says so.
+			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
 			settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) );
-			ok = ok && note[ 0 ] != '\0' && config.set_toggle( setting, true ) && client.value == 1 && config.set_toggle( setting, false ) && client.value == 0;
+			ok = ok && note[ 0 ] == '\0' && config.set_toggle( setting, false ) && client.value == 0 && config.set_toggle( setting, true ) && client.value == 1;
 
 			rows.remove( );
 			return ok;
@@ -1911,7 +1908,7 @@ namespace p2sr::tests {
 
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
 		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
-		// wait it passes on; and the row: off by default, allowed in runs, a fix
+		// wait it passes on; and the row: on by default (#1169), allowed in runs, a fix
 		// outside the performance group, and the Fixes section's "Don't sleep
 		// when unfocused" in the settings.
 		bool test_no_focus_sleep( ) {
@@ -1929,7 +1926,7 @@ namespace p2sr::tests {
 				return false;
 
 			const auto& row = feature_info( feature_t::no_focus_sleep );
-			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
 			    !fixes_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) || performance_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) ||
 			    !settings::FeatureSettings::listed( feature_t::no_focus_sleep ) )
 				return false;
@@ -1953,15 +1950,15 @@ namespace p2sr::tests {
 			bool                      ok      = rows.install( config, sources );
 			const setting_id_t        setting = config.find( "feature_no_focus_sleep" );
 			const setting_info_t*     info    = config.info( setting );
-			ok                                = ok && info && std::strcmp( info->m_section, "Fixes" ) == 0 && std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && !config.toggle( setting ) &&
-			     client.value == 0;
+			ok                                = ok && info && std::strcmp( info->m_section, "Fixes" ) == 0 && std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && config.toggle( setting ) &&
+			     client.value == 1;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
 			ok = ok && !settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) ) && note[ 0 ] == '\0';
 
-			// what the launch switch does (core_start.cpp): the setting, then the client.
-			ok = ok && config.set_toggle( setting, true ) && client.value == 1 && config.set_toggle( setting, false ) && client.value == 0;
+			// the setting, then the client.
+			ok = ok && config.set_toggle( setting, false ) && client.value == 0 && config.set_toggle( setting, true ) && client.value == 1;
 
 			rows.remove( );
 			return ok;

@@ -1014,7 +1014,7 @@ namespace p2sr::tests {
 			                           "Practice: Practice tools Segment loops Recorded partner|"
 			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
-			                           "Performance: Performance fixes Fixes|"
+			                           "Performance: Frame rate & latency Rendering Input Loading Fixes|"
 			                           "General: Menu Console Chat Updates Something new|"
 			                           "Mods: zeta|"
 			                           "Video: Portal gun|"
@@ -1254,7 +1254,7 @@ namespace p2sr::tests {
 			fake_client_t              client;
 			FeatureSettings::sources_t sources = client.sources( );
 			sources.m_available                = []( void*, feature_t which ) {
-                return which != feature_t::shadow_depth_reuse;
+                return which != feature_t::shadow_depth_reuse && which != feature_t::shadow_depth_fps;
 			};
 			sources.m_reason = []( void*, feature_t ) {
 				return "optional shadow-depth reuse unavailable";
@@ -1282,11 +1282,18 @@ namespace p2sr::tests {
 
 			SettingsModel model( config );
 			model.set_row_state( &FeatureSettings::row_state, &rows );
-			const setting_id_t reuse = config.find( "feature_shadow_depth_reuse" );
+			const setting_id_t refresh = config.find( "feature_shadow_depth_fps" );
 			model.rebuild( );
-			model.reveal( reuse );
-			const row_t* row = row_for( model, reuse );
-			return ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
+			model.reveal( refresh );
+			const row_t* row = row_for( model, refresh );
+			ok               = ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
+
+			// a group's row (#1169) works while any of its rows does: one
+			// missing member leaves it free, and the member has no row.
+			const setting_id_t group = config.find( "performance_rendering" );
+			model.reveal( group );
+			const row_t* faster = row_for( model, group );
+			return ok && faster && !faster->m_locked && !faster->m_note[ 0 ] && !row_for( model, config.find( "feature_shadow_depth_reuse" ) );
 		}
 
 		constexpr test_t tests[]{

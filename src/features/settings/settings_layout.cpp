@@ -26,7 +26,10 @@ namespace p2sr::settings {
 		    { "Crosshair", 2 },
 		    { "Demos", 3 },
 		    { "Leaderboards", 3 },
-		    { "Performance fixes", 4 },
+		    { "Frame rate & latency", 4 },
+		    { "Rendering", 4 },
+		    { "Input", 4 },
+		    { "Loading", 4 },
 		    { "Fixes", 4 },
 		    { "Interface", general_page },
 		    { "Menu", general_page },
@@ -57,12 +60,10 @@ namespace p2sr::settings {
 		};
 
 		// the Triggers page has the trigger sets, so the section of switches
-		// for them isn't a second "Triggers" (#872); nor is the Performance
-		// page's first section a second "Performance".
+		// for them isn't a second "Triggers" (#872).
 		constexpr moved_t moved_sections[]{
 		    { "Practice", "Practice tools" },
 		    { "Triggers", "Trigger tools" },
-		    { "Performance", "Performance fixes" },
 		};
 
 		// rows that split a feature's long section into ones a player scans:

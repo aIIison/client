@@ -43,10 +43,17 @@ shutdown, while the modules it patched are still loaded.
 
 Each fix is one row of `core/feature_table.h` (group `performance`, run
 status `allowed` since verifiers approved the fixes after #580, defaults and maxima copied from p2boost's fix
-table). Players switch each row in *Settings → Performance → Performance fixes*, where a
-row whose fix didn't install is greyed with the reason (#263); the setting is
-saved with the config. *All performance fixes* at the top of that section does
-what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
+table). Players switch them on the *Settings → Performance* page, in four groups (#1169):
+*Frame rate & latency* (Steadier frame limiter, Low latency, Render queue depth),
+*Rendering* (*Faster rendering*, which switches `shadow_cache`, `multicore`,
+`flashlight_flush`, `occlusion_skip`, `vgui_shadow_skip` and `shadow_depth_reuse` together; the
+shadow depth and partner view rates; Newer DXVK), *Input* (Mouse on its own thread, Fewer
+controller probes) and *Loading* (*Faster loads*, which switches `load_screen_delays` and
+`load_uncap` together; the loading screen repaint rate), then *Fixes*. A group's row is on while
+any of its rows is; each row keeps its own setting and `p2sr_feature` switch. A row whose fix
+didn't install is greyed with the reason (#263); a group's row only when none of its rows
+installed. The setting is saved with the config. *All performance fixes* at the top of the page
+does what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
 
 - `p2sr_performance 0|1` is p2boost's `p2boost_enable`, the global A/B switch:
   `0` switches every performance row off and remembers their values, `1`
@@ -148,7 +155,7 @@ archive's and the DLL's hashes, and `scripts/install.ps1` and `scripts/package.p
 copy it into the client folder with DXVK's license; it is never committed.
 
 The row is on by default (#424), allowed in runs (#720), and in *Settings → Performance →
-Performance fixes* as *Newer DXVK*. It applies at the next start: the core reads it
+Rendering* as *Newer DXVK*. It applies at the next start: the core reads it
 while `p2sr.exe` starts it, before `launcher.dll`, and loads
 `<client>/dxvk/dxvk_d3d9.dll` by full path. `shaderapivk.dll` imports
 `dxvk_d3d9.dll` by bare name, so when the engine loads it later the Windows

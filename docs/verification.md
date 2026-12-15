@@ -163,6 +163,19 @@ wall time. The physics test's fourth jump, with every performance row on and the
 alone, stock) and checks simulated time equals real time; `fixes_frame_due`, `fixes_call_gap`,
 `fixes_latency_pacer`, `fixes_spin_margin`.
 
+**Mouse thread** (#1162, #1169). `raw_mouse_thread` moves where the mouse's raw input is read
+(a client thread instead of the game thread's message pump), not what the game gets or when it
+reads it: the input system's raw mouse getter returns the sums the stock pump would have summed
+by the same read. `fixes_raw_mouse_equality` runs 64 seeded streams of 4000 steps each (reports,
+including wrapping 31-bit deltas, `PollInputState`s and getter reads) through a model of the stock
+path and of the thread's path: every read gives the same x and y whenever the thread had read the
+report before the poll, and where a batch lands after a poll the totals still match exactly.
+The one difference is a report that arrives within the thread's wake-up time (microseconds)
+before a poll counting one poll later, the same kind of edge the stock pump has at the end of its
+message loop. Game time is unchanged: a hidden run at `fps_max 300` read 1.00102 with the row on,
+0.99940 off and 0.99945 on again (one tick of boundary, within the 0.2% the test allows). A
+hidden game has no mouse, so these runs show timing only; the deltas rest on the unit test.
+
 **Shadows** (`tests/game/shadow_rules.cfg`). Split-screen coop hub and `sp_a1_intro3`, counters
 from `p2sr_feature` over 10 s:
 
@@ -350,7 +363,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
 | `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected | allowed |
 | `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
-| `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed |
+| `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed (on by default since #1169) |
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
 | `coop_spawn_fix` | R-coop | coop timing: orange's respawn and drop change ticks | `test_fixes.cpp` (respawn on server tick + 6, one command per tick, 71-tick drop), `tests/game/coop_spawn.cfg` (#624), the PR's hand test with a partner | the same respawn and drop every attempt, not faster | allowed (maintainer, 2026-12-03) |
 | `crosshair_scale` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_scale.cfg` (#773) | the crosshair as big, next to the window, as on a window of the chosen height | allowed |
@@ -390,6 +403,7 @@ asked.
 |---|---|---|---|---|---|
 | `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300; with the precise wait (#1168) 1800 ticks at 299.1 fps | allowed (maintainer, 2026-12-03) |
 | `low_latency` | R-misc, R-gfx | timescale; input sampling | timescale test (alone and paced 5 ms); physics test (paced); unit tests | 1800 ticks per 30 s in every stretch; the paced jump identical on every tick; only *when* a frame starts moves, never the time it simulates (#1168) | allowed (#1168, proof here; on by default) |
+| `raw_mouse_thread` | R-misc, R-cmd (`m_rawinput 1`, stock) | mouse movement other than the game's; input read on other frames | unit test `fixes_raw_mouse_equality`; decoder and accumulator tests in `test_os.cpp`; timescale test (#1166: on, off, on; #1169: every row on) | every read gives the same x and y as the stock pump would, and nothing is lost or counted twice; game / wall 1.00102, 0.99940 and 0.99945 (#1166); see "Mouse thread" below | allowed (#1169, proof here; on by default) |
 | `shadow_cache` | R-gfx | stale shadow receivers | physics test; p2boost's image comparison | identical ticks; rebuilds skipped only when unchanged | allowed (maintainer, 2026-12-03) |
 | `multicore` | R-cmd (`mat_queue_mode` is a stock option) | display latency | timescale and physics tests | identical ticks | allowed (maintainer, 2026-12-03) |
 | `flashlight_flush` | R-gfx | none; the same draws, cheaper | physics test | identical ticks | allowed (maintainer, 2026-12-03) |
