@@ -957,6 +957,67 @@ namespace p2sr::tests {
 			return pure && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && status.find( "Development build" ) != std::string::npos;
 		}
 
+		// a session started with instant savestates is never legal, in the
+		// counting reasons (no attempt saved, nothing uploaded), and the badge
+		// offers the restart that drops them; one without them offers the
+		// restart that adds them only when the setting asks and the client
+		// can restart (#1019).
+		bool test_instant_savestates( ) {
+			feature_values_t values{ };
+			feature_flags_t  available{ };
+			available.fill( true );
+			game_setup_t hooked{ };
+			hooked.m_instant_savestates = true;
+			hooked.m_restart_possible   = true;
+			game_setup_t chosen{ };
+			chosen.m_instant_next     = true;
+			chosen.m_restart_possible = true;
+			game_setup_t cannot{ };
+			cannot.m_instant_savestates = true;
+			cannot.m_instant_next       = true;
+
+			const badge_t on      = make_badge( run_mode_t::run, values, available, false, false, hooked );
+			const badge_t next    = make_badge( run_mode_t::run, values, available, false, false, chosen );
+			const badge_t neither = make_badge( run_mode_t::run, values, available, false, false, game_setup_t{ } );
+			const badge_t no_way  = make_badge( run_mode_t::practice, values, available, false, false, cannot );
+			const bool    badges  = shows( on, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && on.has( reason_t::instant_savestates ) &&
+			                    counting_reasons( on.m_reasons ) == on.m_reasons && on.m_restart == restart_offer_t::for_runs &&
+			                    shows( next, badge_level_t::legal, "Run \xC2\xB7 legal" ) && next.m_restart == restart_offer_t::with_instant &&
+			                    neither.m_restart == restart_offer_t::none && no_way.m_restart == restart_offer_t::none && no_way.has( reason_t::instant_savestates ) &&
+			                    !same_badge( on, make_badge( run_mode_t::run, values, available, false, false, cannot ) );
+
+			// the screens' badge carries the offer to their restart button.
+			screen_badge_t screen;
+			const bool     offered = screen.set( on ) && screen.m_restart == 1 && screen.set( next ) && screen.m_restart == 2 && !screen.set( next );
+
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+			rig.m_run_mode.set_instant_savestates( true, false, true );
+			std::string status;
+			rig.m_run_mode.print_status( &collect_line, &status );
+			return badges && offered && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && status.find( "Instant savestates" ) != std::string::npos &&
+			       std::strlen( reason_text( reason_t::instant_savestates ) ) > 0;
+		}
+
+		// a default start has none of instant savestates' hooks, and
+		// p2sr_status says so; the setting's row is off and applies at the
+		// next start (#1019).
+		bool test_instant_default( ) {
+			const TempFolder temp{ "run_mode_instant" };
+			Client           client;
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			std::string status;
+			client.print_status( &collect_line, &status );
+			const setting_id_t    row  = client.config( ).find( "instant_savestates" );
+			const setting_info_t* info = client.config( ).info( row );
+			return status.find( "[p2sr]   instant savestates: off this start" ) != std::string::npos && status.find( "none of their hooks is installed" ) != std::string::npos &&
+			       status.find( "next start without them" ) != std::string::npos && status.find( reason_text( reason_t::instant_savestates ) ) == std::string::npos && info &&
+			       !client.config( ).toggle( row ) && std::strstr( info->m_description, "next start" ) != nullptr;
+		}
+
 		// a development command in Run mode prints its line, does nothing
 		// and marks the attempt; in practice it acts. one left on from
 		// practice marks Run mode as it begins.
@@ -1120,6 +1181,8 @@ namespace p2sr::tests {
 		    { "run_mode_rules_on_change", &test_rules_on_change },
 		    { "run_mode_test_mode", &test_test_mode },
 		    { "run_mode_development_build", &test_development_build },
+		    { "run_mode_instant_savestates", &test_instant_savestates },
+		    { "run_mode_instant_default", &test_instant_default },
 		    { "run_mode_development_refused", &test_development_refused },
 		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
