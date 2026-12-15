@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Latency on the Performance HUD, from the trace's own source
+
+- **Decision:** the Performance element can show the input delay (to the screen where the
+  client's Vulkan layer sees the frame shown, to the present otherwise, with an optional 1% high),
+  the render time (from NVIDIA's latency timings while Reflex runs, hidden elsewhere) and an input
+  delay graph. Each is off by default, and nothing is timed unless one shows. The numbers come
+  from the same measurements as `p2sr_trace` and `p2sr_latency_timings`, not a second
+  implementation.
+- **Means:** #1207. `FrameMetrics` gains a live mode beside the trace (`set_live`,
+  `take_latencies`), and the Vulkan layer hands the HUD the same "GPU end" it summarizes
+  (`set_live_timings`, `take_render_times`). The present-wait thread now ends once no trace or
+  live reader is left. An element may declare 16 options instead of 12. The 1% high is the 99th
+  percentile, nearest rank, like the trace's p99. The wiki page "The HUD and the HUD editor" lists
+  the new options.
+
 ### 2026-12-15 · maintainer · No HUD element keeps room for a part it doesn't show
 
 - **Decision:** every HUD element, Performance included, is only as large as what it shows, with

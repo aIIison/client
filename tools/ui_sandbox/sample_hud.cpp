@@ -35,12 +35,12 @@ namespace p2sr::sandbox {
 	}
 
 	std::size_t SampleHud::sample_latency( bool delay, bool render, latency_reading_t* out, std::size_t max ) const noexcept {
-		// about two frames from the input to the screen (one to the
+		// under two frames from the input to the screen (one to the
 		// present), wavering, and late after the hitch every two seconds.
 		std::size_t  count{ };
 		const double frame = static_cast< double >( m_frame );
 		if( delay && count < max ) {
-			const float ms = ( m_present ? 1.2f : 2.2f ) * 1000.0f / 60.0f + 1.5f + static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) + ( m_frame % 120 == 61 ? 18.0f : 0.0f );
+			const float ms = ( m_present ? 0.9f : 1.6f ) * 1000.0f / 60.0f + 2.0f + static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) + ( m_frame % 120 == 61 ? 14.0f : 0.0f );
 			out[ count++ ] = { ms, m_present ? latency_kind_t::to_present : latency_kind_t::to_screen };
 		}
 		// the driver's times come 16 frames at once.
