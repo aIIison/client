@@ -179,7 +179,7 @@ mode is Client pacing, proven above. Unit tests:
 waits at the same point as Reflex.
 
 **NVIDIA Reflex On + Boost** (#1180; `tests/game/timescale.ps1 -Script
-tests/game/timescale_reflex.cfg -Config "video_reflex = boost"`). Since #1180 the vendor paths are
+tests/game/timescale_reflex.cfg -Config "video_reflex = boost"`, the script before #1205). Since #1180 the vendor paths are
 the Video page's rows and run with Low latency on or off, and boost follows the row instead of
 always being on; it raises only the GPU's clocks. Hidden game, RTX 4070 SUPER, Windows, `fps_max
 300`, 30 s stretches: Reflex On + Boost with the default rows (Low latency on, its pacing stepping
@@ -190,6 +190,17 @@ shows: NVIDIA Reflex shown, AMD Anti-Lag 2 hidden. Again after #1176 made the la
 game (the row now only decides the device's extensions): 1800 (299.5 fps, 0.99953), 1802 (262.9
 fps, 1.00064, still Reflex) and 1802 (299.5 fps, 1.00064), PASS. Unit test: `settings latency rows
 per GPU`.
+
+**NVIDIA Reflex switched live** (#1205; `tests/game/timescale.ps1 -Script
+tests/game/timescale_reflex.cfg`). The layer now enables the vendor's extension wherever the GPU
+has it, so the row switches with no restart; the script goes Off, On, On + Boost, Off in one
+session, 20 s stretches at `fps_max 300`. Hidden game, RTX 4070 SUPER, Windows, elevated (the
+layer under the bundled DXVK): game/wall 0.99935, 0.99925, 0.99940, 1.00097, PASS. The feature
+line follows each switch: `client pacing ... Reflex and AMD Anti-Lag 2 are off`, then `Reflex,
+6064 driver waits`, `Reflex + boost, 12128 driver waits`, then client pacing again with its paced
+frames counting; the driver's timings (`p2sr_latency_timings`) came back for 4096 frames in each
+On stretch. The same run unelevated (`P2SR_TEST_UNELEVATED=1`, the loader's manifest): 0.99935,
+0.99940, 1.00107, 1.00102, PASS, the same lines. AMD Anti-Lag 2 wasn't run (no AMD GPU).
 
 **The Vulkan layer in every game, display times and a window's vsync** (#1176, #1175;
 `tests/game/timescale.ps1 -Script tests/game/timescale_display.cfg`, `tests/game/physics.ps1`).
