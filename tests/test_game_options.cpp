@@ -333,7 +333,7 @@ namespace p2sr::tests {
 			game.m_log.clear( );
 			const bool larger = model.step( resolution, 1 ) && game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" && value_is( model, "Resolution", "1920 \xC3\x97 1200 (16:10)" );
 			game.m_log.clear( );
-			const bool borderless = model.step( display, -1 ) && game.m_log == "mat_setvideomode 1920 1200 1 1;mat_savechanges;" && value_is( model, "Display mode", "Windowed, no border" );
+			const bool borderless = model.step( display, -1 ) && game.m_log == "mat_setvideomode 1920 1200 1 1;mat_savechanges;" && value_is( model, "Display mode", "Borderless fullscreen" );
 
 			// a size that isn't offered joins the list in its place: the next is the one past it.
 			game.m_mode = { 1000, 700, display_mode_t::windowed };
