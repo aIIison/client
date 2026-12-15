@@ -243,7 +243,7 @@ samples input up to a few frames before that frame can be shown.
 **Change (#1168).** The frame limiter's hook now also owns the fps_max check's call
 ([re/latency.md](re/latency.md#the-frame-limiters-wait-and-low-latencys-pacing-1168)): it
 waits on a high-resolution timer and a short final spin until the frame is due, leaving the game's
-loop the time it needs to read input just before the frame. Low latency (on by default) adds
+loop the time it needs to read input just before the frame. Low latency (off by default since #1176) adds
 just-in-time pacing: the render hook times how long DXVK holds each Present; while frames queue,
 each frame starts at the Presents' rate instead of as soon as the cap allows, so its input is read
 when the GPU and display can take it. It also raises the game and presenting threads' priority.
@@ -321,7 +321,73 @@ every frame ends 3 ms later and the frames are uneven (SD 0.96 ms). DXVK itself 
 GPU, and an NVIDIA player who caps the frame rate below what the GPU can draw may choose Reflex. Anti-Lag
 2 is not measured (no AMD GPU here); it is offered on AMD but not the default. The OS queue end
 equals the GPU end in every run, so these times stop where the frame is ready to show; the wait for
-the display after that isn't in them.
+the display after that isn't in them (#1176 measures it, below).
+
+### Input to display, and three calls taken again (#1176, #1175)
+
+**Measure.** `p2sr_trace` now has each frame's display time: the client's Vulkan layer waits for
+the frame's present with `VK_KHR_present_wait` on a thread of its own and stamps when the driver
+says it was shown ([re/latency.md](re/latency.md#display-time-and-a-windows-vsync-through-the-layer-1176-1175)).
+Input to display, from the frame's input read to that moment, is the end-to-end measure on any GPU
+the driver supports it on; the bench prints it next to input to present. For that the layer now
+loads in every game, not only for Reflex or Anti-Lag 2.
+
+**A window follows `mat_vsync` (#1175).** The game asks DXVK for immediate presents in every
+window and makes no Reset when `mat_vsync` changes there, so borderless always tore. The layer
+now presents a window's frames in FIFO while `mat_vsync` is on, switching the mode per present on
+DXVK's own swapchain (`VK_KHR_swapchain_maintenance1`), with no device Reset. Low latency's pacing
+and DXVK's frame limit pace it as in fullscreen: borderless at `mat_vsync 1` ran at 360.0 fps on
+the 360 Hz screen, as fullscreen did (table below), and the hidden 1280x720 test window at 360.0
+fps (`tests/game/timescale_display.cfg`). `p2sr_status`'s `present:` line ends with the mode in
+use, e.g. `presented in FIFO (mat_vsync in a window, through the client's Vulkan layer)`.
+
+**The layer's cost.** `latency_bench.ps1 -SameDesktop -NoLayer` against the same run with the
+layer (and its display thread timing every frame), `fps_max 999`, two pairs of runs:
+
+| Run | Borderless FPS / 1% low | Fullscreen FPS / 1% low | Input to present p50 ms (borderless / fullscreen) |
+|---|---|---|---|
+| no layer, 1 | 591.6 / 442.5 | 592.0 / 475.6 | 0.902 / 0.918 |
+| layer, 1 | 590.4 / 340.3 | 591.9 / 477.4 | 0.970 / 0.909 |
+| no layer, 2 | 557.3 / 391.8 | 552.8 / 386.2 | 0.932 / 0.985 |
+| layer, 2 | 561.1 / 419.9 | 507.8 / 362.6 | 0.966 / 1.043 |
+
+No difference holds across the two pairs: each moves one way in one pair and the other way in the
+other, by no more than the desktop's own run-to-run variation (the same case moved 590 to 561 fps
+between pairs). The layer's work per present without a trace is a table lookup and a few atomic
+loads. So it loads by default; `P2SR_NO_VULKAN_LAYER=1` leaves it out for a start.
+
+**The three calls, end to end.** `latency_bench.ps1 -SameDesktop -Mode borderless,fullscreen`,
+one 8 s run per case, `sp_a1_intro3`, 2560x1440 at 360 Hz, RTX 4070 SUPER (driver 621.24), DXVK
+3.0.2, hidden game on the shown desktop. Baseline: Low latency on with Client pacing, no
+`DXVK_CONFIG`. Input to display p50 / p99 ms, then average fps and 1% low:
+
+| Case | Mode | Baseline | `d3d9.maxFrameLatency = 1` | `dxvk.latencySleep = True` | Low latency off |
+|---|---|---|---|---|---|
+| `fps_max 999` | borderless | 2.59 / 3.80; 590 fps, 340 | 5.50 / 7.02; 327 fps, 262 | 2.94 / 4.21; 60 fps | 4.89 / 6.37; 592 fps, 165 |
+| `fps_max 999` | fullscreen | 2.55 / 3.75; 592 fps, 477 | 5.54 / 6.74; 326 fps, 252 | 2.88 / 4.06; 60 fps | 4.90 / 5.78; 614 fps, 439 |
+| `fps_max 240` | borderless | 2.29 / 3.70; 239 fps, 180 | 2.31 / 3.50; 240 fps, 215 | 2.96 / 4.46; 59 fps | 2.61 / 4.84; 240 fps, 208 |
+| `fps_max 240` | fullscreen | 2.30 / 3.92; 240 fps, 215 | 2.30 / 3.48; 240 fps, 218 | 3.21 / 4.69; 59 fps | 2.57 / 4.64; 240 fps, 205 |
+| `mat_vsync 1` | borderless | 3.75 / 5.19; 360 fps, 325 | 3.83 / 5.52; 360 fps, 304 | 2.91 / 4.50; 59 fps | 8.26 / 10.58; 360 fps, 314 |
+| `mat_vsync 1` | fullscreen | 3.78 / 5.51; 360 fps, 335 | 2.73 / 5.20; 360 fps, 301 | 2.90 / 4.15; 61 fps | 8.23 / 10.22; 360 fps, 298 |
+
+A second pair at `fps_max 240` (Low latency on against off): borderless 2.69 / 5.17 ms against
+2.51 / 4.87, fullscreen 2.60 / 4.91 against 2.58 / 5.00, 1% lows 211 / 210 against 211 / 212.
+
+The maintainer's rule for defaults (2026-12-15): on only when it wins clearly in every case
+measured. So:
+- **`d3d9.maxFrameLatency = 1`: not set.** Uncapped it halves the frame rate (590 → 327 fps) and
+  doubles input to display (2.6 → 5.5 ms): with one frame in flight the CPU waits for the GPU
+  every frame. At 240 it changes nothing but p99; with vsync it ends fullscreen frames 1 ms sooner
+  at the median but borderless not, and lowers the lows in both.
+- **`dxvk.latencySleep = True`: not set.** It held the game at about 60 fps in every case. Its
+  input to display looks short only because the frame then waits nowhere else.
+- **Low latency: now off by default.** It wins clearly uncapped (2.6 against 4.9 ms, both modes)
+  and with vsync (3.8 against 8.2 ms, both modes), but not at the 240 cap: 0.3 ms sooner in the
+  first run, 0.2 ms later borderless and equal fullscreen in the second. Below the cap the GPU and
+  display keep up, nothing queues, and the pacing has nothing to remove. It stays a row a player
+  can turn on (allowed, proof unchanged), and its help says when it helps.
+
+Low latency mode (Client pacing against Reflex, above) is unchanged: Reflex needs the row on.
 
 ### Projected-shadow cache (`shadow_cache`)
 
@@ -798,10 +864,13 @@ p2boost's `research/report.md`.
     lows fell (1% low 309 → 201, frame time SD 0.12 → 0.62 ms). Our trace ends when DXVK's
     Present returns, so the time a frame then waits in the queue isn't seen; the queue this
     removes is DXVK's default 2 frames at `mat_vsync 1` (`BackBufferCount + 1`). Taken again
-    with a present-to-display time in #1176.
+    end to end in #1176 (input to display): uncapped it halves the frame rate and doubles input
+    to display, at 240 it changes nothing, with vsync it is mixed; not set
+    ("Input to display, and three calls taken again" above).
   - `dxvk.latencySleep = True` (with the above): worse everywhere at 2560x1440 (613 → 474 fps,
     input to present 3.09 → 4.09 ms). #1158 expected this: the sleep happens on the render
-    worker, a frame after the input was read.
+    worker, a frame after the input was read. Alone, in #1176, it held the game at about 60 fps
+    in every case.
   - `dxvk.tearFree = True` (mailbox) in fullscreen: 920 → 842 fps, input to present 1.95 → 2.20
     ms. The default already gives `IMMEDIATE` with vsync off and `FIFO` with it on.
   - A shader cache in the user data folder: DXVK 3.0.2 already keeps one across starts in

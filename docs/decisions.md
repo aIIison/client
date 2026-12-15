@@ -24,6 +24,29 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · A default is on only when it clearly wins for every player
+**Decision:** The maintainer replaced "every setting on by default": a setting starts on only when
+it is a clear win and the best choice for every player. For a measured option that means a clear
+win in every case measured (borderless and fullscreen, uncapped, at a lower cap and with vsync);
+when the results are mixed it starts off and the reason is written down. This replaces "new settings
+start on" in the two 2026-12-15 entries below.
+**Means:** (#1176) applied to `d3d9.maxFrameLatency`, `dxvk.latencySleep` and Low latency: none
+won in every case, so neither DXVK option is set and Low latency is now off by default
+(`docs/performance.md`, "Input to display, and three calls taken again").
+
+### 2026-12-15 · maintainer · Time each frame to the display, then decide the latency options on it
+**Decision:** The maintainer asked for a per-frame display time through the client's Vulkan
+layer, added to the trace and the bench, and for `d3d9.maxFrameLatency = 1`, `dxvk.latencySleep`
+and Low latency on or off to be decided again on input to display, one run per case; a winning
+DXVK option would be set at start through `DXVK_CONFIG` with a player's own value winning. A
+borderless window should follow `mat_vsync` through the same layer if that works without a device
+Reset. The layer may load by default only if it measures free.
+**Means:** (#1176, #1175) input to display in `p2sr_trace`, its summary and
+`latency_bench.ps1` (`-DxvkConfig`, `-NoLayer`); the layer loads in every game (no cost measured;
+`P2SR_NO_VULKAN_LAYER=1` leaves it out); a window presents in FIFO while `mat_vsync` is on and
+`p2sr_status` names the mode. Results and choices in `docs/performance.md`; proof in
+`docs/verification.md`; mechanics in `docs/re/latency.md`.
+
 ### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 through a client Vulkan layer, under Low latency
 **Decision:** The maintainer asked that the vendor low-latency paths reach the game through a
 Vulkan layer of the client's own, loaded from the client's files at start and never from the game

@@ -178,6 +178,25 @@ mode is Client pacing, proven above. Unit tests:
 `fixes_present_handoff`, `fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it
 waits at the same point as Reflex.
 
+**The Vulkan layer in every game, display times and a window's vsync** (#1176, #1175;
+`tests/game/timescale.ps1 -Script tests/game/timescale_display.cfg`, `tests/game/physics.ps1`).
+The client's Vulkan layer now loads at every start. On a device without a vendor path it only
+passes DXVK's swapchain and present calls on; while `p2sr_trace` runs a thread of its own waits
+for each present to be shown (`vkWaitForPresentKHR`), which only reads; and while `mat_vsync` is on
+in a window it presents in FIFO instead of immediately. That is the stock `mat_vsync` setting
+reaching the window, as it reaches fullscreen: frames wait for the display, the time each frame
+simulates stays the real time since the previous one. Measured in the hidden 1280x720 test
+window, Windows, `fps_max 999`, trace and Low latency on throughout, 30 s stretches: no vsync 1800 ticks (793.5
+fps, 0.99977), `mat_vsync 1` through the layer 1800 (360.0 fps, 0.99957, `p2sr_status` read
+`presented in FIFO`), no vsync again 1800 (997.4 fps, 0.99977), PASS. The physics test's new
+`window_vsync` jump (every performance row on, Low latency included, trace on, FIFO through the layer) is identical on
+every tick to the jump with everything off (18 ticks in the air, peak z = 997.3), as are the
+other four. Unit tests: `present path` (the `presented in` text), `fixes_present_handoff`
+(the frame trace's frame carried to the Vulkan present), `frame_metrics_latency` and
+`frame_summary` (input to display). Nothing here is a row: `mat_vsync` is the player's own setting.
+The DXVK options measured with it in #1176 (`d3d9.maxFrameLatency`, `dxvk.latencySleep`) are not
+set (`docs/performance.md`).
+
 **Mouse thread** (#1162, #1169). `raw_mouse_thread` moves where the mouse's raw input is read
 (a client thread instead of the game thread's message pump), not what the game gets or when it
 reads it: the input system's raw mouse getter returns the sums the stock pump would have summed
@@ -423,7 +442,7 @@ asked.
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
 | `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300; with the precise wait (#1168) 1800 ticks at 299.1 fps | allowed (maintainer, 2026-12-03) |
-| `low_latency` | R-misc, R-gfx | timescale; input sampling | timescale test (alone and paced 5 ms); physics test (paced); unit tests | 1800 ticks per 30 s in every stretch; the paced jump identical on every tick; only *when* a frame starts moves, never the time it simulates (#1168). With Reflex (Low latency mode): 1800 to 1802 ticks per 30 s, the jump identical on every tick (#1177) | allowed (#1168, #1177, proof here; on by default; mode Client pacing by default) |
+| `low_latency` | R-misc, R-gfx | timescale; input sampling | timescale test (alone and paced 5 ms); physics test (paced); unit tests | 1800 ticks per 30 s in every stretch; the paced jump identical on every tick; only *when* a frame starts moves, never the time it simulates (#1168). With Reflex (Low latency mode): 1800 to 1802 ticks per 30 s, the jump identical on every tick (#1177) | allowed (#1168, #1177, proof here; off by default since #1176: not a clear win at a 240 cap; mode Client pacing by default) |
 | `raw_mouse_thread` | R-misc, R-cmd (`m_rawinput 1`, stock) | mouse movement other than the game's; input read on other frames | unit test `fixes_raw_mouse_equality`; decoder and accumulator tests in `test_os.cpp`; timescale test (#1166: on, off, on; #1169: every row on) | every read gives the same x and y as the stock pump would, and nothing is lost or counted twice; game / wall 1.00102, 0.99940 and 0.99945 (#1166); see "Mouse thread" below | allowed (#1169, proof here; on by default) |
 | `shadow_cache` | R-gfx | stale shadow receivers | physics test; p2boost's image comparison | identical ticks; rebuilds skipped only when unchanged | allowed (maintainer, 2026-12-03) |
 | `multicore` | R-cmd (`mat_queue_mode` is a stock option) | display latency | timescale and physics tests | identical ticks | allowed (maintainer, 2026-12-03) |
