@@ -35,7 +35,8 @@ high-resolution timer and a short spin instead of the engine's sleeps and spin, 
 existing "Steadier frame limiter" row; a new "Low latency" row (Performance) starts frames just in
 time when they would queue behind the GPU or the display and raises the game's and the
 renderer's thread priority. Both are allowed with the proof in `docs/verification.md`. The vendor
-paths come in a second PR under the same row; Linux's field offset is #1171.
+paths (Reflex, Anti-Lag 2) need a client Vulkan layer and come under the same row in #1177;
+Linux's fields are #1171.
 `docs/re/latency.md` updated.
 
 ### 2026-12-15 · maintainer · Every display mode gets the lowest delay; settings proven by measurement

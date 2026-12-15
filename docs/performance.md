@@ -263,7 +263,7 @@ FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
 
 **Vendor paths.** NVIDIA Reflex (`VK_NV_low_latency2`), AMD Anti-Lag 2 (`VK_AMD_anti_lag`) and
 Intel XeLL need the game's Vulkan device to enable an extension at creation, which DXVK's d3d9
-does not; they come in a second PR under the same row. Until then every GPU uses the pacing above.
+does not; they come under the same row in #1177. Until then every GPU uses the pacing above.
 
 ### Projected-shadow cache (`shadow_cache`)
 
