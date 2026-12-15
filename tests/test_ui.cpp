@@ -1717,10 +1717,10 @@ namespace p2sr::tests {
 				return std::string( settings::shown_section( info ) );
 			};
 			const bool moved = shown( "feature_funnel_into_portals", "Movement" ) == "Gameplay" && shown( "guest_bookmarks", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
-			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Performance" ) == "Performance fixes" &&
+			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Rendering" ) == "Rendering" &&
 			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
 			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "EHM" ) == settings::session_page && settings::section_page( "Trigger tools" ) == settings::session_page && settings::section_page( "Gameplay" ) == settings::session_page && settings::section_page( "Crosshair" ) == 2 &&
-			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
+			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Frame rate & latency" ) == 4 && settings::section_page( "Loading" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
 			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
 			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
 			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mods" && settings::layout_pages[ settings::mods_page ].m_game;
@@ -1883,7 +1883,7 @@ namespace p2sr::tests {
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
 			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 26;
 			const setting_info_t* rate_info = config.info( rate );
-			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
+			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
 
 			// each switch with the settings it belongs to.
@@ -1932,9 +1932,19 @@ namespace p2sr::tests {
 			video.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			const settings::row_t* shadow = video.show_page( "video" ) ? settings_row( video, "No shadows on the portal gun" ) : nullptr;
 			ok                            = ok && shadow && !shadow->m_locked && !shadow->m_note[ 0 ] && !model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
-			model.reveal( config.find( "feature_shadow_cache" ) );
-			const settings::row_t* cache = settings_row( model, "Shadow receiver cache" );
-			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ];
+			model.reveal( config.find( "performance_rendering" ) );
+			const settings::row_t* cache = settings_row( model, "Faster rendering" );
+			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ] && !settings_row( model, "Shadow receiver cache" );
+
+			// a group's row (#1169): off switches each of its rows off, and it
+			// follows them (one row on is on again); the other rows keep theirs.
+			const setting_id_t faster = config.find( "performance_rendering" );
+			const setting_id_t loads  = config.find( "performance_loading" );
+			ok                        = ok && faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) && model.toggle( faster ) && !config.toggle( faster ) &&
+			     !config.toggle( config.find( "feature_shadow_cache" ) ) && !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
+			     client.values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 && config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) );
+			ok = ok && rows.set( feature_t::multicore, 1 ) && config.toggle( faster ) && rows.set( feature_t::multicore, 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
+			     config.toggle( faster ) && client.values[ static_cast< std::size_t >( feature_t::occlusion_skip ) ] == 1;
 
 			// a locked row can't be reset either.
 			ok = ok && !model.reset( config.find( "feature_auto_demos" ) );

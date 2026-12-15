@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Grouped Performance page, every row on, proven rows allowed
+**Decision:** The maintainer asked that neighbouring performance fixes be merged into a few groups
+so the page has fewer separate switches, that every setting start on, and that each row the
+client has shown leaves game time and gameplay unchanged be marked allowed, with its proof in
+`docs/verification.md`.
+**Means:** (#1169, on the `perf-latency` branch) Settings > Performance has the sections Frame rate
+& latency, Rendering, Input and Loading, then Fixes. *Faster rendering* stands for the six
+rendering fixes (`shadow_cache`, `multicore`, `flashlight_flush`, `occlusion_skip`,
+`vgui_shadow_skip`, `shadow_depth_reuse`) and *Faster loads* for `load_screen_delays` and
+`load_uncap`; their rows keep their own settings and `p2sr_feature` switches but show only through
+the group's row. `raw_mouse_thread` is on by default and allowed (proof in `docs/verification.md`),
+which replaces the 2026-12-14 entry's wait for the verifiers; `no_focus_sleep` is on by default,
+which replaces the 2026-12-02 default of off. Every other row on the page was already on and
+allowed (Newer DXVK since 2026-12-04); modpacks, on their own page, stay pending approval.
+
 ### 2026-12-15 · maintainer · Lowest latency, every vendor path, on by default when measured
 **Decision:** The maintainer asked for the highest frame rate and the lowest input delay the
 client can reach, with NVIDIA Reflex, AMD Anti-Lag 2 and Intel XeLL used where they can be and the

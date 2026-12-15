@@ -179,6 +179,14 @@ namespace p2sr::settings {
 		// ones that switch off the client's own way into its menus.
 		static bool listed( feature_t which ) noexcept;
 
+		// a row that a group's row stands for on the Performance page
+		// (#1169): it keeps its setting, but the list shows only the
+		// group's row, which switches all its members at once.
+		static bool grouped( const char* setting ) noexcept;
+
+		// the most group rows there are (feature_settings.cpp, group_rows).
+		static constexpr std::size_t max_groups{ 4 };
+
 	private:
 		struct plain_hold_t {
 			setting_id_t m_setting;
@@ -197,8 +205,10 @@ namespace p2sr::settings {
 		hold_t      plain_hold( setting_id_t setting ) const noexcept;
 		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
 		void        apply_plain_rows( );
-		void        apply_session( setting_id_t setting );  // a session row's value changed
-		bool        follow_performance( );                  // the switch for all of them follows the rows; true when it changed
+		void        apply_session( setting_id_t setting );               // a session row's value changed
+		bool        follow_performance( );                               // the switch for all of them follows the rows; true when it changed
+		bool        follow_groups( );                                    // each group's row follows its members; true when one changed
+		std::size_t group_index( setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
 
 		Config*                                   m_config{ };
 		SessionRows*                              m_session{ };
@@ -211,6 +221,7 @@ namespace p2sr::settings {
 		condition_t                               m_possible{ only_in::every };
 		condition_t                               m_gameplay_possible{ only_in::every };  // what the gameplay rows' conditions see
 		setting_id_t                              m_performance{ invalid_setting };
+		std::array< setting_id_t, max_groups >    m_groups{ };
 		setting_id_t                              m_conditions_id{ invalid_setting };
 		bool                                      m_installed{ };
 		bool                                      m_writing{ };  // set( ) is writing; the listener stays out

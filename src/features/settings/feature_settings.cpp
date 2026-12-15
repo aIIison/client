@@ -63,24 +63,63 @@ namespace p2sr::settings {
 		    { feature_t::keep_steam_logon, "Fixes", "Keep partners when Steam logon fails", "Keeps a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon." },
 		    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps", "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run ahead of real time." },
 
-		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter", "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
-		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
-		    { feature_t::multicore, "Performance", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },
-		    { feature_t::flashlight_flush, "Performance", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." },
-		    { feature_t::xinput_throttle, "Performance", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
-		    { feature_t::occlusion_skip, "Performance", "Skip empty occlusion pass", "Skips a hidden-object check on maps that have nothing to hide behind." },
-		    { feature_t::vgui_shadow_skip, "Performance", "No shadows from in-world screens", "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." },
-		    { feature_t::shadow_depth_reuse, "Performance", "Reuse shadow depth maps", "Reuses shadow work the game already did this frame instead of doing it again." },
-		    { feature_t::partner_view_fps, "Performance", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame. Runs allow 0 or 30 and up." },
-		    { feature_t::shadow_depth_fps, "Performance", "Shadow depth refresh rate", "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. Runs allow 0 or 30 and up." },
-		    { feature_t::frame_queue_depth, "Performance", "Render queue depth", "How many frames the renderer may work behind the game. 1, the default, is the game's own; 2 can be smoother." },
-		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
-		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate", "How often per second the loading screen redraws during a load. Fewer redraws make loads quicker; 0 is the game's own rate." },
-		    { feature_t::load_uncap, "Performance", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
-		    { feature_t::low_latency, "Performance", "Low latency", "Starts each frame just in time when frames would wait for the graphics card or the display, so your input reaches the screen sooner. Game time is unchanged." },
-		    { feature_t::raw_mouse_thread, "Performance", "Mouse on its own thread", "Reads the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer lowers the frame rate. Aiming, clicks and the wheel stay the same, on the same frames." },
-		    { feature_t::newer_dxvk, "Performance", "Newer DXVK" },
+		    { feature_t::frame_limiter, "Frame rate & latency", "Steadier frame limiter", "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
+		    { feature_t::low_latency, "Frame rate & latency", "Low latency", "Starts each frame just in time when frames would wait for the graphics card or the display, so your input reaches the screen sooner. Game time is unchanged." },
+		    { feature_t::frame_queue_depth, "Frame rate & latency", "Render queue depth", "How many frames the renderer may work behind the game. 1, the default, is the game's own; 2 can be smoother." },
+		    { feature_t::shadow_cache, "Rendering", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
+		    { feature_t::multicore, "Rendering", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },
+		    { feature_t::flashlight_flush, "Rendering", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." },
+		    { feature_t::occlusion_skip, "Rendering", "Skip empty occlusion pass", "Skips a hidden-object check on maps that have nothing to hide behind." },
+		    { feature_t::vgui_shadow_skip, "Rendering", "No shadows from in-world screens", "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." },
+		    { feature_t::shadow_depth_reuse, "Rendering", "Reuse shadow depth maps", "Reuses shadow work the game already did this frame instead of doing it again." },
+		    { feature_t::shadow_depth_fps, "Rendering", "Shadow depth refresh rate", "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. Runs allow 0 or 30 and up." },
+		    { feature_t::partner_view_fps, "Rendering", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame. Runs allow 0 or 30 and up." },
+		    { feature_t::newer_dxvk, "Rendering", "Newer DXVK", "Renders through DXVK 3.0.2, the tested build that comes with the client, instead of the game's older one. Takes effect at the next start; the game's own file stays as it is." },
+		    { feature_t::raw_mouse_thread, "Input", "Mouse on its own thread", "Reads the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer lowers the frame rate. Aiming, clicks and the wheel stay the same, on the same frames." },
+		    { feature_t::xinput_throttle, "Input", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
+		    { feature_t::load_screen_delays, "Loading", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
+		    { feature_t::load_uncap, "Loading", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
+		    { feature_t::load_progress_fps, "Loading", "Loading screen repaint rate", "How often per second the loading screen redraws during a load. Fewer redraws make loads quicker; 0 is the game's own rate." },
 		};
+
+		// switches that stand for several rows (#1169): fixes that do one
+		// job, with nothing to choose between them, share a row on the
+		// Performance page instead of each getting one. the group's row
+		// leads its members' section and is on while any member is; the
+		// members keep their own settings (p2sr_feature, the saved file)
+		// but the list shows only the group's row (grouped).
+		struct group_row_t {
+			const char* m_setting;
+			const char* m_label;
+			const char* m_description;
+			feature_t   m_members[ 6 ];
+			std::size_t m_count;
+		};
+
+		constexpr group_row_t group_rows[]{
+		    { "performance_rendering",
+		      "Faster rendering",
+		      "Skips shadow and lighting work that wouldn't change the picture and keeps multicore rendering on, for a higher frame rate in lit rooms.",
+		      { feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse },
+		      6 },
+		    { "performance_loading",
+		      "Faster loads",
+		      "Skips the loading screen's fade-in and minimum time and lifts the frame cap while a level loads, so map changes and restarts are quicker. Your cap comes back after.",
+		      { feature_t::load_screen_delays, feature_t::load_uncap },
+		      2 },
+		};
+		static_assert( std::size( group_rows ) <= FeatureSettings::max_groups, "raise max_groups" );
+
+		const group_row_t* group_of( feature_t which ) noexcept {
+			for( const group_row_t& group : group_rows ) {
+				for( std::size_t member = 0; member < group.m_count; ++member ) {
+					if( group.m_members[ member ] == which )
+						return &group;
+				}
+			}
+
+			return nullptr;
+		}
 
 		const row_label_t* row_of( feature_t which ) noexcept {
 			for( const row_label_t& row : row_labels ) {
@@ -263,6 +302,30 @@ namespace p2sr::settings {
 		return row_of( which ) != nullptr;
 	}
 
+	bool FeatureSettings::grouped( const char* setting ) noexcept {
+		constexpr const char prefix[]{ "feature_" };
+		if( !setting || std::strncmp( setting, prefix, sizeof( prefix ) - 1 ) != 0 )
+			return false;
+
+		for( const group_row_t& group : group_rows ) {
+			for( std::size_t member = 0; member < group.m_count; ++member ) {
+				if( std::strcmp( setting + sizeof( prefix ) - 1, feature_info( group.m_members[ member ] ).m_name ) == 0 )
+					return true;
+			}
+		}
+
+		return false;
+	}
+
+	std::size_t FeatureSettings::group_index( setting_id_t setting ) const noexcept {
+		for( std::size_t slot = 0; setting != invalid_setting && slot < std::size( group_rows ); ++slot ) {
+			if( m_groups[ slot ] == setting )
+				return slot;
+		}
+
+		return max_groups;
+	}
+
 	bool FeatureSettings::install( Config& config, const sources_t& sources ) {
 		if( m_installed )
 			return true;
@@ -274,7 +337,8 @@ namespace p2sr::settings {
 		m_holds.fill( hold_t::none );
 		m_plain_holds.clear( );
 		m_performance = invalid_setting;
-		bool ok       = true;
+		m_groups.fill( invalid_setting );
+		bool ok = true;
 
 		// the rows' conditions, read as each row is added below.
 		m_conditions_id = config.find( conditions_setting );
@@ -289,9 +353,19 @@ namespace p2sr::settings {
 				m_performance = config.find( performance_setting );
 				if( m_performance == invalid_setting )
 					m_performance = config.add( { performance_setting, "client", label.m_section, "All performance fixes",
-					                              "Switches every performance fix below off, or back on, at once.",
+					                              "Switches every performance fix on this page off, or back on, at once. Newer DXVK and the rows under Fixes keep their own switches.",
 					                              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 				ok = ok && m_performance != invalid_setting;
+			}
+
+			// a group's row leads its members, in their section.
+			if( const group_row_t* group = group_of( label.m_feature ); group && group->m_members[ 0 ] == label.m_feature ) {
+				const auto   slot    = static_cast< std::size_t >( group - group_rows );
+				setting_id_t setting = config.find( group->m_setting );
+				if( setting == invalid_setting )
+					setting = config.add( { group->m_setting, "client", label.m_section, group->m_label, group->m_description, setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+				m_groups[ slot ] = setting;
+				ok               = ok && setting != invalid_setting;
 			}
 
 			fill_texts( index, label.m_description );
@@ -328,6 +402,7 @@ namespace p2sr::settings {
 		ok          = config.add_listener( &on_change, this ) && ok;
 		m_installed = true;
 		follow_performance( );
+		follow_groups( );
 		return ok;
 	}
 
@@ -383,7 +458,7 @@ namespace p2sr::settings {
 
 	bool FeatureSettings::plain_row( setting_id_t setting ) const {
 		const setting_info_t* info = m_config->info( setting );
-		if( !info || setting == m_performance || feature_of( setting ) != feature_t::count || !SettingsModel::listed( *info ) ||
+		if( !info || setting == m_performance || group_index( setting ) != max_groups || feature_of( setting ) != feature_t::count || !SettingsModel::listed( *info ) ||
 		    keeps_files( info->m_name ) )
 			return false;
 
@@ -593,7 +668,7 @@ namespace p2sr::settings {
 		}
 
 		// the switch for all performance rows has no value of its own to limit.
-		if( setting == m_performance && setting != invalid_setting )
+		if( ( setting == m_performance && setting != invalid_setting ) || group_index( setting ) != max_groups )
 			return row_offer::toggle_bind;
 		if( !plain_row( setting ) )
 			return 0;
@@ -624,6 +699,26 @@ namespace p2sr::settings {
 		return written;
 	}
 
+	bool FeatureSettings::follow_groups( ) {
+		bool written{ };
+		for( std::size_t slot = 0; slot < std::size( group_rows ); ++slot ) {
+			if( m_groups[ slot ] == invalid_setting )
+				continue;
+
+			bool on{ };
+			for( std::size_t member = 0; member < group_rows[ slot ].m_count; ++member ) {
+				const auto index = static_cast< std::size_t >( group_rows[ slot ].m_members[ member ] );
+				on               = on || ( m_ids[ index ] != invalid_setting && value( index ) != 0 );
+			}
+
+			m_writing = true;
+			written   = ( m_config->toggle( m_groups[ slot ] ) != on && m_config->set_toggle( m_groups[ slot ], on ) ) || written;
+			m_writing = false;
+		}
+
+		return written;
+	}
+
 	bool FeatureSettings::set( feature_t which, int value ) {
 		const auto index = static_cast< std::size_t >( which );
 		if( !m_installed || index >= feature_count || m_ids[ index ] == invalid_setting )
@@ -637,6 +732,7 @@ namespace p2sr::settings {
 		                                                             : m_config->set_integer( m_ids[ index ], value );
 		m_writing          = false;
 		follow_performance( );
+		follow_groups( );
 		if( ok && !session )
 			m_config->save( );
 		// the client took the value as it is; where the row's condition or a
@@ -661,6 +757,26 @@ namespace p2sr::settings {
 			return;
 		}
 
+		// a group's row switches every member, as the player's edit of
+		// each would; the switch for all of them follows.
+		if( const std::size_t slot = self.group_index( setting ); slot != max_groups ) {
+			const bool on = self.m_config->toggle( setting );
+			for( std::size_t member = 0; member < group_rows[ slot ].m_count; ++member ) {
+				const auto index = static_cast< std::size_t >( group_rows[ slot ].m_members[ member ] );
+				if( self.m_ids[ index ] == invalid_setting )
+					continue;
+
+				self.m_writing = true;
+				self.m_config->set_toggle( self.m_ids[ index ], on );
+				self.m_writing = false;
+				self.apply( index, true );
+			}
+			self.follow_performance( );
+			self.follow_groups( );
+			self.m_config->save( );
+			return;
+		}
+
 		// the rows' conditions changed (a row's menu, or the file again).
 		if( setting == self.m_conditions_id ) {
 			self.read_conditions( );
@@ -674,6 +790,7 @@ namespace p2sr::settings {
 		self.apply( static_cast< std::size_t >( which ), true );
 		if( performance_row( which ) )
 			self.follow_performance( );
+		self.follow_groups( );
 	}
 
 	bool FeatureSettings::row_state( void* context, setting_id_t setting, char* note, std::size_t size ) {
@@ -696,6 +813,24 @@ namespace p2sr::settings {
 			}
 
 			return unavailable( feature_t::frame_limiter );
+		}
+
+		// a group's row works while any member does, and waits for the
+		// verifiers while any member does.
+		if( const std::size_t slot = self.group_index( setting ); slot != max_groups ) {
+			const group_row_t& group = group_rows[ slot ];
+			bool               works{ };
+			bool               pending{ };
+			for( std::size_t member = 0; member < group.m_count; ++member ) {
+				const feature_t which = group.m_members[ member ];
+				works                 = works || !sources.m_available || sources.m_available( sources.m_context, which );
+				pending               = pending || feature_info( which ).m_run_status == run_status_t::pending_approval;
+			}
+			if( !works )
+				return unavailable( group.m_members[ 0 ] );
+			if( pending )
+				copy_text( note, size, pending_note );
+			return false;
 		}
 
 		// where its condition doesn't hold (#609), the row says it is off here.
