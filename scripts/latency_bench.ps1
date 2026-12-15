@@ -26,6 +26,10 @@ param(
     [ValidateRange(3, 120)][int]$Seconds = 10,
     [ValidateRange(1, 60)][int]$SettleSeconds = 3,
     [ValidateRange(0, 120)][int]$WarmupSeconds = 5,
+    # every mode in one game on your desktop, as fullscreen runs, so the
+    # modes are compared on the same desktop (the default gives the windowed
+    # modes a desktop of their own, where they are never composed).
+    [switch]$SameDesktop,
     [string]$Map = 'sp_a1_intro3',
     [string]$OutputDirectory = ''
 )
@@ -124,15 +128,17 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     # DXVK's swapchains ("Presenter: Actual swapchain properties:" and the
     # lines under it) in the order DXVK made them. A windowed mode's is the
     # last one of its size in its run. Fullscreen's takes the screen's size
-    # (the test copy keeps the desktop's mode), and it runs alone, so its is
-    # the run's last.
+    # (the test copy keeps the desktop's mode), so its is the last one made
+    # after a reset that asked for "Windowed: false".
     $dxvkLog = Get-ChildItem -LiteralPath (Join-Path $data 'logs') -Filter '*d3d9*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
     $blocks = [Collections.Generic.List[object]]::new()
     $block = $null
+    $windowed = $true
     foreach ($line in @(if ($dxvkLog) { Get-Content -LiteralPath $dxvkLog.FullName })) {
         if (-not $script:dxvkVersion -and $line -match 'DXVK:\s*(v\S+)') { $script:dxvkVersion = $Matches[1] }
+        if ($line -match '- Windowed:\s*(true|false)') { $windowed = $Matches[1] -eq 'true' }
         if ($line -match 'Actual swap ?chain properties') {
-            $block = [pscustomobject]@{ PresentMode = ''; Size = ''; Images = '' }
+            $block = [pscustomobject]@{ PresentMode = ''; Size = ''; Images = ''; Windowed = $windowed }
             $blocks.Add($block)
         } elseif ($block -and $line -match 'Present mode:\s*(.+?)\s*$') {
             $block.PresentMode = $Matches[1]
@@ -146,7 +152,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     }
     foreach ($modeName in $RunModes) {
         $size = "$($modes[$modeName].Width)x$($modes[$modeName].Height)"
-        $own = if ($modeName -eq 'fullscreen') { $blocks } else { @($blocks | Where-Object { $_.Size -eq $size }) }
+        $own = if ($modeName -eq 'fullscreen') { @($blocks | Where-Object { -not $_.Windowed }) } else { @($blocks | Where-Object { $_.Windowed -and $_.Size -eq $size }) }
         $swapchains[$modeName] = @($own) | Select-Object -Last 1
     }
 }
@@ -157,9 +163,13 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
 # game of its own on the player's desktop, never shown, with its focus calls
 # blocked and its display mode change refused (game_launcher.cs), as
 # tests/game/display_fullscreen.cfg runs; no_focus_sleep keeps it at full rate.
-$windowedModes = @($Mode | Where-Object { $_ -ne 'fullscreen' })
-if ($windowedModes.Count) { Invoke-Run 'windowed' $windowedModes $true }
-if ($Mode -contains 'fullscreen') { Invoke-Run 'fullscreen' @('fullscreen') $false }
+if ($SameDesktop) {
+    Invoke-Run 'desktop' $Mode $false
+} else {
+    $windowedModes = @($Mode | Where-Object { $_ -ne 'fullscreen' })
+    if ($windowedModes.Count) { Invoke-Run 'windowed' $windowedModes $true }
+    if ($Mode -contains 'fullscreen') { Invoke-Run 'fullscreen' @('fullscreen') $false }
+}
 
 $text = [Text.StringBuilder]::new()
 $os = if ($onWindows) { 'Windows' } else { 'Linux' }
