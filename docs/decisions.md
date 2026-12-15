@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Fix the stop after the first instant savestate load
+
+**Decision:** The maintainer asked for the cause and a fix of #1202: on main the game stopped
+right after the first instant savestate load.
+
+**Means:** The cause was the Windows build's move to Ninja (#1157): without the Visual Studio
+generator's `/Oy-`, the client's frames lost EBP and the savestates' stack walks failed. Every
+first-party MSVC target now compiles with `/Oy-` (`CMakeLists.txt`). Details are in
+`docs/re/savestates.md` under "Frame pointers".
+
 ### 2026-12-15 · maintainer · The Vulkan layer works in a game run as administrator
 
 - **Decision:** a player whose Steam (and so the game) runs as administrator gets the client's
