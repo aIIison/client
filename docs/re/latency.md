@@ -111,8 +111,8 @@ Windows, `CLOCK_MONOTONIC` on Linux) and does nothing but one relaxed load while
 ## The frame limiter's wait and Low latency's pacing (#1168)
 
 #1168 replaces the engine's `fps_max` wait with the client's precise wait and adds Low latency's
-pacing to it. It adds **no byte signature**: both run from the frame limiter's existing tail hook
-([fixes.md](fixes.md#frame_complete)) and read one more `CEngine` field and one tier0 export.
+pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Frame`
+(`frame_ready_call`), and reads two `CEngine` fields and one tier0 export.
 
 ### How CEngine::Frame waits (Windows, `engine.dll` `a9c3aa41…`, build 27196539)
 
@@ -137,61 +137,78 @@ pacing to it. It adds **no byte signature**: both run from the frame limiter's e
 
 ### What the client does instead
 
-- **Where:** `FrameCompleteDispatch` (the tail, `frame_complete`), after the carry
-  (`src/fixes/frame_limiter.cpp`, `FrameLimiter::wait_for_next_frame`). The engine's next call
-  is ready when `carry + (now − [esi+20h]) ≥ target`, so the next frame is due at
-  `[esi+20h] + target − carry` (`next_frame_due`). The tail waits until then on
-  `os::PreciseWait` and returns; the engine's next call adds the real time as always, finds the
-  interval reached and runs the frame. The engine's own accounting is untouched: no field is
-  written, and the time the client waited is real time the next call adds, exactly as the stock
-  spin's calls would have. (Only `[esi+28h]`, VProf's idle time, gets that time in one call
-  instead of many; it is never read outside VProf.)
+- **Where:** the call to the fps_max check goes to `FrameLimiter::FrameReady`
+  (`src/fixes/frame_limiter.cpp`), which calls the original check first, so the target and the
+  answer are the engine's own. While a frame is due later (`frame_due`: the target less the
+  accumulated interval for the limiter, and no earlier than the pacing interval after the last
+  frame started for Low latency), the client waits on `os::PreciseWait`:
+  - **Far from due**, it waits until the time the game's outer loop takes before the next call
+    (`call_gap_t`, learned from the calls themselves, starts at 0.5 ms, falls fast and rises
+    slowly) and answers "not yet" with the target local set to the accumulated interval, so the
+    engine's 1 ms sleep (step 3) sees nothing left. The loop reads input once more, and its next
+    call comes about when the frame is due.
+  - **Close to due**, it waits the rest and makes the engine's next call itself: it stores
+    `Plat_FloatTime` in `[esi+10h]` and `[esi+20h]` and adds the real time since the call, as a
+    float, to `[esi+18h]` (`accumulate_time`, step 1's arithmetic), then calls the check again
+    and runs the frame.
+  Either way the accumulated interval, the host's frame time, is the real time since the last
+  frame, as with the engine's own polls. Measured first in this order: waiting at the tail
+  (`frame_complete`) and returning lost about 1 ms a frame to the outer loop (219 fps at a cap of
+  300); waiting in the check and always running the frame in it reached 300.0 fps but read input
+  before the wait (input to present p50 2.6 ms, against 1.0); the split above gets both.
 - **The clock:** tier0's `Plat_FloatTime` export (`float_time_export`), the function the engine
-  calls at step 1, so the due time is in the field's own clock. It is read once per frame.
+  calls at step 1, so the due time is in the fields' own clock.
 - **The wait:** `CreateWaitableTimerExW( CREATE_WAITABLE_TIMER_HIGH_RESOLUTION )` until a margin
   before the due time, then a `pause` spin (`os/precise_wait_windows.cpp`); `clock_nanosleep(
   CLOCK_MONOTONIC, TIMER_ABSTIME )` on Linux. The margin starts at 0.5 ms, rises at once to a
   late wake-up plus 25% and 50 µs, and decays back toward 50 µs while the timer wakes on time.
-- **Pacing (Low latency):** the next frame is due no earlier than the pacing interval after
-  `[esi+20h]` (`src/fixes/latency_pacer.h`). The render hook times each Present of the game's
-  device (`src/platform/present_timing.h`); a Present that DXVK holds for longer than its own
-  cost means its queue is full, and the pacing then spaces frame starts at the Presents' rate
+- **Pacing (Low latency):** the next frame is due no earlier than the pacing interval after the
+  last frame started (`src/fixes/latency_pacer.h`). The render hook times each Present of the
+  game's device (`src/platform/present_timing.h`); a Present that DXVK holds for longer than its
+  own cost means its queue is full, and the pacing then spaces frame starts at the Presents' rate
   plus a share of the backlog. A frame it holds past the cap simply overshoots: the limiter's
   carry (under 10%) or a new schedule (over 10%) handles it, and #580's take-back keeps the host's
   frame time equal to real time.
-- **Priority (Low latency):** the game thread (at the tail) and the presenting thread (in
+- **Priority (Low latency):** the game thread (in the check) and the presenting thread (in
   Present) run at `THREAD_PRIORITY_ABOVE_NORMAL` while the row is on and go back after. MMCSS
   "Games" was not used: its scheduling category puts threads above DXVK's own CS and presenter
   threads, which the frame waits on.
 
-### frame_start_time
+### frame_ready_call, frame_start_time, frame_current_time
 
-- **Module:** `bin/engine.dll`; Linux: not read yet (#1171).
-- **Function:** `CEngine::Frame` (`0x101fa230`): `fsub double [esi+20h]` at `0x101fa272` and
-  `fstp double [esi+20h]` at `0x101fa282`, the time of the last call, in `Plat_FloatTime`'s clock.
-- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, wait_for_next_frame` (#1168).
-- **Signature (Windows):** n/a, a field offset: `frame_start_time` = `0x20`; with
-  `float_time_export` = `Plat_FloatTime` (tier0, a C export, the engine's import at `[0x103446f4]`).
+- **Module:** `bin/engine.dll`; Linux: not found yet (#1171).
+- **Function:** `CEngine::Frame` (`0x101fa230`): the call to the fps_max check `0x101fa140` at
+  `0x101fa2a5`; `fst double [esi+10h]` at `0x101fa26a`, `fsub double [esi+20h]` at `0x101fa272`
+  and `fstp double [esi+20h]` at `0x101fa282`: the time of the call, in `Plat_FloatTime`'s clock.
+- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameReady, frame_ready`.
+- **Signature (Windows):** `frame_ready_call` =
+  `D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 E8 ? ? ? ? 84 C0 75 ? 8B 0D` (`fld [ebp-8]; lea eax,
+  [ebp-8]; push eax; push ecx; mov ecx, esi; fstp [esp]; call <check>; test al, al; jnz; mov ecx,
+  [sleep_when_meeting_framerate]`), `xref_frame_ready_call` = 13 (the `E8`); `frame_start_time` =
+  `0x20`, `frame_current_time` = `0x10`; `float_time_export` = `Plat_FloatTime` (tier0, a C
+  export, the engine's import at `[0x103446f4]`).
 - **Signature (Linux):** none yet (#1171). GCC aligns a double in a struct to 4 bytes, so the
-  field may sit at `0x1c` there; without it the precise wait and Low latency stay off and
+  fields may sit elsewhere there; without them the precise wait and Low latency stay off and
   `p2sr_status` says so.
-- **Matches:** n/a. The function was found through `frame_host_call`'s signature, which matches
-  once (`0x101fa3f8`).
+- **Matches:** 1 (`0x101fa298`), in the function `frame_host_call`'s signature matches in.
 - **How found:** `search_bytes` of `frame_host_call`'s signature, then the pseudocode and assembly
   of its function and of the fps_max check `0x101fa140`, and of `0x10202380` / `0x10224120` for
-  what `[esi+28h]` feeds.
-- **Evidence:** `search_bytes` `ev_123d96d5bdd9`, `procedure_pseudo_code` of `0x101fa230`
-  `ev_6a104ab2af9f`, `procedure_assembly` of `0x101fa230` `ev_58c8eb9976f0`, of `0x101fa140`
-  `ev_a5b34b2a29df`, `procedure_pseudo_code` of `0x101fa140` `ev_a765e0f8f48e`, of `0x10202380`
-  `ev_e94bf65b61b2`, of `0x10224120` `ev_56aa937d5823`, `read_bytes` of the check's call site
-  `ev_e34a9696ed37`; bundle `research/rea/low-latency-1168.evidence.json`.
+  what `[esi+28h]` feeds; `search_bytes` of the call site's signature.
+- **Evidence:** `search_bytes` `ev_123d96d5bdd9`, of the call site `ev_b3bceaa8f12a`,
+  `procedure_pseudo_code` of `0x101fa230` `ev_6a104ab2af9f`, `procedure_assembly` of `0x101fa230`
+  `ev_58c8eb9976f0`, of `0x101fa140` `ev_a5b34b2a29df`, `procedure_pseudo_code` of `0x101fa140`
+  `ev_a765e0f8f48e`, of `0x10202380` `ev_e94bf65b61b2`, of `0x10224120` `ev_56aa937d5823`,
+  `read_bytes` of the check's call site `ev_e34a9696ed37`; bundle
+  `research/rea/low-latency-1168.evidence.json`.
 - **Confidence:** `observed` for the instructions; `inferred` for the names.
-- **Status:** see "Measured" below.
-- **Risks:** a game update that moves the field changes `frame_limiter`'s signature too
-  (`frame_host_call` reads `[esi+18h]` in the same function), so it would fail closed first. A
-  wrong field would make the due time wrong: the wait never holds longer than 250 ms, and the
-  engine's own check still decides when a frame runs, so the worst case is a wrong frame rate,
-  never game time.
+- **Status:** runs in the game on Windows: game time equals wall time in every stretch of
+  `tests/game/timescale_latency.cfg` and the paced jump matches tick for tick
+  (`docs/verification.md`, "Frame limiter wait and Low latency"); before/after numbers in
+  `docs/performance.md`.
+- **Risks:** a game update that moves the fields changes the call site's bytes or
+  `frame_limiter`'s signature (`frame_host_call` reads `[esi+18h]` in the same function), so it
+  fails closed first. The hook calls the engine's own check first and never holds a call longer
+  than 250 ms.
 
 ## Display modes and the present path (#1167)
 

@@ -79,7 +79,6 @@ namespace p2sr {
 		m_host_frame = host.as< host_frame_fn_t >( );
 		m_carried    = 0.0f;
 
-
 		// the host call first: a carry must never reach a frame time unchecked.
 		if( !m_host_call.install( host_call.as< void* >( ), expected_call, reinterpret_cast< void* >( &HostFrame ) ) ||
 		    !m_frame_complete.install( frame_complete.as< void* >( ), expected, reinterpret_cast< void* >( &FrameCompleteHook ) ) ) {
@@ -97,8 +96,8 @@ namespace p2sr {
 		if( modules.m_engine.contains( ready, 1 ) && float_time && game->frame_start_time > 0 && game->frame_current_time > 0 ) {
 			const auto*                       bytes = ready_call.as< const std::uint8_t* >( );
 			const std::vector< std::uint8_t > expected_ready( bytes, bytes + 5 );
-			m_frame_ready = ready.as< frame_ready_fn_t >( );
-			m_float_time  = float_time;
+			m_frame_ready  = ready.as< frame_ready_fn_t >( );
+			m_float_time   = float_time;
 			m_start_time   = game->frame_start_time;
 			m_current_time = game->frame_current_time;
 			m_wait.open( );
@@ -228,9 +227,10 @@ namespace p2sr {
 		auto*        state = static_cast< sdk::CEngine* >( engine );
 		const double later = m_float_time( );
 		const float  total = accumulate_time( state->m_accumulated_time, now, later );
+
 		*Address{ engine }.add( m_current_time ).as< double* >( ) = later;
 		*Address{ engine }.add( m_start_time ).as< double* >( )   = later;
-		state->m_accumulated_time                                  = total;
+		state->m_accumulated_time                                 = total;
 		if( m_frame_ready( engine, total, target ) && !( frame_due( later, total, target ? *target : 0.0f, precise, m_last_start, interval ) > 0.0 ) ) {
 			m_last_start = later;
 			return true;

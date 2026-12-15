@@ -173,7 +173,7 @@ namespace p2sr::tests {
 				while( polls < 2000000 && now < 10.0 ) {
 					++polls;
 					accumulated += static_cast< float >( now - last_poll );
-					last_poll = now;
+					last_poll        = now;
 					const double due = frame_due( now, accumulated, target, precise, last_start, pace );
 					if( due > 0.0 ) {
 						now = due + ( polls % 21 ) * 0.000001;
