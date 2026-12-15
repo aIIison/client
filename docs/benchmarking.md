@@ -177,7 +177,38 @@ pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless,fullscreen -Vsync 1
 input to present and input to display (p50, p90, p99, max), mouse messages per frame, and the present path DXVK chose
 (its present mode and swapchain image count, from its log). The folder also keeps each run's frame
 log, generated test script and user data (`<run>/logs`: the client's logs, `console.log`, DXVK's
-`portal2_d3d9.log`).
+`portal2_d3d9.log`, `portal2_linux_d3d9.log` on Linux). The summary's first line names DXVK's
+version and the device it rendered on.
+
+### On Linux
+The same command runs the bench on Linux (#1164): `pwsh scripts/latency_bench.ps1`. Both runs (the
+windowed modes, then fullscreen) are a game under gamescope's headless backend, or `xvfb-run`
+without gamescope, at 1280x720; nothing reaches your display, so `-SameDesktop` changes nothing
+there. DXVK-native's log goes to the run's `logs/` as on Windows. Mouse messages aren't counted
+(SDL takes the mouse, with no window message per report), so that column says "not counted".
+Input to display needs `VK_KHR_present_wait` from the driver, which Mesa's software rasterizer
+(llvmpipe) doesn't have.
+
+First run, in WSL2 under `xvfb-run` (no GPU for Vulkan there, so DXVK used llvmpipe): every mode
+passed, and each traced frame paired its input read and its render end with its Present (89, 69
+and 68 frames, all of them paired). Its rates (7 to 9 fps) are the software rasterizer's, not a
+player's; measure on a Linux desktop with a GPU before comparing paths.
+
+| Mode | Frames | Avg FPS | Input to present p50 / p99 ms | Present mode | Images |
+|---|---:|---:|---|---|---:|
+| windowed | 89 | 8.8 | 112.6 / 122.1 | IMMEDIATE | 3 |
+| borderless | 69 | 6.9 | 144.2 / 156.0 | IMMEDIATE | 3 |
+| fullscreen | 68 | 6.7 | 144.9 / 188.0 | IMMEDIATE | 3 |
+
+**MangoHud** times the frames from outside the game, as PresentMon does on Windows. It's a Vulkan
+layer, so it needs its 32-bit build (`mangohud:i386`, or `lib32-mangohud`) for the 32-bit game. The
+game inherits the bench's environment, so a run next to the bench's own trace is:
+```sh
+MANGOHUD=1 MANGOHUD_CONFIG=no_display,autostart_log=1,log_duration=20,output_folder=$PWD/artifacts/mangohud \
+  pwsh scripts/latency_bench.ps1 -Mode borderless -Seconds 20
+```
+Its CSV in `artifacts/mangohud` has a frame time per row, to set beside the trace's
+`frame_metrics-<run>.csv`.
 
 The test copy can't change the screen's mode, so "fullscreen" there is the swapchain the game and
 DXVK make for it, not a mode change on your monitor. The game has no focus and no input, so mouse
@@ -218,9 +249,8 @@ front as you play (a hidden game says nothing about your screen):
 On NVIDIA the driver's "Vulkan/OpenGL present method" decides it: "Prefer layered on DXGI
 swapchain" gives independent flip, "Prefer native" a composed copy (#1158 section 6).
 
-On Linux, run the game with `MANGOHUD=1 MANGOHUD_CONFIG=log_duration=20,output_folder=<folder>`
-for a frame-time log, or `DXVK_HUD=fps,frametimes` for a quick look; MangoHud's log names the
-present mode. DXVK's own log (`DXVK_LOG_PATH`, which `game_test.ps1` points at the run's
+On Linux, MangoHud logs the frame times (see "On Linux" above), and `DXVK_HUD=fps,frametimes`
+gives a quick look. DXVK's own log (`DXVK_LOG_PATH`, which `game_test.ps1` points at the run's
 `logs/`) has the swapchain's present mode and image count on both OSes.
 
 ## Output
@@ -280,7 +310,9 @@ again, up to three times. The summary lists it.
   the core's SHA-256 instead of the plugin's.
 
 ## Linux status
-The Linux paths are written but **haven't been run yet**. That covers starting the game under
+`latency_bench.ps1` has run on Linux (#1164, "On Linux" above), through `game_test.ps1` under
+`xvfb-run`; that also starts the game through the Steam runtime, finds `portal2_linux` and ends
+it. This script's own Linux paths are written but **haven't been run yet**. That covers starting the game under
 gamescope through the Steam runtime (the same command `game_test.ps1` uses), finding
 `portal2_linux` under it, ending the process tree, unloading plugins, and the stock target
 (`portal2.sh` outside Steam with `SteamAppId` set). The first person to run them on Linux should
