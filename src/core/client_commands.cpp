@@ -5,6 +5,7 @@
 #include "shell.h"
 #include "demos/stamp_summary.h"
 #include "settings/setting_binds.h"
+#include "settings/settings_model.h"
 #include "text.h"
 #include "ui_backend.h"
 
@@ -433,11 +434,32 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
 			g_client.m_game_options.command( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
 		} );
-		// comparisons (#1177): the mode without the settings screen.
-		client.m_engine.add_command( "p2sr_latency_mode", "Development: read or set Low latency mode: p2sr_latency_mode [client|reflex|anti_lag].", []( const sdk::CCommand& command ) {
-			if( command.ArgC( ) == 2 && !g_client.m_config.set_text( g_client.m_latency_mode, command.Arg( 1 ) ) )
-				console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
-			console_print( "[p2sr] low_latency_mode %s\n", g_client.m_config.text( g_client.m_latency_mode ) );
+		// comparisons (#1177, #1180): the Video page's NVIDIA Reflex and AMD
+		// Anti-Lag 2 rows without the settings screen. client is both Off.
+		client.m_engine.add_command( "p2sr_latency_mode", "Development: read or set NVIDIA Reflex and AMD Anti-Lag 2: p2sr_latency_mode [client|reflex|boost|anti_lag].", []( const sdk::CCommand& command ) {
+			Config&            config   = g_client.m_config;
+			const setting_id_t reflex   = config.find( LatencyRows::reflex_setting );
+			const setting_id_t anti_lag = config.find( LatencyRows::anti_lag_setting );
+			if( command.ArgC( ) == 2 ) {
+				// a row that isn't offered reads Off and takes nothing else.
+				const auto put = []( setting_id_t row, const char* id ) {
+					Config& rows = g_client.m_config;
+					return std::strcmp( rows.text( row ), id ) == 0 || rows.set_text( row, id );
+				};
+				const std::string mode  = command.Arg( 1 );
+				const bool        known = mode == "client" || mode == "reflex" || mode == "boost" || mode == "anti_lag";
+				const bool        set   = known && put( reflex, mode == "reflex" ? "on" : mode == "boost" ? "boost"
+				                                                                                          : "off" ) &&
+				                 put( anti_lag, mode == "anti_lag" ? "on" : "off" );
+				if( !set )
+					console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
+			}
+			// whether each row is on the Video page (its GPU has the path).
+			const auto shown = []( setting_id_t row ) {
+				const setting_info_t* info = g_client.m_config.info( row );
+				return info && settings::SettingsModel::listed( *info ) ? "shown" : "hidden";
+			};
+			console_print( "[p2sr] video_reflex %s (%s), video_anti_lag %s (%s)\n", config.text( reflex ), shown( reflex ), config.text( anti_lag ), shown( anti_lag ) );
 		} );
 		// a Settings row's binds (#609): what the binds its menu adds run.
 		client.m_engine.add_command( settings::toggle_command, "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.", []( const sdk::CCommand& command ) {

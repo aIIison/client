@@ -368,10 +368,10 @@ its swapchain as `Present mode: VK_PRESENT_MODE_IMMEDIATE_KHR (dynamic: yes)`.
 ### The layer loads in every game
 
 Both need the layer under DXVK, so it now goes into the loader's environment at every start, not
-only for a vendor's Low latency mode. What changed for a device without a vendor path is three
+only for a vendor's path. What changed for a device without a vendor path is three
 functions: `vkCreateSwapchainKHR`, `vkDestroySwapchainKHR` and `vkQueuePresentKHR` pass through
 the layer (a slot lookup and a few atomic loads per present). The vendor's extensions still go on
-the device only when Low latency is on with a vendor's mode at the start, so the device is
+the device only when the Video page's NVIDIA Reflex or AMD Anti-Lag 2 row is on at the start (#1180), so the device is
 otherwise exactly DXVK's request. `P2SR_NO_VULKAN_LAYER=1` leaves the layer out for one start
 (development: the cost measure). The cost is in `docs/performance.md`.
 

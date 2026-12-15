@@ -574,10 +574,11 @@ namespace p2sr {
 				               m_frame_limiter.margin_us( ) );
 			break;
 		case feature_t::low_latency:
-			if( !m_frame_limiter.low_latency( ) )
+			// the vendor's path through the client's Vulkan layer (#1177),
+			// which runs with the row on or off (#1180), or the client's
+			// pacing and why no vendor's.
+			if( !m_frame_limiter.low_latency( ) && m_frame_limiter.latency_path( ) == latency_path_t::client )
 				break;
-			// the vendor's path through the client's Vulkan layer (#1177), or
-			// the client's pacing and why no vendor's.
 			if( const latency_path_t path = m_frame_limiter.latency_path( ); path != latency_path_t::client ) {
 				const VulkanLayer& layer = vulkan_layer( );
 				std::snprintf( out, size, "%s, %llu driver waits, %llu timed out; priority %s", latency_path_name( path ), static_cast< unsigned long long >( layer.sleeps( ) ),
