@@ -73,4 +73,22 @@ namespace p2sr::os {
 		if( joined != current )
 			SetEnvironmentVariableW( wide_name.c_str( ), to_wide( joined ).c_str( ) );
 	}
+
+	bool loader_ignores_environment( ) noexcept {
+		HANDLE token{ };
+		if( !OpenProcessToken( GetCurrentProcess( ), TOKEN_QUERY, &token ) )
+			return false;
+
+		// a TOKEN_MANDATORY_LABEL: the label's SID, whose last sub-authority
+		// is the integrity level.
+		alignas( TOKEN_MANDATORY_LABEL ) unsigned char label[ sizeof( TOKEN_MANDATORY_LABEL ) + SECURITY_MAX_SID_SIZE ]{ };
+		DWORD      size{ };
+		const bool read = GetTokenInformation( token, TokenIntegrityLevel, label, sizeof( label ), &size ) != 0;
+		CloseHandle( token );
+		if( !read )
+			return false;
+
+		const PSID sid = reinterpret_cast< const TOKEN_MANDATORY_LABEL* >( label )->Label.Sid;
+		return *GetSidSubAuthority( sid, *GetSidSubAuthorityCount( sid ) - 1u ) > SECURITY_MANDATORY_MEDIUM_RID;
+	}
 }

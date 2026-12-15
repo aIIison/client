@@ -201,6 +201,32 @@ namespace p2sr::tests {
 			       !image::sections( Address{ junk }, sections );
 		}
 
+		// an import's slot is found by its name in any library's list, and
+		// an ordinal import or a missing name finds none.
+		bool test_pe_import( ) {
+			std::vector< std::uint8_t > pe = make_pe_image( 1024 );
+			auto*                       nt = reinterpret_cast< image::pe_nt_headers_t* >( pe.data( ) + sizeof( image::pe_dos_header_t ) );
+			nt->m_file.m_optional_header_size = image::pe_import_directory + 8;
+			const auto put = [ & ]( std::size_t at, const void* data, std::size_t size ) {
+				std::memcpy( pe.data( ) + at, data, size );
+			};
+			const std::uint32_t directory = 0x200;
+			put( reinterpret_cast< std::uint8_t* >( &nt->m_optional ) - pe.data( ) + image::pe_import_directory, &directory, sizeof( directory ) );
+
+			const image::pe_import_descriptor_t library{ 0x240, 0, 0, 0x280, 0x260 };
+			put( 0x200, &library, sizeof( library ) );
+			const std::uint32_t names[ 4 ]{ image::pe_import_ordinal | 5, 0x2a0, 0x2c0, 0 };
+			put( 0x240, names, sizeof( names ) );
+			put( 0x280, "KERNEL32.dll", 13 );
+			put( 0x2a2, "LoadLibraryA", 13 );
+			put( 0x2c2, "GetProcAddress", 15 );
+
+			const Address base{ pe.data( ) };
+			return image::pe_import( base, "GetProcAddress" ) == base.add( 0x268 ).as< void** >( ) &&
+			       image::pe_import( base, "LoadLibraryA" ) == base.add( 0x264 ).as< void** >( ) && !image::pe_import( base, "FreeLibrary" ) &&
+			       !image::pe_import( Address{ make_elf_image( ).data( ) }, "GetProcAddress" );
+		}
+
 		// Module reads the running executable the same way the OS reports it:
 		// a PE image on Windows, an ELF image on Linux.
 		bool test_module_self( ) {
@@ -388,6 +414,7 @@ namespace p2sr::tests {
 		    { "pattern", test_pattern_scanner },
 		    { "elf_pattern", test_elf_pattern_scanner },
 		    { "image_sections", test_image_sections },
+		    { "pe_import", test_pe_import },
 		    { "module_self", test_module_self },
 		    { "hook", test_hook_chain },
 		    { "callsite", test_call_site_patch },
