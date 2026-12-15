@@ -273,9 +273,7 @@ what was left alone.
   `ResetSwapChain`). The interval DXVK uses comes only from the parameters of a creation or a
   Reset, so a Reset hook can't make borderless follow `mat_vsync` while the game runs. It needs a
   per-present switch of the present mode (DXVK's swapchains report `dynamic: yes`), which the
-  client's Vulkan layer (#1177, below) can give; that is #1175. Switching the mode under DXVK alone
-  isn't enough: DXVK waits on its presents only for the FIFO modes it chose itself, so the layer
-  would also have to pace those frames.
+  client's Vulkan layer gives (#1175, "A window follows mat_vsync" below).
 
 ## The client's Vulkan layer (#1177)
 
@@ -295,12 +293,14 @@ and its log.
   loads the already loaded core (`LoadLibrary` / `dlopen` return it) and calls its exported
   `vkNegotiateLoaderLayerInterfaceVersion` (interface version 2; on x86 Windows exported undecorated
   from the stdcall name). Nothing is written to the game folder, the registry or any system list.
-- It is installed only when Low latency is on and its mode is Reflex or Anti-Lag 2 when the game
-  starts: the default, Client pacing, loads nothing of it. Then `VulkanLayer::start_probe` makes a
-  Vulkan instance of its own on a thread at boot, reads the first discrete GPU's extensions with
-  the same code, and destroys it: the setting's list offers what it found. A change to a vendor's
-  mode takes effect at the next start (`p2sr_status` says so); back to Client pacing works at once,
-  the driver's low-latency mode off and no markers.
+- It is installed at every start (#1176; it was only for a vendor's mode before). The vendor's
+  extensions go on the game's device only when Low latency is on and its mode is Reflex or
+  Anti-Lag 2 when the game starts; otherwise the device is DXVK's own request, and the layer reads
+  which vendor path the GPU has for the setting's list. A change to a vendor's mode takes effect
+  at the next start (`p2sr_status` says so); back to Client pacing works at once, the driver's
+  low-latency mode off and no markers. Without the layer (`P2SR_NO_VULKAN_LAYER=1`, or the
+  manifest couldn't be written) `VulkanLayer::start_probe` makes a Vulkan instance of its own on a
+  thread at boot for the list instead.
 - The markers run only while the vendor path is in use or `p2sr_latency_timings 1` collects the
   driver's timings (the bench's `-DriverTimings`).
 - The loader (1.3.234 and later; this PC has 1.4.357) skips `VK_ADD_LAYER_PATH` in a process run
@@ -356,3 +356,62 @@ present stage at the Vulkan present.
   of the client's pacing at a 240 cap, 0.9 ms behind uncapped and 3 ms behind with vsync
   (`docs/performance.md`), so Client pacing is the default mode.
 - AMD and Intel: not run (no such GPU here); the choice is covered by `fixes_latency_path_choice`.
+
+## Display time and a window's vsync through the layer (#1176, #1175)
+
+No signature or game binary is involved: both use the Vulkan layer above and public Vulkan
+extensions DXVK 3.0.2 already turns on. Its log on the test PC (RTX 4070 SUPER, driver 621.24)
+lists `VK_KHR_present_id`, `VK_KHR_present_wait` and `VK_KHR_swapchain_maintenance1` among the
+device's enabled extensions, with `presentId`, `presentWait` and `swapchainMaintenance1` on, and
+its swapchain as `Present mode: VK_PRESENT_MODE_IMMEDIATE_KHR (dynamic: yes)`.
+
+### The layer loads in every game
+
+Both need the layer under DXVK, so it now goes into the loader's environment at every start, not
+only for a vendor's Low latency mode. What changed for a device without a vendor path is three
+functions: `vkCreateSwapchainKHR`, `vkDestroySwapchainKHR` and `vkQueuePresentKHR` pass through
+the layer (a slot lookup and a few atomic loads per present). The vendor's extensions still go on
+the device only when Low latency is on with a vendor's mode at the start, so the device is
+otherwise exactly DXVK's request. `P2SR_NO_VULKAN_LAYER=1` leaves the layer out for one start
+(development: the cost measure). The cost is in `docs/performance.md`.
+
+### Display time per frame (`p2sr_trace`)
+
+- **Pairing:** the render hook takes the frame trace's frame for each D3D9 `Present` before
+  calling DXVK (`FrameMetrics::present_frame`) and hands it to the layer with the vendor path's
+  frame through the same ring (`PresentHandoff`); DXVK's `vkQueuePresentKHR` takes it.
+- **The time:** the present id that goes down to the driver (DXVK's own, or Reflex's rewritten
+  one) is queued to a thread of the layer's own, which calls `vkWaitForPresentKHR` for it in
+  slices of 5 ms (200 ms at most) and stamps the steady clock when the driver returns. Waits are in
+  order, and a present id is complete once a later one is, so a frame the display skipped (a newer
+  one replaced it before scan-out) reads as shown with the next one. The thread runs at raised
+  priority and only while the trace queues presents; nothing is queued while the trace is off.
+- **What "shown" means:** the driver's own word that the present is complete, which the Vulkan
+  specification leaves to the platform. With FIFO it is the vblank that scans the image out; in a
+  composed window it is when the compositor took the frame. It is not light leaving the screen.
+- **A swapchain or device going away** retires every queued wait (a generation counter) and waits
+  for the thread to leave its current slice, so `vkWaitForPresentKHR` never sees a destroyed
+  swapchain.
+- **DXVK's own waits:** DXVK also calls `vkWaitForPresentKHR` for its FIFO presents, from its own
+  thread; two waiters on one swapchain are what DXVK itself does with its frame thread.
+
+### A window follows `mat_vsync` (#1175)
+
+- **The facts:** the game asks DXVK for `D3DPRESENT_INTERVAL_IMMEDIATE` in every window and makes
+  no Reset when `mat_vsync` changes there (above). DXVK 3.0.2 makes its swapchains with
+  `VkSwapchainPresentModesCreateInfoKHR` (`VK_KHR_swapchain_maintenance1`) and picks each
+  present's mode from the D3D9 interval.
+- **What the layer does:** at `vkCreateSwapchainKHR` it keeps the swapchain's own mode and the
+  modes DXVK listed. While the game's present path is a window and `mat_vsync` is non-zero (the
+  client checks once a frame, `Client::follow_window_vsync`), each `vkQueuePresentKHR` that would
+  present IMMEDIATE (or MAILBOX) goes as FIFO instead: DXVK's `VkSwapchainPresentModeInfoKHR` is
+  pointed at FIFO for that call only, or one is added. Only where FIFO is among the swapchain's
+  modes; otherwise `p2sr_status` says it can't apply. No device Reset, no new swapchain.
+- **Pacing:** DXVK believes the present is immediate, so it doesn't wait for it as it does for its
+  own FIFO presents. FIFO holds the frames back at the swapchain instead (the driver blocks the
+  next image), DXVK's frame latency limit then holds the D3D9 `Present`, and Low latency's pacing
+  sees that hold as it does in fullscreen. Measured in `docs/performance.md`.
+- **`p2sr_status`:** the `present:` line adds the mode of the game's last Vulkan present, e.g.
+  `presented in FIFO (mat_vsync in a window, through the client's Vulkan layer)`.
+- **Status:** Windows, verified in the game (`docs/performance.md`); Linux static (the same layer
+  and extensions; DXVK-native's own log will say whether its swapchains are dynamic there).
