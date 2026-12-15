@@ -3,6 +3,7 @@
 #include "os.h"
 #include "precise_wait.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstring>
@@ -40,6 +41,7 @@ namespace p2sr {
 		PFN_vkSetLatencySleepModeNV m_set_sleep_mode{ };
 		PFN_vkLatencySleepNV        m_latency_sleep{ };
 		PFN_vkSetLatencyMarkerNV    m_set_marker{ };
+		PFN_vkGetLatencyTimingsNV   m_get_timings{ };
 		PFN_vkAntiLagUpdateAMD      m_anti_lag{ };
 
 		// the path the device was made for; it never changes, so the
@@ -50,7 +52,7 @@ namespace p2sr {
 		VkSemaphore                                          m_semaphore{ };
 		std::uint64_t                                        m_sleep_value{ };  // game thread
 		std::atomic< VkSwapchainKHR >                        m_swapchain{ };
-		std::uint64_t                                        m_last_id{ };  // DXVK's presenting thread
+		std::atomic< std::uint64_t >                         m_last_id{ };  // written by DXVK's presenting thread
 		std::array< std::atomic< std::uint64_t >, id_slots > m_dxvk_ids{ };
 		std::array< std::atomic< std::uint64_t >, id_slots > m_own_ids{ };
 	};
@@ -417,10 +419,11 @@ namespace p2sr {
 		own->m_set_sleep_mode    = device_function< PFN_vkSetLatencySleepModeNV >( *own, "vkSetLatencySleepModeNV" );
 		own->m_latency_sleep     = device_function< PFN_vkLatencySleepNV >( *own, "vkLatencySleepNV" );
 		own->m_set_marker        = device_function< PFN_vkSetLatencyMarkerNV >( *own, "vkSetLatencyMarkerNV" );
+		own->m_get_timings       = device_function< PFN_vkGetLatencyTimingsNV >( *own, "vkGetLatencyTimingsNV" );
 		own->m_anti_lag          = device_function< PFN_vkAntiLagUpdateAMD >( *own, "vkAntiLagUpdateAMD" );
 		own->m_semaphore         = 0;
 		own->m_sleep_value       = 0;
-		own->m_last_id           = 0;
+		own->m_last_id.store( 0, std::memory_order_relaxed );
 		own->m_swapchain.store( 0, std::memory_order_relaxed );
 		for( std::size_t index = 0; index < layer_device_t::id_slots; ++index ) {
 			own->m_dxvk_ids[ index ].store( 0, std::memory_order_relaxed );
@@ -536,8 +539,8 @@ namespace p2sr {
 		// markers carry. DXVK chains an id of its own (it waits for it with
 		// vkWaitForPresentKHR): that one is swapped for this Present only,
 		// and remembered for its wait.
-		std::uint64_t id = next_present_id( own->m_last_id, frame );
-		own->m_last_id   = id;
+		std::uint64_t id = next_present_id( own->m_last_id.load( std::memory_order_relaxed ), frame );
+		own->m_last_id.store( id, std::memory_order_relaxed );
 		if( const auto* present_id = reinterpret_cast< const VkPresentIdKHR* >( find_in_chain( present->pNext, VK_STRUCTURE_TYPE_PRESENT_ID_KHR ) ) ) {
 			if( present_id->swapchainCount != 1 || !present_id->pPresentIds )
 				return own->m_present( queue, present );
@@ -576,7 +579,7 @@ namespace p2sr {
 		const std::size_t slot = static_cast< std::size_t >( present_id % layer_device_t::id_slots );
 		std::uint64_t     id   = own->m_own_ids[ slot ].load( std::memory_order_relaxed );
 		if( own->m_dxvk_ids[ slot ].load( std::memory_order_acquire ) != present_id || !id )
-			id = own->m_last_id;
+			id = own->m_last_id.load( std::memory_order_relaxed );
 
 		return own->m_wait_for_present( device, swapchain, id, timeout );
 	}
@@ -690,6 +693,40 @@ namespace p2sr {
 			m_sleeps.fetch_add( 1, std::memory_order_relaxed );
 
 		return slept;
+	}
+
+	bool VulkanLayer::timings( timings_t& out ) noexcept {
+		// the driver keeps its last 64 frames.
+		constexpr std::uint32_t       kept = 64;
+		VkLatencyTimingsFrameReportNV reports[ kept ]{ };
+		for( VkLatencyTimingsFrameReportNV& report : reports )
+			report.sType = VK_STRUCTURE_TYPE_LATENCY_TIMINGS_FRAME_REPORT_NV;
+		VkGetLatencyMarkerInfoNV info{ VK_STRUCTURE_TYPE_GET_LATENCY_MARKER_INFO_NV, nullptr, kept, reports };
+
+		layer_device_t*      device    = enter( );
+		const VkSwapchainKHR swapchain = device ? device->m_swapchain.load( ) : 0;
+		const bool           asked     = swapchain && device->m_made_for == latency_path_t::reflex && device->m_get_timings;
+		if( asked )
+			device->m_get_timings( device->m_device, swapchain, &info );
+		leave( );
+		if( !asked )
+			return false;
+
+		double        spans[ kept ];
+		std::uint32_t count = 0;
+		for( std::uint32_t index = 0; index < info.timingCount && index < kept; ++index ) {
+			const VkLatencyTimingsFrameReportNV& report = reports[ index ];
+			if( report.simStartTimeUs && report.gpuRenderEndTimeUs > report.simStartTimeUs )
+				spans[ count++ ] = static_cast< double >( report.gpuRenderEndTimeUs - report.simStartTimeUs ) / 1000.0;
+		}
+		if( !count )
+			return false;
+
+		std::sort( spans, spans + count );
+		out.m_frames = count;
+		out.m_p50_ms = spans[ count / 2 ];
+		out.m_p99_ms = spans[ ( count * 99 ) / 100 ];
+		return true;
 	}
 
 	std::uint64_t VulkanLayer::frame_begin( ) noexcept {

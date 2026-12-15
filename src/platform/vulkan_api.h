@@ -56,6 +56,8 @@ namespace p2sr::vk {
 		VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV                  = 1000505000,
 		VK_STRUCTURE_TYPE_LATENCY_SLEEP_INFO_NV                       = 1000505001,
 		VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV                  = 1000505002,
+		VK_STRUCTURE_TYPE_GET_LATENCY_MARKER_INFO_NV                  = 1000505003,
+		VK_STRUCTURE_TYPE_LATENCY_TIMINGS_FRAME_REPORT_NV             = 1000505004,
 		VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV            = 1000505007,
 	};
 
@@ -216,6 +218,32 @@ namespace p2sr::vk {
 		VkLatencyMarkerNV marker;
 	};
 
+	struct VkLatencyTimingsFrameReportNV {
+		VkStructureType sType;
+		void*           pNext;
+		std::uint64_t   presentID;
+		std::uint64_t   inputSampleTimeUs;
+		std::uint64_t   simStartTimeUs;
+		std::uint64_t   simEndTimeUs;
+		std::uint64_t   renderSubmitStartTimeUs;
+		std::uint64_t   renderSubmitEndTimeUs;
+		std::uint64_t   presentStartTimeUs;
+		std::uint64_t   presentEndTimeUs;
+		std::uint64_t   driverStartTimeUs;
+		std::uint64_t   driverEndTimeUs;
+		std::uint64_t   osRenderQueueStartTimeUs;
+		std::uint64_t   osRenderQueueEndTimeUs;
+		std::uint64_t   gpuRenderStartTimeUs;
+		std::uint64_t   gpuRenderEndTimeUs;
+	};
+
+	struct VkGetLatencyMarkerInfoNV {
+		VkStructureType                sType;
+		const void*                    pNext;
+		std::uint32_t                  timingCount;
+		VkLatencyTimingsFrameReportNV* pTimings;
+	};
+
 	struct VkAntiLagPresentationInfoAMD {
 		VkStructureType   sType;
 		void*             pNext;
@@ -322,6 +350,7 @@ namespace p2sr::vk {
 	using PFN_vkSetLatencySleepModeNV              = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkLatencySleepModeInfoNV* );
 	using PFN_vkLatencySleepNV                     = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkLatencySleepInfoNV* );
 	using PFN_vkSetLatencyMarkerNV                 = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkSetLatencyMarkerInfoNV* );
+	using PFN_vkGetLatencyTimingsNV                = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, VkGetLatencyMarkerInfoNV* );
 	using PFN_vkAntiLagUpdateAMD                   = void( P2SR_STDCALL* )( VkDevice, const VkAntiLagDataAMD* );
 
 	// the extensions, as the specification names them.

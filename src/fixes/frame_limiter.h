@@ -184,7 +184,7 @@ namespace p2sr {
 		bool   frame_ready( void* engine, float accumulated, float* target ) noexcept;
 		double pace( ) noexcept;
 		bool   presents_recent( ) const noexcept;
-		void   start_frame( double at, bool vendor ) noexcept;
+		void   start_frame( double at, bool marked ) noexcept;
 		void   update_priority( bool raise ) noexcept;
 
 		using host_frame_fn_t  = void( P2SR_CDECL* )( float );

@@ -188,10 +188,13 @@ namespace p2sr {
 		// else the client's pacing.
 		VulkanLayer& layer = vulkan_layer( );
 		layer.set_low_latency( low_latency );
-		// forced pacing (p2sr_pacing_test) and p2sr_latency_vendor 0 keep the client's.
-		const latency_path_t path   = low_latency && m_vendor_allowed && !( m_forced_interval > 0.0 ) ? layer.path( ) : latency_path_t::client;
-		const bool           vendor = path != latency_path_t::client;
-		m_path.store( path, std::memory_order_relaxed );
+		// forced pacing (p2sr_pacing_test) and p2sr_latency_vendor 0 keep
+		// the client's; the frames are still marked for the driver's
+		// timings, so the two can be compared.
+		const latency_path_t device_path = low_latency ? layer.path( ) : latency_path_t::client;
+		const bool           marked      = device_path != latency_path_t::client;
+		const bool           vendor      = marked && m_vendor_allowed && !( m_forced_interval > 0.0 );
+		m_path.store( vendor ? device_path : latency_path_t::client, std::memory_order_relaxed );
 		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
 			m_pacer.reset( );
 			m_seen_presents    = 0;
@@ -230,7 +233,7 @@ namespace p2sr {
 		const double remaining = due > 0.0 ? due - m_float_time( ) : 0.0;
 		if( !( remaining > 0.0 ) || remaining > max_wait ) {
 			if( ready )
-				start_frame( now, vendor );
+				start_frame( now, marked );
 			return ready;
 		}
 
@@ -264,7 +267,7 @@ namespace p2sr {
 		*Address{ engine }.add( m_start_time ).as< double* >( )   = later;
 		state->m_accumulated_time                                 = total;
 		if( m_frame_ready( engine, total, target ) && !( frame_due( later, total, target ? *target : 0.0f, precise, m_last_start, interval ) > 0.0 ) ) {
-			start_frame( later, vendor );
+			start_frame( later, marked );
 			return true;
 		}
 
@@ -301,11 +304,11 @@ namespace p2sr {
 		return m_pacer.interval( );
 	}
 
-	void FrameLimiter::start_frame( double at, bool vendor ) noexcept {
+	void FrameLimiter::start_frame( double at, bool marked ) noexcept {
 		m_last_start   = at;
 		m_vendor_slept = false;
 		// the layer marks the frame from its start to CEngine::Frame's tail.
-		if( vendor ) {
+		if( marked ) {
 			vulkan_layer( ).frame_begin( );
 			m_vendor_frame = true;
 		}

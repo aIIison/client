@@ -67,6 +67,17 @@ namespace p2sr {
 		std::uint64_t present_begin( ) noexcept;
 		void          present_end( std::uint64_t frame ) noexcept;
 
+		// for p2sr_feature, on an NVIDIA device with Reflex's markers (also
+		// while p2sr_latency_vendor 0 keeps the client's pacing): the
+		// driver's own times for its last frames, from a frame's start to
+		// the GPU finishing it. false where there are none.
+		struct timings_t {
+			std::uint32_t m_frames{ };
+			double        m_p50_ms{ };
+			double        m_p99_ms{ };
+		};
+		bool timings( timings_t& out ) noexcept;
+
 		// for p2sr_feature: frames the driver held, and sleeps that timed out.
 		std::uint64_t sleeps( ) const noexcept {
 			return m_sleeps.load( std::memory_order_relaxed );

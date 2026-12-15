@@ -578,13 +578,20 @@ namespace p2sr {
 				break;
 			// the vendor's path through the client's Vulkan layer (#1177), or
 			// the client's pacing and why no vendor's.
-			if( const latency_path_t path = m_frame_limiter.latency_path( ); path != latency_path_t::client ) {
-				const VulkanLayer& layer = vulkan_layer( );
-				std::snprintf( out, size, "%s, %llu driver waits, %llu timed out; priority %s", latency_path_name( path ), static_cast< unsigned long long >( layer.sleeps( ) ),
-				               static_cast< unsigned long long >( layer.timeouts( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged" );
-			} else {
-				std::snprintf( out, size, "client pacing, interval %.3f ms, %llu frames paced; priority %s; no Reflex or Anti-Lag 2: %s", m_frame_limiter.pace_interval_ms( ),
-				               static_cast< unsigned long long >( m_frame_limiter.paced( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged", vulkan_layer( ).problem( ) );
+			// NVIDIA's own times follow wherever Reflex's markers run.
+			{
+				VulkanLayer&           layer = vulkan_layer( );
+				const latency_path_t   path  = m_frame_limiter.latency_path( );
+				const char*            why   = !m_frame_limiter.vendor_allowed( ) && layer.path( ) != latency_path_t::client ? "p2sr_latency_vendor 0" : layer.problem( );
+				const int              used  = path != latency_path_t::client
+				                                   ? std::snprintf( out, size, "%s, %llu driver waits, %llu timed out; priority %s", latency_path_name( path ), static_cast< unsigned long long >( layer.sleeps( ) ),
+				                                                    static_cast< unsigned long long >( layer.timeouts( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged" )
+				                                   : std::snprintf( out, size, "client pacing, interval %.3f ms, %llu frames paced; priority %s; no Reflex or Anti-Lag 2: %s", m_frame_limiter.pace_interval_ms( ),
+				                                                    static_cast< unsigned long long >( m_frame_limiter.paced( ) ), m_frame_limiter.priority_raised( ) ? "raised" : "unchanged", why );
+				VulkanLayer::timings_t timings;
+				if( used > 0 && static_cast< std::size_t >( used ) < size && layer.timings( timings ) )
+					std::snprintf( out + used, size - static_cast< std::size_t >( used ), "; driver: frame start to GPU done p50 %.3f p99 %.3f ms (last %u frames)", timings.m_p50_ms, timings.m_p99_ms,
+					               static_cast< unsigned >( timings.m_frames ) );
 			}
 			break;
 		case feature_t::multicore:
