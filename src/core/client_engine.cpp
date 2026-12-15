@@ -57,6 +57,12 @@ namespace p2sr {
 	// back to a game without it; switched on later, the client's pacing runs
 	// until the next start, and p2sr_status says so.
 	void Client::install_vulkan_layer( ) {
+		// Reflex measured slower than the client's pacing here and Anti-Lag 2
+		// isn't measured yet (#1177): the layer only loads to measure them.
+		if( !m_latency_vendor ) {
+			vulkan_layer( ).set_boot_problem( "they aren't used yet: Reflex measured slower than the client's pacing here, Anti-Lag 2 isn't measured (-p2sr_latency_vendor tries them)" );
+			return;
+		}
 		if( !m_features[ static_cast< std::size_t >( feature_t::low_latency ) ] ) {
 			vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
 			return;

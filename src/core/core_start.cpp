@@ -59,6 +59,8 @@ namespace p2sr {
 		const std::string user_data = user_data_in_use( );
 		if( options.m_file_savestates )
 			g_client.use_file_savestates( );
+		if( options.m_latency_vendor )
+			g_client.use_latency_vendor( );
 		const bool started = g_client.startup( { user_data.c_str( ), options.m_safe, !options.m_test_script.empty( ) } );
 		early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );
 		if( !started )

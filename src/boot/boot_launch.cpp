@@ -264,6 +264,8 @@ namespace p2sr::boot {
 				options.m_no_focus_sleep = true;
 			else if( equal_without_case( argument, "-p2sr_file_savestates" ) )
 				options.m_file_savestates = true;
+			else if( equal_without_case( argument, "-p2sr_latency_vendor" ) )
+				options.m_latency_vendor = true;
 			else if( equal_without_case( argument, "-p2sr_data" ) && value )
 				options.m_data = arguments[ ++index ];
 			else if( equal_without_case( argument, "-p2sr_test" ) && value )

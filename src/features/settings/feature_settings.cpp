@@ -64,7 +64,7 @@ namespace p2sr::settings {
 		    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps", "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run ahead of real time." },
 
 		    { feature_t::frame_limiter, "Frame rate & latency", "Steadier frame limiter", "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
-		    { feature_t::low_latency, "Frame rate & latency", "Low latency", "Starts each frame just in time, through NVIDIA Reflex or AMD Anti-Lag 2 where your graphics card has them, so your input reaches the screen sooner. Game time is unchanged." },
+		    { feature_t::low_latency, "Frame rate & latency", "Low latency", "Starts each frame just in time when frames would wait for the graphics card or the display, so your input reaches the screen sooner. Game time is unchanged." },
 		    { feature_t::frame_queue_depth, "Frame rate & latency", "Render queue depth", "How many frames the renderer may work behind the game. 1, the default, is the game's own; 2 can be smoother." },
 		    { feature_t::shadow_cache, "Rendering", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
 		    { feature_t::multicore, "Rendering", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },

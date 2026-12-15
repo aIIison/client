@@ -11,7 +11,8 @@
 #
 #   pwsh scripts/latency_bench.ps1
 #   pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
-#   pwsh scripts/latency_bench.ps1 -Commands 'p2sr_latency_vendor 0'   (the client's pacing where Reflex is there)
+#   pwsh scripts/latency_bench.ps1 -LatencyVendor   (Reflex or Anti-Lag 2 where the GPU has them, #1177)
+#   pwsh scripts/latency_bench.ps1 -LatencyVendor -Commands 'p2sr_latency_vendor 0'   (the client's pacing, with the driver's timings)
 param(
     [string]$Build = '',
     [string]$Game = '',
@@ -35,7 +36,10 @@ param(
     [string]$OutputDirectory = '',
     # console commands run before the warmup, e.g. 'p2sr_latency_vendor 0'
     # to measure the client's pacing where Reflex or Anti-Lag 2 is there.
-    [string[]]$Commands = @()
+    [string[]]$Commands = @(),
+    # start the game with -p2sr_latency_vendor: the client's Vulkan layer
+    # loads and Low latency uses Reflex or Anti-Lag 2 where the GPU has them.
+    [switch]$LatencyVendor
 )
 
 $ErrorActionPreference = 'Stop'
@@ -105,6 +109,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     [IO.File]::WriteAllText($scriptPath, ($lines -join "`n") + "`n")
 
     $arguments = @{ Script = $scriptPath; DataFolder = $data; OwnDesktop = $OwnDesktop; TimeoutSeconds = 120 + $WarmupSeconds + $RunModes.Count * ($Seconds + $SettleSeconds + 10) }
+    if ($LatencyVendor) { $arguments.ExtraArguments = @('-p2sr_latency_vendor') }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     & (Join-Path $PSScriptRoot 'game_test.ps1') @arguments | Out-Host

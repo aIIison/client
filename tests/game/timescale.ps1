@@ -11,13 +11,16 @@
 #
 #   pwsh tests/game/timescale.ps1
 #   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_latency.cfg   (#1168's stretches)
+#   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_latency.cfg -LatencyVendor   (with Reflex or Anti-Lag 2, #1177)
 #   pwsh tests/game/timescale.ps1 -Folder <a kept user data folder>   (only the report)
 param(
     [string]$Build = '',
     [string]$Game = '',
     [string]$Folder = '',
     [string]$Script = '',
-    [double]$Tolerance = 0.002
+    [double]$Tolerance = 0.002,
+    # start the game with -p2sr_latency_vendor (Reflex or Anti-Lag 2, #1177)
+    [switch]$LatencyVendor
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +28,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 if (-not $Folder) {
     $arguments = @{ Script = $(if ($Script) { $Script } else { Join-Path $PSScriptRoot 'timescale.cfg' }); KeepData = $true; TimeoutSeconds = 400 }
+    if ($LatencyVendor) { $arguments.ExtraArguments = @('-p2sr_latency_vendor') }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }

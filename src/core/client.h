@@ -201,6 +201,14 @@ namespace p2sr {
 			m_file_savestates = true;
 		}
 
+		// -p2sr_latency_vendor (#1177): load the client's Vulkan layer so Low
+		// latency tries Reflex or Anti-Lag 2. They measured slower than the
+		// client's pacing (docs/performance.md), so this is for measuring
+		// them; call it before startup.
+		void use_latency_vendor( ) noexcept {
+			m_latency_vendor = true;
+		}
+
 	private:
 		// client.cpp: the install order, feature rows and shutdown order.
 		void install_features( );
@@ -484,6 +492,7 @@ namespace p2sr {
 		std::string               m_savestate_folder;               // <user data>/savestates, where the redirect keeps them (#208)
 		std::string               m_instant_problem;                // why instant savestates (#619) are off in this run; empty while they're on
 		bool                      m_file_savestates{ };             // -p2sr_file_savestates: never install the in-memory savestates (#769)
+		bool                      m_latency_vendor{ };              // -p2sr_latency_vendor: the client's Vulkan layer for Reflex and Anti-Lag 2 (#1177)
 		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
