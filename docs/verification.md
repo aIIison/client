@@ -176,6 +176,12 @@ message loop. Game time is unchanged: a hidden run at `fps_max 300` read 1.00102
 0.99940 off and 0.99945 on again (one tick of boundary, within the 0.2% the test allows). A
 hidden game has no mouse, so these runs show timing only; the deltas rest on the unit test.
 
+**Every row on by default** (#1169). `tests/game/timescale.ps1` on the grouped page's defaults
+(every performance row on, the mouse thread and Low latency included, `no_focus_sleep` on), Windows,
+`fps_max 300`, 30 s stretches: off 1802, `frame_limiter` 1802 (299.3 fps), off 1802,
+`frame_limiter` 1802, every row on 1800 (299.7 fps), off 1800 ticks; game / wall 0.99957 to
+1.00071, PASS.
+
 **Shadows** (`tests/game/shadow_rules.cfg`). Split-screen coop hub and `sp_a1_intro3`, counters
 from `p2sr_feature` over 10 s:
 
