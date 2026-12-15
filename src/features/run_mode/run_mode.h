@@ -50,11 +50,12 @@ namespace p2sr::run_mode {
 		plugins,
 		mods,
 		fixes,
-		modpacks,           // a modpack the moderators haven't approved is mounted: pending approval (#464, #1013, #1110)
-		test_mode,          // started with -p2sr_test, whose commands move and drive players (#978)
-		development,        // a development command was refused in this run, or on when it began (#978)
-		rules,              // a setting is outside the rules, now or earlier in the run going on (#978, #992)
-		development_build,  // the client itself is a development build, whose demos carry the development key (#1055)
+		modpacks,            // a modpack the moderators haven't approved is mounted: pending approval (#464, #1013, #1110)
+		test_mode,           // started with -p2sr_test, whose commands move and drive players (#978)
+		development,         // a development command was refused in this run, or on when it began (#978)
+		rules,               // a setting is outside the rules, now or earlier in the run going on (#978, #992)
+		development_build,   // the client itself is a development build, whose demos carry the development key (#1055)
+		instant_savestates,  // the session started with instant savestates, which replace the game's allocator (#1019)
 		count
 	};
 
@@ -70,13 +71,24 @@ namespace p2sr::run_mode {
 		bool m_cheats_seen{ };
 		bool m_timescale_seen{ };
 
-		bool          m_test_mode{ };          // -p2sr_test: for the whole session
-		bool          m_development_build{ };  // the client is a development build: for the whole session (#1055)
-		bool          m_development{ };        // a development command was refused, or was on when Run mode began
-		std::uint32_t m_rules{ };              // one bit per entry of rules[] whose value is outside it
+		bool          m_test_mode{ };           // -p2sr_test: for the whole session
+		bool          m_development_build{ };   // the client is a development build: for the whole session (#1055)
+		bool          m_instant_savestates{ };  // the session started with instant savestates' hooks: for the whole session (#1019)
+		bool          m_instant_next{ };        // the setting asks for them at the next start
+		bool          m_restart_possible{ };    // the client can restart the game by itself on this OS
+		bool          m_development{ };         // a development command was refused, or was on when Run mode began
+		std::uint32_t m_rules{ };               // one bit per entry of rules[] whose value is outside it
 		// one bit per entry of rules[] that was outside it at some point while
 		// a map was played in the attempt or run going on (#992).
 		std::uint32_t m_rules_seen{ };
+	};
+
+	// the one-click restart (#1019) a screen offers beside its Run/Practice
+	// switch: the session's instant savestates can only change at a start.
+	enum class restart_offer_t : std::uint8_t {
+		none,
+		for_runs,      // this session has instant savestates: start again without them
+		with_instant,  // it hasn't, and the setting asks for them: start again with them
 	};
 
 	// the badge: a level, the short text the HUD chip and the menu tag show,
@@ -85,11 +97,12 @@ namespace p2sr::run_mode {
 	// text is a static string, so a badge is plain data and comparing two
 	// costs nothing.
 	struct badge_t {
-		badge_level_t m_level;
-		const char*   m_text;
-		std::uint32_t m_reasons;
-		std::uint32_t m_rules{ };
-		std::uint32_t m_rules_earlier{ };
+		badge_level_t   m_level;
+		const char*     m_text;
+		std::uint32_t   m_reasons;
+		std::uint32_t   m_rules{ };
+		std::uint32_t   m_rules_earlier{ };
+		restart_offer_t m_restart{ };
 
 		bool has( reason_t reason ) const noexcept {
 			return ( m_reasons >> static_cast< std::uint32_t >( reason ) & 1u ) != 0;
@@ -257,6 +270,12 @@ namespace p2sr::run_mode {
 		// the client is a development build (update_check::is_dev_build): not
 		// legal for the whole session, since its demos can't be verified (#1055).
 		void set_development_build( bool development_build );
+
+		// whether this session started with instant savestates (not legal
+		// for the whole session, #1019), whether the setting asks for them at
+		// the next start, and whether the client can restart the game itself:
+		// together they pick the badge's restart offer.
+		void set_instant_savestates( bool session, bool next_start, bool restart_possible );
 
 		// whether a development command's effect is on right now (the
 		// debug drawing, coop_spawn_fix's test); asked when Run mode begins

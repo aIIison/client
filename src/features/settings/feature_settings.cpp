@@ -846,6 +846,15 @@ namespace p2sr::settings {
 			return self.section_lock( setting ) != nullptr;
 		};
 
+		// what a feature that works still needs (#1019).
+		const auto needs = [ & ]( feature_t owner ) {
+			const char* need = owner != feature_t::count && sources.m_need ? sources.m_need( sources.m_context, owner ) : nullptr;
+			if( !need || !need[ 0 ] )
+				return false;
+			copy_text( note, size, need );
+			return true;
+		};
+
 		const feature_t which = self.feature_of( setting );
 		if( which == feature_t::count ) {
 			// a practice-only tool's own row or tuning (#1102): locked in Run
@@ -853,6 +862,8 @@ namespace p2sr::settings {
 			if( section_locked( ) || self.practice_locked( setting ) )
 				return true;
 			const setting_info_t* info = self.m_config->info( setting );
+			if( info && needs( owner_of( info->m_name ) ) )
+				return false;
 			// a row that follows another says so while that one is off.
 			for( const dependent_t& dependent : dependents ) {
 				const setting_id_t parent = self.m_config->find( dependent.m_parent );
@@ -876,6 +887,8 @@ namespace p2sr::settings {
 		}
 		if( section_locked( ) )
 			return true;
+		if( needs( which ) )
+			return false;
 		// a row that doesn't act here says so first: its value isn't used.
 		if( elsewhere( feature_info( which ).m_maximum <= 1 ) )
 			return false;

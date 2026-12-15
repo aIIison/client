@@ -36,6 +36,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/stamp_format.cpp
   src/features/demos/stamp_summary.cpp
   src/features/demos/watched_run.cpp
+  src/features/game_restart/resume.cpp
   src/features/ghost/ghost.cpp
   src/features/ghost/ghost_format.cpp
   src/features/hud/hud.cpp

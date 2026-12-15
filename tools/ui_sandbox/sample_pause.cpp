@@ -11,13 +11,16 @@ namespace p2sr::sandbox {
 		constexpr int reopen_frames = 60;
 
 		// the made-up setup's badge, as run mode works it out.
-		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks, bool cheats, bool plugins, bool development_build ) {
+		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks, bool cheats, bool plugins, bool development_build, const std::string& state ) {
 			feature_flags_t available{ };
 			available.fill( true );
 			run_mode::game_setup_t game{ };
-			game.m_cheats            = cheats;
-			game.m_plugins           = plugins;
-			game.m_development_build = development_build;
+			game.m_cheats             = cheats;
+			game.m_plugins            = plugins;
+			game.m_development_build  = development_build;
+			game.m_instant_savestates = state == "all" || state == "instant";
+			game.m_instant_next       = state == "instant-practice";
+			game.m_restart_possible   = true;
 			return run_mode::make_badge( mode, values, available, mods, modpacks, game );
 		}
 	}
@@ -117,7 +120,7 @@ namespace p2sr::sandbox {
 	}
 
 	void SamplePause::show_badge( ) {
-		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins, m_development_build );
+		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins, m_development_build, m_badge );
 		m_screen.set_badge( shown );
 		m_preflight.refresh( );
 	}
@@ -129,7 +132,7 @@ namespace p2sr::sandbox {
 		actions.m_context = this;
 		actions.m_read    = []( void* context, preflight::setup_t& setup ) {
             const auto& sample = *static_cast< const SamplePause* >( context );
-            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks, sample.m_cheats, sample.m_plugins, sample.m_development_build );
+            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks, sample.m_cheats, sample.m_plugins, sample.m_development_build, sample.m_badge );
             setup.m_mode       = sample.m_mode;
             setup.m_values     = sample.m_values;
             setup.m_available.fill( true );
@@ -141,6 +144,9 @@ namespace p2sr::sandbox {
 			case preflight::fix_t::run_mode:
 				sample.m_mode = run_mode_t::run;
 				sample.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+				break;
+			case preflight::fix_t::restart:
+				say( context, "The game would restart without instant savestates now" );
 				break;
 			case preflight::fix_t::cheats:
 				sample.m_cheats = false;

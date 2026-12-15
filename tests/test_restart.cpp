@@ -1,6 +1,7 @@
 #include "config.h"
 #include "coop_lobby/progress_reset.h"
 #include "fullgame/fullgame.h"
+#include "game_restart/resume.h"
 #include "restart/restart.h"
 #include "test_support.h"
 #include "tests.h"
@@ -8,6 +9,7 @@
 #include "timer/timer.h"
 
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -332,8 +334,59 @@ namespace p2sr::tests {
 			return chapter && vault && missing && host && guest;
 		}
 
+		// the game restart's resume file (#1019): it says the same after a
+		// round trip, is used once, and a stale one is ignored.
+		bool test_resume_file( ) {
+			const TempFolder       temp{ "game_restart" };
+			game_restart::resume_t written{ };
+			written.m_instant     = true;
+			written.m_mode        = run_mode_t::practice;
+			written.m_map         = "sp_a1_intro3";
+			written.m_challenge   = true;
+			written.m_screen      = "practice";
+			written.m_chamber     = "sp_a2_\"quote\"";
+			written.m_coop        = game_restart::coop_t::splitscreen;
+			written.m_test_script = "C:/tests/after restart.cfg";
+			written.m_written     = 1000;
+
+			game_restart::resume_t read{ };
+			const bool             same = game_restart::put( temp.path( ), written ) && game_restart::take( temp.path( ), 1010, read ) && read.m_instant && read.m_mode == run_mode_t::practice &&
+			                  read.m_map == written.m_map && read.m_challenge && read.m_screen == written.m_screen && read.m_chamber == written.m_chamber &&
+			                  read.m_coop == game_restart::coop_t::splitscreen && read.m_test_script == written.m_test_script && read.m_written == 1000;
+			// used once: the file is gone.
+			const bool once = !std::filesystem::exists( std::filesystem::u8path( std::string{ temp.path( ) } + "/" + game_restart::file_name ) ) &&
+			                  !game_restart::take( temp.path( ), 1010, read );
+			// one from a restart that never started is ignored, and goes too.
+			const bool stale = game_restart::put( temp.path( ), written ) && !game_restart::take( temp.path( ), 1000 + game_restart::max_age_seconds + 1, read ) &&
+			                   !game_restart::take( temp.path( ), 1010, read );
+			game_restart::resume_t junk{ };
+			const bool             refused = !game_restart::parse( "{}", junk ) && !game_restart::parse( "not json", junk );
+			return same && once && stale && refused;
+		}
+
+		// where a restart lands: the map, a menu screen, or the main menu
+		// with a note for coop and split screen, which one game can't resume.
+		bool test_resume_plan( ) {
+			game_restart::resume_t at{ };
+			const bool             menu = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && !game_restart::plan( at ).m_note;
+			at.m_screen                 = "challenge_mode";
+			const bool screen           = game_restart::plan( at ).m_action == game_restart::action_t::open_screen;
+			at.m_screen                 = "hud_editor";
+			const bool unknown          = game_restart::plan( at ).m_action == game_restart::action_t::main_menu;
+			at.m_map                    = "sp_a1_intro3";
+			const bool map              = game_restart::plan( at ).m_action == game_restart::action_t::start_map && !game_restart::plan( at ).m_note;
+			at.m_coop                   = game_restart::coop_t::online;
+			const bool online           = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note;
+			at.m_coop                   = game_restart::coop_t::splitscreen;
+			const bool split            = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note &&
+			                   std::strstr( game_restart::plan( at ).m_note, "Split screen" ) != nullptr;
+			return menu && screen && unknown && map && online && split;
+		}
+
 		constexpr test_t tests[]{
 		    { "restart behind pace", test_behind_pace },
+		    { "restart resume file", test_resume_file },
+		    { "restart resume plan", test_resume_plan },
 		    { "restart requests", test_restart },
 		    { "restart reset plans", test_reset_plans },
 		    { "restart fullgame reset", test_fullgame_reset },

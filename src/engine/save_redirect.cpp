@@ -11,9 +11,7 @@
 #include <cstring>
 
 namespace p2sr {
-	std::atomic_bool SaveRedirect::m_savestates_enabled{ };
-	char             SaveRedirect::m_savestates[ SaveRedirect::max_path ]{ };
-	char             SaveRedirect::m_run_saves[ SaveRedirect::max_path ]{ };
+	char SaveRedirect::m_run_saves[ SaveRedirect::max_path ]{ };
 
 	std::atomic< SaveRedirect::open_ex_fn_t >     SaveRedirect::m_original_open_ex{ };
 	std::atomic< SaveRedirect::remove_fn_t >      SaveRedirect::m_original_remove{ };
@@ -49,8 +47,8 @@ namespace p2sr {
 		}
 	}
 
-	bool redirect_save_name( const char* name, const char* savestates, const char* run_saves, char* out, std::size_t size ) noexcept {
-		if( !name || !out || !size || ( !set( savestates ) && !set( run_saves ) ) )
+	bool redirect_save_name( const char* name, const char* run_saves, char* out, std::size_t size ) noexcept {
+		if( !name || !out || !size || !set( run_saves ) )
 			return false;
 
 		// "//<path id>/" in front, as some of the save code writes its names.
@@ -80,15 +78,10 @@ namespace p2sr {
 		if( *component_end( file ) )
 			return false;
 
-		const char* folder = nullptr;
-		if( starts_without_case( file, savestate_prefix ) )
-			folder = savestates;
-		else if( file_of_save( file, vault_save_name ) || file_of_save( file, container_ride_save_name ) )
-			folder = run_saves;
-		if( !set( folder ) )
+		if( !file_of_save( file, vault_save_name ) && !file_of_save( file, container_ride_save_name ) )
 			return false;
 
-		const int written = std::snprintf( out, size, "%s/%s", folder, file );
+		const int written = std::snprintf( out, size, "%s/%s", run_saves, file );
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
@@ -96,11 +89,10 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool SaveRedirect::install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures, const char* savestates, const char* run_saves ) {
+	bool SaveRedirect::install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures, const char* run_saves ) {
 		remove( );
 		// the redirected name is a folder plus a save's file name.
-		if( !file_system || !signatures.file_system_open_ex_slot || !set( savestates ) || !set( run_saves ) || std::strlen( savestates ) + 64 > max_path ||
-		    std::strlen( run_saves ) + 64 > max_path )
+		if( !file_system || !signatures.file_system_open_ex_slot || !set( run_saves ) || std::strlen( run_saves ) + 64 > max_path )
 			return false;
 
 		// every slot must still point into the file system's own module: an
@@ -120,7 +112,6 @@ namespace p2sr {
 				return false;
 		}
 
-		copy_text( m_savestates, savestates );
 		copy_text( m_run_saves, run_saves );
 		m_original_open_ex.store( reinterpret_cast< open_ex_fn_t >( *slots[ 0 ] ), std::memory_order_release );
 		m_original_remove.store( reinterpret_cast< remove_fn_t >( *slots[ 1 ] ), std::memory_order_release );
@@ -144,7 +135,6 @@ namespace p2sr {
 		if( !m_installed )
 			return;
 
-		m_savestates_enabled.store( false, std::memory_order_relaxed );
 		m_exists.remove( );
 		m_size.remove( );
 		m_async_write.remove( );
@@ -154,10 +144,8 @@ namespace p2sr {
 		m_installed = false;
 	}
 
-	// run saves always; savestates only while their row is on.
 	const char* SaveRedirect::redirected( const char* name, char ( &buffer )[ max_path ] ) noexcept {
-		const char* savestates = m_savestates_enabled.load( std::memory_order_relaxed ) ? m_savestates : nullptr;
-		return redirect_save_name( name, savestates, m_run_saves, buffer, sizeof( buffer ) ) ? buffer : name;
+		return redirect_save_name( name, m_run_saves, buffer, sizeof( buffer ) ) ? buffer : name;
 	}
 
 	// every open: IBaseFileSystem::Open forwards here too (docs/re/practice.md).

@@ -195,6 +195,7 @@
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
 			</div>
+			<div class="button small swap" data-class-hidden="restart_offer != 1 &amp;&amp; (restart_offer != 2 || mode != 1)" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>{{ restart_offer == 1 ? 'Restart for runs' : 'Restart with instant savestates' }}</div>
 		</div>
 	</div>
 

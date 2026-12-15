@@ -32,6 +32,10 @@ that folder instead of a new one. Two runs given the same folder check what last
 restart (`tests/game/fov_restart_set.cfg`, then `fov_restart_check.cfg`). Give it a folder of the
 test's own, never the player's user data folder.
 
+`-InstantSavestates` starts the game with instant savestates (Settings, Practice), the only
+savestates there are; a test that saves or loads one needs it. Without it the game starts as a
+player's does by default, with none of their hooks (#1019).
+
 `-ProfileFiles <folder>` copies a folder of the test's own into the game's test profile
 before the game starts. The profile is the game's first search path, so the game reads those files
 as its own without anything written to the install: `tests/game/plugin_block.ps1` gives the engine

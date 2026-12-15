@@ -158,7 +158,7 @@ namespace p2sr::sandbox {
 
 	// the mode a --badge state starts in.
 	inline run_mode_t sample_mode( const std::string& state ) {
-		return state == "practice" ? run_mode_t::practice : run_mode_t::run;
+		return state == "practice" || state == "instant-practice" ? run_mode_t::practice : run_mode_t::run;
 	}
 
 	// the UI on the sandbox's device, the fake data model 'sandbox' and the

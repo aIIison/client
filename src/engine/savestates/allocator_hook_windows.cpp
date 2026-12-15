@@ -291,6 +291,29 @@ namespace p2sr::savestates::allocator_hook {
 		return true;
 	}
 
+	bool check_table( std::uintptr_t tier0, std::size_t& checked, std::size_t& foreign ) {
+		checked = foreign = 0;
+		if( !tier0 )
+			return false;
+
+		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
+		const Module                     module{ Address{ tier0 } };
+		void** const                     vtable = rtti::find_msvc_vtable( module, signatures.mem_alloc_type );
+		if( !vtable )
+			return false;
+
+		for( const std::size_t slot : { signatures.mem_alloc_get_size_slot, signatures.mem_alloc_free_slot, signatures.mem_alloc_free_debug_slot, signatures.mem_alloc_realloc_slot,
+		                                signatures.mem_alloc_realloc_debug_slot, signatures.mem_alloc_expand_slot, signatures.mem_alloc_expand_debug_slot,
+		                                signatures.mem_alloc_alloc_slot, signatures.mem_alloc_alloc_debug_slot, signatures.mem_alloc_region_alloc_slot,
+		                                signatures.mem_alloc_region_alloc_debug_slot } ) {
+			++checked;
+			if( !module.contains( Address{ vtable[ slot ] } ) )
+				++foreign;
+		}
+
+		return true;
+	}
+
 	bool install_key_values( std::uintptr_t vstdlib ) {
 		if( g_key_values_installed || !g_installed || !vstdlib )
 			return g_key_values_installed;

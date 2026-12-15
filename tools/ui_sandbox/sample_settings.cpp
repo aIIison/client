@@ -58,6 +58,9 @@ namespace p2sr::sandbox {
 		    choice( "fullgame_start", "Fullgame", "Single player start", "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.", "new_game", starts, std::size( starts ) ),
 		    toggle( "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapter runs start with betsrighter", "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable on speedrun.com.", true ),
 		    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly", "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board variable on speedrun.com.", true ),
+		    toggle( "instant_savestates", "client", "Savestates", "Instant savestates",
+		            "Savestates in Practice mode, which load in an instant. They replace the game's memory allocator, so no run counts in a game started with them. Applies at the next start.",
+		            false ),
 		    number( "bookmark_slot", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    number( "savestate_slot", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    // the tools' rows (#1102), as Practice and RecordedPartner add them.
@@ -131,13 +134,15 @@ namespace p2sr::sandbox {
 	static bool sample_practice = true;
 	// --available: no row stands for a feature that couldn't install.
 	static bool sample_all_available = false;
+	// a game started without instant savestates (#1019).
+	static bool sample_no_savestates = false;
 
 	namespace {
 		// the tools' pretend state: noclip on, the others off; a click switches them.
 		bool sample_tools[ 4 ]{ true, false, false, false };
 	}
 
-	void add_sample_tool_rows( settings::SettingsScreen& screen ) {
+	void add_sample_tool_rows( settings::SettingsScreen& screen, bool no_savestates ) {
 		const char* const names[ 4 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner" };
 		for( std::size_t index = 0; index < 4; ++index ) {
 			settings::row_tool_t tool{ names[ index ] };
@@ -148,13 +153,17 @@ namespace p2sr::sandbox {
 		}
 		// the buttons' tools act in the game only.
 		const auto none = []( void*, std::int32_t ) {};
-		screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } } );
+		if( no_savestates )
+			screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "restart" }, { "Restart with instant savestates" } } );
+		else
+			screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } } );
 		screen.set_row_tool( { "bookmark_slot", nullptr, none, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } } );
 		screen.set_row_tool( { "ehm_serial", nullptr, none, nullptr, { "check" }, { "Set slot serial" } } );
 	}
 
-	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice, bool all_available ) {
+	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice, bool all_available, bool no_savestates ) {
 		sample_all_available = all_available;
+		sample_no_savestates = no_savestates;
 		// slow walk and fullbright, as game_options::CvarRows adds them (#1059).
 		for( const setting_info_t& row : {
 		         setting_info_t{ game_options::CvarRows::slow_walk_setting, "client", game_options::CvarRows::movement_section, "Slow walk", "Walks at the speed below instead of the game's: slower, never faster.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
@@ -171,6 +180,9 @@ namespace p2sr::sandbox {
 		};
 		sources.m_reason = []( void*, feature_t which ) {
 			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";
+		};
+		sources.m_need = []( void*, feature_t which ) -> const char* {
+			return sample_no_savestates && which == feature_t::savestates ? "Needs Instant savestates: the button restarts the game with them" : nullptr;
 		};
 		sources.m_context = practice ? &sample_practice : nullptr;
 		sources.m_mode    = []( void* context ) {
