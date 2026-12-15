@@ -88,6 +88,7 @@ $lowLatency = @{}
 $timingLines = @{}
 $runs = [Collections.Generic.List[string]]::new()
 $script:dxvkVersion = ''
+$script:dxvkDevice = ''
 
 # one game run of the given modes, its user data in <output>/<name>: the
 # trace summaries and swapchains it left go into $results and $swapchains.
@@ -221,6 +222,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $windowed = $true
     foreach ($line in @(if ($dxvkLog) { Get-Content -LiteralPath $dxvkLog.FullName })) {
         if (-not $script:dxvkVersion -and $line -match 'DXVK:\s*(v\S+)') { $script:dxvkVersion = $Matches[1] }
+        if (-not $script:dxvkDevice -and $line -match 'Device name\s*:?\s*:\s*(.+?)\s*$') { $script:dxvkDevice = $Matches[1] }
         if ($line -match '- Windowed:\s*(true|false)') { $windowed = $Matches[1] -eq 'true' }
         if ($line -match 'Actual swap ?chain properties') {
             $block = [pscustomobject]@{ PresentMode = ''; Size = ''; Images = ''; Windowed = $windowed }
@@ -260,11 +262,14 @@ if ($SameDesktop) {
 
 $text = [Text.StringBuilder]::new()
 $os = if ($onWindows) { 'Windows' } else { 'Linux' }
+$hidden = if (-not $onWindows) {
+    if (Get-Command gamescope -ErrorAction SilentlyContinue) { 'under gamescope''s headless backend' } else { 'under xvfb-run' }
+} elseif ($SameDesktop) { 'every mode on your desktop with focus blocked' } else { 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked' }
 $core = Join-Path $(if ($Build) { $Build } elseif ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }) $(if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' })
 $hash = if (Test-Path -LiteralPath $core) { (Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash.Substring(0, 12) } else { '?' }
 [void]$text.AppendLine("# Latency bench $(Split-Path -Leaf $output)")
 [void]$text.AppendLine()
-[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " latency mode $LatencyMode (Video rows)," })$(if ($DxvkConfig) { " DXVK_CONFIG ``$DxvkConfig``," })$(if ($NoLayer) { ' without the client''s Vulkan layer,' })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($(if ($SameDesktop) { 'every mode on your desktop with focus blocked' } else { 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked' })), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }).")
+[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " latency mode $LatencyMode (Video rows)," })$(if ($DxvkConfig) { " DXVK_CONFIG ``$DxvkConfig``," })$(if ($NoLayer) { ' without the client''s Vulkan layer,' })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($hidden), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' })$(if ($script:dxvkDevice) { " on $script:dxvkDevice" }).")
 [void]$text.AppendLine()
 [void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Input to display p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
 [void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---|---:|')
@@ -286,7 +291,7 @@ foreach ($name in $Mode) {
         $name, $result.Frames, $result.AverageFps, $result.Low1Fps, $result.Low01Fps, $result.FrameSdMs, $latency, $display, $mouse, $present, $images))
 }
 [void]$text.AppendLine()
-[void]$text.AppendLine('Input to present runs from the frame''s last input read (IInputSystem::PollInputState) to its Present returning from DXVK; input to display to the driver saying it showed that present (vkWaitForPresentKHR in the client''s Vulkan layer). The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front (docs/benchmarking.md).')
+[void]$text.AppendLine("Input to present runs from the frame's last input read (IInputSystem::PollInputState) to its Present returning from DXVK; input to display to the driver saying it showed that present (vkWaitForPresentKHR in the client's Vulkan layer). $(if ($onWindows) { 'The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front' } else { 'Mouse messages aren''t counted on Linux (SDL takes the mouse, no window message per report); MangoHud times the frames from outside' }) (docs/benchmarking.md).")
 foreach ($name in $Mode) { if ($presentPaths[$name]) { [void]$text.AppendLine("- $name, as p2sr_status saw it: $($presentPaths[$name]); low latency: $(if ($lowLatency[$name]) { $lowLatency[$name] } else { 'not reported' })") } }
 foreach ($name in $Mode) { if ($timingLines[$name]) { [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($timingLines[$name])") } }
 foreach ($run in $runs) { [void]$text.AppendLine("- $run") }
