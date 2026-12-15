@@ -30,6 +30,7 @@
 #include "map_from_challenge.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
+#include "latency_rows.h"
 #include "leaderboard_guard.h"
 #include "load_hooks.h"
 #include "loading/loading_screen.h"
@@ -265,11 +266,12 @@ namespace p2sr {
 		// vsync through it (#1175), from mat_vsync every frame.
 		void        install_vulkan_layer( );
 		static void follow_window_vsync( void* client, const frame_event_t& event );
-		// and Low latency's mode (#1177): the setting, which offers the paths
-		// the game's device has once it is up.
-		void        install_latency_mode( );
-		static void follow_latency_mode( void* client, setting_id_t setting );
-		static void offer_latency_modes( void* client, const frame_event_t& event );
+		// and the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows (#1180),
+		// which show once the game's device says which path it has.
+		void        install_latency_rows( );
+		void        choose_latency_path( ) noexcept;
+		static void follow_latency_rows( void* client, setting_id_t setting );
+		static void offer_latency_rows( void* client, const frame_event_t& event );
 		void        install_instant_savestates( );
 
 		// client_engine.cpp: the first frame, with the engine up: the engine
@@ -428,11 +430,9 @@ namespace p2sr {
 		Events       m_events;
 		Config       m_config;
 		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details (#1036)
-		// Frame rate & latency > Low latency mode (#1177): the client's
-		// pacing always, then the vendor path the game's device has. the
-		// list is read live by the settings screen.
-		setting_id_t     m_latency_mode{ invalid_setting };
-		setting_choice_t m_latency_choices[ 3 ]{ { "client", "Client pacing" }, { "reflex", "NVIDIA Reflex" }, { "anti_lag", "AMD Anti-Lag 2" } };
+		// Video > NVIDIA Reflex and AMD Anti-Lag 2 (#1180). their lists are
+		// read live by the settings screen.
+		LatencyRows      m_latency_rows;
 		bool             m_latency_offered{ };
 		std::uint32_t    m_latency_frames{ };
 		const con_var_t* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it

@@ -12,7 +12,7 @@
 #
 #   pwsh scripts/latency_bench.ps1
 #   pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
-#   pwsh scripts/latency_bench.ps1 -LatencyMode reflex -DriverTimings   (Low latency mode, #1177; NVIDIA's own timings)
+#   pwsh scripts/latency_bench.ps1 -LatencyMode reflex -DriverTimings   (Video > NVIDIA Reflex On, #1177, #1180; NVIDIA's own timings)
 #   pwsh scripts/latency_bench.ps1 -DxvkConfig 'd3d9.maxFrameLatency = 1'   (a DXVK option for the run, #1176)
 param(
     [string]$Build = '',
@@ -38,9 +38,10 @@ param(
     # console commands run before the warmup, e.g. 'p2sr_pacing_test 5'
     # to measure the client's pacing where Reflex or Anti-Lag 2 is there.
     [string[]]$Commands = @(),
-    # Low latency mode for the run (#1177): client, reflex or anti_lag; empty
-    # keeps the default.
-    [ValidateSet('', 'client', 'reflex', 'anti_lag')][string]$LatencyMode = '',
+    # the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows for the run
+    # (#1177, #1180): client (both Off), reflex, boost (On + Boost) or
+    # anti_lag; empty keeps the default.
+    [ValidateSet('', 'client', 'reflex', 'boost', 'anti_lag')][string]$LatencyMode = '',
     # collect NVIDIA's own times of each frame (p2sr_latency_timings), which
     # sets Reflex's markers while it collects; off, nothing extra runs.
     [switch]$DriverTimings,
@@ -91,11 +92,19 @@ $script:dxvkDevice = ''
 
 # one game run of the given modes, its user data in <output>/<name>: the
 # trace summaries and swapchains it left go into $results and $swapchains.
+# -LatencyMode as the Video page's rows (#1180): client is both Off.
+$latencyRows = @{
+    client   = "video_reflex = off`nvideo_anti_lag = off`n"
+    reflex   = "video_reflex = on`n"
+    boost    = "video_reflex = boost`n"
+    anti_lag = "video_anti_lag = on`n"
+}
+
 function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $data = Join-Path $output $Name
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     # the run's settings: the client applies fps_max from its config too.
-    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = $FpsMax`n$(if ($LatencyMode) { "low_latency_mode = $LatencyMode`n" })")
+    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`ngame_options.fps_max = $FpsMax`n$(if ($LatencyMode) { $latencyRows[$LatencyMode] })")
 
     $lines = [Collections.Generic.List[string]]::new()
     $lines.Add('// written by scripts/latency_bench.ps1 (#1161); a fixed scene, no input.')
@@ -260,7 +269,7 @@ $core = Join-Path $(if ($Build) { $Build } elseif ($onWindows) { Join-Path $repo
 $hash = if (Test-Path -LiteralPath $core) { (Get-FileHash -LiteralPath $core -Algorithm SHA256).Hash.Substring(0, 12) } else { '?' }
 [void]$text.AppendLine("# Latency bench $(Split-Path -Leaf $output)")
 [void]$text.AppendLine()
-[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " Low latency mode $LatencyMode," })$(if ($DxvkConfig) { " DXVK_CONFIG ``$DxvkConfig``," })$(if ($NoLayer) { ' without the client''s Vulkan layer,' })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($hidden), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' })$(if ($script:dxvkDevice) { " on $script:dxvkDevice" }).")
+[void]$text.AppendLine("Map ``$Map``, fps_max $FpsMax, mat_vsync $Vsync,$(if ($LatencyMode) { " latency mode $LatencyMode (Video rows)," })$(if ($DxvkConfig) { " DXVK_CONFIG ``$DxvkConfig``," })$(if ($NoLayer) { ' without the client''s Vulkan layer,' })$(if ($Commands) { ' commands ``' + ($Commands -join '; ') + '``,' }) $Seconds s per mode, $os, hidden game ($hidden), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $(if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' })$(if ($script:dxvkDevice) { " on $script:dxvkDevice" }).")
 [void]$text.AppendLine()
 [void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Input to display p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
 [void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---|---:|')

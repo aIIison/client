@@ -38,8 +38,10 @@ namespace p2sr::settings {
 		    { "Updates", general_page },
 		    // sections that join the game's own of the same name on its pages:
 		    // the portal gun's look sits with the field of view it's drawn at,
-		    // fullbright with the picture quality, slow walk and funnel with
+		    // fullbright with the picture quality, NVIDIA Reflex and AMD Anti-Lag 2
+		    // with the frame cap and vertical sync (#1180), slow walk and funnel with
 		    // the movement keys (#1059), the dialogue mute with the volumes (#1060).
+		    { "Display", video_page },
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
 		    { "Volume", audio_page },

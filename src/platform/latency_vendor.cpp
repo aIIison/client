@@ -1,7 +1,5 @@
 #include "latency_vendor.h"
 
-#include <cstring>
-
 namespace p2sr {
 	const char* latency_path_name( latency_path_t path ) noexcept {
 		switch( path ) {
@@ -14,28 +12,6 @@ namespace p2sr {
 		}
 
 		return "client pacing";
-	}
-
-	const char* latency_path_id( latency_path_t path ) noexcept {
-		switch( path ) {
-		case latency_path_t::reflex:
-			return "reflex";
-		case latency_path_t::anti_lag:
-			return "anti_lag";
-		case latency_path_t::client:
-			break;
-		}
-
-		return "client";
-	}
-
-	latency_path_t latency_path_from_id( const char* id ) noexcept {
-		for( const latency_path_t path : { latency_path_t::reflex, latency_path_t::anti_lag } ) {
-			if( id && std::strcmp( id, latency_path_id( path ) ) == 0 )
-				return path;
-		}
-
-		return latency_path_t::client;
 	}
 
 	latency_choice_t choose_latency_path( const latency_device_t& device ) noexcept {

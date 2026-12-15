@@ -128,6 +128,11 @@ namespace p2sr::sandbox {
 				const std::string page = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( page == "video" || page == "audio" || page == "controls" )
 					options.m_options_page = arguments[ ++index ];
+			} else if( argument == "--gpu" && index + 1 < count ) {
+				options.m_gpu           = arguments[ ++index ];
+				const std::string value = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( value == "off" || value == "on" || value == "boost" )
+					options.m_gpu_value = arguments[ ++index ];
 			} else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
@@ -359,6 +364,7 @@ namespace p2sr::sandbox {
 				std::printf( "the Demos screen couldn't start\n" );
 		} else if( m_options.m_game_options ) {
 			add_sample_settings( m_config );
+			add_sample_latency_rows( m_config, m_options.m_gpu, m_options.m_gpu_value );
 			if( !m_settings.install( ) || !m_game_options.start( m_options.m_options_page ) )
 				std::printf( "the game options pages couldn't start\n" );
 		} else if( m_options.m_custom_actions ) {
@@ -440,6 +446,7 @@ namespace p2sr::sandbox {
 			// switch leads its section.
 			add_sample_feature_settings( m_config, m_feature_settings );
 			add_sample_settings( m_config );
+			add_sample_latency_rows( m_config, m_options.m_gpu, m_options.m_gpu_value );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
 			// the rows' menus (#609), with one row limited to where it acts; a

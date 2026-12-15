@@ -143,7 +143,8 @@ scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
 size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue, then its
 `low latency:` line: the path Low latency took (Reflex, Anti-Lag 2 or the client's pacing, and
-why). `-LatencyMode client|reflex|anti_lag` sets the Low latency mode for the run (#1177). With
+why). `-LatencyMode client|reflex|boost|anti_lag` sets the Video page's NVIDIA Reflex and AMD Anti-Lag 2
+rows for the run (#1177, #1180; client is both Off, boost is Reflex's On + Boost). With
 `-DriverTimings`, on an NVIDIA GPU with the layer loaded, each mode's trace also collects the
 driver's own times of every frame (`p2sr_latency_timings`, `vkGetLatencyTimingsNV`, with Reflex's
 markers set while it collects), and the summary lists each stage's median from the frame's start: the end-to-end measure to compare the
