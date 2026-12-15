@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/main-menu.png" alt="The P2SR Client main menu: Challenge Mode, Fullgame, Practice, Demos and Settings on the left, a Continue card with PB, world record and attempts on the right, and the Run / Practice mode switch at the top" width="100%">
+  <img src="docs/images/main-menu.png" alt="The P2SR Client main menu: Challenge Mode, Fullgame, Practice, Demos and Settings on the left, a Continue card with PB, world record, attempts and recent PBs beside them, and the run badge and Run / Practice mode switch at the top" width="100%">
 </p>
 
 <h1 align="center">P2SR Client</h1>
@@ -67,10 +67,17 @@ The client isn't a launcher or a plugin. It starts the game itself (`p2sr.exe` o
 - Run mode locks them out and shows whether the run is legal. A run that used them is never saved
   or submitted.
 
-### Faster game
+### Faster game, lower input delay
 - Performance fixes from p2boost come built in on the Vulkan renderer: shadow, flashlight and
-  occlusion work skipped where it can't be seen, faster loads and a smoother frame pace.
-- The client's own code costs close to nothing per frame, and features you turn off cost nothing.
+  occlusion work skipped where it can't be seen, and faster loads and restarts.
+- Lower input delay: **Low latency** starts each frame just in time when it would wait for the
+  graphics card or the display, so what you do reaches the screen sooner.
+- Steadier frames: a precise frame limiter that holds your frame cap exactly, and the mouse read
+  on its own thread, so a 4000 or 8000 Hz mouse no longer lowers the frame rate.
+- NVIDIA Reflex and AMD Anti-Lag 2 as Video settings on graphics cards that have them, and
+  vertical sync in a borderless window as well as in fullscreen.
+- Every performance row is allowed in runs. The client's own code costs close to nothing per
+  frame, and features you turn off cost nothing.
 
 ### Mods
 - Anything beyond what every runner needs can be a mod built on a stable, versioned API: themes,

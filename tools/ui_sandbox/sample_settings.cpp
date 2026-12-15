@@ -21,8 +21,9 @@ namespace p2sr::sandbox {
 		// choices the settings screen shows as dropdowns.
 		constexpr setting_choice_t comparisons[]{
 		    { "pb", "Personal best" },
-		    { "sum_of_best", "Sum of best" },
-		    { "world_record", "World record" },
+		    { "best", "Best segments" },
+		    { "wr", "World record" },
+		    { "run", "Board run" },
 		};
 		constexpr setting_choice_t categories[]{ { "sp", "Single Player" }, { "coop", "Coop" }, { "coop_amc", "Coop AMC" } };
 		constexpr setting_choice_t starts[]{ { "new_game", "New game" }, { "container", "Container Ride save" }, { "vault", "Vault save" } };
@@ -71,8 +72,6 @@ namespace p2sr::sandbox {
 		    number( "ehm_slot", "Practice", "EHM entity slot", "The entity slot, 0 to 8191, whose serial Set slot serial changes.", setting_type_t::integer, 0.0, 0.0, 8191.0 ),
 		    number( "ehm_serial", "Practice", "EHM serial", "The serial, 0 to 32767, Set slot serial gives the slot the next time its entity is removed. 16384 is the one that causes EHM.", setting_type_t::integer, 16384.0, 0.0, 32767.0 ),
 		    choice( "recorded_partner_robot", "Practice", "You play", "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", "orange", robots, std::size( robots ) ),
-		    number( "recorded_partner_reach", "Practice", "Recorded partner pull-back", "The distance, in units, beyond which the recorded partner moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.", setting_type_t::integer, 64.0, 0.0, 256.0 ),
-		    toggle( "recorded_partner_cue", "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved back to its run.", true ),
 		    toggle( "recorded_partner_pings", "client", "Practice", "Partner pings and taunts", "The recorded partner pings, counts down and taunts where its runner did in the run.", true ),
 		    recorded_partner::wait_setting_info( ),
 		    recorded_partner::skip_setting_info( ),
@@ -99,10 +98,10 @@ namespace p2sr::sandbox {
 		    toggle( "menu_cycle_pictures", "client", "Menu", "Cycle chamber pictures", "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", true ),
 		    // the core adds it before the Console feature adds its rows.
 		    console::details_setting_info( ),
-		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 45.0, 20.0, 90.0 ),
-		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 8.0, 0.0, 32.0 ),
+		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 40.0, 20.0, 90.0 ),
+		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 0.0, 0.0, 32.0 ),
 		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),
-		    toggle( "update_check", "client", "Updates", "Check for updates", "Once a day, ask whether a newer P2SR Client is out and say so.", true ),
+		    toggle( "update_check", "client", "Updates", "Check for updates", "At every start, ask whether a newer P2SR Client is out and say so.", true ),
 		    toggle( "update_prereleases", "client", "Updates", "Include pre-releases", "Test versions that come out before a full release count as updates too. Turn it off to wait for full releases.", true ),
 		    toggle( "update_install", "client", "Updates", "Install updates automatically", "Download a newer version in the background and install it the next time you start the game. When it is off, you're only told a new version is out.", true ),
 		    // a HUD element's settings as HudRegistry adds them: its placement
@@ -130,6 +129,8 @@ namespace p2sr::sandbox {
 
 	// the sandbox rows' mode is the Practice mode this stands for (--session practice).
 	static bool sample_practice = true;
+	// --available: no row stands for a feature that couldn't install.
+	static bool sample_all_available = false;
 
 	namespace {
 		// the tools' pretend state: noclip on, the others off; a click switches them.
@@ -152,7 +153,8 @@ namespace p2sr::sandbox {
 		screen.set_row_tool( { "ehm_serial", nullptr, none, nullptr, { "check" }, { "Set slot serial" } } );
 	}
 
-	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice ) {
+	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice, bool all_available ) {
+		sample_all_available = all_available;
 		// slow walk and fullbright, as game_options::CvarRows adds them (#1059).
 		for( const setting_info_t& row : {
 		         setting_info_t{ game_options::CvarRows::slow_walk_setting, "client", game_options::CvarRows::movement_section, "Slow walk", "Walks at the speed below instead of the game's: slower, never faster.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
@@ -165,7 +167,7 @@ namespace p2sr::sandbox {
 		settings::FeatureSettings::sources_t sources{ };
 		sources.m_apply     = []( void*, feature_t, int, bool ) {};
 		sources.m_available = []( void*, feature_t which ) {
-			return which != feature_t::auto_demos && which != feature_t::shadow_depth_fps;
+			return sample_all_available || ( which != feature_t::auto_demos && which != feature_t::shadow_depth_fps );
 		};
 		sources.m_reason = []( void*, feature_t which ) {
 			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";
