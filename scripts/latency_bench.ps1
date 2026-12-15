@@ -11,7 +11,7 @@
 #
 #   pwsh scripts/latency_bench.ps1
 #   pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
-#   pwsh scripts/latency_bench.ps1 -LatencyMode reflex   (Low latency mode, #1177; NVIDIA's own timings on NVIDIA)
+#   pwsh scripts/latency_bench.ps1 -LatencyMode reflex -DriverTimings   (Low latency mode, #1177; NVIDIA's own timings)
 param(
     [string]$Build = '',
     [string]$Game = '',
@@ -38,7 +38,10 @@ param(
     [string[]]$Commands = @(),
     # Low latency mode for the run (#1177): client, reflex or anti_lag; empty
     # keeps the default.
-    [ValidateSet('', 'client', 'reflex', 'anti_lag')][string]$LatencyMode = ''
+    [ValidateSet('', 'client', 'reflex', 'anti_lag')][string]$LatencyMode = '',
+    # collect NVIDIA's own times of each frame (p2sr_latency_timings), which
+    # sets Reflex's markers while it collects; off, nothing extra runs.
+    [switch]$DriverTimings
 )
 
 $ErrorActionPreference = 'Stop'
@@ -100,12 +103,14 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
         $lines.Add("p2sr_wait_seconds $SettleSeconds")
         $lines.Add("echo p2sr_latency_mode $modeName")
         $lines.Add('p2sr_trace 1')
-        $lines.Add('p2sr_latency_timings 1')
+        if ($DriverTimings) { $lines.Add('p2sr_latency_timings 1') }
         $lines.Add("p2sr_wait_seconds $Seconds")
         $lines.Add('p2sr_trace 0')
         $lines.Add('p2sr_status')
-        $lines.Add('p2sr_latency_timings')
-        $lines.Add('p2sr_latency_timings 0')
+        if ($DriverTimings) {
+            $lines.Add('p2sr_latency_timings')
+            $lines.Add('p2sr_latency_timings 0')
+        }
     }
     $lines.Add('p2sr_pass')
     $scriptPath = Join-Path $output "$Name.cfg"

@@ -56,9 +56,17 @@ namespace p2sr {
 		// choices the Low latency mode setting offers.
 		latency_path_t supported( ) const noexcept;
 
-		// the vendor path the game's device was made for, kept while it
-		// lives (client for none or no device yet).
-		latency_path_t offered( ) const noexcept;
+		// the vendor path the game's device was made for, or, without the
+		// layer, the one start_probe found; false while neither is known.
+		bool offered( latency_path_t& out ) const noexcept;
+
+		// boot, when the layer isn't loaded (client pacing chosen, so the
+		// default costs nothing): find the vendor path the GPU has, for the
+		// setting's list, on a thread of its own.
+		void start_probe( ) noexcept;
+		void set_skipped( ) noexcept {
+			m_skipped.store( true, std::memory_order_release );
+		}
 
 		// the game thread: whether frame_begin and its markers run this
 		// frame (the vendor path in use, or timings being collected).
@@ -139,6 +147,9 @@ namespace p2sr {
 		std::atomic_bool               m_low_latency{ };  // the chosen vendor path is in use
 		std::atomic< latency_path_t >  m_chosen{ latency_path_t::client };
 		std::atomic_bool               m_collecting{ };
+		std::atomic_bool               m_skipped{ };  // not loaded: client pacing chosen at the start
+		std::atomic_bool               m_probe_done{ };
+		std::atomic< latency_path_t >  m_probed{ latency_path_t::client };
 		std::atomic< std::uint32_t >   m_game_thread{ };
 		std::atomic< std::uint64_t >   m_sleeps{ };
 		std::atomic< std::uint64_t >   m_timeouts{ };

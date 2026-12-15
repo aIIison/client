@@ -433,6 +433,12 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
 			g_client.m_game_options.command( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
 		} );
+		// comparisons (#1177): the mode without the settings screen.
+		client.m_engine.add_command( "p2sr_latency_mode", "Development: read or set Low latency mode: p2sr_latency_mode [client|reflex|anti_lag].", []( const sdk::CCommand& command ) {
+			if( command.ArgC( ) == 2 && !g_client.m_config.set_text( g_client.m_latency_mode, command.Arg( 1 ) ) )
+				console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
+			console_print( "[p2sr] low_latency_mode %s\n", g_client.m_config.text( g_client.m_latency_mode ) );
+		} );
 		// a Settings row's binds (#609): what the binds its menu adds run.
 		client.m_engine.add_command( settings::toggle_command, "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.", []( const sdk::CCommand& command ) {
 			const char* lock = g_client.m_feature_settings.section_lock( g_client.m_config.find( command.Arg( 1 ) ) );

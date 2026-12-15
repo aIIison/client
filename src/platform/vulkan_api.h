@@ -36,6 +36,8 @@ namespace p2sr::vk {
 	enum VkStructureType : std::int32_t {
 		VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO                          = 3,
 		VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO                       = 9,
+		VK_STRUCTURE_TYPE_APPLICATION_INFO                            = 0,
+		VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO                        = 1,
 		VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO                 = 47,
 		VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO                   = 48,
 		VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES         = 51,
@@ -110,6 +112,28 @@ namespace p2sr::vk {
 
 	// the head of VkPhysicalDeviceProperties: the rest (limits) is read into
 	// a large enough buffer and ignored.
+	// the probe's own instance (vulkan_layer.cpp, start_latency_probe).
+	struct VkApplicationInfo {
+		VkStructureType sType;
+		const void*     pNext;
+		const char*     pApplicationName;
+		std::uint32_t   applicationVersion;
+		const char*     pEngineName;
+		std::uint32_t   engineVersion;
+		std::uint32_t   apiVersion;
+	};
+
+	struct VkInstanceCreateInfo {
+		VkStructureType          sType;
+		const void*              pNext;
+		std::uint32_t            flags;
+		const VkApplicationInfo* pApplicationInfo;
+		std::uint32_t            enabledLayerCount;
+		const char* const*       ppEnabledLayerNames;
+		std::uint32_t            enabledExtensionCount;
+		const char* const*       ppEnabledExtensionNames;
+	};
+
 	struct VkPhysicalDevicePropertiesHead {
 		std::uint32_t apiVersion;
 		std::uint32_t driverVersion;
@@ -339,6 +363,7 @@ namespace p2sr::vk {
 	using PFN_vkDestroyDevice                      = void( P2SR_STDCALL* )( VkDevice, const void* allocator );
 	using PFN_vkEnumerateDeviceExtensionProperties = VkResult( P2SR_STDCALL* )( VkPhysicalDevice, const char* layer, std::uint32_t* count, VkExtensionProperties* properties );
 	using PFN_vkGetPhysicalDeviceProperties        = void( P2SR_STDCALL* )( VkPhysicalDevice, void* properties );
+	using PFN_vkEnumeratePhysicalDevices           = VkResult( P2SR_STDCALL* )( VkInstance, std::uint32_t* count, VkPhysicalDevice* devices );
 	using PFN_vkGetPhysicalDeviceFeatures2         = void( P2SR_STDCALL* )( VkPhysicalDevice, void* features );
 	using PFN_vkCreateSwapchainKHR                 = VkResult( P2SR_STDCALL* )( VkDevice, const void* create_info, const void* allocator, VkSwapchainKHR* swapchain );
 	using PFN_vkDestroySwapchainKHR                = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const void* allocator );

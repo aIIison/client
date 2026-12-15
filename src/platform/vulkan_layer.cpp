@@ -154,8 +154,10 @@ namespace p2sr {
 			return timeline && timeline->enabled;
 		}
 
-		// what the physical device and the renderer's request allow.
-		latency_device_t read_device( const layer_instance_t& instance, VkPhysicalDevice physical, const VkDeviceCreateInfo& create_info ) {
+		// what the physical device allows, through the functions of an
+		// instance (the layer's, or the probe's own); timeline: whether the
+		// device gets timeline semaphores.
+		latency_device_t read_device( const layer_instance_t& instance, VkPhysicalDevice physical, bool timeline ) {
 			latency_device_t device{ };
 			if( instance.m_properties ) {
 				// VkPhysicalDeviceProperties, of which only the head is read.
@@ -196,7 +198,7 @@ namespace p2sr {
 
 			device.m_low_latency2 = has_extension( extensions, nv_low_latency2_name );
 			device.m_present_id   = has_present_id && present_id.enabled;
-			device.m_timeline     = enables_timeline( create_info );
+			device.m_timeline     = timeline;
 			device.m_anti_lag     = has_anti_lag && anti_lag.enabled;
 			return device;
 		}
@@ -204,6 +206,53 @@ namespace p2sr {
 
 	VulkanLayer& vulkan_layer( ) noexcept {
 		return g_layer;
+	}
+
+	void VulkanLayer::start_probe( ) noexcept {
+		// a thread of its own: loading the Vulkan driver takes a moment, and
+		// nothing waits for the answer but the setting's list.
+		std::thread( [] {
+			latency_path_t found   = latency_path_t::client;
+			void*          library = os::load_library( "vulkan-1.dll" );
+			if( !library )
+				library = os::load_library( "libvulkan.so.1" );
+			const auto loader = library ? reinterpret_cast< PFN_vkGetInstanceProcAddr >( os::library_symbol( library, "vkGetInstanceProcAddr" ) ) : nullptr;
+			const auto create = loader ? reinterpret_cast< PFN_vkCreateInstance >( loader( nullptr, "vkCreateInstance" ) ) : nullptr;
+			// Vulkan 1.3, as DXVK asks for: timeline semaphores are core there.
+			const VkApplicationInfo    application{ VK_STRUCTURE_TYPE_APPLICATION_INFO, nullptr, "p2sr", 1, "p2sr", 1, ( 1u << 22 ) | ( 3u << 12 ) };
+			const VkInstanceCreateInfo info{ VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, &application, 0, nullptr, 0, nullptr };
+			VkInstance                 instance{ };
+			if( create && create( &info, nullptr, &instance ) == VK_SUCCESS && instance ) {
+				layer_instance_t functions;
+				functions.m_destroy    = reinterpret_cast< PFN_vkDestroyInstance >( loader( instance, "vkDestroyInstance" ) );
+				functions.m_extensions = reinterpret_cast< PFN_vkEnumerateDeviceExtensionProperties >( loader( instance, "vkEnumerateDeviceExtensionProperties" ) );
+				functions.m_properties = reinterpret_cast< PFN_vkGetPhysicalDeviceProperties >( loader( instance, "vkGetPhysicalDeviceProperties" ) );
+				functions.m_features   = reinterpret_cast< PFN_vkGetPhysicalDeviceFeatures2 >( loader( instance, "vkGetPhysicalDeviceFeatures2" ) );
+				const auto enumerate   = reinterpret_cast< PFN_vkEnumeratePhysicalDevices >( loader( instance, "vkEnumeratePhysicalDevices" ) );
+
+				// DXVK's first adapter: the first discrete GPU, else the first.
+				VkPhysicalDevice devices[ 8 ]{ };
+				std::uint32_t    count = 8;
+				if( enumerate && functions.m_properties && enumerate( instance, &count, devices ) >= 0 && count ) {
+					VkPhysicalDevice chosen = devices[ 0 ];
+					for( std::uint32_t index = 0; index < count && index < 8; ++index ) {
+						alignas( 8 ) unsigned char properties[ 2048 ]{ };
+						functions.m_properties( devices[ index ], properties );
+						if( reinterpret_cast< const VkPhysicalDevicePropertiesHead* >( properties )->deviceType == 2 ) {
+							chosen = devices[ index ];
+							break;
+						}
+					}
+					found = choose_latency_path( read_device( functions, chosen, true ) ).m_path;
+				}
+				if( functions.m_destroy )
+					functions.m_destroy( instance, nullptr );
+			}
+			if( library )
+				os::free_library( library );
+			g_layer.m_probed.store( found, std::memory_order_relaxed );
+			g_layer.m_probe_done.store( true, std::memory_order_release );
+		} ).detach( );
 	}
 
 	VkResult VulkanLayer::negotiate( VkNegotiateLayerInterface* version ) noexcept {
@@ -339,7 +388,7 @@ namespace p2sr {
 			return VK_ERROR_INITIALIZATION_FAILED;
 
 		// the path this device can have, and what it needs turned on.
-		const latency_device_t caps   = instance ? read_device( *instance, physical, *create_info ) : latency_device_t{ };
+		const latency_device_t caps   = instance ? read_device( *instance, physical, enables_timeline( *create_info ) ) : latency_device_t{ };
 		latency_choice_t       choice = instance ? choose_latency_path( caps ) : latency_choice_t{ latency_path_t::client, "the client's Vulkan layer missed the game's instance" };
 
 		std::vector< const char* > extensions( create_info->ppEnabledExtensionNames, create_info->ppEnabledExtensionNames + create_info->enabledExtensionCount );
@@ -609,9 +658,16 @@ namespace p2sr {
 		return have == m_chosen.load( std::memory_order_relaxed ) ? have : latency_path_t::client;
 	}
 
-	latency_path_t VulkanLayer::offered( ) const noexcept {
-		const layer_device_t* device = m_active.load( std::memory_order_acquire );
-		return device ? device->m_made_for : latency_path_t::client;
+	bool VulkanLayer::offered( latency_path_t& out ) const noexcept {
+		if( const layer_device_t* device = m_active.load( std::memory_order_acquire ) ) {
+			out = device->m_made_for;
+			return true;
+		}
+		if( !m_probe_done.load( std::memory_order_acquire ) )
+			return false;
+
+		out = m_probed.load( std::memory_order_relaxed );
+		return true;
 	}
 
 	bool VulkanLayer::marking( ) const noexcept {
@@ -619,6 +675,11 @@ namespace p2sr {
 	}
 
 	const char* VulkanLayer::problem( ) const noexcept {
+		// client pacing at the start: no layer; it loads for a vendor's path
+		// at the next start.
+		if( m_skipped.load( std::memory_order_acquire ) )
+			return m_chosen.load( std::memory_order_relaxed ) == latency_path_t::client ? "Low latency mode is set to client pacing"
+			                                                                            : "Low latency mode changed: the client's Vulkan layer loads at the next start";
 		if( const char* boot = m_boot_problem.load( std::memory_order_acquire ) )
 			return boot;
 		if( !loaded( ) )

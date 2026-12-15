@@ -58,8 +58,16 @@ namespace p2sr {
 	// back to a game without it; switched on later, the client's pacing runs
 	// until the next start, and p2sr_status says so.
 	void Client::install_vulkan_layer( ) {
-		if( !m_features[ static_cast< std::size_t >( feature_t::low_latency ) ] ) {
-			vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
+		// the layer loads only for a vendor's path: the default, client
+		// pacing, costs nothing. a probe finds what the GPU has instead.
+		const bool low_latency = m_features[ static_cast< std::size_t >( feature_t::low_latency ) ];
+		const bool vendor      = m_latency_mode != invalid_setting && latency_path_from_id( m_config.text( m_latency_mode ) ) != latency_path_t::client;
+		if( !low_latency || !vendor ) {
+			if( !low_latency )
+				vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
+			else
+				vulkan_layer( ).set_skipped( );
+			vulkan_layer( ).start_probe( );
 			return;
 		}
 
@@ -77,7 +85,7 @@ namespace p2sr {
 		                           "client",
 		                           "Frame rate & latency",
 		                           "Low latency mode",
-		                           "How Low latency starts frames just in time: the client's own pacing, or NVIDIA Reflex or AMD Anti-Lag 2 where your graphics card has them.",
+		                           "How Low latency starts frames just in time: the client's own pacing, or NVIDIA Reflex or AMD Anti-Lag 2 where your graphics card has them, from the next start.",
 		                           setting_type_t::choice,
 		                           0.0,
 		                           0.0,
@@ -100,18 +108,18 @@ namespace p2sr {
 			vulkan_layer( ).choose( latency_path_from_id( self.m_config.text( setting ) ) );
 	}
 
-	// once the game's device has a swapchain (DXVK makes it at the first
-	// Present), or 600 frames passed without one with a vendor path, the
-	// list keeps the client's pacing and the vendor path that device has,
-	// if any. it changes once, on the game thread, where the settings
+	// once the vendor path is known (the layer's device, which DXVK makes
+	// at the first Present, or the probe's answer without the layer), or
+	// 600 frames passed without either, the list keeps the client's pacing
+	// and that vendor path, if any. it changes once, on the game thread, where the settings
 	// screen reads it.
 	void Client::offer_latency_modes( void* client, const frame_event_t& ) {
 		Client& self = *static_cast< Client* >( client );
 		if( self.m_latency_offered )
 			return;
 
-		const latency_path_t have = vulkan_layer( ).offered( );
-		if( have == latency_path_t::client && ++self.m_latency_frames < 600 )
+		latency_path_t have = latency_path_t::client;
+		if( !vulkan_layer( ).offered( have ) && ++self.m_latency_frames < 600 )
 			return;
 
 		self.m_latency_offered      = true;
