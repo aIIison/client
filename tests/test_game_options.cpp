@@ -328,7 +328,7 @@ namespace p2sr::tests {
 			}
 			const bool blocked = !model.step( resolution, 1 ) && game.m_log.empty( );
 
-			const bool picked = model.step( display, 1 ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && value_is( model, "Display mode", "Fullscreen" ) &&
+			const bool picked = model.step( display, 1 ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && value_is( model, "Display mode", "Exclusive fullscreen" ) &&
 			                    !row_of( model, "Resolution" )->m_disabled;
 			game.m_log.clear( );
 			const bool larger = model.step( resolution, 1 ) && game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" && value_is( model, "Resolution", "1920 \xC3\x97 1200 (16:10)" );
@@ -1181,7 +1181,7 @@ namespace p2sr::tests {
 			const bool        trial      = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) && model.trial_serial( ) == 2;
 			game.m_log.clear( );
 			const bool reverted = model.revert_video( ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && !model.video_trial( ) &&
-			                      value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && value_is( model, "Display mode", "Fullscreen" );
+			                      value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && value_is( model, "Display mode", "Exclusive fullscreen" );
 
 			game.m_log.clear( );
 			const bool kept = model.step( resolution, 1 ) && model.keep_video( ) && !model.video_trial( ) && !model.revert_video( ) &&
