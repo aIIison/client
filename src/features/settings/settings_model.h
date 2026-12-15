@@ -67,7 +67,6 @@ namespace p2sr::settings {
 		float        m_number;     // integer and decimal value
 		float        m_minimum;
 		float        m_maximum;
-		float        m_step;  // one press of - or +
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
 		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list (#548)

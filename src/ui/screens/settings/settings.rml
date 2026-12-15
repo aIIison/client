@@ -16,7 +16,7 @@
 		setting; type is the setting type (0 toggle, 1
 		integer, 2 decimal, 3 text, 4 key, 5 choice, a dropdown: ui/dropdown.h).
 		A number is typed, applied on Enter or on leaving the field (a commit
-		field, ui/commit_field.h), or stepped with - and + (row.step). A locked row
+		field, ui/commit_field.h), or stepped with - and + (settings/row_steps.h). A locked row
 		(row.locked: unavailable, or practice only in Run mode) is greyed, says
 		why in its note and has no Reset; a section locked as a whole (#1012:
 		the Crosshair section in a map) says why once, in its heading's note,

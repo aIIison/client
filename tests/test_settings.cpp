@@ -5,6 +5,7 @@
 #include "settings/feature_settings.h"
 #include "settings/row_conditions.h"
 #include "settings/row_menu.h"
+#include "settings/row_steps.h"
 #include "settings/session_panel.h"
 #include "settings/session_rows.h"
 #include "settings/setting_binds.h"
@@ -267,7 +268,7 @@ namespace p2sr::tests {
 
 		// #788: the crosshair size row's - and + walk common window heights,
 		// from any value and however many steps a press asks for, and stop
-		// at the list's ends; other number rows step as before.
+		// at the list's ends; other number rows by their own policy (#1172).
 		bool test_window_height_steps( ) {
 			fake_client_t   client;
 			Config          config;
@@ -288,11 +289,16 @@ namespace p2sr::tests {
 			ok = ok && model.set_value( size, "4320" ) && ( model.step( size, 1.0 ), value( size ) == 4320.0 ) && model.set_value( size, "0" ) &&
 			     ( model.step( size, -1.0 ), value( size ) == 0.0 );
 
-			std::size_t count{ };
-			ok = ok && row_steps( "feature_crosshair_scale", count ) && count == std::size( window_heights ) && !row_steps( "feature_partner_view_fps", count ) && count == 0;
-			// another number row: its own step, not the list.
-			const double before = value( rate );
-			ok                  = ok && model.step( rate, 1.0 ) && value( rate ) != before && value( rate ) != 480.0;
+			ok = ok && row_steps( "feature_crosshair_scale" ).m_values == window_heights && row_steps( "feature_crosshair_scale" ).m_count == std::size( window_heights );
+			// #1172: a rate row walks the frame rates, its range's ends
+			// included; a row not named steps automatically, by its value's size.
+			ok = ok && row_steps( "feature_partner_view_fps" ).m_values == frame_rates && model.set_value( rate, "120" ) && model.step( rate, 1.0 ) && value( rate ) == 144.0 &&
+			     model.set_value( rate, "0" ) && model.step( rate, 1.0 ) && value( rate ) == 30.0 && model.step( rate, -1.0 ) && value( rate ) == 0.0 &&
+			     model.set_value( rate, "500" ) && model.step( rate, 1.0 ) && value( rate ) == 1000.0 && row_steps( "feature_load_progress_fps" ).m_rule == step_rule_t::automatic &&
+			     row_steps( nullptr ).m_rule == step_rule_t::automatic;
+			const auto loading = config.find( "feature_load_progress_fps" );
+			ok                 = ok && model.set_value( loading, "4" ) && model.step( loading, 1.0 ) && value( loading ) == 5.0 && model.set_value( loading, "10" ) &&
+			     model.step( loading, -1.0 ) && value( loading ) == 9.0 && model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
 			rows.remove( );
 			return ok;
 		}

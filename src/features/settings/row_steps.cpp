@@ -1,0 +1,53 @@
+#include "row_steps.h"
+
+#include <cstring>
+#include <iterator>
+
+namespace p2sr::settings {
+	namespace {
+		struct row_policy_t {
+			const char*   m_row;
+			step_policy_t m_steps;
+		};
+
+		// every row whose automatic steps don't suit it.
+		constexpr row_policy_t row_policies[]{
+		    // Settings
+		    { "feature_crosshair_scale", listed_steps( window_heights ) },
+		    { "feature_partner_view_fps", listed_steps( frame_rates ) },
+		    { "feature_shadow_depth_fps", listed_steps( frame_rates ) },
+		    { "crosshair_size", fixed_steps( 1.0 ) },
+		    { "crosshair_gap", fixed_steps( 1.0 ) },
+		    { "crosshair_alpha", fixed_steps( 15.0 ) },
+		    { "slow_walk_speed", fixed_steps( 5.0 ) },
+		    { "leaderboard_demo_cache_mb", listed_steps( cache_sizes ) },
+		    { "audio.menu_sounds_volume", fixed_steps( 0.05 ) },
+		    { "game_options.fov", fixed_steps( 1.0 ) },
+		    { "game_options.viewmodel_fov", fixed_steps( 1.0 ) },
+		    { "game_options.fps_max", listed_steps( frame_rates ) },
+		    // game options, as they show: percents in whole percents
+		    { "mat_viewportscale", fixed_steps( 5.0 ) },
+		    { "mat_monitorgamma", fixed_steps( 0.1 ) },
+		    { "r_intensity", fixed_steps( 0.1 ) },
+		    { "fps_max", listed_steps( frame_rates ) },
+		    { "cl_fov", fixed_steps( 1.0 ) },
+		    { "cl_viewmodelfov", fixed_steps( 1.0 ) },
+		    { "volume", fixed_steps( 5.0 ) },
+		    { "snd_musicvolume", fixed_steps( 5.0 ) },
+		    { "voice_scale", fixed_steps( 5.0 ) },
+		    { "p2sr_menu_sounds_volume", fixed_steps( 5.0 ) },
+		    { "sensitivity", scaled_steps( 0.01, 0.1 ) },
+		};
+	}
+
+	step_policy_t row_steps( const char* row ) noexcept {
+		if( !row )
+			return { };
+		for( const row_policy_t& each : row_policies ) {
+			if( std::strcmp( each.m_row, row ) == 0 )
+				return each.m_steps;
+		}
+
+		return { };
+	}
+}

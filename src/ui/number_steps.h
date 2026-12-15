@@ -7,26 +7,123 @@
 
 #include "screen_input.h"
 
-// how every number control steps (#650): its - and + buttons, and Up and Down
-// in its field. Shift, and the page keys, go ten steps at once; Alt goes a
-// tenth of one, never finer than the control's values. Header-only, like
-// screen_input.h.
+// how every number control steps (#650, #1172): its - and + buttons, and Up
+// and Down in its field. A press follows the control's step policy: by
+// default a step that suits the value (0.1s below 1, 1s up to 10, 10s up to
+// 100) but never more than crosses the range in 30 presses, else a fixed
+// step or a list of values (settings/row_steps.h names them). Shift, and the page keys, go
+// ten steps at once; Alt goes a tenth of one, never finer than the control's
+// values. Header-only, like screen_input.h.
 namespace p2sr {
 	inline constexpr double large_steps{ 10.0 };
 	inline constexpr double fine_steps{ 0.1 };
 
-	// a Settings number's step (one press of - or +): the smallest of these
-	// that crosses its range in at most 30 presses; a whole number's at
-	// least 1. a wide range (a rate up to 1000) also takes a typed value.
-	inline double number_step( double minimum, double maximum, bool whole ) noexcept {
-		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
+	// the smallest difference a decimal row keeps.
+	inline constexpr double finest_decimal{ 0.01 };
+
+	// how a control's presses move its number.
+	enum class step_rule_t : std::uint8_t {
+		automatic,  // scaled, but never more than range_step
+		scaled,     // follows the value's size: the decade it is in, toward zero the one below
+		fixed,      // the same step everywhere
+		listed,     // the next of a list of values, the range's ends included
+	};
+
+	// a control's step policy; value-initialized it is automatic.
+	struct step_policy_t {
+		step_rule_t   m_rule{ step_rule_t::automatic };
+		double        m_size{ };       // fixed: one press; scaled: the least a press moves (0: the range's own)
+		double        m_share{ 1.0 };  // scaled: a press as a share of the value's decade (0.1: 0.01s below 1)
+		double        m_most{ };       // scaled: the most a press moves; 0 for no limit
+		const double* m_values{ };     // listed: ascending, with static storage
+		std::size_t   m_count{ };
+	};
+
+	constexpr step_policy_t scaled_steps( double least = 0.0, double share = 1.0 ) noexcept {
+		return { step_rule_t::scaled, least, share, 0.0, nullptr, 0 };
+	}
+
+	constexpr step_policy_t fixed_steps( double size ) noexcept {
+		return { step_rule_t::fixed, size, 1.0, 0.0, nullptr, 0 };
+	}
+
+	template < std::size_t count >
+	constexpr step_policy_t listed_steps( const double ( &values )[ count ] ) noexcept {
+		return { step_rule_t::listed, 0.0, 1.0, 0.0, values, count };
+	}
+
+	// the frame rates a rate control's - and + walk (fps_max, the
+	// performance rows' rates, a graph's top): the common caps and
+	// refresh rates.
+	inline constexpr double frame_rates[]{ 30, 60, 120, 144, 165, 240, 300, 360, 500, 1000 };
+
+	// the power of ten at or below magnitude (above 0); with below, the one
+	// under a magnitude that is itself one, so going down from 1 takes 0.1s.
+	// a float's 0.1, a hair over or under, counts as 0.1.
+	inline double decade( double magnitude, bool below ) noexcept {
+		constexpr double slack{ 1e-4 };
+		double           power = std::pow( 10.0, std::floor( std::log10( magnitude ) ) );
+		if( power * 10.0 <= magnitude * ( 1.0 + slack ) )
+			power *= 10.0;
+		else if( power > magnitude * ( 1.0 + slack ) )
+			power /= 10.0;
+		if( below && power >= magnitude * ( 1.0 - slack ) )
+			power /= 10.0;
+
+		return power;
+	}
+
+	// one press of a scaled policy at value toward direction's sign: its
+	// share of the value's decade (the one below going toward zero from a
+	// power of ten), within its least and most.
+	inline double scaled_step( double value, double direction, const step_policy_t& policy ) noexcept {
+		const double magnitude = std::fabs( value );
+		double       size      = policy.m_size;
+		if( magnitude > policy.m_size && magnitude > 0.0 )
+			size = std::max( policy.m_size, policy.m_share * decade( magnitude, ( value > 0.0 ) != ( direction > 0.0 ) ) );
+
+		return policy.m_most > 0.0 ? std::min( size, policy.m_most ) : size;
+	}
+
+	// the smallest of these that crosses a range in at most 30 presses,
+	// never finer than finest: an automatic control's largest step (#650).
+	inline double range_step( double minimum, double maximum, double finest ) noexcept {
+		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0 };
 		constexpr double most{ 30.0 };
 		for( const double size : sizes ) {
-			if( ( !whole || size >= 1.0 ) && ( maximum - minimum ) / size <= most )
+			if( size >= finest * ( 1.0 - 1e-9 ) && ( maximum - minimum ) / size <= most )
 				return size;
 		}
 
-		return whole ? std::ceil( ( maximum - minimum ) / most ) : ( maximum - minimum ) / most;
+		return std::max( finest, std::ceil( ( maximum - minimum ) / most ) );
+	}
+
+	// the policy a control with this range and finest value steps by: an
+	// automatic one made scaled, with range_step its most; a scaled one's
+	// least filled in. A scaled control's least is its finest value, or 0.1
+	// for a decimal one (less for a range under 1).
+	inline step_policy_t resolved_steps( const step_policy_t& policy, double minimum, double maximum, double finest ) noexcept {
+		const double range = maximum - minimum;
+		const double least = range > 0.0 ? std::max( finest, std::min( 0.1, decade( range, false ) / 10.0 ) ) : finest;
+		step_policy_t steps = policy;
+		switch( policy.m_rule ) {
+		case step_rule_t::automatic: {
+			const double most = range_step( minimum, maximum, finest );
+			steps             = scaled_steps( std::min( least, most ) );
+			steps.m_most      = most;
+			return steps;
+		}
+		case step_rule_t::scaled:
+			steps.m_size  = policy.m_size > 0.0 ? std::max( policy.m_size, finest ) : least;
+			steps.m_share = policy.m_share > 0.0 ? policy.m_share : 1.0;
+			return steps;
+		case step_rule_t::fixed:
+			return fixed_steps( std::max( policy.m_size, finest ) );
+		case step_rule_t::listed:
+			break;
+		}
+
+		return policy;
 	}
 
 	// the steps an event asks for: its direction at index, then whether Shift
@@ -56,9 +153,9 @@ namespace p2sr {
 		return origin + grid * ( steps < 0.0 ? std::ceil( offset - 1e-3 ) - whole : std::floor( offset + 1e-3 ) + whole );
 	}
 
-	// a control whose presses walk a list (#788): from value, the next of
-	// values (ascending) in the steps' direction, however many steps a
-	// press asks for; value itself past the list's end that way.
+	// from value, the next of values (ascending) in the steps' direction,
+	// however many steps a press asks for; value itself past the list's end
+	// that way.
 	inline double listed_step( double value, double steps, const double* values, std::size_t count ) noexcept {
 		if( !values || count == 0 || steps == 0.0 )
 			return value;
@@ -74,5 +171,36 @@ namespace p2sr {
 				return values[ index - 1 ];
 		}
 		return value;
+	}
+
+	// value moved by one press of steps (+-1, +-10 with Shift, +-0.1 with
+	// Alt) under policy, within minimum and maximum. finest is the smallest
+	// difference the control keeps (1 for whole numbers). The one path every
+	// number control steps through.
+	inline double step_number( double value, double steps, const step_policy_t& policy, double minimum, double maximum, double finest ) noexcept {
+		if( steps == 0.0 )
+			return value;
+
+		const step_policy_t rule = resolved_steps( policy, minimum, maximum, finest );
+		double              next = value;
+		switch( rule.m_rule ) {
+		case step_rule_t::listed:
+			// the range's ends count as the list's first and last values.
+			next = listed_step( value, steps, rule.m_values, rule.m_count );
+			if( steps > 0.0 && ( next <= value || next > maximum ) )
+				next = maximum;
+			else if( steps < 0.0 && ( next >= value || next < minimum ) )
+				next = minimum;
+			break;
+		case step_rule_t::scaled:
+			next = stepped( value, steps, 0.0, scaled_step( value, steps, rule ), finest );
+			break;
+		case step_rule_t::fixed:
+		case step_rule_t::automatic:
+			next = stepped( value, steps, 0.0, rule.m_size, finest );
+			break;
+		}
+
+		return std::clamp( next, minimum, maximum );
 	}
 }
