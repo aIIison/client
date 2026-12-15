@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Try the latest DXVK; adopt it only on a clear win
+**Decision:** The maintainer asked whether the bundled DXVK (3.0.2) should move to the latest
+release (3.2.1), and set the rule for it: change the bundled version only if the newer one is a
+clear win, or equal with no regressions, in every measured case.
+**Means:** (#1182, on the `perf-latency` branch) result pending; filled in with the A/B below.
+
 ### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 through a client Vulkan layer, under Low latency
 **Decision:** The maintainer asked that the vendor low-latency paths reach the game through a
 Vulkan layer of the client's own, loaded from the client's files at start and never from the game
