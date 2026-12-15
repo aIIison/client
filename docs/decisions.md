@@ -39,6 +39,13 @@ Reset. The layer may load by default only if it measures free.
 setting is on by default only when it clearly wins in every case, neither DXVK option is set and
 Low latency stays on by default: it wins clearly uncapped and with vsync, and is even at a 240 cap. The maintainer chose to keep it on (2026-12-15).
 
+### 2026-12-15 · maintainer · Find out why loading_present logs one load of four
+**Decision:** The maintainer asked for the failing `loading_present` game test (#1186) to be
+traced to either a loading-screen regression or a stale test, and fixed at its cause. It was the
+test: it turned the detail lines on with a key hold, which is let go at the first level end.
+**Means:** `tests/game/loading_present.cfg` turns the detail lines on with
+`p2sr_setting_toggle` instead. No client code changes.
+
 ### 2026-12-15 · maintainer · Try the latest DXVK; adopt it only on a clear win
 **Decision:** The maintainer asked whether the bundled DXVK (3.0.2) should move to the latest
 release (3.2.1), and set the rule for it: change the bundled version only if the newer one is a
