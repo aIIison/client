@@ -18,6 +18,18 @@
 		.spacer {
 			width: 44dp;
 		}
+
+		/* Space spans the three movement keys under them; alone it is as
+		   wide as the mouse buttons. the width tweens; opacity keeps the
+		   .swap fade. */
+		.key.space {
+			width: 52dp;
+			transition: opacity width 0.12s quadratic-out;
+		}
+
+		.key.space.wide {
+			width: 144dp;
+		}
 	</style>
 </head>
 <body data-model="hud">
@@ -25,7 +37,7 @@
 		<div class="column swap" style="gap: 6dp;" data-class-hidden="!view.movement &amp;&amp; !view.jump">
 			<div class="row swap" style="gap: 6dp;" data-class-hidden="!view.movement"><div class="spacer"/><div class="key" data-class-down="key_forward">W</div></div>
 			<div class="row swap" style="gap: 6dp;" data-class-hidden="!view.movement"><div class="key" data-class-down="key_left">A</div><div class="key" data-class-down="key_back">S</div><div class="key" data-class-down="key_right">D</div></div>
-			<div class="key short swap" style="width: 144dp;" data-class-hidden="!view.jump" data-class-down="key_jump">Space</div>
+			<div class="key short space swap" data-class-hidden="!view.jump" data-class-wide="view.movement" data-class-down="key_jump">Space</div>
 		</div>
 		<div class="column swap" style="gap: 6dp;" data-class-hidden="!view.mouse &amp;&amp; !view.duck">
 			<div class="key mouse swap" data-class-hidden="!view.mouse" data-class-down="key_primary">M1</div>

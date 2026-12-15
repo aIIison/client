@@ -130,6 +130,7 @@ namespace p2sr::hud {
 		m_frames.clear( );
 		m_columns.clear( );
 		m_since_refresh = 0.0;
+		m_narrow_at     = 0.0;
 	}
 
 	std::uint32_t Performance::frame( float seconds, const perf_view_t& view, bool all ) noexcept {
@@ -137,21 +138,48 @@ namespace p2sr::hud {
 			return 0;
 
 		m_frames.push( seconds );
+		m_clock += seconds;
 		std::uint32_t changed = m_columns.add( seconds ) ? graphs( view, all ) : 0;
 		m_since_refresh += seconds;
 		if( m_since_refresh >= perf_refresh_seconds ) {
 			m_since_refresh = 0.0;
-			changed |= numbers( view, all );
+			changed |= numbers( view, all, false );
 		}
+
+		// a width held for a shorter number narrows once its hold is over.
+		if( m_narrow_at != 0.0 && m_clock >= m_narrow_at )
+			fit( 0, false );
 
 		return changed;
 	}
 
 	std::uint32_t Performance::refresh( const perf_view_t& view, bool all ) noexcept {
-		return numbers( view, all ) | graphs( view, all );
+		return numbers( view, all, true ) | graphs( view, all );
 	}
 
-	std::uint32_t Performance::numbers( const perf_view_t& view, bool all ) noexcept {
+	std::uint32_t Performance::take_widths( ) noexcept {
+		const std::uint32_t widths = m_widths;
+		m_widths                   = 0;
+		return widths;
+	}
+
+	void Performance::fit( std::uint32_t changed, bool at_once ) noexcept {
+		// the min / max pair fits as one text, "28 / 75", in min's fit.
+		constexpr perf_value_t fitted[]{ perf_value_t::fps, perf_value_t::frame_time, perf_value_t::low, perf_value_t::min };
+		const std::size_t      pair = text_length( m_numbers[ static_cast< std::size_t >( perf_value_t::min ) ].m_text ) + 3 +
+		                         text_length( m_numbers[ static_cast< std::size_t >( perf_value_t::max ) ].m_text );
+		m_narrow_at = 0.0;
+		for( const perf_value_t value : fitted ) {
+			readout_axis_t& number = m_numbers[ static_cast< std::size_t >( value ) ];
+			const bool      text   = value == perf_value_t::min ? ( changed & ( perf_bit( perf_value_t::min ) | perf_bit( perf_value_t::max ) ) ) != 0 : ( changed & perf_bit( value ) ) != 0;
+			const bool      moved  = text ? fit_length( number.m_fit, value == perf_value_t::min ? pair : text_length( number.m_text ), m_clock, at_once ) : settle_fit( number.m_fit, m_clock );
+			if( moved )
+				m_widths |= perf_bit( value );
+			m_narrow_at = next_narrowing( m_narrow_at, number.m_fit );
+		}
+	}
+
+	std::uint32_t Performance::numbers( const perf_view_t& view, bool all, bool at_once ) noexcept {
 		const bool shown[ number_count ]{ view.m_fps, view.m_frame_time, view.m_low, view.m_min_max, view.m_min_max };
 		bool       any = all;
 		for( const bool part : shown )
@@ -159,15 +187,20 @@ namespace p2sr::hud {
 		if( !any )
 			return 0;
 
-		const frame_stats_t stats = frame_stats( m_frames );
-		const float         values[ number_count ]{ stats.m_fps, stats.m_frame_ms, stats.m_low_fps, stats.m_min_fps, stats.m_max_fps };
-		std::uint32_t       changed{ };
+		const frame_stats_t stats      = frame_stats( m_frames );
+		const auto          shown_rate = []( float fps ) {
+            return std::min< float >( fps, max_shown_fps );
+		};
+		const float   values[ number_count ]{ shown_rate( stats.m_fps ), stats.m_frame_ms, shown_rate( stats.m_low_fps ), shown_rate( stats.m_min_fps ), shown_rate( stats.m_max_fps ) };
+		std::uint32_t changed{ };
 		for( std::size_t number = 0; number < number_count; ++number ) {
 			if( ( all || shown[ number ] ) && read_axis( m_numbers[ number ], values[ number ], stats.m_known, number_decimals[ number ], false ) ) {
 				++m_formats;
 				changed |= 1u << number;
 			}
 		}
+		if( changed || at_once )
+			fit( at_once ? perf_bit( perf_value_t::fps ) | perf_bit( perf_value_t::frame_time ) | perf_bit( perf_value_t::low ) | perf_bit( perf_value_t::min ) : changed, at_once );
 
 		return changed;
 	}

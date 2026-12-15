@@ -48,7 +48,9 @@
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Input.h>
 
+#include <cctype>
 #include <cmath>
+#include <map>
 #include <cstdio>
 #include <system_error>
 #include <string>
@@ -1153,67 +1155,329 @@ namespace p2sr::tests {
 			return kept && shown && wider && laid_out && spaced;
 		}
 
-		// the HUD's parts an option hides give their room back (#1066): the
-		// readouts' values keep a width of their own only while their labels
-		// show, and a speed or timer panel drops its fixed width with the
-		// meter, the pace and the splits it was meant for.
+		// the speed and timer panels drop their fixed width with the meter,
+		// the pace and the splits it was meant for (#1066). the layout test
+		// below can't tell: it reads every list as shown.
 		bool test_hud_hidden_parts_free_space( ) {
-			list_log_t    log;
-			list_render_t render;
-			Rml::SetSystemInterface( &log );
-			Rml::SetRenderInterface( &render );
-			if( !Rml::Initialise( ) )
+			const auto holds = []( const char* file, const char* text ) { return read_text( fixture_path( file ) ).find( text ) != std::string::npos; };
+			return holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"view.meter\"" ) && holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
+			       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) && holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
+		}
+
+		// a data-class expression of a HUD document (#1206), read the way the
+		// "hud" model would: view.<option> from the option values, anything
+		// else as shown (a number 1, a list of one, a non-empty text).
+		struct hud_expression_t {
+			const std::string&                           m_text;
+			const std::map< std::string, std::int32_t >& m_view;
+			std::size_t                                  m_at{ };
+
+			void skip( ) {
+				while( m_at < m_text.size( ) && m_text[ m_at ] == ' ' )
+					++m_at;
+			}
+
+			bool take( const char* token ) {
+				skip( );
+				const std::size_t length = std::strlen( token );
+				if( m_text.compare( m_at, length, token ) != 0 )
+					return false;
+				m_at += length;
+				return true;
+			}
+
+			double primary( ) {
+				skip( );
+				if( take( "!" ) )
+					return primary( ) == 0.0 ? 1.0 : 0.0;
+				if( take( "(" ) ) {
+					const double value = either( );
+					take( ")" );
+					return value;
+				}
+				if( take( "''" ) )
+					return 0.0;
+				const std::size_t start = m_at;
+				while( m_at < m_text.size( ) && ( std::isalnum( static_cast< unsigned char >( m_text[ m_at ] ) ) || m_text[ m_at ] == '_' || m_text[ m_at ] == '.' ) )
+					++m_at;
+				const std::string word = m_text.substr( start, m_at - start );
+				if( !word.empty( ) && std::isdigit( static_cast< unsigned char >( word[ 0 ] ) ) )
+					return std::atof( word.c_str( ) );
+				const auto found = word.rfind( "view.", 0 ) == 0 ? m_view.find( word.substr( 5 ) ) : m_view.end( );
+				return found != m_view.end( ) ? found->second : 1.0;
+			}
+
+			double compared( ) {
+				const double left = primary( );
+				if( take( "==" ) )
+					return left == primary( ) ? 1.0 : 0.0;
+				if( take( "!=" ) )
+					return left != primary( ) ? 1.0 : 0.0;
+				return left;
+			}
+
+			double both( ) {
+				double value = compared( );
+				while( take( "&&" ) )
+					value = ( compared( ) != 0.0 && value != 0.0 ) ? 1.0 : 0.0;
+				return value;
+			}
+
+			double either( ) {
+				double value = both( );
+				while( take( "||" ) )
+					value = ( both( ) != 0.0 || value != 0.0 ) ? 1.0 : 0.0;
+				return value;
+			}
+		};
+
+		// a HUD document as the test lays it out: its stylesheets inline (no
+		// path to resolve on either OS), no data model, every {{ value }} a
+		// short number and the template of every list shown once, as plain
+		// elements.
+		std::string hud_document_text( const std::string& path ) {
+			std::string       text   = read_text( path );
+			const std::string folder = std::filesystem::path{ path }.parent_path( ).u8string( ) + "/";
+			for( std::size_t link = text.find( "<link " ); link != std::string::npos; link = text.find( "<link ", link ) ) {
+				const std::size_t end   = text.find( "/>", link );
+				const std::size_t href  = text.find( "href=\"", link );
+				const std::size_t close = href == std::string::npos ? std::string::npos : text.find( '"', href + 6 );
+				if( end == std::string::npos || close == std::string::npos || close > end )
+					return { };
+				const std::string sheet = "<style>" + read_text( folder + text.substr( href + 6, close - href - 6 ) ) + "</style>";
+				text.replace( link, end + 2 - link, sheet );
+				link += sheet.size( );
+			}
+			for( std::size_t value = text.find( "{{" ); value != std::string::npos; value = text.find( "{{", value ) ) {
+				const std::size_t end = text.find( "}}", value );
+				if( end == std::string::npos )
+					return { };
+				text.replace( value, end + 2 - value, "00" );
+			}
+			// a list's template is only parsed when data-for is gone.
+			for( const char* attribute : { " data-model=\"", " data-for=\"" } ) {
+				for( std::size_t at = text.find( attribute ); at != std::string::npos; at = text.find( attribute, at ) ) {
+					const std::size_t end = text.find( '"', at + std::strlen( attribute ) );
+					if( end == std::string::npos )
+						return { };
+					text.erase( at, end + 1 - at );
+				}
+			}
+			return text;
+		}
+
+		// the HUD's parts give back their room whatever an option hides
+		// (#1066, #1206), in every built-in element: with each option on and
+		// off, each alone and all at once, in each layout, no part that shows
+		// nothing keeps a box, and what shows reaches every edge of the panel
+		// (no fixed width, room or gap left for a part that isn't there); each
+		// value takes its width from its text (hud_element.rcss, .fit). a
+		// new part or option is covered as soon as its document binds it.
+		bool test_hud_every_part_gives_space_back( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::Hud           hud;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+			if( !hud.install( sources ) )
 				return false;
 
-			bool column = false, line = false;
-			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
-				const std::string     sheet    = read_text( fixture_path( "../src/ui/screens/hud/readout.rcss" ) );  // inline: no path to resolve on either OS
-				Rml::Context*         context  = Rml::CreateContext( "hud_hidden_space", { 1280, 720 } );
-				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><style>" + sheet +
-				                                                                            "</style><style>body { font-family: \"JetBrains Mono\"; font-weight: 500; display: flex; "
-				                                                                            "align-items: flex-start; } #hud-content { display: flex; flex-direction: column; } .readout-label { display: block; }</style></head>"
-				                                                                            "<body><div id=\"hud-content\"><div class=\"readout-axes\"><div class=\"readout-axis\">"
-				                                                                            "<span class=\"readout-label\">Pitch</span><span class=\"readout-value\">12.48</span>"
-				                                                                            "</div></div></div></body></rml>" )
-				                                         : nullptr;
-				Rml::Element*         panel    = document ? document->GetElementById( "hud-content" ) : nullptr;
-				if( panel ) {
-					document->Show( );
-					context->Update( );
-					const float with_labels = panel->GetClientWidth( );
-					panel->SetClass( "no-labels", true );
-					panel->GetFirstChild( )->GetFirstChild( )->GetFirstChild( )->SetProperty( "display", "none" );
-					context->Update( );
-					const float without_labels = panel->GetClientWidth( );
-					column                     = with_labels > 0.0f && without_labels < with_labels - 40.0f;
+			// a clock that moves, so a width that tweens (the recording
+			// chip's slot) reaches its end before it is measured.
+			struct moving_clock_t final : Rml::SystemInterface {
+				double m_time{ };
 
-					// on one line the axis no longer keeps its room ahead of the label.
-					panel->SetClass( "line", true );
-					context->Update( );
-					const float line_width = panel->GetClientWidth( );
-					panel->SetClass( "no-labels", false );
-					panel->GetFirstChild( )->GetFirstChild( )->GetFirstChild( )->SetProperty( "display", "none" );
-					context->Update( );
-					line = line_width < panel->GetClientWidth( ) - 20.0f;
+				double GetElapsedTime( ) override {
+					return m_time;
 				}
-				if( document )
-					document->Close( );
+
+				bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
+					return true;
+				}
+			};
+			moving_clock_t log;
+			list_render_t  render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+			if( !Rml::Initialise( ) ) {
+				hud.remove( );
+				return false;
 			}
-			Rml::RemoveContext( "hud_hidden_space" );
+
+			bool        fonts = true;
+			std::size_t checked{ }, failures{ };
+			for( const char* font : { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold", "JetBrainsMono-Medium", "JetBrainsMono-SemiBold" } )
+				fonts = fonts && Rml::LoadFontFace( fixture_path( ( std::string{ "../src/ui/theme/fonts/" } + font + ".ttf" ).c_str( ) ) );
+			Rml::Context*           context  = fonts ? Rml::CreateContext( "hud_every_part", { 1280, 720 } ) : nullptr;
+			const hud::HudRegistry& registry = hud.registry( );
+			for( std::size_t index = 0; context && index < registry.count( ); ++index ) {
+				const hud::hud_element_t* element  = registry.element( index );
+				const std::string         text     = hud_document_text( fixture_path( ( "../src/ui/" + element->m_document ).c_str( ) ) );
+				Rml::ElementDocument*     document = text.empty( ) ? nullptr : context->LoadDocumentFromMemory( text );
+				Rml::Element*             panel    = document ? document->GetElementById( "hud-content" ) : nullptr;
+				if( document && !panel )
+					panel = document->GetFirstChild( );
+				if( !panel ) {
+					std::printf( "\n  %s: not laid out", element->m_id.c_str( ) );
+					++failures;
+					if( document )
+						document->Close( );
+					continue;
+				}
+				document->Show( );
+
+				// every element's bound classes, from its data-class attributes.
+				struct bound_t {
+					Rml::Element* m_element;
+					std::string   m_name;
+					std::string   m_expression;
+				};
+				std::vector< bound_t >       bound;
+				std::vector< Rml::Element* > stack{ panel };
+				while( !stack.empty( ) ) {
+					Rml::Element* at = stack.back( );
+					stack.pop_back( );
+					for( const auto& [ name, value ] : at->GetAttributes( ) ) {
+						if( name.rfind( "data-class-", 0 ) == 0 ) {
+							std::string expression = value.Get< Rml::String >( );
+							for( std::size_t amp = expression.find( "&amp;" ); amp != std::string::npos; amp = expression.find( "&amp;" ) )
+								expression.replace( amp, 5, "&" );
+							bound.push_back( { at, name.substr( 11 ), expression } );
+						}
+					}
+					for( int child = 0; child < at->GetNumChildren( ); ++child )
+						stack.push_back( at->GetChild( child ) );
+
+					// a value is as wide as its text, from its width in the
+					// model (.fit, #1206), on it or on its number.
+					if( at->IsClassSet( "readout-value" ) ) {
+						bool fits = false;
+						for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
+							Rml::Element* number = child < 0 ? at : at->GetChild( child );
+							fits                 = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
+						}
+						if( !fits ) {
+							std::printf( "\n  %s: %s has no width of its own", element->m_id.c_str( ), at->GetAddress( ).c_str( ) );
+							++failures;
+						}
+					}
+				}
+
+				// the option values to try: the defaults, every toggle on and
+				// off at once, each alone on and each alone off, and each
+				// choice's every pick over the defaults.
+				const hud::option_table_t                            table = registry.options( index );
+				std::map< std::string, std::int32_t >                defaults;
+				std::vector< std::size_t >                           toggles;
+				std::vector< std::map< std::string, std::int32_t > > views;
+				for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
+					const hud::option_t* entry = table.at( option );
+					defaults[ entry->m_id ]    = entry->m_default;
+					if( entry->m_type == hud::option_type_t::toggle )
+						toggles.push_back( option );
+				}
+				std::vector< std::map< std::string, std::int32_t > > toggled{ defaults };
+				for( const std::int32_t all : { 0, 1 } ) {
+					auto view = defaults;
+					for( const std::size_t option : toggles )
+						view[ table.at( option )->m_id ] = all;
+					toggled.push_back( view );
+					for( const std::size_t option : toggles ) {
+						auto single                        = view;
+						single[ table.at( option )->m_id ] = 1 - all;
+						toggled.push_back( single );
+					}
+				}
+				for( const auto& view : toggled ) {
+					views.push_back( view );
+					for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
+						const hud::option_t* entry = table.at( option );
+						for( std::int32_t pick = 0; entry->m_type == hud::option_type_t::choice && pick < static_cast< std::int32_t >( entry->m_choice_count ); ++pick ) {
+							auto chosen           = view;
+							chosen[ entry->m_id ] = pick;
+							views.push_back( chosen );
+						}
+					}
+				}
+
+				for( const auto& view : views ) {
+					for( const bound_t& entry : bound ) {
+						hud_expression_t expression{ entry.m_expression, view };
+						entry.m_element->SetClass( entry.m_name, expression.either( ) != 0.0 );
+					}
+					for( int frame = 0; frame < 6; ++frame ) {
+						context->Update( );
+						log.m_time += 0.05;
+					}
+					++checked;
+
+					// what shows: an element with text of its own or with no
+					// element showing inside it. one whose every part is hidden
+					// shows nothing and must take no room.
+					float                        left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;
+					std::string                  empty;
+					std::vector< Rml::Element* > walk;
+					for( int child = 0; child < panel->GetNumChildren( ); ++child )
+						walk.push_back( panel->GetChild( child ) );
+					while( !walk.empty( ) ) {
+						Rml::Element* at = walk.back( );
+						walk.pop_back( );
+						if( at->GetTagName( ) == "#text" || !at->IsVisible( ) )
+							continue;
+						bool text_of_its_own = false, parts = false, parts_shown = false;
+						for( int child = 0; child < at->GetNumChildren( ); ++child ) {
+							Rml::Element* part = at->GetChild( child );
+							if( auto* words = rmlui_dynamic_cast< Rml::ElementText* >( part ) )
+								text_of_its_own = text_of_its_own || words->GetText( ).find_first_not_of( " \t\r\n" ) != Rml::String::npos;
+							else {
+								parts       = true;
+								parts_shown = parts_shown || part->IsVisible( );
+								walk.push_back( part );
+							}
+						}
+						const Rml::Vector2f size   = at->GetBox( ).GetSize( Rml::BoxArea::Border );
+						const Rml::Vector2f offset = at->GetAbsoluteOffset( Rml::BoxArea::Border );
+						if( size.x <= 0.5f || size.y <= 0.5f || ( parts_shown && !text_of_its_own ) )
+							continue;
+						if( parts && !text_of_its_own ) {
+							empty = at->GetAddress( );
+							continue;
+						}
+						left   = std::min< float >( left, offset.x );
+						top    = std::min< float >( top, offset.y );
+						right  = std::max< float >( right, offset.x + size.x );
+						bottom = std::max< float >( bottom, offset.y + size.y );
+					}
+
+					const Rml::Vector2f inside = panel->GetAbsoluteOffset( Rml::BoxArea::Content );
+					const Rml::Vector2f room   = panel->GetBox( ).GetSize( Rml::BoxArea::Content );
+					const bool          shown  = right > left;
+					const bool          fits   = !shown || ( left - inside.x <= 1.5f && top - inside.y <= 1.5f && inside.x + room.x - right <= 1.5f && inside.y + room.y - bottom <= 1.5f );
+					if( empty.empty( ) && fits )
+						continue;
+
+					++failures;
+					std::string options;
+					for( const auto& [ id, value ] : view )
+						options += " " + id + "=" + std::to_string( value );
+					if( !empty.empty( ) )
+						std::printf( "\n  %s:%s: %s shows nothing but keeps its room", element->m_id.c_str( ), options.c_str( ), empty.c_str( ) );
+					else
+						std::printf( "\n  %s:%s: room left around what shows (%.0f %.0f %.0f %.0f)", element->m_id.c_str( ), options.c_str( ), left - inside.x, top - inside.y,
+						             inside.x + room.x - right, inside.y + room.y - bottom );
+				}
+				document->Close( );
+			}
+			Rml::RemoveContext( "hud_every_part" );
 			Rml::Shutdown( );
+			hud.remove( );
 
-			const auto holds     = []( const char* file, const char* text ) { return read_text( fixture_path( file ) ).find( text ) != std::string::npos; };
-			const bool documents = holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"view.meter\"" ) && holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
-			                       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) && holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
-			for( const char* file : { "angles", "velocity", "position", "jump_stats", "coop_connection", "performance" } ) {
-				const std::string path = std::string{ "../src/ui/screens/hud/" } + file + ".rml";
-				if( !holds( path.c_str( ), "data-class-no-labels=\"!view.labels\"" ) )
-					return false;
-			}
-
-			if( !( column && line && documents ) )
-				std::printf( "\n  column=%d line=%d documents=%d\n", column, line, documents );
-			return column && line && documents;
+			if( failures )
+				std::printf( "\n" );
+			return context && checked > 0 && failures == 0;
 		}
 
 		bool test_hud_speed( ) {
@@ -3526,6 +3790,7 @@ namespace p2sr::tests {
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },
 		    { "hud hidden parts free space", test_hud_hidden_parts_free_space },
+		    { "hud every part gives space back", test_hud_every_part_gives_space_back },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "test pointer", test_test_pointer },

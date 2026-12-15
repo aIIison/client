@@ -27,6 +27,10 @@ namespace p2sr::hud {
 	inline constexpr double average_seconds{ 0.5 };
 	inline constexpr double stats_seconds{ 5.0 };
 
+	// the highest rate the numbers show, the most fps_max allows: a faster
+	// one reads as this, so a rate is three digits at most (#1206).
+	inline constexpr float max_shown_fps{ 999.0f };
+
 	// a graph's column covers this much time: the slowest frame in it for
 	// the frame time graph, the frames' average rate for the FPS graph. a
 	// graph is 2 to 10 seconds long.
@@ -186,18 +190,33 @@ namespace p2sr::hud {
 		char*       buffer( perf_value_t value ) noexcept;
 		std::size_t capacity( perf_value_t value ) const noexcept;
 
+		// the numbers whose width (readout_axis_t::m_fit, #1206) changed since
+		// the last call, as perf_bit( ) bits: fps, frame time, low, and min
+		// for the min / max pair, which fits as one text. then clears them.
+		std::uint32_t take_widths( ) noexcept;
+
+		// the numbers, fps to max, for the HUD's model to read their widths
+		// from: fps, frame time, low, and min's for the min / max pair.
+		const readout_axis_t* numbers( ) const noexcept {
+			return m_numbers.data( );
+		}
+
 		// numbers formatted so far, so the tests can see a still overlay formats nothing.
 		std::uint64_t formats( ) const noexcept {
 			return m_formats;
 		}
 
 	private:
-		std::uint32_t numbers( const perf_view_t& view, bool all ) noexcept;
+		std::uint32_t numbers( const perf_view_t& view, bool all, bool at_once ) noexcept;
 		std::uint32_t graphs( const perf_view_t& view, bool all ) noexcept;
+		void          fit( std::uint32_t changed, bool at_once ) noexcept;
 
 		frame_ring_t                                    m_frames;
 		GraphColumns                                    m_columns;
 		double                                          m_since_refresh{ };
+		double                                          m_clock{ };      // the frames' seconds, for the widths' hold
+		double                                          m_narrow_at{ };  // the next width due to narrow; 0 for none
+		std::uint32_t                                   m_widths{ };
 		std::array< readout_axis_t, perf_number_count > m_numbers{ };  // fps, frame time, low, min, max
 		char                                            m_frame_graph[ max_graph_columns + 1 ]{ };
 		char                                            m_fps_graph[ max_graph_columns + 1 ]{ };

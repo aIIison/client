@@ -183,6 +183,31 @@ namespace p2sr::hud {
 		    { "velocity_x", "velocity_y", "velocity_z" },
 		};
 
+		// the values' widths (#1206), in characters: a list of one row per
+		// element, so they take few of the model's values. a readout's row is
+		// its axes (x, y, z or pitch, yaw, roll), the performance overlay's
+		// its numbers (fps, frame time, 1% low, and min for the min / max
+		// pair), the speed's its fits (total, horizontal, vertical).
+		constexpr const char* readout_width_lists[ Hud::readout_count ]{ "position_widths", "angles_widths", "velocity_widths" };
+		constexpr const char* readout_axis_ids[ Hud::readout_count ][ readout_axes ]{ { "x", "y", "z" }, { "pitch", "yaw", "roll" }, { "x", "y", "z" } };
+		constexpr const char* performance_width_ids[]{ "fps", "frame_time", "low", "min_max" };
+		constexpr const char* speed_width_ids[]{ "speed", "horizontal", "vertical" };
+
+		constexpr std::size_t width_offset( std::size_t index, std::size_t stride, std::size_t fit ) noexcept {
+			return index * stride + fit + offsetof( fit_t, m_width );
+		}
+
+		// the characters a whole number shows: its digits and a sign.
+		std::size_t digit_count( std::int32_t value ) noexcept {
+			std::size_t   count    = value < 0 ? 2 : 1;
+			std::uint32_t quotient = value < 0 ? 0u - static_cast< std::uint32_t >( value ) : static_cast< std::uint32_t >( value );
+			while( quotient >= 10 ) {
+				quotient /= 10;
+				++count;
+			}
+			return count;
+		}
+
 		// the sample the editor's preview shows before any jump.
 		constexpr jump_t       sample_jump{ 312.0f, 18.0f, 248.6f, 45.3f };
 		constexpr std::int32_t sample_sync{ 82 };
@@ -849,6 +874,10 @@ namespace p2sr::hud {
 				readout_axis_t& shown = m_readouts[ readout ][ axis ];
 				bound                 = bound && ui.bind_text( m_model, readout_names[ readout ][ axis ], shown.m_text, sizeof( shown.m_text ) );
 			}
+			ui_field_t widths[ readout_axes ]{ };
+			for( std::size_t axis = 0; axis < readout_axes; ++axis )
+				widths[ axis ] = { readout_axis_ids[ readout ][ axis ], ui_value_t::integer, width_offset( axis, sizeof( readout_axis_t ), offsetof( readout_axis_t, m_fit ) ), 0 };
+			bound = bound && ui.bind_list( m_model, readout_width_lists[ readout ], widths, readout_axes, &m_readouts[ readout ], sizeof( readout_t ), &m_view_rows );
 		}
 
 		// the performance overlay's numbers and graphs, worked out while it shows.
@@ -858,6 +887,16 @@ namespace p2sr::hud {
 			const auto shown = static_cast< perf_value_t >( value );
 			bound            = bound && ui.bind_text( m_model, performance_names[ value ], m_performance.buffer( shown ), m_performance.capacity( shown ) );
 		}
+		ui_field_t performance_widths[ 4 ]{ };
+		for( std::size_t value = 0; value < 4; ++value )
+			performance_widths[ value ] = { performance_width_ids[ value ], ui_value_t::integer, width_offset( value, sizeof( readout_axis_t ), offsetof( readout_axis_t, m_fit ) ), 0 };
+		bound        = bound && ui.bind_list( m_model, "perf_widths", performance_widths, 4, m_performance.numbers( ), perf_number_count * sizeof( readout_axis_t ), &m_view_rows );
+		m_speed_fits = { };
+		m_narrow_at  = 0.0;
+		ui_field_t speed_widths[ 3 ]{ };
+		for( std::size_t value = 0; value < 3; ++value )
+			speed_widths[ value ] = { speed_width_ids[ value ], ui_value_t::integer, width_offset( value, sizeof( fit_t ), 0 ), 0 };
+		bound = bound && ui.bind_list( m_model, "speed_widths", speed_widths, 3, m_speed_fits.data( ), sizeof( m_speed_fits ), &m_view_rows );
 
 		// the movement stats, followed while they show: one row, so both
 		// elements take one of the model's values.
@@ -867,6 +906,9 @@ namespace p2sr::hud {
 		const auto text = [ & ]( const char* name, std::size_t offset ) {
 			return ui_field_t{ name, ui_value_t::text, offset + offsetof( readout_axis_t, m_text ), sizeof( readout_axis_t::m_text ) };
 		};
+		const auto width = [ & ]( const char* name, std::size_t offset ) {
+			return ui_field_t{ name, ui_value_t::integer, offset + offsetof( readout_axis_t, m_fit ) + offsetof( fit_t, m_width ), 0 };
+		};
 		const std::size_t jump = offsetof( movement_view_t, m_jump );
 		const ui_field_t  movement_fields[]{
             text( "gain", jump ),
@@ -874,6 +916,11 @@ namespace p2sr::hud {
             text( "distance", jump + 2 * sizeof( readout_axis_t ) ),
             text( "height", jump + 3 * sizeof( readout_axis_t ) ),
             text( "sync", offsetof( movement_view_t, m_sync ) ),
+            width( "gain_width", jump ),
+            width( "takeoff_width", jump + sizeof( readout_axis_t ) ),
+            width( "distance_width", jump + 2 * sizeof( readout_axis_t ) ),
+            width( "height_width", jump + 3 * sizeof( readout_axis_t ) ),
+            width( "sync_width", offsetof( movement_view_t, m_sync ) ),
             { "gain_up", ui_value_t::toggle, offsetof( movement_view_t, m_gain_up ), 0 },
             { "gain_down", ui_value_t::toggle, offsetof( movement_view_t, m_gain_down ), 0 },
             { "jumped", ui_value_t::toggle, offsetof( movement_view_t, m_jumped ), 0 },
@@ -889,6 +936,9 @@ namespace p2sr::hud {
 		    text( "ping", offsetof( connection_view_t, m_ping ) ),
 		    text( "loss", offsetof( connection_view_t, m_loss ) ),
 		    text( "choke", offsetof( connection_view_t, m_choke ) ),
+		    width( "ping_width", offsetof( connection_view_t, m_ping ) ),
+		    width( "loss_width", offsetof( connection_view_t, m_loss ) ),
+		    width( "choke_width", offsetof( connection_view_t, m_choke ) ),
 		    { "warning", ui_value_t::toggle, offsetof( connection_view_t, m_warning ), 0 },
 		    { "ping_high", ui_value_t::toggle, offsetof( connection_view_t, m_ping_high ), 0 },
 		    { "loss_high", ui_value_t::toggle, offsetof( connection_view_t, m_loss_high ), 0 },
@@ -1295,6 +1345,51 @@ namespace p2sr::hud {
 			if( changed & perf_bit( static_cast< perf_value_t >( value ) ) )
 				push( performance_names[ value ] );
 		}
+		if( m_performance.take_widths( ) )
+			push( "perf_widths" );
+	}
+
+	void Hud::note_widths( ) {
+		m_narrow_at = 0.0;
+		for( const readout_t& readout : m_readouts ) {
+			for( const readout_axis_t& axis : readout )
+				m_narrow_at = next_narrowing( m_narrow_at, axis.m_fit );
+		}
+		for( const readout_axis_t& value : m_movement.m_jump )
+			m_narrow_at = next_narrowing( m_narrow_at, value.m_fit );
+		m_narrow_at                   = next_narrowing( m_narrow_at, m_movement.m_sync.m_fit );
+		const connection_view_t& link = m_connection.view( );
+		for( const readout_axis_t* value : { &link.m_ping, &link.m_loss, &link.m_choke } )
+			m_narrow_at = next_narrowing( m_narrow_at, value->m_fit );
+		for( const fit_t& fit : m_speed_fits )
+			m_narrow_at = next_narrowing( m_narrow_at, fit );
+	}
+
+	void Hud::settle_widths( ) {
+		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
+			bool narrowed = false;
+			for( readout_axis_t& axis : m_readouts[ readout ] )
+				narrowed = settle_fit( axis.m_fit, m_clock ) || narrowed;
+			if( narrowed )
+				push( readout_width_lists[ readout ] );
+		}
+		bool movement = settle_fit( m_movement.m_sync.m_fit, m_clock );
+		for( readout_axis_t& value : m_movement.m_jump )
+			movement = settle_fit( value.m_fit, m_clock ) || movement;
+		if( movement )
+			push( "movement" );
+		connection_view_t& link       = m_connection.view( );
+		bool               connection = false;
+		for( readout_axis_t* value : { &link.m_ping, &link.m_loss, &link.m_choke } )
+			connection = settle_fit( value->m_fit, m_clock ) || connection;
+		if( connection )
+			push( "connection" );
+		bool speed = false;
+		for( fit_t& fit : m_speed_fits )
+			speed = settle_fit( fit, m_clock ) || speed;
+		if( speed )
+			push( "speed_widths" );
+		note_widths( );
 	}
 
 	void Hud::update_performance( float frame_time ) {
@@ -1311,8 +1406,10 @@ namespace p2sr::hud {
 		const bool    landed = m_jumps.landed( );
 		const jump_t* jump   = landed ? &m_jumps.last( ) : sample ? &sample_jump
 		                                                          : nullptr;
-		if( show_movement( m_movement, jump, landed || !sample ? sync_percent( m_jumps.sync( ) ) : sample_sync, force ) )
+		if( show_movement( m_movement, jump, landed || !sample ? sync_percent( m_jumps.sync( ) ) : sample_sync, force, m_clock ) ) {
 			push( "movement" );
+			m_widths_moved = true;
+		}
 	}
 
 	void Hud::update_movement( const player_state_t& player, std::int32_t tick ) {
@@ -1361,8 +1458,10 @@ namespace p2sr::hud {
 		// hidden there, and shown again once a reading has one.
 		const coop_connection_t connection = m_sources.m_connection( m_sources.m_connection_context );
 		hold( connection.m_link == coop_link_t::local );
-		if( m_connection.show( connection, m_clock, start ) )
+		if( m_connection.show( connection, m_clock, start ) ) {
 			push( "connection" );
+			m_widths_moved = true;
+		}
 	}
 
 	void Hud::show_readout( std::size_t readout, bool force ) {
@@ -1373,8 +1472,15 @@ namespace p2sr::hud {
 		for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
 			if( !force && view[ readout_axis_option + axis ] == 0 )
 				continue;
-			if( read_axis( m_readouts[ readout ][ axis ], axes[ axis ], m_reading_known, decimals, force ) )
-				push( readout_names[ readout ][ axis ] );
+			// a value read afresh (an option changed) takes its width at once.
+			readout_axis_t& shown = m_readouts[ readout ][ axis ];
+			const bool      fresh = force || shown.m_steps == stale_reading;
+			if( !read_axis( shown, axes[ axis ], m_reading_known, decimals, force ) )
+				continue;
+			push( readout_names[ readout ][ axis ] );
+			if( fit_axis( shown, m_clock, fresh ) )
+				push( readout_width_lists[ readout ] );
+			m_widths_moved = true;
 		}
 	}
 
@@ -1669,7 +1775,8 @@ namespace p2sr::hud {
 		// speed: worked out every frame (p2sr_hud reads it), pushed only
 		// while its element shows, and all of it on the frame it comes on
 		// (#763): a push to a hidden document makes it lay out again.
-		if( player.m_known != m_reading_known || m_first ) {
+		const bool known_changed = player.m_known != m_reading_known;
+		if( known_changed || m_first ) {
 			m_reading_known = player.m_known;
 			push( "player_known" );
 		}
@@ -1686,6 +1793,13 @@ namespace p2sr::hud {
 			*shown[ value ]  = values[ value ];
 			if( speed_shown && ( moved || speed_all ) )
 				push( names[ value ] );
+
+			// the numbers' widths (not the meter's fill), from what they show.
+			if( value < m_speed_fits.size( ) && ( moved || speed_all || known_changed ) ) {
+				if( fit_length( m_speed_fits[ value ], m_reading_known ? digit_count( values[ value ] ) : 1, m_clock, speed_all ) && speed_shown )
+					push( "speed_widths" );
+				m_widths_moved = true;
+			}
 		}
 
 		// readouts: only those shown, and only an axis that reads differently.
@@ -1732,6 +1846,15 @@ namespace p2sr::hud {
 			m_recording = state.m_demo_recording;
 			push( "recording" );
 		}
+
+		// the widths (#1206): when a value's text changed, the next narrowing
+		// due; once it is due, the widths held for a shorter text narrow.
+		if( m_widths_moved ) {
+			m_widths_moved = false;
+			note_widths( );
+		}
+		if( m_narrow_at != 0.0 && m_clock >= m_narrow_at )
+			settle_widths( );
 
 		m_first = false;
 	}

@@ -2442,8 +2442,9 @@ namespace p2sr::tests {
 			before                              = hud.pushes( );
 			rig.m_state.m_player.m_position.m_z = 900.0f;
 			rig.frame( );
+			// (each with its width, at once: the decimals changed, #1206)
 			const bool whole = off && std::strcmp( hud.readout_text( 0, 0 ), "150" ) == 0 && std::strcmp( hud.readout_text( 0, 1 ), "-201" ) == 0 &&
-			                   std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.pushes( ) == before + 2;
+			                   std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.pushes( ) == before + 4;
 			before = hud.pushes( );
 			rig.frame( );
 			const bool quiet = hud.pushes( ) == before;
@@ -2695,13 +2696,15 @@ namespace p2sr::tests {
 			const bool off = rig.m_hud.pushes( ) == pushes && performance.formats( ) == formats;
 
 			// on: a second at 100 FPS formats the frame rate once on, then at
-			// each refresh it reads differently (once here: "100" from then).
+			// each refresh it reads differently (once here: "100" from then);
+			// its width follows when its length changes (#1206).
 			const std::size_t index = rig.find( "performance" );
 			const bool        shown = registry.set_visible( index, true );
 			pushes                  = rig.m_hud.pushes( );
 			frames( 100, 0.01f );
-			const std::uint64_t first  = performance.formats( ) - formats;
-			const bool          on     = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 && first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes == first;
+			const std::uint64_t first = performance.formats( ) - formats;
+			const bool          on    = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 && first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes >= first &&
+			                rig.m_hud.pushes( ) - pushes <= 2 * first;
 			const std::uint64_t steady = performance.formats( );
 			frames( 100, 0.01f );
 			const bool still = performance.formats( ) == steady && performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
@@ -2748,6 +2751,41 @@ namespace p2sr::tests {
 			if( !( opened && parts ) )
 				std::printf( "opened=%d parts=%d (%s %s)\n", opened, parts, performance.text( hud::perf_value_t::fps ), performance.text( hud::perf_value_t::frame_time ) );
 			return opened && parts;
+		}
+
+		// a value's width follows its text (#1206): wider at once, narrower
+		// only once a shorter text held for fit_hold_seconds (the longest of
+		// them), at once when an option changed what shows.
+		bool test_fit_hold( ) {
+			hud::fit_t fit{ };
+			const bool grew    = hud::fit_length( fit, 2, 0.0 ) && fit.m_width == 2 && hud::fit_length( fit, 3, 1.0 ) && fit.m_width == 3;
+			const bool held    = !hud::fit_length( fit, 2, 1.5 ) && !hud::fit_length( fit, 1, 2.0 ) && fit.m_width == 3 && !hud::settle_fit( fit, 3.4 ) && fit.m_width == 3;
+			const bool settled = hud::settle_fit( fit, 3.5 ) && fit.m_width == 2 && hud::next_narrowing( 0.0, fit ) == 5.5 && hud::settle_fit( fit, 5.5 ) && fit.m_width == 1 &&
+			                     hud::next_narrowing( 0.0, fit ) == 0.0;
+			const bool flicker = hud::fit_length( fit, 3, 6.0 ) && !hud::fit_length( fit, 2, 6.1 ) && !hud::fit_length( fit, 3, 6.2 ) && hud::next_narrowing( 0.0, fit ) == 0.0 &&
+			                     fit.m_width == 3;
+			const bool at_once = hud::fit_length( fit, 1, 7.0, true ) && fit.m_width == 1 && hud::text_length( "\xE2\x80\x94" ) == 1 && hud::text_length( "-12.48" ) == 6;
+			if( !( grew && held && settled && flicker && at_once ) )
+				std::printf( "grew=%d held=%d settled=%d flicker=%d at_once=%d\n", grew, held, settled, flicker, at_once );
+			return grew && held && settled && flicker && at_once;
+		}
+
+		// a rate past what fps_max allows reads as 999, so the overlay's rates
+		// are three digits at most (#1206).
+		bool test_perf_rate_cap( ) {
+			hud::Performance performance;
+			hud::perf_view_t view{ };
+			view.m_low     = true;
+			view.m_min_max = true;
+			for( int frame = 0; frame < 4000; ++frame )
+				performance.frame( 0.0004f, view, false );
+
+			bool capped = true;
+			for( const hud::perf_value_t value : { hud::perf_value_t::fps, hud::perf_value_t::low, hud::perf_value_t::min, hud::perf_value_t::max } )
+				capped = capped && std::strcmp( performance.text( value ), "999" ) == 0;
+			if( !capped )
+				std::printf( "fps=%s low=%s\n", performance.text( hud::perf_value_t::fps ), performance.text( hud::perf_value_t::low ) );
+			return capped;
 		}
 
 		// one recorded tick of the player for the movement stats (#615).
@@ -3398,6 +3436,8 @@ namespace p2sr::tests {
 		    { "perf_options", test_perf_options },
 		    { "perf_cost", test_perf_cost },
 		    { "perf_preview", test_perf_preview },
+		    { "perf_rate_cap", test_perf_rate_cap },
+		    { "fit hold", test_fit_hold },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "inputs_hold_moved", test_inputs_hold_moved },

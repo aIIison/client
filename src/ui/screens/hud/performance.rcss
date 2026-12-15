@@ -1,12 +1,8 @@
 /* the performance overlay (#502), on top of the readouts' rows
-   (readout.rcss): narrow when it shows the frame rate alone, its values
-   wide enough for four digits so the panel holds still as they change, and
+   (readout.rcss): narrow when it shows the frame rate alone, its values as
+   wide as their widest text (three digits for a rate, at most 999), and
    under them the graphs (ui/graph_element.h): each a header with its name
    and its top, over a line in its colour on a faint baseline. */
-.performance .readout-value {
-	min-width: 40dp;
-}
-
 .perf-unit {
 	font-size: 12dp;
 }

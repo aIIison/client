@@ -19,7 +19,7 @@
 		.reset-list {
 			display: flex;
 			flex-wrap: wrap;
-			width: 200dp;
+			max-width: 200dp;
 			gap: 4dp 14dp;
 			font-size: 13dp;
 		}

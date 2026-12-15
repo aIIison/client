@@ -1,7 +1,8 @@
 /* the readouts (#501): position, angles and velocity, an axis a row with
    its label and its value. The options (#500) pick the axes, the title, the
-   labels and the layout: a column, or one line (.line). The values keep a
-   fixed width at least, so a sign or another digit doesn't shift the panel. */
+   labels and the layout: a column, or one line (.line). Each value is as wide
+   as its text, held a moment when it gets shorter (hud_element.rcss, .fit),
+   so a flickering digit doesn't shift the panel. */
 #hud-content {
 	padding: 14dp 18dp;
 	gap: 8dp;
@@ -32,14 +33,6 @@
 	gap: 12dp;
 }
 
-/* with the axis labels off (.no-labels) the values are all the panel holds:
-   it gives back the room the labels took, and the values their reserved
-   width, so it is as wide as its values and title need. */
-.no-labels .readout-value,
-.no-labels.line .readout-axis {
-	min-width: 0dp;
-}
-
 .readout-label {
 	font-size: 13dp;
 }
@@ -49,21 +42,16 @@
 .readout-value {
 	flex: 1 0 auto;
 	font-size: 16dp;
-	min-width: 88dp;
 	text-align: right;
 }
 
-/* on one line a label stays next to its value, and the axis keeps its
-   width at least, the room to spare ahead of the label. */
+/* on one line a label stays next to its value. */
 .line .readout-axis {
-	justify-content: flex-end;
-	min-width: 96dp;
 	gap: 6dp;
 }
 
 .line .readout-value {
 	flex: 0 0 auto;
-	min-width: 0dp;
 }
 
 /* the jump stats' units (#615), after their values: a fixed width so the

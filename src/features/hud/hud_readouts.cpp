@@ -50,4 +50,56 @@ namespace p2sr::hud {
 		format_readout( steps, decimals, axis.m_text, sizeof( axis.m_text ) );
 		return true;
 	}
+
+	std::size_t text_length( const char* text ) noexcept {
+		std::size_t          length{ };
+		const unsigned char* at = reinterpret_cast< const unsigned char* >( text ? text : "" );
+		while( next_character( at ) != 0 )
+			++length;
+		return length;
+	}
+
+	bool fit_length( fit_t& fit, std::size_t length, double now, bool at_once ) noexcept {
+		const auto shown = static_cast< std::int32_t >( length );
+		fit.m_length     = shown;
+		if( shown >= fit.m_width || at_once ) {
+			const bool changed = shown != fit.m_width;
+			fit.m_width        = shown;
+			fit.m_narrow_at    = 0.0;
+			return changed;
+		}
+
+		// shorter: narrow to the longest text seen meanwhile once the hold is over.
+		if( fit.m_narrow_at == 0.0 ) {
+			fit.m_held      = shown;
+			fit.m_narrow_at = now + fit_hold_seconds;
+		} else {
+			fit.m_held = std::max< std::int32_t >( fit.m_held, shown );
+		}
+		return false;
+	}
+
+	bool settle_fit( fit_t& fit, double now ) noexcept {
+		if( fit.m_narrow_at == 0.0 || now < fit.m_narrow_at )
+			return false;
+
+		fit.m_width     = fit.m_held;
+		fit.m_narrow_at = 0.0;
+		// a text shorter still holds afresh from now.
+		if( fit.m_length < fit.m_width ) {
+			fit.m_held      = fit.m_length;
+			fit.m_narrow_at = now + fit_hold_seconds;
+		}
+		return true;
+	}
+
+	double next_narrowing( double due, const fit_t& fit ) noexcept {
+		if( fit.m_narrow_at == 0.0 )
+			return due;
+		return due == 0.0 ? fit.m_narrow_at : std::min< double >( due, fit.m_narrow_at );
+	}
+
+	bool fit_axis( readout_axis_t& axis, double now, bool at_once ) noexcept {
+		return fit_length( axis.m_fit, text_length( axis.m_text ), now, at_once );
+	}
 }
