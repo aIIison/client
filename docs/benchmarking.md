@@ -143,10 +143,10 @@ scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
 size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue, then its
 `low latency:` line: the path Low latency took (Reflex, Anti-Lag 2 or the client's pacing, and
-why). `-LatencyMode client|reflex|anti_lag` sets the Low latency mode for the run (#1177). On an
-NVIDIA GPU each mode's trace also collects the driver's own times of every frame
-(`p2sr_latency_timings`, `vkGetLatencyTimingsNV`, with Reflex's markers set in either mode), and the
-summary lists each stage's median from the frame's start: the end-to-end measure to compare the
+why). `-LatencyMode client|reflex|anti_lag` sets the Low latency mode for the run (#1177). With
+`-DriverTimings`, on an NVIDIA GPU with the layer loaded, each mode's trace also collects the
+driver's own times of every frame (`p2sr_latency_timings`, `vkGetLatencyTimingsNV`, with Reflex's
+markers set while it collects), and the summary lists each stage's median from the frame's start: the end-to-end measure to compare the
 paths on, since input to present stops at the present call. `-Commands` runs console commands
 before the warmup.
 
@@ -158,8 +158,8 @@ token.
 ```powershell
 pwsh scripts/latency_bench.ps1
 pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
-pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode client
-pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode reflex
+pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode reflex -DriverTimings
+pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode reflex -DriverTimings -Commands 'p2sr_latency_mode client'
 ```
 
 `summary.md` in `artifacts/latency/<time>` has one row per mode: average fps, 1% and 0.1% lows

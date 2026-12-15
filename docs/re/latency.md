@@ -295,10 +295,14 @@ and its log.
   loads the already loaded core (`LoadLibrary` / `dlopen` return it) and calls its exported
   `vkNegotiateLoaderLayerInterfaceVersion` (interface version 2; on x86 Windows exported undecorated
   from the stdcall name). Nothing is written to the game folder, the registry or any system list.
-- It is installed when Low latency is on when the game starts; otherwise `p2sr_status` says a
-  restart is needed. The Low latency mode setting chooses the path at any time (Client pacing by
-  default); with Client pacing on a vendor's device the layer's present functions still run but
-  only pass the present through with its id, and the driver's low-latency mode stays off.
+- It is installed only when Low latency is on and its mode is Reflex or Anti-Lag 2 when the game
+  starts: the default, Client pacing, loads nothing of it. Then `VulkanLayer::start_probe` makes a
+  Vulkan instance of its own on a thread at boot, reads the first discrete GPU's extensions with
+  the same code, and destroys it: the setting's list offers what it found. A change to a vendor's
+  mode takes effect at the next start (`p2sr_status` says so); back to Client pacing works at once,
+  the driver's low-latency mode off and no markers.
+- The markers run only while the vendor path is in use or `p2sr_latency_timings 1` collects the
+  driver's timings (the bench's `-DriverTimings`).
 - The loader (1.3.234 and later; this PC has 1.4.357) skips `VK_ADD_LAYER_PATH` in a process run
   as administrator. A test game started from an elevated shell therefore runs without the layer;
   `scripts/lib/game_launcher.cs` starts it with a normal user's token when

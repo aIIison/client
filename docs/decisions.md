@@ -45,7 +45,9 @@ AMD Anti-Lag 2) next to the Low latency row, offering Client pacing plus the ven
 device has. On NVIDIA's timings Reflex won only at the 240 cap (0.25 ms) and lost uncapped and
 with vsync (`docs/performance.md`), so Client pacing is the default on every GPU; Anti-Lag 2 is
 offered on AMD, unmeasured. The row stays allowed with its proof in `docs/verification.md`.
-`p2sr_latency_timings` (development) collects the driver's timings. Borderless following
+The layer loads only when a vendor's mode is chosen at the start, so the default loads nothing of
+it; the measured cost of the layer and its markers was nil. `p2sr_latency_timings` and
+`p2sr_latency_mode` (development) collect the driver's timings and switch the mode. Borderless following
 `mat_vsync` (#1175) stays a follow-up.
 
 ### 2026-12-15 · maintainer · Grouped Performance page, every row on, proven rows allowed

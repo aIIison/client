@@ -271,8 +271,10 @@ FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
 **Vendor paths (#1177).** NVIDIA Reflex (`VK_NV_low_latency2`) and AMD Anti-Lag 2
 (`VK_AMD_anti_lag`) need the game's Vulkan device to enable an extension when it is made, which
 DXVK's d3d9 doesn't on 32-bit. The client's own Vulkan layer does it
-([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) whenever Low latency is on at the
-start. The row's setting **Low latency mode** chooses the path: Client pacing (the pacing above),
+([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) when Low latency is on and its mode
+is a vendor's at the start; with Client pacing, the default, the layer doesn't load and a probe at
+start (its own Vulkan instance, on a thread) finds the GPU's paths for the list. The row's setting
+**Low latency mode** chooses the path: Client pacing (the pacing above),
 and NVIDIA Reflex or AMD Anti-Lag 2 where the GPU's driver has them (the list offers only those);
 Intel has no Vulkan extension. The default is Client pacing, the path that measured better end to
 end:
@@ -291,6 +293,14 @@ measure is NVIDIA's own (`vkGetLatencyTimingsNV`, every frame of the trace): fro
 | borderless, `fps_max 240`, Reflex | 239.7 | 209.3 | 0.085 | **3.362** / **4.160** / **4.984** | 0.981 |
 | fullscreen, `mat_vsync 1`, Client pacing | 355.4 | 281.1 | 0.139 | **1.020** / **3.261** / **4.813** | 1.098 |
 | fullscreen, `mat_vsync 1`, Reflex | 360.0 | 205.0 | 0.961 | 4.034 / 5.432 / 5.498 | 4.052 |
+
+**The layer's cost** (one run each, borderless, `fps_max 999`, Client pacing, `-SameDesktop`): no
+layer 518.7 fps (1% low 398.9, 0.1% low 344.0, input to present p50 0.959 ms); layer loaded,
+markers off 561.3 (417.7, 324.8, 0.916); layer and markers 568.6 (413.3, 388.6, 0.921). No cost
+shows: the runs differ by the desktop's own variation, which also made the 397 fps above. Redone
+at 999 in the same session: Client pacing with markers ends frames on the GPU at p50 1.408 / p99
+2.938 ms against Reflex's 1.707 / 2.785 ms (542.2 fps, 1% low 326.5, 0.1% low 245.2), so the
+default stands.
 
 The driver's breakdown (p50 ms from the frame's start; simulation end, render submit end, present
 call end, driver end, GPU start, GPU end):
