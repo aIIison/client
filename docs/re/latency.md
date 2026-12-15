@@ -328,10 +328,43 @@ and its log.
   thread at boot for the list instead.
 - The markers run only while the vendor path is in use or `p2sr_latency_timings 1` collects the
   driver's timings (the bench's `-DriverTimings`).
-- The loader (1.3.234 and later; this PC has 1.4.357) skips `VK_ADD_LAYER_PATH` in a process run
-  as administrator. A test game started from an elevated shell therefore runs without the layer;
-  `scripts/lib/game_launcher.cs` starts it with a normal user's token when
-  `P2SR_TEST_UNELEVATED=1`. `p2sr_status` names this case.
+- The loader (1.3.234 and later; this PC has 1.4.357) ignores `VK_ADD_LAYER_PATH` in a process
+  above medium integrity (run as administrator, which a game started from an elevated Steam is),
+  and reads no user registry layers there either. Writing the layer into HKLM would change the
+  whole system, so such a game gets the layer another way (#1201, next section).
+
+### Under DXVK in a game run as administrator (#1201)
+
+- **Module:** the bundled DXVK 3.0.2 (`dxvk/dxvk_d3d9.dll`, the release's x86 `d3d9.dll`, SHA-256
+  `44A2E749…`). No signature, offset or game binary: only its PE import table and DXVK's public
+  source.
+- **What DXVK does:** its `vk::LibraryLoader` loads `winevulkan.dll`, else `vulkan-1.dll`, and
+  takes `vkGetInstanceProcAddr` with `GetProcAddress`, which it imports from `KERNEL32.dll`
+  (`objdump -p`: `GetProcAddress` and `LoadLibraryA` among its imports, no import of
+  `vulkan-1.dll`). Every other Vulkan function comes through that `vkGetInstanceProcAddr` and the
+  `vkGetDeviceProcAddr` it returns. The game's own older DXVK imports `vkGetInstanceProcAddr`
+  from `vulkan-1.dll` directly instead, and loads with the engine, after the client.
+- **How:** where `os::loader_ignores_environment` (the loader's own test: the token's integrity
+  level above `SECURITY_MANDATORY_MEDIUM_RID`) is true, `Client::install_vulkan_layer` writes no
+  manifest and sets no variable; `VulkanLayer::place_under` points DXVK's import slot of
+  `GetProcAddress` (`image::pe_import`, written with `VmtHook`) at `VulkanLayer::FindFunction`,
+  which forwards every lookup and answers `vkGetInstanceProcAddr` with the layer's own, keeping
+  the loader's. The layer's `vkCreateInstance` and `vkCreateDevice` find no loader link there and
+  call the loader's functions next (the loader's `vkGetDeviceProcAddr` is kept with the
+  instance); its `vkGetInstanceProcAddr` hands the global functions (no instance) to the loader.
+  The loader's handles keep the dispatch key the layer files them under (the first pointer of a
+  physical device, queue or device is its instance's or device's dispatch table), so the rest of
+  the layer runs unchanged. It sits above the loader's implicit layers (the Steam overlay)
+  instead of below them; presents and the device's extensions pass through them the same way.
+- **Only one way per game:** a game the loader reads the variables in gets them and no import
+  change, a game it ignores them in gets the import change and no variables, so the layer is
+  never in the chain twice.
+- **Fail closed:** with the game's own DXVK (Newer DXVK off) the module isn't loaded when the
+  client starts, so an elevated game has no layer and `p2sr_status` says it needs Newer DXVK;
+  without the import the layer stays out and says so. Either way the probe fills the Video
+  page's list, as without the layer.
+- **Confidence:** observed. **Status:** Windows verified in the game (PR for #1201); Linux n/a
+  (its loader only ignores the variables in a setuid process).
 
 ### Choosing the path (`src/platform/latency_vendor.cpp`)
 
