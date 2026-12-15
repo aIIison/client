@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Every display mode gets the lowest delay; settings proven by measurement
+**Decision:** The maintainer asked that fullscreen and borderless present with the lowest delay
+and steady pacing, that DXVK get low-latency settings at start, and that the cause of the slow
+fullscreen numbers be found. New settings are on by default, related ones are grouped instead of
+adding many rows, and a change proven not to touch game time is marked allowed with its proof in
+`docs/verification.md`.
+**Means:** (#1167, on the `perf-latency` branch) the slow fullscreen was the test copy presenting
+a smaller back buffer into a screen-sized swapchain; at the same size fullscreen matches
+borderless, and `scripts/latency_bench.ps1` now measures both at the screen's size (and has
+`-SameDesktop`). `p2sr_status` shows the present path the game asked for. No row was added: the
+measured DXVK options (`d3d9.maxFrameLatency = 1`, `dxvk.latencySleep`, `dxvk.tearFree`), a
+moved shader cache and `-refresh` gave no measurable gain or made the lows worse
+(`docs/performance.md`, "Investigated and rejected"). Borderless following `mat_vsync` (#1175) and a
+present-to-display measurement (#1176) are follow-up issues.
+
 ### 2026-12-14 · maintainer · High polling rate mice shouldn't cost frame rate
 **Decision:** The maintainer asked that a 4000 to 8000 Hz mouse stop lowering the frame rate on
 Windows, by reading the mouse's raw input on a client thread instead of the game thread, with the

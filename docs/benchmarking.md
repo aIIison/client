@@ -133,7 +133,15 @@ windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, tra
 (default 10) with `p2sr_trace` and keeps the trace's summary. The windowed modes run in one game
 on a desktop of its own (`-OwnDesktop`). A fullscreen Reset fails there and the game quits, so
 fullscreen runs in a second game on your desktop, never shown, with its focus calls blocked, as
-`tests/game/display_fullscreen.cfg` does.
+`tests/game/display_fullscreen.cfg` does. `-SameDesktop` runs every mode in that one game on your
+desktop instead; use it to compare fullscreen with the windowed modes. A desktop of its own is
+never shown, so nothing composes its frames, and there a screen-sized window costs nothing to
+present, which it does on yours. Borderless and fullscreen take the
+screen's size (on Linux gamescope's 1280x720), the window 1024x576 (#1167): the test copy can't
+change the screen's mode, so a smaller fullscreen would present into a screen-sized swapchain,
+scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-fullscreen-measured-slower-in-1163s-bench)).
+After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
+size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue.
 
 ```powershell
 pwsh scripts/latency_bench.ps1
