@@ -3,6 +3,7 @@
 #include "os.h"
 #include "text_windows.h"
 #include "version.h"
+#include "vulkan_layer.h"
 
 #include <Windows.h>
 
@@ -35,6 +36,14 @@ extern "C" __declspec( dllexport ) int p2sr_core_start( ) {
 // lets p2sr.exe check that it loaded the core from the same build.
 extern "C" __declspec( dllexport ) const char* p2sr_core_version( ) {
 	return p2sr::version( );
+}
+
+// the Vulkan loader's way into the client's layer (#1177): the layer's
+// manifest names this library. VKAPI_CALL is __stdcall here, whose name the
+// linker decorates; the loader asks for the plain one.
+#pragma comment( linker, "/EXPORT:vkNegotiateLoaderLayerInterfaceVersion=_vkNegotiateLoaderLayerInterfaceVersion@4" )
+extern "C" p2sr::vk::VkResult __stdcall vkNegotiateLoaderLayerInterfaceVersion( p2sr::vk::VkNegotiateLayerInterface* version ) {
+	return p2sr::VulkanLayer::negotiate( version );
 }
 
 BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, LPVOID reserved ) {

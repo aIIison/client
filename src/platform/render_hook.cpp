@@ -1,12 +1,14 @@
 #include "render_hook.h"
 
 #include "engine_signatures.h"
+#include "frame_metrics.h"
 #include "game_profile.h"
 #include "platform_signatures.h"
 #include "portal2_context.h"
 #include "ui_backend.h"
 #include "user_data.h"
 #include "vmt.h"
+#include "vulkan_layer.h"
 
 #include <chrono>
 #include <cstdarg>
@@ -195,6 +197,12 @@ namespace p2sr {
 		if( SUCCEEDED( device->GetCreationParameters( &creation ) ) )
 			m_window = reinterpret_cast< void* >( creation.hFocusWindow );
 		read_back_buffer( device );
+		// the parameters the game created the device with; every later
+		// change comes through Reset.
+		com_ptr< IDirect3DSwapChain9 > swap_chain;
+		D3DPRESENT_PARAMETERS          parameters{ };
+		if( SUCCEEDED( device->GetSwapChain( 0, swap_chain.put( ) ) ) && swap_chain && SUCCEEDED( swap_chain->GetPresentParameters( &parameters ) ) )
+			m_present_path.store( pack_present_path( present_path_of( parameters ) ), std::memory_order_relaxed );
 		m_device.store( device, std::memory_order_release );
 
 		// every device shares its class's vtable; Present and Reset are
@@ -227,8 +235,19 @@ namespace p2sr {
 	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty ) {
 		RenderHook*         instance = m_instance;
 		DisplayAdjustments* display  = nullptr;
+		FrameMetrics*       metrics  = nullptr;
+		Qpc::tick_t         called{ };
+		PresentTimer        timer;
 		bool                adjusted = false;
-		if( instance && device == instance->m_device.load( std::memory_order_acquire ) ) {
+		const bool          own      = instance && device == instance->m_device.load( std::memory_order_acquire );
+		if( own ) {
+			// the frame trace: one relaxed load while it isn't recording.
+			metrics = instance->m_metrics.load( std::memory_order_acquire );
+			if( metrics && metrics->collecting( ) )
+				called = Qpc::now( );
+			else
+				metrics = nullptr;
+
 			UiBackend& backend = UiBackend::instance( );
 			// a scaled view still pending is expanded under the UI.
 			display = instance->m_display.load( std::memory_order_acquire );
@@ -248,10 +267,20 @@ namespace p2sr {
 				instance->m_last_present_us.store( steady_us( ), std::memory_order_relaxed );
 			// monitor gamma and r_intensity, over the UI too.
 			adjusted = display && display->draw_final_pass( device );
+			// Low latency's pacing: one relaxed load while it's off.
+			timer.begin( instance->m_timing.load( std::memory_order_acquire ) );
 		}
 
+		// the frame this Present shows, for the vendor's path (#1177): one
+		// relaxed load while no device has one.
+		const std::uint64_t frame = own ? vulkan_layer( ).present_begin( ) : 0;
 		// a device we don't draw on, or after remove: straight through.
 		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+		if( own )
+			vulkan_layer( ).present_end( frame );
+		timer.end( );
+		if( metrics )
+			metrics->record_present( called, Qpc::now( ) );
 		if( adjusted )
 			display->end_present( device, adjusted );
 
@@ -295,9 +324,11 @@ namespace p2sr {
 		if( display )
 			display->begin_present( device );
 		draw_ui( display );
-		const bool         adjusted = display && display->draw_final_pass( device );
-		const HRESULT      result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
-		const std::int64_t after    = steady_us( );
+		const bool          adjusted = display && display->draw_final_pass( device );
+		const std::uint64_t frame    = vulkan_layer( ).present_begin( );
+		const HRESULT       result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
+		vulkan_layer( ).present_end( frame );
+		const std::int64_t after = steady_us( );
 		if( adjusted )
 			display->end_present( device, adjusted );
 		m_last_present_us.store( after, std::memory_order_relaxed );
@@ -328,6 +359,8 @@ namespace p2sr {
 			// a reset is rare (video mode changes), so it is logged.
 			if( SUCCEEDED( result ) ) {
 				instance->read_back_buffer( device );
+				if( parameters )
+					instance->m_present_path.store( pack_present_path( present_path_of( *parameters ) ), std::memory_order_relaxed );
 				instance->log( "device reset, back buffer %dx%d", instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
 			} else {
 				instance->log( "device reset failed (0x%08lx)", static_cast< unsigned long >( result ) );

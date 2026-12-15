@@ -10,7 +10,10 @@
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
+#include "vulkan_layer.h"
+#include "vulkan_layer_env.h"
 
+#include <iterator>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -49,6 +52,81 @@ namespace p2sr {
 		require( problem.empty( ), ( "newer_dxvk: " + problem + "; the game's own DXVK runs" ).c_str( ) );
 	}
 
+	// the layer goes into the loader's environment now or not at all: the
+	// renderer makes its Vulkan instance once, at the engine's start. with
+	// Low latency off at the start it stays out, so the row is also the way
+	// back to a game without it; switched on later, the client's pacing runs
+	// until the next start, and p2sr_status says so.
+	void Client::install_vulkan_layer( ) {
+		// the layer loads only for a vendor's path: the default, client
+		// pacing, costs nothing. a probe finds what the GPU has instead.
+		const bool low_latency = m_features[ static_cast< std::size_t >( feature_t::low_latency ) ];
+		const bool vendor      = m_latency_mode != invalid_setting && latency_path_from_id( m_config.text( m_latency_mode ) ) != latency_path_t::client;
+		if( !low_latency || !vendor ) {
+			if( !low_latency )
+				vulkan_layer( ).set_boot_problem( "Low latency was off when the game started; restart the game for Reflex or Anti-Lag 2" );
+			else
+				vulkan_layer( ).set_skipped( );
+			vulkan_layer( ).start_probe( );
+			return;
+		}
+
+		const std::uintptr_t core = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
+		const std::string    path = core ? os::module_path( core ) : std::string{ };
+		std::string          problem;
+		if( path.empty( ) || !boot::install_vulkan_layer( path, ( std::filesystem::u8path( m_user_data ) / "vulkan" ).u8string( ), problem ) )
+			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer manifest couldn't be written" );
+	}
+
+	void Client::install_latency_mode( ) {
+		// the default is the path that measured better on NVIDIA's own
+		// timings (docs/performance.md, #1177).
+		const setting_info_t info{ "low_latency_mode",
+		                           "client",
+		                           "Frame rate & latency",
+		                           "Low latency mode",
+		                           "How Low latency starts frames just in time: the client's own pacing, or NVIDIA Reflex or AMD Anti-Lag 2 where your graphics card has them, from the next start.",
+		                           setting_type_t::choice,
+		                           0.0,
+		                           0.0,
+		                           0.0,
+		                           "client",
+		                           m_latency_choices,
+		                           std::size( m_latency_choices ) };
+		m_latency_mode = m_config.find( info.m_name );
+		if( m_latency_mode == invalid_setting )
+			m_latency_mode = m_config.add( info );
+		require( m_latency_mode != invalid_setting && m_config.add_listener( &follow_latency_mode, this ) && m_events.add_listener< frame_event_t >( &offer_latency_modes, this ),
+		         "Low latency mode couldn't be added: Low latency keeps the client's pacing" );
+		if( m_latency_mode != invalid_setting )
+			vulkan_layer( ).choose( latency_path_from_id( m_config.text( m_latency_mode ) ) );
+	}
+
+	void Client::follow_latency_mode( void* client, setting_id_t setting ) {
+		const Client& self = *static_cast< const Client* >( client );
+		if( setting == self.m_latency_mode )
+			vulkan_layer( ).choose( latency_path_from_id( self.m_config.text( setting ) ) );
+	}
+
+	// once the vendor path is known (the layer's device, which DXVK makes
+	// at the first Present, or the probe's answer without the layer), or
+	// 600 frames passed without either, the list keeps the client's pacing
+	// and that vendor path, if any. it changes once, on the game thread, where the settings
+	// screen reads it.
+	void Client::offer_latency_modes( void* client, const frame_event_t& ) {
+		Client& self = *static_cast< Client* >( client );
+		if( self.m_latency_offered )
+			return;
+
+		latency_path_t have = latency_path_t::client;
+		if( !vulkan_layer( ).offered( have ) && ++self.m_latency_frames < 600 )
+			return;
+
+		self.m_latency_offered      = true;
+		self.m_latency_choices[ 1 ] = have == latency_path_t::client ? setting_choice_t{ } : self.m_latency_choices[ have == latency_path_t::reflex ? 1 : 2 ];
+		self.m_latency_choices[ 2 ] = setting_choice_t{ };
+	}
+
 	void Client::install_engine( ) {
 		// the UI draws through the game's D3D9 device once it exists; the
 		// documents live next to the core in ui/. whether the renderer chain
@@ -80,6 +158,8 @@ namespace p2sr {
 		m_frame_metrics.reset( new( std::nothrow ) FrameMetrics{ } );
 		require( m_frame_metrics != nullptr, "p2sr_trace unavailable: no memory for the frame trace" );
 		m_engine.set_frame_trace( m_frame_metrics.get( ), member_callback< &Client::trace >, this );
+		m_render.set_frame_trace( m_frame_metrics.get( ) );
+		m_render.set_present_timing( &m_fixes.present_timing( ) );
 		// world drawing: the bridge projects its shapes into these lines every
 		// frame and the UI draws them.
 		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );
@@ -423,6 +503,11 @@ namespace p2sr {
 			return;
 		}
 
+		// the game thread's mouse messages are counted only while tracing (#1161).
+		if( enabled )
+			m_frame_metrics->set_counting_mouse( m_mouse_messages.start( m_frame_metrics.get( ) ) );
+		else
+			m_mouse_messages.stop( );
 		m_frame_metrics->set_tracing( enabled );
 		if( enabled ) {
 			console_print( "[p2sr] tracing frames; p2sr_trace 0 writes logs/frame_metrics.csv\n" );
@@ -434,6 +519,14 @@ namespace p2sr {
 		std::filesystem::create_directories( folder, error );
 		const std::string path = ( folder / "frame_metrics.csv" ).u8string( );
 		console_print( "[p2sr] metrics %s: %s\n", m_frame_metrics->dump( path ) ? "written" : "write failed", path.c_str( ) );
+
+		// the trace that ended, in one line scripts/latency_bench.ps1 reads.
+		const frame_summary_t summary = m_frame_metrics->summary( );
+		console_print( "[p2sr] trace summary: frames %u, average %.1f fps, 1%% low %.1f fps, 0.1%% low %.1f fps, frame time sd %.3f ms; "
+		               "input to present (%u frames) p50 %.3f p90 %.3f p99 %.3f max %.3f ms; mouse messages per frame (%u frames) average %.2f max %u\n",
+		               static_cast< unsigned >( summary.m_frames ), summary.m_average_fps, summary.m_low_1_fps, summary.m_low_01_fps, summary.m_frame_sd_ms,
+		               static_cast< unsigned >( summary.m_latency_frames ), summary.m_latency_p50_ms, summary.m_latency_p90_ms, summary.m_latency_p99_ms, summary.m_latency_max_ms,
+		               static_cast< unsigned >( summary.m_mouse_frames ), summary.m_mouse_average, summary.m_mouse_max );
 	}
 
 	// once per load, at its end.

@@ -43,10 +43,17 @@ shutdown, while the modules it patched are still loaded.
 
 Each fix is one row of `core/feature_table.h` (group `performance`, run
 status `allowed` since verifiers approved the fixes after #580, defaults and maxima copied from p2boost's fix
-table). Players switch each row in *Settings → Performance → Performance fixes*, where a
-row whose fix didn't install is greyed with the reason (#263); the setting is
-saved with the config. *All performance fixes* at the top of that section does
-what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
+table). Players switch them on the *Settings → Performance* page, in four groups (#1169):
+*Frame rate & latency* (Steadier frame limiter, Low latency, Render queue depth),
+*Rendering* (*Faster rendering*, which switches `shadow_cache`, `multicore`,
+`flashlight_flush`, `occlusion_skip`, `vgui_shadow_skip` and `shadow_depth_reuse` together; the
+shadow depth and partner view rates; Newer DXVK), *Input* (Mouse on its own thread, Fewer
+controller probes) and *Loading* (*Faster loads*, which switches `load_screen_delays` and
+`load_uncap` together; the loading screen repaint rate), then *Fixes*. A group's row is on while
+any of its rows is; each row keeps its own setting and `p2sr_feature` switch. A row whose fix
+didn't install is greyed with the reason (#263); a group's row only when none of its rows
+installed. The setting is saved with the config. *All performance fixes* at the top of the page
+does what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
 
 - `p2sr_performance 0|1` is p2boost's `p2boost_enable`, the global A/B switch:
   `0` switches every performance row off and remembers their values, `1`
@@ -63,7 +70,10 @@ what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The com
   so it also works with the fixes off or on Linux. p2boost timed frames at
   the frame limiter's engine tail; the client times them at the start of
   each frame (the first `FrameStageNotify` stage), the same interval on
-  every OS. The shadow cache still adds its work to each sample.
+  every OS. The shadow cache still adds its work to each sample. Each sample
+  also has the frame's input read, render end, Present and mouse messages,
+  and `p2sr_trace 0` prints the trace's summary (#1161; columns in
+  [benchmarking.md](benchmarking.md), "Latency and frame pacing").
 
 Section headings below give each fix's row name.
 
@@ -145,7 +155,7 @@ archive's and the DLL's hashes, and `scripts/install.ps1` and `scripts/package.p
 copy it into the client folder with DXVK's license; it is never committed.
 
 The row is on by default (#424), allowed in runs (#720), and in *Settings → Performance →
-Performance fixes* as *Newer DXVK*. It applies at the next start: the core reads it
+Rendering* as *Newer DXVK*. It applies at the next start: the core reads it
 while `p2sr.exe` starts it, before `launcher.dll`, and loads
 `<client>/dxvk/dxvk_d3d9.dll` by full path. `shaderapivk.dll` imports
 `dxvk_d3d9.dll` by bare name, so when the engine loads it later the Windows
@@ -221,6 +231,97 @@ call site the row stays unavailable; Linux has it since #594.
 
 **Result.** `fps_max 360`: 352 → 360 FPS in both A/B orders (p2boost). In the
 hidden test game at `fps_max 300`: 272 and 281 FPS against 259 to 277 off.
+
+### Precise frame wait and Low latency (`frame_limiter`, `low_latency`)
+
+**Problem.** Below the cap, `CEngine::Frame`'s fps_max check says "not yet" and the engine sleeps
+1 ms (while 2.25 ms remain) or returns at once, and the game's loop calls again: a busy spin of
+dozens of calls per frame whose last call lands anywhere in one loop turn, so frames start late
+and unevenly. With vsync or a GPU-bound game, frames also queue behind the display: the game
+samples input up to a few frames before that frame can be shown.
+
+**Change (#1168).** The frame limiter's hook now also owns the fps_max check's call
+([re/latency.md](re/latency.md#the-frame-limiters-wait-and-low-latencys-pacing-1168)): it
+waits on a high-resolution timer and a short final spin until the frame is due, leaving the game's
+loop the time it needs to read input just before the frame. Low latency (on by default) adds
+just-in-time pacing: the render hook times how long DXVK holds each Present; while frames queue,
+each frame starts at the Presents' rate instead of as soon as the cap allows, so its input is read
+when the GPU and display can take it. It also raises the game and presenting threads' priority.
+Neither changes the time a frame simulates ([verification.md](verification.md#measurements)).
+
+**Result.** `scripts/latency_bench.ps1`, borderless at the screen's size (2560x1440, 360 Hz,
+RTX 4070 SUPER), 20 s, defaults, before = `perf-latency` before #1168:
+
+| Run | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms |
+|---|---:|---:|---:|---:|---|
+| `fps_max 999`, before | 998.6 | 958.5 | 716.4 | 0.026 | 0.686 / 0.763 / 1.310 / 4.873 |
+| `fps_max 999`, after | 999.0 | 988.7 | 943.1 | 0.004 | 0.695 / 0.779 / 1.297 / 1.978 |
+| `fps_max 240`, before | 240.0 | 229.7 | 222.1 | 0.029 | 0.750 / 1.249 / 1.796 / 5.256 |
+| `fps_max 240`, after | 239.8 | 222.5 | 200.7 | 0.050 | 0.758 / 1.246 / 1.605 / 2.602 |
+| fullscreen, `mat_vsync 1` (360 Hz), before | 360.0 | 315.1 | 240.1 | 0.097 | 5.462 / 5.492 / 5.508 / 7.735 |
+| fullscreen, `mat_vsync 1` (360 Hz), after | 360.0 | 335.0 | 275.3 | 0.060 | 0.992 / 1.320 / 1.780 / 2.649 |
+
+With vsync, frames no longer wait in the queue: input reaches Present 4.5 ms sooner at the
+median, with steadier frames. Uncapped and at 999 nothing queues, so the pacing stays idle and
+the precise wait gives the steadier frames. At 240 the lows of this single run are lower (one
+run each; a frame in a hundred started up to 0.3 ms late); input to present is unchanged or
+better. In the hidden 640x360 test game at `fps_max 300`, the limiter alone reaches 298.7 to 299.1
+FPS (frame time SD 0.137 ms) against 275 FPS (0.279 ms) with the engine's wait.
+
+**Vendor paths (#1177).** NVIDIA Reflex (`VK_NV_low_latency2`) and AMD Anti-Lag 2
+(`VK_AMD_anti_lag`) need the game's Vulkan device to enable an extension when it is made, which
+DXVK's d3d9 doesn't on 32-bit. The client's own Vulkan layer does it
+([re/latency.md](re/latency.md#the-clients-vulkan-layer-1177)) when Low latency is on and its mode
+is a vendor's at the start; with Client pacing, the default, the layer doesn't load and a probe at
+start (its own Vulkan instance, on a thread) finds the GPU's paths for the list. The row's setting
+**Low latency mode** chooses the path: Client pacing (the pacing above),
+and NVIDIA Reflex or AMD Anti-Lag 2 where the GPU's driver has them (the list offers only those);
+Intel has no Vulkan extension. The default is Client pacing, the path that measured better end to
+end:
+
+`scripts/latency_bench.ps1 -SameDesktop -LatencyMode client|reflex`, one 10 s run per case,
+2560x1440 360 Hz, RTX 4070 SUPER (driver 621.24), DXVK 3.0.2. Both runs have the layer loaded and
+Reflex's markers set; Client pacing leaves the driver's low-latency mode off. The end-to-end
+measure is NVIDIA's own (`vkGetLatencyTimingsNV`, every frame of the trace): from the frame's start
+(`SIMULATION_START`, just before its input is read) to the GPU finishing it.
+
+| Run | Avg FPS | 1% low | Frame time SD ms | Frame start to GPU end p50 / p90 / p99 ms | Input to present p50 ms |
+|---|---:|---:|---:|---|---:|
+| borderless, `fps_max 999`, Client pacing | 397.3 | 316.5 | 0.242 | **1.777** / 3.468 / 4.508 | 1.159 |
+| borderless, `fps_max 999`, Reflex | 370.1 | 225.1 | 0.421 | 2.688 / 3.475 / **4.132** | 2.742 |
+| borderless, `fps_max 240`, Client pacing | 239.7 | 211.4 | 0.077 | 3.616 / 4.518 / 5.288 | 1.002 |
+| borderless, `fps_max 240`, Reflex | 239.7 | 209.3 | 0.085 | **3.362** / **4.160** / **4.984** | 0.981 |
+| fullscreen, `mat_vsync 1`, Client pacing | 355.4 | 281.1 | 0.139 | **1.020** / **3.261** / **4.813** | 1.098 |
+| fullscreen, `mat_vsync 1`, Reflex | 360.0 | 205.0 | 0.961 | 4.034 / 5.432 / 5.498 | 4.052 |
+
+**The layer's cost** (one run each, borderless, `fps_max 999`, Client pacing, `-SameDesktop`): no
+layer 518.7 fps (1% low 398.9, 0.1% low 344.0, input to present p50 0.959 ms); layer loaded,
+markers off 561.3 (417.7, 324.8, 0.916); layer and markers 568.6 (413.3, 388.6, 0.921). No cost
+shows: the runs differ by the desktop's own variation, which also made the 397 fps above. Redone
+at 999 in the same session: Client pacing with markers ends frames on the GPU at p50 1.408 / p99
+2.938 ms against Reflex's 1.707 / 2.785 ms (542.2 fps, 1% low 326.5, 0.1% low 245.2), so the
+default stands.
+
+The driver's breakdown (p50 ms from the frame's start; simulation end, render submit end, present
+call end, driver end, GPU start, GPU end):
+
+| Run | Sim end | Submit end | Present call end | Driver end | GPU start | GPU end |
+|---|---:|---:|---:|---:|---:|---:|
+| 999, Client pacing | 0.467 | 0.865 | 1.122 | 1.672 | 0.839 | 1.777 |
+| 999, Reflex | 0.486 | 0.910 | 2.720 | 2.698 | 0.035 | 2.688 |
+| 240, Client pacing | 0.539 | 0.969 | 0.981 | 3.417 | 0.915 | 3.616 |
+| 240, Reflex | 0.524 | 0.947 | 0.955 | 3.179 | 0.904 | 3.362 |
+| vsync, Client pacing | 0.423 | 0.792 | 1.049 | 1.022 | 1.225 | 1.020 |
+| vsync, Reflex | 1.348 | 1.757 | 4.040 | 4.019 | 1.272 | 4.034 |
+
+Reflex wins at the 240 cap, by 0.25 ms at the median and 0.3 ms at p99, with the same fps. Uncapped
+its median is 0.9 ms later, as its present call waits 1.6 ms longer, with lower lows; with vsync
+every frame ends 3 ms later and the frames are uneven (SD 0.96 ms). DXVK itself leaves
+`VK_NV_low_latency2` off on 32-bit for "driver issues". So Client pacing stays the default on every
+GPU, and an NVIDIA player who caps the frame rate below what the GPU can draw may choose Reflex. Anti-Lag
+2 is not measured (no AMD GPU here); it is offered on AMD but not the default. The OS queue end
+equals the GPU end in every run, so these times stop where the frame is ready to show; the wait for
+the display after that isn't in them.
 
 ### Projected-shadow cache (`shadow_cache`)
 
@@ -688,6 +789,25 @@ p2boost's `research/report.md`.
   client never does, so it was never available in the client. The verifiers
   asked for it to be practice only; the client keeps no practice-only
   performance fix, so it was removed with its surface signatures.
+- **DXVK options at start** (#1167, measured with `scripts/latency_bench.ps1`, Windows, RTX 4070
+  SUPER, a 360 Hz screen, DXVK 3.0.2, hidden game, 6 s per variant, set through `DXVK_CONFIG`).
+  None is set by the client:
+  - `d3d9.maxFrameLatency = 1`: with vsync off, nothing measurable (fullscreen 920 → 907 fps,
+    input to present p50 1.95 → 1.96 ms; at the screen's 2560x1440, 585 → 613 fps, 3.16 →
+    3.09 ms). With vsync on (fullscreen FIFO at 360 Hz) input to present stayed 5.45 ms and the
+    lows fell (1% low 309 → 201, frame time SD 0.12 → 0.62 ms). Our trace ends when DXVK's
+    Present returns, so the time a frame then waits in the queue isn't seen; the queue this
+    removes is DXVK's default 2 frames at `mat_vsync 1` (`BackBufferCount + 1`). Taken again
+    with a present-to-display time in #1176.
+  - `dxvk.latencySleep = True` (with the above): worse everywhere at 2560x1440 (613 → 474 fps,
+    input to present 3.09 → 4.09 ms). #1158 expected this: the sleep happens on the render
+    worker, a frame after the input was read.
+  - `dxvk.tearFree = True` (mailbox) in fullscreen: 920 → 842 fps, input to present 1.95 → 2.20
+    ms. The default already gives `IMMEDIATE` with vsync off and `FIFO` with it on.
+  - A shader cache in the user data folder: DXVK 3.0.2 already keeps one across starts in
+    `%LOCALAPPDATA%\dxvk` (its log: `Found cache file`, 2688 shaders); moving it would only cost
+    every player one cold start.
+  - `-refresh`: the game already asks DXVK for the mode's own top rate ([re/latency.md](re/latency.md#display-modes-and-the-present-path-1167)).
 - **Main-thread kernel time** in ETW profiles (~6–8%) is largely ETW's own
   user-stack walking (`RtlpWalkFrameChain`, `RtlpLookupFunctionEntryForStackWalks`)
   plus GPU-driver work, not something the game does.

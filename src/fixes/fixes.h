@@ -27,6 +27,7 @@
 #include "portal2_context.h"
 #include "projected_shadow_cache.h"
 #include "queued_frames.h"
+#include "raw_mouse.h"
 #include "sdk.h"
 #include "shadow_depth_reuse.h"
 #include "steam_logon.h"
@@ -165,6 +166,12 @@ namespace p2sr {
 			m_performance_off = false;
 		}
 
+		// what the presenting thread reports to Low latency's pacing (#1168);
+		// the client hands it to the render hook.
+		present_timing_t& present_timing( ) noexcept {
+			return m_frame_limiter.present_timing( );
+		}
+
 		// the coop spawn fix, which the client links to the coop link (#624).
 		CoopSpawn& coop_spawn( ) noexcept {
 			return m_coop_spawn;
@@ -201,6 +208,8 @@ namespace p2sr {
 
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL PacingTestCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL LatencyTimingsCommand( const sdk::CCommand& command );
 
 		// fixes.cpp
 		void        install_game_thread( );
@@ -260,6 +269,7 @@ namespace p2sr {
 
 		// the input system's wait for input while the window isn't focused (#563).
 		NoFocusSleep m_no_focus_sleep;
+		RawMouse     m_raw_mouse;
 
 		// the voice lines' mix groups, silenced at the mixer (#1060).
 		MixgroupMute m_dialogue_mute;

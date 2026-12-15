@@ -37,6 +37,7 @@
 #include "menu_cursor.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
+#include "mouse_message_count.h"
 #include "plugin_block.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
@@ -259,7 +260,15 @@ namespace p2sr {
 		// client_engine.cpp: the newer DXVK from the client folder (#383),
 		// before the engine loads the game's own.
 		void install_bundled_dxvk( );
-		void install_instant_savestates( );
+		// client_engine.cpp: the Vulkan layer for Low latency's vendor paths
+		// (#1177), in the loader's environment before the renderer starts.
+		void install_vulkan_layer( );
+		// and Low latency's mode (#1177): the setting, which offers the paths
+		// the game's device has once it is up.
+		void        install_latency_mode( );
+		static void follow_latency_mode( void* client, setting_id_t setting );
+		static void offer_latency_modes( void* client, const frame_event_t& event );
+		void        install_instant_savestates( );
 
 		// client_engine.cpp: the first frame, with the engine up: the engine
 		// bridge's save redirect goes in: the run saves (#393) and the
@@ -417,9 +426,16 @@ namespace p2sr {
 		Events       m_events;
 		Config       m_config;
 		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details (#1036)
-		Store        m_store;
-		Ui           m_ui;
-		RenderHook   m_render;
+		// Frame rate & latency > Low latency mode (#1177): the client's
+		// pacing always, then the vendor path the game's device has. the
+		// list is read live by the settings screen.
+		setting_id_t     m_latency_mode{ invalid_setting };
+		setting_choice_t m_latency_choices[ 3 ]{ { "client", "Client pacing" }, { "reflex", "NVIDIA Reflex" }, { "anti_lag", "AMD Anti-Lag 2" } };
+		bool             m_latency_offered{ };
+		std::uint32_t    m_latency_frames{ };
+		Store            m_store;
+		Ui               m_ui;
+		RenderHook       m_render;
 		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan
 		// (#497); its passes run from the render hook's Present.
 		DisplayAdjustments m_display;
@@ -431,6 +447,7 @@ namespace p2sr {
 		// the frame trace: 64k samples are a few megabytes, too big for a
 		// Client on a test's stack, so they live on the heap from startup on.
 		std::unique_ptr< FrameMetrics > m_frame_metrics;
+		MouseMessageCount               m_mouse_messages;  // counts into the frame trace while it runs (#1161)
 		demos::EngineDemoRecorder       m_demo_recorder;
 		demos::DemoStamps               m_demo_stamps;  // verification data in every demo the client records (#583)
 		demos::Demos                    m_demos;

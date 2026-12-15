@@ -11,6 +11,7 @@
 #include "menu/menu_screen.h"
 #include "render_hook.h"
 #include "display_adjustments.h"
+#include "present_path.h"
 #include "game_profile.h"
 #include "pattern.h"
 #include "platform_signatures.h"
@@ -1804,10 +1805,10 @@ namespace p2sr::tests {
 				return std::string( settings::shown_section( info ) );
 			};
 			const bool moved = shown( "feature_funnel_into_portals", "Movement" ) == "Gameplay" && shown( "guest_bookmarks", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
-			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Performance" ) == "Performance fixes" &&
+			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Rendering" ) == "Rendering" &&
 			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
 			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "EHM" ) == settings::session_page && settings::section_page( "Trigger tools" ) == settings::session_page && settings::section_page( "Gameplay" ) == settings::session_page && settings::section_page( "Crosshair" ) == 2 &&
-			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
+			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Frame rate & latency" ) == 4 && settings::section_page( "Loading" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
 			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
 			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
 			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mods" && settings::layout_pages[ settings::mods_page ].m_game;
@@ -1970,7 +1971,7 @@ namespace p2sr::tests {
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
 			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 26;
 			const setting_info_t* rate_info = config.info( rate );
-			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
+			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
 
 			// each switch with the settings it belongs to.
@@ -2019,9 +2020,19 @@ namespace p2sr::tests {
 			video.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			const settings::row_t* shadow = video.show_page( "video" ) ? settings_row( video, "No shadows on the portal gun" ) : nullptr;
 			ok                            = ok && shadow && !shadow->m_locked && !shadow->m_note[ 0 ] && !model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
-			model.reveal( config.find( "feature_shadow_cache" ) );
-			const settings::row_t* cache = settings_row( model, "Shadow receiver cache" );
-			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ];
+			model.reveal( config.find( "performance_rendering" ) );
+			const settings::row_t* cache = settings_row( model, "Faster rendering" );
+			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ] && !settings_row( model, "Shadow receiver cache" );
+
+			// a group's row (#1169): off switches each of its rows off, and it
+			// follows them (one row on is on again); the other rows keep theirs.
+			const setting_id_t faster = config.find( "performance_rendering" );
+			const setting_id_t loads  = config.find( "performance_loading" );
+			ok                        = ok && faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) && model.toggle( faster ) && !config.toggle( faster ) &&
+			     !config.toggle( config.find( "feature_shadow_cache" ) ) && !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
+			     client.values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 && config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) );
+			ok = ok && rows.set( feature_t::multicore, 1 ) && config.toggle( faster ) && rows.set( feature_t::multicore, 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
+			     config.toggle( faster ) && client.values[ static_cast< std::size_t >( feature_t::occlusion_skip ) ] == 1;
 
 			// a locked row can't be reset either.
 			ok = ok && !model.reset( config.find( "feature_auto_demos" ) );
@@ -3250,6 +3261,55 @@ namespace p2sr::tests {
 			return final_pass( true, 1.8f, 1.5f, pass ) && std::fabs( pass.m_curve - monitor_gamma_curve( 1.8f ) ) < 0.0001f;
 		}
 
+		bool test_present_path( ) {
+			// fullscreen with mat_vsync 1 and no triple buffering (#1158 section 2).
+			D3DPRESENT_PARAMETERS parameters{ };
+			parameters.BackBufferWidth            = 1280;
+			parameters.BackBufferHeight           = 720;
+			parameters.BackBufferCount            = 1;
+			parameters.Windowed                   = FALSE;
+			parameters.FullScreen_RefreshRateInHz = 360;
+			parameters.PresentationInterval       = D3DPRESENT_INTERVAL_ONE;
+			present_path_t path                   = present_path_of( parameters );
+			if( !path.m_known || path.m_windowed || path.m_width != 1280 || path.m_height != 720 || path.m_refresh != 360 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
+				return false;
+
+			// the word the render hook publishes gives every field back.
+			const present_path_t round = unpack_present_path( pack_present_path( path ) );
+			if( !round.m_known || round.m_windowed || round.m_width != 1280 || round.m_height != 720 || round.m_refresh != 360 || round.m_sync != 1 || round.m_back_buffers != 1 )
+				return false;
+
+			char text[ 160 ]{ };
+			describe_present_path( path, false, text, sizeof( text ) );
+			if( std::strcmp( text, "fullscreen 1280x720 at 360 Hz, vsync on, up to 2 frames queued in DXVK" ) != 0 )
+				return false;
+
+			// triple buffering lets DXVK queue its default 3; immediate is vsync off.
+			parameters.BackBufferCount      = 2;
+			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+			path                            = present_path_of( parameters );
+			if( path.m_sync != 0 || dxvk_frame_queue( path ) != 3 )
+				return false;
+
+			// a window: no refresh rate, and the game never asks for vsync there;
+			// DEFAULT is one refresh, and 0 back buffers mean 1.
+			parameters.Windowed                   = TRUE;
+			parameters.BackBufferCount            = 0;
+			parameters.FullScreen_RefreshRateInHz = 0;
+			parameters.PresentationInterval       = D3DPRESENT_INTERVAL_DEFAULT;
+			path                                  = present_path_of( parameters );
+			if( !path.m_windowed || path.m_refresh != 0 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
+				return false;
+			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+			describe_present_path( present_path_of( parameters ), true, text, sizeof( text ) );
+			if( std::strcmp( text, "borderless window 1280x720, no vsync (the game never waits for it in a window), up to 2 frames queued in DXVK" ) != 0 )
+				return false;
+
+			// nothing seen yet.
+			describe_present_path( present_path_t{ }, false, text, sizeof( text ) );
+			return std::strncmp( text, "not known yet", 13 ) == 0 && unpack_present_path( 0 ).m_known == false;
+		}
+
 		bool test_viewport_scale_rects( ) {
 			D3DSURFACE_DESC target{ };
 			target.Format = D3DFMT_A8R8G8B8;
@@ -3444,6 +3504,7 @@ namespace p2sr::tests {
 		    { "display gamma curve", test_monitor_gamma_curve },
 		    { "display intensity", test_r_intensity_clamp },
 		    { "display final pass mode", test_final_pass_display_mode },
+		    { "present path", test_present_path },
 		    { "display viewport scale", test_viewport_scale_rects },
 		    { "display degenerate viewport", test_degenerate_viewport_clamp },
 		    { "display commit patch", test_viewport_commit_signature },

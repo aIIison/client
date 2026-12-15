@@ -24,6 +24,104 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · The latency work goes into main once it's legal and good
+**Decision:** The maintainer allowed the perf-latency work to be merged into main once it's proven legal and good. This replaces the earlier rule that it waits for full testing on its own branch.
+**Means:** #1184 merges perf-latency into main. The follow-ups (#1176, #1180, #1182) target main.
+A related rule from the same day: a setting is on by default only when it's a clear win and the best choice for every user. Mixed results stay off.
+
+### 2026-12-15 · maintainer · Reflex and Anti-Lag 2 through a client Vulkan layer, under Low latency
+**Decision:** The maintainer asked that the vendor low-latency paths reach the game through a
+Vulkan layer of the client's own, loaded from the client's files at start and never from the game
+folder, with no new settings row: the existing Low latency row picks the best path for the GPU,
+and where the layer, the extension or the driver is missing the client's own pacing runs and
+`p2sr_status` says why.
+**Means:** (#1177, on the `perf-latency` branch) the core is the layer
+(`VK_LAYER_P2SR_low_latency`, manifest in the user data folder, added through the loader's
+environment whenever Low latency is on at the start).
+
+### 2026-12-15 · maintainer · Low latency mode is a setting; compare the paths end to end
+**Decision:** The maintainer asked that the vendor path be a player's choice on the Low latency
+row, listing only the paths the GPU has, with the better-measured path as the default, and that
+the comparison use NVIDIA's own per-frame timings (frame start or input to the GPU finishing)
+rather than fps or input to present, at the 999 cap, at 240 and with fullscreen vsync, one run
+each.
+**Means:** (#1177) a "Low latency mode" setting (`low_latency_mode`: Client pacing, NVIDIA Reflex,
+AMD Anti-Lag 2) next to the Low latency row, offering Client pacing plus the vendor path the game's
+device has. On NVIDIA's timings Reflex won only at the 240 cap (0.25 ms) and lost uncapped and
+with vsync (`docs/performance.md`), so Client pacing is the default on every GPU; Anti-Lag 2 is
+offered on AMD, unmeasured. The row stays allowed with its proof in `docs/verification.md`.
+The layer loads only when a vendor's mode is chosen at the start, so the default loads nothing of
+it; the measured cost of the layer and its markers was nil. `p2sr_latency_timings` and
+`p2sr_latency_mode` (development) collect the driver's timings and switch the mode. Borderless following
+`mat_vsync` (#1175) stays a follow-up.
+
+### 2026-12-15 · maintainer · Grouped Performance page, every row on, proven rows allowed
+**Decision:** The maintainer asked that neighbouring performance fixes be merged into a few groups
+so the page has fewer separate switches, that every setting start on, and that each row the
+client has shown leaves game time and gameplay unchanged be marked allowed, with its proof in
+`docs/verification.md`.
+**Means:** (#1169, on the `perf-latency` branch) Settings > Performance has the sections Frame rate
+& latency, Rendering, Input and Loading, then Fixes. *Faster rendering* stands for the six
+rendering fixes (`shadow_cache`, `multicore`, `flashlight_flush`, `occlusion_skip`,
+`vgui_shadow_skip`, `shadow_depth_reuse`) and *Faster loads* for `load_screen_delays` and
+`load_uncap`; their rows keep their own settings and `p2sr_feature` switches but show only through
+the group's row. `raw_mouse_thread` is on by default and allowed (proof in `docs/verification.md`),
+which replaces the 2026-12-14 entry's wait for the verifiers; `no_focus_sleep` is on by default,
+which replaces the 2026-12-02 default of off. Every other row on the page was already on and
+allowed (Newer DXVK since 2026-12-04); modpacks, on their own page, stay pending approval.
+
+### 2026-12-15 · maintainer · Lowest latency, every vendor path, on by default when measured
+**Decision:** The maintainer asked for the highest frame rate and the lowest input delay the
+client can reach, with NVIDIA Reflex, AMD Anti-Lag 2 and Intel XeLL used where they can be and the
+client's own method as the fallback on any GPU. New settings start on unless measurements show a
+loss, related fixes share a row instead of each getting one, and a change shown not to touch game
+time or gameplay is marked allowed, with its proof in `docs/verification.md`.
+**Means:** (#1168, on the `perf-latency` branch) the frame limiter waits for the next frame on a
+high-resolution timer and a short spin instead of the engine's sleeps and spin, inside the
+existing "Steadier frame limiter" row; a new "Low latency" row (Performance) starts frames just in
+time when they would queue behind the GPU or the display and raises the game's and the
+renderer's thread priority. Both are allowed with the proof in `docs/verification.md`. The vendor
+paths (Reflex, Anti-Lag 2) need a client Vulkan layer and come under the same row in #1177;
+Linux's fields are #1171.
+`docs/re/latency.md` updated.
+
+### 2026-12-15 · maintainer · Every display mode gets the lowest delay; settings proven by measurement
+**Decision:** The maintainer asked that fullscreen and borderless present with the lowest delay
+and steady pacing, that DXVK get low-latency settings at start, and that the cause of the slow
+fullscreen numbers be found. New settings are on by default, related ones are grouped instead of
+adding many rows, and a change proven not to touch game time is marked allowed with its proof in
+`docs/verification.md`.
+**Means:** (#1167, on the `perf-latency` branch) the slow fullscreen was the test copy presenting
+a smaller back buffer into a screen-sized swapchain; at the same size fullscreen matches
+borderless, and `scripts/latency_bench.ps1` now measures both at the screen's size (and has
+`-SameDesktop`). `p2sr_status` shows the present path the game asked for. No row was added: the
+measured DXVK options (`d3d9.maxFrameLatency = 1`, `dxvk.latencySleep`, `dxvk.tearFree`), a
+moved shader cache and `-refresh` gave no measurable gain or made the lows worse
+(`docs/performance.md`, "Investigated and rejected"). Borderless following `mat_vsync` (#1175) and a
+present-to-display measurement (#1176) are follow-up issues.
+
+### 2026-12-14 · maintainer · High polling rate mice shouldn't cost frame rate
+**Decision:** The maintainer asked that a 4000 to 8000 Hz mouse stop lowering the frame rate on
+Windows, by reading the mouse's raw input on a client thread instead of the game thread, with the
+game getting exactly the same mouse movement on the same frames and menus, clicks and the cursor
+working as before. The row waits for the verifiers.
+**Means:** (#1162, on the `perf-latency` branch) the `raw_mouse_thread` row (off by default,
+`pending_approval`, Settings > Performance) starts a thread that owns the mouse's raw input, reads
+it in batches and hands the sums to the input system's raw mouse getter at each of its reads;
+while the game holds the mouse it turns Windows' legacy mouse messages off and posts the button and
+wheel ones itself. `docs/re/raw_mouse.md` added. Linux is #1165.
+
+### 2026-12-14 · maintainer · Latency work starts by measuring it
+**Decision:** The maintainer asked that the latency and frame pacing work (#1158) begin with a
+tool that measures it, so every later change shows numbers from before and after: input to
+present, frame pacing and the lows, and the present path each display mode gets. The tool only
+observes; it never changes game timing.
+**Means:** (#1161, on the `perf-latency` branch) `p2sr_trace` times each frame's input read,
+render end and Present and counts its mouse messages, and prints a summary when it stops;
+`scripts/latency_bench.ps1` runs a short hidden scene per display mode and writes the summary and
+DXVK's present mode. PresentMon (Windows) and MangoHud (Linux) are documented, not shipped.
+`docs/benchmarking.md`, `docs/performance.md` and `docs/re/latency.md` updated.
+
 ### 2026-12-15 · maintainer · Display modes named by what they do
 **Decision:** The maintainer asked that the display modes be named so the two full-screen ones are told apart. #1170 measured them as equally fast under DXVK.
 **Means:** Game options > Display mode offers Exclusive fullscreen (the display switches to the game's resolution and refresh rate), Windowed, and Borderless fullscreen (keeps the desktop's resolution and alt-tabs at once). The stored values are unchanged.

@@ -141,6 +141,62 @@ lasts 18 ticks and peaks at z = 997.3, and height, vertical speed and ground sta
 on every tick across the three jumps. Frames run at different times in each jump (about 4 to 5
 frames a tick), so this also shows the rows don't change how frames map to ticks.
 
+**Frame limiter wait and Low latency** (#1168; `tests/game/timescale.ps1 -Script
+tests/game/timescale_latency.cfg`, `tests/game/physics.ps1`). The frame limiter's precise wait
+and Low latency's pacing only decide *when* the engine's own fps_max check finds a frame due; the
+real time between frames is what the host simulates, as with the engine's polls (`docs/re/latency.md`,
+"The frame limiter's wait and Low latency's pacing"). Measured in one game at `fps_max 300`, 30 s
+each:
+
+| Stretch | Ticks in 30 s | FPS | Game / wall |
+|---|---:|---:|---:|
+| off | 1800 | 266.4 | 0.99950 |
+| `frame_limiter` (precise wait) | 1800 | 299.1 | 0.99950 |
+| `low_latency` alone (engine's wait) | 1800 | 269.2 | 0.99957 |
+| `frame_limiter` + pacing forced to 5 ms (Practice, `p2sr_pacing_test 5`) | 1800 | 198.2 | 0.99940 |
+| off | 1800 | 267.6 | 0.99957 |
+
+The forced 5 ms holds every frame past the cap, the pacing's worst case: game time still equals
+wall time. The physics test's fourth jump, with every performance row on and the pacing forced to
+5 ms, is identical on every tick to the first (18 ticks in the air, peak z = 997.3). Unit tests:
+`fixes_frame_wait_game_time` simulates 10 s with the wait (precise, paced past the cap, pacing
+alone, stock) and checks simulated time equals real time; `fixes_frame_due`, `fixes_call_gap`,
+`fixes_latency_pacer`, `fixes_spin_margin`.
+
+**Low latency's vendor paths** (#1177; `tests/game/timescale.ps1 -Script
+tests/game/timescale_latency.cfg` and `tests/game/physics.ps1`, run with Reflex in use).
+Reflex's sleep and Anti-Lag 2's input stage only hold the game thread before a frame starts, in
+the same place as the frame limiter's wait, and the markers only tell the driver when each part
+of a frame ran: neither touches the time a frame simulates, which stays the real time since the
+previous frame. With Reflex in use (RTX 4070 SUPER, driver 621.24), Windows, `fps_max 300`, 30 s stretches: off 1800 ticks (0.99950), precise wait
+1800 (299.1 fps), Low latency through Reflex (`p2sr_feature` read `Reflex, 8630 driver waits, 0
+timed out`) 1802 (1.00061), paced 5 ms 1800 (197.8 fps), off 1802 (1.00061), PASS. The physics
+test's jump with every performance row on ran through Reflex (1601 driver waits) and is identical
+on every tick to the jump with everything off (18 ticks in the air, peak z = 997.3). The default
+mode is Client pacing, proven above. Unit tests:
+`fixes_latency_path_choice`, `fixes_latency_present_ids`, `fixes_latency_frames`,
+`fixes_present_handoff`, `fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it
+waits at the same point as Reflex.
+
+**Mouse thread** (#1162, #1169). `raw_mouse_thread` moves where the mouse's raw input is read
+(a client thread instead of the game thread's message pump), not what the game gets or when it
+reads it: the input system's raw mouse getter returns the sums the stock pump would have summed
+by the same read. `fixes_raw_mouse_equality` runs 64 seeded streams of 4000 steps each (reports,
+including wrapping 31-bit deltas, `PollInputState`s and getter reads) through a model of the stock
+path and of the thread's path: every read gives the same x and y whenever the thread had read the
+report before the poll, and where a batch lands after a poll the totals still match exactly.
+The one difference is a report that arrives within the thread's wake-up time (microseconds)
+before a poll counting one poll later, the same kind of edge the stock pump has at the end of its
+message loop. Game time is unchanged: a hidden run at `fps_max 300` read 1.00102 with the row on,
+0.99940 off and 0.99945 on again (one tick of boundary, within the 0.2% the test allows). A
+hidden game has no mouse, so these runs show timing only; the deltas rest on the unit test.
+
+**Every row on by default** (#1169). `tests/game/timescale.ps1` on the grouped page's defaults
+(every performance row on, the mouse thread and Low latency included, `no_focus_sleep` on), Windows,
+`fps_max 300`, 30 s stretches: off 1802, `frame_limiter` 1802 (299.3 fps), off 1802,
+`frame_limiter` 1802, every row on 1800 (299.7 fps), off 1800 ticks; game / wall 0.99957 to
+1.00071, PASS.
+
 **Shadows** (`tests/game/shadow_rules.cfg`). Split-screen coop hub and `sp_a1_intro3`, counters
 from `p2sr_feature` over 10 s:
 
@@ -328,7 +384,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
 | `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected | allowed |
 | `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
-| `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed |
+| `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed (on by default since #1169) |
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
 | `coop_spawn_fix` | R-coop | coop timing: orange's respawn and drop change ticks | `test_fixes.cpp` (respawn on server tick + 6, one command per tick, 71-tick drop), `tests/game/coop_spawn.cfg` (#624), the PR's hand test with a partner | the same respawn and drop every attempt, not faster | allowed (maintainer, 2026-12-03) |
 | `crosshair_scale` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_scale.cfg` (#773) | the crosshair as big, next to the window, as on a window of the chosen height | allowed |
@@ -366,7 +422,9 @@ asked.
 
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
-| `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300 | allowed (maintainer, 2026-12-03) |
+| `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300; with the precise wait (#1168) 1800 ticks at 299.1 fps | allowed (maintainer, 2026-12-03) |
+| `low_latency` | R-misc, R-gfx | timescale; input sampling | timescale test (alone and paced 5 ms); physics test (paced); unit tests | 1800 ticks per 30 s in every stretch; the paced jump identical on every tick; only *when* a frame starts moves, never the time it simulates (#1168). With Reflex (Low latency mode): 1800 to 1802 ticks per 30 s, the jump identical on every tick (#1177) | allowed (#1168, #1177, proof here; on by default; mode Client pacing by default) |
+| `raw_mouse_thread` | R-misc, R-cmd (`m_rawinput 1`, stock) | mouse movement other than the game's; input read on other frames | unit test `fixes_raw_mouse_equality`; decoder and accumulator tests in `test_os.cpp`; timescale test (#1166: on, off, on; #1169: every row on) | every read gives the same x and y as the stock pump would, and nothing is lost or counted twice; game / wall 1.00102, 0.99940 and 0.99945 (#1166); see "Mouse thread" below | allowed (#1169, proof here; on by default) |
 | `shadow_cache` | R-gfx | stale shadow receivers | physics test; p2boost's image comparison | identical ticks; rebuilds skipped only when unchanged | allowed (maintainer, 2026-12-03) |
 | `multicore` | R-cmd (`mat_queue_mode` is a stock option) | display latency | timescale and physics tests | identical ticks | allowed (maintainer, 2026-12-03) |
 | `flashlight_flush` | R-gfx | none; the same draws, cheaper | physics test | identical ticks | allowed (maintainer, 2026-12-03) |

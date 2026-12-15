@@ -18,6 +18,16 @@ namespace p2sr::game {
 		// adjustments NOP them so a hidden split-screen slot's viewport
 		// reaches the device; null where it isn't found yet.
 		const char* viewport_commit_skip{ };
+
+		// raw_mouse (#1162, docs/re/raw_mouse.md): the start of the input
+		// system's virtuals whose fields InputSystemMouse reads, checked
+		// before raw_mouse reads them: GetAttachedWindow (slot 41),
+		// SetCursorIcon (44), SetMouseCapture (46) and the raw mouse sums'
+		// getter (50). null where the raw mouse thread isn't ported.
+		const char* attached_window_code{ };
+		const char* set_cursor_icon_code{ };
+		const char* set_mouse_capture_code{ };
+		const char* raw_mouse_accumulators_code{ };
 	};
 
 	// Portal 2's values for the running OS.

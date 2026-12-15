@@ -1,9 +1,12 @@
 #pragma once
 
+#include "frame_summary.h"
 #include "qpc.h"
+#include "spsc_ring.h"
 
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -13,7 +16,16 @@ namespace p2sr {
 	// lightweight frame metrics: one sample per rendered frame (the engine
 	// bridge records them) plus the shadow cache's work, kept only while
 	// p2sr_trace collects. dormant otherwise: the sample buffer is allocated
-	// when tracing first starts.
+	// when tracing first starts, and every record_* call is one relaxed load.
+	//
+	// each sample is one frame of the game thread, from its first frame
+	// stage to the next frame's, with the moments latency is made of
+	// (#1161, docs/re/latency.md): the last read of the input before the
+	// frame renders, the end of its rendering, and its Present on the
+	// presenting thread (the render worker with mat_queue_mode 2). a frame
+	// hands its number to the presenting thread when it finishes rendering,
+	// and the next Present takes the oldest one: frames are presented once
+	// each and in order.
 	class FrameMetrics {
 	public:
 		static constexpr size_t capacity{ 1u << 16 };
@@ -36,28 +48,92 @@ namespace p2sr {
 			m_coop.store( coop, std::memory_order_relaxed );
 		}
 
+		// whether this trace counts the game thread's mouse messages
+		// (platform/mouse_message_count.h); the samples say -1 otherwise.
+		// game thread.
+		void set_counting_mouse( bool counting ) noexcept {
+			m_counting_mouse = counting;
+		}
+
+		// game thread: a frame starts (its first frame stage), the game read
+		// its input (IInputSystem::PollInputState, several times a frame),
+		// the frame starts and ends rendering (FRAME_RENDER_START / _END),
+		// and the game thread took one mouse message from its queue.
 		void record_frame( ) noexcept;
+		void record_input( ) noexcept;
+		void record_render_start( ) noexcept;
+		void record_render_end( ) noexcept;
+		void record_mouse_message( ) noexcept;
+
+		// the presenting thread: the game called the device's Present and
+		// it returned (DXVK took the frame).
+		void record_present( Qpc::tick_t called, Qpc::tick_t returned ) noexcept;
+
 		void record_shadow_update( double milliseconds, bool cache_hit ) noexcept;
 
 		bool   dump( const std::string& path ) const;
 		size_t count( ) const noexcept;
 
+		// the frames of the latest trace (since the last set_tracing( true )).
+		frame_summary_t summary( ) const;
+
 	private:
 		struct sample_t {
-			Qpc::tick_t  m_qpc{ };
-			double       m_frame_ms{ };
-			double       m_shadow_ms{ };
-			unsigned int m_shadow_updates{ };
-			unsigned int m_shadow_hits{ };
-			bool         m_simulating{ };
-			bool         m_coop{ };
+			Qpc::tick_t   m_qpc{ };  // the next frame's start: this one's end
+			double        m_frame_ms{ };
+			double        m_shadow_ms{ };
+			unsigned int  m_shadow_updates{ };
+			unsigned int  m_shadow_hits{ };
+			bool          m_simulating{ };
+			bool          m_coop{ };
+			std::uint32_t m_frame{ };  // a running number; 0 is none
+			Qpc::tick_t   m_start_qpc{ };
+			Qpc::tick_t   m_input_qpc{ };       // the last input read before rendering; 0 if none
+			Qpc::tick_t   m_render_end_qpc{ };  // 0 if the frame didn't render
+			Qpc::tick_t   m_present_qpc{ };     // Present called; 0 if none was paired
+			Qpc::tick_t   m_presented_qpc{ };   // Present returned
+			std::int32_t  m_mouse_messages{ };  // -1 while not counted
+
+			// from the input read to the present returning, in ms; < 0 if
+			// either is missing.
+			double input_to_present_ms( ) const noexcept;
 		};
+
+		// a frame that finished rendering, to the presenting thread.
+		struct handoff_t {
+			std::uint32_t m_frame{ };
+			Qpc::tick_t   m_render_end{ };
+		};
+
+		// its present, back to the game thread.
+		struct present_t {
+			std::uint32_t m_frame{ };
+			Qpc::tick_t   m_called{ };
+			Qpc::tick_t   m_returned{ };
+		};
+
+		// game thread, under m_samples_mutex: the presents that came back go
+		// into their frames' samples.
+		void attach_presents( ) noexcept;
 
 		mutable std::mutex      m_samples_mutex;
 		std::vector< sample_t > m_samples;
 		size_t                  m_cursor{ };
 		size_t                  m_count{ };
-		Qpc::tick_t             m_last_qpc{ };
+
+		// game thread only.
+		sample_t      m_current{ };  // the frame running now; m_start_qpc 0 while none
+		Qpc::tick_t   m_last_input{ };
+		std::uint32_t m_next_frame{ 1 };
+		std::uint32_t m_last_frame{ };   // the newest sample's
+		std::uint32_t m_trace_frame{ };  // the latest trace's first
+		bool          m_counting_mouse{ };
+
+		// game thread to the presenting thread and back; a present before
+		// m_trace_start belongs to no frame of this trace.
+		SpscRing< handoff_t, 8 >   m_handoffs;
+		SpscRing< present_t, 16 >  m_presents;
+		std::atomic< Qpc::tick_t > m_trace_start{ };
 
 		mutable std::mutex m_pending_mutex;
 		double             m_pending_shadow_ms{ };

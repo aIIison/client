@@ -7,6 +7,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/fixes.cpp
   src/fixes/flashlight_buckets.cpp
   src/fixes/frame_limiter.cpp
+  src/fixes/latency_pacer.cpp
   src/fixes/frametime_uncap.cpp
   src/fixes/heavy_entities.cpp
   src/fixes/hide_coop_score.cpp

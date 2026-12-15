@@ -5,6 +5,7 @@
 #include "interfaces/engine.h"
 #include "stack.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -25,6 +26,19 @@ namespace p2sr {
 	}
 
 	FrameLimiter* FrameLimiter::m_instance{ };
+
+	namespace {
+		// never hold a frame longer than this: fps_max's lowest is 30 (33 ms)
+		// and the pacing stops at 100 ms, so a longer wait is a clock problem.
+		constexpr double max_wait{ 0.25 };
+
+		// Presents further apart than this leave the pacing (LatencyPacer::stale_after).
+		constexpr std::int64_t stale_ns{ 250'000'000 };
+
+		std::int64_t steady_ns( ) noexcept {
+			return std::chrono::duration_cast< os::wait_duration_t >( os::wait_clock_t::now( ).time_since_epoch( ) ).count( );
+		}
+	}
 
 	FrameLimiter::~FrameLimiter( ) {
 		remove( );
@@ -72,15 +86,52 @@ namespace p2sr {
 			return false;
 		}
 
+		// the precise wait and the pacing (#1168), where this OS has the
+		// fps_max check's call, the call's time in CEngine and tier0's clock.
+		// optional: without them the engine's own wait holds the cap.
+		const Address ready_site = game->frame_ready_call ? modules.m_engine.find( game->frame_ready_call ) : Address{ };
+		const Address ready_call = ready_site ? ready_site.add( game->xref_frame_ready_call ) : Address{ };
+		const Address ready      = ready_call ? ready_call.call_target( ) : Address{ };
+		const auto    float_time = game->float_time_export && modules.m_tier0 ? modules.m_tier0.export_function< float_time_fn_t >( game->float_time_export ) : nullptr;
+		if( modules.m_engine.contains( ready, 1 ) && float_time && game->frame_start_time > 0 && game->frame_current_time > 0 ) {
+			const auto*                       bytes = ready_call.as< const std::uint8_t* >( );
+			const std::vector< std::uint8_t > expected_ready( bytes, bytes + 5 );
+			m_frame_ready  = ready.as< frame_ready_fn_t >( );
+			m_float_time   = float_time;
+			m_start_time   = game->frame_start_time;
+			m_current_time = game->frame_current_time;
+			m_wait.open( );
+			if( !m_ready_call.install( ready_call.as< void* >( ), expected_ready, reinterpret_cast< void* >( &FrameReady ) ) ) {
+				m_frame_ready = nullptr;
+				m_float_time  = nullptr;
+				m_start_time  = 0;
+			}
+		}
+
 		return true;
 	}
 
 	void FrameLimiter::remove( ) {
+		m_ready_call.remove( );
 		// the tail first, so no carry is left for a host call without the fix.
 		m_frame_complete.remove( );
 		m_host_call.remove( );
 		m_carried = 0.0f;
 		m_enabled.store( false, std::memory_order_relaxed );
+		m_low_latency.store( false, std::memory_order_relaxed );
+		m_timing.m_enabled.store( false, std::memory_order_relaxed );
+		m_timing.m_raise_priority.store( false, std::memory_order_relaxed );
+		m_frame_ready  = nullptr;
+		m_float_time   = nullptr;
+		m_start_time   = 0;
+		m_current_time = 0;
+		m_last_start   = 0.0;
+		m_returned_at  = 0.0;
+		m_call_gap     = call_gap_t{ };
+		m_vendor_slept = false;
+		m_vendor_frame = false;
+		m_path.store( latency_path_t::client, std::memory_order_relaxed );
+		m_wait.close( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -98,6 +149,11 @@ namespace p2sr {
 		// the next host call takes this back out of its frame time.
 		if( limiter )
 			limiter->m_carried = engine->m_accumulated_time;
+		// the frame the vendor's path marked ends here (#1177).
+		if( limiter && limiter->m_vendor_frame ) {
+			limiter->m_vendor_frame = false;
+			vulkan_layer( ).frame_end( );
+		}
 
 		// p2boost recorded its frame trace here; the client records it in the
 		// engine bridge instead, so p2sr_trace works on every OS and without
@@ -112,6 +168,193 @@ namespace p2sr {
 		const float carried = limiter->m_carried;
 		limiter->m_carried  = 0.0f;
 		limiter->m_host_frame( host_frame_time( accumulated, carried ) );
+	}
+
+	bool P2SR_THISCALL_HOOK FrameLimiter::FrameReady( void* engine P2SR_EDX, float accumulated, float* target ) {
+		FrameLimiter* limiter = m_instance;
+		return limiter && limiter->m_frame_ready ? limiter->frame_ready( engine, accumulated, target ) : true;
+	}
+
+	bool FrameLimiter::frame_ready( void* engine, float accumulated, float* target ) noexcept {
+		const bool ready       = m_frame_ready( engine, accumulated, target );
+		const bool precise     = enabled( );
+		const bool low_latency = m_low_latency.load( std::memory_order_relaxed );
+		// the presenting thread times its Presents and raises its priority
+		// only while Low latency is on; the game thread follows here.
+		m_timing.m_enabled.store( low_latency, std::memory_order_relaxed );
+		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
+		update_priority( low_latency );
+		// a vendor's path where the client's Vulkan layer has one (#1177),
+		// else the client's pacing.
+		VulkanLayer& layer = vulkan_layer( );
+		layer.set_low_latency( low_latency );
+		// forced pacing (p2sr_pacing_test) keeps the client's. the frames
+		// are marked while the vendor path runs or its timings are collected.
+		const latency_path_t path   = low_latency && !( m_forced_interval > 0.0 ) ? layer.path( ) : latency_path_t::client;
+		const bool           vendor = path != latency_path_t::client;
+		const bool           marked = low_latency && layer.marking( );
+		m_path.store( path, std::memory_order_relaxed );
+		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
+			m_pacer.reset( );
+			m_seen_presents    = 0;
+			m_last_returned_ns = 0;
+			m_pace_ms.store( 0.0f, std::memory_order_relaxed );
+		}
+
+		// this call's time: CEngine::Frame stored it just before the check.
+		// after a "not yet" of ours, the time since it is the outer loop's
+		// (messages, input) before this call: learn it.
+		const double now = Address{ engine }.at< double >( m_start_time );
+		if( m_returned_at > 0.0 ) {
+			m_call_gap.observe( now - m_returned_at );
+			m_returned_at = 0.0;
+		}
+
+		// the driver's wait, once a frame, before the input the frame reads.
+		// a wait longer than the loop's own turn leaves the loop to read
+		// input again first, as the limiter's long waits do below. while no
+		// Present comes (a load) nothing waits.
+		if( vendor && !m_vendor_slept ) {
+			m_vendor_slept      = true;
+			const double before = m_float_time( );
+			if( presents_recent( ) && layer.sleep( ) && m_float_time( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) {
+				m_paced.fetch_add( 1, std::memory_order_relaxed );
+				m_returned_at = m_float_time( );
+				if( target && *target > accumulated )
+					*target = accumulated;
+				return false;
+			}
+		}
+
+		const double interval  = low_latency && !vendor ? pace( ) : 0.0;
+		const float  limit     = target ? *target : 0.0f;
+		const double due       = precise || low_latency ? frame_due( now, accumulated, limit, precise, m_last_start, interval ) : 0.0;
+		const double remaining = due > 0.0 ? due - m_float_time( ) : 0.0;
+		if( !( remaining > 0.0 ) || remaining > max_wait ) {
+			if( ready )
+				start_frame( now, marked );
+			return ready;
+		}
+
+		m_waits.fetch_add( 1, std::memory_order_relaxed );
+		if( interval > 0.0 && due > frame_due( now, accumulated, limit, precise, 0.0, 0.0 ) )
+			m_paced.fetch_add( 1, std::memory_order_relaxed );
+
+		// far from due: wait until the outer loop's time before it and say
+		// "not yet", so the next call reads fresh input and arrives about
+		// when the frame is due. the engine's 1 ms sleep while 2.25 ms remain
+		// reads the target less the interval: nothing remains for it.
+		const double gap = m_call_gap.value( );
+		if( remaining > gap + call_gap_t::minimum_split ) {
+			m_wait.until( os::wait_clock_t::now( ) + std::chrono::duration_cast< os::wait_duration_t >( std::chrono::duration< double >( remaining - gap ) ) );
+			m_returned_at = m_float_time( );
+			if( target && *target > accumulated )
+				*target = accumulated;
+			return false;
+		}
+
+		// close to due: wait the rest here, then make the call the engine
+		// would make now, in this one, with its own arithmetic (its time in
+		// both fields, the real time since the last call added to the
+		// interval) and check again, so the frame starts on time.
+		m_wait.until( os::wait_clock_t::now( ) + std::chrono::duration_cast< os::wait_duration_t >( std::chrono::duration< double >( remaining ) ) );
+		auto*        state = static_cast< sdk::CEngine* >( engine );
+		const double later = m_float_time( );
+		const float  total = accumulate_time( state->m_accumulated_time, now, later );
+
+		*Address{ engine }.add( m_current_time ).as< double* >( ) = later;
+		*Address{ engine }.add( m_start_time ).as< double* >( )   = later;
+		state->m_accumulated_time                                 = total;
+		if( m_frame_ready( engine, total, target ) && !( frame_due( later, total, target ? *target : 0.0f, precise, m_last_start, interval ) > 0.0 ) ) {
+			start_frame( later, marked );
+			return true;
+		}
+
+		// still short (it never should be): "not yet", and the engine's
+		// next call decides.
+		if( target && *target > total )
+			*target = total;
+		return false;
+	}
+
+	double FrameLimiter::pace( ) noexcept {
+		if( m_forced_interval > 0.0 ) {
+			m_pace_ms.store( static_cast< float >( m_forced_interval * 1000.0 ), std::memory_order_relaxed );
+			return m_forced_interval;
+		}
+
+		// the newest Present the presenting thread timed, if there is one.
+		const std::uint32_t presents = m_timing.m_presents.load( std::memory_order_acquire );
+		if( presents != m_seen_presents ) {
+			const std::int64_t  returned = m_timing.m_returned_ns.load( std::memory_order_relaxed );
+			const std::int64_t  held     = m_timing.m_held_ns.load( std::memory_order_relaxed );
+			const std::uint32_t count    = m_seen_presents ? presents - m_seen_presents : 1;
+			const double        since    = m_last_returned_ns && returned > m_last_returned_ns ? static_cast< double >( returned - m_last_returned_ns ) / 1e9 / count : 0.0;
+			m_pacer.present( static_cast< double >( held ) / 1e9, since );
+			m_seen_presents    = presents;
+			m_last_returned_ns = returned;
+		} else if( m_last_returned_ns && steady_ns( ) - m_last_returned_ns > stale_ns ) {
+			// no Present for a while (a load): start over.
+			m_pacer.reset( );
+			m_last_returned_ns = 0;
+		}
+
+		m_pace_ms.store( static_cast< float >( m_pacer.interval( ) * 1000.0 ), std::memory_order_relaxed );
+		return m_pacer.interval( );
+	}
+
+	void FrameLimiter::start_frame( double at, bool marked ) noexcept {
+		m_last_start   = at;
+		m_vendor_slept = false;
+		// the layer marks the frame from its start to CEngine::Frame's tail.
+		if( marked ) {
+			vulkan_layer( ).frame_begin( );
+			m_vendor_frame = true;
+		}
+	}
+
+	bool FrameLimiter::presents_recent( ) const noexcept {
+		const std::int64_t returned = m_timing.m_returned_ns.load( std::memory_order_relaxed );
+		return returned && steady_ns( ) - returned <= stale_ns;
+	}
+
+	void FrameLimiter::update_priority( bool raise ) noexcept {
+		if( raise == m_priority_wanted )
+			return;
+
+		if( raise )
+			m_priority = os::raise_thread_priority( );
+		else
+			os::restore_thread_priority( m_priority );
+		m_priority_wanted = raise;
+		if( !raise )
+			m_priority = { };
+	}
+
+	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval ) noexcept {
+		if( !std::isfinite( now ) || !std::isfinite( accumulated ) )
+			return 0.0;
+
+		double due = 0.0;
+		if( precise && std::isfinite( target ) && target > 0.0f && accumulated < target )
+			due = now + static_cast< double >( target ) - static_cast< double >( accumulated );
+		if( std::isfinite( pace_interval ) && pace_interval > 0.0 && last_start > 0.0 )
+			due = std::max( due, last_start + pace_interval );
+
+		return due > now ? due : 0.0;
+	}
+
+	void call_gap_t::observe( double gap ) noexcept {
+		if( !std::isfinite( gap ) || gap < 0.0 )
+			return;
+
+		gap = std::min( gap, maximum );
+		m_value += ( gap - m_value ) * ( gap < m_value ? fall : rise );
+	}
+
+	float accumulate_time( float accumulated, double last_call, double now ) noexcept {
+		const float elapsed = static_cast< float >( now - last_call );
+		return elapsed + accumulated;
 	}
 
 	float carry_frame_overshoot( float elapsed, float target, bool enabled ) noexcept {

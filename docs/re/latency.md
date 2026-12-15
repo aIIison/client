@@ -1,0 +1,358 @@
+# Latency: the frame trace's timestamp points
+
+#1161 (step 0 of #1158). The frame trace (`p2sr_trace`, `src/core/frame_metrics.h`) times the
+moments latency is made of. It adds **no signature and no byte pattern**: every point is a vtable
+slot, frame stage or OS hook the client already used or that the public SDK defines. Format:
+[README](README.md).
+
+## Binaries
+
+The supported build is Steam build **27196539** (`appmanifest_620.acf`, checked on the local
+install on 2026-12-14). These are the Windows files the points below were checked against:
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | the build `chat.md`, `coop.md` and `crosshair.md` use |
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | the build `cloud_config.md`, `console.md` and `coop.md` use |
+| Windows | `bin/inputsystem.dll` | `1f7315aadc1d198ca5b5d8d142aaa130cbda6ba0d7c55a4557bc7a264e18f77c` | the file #1158's research analysed |
+| Windows | `bin/shaderapivk.dll` | `652fddc3aef50ce54eb92509f271bc26c677edbd9ed7c17e1a802af661ae4552` | |
+| Windows | `bin/dxvk_d3d9.dll` | `44a2e749694128710cce3a545c954bd9d986dd6a8ea61bb08d931c2ef0190488` | DXVK 3.0.2 x86 (`renderer.md`) |
+
+### The build check (#1158, open question 1)
+
+#1158's research found that its `inputsystem.dll`, `engine.dll` and `client.dll` differ from the
+hashes in [fixes.md](fixes.md) (build 23973718, the copies p2boost analysed). The install is on
+build 27196539, and its `engine.dll` and `client.dll` are the files the newer notes above were
+written against, so 27196539 is the build the client runs on. The 23973718 hashes in `fixes.md`
+and `frontend.md` are older copies; the facts the trace uses (below) were each confirmed in the
+game on 27196539, so they hold for it. Signatures that later #1158 steps add are written against
+the 27196539 files in this table.
+
+## Timestamp points
+
+Every point stamps `Qpc::now( )` (`std::chrono::steady_clock`: QueryPerformanceCounter on
+Windows, `CLOCK_MONOTONIC` on Linux) and does nothing but one relaxed load while the trace is off.
+
+### Frame start: `FrameStageNotify` stage 0 (used, not added)
+
+- **Module:** `client.dll`, `VClient016` slot 35 ([engine_events.md](engine_events.md),
+  `client_frame_stage_notify_slot`).
+- **Used by:** `EngineBridge::FrameStageNotify` → `FrameMetrics::record_frame`. Unchanged: a
+  sample is one frame from one `FRAME_START` to the next.
+
+### Render start and end: `FrameStageNotify` stages 5 and 6
+
+- **Module:** `client.dll`, the same hook.
+- **Function:** `FRAME_RENDER_START` (5) and `FRAME_RENDER_END` (6), the public SDK's
+  `ClientFrameStage_t` (Source SDK 2013 and Alien Swarm SDK `cdll_int.h`). The engine calls them
+  on the game thread around the client's rendering of the frame.
+- **Used by:** `FrameMetrics::record_render_start` (the frame's input is the last input read
+  before it) and `record_render_end` (the frame is recorded and goes to the presenting thread).
+- **Signature (Windows / Linux):** n/a, values of the hooked function's argument.
+- **How found:** the public SDK enum; [engine_events.md](engine_events.md) ("slot 35 switches on
+  the frame stage, 0 to 6") shows the same stages in the Linux `client.so`.
+- **Evidence:** in the game (Windows, build 27196539, `scripts/latency_bench.ps1` in #1163):
+  `render_end_qpc` is set in every in-map frame, between its frame's start and the next frame's,
+  and 9989 of 9989 windowed frames were paired with a present.
+- **Confidence:** observed. **Status:** Windows verified in the game; Linux static.
+- **Risks:** a frame the engine draws without these stages (the loading screen) gets no input
+  and no present; only in-map frames are measured.
+
+### Input read: `IInputSystem::PollInputState` (slot 12, used, not added)
+
+- **Module:** `inputsystem.dll` / `inputsystem.so`, `InputSystemVersion001` slot 12
+  ([frontend.md](frontend.md), "Keys let go").
+- **Function:** the engine's read of the input. On Windows it pumps the window messages: the
+  `WM_INPUT` handler adds each raw mouse report to the input system's accumulators, which the
+  client reads later in the frame (#1158 section 2). Everything the mouse sent up to the end of
+  this call is in the frame that reads it, so its return is the frame's input time. The game
+  calls it more often than it draws; the last call before `FRAME_RENDER_START` counts. In the
+  game that call comes just before the frame's `FRAME_START`, in the engine's input step.
+- **Used by:** `KeyReleases::PollInputState`, which already replaced the slot (#710), stamps
+  `FrameMetrics::record_input` after the original returns. No second hook on the slot.
+- **Not used:** slot 50 (the accumulated mouse deltas, the client's actual read). #1162 replaces
+  it for its raw input thread; the trace stays off it so the two never stack hooks on one slot.
+  With #1162's thread the deltas land between pumps, so `PollInputState` stays a valid "input
+  read" for the frame: the deltas read are those up to the client's read, a moment later.
+- **Confidence / Status:** the slot is verified in the game on Windows (`key_combo.cfg`); the
+  timing use is observed through the trace.
+
+### Present: `IDirect3DDevice9::Present` (slot 17, used, not added)
+
+- **Module:** DXVK's `d3d9` device, the render hook ([renderer.md](renderer.md), "Present,
+  Reset and the calling convention").
+- **Function:** with `mat_queue_mode 2` the render worker calls it at the end of replaying a
+  frame; with queued rendering off, the game thread does.
+- **Used by:** `RenderHook::Present` stamps the call (before the client's UI draws) and the
+  return of DXVK's Present, then `FrameMetrics::record_present`.
+- **What the return means:** DXVK 3.0.2's D3D9 Present waits there for its frame latency limit,
+  then queues the present to its own threads. `vkQueuePresentKHR` runs later on DXVK's
+  presenter thread, which no client code sees without a Vulkan layer (#1158 option D). The trace
+  times "DXVK took the frame".
+- **Pairing a present with its frame:** a frame hands its number to the presenting thread at
+  `FRAME_RENDER_END` (a lock-free ring); the next Present whose call comes after that frame's
+  render end takes it. Frames are presented once each and in order. A present with no frame
+  waiting (a load's) takes none; a frame from before the trace started is dropped.
+
+### Mouse messages: a `WH_GETMESSAGE` hook on the game thread (Windows)
+
+- **Module:** n/a: `user32`'s `SetWindowsHookExW( WH_GETMESSAGE, ..., nullptr, <game thread> )`,
+  a hook on that one thread of the game's own process.
+- **Used by:** `MouseMessageCount` (`src/platform/mouse_message_count_windows.cpp`), installed by
+  `p2sr_trace 1` and removed by `p2sr_trace 0`. It counts every `WM_INPUT` and
+  `WM_MOUSEFIRST`..`WM_MOUSELAST` message the game thread removes from its queue, which is what
+  `inputsystem`'s pump dispatches one by one (#1158 section 4).
+- **Linux:** SDL delivers the mouse in its own events, with no message per report; the count is
+  `-1` (not counted) there.
+- **Confidence:** documented Windows behaviour. **Status:** installs and runs in the game on
+  Windows, but a hidden run gets no mouse input, so it counted 0; a count above 0 is not yet seen.
+  A run with a real mouse (a human, #1158's polling-rate test) confirms it.
+
+## The frame limiter's wait and Low latency's pacing (#1168)
+
+#1168 replaces the engine's `fps_max` wait with the client's precise wait and adds Low latency's
+pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Frame`
+(`frame_ready_call`), and reads two `CEngine` fields and one tier0 export.
+
+### How CEngine::Frame waits (Windows, `engine.dll` `a9c3aa41…`, build 27196539)
+
+`CEngine::Frame` is `0x101fa230` in this build (the function holding `frame_host_call`'s match at
+`0x101fa3f8`; it enters the `CEngine::Frame` VProf scope). Each call:
+1. `call [Plat_FloatTime]` at `0x101fa264`; `fst double [esi+10h]`, then
+   `fsub double [esi+20h]` gives the real time since the previous call (stored as a float at
+   `[ebp-4]`), which is added to the float at `[esi+18h]` (`CEngine::m_accumulated_time`);
+   `fstp double [esi+20h]` stores the new time. So `[esi+20h]` always holds when the last call
+   added real time: on a frame, when that frame started.
+2. `call 0x101fa140` at `0x101fa2a5`, the fps_max check (a thiscall, `ret 8`, args: the
+   accumulated float and the address of the target local `[ebp-8]`): it writes `1/fps_max` (with
+   `fps_max` clamped to 1000) to the target and returns 0 while the accumulated time is below it.
+3. On 0: if `sleep_when_meeting_framerate` is set (`[0x106b5b3c]+30h`) and at least
+   `sleep_when_meeting_framerate_headroom_ms × 0.001` remain (`[0x106b5d4c]+2Ch`, the constant
+   0.001 at `0x103489a8`), `ThreadSleep(1)` (tier0, through `[0x10344600]`); then it adds the
+   call's real time to the float at `[esi+28h]` and returns. The outer loop calls it again: below
+   2.25 ms left it is a pure spin, so at a cap near 1000 the whole wait spins.
+4. On a frame: `0x10202380` gets `[esi+28h]` (VProf's frame bookkeeping only: it ends in
+   `0x10221200` / `0x10224120`, the VProf panel), clears it, then the host frame
+   (`frame_host_call`), then the tail (`frame_complete`).
+
+### What the client does instead
+
+- **Where:** the call to the fps_max check goes to `FrameLimiter::FrameReady`
+  (`src/fixes/frame_limiter.cpp`), which calls the original check first, so the target and the
+  answer are the engine's own. While a frame is due later (`frame_due`: the target less the
+  accumulated interval for the limiter, and no earlier than the pacing interval after the last
+  frame started for Low latency), the client waits on `os::PreciseWait`:
+  - **Far from due**, it waits until the time the game's outer loop takes before the next call
+    (`call_gap_t`, learned from the calls themselves, starts at 0.5 ms, falls fast and rises
+    slowly) and answers "not yet" with the target local set to the accumulated interval, so the
+    engine's 1 ms sleep (step 3) sees nothing left. The loop reads input once more, and its next
+    call comes about when the frame is due.
+  - **Close to due**, it waits the rest and makes the engine's next call itself: it stores
+    `Plat_FloatTime` in `[esi+10h]` and `[esi+20h]` and adds the real time since the call, as a
+    float, to `[esi+18h]` (`accumulate_time`, step 1's arithmetic), then calls the check again
+    and runs the frame.
+  Either way the accumulated interval, the host's frame time, is the real time since the last
+  frame, as with the engine's own polls. Measured first in this order: waiting at the tail
+  (`frame_complete`) and returning lost about 1 ms a frame to the outer loop (219 fps at a cap of
+  300); waiting in the check and always running the frame in it reached 300.0 fps but read input
+  before the wait (input to present p50 2.6 ms, against 1.0); the split above gets both.
+- **The clock:** tier0's `Plat_FloatTime` export (`float_time_export`), the function the engine
+  calls at step 1, so the due time is in the fields' own clock.
+- **The wait:** `CreateWaitableTimerExW( CREATE_WAITABLE_TIMER_HIGH_RESOLUTION )` until a margin
+  before the due time, then a `pause` spin (`os/precise_wait_windows.cpp`); `clock_nanosleep(
+  CLOCK_MONOTONIC, TIMER_ABSTIME )` on Linux. The margin starts at 0.5 ms, rises at once to a
+  late wake-up plus 25% and 50 µs, and decays back toward 50 µs while the timer wakes on time.
+- **Pacing (Low latency):** the next frame is due no earlier than the pacing interval after the
+  last frame started (`src/fixes/latency_pacer.h`). The render hook times each Present of the
+  game's device (`src/platform/present_timing.h`); a Present that DXVK holds for longer than its
+  own cost means its queue is full, and the pacing then spaces frame starts at the Presents' rate
+  plus a share of the backlog. A frame it holds past the cap simply overshoots: the limiter's
+  carry (under 10%) or a new schedule (over 10%) handles it, and #580's take-back keeps the host's
+  frame time equal to real time.
+- **Priority (Low latency):** the game thread (in the check) and the presenting thread (in
+  Present) run at `THREAD_PRIORITY_ABOVE_NORMAL` while the row is on and go back after. MMCSS
+  "Games" was not used: its scheduling category puts threads above DXVK's own CS and presenter
+  threads, which the frame waits on.
+
+### frame_ready_call, frame_start_time, frame_current_time
+
+- **Module:** `bin/engine.dll`; Linux: not found yet (#1171).
+- **Function:** `CEngine::Frame` (`0x101fa230`): the call to the fps_max check `0x101fa140` at
+  `0x101fa2a5`; `fst double [esi+10h]` at `0x101fa26a`, `fsub double [esi+20h]` at `0x101fa272`
+  and `fstp double [esi+20h]` at `0x101fa282`: the time of the call, in `Plat_FloatTime`'s clock.
+- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameReady, frame_ready`.
+- **Signature (Windows):** `frame_ready_call` =
+  `D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 E8 ? ? ? ? 84 C0 75 ? 8B 0D` (`fld [ebp-8]; lea eax,
+  [ebp-8]; push eax; push ecx; mov ecx, esi; fstp [esp]; call <check>; test al, al; jnz; mov ecx,
+  [sleep_when_meeting_framerate]`), `xref_frame_ready_call` = 13 (the `E8`); `frame_start_time` =
+  `0x20`, `frame_current_time` = `0x10`; `float_time_export` = `Plat_FloatTime` (tier0, a C
+  export, the engine's import at `[0x103446f4]`).
+- **Signature (Linux):** none yet (#1171). GCC aligns a double in a struct to 4 bytes, so the
+  fields may sit elsewhere there; without them the precise wait and Low latency stay off and
+  `p2sr_status` says so.
+- **Matches:** 1 (`0x101fa298`), in the function `frame_host_call`'s signature matches in.
+- **How found:** `search_bytes` of `frame_host_call`'s signature, then the pseudocode and assembly
+  of its function and of the fps_max check `0x101fa140`, and of `0x10202380` / `0x10224120` for
+  what `[esi+28h]` feeds; `search_bytes` of the call site's signature.
+- **Evidence:** `search_bytes` `ev_123d96d5bdd9`, of the call site `ev_b3bceaa8f12a`,
+  `procedure_pseudo_code` of `0x101fa230` `ev_6a104ab2af9f`, `procedure_assembly` of `0x101fa230`
+  `ev_58c8eb9976f0`, of `0x101fa140` `ev_a5b34b2a29df`, `procedure_pseudo_code` of `0x101fa140`
+  `ev_a765e0f8f48e`, of `0x10202380` `ev_e94bf65b61b2`, of `0x10224120` `ev_56aa937d5823`,
+  `read_bytes` of the check's call site `ev_e34a9696ed37`; bundle
+  `research/rea/low-latency-1168.evidence.json`.
+- **Confidence:** `observed` for the instructions; `inferred` for the names.
+- **Status:** runs in the game on Windows: game time equals wall time in every stretch of
+  `tests/game/timescale_latency.cfg` and the paced jump matches tick for tick
+  (`docs/verification.md`, "Frame limiter wait and Low latency"); before/after numbers in
+  `docs/performance.md`.
+- **Risks:** a game update that moves the fields changes the call site's bytes or
+  `frame_limiter`'s signature (`frame_host_call` reads `[esi+18h]` in the same function), so it
+  fails closed first. The hook calls the engine's own check first and never holds a call longer
+  than 250 ms.
+
+## Display modes and the present path (#1167)
+
+Steps 2 and 3 of #1158. **No signature, byte pattern or hook is added**: the present path is read
+from the public D3D9 present parameters the render hook already sees, and the rest is evidence for
+what was left alone.
+
+### The present path in `p2sr_status`
+
+- **Module:** DXVK's `d3d9` device, the render hook's Present/Reset hooks (above).
+- **Function:** `IDirect3DSwapChain9::GetPresentParameters` (swap chain 0) when the hook attaches,
+  then the `D3DPRESENT_PARAMETERS` of every successful `Reset`.
+- **Used by:** `RenderHook::present_path` (`src/platform/present_path.h`): windowed or
+  fullscreen, back buffer size, `FullScreen_RefreshRateInHz`, `PresentationInterval` as a sync
+  interval, `BackBufferCount`. `p2sr_status` prints it as `present:`, with "borderless" from the
+  engine's video mode. The frames DXVK lets the CPU queue are its default maximum frame latency
+  (3) capped at `BackBufferCount + 1` (#1158 section 2, DXVK's D3D9 device).
+- **Signature:** n/a, public D3D9 state. **Confidence:** observed. **Status:** Windows verified in
+  the game (`latency_bench.ps1` prints it per mode); Linux static (the same headers).
+
+### Fullscreen refresh: the game already asks for the mode's own rate
+
+- **Module:** `engine.dll` (Windows, build 27196539, SHA-256 `a9c3aa41…`, table above).
+- **Function:** `FUN_101faef0` (RVA `0x1faef0`), the video mode set: it finds the mode for the
+  width and height (`FUN_101fa5f0`), takes the refresh rate from that entry of the engine's mode
+  list (`entry[3]`), then lets `-freq`, `-refresh` and `-refreshrate` override it, in that order
+  (the `-refresh` string at `0x10395548` has this one reference, `0x101faf8d`).
+- **In the game:** on a 360 Hz monitor, fullscreen 1280x720 made DXVK log
+  `Setting display mode: 1280x720@360` with no `-refresh`: the game asks for the monitor's own
+  rate. Forcing one number for every size would be worse: a size whose top rate is lower makes
+  DXVK retry without a rate. So the client adds no `-refresh`; a player's own still wins.
+- **Evidence:** `search_strings` `ev_634fa6f0cecb`, `xrefs` `ev_0a78c89999d9`,
+  `procedure_pseudo_code` `ev_4b0a643bd788`; the DXVK logs of #1167's bench runs.
+- **Confidence:** observed. **Status:** Windows verified (static and in the game); Linux not
+  checked (`engine.so` reads the same three switches by name, unverified).
+
+### Why fullscreen measured slower in #1163's bench
+
+- **Cause:** the size of the swapchain presented on your desktop. The test copy refuses the
+  display mode change (`scripts/lib/game_launcher.cs`), so a fullscreen 1280x720 back buffer is
+  presented into a screen-sized swapchain (`Buffer size: 2560x1440` in DXVK's log), scaled every
+  frame, while #1163's windows were 1024x576 and 1152x648 and ran on a desktop of their own.
+  DXVK's Present returned about 0.6 ms later each frame (0.62 ms against 0.04 ms for a 1280x720
+  window), which cost the fps and the lows. It is the size, not fullscreen:
+  - on your desktop, fullscreen and borderless at the same 2560x1440 swapchain, both rendering
+    1280x720 (`mat_viewportscale 0.5`): 806 and 831 fps, 1% low 553 and 547, input to present
+    p50 2.29 and 2.21 ms; a 1280x720 borderless window there: 998 fps;
+  - on a desktop of its own, a 2560x1440 borderless window runs at 999 fps with 0.70 ms: that
+    desktop is never shown, so nothing composes its frames. The cost is presenting a screen-sized
+    window on a shown desktop, most likely the composed copy of a window that isn't in front.
+- **For a player:** fullscreen at a size below the screen's changes the display mode, so its
+  swapchain is the back buffer's size and nothing is scaled; fullscreen at the screen's size and
+  borderless present the same swapchain. `latency_bench.ps1` now measures borderless and
+  fullscreen at the screen's size, and `-SameDesktop` compares them on the same desktop.
+- **Still unknown:** whether a mode gets independent flip or a composed copy on a player's screen
+  (PresentMon, with the game in front).
+
+### Borderless and `mat_vsync`
+
+- The game asks for `D3DPRESENT_INTERVAL_IMMEDIATE` in every window (#1158 section 2), and in the
+  game `mat_vsync` 0 → 1 → 0 in a borderless window made **no** device Reset (DXVK logged no new
+  `ResetSwapChain`). The interval DXVK uses comes only from the parameters of a creation or a
+  Reset, so a Reset hook can't make borderless follow `mat_vsync` while the game runs. It needs a
+  per-present switch of the present mode (DXVK's swapchains report `dynamic: yes`), which the
+  client's Vulkan layer (#1177, below) can give; that is #1175. Switching the mode under DXVK alone
+  isn't enough: DXVK waits on its presents only for the FIFO modes it chose itself, so the layer
+  would also have to pace those frames.
+
+## The client's Vulkan layer (#1177)
+
+Reflex (`VK_NV_low_latency2`) and Anti-Lag 2 (`VK_AMD_anti_lag`) are device extensions: the game's
+Vulkan device has to enable them when it is made, and the frames have to be marked on that device.
+DXVK makes the device, so the client sits between DXVK and the driver as a Vulkan layer. Nothing
+here is a signature, an offset or a hook in a game binary: the layer is the Vulkan loader's own
+documented interface, and the DXVK facts below are from DXVK 3.0.2's public source (tag `v3.0.2`)
+and its log.
+
+### How the layer loads
+
+- The core library is the layer. At boot, before the engine loads and DXVK makes its instance,
+  `Client::install_vulkan_layer` writes `<user data>/vulkan/p2sr_low_latency.json` (only when it
+  changed) naming `VK_LAYER_P2SR_low_latency` and the core's own path, and adds that folder to
+  `VK_ADD_LAYER_PATH` and the name to `VK_INSTANCE_LAYERS` in the process's environment. The loader
+  loads the already loaded core (`LoadLibrary` / `dlopen` return it) and calls its exported
+  `vkNegotiateLoaderLayerInterfaceVersion` (interface version 2; on x86 Windows exported undecorated
+  from the stdcall name). Nothing is written to the game folder, the registry or any system list.
+- It is installed only when Low latency is on and its mode is Reflex or Anti-Lag 2 when the game
+  starts: the default, Client pacing, loads nothing of it. Then `VulkanLayer::start_probe` makes a
+  Vulkan instance of its own on a thread at boot, reads the first discrete GPU's extensions with
+  the same code, and destroys it: the setting's list offers what it found. A change to a vendor's
+  mode takes effect at the next start (`p2sr_status` says so); back to Client pacing works at once,
+  the driver's low-latency mode off and no markers.
+- The markers run only while the vendor path is in use or `p2sr_latency_timings 1` collects the
+  driver's timings (the bench's `-DriverTimings`).
+- The loader (1.3.234 and later; this PC has 1.4.357) skips `VK_ADD_LAYER_PATH` in a process run
+  as administrator. A test game started from an elevated shell therefore runs without the layer;
+  `scripts/lib/game_launcher.cs` starts it with a normal user's token when
+  `P2SR_TEST_UNELEVATED=1`. `p2sr_status` names this case.
+
+### Choosing the path (`src/platform/latency_vendor.cpp`)
+
+At `vkCreateDevice` the layer reads the GPU's vendor id and extensions: Reflex needs
+`VK_NV_low_latency2`, `VK_KHR_present_id` and timeline semaphores; Anti-Lag 2 needs
+`VK_AMD_anti_lag`. Intel has no Vulkan low-latency extension (XeLL is not offered for Vulkan), so every Intel GPU
+uses the client's pacing, as does any GPU or driver missing a piece; the reason is kept for
+`p2sr_status`. If the driver refuses the device with the added extensions, the layer makes it
+again with DXVK's own request and the client's pacing runs. A device without a vendor path gets
+the driver's own present and swapchain functions: the layer costs it nothing per frame.
+
+### What DXVK 3.0.2 does that matters
+
+- It knows `VK_NV_low_latency2` but leaves it off on 32-bit builds by default
+  (`dxvk.disableNvLowLatency2`), so the layer enables it itself and DXVK never calls the latency
+  functions: the layer is their only user.
+- When `VK_KHR_present_id` is on, DXVK chains its own `VkPresentIdKHR` (one id per window, counted
+  per successful acquire) and calls `vkWaitForPresentKHR` with those ids for FIFO modes. The layer
+  replaces DXVK's ids with its own on the way down and translates them back in
+  `vkWaitForPresentKHR` (a 128-entry map), so DXVK's waits still find their presents.
+- DXVK presents from its own thread, one Vulkan present per D3D9 `Present`, in order; a swapchain
+  is remade inside an acquire on the presenting thread after a failed acquire. The layer hands the
+  game's frame id from each D3D9 `Present` (render hook) to the Vulkan present through a small
+  ring and drops the older entries when a swapchain is made inside a `Present`.
+
+### Frame ids and markers
+
+The game's frame starts in `CEngine::Frame` (the frame limiter's hook) and ends at its tail. A
+Present on the game thread belongs to the frame running; with queued rendering, a Present on the
+render thread belongs to the oldest frame that ended (entries older than 100 ms expire). The
+present id is the frame's number times 1024; a Present without a frame takes the next id above the
+last. Reflex gets `SIMULATION_START` at the frame's start, `SIMULATION_END` and `RENDERSUBMIT_START`
+at its tail, `RENDERSUBMIT_END` and `PRESENT_START` at the D3D9 `Present`, `PRESENT_END` when it
+returns, and the frame limiter calls `vkLatencySleepNV` (waiting on the layer's timeline semaphore,
+100 ms at most; three timeouts in a row give up to the client's pacing) once per frame before the
+input is read. Anti-Lag 2 gets `vkAntiLagUpdateAMD` with the input stage at the same point and the
+present stage at the Vulkan present.
+
+### Evidence
+
+- RTX 4070 SUPER, driver 621.24, DXVK 3.0.2: DXVK's log lists `VK_NV_low_latency2` and
+  `VK_KHR_present_id` among the device's enabled extensions, and `p2sr_status` reads
+  `low latency: Reflex, 1156 driver waits, 0 timed out` after 7 s at `fps_max 240`, in a hidden
+  game started unelevated. The same game started elevated reads `the Vulkan loader didn't load the
+  client's layer`.
+- NVIDIA's own timings (`vkGetLatencyTimingsNV`, `p2sr_latency_timings`) put Reflex 0.25 ms ahead
+  of the client's pacing at a 240 cap, 0.9 ms behind uncapped and 3 ms behind with vsync
+  (`docs/performance.md`), so Client pacing is the default mode.
+- AMD and Intel: not run (no such GPU here); the choice is covered by `fixes_latency_path_choice`.

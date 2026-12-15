@@ -218,6 +218,38 @@ static class Child {
 	static extern bool CreateProcess(string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
 		bool inheritHandles, int creationFlags, IntPtr environment, string currentDirectory, ref StartupInfo startupInfo, out ProcessInformation info);
 	[DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+	[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+	static extern bool CreateProcessAsUser(IntPtr token, string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
+		bool inheritHandles, int creationFlags, IntPtr environment, string currentDirectory, ref StartupInfo startupInfo, out ProcessInformation info);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferCreateLevel(int scope, int level, int openFlags, out IntPtr levelHandle, IntPtr reserved);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferComputeTokenFromLevel(IntPtr levelHandle, IntPtr inToken, out IntPtr outToken, int flags, IntPtr reserved);
+	[DllImport("advapi32.dll")] static extern bool SaferCloseLevel(IntPtr levelHandle);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool ConvertStringSidToSid(string sid, out IntPtr sidPointer);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int infoClass, IntPtr info, int size);
+	[DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+	const int SAFER_SCOPEID_USER = 2, SAFER_LEVELID_NORMALUSER = 0x20000, SAFER_LEVEL_OPEN = 1, TokenIntegrityLevel = 25, SE_GROUP_INTEGRITY = 0x20;
+
+	// P2SR_TEST_UNELEVATED=1 from an elevated shell: the game gets a normal
+	// user's token at medium integrity, as a player's game has. An elevated
+	// process makes the Vulkan loader ignore VK_ADD_LAYER_PATH, so the
+	// client's layer (#1177) is only tested this way. Zero otherwise.
+	static IntPtr UnelevatedToken() {
+		if (Environment.GetEnvironmentVariable("P2SR_TEST_UNELEVATED") != "1") return IntPtr.Zero;
+		IntPtr level, token, sid;
+		if (!SaferCreateLevel(SAFER_SCOPEID_USER, SAFER_LEVELID_NORMALUSER, SAFER_LEVEL_OPEN, out level, IntPtr.Zero)) throw new Win32Exception();
+		try {
+			if (!SaferComputeTokenFromLevel(level, IntPtr.Zero, out token, 0, IntPtr.Zero)) throw new Win32Exception();
+		} finally { SaferCloseLevel(level); }
+		if (!ConvertStringSidToSid("S-1-16-8192", out sid)) throw new Win32Exception();
+		// TOKEN_MANDATORY_LABEL: a SID_AND_ATTRIBUTES.
+		IntPtr label = Marshal.AllocHGlobal(IntPtr.Size * 2);
+		try {
+			Marshal.WriteIntPtr(label, 0, sid);
+			Marshal.WriteInt32(label, IntPtr.Size, SE_GROUP_INTEGRITY);
+			if (!SetTokenInformation(token, TokenIntegrityLevel, label, IntPtr.Size * 2)) throw new Win32Exception();
+		} finally { Marshal.FreeHGlobal(label); LocalFree(sid); }
+		return token;
+	}
 
 	const int STARTF_USESHOWWINDOW = 1;
 	const short SW_SHOWNOACTIVATE = 4;
@@ -278,11 +310,14 @@ static class Child {
 		env.Append("DXVK_LOG_PATH=").Append(string.IsNullOrEmpty(dxvkLog) ? "none" : dxvkLog).Append('\0');
 		env.Append("VPROJECT=").Append(workingDir).Append('\0').Append('\0');
 		IntPtr block = Marshal.StringToHGlobalUni(env.ToString());
+		IntPtr token = UnelevatedToken();
 		try {
 			ProcessInformation pi;
-			if (!CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false,
-			                   CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0),
-			                   block, workingDir, ref si, out pi))
+			int flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0);
+			bool started = token != IntPtr.Zero
+				? CreateProcessAsUser(token, exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi)
+				: CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi);
+			if (!started)
 				throw new Win32Exception();
 			focusBlocked = desktop == null && NoFocus.PatchAndDetach(pi.process, pi.processId);
 			try {
@@ -292,6 +327,7 @@ static class Child {
 			} finally { CloseHandle(pi.thread); CloseHandle(pi.process); }
 		} finally {
 			Marshal.FreeHGlobal(block);
+			if (token != IntPtr.Zero) CloseHandle(token);
 		}
 	}
 

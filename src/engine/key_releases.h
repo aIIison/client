@@ -10,10 +10,13 @@
 
 namespace p2sr {
 
+	class FrameMetrics;
+
 	// the keys that went up, for what the game leaves out of their binds
 	// (#710). The game reads its input more often than it draws, and each read
 	// forgets the last one's events, so this listens to every read
-	// (docs/re/frontend.md, "Keys let go"). Game thread only.
+	// (docs/re/frontend.md, "Keys let go"). The frame trace times each read
+	// there too (#1161). Game thread only.
 	class KeyReleases {
 	public:
 		KeyReleases( ) = default;
@@ -34,6 +37,12 @@ namespace p2sr {
 		void set_filter( filter_fn_t filter, void* context ) noexcept {
 			m_filter_context = context;
 			m_filter         = filter;
+		}
+
+		// the frame trace each read is timed for; null for none. it belongs
+		// to the client and outlives the hook.
+		void set_frame_trace( FrameMetrics* metrics ) noexcept {
+			m_metrics = metrics;
 		}
 
 		// calls let_go( code ) for every key that went up since the last call,
@@ -57,6 +66,7 @@ namespace p2sr {
 		std::size_t                    m_count{ };
 		filter_fn_t                    m_filter{ };
 		void*                          m_filter_context{ };
+		FrameMetrics*                  m_metrics{ };
 	};
 
 }

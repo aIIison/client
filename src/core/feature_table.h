@@ -133,6 +133,10 @@ namespace p2sr {
 		funnel_into_portals,
 		// the voice lines silenced at the mixer, still playing (#1060, appended row)
 		dialogue_mute,
+		// the mouse's raw input read on a client thread (#1162, appended row)
+		raw_mouse_thread,
+		// frame starts paced to the GPU and display, raised thread priorities (#1168, appended row)
+		low_latency,
 
 		count
 	};
@@ -170,7 +174,7 @@ namespace p2sr {
 	    { "segment_loops", 1, 1, "replay one segment of a chamber in a loop", run_status_t::practice_only, feature_group_t::practice },
 	    { "trigger_editor", 1, 1, "make and edit split triggers in-game", run_status_t::practice_only, feature_group_t::practice },
 
-	    { "frame_limiter", 1, 1, "carry fps_max deadline overshoot instead of dropping it", run_status_t::allowed, feature_group_t::performance },
+	    { "frame_limiter", 1, 1, "carry fps_max deadline overshoot instead of dropping it, and wait for the next frame on a high-resolution timer and a short spin instead of the engine's sleeps and spin", run_status_t::allowed, feature_group_t::performance },
 	    { "shadow_cache", 1, 1, "skip unchanged projected-light receiver rebuilds", run_status_t::allowed, feature_group_t::performance },
 	    { "multicore", 1, 1, "keep mat_queue_mode 2 (multicore rendering)", run_status_t::allowed, feature_group_t::performance },
 	    { "flashlight_flush", 1, 1, "flush flashlight surface buckets in O(used)", run_status_t::allowed, feature_group_t::performance },
@@ -209,7 +213,7 @@ namespace p2sr {
 	    { "keep_steam_logon", 1, 1, "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon", run_status_t::allowed, feature_group_t::client },
 	    { "prevent_ehm", 0, 1, "never let an entity slot's serial number reach 16384, so entity handle misinterpretation (EHM) can't happen", run_status_t::allowed, feature_group_t::client },
 	    { "custom_ehm", 1, 1, "set an entity slot's serial number the next time its entity is removed (the Set slot serial key), to set up entity handle misinterpretation (EHM) on purpose", run_status_t::practice_only, feature_group_t::practice },
-	    { "no_focus_sleep", 0, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
+	    { "no_focus_sleep", 1, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
 	    { "frametime_uncap", 1, 1, "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and physics don't run ahead of real time", run_status_t::allowed, feature_group_t::client },
 	    { "coop_spawn_fix", 1, 1, "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the partner's demo starts, with no pause screen", run_status_t::allowed, feature_group_t::client },
 	    { "ss_fullscreen_active", 1, 1, "in split-screen coop (Solo Co-op), show only the robot you control, on the whole screen; the Switch robot key switches the view with the controls", run_status_t::allowed, feature_group_t::client },
@@ -220,6 +224,8 @@ namespace p2sr {
 	    { "chat_takeover", 1, 1, "show coop chat in the client's own chat feed and chat box, in place of the game's: lines fade in and out, the box selects, copies and pastes, and lines the client causes (the recorded partner's name changes) or that only mods read (SourceAutoRecord's sync lines) never show", run_status_t::allowed, feature_group_t::frontend },
 	    { "funnel_into_portals", 1, 1, "the game's own help that eases the player into a portal they walk toward (sv_player_funnel_into_portals); off, they must line up; switching it off changes gameplay, so runs keep it on", run_status_t::practice_only, feature_group_t::client },
 	    { "dialogue_mute", 0, 1, "silence the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato) and keep other sounds from ducking under them; the lines play on in silence, so scenes, captions and their timing are unchanged and switching it off mid-line brings the rest of the line back", run_status_t::allowed, feature_group_t::client },
+	    { "raw_mouse_thread", 1, 1, "read the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer costs frame rate; the game gets the same mouse movement on the same frames, and menus, clicks and the wheel work as before (Windows, with m_rawinput 1)", run_status_t::allowed, feature_group_t::performance },
+	    { "low_latency", 1, 1, "start each frame just in time when frames would queue behind the GPU or the display, so less time passes between reading your input and showing the frame, and raise the game's and the renderer's thread priority; only when frames start changes, never game time", run_status_t::allowed, feature_group_t::performance },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

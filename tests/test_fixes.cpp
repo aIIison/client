@@ -20,6 +20,11 @@
 #include "heavy_entities.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
+#include "json.h"
+#include "latency_pacer.h"
+#include "latency_vendor.h"
+#include "vulkan_layer.h"
+#include "vulkan_layer_env.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
@@ -28,9 +33,12 @@
 #include "material_buckets.h"
 #include "occlusion_skip.h"
 #include "pattern.h"
+#include "platform_signatures.h"
 #include "plugin_block.h"
+#include "precise_wait.h"
 #include "projected_frustum.h"
 #include "qpc.h"
+#include "raw_mouse.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "shadow_depth_reuse.h"
@@ -143,6 +151,241 @@ namespace p2sr::tests {
 			return std::abs( stock.m_simulated - stock.m_real ) < 0.001 && std::abs( limited.m_simulated - limited.m_real ) < 0.001 &&
 			       untouched.m_simulated - untouched.m_real > 0.05 && limited.m_frames > stock.m_frames &&
 			       std::abs( limited.m_frames - 3000 ) <= 3 && host_frame_time( 0.004f, 0.0f ) == 0.004f && host_frame_time( 0.001f, 0.002f ) == 0.0f;
+		}
+
+		// the wait in the fps_max check (#1168): the engine as above, with the
+		// limiter's hook on its check. a poll that frame_due holds waits until
+		// then (woken 0 to 20 us late, as a timer and spin do) and returns "not
+		// yet"; the next poll adds the time waited and runs the frame. each
+		// frame does 0.5 ms of work in CEngine::Frame and 1 ms between its
+		// calls (single-threaded rendering presents there). with the limiter's
+		// interval the rate is fps_max; with a pacing interval longer than the
+		// cap it is that interval; either way the host simulates exactly the
+		// real time.
+		bool test_frame_wait_game_time( ) {
+			struct result_t {
+				double m_real;
+				double m_simulated;
+				int    m_frames;
+				int    m_polls;
+			};
+			const auto run = []( bool precise, double pace ) {
+				constexpr float target = 1.0f / 300.0f;
+				float           accumulated{ }, carried{ };
+				double          now{ }, last_poll{ }, simulated{ }, last_start{ };
+				int             frames{ }, polls{ };
+				while( polls < 2000000 && now < 10.0 ) {
+					++polls;
+					accumulated += static_cast< float >( now - last_poll );
+					last_poll        = now;
+					const double due = frame_due( now, accumulated, target, precise, last_start, pace );
+					if( due > 0.0 ) {
+						now = due + ( polls % 21 ) * 0.000001;
+						continue;
+					}
+					if( accumulated < target ) {
+						// the engine's own spin.
+						now += ( 37 + ( polls * 7919 ) % 127 ) * 0.000001;
+						continue;
+					}
+					last_start = now;
+					simulated += host_frame_time( accumulated, carried );
+					accumulated = carry_frame_overshoot( accumulated, target, precise );
+					carried     = accumulated;
+					now += 0.0015;
+					++frames;
+				}
+				return result_t{ last_start, simulated, frames, polls };
+			};
+
+			const result_t limited = run( true, 0.0 );
+			const result_t paced   = run( true, 0.005 );
+			const result_t alone   = run( false, 0.005 );
+			const result_t stock   = run( false, 0.0 );
+			// the precise wait needs about two calls a frame, the engine's
+			// spin dozens.
+			return std::abs( limited.m_simulated - limited.m_real ) < 0.001 && std::abs( limited.m_frames - 3000 ) <= 3 && limited.m_polls < limited.m_frames * 3 &&
+			       std::abs( paced.m_simulated - paced.m_real ) < 0.001 && std::abs( paced.m_frames - 2000 ) <= 30 &&
+			       std::abs( alone.m_simulated - alone.m_real ) < 0.001 && std::abs( alone.m_frames - 2000 ) <= 30 &&
+			       std::abs( stock.m_simulated - stock.m_real ) < 0.001 && stock.m_polls > stock.m_frames * 10;
+		}
+
+		// the outer loop's time the wait leaves before a frame (#1168): it falls
+		// to a shorter gap fast, rises to a longer one slowly, never past 2 ms,
+		// and ignores what isn't a time.
+		bool test_call_gap( ) {
+			call_gap_t gap;
+			const bool start = gap.value( ) == call_gap_t::initial;
+			gap.observe( 0.0001 );
+			const bool fell = std::abs( gap.value( ) - 0.0004 ) < 0.000001;
+			gap.observe( 0.0013 );
+			const bool slow = gap.value( ) < 0.00045;
+			for( int index = 0; index < 600; ++index )
+				gap.observe( 0.0008 );
+			const bool rose = std::abs( gap.value( ) - 0.0008 ) < 0.00001;
+			gap.observe( std::nan( "" ) );
+			gap.observe( -1.0 );
+			const bool ignored = std::abs( gap.value( ) - 0.0008 ) < 0.00001;
+			for( int index = 0; index < 600; ++index )
+				gap.observe( 1.0 );
+			return start && fell && slow && rose && ignored && gap.value( ) <= call_gap_t::maximum;
+		}
+
+		bool test_frame_due( ) {
+			constexpr double epsilon = 1e-6;
+			return std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.0 ) - 10.003 ) < epsilon &&
+			       frame_due( 10.0, 0.004f, 0.004f, true, 0.0, 0.0 ) == 0.0 && frame_due( 10.0, 0.005f, 0.004f, true, 0.0, 0.0 ) == 0.0 &&
+			       std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 9.999, 0.006 ) - 10.005 ) < epsilon &&
+			       std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 9.999, 0.002 ) - 10.003 ) < epsilon &&
+			       std::abs( frame_due( 10.0, 0.005f, 0.004f, false, 9.999, 0.006 ) - 10.005 ) < epsilon &&
+			       frame_due( 10.0, 0.001f, 0.004f, false, 9.999, 0.0 ) == 0.0 && frame_due( 10.0, 0.001f, 0.0f, true, 0.0, 0.0 ) == 0.0 &&
+			       frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.006 ) - 10.003 < epsilon && frame_due( std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 ) == 0.0;
+		}
+
+		// Low latency's pacing (#1168): a game that isn't held back is never
+		// paced; held Presents pace frames at the rate the Presents leave plus
+		// a share of the backlog; a lone slow Present changes nothing; without
+		// holds the pacing gives way; a long gap starts over.
+		bool test_latency_pacer( ) {
+			LatencyPacer free;
+			for( int frame = 0; frame < 500; ++frame )
+				free.present( 0.00005 + ( frame % 7 ) * 0.00001, 0.001 );
+			const bool never_paced = free.interval( ) == 0.0;
+
+			LatencyPacer spike;
+			for( int frame = 0; frame < 100; ++frame )
+				spike.present( frame == 50 ? 0.003 : 0.00005, 0.001 );
+			const bool spike_ignored = spike.interval( ) == 0.0;
+
+			// vsync at 240 Hz from the first frame: every Present held about 3 ms.
+			LatencyPacer held;
+			for( int frame = 0; frame < 50; ++frame )
+				held.present( 0.003, 1.0 / 240.0 );
+			const double paced  = held.interval( );
+			const bool   pacing = std::abs( paced - ( 1.0 / 240.0 + ( 0.003 - LatencyPacer::cost_limit ) / LatencyPacer::drain_frames ) ) < 0.0001;
+			for( int frame = 0; frame < 30; ++frame )
+				held.present( 0.00005, paced );
+			const bool released = held.interval( ) < paced * 0.75 && held.interval( ) > 0.0;
+			for( int frame = 0; frame < 2000; ++frame )
+				held.present( 0.00005, 0.001 );
+			const bool gone = held.interval( ) == 0.0;
+
+			LatencyPacer stale;
+			for( int frame = 0; frame < 10; ++frame )
+				stale.present( 0.003, 1.0 / 240.0 );
+			const bool before = stale.interval( ) > 0.0;
+			stale.present( 0.00005, 1.0 );
+
+			return never_paced && spike_ignored && pacing && released && gone && before && stale.interval( ) == 0.0 && stale.present_interval( ) == 0.0;
+		}
+
+		// Low latency's path per GPU (#1177): Reflex where the NVIDIA driver
+		// has everything it needs, Anti-Lag 2 where the AMD driver has its
+		// extension, and the client's pacing, with the vendor's reason, for
+		// everything else and every Intel GPU.
+		bool test_latency_path_choice( ) {
+			const auto choose = []( std::uint32_t vendor, bool low_latency2, bool present_id, bool timeline, bool anti_lag ) {
+				latency_device_t device{ };
+				device.m_vendor       = vendor;
+				device.m_low_latency2 = low_latency2;
+				device.m_present_id   = present_id;
+				device.m_timeline     = timeline;
+				device.m_anti_lag     = anti_lag;
+				return choose_latency_path( device );
+			};
+			const auto client_because = []( const latency_choice_t& choice, const char* word ) {
+				return choice.m_path == latency_path_t::client && std::strstr( choice.m_why, word ) != nullptr;
+			};
+
+			const bool reflex      = choose( vendor_nvidia, true, true, true, false ).m_path == latency_path_t::reflex && choose( vendor_nvidia, true, true, true, false ).m_why[ 0 ] == '\0';
+			const bool old_nvidia  = client_because( choose( vendor_nvidia, false, true, true, false ), "VK_NV_low_latency2" );
+			const bool no_ids      = client_because( choose( vendor_nvidia, true, false, true, false ), "present_id" );
+			const bool no_timeline = client_because( choose( vendor_nvidia, true, true, false, false ), "timeline" );
+			const bool anti_lag    = choose( vendor_amd, false, false, true, true ).m_path == latency_path_t::anti_lag;
+			const bool old_amd     = client_because( choose( vendor_amd, false, false, true, false ), "VK_AMD_anti_lag" );
+			const bool intel       = client_because( choose( vendor_intel, false, false, true, false ), "Intel" );
+			const bool other       = client_because( choose( 0x5143, false, false, true, false ), "no Vulkan low-latency" );
+			const bool names       = std::strcmp( latency_path_name( latency_path_t::reflex ), "Reflex" ) == 0 && std::strcmp( latency_path_name( latency_path_t::anti_lag ), "Anti-Lag 2" ) == 0 &&
+			                   std::strcmp( latency_path_name( latency_path_t::client ), "client pacing" ) == 0;
+			// the Low latency mode setting's ids round-trip; anything else is the client's pacing.
+			const bool ids = latency_path_from_id( latency_path_id( latency_path_t::reflex ) ) == latency_path_t::reflex &&
+			                 latency_path_from_id( latency_path_id( latency_path_t::anti_lag ) ) == latency_path_t::anti_lag &&
+			                 latency_path_from_id( "client" ) == latency_path_t::client && latency_path_from_id( "xell" ) == latency_path_t::client &&
+			                 latency_path_from_id( nullptr ) == latency_path_t::client;
+			return reflex && old_nvidia && no_ids && no_timeline && anti_lag && old_amd && intel && other && names && ids;
+		}
+
+		// a Present's id is its frame's, spaced apart, and always above the
+		// last one: Presents without a frame take the ids between.
+		bool test_latency_present_ids( ) {
+			return next_present_id( 0, 1 ) == frame_id_stride && next_present_id( frame_id_stride, 0 ) == frame_id_stride + 1 &&
+			       next_present_id( frame_id_stride + 1, 2 ) == 2 * frame_id_stride && next_present_id( 5000, 3 ) == 5001 && next_present_id( 0, 0 ) == 1;
+		}
+
+		// the frames' Presents (#1177): the render thread's Present shows the
+		// oldest frame that ended, the game thread's the frame running, once;
+		// a frame that never got a Present expires.
+		bool test_latency_frames( ) {
+			constexpr std::int64_t ms = 1'000'000;
+			LatencyFrames          frames;
+			const std::uint64_t    first = frames.begin( );
+			frames.end( 0 );
+			const std::uint64_t second = frames.begin( );
+			const bool          queued = first == 1 && second == 2 && frames.present( false, 1 * ms ) == 1 && frames.present( false, 1 * ms ) == 0;
+			const bool          own    = frames.present( true, 2 * ms ) == 2 && frames.present( true, 2 * ms ) == 0;
+			frames.end( 3 * ms );
+			const bool not_twice = frames.present( false, 3 * ms ) == 0 && frames.running( ) == 0 && frames.next( ) == 3;
+
+			// frame 3 never gets a Present; frame 4's still pairs.
+			frames.begin( );
+			frames.end( 10 * ms );
+			frames.begin( );
+			frames.end( 10 * ms + LatencyFrames::stale_ns );
+			const bool healed = frames.present( false, 20 * ms + LatencyFrames::stale_ns ) == 4;
+			return queued && own && not_twice && healed;
+		}
+
+		// DXVK shows the D3D9 Presents in order; a swapchain made inside one
+		// drops the older ones, which were shown or never will be.
+		bool test_present_handoff( ) {
+			PresentHandoff handoff;
+			const bool     sequences = handoff.next_sequence( ) == 1 && handoff.hand( 5 ) == 1 && handoff.hand( 6 ) == 2;
+			const bool     in_order  = handoff.take( ) == 5 && handoff.take( ) == 6 && handoff.take( ) == 0;
+			handoff.hand( 7 );
+			const std::uint64_t remade = handoff.hand( 8 );
+			handoff.resync( remade );
+			const bool resynced = handoff.take( ) == 8 && handoff.take( ) == 0;
+			handoff.hand( 9 );
+			handoff.resync( handoff.next_sequence( ) );
+			return sequences && in_order && resynced && handoff.take( ) == 0;
+		}
+
+		// the layer's manifest names the layer and the core's own library,
+		// with the path escaped as JSON.
+		bool test_vulkan_layer_manifest( ) {
+			const std::string library  = "C:\\Games\\P2SR \"Client\"\\p2sr_core.dll";
+			const std::string manifest = boot::vulkan_layer_manifest( library );
+			json::value_t     parsed;
+			if( !json::parse( manifest.data( ), manifest.size( ), parsed ) )
+				return false;
+
+			const json::value_t* layer = json::member( parsed, "layer" );
+			return layer && json::text( *layer, "library_path" ) == library && json::text( *layer, "name" ) == VulkanLayer::layer_name && json::text( *layer, "type" ) == "GLOBAL" &&
+			       !json::text( parsed, "file_format_version" ).empty( );
+		}
+
+		// the spin margin follows a late wake-up at once and decays slowly.
+		bool test_spin_margin( ) {
+			using namespace std::chrono_literals;
+			os::spin_margin_t margin;
+			const bool        initial = margin.m_value == os::spin_margin_t::initial;
+			margin.observe( 1800us );
+			const bool rose = margin.m_value == os::spin_margin_t::maximum;
+			for( int wake = 0; wake < 2000; ++wake )
+				margin.observe( 20us );
+			const auto settled = margin.m_value;
+			margin.observe( 0us );
+			return initial && rose && settled < 120us && settled >= os::spin_margin_t::minimum && margin.m_value <= settled;
 		}
 
 		bool test_qpc( ) {
@@ -803,7 +1046,7 @@ namespace p2sr::tests {
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::partner_view_fps, feature_t::shadow_depth_fps,
 			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps,
-			                        feature_t::load_uncap };
+			                        feature_t::load_uncap, feature_t::low_latency, feature_t::raw_mouse_thread };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -1394,6 +1637,175 @@ namespace p2sr::tests {
 		// #1060: the dialogue mute row: off by default, allowed in runs (#1131),
 		// served by Fixes and in the Audio page's Volume section; its groups
 		// are srconfigs' six.
+		// a small deterministic random source for the raw mouse model below.
+		struct mouse_random_t {
+			std::uint32_t m_state;
+
+			std::uint32_t next( std::uint32_t below ) noexcept {
+				m_state = m_state * 1664525u + 1013904223u;
+				return ( m_state >> 8 ) % below;
+			}
+		};
+
+		// #1162's equality: the deltas the game reads with the thread are the
+		// ones it reads without it, read for read. the stock path adds each
+		// report to the input system's sums when PollInputState's pump
+		// handles its WM_INPUT, and the getter hands the sums out and zeroes
+		// them. with the thread, reports reach the shared sums in batches of
+		// any size, PollInputState latches them and the getter adds them to
+		// the input system's own sums (left over from before the thread). a
+		// random stream of reports, polls and reads, with wrapping deltas,
+		// must give the same value at every read. a batch the thread reads
+		// only after a poll moves to the next poll whole: nothing is lost or
+		// counted twice.
+		bool test_raw_mouse_equality( ) {
+			for( std::uint32_t seed = 1; seed <= 64; ++seed ) {
+				mouse_random_t random{ seed };
+				// stock: the input system's sums.
+				std::int32_t stock_x{ 7 };
+				std::int32_t stock_y{ -3 };
+				// thread: the same leftover sums, the thread's shared sums and
+				// the latch, and the batch the thread is reading.
+				std::int32_t       game_x{ 7 };
+				std::int32_t       game_y{ -3 };
+				os::RawMouseDeltas pending;
+				RawMouseLatch      latch;
+				std::uint32_t      batch_x{ };
+				std::uint32_t      batch_y{ };
+				std::uint32_t      queued_x{ };  // stock: reports waiting for the pump
+				std::uint32_t      queued_y{ };
+				std::uint64_t      total_x{ };
+				std::uint64_t      late_x{ };
+				std::uint64_t      read_x{ };
+				const bool         late_batches = seed % 2 == 0;
+				for( int step = 0; step < 4000; ++step ) {
+					const std::uint32_t what = random.next( 10 );
+					if( what < 6 ) {
+						// a report: big ones too, so the sums wrap.
+						const std::int32_t x = random.next( 8 ) == 0 ? static_cast< std::int32_t >( random.next( 0x7fffffff ) ) : static_cast< std::int32_t >( random.next( 200 ) ) - 100;
+						const std::int32_t y = static_cast< std::int32_t >( random.next( 200 ) ) - 100;
+						queued_x += static_cast< std::uint32_t >( x );
+						queued_y += static_cast< std::uint32_t >( y );
+						batch_x += static_cast< std::uint32_t >( x );
+						batch_y += static_cast< std::uint32_t >( y );
+						total_x += static_cast< std::uint32_t >( x );
+						// the thread ends a batch whenever it likes.
+						if( random.next( 3 ) == 0 ) {
+							pending.add( static_cast< std::int32_t >( batch_x ), static_cast< std::int32_t >( batch_y ) );
+							batch_x = batch_y = 0;
+						}
+					} else if( what < 8 ) {
+						// PollInputState: the stock pump handles what is queued; the
+						// thread has read everything before the poll, unless this run
+						// tests batches that arrive late.
+						stock_x  = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_x ) + queued_x );
+						stock_y  = static_cast< std::int32_t >( static_cast< std::uint32_t >( stock_y ) + queued_y );
+						queued_x = queued_y = 0;
+						if( !late_batches || random.next( 2 ) == 0 ) {
+							pending.add( static_cast< std::int32_t >( batch_x ), static_cast< std::int32_t >( batch_y ) );
+							batch_x = batch_y = 0;
+						} else {
+							late_x += batch_x != 0;
+						}
+						latch.latch( pending );
+					} else {
+						// the getter.
+						int x  = game_x;
+						int y  = game_y;
+						game_x = game_y = 0;
+						latch.read( x, y );
+						read_x += static_cast< std::uint32_t >( x );
+						if( !late_batches && ( x != stock_x || y != stock_y ) )
+							return false;
+						stock_x = stock_y = 0;
+					}
+				}
+
+				// what is left: the last poll and read hand out everything.
+				pending.add( static_cast< std::int32_t >( batch_x ), static_cast< std::int32_t >( batch_y ) );
+				latch.latch( pending );
+				int x{ };
+				int y{ };
+				latch.read( x, y );
+				read_x += static_cast< std::uint32_t >( x );
+				if( !latch.empty( ) || static_cast< std::uint32_t >( read_x ) != static_cast< std::uint32_t >( total_x + 7 ) || ( late_batches && late_x == 0 ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// the thread takes Windows' legacy mouse messages away only while the
+		// game holds the mouse for mouse look: captured, no cursor, m_rawinput
+		// on. a menu (cursor shown), the console, focus loss (capture
+		// released) or m_rawinput 0 each bring them back.
+		bool test_raw_mouse_capture( ) {
+			if( !raw_mouse_game_capture( true, true, 1 ) || raw_mouse_game_capture( false, true, 1 ) || raw_mouse_game_capture( true, false, 1 ) || raw_mouse_game_capture( true, true, 0 ) ||
+			    raw_mouse_game_capture( false, false, 0 ) )
+				return false;
+
+			// nothing to hook outside the game: install refuses and changes nothing.
+			RawMouse mouse;
+			mouse.set_enabled( true );
+			if( mouse.install( portal2_modules_t{ }, nullptr ) || mouse.installed( ) || mouse.running( ) || mouse.reads( ) != 0 )
+				return false;
+			mouse.set_enabled( false );
+
+			// inputsystem.dll 1f7315aa…'s four virtuals at their starts
+			// (docs/re/raw_mouse.md): Windows has the checks, Linux none (#1165).
+			static constexpr std::uint8_t      attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
+			static constexpr std::uint8_t      set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89, 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
+			static constexpr std::uint8_t      set_mouse_capture[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x57, 0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
+			static constexpr std::uint8_t      accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b, 0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
+			const game::platform_signatures_t& ported     = game::portal2_platform_signatures( );
+			const bool                         on_windows = matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
+			                        matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
+			                        matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
+			                        matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
+			const bool on_linux = !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code && !ported.raw_mouse_accumulators_code;
+			return on_windows != on_linux;
+		}
+
+		// the row: on by default, allowed with the client's proof (#1169),
+		// served by Fixes as a performance row and listed under Input.
+		bool test_raw_mouse_row( ) {
+			const auto& row = feature_info( feature_t::raw_mouse_thread );
+			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::performance ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) || !performance_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) ||
+			    !settings::FeatureSettings::listed( feature_t::raw_mouse_thread ) )
+				return false;
+
+			struct client_t {
+				int value{ -1 };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
+                if( which == feature_t::raw_mouse_thread )
+                    static_cast< client_t* >( context )->value = value;
+			};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			bool                      ok      = rows.install( config, sources );
+			const setting_id_t        setting = config.find( "feature_raw_mouse_thread" );
+			const setting_info_t*     info    = config.info( setting );
+			ok                                = ok && info && std::strcmp( info->m_section, "Input" ) == 0 && std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && config.toggle( setting ) &&
+			     client.value == 1;
+
+			// allowed in runs: no note under the row.
+			char note[ 128 ]{ };
+			settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) );
+			ok = ok && note[ 0 ] == '\0' && config.set_toggle( setting, false ) && client.value == 0 && config.set_toggle( setting, true ) && client.value == 1;
+
+			rows.remove( );
+			return ok;
+		}
+
 		bool test_dialogue_mute_row( ) {
 			const auto& row = feature_info( feature_t::dialogue_mute );
 			return row.m_default == 0 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
@@ -1595,7 +2007,7 @@ namespace p2sr::tests {
 
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
 		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
-		// wait it passes on; and the row: off by default, allowed in runs, a fix
+		// wait it passes on; and the row: on by default (#1169), allowed in runs, a fix
 		// outside the performance group, and the Fixes section's "Don't sleep
 		// when unfocused" in the settings.
 		bool test_no_focus_sleep( ) {
@@ -1613,7 +2025,7 @@ namespace p2sr::tests {
 				return false;
 
 			const auto& row = feature_info( feature_t::no_focus_sleep );
-			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
 			    !fixes_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) || performance_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) ||
 			    !settings::FeatureSettings::listed( feature_t::no_focus_sleep ) )
 				return false;
@@ -1637,15 +2049,15 @@ namespace p2sr::tests {
 			bool                      ok      = rows.install( config, sources );
 			const setting_id_t        setting = config.find( "feature_no_focus_sleep" );
 			const setting_info_t*     info    = config.info( setting );
-			ok                                = ok && info && std::strcmp( info->m_section, "Fixes" ) == 0 && std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && !config.toggle( setting ) &&
-			     client.value == 0;
+			ok                                = ok && info && std::strcmp( info->m_section, "Fixes" ) == 0 && std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && config.toggle( setting ) &&
+			     client.value == 1;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
 			ok = ok && !settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) ) && note[ 0 ] == '\0';
 
-			// what the launch switch does (core_start.cpp): the setting, then the client.
-			ok = ok && config.set_toggle( setting, true ) && client.value == 1 && config.set_toggle( setting, false ) && client.value == 0;
+			// the setting, then the client.
+			ok = ok && config.set_toggle( setting, false ) && client.value == 0 && config.set_toggle( setting, true ) && client.value == 1;
 
 			rows.remove( );
 			return ok;
@@ -2391,6 +2803,16 @@ namespace p2sr::tests {
 		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },
 		    { "fixes_frame_limiter_game_time", test_frame_limiter_game_time },
+		    { "fixes_frame_wait_game_time", test_frame_wait_game_time },
+		    { "fixes_frame_due", test_frame_due },
+		    { "fixes_call_gap", test_call_gap },
+		    { "fixes_latency_pacer", test_latency_pacer },
+		    { "fixes_latency_path_choice", test_latency_path_choice },
+		    { "fixes_latency_present_ids", test_latency_present_ids },
+		    { "fixes_latency_frames", test_latency_frames },
+		    { "fixes_present_handoff", test_present_handoff },
+		    { "fixes_vulkan_layer_manifest", test_vulkan_layer_manifest },
+		    { "fixes_spin_margin", test_spin_margin },
 		    { "fixes_vgui_shadow_skip_maps", test_vgui_shadow_skip_maps },
 		    { "fixes_qpc", test_qpc },
 		    { "fixes_frustum", test_projected_frustum_views },
@@ -2414,6 +2836,9 @@ namespace p2sr::tests {
 		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
 		    { "fixes_viewmodel_options", test_viewmodel_options },
 		    { "fixes_dialogue_mute_row", test_dialogue_mute_row },
+		    { "fixes_raw_mouse_equality", test_raw_mouse_equality },
+		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
+		    { "fixes_raw_mouse_row", test_raw_mouse_row },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },
 		    { "fixes_heavy_entities", test_heavy_entities },
 		    { "fixes_entity_serials", test_entity_serials },
