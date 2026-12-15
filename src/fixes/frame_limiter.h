@@ -117,7 +117,7 @@ namespace p2sr {
 		static void P2SR_CDECL HostFrame( float accumulated );
 
 		// frame_limiter.cpp: the wait at the frame's tail.
-		void wait_for_next_frame( const void* engine, float target, float carried ) noexcept;
+		void   wait_for_next_frame( const void* engine, float target, float carried ) noexcept;
 		double pace( ) noexcept;
 		void   update_priority( bool raise ) noexcept;
 

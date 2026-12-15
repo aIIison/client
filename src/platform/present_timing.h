@@ -18,8 +18,8 @@ namespace p2sr {
 	// read or stored with Low latency off. the presenting thread also raises
 	// its own priority while m_raise_priority is set (os/precise_wait.h).
 	struct present_timing_t {
-		std::atomic_bool          m_enabled{ };
-		std::atomic_bool          m_raise_priority{ };
+		std::atomic_bool             m_enabled{ };
+		std::atomic_bool             m_raise_priority{ };
 		std::atomic< std::uint32_t > m_presents{ };     // Presents timed so far
 		std::atomic< std::int64_t >  m_held_ns{ };      // the last one's time inside DXVK's Present
 		std::atomic< std::int64_t >  m_returned_ns{ };  // when it returned, steady clock
@@ -65,7 +65,7 @@ namespace p2sr {
 			raised = wanted;
 		}
 
-		present_timing_t*        m_timing{ };
+		present_timing_t*            m_timing{ };
 		os::wait_clock_t::time_point m_called{ };
 	};
 }

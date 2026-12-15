@@ -20,6 +20,7 @@
 #include "heavy_entities.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
+#include "latency_pacer.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
@@ -30,6 +31,7 @@
 #include "pattern.h"
 #include "platform_signatures.h"
 #include "plugin_block.h"
+#include "precise_wait.h"
 #include "projected_frustum.h"
 #include "qpc.h"
 #include "raw_mouse.h"
@@ -145,6 +147,118 @@ namespace p2sr::tests {
 			return std::abs( stock.m_simulated - stock.m_real ) < 0.001 && std::abs( limited.m_simulated - limited.m_real ) < 0.001 &&
 			       untouched.m_simulated - untouched.m_real > 0.05 && limited.m_frames > stock.m_frames &&
 			       std::abs( limited.m_frames - 3000 ) <= 3 && host_frame_time( 0.004f, 0.0f ) == 0.004f && host_frame_time( 0.001f, 0.002f ) == 0.0f;
+		}
+
+		// the wait at the frame's tail (#1168): the engine as above, but the
+		// tail waits until next_frame_due (woken 0 to 20 us late, as a timer
+		// and spin do) instead of the engine polling. the next poll then runs
+		// the frame. with the limiter's due time the rate is fps_max; with a
+		// pacing interval longer than the cap it is that interval; either way
+		// the host simulates exactly the real time.
+		bool test_frame_wait_game_time( ) {
+			struct result_t {
+				double m_real;
+				double m_simulated;
+				int    m_frames;
+			};
+			const auto run = []( bool precise, double pace ) {
+				constexpr float target = 1.0f / 300.0f;
+				float           accumulated{ }, carried{ };
+				double          now{ }, simulated{ }, last_frame{ }, frame_start{ }, due{ };
+				int             frames{ };
+				for( int poll = 0; poll < 2000000 && now < 10.0; ++poll ) {
+					const double step = ( 37 + ( poll * 7919 ) % 127 ) * 0.000001;
+					// a held frame: the next poll comes when the wait returned.
+					const double next = due > now ? due + ( poll % 21 ) * 0.000001 : now + step;
+					accumulated += static_cast< float >( next - now );
+					now = next;
+					due = 0.0;
+					if( accumulated < target )
+						continue;
+					frame_start = now;
+					simulated += host_frame_time( accumulated, carried );
+					// the tail keeps the overshoot at the frame's start; the
+					// frame's own work counts in the next poll, as the engine's
+					// clock runs from the frame's start.
+					accumulated = carry_frame_overshoot( accumulated, target, precise );
+					carried     = accumulated;
+					due         = next_frame_due( frame_start, target, carried, precise, pace );
+					now += 0.0005;
+					accumulated += 0.0005f;
+					last_frame = frame_start;
+					++frames;
+				}
+				return result_t{ last_frame, simulated, frames };
+			};
+
+			const result_t limited = run( true, 0.0 );
+			const result_t paced   = run( true, 0.005 );
+			const result_t alone   = run( false, 0.005 );
+			return std::abs( limited.m_simulated - limited.m_real ) < 0.001 && std::abs( limited.m_frames - 3000 ) <= 3 &&
+			       std::abs( paced.m_simulated - paced.m_real ) < 0.001 && std::abs( paced.m_frames - 2000 ) <= 30 &&
+			       std::abs( alone.m_simulated - alone.m_real ) < 0.001 && std::abs( alone.m_frames - 2000 ) <= 30;
+		}
+
+		bool test_frame_due( ) {
+			constexpr double epsilon = 1e-9;
+			return std::abs( next_frame_due( 10.0, 0.004f, 0.0f, true, 0.0 ) - 10.004 ) < 1e-6 &&
+			       std::abs( next_frame_due( 10.0, 0.004f, 0.001f, true, 0.0 ) - 10.003 ) < 1e-6 &&
+			       std::abs( next_frame_due( 10.0, 0.004f, 0.0f, true, 0.006 ) - 10.006 ) < epsilon &&
+			       std::abs( next_frame_due( 10.0, 0.004f, 0.0f, true, 0.002 ) - 10.004 ) < 1e-6 &&
+			       std::abs( next_frame_due( 10.0, 0.004f, 0.0f, false, 0.002 ) - 10.002 ) < epsilon &&
+			       next_frame_due( 10.0, 0.004f, 0.0f, false, 0.0 ) == 0.0 && next_frame_due( 10.0, 0.0f, 0.0f, true, 0.0 ) == 0.0 &&
+			       next_frame_due( std::nan( "" ), 0.004f, 0.0f, true, 0.0 ) == 0.0;
+		}
+
+		// Low latency's pacing (#1168): a game that isn't held back is never
+		// paced; held Presents pace frames at the rate the Presents leave plus
+		// a share of the backlog; a lone slow Present changes nothing; without
+		// holds the pacing gives way; a long gap starts over.
+		bool test_latency_pacer( ) {
+			LatencyPacer free;
+			for( int frame = 0; frame < 500; ++frame )
+				free.present( 0.00005 + ( frame % 7 ) * 0.00001, 0.001 );
+			const bool never_paced = free.interval( ) == 0.0;
+
+			LatencyPacer spike;
+			for( int frame = 0; frame < 100; ++frame )
+				spike.present( frame == 50 ? 0.003 : 0.00005, 0.001 );
+			const bool spike_ignored = spike.interval( ) == 0.0;
+
+			// vsync at 240 Hz from the first frame: every Present held about 3 ms.
+			LatencyPacer held;
+			for( int frame = 0; frame < 50; ++frame )
+				held.present( 0.003, 1.0 / 240.0 );
+			const double paced  = held.interval( );
+			const bool   pacing = std::abs( paced - ( 1.0 / 240.0 + ( 0.003 - LatencyPacer::cost_limit ) / LatencyPacer::drain_frames ) ) < 0.0001;
+			for( int frame = 0; frame < 30; ++frame )
+				held.present( 0.00005, paced );
+			const bool released = held.interval( ) < paced * 0.75 && held.interval( ) > 0.0;
+			for( int frame = 0; frame < 2000; ++frame )
+				held.present( 0.00005, 0.001 );
+			const bool gone = held.interval( ) == 0.0;
+
+			LatencyPacer stale;
+			for( int frame = 0; frame < 10; ++frame )
+				stale.present( 0.003, 1.0 / 240.0 );
+			const bool before = stale.interval( ) > 0.0;
+			stale.present( 0.00005, 1.0 );
+
+			return never_paced && spike_ignored && pacing && released && gone && before && stale.interval( ) == 0.0 && stale.present_interval( ) == 0.0;
+		}
+
+		// the spin margin follows a late wake-up at once and decays slowly.
+		bool test_spin_margin( ) {
+			using namespace std::chrono_literals;
+			os::spin_margin_t margin;
+			const bool        initial = margin.m_value == os::spin_margin_t::initial;
+			margin.observe( 1800us );
+			const bool rose = margin.m_value == os::spin_margin_t::maximum;
+			for( int wake = 0; wake < 2000; ++wake )
+				margin.observe( 20us );
+			const auto settled = margin.m_value;
+			margin.observe( 0us );
+			return initial && rose && settled < 120us && settled >= os::spin_margin_t::minimum && margin.m_value <= settled;
 		}
 
 		bool test_qpc( ) {
@@ -805,7 +919,7 @@ namespace p2sr::tests {
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::partner_view_fps, feature_t::shadow_depth_fps,
 			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps,
-			                        feature_t::load_uncap };
+			                        feature_t::load_uncap, feature_t::low_latency };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -2565,6 +2679,10 @@ namespace p2sr::tests {
 		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },
 		    { "fixes_frame_limiter_game_time", test_frame_limiter_game_time },
+		    { "fixes_frame_wait_game_time", test_frame_wait_game_time },
+		    { "fixes_frame_due", test_frame_due },
+		    { "fixes_latency_pacer", test_latency_pacer },
+		    { "fixes_spin_margin", test_spin_margin },
 		    { "fixes_vgui_shadow_skip_maps", test_vgui_shadow_skip_maps },
 		    { "fixes_qpc", test_qpc },
 		    { "fixes_frustum", test_projected_frustum_views },

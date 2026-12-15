@@ -9,8 +9,10 @@ namespace p2sr {
 		if( !std::isfinite( held ) || !std::isfinite( since_previous ) || held < 0.0 || since_previous < 0.0 )
 			return;
 
-		if( since_previous > stale_after )
+		if( since_previous > stale_after ) {
 			reset( );
+			since_previous = 0.0;
+		}
 
 		// DXVK's own cost: the shortest recent Present, rising slowly so a
 		// change in it is followed.
