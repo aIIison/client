@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-15 · maintainer · Prototype the CM savestates on the game's own saves
+
+**Decision:** The maintainer asked for a throwaway Windows prototype and one hidden game run to
+prove or disprove #1196's design before it becomes the Practice savestate path.
+
+**Means:** `docs/re/savestates_engine_saves.md` gained "Prototype result". The save, the player
+surviving the load and `sv_cheats` hold, and no tick runs before the write-back; the game resets
+its CM statistics during the load, so the design adds their write-back and a second prototype
+run. The prototype stays on the unmerged branch `1196-prototype`.
+
 ### 2026-12-15 · maintainer · Study Practice savestates on the game's own saves, in challenge mode
 
 **Decision:** The maintainer asked for a static study of whether Practice savestates can use the
