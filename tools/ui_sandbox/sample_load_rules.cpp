@@ -35,12 +35,12 @@ namespace p2sr::sandbox {
 		if( !m_rules.install( m_config ) )
 			return false;
 
-		// a frame cap on the two long falls, the crosshair's dot in coop, a
+		// a frame cap on the two long falls, a dot crosshair in coop, a
 		// quieter challenge mode, a SLA run's chapter splits and a timescale
 		// for the practice of one chamber.
 		const bool added = m_rules.add( sample_rule( { "sp_a2_bts6", "sp_a3_00" }, anywhere, "", step_kind_t::option, "fps_max", "30" ) ) &&
-		                   m_rules.add( sample_rule( { }, coop, "", step_kind_t::setting, "crosshair_centre_dot", "1" ) ) &&
-		                   m_rules.add( sample_rule( { }, challenge_mode, "", step_kind_t::option, "volume", "0.2" ) ) &&
+		                   m_rules.add( sample_rule( { }, coop, "", step_kind_t::setting, "crosshair_style", "dot" ) ) &&
+		                   m_rules.add( sample_rule( { }, challenge_mode, "", step_kind_t::option, "volume", "20" ) ) &&
 		                   m_rules.add( sample_rule( { }, anywhere, "sp_sla", step_kind_t::setting, "fullgame_chapter_splits", "1" ) ) &&
 		                   m_rules.add( sample_rule( { "sp_a2_bridge_intro", "sp_a2_laser_stairs", "sp_a2_catapult_intro", "sp_a2_trust_fling" }, anywhere, "", step_kind_t::setting, "practice_timescale", "0.5" ) );
 
@@ -70,6 +70,15 @@ namespace p2sr::sandbox {
 
 		if( state == "editor" || state == "maps" )
 			m_page.edit( 0 );
+		// a choice's value, and the category, in their dropdowns.
+		if( state == "choice" ) {
+			m_page.edit( 1 );
+			m_page.dropdown( ).open( load_rules::LoadRulesPage::value_list );
+		}
+		if( state == "category" ) {
+			m_page.edit( 3 );
+			m_page.dropdown( ).open( load_rules::LoadRulesPage::category_list );
+		}
 		if( state == "maps" ) {
 			m_page.open_maps( );
 			m_page.search_maps( "chapter 5" );

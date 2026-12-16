@@ -80,7 +80,7 @@ namespace p2sr::sandbox {
 				options.m_load_rules       = true;
 				const std::string state    = index + 1 < count ? arguments[ index + 1 ] : "";
 				options.m_load_rules_state = "list";
-				if( state == "list" || state == "editor" || state == "maps" || state == "new" )
+				if( state == "list" || state == "editor" || state == "choice" || state == "category" || state == "maps" || state == "new" )
 					options.m_load_rules_state = arguments[ ++index ];
 			} else if( argument == "--fullgame" )
 				options.m_fullgame = true;

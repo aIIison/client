@@ -9,10 +9,12 @@
 
 #include <string>
 
-// ui_sandbox --load-rules [list | editor | maps | new] (#1245): the Load
-// rules page over five made-up rules, in Run mode: the list; the editor on
-// the first rule; its map search on chapter 5; or New rule's setting search, after a
-// Practice mode only setting was picked and refused. Nothing loads here:
+// ui_sandbox --load-rules [list | editor | choice | category | maps | new]
+// (#1245): the Load rules page over five made-up rules, in Run mode: the
+// list; the editor on the first rule; a choice rule with its value's
+// dropdown open; a category rule with the category's dropdown open; the
+// first rule's map search on chapter 5; or New rule's setting search, after
+// a Practice mode only setting was picked and refused. Nothing loads here:
 // the rules set nothing.
 namespace p2sr::sandbox {
 	class SampleLoadRules {

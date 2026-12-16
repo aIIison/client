@@ -3,6 +3,7 @@
 	<title>Load rules</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Load rules page in Settings (#1245). Every row comes from the
@@ -17,7 +18,11 @@
 		(value_kind: 0 switch, 1 number, 2 choice), its maps (map_text, any_map;
 		Choose maps opens the map search: choosing_maps, maps), where it acts
 		(the rows' "Only in" picker, menu_*: settings/row_menu.h) and its
-		fullgame category (category_step). A refused pick (a Practice mode
+		fullgame category. A choice's value and the category are the theme's
+		dropdown (ui/dropdown.h), each over its one-row list (value_list,
+		category_list). Each list's element carries a data-if: without one
+		the category's dropdown sat a few dp right of the other controls.
+		A refused pick (a Practice mode
 		only setting in Run mode) fills note with why. The navigation is
 		Settings' own (SettingsScreen::bind_navigation), and the bar has its
 		search (bind_search), bound into this model.
@@ -77,17 +82,6 @@
 
 		.editor-text.missing {
 			color: #868C96;
-		}
-
-		.choice-value {
-			min-width: 120dp;
-			text-align: center;
-			font-size: 15dp;
-			color: #ECEDEF;
-		}
-
-		.category-value {
-			min-width: 300dp;
 		}
 
 		.editor-note {
@@ -285,9 +279,7 @@
 									<input type="text" class="text-field number" data-if="value_kind == 1" data-attr-value="value" data-event-commit="value_set(ev.value)" data-event-step="value_step(ev.direction, ev.shift_key, ev.alt_key)"/>
 									<div class="button small stepper" data-if="value_kind == 1" data-class-disabled="at_maximum" data-event-click="value_step(1, ev.shift_key, ev.alt_key)">+</div>
 									<span class="setting-range" data-if="value_kind == 1">{{ range }}</span>
-									<div class="button small stepper" data-if="value_kind == 2" data-event-click="value_step(-1, ev.shift_key, ev.alt_key)">−</div>
-									<span class="choice-value" data-if="value_kind == 2">{{ value }}</span>
-									<div class="button small stepper" data-if="value_kind == 2" data-event-click="value_step(1, ev.shift_key, ev.alt_key)">+</div>
+									<div data-if="value_kind == 2" data-for="row : value_list"><template src="p2sr-dropdown"/></div>
 								</div>
 							</div>
 							<div class="picker reveal" data-class-hidden="!picking || picking_new">
@@ -339,9 +331,7 @@
 							<div class="editor-line">
 								<span class="editor-label">Fullgame category</span>
 								<div class="editor-value">
-									<div class="button small stepper" data-event-click="category_step(-1)">−</div>
-									<span class="choice-value category-value">{{ category }}</span>
-									<div class="button small stepper" data-event-click="category_step(1)">+</div>
+									<div data-if="edit_index &gt;= 0" data-for="row : category_list"><template src="p2sr-dropdown"/></div>
 								</div>
 							</div>
 						</div>

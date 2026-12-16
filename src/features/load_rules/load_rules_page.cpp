@@ -25,6 +25,21 @@ namespace p2sr::load_rules {
 		// the maps a summary names before it counts the rest.
 		constexpr std::size_t named_maps{ 3 };
 
+		const ui_field_t list_fields[]{
+		    { "id", ui_value_t::integer, offsetof( choice_row_t, m_id ), 0 },
+		    { "value", ui_value_t::text, offsetof( choice_row_t, m_value ), sizeof( choice_row_t::m_value ) },
+		};
+
+		// the category a dropdown place names: 0 Any category, then the
+		// Fullgame screen's order.
+		std::size_t category_place( const std::string& id ) noexcept {
+			for( std::size_t at = 0; !id.empty( ) && at < fullgame::category_count; ++at ) {
+				if( equal_without_case( id, fullgame::categories[ at ].m_id ) )
+					return at + 1;
+			}
+			return 0;
+		}
+
 		const ui_field_t rule_fields[]{
 		    { "index", ui_value_t::integer, offsetof( rule_row_t, m_index ), 0 },
 		    { "editing", ui_value_t::toggle, offsetof( rule_row_t, m_editing ), 0 },
@@ -100,7 +115,7 @@ namespace p2sr::load_rules {
 
 		// a number's range, as Settings' rows show it: "45 to 140".
 		std::string range_of( const step_row_t& row ) {
-			return settings::value_text( row.m_minimum ) + " to " + settings::value_text( row.m_maximum );
+			return settings::value_text( row.m_minimum ) + row.m_unit + " to " + settings::value_text( row.m_maximum ) + row.m_unit;
 		}
 
 		const fullgame::category_t* category_of( const std::string& id ) noexcept {
@@ -129,6 +144,8 @@ namespace p2sr::load_rules {
 
 		bool bound = ui.bind_list( m_model, "rules", rule_fields, std::size( rule_fields ), m_rows.data( ), sizeof( rule_row_t ), &m_count ) &&
 		             ui.bind_list( m_model, "picks", pick_fields, std::size( pick_fields ), m_picks.data( ), sizeof( pick_row_t ), &m_pick_count ) &&
+		             ui.bind_list( m_model, "value_list", list_fields, std::size( list_fields ), &m_value_row, sizeof( choice_row_t ), &m_list_count ) &&
+		             ui.bind_list( m_model, "category_list", list_fields, std::size( list_fields ), &m_category_row, sizeof( choice_row_t ), &m_list_count ) &&
 		             ui.bind_list( m_model, "maps", map_fields, std::size( map_fields ), m_maps.data( ), sizeof( map_row_t ), &m_map_count ) &&
 		             ui.bind_integer( m_model, "edit_index", &m_edit_index ) && ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "picking", &m_picking ) &&
 		             ui.bind_toggle( m_model, "picking_new", &m_picking_new ) && ui.bind_toggle( m_model, "choosing_maps", &m_choosing_maps ) && ui.bind_toggle( m_model, "more", &m_more ) &&
@@ -137,7 +154,7 @@ namespace p2sr::load_rules {
 		             ui.bind_toggle( m_model, "at_maximum", &m_at_maximum ) && ui.bind_text( m_model, "setting", m_setting, sizeof( m_setting ) ) &&
 		             ui.bind_text( m_model, "setting_where", m_setting_where, sizeof( m_setting_where ) ) && ui.bind_text( m_model, "value", m_value, sizeof( m_value ) ) &&
 		             ui.bind_text( m_model, "range", m_range, sizeof( m_range ) ) && ui.bind_text( m_model, "map_text", m_map_text, sizeof( m_map_text ) ) &&
-		             ui.bind_text( m_model, "where", m_where, sizeof( m_where ) ) && ui.bind_text( m_model, "category", m_category, sizeof( m_category ) ) &&
+		             ui.bind_text( m_model, "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_text( m_model, "note", m_note, sizeof( m_note ) ) && ui.bind_text( m_model, "pick_query", m_query, sizeof( m_query ) ) &&
 		             ui.bind_text( m_model, "map_query", m_map_query, sizeof( m_map_query ) ) && ui.bind_text( m_model, "status", m_status, sizeof( m_status ) );
 
@@ -172,11 +189,6 @@ namespace p2sr::load_rules {
 		} );
 		event( "conditions", []( void* context, const char* const*, std::size_t ) {
 			page_of( context ).open_conditions( );
-		} );
-		event( "category_step", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t direction{ };
-			if( argument_number( arguments, count, direction ) )
-				page_of( context ).step_category( direction );
 		} );
 		event( "value_toggle", []( void* context, const char* const*, std::size_t ) {
 			page_of( context ).toggle_value( );
@@ -249,6 +261,50 @@ namespace p2sr::load_rules {
 		};
 		m_menu.set_source( menu );
 		bound = bound && m_menu.bind( ui, m_model );
+
+		// the value of a choice row, and the category: the dropdown every
+		// choice in Settings has.
+		Dropdown::source_t lists{ };
+		lists.m_context = this;
+		lists.m_fill    = []( void* context, std::int32_t owner, Dropdown& dropdown ) {
+            const LoadRulesPage& page = page_of( context );
+            const rule_t*        rule = page.edited( );
+            if( !rule )
+                return false;
+            if( owner == category_list ) {
+                const std::size_t place = category_place( rule->m_category );
+                dropdown.add( "Any category", place == 0 );
+                for( std::size_t at = 0; at < fullgame::category_count; ++at )
+                    dropdown.add( fullgame::categories[ at ].m_name, place == at + 1 );
+                return true;
+            }
+            const step_row_t* row = page.row_of( rule->m_step );
+            if( owner != value_list || !row || row->m_value_kind != value_kind_t::choice )
+                return false;
+            for( const custom_actions::row_choice_t& choice : row->m_choices )
+                dropdown.add( choice.m_label.c_str( ), choice.m_id == rule->m_step.m_value );
+            return true;
+		};
+		lists.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
+			if( owner == category_list )
+				page_of( context ).set_category( index );
+			else
+				page_of( context ).set_choice( index );
+		};
+		lists.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
+			LoadRulesPage& page = page_of( context );
+			const rule_t*  rule = page.edited( );
+			if( !rule )
+				return;
+			if( owner == category_list ) {
+				const std::size_t place = category_place( rule->m_category );
+				if( ( direction < 0 && place > 0 ) || ( direction > 0 && place < fullgame::category_count ) )
+					page.set_category( direction < 0 ? place - 1 : place + 1 );
+				return;
+			}
+			page.step_value( direction );
+		};
+		bound = bound && m_dropdown.bind( ui, m_model, lists );
 
 		// the page sits in Settings' navigation and search; the search finds
 		// New rule and each rule by its setting.
@@ -402,7 +458,7 @@ namespace p2sr::load_rules {
 		m_range[ 0 ]          = '\0';
 		copy_text( m_setting, row ? row->m_label : rule->m_step.m_row );
 		copy_text( m_setting_where, row ? row->m_where : std::string{ "Not here now: this rule does nothing" } );
-		copy_text( m_value, row && row->m_value_kind != value_kind_t::number ? custom_actions::value_label( *row, rule->m_step.m_value ) : rule->m_step.m_value );
+		copy_text( m_value, row ? custom_actions::value_label( *row, rule->m_step.m_value ) : rule->m_step.m_value );
 		if( row && row->m_value_kind == value_kind_t::number ) {
 			double number{ };
 			parse_decimal( rule->m_step.m_value, number );
@@ -423,8 +479,9 @@ namespace p2sr::load_rules {
 		if( !m_where[ 0 ] )
 			copy_text( m_where, "Anywhere" );
 		const fullgame::category_t* category = category_of( rule->m_category );
-		copy_text( m_category, category ? category->m_name : rule->m_category.empty( ) ? "Any category"
-		                                                                               : rule->m_category.c_str( ) );
+		copy_text( m_value_row.m_value, m_value );
+		copy_text( m_category_row.m_value, category ? category->m_name : rule->m_category.empty( ) ? "Any category"
+		                                                                                           : rule->m_category.c_str( ) );
 		if( m_choosing_maps )
 			publish_maps( );
 		if( m_picking )
@@ -508,6 +565,7 @@ namespace p2sr::load_rules {
 		m_confirm       = -1;
 		m_note[ 0 ]     = '\0';
 		m_menu.close( );
+		m_dropdown.close( );
 		publish( );
 		return true;
 	}
@@ -551,19 +609,18 @@ namespace p2sr::load_rules {
 		return m_editing && m_menu.open( m_editing );
 	}
 
-	bool LoadRulesPage::step_category( std::int32_t direction ) {
-		const rule_t* rule = edited( );
-		if( !rule || direction == 0 )
-			return false;
+	bool LoadRulesPage::set_category( std::size_t place ) {
+		const bool done = edited( ) && place <= fullgame::category_count &&
+		                  m_sources.m_rules->set_category( m_editing, place == 0 ? "" : fullgame::categories[ place - 1 ].m_id );
+		publish( );
+		return done;
+	}
 
-		// Any category, then every category in the Fullgame screen's order, wrapping.
-		const std::size_t count = fullgame::category_count + 1;
-		std::size_t       at    = 0;
-		while( at < fullgame::category_count && !equal_without_case( rule->m_category, fullgame::categories[ at ].m_id ) )
-			++at;
-		std::size_t place = rule->m_category.empty( ) || at == fullgame::category_count ? 0 : at + 1;
-		place             = direction < 0 ? ( place + count - 1 ) % count : ( place + 1 ) % count;
-		const bool done   = m_sources.m_rules->set_category( m_editing, place == 0 ? "" : fullgame::categories[ place - 1 ].m_id );
+	bool LoadRulesPage::set_choice( std::size_t index ) {
+		const rule_t*     rule = edited( );
+		const step_row_t* row  = rule ? row_of( rule->m_step ) : nullptr;
+		const bool        done = row && row->m_value_kind == value_kind_t::choice && index < row->m_choices.size( ) &&
+		                  m_sources.m_rules->set_value( m_editing, row->m_choices[ index ].m_id.c_str( ) );
 		publish( );
 		return done;
 	}
@@ -589,9 +646,12 @@ namespace p2sr::load_rules {
 		const step_row_t* row  = rule ? row_of( rule->m_step ) : nullptr;
 
 		// a typed number kept in the row's range, as the row keeps it.
-		double number{ };
-		bool   done{ };
-		if( row && row->m_value_kind == value_kind_t::number && parse_decimal( text ? text : "", number ) ) {
+		double      number{ };
+		bool        done{ };
+		std::string typed = text ? text : "";
+		if( row && !row->m_unit.empty( ) && typed.size( ) >= row->m_unit.size( ) && typed.compare( typed.size( ) - row->m_unit.size( ), row->m_unit.size( ), row->m_unit ) == 0 )
+			typed.resize( typed.size( ) - row->m_unit.size( ) );
+		if( row && row->m_value_kind == value_kind_t::number && parse_decimal( trim( typed ), number ) ) {
 			number = std::clamp( number, row->m_minimum, row->m_maximum );
 			done   = m_sources.m_rules->set_value( m_editing, settings::value_text( row->m_whole ? std::round( number ) : number ).c_str( ) );
 		}
@@ -712,6 +772,7 @@ namespace p2sr::load_rules {
 
 	void LoadRulesPage::close( ) {
 		m_menu.close( );
+		m_dropdown.close( );
 		m_picking       = false;
 		m_picking_new   = false;
 		m_choosing_maps = false;
@@ -732,6 +793,7 @@ namespace p2sr::load_rules {
 			else if( m_confirm >= 0 )
 				cancel_delete( );
 			else if( m_editing ) {
+				m_dropdown.close( );
 				m_editing = 0;
 				publish( );
 			} else

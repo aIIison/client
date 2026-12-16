@@ -1,6 +1,7 @@
 #pragma once
 
 #include "custom_actions/step_rows.h"
+#include "dropdown.h"
 #include "load_rules.h"
 #include "settings/row_menu.h"
 #include "settings/settings_screen.h"
@@ -18,7 +19,7 @@
 // (Change opens the same search) and its value with the control its row's
 // kind has, its maps (a search over the official maps, each with a tick;
 // Any map clears them), where it acts (the rows' "Only in" picker, RowMenu)
-// and its fullgame category. In Run mode a practice_only row isn't offered,
+// and its fullgame category (a dropdown, Any category first). In Run mode a practice_only row isn't offered,
 // and a rule on one says it acts only in Practice mode. The "load_rules"
 // data model and screen (screens/load_rules/load_rules.rml). All calls on
 // the game thread, when the page opens or the player does something there;
@@ -48,6 +49,13 @@ namespace p2sr::load_rules {
 		bool         m_checked;
 		char         m_name[ 48 ];
 		char         m_where[ 64 ];  // "Chapter 1: The Courtesy Call", or "Not an official map"
+	};
+
+	// the editor's two lists, as the theme's dropdown binds them: a choice
+	// row's value, and the fullgame category.
+	struct choice_row_t {
+		std::int32_t m_id;
+		char         m_value[ 64 ];
 	};
 
 	struct page_sources_t {
@@ -81,6 +89,10 @@ namespace p2sr::load_rules {
 		// the sub-sections: the rules (0), then how they work (1).
 		static constexpr std::int32_t section_count{ 2 };
 
+		// the dropdowns' ids (choice_row_t::m_id).
+		static constexpr std::int32_t value_list{ 0 };
+		static constexpr std::int32_t category_list{ 1 };
+
 		static constexpr const char* practice_note{ "That setting is for Practice mode only: switch to Practice mode to make a rule for it." };
 
 		LoadRulesPage( ) = default;
@@ -106,7 +118,10 @@ namespace p2sr::load_rules {
 
 		// the editor's controls, on the rule being edited.
 		bool open_conditions( );
-		bool step_category( std::int32_t direction );
+		// the category's dropdown: 0 Any category, then fullgame::categories.
+		bool set_category( std::size_t place );
+		// a choice row's dropdown: the row's choice at index.
+		bool set_choice( std::size_t index );
 		bool toggle_value( );
 		bool step_value( double steps );
 		bool set_value( const char* text );
@@ -170,6 +185,10 @@ namespace p2sr::load_rules {
 			return m_menu;
 		}
 
+		Dropdown& dropdown( ) noexcept {
+			return m_dropdown;
+		}
+
 	private:
 		// a map the list offers: an official one, or one a rule names.
 		struct map_t {
@@ -193,6 +212,10 @@ namespace p2sr::load_rules {
 		page_sources_t                            m_sources{ };
 		ui_model_t                                m_model{ invalid_model };
 		settings::RowMenu                         m_menu;
+		Dropdown                                  m_dropdown;
+		choice_row_t                              m_value_row{ value_list, {} };
+		choice_row_t                              m_category_row{ category_list, {} };
+		std::size_t                               m_list_count{ 1 };  // each list binds its one row
 		std::vector< custom_actions::step_row_t > m_step_rows;
 		std::vector< map_t >                      m_map_list;
 		std::uint32_t                             m_editing{ };
@@ -226,7 +249,6 @@ namespace p2sr::load_rules {
 		char         m_range[ 48 ]{ };
 		char         m_map_text[ 160 ]{ };  // "Any map", or the maps
 		char         m_where[ 96 ]{ };      // the rule's place, "Anywhere"
-		char         m_category[ 80 ]{ };   // "Any category", or the category's name
 		char         m_note[ 160 ]{ };      // why a setting wasn't picked
 		char         m_query[ 64 ]{ };      // the setting search's text
 		char         m_map_query[ 64 ]{ };  // the map search's text
