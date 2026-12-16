@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The SAR import matches every SAR setting the client has
+
+- **Decision:** the SAR setup import goes through SAR's whole list of settings and commands and
+  brings over each one that has a client row doing the same thing, with its value where the
+  value matters (a field of view, an opacity, a choice), not only on and off. A setting with no
+  real equivalent stays skipped, and the skip tells the player where the client sets it. A wrong
+  match is worse than a skip.
+- **Means:** #1252. `sar_import/sar_tables.h` maps to Settings rows and game options, with the
+  value kinds `number`, `positive_number` and `choice`; SAR's few cvars without the `sar_` prefix
+  (`cl_crosshair*`, `cl_quickhud*`) count as SAR's. HUD elements and their options aren't rows a
+  plan can set, so SAR's HUD cvars stay skipped and name the HUD editor's element.
+
 ### 2026-12-16 · maintainer · The imports are offered once and live in one Settings section
 
 - **Decision:** as part of the approved import plan, both imports are easy to find. On the
