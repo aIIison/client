@@ -57,7 +57,13 @@ namespace p2sr::sandbox {
 				options.m_menu = true;
 			else if( argument == "--invite" )
 				options.m_invite = true;
-			else if( argument == "--mods" ) {
+			else if( argument == "--import-offer" ) {
+				options.m_import_offer = 1;
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "nosar" ) {
+					options.m_import_offer = 2;
+					++index;
+				}
+			} else if( argument == "--mods" ) {
 				options.m_mods = true;
 				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' && std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
 					options.m_mods_view = arguments[ ++index ];
@@ -389,7 +395,7 @@ namespace p2sr::sandbox {
 				std::printf( "the fullgame HUD element couldn't start\n" );
 		} else if( m_options.m_menu ) {
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite ) )
+			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite, m_options.m_import_offer ) )
 				std::printf( "the main menu couldn't start\n" );
 		} else if( m_options.m_mods ) {
 			add_sample_settings( m_config );
@@ -560,26 +566,34 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( "Leaderboards", "Import my times", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards", toast_t::info );
 				return true; }, this );
-			// the SAR setup import's rows, as the client adds them (#1243); Undo
-			// import shows as it does after an import.
+			// the imports' rows as the client adds them (#1246): Import… and,
+			// as after an import, Undo with the import's date.
 			settings::row_tool_t import{ "tool_sar_import" };
 			import.m_context     = this;
 			import.m_labels[ 0 ] = "Import…";
-			import.m_act         = []( void* context, std::int32_t ) {
+			import.m_labels[ 1 ] = "Undo";
+			import.m_act         = []( void* context, std::int32_t action ) {
                 auto& sandbox = *static_cast< Sandbox* >( context );
-                sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty );
+                if( action == 0 )
+                    sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty );
+                else
+                    sandbox.m_ui.toast( "The game would undo the SAR setup import now", toast_t::info );
+			};
+			import.m_note = []( void* ) {
+				return "Imported 2026-12-16 15:05";
 			};
 			m_settings.set_row_tool( import );
-			settings::row_tool_t undo{ "tool_sar_import_undo" };
-			undo.m_context     = this;
-			undo.m_labels[ 0 ] = "Undo";
-			undo.m_note        = []( void* ) {
-                return "Imported 2026-12-16 14:05 UTC";
+			settings::row_tool_t livesplit{ "livesplit_import" };
+			livesplit.m_context     = this;
+			livesplit.m_labels[ 0 ] = "Import…";
+			livesplit.m_labels[ 1 ] = "Undo";
+			livesplit.m_act         = []( void* context, std::int32_t action ) {
+                static_cast< Sandbox* >( context )->m_ui.toast( action == 0 ? "The system's file picker would open now" : "The game would undo the LiveSplit import now", toast_t::info );
 			};
-			undo.m_act = []( void* context, std::int32_t ) {
-				static_cast< Sandbox* >( context )->m_ui.toast( "The game would undo the import now", toast_t::info );
+			livesplit.m_note = []( void* ) {
+				return "Imported 2026-12-16 15:12";
 			};
-			m_settings.set_row_tool( undo );
+			m_settings.set_row_tool( livesplit );
 			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
 				return true; }, this );

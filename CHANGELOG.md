@@ -9,12 +9,14 @@ with it, and a tag without a section fails the release.
 ## Unreleased
 
 **New**
-- Import LiveSplit splits (Settings > Timer & splits > Fullgame): pick a `.lss` file, check how its
+- Import LiveSplit splits (Settings > General > Import): pick a `.lss` file, check how its
   segments match, and bring its PB, best segments, finished runs and attempt count into the
   Fullgame screen and the splits; Undo removes the import.
 - Import your SAR setup (Settings > General > Import): your binds, settings and split triggers
   from SAR or srconfigs, reviewed before anything changes; your cfg files are only read, and Undo
-  import puts everything back.
+  puts everything back.
+- On the first start, after your times come in from the boards, the main menu offers both imports
+  once: the SAR setup when one is found in your cfg folder, and LiveSplit splits.
 - Load rules (Settings > Load rules): set a setting or game option when certain maps, chapters or
   kinds of game load (coop, challenge mode, a fullgame category, Practice mode), and have it put
   back when you leave them. A SAR setup's per-map `sar_on_load` rules are imported as load rules.

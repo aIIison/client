@@ -373,7 +373,7 @@ namespace p2sr {
 		// run mode reads the mods and sends its badge to the screens above.
 		install_run_mode( );
 		install_preflight( );
-		install_sar_import( );
+		install_imports( );
 		install_trigger_tools( );
 		install_crosshair( );
 		install_about_page( );

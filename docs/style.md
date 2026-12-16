@@ -279,7 +279,8 @@ with its own `snprintf`. Feature models fill their bound strings with it; the RM
   spaced slashes: `7 / 12`.
 - Numbers and units have a space between them: `45 s`, `12 min`, `1 h 12 min`, `2.4 MB`.
 - Dates are `2026-11-30 14:05` (UTC). Recent times are relative: `just now`, `2 min ago`,
-  `3 h ago`, `yesterday`, `5 days ago`.
+  `3 h ago`, `yesterday`, `5 days ago`. When the player did something themselves (an import),
+  the date is in their local time: `display::format_local_date`.
 
 **Text.** Titles, labels, buttons and settings are sentence case: "Challenge mode", "Personal
 best", "Gap to WR". Uppercase only comes from `.eyebrow` and the table heads. Spell a label out

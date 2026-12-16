@@ -69,6 +69,7 @@ namespace p2sr::sandbox {
 		bool         m_hidden{ };
 		bool         m_hud{ };
 		bool         m_invite{ };          // --invite: --menu and --pause show a friend's coop invite (#816)
+		int          m_import_offer{ };    // --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
 		bool         m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list (#1113)
 		int          m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first (#1113)
 		bool         m_hud_coop{ };        // --hud coop: a linked coop partner's deltas too

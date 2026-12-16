@@ -8,9 +8,11 @@
 #include <string>
 #include <system_error>
 
-// the SAR setup import (#1243): Settings > General > Import's Import SAR
-// setup row opens its review, its Undo import row (there after an import)
-// undoes it, and p2sr_import_sar does both from the console for
+// the imports in Settings > General > Import (#1246), the SAR setup's row
+// first, then the LiveSplit splits' (#1244), each with Import… and an Undo
+// shown while there is an import, and a note with its local date. The SAR
+// setup import (#1243): Import… opens its review, Undo undoes it, and
+// p2sr_import_sar does both from the console for
 // development and the game test. The cfg folder is only read. A cfg that
 // binds imported keys again is outdone at runtime: after the game ran its
 // start configs, and at each map load, the client binds those keys back.
@@ -18,7 +20,6 @@ namespace p2sr {
 	namespace {
 		constexpr const char* import_section{ "Import" };
 		constexpr const char* import_setting{ "tool_sar_import" };
-		constexpr const char* undo_setting{ "tool_sar_import_undo" };
 	}
 
 	void Client::refresh_import( ) {
@@ -26,8 +27,8 @@ namespace p2sr {
 		m_import_note.clear( );
 		if( m_import.m_undo && m_import.m_time > 0 ) {
 			char date[ 32 ]{ };
-			display::format_date( m_import.m_time, date, sizeof( date ) );
-			m_import_note = std::string{ "Imported " } + date + " UTC";
+			display::format_local_date( m_import.m_time, date, sizeof( date ) );
+			m_import_note = std::string{ "Imported " } + date;
 		}
 	}
 
@@ -110,16 +111,14 @@ namespace p2sr {
 		return true;
 	}
 
-	void Client::install_sar_import( ) {
+	void Client::install_imports( ) {
 		refresh_import( );
-		// the rows: buttons only, so their settings are only their places.
-		const auto add_row = [ this ]( const char* name, const char* label, const char* description ) {
-			const setting_id_t row = m_config.find( name );
-			return row != invalid_setting ? row : m_config.add( { name, "client", import_section, label, description, setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		};
-		if( add_row( import_setting, "Import SAR setup", "Bring over your binds, settings and split triggers from SAR or srconfigs." ) == invalid_setting ||
-		    add_row( undo_setting, "Undo import", "Put your binds, settings, custom actions and trigger sets back as they were before the import, and take its load rules out." ) == invalid_setting ) {
-			m_errors.emplace_back( "the SAR setup import's rows couldn't be added" );
+		// the SAR setup's row: buttons only, so its setting is only its place.
+		// added before the LiveSplit import's, so it is listed first.
+		if( m_config.find( import_setting ) == invalid_setting &&
+		    m_config.add( { import_setting, "client", import_section, "Import SAR setup", "Bring over your binds, settings, split triggers and per-map load rules from SAR or srconfigs.",
+		                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) == invalid_setting ) {
+			m_errors.emplace_back( "the SAR setup import's row couldn't be added" );
 			return;
 		}
 
@@ -152,24 +151,40 @@ namespace p2sr {
 		settings::row_tool_t import{ import_setting };
 		import.m_context     = this;
 		import.m_labels[ 0 ] = "Import…";
-		import.m_act         = []( void* context, std::int32_t ) {
-            static_cast< Client* >( context )->m_sar_import.open( );
+		import.m_labels[ 1 ] = "Undo";
+		import.m_act         = []( void* context, std::int32_t action ) {
+            auto& client = *static_cast< Client* >( context );
+            if( action == 0 )
+                client.m_sar_import.open( );
+            else
+                client.undo_import( );
+		};
+		import.m_second_shown = []( void* context ) {
+			return static_cast< const Client* >( context )->m_import.m_undo;
+		};
+		import.m_note = []( void* context ) {
+			return static_cast< const Client* >( context )->m_import_note.c_str( );
 		};
 		m_settings.set_row_tool( import );
 
-		settings::row_tool_t undo{ undo_setting };
-		undo.m_context     = this;
-		undo.m_labels[ 0 ] = "Undo";
-		undo.m_shown       = []( void* context ) {
-            return static_cast< const Client* >( context )->m_import.m_undo;
+		// the LiveSplit import's row, the same: Import… and Undo.
+		if( !feature_available( feature_t::autosplitter ) )
+			return;
+		require( m_livesplit_import.install( { &m_ui, &m_events, &m_store, &m_config, nullptr } ), "the LiveSplit import couldn't start: the UI refused its document or data" );
+		if( !m_livesplit_import.installed( ) )
+			return;
+		settings::row_tool_t livesplit{ livesplit_import::row_setting };
+		livesplit.m_context      = &m_livesplit_import;
+		livesplit.m_act          = &livesplit_import::LivesplitImport::row_action;
+		livesplit.m_labels[ 0 ]  = "Import…";
+		livesplit.m_labels[ 1 ]  = "Undo";
+		livesplit.m_second_shown = []( void* context ) {
+			return static_cast< const livesplit_import::LivesplitImport* >( context )->imported( );
 		};
-		undo.m_note = []( void* context ) {
-			return static_cast< const Client* >( context )->m_import_note.c_str( );
+		livesplit.m_note = []( void* context ) {
+			return static_cast< const livesplit_import::LivesplitImport* >( context )->imported_note( );
 		};
-		undo.m_act = []( void* context, std::int32_t ) {
-			static_cast< Client* >( context )->undo_import( );
-		};
-		m_settings.set_row_tool( undo );
+		m_settings.set_row_tool( livesplit );
 	}
 
 	// p2sr_import_sar [plan|apply|undo|keep] [folder]: the import from the
