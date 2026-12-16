@@ -322,6 +322,7 @@ namespace p2sr {
 		// on how it presented during it (#312), for the game tests.
 		void log_load( );
 		void log_frames( const char* what );
+		void log_bar( const char* what, const loading::ProgressBar& bar, std::int64_t gap_us );
 
 		// client_engine.cpp: a game cvar's value; false when it isn't found.
 		bool variable_value( const char* name, float& value ) const;

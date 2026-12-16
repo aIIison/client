@@ -99,11 +99,11 @@ What the numbers and the binary say:
   the last repaint (`0x106b89ec`, a `Plat_FloatTime` stamp), and the repaint (`0x10216f10`)
   hands the progress to the GameUI loading dialog and redraws the screen (`0x10127ae0`), in a
   loop for as long as the dialog reports it is still transitioning.
-- **Used by:** `src/fixes/load_progress.cpp` (#146, row `load_progress_fps`) as the progress
-  filter of the client's load hooks (`src/frontend/load_hooks.cpp`, #172), which swap the
-  method's slot: `engine_vgui_update_progress_slot` in `docs/re/frontend.md`. #146 first found
-  the method by the scan below and swapped its one slot itself; with two hooks on one slot the
-  shutdown order could leave the slot pointing into an unloaded client, so the scan is gone.
+- **Used by:** the client's load hooks (`src/frontend/load_hooks.cpp`, #172), which swap the
+  method's slot (`engine_vgui_update_progress_slot` in `docs/re/frontend.md`) and hand each
+  call to the loading screen, which moves its bar and presents from it (#312, #1240). #146
+  first found the method by the scan below for a row that capped these repaints
+  (`load_progress_fps`, removed in #1240: it made no measurable difference).
 - **Signature (Windows):** none now; the slot is 26 (`docs/re/frontend.md`). The scan #146
   used, kept for reference: `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 0F 84 ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 A4 00 00 00 FF D2 84 C0 0F 85 ? ? ? ? 83 3D ? ? ? ? 00 0F 84 ? ? ? ? 8B 86 9C 00 00 00`
   (the prologue through the read of the last progress at `+0x9c`).

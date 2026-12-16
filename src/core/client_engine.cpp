@@ -380,6 +380,14 @@ namespace p2sr {
                 client.m_hide_stock_menu.release_load( );
                 client.log_load( );
 			};
+			sources.m_presents_seen = []( void* ) {
+				return UiBackend::instance( ).present_stats( ).m_presents;
+			};
+			sources.m_settled = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				client.log_bar( client.m_loading.file( )[ 0 ] ? client.m_loading.file( ) : "load", client.m_loading.progress_bar( ),
+				                client.m_loading.timing( ).m_max_update_gap_us );
+			};
 			sources.m_present = []( void* context ) {
 				return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
 			};
@@ -409,6 +417,9 @@ namespace p2sr {
 				boot.m_present = []( void* context ) {
 					return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
 				};
+				boot.m_presents_seen = []( void* ) {
+					return UiBackend::instance( ).present_stats( ).m_presents;
+				};
 				boot.m_presents = []( void* context, bool enabled ) {
 					static_cast< Client* >( context )->m_render.set_load_presents( enabled );
 				};
@@ -422,6 +433,7 @@ namespace p2sr {
 					auto& client = *static_cast< Client* >( context );
 					UiBackend::instance( ).trace_presents( nullptr );
 					client.log_frames( "boot" );
+					client.log_bar( "boot", client.m_boot.progress_bar( ), -1 );
 					early_log( "[p2sr] boot: the boot screen showed %.3f s, %u start-up stages, %u presented, the bar at %d%%", static_cast< double >( shown_us ) / 1000000.0,
 					           static_cast< unsigned >( client.m_startup_stages.stages( ) ), static_cast< unsigned >( client.m_boot.presents( ) ), client.m_boot.percent( ) );
 				};
@@ -476,7 +488,7 @@ namespace p2sr {
 			    },
 			    this,
 			};
-			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and load_progress_fps are off" );
+			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen is off" );
 		}
 		// the game's own challenge mode stats popups never show (#167); found
 		// out on the game thread: without the commands the row goes off, and
@@ -665,6 +677,33 @@ namespace p2sr {
 				used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 			}
 			early_log( "[p2sr] frames %s #%u: %s", what, static_cast< unsigned >( first ), line );
+		}
+	}
+
+	// a loading or boot screen's bar step by step (#1240), each step
+	// presented before the next, like log_frames: its largest step and
+	// longest stand-still (and the load's longest gap between the engine's
+	// progress calls, gap_us, or -1), then each step's time in ms, the bar
+	// and the engine's stage, ten to a line.
+	void Client::log_bar( const char* what, const loading::ProgressBar& bar, std::int64_t gap_us ) {
+		if( !console_details( ) && !m_test_mode )
+			return;
+
+		const loading::bar_sample_t* samples = bar.samples( );
+		const std::size_t            count   = bar.sample_count( );
+		const loading::bar_motion_t  motion  = bar.motion( );
+		early_log( "[p2sr] bar %s: %u steps, largest step %.2f, longest still %.1f ms, longest engine gap %.1f ms", what, static_cast< unsigned >( count ),
+		           static_cast< double >( motion.m_max_step ), static_cast< double >( motion.m_max_still_us ) / 1000.0, static_cast< double >( gap_us ) / 1000.0 );
+		for( std::size_t first = 0; first < count; first += 10 ) {
+			char        line[ 400 ];
+			std::size_t used = 0;
+			for( std::size_t index = first; index < count && index < first + 10 && used < sizeof( line ); ++index ) {
+				const loading::bar_sample_t& sample  = samples[ index ];
+				const int                    written = std::snprintf( line + used, sizeof( line ) - used, "%s+%.1f %.2f s%d", index == first ? "" : ", ",
+				                                                      static_cast< double >( sample.m_us ) / 1000.0, static_cast< double >( sample.m_bar ), static_cast< int >( sample.m_stage ) );
+				used += written > 0 ? static_cast< std::size_t >( written ) : 0;
+			}
+			early_log( "[p2sr] bar %s #%u: %s", what, static_cast< unsigned >( first ), line );
 		}
 	}
 

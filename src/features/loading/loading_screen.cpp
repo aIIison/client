@@ -6,7 +6,6 @@
 #include "present_trace.h"
 #include "text.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -67,6 +66,17 @@ namespace p2sr::loading {
 		    { 25, 95 },
 		    { 26, 100 },
 		};
+
+		template < std::size_t count >
+		std::int32_t find_next( const stage_step_t ( &steps )[ count ], std::int32_t percent ) noexcept {
+			std::int32_t next = 100;
+			for( const stage_step_t& step : steps ) {
+				if( step.m_percent > percent && step.m_percent < next )
+					next = step.m_percent;
+			}
+
+			return next;
+		}
 
 		template < std::size_t count >
 		bool find_percent( const stage_step_t ( &steps )[ count ], std::int32_t stage, std::int32_t& percent ) noexcept {
@@ -143,6 +153,10 @@ namespace p2sr::loading {
 		return listed && percent > previous ? percent : previous;
 	}
 
+	std::int32_t next_stage_percent( std::int32_t percent, bool local_server ) noexcept {
+		return local_server ? find_next( local_steps, percent ) : find_next( remote_steps, percent );
+	}
+
 	bool load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept {
 		if( loading ) {
 			idle_seconds = 0.0f;
@@ -156,16 +170,6 @@ namespace p2sr::loading {
 	std::int32_t continued_percent( float base, std::int32_t percent ) noexcept {
 		const float bar = base + ( 100.0f - base ) * static_cast< float >( percent ) / 100.0f;
 		return bar >= 100.0f ? 100 : static_cast< std::int32_t >( bar );
-	}
-
-	// exponential: the same share of what is left in every equal step of
-	// time, so it reads the same whether frames come often or seldom.
-	float ease_progress( float shown, float target, float seconds ) noexcept {
-		if( target <= shown || seconds <= 0.0f )
-			return shown;
-
-		const float next = target - ( target - shown ) * std::exp( -3.0f * seconds / ease_seconds );
-		return target - next < 0.1f ? target : next;
 	}
 
 	LoadingScreen::~LoadingScreen( ) {
@@ -197,6 +201,7 @@ namespace p2sr::loading {
 	void LoadingScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		m_listening = false;
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
@@ -220,29 +225,35 @@ namespace p2sr::loading {
 			m_run_time[ 0 ] = '\0';
 		// a load that starts while the screen is up (one load chained to
 		// another) carries on the bar from where it is.
-		m_base         = m_open && !m_finished ? m_bar : 0.0f;
-		m_local_server = local_server;
-		m_finished     = false;
-		m_idle_seconds = 0.0f;
-		m_engine       = 0;
-		m_progress     = continued_percent( m_base, 0 );
-		if( m_base == 0.0f ) {
-			m_bar   = 0.0f;
-			m_shown = 0;
-		}
+		m_base           = m_open && !m_finished ? m_bar : 0.0f;
+		m_local_server   = local_server;
+		m_finished       = false;
+		m_idle_seconds   = 0.0f;
+		m_engine         = 0;
+		m_stage          = -1;
+		m_progress       = continued_percent( m_base, 0 );
 		m_start_us       = steady_us( );
 		m_last_update_us = m_start_us;
-		m_eased_us       = m_start_us;
 		m_thread         = os::current_thread_id( );
 		m_timing         = { 0, 0, -1, -1 };
+		if( m_base == 0.0f ) {
+			m_motion.start( 0.0f, m_start_us );
+			m_bar   = 0.0f;
+			m_shown = 0;
+		} else {
+			m_motion.carry_on( m_start_us );
+		}
+		m_motion.reach( m_base, static_cast< float >( continued_percent( m_base, next_stage_percent( 0, local_server ) ) ), m_start_us );
 		m_sources.m_ui->dirty_all( m_model );
 		if( m_open )
 			return true;
 
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// frames don't run while the engine loads; the first ones after it
-		// close the screen, so it listens only while open or settling.
-		if( m_open && m_settle_frames == 0 ) {
+		// close the screen, so it listens only while open, settling or
+		// filling the bar.
+		if( m_open && !m_listening ) {
+			m_listening = true;
 			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 			m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this );
 		}
@@ -264,46 +275,51 @@ namespace p2sr::loading {
 		m_last_update_us = now;
 		++m_timing.m_updates;
 
-		m_engine   = stage_percent( stage, m_local_server, m_engine );
-		m_progress = continued_percent( m_base, m_engine );
-		advance( now );
+		const std::int32_t engine = stage_percent( stage, m_local_server, m_engine );
+		if( engine != m_engine ) {
+			m_engine   = engine;
+			m_progress = continued_percent( m_base, m_engine );
+			m_motion.reach( static_cast< float >( m_progress ), static_cast< float >( continued_percent( m_base, next_stage_percent( m_engine, m_local_server ) ) ), now );
+		}
+		m_stage = stage;
+		advance( now, m_motion.due( now ) && m_sources.m_presents_seen ? m_sources.m_presents_seen( m_sources.m_context ) : uncounted_presents );
 		if( m_sources.m_present )
 			m_sources.m_present( m_sources.m_context );
 	}
 
-	// the bar one step closer to the engine's percentage; the UI hears of it
-	// only when it moved enough to show.
-	void LoadingScreen::advance( std::int64_t now_us ) {
-		const float bar = ease_progress( m_bar, static_cast< float >( m_progress ), static_cast< float >( now_us - m_eased_us ) / 1000000.0f );
-		if( bar - m_bar < 0.01f && bar != static_cast< float >( m_progress ) )
+	// the bar's next step, if one is due; the UI hears of it only when it
+	// moved.
+	void LoadingScreen::advance( std::int64_t now_us, std::uint32_t presents ) {
+		if( !m_motion.advance( now_us, presents ) )
 			return;
 
-		m_eased_us = now_us;
-		if( bar != m_bar ) {
-			m_bar = bar;
-			m_sources.m_ui->dirty( m_model, "bar" );
-		}
-
-		const auto shown = static_cast< std::int32_t >( bar );
+		m_motion.sample( now_us, m_stage );
+		m_bar = m_motion.value( );
+		m_sources.m_ui->dirty( m_model, "bar" );
+		const auto shown = static_cast< std::int32_t >( m_bar );
 		if( shown != m_shown ) {
 			m_shown = shown;
 			m_sources.m_ui->dirty( m_model, "progress" );
 		}
 	}
 
+	void LoadingScreen::stop_listening( ) {
+		m_sources.m_events->remove_listeners( this );
+		m_listening = false;
+		if( m_sources.m_settled )
+			m_sources.m_settled( m_sources.m_context );
+	}
+
 	void LoadingScreen::finish( ) {
 		if( !m_open )
 			return;
 
+		// the rest of the bar glides in while the screen fades out.
+		const std::int64_t now = steady_us( );
 		m_finished             = true;
-		m_timing.m_finished_us = steady_us( ) - m_start_us;
-		if( m_progress != 100 || m_shown != 100 ) {
-			m_progress = 100;
-			m_bar      = 100.0f;
-			m_shown    = 100;
-			m_sources.m_ui->dirty( m_model, "bar" );
-			m_sources.m_ui->dirty( m_model, "progress" );
-		}
+		m_timing.m_finished_us = now - m_start_us;
+		m_progress             = 100;
+		m_motion.finish( now );
 	}
 
 	void LoadingScreen::set_badge( const run_mode::badge_t& badge ) {
@@ -313,7 +329,9 @@ namespace p2sr::loading {
 		}
 	}
 
+	// a load that ends without a finish (it failed) fills the bar too.
 	void LoadingScreen::close( ) {
+		m_motion.finish( steady_us( ) );
 		m_sources.m_ui->close( screen_id );
 		m_open               = false;
 		m_settle_frames      = settle_frames;
@@ -322,12 +340,15 @@ namespace p2sr::loading {
 			m_sources.m_closed( m_sources.m_context );
 	}
 
-	// only while open.
+	// while open, settling or filling the bar; a frame presents the bar.
 	void LoadingScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< LoadingScreen* >( context );
+		screen->advance( steady_us( ), uncounted_presents );
 		if( !screen->m_open ) {
-			if( --screen->m_settle_frames == 0 )
-				screen->m_sources.m_events->remove_listeners( screen );
+			if( screen->m_settle_frames > 0 )
+				--screen->m_settle_frames;
+			if( screen->m_settle_frames == 0 && screen->m_motion.full( ) )
+				screen->stop_listening( );
 			return;
 		}
 

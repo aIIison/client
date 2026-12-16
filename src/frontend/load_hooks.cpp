@@ -57,11 +57,6 @@ namespace p2sr {
 		m_listener_count = kept;
 	}
 
-	void LoadHooks::set_progress_filter( progress_filter_fn_t filter, void* context ) noexcept {
-		m_filter         = filter;
-		m_filter_context = context;
-	}
-
 	// the engine's VEngineVGui001 is one object with one vtable, so each
 	// method has one slot to swap.
 	bool LoadHooks::hook( ) noexcept {
@@ -140,8 +135,7 @@ namespace p2sr {
 			if( listener.m_progress )
 				listener.m_progress( listener.m_context, stage );
 		}
-		if( !hooks->m_filter || hooks->m_filter( hooks->m_filter_context, stage ) )
-			original( self, stage );
+		original( self, stage );
 	}
 
 }

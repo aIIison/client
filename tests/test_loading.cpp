@@ -3,14 +3,17 @@
 #include "load_hooks.h"
 #include "loading/boot_screen.h"
 #include "loading/loading_screen.h"
+#include "loading/progress_bar.h"
 #include "loading/startup_files.h"
 #include "present_trace.h"
 #include "tests.h"
 #include "ui.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <thread>
 
 namespace p2sr::tests {
 	namespace {
@@ -121,22 +124,121 @@ namespace p2sr::tests {
 			       loading::continued_percent( 50.0f, 100 ) == 100 && loading::continued_percent( 99.5f, 100 ) == 100;
 		}
 
-		// the bar eases towards the engine's percentage: most of the way in
-		// ease_seconds, the same whether in one step or many, never back and
-		// never past it.
-		bool test_ease_progress( ) {
-			const float seconds = loading::ease_seconds;
-			const float one     = loading::ease_progress( 20.0f, 50.0f, seconds );
-			float       many    = 20.0f;
-			for( int step = 0; step < 30; ++step )
-				many = loading::ease_progress( many, 50.0f, seconds / 30.0f );
-			const bool most    = one > 48.0f && one < 50.0f && std::fabs( one - many ) < 0.01f;
-			const bool moves   = loading::ease_progress( 20.0f, 50.0f, 0.016f ) > 20.0f && loading::ease_progress( 20.0f, 50.0f, 0.016f ) < 25.0f;
-			const bool arrives = loading::ease_progress( 49.95f, 50.0f, 0.001f ) == 50.0f && loading::ease_progress( 20.0f, 50.0f, 10.0f ) == 50.0f;
-			const bool holds   = loading::ease_progress( 60.0f, 50.0f, 1.0f ) == 60.0f && loading::ease_progress( 20.0f, 50.0f, 0.0f ) == 20.0f &&
-			                   loading::ease_progress( 20.0f, 50.0f, -1.0f ) == 20.0f;
+		// where the bar heads between stages (#1240): the next stage's
+		// percentage in the same table, 100 after the last; the boot's runs
+		// on to the first frame's and the ready one.
+		bool test_next_stage_percent( ) {
+			const bool local = loading::next_stage_percent( 0, true ) == 5 && loading::next_stage_percent( 20, true ) == 50 && loading::next_stage_percent( 87, true ) == 95 &&
+			                   loading::next_stage_percent( 95, true ) == 100 && loading::next_stage_percent( 100, true ) == 100;
+			const bool remote = loading::next_stage_percent( 20, false ) == 30 && loading::next_stage_percent( 30, false ) == 60;
+			const bool boot   = loading::next_boot_percent( 0 ) == 2 && loading::next_boot_percent( 2 ) == 40 && loading::next_boot_percent( 92 ) == loading::first_frame_percent &&
+			                  loading::next_boot_percent( loading::first_frame_percent ) == loading::ready_percent;
 
-			return most && moves && arrives && holds;
+			return local && remote && boot;
+		}
+
+		// the bar between stages (#1240), stepped at 60 a second: it never
+		// goes back, keeps moving through a long stage without reaching the
+		// next stage's percentage, never steps more than max_step (not even
+		// after a stall, and during a load not before the last step was
+		// presented), ignores a lower stage, and once done glides to
+		// exactly 100 in finish_seconds without a jump, slower after a slow
+		// frame.
+		bool test_progress_bar( ) {
+			constexpr std::int64_t frame = loading::step_interval_us;
+			loading::ProgressBar   bar;
+			std::int64_t           now = 1000000;
+			bar.start( 0.0f, now );
+			bar.reach( 20.0f, 50.0f, now );
+			bool  forward = true, bounded = true, small = true;
+			float last   = bar.value( );
+			float at_two = 0.0f;
+			for( int step = 0; step < 300; ++step ) {
+				now += frame;
+				bar.advance( now );
+				forward = forward && bar.value( ) >= last;
+				bounded = bounded && bar.value( ) < 50.0f;
+				small   = small && bar.value( ) - last <= loading::max_step;
+				last    = bar.value( );
+				if( step == 120 )
+					at_two = last;
+			}
+			// still moving after two seconds in one stage, and past most of it.
+			const bool moving = last > at_two && at_two > 40.0f;
+			// too soon for another step.
+			const bool paced = !bar.advance( now + frame / 2 ) && bar.value( ) == last;
+
+			// a lower stage changes nothing; a stage after a three second
+			// stall makes no jump.
+			bar.reach( 10.0f, 90.0f, now );
+			now += frame;
+			bar.advance( now );
+			const bool ignored = bar.value( ) < 50.0f;
+			now += 3000000;
+			bar.reach( 80.0f, 81.0f, now );
+			const float before = bar.value( );
+			bar.advance( now );
+			const bool stalled = bar.value( ) > before && bar.value( ) - before <= loading::max_step;
+			for( int step = 0; step < 60; ++step ) {
+				now += frame;
+				bar.advance( now );
+				bounded = bounded && bar.value( ) < 81.0f;
+			}
+			const bool caught_up = bar.value( ) > 79.0f;
+
+			// during a load the next step waits until the last was presented.
+			bar.reach( 90.0f, 95.0f, now );
+			now += frame;
+			const bool stepped = bar.advance( now, 7 );
+			now += frame;
+			const bool waited = !bar.advance( now, 7 );
+			now += frame;
+			const bool shown = bar.advance( now, 8 ) && bar.advance( now + frame );
+
+			// the finish: from where it is to 100, in even steps.
+			bar.start( 60.0f, now );
+			bar.finish( now );
+			last            = bar.value( );
+			float max_glide = 0.0f;
+			int   steps     = 0;
+			for( ; steps < 60 && !bar.full( ); ++steps ) {
+				now += frame;
+				bar.advance( now );
+				max_glide = std::fmax( max_glide, bar.value( ) - last );
+				last      = bar.value( );
+			}
+			const bool glides = bar.value( ) == 100.0f && max_glide <= loading::max_step + 0.01f && steps <= 8;
+			const bool stays  = !bar.advance( now + frame ) && bar.value( ) == 100.0f;
+			// a slow frame after the finish still steps no more than max_step.
+			bar.start( 90.0f, now );
+			bar.finish( now );
+			const bool slow = bar.advance( now + 90000 ) && bar.value( ) == 95.0f && bar.advance( now + 130000 ) && bar.full( );
+			// a stage after the finish doesn't take it back.
+			bar.reach( 99.0f, 100.0f, now );
+			const bool full = bar.full( );
+
+			return forward && bounded && small && moving && paced && ignored && stalled && caught_up && stepped && waited && shown && glides && slow && stays && full;
+		}
+
+		// how a bar's steps moved: its largest step, and the longest it
+		// stood still before 100 (a still stretch runs from the step that
+		// moved it to the one that moves it next).
+		bool test_bar_motion( ) {
+			const loading::bar_sample_t samples[]{
+			    { 0, 0.0f, -1 },
+			    { 10000, 2.0f, 2 },
+			    { 20000, 2.0f, 2 },
+			    { 300000, 6.0f, 3 },
+			    { 310000, 7.0f, 3 },
+			    { 320000, 100.0f, 26 },
+			    { 900000, 100.0f, 26 },
+			};
+			const loading::bar_motion_t motion = loading::bar_motion( samples, std::size( samples ) );
+			const loading::bar_motion_t none   = loading::bar_motion( samples, 0 );
+			const loading::bar_motion_t one    = loading::bar_motion( samples, 3 );
+
+			return motion.m_max_step == 93.0f && motion.m_max_still_us == 290000 && none.m_max_step == 0.0f && none.m_max_still_us == 0 && one.m_max_step == 2.0f &&
+			       one.m_max_still_us == 10000;
 		}
 
 		void count_close( void* context ) {
@@ -148,6 +250,12 @@ namespace p2sr::tests {
 		bool count_present( void* ) {
 			++g_presents;
 			return true;
+		}
+
+		int g_settled{ };
+
+		void count_settled( void* ) {
+			++g_settled;
 		}
 
 		bool run_time( void*, char* text, std::size_t size ) {
@@ -165,8 +273,9 @@ namespace p2sr::tests {
 			int    closed = 0;
 
 			loading::LoadingScreen            screen;
-			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present, &run_time };
+			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present, &run_time, &count_settled, nullptr };
 			g_presents = 0;
+			g_settled  = 0;
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
@@ -191,10 +300,16 @@ namespace p2sr::tests {
 			const bool spawning = screen.showing( ) && closed == 0;
 			events.dispatch( level_start_event_t{ } );
 			const bool closing = !screen.showing( ) && screen.covering( ) && !ui.showing( loading::LoadingScreen::screen_id ) && closed == 1;
-			// it covers a few more frames, until the UI has applied the close.
+			// it covers a few more frames, until the UI has applied the close,
+			// and listens until the bar has glided to 100 as it fades.
 			for( std::uint32_t frame = 0; frame < loading::LoadingScreen::settle_frames; ++frame )
 				events.dispatch( frame_event_t{ 10 + frame, 0.016f, &state } );
-			const bool done = !screen.covering( ) && events.listener_count( event_t::frame ) == 0 && events.listener_count( event_t::level_start ) == 0;
+			for( std::uint32_t frame = 0; frame < 40 && events.listener_count( event_t::frame ) != 0; ++frame ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+				events.dispatch( frame_event_t{ 50 + frame, 0.02f, &state } );
+			}
+			const bool done = !screen.covering( ) && screen.progress_bar( ).full( ) && g_settled == 1 && events.listener_count( event_t::frame ) == 0 &&
+			                  events.listener_count( event_t::level_start ) == 0;
 
 			// a remote load starts again from 0; a map that isn't official
 			// shows its file.
@@ -211,7 +326,7 @@ namespace p2sr::tests {
 				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
 			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
 			screen.remove( );
-			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr } ) )
+			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) )
 				return false;
 
 			screen.set_enabled( false );
@@ -348,7 +463,9 @@ namespace p2sr::tests {
 		    { "startup_vtf", &test_startup_vtf },
 		    { "load_over", &test_load_over },
 		    { "continued_percent", &test_continued_percent },
-		    { "ease_progress", &test_ease_progress },
+		    { "next_stage_percent", &test_next_stage_percent },
+		    { "progress_bar", &test_progress_bar },
+		    { "bar_motion", &test_bar_motion },
 		    { "loading_screen", &test_loading_screen },
 		    { "restart_screens", &test_restart_screens },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },

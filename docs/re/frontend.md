@@ -192,9 +192,8 @@ inferred and say so below.
   (`SCR_UpdateScreen`), `ev_485e88413c61` (the stage tables). REA (Ghidra provider); bundle
   `research/rea/load-hooks-engine-windows.json`.
 - **Used by:** `src/frontend/load_hooks.cpp`, which swaps the three slots at the first frame
-  and hands each call to listeners: the client's loading screen and `hide_stock_menu`. A
-  progress filter can skip the engine's own update (and so its repaint and present); that is
-  for #150's `load_progress_fps`, so the slot is swapped once. The loading screen also presents
+  and hands each call to listeners: the client's loading screen and `hide_stock_menu`, then
+  to the engine, so each slot is swapped once. The loading screen also presents
   itself from the progress calls, on the game thread where the engine's repaint presents
   ([loading_thread.md](loading_thread.md), #312). `p2sr_status` shows
   `load hooks: hooked`, `waiting for the engine` or why they are unavailable.

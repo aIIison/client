@@ -77,7 +77,6 @@ namespace p2sr {
 
 		// faster loads (#146, appended rows)
 		load_screen_delays,
-		load_progress_fps,
 
 		// the client's loading screen (#172, appended row)
 		loading_screen,
@@ -192,7 +191,6 @@ namespace p2sr {
 	    { "settings_screen", 1, 1, "open the settings screen from the main menu", run_status_t::allowed, feature_group_t::client },
 	    { "pause_menu", 1, 1, "show the client's pause menu instead of the game's own when Esc pauses a level", run_status_t::allowed, feature_group_t::frontend },
 	    { "load_screen_delays", 1, 1, "skip the loading screen's fade-in and minimum time on map changes and restarts", run_status_t::allowed, feature_group_t::performance },
-	    { "load_progress_fps", 0, 1000, "loading screen repaints per second during a load (0 = the stock rate, up to 20 a second and one per load stage)", run_status_t::allowed, feature_group_t::performance },
 	    { "loading_screen", 1, 1, "cover every load with the client's loading screen: the map, its chapter and the load's progress", run_status_t::allowed, feature_group_t::frontend },
 	    { "hide_cm_popup", 1, 1, "never show the game's own challenge mode stats and leaderboard popups; the score is still submitted", run_status_t::allowed, feature_group_t::frontend },
 	    { "coop_lobby", 1, 1, "host, invite, join and start coop chambers from the client's coop lobby instead of the game's own", run_status_t::allowed, feature_group_t::frontend },

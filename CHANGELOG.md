@@ -18,6 +18,10 @@ with it, and a tag without a section fails the release.
 - Instant savestates are no longer a setting: Restart with instant savestates in Practice mode
   turns them on for that game only, and the next launch asks whether to start with them or for
   runs (Start for runs is the default).
+- The loading and start-up screens' bar moves on smoothly between load stages instead of
+  stepping and stalling, and fills to 100% as the screen fades instead of jumping there.
+- Removed the Loading screen repaint rate setting; it never made loads measurably faster. A saved
+  value is ignored.
 
 ## 0.1.0-beta.4
 

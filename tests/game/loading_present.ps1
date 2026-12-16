@@ -4,7 +4,11 @@
 # each load's "[p2sr] loading: presents ..." line from the game's own log:
 # every present during a load must have had the loading screen on top,
 # fully opaque. Prints the presented-frame intervals of each load.
-# Exit code 0 when all four loads were covered.
+# The bar (#1240): each load's "[p2sr] bar ..." line in the client's log
+# (p2sr.log) gives its largest step and the longest it stood still; no step
+# may be bigger than the bar's max_step (5 %), and it may stand still no
+# longer than the load's longest engine stall and one 60 Hz step.
+# Exit code 0 when all four loads were covered and their bars moved so.
 #
 #   pwsh tests/game/loading_present.ps1
 param(
@@ -46,5 +50,22 @@ foreach ($load in $loads) {
 }
 
 if ($failed) { Write-Host 'FAIL: a load presented a frame without the loading screen on top'; exit 1 }
+
+$log = Join-Path $kept.Groups[1].Value.Trim() 'logs/p2sr.log'
+$barPattern = 'bar (\S+): (\d+) steps, largest step ([\d.]+), longest still ([\d.]+) ms, longest engine gap ([\d.-]+) ms'
+$bars = @(Get-Content -LiteralPath $log | ForEach-Object { [regex]::Match($_, $barPattern) } | Where-Object { $_.Success -and $_.Groups[1].Value -ne 'boot' })
+if ($bars.Count -lt 4) {
+    Write-Host "FAIL: expected 4 bar lines in p2sr.log, found $($bars.Count)"
+    exit 1
+}
+foreach ($bar in $bars) {
+    $step = [double]$bar.Groups[3].Value
+    $still = [double]$bar.Groups[4].Value
+    $gap = [double]$bar.Groups[5].Value
+    Write-Host ("bar {0}: {1} steps, largest {2} %, longest still {3} ms, longest engine stall {4} ms" -f $bar.Groups[1].Value, $bar.Groups[2].Value, $step, $still, $gap)
+    if ($step -gt 5.01 -or $still -gt $gap + 17.0) { $failed = $true }
+}
+
+if ($failed) { Write-Host 'FAIL: a bar jumped or stood still longer than the engine did'; exit 1 }
 Write-Host 'PASS'
 exit 0

@@ -497,7 +497,6 @@ asked.
 | `vgui_screen_fps` | R-gfx | changed colors; screen content at N FPS | p2boost's comparison | already unavailable in the client | removed |
 | `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead; default 1 (#1011) | allowed (maintainer, 2026-12-03) |
 | `load_screen_delays` | R-cmd (`ui_loadingscreen_*`, allowed) | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
-| `load_progress_fps` | R-cmd | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
 | `load_uncap` | R-cmd (`sar_loads_uncap`, allowed) | an `fps_max` left at 0 | `tests/game/load_uncap.ps1` | the player's value returns after every kind of load | allowed (maintainer, 2026-12-03) |
 
 ### Frontend
