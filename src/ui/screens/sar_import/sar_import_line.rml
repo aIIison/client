@@ -1,0 +1,35 @@
+<!--
+	Template for one line of the SAR import's review (p2sr-review-line,
+	#1254), the same in every section: its arrow when it is a file that runs
+	others (indented by its depth in the exec tree), its texts with the
+	search's matches marked (RML from features/sar_import), what a folded
+	file holds, where it comes from (its cfg line as the tip) and its switch.
+	Inject it with an inline template element whose src is p2sr-review-line,
+	inside a data-for over a section's lines named line, in sar_import.rml.
+	Keep markup out of this comment: RmlUi finds the template's head and body
+	by searching for their tags.
+-->
+<template name="p2sr-review-line">
+<head>
+</head>
+<body>
+	<div class="setting review-line swap" data-class-hidden="!line.shown" data-class-focused="line.focused" data-class-off="!line.on" data-class-follows="line.follows">
+		<keep-in-view class="whole-row" data-attrif-on="line.focused"/>
+		<div class="fold-slot" data-style-margin-left="(line.depth * 28) + 'dp'">
+			<img class="fold-arrow swap" data-class-hidden="!line.branch" data-class-open="line.open" data-event-click="fold_line(line.section, line.index)" src="/p2sr/theme/icons/chevron-right.tga"/>
+		</div>
+		<div class="review-body" data-event-click="toggle_line(line.section, line.index)">
+			<div class="setting-text">
+				<div class="setting-label" data-rml="line.title"></div>
+				<div class="setting-description" data-rml="line.main"></div>
+				<div class="setting-range" data-if="line.sub != ''" data-rml="line.sub"></div>
+			</div>
+			<div class="setting-controls">
+				<span class="caption text-4 folded swap" data-class-hidden="line.folded == ''">{{ line.folded }}</span>
+				<icon-button class="mono where" data-if="line.where != ''" data-attr-tip="line.source" data-rml="line.where"></icon-button>
+				<div class="toggle swap" data-class-hidden="!line.switch" data-class-on="line.on" data-class-disabled="line.follows"><div class="toggle-knob"/></div>
+			</div>
+		</div>
+	</div>
+</body>
+</template>

@@ -93,8 +93,9 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 		bool                                                 m_modpacks{ };
-		bool                                                 m_sar_import{ };        // --sar-import [empty]: Settings > General > Import with the import's review (#1243)
-		bool                                                 m_sar_import_empty{ };  // and no SAR setup found
+		bool                                                 m_sar_import{ };        // --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review (#1243, #1254)
+		std::string                                          m_sar_import_state;     // and how it shows (sample_sar_import.h)
+		std::string                                          m_sar_import_query;
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
 		bool                                                 m_load_rules{ };

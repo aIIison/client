@@ -322,16 +322,18 @@ namespace p2sr::sar_import {
 
 					std::string bind;
 					std::string file;
+					std::size_t line = 0;
 					const auto  made = m_script.m_binds.find( lowercase( name ) );
 					if( made != m_script.m_binds.end( ) ) {
 						bind = made->second.m_command;
 						file = made->second.m_origin.m_file;
+						line = made->second.m_origin.m_line;
 					} else if( !m_script.m_unbind_all && m_sources.m_binding ) {
 						const char* game = m_sources.m_binding( m_sources.m_context, code );
 						bind             = game ? game : "";
 					}
 					if( !trim( bind ).empty( ) )
-						m_keys.push_back( { code, bind, file } );
+						m_keys.push_back( { code, bind, file, line } );
 				}
 			}
 
@@ -402,6 +404,7 @@ namespace p2sr::sar_import {
 					if( skipped )
 						change.m_what += "; the rest stays";
 					change.m_file = key.m_file;
+					change.m_line = key.m_line;
 					m_plan.m_binds.push_back( std::move( change ) );
 				}
 			}
@@ -1133,6 +1136,7 @@ namespace p2sr::sar_import {
 				std::int32_t m_code;
 				std::string  m_bind;
 				std::string  m_file;  // the file that binds it; empty for the game's own bind
+				std::size_t  m_line;
 			};
 
 			const script_t&       m_script;

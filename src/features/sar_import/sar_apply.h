@@ -6,6 +6,7 @@
 #include "sar_plan.h"
 
 #include <cstdint>
+#include <set>
 #include <vector>
 #include <string>
 
@@ -90,6 +91,21 @@ namespace p2sr::sar_import {
 	// m_store for the client's config: a Settings row's value set as it
 	// is, kept in its range; false for an option or a value it refuses.
 	bool store_row( Config& config, const custom_actions::step_t& step, const char* value );
+
+	// the lines of a plan the player can leave out in the review (#1254),
+	// each named so the choice holds when the plan is made again for other
+	// files: a key by its code, an action and a trigger set by their names, a
+	// setting and a load rule by their row and where the setup says them.
+	std::string line_id( const bind_change_t& change );
+	std::string line_id( const setting_change_t& change );
+	std::string line_id( const action_plan_t& action );
+	std::string line_id( const triggers::trigger_set_t& set );
+	std::string line_id( const load_rule_t& rule );
+
+	// the plan without the lines left out (line_id). A key whose custom
+	// action is left out goes with it; the other keys find their actions in
+	// the new order.
+	plan_t chosen_plan( const plan_t& plan, const std::set< std::string >& left_out );
 
 	std::string undo_path( const std::string& user_data );
 

@@ -73,7 +73,8 @@ namespace p2sr::sar_import {
 			for( const file_read_t& file : reached.m_files ) {
 				if( !file.m_found || listed( files, file.m_name ) || ( file.m_srconfigs && !equal_without_case( file.m_name, "srconfigs/srconfigs.cfg" ) ) )
 					continue;
-				cfg_file_t child{ file.m_name, ( folder / fs::u8path( file.m_name ) ).u8string( ), "Run by " + name, true, false, name };
+				const std::string runner = listed( files, file.m_by ) ? file.m_by : name;
+				cfg_file_t        child{ file.m_name, ( folder / fs::u8path( file.m_name ) ).u8string( ), "Run by " + runner, true, false, name, runner };
 				files.insert( files.begin( ) + static_cast< std::ptrdiff_t >( at++ ), std::move( child ) );
 			}
 		}
