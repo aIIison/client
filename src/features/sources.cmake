@@ -127,6 +127,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/pause/pause_screen.cpp
   src/features/preflight/preflight.cpp
   src/features/preflight/preflight_screen.cpp
+  src/features/loading/boot_screen.cpp
   src/features/loading/loading_screen.cpp
   src/features/coop_lobby/coop_lobby_screen.cpp
   src/features/coop_lobby/invite_card.cpp

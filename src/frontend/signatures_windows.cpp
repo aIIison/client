@@ -46,6 +46,12 @@ namespace p2sr::game {
 			signatures.chat_type                    = ".?AVCHudChat@@";
 			signatures.chat_printf_slot             = 22;
 			signatures.chat_start_message_mode_slot = 23;
+
+			// tier0.dll: COM_TimestampedLog. push ebp; mov ebp, esp; sub esp,
+			// 0x41c are moved: 9 bytes, no relative operand.
+			signatures.startup_stage_export       = "COM_TimestampedLog";
+			signatures.startup_stage_log          = "55 8B EC 81 EC ? ? 00 00 0F B6 05";
+			signatures.startup_stage_log_prologue = 9;
 			return signatures;
 		}
 

@@ -66,17 +66,20 @@ namespace p2sr {
 	}
 
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept {
-		const game::profile_t* profile = game::active( );
-		if( !profile )
+		// the device is there long before the client module that identifies
+		// the game (#1226): until then Portal 2's own values are the ones.
+		const game::profile_t*           profile = game::active( );
+		const game::engine_signatures_t& engine  = profile ? *profile->engine : game::portal2_engine_signatures( );
+		if( !engine.dxvk_device )
 			return nullptr;
 
-		const Address device_xref = modules.m_shader_api.find( profile->engine->dxvk_device );
+		const Address device_xref = modules.m_shader_api.find( engine.dxvk_device );
 		if( !device_xref )
 			return nullptr;
 
 		// the instruction operand stores the address of the device global, and
 		// that global holds the D3D9 device: two dereferences, never one.
-		const Address device_global = device_xref.operand( profile->engine->xref_dxvk_device_global );
+		const Address device_global = device_xref.operand( engine.xref_dxvk_device_global );
 		return device_global.to< IDirect3DDevice9* >( );
 	}
 

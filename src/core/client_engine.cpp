@@ -4,6 +4,7 @@
 #include "callback.h"
 #include "engine_signatures.h"
 #include "console.h"
+#include "core_start.h"
 #include "game_profile.h"
 #include "os.h"
 #include "platform_signatures.h"
@@ -14,7 +15,9 @@
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
 
+#include <algorithm>
 #include <iterator>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -159,6 +162,11 @@ namespace p2sr {
 		             },
 		             this ),
 		         "the screens don't answer: no room for the UI's frame listener" );
+		// the UI draws from the engine's start-up (the boot screen, #1226),
+		// but takes the window's input only once the engine runs frames: by
+		// then the engine's and the input system's window handlers are in,
+		// so the UI's goes over them as it always has (#1220).
+		require( m_events.add_listener< frame_event_t >( &attach_input, this ), "the screens take no input: no room for the UI's input listener" );
 		// the display adjustments (#497) join the render hook once it draws.
 		// the first frame comes before the fixes' (restore_options runs
 		// r_intensity, which this registers).
@@ -372,10 +380,52 @@ namespace p2sr {
 				                                   return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
 			                                   } } );
 		} );
+		// the boot screen (#1226) shares the loading screen's row: from the
+		// UI's first frame to the menu, moved and presented by the engine's
+		// start-up stages until the engine runs frames.
+		if( this == &g_client && feature( feature_t::loading_screen ) ) {
+			require_ui( feature_t::loading_screen, loading::BootScreen::document, []( Client& client ) {
+				loading::BootScreen::sources_t boot{ };
+				boot.m_ui      = &client.m_ui;
+				boot.m_events  = &client.m_events;
+				boot.m_context = &client;
+				boot.m_present = []( void* context ) {
+					return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
+				};
+				boot.m_presents = []( void* context, bool enabled ) {
+					static_cast< Client* >( context )->m_render.set_load_presents( enabled );
+				};
+				// the menu, or the screen a restart went back to; a map a
+				// restart goes back to takes over with its load.
+				boot.m_ready = []( void* context ) {
+					const Client& client = *static_cast< const Client* >( context );
+					return !client.m_resumed && ( client.m_menu.showing( ) || !client.feature_active( feature_t::main_menu ) );
+				};
+				boot.m_closed = []( void* context, std::int64_t shown_us ) {
+					auto& client = *static_cast< Client* >( context );
+					UiBackend::instance( ).trace_presents( nullptr );
+					client.log_frames( "boot" );
+					early_log( "[p2sr] boot: the boot screen showed %.3f s, %u start-up stages, %u presented, the bar at %d%%", static_cast< double >( shown_us ) / 1000000.0,
+					           static_cast< unsigned >( client.m_startup_stages.stages( ) ), static_cast< unsigned >( client.m_boot.presents( ) ), client.m_boot.percent( ) );
+				};
+				// every present the boot screen is on, for the frame-by-frame log.
+				UiBackend::instance( ).trace_presents( loading::BootScreen::screen_id );
+				return client.m_boot.install( boot );
+			} );
+			if( m_boot.showing( ) && m_startup_stages.install( ) )
+				m_startup_stages.set_listener( member_callback< &Client::m_boot, &loading::BootScreen::stage >, this );
+			else if( m_boot.showing( ) )
+				m_errors.emplace_back( std::string{ "the boot screen's bar moves only from the first frame: the engine's start-up stages " } +
+				                       ( m_startup_stages.problem( ) ? m_startup_stages.problem( ) : "couldn't be watched" ) );
+		}
 		if( LoadHooks::supported( ) ) {
 			const load_listener_t load_listener{
 			    []( void* context, const char* level, bool local_server ) {
-				    auto&      client = *static_cast< Client* >( context );
+				    auto& client = *static_cast< Client* >( context );
+				    // a load straight from the start (a restart's map) takes
+				    // over from the boot screen: the loading screen opens
+				    // opaque on the same frame the boot screen fades under it.
+				    client.m_boot.hand_over( );
 				    const bool hidden = client.m_hide_stock_menu.hiding( );
 				    const bool shown  = client.m_loading.begin( level, local_server );
 				    UiBackend::instance( ).trace_presents( shown ? loading::LoadingScreen::screen_id : nullptr );
@@ -446,6 +496,13 @@ namespace p2sr {
 		else if( !m_engine.redirect_saves( run_saves_folder( ).c_str( ) ) )
 			problem = "the game's saves couldn't be kept out of its folder (see the engine bridge above)";
 		require( !problem, ( std::string{ "run saves (Vault, Container Ride) unavailable: " } + ( problem ? problem : "" ) ).c_str( ) );
+	}
+
+	// the first frame, once.
+	void Client::attach_input( void* context, const frame_event_t& ) {
+		auto& client = *static_cast< Client* >( context );
+		client.m_events.remove_listener< frame_event_t >( &attach_input, context );
+		client.m_render.attach_input( );
 	}
 
 	void Client::attach_display( void* context, const frame_event_t& ) {
@@ -548,11 +605,39 @@ namespace p2sr {
 	}
 
 	// once per load, at its end.
+	// the traced presents one by one (#1226), into the client's log while
+	// the detail lines are on or a game test runs: each one's time from the trace's start in ms
+	// and how opaque the covering screen was on it (1000 is fully), ten to
+	// a line, "*" marking one off the arming thread. a gap frame is one
+	// below 1000.
+	void Client::log_frames( const char* what ) {
+		if( !console_details( ) && !m_test_mode )
+			return;
+
+		const UiBackend&      backend = UiBackend::instance( );
+		const present_stats_t stats   = backend.present_stats( );
+		const std::size_t     count   = std::min< std::size_t >( stats.m_presents, PresentTrace::max_frames );
+		early_log( "[p2sr] frames %s: %u presents, %u gap frames (below 1000), %u off the game thread", what, static_cast< unsigned >( stats.m_presents ), static_cast< unsigned >( stats.m_uncovered ),
+		           static_cast< unsigned >( stats.m_other_thread ) );
+		for( std::size_t first = 0; first < count; first += 10 ) {
+			char        line[ 400 ];
+			std::size_t used = 0;
+			for( std::size_t index = first; index < count && index < first + 10 && used < sizeof( line ); ++index ) {
+				const present_frame_t frame   = backend.present_frame( index );
+				const int             written = std::snprintf( line + used, sizeof( line ) - used, "%s+%.1f %u%s", index == first ? "" : ", ", static_cast< double >( frame.m_us ) / 1000.0,
+				                                               static_cast< unsigned >( frame.m_opacity ), frame.m_thread ? "*" : "" );
+				used += written > 0 ? static_cast< std::size_t >( written ) : 0;
+			}
+			early_log( "[p2sr] frames %s #%u: %s", what, static_cast< unsigned >( first ), line );
+		}
+	}
+
 	void Client::log_load( ) {
 		UiBackend&                    backend = UiBackend::instance( );
 		const present_stats_t         stats   = backend.present_stats( );
 		const loading::load_timing_t& timing  = m_loading.timing( );
 		backend.trace_presents( nullptr );
+		log_frames( m_loading.file( )[ 0 ] ? m_loading.file( ) : "load" );
 		m_render.set_load_presents( false );
 		const double average_ms = stats.m_presents > 1 ? static_cast< double >( stats.m_total_interval_us ) / 1000.0 / static_cast< double >( stats.m_presents - 1 ) : 0.0;
 		console_detail( "[p2sr] loading: presents %u, %u without the loading screen opaque, %u off the game thread; first %.1f ms, first covered %.1f ms, interval avg %.1f ms max %.1f "

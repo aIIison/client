@@ -1,6 +1,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "load_hooks.h"
+#include "loading/boot_screen.h"
 #include "loading/loading_screen.h"
 #include "present_trace.h"
 #include "tests.h"
@@ -63,6 +64,18 @@ namespace p2sr::tests {
 			const bool forward = loading::stage_percent( 2, true, 50 ) == 50;
 
 			return local && unlisted && remote && forward;
+		}
+
+		// the boot screen's bar (#1226): each start-up stage the engine logs
+		// moves it to that stage's share; unknown stages and ones logged out
+		// of order leave it, and it never reaches the first frame's share.
+		bool test_boot_stage_percent( ) {
+			const bool listed   = loading::boot_stage_percent( "game->Init", 2 ) == 40 && loading::boot_stage_percent( "IGameSystem::PostInitAllSystems - Finish", 84 ) == 92;
+			const bool unlisted = loading::boot_stage_percent( "Load of %s took %.3f", 40 ) == 40 && loading::boot_stage_percent( nullptr, 12 ) == 12;
+			const bool forward  = loading::boot_stage_percent( "CSourceAppSystemGroup::Create()", 61 ) == 61;
+			const bool below    = loading::boot_stage_percent( "IGameSystem::PostInitAllSystems - Finish", 0 ) < loading::first_frame_percent;
+
+			return listed && unlisted && forward && below;
 		}
 
 		// the first frame that isn't loading ends a finished load; an
@@ -194,19 +207,24 @@ namespace p2sr::tests {
 		// interval, other threads; nothing counts while disarmed.
 		bool test_present_trace( ) {
 			PresentTrace trace;
-			trace.record( 100, false, 1 );
+			trace.record( 100, 0, 1 );
 			const bool idle = !trace.armed( ) && trace.read( ).m_presents == 0;
 
 			trace.arm( 1000, 7 );
-			trace.record( 1500, false, 7 );
-			trace.record( 2000, true, 7 );
-			trace.record( 12000, true, 9 );
-			trace.record( 14000, true, 7 );
+			trace.record( 1500, 400, 7 );
+			trace.record( 2000, PresentTrace::covered, 7 );
+			trace.record( 12000, PresentTrace::covered, 9 );
+			trace.record( 14000, PresentTrace::covered, 7 );
 			const present_stats_t stats   = trace.read( );
 			const bool            counted = stats.m_presents == 4 && stats.m_uncovered == 1 && stats.m_other_thread == 1 && stats.m_first_us == 500 && stats.m_first_covered_us == 1000 &&
 			                     stats.m_max_interval_us == 10000 && stats.m_total_interval_us == 12500;
+			// frame by frame (#1226): each present's time, opacity and thread.
+			const present_frame_t first  = trace.frame( 0 );
+			const present_frame_t third  = trace.frame( 2 );
+			const bool            frames = first.m_us == 500 && first.m_opacity == 400 && first.m_thread == 0 && third.m_us == 11000 && third.m_thread == 1 &&
+			                    trace.frame( PresentTrace::max_frames ).m_us == 0;
 			trace.disarm( );
-			trace.record( 20000, false, 7 );
+			trace.record( 20000, 0, 7 );
 			const bool stopped = trace.read( ).m_presents == 4;
 
 			// armed again, it starts over.
@@ -214,13 +232,14 @@ namespace p2sr::tests {
 			const present_stats_t fresh = trace.read( );
 			const bool            again = fresh.m_presents == 0 && fresh.m_first_us == -1 && fresh.m_first_covered_us == -1 && fresh.m_total_interval_us == 0;
 
-			return idle && counted && stopped && again;
+			return idle && counted && frames && stopped && again;
 		}
 
 		const test_t tests[]{
 		    { "level_map", &test_level_map },
 		    { "describe_map", &test_describe_map },
 		    { "stage_percent", &test_stage_percent },
+		    { "boot_stage_percent", &test_boot_stage_percent },
 		    { "load_over", &test_load_over },
 		    { "ease_progress", &test_ease_progress },
 		    { "loading_screen", &test_loading_screen },

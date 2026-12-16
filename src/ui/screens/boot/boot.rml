@@ -1,0 +1,68 @@
+<rml>
+<head>
+	<title>Starting</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The client's boot screen (#1226), bound to the 'boot' data model from
+		features/loading. It shows from the UI's first frame until the main
+		menu (or where a restart goes back to) is ready: bar is the start's
+		progress in percent, eased between the engine's start-up stages. Before the engine runs frames it is
+		presented from those stages; nothing on it moves by itself.
+		The mark sits exactly where the engine draws its startup title
+		(docs/re/boot.md): centred, its top at 390/480 of the window's
+		height, 240/480 of the height wide and 60/480 tall. The client's
+		startup picture is this mark at that place, so the first frame the
+		UI draws over it changes nothing but adding the bar.
+		p2sr-open="instant" opens it fully opaque; it fades into the menu.
+		z-index keeps it above the menu opening under it.
+	-->
+	<style>
+		body {
+			background-color: #0E0F11;
+			z-index: 101;
+		}
+
+		.mark {
+			position: absolute;
+			left: 50%;
+			top: 81.25vh;
+			width: 50vh;
+			height: 12.5vh;
+			margin-left: -25vh;
+			flex-direction: row;
+			align-items: center;
+			justify-content: center;
+			gap: 2.5vh;
+		}
+
+		.mark img {
+			width: 7.5vh;
+			height: 7.5vh;
+		}
+
+		.mark span {
+			font-size: 5.6vh;
+			font-weight: 700;
+			color: #ECEDEF;
+		}
+
+		.boot-progress {
+			position: absolute;
+			left: 50%;
+			top: 95vh;
+			width: 50vh;
+			margin-left: -25vh;
+		}
+
+		.boot-progress .meter {
+			width: 100%;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="boot" p2sr-open="instant">
+	<div class="mark"><img src="../../theme/icons/p2sr.tga"/><span>P2SR</span></div>
+	<div class="boot-progress">
+		<div class="meter"><div class="meter-fill" data-style-width="bar + '%'"/></div>
+	</div>
+</body>
+</rml>

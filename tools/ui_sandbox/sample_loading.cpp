@@ -27,7 +27,23 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
+	bool SampleLoading::start_boot( const std::string& stage ) {
+		loading::BootScreen::sources_t sources{ };
+		sources.m_ui     = &m_ui;
+		sources.m_events = &m_events;
+		if( !m_boot.install( sources ) )
+			return false;
+
+		m_boot.stage( stage.c_str( ) );
+		return true;
+	}
+
 	void SampleLoading::tick( double seconds ) {
+		// the boot screen's bar eases on with every stage, here every frame.
+		if( m_boot.showing( ) ) {
+			m_boot.stage( nullptr );
+			return;
+		}
 		if( m_last_stage < 0.0 )
 			m_last_stage = seconds;
 		if( !m_screen.showing( ) || seconds - m_last_stage < stage_seconds )
