@@ -148,7 +148,7 @@ namespace p2sr::tests {
 			// subsplit marks: shown and matched without them, the section over its first segment.
 			lss_run_t marked;
 			for( const char* name : { "-Portal Carousel", "-Portal Gun", "{Chapter 1}Incinerator", "-Laser Intro", "-Laser Stairs", "{The Cold Boot}Dual Lasers", "Coffee break" } )
-				marked.m_segments.push_back( { name, no_time, no_time } );
+				marked.m_segments.push_back( { name, no_time, no_time, {} } );
 			std::string_view section;
 			const bool       marks = segment_name( "-Portal Gun" ) == "Portal Gun" && segment_name( "{Chapter 1}Incinerator", &section ) == "Incinerator" &&
 			                   section == "Chapter 1" && segment_name( "{}x" ) == "x" && segment_name( "{Open" ) == "{Open" && segment_name( "--" ).empty( ) &&
@@ -208,8 +208,8 @@ namespace p2sr::tests {
 		bool test_skipped_folds( ) {
 			lss_run_t run;
 			run.m_attempt_count = 1;
-			for( const lss_segment_t& segment : { lss_segment_t{ "Container Ride", 1000, 900 }, lss_segment_t{ "Coffee break", 1600, 550 },
-			                                      lss_segment_t{ "Portal Carousel", 2500, 800 }, lss_segment_t{ "Portal Gun", 3400, 850 } } )
+			for( const lss_segment_t& segment : { lss_segment_t{ "Container Ride", 1000, 900, {} }, lss_segment_t{ "Coffee break", 1600, 550, {} },
+			                                      lss_segment_t{ "Portal Carousel", 2500, 800, {} }, lss_segment_t{ "Portal Gun", 3400, 850, {} } } )
 				run.m_segments.push_back( segment );
 			const fullgame::category_t& category = *fullgame::find_category( "sp_ch1", false );
 			route_t                     route;
