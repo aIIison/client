@@ -5,6 +5,7 @@
 #include "livesplit_import/livesplit_file.h"
 #include "livesplit_import/livesplit_import.h"
 #include "livesplit_import/livesplit_match.h"
+#include "settings/settings_layout.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -331,6 +332,10 @@ namespace p2sr::tests {
 			Config          config;
 			LivesplitImport import;
 			if( !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) || config.find( row_setting ) == invalid_setting )
+				return false;
+			// the row shows in Settings > General > Import with the SAR setup's (#1246).
+			const setting_info_t* row = config.info( config.find( row_setting ) );
+			if( !row || std::strcmp( settings::shown_section( *row ), "Import" ) != 0 || settings::shown_page( *row ) != settings::general_page )
 				return false;
 
 			const bool reviewed = import.review( chapter, "chapter1_maps.lss" ) && import.category( ) == fullgame::find_category( "sp_ch1", false ) && import.warning( )[ 0 ] == '\0';

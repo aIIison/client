@@ -182,9 +182,10 @@ namespace p2sr {
 			return client.m_settings.install( );
 		} );
 
-		// the LiveSplit import's row: Import and Undo.
+		// the LiveSplit import's row, in Settings > General > Import with the
+		// SAR setup's (#1246): text buttons like those, Import… and Undo.
 		if( m_livesplit_import.installed( ) )
-			m_settings.set_row_tool( { livesplit_import::row_setting, nullptr, &livesplit_import::LivesplitImport::row_action, &m_livesplit_import, { "folder", "delete" }, { "Choose a splits file", "Undo the import" } } );
+			m_settings.set_row_tool( { livesplit_import::row_setting, nullptr, &livesplit_import::LivesplitImport::row_action, &m_livesplit_import, { }, { "Choose a splits file", "Undo the import" }, { "Import…", "Undo" } } );
 
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.

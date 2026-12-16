@@ -106,6 +106,10 @@ namespace p2sr::sandbox {
 		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 40.0, 20.0, 90.0 ),
 		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 0.0, 0.0, 32.0 ),
 		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),
+		    // the LiveSplit import's row, added before the SAR setup's as in the
+		    // client; settings_layout moves it to Import (#1246).
+		    toggle( "livesplit_import", "client", "Fullgame", "Import LiveSplit splits",
+		            "Brings your PB, golds, PB history and attempt count over from a LiveSplit splits file (.lss). Undo takes them out again; your own runs stay.", false ),
 		    // the SAR setup import's rows (core/client_import.cpp, #1243).
 		    toggle( "tool_sar_import", "client", "Import", "Import SAR setup", "Bring over your binds, settings and split triggers from SAR or srconfigs.", false ),
 		    toggle( "tool_sar_import_undo", "client", "Import", "Undo import", "Put your binds, settings, custom actions and trigger sets back as they were before the import.", false ),

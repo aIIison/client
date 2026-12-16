@@ -61,11 +61,13 @@ namespace p2sr::settings {
 		};
 
 		// rows that split a feature's long section into ones a player scans:
-		// the split triggers' switches with the splits. The Session settings
-		// panel's rows have their sections in session_rows.h.
+		// the split triggers' switches with the splits, and every import in
+		// one Import section (#1246). The Session settings panel's rows have
+		// their sections in session_rows.h.
 		constexpr moved_t moved_settings[]{
 		    { "feature_triggers", "Custom splits" },
 		    { "triggers_base_updates", "Custom splits" },
+		    { "livesplit_import", "Import" },
 		};
 
 		const char* moved( const moved_t* table, std::size_t count, const char* from ) noexcept {

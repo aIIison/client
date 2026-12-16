@@ -9,7 +9,9 @@
 	<!--
 		The main menu, bound to the 'menu' data model from features/menu.
 		focus highlights a destination (0 to 4), Quit (5) or Continue (6).
-		confirm_quit asks for a second press (#877). recent(index) opens a row's
+		confirm_quit asks for a second press (#877). The first start's import
+		offer (#1246) shows while offer_shown, offer('sar'), offer('livesplit')
+		and offer('close') answer it. recent(index) opens a row's
 		chamber, status(index) a status item's setting. Behind it the chamber
 		pictures drift and crossfade, the Continue card's chamber first, its
 		name in the bottom right corner, labelled as the background (backdrop,
@@ -169,6 +171,31 @@
 			margin-right: 8dp;
 		}
 
+		/* the first start's import offer (#1246): a card at the bottom right,
+		   over the background, clear of the summary and the invite card. */
+		.import-offer {
+			position: absolute;
+			z-index: 2;
+			right: 64dp;
+			bottom: 104dp;
+			display: flex;
+			flex-direction: column;
+			gap: 8dp;
+			width: 440dp;
+			padding: 18dp 20dp;
+		}
+
+		.import-offer.tool-panel {
+			border-color: #5B9DFF;
+		}
+
+		.import-offer-actions {
+			display: flex;
+			flex-direction: row;
+			gap: 8dp;
+			margin-top: 8dp;
+		}
+
 		/* the theme's empty state, inside the card's own padding. */
 		.empty-note {
 			margin-top: 8dp;
@@ -290,6 +317,17 @@
 			<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
 			<span class="hint"><span class="kbd">C</span>Pre-run check</span>
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
+		</div>
+	</div>
+	<div class="import-offer tool-panel reveal" data-class-hidden="!offer_shown">
+		<span class="eyebrow">Welcome</span>
+		<span class="title-s text">{{ offer_sar ? 'Coming from SAR?' : 'Coming from LiveSplit?' }}</span>
+		<span class="body-s text-2">{{ offer_text }}</span>
+		<span class="caption text-4">You see every change first, and each can be undone. Both stay in Settings&nbsp;&gt;&nbsp;General&nbsp;&gt;&nbsp;Import.</span>
+		<div class="import-offer-actions">
+			<div class="button small primary swap" data-class-hidden="!offer_sar" data-event-click="offer('sar')">Import SAR setup</div>
+			<div class="button small swap" data-class-primary="!offer_sar" data-class-hidden="!offer_livesplit" data-event-click="offer('livesplit')">Import LiveSplit splits</div>
+			<div class="button small" data-event-click="offer('close')">Not now</div>
 		</div>
 	</div>
 	<div class="invite-track"><template src="p2sr-invite-card"/></div>

@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The imports are offered once and live in one Settings section
+
+- **Decision:** as part of the approved import plan, both imports are easy to find. On the
+  first start, once the board import is over, the main menu shows a card once with Import SAR
+  setup (only when the SAR import's own discovery finds a setup in the cfg folder that wasn't
+  imported yet), Import LiveSplit splits and Not now; a config flag remembers it was shown. Both
+  imports and their Undo buttons sit in one Import section under Settings > General, and the
+  player guide gets a "Moving from SAR" page.
+- **Means:** #1246. `MenuScreen::offer_imports` shows the card (`menu.import_offered` remembers
+  it); the client's first-start hook in `client_run.cpp` waits for the menu, the Steam ID and the
+  board import, then asks the SAR import's discovery and plan. `settings_layout.cpp` moves the
+  `livesplit_import` row to Import, and its buttons become text buttons (Import…, Undo) like the
+  SAR rows'.
+
 ### 2026-12-16 · maintainer · Import a player's SAR setup
 
 - **Decision:** players coming from SourceAutoRecord can bring their setup over in one step:

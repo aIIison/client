@@ -62,7 +62,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( const std::string& badge, bool invite ) {
+	bool SampleMenu::start( const std::string& badge, bool invite, int import_offer ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
@@ -128,6 +128,19 @@ namespace p2sr::sandbox {
 		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 		game_state_t at_menu{ };
 		m_events.dispatch( frame_event_t{ 1, 0.0f, &at_menu } );
+
+		if( import_offer ) {
+			menu::import_offer_t offer;
+			offer.m_sar        = import_offer == 1;
+			offer.m_context    = this;
+			offer.m_import_sar = []( void* context ) {
+				static_cast< SampleMenu* >( context )->m_ui.toast( "The SAR setup import's review would open now", toast_t::success );
+			};
+			offer.m_import_livesplit = []( void* context ) {
+				static_cast< SampleMenu* >( context )->m_ui.toast( "The system's file picker would open now", toast_t::success );
+			};
+			m_menu.offer_imports( offer );
+		}
 
 		return m_menu.showing( );
 	}

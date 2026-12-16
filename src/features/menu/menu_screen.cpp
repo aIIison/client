@@ -62,6 +62,10 @@ namespace p2sr::menu {
 				m_cycle_pictures = config->add( { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
 				                                  "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", setting_type_t::toggle, 1.0, 0.0, 1.0,
 				                                  nullptr } );
+			m_import_offered = config->find( import_offered_setting );
+			if( m_import_offered == invalid_setting )
+				m_import_offered = config->add( { import_offered_setting, "client", "Menu", "Import offered", "The main menu showed the first start's import offer.", setting_type_t::toggle,
+				                                  0.0, 0.0, 1.0, nullptr } );
 		}
 
 		if( Events* events = m_sources.m_events ) {
@@ -81,6 +85,8 @@ namespace p2sr::menu {
 		};
 		menu_view_t& view  = m_view;
 		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_toggle( m_model, "confirm_quit", &m_confirm_quit ) &&
+		             ui.bind_toggle( m_model, "offer_shown", &m_offer_shown ) && ui.bind_toggle( m_model, "offer_sar", &m_offer_sar ) &&
+		             ui.bind_toggle( m_model, "offer_livesplit", &m_offer_livesplit ) && text( "offer_text", m_offer_text, sizeof( m_offer_text ) ) &&
 		             m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
 		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) &&
 		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
@@ -131,6 +137,18 @@ namespace p2sr::menu {
 			std::int32_t index{ };
 			if( argument_number( arguments, count, index ) )
 				static_cast< MenuScreen* >( context )->open_status( index );
+		} );
+		// the import offer's buttons: offer('sar'), offer('livesplit') and
+		// offer('close'), which sounds as going back.
+		event( "offer", []( void* context, const char* const* arguments, std::size_t count ) {
+			const char* answer = count > 0 && arguments[ 0 ] ? arguments[ 0 ] : "";
+			auto*       screen = static_cast< MenuScreen* >( context );
+			if( std::strcmp( answer, "sar" ) == 0 )
+				screen->answer_offer( offer_answer_t::sar );
+			else if( std::strcmp( answer, "livesplit" ) == 0 )
+				screen->answer_offer( offer_answer_t::livesplit );
+			else
+				screen->answer_offer( offer_answer_t::not_now );
 		} );
 
 		bound       = bound && ui.add_screen( screen_id, document );
@@ -257,7 +275,8 @@ namespace p2sr::menu {
 			if( m_confirm_quit ) {
 				m_confirm_quit = false;
 				publish( );
-			}
+			} else if( m_offer_shown )
+				answer_offer( offer_answer_t::not_now );
 			break;
 		case ui_key::tab:
 			if( m_sources.m_actions.m_set_mode )
@@ -324,6 +343,46 @@ namespace p2sr::menu {
 
 		notice( "Settings isn't available yet" );
 		return false;
+	}
+
+	bool MenuScreen::import_offered( ) const noexcept {
+		const Config* config = m_sources.m_config;
+		return config && m_import_offered != invalid_setting && config->toggle( m_import_offered );
+	}
+
+	bool MenuScreen::offer_imports( const import_offer_t& offer ) {
+		const bool sar       = offer.m_sar && offer.m_import_sar;
+		const bool livesplit = offer.m_import_livesplit != nullptr;
+		if( !m_installed || m_offer_shown || import_offered( ) || ( !sar && !livesplit ) )
+			return false;
+
+		// shown once: remembered now, so a game closed before an answer
+		// doesn't ask again.
+		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting && config->set_toggle( m_import_offered, true ) )
+			config->save( );
+		m_offer           = offer;
+		m_offer_sar       = sar;
+		m_offer_livesplit = livesplit;
+		m_offer_shown     = true;
+		copy_text( m_offer_text, sar ? "Your SAR setup is in the game's cfg folder: bring its binds, settings and split triggers over, and your PBs and golds from a LiveSplit "
+		                               "splits file."
+		                             : "Bring your PBs, golds and attempts over from a LiveSplit splits file." );
+		publish( );
+		return true;
+	}
+
+	void MenuScreen::answer_offer( offer_answer_t answer ) {
+		if( !m_offer_shown )
+			return;
+
+		m_offer_shown = false;
+		publish( );
+		const import_offer_t offer = m_offer;
+		m_offer                    = { };
+		if( answer == offer_answer_t::sar && m_offer_sar )
+			offer.m_import_sar( offer.m_context );
+		else if( answer == offer_answer_t::livesplit && m_offer_livesplit )
+			offer.m_import_livesplit( offer.m_context );
 	}
 
 	void MenuScreen::on_map_loaded( void* context, const map_loaded_event_t& event ) {

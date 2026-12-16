@@ -57,7 +57,13 @@ namespace p2sr::sandbox {
 				options.m_menu = true;
 			else if( argument == "--invite" )
 				options.m_invite = true;
-			else if( argument == "--mods" ) {
+			else if( argument == "--import-offer" ) {
+				options.m_import_offer = 1;
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "nosar" ) {
+					options.m_import_offer = 2;
+					++index;
+				}
+			} else if( argument == "--mods" ) {
 				options.m_mods = true;
 				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' && std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
 					options.m_mods_view = arguments[ ++index ];
@@ -383,7 +389,7 @@ namespace p2sr::sandbox {
 				std::printf( "the fullgame HUD element couldn't start\n" );
 		} else if( m_options.m_menu ) {
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite ) )
+			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite, m_options.m_import_offer ) )
 				std::printf( "the main menu couldn't start\n" );
 		} else if( m_options.m_mods ) {
 			add_sample_settings( m_config );
@@ -550,6 +556,15 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( "Leaderboards", "Import my times", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards", toast_t::info );
 				return true; }, this );
+			// the LiveSplit import's row (#1244), in the Import section (#1246).
+			m_settings.set_row_tool( { "livesplit_import", nullptr, []( void* context, std::int32_t action ) {
+				                          static_cast< Sandbox* >( context )->m_ui.toast( action == 0 ? "The system's file picker would open now" : "The game would undo the LiveSplit import now",
+				                                                                          toast_t::info );
+			                          },
+			                           this,
+			                           { },
+			                           { "Choose a splits file", "Undo the import" },
+			                           { "Import…", "Undo" } } );
 			// the SAR setup import's rows, as the client adds them (#1243); Undo
 			// import shows as it does after an import.
 			settings::row_tool_t import{ "tool_sar_import" };

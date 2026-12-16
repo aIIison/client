@@ -53,6 +53,24 @@ namespace p2sr::menu {
 		bool ( *m_open_setting )( void* context, const char* label ){ };
 	};
 
+	// the first start's import offer (#1246): a card on the main menu with
+	// the imports a player coming from SAR or LiveSplit may want, and Not
+	// now. Each import opens its own review, as Settings > General > Import
+	// does. A null import isn't offered.
+	struct import_offer_t {
+		bool m_sar{ };  // a SAR setup is in the game's cfg folder
+		void ( *m_import_sar )( void* context ){ };
+		void ( *m_import_livesplit )( void* context ){ };
+		void* m_context{ };
+	};
+
+	// the card's buttons.
+	enum class offer_answer_t : std::int32_t {
+		sar,
+		livesplit,
+		not_now
+	};
+
 	class MenuScreen {
 	public:
 		static constexpr const char* screen_id = "main_menu";
@@ -64,6 +82,9 @@ namespace p2sr::menu {
 		// the config setting that cycles the chamber pictures behind the
 		// menu (#228); off shows one still picture.
 		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
+		// the config setting that remembers the import offer was shown
+		// (#1246); state, so the '.' keeps it off the Settings screen.
+		static constexpr const char* import_offered_setting = "menu.import_offered";
 
 		static constexpr std::size_t max_status{ 6 };
 
@@ -110,7 +131,7 @@ namespace p2sr::menu {
 		// keyboard: Up/Down move through the entries, Left/Right between them
 		// and the Continue card, Enter activates, Tab switches the mode, C
 		// opens the pre-run check, F1 opens the settings, Escape drops Quit's
-		// question. key is RmlUi's key identifier.
+		// question, else the import offer. key is RmlUi's key identifier.
 		void key( std::int32_t key );
 		// Quit asks first: its second press quits (#877).
 		void activate( entry_t entry );
@@ -140,6 +161,22 @@ namespace p2sr::menu {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
 
+		// the import offer (#1246). offered: it was shown on this config
+		// before. offer_imports shows the card once and remembers it; false
+		// when it was shown before or there is nothing to offer. A button
+		// (or Escape, for Not now) answers it and the card fades out.
+		bool import_offered( ) const noexcept;
+		bool offer_imports( const import_offer_t& offer );
+		void answer_offer( offer_answer_t answer );
+
+		bool offering( ) const noexcept {
+			return m_offer_shown;
+		}
+
+		const char* offer_text( ) const noexcept {
+			return m_offer_text;
+		}
+
 	private:
 		struct status_row_t {
 			std::int32_t m_index;
@@ -158,12 +195,14 @@ namespace p2sr::menu {
 		// set_enabled( ): read by the frame handler.
 		std::atomic_bool m_enabled{ true };
 
-		sources_t    m_sources{ };
-		ui_model_t   m_model{ invalid_model };
-		setting_id_t m_last_chamber{ invalid_setting };
-		setting_id_t m_cycle_pictures{ invalid_setting };
-		bool         m_open{ };
-		bool         m_installed{ };
+		sources_t      m_sources{ };
+		ui_model_t     m_model{ invalid_model };
+		setting_id_t   m_last_chamber{ invalid_setting };
+		setting_id_t   m_cycle_pictures{ invalid_setting };
+		setting_id_t   m_import_offered{ invalid_setting };
+		import_offer_t m_offer{ };
+		bool           m_open{ };
+		bool           m_installed{ };
 
 		// bound values.
 		menu_view_t                            m_view{ };
@@ -176,6 +215,10 @@ namespace p2sr::menu {
 		std::uint32_t                          m_board_revision{ };
 		bool                                   m_waiting{ };       // bound: Continue's times are on their way
 		bool                                   m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
+		bool                                   m_offer_shown{ };   // bound: the import offer's card
+		bool                                   m_offer_sar{ };     // bound: it offers the SAR setup
+		bool                                   m_offer_livesplit{ };
+		char                                   m_offer_text[ 256 ]{ };
 		ChamberBackdrop                        m_backdrop;
 	};
 }
