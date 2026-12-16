@@ -131,6 +131,14 @@ namespace p2sr::os {
 		}
 	}
 
+	// SDL's event filter isn't part of the window: a video mode change
+	// leaves it in place.
+	void suspend_window_input( ) noexcept {
+	}
+
+	void resume_window_input( ) noexcept {
+	}
+
 	bool set_window_icon( void* window ) noexcept {
 		if( !window || !load_sdl( ) || !g_sdl.m_create_surface_from || !g_sdl.m_set_window_icon || !g_sdl.m_free_surface )
 			return false;
