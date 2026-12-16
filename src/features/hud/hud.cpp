@@ -38,7 +38,7 @@ namespace p2sr::hud {
 		// each element's own options (#500), which its document binds as
 		// <id>_<option>; a toggle shows or hides a part of it.
 		constexpr option_t on( const char* id, const char* label ) noexcept {
-			return { id, label, option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr };
+			return { id, label, option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr };
 		}
 
 		// the timer's decimal places: the choice's index plus one.
@@ -47,8 +47,8 @@ namespace p2sr::hud {
             on( "chamber", "Chamber name" ),
             on( "pace", "Pace" ),
             on( "comparison", "Comparison" ),
-            { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0, static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr },
-            { "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr },
+            { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0, static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr, nullptr },
+            { "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr, nullptr },
             on( "sum_of_best", "Sum of best" ),
             on( "gold_flash", "Gold highlight" ),
         };
@@ -62,13 +62,13 @@ namespace p2sr::hud {
 		    on( "duck", "Duck" ),
 		    on( "mouse", "Mouse buttons" ),
 		    // the least time a press stays lit (#787; Settings > HUD before).
-		    { "hold", "Shortest press shown", option_type_t::number, default_input_hold_ms, 0, 1000, 10, nullptr, 0, "ms" },
+		    { "hold", "Shortest press shown", option_type_t::number, default_input_hold_ms, 0, 1000, 10, nullptr, 0, "ms", nullptr },
 		};
 		constexpr option_t speed_options[]{
 		    on( "meter", "Meter" ),
 		    on( "horizontal", "Horizontal speed" ),
 		    on( "vertical", "Vertical speed" ),
-		    { "meter_full", "Meter full at", option_type_t::number, static_cast< std::int32_t >( meter_speed ), 100, 2000, 50, nullptr, 0, "u/s" },
+		    { "meter_full", "Meter full at", option_type_t::number, static_cast< std::int32_t >( meter_speed ), 100, 2000, 50, nullptr, 0, "u/s", nullptr },
 		};
 		constexpr option_t attempt_options[]{
 		    on( "number", "Attempt number" ),
@@ -82,17 +82,24 @@ namespace p2sr::hud {
 		// shows an axis only when the player picks it (the angles' roll,
 		// which the game keeps at 0 nearly always).
 		constexpr option_t off( const char* id, const char* label ) noexcept {
-			return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr };
+			return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr, nullptr };
 		}
 		constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };
-		constexpr option_t         readout_decimals{ "decimals", "Decimals (run max 2)", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr };
+		constexpr option_t         readout_decimals{ "decimals", "Decimals (run max 2)", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr, nullptr };
 		constexpr option_t         readout_title{ on( "title", "Title" ) };
 		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
-		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr };
+		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr, nullptr };
 
 		constexpr option_t position_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
 		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
 		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
+
+		// an option that starts a group under its own heading in the editor
+		// (#1221), for an element with a long list.
+		constexpr option_t grouped( const char* group, option_t option ) noexcept {
+			option.m_group = group;
+			return option;
+		}
 
 		// the input delay (#1207): off, its average, or with its 1% high.
 		constexpr setting_choice_t input_delay_choices[]{ { "off", "Off" }, { "average", "Average" }, { "with_high", "With 1% high" } };
@@ -101,22 +108,22 @@ namespace p2sr::hud {
 		// other numbers, the latencies (#1207) and the graphs, then the
 		// graphs' length and tops, then how it shows. its layout is the
 		// readouts' (a column or one line). the latencies are measured only
-		// while one of them shows.
+		// while one of them shows. the editor lists them in four groups.
 		constexpr option_t performance_options[]{
-		    on( "fps", "FPS" ),
+		    grouped( "Frame rate", on( "fps", "FPS" ) ),
 		    off( "frame_time", "Frame time" ),
 		    off( "low", "1% low" ),
 		    off( "min_max", "Min / max" ),
-		    { "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr },
+		    { "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr, "Latency" },
 		    off( "render_time", "Render time" ),
-		    off( "frame_graph", "Frame time graph" ),
+		    grouped( "Graphs", off( "frame_graph", "Frame time graph" ) ),
 		    off( "fps_graph", "FPS graph" ),
 		    off( "delay_graph", "Input delay graph" ),
-		    { "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1, nullptr, 0, "s" },
-		    { "graph_ms", "Frame time graph top", option_type_t::number, 20, 5, 100, 5, nullptr, 0, "ms" },
-		    { "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS" },
-		    { "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms" },
-		    off( "title", "Title" ),
+		    { "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1, nullptr, 0, "s", nullptr },
+		    { "graph_ms", "Frame time graph top", option_type_t::number, 20, 5, 100, 5, nullptr, 0, "ms", nullptr },
+		    { "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS", nullptr },
+		    { "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms", nullptr },
+		    grouped( "Display", off( "title", "Title" ) ),
 		    on( "labels", "Labels" ),
 		    readout_layout,
 		};

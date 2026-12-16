@@ -144,6 +144,7 @@ namespace p2sr::hud {
 		    { "choice_1", ui_value_t::text, offsetof( editor_option_t, m_choice_1 ), sizeof( editor_option_t::m_choice_1 ) },
 		    { "choice_2", ui_value_t::text, offsetof( editor_option_t, m_choice_2 ), sizeof( editor_option_t::m_choice_2 ) },
 		    { "choice_3", ui_value_t::text, offsetof( editor_option_t, m_choice_3 ), sizeof( editor_option_t::m_choice_3 ) },
+		    { "focused", ui_value_t::toggle, offsetof( editor_option_t, m_focused ), 0 },
 		};
 		const ui_field_t picker_fields[]{
 		    { "element", ui_value_t::integer, offsetof( picker_row_t, m_element ), 0 },
@@ -160,6 +161,7 @@ namespace p2sr::hud {
 		             ui.bind_list( m_model, "guides", guide_fields, sizeof( guide_fields ) / sizeof( guide_fields[ 0 ] ), m_guides.data( ), sizeof( editor_guide_t ), &m_guide_count ) &&
 		             ui.bind_list( m_model, "options", option_fields, sizeof( option_fields ) / sizeof( option_fields[ 0 ] ), m_options.data( ), sizeof( editor_option_t ), &m_option_count ) &&
 		             ui.bind_toggle( m_model, "options_shown", &m_options_shown ) && ui.bind_toggle( m_model, "options_left", &m_options_left ) &&
+		             ui.bind_integer( m_model, "options_serial", &m_options_serial ) &&
 		             ui.bind_toggle( m_model, "has_selection", &m_has_selection ) && ui.bind_toggle( m_model, "bar_bottom", &m_bar_bottom ) &&
 		             ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "bar_passive", &m_bar_passive ) &&
 		             ui.bind_integer( m_model, "layout", &m_layout ) && ui.bind_integer( m_model, "active_layout", &m_active_layout ) &&
@@ -250,8 +252,13 @@ namespace p2sr::hud {
 		event( "reset_all", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->reset_all( );
 		} );
-		// option_step(index, direction, shift, alt), option_set(index, text)
-		// and option_pick(index, choice).
+		// option_focus(index), option_step(index, direction, shift, alt),
+		// option_set(index, text) and option_pick(index, choice).
+		event( "option_focus", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t option{ };
+			if( argument_number( arguments, count, option ) && option >= 0 )
+				static_cast< HudEditor* >( context )->focus_option( static_cast< std::size_t >( option ) );
+		} );
 		event( "option_step", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t option{ };
 			if( argument_number( arguments, count, option ) && option >= 0 )
@@ -913,8 +920,7 @@ namespace p2sr::hud {
 			editor_option_t&   row   = m_options[ option ];
 			row                      = { };
 			row.m_index              = static_cast< std::int32_t >( option );
-			copy_text( row.m_heading, option == 0 ? "Look" : option == common_option_count ? "Content"
-			                                                                               : "" );
+			copy_text( row.m_heading, option_heading( table, option ) );
 			copy_text( row.m_label, info.m_label );
 			row.m_type = static_cast< std::int32_t >( info.m_type );
 			row.m_on   = value != 0;
@@ -923,11 +929,21 @@ namespace p2sr::hud {
 			row.m_highest      = info.m_type == option_type_t::number && step_value( info, value, 1 ) == value;
 			row.m_choice       = value;
 			row.m_choice_count = static_cast< std::int32_t >( info.m_type == option_type_t::choice ? info.m_choice_count : 0 );
+			row.m_focused      = static_cast< std::int32_t >( option ) == m_focused_option;
 			char* const choices[]{ row.m_choice_0, row.m_choice_1, row.m_choice_2, row.m_choice_3 };
 			static_assert( sizeof( choices ) / sizeof( choices[ 0 ] ) == max_option_choices, "one label per choice" );
 			for( std::size_t choice = 0; choice < static_cast< std::size_t >( row.m_choice_count ); ++choice )
 				copy_text( choices[ choice ], sizeof( row.m_choice_0 ), info.m_choices[ choice ].m_label );
 		}
+	}
+
+	void HudEditor::focus_option( std::size_t option ) {
+		if( m_selected < 0 || option >= m_option_count || m_focused_option == static_cast< std::int32_t >( option ) )
+			return;
+
+		m_focused_option = static_cast< std::int32_t >( option );
+		describe_options( );
+		publish( );
 	}
 
 	void HudEditor::step_option( std::size_t option, double steps ) {
@@ -990,6 +1006,10 @@ namespace p2sr::hud {
 		const std::int32_t at = index >= 0 ? slot( static_cast< std::size_t >( index ) ) : -1;
 		if( at < 0 || !m_items[ static_cast< std::size_t >( at ) ].m_shown )
 			index = -1;
+		if( index != m_selected ) {
+			++m_options_serial;
+			m_focused_option = -1;
+		}
 		m_selected = index;
 		m_dragging = false;
 		m_resizing = false;
