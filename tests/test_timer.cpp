@@ -1024,6 +1024,15 @@ namespace p2sr::tests {
 			                 timer.comparison( ) == timer::comparison_t::board_run && timer.compare_ticks( ) == 850 && timer.compare_split_count( ) == 2 &&
 			                 timer.compare_splits( )[ 0 ].m_ticks == 280 && timer.compare_splits( )[ 1 ].m_ticks == 610;
 
+			// any comparison, built without picking it (#1211): the finish
+			// screen's Splits tab shows the one picked there.
+			split_t      other[ max_store_splits ]{ };
+			std::int32_t other_ticks{ };
+			const bool   unpicked = timer.comparison_splits( timer::comparison_t::world_record, other, max_store_splits, other_ticks ) == 2 && other_ticks == 800 &&
+			                      other[ 0 ].m_ticks == no_time && timer.comparison_splits( timer::comparison_t::personal_best, other, max_store_splits, other_ticks ) == 2 &&
+			                      other_ticks == 900 && other[ 1 ].m_ticks == 600 && timer.comparison( ) == timer::comparison_t::board_run && timer.compare_ticks( ) == 850 &&
+			                      std::strcmp( config.text( setting ), "run" ) == 0;
+
 			// p2sr_compare lists the attempt's splits against the run's.
 			events.dispatch( cm_timer_start_event_t{ 3000 } );
 			timer.split( "a", 3300 );
@@ -1037,7 +1046,7 @@ namespace p2sr::tests {
 			timer.remove( );
 			const bool removed = config.set_text( setting, "pb" ) && timer.comparison( ) == timer::comparison_t::board_run;
 
-			return added && picked && refused && best && world && status && run && listed && kept && removed;
+			return added && picked && refused && best && world && status && run && unpicked && listed && kept && removed;
 		}
 
 		// a route out along x to 300 and back, a point every second tick,

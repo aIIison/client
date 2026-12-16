@@ -8,6 +8,35 @@ namespace p2sr::sandbox {
 	namespace {
 		// about a second at 60 fps.
 		constexpr int reopen_frames = 60;
+
+		// what Portal Gun's Splits tab compares against (#1211), as the
+		// timer would build each: the PB before the run, the golds added up,
+		// the WR known without its Button split, and no board run chosen.
+		std::size_t sample_comparison( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) {
+			static constexpr split_t pb[]{ { "Entry", 320 }, { "Button", 790 }, { "Exit", 1491 } };
+			static constexpr split_t best[]{ { "Entry", 318 }, { "Button", 789 }, { "Exit", 1461 } };
+			static constexpr split_t wr[]{ { "Entry", 287 }, { "Exit", 1346 } };
+			const split_t*           from{ };
+			std::size_t              count{ };
+			final_ticks = no_time;
+			switch( comparison ) {
+			case timer::comparison_t::personal_best:
+				from = pb, count = 3, final_ticks = 1491;
+				break;
+			case timer::comparison_t::best_segments:
+				from = best, count = 3, final_ticks = 1461;
+				break;
+			case timer::comparison_t::world_record:
+				from = wr, count = 2, final_ticks = 1346;
+				break;
+			default:
+				break;
+			}
+			count = count < capacity ? count : capacity;
+			for( std::size_t index = 0; index < count; ++index )
+				splits[ index ] = from[ index ];
+			return count;
+		}
 	}
 
 	SampleCmFinish::SampleCmFinish( Ui& ui )
@@ -144,6 +173,7 @@ namespace p2sr::sandbox {
 		actions.m_watch = []( void* context, const char* ) {
 			return say( context, "This attempt's demo would play now" );
 		};
+		actions.m_comparison  = &sample_comparison;
 		actions.m_watch_board = []( void* context, const char*, std::int64_t ) {
 			return say( context, "This leaderboard demo would play now" );
 		};
@@ -168,14 +198,28 @@ namespace p2sr::sandbox {
 			browser.m_board_panel    = nullptr;
 			browser.m_board_revision = nullptr;
 		}
+		// the timer's Compare against, which the Splits tab starts at:
+		// --cm-finish splits-best, splits-wr and splits-run pick another.
+		setting_info_t compare_info{ timer::compare_setting, "client", "Timer", "Compare against", "", setting_type_t::choice, 0.0, 0.0, 0.0, "pb" };
+		compare_info.m_choices         = timer::comparison_choices( );
+		compare_info.m_choice_count    = timer::comparison_count;
+		const setting_id_t  compare_id = m_config.find( timer::compare_setting ) != invalid_setting ? m_config.find( timer::compare_setting ) : m_config.add( compare_info );
+		const bool          splits_tab = state.rfind( "splits", 0 ) == 0;
+		timer::comparison_t named{ };
+		if( splits_tab && state.size( ) > 7 && timer::comparison_named( state.c_str( ) + 7, named ) )
+			m_config.set_text( compare_id, timer::comparison_id( named ) );
 		if( !m_screen.install( { &m_ui, &m_events, actions, &m_chambers.store( ), browser, &m_chambers.boards( ), &m_config } ) )
 			return false;
 		if( state == "wr" || state == "friends" )
 			m_config.set_text( m_config.find( cm::board_start_setting( ).m_name ), state.c_str( ) );
 		if( !m_screen.open( m_view, m_can_watch ) )
 			return false;
-		if( state == "splits" || state == "practice" || coop )
+		if( splits_tab || state == "practice" || coop )
 			m_screen.set_board_tab( static_cast< std::int32_t >( cm::finish_board_tab_t::splits ) );
+		// --cm-finish splits-pick: PB at the start, then Best segments
+		// picked on the tab, which tweens the columns in.
+		if( state == "splits-pick" )
+			m_screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_t::best_segments ) );
 		if( state == "browse" )
 			m_screen.pick_level( m_view.m_next );
 		return true;

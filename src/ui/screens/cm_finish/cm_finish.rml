@@ -113,12 +113,19 @@
 		.filter .toggle { tab-index: none; }
 		.board-tool.active { background-color: #5B9DFF20; color: #78AFFF; }
 		.board .table { gap: 0dp; }
-		.finish-splits .split { margin: 0dp; height: 42dp; flex-shrink: 0; align-items: center; padding: 0dp; }
-		.finish-splits .split.selected { background-color: #FFFFFF0A; }
-		.finish-splits .split-time, .finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head {
-			width: 86dp; text-align: right; white-space: nowrap;
+		/* the Splits tab's rows are the theme's table rows, like the lists
+		   beside them, with the timer's split cells in them (#1211). */
+		.finish-splits .table-row, .finish-splits .table-head { gap: 10dp; }
+		.finish-splits .split-name { font-size: 16dp; color: #ECEDEF; }
+		.finish-splits .split-time, .finish-splits .split-delta { font-size: 15dp; }
+		.finish-splits .split-time, .finish-splits .split-delta, .finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head {
+			flex: 0 0 76dp; min-width: 0dp; text-align: right; white-space: nowrap;
 		}
-		.split-gold { font-family: "JetBrains Mono"; font-size: 14dp; color: #B4B9C1; }
+		.finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head.small { flex-basis: 64dp; }
+		.split-gold { font-family: "JetBrains Mono"; font-size: 13dp; color: #B4B9C1; }
+		.compare-tools { gap: 12dp; }
+		.compare-label { font-size: 14dp; color: #B4B9C1; white-space: nowrap; }
+		.compare-choice .dropdown { width: 172dp; }
 		.split-info { flex-wrap: wrap; gap: 10dp 22dp; }
 		.finish-splits .note { margin-top: 16dp; }
 		.spark-bars { height: 32dp; gap: 6dp; align-items: flex-end; }
@@ -153,7 +160,13 @@
 			.clock .stat.large .stat-value { font-size: 30dp; }
 			.button { padding: 0dp 10dp; }
 			.menu .kbd, .button img { display: none; }
-			.finish-splits .split-time, .finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head { width: 72dp; }
+			.finish-splits .table-row, .finish-splits .table-head { gap: 6dp; }
+			.finish-splits .split-name { font-size: 14dp; }
+			.finish-splits .split-time, .finish-splits .split-delta { font-size: 13dp; flex-basis: 60dp; }
+			.finish-splits .column-head { flex-basis: 60dp; }
+			.finish-splits .split-gold, .finish-splits .split-save, .finish-splits .column-head.small { flex-basis: 52dp; }
+			.compare-label { display: none; }
+			.compare-choice .dropdown { width: 150dp; }
 		}
 	</style>
 </head>
@@ -215,6 +228,10 @@
 						<div class="board-tool jump" data-class-disabled="!has_pb" data-event-click="jump(0)">My PB</div>
 						<div class="board-tool jump" data-class-disabled="!can_wr" data-event-click="jump(1)">WR</div>
 					</div>
+					<div class="row board-tools compare-tools swap" data-class-hidden="board_tab != 1">
+						<span class="compare-label">Compare against</span>
+						<div class="compare-choice" data-for="row : compare_rows"><template src="p2sr-dropdown"/></div>
+					</div>
 				</div>
 				<div class="column board results swap" data-class-hidden="board_tab == 1">
 					<span class="card-title swap" data-class-hidden="!picking">{{ picked }}</span>
@@ -256,15 +273,20 @@
 					</div>
 					<span class="note swap" data-class-hidden="board_note == ''">{{ board_note }}</span>
 				</div>
-				<div class="column results scroll finish-splits swap" data-class-hidden="board_tab != 1">
+				<div class="column results finish-splits swap" data-class-hidden="board_tab != 1">
 					<span class="card-title swap" data-class-hidden="!picking">{{ name }}</span>
-					<div class="split swap" data-class-hidden="splits.size == 0"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow swap" data-class-hidden="!golds_shown">Gold</span><span class="column-head eyebrow swap" data-class-hidden="!golds_shown">Time save</span></div>
-					<div class="split" data-for="split : splits" data-class-selected="column == 2 &amp;&amp; split_cursor == it_index" data-class-gold-flash="split.gold">
-						<span class="split-label"><span class="split-name"><keep-in-view data-attrif-on="board_tab == 1 &amp;&amp; split_cursor == it_index"/>{{ split.name }}</span><span class="split-pills swap" data-class-hidden="!split.blue_shown &amp;&amp; !split.orange_shown"><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span></span>
-						<span class="split-time">{{ split.time }}</span><span class="split-gold swap" data-class-hidden="!golds_shown" data-class-gold="split.gold">{{ split.gold_time }}</span><span class="split-save swap" data-class-hidden="!golds_shown" data-class-gold="split.gold">{{ split.save }}</span>
+					<div class="table-head swap" data-class-hidden="splits.size == 0"><span class="col-name">Split</span><span class="column-head">Time</span><span class="column-head">Compare</span><span class="column-head">Delta</span><span class="column-head small swap" data-class-hidden="!golds_shown">Gold</span><span class="column-head small swap" data-class-hidden="!golds_shown">Time save</span></div>
+					<div class="table scroll">
+						<div class="table-row" data-for="split : splits" data-class-selected="column == 2 &amp;&amp; split_cursor == it_index" data-class-gold-flash="split.gold" data-event-click="pick_split(it_index)">
+							<span class="split-label"><span class="split-name"><keep-in-view data-attrif-on="board_tab == 1 &amp;&amp; split_cursor == it_index"/>{{ split.name }}</span><span class="split-pills swap" data-class-hidden="!split.blue_shown &amp;&amp; !split.orange_shown"><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span></span>
+							<span class="split-time">{{ split.time }}</span>
+							<span class="split-time target page-turn" data-class-turned="compare_turned" data-class-empty="!split.compared">{{ split.compare }}</span>
+							<span class="split-delta page-turn" data-class-turned="compare_turned" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
+							<span class="split-gold swap" data-class-hidden="!golds_shown" data-class-gold="split.gold">{{ split.gold_time }}</span><span class="split-save swap" data-class-hidden="!golds_shown" data-class-gold="split.gold">{{ split.save }}</span>
+						</div>
 					</div>
 					<div class="row split-info note">
-						<span>{{ golds }}</span><span class="swap" data-class-hidden="!golds_shown">Sum of best {{ sum_of_best }}</span><span data-class-behind="saved &amp;&amp; has_wr_gap &amp;&amp; wr_behind" data-class-ahead="saved &amp;&amp; has_wr_gap &amp;&amp; !wr_behind">Gap to WR {{ wr_gap }}</span>
+						<span>{{ golds }}</span><span class="swap" data-class-hidden="!golds_shown">Sum of best {{ sum_of_best }}</span><span class="page-turn" data-class-turned="compare_turned" data-class-behind="saved &amp;&amp; has_gap &amp;&amp; gap_behind" data-class-ahead="saved &amp;&amp; has_gap &amp;&amp; !gap_behind">{{ gap_label }} {{ gap }}</span>
 					</div>
 					<div class="column note swap" data-class-hidden="!has_spark">
 						<span>PB history · {{ spark_note }}</span>

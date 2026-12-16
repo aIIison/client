@@ -89,6 +89,7 @@ namespace p2sr::cm {
 		             ui.bind_toggle( m_model, "has_board", &m_has_board ) && ui.bind_toggle( m_model, "has_spark", &m_has_spark ) &&
 		             ui.bind_list( m_model, "levels", chamber_row_fields, field_count( chamber_row_fields ), m_levels.data( ), sizeof( chamber_row_t ), &m_level_count ) &&
 		             ui.bind_list( m_model, "chapters", choice_fields, field_count( choice_fields ), &m_choice, sizeof( choice_row_t ), &m_choice_count ) &&
+		             ui.bind_list( m_model, "compare_rows", choice_fields, field_count( choice_fields ), &m_compare_row, sizeof( choice_row_t ), &m_compare_count ) &&
 		             ui.bind_list( m_model, "board_rows", board_fields, field_count( board_fields ), m_board_rows.data( ), sizeof( finish_board_row_t ), &m_board_count ) &&
 		             ui.bind_list( m_model, "bars", spark_fields, field_count( spark_fields ), m_spark.data( ), sizeof( finish_bar_t ), &m_spark_count );
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
@@ -107,6 +108,7 @@ namespace p2sr::cm {
 		toggle( "can_wr", &m_can_wr );
 		toggle( "steam", &m_steam );
 		toggle( "nearest", &m_nearest );
+		toggle( "compare_turned", &m_compare_turned );
 		bound = bound && ui.bind_integer( m_model, "board_first", &m_first ) && ui.bind_integer( m_model, "board_total", &m_total ) &&
 		        ui.bind_integer( m_model, "board_serial", &m_serial ) && ui.bind_integer( m_model, "board_capacity", &m_capacity );
 		text( "board_note", m_board_note, sizeof( m_board_note ) );
@@ -121,7 +123,8 @@ namespace p2sr::cm {
 		text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		text( "rank", view.m_rank, sizeof( view.m_rank ) );
 		text( "world_record", view.m_world_record, sizeof( view.m_world_record ) );
-		text( "wr_gap", view.m_wr_gap, sizeof( view.m_wr_gap ) );
+		text( "gap_label", view.m_gap_label, sizeof( view.m_gap_label ) );
+		text( "gap", view.m_gap, sizeof( view.m_gap ) );
 		text( "status", view.m_status, sizeof( view.m_status ) );
 		text( "fix", view.m_fix, sizeof( view.m_fix ) );
 		text( "boards", view.m_boards, sizeof( view.m_boards ) );
@@ -129,8 +132,8 @@ namespace p2sr::cm {
 		text( "partner_wait", view.m_partner_wait, sizeof( view.m_partner_wait ) );
 		toggle( "has_delta", &view.m_has_delta );
 		toggle( "behind", &view.m_behind );
-		toggle( "has_wr_gap", &view.m_has_wr_gap );
-		toggle( "wr_behind", &view.m_wr_behind );
+		toggle( "has_gap", &view.m_has_gap );
+		toggle( "gap_behind", &view.m_gap_behind );
 		toggle( "board_known", &view.m_board_known );
 		toggle( "new_pb", &view.m_new_pb );
 		toggle( "saved", &view.m_saved );
@@ -138,14 +141,20 @@ namespace p2sr::cm {
 		toggle( "boards_problem", &view.m_boards_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
 		toggle( "partner_waited", &view.m_partner_waited );
-		ui_field_t split_fields[ 5 + pill_field_count ]{
-		    { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
-		    { "time", ui_value_t::text, offsetof( finish_split_t, m_time ), sizeof( finish_split_t::m_time ) },
-		    { "save", ui_value_t::text, offsetof( finish_split_t, m_save ), sizeof( finish_split_t::m_save ) },
-		    { "gold_time", ui_value_t::text, offsetof( finish_split_t, m_gold_time ), sizeof( finish_split_t::m_gold_time ) },
-		    { "gold", ui_value_t::toggle, offsetof( finish_split_t, m_gold ), 0 },
-		};
-		pill_fields( offsetof( finish_split_t, m_blue ), offsetof( finish_split_t, m_orange ), split_fields + 5 );
+		constexpr std::size_t own_fields = 10;
+		ui_field_t            split_fields[ own_fields + pill_field_count ]{
+            { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
+            { "time", ui_value_t::text, offsetof( finish_split_t, m_time ), sizeof( finish_split_t::m_time ) },
+            { "save", ui_value_t::text, offsetof( finish_split_t, m_save ), sizeof( finish_split_t::m_save ) },
+            { "gold_time", ui_value_t::text, offsetof( finish_split_t, m_gold_time ), sizeof( finish_split_t::m_gold_time ) },
+            { "gold", ui_value_t::toggle, offsetof( finish_split_t, m_gold ), 0 },
+            { "compare", ui_value_t::text, offsetof( finish_split_t, m_compare ), sizeof( finish_split_t::m_compare ) },
+            { "delta", ui_value_t::text, offsetof( finish_split_t, m_delta ), sizeof( finish_split_t::m_delta ) },
+            { "compared", ui_value_t::toggle, offsetof( finish_split_t, m_compared ), 0 },
+            { "ahead", ui_value_t::toggle, offsetof( finish_split_t, m_ahead ), 0 },
+            { "behind", ui_value_t::toggle, offsetof( finish_split_t, m_behind ), 0 },
+        };
+		pill_fields( offsetof( finish_split_t, m_blue ), offsetof( finish_split_t, m_orange ), split_fields + own_fields );
 		bound = bound && ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), view.m_splits, sizeof( finish_split_t ), &view.m_split_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -158,17 +167,28 @@ namespace p2sr::cm {
 		} );
 		Dropdown::source_t dropdown{ };
 		dropdown.m_context = this;
-		dropdown.m_fill    = []( void* context, std::int32_t, Dropdown& list ) {
-            const auto* screen = static_cast< CmFinishScreen* >( context );
-            for( std::size_t index = 0; index < chapter_count; ++index ) {
-                char label[ 64 ];
-                chapter_label( index, label );
-                list.add( label, index == screen->chapter( ) );
-            }
-            return true;
+		// the chapter, and the Splits tab's comparison: the timer's Compare
+		// against entries, as in Settings and the CM browser.
+		dropdown.m_fill = []( void* context, std::int32_t owner, Dropdown& list ) {
+			const auto* screen = static_cast< CmFinishScreen* >( context );
+			if( owner == compare_owner ) {
+				for( std::size_t index = 0; index < timer::comparison_count; ++index )
+					list.add( timer::comparison_choices( )[ index ].m_label, index == static_cast< std::size_t >( screen->m_comparison ) );
+				return true;
+			}
+			for( std::size_t index = 0; index < chapter_count; ++index ) {
+				char label[ 64 ];
+				chapter_label( index, label );
+				list.add( label, index == screen->chapter( ) );
+			}
+			return true;
 		};
-		dropdown.m_pick = []( void* context, std::int32_t, std::size_t index ) {
-			static_cast< CmFinishScreen* >( context )->select_chapter( static_cast< std::int32_t >( index ) );
+		dropdown.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
+			auto* screen = static_cast< CmFinishScreen* >( context );
+			if( owner == compare_owner )
+				screen->choose_comparison( static_cast< std::int32_t >( index ) );
+			else
+				screen->select_chapter( static_cast< std::int32_t >( index ) );
 		};
 		bound = bound && m_dropdown.bind( ui, m_model, dropdown );
 		event( "details", []( void* context, const char* const*, std::size_t ) {
@@ -214,6 +234,11 @@ namespace p2sr::cm {
 			std::int32_t tab{ };
 			if( argument_number( arguments, count, tab ) )
 				static_cast< CmFinishScreen* >( context )->set_board_tab( tab );
+		} );
+		event( "pick_split", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< CmFinishScreen* >( context )->pick_split( index );
 		} );
 		event( "pick_board", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
@@ -318,6 +343,12 @@ namespace p2sr::cm {
 		m_details      = view.m_boards_problem;
 		m_split_cursor = 0;
 		m_run_rank     = 0;
+		// the Splits tab starts at the timer's comparison.
+		auto chosen = timer::comparison_t::personal_best;
+		if( m_sources.m_config )
+			timer::comparison_named( m_sources.m_config->text( m_sources.m_config->find( timer::compare_setting ) ), chosen );
+		m_comparison = static_cast< std::int32_t >( chosen );
+		compare_splits( );
 		m_friends.clear( );
 		const auto& callbacks = m_sources.m_actions;
 		m_steam               = m_sources.m_boards && callbacks.m_friend_ids && callbacks.m_friend_ids( callbacks.m_context, m_friends );
@@ -475,6 +506,38 @@ namespace p2sr::cm {
 		publish( );
 	}
 
+	void CmFinishScreen::pick_split( std::int32_t index ) {
+		if( index < 0 || static_cast< std::size_t >( index ) >= m_view.m_split_count )
+			return;
+
+		m_split_cursor = index;
+		m_column       = static_cast< std::int32_t >( finish_column_t::board );
+		publish( );
+	}
+
+	void CmFinishScreen::choose_comparison( std::int32_t entry ) {
+		if( entry < 0 || static_cast< std::size_t >( entry ) >= timer::comparison_count || entry == m_comparison )
+			return;
+
+		m_comparison     = entry;
+		m_compare_turned = !m_compare_turned;
+		compare_splits( );
+		publish( );
+	}
+
+	// the comparison's splits as the timer has them now; a board run's
+	// arrive later, and refresh_boards asks again.
+	void CmFinishScreen::compare_splits( ) {
+		const auto                              comparison = static_cast< timer::comparison_t >( m_comparison );
+		const finish_actions_t&                 actions    = m_sources.m_actions;
+		std::array< split_t, max_store_splits > splits{ };
+		std::int32_t                            final_ticks = no_time;
+		const std::size_t                       count       = actions.m_comparison ? actions.m_comparison( actions.m_context, comparison, splits.data( ), splits.size( ), final_ticks ) : 0;
+		compare_finish( comparison, splits.data( ), count, final_ticks, m_view );
+		m_compare_row.m_entry = m_comparison;
+		copy_text( m_compare_row.m_value, timer::comparison_choices( )[ m_comparison ].m_label );
+	}
+
 	void CmFinishScreen::pick_board( std::int32_t place ) {
 		if( place < m_first || place >= m_first + static_cast< std::int32_t >( m_board_count ) )
 			return;
@@ -545,7 +608,7 @@ namespace p2sr::cm {
 	void CmFinishScreen::key( std::int32_t key ) {
 		switch( key ) {
 		case ui_key::space:
-			m_dropdown.open( m_choice.m_id );
+			m_dropdown.open( m_column == static_cast< std::int32_t >( finish_column_t::board ) && board_tab( ) == finish_board_tab_t::splits ? compare_owner : chapter_owner );
 			break;
 		case ui_key::i:
 			m_details = !m_details;
@@ -665,6 +728,7 @@ namespace p2sr::cm {
 			return;
 
 		m_built_revision = current;
+		compare_splits( );
 		build_levels( );
 		build_board( true );
 		publish( );

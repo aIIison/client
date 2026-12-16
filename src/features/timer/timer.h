@@ -566,6 +566,13 @@ namespace p2sr::timer {
 			return m_compare_split_count;
 		}
 
+		// any comparison's splits and final time as the timer would build
+		// them now (build_comparison), without picking it: the finish
+		// screen's Splits tab shows the one its player picks there (#1211).
+		// a board run is asked of the boards as for the chosen one, never
+		// waiting. returns the split count.
+		std::size_t comparison_splits( comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) const;
+
 		// each coop player's own splits in it (build_player_comparison).
 		const split_t* compare_player_splits( ) const noexcept {
 			return m_compare_players.data( );
@@ -724,6 +731,11 @@ namespace p2sr::timer {
 		// the route (#647): the trigger set's checkpoints with the PB's
 		// times, else the PB's (route( )).
 		void load_route( );
+
+		// what build_comparison takes for a comparison: run is filled with
+		// the board run (only for world_record and board_run) and its splits
+		// folded into checkpoints, which the source points into.
+		comparison_source_t comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints ) const;
 
 		// the comparison from the setting and the loaded PB, golds and WR.
 		void load_comparison( );

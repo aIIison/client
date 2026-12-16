@@ -63,11 +63,21 @@ namespace p2sr::cm {
 	// possible time save (timer::time_save, "—" without a gold before it)
 	// and whether it set a gold, which lights it up as the panel opens.
 	struct finish_split_t {
-		char m_name[ max_store_split_name ];
-		char m_time[ 16 ];
-		char m_save[ 16 ];
-		char m_gold_time[ 16 ];  // the chamber's gold for the segment, this attempt's when it set it
-		bool m_gold;
+		char         m_name[ max_store_split_name ];
+		char         m_split[ max_store_split_name ];  // the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
+		std::int32_t m_ticks;                          // this attempt's time at it
+		char         m_time[ 16 ];
+		char         m_save[ 16 ];
+		char         m_gold_time[ 16 ];  // the chamber's gold for the segment, this attempt's when it set it
+		bool         m_gold;
+
+		// against the comparison picked on the tab (compare_finish, #1211):
+		// its time here and the delta to it, both "—" without one.
+		char m_compare[ 16 ];
+		char m_delta[ 16 ];
+		bool m_compared;  // the comparison has a time here
+		bool m_ahead;
+		bool m_behind;
 
 		// a coop checkpoint's players, each against the same player in the
 		// comparison (#1101); neither shown for a split of no player's.
@@ -100,9 +110,10 @@ namespace p2sr::cm {
 		char           m_rank[ 16 ];          // "#142", "—" while the boards don't know it
 		char           m_world_record[ 16 ];  // "—" while the boards don't know it
 		bool           m_board_known;         // the WR and the rank are the boards' (else they're dashes)
-		char           m_wr_gap[ 16 ];        // Gap to WR: "+0.65", "—" while the boards don't know it
-		bool           m_has_wr_gap;
-		bool           m_wr_behind;  // slower than the WR
+		char           m_gap_label[ 32 ];     // the Splits tab's footer: "Gap to WR", for the comparison picked there
+		char           m_gap[ 16 ];           // the final time against the comparison's: "+0.65", "—" without one
+		bool           m_has_gap;
+		bool           m_gap_behind;  // slower than the comparison
 		bool           m_saved;
 		char           m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
 		char           m_fix[ 96 ];     // what makes the next one count: "Turn off sv_cheats"; empty when saved
@@ -117,4 +128,12 @@ namespace p2sr::cm {
 	};
 
 	void build_finish( const finish_input_t& input, finish_view_t& view );
+
+	// the Splits tab against a comparison (#1211): each split's time in it,
+	// matched by name, and the split's delta to it, coloured as the timer's
+	// are, and the footer's gap from the final time to the comparison's.
+	// splits and final_ticks are timer::build_comparison's
+	// (Timer::comparison_splits); a split it lacks or has no time for shows
+	// display::missing_text, as on the HUD.
+	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count, std::int32_t final_ticks, finish_view_t& view ) noexcept;
 }
