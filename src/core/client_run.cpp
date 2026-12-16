@@ -516,47 +516,6 @@ namespace p2sr {
 		             },
 		             this ),
 		         "level starts go unheard: the boards don't know your Steam ID" );
-
-		// the first start's import offer (#1246): once the main menu shows, the
-		// menu offers the SAR setup, when the import's own discovery finds one
-		// in the cfg folder and it wasn't imported, and the LiveSplit splits.
-		// Asked once per config; the listener goes as soon as it is answered
-		// or was before.
-		struct import_offer_wait_t {
-			static void frame( void* client, const frame_event_t& ) {
-				auto& self = *static_cast< Client* >( client );
-				if( self.m_menu.import_offered( ) ) {
-					self.m_events.remove_listener< frame_event_t >( &frame, client );
-					return;
-				}
-				// the boards' own first import can take minutes; the offer doesn't wait for it.
-				if( !self.m_menu.showing( ) )
-					return;
-
-				const std::string    folder = cfg_folder( );
-				menu::import_offer_t offer;
-				offer.m_context = client;
-				// any SAR file found counts here, also the ones the import
-				// screen starts unchosen.
-				std::vector< sar_import::cfg_file_t > files = folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ } : sar_import::find_cfg_files( folder );
-				for( sar_import::cfg_file_t& file : files )
-					file.m_chosen = true;
-				offer.m_sar        = !self.m_import.m_undo && !folder.empty( ) && !self.import_plan( folder, files ).empty( );
-				offer.m_import_sar = []( void* context ) {
-					auto& client = *static_cast< Client* >( context );
-					if( !client.m_sar_import.open( ) )
-						client.m_ui.toast( "The SAR setup import can't open right now. Settings > General > Import has it too.", toast_t::warning );
-				};
-				if( self.m_livesplit_import.installed( ) )
-					offer.m_import_livesplit = []( void* context ) {
-						static_cast< Client* >( context )->m_livesplit_import.choose_file( );
-					};
-				self.m_menu.offer_imports( offer );
-				self.m_events.remove_listener< frame_event_t >( &frame, client );
-			}
-		};
-		if( feature_available( feature_t::main_menu ) )
-			require( m_events.add_listener< frame_event_t >( &import_offer_wait_t::frame, this ), "the first start's import offer can't show: no room for its frame listener" );
 	}
 
 	// run mode: the badge goes to the HUD chip and the menu tag whenever
