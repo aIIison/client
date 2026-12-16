@@ -393,6 +393,21 @@ namespace p2sr::custom_actions {
 		return changed( );
 	}
 
+	bool CustomActions::set_remap_key( std::uint32_t id, std::size_t index, std::int32_t code ) {
+		action_t*         action = action_of( id );
+		const char* const key    = settings::engine_key_name( code );
+		if( !action || index >= action->m_steps.size( ) || action->m_steps[ index ].m_kind != step_kind_t::key_remap || !key || !remap_ok( key, action->m_steps[ index ].m_value ) )
+			return false;
+		if( std::any_of( action->m_steps.begin( ), action->m_steps.end( ), [ key ]( const step_t& other ) {
+			    return other.m_kind == step_kind_t::key_remap && other.m_row == key;
+		    } ) )
+			return false;
+
+		restore( id );
+		action->m_steps[ index ].m_row = key;
+		return changed( );
+	}
+
 	bool CustomActions::remove_step( std::uint32_t id, std::size_t index ) {
 		action_t* action = action_of( id );
 		if( !action || index >= action->m_steps.size( ) )

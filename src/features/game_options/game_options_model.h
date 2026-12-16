@@ -1,6 +1,7 @@
 #pragma once
 
 #include "display.h"
+#include "key_overview.h"
 #include "settings/settings_model.h"
 #include "settings/settings_search.h"
 #include "settings/value_bind.h"
@@ -36,6 +37,7 @@ namespace p2sr::game_options {
 		number,  // - and +, or a typed value
 		choice,  // one of a list, picked from a dropdown
 		key,     // a key binding: press a key to bind it
+		bound,   // a bound key in Your keys (#1270): change its key, clear it, go to what set it up
 	};
 
 	// the display modes mat_setvideomode sets; unknown when the engine can't
@@ -82,10 +84,22 @@ namespace p2sr::game_options {
 		// (the row shows the name). null for none.
 		bool ( *m_setting_text )( void* context, const char* setting, const char*& label, const char*& description );
 
+		// the section a Settings row shows under ("Timer & splits"), for
+		// its binds in Your keys (#1270); null or empty for none.
+		const char* ( *m_setting_section )( void* context, const char* setting );
+
 		// the player's custom actions (#1061), for their section on Controls:
 		// the index'th one's bind command and name; false past the last.
 		// null for none.
 		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size );
+
+		// the custom actions' "Key does..." steps, for Your keys (#1270):
+		// the index'th one; false past the last. null for none.
+		bool ( *m_key_remap )( void* context, std::size_t index, key_remap_t& remap );
+
+		// moves a "Key does..." step to another key, or takes the step away
+		// for settings::key_none; false when the action refused. null for none.
+		bool ( *m_remap_key )( void* context, std::uint32_t action, std::size_t step, std::int32_t code );
 
 		void* m_context;
 	};
@@ -113,6 +127,7 @@ namespace p2sr::game_options {
 		std::int32_t m_seg;         // the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
 		bool         m_on;          // a toggle's value
 		bool         m_capturing;   // a key row waiting for a key
+		bool         m_owned;       // a Your keys entry with a row or custom action to go to
 		bool         m_conflict;    // a note that needs reading
 		bool         m_disabled;    // can't change right now (m_note says why)
 		bool         m_resettable;  // has a default: Reset, and Restore defaults, set it
@@ -173,28 +188,29 @@ namespace p2sr::game_options {
 	class GameOptionsModel {
 	public:
 		static constexpr std::size_t max_options{ 64 };
-		static constexpr std::size_t max_rows{ 224 };
+		static constexpr std::size_t max_rows{ 360 };
 		static constexpr std::size_t max_sections{ 32 };
-		// the Controls page's Setting binds (#609): Settings rows' binds, each
-		// a key row whose option id is setting_bind_base and up. The
-		// sub-section is listed while there are none too, its heading's note
-		// saying how to add one.
+		// the Settings rows' binds (#609) and the custom actions' (#1061):
+		// key options with ids setting_bind_base and custom_action_base up.
+		// Controls lists their keys in Your keys (#1270), and one waiting for
+		// its first key there too, so a key can be captured for it.
 		static constexpr std::size_t max_setting_binds{ 32 };
 		static constexpr std::size_t setting_bind_base{ max_options };
-		static constexpr const char* setting_binds_section{ "Setting binds" };
-		static constexpr const char* no_setting_binds{ "None yet. Pick a bind in a setting's key menu to add one." };
-		// the Controls page's Custom actions (#1061): one key row per action,
-		// option ids custom_action_base and up, listed while there are none
-		// too.
 		static constexpr std::size_t max_custom_actions{ 32 };
 		static constexpr std::size_t custom_action_base{ setting_bind_base + max_setting_binds };
-		static constexpr const char* custom_actions_section{ "Custom actions" };
-		static constexpr const char* no_custom_actions{ "None yet. Make one on the Custom actions page in Settings." };
 		// the client's rows on the pages (#1064, option_row_t::m_client):
 		// option ids client_row_base and up.
 		static constexpr std::size_t max_client_rows{ 16 };
 		static constexpr std::size_t max_client_sections{ 8 };
 		static constexpr std::size_t client_row_base{ custom_action_base + max_custom_actions };
+		// the Controls page's Your keys (#1270): every bound key with its jobs
+		// (key_overview.h), option ids key_base and up, after the page's
+		// other sub-sections. It is listed while there are none too, its
+		// heading's note saying so.
+		static constexpr std::size_t max_bound_keys{ bind_code_count };
+		static constexpr std::size_t key_base{ client_row_base + max_client_rows };
+		static constexpr const char* keys_section{ "Your keys" };
+		static constexpr const char* no_keys{ "No key is bound yet." };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 
@@ -359,6 +375,15 @@ namespace p2sr::game_options {
 		bool keep_video( ) noexcept;
 		bool revert_video( );
 
+		// a Your keys entry by its option id; null for none.
+		const bound_key_t* bound_key( std::size_t option ) const noexcept;
+
+		// takes every job off a Your keys entry's key: its bind, and the
+		// custom actions' remap steps on it. Clear (clear_key) does this for
+		// an entry, and a capture on one (begin_capture) moves them all to
+		// the key pressed (what that key did stays).
+		bool clear_bound( std::size_t option );
+
 		// takes command off every key it is bound to; false when no key had
 		// it. The Settings row menu's Remove uses this (#655).
 		bool clear_command( const char* command );
@@ -367,9 +392,10 @@ namespace p2sr::game_options {
 			return m_capturing != no_option;
 		}
 
-		// a Settings row's bind (setting_binds.h) as a row of Setting binds,
-		// kept without a key until it gets one, so a key can be captured for
-		// it; clearing its last key takes the row away (#711). its
+		// a Settings row's bind (setting_binds.h) as a key option, kept
+		// without a key until it gets one (Your keys lists it as Not bound),
+		// so a key can be captured for it; clearing its last key takes it
+		// away (#711). its
 		// option id, or no_option for a command that isn't a setting bind
 		// or a full list.
 		std::size_t add_setting_bind( const char* command );
@@ -434,7 +460,6 @@ namespace p2sr::game_options {
 			std::string  m_command;
 		};
 
-		// one row of Setting binds.
 		// what an undoable edit changed, before and after.
 		struct value_change_t {
 			std::size_t m_option;
@@ -459,7 +484,7 @@ namespace p2sr::game_options {
 			char         m_name[ 64 ];
 		};
 
-		// one row of Custom actions.
+		// a custom action's key option; a Settings row's bind's below.
 		struct custom_action_row_t {
 			char m_command[ 32 ];
 			char m_label[ 48 ];
@@ -468,17 +493,19 @@ namespace p2sr::game_options {
 		struct setting_bind_row_t {
 			char m_command[ 96 ];
 			char m_label[ 48 ];  // "Ghost: on while held"
-			char m_description[ 160 ];
-			bool m_kept;  // opened by add_setting_bind and waiting for its first key
+			bool m_kept;         // opened by add_setting_bind and waiting for its first key
 		};
 
 		std::vector< other_command_t > others_of( std::size_t option ) const;
 		std::string                    label_of_command( const std::string& command ) const;
 
-		void        read( );
-		void        read_binds( );
-		void        read_setting_binds( );  // the kept rows, and every setting bind the game holds
-		void        read_custom_actions( );
+		void read( );
+		void read_binds( );
+		void read_setting_binds( );  // the kept rows, and every setting bind the game holds
+		void read_custom_actions( );
+		void read_bound_keys( );  // key_overview.h, after the binds and actions
+		// a setting bind's section (m_setting_section); empty for any other command.
+		std::string setting_section( const char* command ) const;
 		void        read_client_rows( );
 		static void add_client_row( void* sink, const settings::search_entry_t& entry );
 		// the client rows' sub-sections and rows, after every page's own.
@@ -491,15 +518,16 @@ namespace p2sr::game_options {
 		void build( );
 		void build_key_row( option_row_t& row, std::size_t option );
 
-		// a key row's command, label and whether the option is one: the
-		// page's own key rows, Setting binds and Custom actions alike.
+		// a key option's command, label and whether the option is one: the
+		// page's own key rows, the Settings rows' binds and the custom
+		// actions alike.
 		const char* key_command( std::size_t option ) const noexcept;
 		const char* key_label_of( std::size_t option ) const noexcept;
 		std::string key_names_of( const char* command, const char* ( *name )( std::int32_t ) noexcept ) const;
 		bool        key_option( std::size_t option ) const noexcept;
 
-		// every option id in order, the page's own, then Setting binds, then
-		// Custom actions; past the last, no_option.
+		// every key option id in order, the page's own, then the Settings
+		// rows' binds, then the custom actions; past the last, no_option.
 		std::size_t option_at( std::size_t position ) const noexcept;
 		bool        apply( std::size_t option, float value );
 		// the option's default value; false for none.
@@ -513,6 +541,8 @@ namespace p2sr::game_options {
 		bool run( const char* command );
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
 		bool add_key( std::int32_t code );
+		// the captured Your keys entry's jobs onto that key, off its old one.
+		bool move_key( std::size_t option, std::int32_t code );
 		// binds command to code too, after what the key does already.
 		bool also_bind( std::int32_t code, const char* command );
 
@@ -530,6 +560,7 @@ namespace p2sr::game_options {
 		std::size_t                                                                        m_setting_bind_count{ };
 		std::array< custom_action_row_t, max_custom_actions >                              m_custom_actions{ };
 		std::size_t                                                                        m_custom_action_count{ };
+		std::vector< bound_key_t >                                                         m_bound_keys;
 		client_rows_fn_t                                                                   m_client_rows_source{ };
 		void*                                                                              m_client_rows_context{ };
 		std::array< client_row_t, max_client_rows >                                        m_client_rows{ };

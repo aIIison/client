@@ -473,6 +473,7 @@ namespace p2sr::game_options {
 			return true;
 
 		case option_kind_t::key:
+		case option_kind_t::bound:
 			break;
 		}
 
@@ -506,6 +507,7 @@ namespace p2sr::game_options {
 		const std::string capturing = command_of( m_capturing );
 		const std::string last      = command_of( m_last_option );
 		read_setting_binds( );
+		read_bound_keys( );
 		list_again( m_capturing, capturing );
 		list_again( m_last_option, last );
 		build( );
@@ -560,17 +562,13 @@ namespace p2sr::game_options {
 			const std::size_t option      = find( setting.c_str( ) );
 			const char*       label       = nullptr;
 			const char*       description = nullptr;
-			if( valid( option ) ) {
-				label       = options[ option ].m_label;
-				description = options[ option ].m_description;
-			} else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
-				label       = setting.c_str( );
-				description = "";
-			}
+			if( valid( option ) )
+				label = options[ option ].m_label;
+			else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label )
+				label = setting.c_str( );
 			std::string kind_label = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
 			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
 			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
-			copy_text( row.m_description, description ? description : "" );
 		}
 
 		// by name, so the list doesn't move with the keys.
@@ -613,6 +611,52 @@ namespace p2sr::game_options {
 			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
 		read_setting_binds( );
 		read_custom_actions( );
+		read_bound_keys( );
+	}
+
+	void GameOptionsModel::read_bound_keys( ) {
+		std::vector< key_remap_t > remaps;
+		for( key_remap_t remap; m_sources.m_key_remap && m_sources.m_key_remap( m_sources.m_context, remaps.size( ), remap ); remap = { } )
+			remaps.push_back( std::move( remap ) );
+
+		// each command by its row's name on Controls, a setting bind with its section.
+		const auto text = []( void* context, const std::string& command, key_text_t& named ) {
+			const auto& model = *static_cast< const GameOptionsModel* >( context );
+			for( std::size_t position = 0; model.option_at( position ) != no_option; ++position ) {
+				const std::size_t option = model.option_at( position );
+				if( model.key_option( option ) && command == model.key_command( option ) ) {
+					named.m_label = model.key_label_of( option );
+					named.m_own   = option < options_size;
+					named.m_where = model.setting_section( command.c_str( ) );
+					return true;
+				}
+			}
+
+			return false;
+		};
+		m_bound_keys = bound_keys( m_binds, remaps, text, this );
+		if( m_bound_keys.size( ) > max_bound_keys )
+			m_bound_keys.resize( max_bound_keys );
+	}
+
+	std::string GameOptionsModel::setting_section( const char* command ) const {
+		settings::bind_kind_t  kind{ };
+		std::string            setting;
+		settings::value_pair_t pair;
+		if( !settings::parse_setting_bind( command, kind, setting ) )
+			return { };
+		if( settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) )
+			setting = pair.m_name;
+
+		// a game option's section on its page, else the Settings row's.
+		const std::size_t option  = find( setting.c_str( ) );
+		const char*       section = valid( option ) ? options[ option ].m_section : m_sources.m_setting_section ? m_sources.m_setting_section( m_sources.m_context, setting.c_str( ) )
+		                                                                                                        : nullptr;
+		return section && section[ 0 ] ? section : "Settings";
+	}
+
+	const bound_key_t* GameOptionsModel::bound_key( std::size_t option ) const noexcept {
+		return option >= key_base && option - key_base < m_bound_keys.size( ) ? &m_bound_keys[ option - key_base ] : nullptr;
 	}
 
 	void GameOptionsModel::set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept {
@@ -905,79 +949,84 @@ namespace p2sr::game_options {
 			case option_kind_t::key:
 				build_key_row( row, index );
 				break;
+
+			case option_kind_t::bound:
+				break;
 			}
 		}
 
-		// the Settings rows' binds (#609), a sub-section of their own after
-		// the page's other keys, listed in the navigation even while there
-		// are none: its heading then says how to add one.
+		// every bound key's jobs (#1270), wherever they were set up: the
+		// game's binds, the Settings rows' (#609) and the custom actions'
+		// (#1061), one list after the page's other keys.
 		const auto controls = static_cast< std::size_t >( page_t::controls );
-		const auto section  = page_sections[ controls ]++;
 		const auto page     = static_cast< std::int32_t >( page_t::controls );
+		const auto keys     = page_sections[ controls ]++;
 		if( m_section_count < max_sections ) {
 			option_section_t& entry = m_sections[ m_section_count++ ];
 			entry                   = { };
-			entry.m_index           = section;
+			entry.m_index           = keys;
 			entry.m_page            = page;
-			copy_text( entry.m_label, setting_binds_section );
+			copy_text( entry.m_label, keys_section );
 		}
 		if( m_count < max_rows ) {
 			option_row_t& title = m_rows[ m_count++ ];
 			title               = { };
 			title.m_id          = -1;
 			title.m_page        = page;
-			title.m_section     = section;
+			title.m_section     = keys;
 			title.m_heading     = true;
-			copy_text( title.m_label, setting_binds_section );
-			if( m_setting_bind_count == 0 )
-				copy_text( title.m_note, no_setting_binds );
+			copy_text( title.m_label, keys_section );
 		}
-		for( std::size_t index = 0; index < m_setting_bind_count && m_count < max_rows; ++index ) {
-			const std::size_t option = setting_bind_base + index;
+
+		// a Settings row's bind waiting for its first key (add_setting_bind),
+		// or one or a custom action waiting for a key (capture_setting_bind),
+		// goes first.
+		std::size_t pending{ };
+		for( std::size_t option = setting_bind_base; option < client_row_base && m_count < max_rows; ++option ) {
+			const bool setting = option < custom_action_base;
+			const bool kept    = setting && option - setting_bind_base < m_setting_bind_count && m_setting_binds[ option - setting_bind_base ].m_kept;
+			const bool unbound = key_option( option ) && keys_of( key_command( option ) ).empty( );
+			if( !key_option( option ) || ( m_capturing != option && !( kept && unbound ) ) )
+				continue;
 
 			option_row_t& row = m_rows[ m_count++ ];
 			row               = { };
 			row.m_id          = static_cast< std::int32_t >( option );
 			row.m_page        = page;
-			row.m_section     = section;
-			row.m_kind        = static_cast< std::int32_t >( option_kind_t::key );
-			copy_text( row.m_label, m_setting_binds[ index ].m_label );
-			copy_text( row.m_description, m_setting_binds[ index ].m_description );
-			build_key_row( row, option );
+			row.m_section     = keys;
+			row.m_kind        = static_cast< std::int32_t >( option_kind_t::bound );
+			row.m_capturing   = m_capturing == option;
+			copy_text( row.m_label, unbound ? "Not bound" : "Another key" );
+			const std::string where = setting ? setting_section( key_command( option ) ) : "Custom action";
+			std::snprintf( row.m_description, sizeof( row.m_description ), "%s \xC2\xB7 %s", key_label_of( option ), where.c_str( ) );
+			if( m_last_option == option && m_last_note[ 0 ] ) {
+				row.m_conflict = true;
+				copy_text( row.m_note, m_last_note.data( ) );
+			}
+			++pending;
 		}
-
-		// the player's custom actions (#1061), each with its keys.
-		const auto actions = page_sections[ controls ]++;
-		if( m_section_count < max_sections ) {
-			option_section_t& entry = m_sections[ m_section_count++ ];
-			entry                   = { };
-			entry.m_index           = actions;
-			entry.m_page            = page;
-			copy_text( entry.m_label, custom_actions_section );
-		}
-		if( m_count < max_rows ) {
-			option_row_t& title = m_rows[ m_count++ ];
-			title               = { };
-			title.m_id          = -1;
-			title.m_page        = page;
-			title.m_section     = actions;
-			title.m_heading     = true;
-			copy_text( title.m_label, custom_actions_section );
-			if( m_custom_action_count == 0 )
-				copy_text( title.m_note, no_custom_actions );
-		}
-		for( std::size_t index = 0; index < m_custom_action_count && m_count < max_rows; ++index ) {
-			const std::size_t option = custom_action_base + index;
+		if( m_bound_keys.empty( ) && pending == 0 && m_count > 0 && m_rows[ m_count - 1 ].m_heading )
+			copy_text( m_rows[ m_count - 1 ].m_note, no_keys );
+		for( std::size_t index = 0; index < m_bound_keys.size( ) && m_count < max_rows; ++index ) {
+			const bound_key_t& key    = m_bound_keys[ index ];
+			const std::size_t  option = key_base + index;
 
 			option_row_t& row = m_rows[ m_count++ ];
 			row               = { };
 			row.m_id          = static_cast< std::int32_t >( option );
 			row.m_page        = page;
-			row.m_section     = actions;
-			row.m_kind        = static_cast< std::int32_t >( option_kind_t::key );
-			copy_text( row.m_label, m_custom_actions[ index ].m_label );
-			copy_text( row.m_description, "Your custom action, made on the Custom actions page." );
-			build_key_row( row, option );
+			row.m_section     = keys;
+			row.m_kind        = static_cast< std::int32_t >( option_kind_t::bound );
+			row.m_capturing   = m_capturing == option;
+			row.m_owned       = std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), owned );
+			row.m_conflict    = !key.m_note.empty( );
+			copy_text( row.m_label, key_label( key.m_code ) );
+			copy_text( row.m_description, key.m_what );
+			copy_text( row.m_note, key.m_note );
+			if( m_last_option == option && m_last_note[ 0 ] ) {
+				row.m_conflict = true;
+				copy_text( row.m_note, m_last_note.data( ) );
+			}
 		}
 
 		build_client_rows( page_sections );
@@ -1058,6 +1107,8 @@ namespace p2sr::game_options {
 	}
 
 	const char* GameOptionsModel::name_of( std::size_t option ) const noexcept {
+		if( const bound_key_t* key = bound_key( option ) )
+			return settings::engine_key_name( key->m_code );
 		if( option >= client_row_base && option - client_row_base < m_client_row_count )
 			return m_client_rows[ option - client_row_base ].m_name;
 
@@ -1286,6 +1337,7 @@ namespace p2sr::game_options {
 			return apply( index, value );
 
 		case option_kind_t::key:
+		case option_kind_t::bound:
 			break;
 		}
 
@@ -1313,7 +1365,7 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::begin_capture( std::size_t index ) {
-		if( !key_option( index ) )
+		if( !key_option( index ) && !bound_key( index ) )
 			return false;
 
 		m_capturing = index;
@@ -1345,6 +1397,12 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::add_key( std::int32_t code ) {
+		if( bound_key( m_capturing ) ) {
+			const std::size_t option = m_capturing;
+			m_capturing              = no_option;
+			return move_key( option, code );
+		}
+
 		const std::size_t index   = m_capturing;
 		const char*       command = key_command( index );
 		m_capturing               = no_option;
@@ -1438,6 +1496,14 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::clear_key( std::size_t index ) {
+		if( bound_key( index ) )
+			return clear_bound( index );
+		// a Settings row's bind or a custom action waiting in Your keys for
+		// another key: Clear only stops the wait.
+		if( m_capturing == index && index >= setting_bind_base && !keys_of( key_command( index ) ).empty( ) ) {
+			cancel_capture( );
+			return true;
+		}
 		if( !key_option( index ) )
 			return false;
 
@@ -1528,6 +1594,69 @@ namespace p2sr::game_options {
 		for( const default_bind_t& bind : default_binds ) {
 			if( std::strcmp( bind.m_command, command ) == 0 )
 				done = also_bind( settings::key_named( bind.m_key ), command ) && done;
+		}
+		relist( );
+		return done;
+	}
+
+	bool GameOptionsModel::move_key( std::size_t option, std::int32_t code ) {
+		const bound_key_t* found = bound_key( option );
+		if( !found )
+			return false;
+
+		const bound_key_t key = *found;
+		m_last_note[ 0 ]      = '\0';
+		m_last_option         = no_option;
+		if( code == key.m_code ) {
+			build( );
+			return true;
+		}
+
+		// the bind's jobs join what the new key does, as one undoable edit;
+		// a remap's key is its action's step.
+		bool done = true;
+		if( std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), []( const key_job_t& job ) { return job.m_source != key_source_t::remap; } ) ) {
+			const std::string text = std::string{ key_label( key.m_code ) } + " moved to " + key_label( code );
+			done                   = undoable( text.c_str( ), [ this, &key, code ] {
+                bool moved = true;
+                for( const key_job_t& job : key.m_jobs )
+                    moved = moved && ( job.m_source == key_source_t::remap || also_bind( code, job.m_command.c_str( ) ) );
+                moved = moved && bind( key.m_code, "" );
+                relist( );
+                return moved;
+            } );
+		}
+		for( const key_job_t& job : key.m_jobs ) {
+			if( job.m_source == key_source_t::remap )
+				done = m_sources.m_remap_key && m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, code ) && done;
+		}
+		relist( );
+		if( !done ) {
+			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s can't do any more", key_label( code ) );
+			m_last_option = option;
+			build( );
+		}
+		return done;
+	}
+
+	bool GameOptionsModel::clear_bound( std::size_t option ) {
+		const bound_key_t* found = bound_key( option );
+		if( !found )
+			return false;
+
+		const bound_key_t key = *found;
+		if( m_capturing == option )
+			m_capturing = no_option;
+		bool done = true;
+		if( m_binds.m_commands[ static_cast< std::size_t >( key.m_code ) ][ 0 ] ) {
+			const std::string text = std::string{ "Cleared " } + key_label( key.m_code );
+			done                   = undoable( text.c_str( ), [ this, &key ] {
+                return bind( key.m_code, "" );
+            } );
+		}
+		for( const key_job_t& job : key.m_jobs ) {
+			if( job.m_source == key_source_t::remap )
+				done = m_sources.m_remap_key && m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, settings::key_none ) && done;
 		}
 		relist( );
 		return done;

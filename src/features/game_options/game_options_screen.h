@@ -20,6 +20,17 @@
 // places in its sub-sections, its keyboard's order and its search. All calls
 // on the game thread.
 namespace p2sr::game_options {
+	// where Your keys' Go to (#1270) finds what these pages don't show.
+	struct owners_t {
+		// a Settings row's id by its setting's name; invalid_setting for none.
+		setting_id_t ( *m_setting )( void* context, const char* name );
+
+		// the Custom actions page, editing that action; false for none.
+		bool ( *m_action )( void* context, std::uint32_t id );
+
+		void* m_context;
+	};
+
 	class GameOptionsScreen {
 	public:
 		static constexpr const char* document = "screens/game_options/game_options.rml";
@@ -52,10 +63,20 @@ namespace p2sr::game_options {
 
 		// a Settings row's bind picked from its menu (#609), or a custom
 		// action's Set key (#1061): Controls opens, or stays, and scrolls
-		// smoothly to the bind's row in Setting binds or Custom actions,
-		// which waits for a key there. false for a command that is neither,
-		// or no page.
+		// smoothly to Your keys (#1270), where the bind's entry waits for a
+		// key at the top. false for a command that is neither, or no page.
 		bool capture_setting_bind( const char* command );
+
+		void set_owners( const owners_t& owners ) noexcept {
+			m_owners = owners;
+		}
+
+		// a Your keys entry's Go to (#1270): the row or custom action that
+		// set up the key's first job that has one, as a search match opens
+		// it: a game bind's row on Controls, a setting bind's row on
+		// Settings' list or the page that shows it, a custom action on its
+		// page. false when it has none.
+		bool go_to( std::size_t option );
 
 		// takes a Settings row's bind command off every key, for the row
 		// menu's Remove (#655); false when no key had it.
@@ -176,6 +197,9 @@ namespace p2sr::game_options {
 		// to the next page.
 		void turn( std::int32_t direction );
 
+		// an option's row on these pages, opened as a search match is.
+		bool reveal_option( std::size_t option );
+
 		// how many sub-sections a page has.
 		std::int32_t sections_of( std::int32_t page ) const noexcept;
 
@@ -191,6 +215,7 @@ namespace p2sr::game_options {
 		void search_entries( page_t page, settings::search_add_fn_t add, void* sink );
 
 		GameOptionsModel          m_model;
+		owners_t                  m_owners{ };
 		Dropdown                  m_dropdown;
 		settings::ValueBind       m_values;
 		Ui*                       m_ui{ };

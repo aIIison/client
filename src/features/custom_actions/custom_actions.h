@@ -178,6 +178,11 @@ namespace p2sr::custom_actions {
 		bool set_step_value( std::uint32_t id, std::size_t index, const char* value );
 		bool remove_step( std::uint32_t id, std::size_t index );
 
+		// a "Key does..." step on another key, by its engine code (Your keys
+		// on Controls, #1270); false for another kind of step, a key that
+		// can't be remapped or one the action remaps already.
+		bool set_remap_key( std::uint32_t id, std::size_t index, std::int32_t code );
+
 		// a name for a new action: base, or base with the first free number.
 		std::string free_name( const char* base ) const;
 

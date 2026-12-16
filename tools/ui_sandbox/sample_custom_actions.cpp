@@ -27,6 +27,8 @@ namespace p2sr::sandbox {
 		m_options.set_custom_actions( &m_actions );
 		m_options.add_bind( "MOUSE4", action_bind( zoom ).c_str( ) );
 		m_options.add_bind( "c", action_bind( crouch ).c_str( ) );
+		// a Settings row's key, for Your keys on Controls (#1270).
+		m_options.add_bind( "g", "p2sr_setting_toggle fullgame_chapter_splits" );
 		return added;
 	}
 
@@ -57,13 +59,30 @@ namespace p2sr::sandbox {
 		if( !m_page.install( sources ) )
 			return false;
 
-		// Controls, scrolled to the actions' keys.
-		if( state == "controls" ) {
-			options.model( ).refresh( );
+		// Your keys' Go to opens a Settings row or an action here.
+		game_options::owners_t owners{ };
+		owners.m_setting = []( void* context, const char* name ) {
+			return static_cast< SampleCustomActions* >( context )->m_config.find( name );
+		};
+		owners.m_action = []( void* context, std::uint32_t id ) {
+			return static_cast< SampleCustomActions* >( context )->m_page.show_action( id );
+		};
+		owners.m_context = this;
+		options.set_owners( owners );
+
+		// Controls, scrolled to Your keys (#1270), the actions' keys among
+		// them; keys_end at its last entries, the scroll wheel's remaps.
+		if( state == "controls" || state == "keys" || state == "keys_end" ) {
+			game_options::GameOptionsModel& model = options.model( );
+			model.refresh( );
 			if( !options.open( game_options::page_t::controls ) )
 				return false;
 
-			return options.select_section( options.model( ).find_section( game_options::page_t::controls, game_options::GameOptionsModel::custom_actions_section ) );
+			const std::int32_t section = model.find_section( game_options::page_t::controls, game_options::GameOptionsModel::keys_section );
+			std::size_t        last    = game_options::GameOptionsModel::key_base;
+			while( model.bound_key( last + 1 ) )
+				++last;
+			return state == "keys_end" ? options.reveal( game_options::page_t::controls, section, static_cast< std::int32_t >( last ) ) : options.select_section( section );
 		}
 
 		m_page.refresh( );
