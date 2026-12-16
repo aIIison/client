@@ -1,0 +1,305 @@
+#include "sar_apply.h"
+
+#include "files.h"
+#include "json.h"
+
+#include <filesystem>
+
+namespace p2sr::sar_import {
+	namespace {
+		namespace fs = std::filesystem;
+		using custom_actions::step_kind_t;
+		using custom_actions::step_t;
+
+		// what the snapshot keeps.
+		struct bind_before_t {
+			std::int32_t m_code{ };
+			std::string  m_before;
+		};
+
+		struct setting_before_t {
+			step_t m_step;  // the row, with its value from before
+		};
+
+		struct condition_before_t {
+			std::string           m_setting;
+			settings::condition_t m_before{ };
+		};
+
+		struct trigger_before_t {
+			std::string m_map;
+			bool        m_existed{ };
+			std::string m_before;
+		};
+
+		struct snapshot_t {
+			std::vector< bind_before_t >      m_binds;
+			std::vector< setting_before_t >   m_settings;
+			std::vector< condition_before_t > m_conditions;
+			std::vector< std::uint32_t >      m_actions;
+			std::vector< trigger_before_t >   m_triggers;
+		};
+
+		constexpr std::int64_t snapshot_version{ 1 };
+
+		const char* kind_word( step_kind_t kind ) noexcept {
+			return kind == step_kind_t::option ? "option" : "setting";
+		}
+
+		std::string snapshot_text( const snapshot_t& snapshot ) {
+			std::string out = "{\n  \"version\": " + std::to_string( snapshot_version ) + ",\n  \"binds\": [";
+			for( std::size_t index = 0; index < snapshot.m_binds.size( ); ++index )
+				out += std::string{ index ? "," : "" } + "\n    { \"code\": " + std::to_string( snapshot.m_binds[ index ].m_code ) + ", \"before\": " + json::quoted( snapshot.m_binds[ index ].m_before ) + " }";
+			out += "\n  ],\n  \"settings\": [";
+			for( std::size_t index = 0; index < snapshot.m_settings.size( ); ++index ) {
+				const step_t& step = snapshot.m_settings[ index ].m_step;
+				out += std::string{ index ? "," : "" } + "\n    { \"kind\": \"" + kind_word( step.m_kind ) + "\", \"row\": " + json::quoted( step.m_row ) + ", \"before\": " + json::quoted( step.m_value ) + " }";
+			}
+			out += "\n  ],\n  \"conditions\": [";
+			for( std::size_t index = 0; index < snapshot.m_conditions.size( ); ++index )
+				out += std::string{ index ? "," : "" } + "\n    { \"setting\": " + json::quoted( snapshot.m_conditions[ index ].m_setting ) + ", \"before\": " + std::to_string( snapshot.m_conditions[ index ].m_before ) + " }";
+			out += "\n  ],\n  \"actions\": [";
+			for( std::size_t index = 0; index < snapshot.m_actions.size( ); ++index )
+				out += std::string{ index ? ", " : " " } + std::to_string( snapshot.m_actions[ index ] );
+			out += " ],\n  \"triggers\": [";
+			for( std::size_t index = 0; index < snapshot.m_triggers.size( ); ++index ) {
+				const trigger_before_t& file = snapshot.m_triggers[ index ];
+				out += std::string{ index ? "," : "" } + "\n    { \"map\": " + json::quoted( file.m_map ) + ", \"before\": " + ( file.m_existed ? json::quoted( file.m_before ) : std::string{ "null" } ) + " }";
+			}
+			out += "\n  ]\n}\n";
+
+			return out;
+		}
+
+		bool read_snapshot( const std::string& user_data, snapshot_t& snapshot, std::string& error ) {
+			std::string text;
+			if( !read_file( undo_path( user_data ), text ) ) {
+				error = "There is no import to undo.";
+				return false;
+			}
+
+			json::value_t root;
+			if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object || json::integer( root, "version" ) != snapshot_version ) {
+				error = undo_path( user_data ) + " can't be read.";
+				return false;
+			}
+
+			auto items = []( const json::value_t& object, const char* key ) -> const std::vector< json::value_t >* {
+				const json::value_t* array = json::member( object, key );
+				return array && array->m_type == json::type_t::array ? &array->m_items : nullptr;
+			};
+			snapshot = { };
+			if( const auto* binds = items( root, "binds" ) ) {
+				for( const json::value_t& item : *binds )
+					snapshot.m_binds.push_back( { static_cast< std::int32_t >( json::integer( item, "code" ) ), json::text( item, "before" ) } );
+			}
+			if( const auto* rows = items( root, "settings" ) ) {
+				for( const json::value_t& item : *rows ) {
+					const step_kind_t kind = json::text( item, "kind" ) == "option" ? step_kind_t::option : step_kind_t::setting;
+					snapshot.m_settings.push_back( { { kind, json::text( item, "row" ), json::text( item, "before" ) } } );
+				}
+			}
+			if( const auto* conditions = items( root, "conditions" ) ) {
+				for( const json::value_t& item : *conditions )
+					snapshot.m_conditions.push_back( { json::text( item, "setting" ), static_cast< settings::condition_t >( json::integer( item, "before" ) ) } );
+			}
+			if( const auto* actions = items( root, "actions" ) ) {
+				for( const json::value_t& item : *actions ) {
+					if( item.m_type == json::type_t::number && item.m_integral && item.m_integer > 0 )
+						snapshot.m_actions.push_back( static_cast< std::uint32_t >( item.m_integer ) );
+				}
+			}
+			if( const auto* files = items( root, "triggers" ) ) {
+				for( const json::value_t& item : *files ) {
+					const json::value_t* before = json::member( item, "before" );
+					snapshot.m_triggers.push_back( { json::text( item, "map" ), before && before->m_type == json::type_t::string, before ? before->m_text : std::string{ } } );
+				}
+			}
+
+			return true;
+		}
+
+		bool write_snapshot( const std::string& user_data, const snapshot_t& snapshot, std::string& error ) {
+			const std::string path = undo_path( user_data );
+			std::error_code   folder_error;
+			fs::create_directories( fs::u8path( path ).parent_path( ), folder_error );
+			if( !write_file( path, snapshot_text( snapshot ) ) ) {
+				error = path + " couldn't be written, so nothing was imported.";
+				return false;
+			}
+
+			return true;
+		}
+
+		// the maps a set's file goes to, each once.
+		std::vector< std::string > set_maps( const triggers::trigger_set_t& set ) {
+			std::vector< std::string > maps;
+			for( const std::string& map : set.m_maps ) {
+				bool known = false;
+				for( const std::string& seen : maps )
+					known = known || seen == map;
+				if( !known && !map.empty( ) && map.find( '*' ) == std::string::npos )
+					maps.push_back( map );
+			}
+
+			return maps;
+		}
+	}
+
+	std::string undo_path( const std::string& user_data ) {
+		return ( fs::u8path( user_data ) / "sar_import" / "undo.json" ).u8string( );
+	}
+
+	bool can_undo( const std::string& user_data ) {
+		std::error_code error;
+		return !user_data.empty( ) && fs::is_regular_file( fs::u8path( undo_path( user_data ) ), error );
+	}
+
+	bool apply_plan( const plan_t& plan, const apply_targets_t& targets, applied_t& result, std::string& error ) {
+		result = { };
+		error.clear( );
+
+		// an earlier import's snapshot keeps its values: Undo goes back to
+		// before the first.
+		snapshot_t snapshot;
+		if( can_undo( targets.m_user_data ) && !read_snapshot( targets.m_user_data, snapshot, error ) )
+			return false;
+
+		for( const bind_change_t& change : plan.m_binds ) {
+			bool known = false;
+			for( const bind_before_t& bind : snapshot.m_binds )
+				known = known || bind.m_code == change.m_code;
+			const char* before = targets.m_binding ? targets.m_binding( targets.m_context, change.m_code ) : nullptr;
+			if( !known )
+				snapshot.m_binds.push_back( { change.m_code, before ? before : "" } );
+		}
+		for( const setting_change_t& change : plan.m_settings ) {
+			bool known = false;
+			for( const setting_before_t& row : snapshot.m_settings )
+				known = known || ( row.m_step.m_kind == change.m_step.m_kind && row.m_step.m_row == change.m_step.m_row );
+			step_t before = change.m_step;
+			if( !known && targets.m_read && targets.m_read( targets.m_context, change.m_step, before.m_value ) )
+				snapshot.m_settings.push_back( { before } );
+
+			if( !change.m_conditioned || !targets.m_condition )
+				continue;
+			known = false;
+			for( const condition_before_t& condition : snapshot.m_conditions )
+				known = known || condition.m_setting == change.m_step.m_row;
+			if( !known )
+				snapshot.m_conditions.push_back( { change.m_step.m_row, targets.m_condition( targets.m_context, change.m_step.m_row.c_str( ) ) } );
+		}
+		for( const triggers::trigger_set_t& set : plan.m_triggers ) {
+			for( const std::string& map : set_maps( set ) ) {
+				bool known = false;
+				for( const trigger_before_t& file : snapshot.m_triggers )
+					known = known || file.m_map == map;
+				if( known )
+					continue;
+				trigger_before_t file{ map, false, { } };
+				file.m_existed = read_file( triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) ), file.m_before );
+				snapshot.m_triggers.push_back( file );
+			}
+		}
+
+		// the actions first: the binds name their ids.
+		std::vector< std::uint32_t > ids( plan.m_actions.size( ) );
+		if( targets.m_actions ) {
+			for( std::size_t index = 0; index < plan.m_actions.size( ); ++index ) {
+				const custom_actions::action_t& action = plan.m_actions[ index ].m_action;
+				const std::string               name   = targets.m_actions->free_name( action.m_name.c_str( ) );
+				const std::uint32_t             id     = targets.m_actions->add( name.c_str( ) );
+				if( !id ) {
+					result.m_failed.push_back( "Custom action " + action.m_name + ": the list is full." );
+					continue;
+				}
+				ids[ index ] = id;
+				snapshot.m_actions.push_back( id );
+				targets.m_actions->set_mode( id, action.m_mode );
+				targets.m_actions->set_condition( id, action.m_condition );
+				for( const step_t& step : action.m_steps ) {
+					const char* why = nullptr;
+					if( !targets.m_actions->add_step( id, step, &why ) )
+						result.m_failed.push_back( "Custom action " + action.m_name + ": " + ( why ? why : "a step was refused." ) );
+				}
+				++result.m_actions;
+			}
+		}
+		if( !write_snapshot( targets.m_user_data, snapshot, error ) ) {
+			for( const std::uint32_t id : ids ) {
+				if( id )
+					targets.m_actions->erase( id );
+			}
+			return false;
+		}
+
+		for( const bind_change_t& change : plan.m_binds ) {
+			if( change.m_action >= 0 && ( static_cast< std::size_t >( change.m_action ) >= ids.size( ) || !ids[ static_cast< std::size_t >( change.m_action ) ] ) ) {
+				result.m_failed.push_back( "A key's custom action couldn't be added, so its bind stays." );
+				continue;
+			}
+			const std::uint32_t id = change.m_action >= 0 ? ids[ static_cast< std::size_t >( change.m_action ) ] : 0;
+			if( targets.m_bind && targets.m_bind( targets.m_context, change.m_code, bind_text( change, id ).c_str( ) ) )
+				++result.m_binds;
+			else
+				result.m_failed.push_back( "A bind was refused: " + bind_text( change, id ) );
+		}
+		for( const setting_change_t& change : plan.m_settings ) {
+			if( targets.m_write && targets.m_write( targets.m_context, change.m_step, change.m_step.m_value.c_str( ) ) )
+				++result.m_settings;
+			else
+				result.m_failed.push_back( change.m_label + " refused " + change.m_after_label + "." );
+			if( change.m_conditioned && targets.m_set_condition )
+				targets.m_set_condition( targets.m_context, change.m_step.m_row.c_str( ), change.m_condition );
+		}
+		for( const triggers::trigger_set_t& set : plan.m_triggers ) {
+			const std::string text = triggers::write_set( set );
+			for( const std::string& map : set_maps( set ) ) {
+				const std::string path = triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) );
+				std::error_code   folder_error;
+				fs::create_directories( fs::u8path( path ).parent_path( ), folder_error );
+				if( write_file( path, text ) )
+					++result.m_triggers;
+				else
+					result.m_failed.push_back( path + " couldn't be written." );
+			}
+		}
+
+		return true;
+	}
+
+	bool undo_import( const apply_targets_t& targets, std::string& error ) {
+		snapshot_t snapshot;
+		if( !read_snapshot( targets.m_user_data, snapshot, error ) )
+			return false;
+
+		for( const bind_before_t& bind : snapshot.m_binds ) {
+			if( targets.m_bind )
+				targets.m_bind( targets.m_context, bind.m_code, bind.m_before.c_str( ) );
+		}
+		for( const setting_before_t& row : snapshot.m_settings ) {
+			if( targets.m_write )
+				targets.m_write( targets.m_context, row.m_step, row.m_step.m_value.c_str( ) );
+		}
+		for( const condition_before_t& condition : snapshot.m_conditions ) {
+			if( targets.m_set_condition )
+				targets.m_set_condition( targets.m_context, condition.m_setting.c_str( ), condition.m_before );
+		}
+		for( const std::uint32_t id : snapshot.m_actions ) {
+			if( targets.m_actions )
+				targets.m_actions->erase( id );
+		}
+		for( const trigger_before_t& file : snapshot.m_triggers ) {
+			const std::string path = triggers::user_path( targets.m_user_data.c_str( ), file.m_map.c_str( ) );
+			std::error_code   remove_error;
+			if( file.m_existed )
+				write_file( path, file.m_before );
+			else
+				fs::remove( fs::u8path( path ), remove_error );
+		}
+
+		std::error_code remove_error;
+		fs::remove( fs::u8path( undo_path( targets.m_user_data ) ), remove_error );
+		return true;
+	}
+}

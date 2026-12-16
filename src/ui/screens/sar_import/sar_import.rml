@@ -1,0 +1,186 @@
+<rml>
+<head>
+	<title>Import SAR setup</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The SAR setup import's review (#1243), over Settings, bound to the
+		'sar_import' data model from features/sar_import. files are the cfg
+		files read (on: chosen; toggle_file(index)), pick() adds one through
+		the system's file picker while can_pick (picking while it is open).
+		binds, settings, actions, triggers, rules (needs Load rules) and
+		skipped list the changes: title, before, after and a note. empty is
+		true when nothing would change; summary counts the changes, problem
+		says why the last pick or apply failed. apply() applies and closes,
+		close() closes with nothing changed.
+	-->
+	<style>
+		/* Settings stays in view behind it, darkened. */
+		body {
+			background-color: #00000000;
+		}
+
+		#screen-content {
+			align-items: center;
+			justify-content: center;
+			background-color: #0E0F11B8;
+			max-width: none;
+		}
+
+		.review {
+			width: 1080dp;
+			max-width: 94%;
+			height: 88%;
+		}
+
+		.lines {
+			gap: 20dp;
+			min-height: 0dp;
+			flex: 1;
+			overflow-y: auto;
+		}
+
+		.group {
+			gap: 4dp;
+		}
+
+		.group > .eyebrow {
+			padding-bottom: 10dp;
+			margin-bottom: 4dp;
+			border-bottom: 1dp #FFFFFF1F;
+		}
+
+		.group .menu-item {
+			padding: 8dp 16dp;
+			min-height: 40dp;
+		}
+
+		.group .menu-subtitle {
+			font-size: 14dp;
+		}
+
+		.line-title {
+			width: 220dp;
+			flex-shrink: 0;
+		}
+
+		.change {
+			flex: 1;
+			gap: 2dp;
+		}
+
+		.warning-note {
+			color: #F2C14E;
+			font-size: 13dp;
+		}
+
+		.file-toggle {
+			margin-right: 16dp;
+		}
+
+		.review-footer {
+			padding-top: 16dp;
+			border-top: 1dp #FFFFFF12;
+			gap: 16dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="sar_import" data-event-keydown="key(ev.key_identifier)">
+	<div class="card review">
+		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
+			<div class="card-head">
+				<span class="card-title">Import SAR setup</span>
+				<span class="card-subtitle">Your SAR binds, settings and triggers in the client. Nothing changes until you apply.</span>
+			</div>
+			<div class="button small swap" data-class-hidden="!can_pick" data-event-click="pick()">Add a file</div>
+			<span class="badge swap" data-class-hidden="!picking">Picking a file</span>
+		</div>
+
+		<div class="column lines">
+			<div class="column group">
+				<span class="eyebrow">Files</span>
+				<span class="empty-state swap" data-class-hidden="files.size != 0">No SAR setup in your cfg folder. Add a file you run yourself.</span>
+				<div class="menu-item appear" data-for="line : files" data-event-click="toggle_file(line.index)">
+					<div class="toggle file-toggle" data-class-on="line.on"><div class="toggle-knob"/></div>
+					<div class="menu-text"><div class="menu-title">{{ line.title }}</div><div class="menu-subtitle">{{ line.note }}</div></div>
+				</div>
+			</div>
+
+			<div class="column group swap" data-class-hidden="binds.size == 0">
+				<span class="eyebrow">Key binds</span>
+				<div class="menu-item appear" data-for="line : binds">
+					<span class="line-title text">{{ line.title }}</span>
+					<div class="column change">
+						<span class="text">{{ line.after }}</span>
+						<span class="caption text-4">Was: {{ line.before }}</span>
+						<span class="warning-note swap" data-class-hidden="line.note == ''">{{ line.note }}</span>
+					</div>
+				</div>
+			</div>
+
+			<div class="column group swap" data-class-hidden="settings.size == 0">
+				<span class="eyebrow">Settings</span>
+				<div class="menu-item appear" data-for="line : settings">
+					<span class="line-title text">{{ line.title }}</span>
+					<div class="column change">
+						<span class="text">{{ line.before }} → {{ line.after }}</span>
+						<span class="caption text-4">{{ line.note }}</span>
+					</div>
+				</div>
+			</div>
+
+			<div class="column group swap" data-class-hidden="actions.size == 0">
+				<span class="eyebrow">New custom actions</span>
+				<div class="menu-item appear" data-for="line : actions">
+					<span class="line-title text">{{ line.title }}</span>
+					<div class="column change">
+						<span class="text">{{ line.after }}</span>
+						<span class="caption text-4 swap" data-class-hidden="line.note == ''">From {{ line.note }}</span>
+					</div>
+				</div>
+			</div>
+
+			<div class="column group swap" data-class-hidden="triggers.size == 0">
+				<span class="eyebrow">New trigger sets</span>
+				<div class="menu-item appear" data-for="line : triggers">
+					<span class="line-title text">{{ line.title }}</span>
+					<div class="column change">
+						<span class="text">{{ line.after }}</span>
+						<span class="caption text-4">{{ line.note }}</span>
+					</div>
+				</div>
+			</div>
+
+			<div class="column group swap" data-class-hidden="rules.size == 0">
+				<span class="eyebrow">Needs Load rules · not applied</span>
+				<div class="menu-item appear" data-for="line : rules">
+					<span class="line-title text">{{ line.title }}</span>
+					<div class="column change">
+						<span class="text">{{ line.after }} on {{ line.before }}</span>
+						<span class="caption text-4">From {{ line.note }}</span>
+					</div>
+				</div>
+			</div>
+
+			<div class="column group swap" data-class-hidden="skipped.size == 0">
+				<span class="eyebrow">Skipped</span>
+				<div class="menu-item appear" data-for="line : skipped">
+					<span class="line-title text-3">{{ line.title }}</span>
+					<div class="column change">
+						<span class="text-3">{{ line.after }}</span>
+						<span class="caption text-5 swap" data-class-hidden="line.note == ''">{{ line.note }}</span>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="row spread review-footer">
+			<span class="status text-4 swap" data-class-hidden="problem != ''">{{ summary }}</span>
+			<span class="status warning-note swap" data-class-hidden="problem == ''">{{ problem }}</span>
+			<div class="row" style="gap: 16dp;">
+				<div class="button small" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button small primary" data-class-disabled="empty" data-event-click="apply()">Apply<span class="kbd on-accent">Enter</span></div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

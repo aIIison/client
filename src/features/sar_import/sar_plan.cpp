@@ -18,19 +18,6 @@ namespace p2sr::sar_import {
 		using custom_actions::step_t;
 		using custom_actions::value_kind_t;
 
-		std::string lower( std::string text ) {
-			for( char& value : text )
-				value = lowercase( value );
-			return text;
-		}
-
-		std::string rest( const std::vector< std::string >& words, std::size_t first ) {
-			if( first >= words.size( ) )
-				return { };
-
-			return words.size( ) == first + 1 ? words[ first ] : join_cfg_words( words, first );
-		}
-
 		std::string number_text( double value ) {
 			return settings::value_text( value );
 		}
@@ -312,7 +299,7 @@ namespace p2sr::sar_import {
 
 					std::string bind;
 					std::string file;
-					const auto  made = m_script.m_binds.find( lower( name ) );
+					const auto  made = m_script.m_binds.find( lowercase( name ) );
 					if( made != m_script.m_binds.end( ) ) {
 						bind = made->second.m_command;
 						file = made->second.m_origin.m_file;
@@ -485,7 +472,7 @@ namespace p2sr::sar_import {
 				if( words.empty( ) || depth > 8 )
 					return skipped( "Too many words wrapped round each other to follow." );
 
-				const std::string word  = lower( words[ 0 ] );
+				const std::string word  = lowercase( words[ 0 ] );
 				const auto        found = m_script.m_definitions.find( word );
 				const bool        mine  = found != m_script.m_definitions.end( ) && !found->second.m_srconfigs;
 				if( !mine && ( m_script.m_srconfigs || found != m_script.m_definitions.end( ) ) ) {
@@ -502,7 +489,7 @@ namespace p2sr::sar_import {
 					world.m_cvars = &m_script.m_cvars;
 					if( !parse_condition( words[ 1 ], node ) || !condition_scope( node, world, scope ) || !scope.m_maps.empty( ) )
 						return skipped( "Its condition says more than where you play, which a key can't." );
-					const auto inner = split_cfg( rest( words, 2 ) );
+					const auto inner = split_cfg( cfg_body( words, 2 ) );
 					if( inner.size( ) != 1 )
 						return skipped( "Its condition holds several commands; a custom action has one game action." );
 					return convert( inner[ 0 ].m_words, code, place | scope.m_where, depth + 1 );
@@ -750,7 +737,7 @@ namespace p2sr::sar_import {
 			part_t definition_part( const std::vector< std::string >& words, std::int32_t code ) {
 				script_t    copy = m_script;
 				Interpreter player{ copy, m_reader };
-				const std::string word = lower( words[ 0 ] );
+				const std::string word = lowercase( words[ 0 ] );
 				const std::string name = words[ 0 ];
 				const std::string from = origin_text( m_script.m_definitions.at( word ).m_origin );
 
@@ -985,14 +972,14 @@ namespace p2sr::sar_import {
 			// not C1 and C2, e where neither; a plain command at every load.
 			static bool load_branches( const std::vector< std::string >& words, std::vector< branch_t >& branches ) {
 				using kind_t = condition_node_t::kind_t;
-				const std::string word = lower( words[ 0 ] );
+				const std::string word = lowercase( words[ 0 ] );
 				condition_node_t  always;
 				always.m_kind = kind_t::all;
 				if( word == "cond" ) {
 					branch_t branch;
 					if( words.size( ) < 3 || !parse_condition( words[ 1 ], branch.m_condition ) )
 						return false;
-					branch.m_command = rest( words, 2 );
+					branch.m_command = cfg_body( words, 2 );
 					branches.push_back( std::move( branch ) );
 					return true;
 				}
@@ -1068,8 +1055,10 @@ namespace p2sr::sar_import {
 					rule.m_maps     = scope.m_maps;
 					rule.m_where    = scope.m_where;
 					rule.m_category = scope.m_category;
-					rule.m_step     = step.m_step;
-					rule.m_from     = from;
+					rule.m_step        = step.m_step;
+					rule.m_label       = change.m_label;
+					rule.m_value_label = change.m_after_label;
+					rule.m_from        = from;
 					rules.push_back( rule );
 				}
 			}

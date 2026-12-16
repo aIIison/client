@@ -47,6 +47,7 @@
 #include "startup_stages.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
+#include "sar_import/sar_import_screen.h"
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
 #include "screen_lines.h"
@@ -423,6 +424,15 @@ namespace p2sr {
 		// the pre-run check (#611), which every run badge opens, after run mode.
 		void install_preflight( );
 		void install_console( );
+
+		// client_import.cpp: the SAR setup import (#1243): its review, the
+		// Import section's button and row, and p2sr_import_sar.
+		void                        install_sar_import( );
+		static std::string          cfg_folder( );
+		sar_import::plan_t          import_plan( const std::string& folder, const std::vector< sar_import::cfg_file_t >& files );
+		sar_import::apply_targets_t import_targets( );
+		bool                        undo_import( );
+		void                        import_command( const char* action, const char* folder );
 		void install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
@@ -633,6 +643,9 @@ namespace p2sr {
 		// the pre-run check (#611): what keeps an attempt from counting or
 		// from showing as verified, with a fix for each.
 		preflight::PreflightScreen m_preflight;
+
+		// the SAR setup import's review (#1243).
+		sar_import::SarImportScreen m_sar_import;
 
 		// the HUD layout editor, and which screens (bits in open_hud_editor's
 		// order) it closed and brings back.

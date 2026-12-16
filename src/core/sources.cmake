@@ -4,6 +4,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client.cpp
   src/core/client_commands.cpp
   src/core/client_engine.cpp
+  src/core/client_import.cpp
   src/core/client_menu.cpp
   src/core/client_run.cpp
   src/core/client_restart.cpp

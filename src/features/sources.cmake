@@ -57,7 +57,10 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/restart/restart.cpp
   src/features/practice/practice.cpp
   src/features/practice/practice_logic.cpp
+  src/features/sar_import/sar_apply.cpp
   src/features/sar_import/sar_condition.cpp
+  src/features/sar_import/sar_files.cpp
+  src/features/sar_import/sar_import_screen.cpp
   src/features/sar_import/sar_plan.cpp
   src/features/sar_import/sar_script.cpp
   src/features/sar_import/sar_tables.cpp

@@ -121,6 +121,13 @@ namespace p2sr {
 		return value >= 'A' && value <= 'Z' ? static_cast< char >( value - 'A' + 'a' ) : value;
 	}
 
+	// ASCII letters folded; other bytes as they are.
+	inline std::string lowercase( std::string text ) {
+		for( char& value : text )
+			value = lowercase( value );
+		return text;
+	}
+
 	inline bool equal_without_case( const char* left, const char* right ) noexcept {
 		if( !left || !right )
 			return left == right;

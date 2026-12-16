@@ -28,4 +28,13 @@ namespace p2sr {
 
 	// words from first on, each through cfg_word, one space between them.
 	std::string join_cfg_words( const std::vector< std::string >& words, std::size_t first = 0 );
+
+	// the words from first on as an alias's body: one word as it is ("a; b"
+	// runs two commands, as the game's alias does), several joined as above.
+	inline std::string cfg_body( const std::vector< std::string >& words, std::size_t first ) {
+		if( first >= words.size( ) )
+			return { };
+
+		return words.size( ) == first + 1 ? words[ first ] : join_cfg_words( words, first );
+	}
 }

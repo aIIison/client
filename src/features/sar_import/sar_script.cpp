@@ -9,22 +9,6 @@
 
 namespace p2sr::sar_import {
 	namespace {
-		std::string lower( std::string text ) {
-			for( char& value : text )
-				value = lowercase( value );
-			return text;
-		}
-
-		// the words from first on as one command line: a single word as it
-		// is ("a; b" runs two commands, as the game's alias does), several
-		// joined with their quotes kept.
-		std::string rest( const std::vector< std::string >& words, std::size_t first ) {
-			if( first >= words.size( ) )
-				return { };
-
-			return words.size( ) == first + 1 ? words[ first ] : join_cfg_words( words, first );
-		}
-
 		// SAR's commands that only show something (HUD text, toasts, the
 		// console): nothing to carry over, nothing lost.
 		bool cosmetic( const std::string& name ) {
@@ -60,9 +44,9 @@ namespace p2sr::sar_import {
 		void cvar_names( const condition_node_t& node, std::vector< std::string >& names ) {
 			if( node.m_kind == condition_node_t::kind_t::test ) {
 				if( node.m_name[ 0 ] == '#' )
-					names.push_back( lower( node.m_name.substr( 1 ) ) );
+					names.push_back( lowercase( node.m_name.substr( 1 ) ) );
 				if( node.m_value.size( ) > 1 && node.m_value[ 0 ] == '#' )
-					names.push_back( lower( node.m_value.substr( 1 ) ) );
+					names.push_back( lowercase( node.m_value.substr( 1 ) ) );
 			}
 			for( const condition_node_t& child : node.m_children )
 				cvar_names( child, names );
@@ -167,7 +151,7 @@ namespace p2sr::sar_import {
 
 	void Interpreter::run_file( const std::string& name, const frame_t& frame ) {
 		const std::string file = cfg_name( name );
-		const std::string key  = lower( file );
+		const std::string key  = lowercase( file );
 		for( const std::string& running : m_running ) {
 			if( running == key ) {
 				skip( "exec " + file, "An exec loop: the file is running already, so it stops here.", frame );
@@ -181,7 +165,7 @@ namespace p2sr::sar_import {
 		const bool  found = m_reader.m_read && m_reader.m_read( m_reader.m_context, file, text );
 		bool        seen  = false;
 		for( const file_read_t& read : m_script.m_files )
-			seen = seen || lower( read.m_name ) == key;
+			seen = seen || lowercase( read.m_name ) == key;
 		if( !seen )
 			m_script.m_files.push_back( { file, found, srconfigs_file( file ) } );
 		if( !found )
@@ -222,7 +206,7 @@ namespace p2sr::sar_import {
 	}
 
 	std::string Interpreter::cvar_value( const std::string& name ) {
-		const std::string key   = lower( name );
+		const std::string key   = lowercase( name );
 		const auto        found = m_script.m_cvars.find( key );
 		if( found != m_script.m_cvars.end( ) )
 			return found->second;
@@ -259,7 +243,7 @@ namespace p2sr::sar_import {
 	}
 
 	void Interpreter::set_cvar( const std::string& name, const std::string& value, const frame_t& frame ) {
-		const std::string key   = lower( name );
+		const std::string key   = lowercase( name );
 		m_script.m_cvars[ key ] = value;
 		if( m_effects ) {
 			m_effects->push_back( { effect_t::kind_t::cvar, key, value } );
@@ -291,7 +275,7 @@ namespace p2sr::sar_import {
 		if( words.empty( ) || words[ 0 ].empty( ) || ++m_steps > max_steps || frame.m_depth > max_depth )
 			return;
 
-		const std::string name = lower( words[ 0 ] );
+		const std::string name = lowercase( words[ 0 ] );
 		frame_t           sar  = frame;
 		sar.m_sar              = true;
 		if( frame.m_sar || starts_with( name, "sar_" ) || starts_with( name, "svar_" ) || name == "cond" || name == "conds" )
@@ -306,14 +290,14 @@ namespace p2sr::sar_import {
 		if( name == "alias" || name == "sar_alias" || name == "sar_function" ) {
 			if( words.size( ) < 3 )
 				return;
-			definition_t& definition = m_script.m_definitions[ lower( words[ 1 ] ) ];
-			definition               = { rest( words, 2 ), name != "alias", name == "sar_function", frame.m_srconfigs, frame.m_origin };
+			definition_t& definition = m_script.m_definitions[ lowercase( words[ 1 ] ) ];
+			definition               = { cfg_body( words, 2 ), name != "alias", name == "sar_function", frame.m_srconfigs, frame.m_origin };
 			return;
 		}
 
 		if( name == "cond" ) {
 			if( words.size( ) >= 3 && holds( words[ 1 ], frame ) )
-				run_line( rest( words, 2 ), sar );
+				run_line( cfg_body( words, 2 ), sar );
 			return;
 		}
 
@@ -331,14 +315,14 @@ namespace p2sr::sar_import {
 		}
 
 		if( name == "sar_expand" ) {
-			run_line( expand_svars( rest( words, 1 ) ), sar );
+			run_line( expand_svars( cfg_body( words, 1 ) ), sar );
 			return;
 		}
 
 		// SAR's waits run their command a little later; here at once.
 		if( name == "hwait" || name == "wait_to" || name == "wait_for" ) {
 			if( words.size( ) >= 3 )
-				run_line( rest( words, 2 ), sar );
+				run_line( cfg_body( words, 2 ), sar );
 			return;
 		}
 		if( name == "wait" )
@@ -346,7 +330,7 @@ namespace p2sr::sar_import {
 
 		if( name == "svar_set" ) {
 			if( words.size( ) >= 2 )
-				m_script.m_svars[ words[ 1 ] ] = rest( words, 2 );
+				m_script.m_svars[ words[ 1 ] ] = cfg_body( words, 2 );
 			return;
 		}
 		if( name == "svar_from_cvar" ) {
@@ -373,20 +357,20 @@ namespace p2sr::sar_import {
 			if( words.size( ) < 2 )
 				return;
 			// a trigger set's hookup goes with its set.
-			if( words.size( ) == 5 && lower( words[ 1 ] ) == "cond" && lower( words[ 3 ] ) == "sar_speedrun_category" ) {
+			if( words.size( ) == 5 && lowercase( words[ 1 ] ) == "cond" && lowercase( words[ 3 ] ) == "sar_speedrun_category" ) {
 				if( !starts_without_case( frame.m_origin.m_file.c_str( ), "mtriggers/" ) )
 					m_script.m_triggers += "sar_on_load " + join_cfg_words( words, 1 ) + "\n";
 				return;
 			}
-			m_script.m_loads.push_back( { rest( words, 1 ), frame.m_origin, frame.m_srconfigs } );
+			m_script.m_loads.push_back( { cfg_body( words, 1 ), frame.m_origin, frame.m_srconfigs } );
 			return;
 		}
 		if( name == "sar_on_config_exec" ) {
-			run_line( rest( words, 1 ), sar );
+			run_line( cfg_body( words, 1 ), sar );
 			return;
 		}
 		if( name == "sar_on_exit" ) {
-			skip( rest( words, 1 ), "Runs as the game quits; the client puts back what its own rows change by itself.", frame );
+			skip( cfg_body( words, 1 ), "Runs as the game quits; the client puts back what its own rows change by itself.", frame );
 			return;
 		}
 		if( starts_with( name, "sar_on_" ) ) {
@@ -406,12 +390,12 @@ namespace p2sr::sar_import {
 
 		if( name == "bind" ) {
 			if( words.size( ) >= 3 )
-				m_script.m_binds[ lower( words[ 1 ] ) ] = { rest( words, 2 ), frame.m_origin };
+				m_script.m_binds[ lowercase( words[ 1 ] ) ] = { cfg_body( words, 2 ), frame.m_origin };
 			return;
 		}
 		if( name == "unbind" ) {
 			if( words.size( ) >= 2 )
-				m_script.m_binds[ lower( words[ 1 ] ) ] = { std::string{ }, frame.m_origin };
+				m_script.m_binds[ lowercase( words[ 1 ] ) ] = { std::string{ }, frame.m_origin };
 			return;
 		}
 		if( name == "unbindall" ) {
@@ -449,6 +433,6 @@ namespace p2sr::sar_import {
 			return;
 		}
 		if( m_effects )
-			m_effects->push_back( { effect_t::kind_t::command, name, rest( words, 1 ) } );
+			m_effects->push_back( { effect_t::kind_t::command, name, cfg_body( words, 1 ) } );
 	}
 }

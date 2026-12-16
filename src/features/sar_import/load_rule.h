@@ -28,7 +28,10 @@ namespace p2sr::sar_import {
 		// m_value as the row takes it typed ("1", "30", a choice's id).
 		custom_actions::step_t m_step;
 
-		// where the SAR setup said it, for the review: "extra.cfg, line 12".
+		// for the review: the row as its page names it, its value so, and
+		// where the SAR setup said it ("extra.cfg, line 12").
+		std::string m_label;
+		std::string m_value_label;
 		std::string m_from;
 	};
 }

@@ -33,6 +33,7 @@ namespace p2sr::settings {
 		    { "Menu", general_page },
 		    { "Console", general_page },
 		    { "Chat", general_page },
+		    { "Import", general_page },
 		    { "Updates", general_page },
 		    // sections that join the game's own of the same name on its pages:
 		    // the portal gun's look sits with the field of view it's drawn at,
