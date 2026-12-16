@@ -52,6 +52,13 @@ namespace p2sr::os {
 		setenv( name, value.c_str( ), 0 );
 	}
 
+	void set_environment_variable( const char* name, const std::string& value ) {
+		if( value.empty( ) )
+			unsetenv( name );
+		else
+			setenv( name, value.c_str( ), 1 );
+	}
+
 	void add_environment_list( const char* name, const std::string& value ) {
 		const std::string current = environment_variable( name );
 		const std::string joined  = join_environment_list( current, value, ':' );

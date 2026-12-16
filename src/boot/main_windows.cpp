@@ -1,4 +1,5 @@
 #include "boot_hooks.h"
+#include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "boot_update.h"
@@ -176,14 +177,14 @@ namespace p2sr::boot {
 			return SetEnvironmentVariableW( L"PATH", ( bin + L";" + path ).c_str( ) ) != FALSE;
 		}
 
-		// the user data folder of this run: a test run's -p2sr_data, which the
-		// game gets too, else the player's.
-		std::string data_folder( const std::string& command_line ) {
+		// the client's switches in this process's command line, which the
+		// game gets too.
+		launch_options_t own_options( const std::string& command_line ) {
 			std::vector< std::string > arguments;
 			for( const argument_t& argument : split_command_line( command_line ) )
 				arguments.push_back( argument.m_value );
 
-			return os::user_data_folder( parse_launch_options( arguments ).m_data );
+			return parse_launch_options( arguments );
 		}
 
 		// starts the p2sr.exe an update just put in place, with this
@@ -234,7 +235,10 @@ namespace p2sr::boot {
 			const std::string own_command_line = os::to_utf8( GetCommandLineW( ) );
 			const std::string own_path         = module_path( nullptr );
 			const std::string client_folder    = folder_of( own_path );
-			open_log( data_folder( own_command_line ) );
+			// the user data folder of this run: a test run's -p2sr_data, else the player's.
+			const launch_options_t options     = own_options( own_command_line );
+			const std::string      data_folder = os::user_data_folder( options.m_data );
+			open_log( data_folder );
 			write_log( "[p2sr] p2sr.exe %s starting", P2SR_VERSION );
 			write_log( "[p2sr] command line: %s", own_command_line.c_str( ) );
 			if( client_folder.empty( ) )
@@ -308,6 +312,10 @@ namespace p2sr::boot {
 				return fail( "P2SR Client couldn't switch to the game folder " + root + ": " + os::system_error_text( GetLastError( ) ) + "." );
 			os::set_environment_default( "SteamAppId", game_app_id );
 			os::set_environment_default( "SteamGameId", game_app_id );
+
+			// after a game with instant savestates the player picks this
+			// start's (#1218), before anything of the game is loaded.
+			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			log_module_loads( );
 

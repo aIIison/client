@@ -276,11 +276,10 @@ namespace p2sr::sandbox {
 		game.m_plugins           = state == "plugins";
 		game.m_cheats            = state == "cheats";
 		game.m_development_build = state == "devbuild";
-		// a start with instant savestates, and one without them whose
-		// setting asks for them (#1019).
+		// a start with instant savestates, and one without them that
+		// Practice mode offers them to (#1019, #1218).
 		game.m_instant_savestates = state == "instant";
-		game.m_instant_next       = state == "instant-practice";
-		game.m_restart_possible   = game.m_instant_savestates || game.m_instant_next;
+		game.m_restart_possible   = game.m_instant_savestates || state == "instant-practice";
 		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks", game );
 	}
 

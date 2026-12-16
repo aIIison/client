@@ -1,3 +1,4 @@
+#include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "boot_update.h"
@@ -84,7 +85,9 @@ namespace p2sr::boot {
 
 		int boot( int argc, char** argv ) {
 			// a test run's -p2sr_data, which the game gets too, else the player's folder.
-			open_log( os::user_data_folder( parse_launch_options( std::vector< std::string >( argv, argv + argc ) ).m_data ) );
+			const launch_options_t options     = parse_launch_options( std::vector< std::string >( argv, argv + argc ) );
+			const std::string      data_folder = os::user_data_folder( options.m_data );
+			open_log( data_folder );
 			write_log( "[p2sr] p2sr %s starting", P2SR_VERSION );
 
 			const std::string self = os::executable_path( );
@@ -133,6 +136,10 @@ namespace p2sr::boot {
 				os::set_environment_default( "SteamGameId", game_app_id );
 			}
 			add_default_switches( command, game_index );
+
+			// after a game with instant savestates (#1218): no dialog here
+			// yet, so it starts without them and the log says why (#1200).
+			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			const std::string preload = preload_with( core_path );
 			if( setenv( "LD_PRELOAD", preload.c_str( ), 1 ) != 0 )

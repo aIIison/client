@@ -38,6 +38,10 @@ namespace p2sr::os {
 	// the core's start-up, before any game module reads it.
 	void set_environment_default( const char* name, const std::string& value );
 
+	// sets an environment variable of this process whatever it held, or
+	// takes it away for an empty value: the boot step's word to the core.
+	void set_environment_variable( const char* name, const std::string& value );
+
 	// adds value to a list variable of this process (paths or names, split
 	// by ';' on Windows and ':' on Linux, as the Vulkan loader reads them),
 	// after what whoever started the game put there; nothing if it is in it.

@@ -1,6 +1,9 @@
 #include "config.h"
 #include "coop_lobby/progress_reset.h"
 #include "fullgame/fullgame.h"
+#include "config_file.h"
+#include "files.h"
+#include "game_restart/instant_launch.h"
 #include "game_restart/resume.h"
 #include "restart/restart.h"
 #include "test_support.h"
@@ -383,10 +386,67 @@ namespace p2sr::tests {
 			return menu && screen && unknown && map && online && split;
 		}
 
+		// instant savestates for one game (#1218): no setting, and an old
+		// config file's line goes at the next save while a mod's stays. the
+		// next start asks only after a game with them, a restart never, and
+		// without an answer it starts without them.
+		bool test_instant_launch( ) {
+			const TempFolder  temp{ "instant_launch" };
+			const std::string folder = temp.path( );
+			bool              files  = write_file( folder + "/" + config_file_name, "version = 2\ninstant_savestates = 1\nmod.speedometer.size = 2\n" );
+			{
+				Config config;
+				files = files && config.load( temp.path( ) ) && config.find( "instant_savestates" ) == invalid_setting && config.save( );
+			}
+			std::string text;
+			files = files && read_file( folder + "/" + config_file_name, text ) && text.find( "instant_savestates" ) == std::string::npos && text.find( "mod.speedometer.size = 2" ) != std::string::npos;
+
+			static int                    asked;
+			static game_restart::answer_t answer;
+			const game_restart::ask_fn_t  ask = []( ) {
+                ++asked;
+                return answer;
+			};
+			const auto choose = [ & ]( bool test_mode, const char* test_answer, game_restart::answer_t given ) {
+				answer = given;
+				return game_restart::choose_at_boot( folder, test_mode, test_answer, ask );
+			};
+
+			// after a game without them: no question.
+			asked                                      = 0;
+			const game_restart::launch_choice_t quiet  = choose( false, "", game_restart::answer_t::with );
+			const bool                          silent = !quiet.m_instant && !quiet.m_asked && asked == 0 && !game_restart::ran_with_instant( folder );
+
+			// after one with them: the player's answer, for this start only.
+			const bool                          marked  = game_restart::mark_instant( folder, true ) && game_restart::ran_with_instant( folder );
+			const game_restart::launch_choice_t with    = choose( false, "", game_restart::answer_t::with );
+			const game_restart::launch_choice_t without = choose( false, "", game_restart::answer_t::without );
+			const game_restart::launch_choice_t none    = choose( false, "", game_restart::answer_t::unavailable );
+			const bool                          answers = with.m_instant && with.m_asked && !without.m_instant && without.m_asked && !none.m_instant && none.m_asked && asked == 3 && game_restart::ran_with_instant( folder );
+
+			// a test run's answer stands in for the dialog; only in a test run.
+			asked                                     = 0;
+			const game_restart::launch_choice_t test  = choose( true, "with", game_restart::answer_t::without );
+			const game_restart::launch_choice_t plain = choose( false, "with", game_restart::answer_t::without );
+			const bool                          tests = test.m_instant && asked == 1 && !plain.m_instant && game_restart::parse_answer( "" ) == game_restart::answer_t::unavailable &&
+			                   std::strstr( game_restart::question_without, "Start for runs" ) == game_restart::question_without;
+
+			// a restart's resume file decides, so a restart never asks.
+			asked = 0;
+			game_restart::resume_t into{ };
+			into.m_instant     = true;
+			into.m_written     = 1000;
+			const bool restart = game_restart::put( folder, into ) && !choose( false, "", game_restart::answer_t::with ).m_asked && asked == 0;
+			const bool gone    = game_restart::take( folder, 1010, into ) && game_restart::mark_instant( folder, false ) && !game_restart::ran_with_instant( folder ) &&
+			                  !choose( false, "", game_restart::answer_t::with ).m_asked && asked == 0;
+			return files && silent && marked && answers && tests && restart && gone;
+		}
+
 		constexpr test_t tests[]{
 		    { "restart behind pace", test_behind_pace },
 		    { "restart resume file", test_resume_file },
 		    { "restart resume plan", test_resume_plan },
+		    { "restart instant savestates per launch", test_instant_launch },
 		    { "restart requests", test_restart },
 		    { "restart reset plans", test_reset_plans },
 		    { "restart fullgame reset", test_fullgame_reset },

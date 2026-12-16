@@ -170,12 +170,12 @@ namespace p2sr {
 		feature_sources.m_reason    = []( void* context, feature_t which ) {
             return settings::feature_reason( which, static_cast< const Client* >( context )->m_errors );
 		};
-		// savestates in a start without Instant savestates (#1019).
+		// savestates in a start without instant savestates (#1019, #1218).
 		feature_sources.m_need = []( void* context, feature_t which ) -> const char* {
 			const Client& client = *static_cast< const Client* >( context );
 			if( which != feature_t::savestates || !client.savestates_need( ) )
 				return nullptr;
-			return client.can_restart( ) ? "Needs Instant savestates: turn them on below and restart with the button beside them" : "Needs Instant savestates: turn them on below and start the game again";
+			return client.can_restart( ) ? "Needs instant savestates: restart with them from the button on this heading" : "Needs instant savestates, which only Practice mode's restart brings";
 		};
 		feature_sources.m_mode = member_callback< &Client::mode >;
 		// the funnel row in Run mode: a challenge mode run may switch it, and

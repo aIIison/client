@@ -58,9 +58,6 @@ namespace p2sr::sandbox {
 		    choice( "fullgame_start", "Fullgame", "Single player start", "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.", "new_game", starts, std::size( starts ) ),
 		    toggle( "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapter runs start with betsrighter", "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable on speedrun.com.", true ),
 		    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly", "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board variable on speedrun.com.", true ),
-		    toggle( "instant_savestates", "client", "Savestates", "Instant savestates",
-		            "Savestates in Practice mode, which load in an instant. They replace the game's memory allocator, so no run counts in a game started with them. Applies at the next start.",
-		            false ),
 		    number( "bookmark_slot", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    number( "savestate_slot", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    // the tools' rows (#1102), as Practice and RecordedPartner add them.
@@ -158,9 +155,9 @@ namespace p2sr::sandbox {
 		// the buttons' tools act in the game only.
 		const auto none = []( void*, std::int32_t ) {};
 		screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } } );
-		// a start without instant savestates whose row asks for them: the restart beside it (#1212).
+		// a start without instant savestates: their heading's restart brings them (#1218).
 		if( no_savestates )
-			screen.set_row_tool( { "instant_savestates", nullptr, none, nullptr, { "restart" }, { "Restart with instant savestates" } } );
+			screen.set_heading_button( settings::savestate_section, "Restart with instant savestates", []( void* ) { return true; }, nullptr );
 		screen.set_heading_button( settings::segment_section, "Restart segment", []( void* ) { return true; }, nullptr );
 		screen.set_row_tool( { "bookmark_slot", nullptr, none, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } } );
 		screen.set_row_tool( { "ehm_serial", nullptr, none, nullptr, { "check" }, { "Set slot serial" } } );
@@ -188,7 +185,7 @@ namespace p2sr::sandbox {
 			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";
 		};
 		sources.m_need = []( void*, feature_t which ) -> const char* {
-			return sample_no_savestates && which == feature_t::savestates ? "Needs Instant savestates: turn them on below and restart with the button beside them" : nullptr;
+			return sample_no_savestates && which == feature_t::savestates ? "Needs instant savestates: restart with them from the button on this heading" : nullptr;
 		};
 		sources.m_run_allowed = []( void*, feature_t which ) {
 			return which == feature_t::funnel_into_portals && sample_challenge_mode;

@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Instant savestates are for one game, never a setting
+
+- **Decision:** instant savestates stop being a setting. Practice mode's Restart with instant
+  savestates turns them on for the game it starts and nothing more; no preference is kept. When a
+  game had them, the next launch through `p2sr` asks before the game starts whether to start with
+  them or for runs, with Start for runs as the default (Enter, Escape and closing the dialog), and
+  the answer holds for that launch only. A launch after a game without them asks nothing. Run
+  mode's not-legal reason for them is unchanged.
+- **Means:** #1218. The Instant savestates row and setting are gone (Settings, Practice and
+  Session settings), and an old config file's line is dropped at the next save. The game with them
+  leaves a mark in the user data folder; the boot step reads it and asks through a native Task
+  dialog (`src/os/dialog.h`). Hidden test runs answer through `P2SR_INSTANT_ANSWER`. On Linux the
+  boot step has no dialog yet and starts without them (#1200). The wiki pages Settings and
+  Practice mode were updated.
+
 ### 2026-12-16 · maintainer · The console's height is set by dragging its bottom edge
 
 - **Decision:** the client's console can be made taller or shorter by dragging its bottom edge,

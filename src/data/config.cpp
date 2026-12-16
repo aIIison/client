@@ -26,6 +26,18 @@ namespace p2sr {
 
 	namespace {
 		namespace fs = std::filesystem;
+
+		// the client's settings that are gone: the file's lines for them are
+		// dropped as it loads, so the next save leaves them out.
+		constexpr const char* retired_settings[]{
+		    "instant_savestates",  // instant savestates are for one game, never a setting (#1218)
+		};
+
+		bool retired( const std::string& name ) noexcept {
+			return std::any_of( std::begin( retired_settings ), std::end( retired_settings ), [ & ]( const char* setting ) {
+				return name == setting;
+			} );
+		}
 	}
 
 	// the in-memory model: registered settings with their values, and
@@ -228,7 +240,7 @@ namespace p2sr {
 				const bool known = std::any_of( m_entries.begin( ), m_entries.end( ), [ & ]( const entry_t& entry ) {
 					return line.m_name == entry.m_info.m_name;
 				} );
-				if( !known )
+				if( !known && !retired( line.m_name ) )
 					m_unknown.push_back( line );
 			}
 
