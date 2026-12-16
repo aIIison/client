@@ -8,6 +8,8 @@
 #include "attempts/attempts.h"
 #include "display_format.h"
 #include "hud/hud.h"
+#include "hud/hud_editor.h"
+#include "hud/hud_options.h"
 #include "menu/menu_model.h"
 #include "menu/menu_screen.h"
 #include "render_hook.h"
@@ -41,6 +43,7 @@
 #include "ui.h"
 #include "ui_backend.h"
 #include "ui_list.h"
+#include "ui_scale.h"
 #include "ui_sounds.h"
 #include "version.h"
 #include "window.h"
@@ -1478,6 +1481,206 @@ namespace p2sr::tests {
 			if( failures )
 				std::printf( "\n" );
 			return context && checked > 0 && failures == 0;
+		}
+
+		// the HUD editor's options panel (#1221), from hud_editor.rml and the
+		// theme, with the Performance element's options as the editor lists
+		// them (the longest table): at 1280x720 and 1920x1080 the panel stays
+		// on screen and its options scroll inside it; every label shows whole
+		// beside or over its control, which stays inside the panel; and a
+		// focused option, the last, scrolls into view whole, a new selection
+		// back to the top.
+		bool test_hud_options_panel_fits( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::Hud           hud;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+			if( !hud.install( sources ) )
+				return false;
+
+			std::size_t             performance = 0;
+			const hud::HudRegistry& registry    = hud.registry( );
+			while( performance < registry.count( ) && registry.element( performance )->m_id != "performance" )
+				++performance;
+			const hud::option_table_t table = performance < registry.count( ) ? registry.options( performance ) : hud::option_table_t{ };
+
+			// the panel's markup, its row once (the list's template) and no bindings.
+			const std::string page     = read_text( fixture_path( "../src/ui/screens/hud_editor/hud_editor.rml" ) );
+			const std::size_t style    = page.find( "<style>" );
+			const std::size_t style_to = page.find( "</style>" );
+			const std::size_t track    = page.find( "<div class=\"options-track\">" );
+			const std::size_t track_to = page.find( "<div class=\"share-track\">" );
+			if( style == std::string::npos || style_to == std::string::npos || track == std::string::npos || track_to == std::string::npos || table.count( ) <= hud::common_option_count ) {
+				hud.remove( );
+				return false;
+			}
+			std::string markup = page.substr( track, track_to - track );
+			for( std::size_t at = markup.find( "data-for=\"option : options\"" ); at != std::string::npos; at = std::string::npos )
+				markup.replace( at, std::strlen( "data-for=\"option : options\"" ), "class=\"option-slot\"" );
+			for( std::size_t at = markup.find( " data-" ); at != std::string::npos; at = markup.find( " data-", at ) ) {
+				const std::size_t quote = markup.find( '"', markup.find( '=', at ) + 2 );
+				markup.erase( at, quote + 1 - at );
+			}
+			for( std::size_t at = markup.find( "{{" ); at != std::string::npos; at = markup.find( "{{", at ) )
+				markup.erase( at, markup.find( "}}", at ) + 2 - at );
+			const std::string text = "<rml><head><style>" + read_text( fixture_path( "../src/ui/theme/theme.rcss" ) ) + read_text( fixture_path( "../src/ui/theme/components.rcss" ) ) +
+			                         page.substr( style + 7, style_to - style - 7 ) + "</style></head><body>" + markup + "</body></rml>";
+
+			struct moving_clock_t final : Rml::SystemInterface {
+				double m_time{ };
+
+				double GetElapsedTime( ) override {
+					return m_time;
+				}
+
+				bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
+					return true;
+				}
+			};
+			moving_clock_t clock;
+			list_render_t  render;
+			Rml::SetSystemInterface( &clock );
+			Rml::SetRenderInterface( &render );
+			if( !Rml::Initialise( ) ) {
+				hud.remove( );
+				return false;
+			}
+			register_keep_in_view_element( );
+
+			bool fonts = true;
+			for( const char* font : { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono-Medium", "JetBrainsMono-SemiBold" } )
+				fonts = fonts && Rml::LoadFontFace( fixture_path( ( std::string{ "../src/ui/theme/fonts/" } + font + ".ttf" ).c_str( ) ) );
+
+			std::size_t failures = fonts ? 0 : 1;
+			const int   screens[][ 2 ]{ { 1280, 720 }, { 1920, 1080 } };
+			for( const auto& screen : screens ) {
+				Rml::Context*         context  = fonts ? Rml::CreateContext( "hud_options_panel", { screen[ 0 ], screen[ 1 ] } ) : nullptr;
+				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( text ) : nullptr;
+				Rml::ElementList      found;
+				if( document )
+					document->GetElementsByClassName( found, "option-slot" );
+				Rml::ElementList scrolls;
+				if( document )
+					document->GetElementsByClassName( scrolls, "options-scroll" );
+				if( found.size( ) != 1 || scrolls.size( ) != 1 ) {
+					std::printf( "\n  %dx%d: no options panel", screen[ 0 ], screen[ 1 ] );
+					++failures;
+					if( context )
+						Rml::RemoveContext( "hud_options_panel" );
+					continue;
+				}
+				context->SetDensityIndependentPixelRatio( ui_dp_ratio( static_cast< float >( screen[ 1 ] ) ) );
+				Rml::Element* const scroll = scrolls[ 0 ];
+
+				// a row per option, as the editor fills them: its heading,
+				// label and only its own control with its widest value.
+				std::vector< Rml::Element* > slots{ found[ 0 ] };
+				for( std::size_t index = 1; index < table.count( ); ++index )
+					slots.push_back( found[ 0 ]->GetParentNode( )->AppendChild( found[ 0 ]->Clone( ) ) );
+				for( std::size_t index = 0; index < table.count( ); ++index ) {
+					const hud::option_t& option = *table.at( index );
+					Rml::ElementList     parts;
+					slots[ index ]->GetElementsByClassName( parts, "options-heading" );
+					const char* heading = hud::option_heading( table, index );
+					if( heading[ 0 ] )
+						parts[ 0 ]->SetInnerRML( heading );
+					else
+						parts[ 0 ]->GetParentNode( )->RemoveChild( parts[ 0 ] );
+					parts.clear( );
+					slots[ index ]->GetElementsByClassName( parts, "option-label" );
+					parts[ 0 ]->SetInnerRML( option.m_label );
+					Rml::Element* const row = parts[ 0 ]->GetParentNode( );
+					for( int child = row->GetNumChildren( ) - 1; child > 0; --child ) {
+						Rml::Element* control = row->GetChild( child );
+						const bool    toggle  = control->IsClassSet( "toggle" ) && option.m_type == hud::option_type_t::toggle;
+						const bool    choice  = control->IsClassSet( "segmented" ) && option.m_type == hud::option_type_t::choice;
+						const bool    number  = control->IsClassSet( "option-number" ) && option.m_type == hud::option_type_t::number;
+						if( !toggle && !choice && !number ) {
+							row->RemoveChild( control );
+							continue;
+						}
+						for( int segment = control->GetNumChildren( ) - 1; choice && segment >= 0; --segment ) {
+							if( static_cast< std::size_t >( segment ) >= option.m_choice_count )
+								control->RemoveChild( control->GetChild( segment ) );
+							else
+								control->GetChild( segment )->SetInnerRML( option.m_choices[ segment ].m_label );
+						}
+					}
+				}
+				for( int update = 0; update < 20; ++update ) {
+					clock.m_time += 0.05;
+					context->Update( );
+				}
+
+				// on screen, clear of the bar's strip, and scrolling inside.
+				Rml::ElementList panels;
+				document->GetElementsByClassName( panels, "options" );
+				const float         height  = static_cast< float >( screen[ 1 ] );
+				const Rml::Vector2f at      = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Border );
+				const Rml::Vector2f size    = panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Border );
+				const float         strip   = hud::editor_bar_strip( static_cast< float >( screen[ 0 ] ), height );
+				const bool          capped  = at.y >= strip && at.y + size.y <= height - strip && size.y > 0.0f;
+				const bool          overflows = scroll->GetScrollHeight( ) > scroll->GetClientHeight( ) + 1.0f;
+				if( !capped || !overflows ) {
+					std::printf( "\n  %dx%d: panel %.0f to %.0f of %.0f, scrolls %d", screen[ 0 ], screen[ 1 ], at.y, at.y + size.y, height, overflows );
+					++failures;
+				}
+
+				// every label whole, beside its control or over it, and the
+				// control inside the panel's content.
+				const float right = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Content ).x + panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Content ).x;
+				for( std::size_t index = 0; index < table.count( ); ++index ) {
+					Rml::ElementList rows;
+					slots[ index ]->GetElementsByClassName( rows, "option" );
+					Rml::Element* const label   = rows[ 0 ]->GetChild( 0 );
+					Rml::Element* const control = rows[ 0 ]->GetChild( 1 );
+					const float         label_x = label->GetAbsoluteOffset( Rml::BoxArea::Border ).x + label->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
+					const float         label_y = label->GetAbsoluteOffset( Rml::BoxArea::Border ).y + label->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
+					const Rml::Vector2f place   = control->GetAbsoluteOffset( Rml::BoxArea::Border );
+					const float         end     = place.x + control->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
+					const bool          apart   = label_x <= place.x + 0.5f || label_y <= place.y + 0.5f;
+					if( !apart || end > right + 0.5f ) {
+						std::printf( "\n  %dx%d: %s: label to %.0f, control %.0f to %.0f, panel to %.0f", screen[ 0 ], screen[ 1 ], table.at( index )->m_label, label_x, place.x, end, right );
+						++failures;
+					}
+				}
+
+				// the last option focused scrolls into view whole; a new
+				// selection (the serial) back to the top.
+				auto settle = [ & ]( ) {
+					for( int update = 0; update < 40; ++update ) {
+						clock.m_time += 0.05;
+						context->Update( );
+					}
+				};
+				slots.back( )->GetChild( 0 )->SetAttribute( "on", "" );
+				settle( );
+				const float view_top    = scroll->GetAbsoluteOffset( Rml::BoxArea::Padding ).y;
+				const float view_bottom = view_top + scroll->GetClientHeight( );
+				const float row_top     = slots.back( )->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
+				const float row_bottom  = row_top + slots.back( )->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
+				const bool  in_view     = scroll->GetScrollTop( ) > 0.0f && row_top >= view_top - 0.5f && row_bottom <= view_bottom + 0.5f;
+				scroll->GetChild( 0 )->GetChild( 0 )->SetAttribute( "on", "1" );
+				settle( );
+				const bool top = scroll->GetScrollTop( ) < 0.5f;
+				if( !in_view || !top ) {
+					std::printf( "\n  %dx%d: last option %.0f to %.0f in %.0f to %.0f, back to top %d", screen[ 0 ], screen[ 1 ], row_top, row_bottom, view_top, view_bottom, top );
+					++failures;
+				}
+
+				document->Close( );
+				Rml::RemoveContext( "hud_options_panel" );
+			}
+			Rml::Shutdown( );
+			hud.remove( );
+
+			if( failures )
+				std::printf( "\n" );
+			return failures == 0;
 		}
 
 		bool test_hud_speed( ) {
@@ -3801,6 +4004,7 @@ namespace p2sr::tests {
 		    { "ui text keeps layout", test_ui_text_keeps_layout },
 		    { "hud hidden parts free space", test_hud_hidden_parts_free_space },
 		    { "hud every part gives space back", test_hud_every_part_gives_space_back },
+		    { "hud options panel fits", test_hud_options_panel_fits },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "test pointer", test_test_pointer },
