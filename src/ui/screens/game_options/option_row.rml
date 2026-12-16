@@ -41,6 +41,9 @@
 							<span class="key-more" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 4">+{{ row.key_count - 4 }}</span>
 							<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Add key' }}</div>
 							<icon-button class="button small icon-button ghost" data-if="row.kind == 3" data-class-disabled="row.key_count == 0" data-event-click="clear(row.id)" tip="Clear"><img src="../../theme/icons/clear.tga"/></icon-button>
+							<div class="button small key-button" data-if="row.kind == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Change key' }}</div>
+							<icon-button class="button small icon-button ghost" data-if="row.kind == 4" data-event-click="clear(row.id)" tip="Clear"><img src="../../theme/icons/clear.tga"/></icon-button>
+							<icon-button class="button small icon-button ghost" data-if="row.kind == 4" data-class-disabled="!row.owned" data-event-click="go_to(row.id)" tip="Go to"><img src="../../theme/icons/target.tga"/></icon-button>
 							<icon-button class="button small icon-button ghost reset" data-class-none="!row.resettable" data-class-unchanged="row.at_default" data-event-click="reset(row.id)" tip="Reset"><img src="../../theme/icons/reset.tga"/></icon-button>
 
 						</div>

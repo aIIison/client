@@ -151,6 +151,9 @@ namespace p2sr::sandbox {
 				copy_text( name, name_size, actions[ index ].m_name );
 				return true;
 			};
+			sources.m_key_remap = []( void* context, std::size_t index, game_options::key_remap_t& remap ) {
+				return game_options::remap_at( static_cast< SampleGameOptions* >( context )->m_actions->actions( ), index, remap );
+			};
 		}
 		sources.m_context = this;
 		if( !m_screen.install( sources, m_ui, m_settings ) )

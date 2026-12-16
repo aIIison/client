@@ -134,6 +134,10 @@ namespace p2sr::custom_actions {
 		bool open( );
 		void close( );
 
+		// the page with an action's editor open: Your keys' Go to on
+		// Controls (#1270). false for an unknown action.
+		bool show_action( std::uint32_t id );
+
 		// a key on the page (ui_key): Escape closes the search, then a
 		// confirm, then the editor, then the page; Page Up and Page Down go
 		// to the other sub-section, then the pages around.

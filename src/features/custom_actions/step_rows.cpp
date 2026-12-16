@@ -141,6 +141,7 @@ namespace p2sr::custom_actions {
 				break;
 
 			case game_options::option_kind_t::choice:
+			case game_options::option_kind_t::bound:
 				break;
 			}
 		}

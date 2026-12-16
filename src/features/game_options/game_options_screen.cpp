@@ -25,6 +25,7 @@ namespace p2sr::game_options {
 		    { "seg", ui_value_t::integer, offsetof( option_row_t, m_seg ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( option_row_t, m_on ), 0 },
 		    { "capturing", ui_value_t::toggle, offsetof( option_row_t, m_capturing ), 0 },
+		    { "owned", ui_value_t::toggle, offsetof( option_row_t, m_owned ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( option_row_t, m_conflict ), 0 },
 		    { "disabled", ui_value_t::toggle, offsetof( option_row_t, m_disabled ), 0 },
 		    { "resettable", ui_value_t::toggle, offsetof( option_row_t, m_resettable ), 0 },
@@ -192,6 +193,10 @@ namespace p2sr::game_options {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.clear_key( argument_option( arguments, count ) );
 			screen.publish( );
+		} );
+		// a Your keys entry's row or custom action (#1270).
+		event( "go_to", []( void* context, const char* const* arguments, std::size_t count ) {
+			screen_of( context ).go_to( argument_option( arguments, count ) );
 		} );
 		// a row back to its default, and the page's Restore defaults (#873).
 		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -541,6 +546,7 @@ namespace p2sr::game_options {
 				m_dropdown.open( m_focus );
 				break;
 			case option_kind_t::key:
+			case option_kind_t::bound:
 				m_model.begin_capture( option );
 				break;
 			case option_kind_t::number:
@@ -631,6 +637,50 @@ namespace p2sr::game_options {
 		return true;
 	}
 
+	bool GameOptionsScreen::reveal_option( std::size_t option ) {
+		for( std::size_t index = 0; index < *m_model.row_count( ); ++index ) {
+			const option_row_t& row = m_model.rows( )[ index ];
+			if( !row.m_heading && row.m_id == static_cast< std::int32_t >( option ) )
+				return reveal( static_cast< page_t >( row.m_page ), row.m_section, row.m_id );
+		}
+
+		return false;
+	}
+
+	bool GameOptionsScreen::go_to( std::size_t option ) {
+		const key_job_t* found = m_model.key_job( option );
+		if( !found )
+			return false;
+
+		// a copy: opening a page reads the binds again.
+		const key_job_t job = *found;
+		switch( job.m_source ) {
+		case key_source_t::game:
+			return !job.m_target.empty( ) && reveal_option( m_model.find( job.m_target.c_str( ) ) );
+
+		case key_source_t::setting: {
+			// a game option's own row (cl_fov), else the Settings row, on
+			// one of these pages or on the list.
+			const std::size_t own = m_model.find( job.m_target.c_str( ) );
+			if( own < GameOptionsModel::option_count( ) )
+				return reveal_option( own );
+
+			const setting_id_t setting = m_owners.m_setting ? m_owners.m_setting( m_owners.m_context, job.m_target.c_str( ) ) : invalid_setting;
+			if( setting == invalid_setting )
+				return false;
+
+			const std::int32_t client = m_model.client_option( static_cast< std::int32_t >( setting ) );
+			return client >= 0 ? reveal_option( static_cast< std::size_t >( client ) ) : m_settings->reveal_setting( setting );
+		}
+
+		case key_source_t::action:
+		case key_source_t::remap:
+			return m_owners.m_action && m_owners.m_action( m_owners.m_context, job.m_action );
+		}
+
+		return false;
+	}
+
 	void GameOptionsScreen::search_entries( page_t page, settings::search_add_fn_t add, void* sink ) {
 		if( *m_model.row_count( ) == 0 )
 			m_model.refresh( );
@@ -689,7 +739,7 @@ namespace p2sr::game_options {
 		if( m_pending_bind[ 0 ] && m_page == static_cast< std::int32_t >( page_t::controls ) ) {
 			const std::size_t  bind    = m_model.add_setting_bind( m_pending_bind );
 			const std::size_t  option  = bind != GameOptionsModel::no_option ? bind : m_model.find( m_pending_bind );
-			const std::int32_t section = m_model.find_section( page_t::controls, option >= GameOptionsModel::custom_action_base ? GameOptionsModel::custom_actions_section : GameOptionsModel::setting_binds_section );
+			const std::int32_t section = m_model.find_section( page_t::controls, GameOptionsModel::key_jobs_section );
 			if( option != GameOptionsModel::no_option && section >= 0 ) {
 				m_highlight = -1;
 				m_focus     = static_cast< std::int32_t >( option );

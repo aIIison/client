@@ -176,6 +176,11 @@ namespace p2sr::settings {
 		// its row highlighted, ending the search. false for no match there.
 		bool open_result( std::size_t index );
 
+		// the list at a row (a setting id), scrolled to it and highlighted,
+		// as a match opens: Your keys' Go to on Controls (#1270). false for a
+		// row the list doesn't show.
+		bool reveal_setting( setting_id_t setting );
+
 		// a key on the screen (ui_key): Escape cancels a key capture, else
 		// clears a search, else leaves. a capture or an open list takes
 		// their keys before they get here. The rows work by keyboard as the

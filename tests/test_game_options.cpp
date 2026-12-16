@@ -19,6 +19,7 @@
 #include "screen_input.h"
 #include "settings/settings_screen.h"
 #include "test_support.h"
+#include "text.h"
 #include "tests.h"
 #include "ui.h"
 #include "ui_backend.h"
@@ -30,6 +31,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -165,6 +167,16 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a key option's keys as their names for people show them ("" for none).
+		bool keys_are( const GameOptionsModel& model, const char* command, const char* keys ) {
+			const std::string shown = model.key_labels_of( command );
+			if( shown != keys ) {
+				std::printf( "\n  %s has '%s', expected '%s'\n", command, shown.c_str( ), keys );
+				return false;
+			}
+			return true;
+		}
+
 		bool test_bind_parts( ) {
 			return settings::bind_has( "+forward; +remote_view", "+remote_view" ) && settings::bind_has( " +jump ", "+jump" ) && !settings::bind_has( "+jumpscript", "+jump" ) && !settings::bind_has( "", "+jump" ) &&
 			       settings::bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" && settings::bind_without( "+jump", "+jump" ).empty( ) &&
@@ -279,7 +291,7 @@ namespace p2sr::tests {
 				return text;
 			};
 			const bool navigation = names( page_t::video ) == "Display, Quality, Portal gun" && names( page_t::audio ) == "Volume, Voice, Menus" &&
-			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Setting binds, Custom actions" && count == 18;
+			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Your keys" && count == 17;
 
 			// each option's row once, in a listed sub-section, after its heading.
 			bool        every   = true;
@@ -916,31 +928,183 @@ namespace p2sr::tests {
 			return only_binds && keys > 13 && all && restart;
 		}
 
-		// #909: Setting binds is a sub-section of Controls (before Custom actions, #1061) even while it has
-		// no row, its heading's note saying how to add one, until a bind gets
-		// its row there.
-		bool test_setting_binds_section( ) {
-			fake_game_t      game = sample_game( );
+		// #1270: Your keys is a sub-section of Controls, listed even while no
+		// key is bound, its heading's note saying so; the Setting binds and
+		// Custom actions sub-sections are gone into it.
+		bool test_key_jobs_section( ) {
+			fake_game_t game = sample_game( );
+			game.m_binds.clear( );
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
-			const std::int32_t  section = model.find_section( page_t::controls, GameOptionsModel::setting_binds_section );
+			const std::int32_t  section = model.find_section( page_t::controls, GameOptionsModel::key_jobs_section );
 			const option_row_t* heading{ };
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const option_row_t& row = model.rows( )[ index ];
 				if( row.m_heading && row.m_section == section && row.m_page == static_cast< std::int32_t >( page_t::controls ) )
 					heading = &row;
 			}
-			const bool        empty = model.setting_bind_count( ) == 0 && section > 0 && heading && std::strcmp( heading->m_note, GameOptionsModel::no_setting_binds ) == 0;
-			const std::size_t added = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
-			const bool        noted = added != GameOptionsModel::no_option && heading->m_note[ 0 ] == '\0' && model.find_section( page_t::controls, GameOptionsModel::setting_binds_section ) == section;
-			if( !( empty && noted ) )
-				std::printf( "\n  empty=%d noted=%d\n", empty, noted );
-			return empty && noted;
+			const bool empty = section > 0 && heading && std::strcmp( heading->m_note, GameOptionsModel::no_key_jobs ) == 0 && model.find_section( page_t::controls, "Setting binds" ) < 0 &&
+			                   model.find_section( page_t::controls, "Custom actions" ) < 0;
+
+			// a bind picked from a row's menu waits there for its key.
+			const std::size_t   added   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
+			const option_row_t* waiting = row_with( model, static_cast< std::int32_t >( added ) );
+			const bool          listed  = added != GameOptionsModel::no_option && waiting && waiting->m_section == section && std::strcmp( waiting->m_label, "Not bound" ) == 0 &&
+			                    waiting->m_kind == static_cast< std::int32_t >( option_kind_t::bound ) && model.begin_capture( added ) && row_with( model, static_cast< std::int32_t >( added ) )->m_capturing &&
+			                    model.capture_key( settings::key_named( "k" ) ) && !row_with( model, static_cast< std::int32_t >( added ) ) && row_of( model, "K" ) &&
+			                    std::strcmp( row_of( model, "K" )->m_description, "feature_hud: on while held \xC2\xB7 Settings row" ) == 0;
+			if( !( empty && listed ) )
+				std::printf( "\n  empty=%d listed=%d\n", empty, listed );
+			return empty && listed;
 		}
 
-		// #609: Settings rows' binds are listed in their own group on the
-		// Controls page, named after their row, and bound and cleared as any
-		// other key row; one picked from a row's menu waits there without a key.
+		// #1270: Your keys lists each job of each bound key with what it does,
+		// where it was set up and what conflicts with it.
+		bool test_key_jobs( ) {
+			bind_table_t binds;
+			const auto   bind = [ &binds ]( const char* key, const char* command ) {
+                copy_text( binds.m_commands[ static_cast< std::size_t >( settings::key_named( key ) ) ].data( ), max_bind_length, command );
+			};
+			bind( "SPACE", "+jump" );
+			bind( "w", "+forward; +remote_view" );
+			bind( "g", "p2sr_setting_toggle fullbright" );
+			bind( "h", "+p2sr_setting_second cl_fov 90 110" );
+			bind( "c", "+p2sr_action 2" );
+			bind( "MWHEELUP", "+jump" );
+			bind( "F5", "jpeg" );
+			const std::vector< key_remap_t > remaps{ { settings::key_named( "MWHEELUP" ), "+duck", 2, 0, "Scroll" }, { settings::key_named( "MWHEELUP" ), "+use", 3, 1, "Other" } };
+			const auto                       label = []( void*, const std::string& command, std::string& named ) {
+                const std::map< std::string, std::string > rows{ { "+jump", "Jump" },
+                                                                 { "+forward", "Move forward" },
+                                                                 { "+duck", "Duck" },
+                                                                 { "p2sr_setting_toggle fullbright", "Fullbright: toggle" },
+                                                                 { "+p2sr_action 2", "Crouch" } };
+                const auto                                 found = rows.find( command );
+                if( found == rows.end( ) )
+                    return false;
+                named = found->second;
+                return true;
+			};
+			const std::vector< key_job_t > jobs = key_jobs( binds, remaps, label, nullptr );
+			const auto job = [ &jobs ]( const char* key, const char* command, key_source_t source ) -> const key_job_t* {
+				for( const key_job_t& found : jobs ) {
+					if( found.m_code == settings::key_named( key ) && found.m_command == command && found.m_source == source )
+						return &found;
+				}
+				std::printf( "\n  no job %s %s\n", key, command );
+				return nullptr;
+			};
+
+			const key_job_t* jump    = job( "SPACE", "+jump", key_source_t::game );
+			const key_job_t* forward = job( "w", "+forward", key_source_t::game );
+			const key_job_t* remote  = job( "w", "+remote_view", key_source_t::game );
+			const key_job_t* bright  = job( "g", "p2sr_setting_toggle fullbright", key_source_t::setting );
+			const key_job_t* fov     = job( "h", "+p2sr_setting_second cl_fov 90 110", key_source_t::setting );
+			const key_job_t* crouch  = job( "c", "+p2sr_action 2", key_source_t::action );
+			const key_job_t* wheel   = job( "MWHEELUP", "+jump", key_source_t::game );
+			const key_job_t* scroll  = job( "MWHEELUP", "+duck", key_source_t::remap );
+			const key_job_t* other   = job( "MWHEELUP", "+use", key_source_t::remap );
+			const key_job_t* jpeg    = job( "F5", "jpeg", key_source_t::game );
+			if( !jump || !forward || !remote || !bright || !fov || !crouch || !wheel || !scroll || !other || !jpeg || jobs.size( ) != 10 )
+				return false;
+
+			// each source, in plain words, and what Go to opens.
+			const bool sources = jump->m_what == "Jump" && jump->m_where == "Controls" && jump->m_target == "+jump" && jump->m_note.empty( ) && bright->m_what == "Fullbright: toggle" &&
+			                     bright->m_where == "Settings row" && bright->m_target == "fullbright" && fov->m_target == "cl_fov" && crouch->m_what == "Custom action Crouch" &&
+			                     crouch->m_where == "Custom actions" && crouch->m_action == 2 && jpeg->m_what == "jpeg" && jpeg->m_where == "Console or cfg" && jpeg->m_target.empty( ) &&
+			                     scroll->m_what == "Duck while Scroll is on" && scroll->m_action == 2 && scroll->m_step == 0 && other->m_what == "+use while Other is on" && other->m_step == 1;
+
+			// one key doing two things, and remaps over a key's own bind.
+			const bool conflicts = forward->m_note == "Also does +remote_view" && remote->m_note == "Also does Move forward" && wheel->m_note == "Remapped while Scroll, Other are on" &&
+			                       scroll->m_note == "Replaces Jump while on. Also remapped by Other" && other->m_note == "Replaces Jump while on. Also remapped by Scroll" && bright->m_note.empty( );
+
+			// by key code: the game's order, the bind's parts, then the remaps.
+			bool ordered = true;
+			for( std::size_t index = 1; index < jobs.size( ); ++index )
+				ordered = ordered && jobs[ index - 1 ].m_code <= jobs[ index ].m_code;
+			ordered = ordered && forward < remote && wheel < scroll && scroll < other;
+			if( !( sources && conflicts && ordered ) )
+				std::printf( "\n  sources=%d conflicts=%d ordered=%d (%s | %s)\n", sources, conflicts, ordered, scroll->m_note.c_str( ), wheel->m_note.c_str( ) );
+			return sources && conflicts && ordered;
+		}
+
+		// #1270: Your keys' entries change their key, clear it, and remaps go
+		// to their custom action; a move is undone as one edit.
+		struct remap_game_t : fake_game_t {
+			std::vector< key_remap_t > m_remaps;
+			std::string                m_moves;  // "<action> <step> <code>;" per remap change
+
+			sources_t remap_sources( ) {
+				sources_t made   = sources( );
+				made.m_key_remap = []( void* context, std::size_t index, key_remap_t& remap ) {
+					const auto& game = *static_cast< remap_game_t* >( static_cast< fake_game_t* >( context ) );
+					if( index >= game.m_remaps.size( ) )
+						return false;
+					remap = game.m_remaps[ index ];
+					return true;
+				};
+				made.m_remap_key = []( void* context, std::uint32_t action, std::size_t step, std::int32_t code ) {
+					auto& game = *static_cast< remap_game_t* >( static_cast< fake_game_t* >( context ) );
+					game.m_moves += std::to_string( action ) + " " + std::to_string( step ) + " " + std::to_string( code ) + ";";
+					return true;
+				};
+				return made;
+			}
+		};
+
+		bool test_key_job_actions( ) {
+			remap_game_t game;
+			game.m_binds = { { settings::key_named( "SPACE" ), "+jump" }, { settings::key_named( "w" ), "+forward; +use" }, { settings::key_named( "MWHEELUP" ), "+jump" } };
+			game.m_remaps.push_back( { settings::key_named( "MWHEELUP" ), "+duck", 4, 1, "Scroll" } );
+			GameOptionsModel model( game.remap_sources( ) );
+			model.refresh( );
+
+			// an entry's option by its key and command.
+			const auto option_of = [ &model ]( const char* key, const char* command ) {
+				for( std::size_t option = GameOptionsModel::key_job_base; model.key_job( option ); ++option ) {
+					if( model.key_job( option )->m_code == settings::key_named( key ) && model.key_job( option )->m_command == command )
+						return option;
+				}
+				return GameOptionsModel::no_option;
+			};
+
+			// the rows: the key, what and where, a conflict flagged, Go to where there is a row.
+			const option_row_t* use   = row_with( model, static_cast< std::int32_t >( option_of( "w", "+use" ) ) );
+			const option_row_t* space = row_of( model, "Space" );
+			const bool          rows  = use && use->m_conflict && std::strcmp( use->m_note, "Also does Move forward" ) == 0 && use->m_owned && space &&
+			                   std::strcmp( space->m_description, "Jump \xC2\xB7 Controls" ) == 0 && !space->m_conflict && space->m_kind == static_cast< std::int32_t >( option_kind_t::bound ) &&
+			                   std::strcmp( model.name_of( static_cast< std::size_t >( space->m_id ) ), "SPACE" ) == 0;
+
+			// Change key moves the job and leaves what else the old key does; Undo moves it back.
+			game.m_log.clear( );
+			const bool moved = model.begin_capture( option_of( "SPACE", "+jump" ) ) && model.capture_key( settings::key_named( "f" ) ) && game.m_log == "bind \"f\" \"+jump\";unbind \"SPACE\";" &&
+			                   keys_are( model, "+jump", "F, Wheel Up" ) && model.can_undo( ) && model.undo( ) && keys_are( model, "+jump", "Space, Wheel Up" ) &&
+			                   model.begin_capture( option_of( "w", "+use" ) ) && model.capture_key( settings::key_named( "e" ) ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
+			                   game.m_binds[ settings::key_named( "e" ) ] == "+use";
+
+			// Clear takes only that job off its key.
+			const bool cleared = model.clear_key( option_of( "MWHEELUP", "+jump" ) ) && game.m_binds[ settings::key_named( "MWHEELUP" ) ].empty( ) && keys_are( model, "+jump", "Space" );
+
+			// a remap goes to its action's step.
+			game.m_binds[ settings::key_named( "MWHEELUP" ) ] = "+jump";
+			model.refresh( );
+			std::size_t remap = GameOptionsModel::no_option;
+			for( std::size_t option = GameOptionsModel::key_job_base; model.key_job( option ); ++option ) {
+				if( model.key_job( option )->m_source == key_source_t::remap )
+					remap = option;
+			}
+			const option_row_t* remap_row = row_with( model, static_cast< std::int32_t >( remap ) );
+			const std::string   expected  = "4 1 " + std::to_string( settings::key_named( "MWHEELDOWN" ) ) + ";4 1 0;";
+			const bool          remapped  = remap_row && remap_row->m_conflict && std::strcmp( remap_row->m_note, "Replaces Jump while on" ) == 0 && remap_row->m_owned && model.begin_capture( remap ) &&
+			                      model.capture_key( settings::key_named( "MWHEELDOWN" ) ) && model.clear_key( remap ) && game.m_moves == expected;
+			if( !( rows && moved && cleared && remapped ) )
+				std::printf( "\n  rows=%d moved=%d cleared=%d remapped=%d (%s)\n", rows, moved, cleared, remapped, game.m_moves.c_str( ) );
+			return rows && moved && cleared && remapped;
+		}
+
+		// #609: Settings rows' binds are listed in Your keys (#1270), named
+		// after their row, and bound and cleared as any other key row; one
+		// picked from a row's menu waits there without a key.
 		bool test_setting_binds( ) {
 			fake_game_t game                           = sample_game( );
 			game.m_binds[ settings::key_named( "k" ) ] = "+p2sr_setting_on feature_hud";
@@ -957,36 +1121,36 @@ namespace p2sr::tests {
 			model.refresh( );
 
 			const std::size_t held  = model.find( "+p2sr_setting_on feature_hud" );
-			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base && value_is( model, "HUD: on while held", "K" ) &&
-			                   value_is( model, "mystery_row: toggle", "J" ) && std::strcmp( row_of( model, "HUD: on while held" )->m_description, "Draw the in-run HUD." ) == 0 &&
-			                   row_of( model, "HUD: on while held" )->m_page == static_cast< std::int32_t >( page_t::controls ) &&
-			                   model.find_section( page_t::controls, GameOptionsModel::setting_binds_section ) >= 0 && value_is( model, "Jump", "J" );
+			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base && keys_are( model, "+p2sr_setting_on feature_hud", "K" ) &&
+			                   keys_are( model, "p2sr_setting_toggle mystery_row", "J" ) && row_of( model, "K" ) &&
+			                   std::strcmp( row_of( model, "K" )->m_description, "HUD: on while held \xC2\xB7 Settings row" ) == 0 &&
+			                   row_of( model, "K" )->m_page == static_cast< std::int32_t >( page_t::controls ) && value_is( model, "Jump", "J" );
 
 			// one from a row's menu: listed without a key, then bound.
 			const std::size_t off   = model.add_setting_bind( "+p2sr_setting_off feature_hud" );
-			const bool        added = off != GameOptionsModel::no_option && model.setting_bind_count( ) == 3 && value_is( model, "HUD: off while held", "Not bound" ) &&
+			const bool        added = off != GameOptionsModel::no_option && model.setting_bind_count( ) == 3 && keys_are( model, "+p2sr_setting_off feature_hud", "" ) &&
 			                   model.begin_capture( off ) && model.capture_key( settings::key_named( "l" ) ) && game.m_log == "bind \"l\" \"+p2sr_setting_off feature_hud\";" &&
-			                   value_is( model, "HUD: off while held", "L" ) && model.add_setting_bind( "+p2sr_setting_off feature_hud" ) == model.find( "+p2sr_setting_off feature_hud" ) &&
+			                   keys_are( model, "+p2sr_setting_off feature_hud", "L" ) && model.add_setting_bind( "+p2sr_setting_off feature_hud" ) == model.find( "+p2sr_setting_off feature_hud" ) &&
 			                   model.add_setting_bind( "+jump" ) == GameOptionsModel::no_option;
 			game.m_log.clear( );
 
 			// #711: clearing a row's last key takes the row away at once, and only
 			// that kind's; binding it again brings it back.
 			const bool cleared = model.clear_key( model.find( "+p2sr_setting_on feature_hud" ) ) && game.m_log == "unbind \"k\";" && model.setting_bind_count( ) == 2 &&
-			                     !row_of( model, "HUD: on while held" ) && model.find( "+p2sr_setting_on feature_hud" ) == GameOptionsModel::option_count( ) && value_is( model, "HUD: off while held", "L" );
+			                     !row_of( model, "K" ) && model.find( "+p2sr_setting_on feature_hud" ) == GameOptionsModel::option_count( ) && keys_are( model, "+p2sr_setting_off feature_hud", "L" );
 			const bool by_key = model.remove_key( model.find( "+p2sr_setting_off feature_hud" ), settings::key_named( "l" ) ) && model.setting_bind_count( ) == 1;
 			const auto bind_l = [ & ] {
-				return model.begin_capture( model.add_setting_bind( "+p2sr_setting_off feature_hud" ) ) && model.capture_key( settings::key_named( "l" ) ) && value_is( model, "HUD: off while held", "L" );
+				return model.begin_capture( model.add_setting_bind( "+p2sr_setting_off feature_hud" ) ) && model.capture_key( settings::key_named( "l" ) ) && keys_are( model, "+p2sr_setting_off feature_hud", "L" );
 			};
 
 			// so does the Settings row menu's Remove.
-			const bool by_menu = bind_l( ) && model.clear_command( "+p2sr_setting_off feature_hud" ) && model.setting_bind_count( ) == 1 && !row_of( model, "HUD: off while held" );
+			const bool by_menu = bind_l( ) && model.clear_command( "+p2sr_setting_off feature_hud" ) && model.setting_bind_count( ) == 1 && !row_of( model, "L" );
 
 			// a capture that waits keeps its row when one above it goes.
 			const std::size_t first   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
 			const std::size_t waiting = model.add_setting_bind( "p2sr_setting_toggle other_row" );
 			const bool        kept    = first < waiting && model.begin_capture( waiting ) && model.clear_key( first ) && model.capturing( ) && model.capture_key( settings::key_named( "k" ) ) &&
-			                  value_is( model, "other_row: toggle", "K" ) && model.clear_key( model.find( "p2sr_setting_toggle other_row" ) );
+			                  keys_are( model, "p2sr_setting_toggle other_row", "K" ) && model.clear_key( model.find( "p2sr_setting_toggle other_row" ) );
 			const bool gone = by_key && by_menu && kept && bind_l( );
 
 			return shown && added && cleared && gone;
@@ -1723,7 +1887,9 @@ namespace p2sr::tests {
 		    { "game options old commands", test_old_commands },
 		    { "game options keys on controls", test_keys_on_controls },
 		    { "game options setting binds", test_setting_binds },
-		    { "game options setting binds section", test_setting_binds_section },
+		    { "game options your keys", test_key_jobs },
+		    { "game options your keys actions", test_key_job_actions },
+		    { "game options your keys section", test_key_jobs_section },
 		    { "game options old keys to game binds", test_old_keys },
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },

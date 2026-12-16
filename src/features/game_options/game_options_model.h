@@ -1,6 +1,7 @@
 #pragma once
 
 #include "display.h"
+#include "key_overview.h"
 #include "settings/settings_model.h"
 #include "settings/settings_search.h"
 #include "settings/value_bind.h"
@@ -36,6 +37,7 @@ namespace p2sr::game_options {
 		number,  // - and +, or a typed value
 		choice,  // one of a list, picked from a dropdown
 		key,     // a key binding: press a key to bind it
+		bound,   // one job of a bound key in Your keys (#1270): change its key, clear it, go to its row
 	};
 
 	// the display modes mat_setvideomode sets; unknown when the engine can't
@@ -87,6 +89,14 @@ namespace p2sr::game_options {
 		// null for none.
 		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size );
 
+		// the custom actions' "Key does..." steps, for Your keys (#1270):
+		// the index'th one; false past the last. null for none.
+		bool ( *m_key_remap )( void* context, std::size_t index, key_remap_t& remap );
+
+		// moves a "Key does..." step to another key, or takes the step away
+		// for settings::key_none; false when the action refused. null for none.
+		bool ( *m_remap_key )( void* context, std::uint32_t action, std::size_t step, std::int32_t code );
+
 		void* m_context;
 	};
 
@@ -113,6 +123,7 @@ namespace p2sr::game_options {
 		std::int32_t m_seg;         // the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
 		bool         m_on;          // a toggle's value
 		bool         m_capturing;   // a key row waiting for a key
+		bool         m_owned;       // a Your keys entry with a row or custom action to go to
 		bool         m_conflict;    // a note that needs reading
 		bool         m_disabled;    // can't change right now (m_note says why)
 		bool         m_resettable;  // has a default: Reset, and Restore defaults, set it
@@ -166,28 +177,29 @@ namespace p2sr::game_options {
 	class GameOptionsModel {
 	public:
 		static constexpr std::size_t max_options{ 64 };
-		static constexpr std::size_t max_rows{ 224 };
+		static constexpr std::size_t max_rows{ 360 };
 		static constexpr std::size_t max_sections{ 32 };
-		// the Controls page's Setting binds (#609): Settings rows' binds, each
-		// a key row whose option id is setting_bind_base and up. The
-		// sub-section is listed while there are none too, its heading's note
-		// saying how to add one.
+		// the Settings rows' binds (#609) and the custom actions' (#1061):
+		// key options with ids setting_bind_base and custom_action_base up.
+		// Controls lists their keys in Your keys (#1270), and one waiting for
+		// its first key there too, so a key can be captured for it.
 		static constexpr std::size_t max_setting_binds{ 32 };
 		static constexpr std::size_t setting_bind_base{ max_options };
-		static constexpr const char* setting_binds_section{ "Setting binds" };
-		static constexpr const char* no_setting_binds{ "None yet. Pick a bind in a setting's key menu to add one." };
-		// the Controls page's Custom actions (#1061): one key row per action,
-		// option ids custom_action_base and up, listed while there are none
-		// too.
 		static constexpr std::size_t max_custom_actions{ 32 };
 		static constexpr std::size_t custom_action_base{ setting_bind_base + max_setting_binds };
-		static constexpr const char* custom_actions_section{ "Custom actions" };
-		static constexpr const char* no_custom_actions{ "None yet. Make one on the Custom actions page in Settings." };
 		// the client's rows on the pages (#1064, option_row_t::m_client):
 		// option ids client_row_base and up.
 		static constexpr std::size_t max_client_rows{ 16 };
 		static constexpr std::size_t max_client_sections{ 8 };
 		static constexpr std::size_t client_row_base{ custom_action_base + max_custom_actions };
+		// the Controls page's Your keys (#1270): every bound key's jobs
+		// (key_overview.h), option ids key_job_base and up, after the page's
+		// other sub-sections. It is listed while there are none too, its
+		// heading's note saying so.
+		static constexpr std::size_t max_key_jobs{ 128 };
+		static constexpr std::size_t key_job_base{ client_row_base + max_client_rows };
+		static constexpr const char* key_jobs_section{ "Your keys" };
+		static constexpr const char* no_key_jobs{ "No key is bound yet." };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 
@@ -352,6 +364,14 @@ namespace p2sr::game_options {
 		bool keep_video( ) noexcept;
 		bool revert_video( );
 
+		// a Your keys entry by its option id; null for none.
+		const key_job_t* key_job( std::size_t option ) const noexcept;
+
+		// takes a Your keys entry off its key: its part of the bind, or its
+		// remap step. Clear (clear_key) does this for an entry, and a
+		// capture on one (begin_capture) moves it to the key pressed.
+		bool clear_job( std::size_t option );
+
 		// takes command off every key it is bound to; false when no key had
 		// it. The Settings row menu's Remove uses this (#655).
 		bool clear_command( const char* command );
@@ -469,6 +489,7 @@ namespace p2sr::game_options {
 		void        read_binds( );
 		void        read_setting_binds( );  // the kept rows, and every setting bind the game holds
 		void        read_custom_actions( );
+		void        read_key_jobs( );  // key_overview.h, after the binds and actions
 		void        read_client_rows( );
 		static void add_client_row( void* sink, const settings::search_entry_t& entry );
 		// the client rows' sub-sections and rows, after every page's own.
@@ -503,6 +524,8 @@ namespace p2sr::game_options {
 		bool run( const char* command );
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
 		bool add_key( std::int32_t code );
+		// the captured Your keys entry onto that key, off its old one.
+		bool move_job( std::size_t option, std::int32_t code );
 		// binds command to code too, after what the key does already.
 		bool also_bind( std::int32_t code, const char* command );
 
@@ -520,6 +543,7 @@ namespace p2sr::game_options {
 		std::size_t                                                                        m_setting_bind_count{ };
 		std::array< custom_action_row_t, max_custom_actions >                              m_custom_actions{ };
 		std::size_t                                                                        m_custom_action_count{ };
+		std::vector< key_job_t >                                                           m_key_jobs;
 		client_rows_fn_t                                                                   m_client_rows_source{ };
 		void*                                                                              m_client_rows_context{ };
 		std::array< client_row_t, max_client_rows >                                        m_client_rows{ };

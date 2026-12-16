@@ -5,6 +5,7 @@
 #include "console.h"
 #include "frame_metrics.h"
 #include "os.h"
+#include "settings/settings_keys.h"
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -263,8 +264,24 @@ namespace p2sr {
 			copy_text( name, name_size, actions[ index ].m_name );
 			return true;
 		};
+		// their "Key does..." steps join Your keys (#1270), which can move one.
+		options.m_key_remap = []( void* context, std::size_t index, game_options::key_remap_t& remap ) {
+			return game_options::remap_at( static_cast< Client* >( context )->m_custom_actions.actions( ), index, remap );
+		};
+		options.m_remap_key = []( void* context, std::uint32_t action, std::size_t step, std::int32_t code ) {
+			custom_actions::CustomActions& actions = static_cast< Client* >( context )->m_custom_actions;
+			return code == settings::key_none ? actions.remove_step( action, step ) : actions.set_remap_key( action, step, code );
+		};
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
+		// Your keys' Go to opens the Settings row or custom action behind a key.
+		game_options::owners_t owners{ };
+		owners.m_setting = []( void* context, const char* name ) {
+			return static_cast< Client* >( context )->m_config.find( name );
+		};
+		owners.m_action  = member_callback< &Client::m_custom_actions_page, &custom_actions::CustomActionsPage::show_action >;
+		owners.m_context = this;
+		m_game_options.set_owners( owners );
 
 		// the Custom actions page (#1061); its actions are bound on Controls.
 		custom_actions::page_sources_t actions{ };
