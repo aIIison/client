@@ -14,6 +14,7 @@ namespace p2sr::sar_import {
 		const ui_field_t line_fields[]{
 		    { "index", ui_value_t::integer, offsetof( review_line_t, m_index ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( review_line_t, m_on ), 0 },
+		    { "child", ui_value_t::toggle, offsetof( review_line_t, m_child ), 0 },
 		    { "title", ui_value_t::text, offsetof( review_line_t, m_title ), sizeof( review_line_t::m_title ) },
 		    { "before", ui_value_t::text, offsetof( review_line_t, m_before ), sizeof( review_line_t::m_before ) },
 		    { "after", ui_value_t::text, offsetof( review_line_t, m_after ), sizeof( review_line_t::m_after ) },
@@ -125,20 +126,17 @@ namespace p2sr::sar_import {
 		if( index < 0 || static_cast< std::size_t >( index ) >= m_files.size( ) )
 			return;
 
-		m_files[ static_cast< std::size_t >( index ) ].m_chosen = !m_files[ static_cast< std::size_t >( index ) ].m_chosen;
+		// a file another runs goes with that one's switch.
+		cfg_file_t& file = m_files[ static_cast< std::size_t >( index ) ];
+		if( !file.m_parent.empty( ) )
+			return;
+
+		file.m_chosen = !file.m_chosen;
 		replan( );
 	}
 
 	void SarImportScreen::add_file( const std::string& path ) {
-		const cfg_file_t file = picked_file( path );
-		for( cfg_file_t& known : m_files ) {
-			if( equal_without_case( known.m_name, file.m_name.c_str( ) ) ) {
-				known = file;
-				replan( );
-				return;
-			}
-		}
-		m_files.push_back( file );
+		m_files = picked_files( m_sources.m_folder ? m_sources.m_folder( m_sources.m_context ) : std::string{ }, path, m_files );
 		replan( );
 	}
 
@@ -219,7 +217,12 @@ namespace p2sr::sar_import {
 		}
 		for( const cfg_file_t& file : m_files ) {
 			review_line_t& line = add_line( m_file_list, m_files.size( ) );
+			line.m_child        = !file.m_parent.empty( );
 			line.m_on           = file.m_chosen;
+			for( const cfg_file_t& parent : m_files ) {
+				if( line.m_child && parent.m_name == file.m_parent )
+					line.m_on = parent.m_chosen;
+			}
 			copy_text( line.m_title, file.m_name.c_str( ) );
 			copy_text( line.m_note, file.m_note.c_str( ) );
 		}

@@ -40,7 +40,7 @@
 			<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
 		</div>
 		<div class="setting-controls">
-			<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
+			<div class="toggle" data-if="row.type == 0 &amp;&amp; !row.buttons_only" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
 			<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">−</div>
 			<input type="text" class="text-field number" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
 			<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
@@ -58,8 +58,10 @@
 					</div>
 				</div>
 			</div>
-			<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 0" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)" data-attr-tip="row.action_tip0"><img data-attr-src="row.action_icon0"/></icon-button>
-			<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 1" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)" data-attr-tip="row.action_tip1"><img data-attr-src="row.action_icon1"/></icon-button>
+			<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)" data-attr-tip="row.action_tip0"><img data-attr-src="row.action_icon0"/></icon-button>
+			<div class="button small" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 != ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)">{{ row.action_label0 }}</div>
+			<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 1 &amp;&amp; row.action_label1 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)" data-attr-tip="row.action_tip1"><img data-attr-src="row.action_icon1"/></icon-button>
+			<div class="button small" data-if="row.actions &gt; 1 &amp;&amp; row.action_label1 != ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)">{{ row.action_label1 }}</div>
 			<icon-button class="button small icon-button ghost reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)" tip="Reset (Del)"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
 		</div>
 	</div>

@@ -33,9 +33,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   rows, and split triggers become trigger sets. Anything without a client equivalent is listed
   with a reason, and map-specific rules are handed to Load rules (#1245) without being applied.
   The import can be undone. The game's cfg folder is only read, never written.
-- **Means:** #1243 adds `src/features/sar_import/`, the review screen, a Settings > General >
-  Import section with "Import SAR setup" and an "Imported SAR setup" row whose switching off
-  undoes the import, and `sar_import/load_rule.h` as the hand-over to Load rules.
+  When a cfg binds imported keys again (autoexec's files at every start, or a file run by hand),
+  the client binds them back at runtime instead of asking the player to edit the file.
+- **Means:** #1243 adds `src/features/sar_import/`, the review screen (the exec chain listed
+  under the file that runs it, Add file through the OS picker), a Settings > General > Import
+  section with an "Import SAR setup" row and an "Undo import" row shown after an import,
+  Settings rows with a text button and no switch (`row_tool_t::m_labels`, `m_shown`,
+  `m_note`), the kept binds in the import's snapshot, and `sar_import/load_rule.h` as the
+  hand-over to Load rules.
 
 ### 2026-12-16 · maintainer · Remove the loading screen repaint rate row
 

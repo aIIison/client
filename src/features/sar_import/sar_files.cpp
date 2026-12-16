@@ -58,36 +58,56 @@ namespace p2sr::sar_import {
 		return false;
 	}
 
+	namespace {
+		// the files a listed file runs, in the order it runs them, after it:
+		// srconfigs' own files stay under srconfigs.cfg.
+		void add_chain( const std::string& cfg_folder, std::vector< cfg_file_t >& files, std::size_t parent ) {
+			script_t       reached;
+			read_context_t context{ &cfg_folder, &files };
+			Interpreter    reader{ reached, { read_cfg, nullptr, &context } };
+			reader.exec( files[ parent ].m_name );
+
+			const std::string name   = files[ parent ].m_name;
+			const fs::path    folder = fs::u8path( cfg_folder );
+			std::size_t       at     = parent + 1;
+			for( const file_read_t& file : reached.m_files ) {
+				if( !file.m_found || listed( files, file.m_name ) || ( file.m_srconfigs && !equal_without_case( file.m_name, "srconfigs/srconfigs.cfg" ) ) )
+					continue;
+				cfg_file_t child{ file.m_name, ( folder / fs::u8path( file.m_name ) ).u8string( ), "Run by " + name, true, false, name };
+				files.insert( files.begin( ) + static_cast< std::ptrdiff_t >( at++ ), std::move( child ) );
+			}
+		}
+
+		// the file a bind line is in, run on its own: a listed file's parent.
+		const cfg_file_t* root_of( const std::vector< cfg_file_t >& files, const std::string& name ) {
+			for( const cfg_file_t& file : files ) {
+				if( equal_without_case( file.m_name, name.c_str( ) ) )
+					return file.m_parent.empty( ) ? &file : root_of( files, file.m_parent );
+			}
+
+			return nullptr;
+		}
+	}
+
 	std::vector< cfg_file_t > find_cfg_files( const std::string& cfg_folder ) {
 		std::vector< cfg_file_t > files;
 		const fs::path            folder = fs::u8path( cfg_folder );
 		std::error_code           error;
 		auto                      add = [ & ]( const std::string& name, const char* note ) {
-            files.push_back( { name, ( folder / fs::u8path( name ) ).u8string( ), note, true, false } );
+            files.push_back( { name, ( folder / fs::u8path( name ) ).u8string( ), note, true, false, {} } );
+            add_chain( cfg_folder, files, files.size( ) - 1 );
 		};
 
-		// the start file, and every file it reaches, are one entry.
-		script_t reached;
-		if( fs::is_regular_file( folder / "autoexec.cfg", error ) ) {
+		// the start file, then every file it runs.
+		if( fs::is_regular_file( folder / "autoexec.cfg", error ) )
 			add( "autoexec.cfg", "Runs at every start" );
-			read_context_t context{ &cfg_folder, &files };
-			Interpreter    reader{ reached, { read_cfg, nullptr, &context } };
-			reader.exec( "autoexec.cfg" );
-		}
-		auto reached_by_start = [ & ]( const std::string& name ) {
-			for( const file_read_t& file : reached.m_files ) {
-				if( equal_without_case( file.m_name, name.c_str( ) ) )
-					return true;
-			}
-			return false;
-		};
-		if( fs::is_regular_file( folder / "srconfigs" / "srconfigs.cfg", error ) && !reached_by_start( "srconfigs/srconfigs.cfg" ) )
+		if( fs::is_regular_file( folder / "srconfigs" / "srconfigs.cfg", error ) && !listed( files, "srconfigs/srconfigs.cfg" ) )
 			add( "srconfigs/srconfigs.cfg", "srconfigs" );
 
 		std::vector< std::string > others;
 		for( fs::directory_iterator at{ folder, error }, end; !error && at != end; at.increment( error ) ) {
 			const std::string name = at->path( ).filename( ).u8string( );
-			if( !at->is_regular_file( error ) || !ends_with( lowercase( name ), ".cfg" ) || game_file( name ) || listed( files, name ) || reached_by_start( name ) )
+			if( !at->is_regular_file( error ) || !ends_with( lowercase( name ), ".cfg" ) || game_file( name ) || listed( files, name ) )
 				continue;
 
 			std::string text;
@@ -95,19 +115,31 @@ namespace p2sr::sar_import {
 				others.push_back( name );
 		}
 		std::sort( others.begin( ), others.end( ) );
-		for( const std::string& name : others )
-			add( name, "Uses SAR; you run it yourself" );
+		for( const std::string& name : others ) {
+			if( !listed( files, name ) )
+				add( name, "Uses SAR; you run it yourself" );
+		}
 
 		return files;
 	}
 
-	cfg_file_t picked_file( const std::string& path ) {
-		cfg_file_t file;
+	std::vector< cfg_file_t > picked_files( const std::string& cfg_folder, const std::string& path, const std::vector< cfg_file_t >& listed_files ) {
+		std::vector< cfg_file_t > files = listed_files;
+		cfg_file_t                file;
 		file.m_name   = fs::u8path( path ).filename( ).u8string( );
 		file.m_path   = path;
-		file.m_note   = "Picked";
+		file.m_note   = "Added by you";
 		file.m_picked = true;
-		return file;
+		// a file listed already is read from where it was picked, on its own.
+		for( cfg_file_t& known : files ) {
+			if( equal_without_case( known.m_name, file.m_name.c_str( ) ) ) {
+				known = file;
+				return files;
+			}
+		}
+		files.push_back( file );
+		add_chain( cfg_folder, files, files.size( ) - 1 );
+		return files;
 	}
 
 	script_t read_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files ) {
@@ -115,7 +147,7 @@ namespace p2sr::sar_import {
 		read_context_t context{ &cfg_folder, &files };
 		Interpreter    reader{ script, { read_cfg, nullptr, &context } };
 		for( const cfg_file_t& file : files ) {
-			if( file.m_chosen )
+			if( file.m_chosen && file.m_parent.empty( ) )
 				reader.exec( file.m_name );
 		}
 
@@ -128,10 +160,23 @@ namespace p2sr::sar_import {
 		const reader_t reader{ read_cfg, nullptr, &context };
 		Interpreter    interpreter{ script, reader };
 		for( const cfg_file_t& file : files ) {
-			if( file.m_chosen )
+			if( file.m_chosen && file.m_parent.empty( ) )
 				interpreter.exec( file.m_name );
 		}
 
-		return make_plan( script, reader, sources );
+		// a file that binds imported keys again: the client keeps the
+		// import's binds over it (apply's kept binds), so it says so.
+		plan_t plan = make_plan( script, reader, sources );
+		for( const bind_change_t& change : plan.m_binds ) {
+			if( change.m_file.empty( ) )
+				continue;
+			const cfg_file_t* root  = root_of( files, change.m_file );
+			const bool        start = root && equal_without_case( root->m_name, "autoexec.cfg" );
+			const std::string note  = change.m_file + ( start ? " sets these keys at every start; the client keeps your imported binds over it."
+			                                                  : " sets these keys when you run it; the client puts your imported binds back at the next map load." );
+			if( std::find( plan.m_notes.begin( ), plan.m_notes.end( ), note ) == plan.m_notes.end( ) )
+				plan.m_notes.push_back( note );
+		}
+		return plan;
 	}
 }

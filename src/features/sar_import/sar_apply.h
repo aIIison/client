@@ -5,6 +5,7 @@
 #include "sar_plan.h"
 
 #include <cstdint>
+#include <vector>
 #include <string>
 
 // applying a SAR setup import (#1243) and taking it back. Apply writes the
@@ -12,7 +13,9 @@
 // controls do, adds the custom actions and writes the trigger sets to the
 // player's own triggers/user files; before it changes anything it keeps
 // what each of those was in <user data>/sar_import/undo.json, so Undo puts
-// every bind, row, "Only in", action and trigger file back. A second import
+// every bind, row, "Only in", action and trigger file back. The snapshot
+// also keeps the imported binds a cfg file would put back (kept_bind_t);
+// Undo ends that. A second import
 // adds to the same snapshot and keeps the oldest values, so one Undo goes
 // back to before the first. Portable; runs on a button, never per frame.
 namespace p2sr::sar_import {
@@ -51,6 +54,30 @@ namespace p2sr::sar_import {
 		std::size_t                m_triggers{ };  // trigger files written
 		std::vector< std::string > m_failed;       // what was refused, one line each
 	};
+
+	// a key the import bound that a cfg binds again (autoexec's files at
+	// every start, a file the player runs by hand): while the key still
+	// holds the file's bind, the client binds it back to the import's.
+	struct kept_bind_t {
+		std::int32_t m_code{ };
+		std::string  m_file_bind;  // what the file binds the key to
+		std::string  m_bind;       // what the import bound it to
+	};
+
+	// what the snapshot says about the last import, read once at start and
+	// after Apply or Undo; never per frame.
+	struct import_state_t {
+		bool                       m_undo{ };  // an import can be undone
+		std::int64_t               m_time{ };  // when it was applied, unix time; 0 when unknown
+		std::vector< kept_bind_t > m_keep;
+	};
+	import_state_t import_state( const std::string& user_data );
+
+	// binds each kept key back to the import's bind while it holds its
+	// file's; the number bound. A key the player has since bound to
+	// something else is left alone. After the game ran its start configs,
+	// and at each map load for files run by hand.
+	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets );
 
 	// m_store for the client's config: a Settings row's value set as it
 	// is, kept in its range; false for an option or a value it refuses.

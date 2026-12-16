@@ -180,6 +180,10 @@ namespace p2sr::settings {
 		if( m_count >= max_rows )
 			return;
 
+		const row_tool_t* listed_tool = tool( setting );
+		if( listed_tool && listed_tool->m_shown && !listed_tool->m_shown( listed_tool->m_context ) )
+			return;
+
 		row_t& row   = m_rows[ m_count ];
 		row          = { };
 		row.m_id     = static_cast< std::int32_t >( setting );
@@ -258,10 +262,19 @@ namespace p2sr::settings {
 			row.m_tool = true;
 			char* const icons[ max_row_actions ]{ row.m_action_icon0, row.m_action_icon1 };
 			char* const tips[ max_row_actions ]{ row.m_action_tip0, row.m_action_tip1 };
-			for( std::size_t index = 0; index < max_row_actions && tool->m_icons[ index ]; ++index ) {
-				std::snprintf( icons[ index ], sizeof( row.m_action_icon0 ), "/p2sr/theme/icons/%s.tga", tool->m_icons[ index ] );
+			char* const labels[ max_row_actions ]{ row.m_action_label0, row.m_action_label1 };
+			for( std::size_t index = 0; index < max_row_actions && ( tool->m_icons[ index ] || tool->m_labels[ index ] ); ++index ) {
+				if( tool->m_icons[ index ] )
+					std::snprintf( icons[ index ], sizeof( row.m_action_icon0 ), "/p2sr/theme/icons/%s.tga", tool->m_icons[ index ] );
+				copy_text( labels[ index ], sizeof( row.m_action_label0 ), tool->m_labels[ index ] ? tool->m_labels[ index ] : "" );
 				copy_text( tips[ index ], sizeof( row.m_action_tip0 ), tool->m_tips[ index ] ? tool->m_tips[ index ] : "" );
 				row.m_actions = static_cast< std::int32_t >( index + 1 );
+			}
+			row.m_buttons_only = !tool->m_state;
+			if( tool->m_note ) {
+				const char* note = tool->m_note( tool->m_context );
+				if( note && note[ 0 ] )
+					copy_text( row.m_note, note );
 			}
 		}
 
@@ -460,6 +473,8 @@ namespace p2sr::settings {
 	}
 
 	void SettingsModel::rebuild( ) {
+		for( std::size_t index = 0; index < m_tool_count; ++index )
+			m_tool_shown[ index ] = !m_tools[ index ].m_shown || m_tools[ index ].m_shown( m_tools[ index ].m_context );
 		build_pages( );
 		m_count         = 0;
 		m_section_count = 0;
@@ -679,7 +694,7 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		for( std::size_t index = 0; info && index < m_tool_count; ++index ) {
 			if( std::strcmp( m_tools[ index ].m_setting, info->m_name ) == 0 )
-				return m_tools[ index ].m_state || m_tools[ index ].m_icons[ 0 ] ? &m_tools[ index ] : nullptr;
+				return m_tools[ index ].m_state || m_tools[ index ].m_icons[ 0 ] || m_tools[ index ].m_labels[ 0 ] ? &m_tools[ index ] : nullptr;
 		}
 
 		return nullptr;
@@ -690,7 +705,7 @@ namespace p2sr::settings {
 		if( !tool || !tool->m_act || locked( setting ) || action < 0 || action >= static_cast< std::int32_t >( max_row_actions ) )
 			return false;
 		// a toggle's action is 0; a button's is its index, when it has one.
-		if( !( action == 0 && tool->m_state ) && !tool->m_icons[ action ] )
+		if( !( action == 0 && tool->m_state ) && !tool->m_icons[ action ] && !tool->m_labels[ action ] )
 			return false;
 
 		tool->m_act( tool->m_context, action );
@@ -704,6 +719,12 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::tools_changed( ) const {
+		// a row that comes or goes, or whose note changed.
+		for( std::size_t index = 0; index < m_tool_count; ++index ) {
+			const row_tool_t& tool = m_tools[ index ];
+			if( tool.m_shown && tool.m_shown( tool.m_context ) != m_tool_shown[ index ] )
+				return true;
+		}
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const row_t& row = m_rows[ index ];
 			if( !row.m_tool || row.m_kind != static_cast< std::int32_t >( row_kind_t::setting ) )
@@ -711,6 +732,11 @@ namespace p2sr::settings {
 			const row_tool_t* tool = this->tool( static_cast< setting_id_t >( row.m_id ) );
 			if( tool && tool->m_state && tool->m_state( tool->m_context ) != row.m_on )
 				return true;
+			if( tool && tool->m_note ) {
+				const char* note = tool->m_note( tool->m_context );
+				if( std::strcmp( note ? note : "", row.m_note ) != 0 )
+					return true;
+			}
 		}
 
 		return false;
@@ -720,8 +746,9 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
-		// a tool's toggle does what its bind does (#1102).
-		if( const row_tool_t* tool = this->tool( setting ); tool && tool->m_state )
+		// a tool's toggle does what its bind does (#1102); a row with
+		// buttons only presses its first.
+		if( const row_tool_t* tool = this->tool( setting ); tool )
 			return act( setting, 0 );
 
 		return put( setting, stored( setting ) == 0.0 ? 1.0 : 0.0 );

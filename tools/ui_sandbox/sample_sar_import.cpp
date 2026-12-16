@@ -86,11 +86,13 @@ namespace p2sr::sandbox {
 			return false;
 
 		sar_import::import_sources_t sources;
-		sources.m_ui       = &m_ui;
-		sources.m_can_pick = false;
-		sources.m_context  = this;
-		sources.m_find     = []( void* context ) {
-            return sar_import::find_cfg_files( static_cast< SampleSarImport* >( context )->m_folder );
+		sources.m_ui      = &m_ui;
+		sources.m_context = this;
+		sources.m_folder  = []( void* context ) {
+            return static_cast< SampleSarImport* >( context )->m_folder;
+		};
+		sources.m_find = []( void* context ) {
+			return sar_import::find_cfg_files( static_cast< SampleSarImport* >( context )->m_folder );
 		};
 		sources.m_plan = []( void* context, const std::vector< sar_import::cfg_file_t >& files ) {
 			auto&                                           self = *static_cast< SampleSarImport* >( context );

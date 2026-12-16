@@ -46,6 +46,9 @@ namespace p2sr::settings {
 		    { "action_icon1", ui_value_t::text, offsetof( row_t, m_action_icon1 ), sizeof( row_t::m_action_icon1 ) },
 		    { "action_tip0", ui_value_t::text, offsetof( row_t, m_action_tip0 ), sizeof( row_t::m_action_tip0 ) },
 		    { "action_tip1", ui_value_t::text, offsetof( row_t, m_action_tip1 ), sizeof( row_t::m_action_tip1 ) },
+		    { "action_label0", ui_value_t::text, offsetof( row_t, m_action_label0 ), sizeof( row_t::m_action_label0 ) },
+		    { "action_label1", ui_value_t::text, offsetof( row_t, m_action_label1 ), sizeof( row_t::m_action_label1 ) },
+		    { "buttons_only", ui_value_t::toggle, offsetof( row_t, m_buttons_only ), 0 },
 		};
 
 		const ui_field_t page_fields[]{
@@ -424,7 +427,7 @@ namespace p2sr::settings {
 		if( key == ui_key::left || key == ui_key::right ) {
 			const std::int32_t direction = key == ui_key::left ? -1 : 1;
 			if( info->m_type == setting_type_t::toggle ) {
-				if( model.on( setting ) != ( direction > 0 ) )
+				if( !model.buttons_only( setting ) && model.on( setting ) != ( direction > 0 ) )
 					model.toggle( setting );
 			} else {
 				model.step( setting, direction * ( shift ? large_steps : 1.0 ) );

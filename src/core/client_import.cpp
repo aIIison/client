@@ -1,20 +1,43 @@
 #include "client.h"
 
 #include "console.h"
+#include "display_format.h"
 #include "settings/settings_keys.h"
 
 #include <filesystem>
 #include <string>
 #include <system_error>
 
-// the SAR setup import (#1243): Settings > General > Import opens its
-// review, the "Imported SAR setup" row undoes it, and p2sr_import_sar does
-// both from the console for development and the game test. The cfg folder
-// is only read.
+// the SAR setup import (#1243): Settings > General > Import's Import SAR
+// setup row opens its review, its Undo import row (there after an import)
+// undoes it, and p2sr_import_sar does both from the console for
+// development and the game test. The cfg folder is only read. A cfg that
+// binds imported keys again is outdone at runtime: after the game ran its
+// start configs, and at each map load, the client binds those keys back.
 namespace p2sr {
 	namespace {
 		constexpr const char* import_section{ "Import" };
-		constexpr const char* imported_setting{ "tool_sar_import" };
+		constexpr const char* import_setting{ "tool_sar_import" };
+		constexpr const char* undo_setting{ "tool_sar_import_undo" };
+	}
+
+	void Client::refresh_import( ) {
+		m_import = sar_import::import_state( m_user_data );
+		m_import_note.clear( );
+		if( m_import.m_undo && m_import.m_time > 0 ) {
+			char date[ 32 ]{ };
+			display::format_date( m_import.m_time, date, sizeof( date ) );
+			m_import_note = std::string{ "Imported " } + date + " UTC";
+		}
+	}
+
+	void Client::keep_imported_binds( ) {
+		if( m_import.m_keep.empty( ) )
+			return;
+
+		const std::size_t bound = sar_import::keep_binds( m_import.m_keep, import_targets( ) );
+		if( bound )
+			console_print( "[p2sr] sar import: kept %zu imported binds over the cfg's\n", bound );
 	}
 
 	std::string Client::cfg_folder( ) {
@@ -81,19 +104,21 @@ namespace p2sr {
 			return false;
 		}
 
+		refresh_import( );
 		m_ui.toast( "The SAR setup import is undone: your binds, settings, custom actions and trigger sets are back.", toast_t::success );
 		return true;
 	}
 
 	void Client::install_sar_import( ) {
-		// the row: on while an import can be undone. Off undoes it; on opens the review.
-		const setting_id_t row = m_config.find( imported_setting ) != invalid_setting
-		                             ? m_config.find( imported_setting )
-		                             : m_config.add( { imported_setting, "client", import_section, "Imported SAR setup",
-		                                               "On after you import your SAR setup. Switch it off to put your binds, settings, custom actions and trigger sets back as they were.",
-		                                               setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		if( row == invalid_setting ) {
-			m_errors.emplace_back( "the SAR setup import's row couldn't be added" );
+		refresh_import( );
+		// the rows: buttons only, so their settings are only their places.
+		const auto add_row = [ this ]( const char* name, const char* label, const char* description ) {
+			const setting_id_t row = m_config.find( name );
+			return row != invalid_setting ? row : m_config.add( { name, "client", import_section, label, description, setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		};
+		if( add_row( import_setting, "Import SAR setup", "Bring over your binds, settings and split triggers from SAR or srconfigs." ) == invalid_setting ||
+		    add_row( undo_setting, "Undo import", "Put your binds, settings, custom actions and trigger sets back as they were before the import." ) == invalid_setting ) {
+			m_errors.emplace_back( "the SAR setup import's rows couldn't be added" );
 			return;
 		}
 
@@ -103,44 +128,60 @@ namespace p2sr {
 			sources.m_ui      = &m_ui;
 			sources.m_events  = &m_events;
 			sources.m_context = this;
-			sources.m_find    = []( void* ) {
-                const std::string folder = cfg_folder( );
-                return folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ } : sar_import::find_cfg_files( folder );
+			sources.m_folder  = []( void* ) {
+                return cfg_folder( );
+			};
+			sources.m_find = []( void* ) {
+				const std::string folder = cfg_folder( );
+				return folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ } : sar_import::find_cfg_files( folder );
 			};
 			sources.m_plan = []( void* context, const std::vector< sar_import::cfg_file_t >& files ) {
 				return static_cast< Client* >( context )->import_plan( cfg_folder( ), files );
 			};
 			sources.m_apply = []( void* context, const sar_import::plan_t& plan, sar_import::applied_t& result, std::string& why ) {
-				return sar_import::apply_plan( plan, static_cast< Client* >( context )->import_targets( ), result, why );
+				auto&      client  = *static_cast< Client* >( context );
+				const bool applied = sar_import::apply_plan( plan, client.import_targets( ), result, why );
+				client.refresh_import( );
+				return applied;
 			};
-			if( m_sar_import.install( sources ) )
-				m_settings.set_heading_button( import_section, "Import SAR setup", []( void* context ) { return static_cast< Client* >( context )->m_sar_import.open( ); }, this );
-			else
+			if( !m_sar_import.install( sources ) )
 				m_errors.emplace_back( "the SAR setup import's screen couldn't start: the UI refused its document or data" );
 		}
 
-		settings::row_tool_t tool{ imported_setting };
-		tool.m_context = this;
-		tool.m_state   = []( void* context ) {
-            return sar_import::can_undo( static_cast< const Client* >( context )->m_user_data );
+		settings::row_tool_t import{ import_setting };
+		import.m_context     = this;
+		import.m_labels[ 0 ] = "Import…";
+		import.m_act         = []( void* context, std::int32_t ) {
+            static_cast< Client* >( context )->m_sar_import.open( );
 		};
-		tool.m_act = []( void* context, std::int32_t ) {
-			auto& client = *static_cast< Client* >( context );
-			if( sar_import::can_undo( client.m_user_data ) )
-				client.undo_import( );
-			else
-				client.m_sar_import.open( );
+		m_settings.set_row_tool( import );
+
+		settings::row_tool_t undo{ undo_setting };
+		undo.m_context     = this;
+		undo.m_labels[ 0 ] = "Undo";
+		undo.m_shown       = []( void* context ) {
+            return static_cast< const Client* >( context )->m_import.m_undo;
 		};
-		m_settings.set_row_tool( tool );
+		undo.m_note = []( void* context ) {
+			return static_cast< const Client* >( context )->m_import_note.c_str( );
+		};
+		undo.m_act = []( void* context, std::int32_t ) {
+			static_cast< Client* >( context )->undo_import( );
+		};
+		m_settings.set_row_tool( undo );
 	}
 
-	// p2sr_import_sar [plan|apply|undo] [folder]: the import from the
+	// p2sr_import_sar [plan|apply|undo|keep] [folder]: the import from the
 	// console, for development and the game test (tests/game/sar_import.ps1);
 	// players use Settings > General > Import. A folder other than the
 	// game's cfg folder reads a test fixture.
 	void Client::import_command( const char* action, const char* folder_argument ) {
 		const std::string verb   = action && action[ 0 ] ? action : "plan";
 		const std::string folder = folder_argument && folder_argument[ 0 ] ? std::string{ folder_argument } : cfg_folder( );
+		if( verb == "keep" ) {
+			keep_imported_binds( );
+			return;
+		}
 		if( verb == "undo" ) {
 			console_print( undo_import( ) ? "[p2sr] sar import: undone\n" : "[p2sr] sar import: nothing to undo\n" );
 			return;
@@ -158,6 +199,8 @@ namespace p2sr {
 			console_print( "[p2sr] sar import: setting %s: %s -> %s\n", change.m_step.m_row.c_str( ), change.m_before.c_str( ), change.m_step.m_value.c_str( ) );
 		for( const sar_import::action_plan_t& action_plan : plan.m_actions )
 			console_print( "[p2sr] sar import: action %s: %s\n", action_plan.m_action.m_name.c_str( ), action_plan.m_summary.c_str( ) );
+		for( const std::string& note : plan.m_notes )
+			console_print( "[p2sr] sar import: note %s\n", note.c_str( ) );
 		for( const sar_import::skip_t& skip : plan.m_skipped )
 			console_print( "[p2sr] sar import: skipped %s: %s\n", skip.m_what.c_str( ), skip.m_reason.c_str( ) );
 		if( verb != "apply" )
@@ -165,7 +208,9 @@ namespace p2sr {
 
 		sar_import::applied_t result;
 		std::string           error;
-		if( !sar_import::apply_plan( plan, import_targets( ), result, error ) ) {
+		const bool            applied = sar_import::apply_plan( plan, import_targets( ), result, error );
+		refresh_import( );
+		if( !applied ) {
 			console_print( "[p2sr] sar import: %s\n", error.c_str( ) );
 			return;
 		}

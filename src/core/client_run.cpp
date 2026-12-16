@@ -926,6 +926,8 @@ namespace p2sr {
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
+		// a cfg the player ran by hand bound imported keys again (#1243).
+		keep_imported_binds( );
 		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
 		if( m_triggers.load_map( m_user_data.c_str( ), feature_active( feature_t::triggers ) ? map : nullptr, coop, timer::cm_category ) )
 			return;

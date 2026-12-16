@@ -1,5 +1,7 @@
 #include "sar_apply.h"
 
+#include "cfg_text.h"
+#include "clock.h"
 #include "files.h"
 #include "json.h"
 #include "text.h"
@@ -42,6 +44,8 @@ namespace p2sr::sar_import {
 			std::vector< condition_before_t > m_conditions;
 			std::vector< std::uint32_t >      m_actions;
 			std::vector< trigger_before_t >   m_triggers;
+			std::vector< kept_bind_t >        m_keep;
+			std::int64_t                      m_time{ };
 		};
 
 		constexpr std::int64_t snapshot_version{ 1 };
@@ -70,7 +74,13 @@ namespace p2sr::sar_import {
 				const trigger_before_t& file = snapshot.m_triggers[ index ];
 				out += std::string{ index ? "," : "" } + "\n    { \"map\": " + json::quoted( file.m_map ) + ", \"before\": " + ( file.m_existed ? json::quoted( file.m_before ) : std::string{ "null" } ) + " }";
 			}
-			out += "\n  ]\n}\n";
+			out += "\n  ],\n  \"keep\": [";
+			for( std::size_t index = 0; index < snapshot.m_keep.size( ); ++index ) {
+				const kept_bind_t& keep = snapshot.m_keep[ index ];
+				out += std::string{ index ? "," : "" } + "\n    { \"code\": " + std::to_string( keep.m_code ) + ", \"file\": " + json::quoted( keep.m_file_bind ) +
+				       ", \"bind\": " + json::quoted( keep.m_bind ) + " }";
+			}
+			out += "\n  ],\n  \"time\": " + std::to_string( snapshot.m_time ) + "\n}\n";
 
 			return out;
 		}
@@ -120,7 +130,21 @@ namespace p2sr::sar_import {
 				}
 			}
 
+			if( const auto* keep = items( root, "keep" ) ) {
+				for( const json::value_t& item : *keep )
+					snapshot.m_keep.push_back( { static_cast< std::int32_t >( json::integer( item, "code" ) ), json::text( item, "file" ), json::text( item, "bind" ) } );
+			}
+			snapshot.m_time = json::integer( root, "time" );
+
 			return true;
+		}
+
+		// a bind's commands as words, so "fb" and " fb ;" read the same.
+		std::string plain_bind( const std::string& bind ) {
+			std::string out;
+			for( const cfg_command_t& command : split_cfg( bind ) )
+				out += ( out.empty( ) ? "" : "; " ) + join_cfg_words( command.m_words );
+			return out;
 		}
 
 		bool write_snapshot( const std::string& user_data, const snapshot_t& snapshot, std::string& error ) {
@@ -253,6 +277,15 @@ namespace p2sr::sar_import {
 				++result.m_actions;
 			}
 		}
+		// the keys a cfg binds again: the newest import's bind is kept.
+		for( const bind_change_t& change : plan.m_binds ) {
+			snapshot.m_keep.erase( std::remove_if( snapshot.m_keep.begin( ), snapshot.m_keep.end( ), [ & ]( const kept_bind_t& keep ) { return keep.m_code == change.m_code; } ),
+			                       snapshot.m_keep.end( ) );
+			const bool added = change.m_action < 0 || ( static_cast< std::size_t >( change.m_action ) < ids.size( ) && ids[ static_cast< std::size_t >( change.m_action ) ] );
+			if( !change.m_file.empty( ) && added )
+				snapshot.m_keep.push_back( { change.m_code, change.m_before, bind_text( change, change.m_action >= 0 ? ids[ static_cast< std::size_t >( change.m_action ) ] : 0 ) } );
+		}
+		snapshot.m_time = unix_time( );
 		if( !write_snapshot( targets.m_user_data, snapshot, error ) ) {
 			for( const std::uint32_t id : ids ) {
 				if( id )
@@ -296,6 +329,32 @@ namespace p2sr::sar_import {
 		}
 
 		return true;
+	}
+
+	import_state_t import_state( const std::string& user_data ) {
+		import_state_t state;
+		snapshot_t     snapshot;
+		std::string    error;
+		if( !can_undo( user_data ) )
+			return state;
+
+		state.m_undo = true;
+		if( read_snapshot( user_data, snapshot, error ) ) {
+			state.m_time = snapshot.m_time;
+			state.m_keep = std::move( snapshot.m_keep );
+		}
+		return state;
+	}
+
+	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets ) {
+		std::size_t bound = 0;
+		for( const kept_bind_t& key : keep ) {
+			const char* now = targets.m_binding ? targets.m_binding( targets.m_context, key.m_code ) : nullptr;
+			if( now && plain_bind( now ) == plain_bind( key.m_file_bind ) && targets.m_bind && targets.m_bind( targets.m_context, key.m_code, key.m_bind.c_str( ) ) )
+				++bound;
+		}
+
+		return bound;
 	}
 
 	bool undo_import( const apply_targets_t& targets, std::string& error ) {

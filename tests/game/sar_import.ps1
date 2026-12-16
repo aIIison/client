@@ -8,6 +8,8 @@
 # - the self-flipping walk alias on K became a toggle of Slow walk: a press of
 #   K switches the row on (cl_forwardspeed drops to the slow speed), a second
 #   one off (back to the speed before);
+# - a cfg binding J to its SAR bind again (as autoexec does at every start)
+#   is outdone: the client binds J back to the import's;
 # - Undo puts J's bind back as it was.
 # Exit code 0 when every check holds.
 #
@@ -55,6 +57,10 @@ $lines = @(
     'p2sr_wait 30'
     'echo MARK walk off'
     'cl_forwardspeed'
+    'echo MARK keep'
+    'bind j +scroll'
+    'p2sr_import_sar keep'
+    'bind j'
     'echo MARK undo'
     'p2sr_import_sar undo'
     'p2sr_wait 10'
@@ -86,7 +92,8 @@ $binds = Get-Between 'MARK binds' 'MARK jump'
 $jump = Get-Between 'MARK jump' 'MARK walk'
 $walk = Get-Between 'MARK walk' 'MARK walk on'
 $on = Get-Between 'MARK walk on' 'MARK walk off'
-$off = Get-Between 'MARK walk off' 'MARK undo'
+$off = Get-Between 'MARK walk off' 'MARK keep'
+$keep = Get-Between 'MARK keep' 'MARK undo'
 $undo = Get-Between 'MARK undo' 'MARK end'
 # cl_forwardspeed's value as the game prints it.
 function Get-Speed([string]$Text) {
@@ -102,6 +109,7 @@ $checks = [ordered]@{
     'J jumps through the same bind' = $jump -match 'seen=0x[0-9a-f]*[2367abef]\b'
     'K toggles Slow walk on (the forward speed drops)' = $walkSpeed -and $onSpeed -and [double]$onSpeed -lt [double]$walkSpeed
     'and off again (the speed is back)' = $offSpeed -and $offSpeed -eq $walkSpeed
+    'a cfg binding J again is outdone: J jumps again' = $keep -match 'kept 1 imported binds' -and $keep -match '"j" = "\+jump"'
     'Undo puts J back' = $undo -match '"j" = "echo stock-j"'
     'the game test passed' = ($output | Select-Object -Last 1) -eq 'PASS'
 }
@@ -114,7 +122,7 @@ foreach ($check in $checks.GetEnumerator()) {
 if ($failed) {
     Write-Host "plan, apply, binds:`n$(Get-Between 'MARK plan' 'MARK jump')"
     Write-Host "jump: $($jump.Substring(0, [Math]::Min(1500, $jump.Length)))"
-    Write-Host "walk:`n$walk`n$on`n$off`nundo:`n$undo"
+    Write-Host "walk:`n$walk`n$on`n$off`nkeep:`n$keep`nundo:`n$undo"
     exit 1
 }
 exit 0

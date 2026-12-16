@@ -39,7 +39,11 @@ namespace p2sr::settings {
 	// tool's action (m_act with 0), as the bind does; its setting is only
 	// the row's place, never read. Any row can carry buttons too, which run
 	// m_act with their index (Save and Load beside a slot row). Tool rows
-	// have no Reset and no bind menu: the tool's own bind is on Controls.
+	// have no Reset and no bind menu: the tool's own bind is on Controls. A
+	// row with buttons only (no m_state) shows no switch; Enter presses its
+	// first button. m_shown hides the row while it has nothing to do, and
+	// m_note gives its note (Undo import's "Imported ..."); both are read
+	// each frame the page shows, so they only read what their owner keeps.
 	inline constexpr std::size_t max_row_actions{ 2 };
 	struct row_tool_t {
 		const char* m_setting{ };
@@ -48,6 +52,9 @@ namespace p2sr::settings {
 		void*       m_context{ };
 		const char* m_icons[ max_row_actions ]{ };  // a button's icon file in the theme's icons ("save"); null for none
 		const char* m_tips[ max_row_actions ]{ };
+		const char* m_labels[ max_row_actions ]{ };  // a text button ("Undo") in place of an icon; null for none
+		bool ( *m_shown )( void* context ){ };       // null: always listed
+		const char* ( *m_note )(void* context){ };   // null or "": the row's own note
 	};
 
 	// one row as RML binds it (plain fields, fixed buffers).
@@ -87,6 +94,9 @@ namespace p2sr::settings {
 		char         m_action_icon1[ 48 ];
 		char         m_action_tip0[ 48 ];
 		char         m_action_tip1[ 48 ];
+		char         m_action_label0[ 32 ];  // a text button's label; "" for an icon
+		char         m_action_label1[ 32 ];
+		bool         m_buttons_only;  // a tool row with buttons and no switch
 	};
 
 	// where a game page shows one of its client sections: the part of the
@@ -374,6 +384,12 @@ namespace p2sr::settings {
 		// client's key settings: its keys are game binds on the Controls page (#424).
 		static bool listed( const setting_info_t& info ) noexcept;
 
+		// a tool row with buttons and no switch: left and right do nothing on it.
+		bool buttons_only( setting_id_t setting ) const noexcept {
+			const row_tool_t* found = tool( setting );
+			return found && !found->m_state;
+		}
+
 	private:
 		// a section entry's owner, and its section ("" for a whole mod).
 		struct section_key_t {
@@ -434,6 +450,7 @@ namespace p2sr::settings {
 		void*                                        m_row_menu_context{ };
 		std::array< row_tool_t, max_row_tools >      m_tools{ };
 		std::size_t                                  m_tool_count{ };
+		std::array< bool, max_row_tools >            m_tool_shown{ };  // each tool's m_shown at the last rebuild
 
 		// the tool row of a setting; null for none.
 		const row_tool_t* tool( setting_id_t setting ) const noexcept;

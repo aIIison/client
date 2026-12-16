@@ -547,19 +547,26 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( "Leaderboards", "Import my times", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards", toast_t::info );
 				return true; }, this );
-			m_settings.set_heading_button( "Import", "Import SAR setup", []( void* context ) {
-				auto& sandbox = *static_cast< Sandbox* >( context );
-				return sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty ); }, this );
-			settings::row_tool_t imported{ "tool_sar_import" };
-			imported.m_context = this;
-			imported.m_state   = []( void* ) {
-                return false;
+			// the SAR setup import's rows, as the client adds them (#1243); Undo
+			// import shows as it does after an import.
+			settings::row_tool_t import{ "tool_sar_import" };
+			import.m_context     = this;
+			import.m_labels[ 0 ] = "Import…";
+			import.m_act         = []( void* context, std::int32_t ) {
+                auto& sandbox = *static_cast< Sandbox* >( context );
+                sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty );
 			};
-			imported.m_act = []( void* context, std::int32_t ) {
-				auto& sandbox = *static_cast< Sandbox* >( context );
-				sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty );
+			m_settings.set_row_tool( import );
+			settings::row_tool_t undo{ "tool_sar_import_undo" };
+			undo.m_context     = this;
+			undo.m_labels[ 0 ] = "Undo";
+			undo.m_note        = []( void* ) {
+                return "Imported 2026-12-16 14:05 UTC";
 			};
-			m_settings.set_row_tool( imported );
+			undo.m_act = []( void* context, std::int32_t ) {
+				static_cast< Sandbox* >( context )->m_ui.toast( "The game would undo the import now", toast_t::info );
+			};
+			m_settings.set_row_tool( undo );
 			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
 				return true; }, this );

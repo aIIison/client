@@ -359,6 +359,33 @@ namespace p2sr::tests {
 			     tool.m_actions == std::vector< std::int32_t >{ 1, 0 };
 			// a setting without a tool has no actions.
 			ok = ok && !model.act( config.find( "feature_pb_ghost" ), 0 );
+
+			// a text button with no switch (#1243): listed only while shown,
+			// with its note; Enter (toggle) presses it and the value stays.
+			struct fake_undo_t {
+				bool        m_shown{ };
+				std::string m_note;
+				int         m_presses{ };
+			} undo;
+			const auto undo_row = config.add( { "tool_undo", "client", "Practice", "Undo", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			row_tool_t text{ "tool_undo" };
+			text.m_context     = &undo;
+			text.m_labels[ 0 ] = "Undo";
+			text.m_shown       = []( void* context ) { return static_cast< fake_undo_t* >( context )->m_shown; };
+			text.m_note        = []( void* context ) { return static_cast< fake_undo_t* >( context )->m_note.c_str( ); };
+			text.m_act         = []( void* context, std::int32_t ) { ++static_cast< fake_undo_t* >( context )->m_presses; };
+			ok                 = ok && model.set_row_tool( text ) && !row( undo_row );
+			undo.m_shown       = true;
+			undo.m_note        = "Imported today";
+			ok                 = ok && model.tools_changed( );
+			model.rebuild( );
+			ok = ok && row( undo_row ) && row( undo_row )->m_buttons_only && std::strcmp( row( undo_row )->m_action_label0, "Undo" ) == 0 &&
+			     std::strcmp( row( undo_row )->m_note, "Imported today" ) == 0 && model.buttons_only( undo_row ) && !model.tools_changed( );
+			ok           = ok && model.toggle( undo_row ) && undo.m_presses == 1 && config.saved( undo_row ) == 0.0 && model.act( undo_row, 0 ) && undo.m_presses == 2 && !model.act( undo_row, 1 );
+			undo.m_shown = false;
+			ok           = ok && model.tools_changed( );
+			model.rebuild( );
+			ok = ok && !row( undo_row );
 			return ok;
 		}
 

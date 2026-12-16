@@ -777,6 +777,8 @@ namespace p2sr {
 		// first frame, once: the game's own startup config has run.
 		restore_options( false );
 		m_cvar_rows.set_ready( );
+		// a cfg the game ran at its start bound imported keys again (#1243).
+		keep_imported_binds( );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes

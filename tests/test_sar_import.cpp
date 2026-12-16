@@ -16,6 +16,7 @@
 #include "tests.h"
 #include "triggers/triggers.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -335,8 +336,9 @@ namespace p2sr::tests {
 			                   bound( plan, "C", "+p2sr_action 7" ) && !bind_of( plan, "E" ) && !bind_of( plan, "Q" ) && !bind_of( plan, "H" ) && skipped( plan, "sar_hud_velocity 0" );
 			const bool action = plan.m_actions.size( ) == 1 && crouch == &plan.m_actions[ 0 ] && crouch->m_action.m_condition == settings::only_in::challenge_mode &&
 			                    crouch->m_action.m_steps.size( ) == 1 && crouch->m_action.m_steps[ 0 ].m_kind == step_kind_t::game_action;
-			// the file re-binds its keys at every start: each new bind says so.
-			const bool note = bind_of( plan, "F" ) && bind_of( plan, "F" )->m_file == "binds.cfg" && plan.m_notes.size( ) == 1 && plan.m_notes[ 0 ].find( "binds.cfg" ) == 0;
+			// the file re-binds its keys at every start: the review says the client keeps the import's.
+			const bool note = bind_of( plan, "F" ) && bind_of( plan, "F" )->m_file == "binds.cfg" && plan.m_notes.size( ) == 1 &&
+			                  plan.m_notes[ 0 ] == "binds.cfg sets these keys at every start; the client keeps your imported binds over it.";
 
 			const setting_change_t* sway     = setting_of( plan, "feature_no_weapon_sway" );
 			const bool              settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "fullbright_brightness", "0.2" ) &&
@@ -371,9 +373,18 @@ namespace p2sr::tests {
 		}
 
 		bool test_file_list( ) {
+			// autoexec.cfg, the files it runs under it (each once, the loop
+			// cut), then the file run by hand.
 			const std::vector< cfg_file_t > files = find_cfg_files( fixture_path( "fixtures/sar_import/cycle" ) );
-			return files.size( ) == 2 && files[ 0 ].m_name == "autoexec.cfg" && files[ 1 ].m_name == "practice.cfg" && game_file( "config.cfg" ) && game_file( "VALVE.RC" ) &&
-			       !game_file( "extra.cfg" );
+			const bool                      chain = files.size( ) == 4 && files[ 0 ].m_name == "autoexec.cfg" && files[ 0 ].m_parent.empty( ) && files[ 1 ].m_name == "a.cfg" &&
+			                   files[ 1 ].m_parent == "autoexec.cfg" && files[ 1 ].m_note == "Run by autoexec.cfg" && files[ 2 ].m_name == "b.cfg" &&
+			                   files[ 2 ].m_parent == "autoexec.cfg" && files[ 3 ].m_name == "practice.cfg" && files[ 3 ].m_parent.empty( );
+			if( !chain ) {
+				for( const cfg_file_t& file : files )
+					std::printf( "\n  file %s (%s)", file.m_name.c_str( ), file.m_parent.c_str( ) );
+				std::printf( "\n" );
+			}
+			return chain && game_file( "config.cfg" ) && game_file( "VALVE.RC" ) && !game_file( "extra.cfg" );
 		}
 
 		// ---- apply and undo ---------------------------------------------
@@ -419,6 +430,34 @@ namespace p2sr::tests {
 			return ok && same;
 		}
 
+		// a cfg that binds imported keys again at the next start: the client
+		// binds them back, leaves a key the player changed since alone, and
+		// stops once the import is undone.
+		bool test_kept_binds( ) {
+			bool         ok    = false;
+			auto         bench = make_bench( ok );
+			const plan_t plan  = bench->plan( "handmade" );
+			applied_t    result;
+			std::string  error;
+			ok = ok && apply_plan( plan, bench->targets( ), result, error );
+
+			const std::int32_t   f     = settings::key_named( "F" );
+			const std::int32_t   v     = settings::key_named( "V" );
+			const import_state_t state = import_state( bench->user_data );
+			const std::size_t    filed = static_cast< std::size_t >( std::count_if( plan.m_binds.begin( ), plan.m_binds.end( ), []( const bind_change_t& change ) { return !change.m_file.empty( ); } ) );
+			bench->binds[ f ]          = bind_of( plan, "F" )->m_before;
+			bench->binds[ v ]          = "echo mine";
+			const bool kept            = ok && state.m_undo && state.m_time > 0 && filed > 1 && state.m_keep.size( ) == filed && keep_binds( state.m_keep, bench->targets( ) ) == 1 &&
+			                  bench->binds[ f ] == "p2sr_setting_toggle fullbright" && bench->binds[ v ] == "echo mine";
+
+			bench->binds[ f ]           = bind_of( plan, "F" )->m_before;
+			const bool           undone = undo_import( bench->targets( ), error );
+			const import_state_t after  = import_state( bench->user_data );
+			if( !kept )
+				std::printf( "\n  kept %zu of %zu binds\n", state.m_keep.size( ), filed );
+			return kept && undone && !after.m_undo && after.m_keep.empty( );
+		}
+
 		constexpr test_t tests[]{
 		    { "sar import function expansion", &test_function_expansion },
 		    { "sar import conditions", &test_conditions },
@@ -427,6 +466,7 @@ namespace p2sr::tests {
 		    { "sar import exec cycle", &test_exec_cycle },
 		    { "sar import file list", &test_file_list },
 		    { "sar import apply undo", &test_apply_undo },
+		    { "sar import kept binds", &test_kept_binds },
 		};
 	}
 

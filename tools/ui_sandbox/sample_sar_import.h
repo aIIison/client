@@ -13,7 +13,7 @@
 // folder: a hand-made autoexec with toggles, a hold, a value switch, a scroll
 // redirect, a challenge mode only bind, a trigger set and a map rule, and a
 // file run by hand; empty reads an empty folder. Apply only says what it
-// would do; the file picker isn't offered.
+// would do; Add file opens the system's picker.
 namespace p2sr::sandbox {
 	class SampleSarImport {
 	public:

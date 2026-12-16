@@ -14,8 +14,8 @@
 #include <vector>
 
 // the SAR setup import's review (#1243), from Settings > General > Import:
-// the cfg files found, each with a checkbox, and Add a file for one the
-// player picks; then every change before it happens: each key's bind old
+// the cfg files found, each with a switch and the files it runs under it,
+// and Add file for one the player picks; then every change before it happens: each key's bind old
 // and new, the settings, the new custom actions and trigger sets, what
 // needs Load rules and what is skipped with why. Nothing changes until
 // Apply. Everything on the game thread; the picker runs on its own and is
@@ -25,6 +25,7 @@ namespace p2sr::sar_import {
 	struct review_line_t {
 		std::int32_t m_index{ };
 		bool         m_on{ };
+		bool         m_child{ };  // a file another one runs: shown under it, with its switch
 		char         m_title[ 96 ]{ };
 		char         m_before[ 128 ]{ };
 		char         m_after[ 160 ]{ };
@@ -35,7 +36,8 @@ namespace p2sr::sar_import {
 		Ui*     m_ui{ };
 		Events* m_events{ };  // null: the picker isn't polled
 
-		// the files in the game's cfg folder (find_cfg_files).
+		// the game's cfg folder, and the files in it (find_cfg_files).
+		std::string ( *m_folder )( void* context ){ };
 		std::vector< cfg_file_t > ( *m_find )( void* context ){ };
 		// the plan for the chosen files (plan_setup with the client's rows).
 		plan_t ( *m_plan )( void* context, const std::vector< cfg_file_t >& files ){ };

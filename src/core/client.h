@@ -426,8 +426,10 @@ namespace p2sr {
 		void install_console( );
 
 		// client_import.cpp: the SAR setup import (#1243): its review, the
-		// Import section's button and row, and p2sr_import_sar.
+		// Import section's rows, the kept binds and p2sr_import_sar.
 		void                        install_sar_import( );
+		void                        refresh_import( );       // m_import from the snapshot: at start, after Apply and Undo
+		void                        keep_imported_binds( );  // the import's binds over a cfg's that bound them again
 		static std::string          cfg_folder( );
 		sar_import::plan_t          import_plan( const std::string& folder, const std::vector< sar_import::cfg_file_t >& files );
 		sar_import::apply_targets_t import_targets( );
@@ -646,6 +648,8 @@ namespace p2sr {
 
 		// the SAR setup import's review (#1243).
 		sar_import::SarImportScreen m_sar_import;
+		sar_import::import_state_t  m_import;       // the last import, read at start, after Apply and Undo
+		std::string                 m_import_note;  // the Undo import row's note: when it was imported
 
 		// the HUD layout editor, and which screens (bits in open_hud_editor's
 		// order) it closed and brings back.

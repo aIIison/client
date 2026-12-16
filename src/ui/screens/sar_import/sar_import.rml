@@ -5,11 +5,13 @@
 	<!--
 		The SAR setup import's review (#1243), over Settings, bound to the
 		'sar_import' data model from features/sar_import. files are the cfg
-		files read (on: chosen; toggle_file(index)), pick() adds one through
-		the system's file picker while can_pick (picking while it is open).
+		files read (on: chosen; toggle_file(index)); a child is a file the
+		one above it runs, shown indented and switched with it. pick() adds
+		one through the system's file picker while can_pick (picking while
+		it is open).
 		binds, settings, actions, triggers, rules (needs Load rules) and
 		skipped list the changes: title, before, after and a note; notes
-		are warnings (note) shown over the key binds. empty is
+		(note) say which files bind imported keys again, over the key binds. empty is
 		true when nothing would change; summary counts the changes, problem
 		says why the last pick or apply failed. apply() applies and closes,
 		close() closes with nothing changed.
@@ -83,6 +85,22 @@
 			margin-right: 16dp;
 		}
 
+		/* a file another runs: under it, indented past its name. */
+		.group .menu-item.child {
+			padding-left: 100dp;
+			transition: opacity 0.2s cubic-in-out;
+		}
+
+		.group .menu-item.child.off {
+			opacity: 0.5;
+		}
+
+		.add-file {
+			gap: 12dp;
+			align-items: center;
+			padding: 8dp 16dp 0dp 16dp;
+		}
+
 		.review-footer {
 			padding-top: 16dp;
 			border-top: 1dp #FFFFFF12;
@@ -97,23 +115,25 @@
 				<span class="card-title">Import SAR setup</span>
 				<span class="card-subtitle">Your SAR binds, settings and triggers in the client. Nothing changes until you apply.</span>
 			</div>
-			<div class="button small swap" data-class-hidden="!can_pick" data-event-click="pick()">Add a file</div>
-			<span class="badge swap" data-class-hidden="!picking">Picking a file</span>
 		</div>
 
 		<div class="column lines">
 			<div class="column group">
 				<span class="eyebrow">Files</span>
 				<span class="empty-state swap" data-class-hidden="files.size != 0">No SAR setup in your cfg folder. Add a file you run yourself.</span>
-				<div class="menu-item appear" data-for="line : files" data-event-click="toggle_file(line.index)">
-					<div class="toggle file-toggle" data-class-on="line.on"><div class="toggle-knob"/></div>
+				<div class="menu-item appear" data-for="line : files" data-class-child="line.child" data-class-off="!line.on" data-event-click="toggle_file(line.index)">
+					<div class="toggle file-toggle" data-if="!line.child" data-class-on="line.on"><div class="toggle-knob"/></div>
 					<div class="menu-text"><div class="menu-title">{{ line.title }}</div><div class="menu-subtitle">{{ line.note }}</div></div>
+				</div>
+				<div class="row add-file">
+					<div class="button small" data-class-disabled="!can_pick" data-event-click="pick()">Add file…</div>
+					<span class="caption text-4 swap" data-class-hidden="!picking">Choose a file in the window that opened</span>
 				</div>
 			</div>
 
 			<div class="column group swap" data-class-hidden="binds.size == 0">
 				<span class="eyebrow">Key binds</span>
-				<div class="warning-note notice" data-for="line : notes">{{ line.note }}</div>
+				<div class="caption text-4 notice" data-for="line : notes">{{ line.note }}</div>
 				<div class="menu-item appear" data-for="line : binds">
 					<span class="line-title text">{{ line.title }}</span>
 					<div class="column change">

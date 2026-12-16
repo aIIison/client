@@ -402,18 +402,8 @@ namespace p2sr::sar_import {
 					if( skipped )
 						change.m_what += "; the rest stays";
 					change.m_file = key.m_file;
-					add_bind_note( key.m_file );
 					m_plan.m_binds.push_back( std::move( change ) );
 				}
-			}
-
-			// one line per file that binds the keys again at every start.
-			void add_bind_note( const std::string& file ) {
-				if( file.empty( ) )
-					return;
-				const std::string note = file + " binds these keys again at every start: remove its bind lines, or the old binds come back.";
-				if( std::find( m_plan.m_notes.begin( ), m_plan.m_notes.end( ), note ) == m_plan.m_notes.end( ) )
-					m_plan.m_notes.push_back( note );
 			}
 
 			static part_t skipped( const std::string& why ) {
