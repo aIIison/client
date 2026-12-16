@@ -513,23 +513,27 @@ namespace p2sr::settings {
 		m_highlight = -1;
 
 		// a row of the list: its page, scrolled to its row, highlighted.
-		if( result.m_page < 0 ) {
-			if( !m_ui.showing( screen_id ) && !show( -1 ) )
-				return false;
-			const std::int32_t page = m_model.page( );
-			if( !m_model.reveal( static_cast< setting_id_t >( result.m_item ) ) )
-				return false;
-			if( m_model.page( ) != page )
-				turn_page( m_handle );
-
-			m_highlight = result.m_item;
-			publish( );
-			return true;
-		}
+		if( result.m_page < 0 )
+			return reveal_setting( static_cast< setting_id_t >( result.m_item ) );
 
 		publish( );
 		const search_source_t& source = m_search_sources[ static_cast< std::size_t >( result.m_page ) ];
 		return source.m_show ? source.m_show( source.m_context, result.m_section_index, result.m_item ) : show( result.m_page );
+	}
+
+	bool SettingsScreen::reveal_setting( setting_id_t setting ) {
+		m_search.clear( );
+		if( !m_ui.showing( screen_id ) && !show( -1 ) )
+			return false;
+		const std::int32_t page = m_model.page( );
+		if( !m_model.reveal( setting ) )
+			return false;
+		if( m_model.page( ) != page )
+			turn_page( m_handle );
+
+		m_highlight = static_cast< std::int32_t >( setting );
+		publish( );
+		return true;
 	}
 
 	void SettingsScreen::publish_navigation( ) {

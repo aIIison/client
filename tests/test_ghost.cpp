@@ -102,13 +102,14 @@ namespace p2sr::tests {
 
 		// the client's parts the ghost needs: events, a store and the CM timer.
 		struct rig_t {
-			Events       m_events;
-			Store        m_store;
-			timer::Timer m_timer;
-			ghost::Ghost m_ghost;
-			game_state_t m_state{ };
-			// a WorldDraw is too big for a test's stack.
+			Events m_events;
+			Store  m_store;
+			// a WorldDraw is too big for a test's stack. Before the ghost:
+			// the ghost clears its shapes off it when it goes.
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
+			timer::Timer                 m_timer;
+			ghost::Ghost                 m_ghost;
+			game_state_t                 m_state{ };
 			std::size_t                  m_racing_shapes{ };  // the most shapes seen during an attempt
 
 			// board_run: the timer's board runs (timer_sources_t::m_board_run); null: none.

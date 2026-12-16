@@ -656,6 +656,17 @@ namespace p2sr::custom_actions {
 		return index >= 0 && m_sources.m_settings->show( index );
 	}
 
+	bool CustomActionsPage::show_action( std::uint32_t id ) {
+		const std::vector< action_t >& actions = m_sources.m_actions->actions( );
+		std::size_t                    index{ };
+		while( index < actions.size( ) && actions[ index ].m_id != id )
+			++index;
+		if( index >= actions.size( ) || !open( ) )
+			return false;
+
+		return m_editing == id || edit( index );
+	}
+
 	void CustomActionsPage::close( ) {
 		m_menu.close( );
 		end_remap( );

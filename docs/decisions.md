@@ -24,6 +24,24 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 — maintainer — One list of every bound key on Controls
+
+- **Decision:** a key's job can still be set up in three places (the game's binds on Controls, a
+  Settings row's Key & conditions, and Custom actions), but players see every bound key in one
+  place: a Your keys list on Settings > Controls with one entry per key, its jobs in plain words
+  and where each was set up (a Settings row by its section). Keys are listed letters and digits
+  first, then named keys, then the mouse and wheel. Only a key doing several things on one press
+  is flagged as a conflict; a custom action's intended remap is plain secondary text. Each entry
+  can get another key (all its jobs move), be cleared, or open the first row or custom action
+  behind it. The list replaces the Controls page's Setting binds and
+  Custom actions sub-sections rather than joining them; the Custom actions page stays where
+  actions are made and edited. The list is built only when binds or actions change.
+- **Means:** #1270. `game_options/key_overview.*`, Your keys in `GameOptionsModel` and
+  `GameOptionsScreen::go_to`, `CustomActions::set_remap_key`,
+  `CustomActionsPage::show_action`, `SettingsScreen::reveal_setting`. A Settings row's bind or a
+  custom action waiting for its key shows at the top of the list until it gets one. The wiki's
+  Controls and Custom actions pages describe the list.
+
 ### 2026-12-16 — maintainer — Challenge mode keeps the game's own cheat checks for map-set cvars
 
 - **Decision:** the client does not unlock `r_flashlightbrightness` (or similar cvars) so that

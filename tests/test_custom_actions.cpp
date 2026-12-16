@@ -309,8 +309,9 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Controls lists each action with its keys; a key bound there stays
-		// on the action through a rename.
+		// Controls lists each action's keys in Your keys (#1270); a key bound
+		// there stays on the action through a rename, and an action waiting
+		// for its key shows there until it has one.
 		bool test_controls_section( ) {
 			bool       ok    = false;
 			const auto bench = make_bench( ok );
@@ -320,33 +321,26 @@ namespace p2sr::tests {
 			bench->options.refresh( );
 			const std::string  command = action_bind( id );
 			const std::size_t  option  = bench->options.find( command.c_str( ) );
-			const std::int32_t section = bench->options.find_section( game_options::page_t::controls, game_options::GameOptionsModel::custom_actions_section );
+			const std::int32_t section = bench->options.find_section( game_options::page_t::controls, game_options::GameOptionsModel::keys_section );
 			ok                         = ok && option == game_options::GameOptionsModel::custom_action_base && section >= 0;
 
-			const auto row_label = [ & ]( std::size_t wanted ) -> std::string {
+			// the row of a key in Your keys, or of the option waiting: its label and description.
+			const auto row_text = [ & ]( const char* label, std::int32_t id_wanted ) -> std::string {
 				for( std::size_t index = 0; index < *bench->options.row_count( ); ++index ) {
 					const game_options::option_row_t& row = bench->options.rows( )[ index ];
-					if( row.m_id == static_cast< std::int32_t >( wanted ) )
-						return std::string{ row.m_label } + "|" + row.m_value;
+					if( !row.m_heading && row.m_section == section && ( std::strcmp( row.m_label, label ) == 0 || row.m_id == id_wanted ) )
+						return std::string{ row.m_label } + "|" + row.m_description;
 				}
 				return { };
 			};
-			ok = ok && bench->options.begin_capture( option ) && bench->options.capture_key( settings::key_named( "f" ) ) && bench->binds[ settings::key_named( "f" ) ] == command &&
-			     row_label( option ) == "Zoom|F" && bench->options.key_labels_of( command.c_str( ) ) == "F" && bench->options.keys_of( command.c_str( ) ) == "f";
+			ok = ok && row_text( "F", -2 ).empty( ) && bench->options.begin_capture( option ) && row_text( "", static_cast< std::int32_t >( option ) ) == "Not bound|Zoom \xC2\xB7 Custom action" &&
+			     bench->options.capture_key( settings::key_named( "f" ) ) && bench->binds[ settings::key_named( "f" ) ] == command &&
+			     row_text( "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" && bench->options.key_labels_of( command.c_str( ) ) == "F" && bench->options.keys_of( command.c_str( ) ) == "f";
 
 			ok = ok && list.rename( id, "FOV zoom" );
 			bench->options.refresh( );
-			ok = ok && bench->options.find( command.c_str( ) ) == option && row_label( option ) == "FOV zoom|F";
-
-			// with none, the section says how to make one.
-			ok = ok && list.erase( id );
-			bench->options.refresh( );
-			bool noted = false;
-			for( std::size_t index = 0; index < *bench->options.row_count( ); ++index ) {
-				const game_options::option_row_t& row = bench->options.rows( )[ index ];
-				noted                                 = noted || ( row.m_heading && row.m_section == section && std::strcmp( row.m_note, game_options::GameOptionsModel::no_custom_actions ) == 0 );
-			}
-			return ok && noted;
+			ok = ok && bench->options.find( command.c_str( ) ) == option && row_text( "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
+			return ok;
 		}
 
 		// the editor's value controls.
