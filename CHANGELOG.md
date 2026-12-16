@@ -23,6 +23,8 @@ with it, and a tag without a section fails the release.
   back when you leave them. A SAR setup's per-map `sar_on_load` rules are imported as load rules.
 
 **Changed**
+- The SAR setup import's review is quicker with a big setup: search it, fold sections and the
+  tree of cfg files, see the cfg line each change comes from, and switch single lines off.
 - The SAR setup import brings over more of SAR's settings, with their values: the field of view
   (`sar_force_fov`), the portal gun's, real frame time above 1000 fps and blocking demo commands.
   HUD and crosshair settings don't come over; each skipped line says where to set it in the

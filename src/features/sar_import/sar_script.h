@@ -68,6 +68,7 @@ namespace p2sr::sar_import {
 		std::string m_name;
 		bool        m_found{ };
 		bool        m_srconfigs{ };
+		std::string m_by;  // the file whose command ran it; empty for one run on its own
 	};
 
 	// what the files set up.

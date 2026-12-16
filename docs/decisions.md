@@ -43,6 +43,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   compares with the PB and golds only and has no place for another comparison, so the review
   names them as not imported.
 
+
+### 2026-12-16 · maintainer · The SAR import's review stays quick with a big setup
+
+- **Decision:** the SAR import's review is made for large setups with many files, binds and
+  settings: one search over every section with the matches marked and counted, sections that
+  fold and remember it for the session (Skipped starts folded), the cfg files in a tree by which
+  file runs which, each change naming its file and line with the cfg line on hover, a switch on
+  each bind, setting, custom action, trigger set and load rule so single lines can be left out,
+  and the keyboard (arrows, Space, Ctrl+F, Esc).
+- **Means:** #1254. `sar_import/sar_import_screen.*` and `ui/screens/sar_import/`; the per-line
+  choices are `chosen_plan` in `sar_apply.*`, applied before Apply so Undo restores exactly what
+  went in. A key whose custom action is left out goes with it.
 ### 2026-12-16 · maintainer · The SAR import matches every SAR setting the client has, but no HUD or crosshair
 
 - **Decision:** the SAR setup import goes through SAR's whole list of settings and commands and

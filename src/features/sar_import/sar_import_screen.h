@@ -7,29 +7,66 @@
 #include "sar_plan.h"
 #include "ui.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 // the SAR setup import's review (#1243), from Settings > General > Import:
-// the cfg files found, each with a switch and the files it runs under it,
-// and Add file for one the player picks; then every change before it happens: each key's bind old
-// and new, the settings, the new custom actions and trigger sets, what
-// becomes a load rule and what is skipped with why. Nothing changes until
-// Apply. Everything on the game thread; the picker runs on its own and is
-// polled on frames while the screen is up.
+// the cfg files found, in a tree as they run each other, each with a switch
+// and Add file for one the player picks; then every change before it
+// happens: each key's bind old and new, the settings, the new custom actions
+// and trigger sets, what becomes a load rule and what is skipped with why.
+// Nothing changes until Apply. A big setup stays quick to go through
+// (#1254): one search over every section, sections and file trees that
+// fold, where each line comes from (its cfg line on hover), a switch on
+// each line and the keyboard. Everything on the game thread; the picker runs
+// on its own and is polled on frames while the screen is up.
 namespace p2sr::sar_import {
-	// one line of a list.
+	// the review's sections, in the order they show.
+	enum class section_t : std::int32_t {
+		files,
+		binds,
+		settings,
+		actions,
+		triggers,
+		rules,
+		skipped,
+	};
+	inline constexpr std::size_t section_count{ 7 };
+
+	// one line of a section, as RML binds it. The texts are RML, the
+	// search's matches marked.
 	struct review_line_t {
 		std::int32_t m_index{ };
-		bool         m_on{ };
-		bool         m_child{ };  // a file another one runs: shown under it, with its switch
-		char         m_title[ 96 ]{ };
-		char         m_before[ 128 ]{ };
-		char         m_after[ 160 ]{ };
-		char         m_note[ 256 ]{ };
+		std::int32_t m_section{ };
+		std::int32_t m_depth{ };    // a file's depth in the exec tree
+		bool         m_on{ };       // its switch, or the one it follows
+		bool         m_switch{ };   // it has a switch
+		bool         m_follows{ };  // that switch is another's: a file under the one that runs it, a key whose custom action is left out
+		bool         m_branch{ };   // a file that runs others: it folds
+		bool         m_open{ };
+		bool         m_shown{ };  // it matches the search, or holds a match, and its tree is open
+		bool         m_focused{ };
+		char         m_title[ 192 ]{ };
+		char         m_main[ 384 ]{ };
+		char         m_sub[ 384 ]{ };
+		char         m_where[ 128 ]{ };   // "binds.cfg:12"
+		char         m_source[ 192 ]{ };  // that cfg line, for the tip
+		char         m_folded[ 32 ]{ };   // "3 files": what a closed file holds
+	};
+
+	// a section's heading, as RML binds it.
+	struct review_section_t {
+		std::int32_t m_index{ };
+		bool         m_open{ };
+		bool         m_matched{ };  // the search finds something in it
+		bool         m_focused{ };
+		char         m_count[ 32 ]{ };  // "12", "3 of 12" while searching
 	};
 
 	struct import_sources_t {
@@ -54,8 +91,9 @@ namespace p2sr::sar_import {
 		static constexpr const char* model_name = "sar_import";
 		static constexpr const char* document   = "screens/sar_import/sar_import.rml";
 
-		// the most lines a list shows; the rest are counted in its last line.
-		static constexpr std::size_t max_lines{ 96 };
+		// the most lines a section shows; the rest are counted in its last line.
+		static constexpr std::size_t max_lines{ 256 };
+		static constexpr std::size_t max_query{ 64 };
 
 		SarImportScreen( ) = default;
 		~SarImportScreen( );
@@ -78,17 +116,62 @@ namespace p2sr::sar_import {
 		void add_file( const std::string& path );
 		// opens the system's file picker.
 		void pick( );
-		// applies the plan and closes; false when nothing was applied.
+		// applies the chosen lines and closes; false when nothing was applied.
 		bool apply( );
+
+		// a line's switch: a file's, or one change left out or back in.
+		void toggle_line( section_t section, std::int32_t index );
+		// a section folds or opens; so does a file that runs others.
+		void fold_section( section_t section );
+		void fold_line( section_t section, std::int32_t index );
+
+		// the search over every section; empty shows everything again.
+		void search( const char* query );
 
 		const plan_t& plan( ) const noexcept {
 			return m_plan;
 		}
 
-		// keyboard: Enter applies, Escape closes.
+		// the plan Apply takes: without the lines left out.
+		plan_t chosen( ) const {
+			return chosen_plan( m_plan, m_left_out );
+		}
+
+		const review_section_t& section( section_t section ) const noexcept {
+			return m_sections[ static_cast< std::size_t >( section ) ];
+		}
+
+		// a section's lines as they are bound; null past its count.
+		const review_line_t* line( section_t section, std::size_t index ) const noexcept;
+
+		// lines in a section, and those the search finds.
+		std::size_t total( section_t section ) const noexcept;
+		std::size_t matches( section_t section ) const noexcept;
+
+		// keyboard: arrows move, Space switches or folds, Enter applies,
+		// Escape empties the search, then closes.
 		void key( std::int32_t key );
+		// a key in the search field: its own, but for Up and Down.
+		void search_key( std::int32_t key );
 
 	private:
+		// a line of a section before it is bound: its plain texts, for the
+		// search, and how it hangs together with the others.
+		struct entry_t {
+			std::string  m_title;
+			std::string  m_main;
+			std::string  m_sub;
+			std::string  m_where;
+			std::string  m_source;
+			std::string  m_id;            // line_id; empty: no switch of its own
+			std::int32_t m_parent{ -1 };  // a file: the one that runs it
+			std::int32_t m_action{ -1 };  // a key: the custom action it starts
+			std::int32_t m_depth{ };
+			std::size_t  m_below{ };        // a file: the files under it
+			bool         m_match{ true };   // the search finds it
+			bool         m_inside{ true };  // it, or a file under it, matches
+		};
+
 		// the rows live on the heap, sized once at install, so the screen
 		// adds little to the client and the bound rows never move.
 		struct list_t {
@@ -96,9 +179,27 @@ namespace p2sr::sar_import {
 			std::size_t                  m_count{ };
 		};
 
-		void                  replan( );
-		void                  publish( );
-		static review_line_t& add_line( list_t& list, std::size_t total );
+		void replan( );
+		void make_entries( );
+		void run_search( );
+		void publish( );
+
+		bool searching( ) const noexcept {
+			return m_query[ 0 ] != '\0';
+		}
+
+		bool section_open( std::size_t section ) const noexcept;
+		bool file_open( std::size_t index ) const;
+		bool line_shown( std::size_t section, std::size_t index ) const;
+
+		// the keyboard's place: a section's heading (line -1) or a shown line.
+		struct place_t {
+			std::int32_t m_section{ };
+			std::int32_t m_line{ -1 };
+		};
+		std::vector< place_t > places( ) const;
+		void                   move( std::int32_t step );
+		void                   act( std::int32_t key );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -110,19 +211,29 @@ namespace p2sr::sar_import {
 		plan_t                                   m_plan;
 		std::shared_ptr< const os::file_pick_t > m_pick;
 
+		std::array< std::vector< entry_t >, section_count > m_entries;
+		std::set< std::string >                             m_left_out;  // line_id of each change switched off
+		// what the player opened and folded, kept for the session; while
+		// searching, a copy made at each new query that matches open.
+		std::array< bool, section_count > m_section_open{ true, true, true, true, true, true, false };
+		std::array< bool, section_count > m_search_section_open{ };
+		std::map< std::string, bool >     m_file_open;  // by name; a file not in it is open at the top level only
+		std::vector< bool >               m_search_file_open;
+		place_t                           m_cursor{ };
+		bool                              m_keyboard{ };      // a key moved: the cursor shows
+		std::int32_t                      m_field_key{ -1 };  // the search field's key, which the screen leaves alone
+
 		// bound to the document.
-		list_t m_notes;
-		list_t m_file_list;
-		list_t m_binds;
-		list_t m_settings;
-		list_t m_actions;
-		list_t m_triggers;
-		list_t m_rules;
-		list_t m_skipped;
-		bool   m_empty{ true };  // nothing would change
-		bool   m_can_pick{ };
-		bool   m_picking{ };
-		char   m_summary[ 160 ]{ };
-		char   m_problem[ 200 ]{ };  // why the last pick or apply failed
+		std::array< list_t, section_count >           m_lists;
+		std::array< review_section_t, section_count > m_sections{ };
+		std::size_t                                   m_section_rows{ section_count };
+		list_t                                        m_notes;
+		bool                                          m_empty{ true };  // nothing would change
+		bool                                          m_found{ true };  // the search finds something
+		bool                                          m_can_pick{ };
+		bool                                          m_picking{ };
+		char                                          m_query[ max_query ]{ };
+		char                                          m_summary[ 200 ]{ };
+		char                                          m_problem[ 200 ]{ };  // why the last pick or apply failed
 	};
 }
