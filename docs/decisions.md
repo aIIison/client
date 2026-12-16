@@ -30,13 +30,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   first start, once the board import is over, the main menu shows a card once with Import SAR
   setup (only when the SAR import's own discovery finds a setup in the cfg folder that wasn't
   imported yet), Import LiveSplit splits and Not now; a config flag remembers it was shown. Both
-  imports and their Undo buttons sit in one Import section under Settings > General, and the
-  player guide gets a "Moving from SAR" page.
+  imports sit in one Import section under Settings > General, SAR first, laid out the same way:
+  one row each with Import… and an Undo shown only while there is an import, a note with the
+  import's date in the player's local time, and help texts in one pattern ("Bring over your …").
+  The player guide gets a "Moving from SAR" page.
 - **Means:** #1246. `MenuScreen::offer_imports` shows the card (`menu.import_offered` remembers
   it); the client's first-start hook in `client_run.cpp` waits for the menu, the Steam ID and the
-  board import, then asks the SAR import's discovery and plan. `settings_layout.cpp` moves the
-  `livesplit_import` row to Import, and its buttons become text buttons (Import…, Undo) like the
-  SAR rows'.
+  board import, then asks the SAR import's discovery and plan. `Client::install_imports` adds
+  both rows; `row_tool_t::m_second_shown` shows a row's second button only while it applies; the
+  LiveSplit import remembers its date in `livesplit_import.imported_at`; the separate Undo import
+  row is gone; `display::format_local_date` gives local dates.
 
 ### 2026-12-16 · maintainer · Import a player's SAR setup
 

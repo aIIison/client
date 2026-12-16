@@ -14,7 +14,7 @@ with it, and a tag without a section fails the release.
   Fullgame screen and the splits; Undo removes the import.
 - Import your SAR setup (Settings > General > Import): your binds, settings and split triggers
   from SAR or srconfigs, reviewed before anything changes; your cfg files are only read, and Undo
-  import puts everything back.
+  puts everything back.
 - On the first start, after your times come in from the boards, the main menu offers both imports
   once: the SAR setup when one is found in your cfg folder, and LiveSplit splits.
 

@@ -42,8 +42,8 @@ namespace p2sr::settings {
 	// setting's row without m_state is buttons only, with no switch (the
 	// LiveSplit import's, #1244; Enter presses its first button). A button
 	// can be text (m_labels) in place of an icon; m_shown hides the row
-	// while it has nothing to do, and m_note gives its note (the SAR
-	// import's Undo row, #1243); both are read each frame the page shows,
+	// while it has nothing to do, m_second_shown its second button, and
+	// m_note gives its note (an import's date, #1246); all are read each frame the page shows,
 	// so they only read what their owner keeps. Tool rows have no Reset
 	// and no bind menu: the tool's own bind is on Controls.
 	inline constexpr std::size_t max_row_actions{ 2 };
@@ -57,6 +57,9 @@ namespace p2sr::settings {
 		const char* m_labels[ max_row_actions ]{ };  // a text button ("Undo") in place of an icon; null for none
 		bool ( *m_shown )( void* context ){ };       // null: always listed
 		const char* ( *m_note )(void* context){ };   // null or "": the row's own note
+		// the second button shows only while this says so (an import's
+		// Undo, while there is an import, #1246); null: always.
+		bool ( *m_second_shown )( void* context ){ };
 	};
 
 	// one row as RML binds it (plain fields, fixed buffers).

@@ -41,6 +41,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "user_data.h"
 #include "ui_backend.h"
 #include "ui_list.h"
 #include "ui_scale.h"
@@ -3523,6 +3524,12 @@ namespace p2sr::tests {
 			ok = ok && is( "2026-11-29 14:59" );
 			display::format_date( 0, text, sizeof( text ) );
 			ok = ok && is( "1970-01-01 00:00" );
+			// local time (#1246): the same format, moved by the zone's offset (at most 14 h).
+			const std::int64_t offset = os::local_offset_seconds( 1795960800 );
+			char               utc[ 32 ]{ };
+			display::format_date( 1795960800 + offset, utc, sizeof( utc ) );
+			display::format_local_date( 1795960800, text, sizeof( text ) );
+			ok = ok && is( utc ) && offset >= -14 * 3600 && offset <= 14 * 3600;
 			display::format_size( 1500, text, sizeof( text ) );
 			ok = ok && is( "2 KB" );
 			display::format_size( 2516582, text, sizeof( text ) );

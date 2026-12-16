@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "text.h"
+#include "user_data.h"
 
 #include <cstdio>
 
@@ -67,6 +68,10 @@ namespace p2sr::display {
 		const std::int64_t seconds = unix_time - days * 86400;
 		civil_date( days, year, month, day );
 		std::snprintf( buffer, size, "%04d-%02u-%02u %02u:%02u", year, month, day, static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ) );
+	}
+
+	void format_local_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept {
+		format_date( unix_time + os::local_offset_seconds( unix_time ), buffer, size );
 	}
 
 	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept {

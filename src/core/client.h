@@ -428,7 +428,7 @@ namespace p2sr {
 
 		// client_import.cpp: the SAR setup import (#1243): its review, the
 		// Import section's rows, the kept binds and p2sr_import_sar.
-		void                        install_sar_import( );
+		void                        install_imports( );      // Settings > General > Import: the SAR setup and LiveSplit imports
 		void                        refresh_import( );       // m_import from the snapshot: at start, after Apply and Undo
 		void                        keep_imported_binds( );  // the import's binds over a cfg's that bound them again
 		static std::string          cfg_folder( );
@@ -650,8 +650,8 @@ namespace p2sr {
 		// the SAR setup import's review (#1243).
 		sar_import::SarImportScreen m_sar_import;
 		sar_import::import_state_t  m_import;       // the last import, read at start, after Apply and Undo
-		std::string                 m_import_note;  // the Undo import row's note: when it was imported
-		// the LiveSplit import (#1244): a row in Settings' Fullgame section
+		std::string                 m_import_note;  // the SAR setup row's note: when it was imported
+		// the LiveSplit import (#1244): a row in Settings > General > Import
 		// and the review screen it opens.
 		livesplit_import::LivesplitImport m_livesplit_import;
 

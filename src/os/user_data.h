@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
@@ -23,6 +24,10 @@ namespace p2sr::os {
 
 	// the local time as "hh:mm:ss.mmm", for log lines.
 	void local_time_text( char ( &out )[ 32 ] ) noexcept;
+
+	// how far the player's local time is ahead of UTC at a unix time, in
+	// seconds (daylight saving included); 0 when the OS can't say.
+	std::int64_t local_offset_seconds( std::int64_t unix_time ) noexcept;
 
 	// appends to the file at a UTF-8 path, creating it. append-only and
 	// shared, so the boot step's and the core's lines in the same log never
