@@ -321,7 +321,7 @@ namespace p2sr::tests {
 			bench->options.refresh( );
 			const std::string  command = action_bind( id );
 			const std::size_t  option  = bench->options.find( command.c_str( ) );
-			const std::int32_t section = bench->options.find_section( game_options::page_t::controls, game_options::GameOptionsModel::key_jobs_section );
+			const std::int32_t section = bench->options.find_section( game_options::page_t::controls, game_options::GameOptionsModel::keys_section );
 			ok                         = ok && option == game_options::GameOptionsModel::custom_action_base && section >= 0;
 
 			// the row of a key in Your keys, or of the option waiting: its label and description.
@@ -333,13 +333,13 @@ namespace p2sr::tests {
 				}
 				return { };
 			};
-			ok = ok && row_text( "F", -2 ).empty( ) && bench->options.begin_capture( option ) && row_text( "", static_cast< std::int32_t >( option ) ) == "Not bound|Custom action Zoom \xC2\xB7 Custom actions" &&
+			ok = ok && row_text( "F", -2 ).empty( ) && bench->options.begin_capture( option ) && row_text( "", static_cast< std::int32_t >( option ) ) == "Not bound|Zoom \xC2\xB7 Custom action" &&
 			     bench->options.capture_key( settings::key_named( "f" ) ) && bench->binds[ settings::key_named( "f" ) ] == command &&
-			     row_text( "F", -2 ) == "F|Custom action Zoom \xC2\xB7 Custom actions" && bench->options.key_labels_of( command.c_str( ) ) == "F" && bench->options.keys_of( command.c_str( ) ) == "f";
+			     row_text( "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" && bench->options.key_labels_of( command.c_str( ) ) == "F" && bench->options.keys_of( command.c_str( ) ) == "f";
 
 			ok = ok && list.rename( id, "FOV zoom" );
 			bench->options.refresh( );
-			ok = ok && bench->options.find( command.c_str( ) ) == option && row_text( "F", -2 ) == "F|Custom action FOV zoom \xC2\xB7 Custom actions";
+			ok = ok && bench->options.find( command.c_str( ) ) == option && row_text( "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
 			return ok;
 		}
 

@@ -78,9 +78,9 @@ namespace p2sr::sandbox {
 			if( !options.open( game_options::page_t::controls ) )
 				return false;
 
-			const std::int32_t section = model.find_section( game_options::page_t::controls, game_options::GameOptionsModel::key_jobs_section );
-			std::size_t        last    = game_options::GameOptionsModel::key_job_base;
-			while( model.key_job( last + 1 ) )
+			const std::int32_t section = model.find_section( game_options::page_t::controls, game_options::GameOptionsModel::keys_section );
+			std::size_t        last    = game_options::GameOptionsModel::key_base;
+			while( model.bound_key( last + 1 ) )
 				++last;
 			return state == "keys_end" ? options.reveal( game_options::page_t::controls, section, static_cast< std::int32_t >( last ) ) : options.select_section( section );
 		}

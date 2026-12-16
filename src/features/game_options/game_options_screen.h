@@ -72,9 +72,10 @@ namespace p2sr::game_options {
 		}
 
 		// a Your keys entry's Go to (#1270): the row or custom action that
-		// set the key up, as a search match opens it: a game bind's row on
-		// Controls, a setting bind's row on Settings' list or the page that
-		// shows it, a custom action on its page. false when it has none.
+		// set up the key's first job that has one, as a search match opens
+		// it: a game bind's row on Controls, a setting bind's row on
+		// Settings' list or the page that shows it, a custom action on its
+		// page. false when it has none.
 		bool go_to( std::size_t option );
 
 		// takes a Settings row's bind command off every key, for the row

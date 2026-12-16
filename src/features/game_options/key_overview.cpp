@@ -4,23 +4,43 @@
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 
+#include <algorithm>
+
 namespace p2sr::game_options {
 	namespace {
-		// labels joined for a note: "Use, Duck".
-		std::string joined( const std::vector< std::string >& labels, std::size_t skip ) {
-			std::string out;
-			for( std::size_t index = 0; index < labels.size( ); ++index ) {
-				if( index == skip )
-					continue;
-				out += ( out.empty( ) ? "" : ", " ) + labels[ index ];
+		// the engine's codes: digits, letters, the mouse buttons and wheel.
+		constexpr std::int32_t first_digit{ 1 };
+		constexpr std::int32_t last_digit{ 10 };
+		constexpr std::int32_t first_letter{ 11 };
+		constexpr std::int32_t last_letter{ 36 };
+
+		// a job of the key's bind.
+		key_job_t bind_job( const std::string& part, key_text_fn_t text, void* context ) {
+			key_job_t  job;
+			key_text_t named;
+			job.m_command  = part;
+			const bool row = text && text( context, part, named );
+			if( named.m_label.empty( ) )
+				named.m_label = part;
+			job.m_what = named.m_label;
+
+			settings::bind_kind_t kind{ };
+			std::string           setting;
+			if( !named.m_own && settings::parse_setting_bind( part.c_str( ), kind, setting ) ) {
+				settings::value_pair_t pair;
+				job.m_source = key_source_t::setting;
+				job.m_target = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) ? pair.m_name : setting;
+				job.m_where  = named.m_where.empty( ) ? "Settings" : named.m_where;
+			} else if( !named.m_own && custom_actions::parse_action_bind( part.c_str( ), job.m_action ) ) {
+				job.m_source = key_source_t::action;
+				job.m_where  = "Custom action";
+			} else {
+				job.m_source = key_source_t::game;
+				job.m_target = row ? part : "";
+				job.m_where  = row ? "Controls" : "Console or cfg";
 			}
 
-			return out;
-		}
-
-		// notes go one after the other, each a sentence.
-		void add_note( std::string& note, const std::string& text ) {
-			note += ( note.empty( ) ? "" : ". " ) + text;
+			return job;
 		}
 	}
 
@@ -41,86 +61,68 @@ namespace p2sr::game_options {
 		return false;
 	}
 
-	std::vector< key_job_t > key_jobs( const bind_table_t& binds, const std::vector< key_remap_t >& remaps, job_label_fn_t label, void* context ) {
-		std::vector< key_job_t > jobs;
+	bool owned( const key_job_t& job ) noexcept {
+		return job.m_source != key_source_t::game || !job.m_target.empty( );
+	}
+
+	std::int32_t key_rank( std::int32_t code ) noexcept {
+		if( code >= first_letter && code <= last_letter )
+			return 0;
+		if( code >= first_digit && code <= last_digit )
+			return 1;
+
+		return code >= settings::key_mouse_1 && code <= settings::key_wheel_down ? 3 : 2;
+	}
+
+	std::vector< bound_key_t > bound_keys( const bind_table_t& binds, const std::vector< key_remap_t >& remaps, key_text_fn_t text, void* context ) {
+		std::vector< bound_key_t > keys;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			// the key's bind, a job per part, each named as Controls names it.
-			const std::vector< std::string > parts = settings::bind_parts( binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) );
-			std::vector< std::string >       labels;
-			std::vector< std::string >       names;  // the actions that remap the key
-			const std::size_t                first = jobs.size( );
-			for( const std::string& part : parts ) {
-				key_job_t job;
-				job.m_code    = code;
-				job.m_command = part;
-				std::string named;
-				bool        own{ };
-				const bool  row = label && label( context, part, named, own );
-				if( named.empty( ) )
-					named = part;
-
-				settings::bind_kind_t kind{ };
-				std::string           setting;
-				if( !own && settings::parse_setting_bind( part.c_str( ), kind, setting ) ) {
-					settings::value_pair_t pair;
-					job.m_source = key_source_t::setting;
-					job.m_target = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) ? pair.m_name : setting;
-					job.m_what   = named;
-					job.m_where  = "Settings row";
-				} else if( !own && custom_actions::parse_action_bind( part.c_str( ), job.m_action ) ) {
-					job.m_source = key_source_t::action;
-					job.m_what   = "Custom action " + named;
-					job.m_where  = "Custom actions";
-				} else {
-					job.m_source = key_source_t::game;
-					job.m_target = row ? part : "";
-					job.m_what   = named;
-					job.m_where  = row ? "Controls" : "Console or cfg";
-				}
-				labels.push_back( job.m_what );
-				jobs.push_back( std::move( job ) );
-			}
-			for( const key_remap_t& remap : remaps ) {
-				if( remap.m_code == code )
-					names.push_back( remap.m_name );
-			}
-
-			// one key doing several things: each says what else it does.
-			for( std::size_t index = 0; index < parts.size( ); ++index ) {
-				key_job_t& job = jobs[ first + index ];
-				if( parts.size( ) > 1 )
-					add_note( job.m_note, "Also does " + joined( labels, index ) );
-				if( !names.empty( ) )
-					add_note( job.m_note, "Remapped while " + joined( names, names.size( ) ) + ( names.size( ) > 1 ? " are on" : " is on" ) );
-			}
-
-			// a remap takes the key's place while its action is on.
-			std::size_t remap_index{ };
+			bound_key_t key;
+			key.m_code = code;
+			for( const std::string& part : settings::bind_parts( binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) )
+				key.m_jobs.push_back( bind_job( part, text, context ) );
+			const std::size_t parts = key.m_jobs.size( );
+			std::size_t       actions{ };
 			for( const key_remap_t& remap : remaps ) {
 				if( remap.m_code != code )
 					continue;
 
-				key_job_t job;
-				job.m_code    = code;
+				key_job_t  job;
+				key_text_t named;
 				job.m_source  = key_source_t::remap;
 				job.m_command = remap.m_command;
 				job.m_action  = remap.m_action;
 				job.m_step    = remap.m_step;
-				std::string named;
-				bool        own{ };
-				if( !label || !label( context, remap.m_command, named, own ) || named.empty( ) )
-					named = remap.m_command;
-				job.m_what  = named + " while " + remap.m_name + " is on";
-				job.m_where = "Custom actions";
-				if( !labels.empty( ) )
-					add_note( job.m_note, "Replaces " + joined( labels, labels.size( ) ) + " while on" );
-				if( names.size( ) > 1 )
-					add_note( job.m_note, "Also remapped by " + joined( names, remap_index ) );
-				++remap_index;
-				jobs.push_back( std::move( job ) );
+				job.m_what    = text && text( context, remap.m_command, named ) && !named.m_label.empty( ) ? named.m_label : remap.m_command;
+				job.m_where   = remap.m_name;
+				key.m_jobs.push_back( std::move( job ) );
+				++actions;
 			}
-		}
+			if( key.m_jobs.empty( ) )
+				continue;
 
-		return jobs;
+			// the bind's jobs, those set up in one place together, then the remaps.
+			for( std::size_t index = 0; index < parts; ++index ) {
+				const key_job_t& job  = key.m_jobs[ index ];
+				const bool       last = index + 1 == parts || key.m_jobs[ index + 1 ].m_where != job.m_where;
+				key.m_what += job.m_what + ( last ? " \xC2\xB7 " + job.m_where + ( index + 1 < parts ? ", " : "" ) : ", " );
+			}
+			for( std::size_t index = parts; index < key.m_jobs.size( ); ++index ) {
+				const key_job_t& job = key.m_jobs[ index ];
+				key.m_what += ( key.m_what.empty( ) ? "" : "; " ) + job.m_where + " makes it " + job.m_what + " while on";
+			}
+
+			// several jobs on one press, or several actions taking the key.
+			if( parts > 1 )
+				key.m_note = parts == 2 ? "Both run on each press" : "All " + std::to_string( parts ) + " run on each press";
+			if( actions > 1 )
+				key.m_note += ( key.m_note.empty( ) ? "" : ". " ) + std::to_string( actions ) + " custom actions remap it: the one turned on last wins";
+			keys.push_back( std::move( key ) );
+		}
+		std::stable_sort( keys.begin( ), keys.end( ), []( const bound_key_t& left, const bound_key_t& right ) {
+			return key_rank( left.m_code ) < key_rank( right.m_code );
+		} );
+
+		return keys;
 	}
 }

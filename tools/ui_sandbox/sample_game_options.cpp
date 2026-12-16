@@ -1,6 +1,7 @@
 #include "sample_game_options.h"
 
 #include "settings/settings_keys.h"
+#include "settings/settings_layout.h"
 #include "text.h"
 
 #include <cstdlib>
@@ -138,11 +139,16 @@ namespace p2sr::sandbox {
 			m_binds[ settings::key_named( bind.first.c_str( ) ) ] = bind.second;
 
 		game_options::sources_t sources{ };
-		sources.m_variable     = &variable;
-		sources.m_command      = &command;
-		sources.m_video_mode   = &video_mode;
-		sources.m_binding      = &binding;
-		sources.m_setting_text = &setting_text;
+		sources.m_variable        = &variable;
+		sources.m_command         = &command;
+		sources.m_video_mode      = &video_mode;
+		sources.m_binding         = &binding;
+		sources.m_setting_text    = &setting_text;
+		sources.m_setting_section = []( void* context, const char* setting ) -> const char* {
+			const Config&         config = static_cast< SampleGameOptions* >( context )->m_config;
+			const setting_info_t* info   = config.info( config.find( setting ) );
+			return info ? settings::shown_section( *info ) : nullptr;
+		};
 		if( m_actions ) {
 			sources.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
 				const auto& actions = static_cast< SampleGameOptions* >( context )->m_actions->actions( );

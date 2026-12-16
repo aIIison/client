@@ -7,6 +7,7 @@
 #include "settings/settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -375,11 +376,14 @@ namespace p2sr::game_options {
 
 	void GameOptionsScreen::prepare( ) {
 		// each page's sub-sections, for Page Up from the page after it, and
-		// the highlight on one the page has.
+		// the highlight on one the page has. Only once the page shows: one
+		// still opening (open, reveal) is m_page only from opened( ), and
+		// the page before it has fewer sections, which kept the highlight
+		// on that page's last ("Portal gun") for Controls' later ones.
 		for( std::size_t page = 0; page < page_count; ++page )
 			m_settings->set_page_sections( page_ids[ page ], sections_of( static_cast< std::int32_t >( page ) ) );
 		const std::int32_t sections = sections_of( m_page );
-		if( sections > 0 && m_settings->subsection( m_handle ) >= sections )
+		if( sections > 0 && m_ui->showing( screen_ids[ static_cast< std::size_t >( m_page ) ] ) && m_settings->subsection( m_handle ) >= sections )
 			m_settings->spy_subsection( m_handle, sections - 1 );
 
 		// the client's rows show the page's focus and highlight (#1064).
@@ -648,12 +652,17 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsScreen::go_to( std::size_t option ) {
-		const key_job_t* found = m_model.key_job( option );
-		if( !found )
+		const bound_key_t* key = m_model.bound_key( option );
+		if( !key )
 			return false;
 
-		// a copy: opening a page reads the binds again.
-		const key_job_t job = *found;
+		// the first job with something to open; a copy, as opening a page
+		// reads the binds again.
+		const auto first = std::find_if( key->m_jobs.begin( ), key->m_jobs.end( ), owned );
+		if( first == key->m_jobs.end( ) )
+			return false;
+
+		const key_job_t job = *first;
 		switch( job.m_source ) {
 		case key_source_t::game:
 			return !job.m_target.empty( ) && reveal_option( m_model.find( job.m_target.c_str( ) ) );
@@ -739,7 +748,7 @@ namespace p2sr::game_options {
 		if( m_pending_bind[ 0 ] && m_page == static_cast< std::int32_t >( page_t::controls ) ) {
 			const std::size_t  bind    = m_model.add_setting_bind( m_pending_bind );
 			const std::size_t  option  = bind != GameOptionsModel::no_option ? bind : m_model.find( m_pending_bind );
-			const std::int32_t section = m_model.find_section( page_t::controls, GameOptionsModel::key_jobs_section );
+			const std::int32_t section = m_model.find_section( page_t::controls, GameOptionsModel::keys_section );
 			if( option != GameOptionsModel::no_option && section >= 0 ) {
 				m_highlight = -1;
 				m_focus     = static_cast< std::int32_t >( option );

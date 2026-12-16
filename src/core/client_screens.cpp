@@ -6,6 +6,7 @@
 #include "frame_metrics.h"
 #include "os.h"
 #include "settings/settings_keys.h"
+#include "settings/settings_layout.h"
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -254,6 +255,12 @@ namespace p2sr {
 			label       = info->m_label;
 			description = info->m_description;
 			return true;
+		};
+		// and the section that holds the row, for Your keys (#1270).
+		options.m_setting_section = []( void* context, const char* setting ) -> const char* {
+			const Config&         config = static_cast< Client* >( context )->m_config;
+			const setting_info_t* info   = config.info( config.find( setting ) );
+			return info ? settings::shown_section( *info ) : nullptr;
 		};
 		// the player's custom actions get a key row each (#1061).
 		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
