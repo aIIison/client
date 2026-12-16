@@ -8,6 +8,7 @@
 #include "sar_import/sar_condition.h"
 #include "sar_import/sar_files.h"
 #include "sar_import/sar_import_screen.h"
+#include "screen_input.h"
 #include "sar_import/sar_plan.h"
 #include "sar_import/sar_script.h"
 #include "sar_import/sar_tables.h"
@@ -594,13 +595,13 @@ namespace p2sr::tests {
 		// one search filters every section and counts its matches, marked;
 		// an empty one shows everything again.
 		bool test_review_search( ) {
-			bool        ok    = false;
-			auto        bench = make_bench( ok );
-			review_t    review;
-			ok                = ok && review.start( bench.get( ), "handmade" );
-			const plan_t plan = review.screen.plan( );
+			bool     ok    = false;
+			auto     bench = make_bench( ok );
+			review_t review;
+			ok                      = ok && review.start( bench.get( ), "handmade" );
+			const plan_t      plan  = review.screen.plan( );
 			const std::size_t binds = plan.m_binds.size( );
-			const bool all          = ok && binds > 2 && review.shown( section_t::binds ) == binds && review.count( section_t::binds ) == std::to_string( binds );
+			const bool        all   = ok && binds > 2 && review.shown( section_t::binds ) == binds && review.count( section_t::binds ) == std::to_string( binds );
 
 			// V's old bind, fov_flip: found without case, marked where it is.
 			review.screen.search( "FOV" );
@@ -609,7 +610,8 @@ namespace p2sr::tests {
 			                 review.count( section_t::binds ) == "1 of " + std::to_string( binds ) && review.screen.section( section_t::binds ).m_matched &&
 			                 std::strstr( review.screen.line( section_t::binds, static_cast< std::size_t >( std::find_if( plan.m_binds.begin( ), plan.m_binds.end( ), []( const bind_change_t& change ) {
 				                                                                                                return change.m_code == settings::key_named( "V" );
-			                                                                                                } ) - plan.m_binds.begin( ) ) )
+			                                                                                                } ) -
+			                                                                                                plan.m_binds.begin( ) ) )
 			                                  ->m_sub,
 			                              "Was: <span class=\"hit\">fov</span>_flip" );
 
@@ -619,8 +621,8 @@ namespace p2sr::tests {
 			const std::size_t from_binds = static_cast< std::size_t >( std::count_if( plan.m_binds.begin( ), plan.m_binds.end( ), []( const bind_change_t& change ) {
 				return change.m_file == "binds.cfg";
 			} ) );
-			marked             = true;
-			const bool by_file = from_binds > 1 && review.screen.matches( section_t::binds ) == from_binds && review.shown( section_t::binds, &marked ) == from_binds && marked &&
+			marked                       = true;
+			const bool by_file           = from_binds > 1 && review.screen.matches( section_t::binds ) == from_binds && review.shown( section_t::binds, &marked ) == from_binds && marked &&
 			                     review.screen.matches( section_t::files ) == 1 && review.shown( section_t::files ) == 2 && review.screen.line( section_t::files, 0 )->m_open;
 
 			// nothing found: every section counts none and shows none.
@@ -679,39 +681,52 @@ namespace p2sr::tests {
 			const bool kept = !screen.section( section_t::binds ).m_open && screen.section( section_t::skipped ).m_open && !a->m_open;
 			screen.search( "b.cfg" );
 			const bool searched = a->m_open && b->m_shown && top->m_shown && !hand->m_shown && review.count( section_t::files ) == "1 of 4";
-			screen.search( "" );
+			// Escape empties the search first.
+			screen.key( ui_key::escape );
 			const bool after = !a->m_open && !b->m_shown && hand->m_shown && !screen.section( section_t::binds ).m_open;
-			if( !( sections && tree && follows && switched && opened && closed && kept && searched && after ) )
-				std::printf( "\n  sections %d tree %d follows %d switched %d opened %d closed %d kept %d searched %d after %d\n", sections, tree, follows, switched, opened, closed, kept,
-				             searched, after );
-			return sections && tree && follows && switched && opened && closed && kept && searched && after;
+
+			// the keyboard: the first key shows where it is (Files' heading),
+			// Down moves to autoexec.cfg, Space switches it, Right opens a.cfg.
+			screen.key( ui_key::down );
+			const bool head = screen.section( section_t::files ).m_focused;
+			screen.key( ui_key::down );
+			screen.key( ui_key::space );
+			const bool keyed = !top->m_on && top->m_focused && !screen.section( section_t::files ).m_focused;
+			screen.key( ui_key::space );
+			screen.key( ui_key::down );
+			screen.key( ui_key::right );
+			const bool unfolded = top->m_on && a->m_focused && a->m_open && b->m_shown;
+			if( !( sections && tree && follows && switched && opened && closed && kept && searched && after && head && keyed && unfolded ) )
+				std::printf( "\n  sections %d tree %d follows %d switched %d opened %d closed %d kept %d searched %d after %d head %d keyed %d unfolded %d\n", sections, tree, follows, switched,
+				             opened, closed, kept, searched, after, head, keyed, unfolded );
+			return sections && tree && follows && switched && opened && closed && kept && searched && after && head && keyed && unfolded;
 		}
 
 		// a line switched off stays out of Apply, and only it: a key whose
 		// custom action is left out goes with it. Undo still puts back all
 		// that was applied.
 		bool test_review_choices( ) {
-			bool ok                                                  = false;
-			auto bench                                               = make_bench( ok );
-			bench->binds[ settings::key_named( "F" ) ]               = "impulse 101";
-			bench->binds[ settings::key_named( "E" ) ]               = "+use";
-			const std::map< std::int32_t, std::string > binds_before = bench->binds;
-			const std::map< std::string, float >        vars_before  = bench->variables;
+			bool ok                                                   = false;
+			auto bench                                                = make_bench( ok );
+			bench->binds[ settings::key_named( "F" ) ]                = "impulse 101";
+			bench->binds[ settings::key_named( "E" ) ]                = "+use";
+			const std::map< std::int32_t, std::string > binds_before  = bench->binds;
+			const std::map< std::string, float >        vars_before   = bench->variables;
 			const std::string                           config_before = settings_text( *bench );
 			const double                                ehm_before    = bench->config.saved( bench->config.find( "feature_prevent_ehm" ) );
 			review_t                                    review;
 			ok = ok && review.start( bench.get( ), "handmade" );
 
-			const plan_t plan    = review.screen.plan( );
-			const auto   at      = [ & ]( const auto& lines, const auto& is ) {
+			const plan_t plan = review.screen.plan( );
+			const auto   at   = [ & ]( const auto& lines, const auto& is ) {
                 return static_cast< std::int32_t >( std::find_if( lines.begin( ), lines.end( ), is ) - lines.begin( ) );
 			};
-			const std::int32_t f = at( plan.m_binds, []( const bind_change_t& change ) {
-				return change.m_code == settings::key_named( "F" );
-			} );
-			const std::int32_t ehm = at( plan.m_settings, []( const setting_change_t& change ) {
-				return change.m_step.m_row == "feature_prevent_ehm";
-			} );
+			const std::int32_t f       = at( plan.m_binds, []( const bind_change_t& change ) {
+                return change.m_code == settings::key_named( "F" );
+            } );
+			const std::int32_t ehm     = at( plan.m_settings, []( const setting_change_t& change ) {
+                return change.m_step.m_row == "feature_prevent_ehm";
+            } );
 			const std::int32_t started = at( plan.m_binds, []( const bind_change_t& change ) {
 				return change.m_action >= 0;
 			} );
@@ -732,9 +747,9 @@ namespace p2sr::tests {
 			const std::int32_t action = plan.m_binds[ static_cast< std::size_t >( started ) ].m_action;
 			review.screen.toggle_line( section_t::actions, action );
 			review.screen.toggle_line( section_t::binds, started );
-			chosen                  = review.screen.chosen( );
-			const review_line_t* by = review.screen.line( section_t::binds, static_cast< std::size_t >( started ) );
-			const bool follows      = chosen.m_actions.size( ) == plan.m_actions.size( ) - 1 && chosen.m_binds.size( ) == plan.m_binds.size( ) - 2 && by->m_follows && !by->m_on;
+			chosen                       = review.screen.chosen( );
+			const review_line_t* by      = review.screen.line( section_t::binds, static_cast< std::size_t >( started ) );
+			const bool           follows = chosen.m_actions.size( ) == plan.m_actions.size( ) - 1 && chosen.m_binds.size( ) == plan.m_binds.size( ) - 2 && by->m_follows && !by->m_on;
 			review.screen.toggle_line( section_t::actions, action );
 			chosen          = review.screen.chosen( );
 			const bool back = chosen.m_actions.size( ) == plan.m_actions.size( ) && chosen.m_binds.size( ) == plan.m_binds.size( ) - 1 && by->m_on && !by->m_follows;

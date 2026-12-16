@@ -318,8 +318,8 @@ namespace p2sr::sar_import {
 	}
 
 	void SarImportScreen::toggle_line( section_t section, std::int32_t index ) {
-		const std::size_t                section_index = static_cast< std::size_t >( section );
-		const std::vector< entry_t >&    entries       = m_entries[ section_index ];
+		const std::size_t             section_index = static_cast< std::size_t >( section );
+		const std::vector< entry_t >& entries       = m_entries[ section_index ];
 		if( index < 0 || static_cast< std::size_t >( index ) >= entries.size( ) )
 			return;
 
@@ -443,38 +443,41 @@ namespace p2sr::sar_import {
 			entries.clear( );
 
 		// each cfg file's lines, read once, for the line a change comes from.
-		namespace fs                                                     = std::filesystem;
-		const std::string                                          folder = m_sources.m_folder ? m_sources.m_folder( m_sources.m_context ) : std::string{ };
-		std::map< std::string, std::vector< std::string > >        texts;
-		const auto source = [ & ]( const origin_t& origin ) -> std::string {
-			if( origin.m_line == 0 || origin.m_file.empty( ) )
-				return { };
-			auto found = texts.find( origin.m_file );
-			if( found == texts.end( ) ) {
-				std::string path = ( fs::u8path( folder ) / fs::u8path( origin.m_file ) ).u8string( );
-				for( const cfg_file_t& file : m_files ) {
-					if( file.m_picked && equal_without_case( file.m_name, origin.m_file.c_str( ) ) )
-						path = file.m_path;
-				}
-				std::string                text;
-				std::vector< std::string > lines;
-				if( read_file( path, text ) ) {
-					std::size_t start = 0;
-					while( start <= text.size( ) ) {
-						const std::size_t end = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
-						lines.push_back( trim( text.substr( start, end - start ) ) );
-						start = end + 1;
-					}
-				}
-				found = texts.emplace( origin.m_file, std::move( lines ) ).first;
-			}
+		namespace fs                                               = std::filesystem;
+		const std::string                                   folder = m_sources.m_folder ? m_sources.m_folder( m_sources.m_context ) : std::string{ };
+		std::map< std::string, std::vector< std::string > > texts;
+		const auto                                          source = [ & ]( const origin_t& origin ) -> std::string {
+            if( origin.m_line == 0 || origin.m_file.empty( ) )
+                return { };
+            auto found = texts.find( origin.m_file );
+            if( found == texts.end( ) ) {
+                std::string path = ( fs::u8path( folder ) / fs::u8path( origin.m_file ) ).u8string( );
+                for( const cfg_file_t& file : m_files ) {
+                    if( file.m_picked && equal_without_case( file.m_name, origin.m_file.c_str( ) ) )
+                        path = file.m_path;
+                }
+                std::string                text;
+                std::vector< std::string > lines;
+                if( read_file( path, text ) ) {
+                    std::size_t start = 0;
+                    while( start <= text.size( ) ) {
+                        const std::size_t end = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
+                        lines.push_back( trim( text.substr( start, end - start ) ) );
+                        start = end + 1;
+                    }
+                }
+                found = texts.emplace( origin.m_file, std::move( lines ) ).first;
+            }
 
-			return origin.m_line <= found->second.size( ) ? found->second[ origin.m_line - 1 ] : std::string{ };
+            return origin.m_line <= found->second.size( ) ? found->second[ origin.m_line - 1 ] : std::string{ };
 		};
 		const auto from = [ & ]( entry_t& entry, const std::string& text ) {
+			// a place that names no file ("the alias") isn't shown.
 			const origin_t origin = origin_of( text );
-			entry.m_where         = where_text( origin );
-			entry.m_source        = source( origin );
+			if( origin.m_line == 0 && !ends_with( lowercase( origin.m_file ), ".cfg" ) )
+				return;
+			entry.m_where  = where_text( origin );
+			entry.m_source = source( origin );
 		};
 
 		// the files, each under the one that runs it.
@@ -579,7 +582,7 @@ namespace p2sr::sar_import {
 				for( std::size_t index = entries.size( ); index-- > 0; ) {
 					const std::int32_t parent = entries[ index ].m_parent;
 					if( parent >= 0 && entries[ index ].m_inside ) {
-						entries[ static_cast< std::size_t >( parent ) ].m_inside = true;
+						entries[ static_cast< std::size_t >( parent ) ].m_inside   = true;
 						m_search_file_open[ static_cast< std::size_t >( parent ) ] = true;
 					}
 				}
@@ -725,13 +728,13 @@ namespace p2sr::sar_import {
 				std::snprintf( last.m_title, sizeof( last.m_title ), "%zu more", entries.size( ) - ( max_lines - 1 ) );
 			}
 
-			const std::size_t hits         = matches( static_cast< section_t >( section ) );
-			review_section_t& head         = m_sections[ section ];
-			head.m_open                    = section_open( section );
-			head.m_matched                 = searching( ) && hits > 0;
-			head.m_focused                 = m_keyboard && m_cursor.m_section == static_cast< std::int32_t >( section ) && m_cursor.m_line < 0;
-			m_found                        = m_found || hits > 0;
-			const std::string count        = searching( ) ? std::to_string( hits ) + " of " + std::to_string( entries.size( ) ) : std::to_string( entries.size( ) );
+			const std::size_t hits  = matches( static_cast< section_t >( section ) );
+			review_section_t& head  = m_sections[ section ];
+			head.m_open             = section_open( section );
+			head.m_matched          = searching( ) && hits > 0;
+			head.m_focused          = m_keyboard && m_cursor.m_section == static_cast< std::int32_t >( section ) && m_cursor.m_line < 0;
+			m_found                 = m_found || hits > 0;
+			const std::string count = searching( ) ? std::to_string( hits ) + " of " + std::to_string( entries.size( ) ) : std::to_string( entries.size( ) );
 			copy_text( head.m_count, count );
 		}
 

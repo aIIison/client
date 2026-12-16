@@ -73,7 +73,7 @@ namespace p2sr::sandbox {
 				options.m_sar_import       = true;
 				options.m_settings         = true;
 				options.m_settings_section = "Import";
-				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
+				const std::string state    = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "empty" || state == "expanded" || state == "off" || state == "search" ) {
 					options.m_sar_import_state = arguments[ ++index ];
 					if( state == "search" && index + 1 < count )

@@ -163,9 +163,9 @@ namespace p2sr::sar_import {
 			std::string  m_sub;
 			std::string  m_where;
 			std::string  m_source;
-			std::string  m_id;              // line_id; empty: no switch of its own
-			std::int32_t m_parent{ -1 };    // a file: the one that runs it
-			std::int32_t m_action{ -1 };    // a key: the custom action it starts
+			std::string  m_id;            // line_id; empty: no switch of its own
+			std::int32_t m_parent{ -1 };  // a file: the one that runs it
+			std::int32_t m_action{ -1 };  // a key: the custom action it starts
 			std::int32_t m_depth{ };
 			std::size_t  m_below{ };        // a file: the files under it
 			bool         m_match{ true };   // the search finds it
@@ -215,25 +215,25 @@ namespace p2sr::sar_import {
 		std::set< std::string >                             m_left_out;  // line_id of each change switched off
 		// what the player opened and folded, kept for the session; while
 		// searching, a copy made at each new query that matches open.
-		std::array< bool, section_count >   m_section_open{ true, true, true, true, true, true, false };
-		std::array< bool, section_count >   m_search_section_open{ };
-		std::map< std::string, bool >       m_file_open;  // by name; a file not in it is open at the top level only
-		std::vector< bool >                 m_search_file_open;
-		place_t                             m_cursor{ };
-		bool                                m_keyboard{ };      // a key moved: the cursor shows
-		std::int32_t                        m_field_key{ -1 };  // the search field's key, which the screen leaves alone
+		std::array< bool, section_count > m_section_open{ true, true, true, true, true, true, false };
+		std::array< bool, section_count > m_search_section_open{ };
+		std::map< std::string, bool >     m_file_open;  // by name; a file not in it is open at the top level only
+		std::vector< bool >               m_search_file_open;
+		place_t                           m_cursor{ };
+		bool                              m_keyboard{ };      // a key moved: the cursor shows
+		std::int32_t                      m_field_key{ -1 };  // the search field's key, which the screen leaves alone
 
 		// bound to the document.
-		std::array< list_t, section_count >             m_lists;
-		std::array< review_section_t, section_count >   m_sections{ };
-		std::size_t                                     m_section_rows{ section_count };
-		list_t                                          m_notes;
-		bool                                            m_empty{ true };  // nothing would change
-		bool                                            m_found{ true };  // the search finds something
-		bool                                            m_can_pick{ };
-		bool                                            m_picking{ };
-		char                                            m_query[ max_query ]{ };
-		char                                            m_summary[ 200 ]{ };
-		char                                            m_problem[ 200 ]{ };  // why the last pick or apply failed
+		std::array< list_t, section_count >           m_lists;
+		std::array< review_section_t, section_count > m_sections{ };
+		std::size_t                                   m_section_rows{ section_count };
+		list_t                                        m_notes;
+		bool                                          m_empty{ true };  // nothing would change
+		bool                                          m_found{ true };  // the search finds something
+		bool                                          m_can_pick{ };
+		bool                                          m_picking{ };
+		char                                          m_query[ max_query ]{ };
+		char                                          m_summary[ 200 ]{ };
+		char                                          m_problem[ 200 ]{ };  // why the last pick or apply failed
 	};
 }
