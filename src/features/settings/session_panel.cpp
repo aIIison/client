@@ -73,6 +73,7 @@ namespace p2sr::settings {
 			m_sources.m_settings->set_heading_button( trigger_section, "", nullptr, nullptr );
 		m_model      = invalid_model;
 		m_run_locked = false;
+		m_where      = { };
 		m_open       = false;
 		m_sources    = { };
 	}
@@ -84,12 +85,16 @@ namespace p2sr::settings {
 			return true;
 
 		SettingsScreen& settings = *m_sources.m_settings;
+		m_where                  = where_now( );
+		m_run_locked             = !m_where.m_practice;
+		m_sources.m_ui->dirty( m_model, "run_locked" );
+		settings.set_session_where( m_where );
 		if( !settings.show_page_rows( session_page_id, slots.data( ), slots.size( ) ) )
 			return false;
 
 		settings.page_focus_edge( -1 );
-		refresh_mode( false );
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
+		m_open  = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
+		m_fresh = m_open;
 		return m_open;
 	}
 
@@ -104,23 +109,36 @@ namespace p2sr::settings {
 		m_open = false;
 	}
 
-	// Run mode locks the practice tools, which the panel says once at its top;
-	// a change of mode (the pause menu's switch) lays the rows out again.
-	void SessionPanel::refresh_mode( bool rebuild ) {
-		const bool locked = m_sources.m_run_mode ? m_sources.m_run_mode( m_sources.m_context ) : false;
-		if( locked == m_run_locked )
+	session_where_t SessionPanel::where_now( ) const {
+		session_where_t where{ };
+		if( m_sources.m_where )
+			m_sources.m_where( m_sources.m_context, where );
+		where.m_practice = !m_sources.m_run_mode || !m_sources.m_run_mode( m_sources.m_context );
+		return where;
+	}
+
+	// the sections show where they apply (#1212): Run mode hides the practice
+	// ones and says once where they are; a change (the pause menu's switch, a
+	// partner joining) lays the rows out again, and a section that comes
+	// fades in. Compared field by field, so nothing changes while still.
+	void SessionPanel::refresh_where( ) {
+		const session_where_t where = where_now( );
+		if( where.m_practice == m_where.m_practice && where.m_coop == m_where.m_coop && where.m_coop_chamber == m_where.m_coop_chamber && where.m_hosting == m_where.m_hosting )
 			return;
 
-		m_run_locked = locked;
-		if( rebuild )
-			m_sources.m_settings->show_page_rows( session_page_id, slots.data( ), slots.size( ) );
+		m_where      = where;
+		m_run_locked = !where.m_practice;
+		m_sources.m_ui->dirty( m_model, "run_locked" );
+		m_sources.m_settings->set_session_where( m_where );
+		m_sources.m_settings->show_page_rows( session_page_id, slots.data( ), slots.size( ) );
 	}
 
 	// only while open: the menu under it going away (the game resumed, the
 	// map ended) closes it.
 	void SessionPanel::on_frame( void* context, const frame_event_t& event ) {
-		auto& panel = panel_of( context );
-		panel.refresh_mode( true );
+		auto& panel   = panel_of( context );
+		panel.m_fresh = false;
+		panel.refresh_where( );
 		// a tool's bind ran while the panel shows: its row follows (#1102).
 		panel.m_sources.m_settings->refresh_tools( );
 		if( map_started( event ) && ( !panel.m_sources.m_active || panel.m_sources.m_active( panel.m_sources.m_context ) ) )

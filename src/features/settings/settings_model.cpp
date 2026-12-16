@@ -339,29 +339,41 @@ namespace p2sr::settings {
 	bool SettingsModel::in_section( const setting_info_t& info, const section_key_t& key ) const {
 		if( key.m_owner != info.m_owner || !listed( info ) )
 			return false;
-		if( key.m_owner == client_owner && key.m_section == run_section ) {
+		// a section of the Session settings panel: its rows by the panel's table.
+		if( key.m_session ) {
 			const session_row_t* row = find_session_row( info.m_name );
-			return row && row->m_shortcut;
+			return row && key.m_section == row->m_section;
 		}
 		if( key.m_owner == client_owner )
-			return key.m_section == shown_section( info );
+			return !panel_only( info.m_name ) && key.m_section == shown_section( info );
 
 		return key.m_section.empty( ) || key.m_section == section_of( info );
 	}
 
-	void SettingsModel::add_settings( const std::string& owner, const std::string& section ) {
-		// the Session settings panel's shortcuts, in the panel's order.
-		if( owner == client_owner && section == run_section ) {
+	bool SettingsModel::session_row_shown( const session_row_t& row ) const {
+		const setting_id_t    setting = m_config.find( row.m_name );
+		const setting_info_t* info    = m_config.info( setting );
+		if( !info || !listed( *info ) || !session_shows( row.m_when, m_where ) )
+			return false;
+
+		// a row under a switch shows while the switch is on (#1212).
+		const setting_id_t parent = row.m_follows ? m_config.find( row.m_follows ) : invalid_setting;
+		return !row.m_follows || ( parent != invalid_setting && on( parent ) );
+	}
+
+	void SettingsModel::add_settings( const section_key_t& key ) {
+		// a section of the Session settings panel: its rows in the panel's
+		// order, each where it applies.
+		if( key.m_session ) {
 			for( const session_row_t& row : session_rows ) {
-				const setting_id_t    setting = row.m_shortcut ? m_config.find( row.m_name ) : invalid_setting;
-				const setting_info_t* info    = m_config.info( setting );
-				if( info && listed( *info ) )
-					add_setting( setting, *info );
+				if( key.m_section == row.m_section && session_row_shown( row ) ) {
+					const setting_id_t setting = m_config.find( row.m_name );
+					add_setting( setting, *m_config.info( setting ) );
+				}
 			}
 			return;
 		}
 
-		const section_key_t key{ owner, section };
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
 			if( info && in_section( *info, key ) )
@@ -371,6 +383,22 @@ namespace p2sr::settings {
 
 	std::vector< SettingsModel::section_key_t > SettingsModel::sections_on( std::size_t layout ) const {
 		std::vector< section_key_t > keys;
+		// the Session settings panel: its sections in its order, each where
+		// it applies and has a row to show (#1212).
+		if( layout == session_page ) {
+			for( const session_section_t& section : session_sections ) {
+				if( !session_shows( section.m_when, m_where ) )
+					continue;
+				for( const session_row_t& row : session_rows ) {
+					if( std::strcmp( row.m_section, section.m_name ) == 0 && session_row_shown( row ) ) {
+						keys.push_back( { client_owner, section.m_name, true } );
+						break;
+					}
+				}
+			}
+			return keys;
+		}
+
 		// Mods: each mod with rows, by id.
 		if( layout == mods_page ) {
 			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
@@ -390,24 +418,13 @@ namespace p2sr::settings {
 		// doesn't name after them in the order their first setting was added.
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( !info || !listed( *info ) || std::strcmp( info->m_owner, client_owner ) != 0 )
+			if( !info || !listed( *info ) || std::strcmp( info->m_owner, client_owner ) != 0 || panel_only( info->m_name ) )
 				continue;
 
 			const char* section = shown_section( *info );
 			if( section_page( section ) == layout &&
 			    std::none_of( keys.begin( ), keys.end( ), [ section ]( const section_key_t& key ) { return key.m_section == section; } ) )
 				keys.push_back( { client_owner, section } );
-		}
-		// the Session settings panel's Run section: shortcuts to rows that stay
-		// in Settings, so their own section is elsewhere.
-		if( layout == session_page ) {
-			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
-				const setting_info_t* info = m_config.info( setting );
-				if( info && listed( *info ) && in_section( *info, { client_owner, run_section } ) ) {
-					keys.push_back( { client_owner, run_section } );
-					break;
-				}
-			}
 		}
 		std::stable_sort( keys.begin( ), keys.end( ), []( const section_key_t& left, const section_key_t& right ) {
 			return section_rank( left.m_section.c_str( ) ) < section_rank( right.m_section.c_str( ) );
@@ -469,13 +486,17 @@ namespace p2sr::settings {
 			m_keys[ m_section_count++ ] = key;
 
 			add_heading( row_kind_t::owner, label, client ? label : "", section );
+			// a panel section's note on what resets when the game restarts.
+			const session_section_t* panel = key.m_session ? find_session_section( label ) : nullptr;
+			if( panel && panel->m_note && m_count > 0 && !m_rows[ m_count - 1 ].m_note[ 0 ] )
+				copy_text( m_rows[ m_count - 1 ].m_note, panel->m_note );
 			if( client ) {
-				add_settings( key.m_owner, key.m_section );
+				add_settings( key );
 				continue;
 			}
 			for( const std::string& name : sections_of( key.m_owner ) ) {
 				add_heading( row_kind_t::section, name.c_str( ), name.c_str( ), -1 );
-				add_settings( key.m_owner, name );
+				add_settings( { key.m_owner, name } );
 			}
 		}
 
@@ -575,7 +596,7 @@ namespace p2sr::settings {
 		if( !info || !listed( *info ) )
 			return false;
 
-		const std::size_t layout = std::strcmp( info->m_owner, client_owner ) == 0 ? section_page( shown_section( *info ) ) : mods_page;
+		const std::size_t layout = std::strcmp( info->m_owner, client_owner ) == 0 ? shown_page( *info ) : mods_page;
 		std::size_t       page   = 0;
 		while( page < m_page_count && m_layouts[ page ] != layout )
 			++page;
@@ -658,7 +679,7 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		for( std::size_t index = 0; info && index < m_tool_count; ++index ) {
 			if( std::strcmp( m_tools[ index ].m_setting, info->m_name ) == 0 )
-				return &m_tools[ index ];
+				return m_tools[ index ].m_state || m_tools[ index ].m_icons[ 0 ] ? &m_tools[ index ] : nullptr;
 		}
 
 		return nullptr;

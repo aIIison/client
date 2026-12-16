@@ -91,6 +91,9 @@ namespace p2sr::pause {
 		// open the Session settings panel over the menu (settings/session_panel.h);
 		// null: the entry says it isn't available.
 		bool ( *m_session_settings )( void* context ){ };
+		// any click on the menu, after the clicked entry acted (#1212): the
+		// Session settings panel beside it closes. null: nothing.
+		void ( *m_clicked )( void* context ){ };
 		// the session started from the Practice screen (#988): Select
 		// chamber goes back to it (m_back_to_practice, which leaves the map)
 		// in place of this list. null or false: the list.
@@ -172,6 +175,9 @@ namespace p2sr::pause {
 		// #893), and Escape otherwise goes back to the entries.
 		void key( std::int32_t key, bool shift = false );
 		void activate( entry_t entry );
+		// a click anywhere on the menu, heard on its body after the clicked
+		// element's own event (#1212): tells m_clicked.
+		void clicked( );
 
 		// the chamber list (Select chamber): the session's chapters, their
 		// chambers as the CM browser builds its rows (cm_model.h), and the

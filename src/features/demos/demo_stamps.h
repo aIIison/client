@@ -67,6 +67,9 @@ namespace p2sr::demos {
 		int  m_value;
 		bool m_available;
 		bool m_active;
+		// a practice_only row the rules allow where the player is (#1212:
+		// Funnel into portals in a challenge mode run): written as allowed.
+		bool m_run_allowed{ };
 	};
 
 	// the client's state the stamps record.

@@ -276,6 +276,12 @@ namespace p2sr::settings {
 			m_page_model.set_session( session );
 		}
 
+		// where the player is, for the Session settings panel's sections and
+		// rows (#1212); show_page_rows lays them out again.
+		void set_session_where( const session_where_t& where ) noexcept {
+			m_page_model.set_where( where );
+		}
+
 		using page_press_fn_t = void ( * )( void* context, setting_id_t setting );
 		void set_page_press( page_press_fn_t press, void* context ) noexcept {
 			m_page_press         = press;

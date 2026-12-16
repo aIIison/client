@@ -77,9 +77,10 @@ namespace p2sr::demos {
 	}
 
 	void feature_text( char* out, std::size_t size, feature_t which, const stamp_feature_t& feature ) noexcept {
-		const char* state = !feature.m_available ? "unavailable" : feature.m_active ? "active"
-		                                                                            : "off";
-		std::snprintf( out, size, "%d %s %s", feature.m_value, state, run_status_name( feature_info( which ).m_run_status ) );
+		const char*        state  = !feature.m_available ? "unavailable" : feature.m_active ? "active"
+		                                                                                    : "off";
+		const run_status_t status = feature.m_run_allowed ? run_status_t::allowed : feature_info( which ).m_run_status;
+		std::snprintf( out, size, "%d %s %s", feature.m_value, state, run_status_name( status ) );
 	}
 
 	std::string badge_reasons( std::uint32_t reasons ) {
@@ -428,7 +429,8 @@ namespace p2sr::demos {
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			const stamp_feature_t& now    = state.m_features[ index ];
 			const stamp_feature_t& before = m_state.m_features[ index ];
-			if( !all && now.m_value == before.m_value && now.m_available == before.m_available && now.m_active == before.m_active )
+			if( !all && now.m_value == before.m_value && now.m_available == before.m_available && now.m_active == before.m_active &&
+			    now.m_run_allowed == before.m_run_allowed )
 				continue;
 
 			char value[ 64 ]{ };

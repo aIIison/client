@@ -826,29 +826,41 @@ namespace p2sr {
 	// there would focus it, which pulls it in front of the open screen
 	// with no fade: the screen on top would seem gone, though still open,
 	// drawn and taking the keys. a closing screen takes none either.
+	//
+	// a drawer over another screen (the Session settings panel over the
+	// pause menu, #1212) says so with a pass-under attribute on its body:
+	// its own body takes no pointer (its RCSS), and the open screen under it
+	// takes the pointer too, so a click beside the drawer acts there at once.
 	void UiBackend::route_pointer( ) {
-		const screen_t* top = top_screen( );
+		const screen_t* top   = top_screen( );
+		const screen_t* under = top && top->m_document->HasAttribute( "pass-under" ) ? top_screen( top ) : nullptr;
 		// pointer-events is inherited: setting it, even to the value it has,
 		// restyles every element of the document, and a hidden one updates
 		// in full on its next frame (#941). Only a change is made.
 		for( screen_t& screen : m_screens ) {
 			if( !screen.m_document )
 				continue;
+			const bool takes   = &screen == top || &screen == under;
 			const bool blocked = screen.m_document->GetLocalProperty( Rml::PropertyId::PointerEvents ) != nullptr;
-			if( &screen == top && blocked )
+			if( takes && blocked )
 				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
-			else if( &screen != top && !blocked )
+			else if( !takes && !blocked )
 				screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
 		}
 	}
 
-	// the open screen in front of the others; null with none open.
-	UiBackend::screen_t* UiBackend::top_screen( ) {
+	// the open screen in front of the others, or of the ones behind below;
+	// null with none open.
+	UiBackend::screen_t* UiBackend::top_screen( const screen_t* below ) {
+		bool passed = below == nullptr;
 		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
 			const Rml::ElementDocument* document = m_context->GetDocument( index );
 			for( screen_t& screen : m_screens ) {
-				if( screen.m_open && screen.m_document == document )
+				if( !screen.m_open || screen.m_document != document )
+					continue;
+				if( passed )
 					return &screen;
+				passed = &screen == below;
 			}
 		}
 
@@ -1636,13 +1648,16 @@ namespace p2sr {
 			m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );
 			break;
 		case os::input_kind_t::mouse_down: {
+			screen_t* top = top_screen( );
 			m_context->ProcessMouseButtonDown( event.m_button, modifiers );
 			// a click on nothing (beside a screen that doesn't fill the
 			// window) takes the focus off every document; the top screen
-			// keeps it, so its keys (Escape) still work.
+			// keeps it, so its keys (Escape) still work. So does a press on
+			// the screen under a drawer (pass-under, #1212): the press goes
+			// on to its element, whose click acts, and the drawer stays in
+			// front until its owner closes it.
 			const Rml::Element* focus = m_context->GetFocusElement( );
-			screen_t*           top   = top_screen( );
-			if( top && ( !focus || !focus->GetOwnerDocument( ) ) )
+			if( top && ( !focus || !focus->GetOwnerDocument( ) || ( focus->GetOwnerDocument( ) != top->m_document && top->m_document->HasAttribute( "pass-under" ) ) ) )
 				top->m_document->Focus( );
 			break;
 		}

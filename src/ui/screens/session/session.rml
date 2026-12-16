@@ -8,23 +8,27 @@
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Session settings panel (#1079): a drawer at the right edge that the
-		pause menu opens, with the menu still showing beside it. It holds the
-		in-play tools a player switches while playing (funnel into portals,
-		EHM, the PB ghost, the trigger tools, noclip, timescale, savestates
-		and bookmarks). Tool values last until the game restarts; a run option
-		keeps its value. The rows are Settings' own
+		pause menu opens, with the menu still showing beside it. It holds
+		everything a player changes while playing, in sections that show only
+		where they apply (#1212, features/settings/session_rows.h): Run always,
+		the practice tools in Practice mode, Recorded partner in a coop
+		chamber, Coop in coop. A section whose tools reset when the game
+		restarts says so under its heading. The rows are Settings' own
 		(features/settings/session_panel.h): the "session" page of its layout,
 		bound into the settings model as page_rows and shown in the list's own
 		row markup (settings_row.rml), with its menu, binds, conditions,
-		dropdown and value bar, kept to one line each. The panel's own model
-		has the keyboard (key), close, run_locked (Run mode, which locks the
-		practice tools: said once at the top) and practice (its button).
-		The Edit triggers button is the heading button of the Trigger tools
-		section.
+		dropdown and value bar, kept to one line each; a section that comes
+		fades in with its rows (.swap). The panel's own model has the keyboard
+		(key), close, run_locked (Run mode, where the practice sections are
+		hidden: said once at the top) and practice (its button). Edit triggers
+		and Restart segment are heading buttons.
 	-->
 	<style>
+		/* a drawer (pass-under, #1212): beside it the pointer reaches the
+		   pause menu, whose click closes the panel after acting. */
 		body {
 			background-color: transparent;
+			pointer-events: none;
 		}
 
 		#screen-content {
@@ -37,6 +41,7 @@
 		.session-panel {
 			display: flex;
 			flex-direction: column;
+			pointer-events: auto;
 			width: 720dp;
 			height: 100%;
 			flex-shrink: 0;
@@ -101,12 +106,12 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="session" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+<body template="p2sr-screen" pass-under="" data-model="session" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="session-panel">
 		<div class="row spread screen-header">
 			<div class="screen-heading">
 				<span class="screen-title">Session settings</span>
-				<span class="screen-subtitle">Run options and in-play tools. Tools reset when the game restarts</span>
+				<span class="screen-subtitle">What you change while playing</span>
 			</div>
 			<div class="screen-actions">
 				<div class="button small" data-event-click="close()">Back<span class="kbd">Esc</span></div>
@@ -114,8 +119,8 @@
 		</div>
 
 		<div class="screen-body">
-			<div class="session-mode" data-if="run_locked">
-				<span class="text">Run mode: the practice tools are locked.</span>
+			<div class="session-mode swap" data-class-hidden="!run_locked">
+				<span class="text">The practice tools are in Practice mode.</span>
 				<div class="button small" data-event-click="practice()">Switch to Practice</div>
 			</div>
 			<div class="settings-bar" data-model="settings">

@@ -16,7 +16,7 @@ namespace p2sr::sandbox {
 	// hold_fov and shadow_depth_reuse unavailable, or every row available
 	// (--available, for the player guide's pictures).
 	// no_savestates: a game started without instant savestates (#1019).
-	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice = false, bool all_available = false, bool no_savestates = false );
+	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice = false, bool all_available = false, bool no_savestates = false, bool challenge_mode = true );
 	// the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows (#1180) as on
 	// a pretend GPU: "nvidia" or "amd" has its vendor's path, anything else
 	// none; value (off, on or boost) sets the shown row. ui_sandbox only:

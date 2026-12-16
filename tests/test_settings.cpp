@@ -382,18 +382,13 @@ namespace p2sr::tests {
 			ok = ok && model.locked( timescale ) && model.locked( noclip ) && model.locked( wait ) && !model.locked( plain );
 			ok = ok && !model.step( timescale, 1.0 ) && config.decimal( timescale ) == 0.5 && !model.toggle( noclip ) && model.step( plain, 1.0 );
 
-			// one note on Recorded partner, a Settings section; none for the panel's.
-			const char*       sections[ FeatureSettings::max_practice_sections ]{ };
-			const std::size_t count   = rows.practice_sections( sections, FeatureSettings::max_practice_sections );
-			bool              partner = false, gameplay = false;
-			for( std::size_t index = 0; index < count; ++index ) {
-				partner  = partner || std::strcmp( sections[ index ], "Recorded partner" ) == 0;
-				gameplay = gameplay || std::strcmp( sections[ index ], "Gameplay" ) == 0;
-			}
-			ok = ok && partner && !gameplay;
+			// every practice-only row is on the Session settings panel now (#1212),
+			// which hides them in Run mode: no Settings section gets the note.
+			const char* sections[ FeatureSettings::max_practice_sections ]{ };
+			ok = ok && rows.practice_sections( sections, FeatureSettings::max_practice_sections ) == 0;
 			char note[ 160 ]{ };
 			FeatureSettings::heading_state( &rows, "Recorded partner", note, sizeof( note ) );
-			ok = ok && std::strstr( note, "Practice mode" );
+			ok = ok && note[ 0 ] == '\0';
 
 			client.m_mode = run_mode_t::practice;
 			model.rebuild( );
@@ -1020,17 +1015,17 @@ namespace p2sr::tests {
 						continue;
 					const char*          name      = config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name;
 					const session_row_t* panel_row = find_session_row( name );
-					( layout == session_page && panel_row && panel_row->m_shortcut ? shortcuts : after ).emplace_back( name );
+					( layout == session_page && panel_row && panel_row->m_shared ? shortcuts : after ).emplace_back( name );
 				}
 				tree += "|";
 			}
-			ok = ok && shortcuts == std::vector< std::string >{ "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos", "timer_compare" };
+			// the shared rows, in the panel's order: Auto-restart margin only while auto-restart is on.
+			ok = ok && shortcuts == std::vector< std::string >{ "timer_compare", "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos" };
 			std::sort( before.begin( ), before.end( ) );
 			std::sort( after.begin( ), after.end( ) );
 			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
 			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
 			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
-			                           "Practice: Practice tools Segment loops Recorded partner|"
 			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Frame rate & latency Rendering Input Loading Fixes|"
@@ -1038,7 +1033,7 @@ namespace p2sr::tests {
 			                           "Mods: zeta|"
 			                           "Video: Portal gun|"
 			                           "Audio: Volume|"
-			                           "Session settings: Run Gameplay Savestates & bookmarks EHM Trigger tools|";
+			                           "Session settings: Run Practice tools Savestates & bookmarks Segment loops Recorded partner Trigger tools EHM|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );
 			rows.remove( );
@@ -1136,11 +1131,13 @@ namespace p2sr::tests {
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) && !run.empty( ) )
 					break;
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
-					run.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
-					ok = ok && session.kept( static_cast< setting_id_t >( shown.m_id ) );
+					const char* name = config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name;
+					run.emplace_back( name );
+					ok = ok && session.kept( static_cast< setting_id_t >( shown.m_id ) ) == find_session_row( name )->m_shared;
 				}
 			}
-			ok = ok && run == std::vector< std::string >{ "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos", timer::compare_setting };
+			// Funnel into portals is a run option too (#1212), the panel's own and not saved.
+			ok = ok && run == std::vector< std::string >{ timer::compare_setting, "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos", "feature_funnel_into_portals" };
 
 			// one setting, two places, each with its Settings label: the Settings list keeps the row.
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
@@ -1203,12 +1200,41 @@ namespace p2sr::tests {
 				return std::find( names.begin( ), names.end( ), name ) != names.end( );
 			};
 			for( const session_row_t& row : session_rows ) {
-				if( config.find( row.m_name ) != invalid_setting )
-					ok = ok && in( session, row.m_name ) && in( listed, row.m_name ) == row.m_shortcut;
+				if( config.find( row.m_name ) != invalid_setting && !row.m_follows )
+					ok = ok && in( session, row.m_name ) && in( listed, row.m_name ) == row.m_shared;
 			}
-			ok = ok && in( listed, "guest_bookmarks" ) && !in( session, "guest_bookmarks" ) && !in( listed, "feature_segment_loops" ) && in( listed, "feature_auto_restart" ) && in( listed, "feature_cm_timer" );
+			ok = ok && !in( listed, "guest_bookmarks" ) && in( session, "guest_bookmarks" ) && !in( listed, "feature_segment_loops" ) && in( listed, "feature_auto_restart" ) && in( listed, "feature_cm_timer" );
 			if( !ok )
 				std::printf( "\n  panel: %s\n", outline.c_str( ) );
+
+			// each section only where it applies (#1212), read as "section:row,row|".
+			const auto shows = [ & ]( const session_where_t& where ) {
+				panel.set_where( where );
+				panel.rebuild( );
+				std::string text;
+				for( std::size_t row = 0; row < *panel.row_count( ); ++row ) {
+					const row_t& shown = panel.rows( )[ row ];
+					if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
+						text += std::string( text.empty( ) ? "" : "|" ) + shown.m_label + ":";
+					else if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
+						text += std::string( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name ) + ",";
+				}
+				return text;
+			};
+			const std::string run_solo = shows( { false, false, false, false } );
+			const std::string practice = shows( { true, false, false, false } );
+			const std::string hosting  = shows( { true, true, true, true } );
+			const bool        contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos && run_solo.find( "EHM" ) == std::string::npos &&
+			                      practice.find( "Savestates & bookmarks:bookmark_slot,|" ) != std::string::npos && practice.find( "guest_bookmarks" ) == std::string::npos &&
+			                      hosting.find( "bookmark_slot,guest_bookmarks," ) != std::string::npos && practice.rfind( "EHM:" ) != std::string::npos;
+			// Auto-restart margin shows under its switch only while it is on.
+			const setting_id_t margin = config.add( { "auto_restart_margin", "client", "Challenge mode", "Auto-restart margin", "", setting_type_t::decimal, 0.5, 0.0, 60.0, nullptr } );
+			const bool         off    = shows( { false, false, false, false } ).find( "auto_restart_margin" ) == std::string::npos;
+			config.set_toggle( config.find( "feature_auto_restart" ), true );
+			const bool under = shows( { false, false, false, false } ).find( "feature_auto_restart,auto_restart_margin," ) != std::string::npos && margin != invalid_setting;
+			if( !contexts || !off || !under )
+				std::printf( "\n  run: %s\n  practice: %s\n  hosting: %s\n", run_solo.c_str( ), practice.c_str( ), hosting.c_str( ) );
+			ok = ok && contexts && off && under;
 			rows.remove( );
 			return ok;
 		}
@@ -1239,8 +1265,9 @@ namespace p2sr::tests {
 			SessionPanel panel;
 			ok = ok && screen.install( ) && panel.install( sources ) && !panel.showing( ) && panel.open( ) && panel.showing( ) && ui.showing( SessionPanel::screen_id );
 
-			// the keyboard starts on the first row, the Run section's Ghost; Enter
-			// switches it, and as a run option it is saved.
+			// the keyboard starts on the first row, the Run section's Ghost (Compare
+			// against comes first where the timer adds it); Enter switches it, and
+			// as a run option it is saved.
 			const setting_id_t first = screen.page_model( ).focused( );
 			ok                       = ok && first == config.find( "feature_pb_ghost" ) && screen.page_model( ).showing_focus( ) && config.info( first )->m_type == setting_type_t::toggle;
 			const bool before        = config.toggle( first );
@@ -1260,11 +1287,13 @@ namespace p2sr::tests {
 		}
 
 		bool test_trigger_section_label( ) {
-			Config config;
-			config.add( { "tl_triggers", "client", "Triggers", "Split triggers", "Splits.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			Config     config;
+			const auto other = config.add( { "tl_triggers", "client", "Triggers", "Split triggers", "Splits.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			config.add( { "feature_trigger_view", "client", "Triggers", "Show triggers", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			SettingsModel model( config, true );
 			model.show_page( session_page_id );
-			return *model.section_count( ) == 1 && text_is( model.sections( )[ 0 ].m_label, "Trigger tools" ) && text_is( model.rows( )[ 0 ].m_label, "Trigger tools" );
+			return *model.section_count( ) == 1 && text_is( model.sections( )[ 0 ].m_label, "Trigger tools" ) && text_is( model.rows( )[ 0 ].m_label, "Trigger tools" ) &&
+			       *model.row_count( ) == 2 && text_is( shown_section( *config.info( other ) ), "Trigger tools" );
 		}
 
 		// the Performance and Fixes rows read for players (#872): no engine

@@ -81,9 +81,14 @@ namespace p2sr::settings {
 	// for none.
 	std::size_t layout_page( const char* id ) noexcept;
 
-	// the section a client row shows under: the layout's for its name, then
-	// for its section, else its own section ("General" for none).
+	// the section a client row shows under: the Session settings panel's
+	// for a row only the panel shows (session_rows.h), the layout's for its
+	// name, then for its section, else its own section ("General" for none).
 	const char* shown_section( const setting_info_t& info ) noexcept;
+
+	// the page a client row shows on: session_page for a row only the
+	// panel shows, else its shown section's.
+	std::size_t shown_page( const setting_info_t& info ) noexcept;
 
 	// the page a shown section sits on: general_page for one the layout
 	// doesn't name.

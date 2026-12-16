@@ -52,7 +52,7 @@ namespace p2sr::settings {
 		    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair" },
 		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator" },
 		    { feature_t::crosshair_scale, "Crosshair", "Crosshair size as on a window this high" },
-		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. A run keeps it on: only Practice mode can switch it off." },
+		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. Practice mode and challenge mode runs can switch it off; a fullgame run keeps it on." },
 		    { feature_t::dialogue_mute, "Volume", "Mute dialogue", "Silences GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato, and keeps other sounds from ducking under them. Their lines still play on in silence: switching it off mid-line brings back the rest of the line." },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
@@ -159,6 +159,9 @@ namespace p2sr::settings {
 		    { game_options::CvarRows::brightness_setting, game_options::CvarRows::fullbright_setting, "Turn Fullbright on to set its brightness" },
 		};
 
+		// the funnel row in a fullgame run, which keeps the game's (#1212).
+		constexpr const char funnel_note[]{ "A fullgame run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
+
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
 
 		// the settings that belong to a feature without being its on/off
@@ -177,6 +180,7 @@ namespace p2sr::settings {
 		    { "bookmark_slot", feature_t::teleports },
 		    { "guest_bookmarks", feature_t::teleports },
 		    { "tool_segment_loop", feature_t::segment_loops },
+		    { "tool_loop_bookmarks", feature_t::segment_loops },
 		    { "split_loop_start", feature_t::segment_loops },
 		    { "split_loop_end", feature_t::segment_loops },
 		    { "ehm_slot", feature_t::custom_ehm },
@@ -591,10 +595,10 @@ namespace p2sr::settings {
 			const setting_info_t* info    = setting != invalid_setting ? m_config->info( setting ) : nullptr;
 			if( !info || feature_info( owned.m_feature ).m_run_status != run_status_t::practice_only )
 				continue;
-			const char* section = shown_section( *info );
-			if( section_page( section ) == session_page )
+			if( panel_only( info->m_name ) )
 				continue;
-			bool listed = false;
+			const char* section = shown_section( *info );
+			bool        listed  = false;
 			for( std::size_t index = 0; index < count && !listed; ++index )
 				listed = std::strcmp( sections[ index ], section ) == 0;
 			if( !listed && count < capacity )
@@ -879,10 +883,14 @@ namespace p2sr::settings {
 		if( sources.m_available && !sources.m_available( sources.m_context, which ) )
 			return unavailable( which );
 
-		const run_status_t status = feature_info( which ).m_run_status;
-		const run_mode_t   mode   = sources.m_mode ? sources.m_mode( sources.m_context ) : run_mode_t::run;
-		if( status == run_status_t::practice_only && mode == run_mode_t::run ) {
-			// locked; the Session settings panel says why once (#1079).
+		const run_status_t status      = feature_info( which ).m_run_status;
+		const run_mode_t   mode        = sources.m_mode ? sources.m_mode( sources.m_context ) : run_mode_t::run;
+		const bool         run_allowed = sources.m_run_allowed && sources.m_run_allowed( sources.m_context, which );
+		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
+			// locked; the Session settings panel says why once (#1079). The
+			// funnel is a run option, so its row says it itself (#1212).
+			if( which == feature_t::funnel_into_portals )
+				copy_text( note, size, funnel_note );
 			return true;
 		}
 		if( section_locked( ) )

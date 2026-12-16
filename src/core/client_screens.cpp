@@ -50,13 +50,20 @@ namespace p2sr {
 		timescale.m_act = []( void* context, std::int32_t ) {
 			static_cast< Client* >( context )->m_practice_tools.action( "timescale" );
 		};
-		// a loop action stops a loop that runs.
+		// a loop action stops a loop that runs; each row shows its own kind (#1212).
 		row_tool_t loop{ practice::loop_row_setting };
 		loop.m_state = []( void* context ) {
-			return static_cast< const Client* >( context )->m_practice_tools.looping( );
+			return static_cast< const Client* >( context )->m_practice_tools.looping_splits( );
 		};
 		loop.m_act = []( void* context, std::int32_t ) {
 			static_cast< Client* >( context )->m_practice_tools.action( "loop_splits" );
+		};
+		row_tool_t bookmark_loop{ practice::bookmark_loop_row_setting };
+		bookmark_loop.m_state = []( void* context ) {
+			return static_cast< const Client* >( context )->m_practice_tools.looping_bookmarks( );
+		};
+		bookmark_loop.m_act = []( void* context, std::int32_t ) {
+			static_cast< Client* >( context )->m_practice_tools.action( "loop_bookmarks" );
 		};
 		// on starts this coop chamber again with a partner, as the Practice
 		// screen does; off stops the one that plays.
@@ -75,18 +82,13 @@ namespace p2sr {
 				client.m_ui.toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
 		};
 		// Save and Load beside the slot rows; Set beside the EHM serial. a
-		// start without Instant savestates has no savestates: their row
-		// offers the restart that brings them instead (#1019).
+		// start without Instant savestates has no savestates: the Instant
+		// savestates row under them offers the restart that brings them
+		// (instant_row, #1019, #1212).
 		row_tool_t savestates{ practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } };
 		savestates.m_act = []( void* context, std::int32_t action ) {
 			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_savestate" : "load_savestate" );
 		};
-		if( savestates_need( ) && can_restart( ) ) {
-			savestates       = { practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "restart" }, { "Restart with instant savestates" } };
-			savestates.m_act = []( void* context, std::int32_t ) {
-				static_cast< Client* >( context )->restart_game( true );
-			};
-		}
 		row_tool_t bookmarks{ practice::bookmark_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } };
 		bookmarks.m_act = []( void* context, std::int32_t action ) {
 			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_bookmark" : "load_bookmark" );
@@ -97,11 +99,15 @@ namespace p2sr {
 		};
 
 		bool ok = true;
-		for( row_tool_t* tool : { &noclip, &timescale, &loop, &partner, &savestates, &bookmarks, &serial } ) {
+		for( row_tool_t* tool : { &noclip, &timescale, &loop, &bookmark_loop, &partner, &savestates, &bookmarks, &serial } ) {
 			tool->m_context = this;
 			ok              = ok && m_settings.set_row_tool( *tool );
 		}
-		return ok;
+		instant_row( );
+		// Restart segment is a button on the Segment loops heading, as its bind is a key.
+		return ok && m_settings.set_heading_button( settings::segment_section, "Restart segment", []( void* context ) {
+			static_cast< Client* >( context )->m_practice_tools.action( "restart_segment" );
+			return true; }, this );
 	}
 
 	namespace {
@@ -406,6 +412,8 @@ namespace p2sr {
 			};
 			// the Session settings panel (#1079) holds the in-play tools and the trigger editor.
 			actions.m_session_settings = member_callback< &Client::m_session_panel, &settings::SessionPanel::open >;
+			// a click on the menu beside the panel acts there and closes the panel (#1212).
+			actions.m_clicked = member_callback< &Client::m_session_panel, &settings::SessionPanel::clicked_outside >;
 			// a session started from the Practice screen picks its next
 			// chamber there (#988), at the one the player is in; not an online
 			// coop one, which leaving would end for the partner too.
@@ -445,6 +453,15 @@ namespace p2sr {
 				};
 				panel.m_practice = []( void* context ) {
 					static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice );
+				};
+				// where the sections apply (#1212): coop, a coop chamber a
+				// recorded partner can play, and hosting an online coop game.
+				panel.m_where = []( void* context, settings::session_where_t& where ) {
+					const game_state_t& state = static_cast< const Client* >( context )->m_game_state;
+					const cm_map_t*     map   = find_cm_map( state.m_map );
+					where.m_coop              = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
+					where.m_coop_chamber      = map && map->m_mode == cm_mode_t::coop;
+					where.m_hosting           = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
 				};
 				if( !client.m_session_panel.install( panel ) || !client.add_tool_rows( ) )
 					return false;

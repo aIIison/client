@@ -158,6 +158,9 @@ namespace p2sr::sandbox {
 					options.m_session_practice = true;
 					++index;
 				}
+				const std::string place = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( place == "cm" || place == "partner" || place == "host" || place == "fullgame" )
+					options.m_session_place = arguments[ ++index ];
 			} else if( argument == "--pause" ) {
 				options.m_pause = true;
 				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "chambers" ) {
@@ -389,7 +392,7 @@ namespace p2sr::sandbox {
 			m_settings.set_session( &m_session_rows );
 			// --badge no-instant or instant-practice: a game started without instant savestates.
 			const bool no_savestates = m_options.m_badge == "no-instant" || m_options.m_badge == "instant-practice";
-			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates );
+			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates, m_options.m_session_place != "fullgame" );
 			add_sample_settings( m_config );
 			m_feature_settings.rows_added( );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
@@ -423,6 +426,13 @@ namespace p2sr::sandbox {
 			};
 			panel.m_practice = []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "Practice mode would start now", toast_t::info );
+			};
+			// --session ... partner: a coop chamber; host: one hosted online (#1212).
+			panel.m_where = []( void* context, settings::session_where_t& where ) {
+				const std::string& place = static_cast< Sandbox* >( context )->m_options.m_session_place;
+				where.m_coop             = place == "partner" || place == "host";
+				where.m_coop_chamber     = where.m_coop;
+				where.m_hosting          = place == "host";
 			};
 			if( !m_pause.start( m_options.m_badge, false, false ) )
 				std::printf( "the pause menu couldn't start\n" );

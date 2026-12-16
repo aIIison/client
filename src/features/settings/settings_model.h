@@ -120,7 +120,7 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_sections{ 32 };
 		static constexpr std::size_t max_heading_buttons{ 10 };
 		static constexpr std::size_t max_heading_images{ 2 };
-		static constexpr std::size_t max_row_tools{ 8 };
+		static constexpr std::size_t max_row_tools{ 10 };
 
 		// game_pages: the model of the game's own pages' client rows
 		// (layout_page_t::m_game, #1064), which shows one of them by id
@@ -261,6 +261,16 @@ namespace p2sr::settings {
 			m_session = session;
 		}
 
+		// where the player is, for the Session settings panel's sections and
+		// rows (#1212): each shows only where it applies. Every one shows
+		// until it is set. The caller rebuilds.
+		void set_where( const session_where_t& where ) noexcept {
+			m_where = where;
+		}
+		const session_where_t& where( ) const noexcept {
+			return m_where;
+		}
+
 		// what a number or switch row stands at: this session's value, else the saved one.
 		double stored( setting_id_t setting ) const noexcept;
 
@@ -312,7 +322,8 @@ namespace p2sr::settings {
 		bool locked( setting_id_t setting ) const;
 
 		// a tool's row (row_tool_t), by its setting's name; again for the
-		// same setting replaces it. false for a full table.
+		// same setting replaces it, and one with no state and no buttons
+		// makes it a plain row again. false for a full table.
 		bool set_row_tool( const row_tool_t& tool );
 		// runs a tool row's action: a toggle's (0) or a button's; false for
 		// a row without one or a locked row.
@@ -368,6 +379,7 @@ namespace p2sr::settings {
 		struct section_key_t {
 			std::string m_owner;
 			std::string m_section;
+			bool        m_session{ };  // a section of the Session settings panel (session_rows.h)
 		};
 
 		void                         build_pages( );
@@ -375,8 +387,9 @@ namespace p2sr::settings {
 		std::vector< section_key_t > sections_on( std::size_t layout ) const;                                  // a layout page's, in order
 		void                         add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor );
 		void                         add_setting( setting_id_t setting, const setting_info_t& info );
-		void                         add_settings( const std::string& owner, const std::string& section );
-		std::vector< std::string >   sections_of( const std::string& owner ) const;  // a mod's
+		void                         add_settings( const section_key_t& key );
+		bool                         session_row_shown( const session_row_t& row ) const;  // where the player is, and under a switch that is on
+		std::vector< std::string >   sections_of( const std::string& owner ) const;        // a mod's
 		const char*                  owner_label( const std::string& owner ) const;
 		bool                         in_section( const setting_info_t& info, const section_key_t& key ) const;
 		bool                         changed( bool result );
@@ -388,6 +401,7 @@ namespace p2sr::settings {
 
 		Config&                                      m_config;
 		SessionRows*                                 m_session{ };
+		session_where_t                              m_where{ true, true, true, true };
 		bool                                         m_game_pages{ };
 		std::array< row_t, max_rows >                m_rows{ };
 		std::size_t                                  m_count{ };

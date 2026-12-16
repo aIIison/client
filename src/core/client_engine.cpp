@@ -274,6 +274,10 @@ namespace p2sr {
                 const auto which          = static_cast< feature_t >( index );
                 state.m_features[ index ] = { client.feature( which ), client.feature_available( which ), client.feature_active( which ) };
             }
+            // the funnel row acts in a challenge mode run, as the rules allow (#1212).
+            demos::stamp_feature_t& funnel = state.m_features[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
+            funnel.m_run_allowed           = client.mode( ) == run_mode_t::run && game_options::funnel_run_allowed( client.m_game_state.m_challenge_mode );
+            funnel.m_active                = funnel.m_active || ( funnel.m_run_allowed && funnel.m_value != 0 );
 		};
 		// the loaded-plugin record lists every loaded native mod's library (#1018).
 		stamp_sources.m_native_mods = []( void* context, std::vector< demos::stamp_mod_t >& loaded ) {

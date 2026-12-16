@@ -13,6 +13,20 @@ namespace p2sr::settings {
 		return nullptr;
 	}
 
+	bool panel_only( const char* name ) noexcept {
+		const session_row_t* row = find_session_row( name );
+		return row && !row->m_shared;
+	}
+
+	const session_section_t* find_session_section( const char* name ) noexcept {
+		for( const session_section_t& section : session_sections ) {
+			if( name && std::strcmp( section.m_name, name ) == 0 )
+				return &section;
+		}
+
+		return nullptr;
+	}
+
 	namespace {
 		// what a stand-in can hold: on/off and numbers.
 		bool holds_stand_in( const setting_info_t& info ) noexcept {

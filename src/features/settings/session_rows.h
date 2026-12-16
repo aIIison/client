@@ -6,54 +6,122 @@
 #include <cstdint>
 #include <vector>
 
-// the Session settings panel's rows (#1079): the in-play tools a player
-// switches while playing, which last until the game restarts. Their rows
-// leave the Settings list for the panel (settings_layout.h) and a change to
-// one is never saved: it is a stand-in value (Config::set_override), so every
-// feature that reads the setting follows it, and the file keeps the default.
-// A row marked kept is on the panel but saved like any other. A shortcut is
-// a kept row that stays in the Settings list too: the panel's Run section
-// shows the run options of the chamber panel (Ghost, Auto-restart, Record
-// demo, Compare against) as the same settings, never copies. Portable, no
-// UI.
+// the Session settings panel's rows (#1079): everything a player changes
+// while playing, in sections that show only where they apply (#1212). A row
+// that isn't kept is a stand-in value (Config::set_override) that lasts until
+// the game restarts: every feature that reads the setting follows it, and the
+// file keeps the default. A kept row is saved like any other. A shared row is
+// a kept one that stays in the Settings list too, the same setting in both
+// places, never a copy; any other row leaves the list for the panel. Portable,
+// no UI.
 namespace p2sr::settings {
-	// one row of the panel, by its setting's name.
-	struct session_row_t {
-		const char* m_name;
-		bool        m_kept;         // saved, not reset at the game's start
-		bool        m_shortcut{ };  // kept, and still in the Settings list: the panel's Run section shows it too
+	// where a section or a row shows, as bits that must all hold; none
+	// means everywhere.
+	namespace session_when {
+		inline constexpr std::uint32_t always{ 0 };
+		inline constexpr std::uint32_t practice{ 1u << 0 };      // Practice mode
+		inline constexpr std::uint32_t coop{ 1u << 1 };          // a coop map or session
+		inline constexpr std::uint32_t coop_chamber{ 1u << 2 };  // a coop challenge mode chamber, where a recorded partner plays
+		inline constexpr std::uint32_t hosting{ 1u << 3 };       // hosting an online coop session
+	}
+
+	// where the player is, as the panel sees it.
+	struct session_where_t {
+		bool m_practice;
+		bool m_coop;
+		bool m_coop_chamber;
+		bool m_hosting;
 	};
 
-	// the section at the panel's top with the shortcuts, in their order here.
-	inline constexpr const char* run_section{ "Run" };
+	// whether every bit of when holds here.
+	constexpr bool session_shows( std::uint32_t when, const session_where_t& where ) noexcept {
+		return ( !( when & session_when::practice ) || where.m_practice ) && ( !( when & session_when::coop ) || where.m_coop ) &&
+		       ( !( when & session_when::coop_chamber ) || where.m_coop_chamber ) && ( !( when & session_when::hosting ) || where.m_hosting );
+	}
 
-	// every row of the panel: the Run section's shortcuts, the in-play tools,
-	// then the rows that stay. a row that isn't kept is a stand-in, which
-	// can't hold a choice or text; a kept row is the config's own, so it can.
+	// one section of the panel: where it shows, and the note under its
+	// heading for tools that reset when the game restarts (null for none).
+	struct session_section_t {
+		const char*   m_name;
+		std::uint32_t m_when;
+		const char*   m_note;
+	};
+
+	// the section at the panel's top: the run options, always there.
+	inline constexpr const char* run_section{ "Run" };
+	// the section whose heading has Restart segment, and the one whose
+	// heading has Edit triggers.
+	inline constexpr const char* segment_section{ "Segment loops" };
+	inline constexpr const char* trigger_section{ "Trigger tools" };
+
+	// the panel's sections, in its order: the run options, the practice
+	// tools, coop, then the trigger tools and EHM, last.
+	inline constexpr session_section_t session_sections[]{
+	    { run_section, session_when::always, "Funnel into portals resets when the game restarts." },
+	    { "Practice tools", session_when::practice, "Noclip and Timescale reset when the game restarts." },
+	    { "Savestates & bookmarks", session_when::practice, "The slots reset when the game restarts." },
+	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
+	    { "Recorded partner", session_when::practice | session_when::coop_chamber, "The partner stops when the game restarts." },
+	    { "Coop", session_when::coop, nullptr },
+	    { trigger_section, session_when::practice, "These reset when the game restarts." },
+	    { "EHM", session_when::practice, "These reset when the game restarts." },
+	};
+
+	// one row of the panel, by its setting's name.
+	struct session_row_t {
+		const char*   m_name;
+		const char*   m_section;
+		bool          m_kept;        // saved, not reset at the game's start
+		bool          m_shared{ };   // kept, and still in the Settings list
+		std::uint32_t m_when{ };     // where the row shows, past its section's (session_when)
+		const char*   m_follows{ };  // a toggle the row shows under only while it is on; null for none
+	};
+
+	// every row of the panel, section by section. a row that isn't kept is a
+	// stand-in, which can't hold a choice or text; a kept row is the
+	// config's own, so it can.
 	inline constexpr session_row_t session_rows[]{
-	    { "feature_pb_ghost", true, true },
-	    { "feature_auto_restart", true, true },
-	    { "feature_auto_demos", true, true },
-	    { "timer_compare", true, true },  // timer::compare_setting
-	    { "feature_funnel_into_portals", false },
+	    { "timer_compare", run_section, true, true },  // timer::compare_setting
+	    { "feature_pb_ghost", run_section, true, true },
+	    { "feature_auto_restart", run_section, true, true },
+	    { "auto_restart_margin", run_section, true, true, session_when::always, "feature_auto_restart" },  // restart::margin_setting
+	    { "feature_auto_demos", run_section, true, true },
+	    // a challenge mode run may switch it too (#1212).
+	    { "feature_funnel_into_portals", run_section, false },
 	    // the tools that act when used (#1102): rows that do what their bind
 	    // does, never saved (practice/practice.h, recorded_partner.h).
-	    { "tool_noclip", false },
-	    { "tool_timescale", false },
-	    { "practice_timescale", true },
-	    { "tool_segment_loop", false },
-	    { "tool_recorded_partner", false },
-	    { "savestate_slot", false },
-	    { "bookmark_slot", false },
-	    { "feature_prevent_ehm", false },
-	    { "ehm_slot", false },
-	    { "ehm_serial", false },
-	    { "feature_trigger_view", false },
-	    { "trigger_view_every_trigger", false },
+	    { "tool_noclip", "Practice tools", false },
+	    { "tool_timescale", "Practice tools", false },
+	    { "practice_timescale", "Practice tools", true },
+	    { "savestate_slot", "Savestates & bookmarks", false },
+	    { "bookmark_slot", "Savestates & bookmarks", false },
+	    { "instant_savestates", "Savestates & bookmarks", true, true },
+	    { "guest_bookmarks", "Savestates & bookmarks", true, false, session_when::hosting },
+	    { "tool_segment_loop", "Segment loops", false },
+	    { "split_loop_start", "Segment loops", true },
+	    { "split_loop_end", "Segment loops", true },
+	    { "tool_loop_bookmarks", "Segment loops", false },
+	    { "tool_recorded_partner", "Recorded partner", false },
+	    { "recorded_partner_robot", "Recorded partner", true },
+	    { "recorded_partner_wait", "Recorded partner", true },
+	    { "recorded_partner_skip", "Recorded partner", true },
+	    { "recorded_partner_pings", "Recorded partner", true },
+	    { "coop_remote_view", "Coop", true, true },  // coop::RemoteView::setting
+	    { "feature_trigger_view", "Trigger tools", false },
+	    { "trigger_view_every_trigger", "Trigger tools", false },
+	    { "feature_prevent_ehm", "EHM", false },
+	    { "ehm_slot", "EHM", false },
+	    { "ehm_serial", "EHM", false },
 	};
 
 	// the panel's row for a setting's name; null for one that isn't on it.
 	const session_row_t* find_session_row( const char* name ) noexcept;
+
+	// a row only the panel shows: on it, and not shared with the Settings list.
+	bool panel_only( const char* name ) noexcept;
+
+	// the panel's section by its name; null for none.
+	const session_section_t* find_session_section( const char* name ) noexcept;
 
 	// the values the panel's rows have this session. The settings model and
 	// the feature settings write and read through it.
