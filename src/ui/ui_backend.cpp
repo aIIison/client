@@ -26,7 +26,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -379,8 +378,13 @@ namespace p2sr {
 		const std::lock_guard frame{ m_frame_mutex };
 		if( !device )
 			return false;
-		if( m_attached.load( std::memory_order_relaxed ) && m_render && m_render->device( ) == device )
+		// attached already: only the window's input may be new (the boot
+		// screen draws before the engine's window handlers are in, #1226).
+		if( m_attached.load( std::memory_order_relaxed ) && m_render && m_render->device( ) == device ) {
+			if( window && !m_window )
+				subscribe_window( window );
 			return true;
+		}
 
 		if( !m_render )
 			m_render = std::make_unique< D3d9RenderInterface >( );
@@ -434,19 +438,23 @@ namespace p2sr {
 			m_toast_style = adopt( m_toast_document );
 		}
 
-		m_window = window;
-		if( window ) {
-			os::set_window_icon( window );
-			os::subscribe_window_input(
-			    window, []( void* context, const os::input_event_t& event ) {
-				    return static_cast< UiBackend* >( context )->push_input( event );
-			    },
-			    this );
-		}
+		m_window = nullptr;
+		if( window )
+			subscribe_window( window );
 
 		m_attached.store( true, std::memory_order_release );
 
 		return true;
+	}
+
+	void UiBackend::subscribe_window( void* window ) {
+		m_window = window;
+		os::set_window_icon( window );
+		os::subscribe_window_input(
+		    window, []( void* context, const os::input_event_t& event ) {
+			    return static_cast< UiBackend* >( context )->push_input( event );
+		    },
+		    this );
 	}
 
 	void UiBackend::detach( ) {
@@ -505,7 +513,7 @@ namespace p2sr {
 	}
 
 	void UiBackend::frame( std::int32_t width, std::int32_t height ) {
-		const bool covered = draw( width, height );
+		const std::uint16_t covered = draw( width, height );
 		// p2sr_test_record: after everything is drawn.
 		if( m_recorder.busy( ) ) {
 			const std::unique_lock lock{ m_frame_mutex, std::try_to_lock };
@@ -525,14 +533,17 @@ namespace p2sr {
 		m_present_trace.arm( steady_us( ), os::current_thread_id( ) );
 	}
 
-	// while a frame runs: the traced screen is open and drawn fully opaque.
-	bool UiBackend::traced_screen_covers( ) const noexcept {
+	// while a frame runs: how opaque the traced screen was drawn, in per
+	// mille; 0 when it isn't open.
+	std::uint16_t UiBackend::traced_screen_opacity( ) const noexcept {
 		for( const screen_t& screen : m_screens ) {
-			if( screen.m_id == m_traced_screen )
-				return screen.m_open && screen.m_document && ( !screen.m_fading || screen.m_fade.opacity( m_fade_now ) >= 1.0f );
+			if( screen.m_id != m_traced_screen || !screen.m_open || !screen.m_document )
+				continue;
+			const float opacity = screen.m_fading ? screen.m_fade.opacity( m_fade_now ) : 1.0f;
+			return opacity >= 1.0f ? PresentTrace::covered : static_cast< std::uint16_t >( opacity <= 0.0f ? 0.0f : opacity * 1000.0f );
 		}
 
-		return false;
+		return 0;
 	}
 
 	bool UiBackend::DrawScene( void* context, const screen_frame_t& frame ) {
@@ -544,19 +555,19 @@ namespace p2sr {
 		return lock.owns_lock( ) && backend->m_render && backend->m_render->draw_scene_shapes( frame );
 	}
 
-	// true when the traced screen (trace_presents) was drawn fully opaque.
-	bool UiBackend::draw( std::int32_t width, std::int32_t height ) {
+	// how opaque the traced screen (trace_presents) was drawn, per mille.
+	std::uint16_t UiBackend::draw( std::int32_t width, std::int32_t height ) {
 		if( !m_attached.load( std::memory_order_acquire ) )
-			return false;
+			return 0;
 
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
 		if( !has_commands && !visible( ) && m_input.empty( ) && !( m_screen_lines && m_screen_lines->pending( ) ) )
-			return false;
+			return 0;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
 		if( !frame.owns_lock( ) || !m_context )
-			return false;
+			return 0;
 
 		// the back buffer can change without a Reset we saw (a video mode set
 		// before the hook went in), so the real size is read whenever there is
@@ -632,7 +643,7 @@ namespace p2sr {
 		const bool            scene          = in_scene && lines->m_triangles != 0;
 		const bool            documents      = visible( );
 		if( !documents && triangle_count == 0 && label_count == 0 && !scene )
-			return false;
+			return 0;
 
 		// only a test run waiting for a capture times the frame.
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
@@ -659,7 +670,7 @@ namespace p2sr {
 				place_toasts( false );
 			m_update_due = rml_now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
 		}
-		bool covered = false;
+		std::uint16_t covered = 0;
 		if( m_render->begin_frame( width, height ) ) {
 			// before anything of ours is drawn, the back buffer holds only the
 			// game's frame.
@@ -681,7 +692,7 @@ namespace p2sr {
 			m_render->end_frame( );
 			if( m_test_pointer.shown( ) )
 				m_cursor.draw( m_render->device( ), m_test_pointer.x( ), m_test_pointer.y( ), m_test_pointer.down( ), height );
-			covered = documents && m_present_trace.armed( ) && traced_screen_covers( );
+			covered = documents && m_present_trace.armed( ) ? traced_screen_opacity( ) : 0;
 		}
 
 		if( timed ) {

@@ -34,6 +34,8 @@
 #include "latency_rows.h"
 #include "leaderboard_guard.h"
 #include "load_hooks.h"
+#include "loading/boot_screen.h"
+#include "loading/startup_files.h"
 #include "loading/loading_screen.h"
 #include "menu/menu_screen.h"
 #include "menu_cursor.h"
@@ -41,6 +43,8 @@
 #include "mods_screen.h"
 #include "mouse_message_count.h"
 #include "plugin_block.h"
+#include "startup_picture.h"
+#include "startup_stages.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
 #include "render_hook.h"
@@ -310,6 +314,7 @@ namespace p2sr {
 		// client_engine.cpp: the loading screen closed after a load: one line
 		// on how it presented during it (#312), for the game tests.
 		void log_load( );
+		void log_frames( const char* what );
 
 		// client_engine.cpp: a game cvar's value; false when it isn't found.
 		bool variable_value( const char* name, float& value ) const;
@@ -322,6 +327,8 @@ namespace p2sr {
 		// part on the first frame, their device hooks once the render hook
 		// draws; out at the game's client shutdown, while its modules are loaded.
 		static void attach_display( void* client, const frame_event_t& event );
+		static void attach_input( void* client, const frame_event_t& event );
+		static void startup_stage( void* client, const char* stage );
 		static void remove_display( void* client, const client_shutdown_event_t& event );
 
 		// client_run.cpp: the challenge mode run (timer, guard,
@@ -484,6 +491,7 @@ namespace p2sr {
 		// client's loading screen that covers every load with them.
 		LoadHooks                  m_load_hooks;
 		loading::LoadingScreen     m_loading;
+		loading::BootScreen        m_boot;
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };
 		feature_flags_t            m_available{ };
@@ -636,7 +644,9 @@ namespace p2sr {
 		ChatTakeover m_chat_takeover;
 		// other server plugins (addons/*.vdf), kept out from the engine's
 		// start (#933); what it kept out is told once the game is up.
-		PluginBlock m_plugin_block;
+		PluginBlock    m_plugin_block;
+		StartupStages  m_startup_stages;
+		StartupPicture m_startup_picture;
 	};
 
 	extern Client g_client;

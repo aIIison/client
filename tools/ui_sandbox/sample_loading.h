@@ -1,6 +1,7 @@
 #pragma once
 
 #include "events.h"
+#include "loading/boot_screen.h"
 #include "loading/loading_screen.h"
 #include "ui.h"
 
@@ -9,7 +10,8 @@
 
 // ui_sandbox --loading: the client's loading screen over a load of Laser
 // Over Goo that moves through the engine's progress stages, two a second,
-// and starts again at the end.
+// and starts again at the end. --boot: the boot screen (#1226) with its bar
+// at one start-up stage.
 namespace p2sr::sandbox {
 	class SampleLoading {
 	public:
@@ -20,6 +22,9 @@ namespace p2sr::sandbox {
 		// badge: the --badge state the tag shows.
 		bool start( const std::string& badge );
 
+		// the boot screen, its bar easing to the stage's percentage.
+		bool start_boot( const std::string& stage );
+
 		// moves the load on; called once a frame with the sandbox's clock.
 		void tick( double seconds );
 
@@ -27,6 +32,7 @@ namespace p2sr::sandbox {
 		Ui&                    m_ui;
 		Events                 m_events;
 		loading::LoadingScreen m_screen;
+		loading::BootScreen    m_boot;
 		std::int32_t           m_stage{ };
 		double                 m_last_stage{ -1.0 };  // seconds, -1 before the first tick
 	};

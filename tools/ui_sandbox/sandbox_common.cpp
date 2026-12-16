@@ -123,7 +123,14 @@ namespace p2sr::sandbox {
 				options.m_demos = true;
 			else if( argument == "--loading" )
 				options.m_loading = true;
-			else if( argument == "--options" ) {
+			// --boot [stage]: the boot screen (#1226) with its bar at an engine
+			// start-up stage (boot_screen.cpp); "none" leaves it empty.
+			else if( argument == "--boot" ) {
+				options.m_loading = true;
+				options.m_boot    = "g_ClientDLL->Init";
+				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' )
+					options.m_boot = arguments[ ++index ];
+			} else if( argument == "--options" ) {
 				options.m_game_options = true;
 				const std::string page = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( page == "video" || page == "audio" || page == "controls" )
@@ -449,7 +456,7 @@ namespace p2sr::sandbox {
 			else if( m_options.m_pause_chambers )
 				m_pause.show_chambers( m_options.m_chapter > 0 ? m_options.m_chapter - 1 : 0 );
 		} else if( m_options.m_loading ) {
-			if( !m_loading.start( m_options.m_badge ) )
+			if( !( m_options.m_boot.empty( ) ? m_loading.start( m_options.m_badge ) : m_loading.start_boot( m_options.m_boot ) ) )
 				std::printf( "the loading screen couldn't start\n" );
 		} else if( m_options.m_cm_finish ) {
 			if( !m_cm_finish.start( m_options.m_cm_finish_state ) )

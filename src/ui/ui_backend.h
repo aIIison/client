@@ -227,7 +227,8 @@ namespace p2sr {
 		// start RmlUi on this device, loading documents relative to
 		// ui_folder; window gets input routing when the OS supports it.
 		// false when RmlUi can't start. calling again with the same device
-		// is a no-op.
+		// only adds the window's input when it had none (the boot screen
+		// draws before the engine's window handlers are in, #1226).
 		bool attach( IDirect3DDevice9* device, void* window, const char* ui_folder );
 
 		// stop routing input and shut RmlUi down. blocks until no frame is in
@@ -336,6 +337,11 @@ namespace p2sr {
 		void            trace_presents( const char* screen ) noexcept;
 		present_stats_t present_stats( ) const noexcept {
 			return m_present_trace.read( );
+		}
+
+		// one of the trace's presents, frame by frame (#1226).
+		present_frame_t present_frame( std::size_t index ) const noexcept {
+			return m_present_trace.frame( index );
 		}
 
 		// errors RmlUi reported, for p2sr_status. render thread writes, any
@@ -526,14 +532,15 @@ namespace p2sr {
 		~UiBackend( );
 
 		// ui_backend.cpp
-		bool draw( std::int32_t width, std::int32_t height );
-		bool traced_screen_covers( ) const noexcept;
-		void apply( ui_command_t& command );
-		void apply_input( );
-		void deliver_input( const os::input_event_t& event );
-		void to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
-		bool deliver_capture( const os::input_event_t& event );
-		bool deliver_shortcut( const os::input_event_t& event ) const;
+		std::uint16_t draw( std::int32_t width, std::int32_t height );
+		void          subscribe_window( void* window );
+		std::uint16_t traced_screen_opacity( ) const noexcept;
+		void          apply( ui_command_t& command );
+		void          apply_input( );
+		void          deliver_input( const os::input_event_t& event );
+		void          to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
+		bool          deliver_capture( const os::input_event_t& event );
+		bool          deliver_shortcut( const os::input_event_t& event ) const;
 		// marks what the models changed dirty in RmlUi; true when anything was.
 		bool        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );

@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
@@ -9,6 +10,13 @@ namespace p2sr {
 	inline std::int64_t steady_us( ) noexcept {
 		return std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
 	}
+
+	// one present of a trace, for the frame-by-frame log (#1226).
+	struct present_frame_t {
+		std::int32_t  m_us;       // from arming, microseconds
+		std::uint16_t m_opacity;  // the traced screen's, per mille; 1000 is fully covered
+		std::uint16_t m_thread;   // 0 on the arming thread, 1 on another
+	};
 
 	// what a trace saw: every present between arm( ) and read( ).
 	struct present_stats_t {
@@ -21,13 +29,18 @@ namespace p2sr {
 		std::int64_t  m_total_interval_us;  // from the first present to the last
 	};
 
-	// presented frames while a screen covers a load (#312): how often the UI
-	// presented, and whether that screen was drawn on top, fully opaque, at
-	// every present. armed and read on the game thread; record( ) runs on
-	// whichever thread presents, so every field is atomic and nothing locks.
-	// times are microseconds of one steady clock.
+	// presented frames while a screen covers a load (#312) or the start
+	// (#1226): how often the UI presented, and whether that screen was drawn
+	// on top, fully opaque, at every present; the first max_frames presents
+	// are also kept one by one for the frame-by-frame log. armed and read on
+	// the game thread; record( ) runs on whichever thread presents, so every
+	// field is atomic and nothing locks. times are microseconds of one
+	// steady clock.
 	class PresentTrace {
 	public:
+		static constexpr std::size_t   max_frames{ 1024 };
+		static constexpr std::uint16_t covered{ 1000 };
+
 		void arm( std::int64_t now_us, std::uint32_t thread ) noexcept {
 			m_armed.store( false, std::memory_order_relaxed );
 			m_start_us.store( now_us, std::memory_order_relaxed );
@@ -50,20 +63,24 @@ namespace p2sr {
 			return m_armed.load( std::memory_order_acquire );
 		}
 
-		// one present. one thread presents at a time (the device isn't
-		// multithreaded, docs/re/loading_thread.md), so the fields are only
-		// ever written by one thread at once.
-		void record( std::int64_t now_us, bool covered, std::uint32_t thread ) noexcept {
+		// one present, with the traced screen's opacity in per mille. one
+		// thread presents at a time (the device isn't multithreaded,
+		// docs/re/loading_thread.md), so the fields are only ever written by
+		// one thread at once.
+		void record( std::int64_t now_us, std::uint16_t opacity, std::uint32_t thread ) noexcept {
 			if( !armed( ) )
 				return;
 
-			const std::int64_t since = now_us - m_start_us.load( std::memory_order_relaxed );
-			m_presents.fetch_add( 1, std::memory_order_relaxed );
-			if( !covered )
+			const std::int64_t  since = now_us - m_start_us.load( std::memory_order_relaxed );
+			const bool          other = thread != m_thread.load( std::memory_order_relaxed );
+			const std::uint32_t index = m_presents.fetch_add( 1, std::memory_order_relaxed );
+			if( index < max_frames )
+				m_frames[ index ] = { static_cast< std::int32_t >( since ), opacity, static_cast< std::uint16_t >( other ? 1 : 0 ) };
+			if( opacity < covered )
 				m_uncovered.fetch_add( 1, std::memory_order_relaxed );
 			else if( m_first_covered_us.load( std::memory_order_relaxed ) < 0 )
 				m_first_covered_us.store( since, std::memory_order_relaxed );
-			if( thread != m_thread.load( std::memory_order_relaxed ) )
+			if( other )
 				m_other_thread.fetch_add( 1, std::memory_order_relaxed );
 
 			const std::int64_t last = m_last_us.load( std::memory_order_relaxed );
@@ -89,7 +106,14 @@ namespace p2sr {
 			return stats;
 		}
 
+		// a kept present: index below the presents read( ) counted and
+		// max_frames. game thread, once the trace is disarmed.
+		present_frame_t frame( std::size_t index ) const noexcept {
+			return index < max_frames ? m_frames[ index ] : present_frame_t{ };
+		}
+
 	private:
+		present_frame_t              m_frames[ max_frames ]{ };
 		std::atomic_bool             m_armed{ };
 		std::atomic< std::int64_t >  m_start_us{ };
 		std::atomic< std::uint32_t > m_thread{ };
