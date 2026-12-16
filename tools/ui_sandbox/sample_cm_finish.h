@@ -50,15 +50,15 @@ namespace p2sr::sandbox {
 		static std::size_t comparison( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks );
 		void               build_comparisons( const cm::finish_input_t& input );
 
-		Config             m_config;
-		Ui&                m_ui;
-		Events             m_events;
-		game_state_t       m_state{ };
-		SampleChambers     m_chambers;
-		cm::CmFinishScreen m_screen;
-		cm::finish_view_t  m_view{ };
-		bool               m_can_watch{ };  // a coop guest's demo isn't shown as recorded
-		int                m_closed_frames{ };
+		Config                                           m_config;
+		Ui&                                              m_ui;
+		Events                                           m_events;
+		game_state_t                                     m_state{ };
+		SampleChambers                                   m_chambers;
+		cm::CmFinishScreen                               m_screen;
+		cm::finish_view_t                                m_view{ };
+		bool                                             m_can_watch{ };  // a coop guest's demo isn't shown as recorded
+		int                                              m_closed_frames{ };
 		std::array< compare_t, timer::comparison_count > m_compares{ };
 	};
 }

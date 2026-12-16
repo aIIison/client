@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The finish screen's Splits tab picks its own comparison
+
+- **Decision:** the CM finish screen's Splits tab shows each split against a comparison chosen on
+  the tab, with the same Compare against entries as the timer's (Personal best, Best segments,
+  World record, Board run). It starts at the player's `timer_compare` and a pick there is for that
+  view only, never saved. A split the comparison has no time for shows the timer's dash. A
+  highlighted row's fill keeps the theme's inner padding, on every list with a row fill.
+- **Means:** #1211. The Splits rows are the theme's `.table-row`s (padding, hover and selected
+  fills shared with the lists beside them), with Time, Compare and Delta columns and a footer gap
+  named after the comparison; a pick fades the columns in again. `Timer::comparison_splits`
+  builds any comparison without picking it. The HUD editor's element picker rows keep the same
+  inset. The wiki page "Challenge mode" names the control.
+
 ### 2026-12-16 · maintainer · Latency on the Performance HUD, from the trace's own source
 
 - **Decision:** the Performance element can show the input delay (to the screen where the
