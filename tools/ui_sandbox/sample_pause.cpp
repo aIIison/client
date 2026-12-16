@@ -19,7 +19,6 @@ namespace p2sr::sandbox {
 			game.m_plugins            = plugins;
 			game.m_development_build  = development_build;
 			game.m_instant_savestates = state == "all" || state == "instant";
-			game.m_instant_next       = state == "instant-practice";
 			game.m_restart_possible   = true;
 			return run_mode::make_badge( mode, values, available, mods, modpacks, game );
 		}

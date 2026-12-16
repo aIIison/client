@@ -1,0 +1,77 @@
+#include "dialog.h"
+
+#include "text_windows.h"
+
+#include <Windows.h>
+
+#include <CommCtrl.h>
+
+namespace p2sr::os {
+	namespace {
+		constexpr int first_id{ 100 };
+		constexpr int second_id{ 101 };
+
+		// p2sr.rc: the Common Controls 6 manifest, which has the Task dialog,
+		// and the client's icon.
+		constexpr WORD controls_manifest{ 100 };
+		constexpr WORD client_icon{ 1 };
+
+		using task_dialog_fn_t = HRESULT( WINAPI* )( const TASKDIALOGCONFIG* config, int* button, int* radio, BOOL* checked );
+	}
+
+	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second, std::string& problem ) {
+		// Common Controls 6 only around the dialog, so the game's process
+		// keeps the controls it has always had.
+		ACTCTXW context{ };
+		context.cbSize          = sizeof( context );
+		context.dwFlags         = ACTCTX_FLAG_HMODULE_VALID | ACTCTX_FLAG_RESOURCE_NAME_VALID;
+		context.hModule         = GetModuleHandleW( nullptr );
+		context.lpResourceName  = MAKEINTRESOURCEW( controls_manifest );
+		const HANDLE activation = CreateActCtxW( &context );
+		if( activation == INVALID_HANDLE_VALUE ) {
+			problem = "Common Controls 6 couldn't be activated: " + system_error_text( GetLastError( ) );
+			return choice_t::unavailable;
+		}
+		ULONG_PTR  cookie{ };
+		const bool active = ActivateActCtx( activation, &cookie ) != FALSE;
+
+		const HMODULE controls    = active ? LoadLibraryW( L"comctl32.dll" ) : nullptr;
+		const auto    task_dialog = controls ? reinterpret_cast< task_dialog_fn_t >( GetProcAddress( controls, "TaskDialogIndirect" ) ) : nullptr;
+		choice_t      choice      = choice_t::unavailable;
+		if( !task_dialog )
+			problem = "the Task dialog isn't available: " + system_error_text( GetLastError( ) );
+		else {
+			const std::wstring      wide_title = to_wide( title ), wide_heading = to_wide( heading ), wide_text = to_wide( text );
+			const std::wstring      wide_first = to_wide( first ), wide_second = to_wide( second );
+			const TASKDIALOG_BUTTON buttons[]{ { first_id, wide_first.c_str( ) }, { second_id, wide_second.c_str( ) } };
+
+			// command links: a choice's second line is the note under it.
+			// cancelling (Escape, the close box) is the default choice.
+			TASKDIALOGCONFIG config{ };
+			config.cbSize             = sizeof( config );
+			config.hInstance          = GetModuleHandleW( nullptr );
+			config.dwFlags            = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+			config.pszWindowTitle     = wide_title.c_str( );
+			config.pszMainIcon        = MAKEINTRESOURCEW( client_icon );
+			config.pszMainInstruction = wide_heading.c_str( );
+			config.pszContent         = wide_text.c_str( );
+			config.cButtons           = 2;
+			config.pButtons           = buttons;
+			config.nDefaultButton     = second_id;
+
+			int           pressed = 0;
+			const HRESULT result  = task_dialog( &config, &pressed, nullptr, nullptr );
+			if( FAILED( result ) )
+				problem = "the Task dialog couldn't be shown: " + system_error_text( static_cast< unsigned long >( result ) );
+			else
+				choice = pressed == first_id ? choice_t::first : choice_t::second;
+		}
+
+		if( controls )
+			FreeLibrary( controls );
+		if( active )
+			DeactivateActCtx( 0, cookie );
+		ReleaseActCtx( activation );
+		return choice;
+	}
+}

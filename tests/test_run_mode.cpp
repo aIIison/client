@@ -960,8 +960,8 @@ namespace p2sr::tests {
 		// a session started with instant savestates is never legal, in the
 		// counting reasons (no attempt saved, nothing uploaded), and the badge
 		// offers the restart that drops them; one without them offers the
-		// restart that adds them only when the setting asks and the client
-		// can restart (#1019).
+		// restart that adds them for one game wherever the client can
+		// restart, with no setting asked (#1019, #1218).
 		bool test_instant_savestates( ) {
 			feature_values_t values{ };
 			feature_flags_t  available{ };
@@ -969,22 +969,19 @@ namespace p2sr::tests {
 			game_setup_t hooked{ };
 			hooked.m_instant_savestates = true;
 			hooked.m_restart_possible   = true;
-			game_setup_t chosen{ };
-			chosen.m_instant_next     = true;
-			chosen.m_restart_possible = true;
+			game_setup_t without{ };
+			without.m_restart_possible = true;
 			game_setup_t cannot{ };
 			cannot.m_instant_savestates = true;
-			cannot.m_instant_next       = true;
 
 			const badge_t on      = make_badge( run_mode_t::run, values, available, false, false, hooked );
-			const badge_t next    = make_badge( run_mode_t::run, values, available, false, false, chosen );
+			const badge_t next    = make_badge( run_mode_t::practice, values, available, false, false, without );
 			const badge_t neither = make_badge( run_mode_t::run, values, available, false, false, game_setup_t{ } );
 			const badge_t no_way  = make_badge( run_mode_t::practice, values, available, false, false, cannot );
 			const bool    badges  = shows( on, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && on.has( reason_t::instant_savestates ) &&
-			                    counting_reasons( on.m_reasons ) == on.m_reasons && on.m_restart == restart_offer_t::for_runs &&
-			                    shows( next, badge_level_t::legal, "Run \xC2\xB7 legal" ) && next.m_restart == restart_offer_t::with_instant &&
-			                    neither.m_restart == restart_offer_t::none && no_way.m_restart == restart_offer_t::none && no_way.has( reason_t::instant_savestates ) &&
-			                    !same_badge( on, make_badge( run_mode_t::run, values, available, false, false, cannot ) );
+			                    counting_reasons( on.m_reasons ) == on.m_reasons && on.m_restart == restart_offer_t::for_runs && next.m_restart == restart_offer_t::with_instant &&
+			                    !next.has( reason_t::instant_savestates ) && neither.m_restart == restart_offer_t::none && no_way.m_restart == restart_offer_t::none &&
+			                    no_way.has( reason_t::instant_savestates ) && !same_badge( on, make_badge( run_mode_t::run, values, available, false, false, cannot ) );
 
 			// the screens' badge carries the offer to their restart button.
 			screen_badge_t screen;
@@ -993,7 +990,7 @@ namespace p2sr::tests {
 			run_rig_t rig;
 			if( !rig.install( ) )
 				return false;
-			rig.m_run_mode.set_instant_savestates( true, false, true );
+			rig.m_run_mode.set_instant_savestates( true, true );
 			std::string status;
 			rig.m_run_mode.print_status( &collect_line, &status );
 			return badges && offered && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && status.find( "Instant savestates" ) != std::string::npos &&
@@ -1001,8 +998,7 @@ namespace p2sr::tests {
 		}
 
 		// a default start has none of instant savestates' hooks, and
-		// p2sr_status says so; the setting's row is off and applies at the
-		// next start (#1019).
+		// p2sr_status says so; they are no setting (#1218).
 		bool test_instant_default( ) {
 			const TempFolder temp{ "run_mode_instant" };
 			Client           client;
@@ -1011,11 +1007,8 @@ namespace p2sr::tests {
 
 			std::string status;
 			client.print_status( &collect_line, &status );
-			const setting_id_t    row  = client.config( ).find( "instant_savestates" );
-			const setting_info_t* info = client.config( ).info( row );
 			return status.find( "[p2sr]   instant savestates: off this start" ) != std::string::npos && status.find( "none of their hooks is installed" ) != std::string::npos &&
-			       status.find( "next start without them" ) != std::string::npos && status.find( reason_text( reason_t::instant_savestates ) ) == std::string::npos && info &&
-			       !client.config( ).toggle( row ) && std::strstr( info->m_description, "next start" ) != nullptr;
+			       status.find( reason_text( reason_t::instant_savestates ) ) == std::string::npos && client.config( ).find( "instant_savestates" ) == invalid_setting;
 		}
 
 		// a development command in Run mode prints its line, does nothing

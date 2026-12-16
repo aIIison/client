@@ -4,7 +4,9 @@
 #include "clock.h"
 #include "cm_maps.h"
 #include "console.h"
+#include "core_start.h"
 #include "game_maps.h"
+#include "game_restart/instant_launch.h"
 #include "game_options/old_keys.h"
 #include "shell.h"
 #include "text.h"
@@ -21,25 +23,26 @@ namespace p2sr {
 
 	// the engine's memory has to be in the arena from its first allocation:
 	// the hooks go in now, before the game is loaded, or not at all this run.
-	// only when the player chose them (#1019): a session with them is never
+	// only in a start asked for them, by Practice mode's restart or the boot
+	// step's question after one (#1019, #1218): a session with them is never
 	// legal, so a default start has none of their hooks, and no savestates.
 	void Client::install_instant_savestates( ) {
-		add_instant_setting( );
-		const bool chosen = m_resumed ? m_resume.m_instant : m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
-		if( !chosen )
-			return;
-
 		// the tests' clients run in a process that never loads the game.
 		if( this != &g_client ) {
-			m_instant_problem = "they need the game";
+			if( m_instant_start )
+				m_instant_problem = "they need the game";
 			return;
 		}
 
 		char       error[ 160 ];
-		const bool installed = savestates::install_early( error, sizeof( error ) );
+		const bool installed = m_instant_start && savestates::install_early( error, sizeof( error ) );
 		// anything it hooked stays for the session, even after a failure.
-		m_instant_session = savestates::early_state( ).m_attempted;
-		if( installed )
+		m_instant_session = m_instant_start && savestates::early_state( ).m_attempted;
+		// the next start through the boot step asks after a game with them,
+		// and only then.
+		if( !game_restart::mark_instant( m_user_data, m_instant_session ) )
+			early_log( "[p2sr] instant savestates: the next start can't know this one's: the user data folder couldn't be written" );
+		if( installed || !m_instant_start )
 			return;
 
 		m_instant_problem = std::string{ "instant savestates couldn't start: " } + error;

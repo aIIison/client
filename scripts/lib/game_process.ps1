@@ -144,8 +144,10 @@ function Wait-SteamReady([int]$TimeoutSeconds = 180) {
 # waits are frames). The bundled LiveSplit mod is off: it would connect to a
 # LiveSplit the player has open on this computer and start, split and reset
 # their timer with the test run's (#817).
-# -InstantSavestates starts the game with them (Settings, Practice): the
-# only savestates there are, never in a default start (#1019).
+# -InstantSavestates leaves the mark of a last game with them in the user
+# data folder, so the boot step asks this start about them (#1218): the
+# only savestates there are, never in a default start (#1019). The caller
+# answers through P2SR_INSTANT_ANSWER.
 function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0, [switch]$InstantSavestates) {
     New-Item -ItemType Directory -Force -Path $UserData | Out-Null
     $config = Join-Path $UserData 'config.ini'
@@ -153,8 +155,8 @@ function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0, [switch]$Ins
     $lines = @($settings)
     if ($FpsMax -gt 0 -and $settings -notmatch '(?m)^game_options\.fps_max') { $lines += "game_options.fps_max = $FpsMax" }
     if ($settings -notmatch '(?m)^mods\.livesplit') { $lines += 'mods.livesplit = 0' }
-    if ($InstantSavestates -and $settings -notmatch '(?m)^instant_savestates') { $lines += 'instant_savestates = 1' }
     [IO.File]::WriteAllText($config, ($lines -join "`n") + "`n")
+    if ($InstantSavestates) { [IO.File]::WriteAllText((Join-Path $UserData 'instant_savestates_ran'), "a test start with instant savestates`n") }
 }
 
 # starts the game in <GameRoot> without it ever reaching the user's screen.

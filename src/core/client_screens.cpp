@@ -11,6 +11,7 @@
 #include "vulkan_layer.h"
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -32,6 +33,22 @@ namespace p2sr {
 			                                                                            : nullptr,
 			                               this );
 		}
+
+		// the restart that changes instant savestates (#1218), on the
+		// savestates' heading in Practice mode: for runs in a game with
+		// them, else with them for one game.
+		bool switch_listed = false;
+		for( std::size_t index = 0; index < count; ++index )
+			switch_listed = switch_listed || std::strcmp( sections[ index ], settings::savestate_section ) == 0;
+		if( run && switch_listed )
+			return;
+		const bool restart = !run && can_restart( );
+		m_settings.set_heading_button( settings::savestate_section, m_instant_session ? "Restart for runs" : "Restart with instant savestates", restart ? []( void* context ) {
+			auto& client = *static_cast< Client* >( context );
+			return client.restart_game( !client.m_instant_session );
+		}
+		                                                                                                                                                : nullptr,
+		                               this );
 	}
 
 	bool Client::add_tool_rows( ) {
@@ -82,9 +99,9 @@ namespace p2sr {
 				client.m_ui.toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
 		};
 		// Save and Load beside the slot rows; Set beside the EHM serial. a
-		// start without Instant savestates has no savestates: the Instant
-		// savestates row under them offers the restart that brings them
-		// (instant_row, #1019, #1212).
+		// start without instant savestates has no savestates: their
+		// heading offers the restart that brings them (practice_headings,
+		// #1019, #1218).
 		row_tool_t savestates{ practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } };
 		savestates.m_act = []( void* context, std::int32_t action ) {
 			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_savestate" : "load_savestate" );
@@ -103,7 +120,6 @@ namespace p2sr {
 			tool->m_context = this;
 			ok              = ok && m_settings.set_row_tool( *tool );
 		}
-		instant_row( );
 		// Restart segment is a button on the Segment loops heading, as its bind is a key.
 		return ok && m_settings.set_heading_button( settings::segment_section, "Restart segment", []( void* context ) {
 			static_cast< Client* >( context )->m_practice_tools.action( "restart_segment" );

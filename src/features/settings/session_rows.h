@@ -49,8 +49,10 @@ namespace p2sr::settings {
 
 	// the section at the panel's top: the run options, always there.
 	inline constexpr const char* run_section{ "Run" };
-	// the section whose heading has Restart segment, and the one whose
-	// heading has Edit triggers.
+	// the section whose heading has the instant savestates restart (#1218),
+	// the one whose heading has Restart segment, and the one whose heading
+	// has Edit triggers.
+	inline constexpr const char* savestate_section{ "Savestates & bookmarks" };
 	inline constexpr const char* segment_section{ "Segment loops" };
 	inline constexpr const char* trigger_section{ "Trigger tools" };
 
@@ -59,7 +61,7 @@ namespace p2sr::settings {
 	inline constexpr session_section_t session_sections[]{
 	    { run_section, session_when::always, "Funnel into portals resets when the game restarts." },
 	    { "Practice tools", session_when::practice, "Noclip and Timescale reset when the game restarts." },
-	    { "Savestates & bookmarks", session_when::practice, "The slots reset when the game restarts." },
+	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
 	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
 	    { "Recorded partner", session_when::practice | session_when::coop_chamber, "The partner stops when the game restarts." },
 	    { "Coop", session_when::coop, nullptr },
@@ -93,10 +95,9 @@ namespace p2sr::settings {
 	    { "tool_noclip", "Practice tools", false },
 	    { "tool_timescale", "Practice tools", false },
 	    { "practice_timescale", "Practice tools", true },
-	    { "savestate_slot", "Savestates & bookmarks", false },
-	    { "bookmark_slot", "Savestates & bookmarks", false },
-	    { "instant_savestates", "Savestates & bookmarks", true, true },
-	    { "guest_bookmarks", "Savestates & bookmarks", true, false, session_when::hosting },
+	    { "savestate_slot", savestate_section, false },
+	    { "bookmark_slot", savestate_section, false },
+	    { "guest_bookmarks", savestate_section, true, false, session_when::hosting },
 	    { "tool_segment_loop", "Segment loops", false },
 	    { "split_loop_start", "Segment loops", true },
 	    { "split_loop_end", "Segment loops", true },

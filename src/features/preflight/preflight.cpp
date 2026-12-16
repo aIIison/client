@@ -194,7 +194,7 @@ namespace p2sr::preflight {
 			                           "The game started with instant savestates, which replace its memory allocator, so no attempt counts. Restarting brings you back here without them.",
 			                           "Restart for runs" );
 			if( badge.m_restart != run_mode::restart_offer_t::for_runs )
-				wait( line, "The game started with instant savestates, which replace its memory allocator, so no attempt counts. Turn them off in Settings, Practice, and start the game again.",
+				wait( line, "The game started with instant savestates, which replace its memory allocator, so no attempt counts. Close the game and start it again: the next start asks, and Start for runs leaves them off.",
 				      next_start );
 		}
 		if( badge.has( reason_t::fixes ) )
