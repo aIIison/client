@@ -631,4 +631,17 @@ namespace p2sr::console {
 		return walk.m_result;
 	}
 
+	float console_height_pixels( float percent, float screen, float dp ) noexcept {
+		const float least = console_min_height_dp * dp;
+		const float most  = std::max< float >( least, screen - console_bottom_margin_dp * dp );
+		return std::clamp( percent * screen / 100.0f, least, most );
+	}
+
+	float console_height_percent( float pixels, float screen, float dp ) noexcept {
+		if( screen <= 0.0f )
+			return 0.0f;
+
+		return console_height_pixels( pixels * 100.0f / screen, screen, dp ) * 100.0f / screen;
+	}
+
 }

@@ -123,7 +123,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_coop_lobby{ };
 		std::string                                          m_coop_lobby_screen;  // --coop-lobby [host|guest]
 		bool                                                 m_console{ };
-		std::string                                          m_console_state;  // --console [output|complete|search|select|drag]
+		std::string                                          m_console_state;  // --console [output|complete|search|select|drag|tall|short|hover]
 		bool                                                 m_chat{ };
 		std::string                                          m_chat_state;  // --chat [feed|box|select|fade]
 		bool                                                 m_cm_finish{ };

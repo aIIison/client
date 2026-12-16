@@ -148,7 +148,50 @@ namespace p2sr::sandbox {
 			m_console.set_input( "sv_gravity 300" );
 			m_drag = true;
 		}
+		// tall, short: the bottom edge dragged past the screen's margin and
+		// past the least height; hover: the mouse resting on it (#1228).
+		else if( state == "tall" )
+			m_edge = edge_t::tall;
+		else if( state == "short" )
+			m_edge = edge_t::low;
+		else if( state == "hover" )
+			m_edge = edge_t::hover;
 		return true;
+	}
+
+	// --console tall | short | hover: the bottom edge through the UI's own
+	// input, one event a frame, at the default 1600x900 window's place for
+	// it (40% down, the edge 10 dp tall above that), and the height it left.
+	void SampleConsole::edge( ) {
+		constexpr std::int32_t x{ 800 };
+		constexpr std::int32_t on_edge{ 356 };
+		const std::int32_t     to = m_edge == edge_t::tall ? 890 : m_edge == edge_t::low ? 20
+		                                                                                 : on_edge;
+		struct step_t {
+			std::uint32_t    m_frame;
+			os::input_kind_t m_kind;
+			std::int32_t     m_y;
+		};
+		const step_t steps[]{
+		    { 10, os::input_kind_t::mouse_move, on_edge },
+		    { 11, os::input_kind_t::mouse_down, on_edge },
+		    { 12, os::input_kind_t::mouse_move, ( on_edge + to ) / 2 },
+		    { 13, os::input_kind_t::mouse_move, to },
+		    { 14, os::input_kind_t::mouse_up, to },
+		    { 15, os::input_kind_t::mouse_move, on_edge + 200 },
+		};
+		for( const step_t& step : steps ) {
+			// hover: the mouse only moves onto the edge and stays.
+			if( step.m_frame != m_frames || ( m_edge == edge_t::hover && step.m_frame != 10 ) )
+				continue;
+			os::input_event_t event{ };
+			event.m_kind = step.m_kind;
+			event.m_x    = x;
+			event.m_y    = step.m_y;
+			UiBackend::instance( ).push_input( event );
+		}
+		if( m_frames == 20 )
+			std::printf( "console edge: height %.2f%%, saved %d%%\n", m_console.height( ), m_config.integer( m_config.find( console::Console::height_setting ) ) );
 	}
 
 	// --console drag: a press on the red error line, a drag down to the
@@ -204,6 +247,8 @@ namespace p2sr::sandbox {
 	void SampleConsole::frame( ) {
 		if( m_drag )
 			drag( );
+		if( m_edge != edge_t::none )
+			edge( );
 		m_events.dispatch( frame_event_t{ m_frames, 0.0f, &m_state } );
 		// a line now and then, so the view follows new output.
 		if( ++m_frames % 120 == 0 ) {

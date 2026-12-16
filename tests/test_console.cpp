@@ -659,6 +659,94 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #1228: the bottom edge's drag sizes the console within limits in
+		// dp (the header, the input, the footer and about 3 lines; the screen
+		// less a margin), saved as the setting when it ends and read back
+		// the next session; a double click puts the default back.
+		bool test_height_drag( ) {
+			const auto near = []( float value, float expected ) {
+				return value > expected - 0.01f && value < expected + 0.01f;
+			};
+			bool ok = near( console::console_height_percent( 540.0f, 1080.0f, 1.0f ), 50.0f ) &&
+			          near( console::console_height_percent( 10.0f, 1080.0f, 1.0f ), 22000.0f / 1080.0f ) &&
+			          near( console::console_height_percent( 5000.0f, 1080.0f, 1.0f ), ( 1080.0f - 48.0f ) * 100.0f / 1080.0f ) &&
+			          near( console::console_height_percent( 10.0f, 1080.0f, 1.5f ), 33000.0f / 1080.0f ) &&
+			          near( console::console_height_pixels( 99.0f, 2160.0f, 2.0f ), 2160.0f - 96.0f ) && near( console::console_height_pixels( 40.0f, 1080.0f, 1.0f ), 432.0f );
+
+			TempFolder    folder{ "console_height" };
+			Ui            ui;
+			Events        events;
+			fake_game_t   game;
+			game_state_t  state{ };
+			std::uint64_t frame{ };
+			const auto    next = [ & ] {
+                events.dispatch( frame_event_t{ frame++, 0.0f, &state } );
+			};
+			{
+				Config           config;
+				console::Console console;
+				ok                        = ok && config.load( folder.path( ) ) && console.install( fake_sources( ui, events, config, game, "" ) );
+				const setting_id_t height = config.find( console::Console::height_setting );
+				next( );
+				ok = ok && near( console.height( ), 40.0f ) && config.integer( height ) == 40;
+
+				// held 6 px below the edge (at 432 px of 1080): the edge keeps
+				// that offset, follows the mouse at once and is saved on release.
+				console.resize_press( 438.0f, 1080.0f, 1.0f );
+				console.resize_move( 654.0f );
+				next( );
+				ok = ok && near( console.height( ), 60.0f ) && config.integer( height ) == 40;
+				console.resize_move( 650.0f );
+				console.resize_release( );
+				next( );
+				ok = ok && near( console.height( ), 64400.0f / 1080.0f ) && config.integer( height ) == 60;
+
+				// past the limits: the screen less the margin, and the least height (here at 1.5 dp per pixel).
+				console.resize_press( 650.0f, 1080.0f, 1.0f );
+				console.resize_move( 4000.0f );
+				console.resize_release( );
+				next( );
+				ok = ok && near( console.height( ), 103200.0f / 1080.0f ) && config.integer( height ) == 96;
+				console.resize_press( 1032.0f, 1080.0f, 1.5f );
+				console.resize_move( 0.0f );
+				console.resize_release( );
+				next( );
+				ok = ok && near( console.height( ), 33000.0f / 1080.0f ) && config.integer( height ) == 31;
+
+				// a double click: the default, and the drag it started ends.
+				console.resize_press( 330.0f, 1080.0f, 1.0f );
+				console.resize_reset( );
+				console.resize_move( 900.0f );
+				console.resize_release( );
+				next( );
+				ok = ok && near( console.height( ), 40.0f ) && config.integer( height ) == 40;
+
+				// the Settings row: shown as it changes.
+				ok = ok && config.set_integer( height, 72 );
+				next( );
+				ok = ok && near( console.height( ), 72.0f );
+
+				// a last drag, to half the screen.
+				console.resize_press( 777.6f, 1080.0f, 1.0f );
+				console.resize_move( 540.0f );
+				console.resize_release( );
+				next( );
+				ok = ok && near( console.height( ), 50.0f ) && config.integer( height ) == 50;
+				console.remove( );
+				if( !ok )
+					return false;
+			}
+
+			// the next session starts at the saved height.
+			Config           config;
+			console::Console console;
+			ok = config.load( folder.path( ) ) && console.install( fake_sources( ui, events, config, game, "" ) );
+			next( );
+			ok = ok && near( console.height( ), 50.0f );
+			console.remove( );
+			return ok;
+		}
+
 		// the takeover hooks only once the client module is there; never in a test.
 		bool test_takeover( ) {
 			Events                     events;
@@ -698,6 +786,7 @@ namespace p2sr::tests {
 		    { "console completion cycling", &test_completion_cycling },
 		    { "console engine settings", &test_engine_settings },
 		    { "console filter setting", &test_filter_setting },
+		    { "console height drag", &test_height_drag },
 		    { "console view", &test_view },
 		    { "console shortcut", &test_shortcut },
 		    { "console key to game", &test_key_to_game },
