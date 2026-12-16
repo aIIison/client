@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The SAR import matches every SAR setting the client has, but no HUD or crosshair
+
+- **Decision:** the SAR setup import goes through SAR's whole list of settings and commands and
+  brings over each one that has a client row doing the same thing, with its value where the
+  value matters (a field of view, a choice), not only on and off. A setting with no real
+  equivalent stays skipped, and the skip tells the player where the client sets it. A wrong
+  match is worse than a skip. Reviewing #1256, the maintainer decided the import brings over no
+  HUD and no crosshair settings at all: players set those up in the client themselves.
+- **Means:** #1252. `sar_import/sar_tables.h` maps to Settings rows and game options, with the
+  value kinds `positive_number` and `choice`. SAR's HUD cvars and every crosshair and portal
+  indicator cvar (`sar_crosshair*`, `sar_quickhud*`, `cl_crosshair*`, `cl_quickhud*`) are skips:
+  the HUD ones name the HUD editor's element, the crosshair ones point to HUD & crosshair >
+  Crosshair. SAR's cvars without the `sar_` prefix still count as SAR's, so they show as skipped
+  instead of being kept as game cvars.
+
 ### 2026-12-16 · maintainer · The SAR import reads only autoexec.cfg unless the player picks more
 
 - **Decision:** in the SAR setup import, only `autoexec.cfg` (with the files it runs) starts

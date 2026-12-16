@@ -9,6 +9,7 @@
 #include "sar_import/sar_files.h"
 #include "sar_import/sar_plan.h"
 #include "sar_import/sar_script.h"
+#include "sar_import/sar_tables.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
@@ -21,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -29,6 +31,9 @@ namespace p2sr::tests {
 	namespace {
 		using namespace sar_import;
 		using custom_actions::step_kind_t;
+
+		// the choices of the Demos row the import sets.
+		constexpr setting_choice_t demo_blocks[]{ { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
 
 		// a client in miniature, as the custom actions' tests make it: the
 		// config with the feature rows and the cvar rows the import sets,
@@ -41,7 +46,7 @@ namespace p2sr::tests {
 			game_options::GameOptionsModel        options;
 			custom_actions::CustomActions         actions;
 			load_rules::LoadRules                 rules;
-			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "fps_max", 300.0f }, { "volume", 0.5f } };
+			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "cl_viewmodelfov", 50.0f }, { "sensitivity", 2.0f }, { "fps_max", 300.0f }, { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
 			std::string                           user_data;
 
@@ -61,6 +66,8 @@ namespace p2sr::tests {
 				ok      = ok && config.add( { "fullbright_brightness", "client", "Video", "Fullbright brightness", "How bright.", setting_type_t::decimal, 0.1, 0.0, 1.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "slow_walk", "client", "Movement", "Slow walk", "Walks slowly.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "slow_walk_speed", "client", "Movement", "Slow walk speed", "How fast.", setting_type_t::integer, 84.0, 0.0, 175.0, nullptr } ) != invalid_setting;
+				ok      = ok && config.add( { "demo_commands_block", "client", "Demos", "Block demo commands", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "all", demo_blocks, std::size( demo_blocks ) } ) !=
+				               invalid_setting;
 				rows.rows_added( );
 				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
 
@@ -380,6 +387,54 @@ namespace p2sr::tests {
 			return files && settings && by_hand;
 		}
 
+		// every SAR cvar the client has a row for, each to its row's value:
+		// a setting or a game option, a number kept in its row's range, a
+		// choice value by value.
+		bool test_every_cvar( ) {
+			bool ok    = false;
+			auto bench = make_bench( ok );
+			// the client blocks all of a demo's commands by default; a player turned it off.
+			ok                = ok && bench->config.set_text( bench->config.find( "demo_commands_block" ), "off" );
+			const plan_t plan = bench->plan( "every" );
+
+			const setting_change_t* fov     = setting_of( plan, "cl_fov" );
+			const bool              options = fov && fov->m_step.m_kind == step_kind_t::option && fov->m_step.m_value == "110" && changed( plan, "cl_viewmodelfov", "90" );
+			const bool              rows    = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "feature_keep_steam_logon", "0" ) &&
+			                  changed( plan, "feature_no_weapon_sway", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "feature_frametime_uncap", "0" ) &&
+			                  changed( plan, "performance_loading", "0" ) && changed( plan, "feature_auto_demos", "0" ) && changed( plan, "demo_commands_block", "all" ) &&
+			                  plan.m_settings.size( ) == 11;
+			const bool skips = skipped( plan, "cl_crosshairsize 4" ) && skipped( plan, "cl_crosshairalpha 128" ) && skipped( plan, "sar_crosshair_mode 1" ) &&
+			                   skipped( plan, "sar_hud_position 1" ) && skipped( plan, "sar_tas_playback_rate 2" ) && plan.m_kept == 0;
+
+			// the values that set nothing, and the kinds on their own.
+			const row_range_t fov_range{ 45.0, 140.0, true };
+			std::string       value;
+			const bool        kinds = !sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "0", fov_range, value ) &&
+			                   sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "120.4", fov_range, value ) && value == "120" &&
+			                   sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "20", fov_range, value ) && value == "45" &&
+			                   sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "1", { }, value ) && value == "all" &&
+			                   sar_cvar_value( *find_sar_cvar( "sar_fast_load_preset" ), "none", { }, value ) && value == "0" &&
+			                   !sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "0", { }, value );
+			if( !( ok && options && rows && skips && kinds ) )
+				dump( plan );
+			return ok && options && rows && skips && kinds;
+		}
+
+		// every SAR row names what SAR says it does, and every skip why.
+		bool test_cvar_table( ) {
+			for( const sar_cvar_t& row : sar_cvars ) {
+				const bool skip  = row.m_map == value_map_t::skip;
+				const bool valid = row.m_source && row.m_source[ 0 ] && ( skip ? row.m_note && !row.m_setting : row.m_setting && !row.m_note ) &&
+				                   ( row.m_map == value_map_t::choice ) == ( row.m_values != nullptr );
+				if( !valid ) {
+					std::printf( "\n  %s\n", row.m_cvar );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
 		bool test_file_list( ) {
 			// autoexec.cfg, the files it runs under it (each once, the loop
 			// cut), then the file run by hand.
@@ -477,6 +532,8 @@ namespace p2sr::tests {
 		    { "sar import srconfigs", &test_srconfigs },
 		    { "sar import hand-made autoexec", &test_handmade },
 		    { "sar import exec cycle", &test_exec_cycle },
+		    { "sar import every cvar", &test_every_cvar },
+		    { "sar import cvar table", &test_cvar_table },
 		    { "sar import file list", &test_file_list },
 		    { "sar import apply undo", &test_apply_undo },
 		    { "sar import kept binds", &test_kept_binds },
