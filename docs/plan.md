@@ -556,7 +556,7 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
    `os:both` engine task can deliver one OS and open a linked "port to <os>" issue, so a Windows
    contributor and a Linux contributor can work at the same time.
 6. **Parallel locally with worktrees.** One person can run several agents at once:
-   `git worktree add ../client-<issue> -b <issue>-<slug>` per agent.
+   `git worktree add .claude/worktrees/<issue> -b <issue>-<slug>` per agent.
 7. **Small PRs, fast merges.** A PR should be reviewable in minutes. CI (format check, build and
    tests on both OSes) must be green. CI runs only when needed: on ready (non-draft) PRs that
    change code or build files, on release tags and on demand; never on docs-only changes or
