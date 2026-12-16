@@ -1,4 +1,4 @@
-﻿#include "sample_fullgame_menu.h"
+#include "sample_fullgame_menu.h"
 
 #include "sandbox_common.h"
 #include "text.h"
@@ -48,13 +48,14 @@ namespace p2sr::sandbox {
 			return text;
 		}
 
-		// a made-up splits file: the first two chapters split per map with
-		// the names runners give them and a start the setting doesn't give;
-		// rough adds a break no map stands for and segments without a gold (#1244).
-		std::string sample_lss( bool rough ) {
-			constexpr const char* names[]{ "Container Ride", "-Portal Carousel", "-Portal Gun", "-Smooth Jazz", "-Cube Momentum", "-Future Starter", "-Secret Panel",
-			                               "-Wakeup", "{Chapter 1}Incinerator", "Laser Intro", "Laser Stairs", "Dual Lasers", "Laser over Goo", "Coffee break",
-			                               "Catapult Intro", "Trust Fling", "Pit Flings", "{The Cold Boot}Fizzler Intro" };
+		// a made-up splits file: the first two chapters split per map in
+		// LiveSplit's sections, a break no map stands for, segments without
+		// a gold and a start the setting doesn't give (#1244). The review
+		// and the imported screen show the same file.
+		std::string sample_lss( ) {
+			constexpr const char* names[]{ "-Container Ride", "-Portal Carousel", "-Portal Gun", "-Smooth Jazz", "-Cube Momentum", "-Future Starter", "-Secret Panel",
+			                               "-Wakeup", "{Chapter 1}Incinerator", "-Laser Intro", "-Laser Stairs", "-Dual Lasers", "-Laser over Goo", "-Coffee break",
+			                               "-Catapult Intro", "-Trust Fling", "-Pit Flings", "{The Cold Boot}Fizzler Intro" };
 			std::string           text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Run version=\"1.7.0\"><GameName>Portal 2</GameName><CategoryName>Single Player</CategoryName>"
 			                             "<Offset>00:00:05.0000000</Offset><AttemptCount>412</AttemptCount><AttemptHistory>";
 			double                total{ };
@@ -63,12 +64,10 @@ namespace p2sr::sandbox {
 				        lss_time( 3600.0 - static_cast< double >( index ) * 31.4 ) + "</GameTime></Attempt>";
 			text += "</AttemptHistory><Segments>";
 			for( std::size_t index = 0; index < std::size( names ); ++index ) {
-				if( !rough && std::strcmp( names[ index ], "Coffee break" ) == 0 )
-					continue;
 				const double segment = 38.0 + static_cast< double >( ( index * 37 ) % 29 );
 				total += segment;
 				text += "<Segment><Name>" + std::string{ names[ index ] } + "</Name><SplitTimes><SplitTime name=\"Personal Best\"><GameTime>" + lss_time( total ) +
-				        "</GameTime></SplitTime></SplitTimes><BestSegmentTime>" + ( rough && index % 5 == 3 ? std::string{ } : "<GameTime>" + lss_time( segment - 1.7 ) + "</GameTime>" ) +
+				        "</GameTime></SplitTime></SplitTimes><BestSegmentTime>" + ( index % 5 == 3 ? std::string{ } : "<GameTime>" + lss_time( segment - 1.7 ) + "</GameTime>" ) +
 				        "</BestSegmentTime></Segment>";
 			}
 			return text + "</Segments></Run>";
@@ -198,7 +197,7 @@ namespace p2sr::sandbox {
 		sources.m_config = &m_config;
 		livesplit_import::lss_run_t run;
 		std::string                 problem;
-		if( !m_import.install( sources ) || !livesplit_import::parse_lss( sample_lss( !imported ), run, problem ) || !m_import.review( std::move( run ), "Portal 2 - Single Player.lss" ) )
+		if( !m_import.install( sources ) || !livesplit_import::parse_lss( sample_lss( ), run, problem ) || !m_import.review( std::move( run ), "Portal 2 - Single Player.lss" ) )
 			return false;
 		if( !imported )
 			return true;

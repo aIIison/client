@@ -38,7 +38,8 @@ namespace p2sr::livesplit_import {
 	struct segment_row_t {
 		std::int32_t m_id;
 		std::int32_t m_index;
-		char         m_name[ 64 ];
+		char         m_section[ 64 ];  // the section it opens, shown above it; empty for none
+		char         m_name[ 64 ];     // without LiveSplit's subsplit marks
 		char         m_pb[ 16 ];
 		char         m_gold[ 16 ];
 		char         m_value[ max_store_split_name ];  // the split it goes to, or "Skip"
@@ -149,13 +150,16 @@ namespace p2sr::livesplit_import {
 			std::atomic_bool m_done{ };
 		};
 
-		static void  on_frame( void* context, const frame_event_t& event );
-		void         poll( );
-		void         start_read( const std::string& path );
-		void         rebuild( );
-		void         publish( );
-		void         store_key( char* out, std::size_t size ) const;
-		std::int32_t start_ticks( ) const;
+		static void on_frame( void* context, const frame_event_t& event );
+		void        poll( );
+		void        start_read( const std::string& path );
+		void        rebuild( );
+		void        publish( );
+		void        store_key( char* out, std::size_t size ) const;
+		// the single player start the start setting picks; null for a
+		// category without that choice.
+		const fullgame::start_choice_t* start_choice( ) const;
+		std::int32_t                    start_ticks( ) const;
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };

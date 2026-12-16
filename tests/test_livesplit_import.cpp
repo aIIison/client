@@ -14,6 +14,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // the LiveSplit import (#1244) over made-up splits files (tests/fixtures/livesplit).
@@ -125,7 +126,17 @@ namespace p2sr::tests {
 			const bool    names = name_matches( "Chapter 2", split ) && name_matches( "Ch. 2 - The Cold Boot", split ) && name_matches( "the cold boot", split ) &&
 			                   !name_matches( "Chapter 3", split ) && !name_matches( "Chapter 21", split ) && name_matches( "-Laser vs. Turret", map ) &&
 			                   name_matches( "laser_vs_turret", map ) && name_matches( "Hub", hub ) && name_matches( "Lobby", hub ) && !name_matches( "Hub 3 Electric", hub );
-			return sp && chapters && coop && coop_chapters && chapter && names;
+			// subsplit marks: shown and matched without them, the section over its first segment.
+			lss_run_t marked;
+			for( const char* name : { "-Portal Carousel", "-Portal Gun", "{Chapter 1}Incinerator", "-Laser Intro", "-Laser Stairs", "{The Cold Boot}Dual Lasers", "Coffee break" } )
+				marked.m_segments.push_back( { name, no_time, no_time } );
+			std::string_view section;
+			const bool       marks = segment_name( "-Portal Gun" ) == "Portal Gun" && segment_name( "{Chapter 1}Incinerator", &section ) == "Incinerator" &&
+			                   section == "Chapter 1" && segment_name( "{}x" ) == "x" && segment_name( "{Open" ) == "{Open" && segment_name( "--" ).empty( ) &&
+			                   section_opened( marked, 0 ) == "Chapter 1" && section_opened( marked, 1 ).empty( ) && section_opened( marked, 2 ).empty( ) &&
+			                   section_opened( marked, 3 ) == "The Cold Boot" && section_opened( marked, 4 ).empty( ) && section_opened( marked, 6 ).empty( ) &&
+			                   name_matches( "{Chapter 1}Incinerator", route_split_t{ "Incinerator", "sp_a2_intro", 1 } );
+			return sp && chapters && coop && coop_chapters && chapter && names && marks;
 		}
 
 		// the matches, ticks, golds, PB, history and attempt counts of each fixture.
@@ -170,6 +181,31 @@ namespace p2sr::tests {
 			build_import( chapter, *maps.m_category, "fullgame:sp_ch1", maps.m_route, maps.m_match, gap );
 			const bool skips = gap.m_pb_splits.size( ) == 8 && split_is( gap.m_pb_splits[ 3 ], "Cube Momentum", 5000 ) && gap.m_golds.size( ) == 6;
 			return by_name && planned && by_chapter && by_order && unknown_none && skips;
+		}
+
+		// a segment no split stands for ("Coffee break") folds into the next
+		// matched split: its PB split is the file's (it includes the break),
+		// and its gold is dropped, as the file has none for both together.
+		bool test_skipped_folds( ) {
+			lss_run_t run;
+			run.m_attempt_count = 1;
+			for( const lss_segment_t& segment : { lss_segment_t{ "Container Ride", 1000, 900 }, lss_segment_t{ "Coffee break", 1600, 550 },
+			                                      lss_segment_t{ "Portal Carousel", 2500, 800 }, lss_segment_t{ "Portal Gun", 3400, 850 } } )
+				run.m_segments.push_back( segment );
+			const fullgame::category_t& category = *fullgame::find_category( "sp_ch1", false );
+			route_t                     route;
+			category_route( category, false, route );
+			std::vector< std::int32_t > match;
+			match_segments( run, route, match );
+			import_plan_t plan;
+			build_import( run, category, "fullgame:sp_ch1", route, match, plan );
+
+			const bool matched = match == std::vector< std::int32_t >{ 0, skipped, 1, 2 };
+			const bool folded  = plan.m_pb_splits.size( ) == 3 && split_is( plan.m_pb_splits[ 0 ], "Container Ride", 1000 ) &&
+			                    split_is( plan.m_pb_splits[ 1 ], "Portal Carousel", 2500 ) && split_is( plan.m_pb_splits[ 2 ], "Portal Gun", 3400 ) &&
+			                    plan.m_pb_splits[ 1 ].m_ticks - plan.m_pb_splits[ 0 ].m_ticks == 600 + 900;
+			const bool golds = plan.m_golds.size( ) == 2 && split_is( plan.m_golds[ 0 ], "Container Ride", 900 ) && split_is( plan.m_golds[ 1 ], "Portal Gun", 850 );
+			return matched && folded && golds;
 		}
 
 		// a slower imported PB or gold doesn't replace the player's own,
@@ -308,6 +344,13 @@ namespace p2sr::tests {
 			chamber_stats_t stats{ };
 			store.chamber( "sp_a1_intro1", "fullgame:sp_ch1", stats );
 
+			// a start the client doesn't give: said plainly.
+			lss_run_t real;
+			if( !read_fixture( "single_player_chapters_real_time.lss", real ) || !import.review( real, "real.lss" ) )
+				return false;
+			const bool warned = text_is( import.warning( ), "LiveSplit starts this run 5:16.33 in; the client starts it at 0.00 (New game). Times are imported unchanged." );
+			import.close( );
+
 			// a pick that comes back cancelled reads nothing.
 			static std::shared_ptr< os::file_pick_t > cancelled;
 			cancelled = std::make_shared< os::file_pick_t >( );
@@ -317,7 +360,7 @@ namespace p2sr::tests {
                                                          return std::shared_ptr< const os::file_pick_t >{ cancelled };
                                                      } } );
 			const bool      picked    = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
-			return reviewed && fixed && chapter_route && applied && stats.m_pb_ticks == 9000 && stats.m_attempts == 7 && picked;
+			return reviewed && fixed && chapter_route && applied && stats.m_pb_ticks == 9000 && stats.m_attempts == 7 && warned && picked;
 		}
 
 		constexpr test_t tests[]{
@@ -325,6 +368,7 @@ namespace p2sr::tests {
 		    { "livesplit import files", test_files },
 		    { "livesplit import routes", test_routes },
 		    { "livesplit import matching", test_matching },
+		    { "livesplit import skipped folds", test_skipped_folds },
 		    { "livesplit import merge", test_merge },
 		    { "livesplit import fullgame", test_fullgame_reads },
 		    { "livesplit import review", test_review },

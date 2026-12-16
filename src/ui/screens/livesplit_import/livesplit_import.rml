@@ -9,7 +9,7 @@
 		the splits file's name and source what it says about itself; the
 		category's dropdown is the one row of category_rows, and chapters
 		whether its splits are per chapter (toggle_chapters()). segments lists
-		the file's segments, each with its PB split, its best segment and the
+		the file's segments (section, name without LiveSplit's subsplit marks), each with its PB split, its best segment and the
 		split it goes to in a dropdown (Skip leaves it out). warning says what
 		to check before importing, summary what the import brings. import()
 		writes it, close() goes back; Enter and Escape do the same (key()).
@@ -82,6 +82,32 @@
 			flex-shrink: 0;
 		}
 
+		/* LiveSplit's section name, over the section's first segment: the
+		   row keeps its height and makes room above itself. */
+		.segments .table-row {
+			position: relative;
+		}
+
+		.segments .table-row.opens {
+			margin-top: 28dp;
+		}
+
+		.section-label {
+			display: none;
+			position: absolute;
+			left: 15dp;
+			top: -24dp;
+			font-size: 12dp;
+			font-weight: 600;
+			letter-spacing: 1dp;
+			text-transform: uppercase;
+			color: #868C96;
+		}
+
+		.opens .section-label {
+			display: block;
+		}
+
 		.col-split {
 			flex: 0 0 280dp;
 		}
@@ -124,7 +150,8 @@
 			<span class="col-split" style="padding-left: 24dp;">Split here</span>
 		</div>
 		<div class="table segments">
-			<div class="table-row appear" data-for="row : segments">
+			<div class="table-row appear" data-for="row : segments" data-class-opens="row.section != ''">
+				<span class="section-label">{{ row.section }}</span>
 				<span class="col-name">{{ row.name }}</span>
 				<span class="col-time" data-class-empty="row.pb == '—'">{{ row.pb }}</span>
 				<span class="col-time" data-class-empty="row.gold == '—'">{{ row.gold }}</span>

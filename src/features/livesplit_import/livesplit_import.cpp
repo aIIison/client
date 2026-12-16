@@ -20,6 +20,7 @@ namespace p2sr::livesplit_import {
 		const ui_field_t segment_fields[]{
 		    { "id", ui_value_t::integer, offsetof( segment_row_t, m_id ), 0 },
 		    { "index", ui_value_t::integer, offsetof( segment_row_t, m_index ), 0 },
+		    { "section", ui_value_t::text, offsetof( segment_row_t, m_section ), sizeof( segment_row_t::m_section ) },
 		    { "name", ui_value_t::text, offsetof( segment_row_t, m_name ), sizeof( segment_row_t::m_name ) },
 		    { "pb", ui_value_t::text, offsetof( segment_row_t, m_pb ), sizeof( segment_row_t::m_pb ) },
 		    { "gold", ui_value_t::text, offsetof( segment_row_t, m_gold ), sizeof( segment_row_t::m_gold ) },
@@ -327,10 +328,17 @@ namespace p2sr::livesplit_import {
 
 	// the time runs of the category start at here: the start setting's for
 	// single player's full game and chapter 1.
-	std::int32_t LivesplitImport::start_ticks( ) const {
+	const fullgame::start_choice_t* LivesplitImport::start_choice( ) const {
+		if( !m_category || !m_category->m_start_choice )
+			return nullptr;
 		const Config*                   config  = m_sources.m_config;
 		const setting_id_t              setting = config ? config->find( fullgame::start_setting ) : invalid_setting;
 		const fullgame::start_choice_t* choice  = setting != invalid_setting ? fullgame::find_start_choice( config->text( setting ) ) : nullptr;
+		return choice ? choice : &fullgame::start_choices[ 0 ];
+	}
+
+	std::int32_t LivesplitImport::start_ticks( ) const {
+		const fullgame::start_choice_t* choice = start_choice( );
 		return fullgame::start_ticks( *m_category, choice ? *choice : fullgame::start_choices[ 0 ] );
 	}
 
@@ -366,10 +374,15 @@ namespace p2sr::livesplit_import {
 			copy_text( m_warning, "The file's category wasn't recognised: choose the one it is for." );
 		else if( offset_differs( m_run, start_ticks( ) ) ) {
 			char file_start[ 16 ], here[ 16 ];
-			display::format_time( m_run.m_offset_ticks, file_start, sizeof( file_start ) );
+			display::format_time( m_run.m_offset_ticks < 0 ? -m_run.m_offset_ticks : m_run.m_offset_ticks, file_start, sizeof( file_start ) );
 			display::format_time( start_ticks( ), here, sizeof( here ) );
-			std::snprintf( m_warning, sizeof( m_warning ), "The splits start at %s, and %s runs start at %s here: check the start setting. Times are imported as they are.", file_start,
-			               m_category->m_name, here );
+			const fullgame::start_choice_t* choice = start_choice( );
+			char                            start[ 48 ]{ };
+			if( choice )
+				std::snprintf( start, sizeof( start ), " (%s)", choice->m_name );
+			// "5.00 in" for a run already going, "at -1.50" for a countdown.
+			std::snprintf( m_warning, sizeof( m_warning ), "LiveSplit starts this run %s%s%s; the client starts it at %s%s. Times are imported unchanged.",
+			               m_run.m_offset_ticks < 0 ? "at -" : "", file_start, m_run.m_offset_ticks < 0 ? "" : " in", here, start );
 		}
 
 		std::size_t skipped_count = 0;
@@ -380,7 +393,9 @@ namespace p2sr::livesplit_import {
 			const std::int32_t   split   = index < m_match.size( ) ? m_match[ index ] : skipped;
 			row.m_id                     = static_cast< std::int32_t >( index ) + segment_id_base;
 			row.m_index                  = static_cast< std::int32_t >( index );
-			copy_text( row.m_name, segment.m_name.empty( ) ? display::missing_text : segment.m_name.c_str( ) );
+			const std::string name{ segment_name( segment.m_name ) };
+			copy_text( row.m_name, name.empty( ) ? display::missing_text : name.c_str( ) );
+			copy_text( row.m_section, section_opened( m_run, index ).c_str( ) );
 			display::format_time( segment.m_pb_ticks, row.m_pb, sizeof( row.m_pb ) );
 			display::format_time( segment.m_gold_ticks, row.m_gold, sizeof( row.m_gold ) );
 			row.m_skipped = split == skipped;

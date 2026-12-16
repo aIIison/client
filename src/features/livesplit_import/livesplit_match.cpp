@@ -43,16 +43,8 @@ namespace p2sr::livesplit_import {
 			return out;
 		}
 
-		// a segment's own name: LiveSplit marks a subsplit with a leading
-		// '-' and a section's last one with "{Section}" in front.
 		std::string segment_key( const char* name ) {
-			while( name && *name == '-' )
-				++name;
-			if( name && *name == '{' ) {
-				if( const char* end = std::strchr( name, '}' ); end && end[ 1 ] )
-					name = end + 1;
-			}
-			return folded( name );
+			return folded( std::string{ segment_name( name ? name : "" ) }.c_str( ) );
 		}
 
 		// a route name without the " (2)" that tells a second visit apart.
@@ -295,6 +287,41 @@ namespace p2sr::livesplit_import {
 		}
 		fullgame::chapter_split_name( segment_chapter, category.m_coop, segment_map, name, sizeof( name ) );
 		add( name, segment_map, segment_chapter );
+	}
+
+	std::string_view segment_name( std::string_view name, std::string_view* section ) noexcept {
+		if( section )
+			*section = { };
+		while( !name.empty( ) && name.front( ) == '-' )
+			name.remove_prefix( 1 );
+		if( !name.empty( ) && name.front( ) == '{' ) {
+			const std::size_t end = name.find( '}' );
+			if( end != std::string_view::npos && end + 1 < name.size( ) ) {
+				if( section )
+					*section = name.substr( 1, end - 1 );
+				name.remove_prefix( end + 1 );
+			}
+		}
+		return name;
+	}
+
+	std::string section_opened( const lss_run_t& run, std::size_t index ) {
+		// a section opens after the previous one's last segment (a name
+		// without a leading '-'), and ends at the first such name.
+		const auto ends = []( const std::string& name ) {
+			return name.empty( ) || name.front( ) != '-';
+		};
+		if( index >= run.m_segments.size( ) || ( index > 0 && !ends( run.m_segments[ index - 1 ].m_name ) ) )
+			return { };
+		for( std::size_t last = index; last < run.m_segments.size( ); ++last ) {
+			if( !ends( run.m_segments[ last ].m_name ) )
+				continue;
+			std::string_view section;
+			segment_name( run.m_segments[ last ].m_name, &section );
+			// a lone segment is its own section only when it names one.
+			return last == index && section.empty( ) ? std::string{ } : std::string{ section };
+		}
+		return { };
 	}
 
 	bool name_matches( const char* segment, const route_split_t& split ) noexcept {

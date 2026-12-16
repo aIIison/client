@@ -44,6 +44,16 @@ namespace p2sr::livesplit_import {
 	// order (Art Therapy last for All Courses).
 	void category_route( const fullgame::category_t& category, bool chapters, route_t& route ) noexcept;
 
+	// a segment's name without LiveSplit's subsplit marks: "-Name" and
+	// "{Section}Name" are "Name". section, when given, gets "Section" for
+	// a section's last segment and stays empty otherwise.
+	std::string_view segment_name( std::string_view name, std::string_view* section = nullptr ) noexcept;
+
+	// the section label to show above a segment: the name of the section
+	// it opens (the one its run of subsplits ends in), empty when it opens
+	// none.
+	std::string section_opened( const lss_run_t& run, std::size_t index );
+
 	// whether a segment's name stands for the split: its map's name or file
 	// name, a common short name, or its chapter's name or number. LiveSplit's
 	// subsplit marks ("-Name", "{Section}Name") and case, spaces and
