@@ -277,9 +277,9 @@ namespace p2sr::pause {
 
 		sources_t    m_sources{ };
 		setting_id_t m_confirm_setting{ invalid_setting };
-		ui_model_t m_model{ invalid_model };
-		bool       m_open{ };
-		bool       m_installed{ };
+		ui_model_t   m_model{ invalid_model };
+		bool         m_open{ };
+		bool         m_installed{ };
 
 		// bound values.
 		pause_view_t      m_view{ };

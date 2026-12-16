@@ -292,6 +292,8 @@ namespace p2sr::tests {
 		bool test_confirm_setting( ) {
 			rig_t  rig;
 			Config config;
+			// a row for the panel to show.
+			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			rig.m_config = &config;
 			if( !rig.start( ) )
 				return false;

@@ -426,11 +426,12 @@ namespace p2sr::sandbox {
 				return true;
 			};
 			panel.m_run_mode = []( void* context ) {
-				return !static_cast< Sandbox* >( context )->m_options.m_session_practice;
+				const auto& sandbox = *static_cast< Sandbox* >( context );
+				return !sandbox.m_options.m_session_practice && !sandbox.m_session_switched;
 			};
 			// Switch to Practice: the mode changes at once, the panel stays (#1219).
 			panel.m_practice = []( void* context ) {
-				static_cast< Sandbox* >( context )->m_options.m_session_practice = true;
+				static_cast< Sandbox* >( context )->m_session_switched = true;
 				set_sample_practice( true );
 			};
 			// --session ... partner: a coop chamber; host: one hosted online (#1212).
@@ -636,7 +637,7 @@ namespace p2sr::sandbox {
 			m_settings.press_row( m_config.find( m_options.m_mid_menu.c_str( ) ), 1 );
 		else if( m_options.m_mid == "row" )
 			m_settings.focus_page_row( m_config.find( m_options.m_mid_row.c_str( ) ), true );
-		else if( m_options.m_mid == "practice" || m_options.m_mid == "practice-fade" )
+		else if( m_options.m_mid == "practice" )
 			m_session.switch_to_practice( );
 		else if( m_options.m_mid == "keys" ) {
 			// each key pressed and let go, through the window's input as a player's.
@@ -742,6 +743,9 @@ namespace p2sr::sandbox {
 			m_loading.tick( seconds );
 		if( m_options.m_triggers )
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
+		// the panel's frame listener in the client (#1219).
+		if( m_options.m_session )
+			m_session.settle( );
 		if( m_options.m_pause )
 			m_pause.frame( );
 		if( m_options.m_cm )
@@ -783,9 +787,10 @@ namespace p2sr::sandbox {
 		// once it has settled; a Session settings row once the smooth scroll
 		// to it has ended.
 		// Session settings' Switch to Practice: once its sections have
-		// faded in (practice), or halfway through the fade (practice-fade).
-		const double mid_lead = m_options.m_mid == "row" ? 1.5 : m_options.m_mid == "practice" ? 1.0 : m_options.m_mid == "menu" ? 0.3 : m_options.m_mid == "practice-fade" ? 0.08
-		                                                                                                                                                          : 0.05;
+		// faded in (a --record run with a probe shows the fade).
+		const double mid_lead = m_options.m_mid == "row" ? 1.5 : m_options.m_mid == "practice" ? 1.0
+		                                                     : m_options.m_mid == "menu"       ? 0.3
+		                                                                                       : 0.05;
 		if( !m_options.m_mid.empty( ) && m_mid_at < 0.0 && seconds > m_options.m_wait - mid_lead && m_frames >= 10 ) {
 			start_mid( );
 			m_mid_at = seconds;

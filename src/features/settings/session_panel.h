@@ -70,6 +70,11 @@ namespace p2sr::settings {
 		// place: the Run section stays and the practice sections fade in.
 		void switch_to_practice( );
 
+		// once a frame while open, before anything changes where: rows a
+		// change of where brought, which waited unseen for a frame, fade
+		// in. The panel's own frame listener calls it.
+		void settle( );
+
 		// a key on the panel (ui_key): the arrows and Home and End move
 		// between rows, the rest act on the focused row as in Settings (Left
 		// and Right change, Enter switches, Delete resets, Shift+Enter opens

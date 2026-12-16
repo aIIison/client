@@ -58,6 +58,9 @@ namespace p2sr::sandbox {
 		    choice( "fullgame_start", "Fullgame", "Single player start", "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.", "new_game", starts, std::size( starts ) ),
 		    toggle( "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapter runs start with betsrighter", "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable on speedrun.com.", true ),
 		    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly", "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board variable on speedrun.com.", true ),
+		    // the pause menu adds it (pause_screen.h, #1219).
+		    toggle( "confirm_mode_switch", "client", "Interface", "Confirm mode switches",
+		            "Switching from Run to Practice while a run is going asks first. Off switches at once. Leaving a run (Restart, Exit, Quit) always asks.", true ),
 		    number( "bookmark_slot", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    number( "savestate_slot", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer, 1.0, 1.0, 9.0 ),
 		    // the tools' rows (#1102), as Practice and RecordedPartner add them.

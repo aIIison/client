@@ -121,9 +121,24 @@ namespace p2sr::settings {
 		if( where.m_practice == m_where.m_practice && where.m_coop == m_where.m_coop && where.m_coop_chamber == m_where.m_coop_chamber && where.m_hosting == m_where.m_hosting )
 			return;
 
+		// the first section (Run) stays as it is; every row after it waits
+		// a frame unseen, then fades in, as a new section or one that moved
+		// down (#1219).
+		const SettingsModel& rows  = m_sources.m_settings->page_model( );
+		const std::size_t    count = rows.listed_count( ) ? *rows.listed_count( ) : 0;
+		std::size_t          kept  = count;
+		for( std::size_t index = 1; index < count; ++index ) {
+			const auto kind = static_cast< row_kind_t >( rows.rows( )[ index ].m_kind );
+			if( kind == row_kind_t::owner || kind == row_kind_t::section ) {
+				kept = index;
+				break;
+			}
+		}
+
 		m_where      = where;
 		m_run_locked = !where.m_practice;
 		m_sources.m_ui->dirty( m_model, "run_locked" );
+		m_sources.m_settings->hold_page_rows( static_cast< std::int32_t >( kept ) );
 		m_sources.m_settings->set_session_where( m_where );
 		m_sources.m_settings->show_page_rows( session_page_id, slots.data( ), slots.size( ) );
 	}
@@ -137,11 +152,17 @@ namespace p2sr::settings {
 			refresh_where( );
 	}
 
+	void SessionPanel::settle( ) {
+		if( m_open )
+			m_sources.m_settings->settle_page_rows( );
+	}
+
 	// only while open: the menu under it going away (the game resumed, the
 	// map ended) closes it.
 	void SessionPanel::on_frame( void* context, const frame_event_t& event ) {
 		auto& panel   = panel_of( context );
 		panel.m_fresh = false;
+		panel.settle( );
 		panel.refresh_where( );
 		// a tool's bind ran while the panel shows: its row follows (#1102).
 		panel.m_sources.m_settings->refresh_tools( );

@@ -250,6 +250,7 @@ namespace p2sr::sandbox {
 		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values (#1079)
 		settings::SettingsScreen  m_settings;
 		settings::SessionPanel    m_session;
+		bool                      m_session_switched{ };  // Switch to Practice was pressed (#1219)
 		// the menu sounds' settings (#584): the sandbox logs each sound
 		// the UI plays instead of playing it.
 		settings::MenuSounds m_menu_sounds;

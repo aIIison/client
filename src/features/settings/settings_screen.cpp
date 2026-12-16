@@ -178,6 +178,25 @@ namespace p2sr::settings {
 		m_page_model.search_entries( id, add, sink );
 	}
 
+	void SettingsScreen::hold_page_rows( std::int32_t kept ) {
+		m_page_settling = true;
+		m_page_hold     = 2;
+		m_page_kept     = kept;
+		if( m_handle != invalid_model ) {
+			m_ui.dirty( m_handle, "page_settling" );
+			m_ui.dirty( m_handle, "page_kept" );
+		}
+	}
+
+	void SettingsScreen::settle_page_rows( ) {
+		if( !m_page_settling || --m_page_hold > 0 )
+			return;
+
+		m_page_settling = false;
+		if( m_handle != invalid_model )
+			m_ui.dirty( m_handle, "page_settling" );
+	}
+
 	void SettingsScreen::focus_page_row( setting_id_t setting, bool shown ) {
 		if( m_page_model.focused( ) == setting && m_page_model.showing_focus( ) == ( shown && setting != invalid_setting ) )
 			return;
@@ -886,6 +905,7 @@ namespace p2sr::settings {
 		             m_ui.bind_integer( m_handle, "jump_serial", &m_jump_serial ) && m_ui.bind_toggle( m_handle, "jump_instant", &m_jump_instant ) &&
 
 		             m_ui.bind_integer( m_handle, "highlight", &m_highlight ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
+		             m_ui.bind_toggle( m_handle, "page_settling", &m_page_settling ) && m_ui.bind_integer( m_handle, "page_kept", &m_page_kept ) &&
 		             bind_navigation( m_handle ) && bind_search( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle );
 
 		// each event edits the model, then the screen shows the result.
