@@ -346,6 +346,26 @@ namespace p2sr::tests {
 			return binds && settings;
 		}
 
+		// an alias that rebinds a key while held or switched on is a custom
+		// action that remaps it; one that leaves the key on another bind isn't.
+		bool test_rebind_aliases( ) {
+			bool         ok    = false;
+			auto         bench = make_bench( ok );
+			const plan_t plan  = bench->plan( "rebind" );
+
+			const auto remaps = []( const action_plan_t* action, custom_actions::mode_t mode ) {
+				return action && action->m_action.m_mode == mode && action->m_action.m_steps.size( ) == 1 &&
+				       action->m_action.m_steps[ 0 ].m_kind == step_kind_t::key_remap && action->m_action.m_steps[ 0 ].m_row == "MWHEELUP" &&
+				       action->m_action.m_steps[ 0 ].m_value == "+jump";
+			};
+			const bool result = ok && remaps( action_of( plan, "jumpscript" ), custom_actions::mode_t::hold ) &&
+			                    remaps( action_of( plan, "wheeljump" ), custom_actions::mode_t::toggle ) && !action_of( plan, "+stuck" ) && skipped( plan, "+stuck" ) &&
+			                    bound( plan, "MOUSE4", "+p2sr_action 7" ) && bound( plan, "J", "+p2sr_action 7" ) && !bind_of( plan, "MWHEELUP" );
+			if( !result )
+				dump( plan );
+			return result;
+		}
+
 		bool test_handmade( ) {
 			bool         ok    = false;
 			auto         bench = make_bench( ok );
@@ -771,6 +791,7 @@ namespace p2sr::tests {
 		    { "sar import conditions", &test_conditions },
 		    { "sar import srconfigs", &test_srconfigs },
 		    { "sar import hand-made autoexec", &test_handmade },
+		    { "sar import rebinding aliases", &test_rebind_aliases },
 		    { "sar import exec cycle", &test_exec_cycle },
 		    { "sar import every cvar", &test_every_cvar },
 		    { "sar import cvar table", &test_cvar_table },
