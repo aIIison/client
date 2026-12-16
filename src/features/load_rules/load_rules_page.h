@@ -47,7 +47,7 @@ namespace p2sr::load_rules {
 		std::int32_t m_index;  // into the map list
 		bool         m_checked;
 		char         m_name[ 48 ];
-		char         m_where[ 64 ];  // "Single player · The Courtesy Call", or the file of a map not on the list
+		char         m_where[ 64 ];  // "Chapter 1: The Courtesy Call", or "Not an official map"
 	};
 
 	struct page_sources_t {

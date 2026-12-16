@@ -11,6 +11,7 @@
 #include "sample_menu.h"
 #include "sample_modpacks.h"
 #include "sample_custom_actions.h"
+#include "sample_load_rules.h"
 #include "sample_sar_import.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
@@ -95,6 +96,8 @@ namespace p2sr::sandbox {
 		bool                                                 m_sar_import_empty{ };  // and no SAR setup found
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
+		bool                                                 m_load_rules{ };
+		std::string                                          m_load_rules_state;  // --load-rules [list|editor|maps|new]
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
@@ -282,6 +285,7 @@ namespace p2sr::sandbox {
 		// --options: the game options pages in Settings over a made-up game.
 		SampleGameOptions   m_game_options;
 		SampleCustomActions m_custom_actions;
+		SampleLoadRules     m_load_rules;
 		SampleSarImport     m_sar_import;
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;

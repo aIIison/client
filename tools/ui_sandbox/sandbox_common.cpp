@@ -76,6 +76,12 @@ namespace p2sr::sandbox {
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" )
 					options.m_custom_actions_state = arguments[ ++index ];
+			} else if( argument == "--load-rules" ) {
+				options.m_load_rules     = true;
+				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
+				options.m_load_rules_state = "list";
+				if( state == "list" || state == "editor" || state == "maps" || state == "new" )
+					options.m_load_rules_state = arguments[ ++index ];
 			} else if( argument == "--fullgame" )
 				options.m_fullgame = true;
 			else if( argument == "--cm" ) {
@@ -315,7 +321,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_load_rules( m_ui, m_config, m_settings, m_game_options ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -416,6 +422,10 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( m_options.m_custom_actions_state ) )
 				std::printf( "the Custom actions page couldn't start\n" );
+		} else if( m_options.m_load_rules ) {
+			add_sample_settings( m_config );
+			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_load_rules.start( m_options.m_load_rules_state ) )
+				std::printf( "the Load rules page couldn't start\n" );
 		} else if( m_options.m_triggers ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
@@ -577,7 +587,7 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( update_check::UpdateCheck::section,
 			                               update_check::UpdateCheck::install_label( update_check::dev_install_t::idle, sample_offer ).c_str( ), &press_offer, this );
 			// every page the client adds, in its order (core/client_screens.cpp).
-			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_mods.start( ) || !m_modpacks.start( ) ||
+			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_load_rules.start( "settings" ) || !m_mods.start( ) || !m_modpacks.start( ) ||
 			    !m_triggers.start( "page" ) ||
 			    !m_about.install( m_ui, m_settings, version( ), folder_of( os::executable_path( ) ).c_str( ) ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );

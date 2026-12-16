@@ -79,10 +79,6 @@
 			color: #868C96;
 		}
 
-		.editor-value .setting-description {
-			flex: 1 1 auto;
-		}
-
 		.choice-value {
 			min-width: 120dp;
 			text-align: center;

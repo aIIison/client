@@ -81,15 +81,16 @@ namespace p2sr::load_rules {
 			return nullptr;
 		}
 
-		// "Single player · The Courtesy Call", "Coop · Team Building".
+		// "Chapter 1: The Courtesy Call", "Course 1: Team Building", as the
+		// Fullgame screen names them, so the search finds a chapter's maps.
 		std::string chapter_of( const cm_map_t& map ) {
-			std::string where = map.m_mode == cm_mode_t::coop ? "Coop" : "Single player";
+			const bool coop = map.m_mode == cm_mode_t::coop;
 			for( const cm_chapter_t& chapter : cm_chapters ) {
 				if( chapter.m_mode == map.m_mode && chapter.m_number == map.m_chapter )
-					return where + " \xC2\xB7 " + chapter.m_name;
+					return std::string{ coop ? "Course " : "Chapter " } + std::to_string( chapter.m_number ) + ": " + chapter.m_name;
 			}
 
-			return where;
+			return coop ? "Coop" : "Single player";
 		}
 
 		std::string map_name( const std::string& file ) {
