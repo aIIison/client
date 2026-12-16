@@ -244,6 +244,18 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   up to `m_attempts - m_finished`); attempts that reached `capacity - 1` or more count in the last.
   It returns the furthest segment with a reset plus one (capped at `capacity`), 0 without a reset.
   From the cache, at most `max_store_splits + 1` entries; no schema change.
+- Splits imported from another timer (#1244, appended): `import_splits( import, pb_splits,
+  pb_count, golds, gold_count, history, history_count )` writes one category's imported run data:
+  a `splits_import_t` (source such as `"livesplit"`, map, category, PB ticks, attempt and finished
+  counts), its PB splits, best segments and PB history, in their own tables (schema 4:
+  `split_imports` and `split_import_rows`). Importing the same source and category again replaces
+  the earlier import; `remove_splits_import( source, category )` removes one (a null category:
+  every import of that source) and leaves the player's own rows untouched. Reads merge it:
+  `chamber( )` adds its attempt counts and takes the faster of its PB and the others in
+  `m_pb_ticks` (`m_local_pb_ticks` stays the player's own); `pb_splits( )` gives its splits only
+  while its PB is faster than the local one; `gold_splits( )` keeps the faster gold per split;
+  `pb_history( )` and `recent_pbs( )` include its rows (`m_board` false). `reset_segments( )`
+  counts the player's own resets only.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

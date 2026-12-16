@@ -379,7 +379,7 @@ namespace p2sr::tests {
 			undo.m_note        = "Imported today";
 			ok                 = ok && model.tools_changed( );
 			model.rebuild( );
-			ok = ok && row( undo_row ) && row( undo_row )->m_buttons_only && std::strcmp( row( undo_row )->m_action_label0, "Undo" ) == 0 &&
+			ok = ok && row( undo_row ) && row( undo_row )->m_type == -1 && std::strcmp( row( undo_row )->m_action_label0, "Undo" ) == 0 &&
 			     std::strcmp( row( undo_row )->m_note, "Imported today" ) == 0 && model.buttons_only( undo_row ) && !model.tools_changed( );
 			ok           = ok && model.toggle( undo_row ) && undo.m_presses == 1 && config.saved( undo_row ) == 0.0 && model.act( undo_row, 0 ) && undo.m_presses == 2 && !model.act( undo_row, 1 );
 			undo.m_shown = false;

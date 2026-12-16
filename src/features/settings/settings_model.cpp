@@ -195,10 +195,14 @@ namespace p2sr::settings {
 		copy_text( row.m_description, info.m_description );
 
 		const row_tool_t* tool = this->tool( setting );
+		// a row of buttons only shows no switch.
+		if( buttons_only( setting ) )
+			row.m_type = -1;
 		switch( info.m_type ) {
 		case setting_type_t::toggle:
 			row.m_on = on( setting );
-			copy_text( row.m_value, row.m_on ? "On" : "Off" );
+			copy_text( row.m_value, row.m_type < 0 ? "" : row.m_on ? "On"
+			                                                       : "Off" );
 			break;
 
 		case setting_type_t::integer:
@@ -270,7 +274,6 @@ namespace p2sr::settings {
 				copy_text( tips[ index ], sizeof( row.m_action_tip0 ), tool->m_tips[ index ] ? tool->m_tips[ index ] : "" );
 				row.m_actions = static_cast< std::int32_t >( index + 1 );
 			}
-			row.m_buttons_only = !tool->m_state;
 			if( tool->m_note ) {
 				const char* note = tool->m_note( tool->m_context );
 				if( note && note[ 0 ] )
@@ -718,6 +721,12 @@ namespace p2sr::settings {
 		return tool && tool->m_state ? tool->m_state( tool->m_context ) : stored( setting ) != 0.0;
 	}
 
+	bool SettingsModel::buttons_only( setting_id_t setting ) const {
+		const setting_info_t* info = m_config.info( setting );
+		const row_tool_t*     tool = this->tool( setting );
+		return info && tool && !tool->m_state && info->m_type == setting_type_t::toggle;
+	}
+
 	bool SettingsModel::tools_changed( ) const {
 		// a row that comes or goes, or whose note changed.
 		for( std::size_t index = 0; index < m_tool_count; ++index ) {
@@ -746,9 +755,9 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
-		// a tool's toggle does what its bind does (#1102); a row with
-		// buttons only presses its first.
-		if( const row_tool_t* tool = this->tool( setting ); tool )
+		// a tool's toggle does what its bind does (#1102); a row of buttons
+		// only runs its first.
+		if( this->tool( setting ) )
 			return act( setting, 0 );
 
 		return put( setting, stored( setting ) == 0.0 ? 1.0 : 0.0 );

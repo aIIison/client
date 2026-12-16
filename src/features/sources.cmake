@@ -135,6 +135,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/pause/pause_screen.cpp
   src/features/preflight/preflight.cpp
   src/features/preflight/preflight_screen.cpp
+  src/features/livesplit_import/livesplit_file.cpp
+  src/features/livesplit_import/livesplit_import.cpp
+  src/features/livesplit_import/livesplit_match.cpp
   src/features/loading/boot_screen.cpp
   src/features/loading/startup_files.cpp
   src/features/loading/loading_screen.cpp

@@ -48,7 +48,6 @@ namespace p2sr::settings {
 		    { "action_tip1", ui_value_t::text, offsetof( row_t, m_action_tip1 ), sizeof( row_t::m_action_tip1 ) },
 		    { "action_label0", ui_value_t::text, offsetof( row_t, m_action_label0 ), sizeof( row_t::m_action_label0 ) },
 		    { "action_label1", ui_value_t::text, offsetof( row_t, m_action_label1 ), sizeof( row_t::m_action_label1 ) },
-		    { "buttons_only", ui_value_t::toggle, offsetof( row_t, m_buttons_only ), 0 },
 		};
 
 		const ui_field_t page_fields[]{

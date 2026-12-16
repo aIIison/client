@@ -38,12 +38,14 @@ namespace p2sr::settings {
 	// toggle row shows the tool's state (m_state) and switching it runs the
 	// tool's action (m_act with 0), as the bind does; its setting is only
 	// the row's place, never read. Any row can carry buttons too, which run
-	// m_act with their index (Save and Load beside a slot row). Tool rows
-	// have no Reset and no bind menu: the tool's own bind is on Controls. A
-	// row with buttons only (no m_state) shows no switch; Enter presses its
-	// first button. m_shown hides the row while it has nothing to do, and
-	// m_note gives its note (Undo import's "Imported ..."); both are read
-	// each frame the page shows, so they only read what their owner keeps.
+	// m_act with their index (Save and Load beside a slot row); a toggle
+	// setting's row without m_state is buttons only, with no switch (the
+	// LiveSplit import's, #1244; Enter presses its first button). A button
+	// can be text (m_labels) in place of an icon; m_shown hides the row
+	// while it has nothing to do, and m_note gives its note (the SAR
+	// import's Undo row, #1243); both are read each frame the page shows,
+	// so they only read what their owner keeps. Tool rows have no Reset
+	// and no bind menu: the tool's own bind is on Controls.
 	inline constexpr std::size_t max_row_actions{ 2 };
 	struct row_tool_t {
 		const char* m_setting{ };
@@ -96,7 +98,6 @@ namespace p2sr::settings {
 		char         m_action_tip1[ 48 ];
 		char         m_action_label0[ 32 ];  // a text button's label; "" for an icon
 		char         m_action_label1[ 32 ];
-		bool         m_buttons_only;  // a tool row with buttons and no switch
 	};
 
 	// where a game page shows one of its client sections: the part of the
@@ -344,6 +345,8 @@ namespace p2sr::settings {
 		bool tools_changed( ) const;
 		// a toggle row's state: a tool's, else the value it stands at.
 		bool on( setting_id_t setting ) const;
+		// a row of buttons only (row_tool_t): Enter runs its first, the arrows nothing.
+		bool buttons_only( setting_id_t setting ) const;
 
 		// a heading's note, shown once under it for the whole section
 		// (#1012: the Crosshair section is locked while a map is loaded):
@@ -383,12 +386,6 @@ namespace p2sr::settings {
 		// HUD element's settings from before the layouts (#336), and the
 		// client's key settings: its keys are game binds on the Controls page (#424).
 		static bool listed( const setting_info_t& info ) noexcept;
-
-		// a tool row with buttons and no switch: left and right do nothing on it.
-		bool buttons_only( setting_id_t setting ) const noexcept {
-			const row_tool_t* found = tool( setting );
-			return found && !found->m_state;
-		}
 
 	private:
 		// a section entry's owner, and its section ("" for a whole mod).

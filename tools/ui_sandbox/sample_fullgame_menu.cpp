@@ -8,7 +8,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <fstream>
 #include <system_error>
 #include <thread>
@@ -37,6 +39,39 @@ namespace p2sr::sandbox {
 		std::int32_t ticks( double seconds ) {
 			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
+
+		// a LiveSplit time: "h:mm:ss.fffffff".
+		std::string lss_time( double seconds ) {
+			char            text[ 32 ];
+			const long long units = std::llround( seconds * 1e7 );
+			std::snprintf( text, sizeof( text ), "%lld:%02lld:%02lld.%07lld", units / 36000000000LL, units / 600000000LL % 60, units / 10000000LL % 60, units % 10000000LL );
+			return text;
+		}
+
+		// a made-up splits file: the first two chapters split per map in
+		// LiveSplit's sections, a break no map stands for, segments without
+		// a gold and a start the setting doesn't give (#1244). The review
+		// and the imported screen show the same file.
+		std::string sample_lss( ) {
+			constexpr const char* names[]{ "-Container Ride", "-Portal Carousel", "-Portal Gun", "-Smooth Jazz", "-Cube Momentum", "-Future Starter", "-Secret Panel",
+			                               "-Wakeup", "{Chapter 1}Incinerator", "-Laser Intro", "-Laser Stairs", "-Dual Lasers", "-Laser over Goo", "-Coffee break",
+			                               "-Catapult Intro", "-Trust Fling", "-Pit Flings", "{The Cold Boot}Fizzler Intro" };
+			std::string           text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Run version=\"1.7.0\"><GameName>Portal 2</GameName><CategoryName>Single Player</CategoryName>"
+			                             "<Offset>00:00:05.0000000</Offset><AttemptCount>412</AttemptCount><AttemptHistory>";
+			double                total{ };
+			for( std::size_t index = 0; index < 4; ++index )
+				text += "<Attempt id=\"" + std::to_string( index + 1 ) + "\" ended=\"0" + std::to_string( index + 1 ) + "/12/2026 20:00:00\"><GameTime>" +
+				        lss_time( 3600.0 - static_cast< double >( index ) * 31.4 ) + "</GameTime></Attempt>";
+			text += "</AttemptHistory><Segments>";
+			for( std::size_t index = 0; index < std::size( names ); ++index ) {
+				const double segment = 38.0 + static_cast< double >( ( index * 37 ) % 29 );
+				total += segment;
+				text += "<Segment><Name>" + std::string{ names[ index ] } + "</Name><SplitTimes><SplitTime name=\"Personal Best\"><GameTime>" + lss_time( total ) +
+				        "</GameTime></SplitTime></SplitTimes><BestSegmentTime>" + ( index % 5 == 3 ? std::string{ } : "<GameTime>" + lss_time( segment - 1.7 ) + "</GameTime>" ) +
+				        "</BestSegmentTime></Segment>";
+			}
+			return text + "</Segments></Run>";
+		}
 	}
 
 	SampleFullgameMenu::SampleFullgameMenu( Ui& ui )
@@ -44,6 +79,7 @@ namespace p2sr::sandbox {
 	}
 
 	SampleFullgameMenu::~SampleFullgameMenu( ) {
+		m_import.remove( );
 		m_screen.remove( );
 		m_store.close( );
 		if( !m_folder.empty( ) ) {
@@ -65,6 +101,44 @@ namespace p2sr::sandbox {
 		std::ofstream{ path / "saves" / "p2sr_containerride.sav" } << "sample";
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
+
+		if( !add_runs( stats ) )
+			return false;
+
+		// the fullgame timer's settings, as the client has them.
+		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
+		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+		m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text, 0.0, 0.0, 0.0, "container_ride" } );
+
+		// no coop lobby here: a coop category's Play says it isn't available.
+		fullgame::FullgameScreen::sources_t sources{ };
+		sources.m_ui        = &m_ui;
+		sources.m_store     = &m_store;
+		sources.m_config    = &m_config;
+		sources.m_events    = &m_events;
+		sources.m_saves     = m_saves.c_str( );
+		sources.m_run_saves = m_run_saves.c_str( );
+		sources.m_actions   = { &start_map, &load, nullptr, this };
+		if( !m_screen.install( sources ) )
+			return false;
+
+		const run_mode_t        mode  = sample_mode( badge );
+		const run_mode::badge_t shown = sample_badge( badge, mode );
+		m_screen.set_badge( shown );
+		if( !m_screen.open( ) )
+			return false;
+
+		if( stats == "livesplit" || stats == "imported" )
+			return start_import( stats == "imported" );
+		if( !stats.empty( ) )
+			m_screen.show_stats( true );
+		return true;
+	}
+
+	bool SampleFullgameMenu::add_runs( const std::string& stats ) {
+		// the LiveSplit samples start without runs of the client's own.
+		if( stats == "livesplit" || stats == "imported" )
+			return true;
 
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
 		char                        key[ max_store_category ]{ };
@@ -112,32 +186,32 @@ namespace p2sr::sandbox {
 		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( category.m_first_map, key, chamber ) || chamber.m_attempts < reset_count + 3 ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
-		// the fullgame timer's settings, as the client has them.
-		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
-		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-		m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text, 0.0, 0.0, 0.0, "container_ride" } );
-
-		// no coop lobby here: a coop category's Play says it isn't available.
-		fullgame::FullgameScreen::sources_t sources{ };
-		sources.m_ui        = &m_ui;
-		sources.m_store     = &m_store;
-		sources.m_config    = &m_config;
-		sources.m_events    = &m_events;
-		sources.m_saves     = m_saves.c_str( );
-		sources.m_run_saves = m_run_saves.c_str( );
-		sources.m_actions   = { &start_map, &load, nullptr, this };
-		if( !m_screen.install( sources ) )
-			return false;
-
-		const run_mode_t        mode  = sample_mode( badge );
-		const run_mode::badge_t shown = sample_badge( badge, mode );
-		m_screen.set_badge( shown );
-		if( !m_screen.open( ) )
-			return false;
-
-		if( !stats.empty( ) )
-			m_screen.show_stats( true );
 		return true;
+	}
+
+	bool SampleFullgameMenu::start_import( bool imported ) {
+		livesplit_import::LivesplitImport::sources_t sources{ };
+		sources.m_ui     = &m_ui;
+		sources.m_events = &m_events;
+		sources.m_store  = &m_store;
+		sources.m_config = &m_config;
+		livesplit_import::lss_run_t run;
+		std::string                 problem;
+		if( !m_import.install( sources ) || !livesplit_import::parse_lss( sample_lss( ), run, problem ) || !m_import.review( std::move( run ), "Portal 2 - Single Player.lss" ) )
+			return false;
+		if( !imported )
+			return true;
+
+		// Import, then the screen once the store's worker wrote it.
+		const fullgame::category_t& category = fullgame::categories[ 0 ];
+		if( !m_import.apply( ) )
+			return false;
+		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
+		chamber_stats_t chamber{ };
+		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( category.m_first_map, "fullgame:sp", chamber ) || chamber.m_attempts == 0 ) )
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+		m_screen.close( );
+		return m_screen.open( );
 	}
 
 	bool SampleFullgameMenu::start_map( void* context, const char* map, bool practice ) {

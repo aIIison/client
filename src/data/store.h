@@ -99,6 +99,19 @@ namespace p2sr {
 		split_t m_segment;
 	};
 
+	// one chamber's run history imported from another timer (#1244): the
+	// PB's final time and how many attempts that timer counted; the PB's
+	// splits, the golds and the PB history come beside it. m_source names
+	// the timer ("livesplit").
+	struct splits_import_t {
+		char          m_source[ 16 ];
+		char          m_map[ max_store_map ];  // the chamber, as attempts name it; for fullgame, the run's first map
+		char          m_category[ max_store_category ];
+		std::int32_t  m_pb_ticks;  // no_time without a PB
+		std::uint32_t m_attempts;  // every attempt, finished or reset
+		std::uint32_t m_finished;  // finished attempts
+	};
+
 	// the run history: attempts, PBs, splits, sessions, the demo index, the
 	// leaderboard cache and each mod's key/value store. the database is hidden
 	// behind this class and every disk access runs on the store's worker
@@ -181,6 +194,24 @@ namespace p2sr {
 		// write, in one transaction.
 		void import_board( const char* category, const board_pb_t* pbs, std::size_t pb_count, const pb_t* history, std::size_t history_count, const board_gold_t* golds,
 		                   std::size_t gold_count );
+
+		// a chamber's run history imported from another timer (#1244), kept
+		// on disk beside the player's own and marked with its source. it
+		// replaces that source's earlier import for the same category, and
+		// never changes a row of the player's own: reads fold it in.
+		// chamber( ) adds its attempt counts and gives the faster PB in
+		// m_pb_ticks; pb_splits( ) gives its splits while its PB is faster
+		// than the local one; gold_splits( ) the faster gold per split name;
+		// pb_history( ) and recent_pbs( ) its PB history (pb_t's map and
+		// category are the import's). queued like every write, in one
+		// transaction.
+		void import_splits( const splits_import_t& import, const split_t* pb_splits, std::size_t pb_count, const split_t* golds, std::size_t gold_count, const pb_t* history,
+		                    std::size_t history_count );
+
+		// removes what import_splits brought from source: one category's
+		// import, or every one with a null category. the player's own rows
+		// stay as they are.
+		void remove_splits_import( const char* source, const char* category );
 
 	private:
 		// data/store.cpp: the implementing task owns this type, so the database

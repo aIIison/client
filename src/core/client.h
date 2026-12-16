@@ -48,6 +48,7 @@
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
 #include "sar_import/sar_import_screen.h"
+#include "livesplit_import/livesplit_import.h"
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
 #include "screen_lines.h"
@@ -650,6 +651,9 @@ namespace p2sr {
 		sar_import::SarImportScreen m_sar_import;
 		sar_import::import_state_t  m_import;       // the last import, read at start, after Apply and Undo
 		std::string                 m_import_note;  // the Undo import row's note: when it was imported
+		// the LiveSplit import (#1244): a row in Settings' Fullgame section
+		// and the review screen it opens.
+		livesplit_import::LivesplitImport m_livesplit_import;
 
 		// the HUD layout editor, and which screens (bits in open_hud_editor's
 		// order) it closed and brings back.

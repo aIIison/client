@@ -6,6 +6,16 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## Unreleased
+
+**New**
+- Import LiveSplit splits (Settings > Timer & splits > Fullgame): pick a `.lss` file, check how its
+  segments match, and bring its PB, best segments, finished runs and attempt count into the
+  Fullgame screen and the splits; Undo removes the import.
+- Import your SAR setup (Settings > General > Import): your binds, settings and split triggers
+  from SAR or srconfigs, reviewed before anything changes; your cfg files are only read, and Undo
+  import puts everything back.
+
 ## 0.1.0-beta.5
 
 **New**

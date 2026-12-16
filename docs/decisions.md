@@ -38,9 +38,23 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** #1243 adds `src/features/sar_import/`, the review screen (the exec chain listed
   under the file that runs it, Add file through the OS picker), a Settings > General > Import
   section with an "Import SAR setup" row and an "Undo import" row shown after an import,
-  Settings rows with a text button and no switch (`row_tool_t::m_labels`, `m_shown`,
-  `m_note`), the kept binds in the import's snapshot, and `sar_import/load_rule.h` as the
+  Settings tool rows with text buttons, hidden while idle and with a note (`row_tool_t::m_labels`,
+  `m_shown`, `m_note`, on the button-only rows #1244 added), the kept binds in the import's snapshot, and `sar_import/load_rule.h` as the
   hand-over to Load rules.
+
+### 2026-12-16 · maintainer · Import fullgame splits from a LiveSplit file
+
+- **Decision:** runners coming from LiveSplit can bring their fullgame and chapter history: a
+  Settings row picks a `.lss` file through the system's file dialog, a review screen shows how its
+  segments match the client's splits (category and every segment can be changed) and warns when
+  the file's start offset differs from the client's start, and Import merges PB splits, golds,
+  finished runs as PB history and attempt counts. The maintainer approved one append-only
+  addition to the frozen `store.h` for it.
+- **Means:** #1244 (with the file picker in `src/os/file_picker.h` from #1247). Imported data
+  keeps its own tables, so the player's own times are never rewritten: the faster PB and gold
+  win when read, a new import of the same category replaces the old one, and Undo the import
+  removes every LiveSplit import. Game Time is used when the file has it, Real Time otherwise.
+  Individual level categories aren't imported.
 
 ### 2026-12-16 · maintainer · Remove the loading screen repaint rate row
 
