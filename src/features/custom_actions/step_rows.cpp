@@ -124,6 +124,7 @@ namespace p2sr::custom_actions {
 				row.m_minimum    = value.m_minimum;
 				row.m_maximum    = value.m_maximum;
 				row.m_steps      = settings::row_steps( name );
+				row.m_unit       = value.m_percent ? "%" : "";
 				row.m_value      = settings::value_text( value.m_value );
 				rows.push_back( row );
 				break;
@@ -163,7 +164,7 @@ namespace p2sr::custom_actions {
 			return value == "1" ? "On" : "Off";
 		case value_kind_t::number: {
 			double number{ };
-			return parse_decimal( value, number ) ? settings::value_text( number ) : value;
+			return parse_decimal( value, number ) ? settings::value_text( number ) + row.m_unit : value;
 		}
 		case value_kind_t::choice:
 			for( const row_choice_t& choice : row.m_choices ) {

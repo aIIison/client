@@ -24,6 +24,7 @@ namespace p2sr::settings {
 		double      m_maximum;
 		double      m_value;
 		bool        m_whole;
+		bool        m_percent{ };  // shown with a %: a volume's 0 to 100
 	};
 
 	class ValueBind {

@@ -292,6 +292,8 @@ namespace p2sr::sar_import {
 		if( !m_empty ) {
 			summary = count_text( m_plan.m_binds.size( ), "key bind", "key binds" ) + " \xC2\xB7 " + count_text( m_plan.m_settings.size( ), "setting", "settings" ) + " \xC2\xB7 " +
 			          count_text( m_plan.m_actions.size( ), "custom action", "custom actions" ) + " \xC2\xB7 " + count_text( m_plan.m_triggers.size( ), "trigger set", "trigger sets" );
+			if( !m_plan.m_load_rules.empty( ) )
+				summary += " \xC2\xB7 " + count_text( m_plan.m_load_rules.size( ), "load rule", "load rules" );
 		} else if( m_files.empty( ) ) {
 			summary = "Nothing to import";
 		} else {

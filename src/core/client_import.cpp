@@ -94,6 +94,7 @@ namespace p2sr {
 			client.m_feature_settings.set_condition( client.m_config.find( setting ), condition );
 		};
 		targets.m_actions   = &m_custom_actions;
+		targets.m_rules     = &m_load_rules;
 		targets.m_user_data = m_user_data;
 		return targets;
 	}
@@ -106,7 +107,7 @@ namespace p2sr {
 		}
 
 		refresh_import( );
-		m_ui.toast( "The SAR setup import is undone: your binds, settings, custom actions and trigger sets are back.", toast_t::success );
+		m_ui.toast( "The SAR setup import is undone: your binds, settings, custom actions and trigger sets are back, and its load rules are gone.", toast_t::success );
 		return true;
 	}
 
@@ -115,7 +116,7 @@ namespace p2sr {
 		// the SAR setup's row: buttons only, so its setting is only its place.
 		// added before the LiveSplit import's, so it is listed first.
 		if( m_config.find( import_setting ) == invalid_setting &&
-		    m_config.add( { import_setting, "client", import_section, "Import SAR setup", "Bring over your binds, settings and split triggers from SAR or srconfigs.",
+		    m_config.add( { import_setting, "client", import_section, "Import SAR setup", "Bring over your binds, settings, split triggers and per-map load rules from SAR or srconfigs.",
 		                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) == invalid_setting ) {
 			m_errors.emplace_back( "the SAR setup import's row couldn't be added" );
 			return;
@@ -229,7 +230,7 @@ namespace p2sr {
 			console_print( "[p2sr] sar import: %s\n", error.c_str( ) );
 			return;
 		}
-		console_print( "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files\n", result.m_binds, result.m_settings, result.m_actions, result.m_triggers );
+		console_print( "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files, %zu load rules\n", result.m_binds, result.m_settings, result.m_actions, result.m_triggers, result.m_rules );
 		for( const std::string& failed : result.m_failed )
 			console_print( "[p2sr] sar import: refused %s\n", failed.c_str( ) );
 	}

@@ -42,6 +42,7 @@ namespace p2sr::custom_actions {
 		double                      m_maximum{ };
 		step_policy_t               m_steps;  // how - and + move it (settings/row_steps.h)
 		bool                        m_whole{ };
+		std::string                 m_unit;  // after a number as its row shows it: "%" for a volume
 		std::vector< row_choice_t > m_choices;
 		std::string                 m_value;  // the row's value now: a new step starts at it
 	};
@@ -56,7 +57,7 @@ namespace p2sr::custom_actions {
 	// a step's row among them; null when it is gone (a mod's, unloaded).
 	const step_row_t* find_row( const std::vector< step_row_t >& rows, step_kind_t kind, const std::string& row ) noexcept;
 
-	// a step's value as its row shows it: "On", "60", "1.5", a choice's label.
+	// a step's value as its row shows it: "On", "60", "20%", a choice's label.
 	std::string value_label( const step_row_t& row, const std::string& value );
 
 	// the value a step's - or + gives: a number stepped in its range, a

@@ -41,6 +41,23 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   LiveSplit import remembers its date in `livesplit_import.imported_at`; the separate Undo import
   row is gone; `display::format_local_date` gives local dates.
 
+### 2026-12-16 · maintainer · Load rules
+
+- **Decision:** players can have a setting change on its own when certain maps or kinds of game
+  load, from a Load rules list in Settings with no console needed. A rule names its maps (picked
+  from the official map list, or any map), a place (single player, coop, challenge mode,
+  fullgame, practice) and a fullgame category, and one Settings row or game option with its value.
+  The rules act at each load from the top down, so a later rule wins, and a setting no rule fits
+  any more goes back to its value from before. The run rules still hold: a Practice mode only
+  setting can't get a rule in Run mode and its rule acts only in Practice mode, and rows that
+  change movement change at a load only in Practice mode and challenge mode. The SAR setup
+  import turns its per-map `sar_on_load` rules into load rules, and its Undo removes them.
+- **Means:** #1245 adds `src/features/load_rules/` (the rules, their page), the Settings page
+  "Load rules" after Custom actions in the navigation, `p2sr_load_rule` for development and the
+  game test (`tests/game/load_rules.ps1`), and the import's hand-over in `sar_import/sar_apply`
+  (the undo snapshot keeps the rules it added). What a rule holds is kept in the config, so a
+  crash on a rule's map puts the value back at the next start. Nothing runs per frame.
+
 ### 2026-12-16 · maintainer · Import a player's SAR setup
 
 - **Decision:** players coming from SourceAutoRecord can bring their setup over in one step:

@@ -43,6 +43,7 @@ namespace p2sr::sar_import {
 			std::vector< setting_before_t >   m_settings;
 			std::vector< condition_before_t > m_conditions;
 			std::vector< std::uint32_t >      m_actions;
+			std::vector< std::uint32_t >      m_rules;  // the load rules added
 			std::vector< trigger_before_t >   m_triggers;
 			std::vector< kept_bind_t >        m_keep;
 			std::int64_t                      m_time{ };
@@ -69,6 +70,9 @@ namespace p2sr::sar_import {
 			out += "\n  ],\n  \"actions\": [";
 			for( std::size_t index = 0; index < snapshot.m_actions.size( ); ++index )
 				out += std::string{ index ? ", " : " " } + std::to_string( snapshot.m_actions[ index ] );
+			out += " ],\n  \"rules\": [";
+			for( std::size_t index = 0; index < snapshot.m_rules.size( ); ++index )
+				out += std::string{ index ? ", " : " " } + std::to_string( snapshot.m_rules[ index ] );
 			out += " ],\n  \"triggers\": [";
 			for( std::size_t index = 0; index < snapshot.m_triggers.size( ); ++index ) {
 				const trigger_before_t& file = snapshot.m_triggers[ index ];
@@ -117,12 +121,16 @@ namespace p2sr::sar_import {
 				for( const json::value_t& item : *conditions )
 					snapshot.m_conditions.push_back( { json::text( item, "setting" ), static_cast< settings::condition_t >( json::integer( item, "before" ) ) } );
 			}
-			if( const auto* actions = items( root, "actions" ) ) {
-				for( const json::value_t& item : *actions ) {
+			const auto ids = [ &items, &root ]( const char* key, std::vector< std::uint32_t >& out ) {
+				const auto* list = items( root, key );
+				for( std::size_t index = 0; list && index < list->size( ); ++index ) {
+					const json::value_t& item = ( *list )[ index ];
 					if( item.m_type == json::type_t::number && item.m_integral && item.m_integer > 0 )
-						snapshot.m_actions.push_back( static_cast< std::uint32_t >( item.m_integer ) );
+						out.push_back( static_cast< std::uint32_t >( item.m_integer ) );
 				}
-			}
+			};
+			ids( "actions", snapshot.m_actions );
+			ids( "rules", snapshot.m_rules );
 			if( const auto* files = items( root, "triggers" ) ) {
 				for( const json::value_t& item : *files ) {
 					const json::value_t* before = json::member( item, "before" );
@@ -172,6 +180,27 @@ namespace p2sr::sar_import {
 
 			return maps;
 		}
+	}
+
+	load_rules::rule_t load_rule_of( const load_rule_t& rule ) {
+		// srconfigs' categories the Fullgame screen has by the same name;
+		// the rest (sp_cm, fullgame, anypc) keep only their place bits.
+		struct category_name_t {
+			const char* m_srconfigs;
+			const char* m_fullgame;
+		};
+		constexpr category_name_t categories[]{ { "amc", "coop_amc" }, { "ac", "coop_all" }, { "solocoop", "solo" } };
+
+		load_rules::rule_t out;
+		out.m_maps  = rule.m_maps;
+		out.m_where = rule.m_where;
+		out.m_step  = rule.m_step;
+		for( const category_name_t& name : categories ) {
+			if( rule.m_category == name.m_srconfigs )
+				out.m_category = name.m_fullgame;
+		}
+
+		return out;
 	}
 
 	bool store_row( Config& config, const step_t& step, const char* value ) {
@@ -277,6 +306,18 @@ namespace p2sr::sar_import {
 				++result.m_actions;
 			}
 		}
+		// the sar_on_load rules, as load rules after the player's own.
+		std::vector< std::uint32_t > rules;
+		for( const load_rule_t& rule : targets.m_rules ? plan.m_load_rules : std::vector< load_rule_t >{ } ) {
+			const std::uint32_t id = targets.m_rules->add( load_rule_of( rule ) );
+			if( !id ) {
+				result.m_failed.push_back( "Load rule " + rule.m_label + ": the list is full." );
+				continue;
+			}
+			rules.push_back( id );
+			snapshot.m_rules.push_back( id );
+			++result.m_rules;
+		}
 		// the keys a cfg binds again: the newest import's bind is kept.
 		for( const bind_change_t& change : plan.m_binds ) {
 			snapshot.m_keep.erase( std::remove_if( snapshot.m_keep.begin( ), snapshot.m_keep.end( ), [ & ]( const kept_bind_t& keep ) { return keep.m_code == change.m_code; } ),
@@ -291,6 +332,8 @@ namespace p2sr::sar_import {
 				if( id )
 					targets.m_actions->erase( id );
 			}
+			for( const std::uint32_t id : rules )
+				targets.m_rules->erase( id );
 			return false;
 		}
 
@@ -379,6 +422,10 @@ namespace p2sr::sar_import {
 		for( const std::uint32_t id : snapshot.m_actions ) {
 			if( targets.m_actions )
 				targets.m_actions->erase( id );
+		}
+		for( const std::uint32_t id : snapshot.m_rules ) {
+			if( targets.m_rules )
+				targets.m_rules->erase( id );
 		}
 		for( const trigger_before_t& file : snapshot.m_triggers ) {
 			const std::string path = triggers::user_path( targets.m_user_data.c_str( ), file.m_map.c_str( ) );

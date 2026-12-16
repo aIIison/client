@@ -9,10 +9,9 @@
 // the hand-over from the SAR setup import (#1243) to Load rules (#1245): a
 // setting a SAR setup changed at certain loads (sar_on_load with cond or
 // conds) that the client's "Only in" can't say, because it names maps, a
-// srconfigs category, or a value other than on with off elsewhere. Until
-// Load rules lands the import lists these as "needs Load rules" and applies
-// none of them; then it hands plan_t::m_load_rules (sar_plan.h) over as they
-// are. Plain data, portable.
+// srconfigs category, or a value other than on with off elsewhere. Apply
+// adds each as a load rule (load_rules.h, sar_apply.cpp) and Undo takes
+// them out again. Plain data, portable.
 namespace p2sr::sar_import {
 	struct load_rule_t {
 		// when the rule acts: a load of one of m_maps (any map when empty),

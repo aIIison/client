@@ -438,7 +438,7 @@ namespace p2sr::game_options {
 
 		const option_t& option = options[ index ];
 		const double    scale  = option.m_percent ? 100.0 : 1.0;
-		row                    = { option.m_variable, option.m_label, option.m_minimum * scale, option.m_maximum * scale, m_values[ index ].m_value * scale, option.m_percent || option.m_decimals == 0 };
+		row                    = { option.m_variable, option.m_label, option.m_minimum * scale, option.m_maximum * scale, m_values[ index ].m_value * scale, option.m_percent || option.m_decimals == 0, option.m_percent };
 		return true;
 	}
 

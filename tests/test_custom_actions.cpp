@@ -350,6 +350,14 @@ namespace p2sr::tests {
 		}
 
 		// the editor's value controls.
+		// a percent row's value reads as its row shows it.
+		bool percent_label( ) {
+			step_row_t volume;
+			volume.m_value_kind = value_kind_t::number;
+			volume.m_unit       = "%";
+			return value_label( volume, "20" ) == "20%";
+		}
+
 		bool test_step_values( ) {
 			step_row_t number;
 			number.m_value_kind = value_kind_t::number;
@@ -371,7 +379,7 @@ namespace p2sr::tests {
 			return stepped_value( number, "90", 1 ) == "95" && stepped_value( number, "140", 1 ) == "140" && stepped_value( number, "47", -1 ) == "45" &&
 			       stepped_value( sensitivity, "1", -1 ) == "0.99" && stepped_value( sensitivity, "2.5", 1 ) == "2.6" &&
 			       stepped_value( choice, "red", 1 ) == "blue" && stepped_value( choice, "red", -1 ) == "blue" && stepped_value( toggle, "0", 1 ) == "1" &&
-			       value_label( choice, "blue" ) == "Blue" && value_label( toggle, "1" ) == "On" && value_label( number, "60" ) == "60";
+			       value_label( choice, "blue" ) == "Blue" && value_label( toggle, "1" ) == "On" && value_label( number, "60" ) == "60" && percent_label( );
 		}
 
 		// "Key does...": while the action is on, the key runs the game action

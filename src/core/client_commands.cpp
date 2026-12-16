@@ -607,6 +607,10 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_import_sar", "Import the SAR setup from the cfg folder or another: p2sr_import_sar [plan|apply|undo] [folder].", []( const sdk::CCommand& command ) {
 			g_client.import_command( command.Arg( 1 ), command.Arg( 2 ) );
 		} );
+		// load rules (#1245), for development and the game test.
+		client.m_engine.add_command( "p2sr_load_rule", "List, add or clear load rules: p2sr_load_rule list | clear | add <map|*> <setting|option> <row> <value>.", []( const sdk::CCommand& command ) {
+			g_client.load_rule_command( command );
+		} );
 		// the modpacks' commands (#230), for development and game tests
 		// (tests/game/modpacks.cfg); the Modpacks page in Settings does the same.
 		client.m_engine.add_command( "p2sr_modpacks", "List the modpacks, their state and what is mounted.", []( const sdk::CCommand& ) {

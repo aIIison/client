@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "custom_actions/custom_actions.h"
+#include "load_rules/load_rules.h"
 #include "sar_plan.h"
 
 #include <cstdint>
@@ -13,7 +14,8 @@
 // controls do, adds the custom actions and writes the trigger sets to the
 // player's own triggers/user files; before it changes anything it keeps
 // what each of those was in <user data>/sar_import/undo.json, so Undo puts
-// every bind, row, "Only in", action and trigger file back. The snapshot
+// every bind, row, "Only in", action and trigger file back; the sar_on_load
+// rules become load rules (#1245), which Undo takes out again. The snapshot
 // also keeps the imported binds a cfg file would put back (kept_bind_t);
 // Undo ends that. A second import
 // adds to the same snapshot and keeps the oldest values, so one Undo goes
@@ -43,6 +45,7 @@ namespace p2sr::sar_import {
 		void ( *m_set_condition )( void* context, const char* setting, settings::condition_t condition ){ };
 
 		custom_actions::CustomActions* m_actions{ };
+		load_rules::LoadRules*         m_rules{ };  // null: the load rules are left out
 		std::string                    m_user_data;
 	};
 
@@ -52,6 +55,7 @@ namespace p2sr::sar_import {
 		std::size_t                m_settings{ };
 		std::size_t                m_actions{ };
 		std::size_t                m_triggers{ };  // trigger files written
+		std::size_t                m_rules{ };     // load rules added
 		std::vector< std::string > m_failed;       // what was refused, one line each
 	};
 
@@ -78,6 +82,10 @@ namespace p2sr::sar_import {
 	// something else is left alone. After the game ran its start configs,
 	// and at each map load for files run by hand.
 	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets );
+
+	// a sar_on_load rule as a load rule: its srconfigs category as the
+	// fullgame category that is clearly the same one, else only its place.
+	load_rules::rule_t load_rule_of( const load_rule_t& rule );
 
 	// m_store for the client's config: a Settings row's value set as it
 	// is, kept in its range; false for an option or a value it refuses.
