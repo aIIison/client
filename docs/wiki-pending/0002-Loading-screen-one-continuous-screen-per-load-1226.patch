@@ -1,0 +1,30 @@
+From b9e9f790bedaa02a774ecddc17ae2c9f98351611 Mon Sep 17 00:00:00 2001
+From: hero <33593734+aIIison@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 06:29:53 +0100
+Subject: [PATCH 2/2] Loading screen: one continuous screen per load (#1226)
+
+---
+ The-menus.md | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/The-menus.md b/The-menus.md
+index b684b02..f0f9b29 100644
+--- a/The-menus.md
++++ b/The-menus.md
+@@ -102,7 +102,12 @@ partner stays with you.
+ ## Loading screen
+ 
+ Every load is covered by the client's own loading screen: the map's name, its chapter and a
+-progress bar, with the run badge. It replaces the game's loading screen.
++progress bar, with the run badge. It replaces the game's loading screen. Each load is one
++continuous screen: it fades in over the last picture of the game when the load starts, stays
++through the whole load, and fades out into the first frame you can play, with no black frames
++in between. Its bar fills once per load; a load that starts while it is still up carries on the
++same bar. In a fullgame run it also shows the run time, which stands still while loads are
++removed.
+ 
+ The game starts the same way: from its first frame until the main menu is ready, the window shows
+ the P2SR mark and one progress bar that follows the game's real start-up steps. The game's own
+-- 
+2.47.1.windows.1
+

@@ -375,9 +375,9 @@ namespace p2sr {
 			sources.m_events  = &client.m_events;
 			sources.m_context = &client;
 			sources.m_closed  = []( void* context ) {
-				auto& client = *static_cast< Client* >( context );
-				client.m_hide_stock_menu.release_load( );
-				client.log_load( );
+                auto& client = *static_cast< Client* >( context );
+                client.m_hide_stock_menu.release_load( );
+                client.log_load( );
 			};
 			sources.m_present = []( void* context ) {
 				return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );

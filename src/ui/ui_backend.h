@@ -636,12 +636,12 @@ namespace p2sr {
 		// a screen opened or the size changed while one is open: the next
 		// frame copies and blurs the game's frame for documents that show
 		// it (D3d9RenderInterface::backdrop_source). render thread only.
-		bool                         m_backdrop_wanted{ };
+		bool m_backdrop_wanted{ };
 
 		// a screen that fades in over a still of the frame before it (#1226,
 		// p2sr-open="still"): its document while the still shows under it,
 		// and whether the next frame takes the still. render thread only.
-		const Rml::ElementDocument* m_still_document{ };
+		const Rml::ElementDocument*  m_still_document{ };
 		bool                         m_still_wanted{ };
 		std::atomic< std::uint32_t > m_still_us{ };
 		std::atomic< std::uint32_t > m_backdrop_us{ };
