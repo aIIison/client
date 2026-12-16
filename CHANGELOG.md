@@ -8,7 +8,13 @@ with it, and a tag without a section fails the release.
 
 ## Unreleased
 
+**New**
+- Confirm mode switches (Settings > General > Interface, on by default): turn it off and the pause
+  menu's switch to Practice no longer asks while a run is going.
+
 **Changed**
+- Switch to Practice in Session settings switches at once and keeps the panel open, with the
+  practice sections fading in.
 - Instant savestates are no longer a setting: Restart with instant savestates in Practice mode
   turns them on for that game only, and the next launch asks whether to start with them or for
   runs (Start for runs is the default).

@@ -289,6 +289,15 @@ namespace p2sr::settings {
 		}
 
 		// the game pages' rows as they show.
+		// the page rows from kept on wait unseen for the second
+		// settle_page_rows after it (once a frame: the first may come before
+		// the UI has drawn them hidden), then fade in (.swap; page_settling
+		// and page_kept): the Session settings panel's rows after Run when
+		// where the player is changes (#1219). A row the UI makes fades only
+		// once it existed hidden.
+		void hold_page_rows( std::int32_t kept );
+		void settle_page_rows( );
+
 		const SettingsModel& page_model( ) const noexcept {
 			return m_page_model;
 		}
@@ -380,7 +389,10 @@ namespace p2sr::settings {
 		Config&       m_config;
 		Ui&           m_ui;
 		SettingsModel m_model;
-		SettingsModel m_page_model;  // a game page's client rows (show_page_rows)
+		SettingsModel m_page_model;        // a game page's client rows (show_page_rows)
+		bool          m_page_settling{ };  // bound: hold_page_rows until settle_page_rows
+		std::int32_t  m_page_hold{ };      // settle_page_rows calls left until it ends
+		std::int32_t  m_page_kept{ };      // bound: the page rows before it, which never wait
 		Dropdown      m_dropdown;
 		RowMenu       m_menu;
 		ValueBind     m_values;

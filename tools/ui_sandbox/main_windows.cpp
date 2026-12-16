@@ -21,7 +21,8 @@
 // row (its menu opens, 0.3 s before, settled) or presses keys (LIST:
 // up,down,left,right,home,end,pageup,pagedown,delete,enter,escape,space,f2,s,m) about
 // 0.05 s before --screenshot, so the picture shows the transition on its way
-// (#331). --toasts [one | long | stack] shows toasts from the start, over any
+// (#331). --mid practice presses --session's Switch to Practice 1 s
+// before it, once its sections have faded in (#1219). --toasts [one | long | stack] shows toasts from the start, over any
 // screen or HUD: a one-line one, a two-line one, or (the default) a stack of
 // three with the two-line one in the middle, which --mid toast pushes a
 // fourth onto.

@@ -20,7 +20,8 @@
 		dropdown and value bar, kept to one line each; a section that comes
 		fades in with its rows (.swap). The panel's own model has the keyboard
 		(key), close, run_locked (Run mode, where the practice sections are
-		hidden: said once under Run, where they would be) and practice (its button). Edit triggers
+		hidden: said once under Run, where they would be), practice (its button, which switches at once
+		and keeps the panel open, #1219). Edit triggers
 		and Restart segment are heading buttons.
 	-->
 	<style>
@@ -71,14 +72,24 @@
 
 		/* the rows and, in Run mode, the line where the practice sections
 		   would be: under Run, which stays at the top in both modes. One
-		   scroll for both, so the list itself doesn't scroll here. */
+		   scroll for both, so the list itself doesn't scroll here. Its
+		   scrollbar always keeps its place, so the rows don't narrow when
+		   Switch to Practice makes them overflow (#1219); in Run mode, which
+		   fits, the thumb is clear, and it fades in with the practice rows. */
 		.session-scroll {
 			flex: 1 1 0dp;
 			min-height: 0dp;
-			overflow-y: auto;
+			overflow-y: scroll;
 			padding-right: 12dp;
 		}
 
+		.session-scroll.fits scrollbarvertical sliderbar {
+			background-color: transparent;
+		}
+
+		/* a change of where (Switch to Practice, #1219): the rows after
+		   Run wait a frame hidden (the settings model's page_settling and
+		   page_kept), then fade in; Run's rows stay as they are. */
 		.session-panel .settings-list {
 			flex: 0 0 auto;
 			overflow-y: visible;
@@ -148,9 +159,9 @@
 			<div class="settings-bar" data-model="settings">
 				<template src="p2sr-value-bind"/>
 			</div>
-			<div class="session-scroll">
+			<div class="session-scroll" data-class-fits="run_locked">
 				<div class="settings-list" data-model="settings">
-					<div class="swap page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3"><template src="p2sr-settings-row"/></div>
+					<div class="swap page-row" data-for="row, index : page_rows" data-class-hidden="row.kind == 3 || page_settling &amp;&amp; index &gt;= page_kept"><template src="p2sr-settings-row"/></div>
 				</div>
 				<div class="session-mode swap" data-class-hidden="!run_locked">
 					<span class="text">The practice tools are in Practice mode.</span>
