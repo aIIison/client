@@ -273,7 +273,7 @@ namespace p2sr::tests {
 			int    closed = 0;
 
 			loading::LoadingScreen            screen;
-			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present, &run_time, &count_settled };
+			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present, &run_time, &count_settled, nullptr };
 			g_presents = 0;
 			g_settled  = 0;
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
@@ -326,7 +326,7 @@ namespace p2sr::tests {
 				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
 			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
 			screen.remove( );
-			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr } ) )
+			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) )
 				return false;
 
 			screen.set_enabled( false );
