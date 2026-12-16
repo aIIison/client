@@ -10,7 +10,8 @@
 
 // ui_sandbox --loading: the client's loading screen over a load of Laser
 // Over Goo that moves through the engine's progress stages, two a second,
-// and starts again at the end. --boot: the boot screen (#1226) with its bar
+// and starts again at the end; --loading fullgame with a fullgame run's
+// time on it. --boot: the boot screen (#1226) with its bar
 // at one start-up stage.
 namespace p2sr::sandbox {
 	class SampleLoading {
@@ -19,8 +20,8 @@ namespace p2sr::sandbox {
 		SampleLoading( const SampleLoading& )            = delete;
 		SampleLoading& operator=( const SampleLoading& ) = delete;
 
-		// badge: the --badge state the tag shows.
-		bool start( const std::string& badge );
+		// badge: the --badge state the tag shows; fullgame: a run's time shows.
+		bool start( const std::string& badge, bool fullgame );
 
 		// the boot screen, its bar easing to the stage's percentage.
 		bool start_boot( const std::string& stage );

@@ -107,6 +107,7 @@ namespace p2sr {
 		m_backdrop[ 0 ].abandon( );
 		m_backdrop[ 1 ].abandon( );
 		m_backdrop_resolve.abandon( );
+		m_still.abandon( );
 	}
 
 	bool D3d9RenderInterface::device_alive( ) const noexcept {
@@ -175,6 +176,7 @@ namespace p2sr {
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
 		release_backdrop( );
+		release_still( );
 		release_scene( );
 		m_in_frame = false;
 	}
@@ -195,6 +197,55 @@ namespace p2sr {
 		m_backdrop_width  = 0;
 		m_backdrop_height = 0;
 		m_backdrop_ready  = false;
+	}
+
+	void D3d9RenderInterface::release_still( ) noexcept {
+		m_still.reset( );
+		m_still_width  = 0;
+		m_still_height = 0;
+		m_still_ready  = false;
+	}
+
+	bool D3d9RenderInterface::capture_still( ) {
+		if( !m_in_frame || m_depth != 0 )
+			return false;
+
+		m_still_ready = false;
+		if( !m_still || m_still_width != m_width || m_still_height != m_height ) {
+			release_still( );
+			if( FAILED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, m_still.put( ), nullptr ) ) ) {
+				release_still( );
+				return false;
+			}
+			m_still_width  = m_width;
+			m_still_height = m_height;
+		}
+
+		// the frame last presented, which only the swap chain's front buffer
+		// still holds: the back buffer may hold the engine's next drawing
+		// already (docs/re/loading_thread.md). read back into system memory
+		// for this one copy, then up into the texture.
+		com_ptr< IDirect3DSwapChain9 > chain;
+		com_ptr< IDirect3DSurface9 >   copy;
+		com_ptr< IDirect3DSurface9 >   level;
+		if( FAILED( m_device->GetSwapChain( 0, chain.put( ) ) ) ||
+		    FAILED( m_device->CreateOffscreenPlainSurface( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
+		    FAILED( chain->GetFrontBufferData( copy.get( ) ) ) || FAILED( m_still->GetSurfaceLevel( 0, level.put( ) ) ) ||
+		    FAILED( m_device->UpdateSurface( copy.get( ), nullptr, level.get( ), nullptr ) ) )
+			return false;
+
+		m_still_ready = true;
+		return true;
+	}
+
+	// opaque, whatever the copy's alpha holds.
+	void D3d9RenderInterface::draw_still( ) {
+		if( !m_in_frame || !m_still_ready || m_still_width != m_width || m_still_height != m_height )
+			return;
+
+		m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+		draw_texture_quad( m_still.get( ), to_d3d_colour( 255, 255, 255, 255 ) );
+		m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
 	}
 
 	bool D3d9RenderInterface::capture_backdrop( ) {

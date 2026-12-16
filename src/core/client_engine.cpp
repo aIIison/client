@@ -5,6 +5,7 @@
 #include "engine_signatures.h"
 #include "console.h"
 #include "core_start.h"
+#include "display_format.h"
 #include "game_profile.h"
 #include "os.h"
 #include "platform_signatures.h"
@@ -369,16 +370,27 @@ namespace p2sr {
 		// frame listener comes before the menu cursor's, so the frame that
 		// closes it never shows the cursor.
 		require_ui( feature_t::loading_screen, loading::LoadingScreen::document, []( Client& client ) {
-			return client.m_loading.install( { &client.m_ui, &client.m_events,
-			                                   []( void* context ) {
-				                                   auto& client = *static_cast< Client* >( context );
-				                                   client.m_hide_stock_menu.release_load( );
-				                                   client.log_load( );
-			                                   },
-			                                   &client,
-			                                   []( void* context ) {
-				                                   return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
-			                                   } } );
+			loading::LoadingScreen::sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_events  = &client.m_events;
+			sources.m_context = &client;
+			sources.m_closed  = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				client.m_hide_stock_menu.release_load( );
+				client.log_load( );
+			};
+			sources.m_present = []( void* context ) {
+				return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
+			};
+			// a fullgame run's time, standing still under load removal.
+			sources.m_run_time = []( void* context, char* text, std::size_t size ) {
+				const fullgame::Timer& run = static_cast< Client* >( context )->m_fullgame;
+				if( run.state( ) != timer::timer_state_t::running )
+					return false;
+				display::format_time( run.ticks( ), text, size, run.interval_per_tick( ) );
+				return true;
+			};
+			return client.m_loading.install( sources );
 		} );
 		// the boot screen (#1226) shares the loading screen's row: from the
 		// UI's first frame to the menu, moved and presented by the engine's
@@ -613,10 +625,12 @@ namespace p2sr {
 
 	// once per load, at its end.
 	// the traced presents one by one (#1226), into the client's log while
-	// the detail lines are on or a game test runs: each one's time from the trace's start in ms
-	// and how opaque the covering screen was on it (1000 is fully), ten to
-	// a line, "*" marking one off the arming thread. a gap frame is one
-	// below 1000.
+	// the detail lines are on or a game test runs: each one's time from the
+	// trace's start in ms and how opaque the covering screen was on it (1000
+	// is fully), ten to a line, "s" marking one where it faded in over a
+	// still of the frame before the load and "*" one off the arming thread.
+	// a gap frame is one below 1000 without a still: the engine's own
+	// drawing showed through.
 	void Client::log_frames( const char* what ) {
 		if( !console_details( ) && !m_test_mode )
 			return;
@@ -624,15 +638,16 @@ namespace p2sr {
 		const UiBackend&      backend = UiBackend::instance( );
 		const present_stats_t stats   = backend.present_stats( );
 		const std::size_t     count   = std::min< std::size_t >( stats.m_presents, PresentTrace::max_frames );
-		early_log( "[p2sr] frames %s: %u presents, %u gap frames (below 1000), %u off the game thread", what, static_cast< unsigned >( stats.m_presents ), static_cast< unsigned >( stats.m_uncovered ),
+		early_log( "[p2sr] frames %s: %u presents, %u gap frames (below 1000 without a still), %u fading in over a still, %u off the game thread", what,
+		           static_cast< unsigned >( stats.m_presents ), static_cast< unsigned >( stats.m_uncovered ), static_cast< unsigned >( stats.m_stilled ),
 		           static_cast< unsigned >( stats.m_other_thread ) );
 		for( std::size_t first = 0; first < count; first += 10 ) {
 			char        line[ 400 ];
 			std::size_t used = 0;
 			for( std::size_t index = first; index < count && index < first + 10 && used < sizeof( line ); ++index ) {
 				const present_frame_t frame   = backend.present_frame( index );
-				const int             written = std::snprintf( line + used, sizeof( line ) - used, "%s+%.1f %u%s", index == first ? "" : ", ", static_cast< double >( frame.m_us ) / 1000.0,
-				                                               static_cast< unsigned >( frame.m_opacity ), frame.m_thread ? "*" : "" );
+				const int             written = std::snprintf( line + used, sizeof( line ) - used, "%s+%.1f %u%s%s", index == first ? "" : ", ", static_cast< double >( frame.m_us ) / 1000.0,
+				                                               static_cast< unsigned >( frame.m_opacity ), frame.m_still ? "s" : "", frame.m_thread ? "*" : "" );
 				used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 			}
 			early_log( "[p2sr] frames %s #%u: %s", what, static_cast< unsigned >( first ), line );
@@ -659,11 +674,11 @@ namespace p2sr {
 		m_render.set_load_presents( false );
 		const double average_ms = stats.m_presents > 1 ? static_cast< double >( stats.m_total_interval_us ) / 1000.0 / static_cast< double >( stats.m_presents - 1 ) : 0.0;
 		console_detail( "[p2sr] loading: presents %u, %u without the loading screen opaque, %u off the game thread; first %.1f ms, first covered %.1f ms, interval avg %.1f ms max %.1f "
-		                "ms; own presents %u taking %.1f ms; engine updates %u, longest gap %.1f ms; finished %.1f ms, closed %.1f ms\n",
+		                "ms; own presents %u taking %.1f ms; engine updates %u, longest gap %.1f ms; finished %.1f ms, closed %.1f ms; still %u fading in, read in %.1f ms\n",
 		                stats.m_presents, stats.m_uncovered, stats.m_other_thread, static_cast< double >( stats.m_first_us ) / 1000.0, static_cast< double >( stats.m_first_covered_us ) / 1000.0,
 		                average_ms, static_cast< double >( stats.m_max_interval_us ) / 1000.0, m_render.load_presents( ), static_cast< double >( m_render.load_present_us( ) ) / 1000.0,
 		                timing.m_updates, static_cast< double >( timing.m_max_update_gap_us ) / 1000.0, static_cast< double >( timing.m_finished_us ) / 1000.0,
-		                static_cast< double >( timing.m_closed_us ) / 1000.0 );
+		                static_cast< double >( timing.m_closed_us ) / 1000.0, stats.m_stilled, static_cast< double >( backend.still_us( ) ) / 1000.0 );
 	}
 
 }

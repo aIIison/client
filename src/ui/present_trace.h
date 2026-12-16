@@ -15,13 +15,15 @@ namespace p2sr {
 	struct present_frame_t {
 		std::int32_t  m_us;       // from arming, microseconds
 		std::uint16_t m_opacity;  // the traced screen's, per mille; 1000 is fully covered
-		std::uint16_t m_thread;   // 0 on the arming thread, 1 on another
+		std::uint8_t  m_still;    // 1: it faded in over a still of the frame before it
+		std::uint8_t  m_thread;   // 0 on the arming thread, 1 on another
 	};
 
 	// what a trace saw: every present between arm( ) and read( ).
 	struct present_stats_t {
 		std::uint32_t m_presents;           // presents seen
-		std::uint32_t m_uncovered;          // of them, without the traced screen drawn fully opaque
+		std::uint32_t m_uncovered;          // of them, without the traced screen drawn fully opaque or over a still (gap frames)
+		std::uint32_t m_stilled;            // of them, with the screen fading in over a still
 		std::uint32_t m_other_thread;       // of them, from a thread other than the one that armed it
 		std::int64_t  m_first_us;           // from arming to the first present; -1 without one
 		std::int64_t  m_first_covered_us;   // from arming to the first covered present; -1 without one
@@ -47,6 +49,7 @@ namespace p2sr {
 			m_thread.store( thread, std::memory_order_relaxed );
 			m_presents.store( 0, std::memory_order_relaxed );
 			m_uncovered.store( 0, std::memory_order_relaxed );
+			m_stilled.store( 0, std::memory_order_relaxed );
 			m_other_thread.store( 0, std::memory_order_relaxed );
 			m_first_us.store( -1, std::memory_order_relaxed );
 			m_first_covered_us.store( -1, std::memory_order_relaxed );
@@ -63,11 +66,14 @@ namespace p2sr {
 			return m_armed.load( std::memory_order_acquire );
 		}
 
-		// one present, with the traced screen's opacity in per mille. one
+		// one present, with the traced screen's opacity in per mille and
+		// whether it was drawn over a still (UiBackend, p2sr-open="still"):
+		// what shows then is the frame before and the screen, never what
+		// the engine drew. one
 		// thread presents at a time (the device isn't multithreaded,
 		// docs/re/loading_thread.md), so the fields are only ever written by
 		// one thread at once.
-		void record( std::int64_t now_us, std::uint16_t opacity, std::uint32_t thread ) noexcept {
+		void record( std::int64_t now_us, std::uint16_t opacity, bool still, std::uint32_t thread ) noexcept {
 			if( !armed( ) )
 				return;
 
@@ -75,8 +81,10 @@ namespace p2sr {
 			const bool          other = thread != m_thread.load( std::memory_order_relaxed );
 			const std::uint32_t index = m_presents.fetch_add( 1, std::memory_order_relaxed );
 			if( index < max_frames )
-				m_frames[ index ] = { static_cast< std::int32_t >( since ), opacity, static_cast< std::uint16_t >( other ? 1 : 0 ) };
-			if( opacity < covered )
+				m_frames[ index ] = { static_cast< std::int32_t >( since ), opacity, static_cast< std::uint8_t >( still ? 1 : 0 ), static_cast< std::uint8_t >( other ? 1 : 0 ) };
+			if( still )
+				m_stilled.fetch_add( 1, std::memory_order_relaxed );
+			if( opacity < covered && !still )
 				m_uncovered.fetch_add( 1, std::memory_order_relaxed );
 			else if( m_first_covered_us.load( std::memory_order_relaxed ) < 0 )
 				m_first_covered_us.store( since, std::memory_order_relaxed );
@@ -96,6 +104,7 @@ namespace p2sr {
 			present_stats_t stats{ };
 			stats.m_presents          = m_presents.load( std::memory_order_relaxed );
 			stats.m_uncovered         = m_uncovered.load( std::memory_order_relaxed );
+			stats.m_stilled           = m_stilled.load( std::memory_order_relaxed );
 			stats.m_other_thread      = m_other_thread.load( std::memory_order_relaxed );
 			stats.m_first_us          = m_first_us.load( std::memory_order_relaxed );
 			stats.m_first_covered_us  = m_first_covered_us.load( std::memory_order_relaxed );
@@ -119,6 +128,7 @@ namespace p2sr {
 		std::atomic< std::uint32_t > m_thread{ };
 		std::atomic< std::uint32_t > m_presents{ };
 		std::atomic< std::uint32_t > m_uncovered{ };
+		std::atomic< std::uint32_t > m_stilled{ };
 		std::atomic< std::uint32_t > m_other_thread{ };
 		std::atomic< std::int64_t >  m_first_us{ -1 };
 		std::atomic< std::int64_t >  m_first_covered_us{ -1 };
