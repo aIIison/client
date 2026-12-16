@@ -14,29 +14,17 @@
 #include <system_error>
 
 // the one-click restarts (#1019): instant savestates replace the game's
-// allocator as it starts, so they can only change with a new start. A
+// allocator as it starts, so they can only change with a new start, and
+// they are on only in the game Practice mode's restart starts (#1218). A
 // restart writes where the player is into the resume file
 // (game_restart/resume.h), has the boot step start the game again once this
 // one has closed, and quits; the next start reads it once and goes back
 // there.
 namespace p2sr {
 	namespace {
-		constexpr const char* instant_setting{ "instant_savestates" };
-
 		// the resume file waits this many frames at the main menu, so the
 		// menus and the engine's own start-up have settled.
 		constexpr std::uint32_t resume_delay_frames{ 30 };
-	}
-
-	void Client::add_instant_setting( ) {
-		m_instant_setting = m_config.find( instant_setting );
-		if( m_instant_setting == invalid_setting )
-			m_instant_setting = m_config.add( { instant_setting, "client", "Savestates", "Instant savestates",
-			                                    "Savestates in Practice mode, which load in an instant. They replace the game's memory allocator, so no run counts in a "
-			                                    "game started with them. Applies at the next start.",
-			                                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		require( m_instant_setting != invalid_setting && m_config.add_listener( &follow_instant_setting, this ),
-		         "Instant savestates' setting couldn't be added: the game starts without savestates" );
 	}
 
 	// the boot step can start the game again: the real game, on an OS that
@@ -46,44 +34,19 @@ namespace p2sr {
 	}
 
 	// a start without their hooks has no savestates: the savestate row and
-	// keys say what brings them, the row's button a restart where it can.
+	// keys say what brings them.
 	const char* Client::savestates_need( ) const {
 		if( m_instant_session )
 			return nullptr;
-		return can_restart( ) ? "savestates need Instant savestates: turn them on in Session settings and use the restart beside them"
-		                      : "savestates need Instant savestates: turn them on in Session settings and start the game again";
+		return can_restart( ) ? "savestates need instant savestates: use Restart with instant savestates in Practice mode"
+		                      : "savestates need instant savestates, which only Practice mode's restart brings, and this game can't restart itself";
 	}
 
-	// the badge's restart offer: Restart for runs while this start has the
-	// hooks, Restart with instant savestates while it hasn't and the row
-	// asks for them. only where the boot step can be started again.
+	// the restart offers (#1218): Restart for runs while this start has
+	// the hooks, Restart with instant savestates while it hasn't (Practice
+	// mode shows it). only where the boot step can be started again.
 	void Client::offer_restart( ) {
-		const bool next = m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
-		m_run_mode.set_instant_savestates( m_instant_session, next, can_restart( ) );
-		instant_row( );
-	}
-
-	// the Instant savestates row (#1212): while it asks for another start
-	// than this one, a restart beside it starts the game that way.
-	void Client::instant_row( ) {
-		settings::row_tool_t row{ instant_setting };
-		row.m_context   = this;
-		const bool next = m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
-		if( can_restart( ) && next != m_instant_session ) {
-			row.m_icons[ 0 ] = "restart";
-			row.m_tips[ 0 ]  = next ? "Restart with instant savestates" : "Restart without instant savestates";
-			row.m_act        = []( void* context, std::int32_t ) {
-                auto& client = *static_cast< Client* >( context );
-                client.restart_game( client.m_config.toggle( client.m_instant_setting ) );
-			};
-		}
-		m_settings.set_row_tool( row );
-	}
-
-	void Client::follow_instant_setting( void* client, setting_id_t setting ) {
-		auto& self = *static_cast< Client* >( client );
-		if( setting == self.m_instant_setting )
-			self.offer_restart( );
+		m_run_mode.set_instant_savestates( m_instant_session, can_restart( ) );
 	}
 
 	bool Client::restart_game( bool instant ) {
@@ -226,7 +189,6 @@ namespace p2sr {
 	// the game uses it, read now (#1019).
 	void Client::print_instant_status( print_fn_t print, void* context ) const {
 		const savestates::early_state_t state = savestates::early_state( );
-		const bool                      next  = m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
 		char                            table[ 128 ];
 		if( state.m_table_read )
 			std::snprintf( table, sizeof( table ), "tier0's allocator table: %u of %u slots %s", static_cast< unsigned >( state.m_foreign ? state.m_foreign : state.m_checked ),
@@ -236,11 +198,11 @@ namespace p2sr {
 
 		char line[ 400 ];
 		if( state.m_attempted )
-			std::snprintf( line, sizeof( line ), "[p2sr]   instant savestates: on this start, never legal: ntdll's memory and file calls, the thread waits and the module guards are hooked; %s; next start %s",
-			               table, next ? "with them" : "without them" );
+			std::snprintf( line, sizeof( line ), "[p2sr]   instant savestates: on this start, never legal: ntdll's memory and file calls, the thread waits and the module guards are hooked; %s; the next start asks",
+			               table );
 		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   instant savestates: off this start (%s): none of their hooks is installed; %s; next start %s",
-			               m_instant_problem.empty( ) ? "not chosen" : m_instant_problem.c_str( ), table, next ? "with them" : "without them" );
+			std::snprintf( line, sizeof( line ), "[p2sr]   instant savestates: off this start (%s): none of their hooks is installed; %s",
+			               m_instant_problem.empty( ) ? "not chosen" : m_instant_problem.c_str( ), table );
 		print( context, line );
 	}
 }

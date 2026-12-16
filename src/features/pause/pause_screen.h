@@ -26,7 +26,8 @@
 // the Run/Practice switch with the run badge, Swap host in coop (#431, coop/host_swap.h), Settings, HUD layout,
 // Session settings (#1079; it holds the trigger editor), Exit to menu and Quit to desktop. While a run's timer
 // goes, Restart, Exit, Quit and the switch to Practice ask for a second
-// press first (#877). The game pauses and unpauses the stock way: the
+// press first (#877); the switch only while Confirm mode switches is on
+// (#1219), the others always, since they end the run. The game pauses and unpauses the stock way: the
 // GameUI paused it before the menu opened, and Resume is the engine's
 // gameui_hide. What it does to the game goes through pause_actions_t, which
 // the client provides. While it is closed no frame reaches it. Everything on
@@ -243,9 +244,14 @@ namespace p2sr::pause {
 			return m_confirm_switch;
 		}
 
+		// Settings > General > Interface (#1219): leaving a going run for
+		// Practice asks first. On by default; added on install.
+		static constexpr const char* confirm_setting{ "confirm_mode_switch" };
+
 		// Run or Practice, from Tab or the switch; leaving a going run for
-		// Practice asks first.
-		void switch_mode( run_mode_t mode );
+		// Practice asks first while confirm_setting is on. ask false switches
+		// at once whatever it says (Session settings' Switch to Practice).
+		void switch_mode( run_mode_t mode, bool ask = true );
 
 	private:
 		void publish( );
@@ -269,10 +275,11 @@ namespace p2sr::pause {
 
 		std::atomic_bool m_enabled{ true };
 
-		sources_t  m_sources{ };
-		ui_model_t m_model{ invalid_model };
-		bool       m_open{ };
-		bool       m_installed{ };
+		sources_t    m_sources{ };
+		setting_id_t m_confirm_setting{ invalid_setting };
+		ui_model_t   m_model{ invalid_model };
+		bool         m_open{ };
+		bool         m_installed{ };
 
 		// bound values.
 		pause_view_t      m_view{ };

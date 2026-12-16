@@ -5,9 +5,10 @@ Task #619, opt-in since #1019. Format: [README](README.md).
 ## Only in a game started with them (#1019)
 
 They replace tier0's allocator and hook ntdll and several modules from the game's first
-allocation, so a session with them is never legal. Settings, Practice, **Instant savestates**
-(off by default) decides at the next start; the Restart buttons (`src/core/client_restart.cpp`)
-change it for one start through the resume file. A start without them installs none of their
+allocation, so a session with them is never legal. They are no setting (#1218): Practice mode's
+Restart with instant savestates (`src/core/client_restart.cpp`) starts one game with them through
+the resume file, and that game leaves `instant_savestates_ran` in the user data folder, so the next
+start through the boot step asks first (`src/features/game_restart/instant_launch.h`). A start without them installs none of their
 hooks and leaves tier0's allocator table as tier0 made it; `p2sr_status` reads the table and
 says so ("instant savestates: off this start ... N of N slots are tier0's own"). They are the
 only savestates: without them the savestate row and keys say what they need and offer the

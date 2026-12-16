@@ -117,14 +117,14 @@ namespace p2sr::sandbox {
 		bool                                                 m_session_practice{ };  // --session practice: in Practice mode
 		std::string                                          m_session_place;        // --session [practice] [cm|partner|host|fullgame]: where the player is (#1212)
 		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|picker-edit|picker-edit-right|share|import|resize]
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool                                                 m_loading{ };
 		std::string                                          m_boot;  // --boot: the start-up stage its bar is at
 		bool                                                 m_coop_lobby{ };
 		std::string                                          m_coop_lobby_screen;  // --coop-lobby [host|guest]
 		bool                                                 m_console{ };
-		std::string                                          m_console_state;  // --console [output|complete|search|select|drag]
+		std::string                                          m_console_state;  // --console [output|complete|search|select|drag|tall|short|hover]
 		bool                                                 m_chat{ };
 		std::string                                          m_chat_state;  // --chat [feed|box|select|fade]
 		bool                                                 m_cm_finish{ };
@@ -251,6 +251,7 @@ namespace p2sr::sandbox {
 		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values (#1079)
 		settings::SettingsScreen  m_settings;
 		settings::SessionPanel    m_session;
+		bool                      m_session_switched{ };  // Switch to Practice was pressed (#1219)
 		// the menu sounds' settings (#584): the sandbox logs each sound
 		// the UI plays instead of playing it.
 		settings::MenuSounds m_menu_sounds;

@@ -32,8 +32,8 @@ namespace p2sr::settings {
 			// the pause menu is still up under the panel; null: always. The
 			// panel closes with it when the game resumes.
 			bool ( *m_active )( void* context ){ };
-			// the run mode, and the switch to Practice (the pause menu's, which
-			// asks first in a run); null: Practice, no note on the panel. Run
+			// the run mode, and the switch to Practice, which switches at once
+			// and never asks (#1219); null: Practice, no note on the panel. Run
 			// mode hides the practice sections and says where they are.
 			bool ( *m_run_mode )( void* context ){ };
 			void ( *m_practice )( void* context ){ };
@@ -64,6 +64,16 @@ namespace p2sr::settings {
 			if( !m_fresh )
 				close( );
 		}
+
+		// Switch to Practice, the button under Run in Run mode (#1219): the
+		// mode changes at once and the panel stays open, laid out again in
+		// place: the Run section stays and the practice sections fade in.
+		void switch_to_practice( );
+
+		// once a frame while open, before anything changes where: rows a
+		// change of where brought, which waited unseen for a frame, fade
+		// in. The panel's own frame listener calls it.
+		void settle( );
 
 		// a key on the panel (ui_key): the arrows and Home and End move
 		// between rows, the rest act on the focused row as in Settings (Left

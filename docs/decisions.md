@@ -37,6 +37,69 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   (docs/re/boot.md) and shares the Loading screen setting; the game's startup picture is
   swapped at runtime only, the install is never touched.
 
+### 2026-12-16 · maintainer · Mode switch confirmations are a setting; Session settings switches at once
+
+- **Decision:** the question before a switch between Run and Practice becomes a Settings row,
+  on by default; turned off, the switch happens at once. Questions that guard something lost for
+  good stay whatever it says. Session settings' Switch to Practice never asks, and the panel stays
+  open, laying itself out again in place.
+- **Means:** #1219. **Confirm mode switches** (Settings > General > Interface,
+  `confirm_mode_switch`) covers the pause menu's "Leave the run for Practice?", the only mode
+  switch that asks. Kept: the pause menu's Restart, Exit to menu and Quit while a run's timer goes
+  (they end the run), the main menu's and the Mods page's Quit (they close the game), Delete on
+  demos, custom actions and trigger sets, the trigger editor's unsaved changes, and coop's Reset
+  progress (gone for good). The panel's switch keeps the Run section in place and fades the
+  practice sections in. The wiki page Settings names the row.
+
+### 2026-12-16 · maintainer · Instant savestates are for one game, never a setting
+
+- **Decision:** instant savestates stop being a setting. Practice mode's Restart with instant
+  savestates turns them on for the game it starts and nothing more; no preference is kept. When a
+  game had them, the next launch through `p2sr` asks before the game starts whether to start with
+  them or for runs, with Start for runs as the default (Enter, Escape and closing the dialog), and
+  the answer holds for that launch only. A launch after a game without them asks nothing. Run
+  mode's not-legal reason for them is unchanged.
+- **Means:** #1218. The Instant savestates row and setting are gone (Settings, Practice and
+  Session settings), and an old config file's line is dropped at the next save. The game with them
+  leaves a mark in the user data folder; the boot step reads it and asks through a native Task
+  dialog (`src/os/dialog.h`). Hidden test runs answer through `P2SR_INSTANT_ANSWER`. On Linux the
+  boot step has no dialog yet and starts without them (#1200). The wiki pages Settings and
+  Practice mode were updated.
+
+### 2026-12-16 · maintainer · The console's height is set by dragging its bottom edge
+
+- **Decision:** the client's console can be made taller or shorter by dragging its bottom edge,
+  within limits that follow the Interface scale (room for the input line and a few output lines
+  at least, the screen less a small margin at most). The height is kept between sessions, and a
+  double click on the edge puts the default back.
+- **Means:** #1228. The edge's drag sets the existing Console height setting, whose range widens
+  to 5 to 100 percent while the shown height keeps the dp limits. Screens' mouse events can carry
+  the screen's height and dp ratio (`screen-size`, ui/screen_input.h) for drags that size
+  something.
+
+### 2026-12-16 · maintainer · The HUD status chip keeps the run badge's state colors
+
+- **Decision:** the HUD's Status chips element shows the run badge's level colors (legal,
+  unverified, not legal, practice), taken from the same level class every menu badge uses, not
+  a second mapping. The state rules are shared between the badge and the chip. A demo's chip
+  shows practice's colors.
+- **Means:** #1229. `.run-state` in components.rcss carries the level rules; `Hud::set_badge`
+  takes the badge's level.
+
+### 2026-12-16 · maintainer · HUD editor: the options panel always fits
+
+- **Decision:** the HUD editor's options panel fits on screen for every element, at every
+  Interface scale and resolution down to 1280×720. It is wide enough for each row's label beside
+  its control, and a row that still doesn't fit puts the control under the label; nothing is cut
+  off at the panel's edge. A panel taller than the screen allows scrolls its options inside it,
+  with the theme's scrollbar, and an option pressed or typed in scrolls into view whole, as the
+  settings rows do. Long option lists may be split under small headings, which the element
+  declares with its options.
+- **Means:** #1221. Options take an optional group heading (`option_t::m_group`), shown in place
+  of "Content"; Performance lists Frame rate, Latency, Graphs and Display. The panel is 360dp
+  wide, keeps clear of the bar's strip at the top and the bottom, and a new selection scrolls it
+  back to its top. The wiki page "The HUD and the HUD editor" shows the new panel.
+
 ### 2026-12-16 · maintainer · Display mode switches work both ways without a restart
 
 - **Decision:** switching between exclusive fullscreen and borderless in game must keep the

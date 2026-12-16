@@ -151,7 +151,8 @@ namespace p2sr::sandbox {
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" )
+				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" || state == "tall" || state == "short" ||
+				    state == "hover" )
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--chat" ) {
 				options.m_chat          = true;
@@ -183,7 +184,7 @@ namespace p2sr::sandbox {
 				options.m_hud           = true;
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "picker" || state == "search" || state == "picker-edit" ||
+				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "options-end" || state == "picker" || state == "search" || state == "picker-edit" ||
 				    state == "picker-edit-right" || state == "share" ||
 				    state == "import" || state == "resize" )
 					options.m_hud_editor_state = arguments[ ++index ];
@@ -282,11 +283,10 @@ namespace p2sr::sandbox {
 		game.m_plugins           = state == "plugins";
 		game.m_cheats            = state == "cheats";
 		game.m_development_build = state == "devbuild";
-		// a start with instant savestates, and one without them whose
-		// setting asks for them (#1019).
+		// a start with instant savestates, and one without them that
+		// Practice mode offers them to (#1019, #1218).
 		game.m_instant_savestates = state == "instant";
-		game.m_instant_next       = state == "instant-practice";
-		game.m_restart_possible   = game.m_instant_savestates || game.m_instant_next;
+		game.m_restart_possible   = game.m_instant_savestates || state == "instant-practice";
 		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks", game );
 	}
 
@@ -433,10 +433,13 @@ namespace p2sr::sandbox {
 				return true;
 			};
 			panel.m_run_mode = []( void* context ) {
-				return !static_cast< Sandbox* >( context )->m_options.m_session_practice;
+				const auto& sandbox = *static_cast< Sandbox* >( context );
+				return !sandbox.m_options.m_session_practice && !sandbox.m_session_switched;
 			};
+			// Switch to Practice: the mode changes at once, the panel stays (#1219).
 			panel.m_practice = []( void* context ) {
-				static_cast< Sandbox* >( context )->m_ui.toast( "Practice mode would start now", toast_t::info );
+				static_cast< Sandbox* >( context )->m_session_switched = true;
+				set_sample_practice( true );
 			};
 			// --session ... partner: a coop chamber; host: one hosted online (#1212).
 			panel.m_where = []( void* context, settings::session_where_t& where ) {
@@ -641,6 +644,8 @@ namespace p2sr::sandbox {
 			m_settings.press_row( m_config.find( m_options.m_mid_menu.c_str( ) ), 1 );
 		else if( m_options.m_mid == "row" )
 			m_settings.focus_page_row( m_config.find( m_options.m_mid_row.c_str( ) ), true );
+		else if( m_options.m_mid == "practice" )
+			m_session.switch_to_practice( );
 		else if( m_options.m_mid == "keys" ) {
 			// each key pressed and let go, through the window's input as a player's.
 			const std::pair< const char*, os::key_t > names[]{
@@ -745,6 +750,9 @@ namespace p2sr::sandbox {
 			m_loading.tick( seconds );
 		if( m_options.m_triggers )
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
+		// the panel's frame listener in the client (#1219).
+		if( m_options.m_session )
+			m_session.settle( );
 		if( m_options.m_pause )
 			m_pause.frame( );
 		if( m_options.m_cm )
@@ -785,8 +793,11 @@ namespace p2sr::sandbox {
 		// catches its transition (0.12 s) on the way; an opened row menu
 		// once it has settled; a Session settings row once the smooth scroll
 		// to it has ended.
-		const double mid_lead = m_options.m_mid == "row" ? 1.5 : m_options.m_mid == "menu" ? 0.3
-		                                                                                   : 0.05;
+		// Session settings' Switch to Practice: once its sections have
+		// faded in (a --record run with a probe shows the fade).
+		const double mid_lead = m_options.m_mid == "row" ? 1.5 : m_options.m_mid == "practice" ? 1.0
+		                                                     : m_options.m_mid == "menu"       ? 0.3
+		                                                                                       : 0.05;
 		if( !m_options.m_mid.empty( ) && m_mid_at < 0.0 && seconds > m_options.m_wait - mid_lead && m_frames >= 10 ) {
 			start_mid( );
 			m_mid_at = seconds;

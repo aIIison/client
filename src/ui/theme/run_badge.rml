@@ -14,6 +14,6 @@
 <head>
 </head>
 <body>
-	<div class="tag run-badge" data-class-unverified="badge_level == 'unverified'" data-class-not-legal="badge_level == 'not-legal'" data-class-practice="badge_level == 'practice'" data-event-click="check()"><img class="run-badge-check" src="/p2sr/theme/icons/check.tga"/>{{ badge }}<img class="tag-chevron" src="/p2sr/theme/icons/chevron-right.tga"/></div>
+	<div class="tag run-state run-badge" data-class-unverified="badge_level == 'unverified'" data-class-not-legal="badge_level == 'not-legal'" data-class-practice="badge_level == 'practice'" data-event-click="check()"><img class="run-badge-check" src="/p2sr/theme/icons/check.tga"/>{{ badge }}<img class="tag-chevron" src="/p2sr/theme/icons/chevron-right.tga"/></div>
 </body>
 </template>

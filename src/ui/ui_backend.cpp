@@ -8,13 +8,13 @@
 #include "icon_button.h"
 #include "keep_in_view.h"
 #include "label_tween.h"
+#include "mouse_events.h"
 #include "os.h"
 #include "screen_input.h"
 #include "fit_table.h"
 #include "row_window.h"
 #include "scroll_spy.h"
 #include "text.h"
-#include "text_hit.h"
 #include "toast_stack.h"
 #include "ui_image.h"
 #include "ui_list.h"
@@ -127,7 +127,7 @@ namespace p2sr {
 		// live as long as the process: RmlUi keeps the pointers until Shutdown.
 		SystemInterface* g_system{ };
 		FileInterface*   g_files{ };
-		TextHitEvents*   g_events{ };
+		MouseEvents*     g_events{ };
 
 		// the toast container, styled by the theme's .toasts and .toast. Its
 		// z-index keeps toasts above the screens, which come to the front
@@ -411,7 +411,7 @@ namespace p2sr {
 				return false;
 			// after Initialise, which puts its default in place.
 			if( !g_events )
-				g_events = new TextHitEvents{ };
+				g_events = new MouseEvents{ };
 			Rml::Factory::RegisterEventInstancer( g_events );
 			register_fit_table_element( );
 			register_graph_element( );

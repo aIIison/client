@@ -2,6 +2,7 @@
 
 #include "client.h"
 #include "clock.h"
+#include "game_restart/instant_launch.h"
 #include "game_restart/resume.h"
 #include "os.h"
 #include "test_mode.h"
@@ -68,6 +69,11 @@ namespace p2sr {
 			g_client.resume_after_restart( resume );
 			early_log( "[p2sr] restart: back from a restart, %s instant savestates", resume.m_instant ? "with" : "without" );
 		}
+		// else the boot step's answer (#1218), which only it gives: taken
+		// out of the environment, so a restart's new boot step speaks anew.
+		const bool asked_instant = os::environment_variable( game_restart::instant_variable ) == "1";
+		os::set_environment_variable( game_restart::instant_variable, "" );
+		g_client.start_instant( resumed ? resume.m_instant : asked_instant );
 		const std::string test_script = resumed && !options.m_test_script.empty( ) && !resume.m_test_script.empty( ) ? resume.m_test_script : options.m_test_script;
 		const bool        started     = g_client.startup( { user_data.c_str( ), options.m_safe, !test_script.empty( ) } );
 		early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );

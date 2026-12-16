@@ -94,7 +94,7 @@ namespace p2sr::run_mode {
 		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons, game.m_rules, rules_earlier };
 		if( game.m_restart_possible && game.m_instant_savestates )
 			badge.m_restart = restart_offer_t::for_runs;
-		else if( game.m_restart_possible && game.m_instant_next )
+		else if( game.m_restart_possible )
 			badge.m_restart = restart_offer_t::with_instant;
 		if( mode == run_mode_t::practice ) {
 			badge.m_level = badge_level_t::practice;
@@ -324,9 +324,8 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	void RunMode::set_instant_savestates( bool session, bool next_start, bool restart_possible ) {
+	void RunMode::set_instant_savestates( bool session, bool restart_possible ) {
 		m_game.m_instant_savestates = session;
-		m_game.m_instant_next       = next_start;
 		m_game.m_restart_possible   = restart_possible;
 		refresh( );
 	}

@@ -66,6 +66,10 @@ namespace p2sr::os {
 			SetEnvironmentVariableW( wide_name.c_str( ), to_wide( value ).c_str( ) );
 	}
 
+	void set_environment_variable( const char* name, const std::string& value ) {
+		SetEnvironmentVariableW( to_wide( name ).c_str( ), value.empty( ) ? nullptr : to_wide( value ).c_str( ) );
+	}
+
 	void add_environment_list( const char* name, const std::string& value ) {
 		const std::wstring wide_name = to_wide( name );
 		const std::string  current   = environment_variable( name );

@@ -19,8 +19,6 @@ namespace p2sr::settings {
 		    { "Challenge mode", 0 },
 		    { "Fullgame", 0 },
 		    { "Coop", 0 },
-		    // Instant savestates, a choice for the next start (#1019).
-		    { "Savestates", 1 },
 		    { "Practice tools", 1 },
 		    { "HUD", 2 },
 		    { "Crosshair", 2 },
