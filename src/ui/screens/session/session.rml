@@ -73,6 +73,8 @@
 			align-items: center;
 			gap: 12dp;
 			padding: 8dp 12dp;
+			/* its right edge lines up with the rows' */
+			margin-right: 12dp;
 			border-radius: 8dp;
 			background-color: #FFFFFF0A;
 			color: #B4B9C1;
@@ -103,6 +105,13 @@
 		.session-panel .owner-heading,
 		.session-panel .section-heading {
 			padding-top: 8dp;
+		}
+
+		/* a section's note (what resets at game restart) sits close under
+		   its heading, in the panel's smaller type. */
+		.session-panel .page-row .empty-state {
+			padding: 4dp 12dp 8dp 13dp;
+			font-size: 13dp;
 		}
 	</style>
 </head>

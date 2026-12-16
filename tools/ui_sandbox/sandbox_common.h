@@ -144,6 +144,7 @@ namespace p2sr::sandbox {
 		std::string  m_mid_section;     // --mid section NAME: the Settings section it opens
 		std::string  m_mid_keys;        // --mid keys down,down,delete: the keys it presses
 		std::string  m_mid_menu;        // --mid menu NAME: the setting whose row it right-clicks, opening its menu
+		std::string  m_mid_row;         // --mid row NAME: the Session settings row it scrolls to and focuses
 		std::int32_t m_mid_x{ };        // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};

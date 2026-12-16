@@ -24,6 +24,38 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Session settings: everything changed while playing, by context
+
+- **Decision:** the Session settings panel follows the layout the maintainer approved on #1212:
+  Run, Practice tools, Savestates & bookmarks, Segment loops, Recorded partner, Coop, Trigger
+  tools and EHM, each shown only where it applies. In Run mode the practice sections are hidden
+  (not greyed) and one line says where they are, with Switch to Practice. The fullgame Category
+  and Split per chapter rows stay in Settings, and EHM stays last in the panel. The loop split
+  pickers, the recorded partner's four options and Guest bookmarks live only in the panel; Compare
+  against, Ghost, Restart behind PB pace with its margin, Auto demos and Always show partner's view
+  appear in both places as one setting.
+- **Means:** #1212. `settings/session_rows.h` lists the panel's sections and rows with when each
+  shows; Settings drops the panel-only rows. Each section whose tools reset at game restart says
+  so itself; the panel header no longer does.
+
+### 2026-12-16 · maintainer · Funnel into portals can be switched off in challenge mode runs
+
+- **Decision:** Funnel into portals moves to the panel's Run section. A challenge mode run may
+  switch it off; a fullgame run keeps it on and locked, as before; Practice mode is unchanged.
+- **Means:** #1212. The row's lock, the run badge, the pre-run check and the demo's signed
+  feature line follow the new rule (the stamp records "allowed" for it in a challenge mode run).
+  The wiki page "What counts as a legal run" and `docs/verification.md` say so.
+
+### 2026-12-16 · maintainer · A click beside the Session settings panel closes it and still acts
+
+- **Decision:** clicking outside the Session settings panel closes it, like Esc or Back. The panel
+  never blocks the pause menu: a click on a pause menu entry acts on that entry and closes the
+  panel in the same click. A drag that starts in the panel, or a click in its open dropdown,
+  doesn't count.
+- **Means:** #1212. No click catcher sits behind the panel: its document passes the pointer to the
+  screen under it (`pass-under` on its body, `UiBackend::route_pointer`), and the pause menu tells
+  the panel about each click after the clicked entry has acted.
+
 ### 2026-12-16 · maintainer · Latency on the Performance HUD, from the trace's own source
 
 - **Decision:** the Performance element can show the input delay (to the screen where the
