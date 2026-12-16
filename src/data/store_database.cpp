@@ -44,6 +44,15 @@ namespace p2sr {
 		    "alter table golds add column source integer not null default 0;"
 		    "create table board_pbs ( map text not null, category text not null, ticks integer not null, set_at integer not null,"
 		    " primary key ( map, category ) ) without rowid;",
+		    // 4: run histories imported from another timer (#1244), apart from
+		    // the player's own rows. split_imports holds a chamber's PB and
+		    // attempt counts per source; split_import_rows its PB splits (kind
+		    // 0), golds (1) and PB history (2, without a name).
+		    "create table split_imports ( source text not null, map text not null, category text not null, pb_ticks integer not null,"
+		    " attempts integer not null, finished integer not null, primary key ( source, map, category ) ) without rowid;"
+		    "create table split_import_rows ( source text not null, map text not null, category text not null, kind integer not null,"
+		    " position integer not null, name text not null, ticks integer not null, previous_ticks integer not null, set_at integer not null,"
+		    " primary key ( source, map, category, kind, position ) ) without rowid;",
 		};
 		static_assert( sizeof( migrations ) / sizeof( migrations[ 0 ] ) == store_schema_version, "one migration per schema version" );
 

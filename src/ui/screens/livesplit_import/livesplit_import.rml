@@ -1,0 +1,147 @@
+<rml>
+<head>
+	<title>Import LiveSplit splits</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<!--
+		The LiveSplit import's review (#1244), over Settings, bound to the
+		'livesplit_import' data model from features/livesplit_import. file is
+		the splits file's name and source what it says about itself; the
+		category's dropdown is the one row of category_rows, and chapters
+		whether its splits are per chapter (toggle_chapters()). segments lists
+		the file's segments, each with its PB split, its best segment and the
+		split it goes to in a dropdown (Skip leaves it out). warning says what
+		to check before importing, summary what the import brings. import()
+		writes it, close() goes back; Enter and Escape do the same (key()).
+	-->
+	<style>
+		/* Settings stays in view behind it, darkened. */
+		body {
+			background-color: #00000000;
+		}
+
+		#screen-content {
+			align-items: center;
+			justify-content: center;
+			background-color: #0E0F11B8;
+			max-width: none;
+		}
+
+		.review {
+			width: 960dp;
+			max-width: 94%;
+			max-height: 92%;
+			gap: 16dp;
+		}
+
+		.choices {
+			align-items: center;
+			gap: 16dp;
+			flex-shrink: 0;
+		}
+
+		.category-choice .dropdown {
+			width: 420dp;
+		}
+
+		.chapter-toggle {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 10dp;
+			height: 36dp;
+			padding: 0dp 8dp;
+			border-radius: 6dp;
+			font-size: 14dp;
+			white-space: nowrap;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.chapter-toggle:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.notice {
+			align-items: center;
+			gap: 10dp;
+			flex-shrink: 0;
+		}
+
+		.notice img {
+			width: 16dp;
+			height: 16dp;
+			flex-shrink: 0;
+		}
+
+		.segments {
+			min-height: 0dp;
+			overflow-y: auto;
+		}
+
+		.table-head {
+			flex-shrink: 0;
+		}
+
+		.col-split {
+			flex: 0 0 280dp;
+		}
+
+		.col-split .dropdown {
+			width: 100%;
+		}
+
+		.review-footer {
+			padding-top: 16dp;
+			border-top: 1dp #FFFFFF12;
+			gap: 16dp;
+			flex-shrink: 0;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="livesplit_import" data-event-keydown="key(ev.key_identifier)">
+	<div class="card review">
+		<div class="card-head">
+			<span class="card-title">Import LiveSplit splits</span>
+			<span class="card-subtitle">{{ file }} · {{ source }}</span>
+		</div>
+
+		<div class="row choices">
+			<div class="category-choice" data-for="row : category_rows"><template src="p2sr-dropdown"/></div>
+			<div class="chapter-toggle" data-event-click="toggle_chapters()">
+				<div class="toggle" data-class-on="chapters"><div class="toggle-knob"/></div><span>Splits per chapter</span>
+			</div>
+		</div>
+
+		<div class="row notice swap" data-class-hidden="warning == ''">
+			<img src="../../theme/icons/warning.tga"/>
+			<span class="text-5">{{ warning }}</span>
+		</div>
+
+		<div class="table-head">
+			<span class="col-name">Segment</span>
+			<span class="col-time">PB split</span>
+			<span class="col-time">Best segment</span>
+			<span class="col-split" style="padding-left: 24dp;">Split here</span>
+		</div>
+		<div class="table segments">
+			<div class="table-row appear" data-for="row : segments">
+				<span class="col-name">{{ row.name }}</span>
+				<span class="col-time" data-class-empty="row.pb == '—'">{{ row.pb }}</span>
+				<span class="col-time" data-class-empty="row.gold == '—'">{{ row.gold }}</span>
+				<div class="col-split" style="padding-left: 24dp;"><template src="p2sr-dropdown"/></div>
+			</div>
+		</div>
+
+		<div class="row spread review-footer">
+			<span class="status text-5">{{ summary }}</span>
+			<div class="row" style="gap: 16dp;">
+				<div class="hints">
+					<span class="hint"><span class="kbd">Enter</span>Import</span>
+				</div>
+				<div class="button small" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button small primary" data-class-disabled="!can_import" data-event-click="import()">Import</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

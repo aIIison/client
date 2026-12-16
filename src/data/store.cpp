@@ -44,6 +44,12 @@ namespace p2sr {
 	using namespace store_database;
 
 	namespace {
+		// every PB history row for load_cache's two history reads: the
+		// player's own and the boards' (#523) as pb_history keeps them, and
+		// another timer's import (#1244) as source 2, after them on a tie.
+constexpr const char* pb_rows{ "select map, category, ticks, previous_ticks, set_at, source, id from pb_history union all "
+		                                "select map, category, ticks, previous_ticks, set_at, 2, -1 - position from split_import_rows where kind = 2" };
+
 		// the pool covers a burst of resets; more jobs are allocated only when
 		// the worker is stuck behind a slow disk.
 		constexpr std::size_t job_pool_size{ 32 };
@@ -59,6 +65,8 @@ namespace p2sr {
 			board,
 			mod_value,
 			board_import,
+			splits_import,
+			splits_remove,
 		};
 
 		// what import_board hands the worker: large, so it is allocated per
@@ -67,6 +75,14 @@ namespace p2sr {
 			std::vector< board_pb_t >   m_pbs;
 			std::vector< pb_t >         m_history;
 			std::vector< board_gold_t > m_golds;
+		};
+
+		// what import_splits hands the worker, allocated per import like import_t.
+		struct splits_data_t {
+			splits_import_t        m_import;
+			std::vector< split_t > m_pb_splits;
+			std::vector< split_t > m_golds;
+			std::vector< pb_t >    m_history;
 		};
 
 		// one queued write. records are fixed size, so a pooled job is reused
@@ -79,11 +95,12 @@ namespace p2sr {
 			std::size_t                             m_split_count;
 			split_t                                 m_finish;  // the segment to the finish, its name empty without one (record_attempt)
 			demo_t                                  m_demo;    // forget_demo uses m_file only
-			std::string                             m_owner;   // board key, mod id, or the imported category
-			std::string                             m_key;     // mod key
+			std::string                             m_owner;   // board key, mod id, the imported category, or the removed import's source
+			std::string                             m_key;     // mod key, or the removed import's category (empty: every one)
 			std::string                             m_value;   // board body, or mod value
 			bool                                    m_erase;   // mod value removed
 			std::unique_ptr< import_t >             m_import;  // board_import only
+			std::unique_ptr< splits_data_t >        m_splits_import;  // splits_import only
 		};
 
 		// m_stats.m_pb_ticks is the local PB here; chamber( ) folds the
@@ -98,6 +115,16 @@ namespace p2sr {
 			std::vector< pb_t >          m_pbs;                        // this chamber's PBs, newest first
 			std::vector< std::uint32_t > m_resets;                     // reset attempts by splits reached; at most max_store_splits + 1
 			std::int32_t                 m_board_pb_ticks{ no_time };  // the imported board PB (#523)
+
+			// another timer's import (#1244), kept apart so the local rows
+			// stay as they are: the fastest imported PB with its splits,
+			// the golds (the fastest per name) and the attempt counts.
+			std::int32_t           m_import_pb_ticks{ no_time };
+			std::vector< split_t > m_import_pb_splits;
+			std::string            m_import_source;  // whose PB m_import_pb_ticks is
+			std::vector< split_t > m_import_golds;
+			std::uint32_t          m_import_attempts{ };
+			std::uint32_t          m_import_finished{ };
 		};
 
 		struct cache_t {
@@ -275,6 +302,7 @@ namespace p2sr {
 					m_completed += m_batch.size( );
 					for( job_t* job : m_batch ) {
 						job->m_import.reset( );
+						job->m_splits_import.reset( );
 						m_free.push_back( job );
 					}
 					m_batch.clear( );
@@ -414,7 +442,8 @@ namespace p2sr {
 
 			// pb_history rows: map, category, ticks, previous_ticks, set_at,
 			// source. newest first by when they were set: an import (#523)
-			// adds older PBs after newer local ones.
+			// adds older PBs after newer local ones. another timer's imported
+			// history (#1244) joins them as source 2.
 			const auto read_pb = []( const Statement& row ) {
 				pb_t pb{ };
 				copy_text( pb.m_map, sizeof( pb.m_map ), row.text( 0 ) );
@@ -422,12 +451,13 @@ namespace p2sr {
 				pb.m_ticks          = static_cast< std::int32_t >( row.integer( 2 ) );
 				pb.m_previous_ticks = static_cast< std::int32_t >( row.integer( 3 ) );
 				pb.m_set_at         = row.integer( 4 );
-				pb.m_board          = row.integer( 5 ) != 0;
+				pb.m_board          = row.integer( 5 ) == 1;
 				return pb;
 			};
 
 			if( result == SQLITE_OK ) {
-				Statement recent{ m_database, "select map, category, ticks, previous_ticks, set_at, source from pb_history order by set_at desc, id desc limit ?" };
+				const std::string sql = std::string{ "select map, category, ticks, previous_ticks, set_at, source from ( " } + pb_rows + " ) order by set_at desc, id desc limit ?";
+				Statement         recent{ m_database, sql.c_str( ) };
 				recent.bind( 1, static_cast< std::int64_t >( max_store_history ) );
 				result = each_row( recent, [ & ]( const Statement& row ) {
 					cache.m_recent_pbs.push_back( read_pb( row ) );
@@ -435,9 +465,10 @@ namespace p2sr {
 			}
 
 			if( result == SQLITE_OK ) {
-				Statement chamber_pbs{ m_database, "select map, category, ticks, previous_ticks, set_at, source from ( select *, row_number( ) over "
-				                                   "( partition by map, category order by set_at desc, id desc ) as recent from pb_history ) "
-				                                   "where recent <= ? order by map, category, set_at desc, id desc" };
+				const std::string sql = std::string{ "select map, category, ticks, previous_ticks, set_at, source from ( select *, row_number( ) over "
+				                                    "( partition by map, category order by set_at desc, id desc ) as recent from ( " } +
+				                        pb_rows + " ) ) where recent <= ? order by map, category, set_at desc, id desc";
+				Statement         chamber_pbs{ m_database, sql.c_str( ) };
 				chamber_pbs.bind( 1, static_cast< std::int64_t >( max_store_history ) );
 				result = each_row( chamber_pbs, [ & ]( const Statement& row ) {
 					add_chamber( cache, row.text( 0 ), row.text( 1 ) ).m_pbs.push_back( read_pb( row ) );
@@ -450,6 +481,9 @@ namespace p2sr {
 					add_chamber( cache, row.text( 0 ), row.text( 1 ) ).m_board_pb_ticks = static_cast< std::int32_t >( row.integer( 2 ) );
 				} );
 			}
+
+			if( result == SQLITE_OK )
+				result = load_splits_imports( cache );
 
 			if( result == SQLITE_OK ) {
 				Statement demos{ m_database, "select file, map, ticks, recorded_at, pb from demos order by recorded_at desc, rowid desc" };
@@ -489,6 +523,46 @@ namespace p2sr {
 			}
 
 			return SQLITE_OK;
+		}
+
+		// another timer's imports (#1244): each chamber's attempt counts add
+		// up over the sources, its PB is the fastest one's with that one's
+		// splits, and its golds the fastest per name.
+		int load_splits_imports( cache_t& cache ) {
+			Statement imports{ m_database, "select map, category, source, pb_ticks, attempts, finished from split_imports order by map, category, source" };
+			int       result = each_row( imports, [ & ]( const Statement& row ) {
+				chamber_t& chamber = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
+				chamber.m_import_attempts += static_cast< std::uint32_t >( row.integer( 4 ) );
+				chamber.m_import_finished += static_cast< std::uint32_t >( row.integer( 5 ) );
+				const auto ticks = static_cast< std::int32_t >( row.integer( 3 ) );
+				if( ticks != no_time && ( chamber.m_import_pb_ticks == no_time || ticks < chamber.m_import_pb_ticks ) ) {
+					chamber.m_import_pb_ticks = ticks;
+					chamber.m_import_source   = row.text( 2 );
+				}
+			} );
+			if( result != SQLITE_OK )
+				return result;
+
+			Statement rows{ m_database, "select map, category, source, kind, name, ticks from split_import_rows where kind < 2 order by map, category, source, kind, position" };
+			return each_row( rows, [ & ]( const Statement& row ) {
+				chamber_t& chamber = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
+				split_t    split{ };
+				copy_text( split.m_name, sizeof( split.m_name ), row.text( 4 ) );
+				split.m_ticks = static_cast< std::int32_t >( row.integer( 5 ) );
+				if( row.integer( 3 ) == 0 ) {
+					if( row.text( 2 ) == chamber.m_import_source && chamber.m_import_pb_splits.size( ) < max_store_splits )
+						chamber.m_import_pb_splits.push_back( split );
+					return;
+				}
+
+				const auto gold = std::find_if( chamber.m_import_golds.begin( ), chamber.m_import_golds.end( ), [ & ]( const split_t& existing ) {
+					return std::strcmp( existing.m_name, split.m_name ) == 0;
+				} );
+				if( gold != chamber.m_import_golds.end( ) )
+					gold->m_ticks = std::min( gold->m_ticks, split.m_ticks );
+				else if( chamber.m_import_golds.size( ) < max_store_splits )
+					chamber.m_import_golds.push_back( split );
+			} );
 		}
 
 		int load_session( cache_t& cache ) {
@@ -561,6 +635,10 @@ namespace p2sr {
 				return write_mod_value( job );
 			case job_kind_t::board_import:
 				return write_import( job );
+			case job_kind_t::splits_import:
+				return write_splits_import( job );
+			case job_kind_t::splits_remove:
+				return write_splits_remove( job );
 			default:
 				return false;
 			}
@@ -881,6 +959,80 @@ namespace p2sr {
 			return load_cache( ) == SQLITE_OK;
 		}
 
+		// another timer's import replaces that source's earlier one for the
+		// category as a whole; the player's own rows are never touched.
+		// the cache is rebuilt from disk afterwards, as for import_board.
+		bool write_splits_import( const job_t& job ) {
+			if( !job.m_splits_import )
+				return false;
+
+			const splits_data_t& data     = *job.m_splits_import;
+			const std::string    source   = field( data.m_import.m_source, sizeof( data.m_import.m_source ) );
+			const std::string    map      = field( data.m_import.m_map, sizeof( data.m_import.m_map ) );
+			const std::string    category = field( data.m_import.m_category, sizeof( data.m_import.m_category ) );
+			if( !delete_splits_import( source, category ) )
+				return false;
+
+			Statement import{ m_database, "insert into split_imports ( source, map, category, pb_ticks, attempts, finished ) values ( ?, ?, ?, ?, ?, ? )" };
+			import.bind( 1, source );
+			import.bind( 2, map );
+			import.bind( 3, category );
+			import.bind( 4, static_cast< std::int64_t >( data.m_import.m_pb_ticks ) );
+			import.bind( 5, static_cast< std::int64_t >( data.m_import.m_attempts ) );
+			import.bind( 6, static_cast< std::int64_t >( data.m_import.m_finished ) );
+			if( import.run( ) != SQLITE_OK )
+				return false;
+
+			Statement  row{ m_database, "insert into split_import_rows ( source, map, category, kind, position, name, ticks, previous_ticks, set_at ) values ( ?, ?, ?, ?, ?, ?, ?, ?, ? )" };
+			const auto add = [ & ]( std::int64_t kind, std::size_t position, const std::string& name, std::int32_t ticks, std::int32_t previous, std::int64_t set_at ) {
+				row.bind( 1, source );
+				row.bind( 2, map );
+				row.bind( 3, category );
+				row.bind( 4, kind );
+				row.bind( 5, static_cast< std::int64_t >( position ) );
+				row.bind( 6, name );
+				row.bind( 7, static_cast< std::int64_t >( ticks ) );
+				row.bind( 8, static_cast< std::int64_t >( previous ) );
+				row.bind( 9, set_at );
+				return row.run( ) == SQLITE_OK;
+			};
+			for( std::size_t index = 0; index < data.m_pb_splits.size( ); ++index ) {
+				const split_t& split = data.m_pb_splits[ index ];
+				if( !add( 0, index, field( split.m_name, sizeof( split.m_name ) ), split.m_ticks, no_time, 0 ) )
+					return false;
+			}
+			for( std::size_t index = 0; index < data.m_golds.size( ); ++index ) {
+				const split_t& gold = data.m_golds[ index ];
+				if( !add( 1, index, field( gold.m_name, sizeof( gold.m_name ) ), gold.m_ticks, no_time, 0 ) )
+					return false;
+			}
+			for( std::size_t index = 0; index < data.m_history.size( ); ++index ) {
+				const pb_t& pb = data.m_history[ index ];
+				if( !add( 2, index, std::string{ }, pb.m_ticks, pb.m_previous_ticks, pb.m_set_at ) )
+					return false;
+			}
+
+			return load_cache( ) == SQLITE_OK;
+		}
+
+		bool write_splits_remove( const job_t& job ) {
+			return delete_splits_import( job.m_owner, job.m_key ) && load_cache( ) == SQLITE_OK;
+		}
+
+		// an empty category removes every one of the source's imports.
+		bool delete_splits_import( const std::string& source, const std::string& category ) {
+			for( const char* sql : { "delete from split_imports where source = ?1 and ( ?2 = '' or category = ?2 )",
+			                         "delete from split_import_rows where source = ?1 and ( ?2 = '' or category = ?2 )" } ) {
+				Statement remove{ m_database, sql };
+				remove.bind( 1, source );
+				remove.bind( 2, category );
+				if( remove.run( ) != SQLITE_OK )
+					return false;
+			}
+
+			return true;
+		}
+
 		bool write_mod_value( const job_t& job ) {
 			if( job.m_erase ) {
 				Statement remove{ m_database, "delete from mod_values where mod_id = ? and key = ?" };
@@ -1056,14 +1208,18 @@ namespace p2sr {
 
 		const std::lock_guard    lock{ m_impl->m_cache_mutex };
 		const impl_t::chamber_t* chamber = m_impl->find_chamber( map, category );
-		if( chamber )
+		if( chamber ) {
 			stats = chamber->m_stats;
+			stats.m_attempts += chamber->m_import_attempts;
+			stats.m_finished += chamber->m_import_finished;
+		}
 
-		// the PB is the better of the local one and the board's, which is
-		// the boards' answer of this start or the imported one.
+		// the PB is the best of the local one, the board's (the boards'
+		// answer of this start or the imported one) and another timer's
+		// imported one (#1244).
 		stats.m_local_pb_ticks = stats.m_pb_ticks;
 		stats.m_board_pb_ticks = impl_t::better_time( m_impl->board_pb( map, category ), chamber ? chamber->m_board_pb_ticks : no_time );
-		stats.m_pb_ticks       = impl_t::better_time( stats.m_local_pb_ticks, stats.m_board_pb_ticks );
+		stats.m_pb_ticks       = impl_t::better_time( impl_t::better_time( stats.m_local_pb_ticks, stats.m_board_pb_ticks ), chamber ? chamber->m_import_pb_ticks : no_time );
 		return chamber || stats.m_board_pb_ticks != no_time;
 	}
 
@@ -1115,8 +1271,12 @@ namespace p2sr {
 		if( !chamber )
 			return 0;
 
-		const std::size_t count = std::min( capacity, chamber->m_pb_splits.size( ) );
-		std::copy_n( chamber->m_pb_splits.begin( ), count, splits );
+		// an imported PB's splits while it is faster than the local one.
+		const std::int32_t            local    = chamber->m_stats.m_pb_ticks;
+		const bool                    imported = chamber->m_import_pb_ticks != no_time && ( local == no_time || chamber->m_import_pb_ticks < local );
+		const std::vector< split_t >& pb       = imported ? chamber->m_import_pb_splits : chamber->m_pb_splits;
+		const std::size_t             count    = std::min( capacity, pb.size( ) );
+		std::copy_n( pb.begin( ), count, splits );
 		return count;
 	}
 
@@ -1129,8 +1289,22 @@ namespace p2sr {
 		if( !chamber )
 			return 0;
 
-		const std::size_t count = std::min( capacity, chamber->m_golds.size( ) );
+		// the local golds in their order, each the faster of it and an
+		// imported one of its name (#1244); imported names after them.
+		std::size_t count = std::min( capacity, chamber->m_golds.size( ) );
 		std::copy_n( chamber->m_golds.begin( ), count, splits );
+		const std::size_t local = count;
+		for( const split_t& gold : chamber->m_import_golds ) {
+			split_t* const end   = splits + local;
+			split_t* const found = std::find_if( splits, end, [ & ]( const split_t& split ) {
+				return std::strcmp( split.m_name, gold.m_name ) == 0;
+			} );
+			if( found != end )
+				found->m_ticks = std::min( found->m_ticks, gold.m_ticks );
+			else if( count < capacity )
+				splits[ count++ ] = gold;
+		}
+
 		return count;
 	}
 
@@ -1315,6 +1489,43 @@ namespace p2sr {
 		m_impl->enqueue( impl_t::job_kind_t::board_import, [ & ]( impl_t::job_t& job ) {
 			job.m_owner  = category;
 			job.m_import = std::move( data );
+		} );
+	}
+
+	void Store::import_splits( const splits_import_t& import, const split_t* pb_splits, std::size_t pb_count, const split_t* golds, std::size_t gold_count, const pb_t* history,
+	                           std::size_t history_count ) {
+		if( !import.m_source[ 0 ] || !import.m_map[ 0 ] || !import.m_category[ 0 ] || ( pb_count && !pb_splits ) || ( gold_count && !golds ) || ( history_count && !history ) ||
+		    !opened( ) )
+			return;
+
+		// rows without a name or a time are left out, and splits past what a chamber keeps.
+		auto data      = std::make_unique< impl_t::splits_data_t >( );
+		data->m_import = import;
+		for( std::size_t index = 0; index < pb_count && data->m_pb_splits.size( ) < max_store_splits; ++index ) {
+			if( pb_splits[ index ].m_name[ 0 ] && pb_splits[ index ].m_ticks >= 0 )
+				data->m_pb_splits.push_back( pb_splits[ index ] );
+		}
+		for( std::size_t index = 0; index < gold_count && data->m_golds.size( ) < max_store_splits; ++index ) {
+			if( golds[ index ].m_name[ 0 ] && golds[ index ].m_ticks >= 0 )
+				data->m_golds.push_back( golds[ index ] );
+		}
+		for( std::size_t index = 0; index < history_count && data->m_history.size( ) < max_store_history; ++index ) {
+			if( history[ index ].m_ticks >= 0 )
+				data->m_history.push_back( history[ index ] );
+		}
+
+		m_impl->enqueue( impl_t::job_kind_t::splits_import, [ & ]( impl_t::job_t& job ) {
+			job.m_splits_import = std::move( data );
+		} );
+	}
+
+	void Store::remove_splits_import( const char* source, const char* category ) {
+		if( !source || !source[ 0 ] )
+			return;
+
+		m_impl->enqueue( impl_t::job_kind_t::splits_remove, [ & ]( impl_t::job_t& job ) {
+			job.m_owner = source;
+			job.m_key   = category ? category : "";
 		} );
 	}
 

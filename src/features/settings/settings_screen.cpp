@@ -424,7 +424,7 @@ namespace p2sr::settings {
 		if( key == ui_key::left || key == ui_key::right ) {
 			const std::int32_t direction = key == ui_key::left ? -1 : 1;
 			if( info->m_type == setting_type_t::toggle ) {
-				if( model.on( setting ) != ( direction > 0 ) )
+				if( !model.buttons_only( setting ) && model.on( setting ) != ( direction > 0 ) )
 					model.toggle( setting );
 			} else {
 				model.step( setting, direction * ( shift ? large_steps : 1.0 ) );
