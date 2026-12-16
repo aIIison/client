@@ -89,7 +89,6 @@ namespace p2sr::cm {
 			const auto first     = boards::entry_row( entries->front( ), 0 );
 			m_view.m_board_known = true;
 			copy_text( m_view.m_world_record, first.m_time );
-			m_view.m_has_wr_gap = display::format_gap( m_view.m_ticks, first.m_ticks, m_view.m_wr_gap, sizeof( m_view.m_wr_gap ), m_view.m_wr_behind );
 		}
 
 		m_can_wr         = true;

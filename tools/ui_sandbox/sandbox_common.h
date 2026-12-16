@@ -117,7 +117,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_session_practice{ };  // --session practice: in Practice mode
 		std::string                                          m_session_place;        // --session [practice] [cm|partner|host|fullgame]: where the player is (#1212)
 		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|share|import]
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool                                                 m_loading{ };
 		bool                                                 m_coop_lobby{ };
@@ -127,7 +127,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_chat{ };
 		std::string                                          m_chat_state;  // --chat [feed|box|select|fade]
 		bool                                                 m_cm_finish{ };
-		std::string                                          m_cm_finish_state;  // --cm-finish [pb|wr|friends|splits|browse|slower|noboard|cheated|unguarded|guest|partner]
+		std::string                                          m_cm_finish_state;  // --cm-finish [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
 		std::string                                          m_toasts;           // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 

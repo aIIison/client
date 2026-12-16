@@ -110,15 +110,6 @@ namespace p2sr::timer {
 		return nullptr;
 	}
 
-	std::int32_t time_save( const split_t* splits, std::size_t count, const split_t* golds, std::size_t gold_count, const char* name ) noexcept {
-		const split_t* split = find_split( splits, count, name );
-		const split_t* gold  = find_split( golds, gold_count, name );
-		if( !split || !gold )
-			return no_time;
-
-		return time_save( segment_ticks( splits, count, static_cast< std::size_t >( split - splits ) ), gold->m_ticks );
-	}
-
 	namespace {
 		// a split's best segment: its gold, or the attempt's segment that beat
 		// it; no_time without either.
@@ -893,6 +884,46 @@ namespace p2sr::timer {
 		}
 	}
 
+	comparison_source_t Timer::comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints, bool view ) const {
+		// the board run as the boards know it now; asking never waits.
+		const bool board = comparison == comparison_t::world_record || comparison == comparison_t::board_run;
+		const auto ask   = view && m_sources.m_view_board_run ? m_sources.m_view_board_run : m_sources.m_board_run;
+		if( !board || !ask || !m_map[ 0 ] || !ask( m_sources.m_context, m_map, comparison, run ) ) {
+			run.m_ticks       = no_time;
+			run.m_label[ 0 ]  = '\0';
+			run.m_split_count = run.m_path_count = 0;
+		}
+
+		// the PB's checkpoints are the route.
+		const std::size_t run_count        = run.m_splits ? std::min( run.m_split_count, run.m_split_capacity ) : 0;
+		const std::size_t checkpoint_count = fold_checkpoints( run.m_splits, run_count, checkpoints.data( ), checkpoints.size( ) );
+		const std::size_t pb_count         = m_pb_split_count > 0 ? m_route_count : 0;
+		return { m_route.data( ),
+		         pb_count,
+		         m_pb_ticks,
+		         m_golds.data( ),
+		         m_gold_count,
+		         run.m_ticks,
+		         checkpoints.data( ),
+		         checkpoint_count,
+		         m_route.data( ),
+		         m_route_count,
+		         m_finish_gold,
+		         m_pb_splits.data( ),
+		         m_pb_split_count,
+		         run.m_splits,
+		         run_count };
+	}
+
+	std::size_t Timer::comparison_splits( comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) const {
+		std::array< split_t, max_store_splits > run_splits{ };
+		std::array< split_t, max_store_splits > checkpoints{ };
+		board_run_t                             run{ };
+		run.m_splits         = run_splits.data( );
+		run.m_split_capacity = run_splits.size( );
+		return build_comparison( comparison, comparison_source( comparison, run, checkpoints, true ), splits, capacity, final_ticks );
+	}
+
 	void Timer::load_comparison( ) {
 		load_route( );
 
@@ -900,44 +931,19 @@ namespace p2sr::timer {
 		if( m_sources.m_config && m_compare_setting != invalid_setting && !comparison_named( m_sources.m_config->text( m_compare_setting ), chosen ) )
 			chosen = comparison_t::personal_best;
 
-		// the board run as the boards know it now; asking never waits.
 		board_run_t run{ };
-		run.m_ticks          = no_time;
 		run.m_splits         = m_board_run_splits.data( );
 		run.m_split_capacity = m_board_run_splits.size( );
 		run.m_path           = m_path.data( );
 		run.m_path_capacity  = m_path.size( );
-		const bool board     = chosen == comparison_t::world_record || chosen == comparison_t::board_run;
 		if( m_sources.m_board_revision )
 			m_board_revision = m_sources.m_board_revision( m_sources.m_context );
-		if( !board || !m_sources.m_board_run || !m_map[ 0 ] || !m_sources.m_board_run( m_sources.m_context, m_map, chosen, run ) ) {
-			run.m_ticks       = no_time;
-			run.m_label[ 0 ]  = '\0';
-			run.m_split_count = run.m_path_count = 0;
-		}
-
-		// the PB's checkpoints are the route.
 		std::array< split_t, max_store_splits > checkpoints{ };
-		const std::size_t                       checkpoint_count = fold_checkpoints( run.m_splits, std::min( run.m_split_count, run.m_split_capacity ), checkpoints.data( ), checkpoints.size( ) );
-		const std::size_t                       pb_count         = m_pb_split_count > 0 ? m_route_count : 0;
-		const comparison_source_t               source{ m_route.data( ),
-                                          pb_count,
-                                          m_pb_ticks,
-                                          m_golds.data( ),
-                                          m_gold_count,
-                                          run.m_ticks,
-                                          checkpoints.data( ),
-                                          checkpoint_count,
-                                          m_route.data( ),
-                                          m_route_count,
-                                          m_finish_gold,
-                                          m_pb_splits.data( ),
-                                          m_pb_split_count,
-                                          run.m_splits,
-                                          std::min( run.m_split_count, run.m_split_capacity ) };
-		m_comparison           = chosen;
-		m_compare_split_count  = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
-		m_compare_player_count = build_player_comparison( chosen, source, m_compare_splits.data( ), m_compare_split_count, m_compare_players.data( ), m_compare_players.size( ) );
+		const comparison_source_t               source = comparison_source( chosen, run, checkpoints );
+		const bool                              board  = chosen == comparison_t::world_record || chosen == comparison_t::board_run;
+		m_comparison                                   = chosen;
+		m_compare_split_count                          = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
+		m_compare_player_count                         = build_player_comparison( chosen, source, m_compare_splits.data( ), m_compare_split_count, m_compare_players.data( ), m_compare_players.size( ) );
 		copy_text( m_compare_label, board && run.m_label[ 0 ] ? run.m_label : comparison_short_label( chosen ) );
 
 		// a new path matches from its start (the whole path is searched when

@@ -753,26 +753,39 @@ namespace p2sr::tests {
 			const bool         pb     = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) && text_is( view.m_name, "Portal Gun" ) &&
 			                text_is( view.m_time, "9.41" ) && view.m_has_delta && !view.m_behind && text_is( view.m_delta, "-0.59" ) && view.m_new_pb &&
 			                text_is( view.m_pb_label, "Previous PB" ) && text_is( view.m_pb, "10.00" ) && text_is( view.m_golds, "2 new golds \xC2\xB7 3 splits" ) && text_is( view.m_sum_of_best, "8.83" ) &&
-			                text_is( view.m_rank, "#142" ) && text_is( view.m_world_record, "8.33" ) && view.m_board_known && view.m_has_wr_gap && view.m_wr_behind &&
-			                text_is( view.m_wr_gap, "+1.08" ) && view.m_saved && text_is( view.m_status, "Saved" ) && view.m_fix[ 0 ] == '\0' &&
+			                text_is( view.m_rank, "#142" ) && text_is( view.m_world_record, "8.33" ) && view.m_board_known && !view.m_has_gap && text_is( view.m_gap, dash ) &&
+			                text_is( view.m_splits[ 0 ].m_delta, dash ) && view.m_saved && text_is( view.m_status, "Saved" ) && view.m_fix[ 0 ] == '\0' &&
 			                text_is( view.m_boards, "The game submits it to the boards" ) && !view.m_boards_problem && view.m_next == intro3 + 1 &&
 			                text_is( view.m_next_name, "Smooth Jazz" ) && text_is( view.m_next_label, "Next: Smooth Jazz" );
 
-			// each split with its time and possible time save (#613); the golds lit.
+			// each split with its time (#613); the golds lit.
 			const bool rows = view.m_split_count == 3 && text_is( view.m_splits[ 0 ].m_name, "Entry" ) && text_is( view.m_splits[ 0 ].m_time, "1.86" ) &&
-			                  text_is( view.m_splits[ 0 ].m_save, "0.00" ) && view.m_splits[ 0 ].m_gold && text_is( view.m_splits[ 1 ].m_time, "5.16" ) &&
-			                  text_is( view.m_splits[ 1 ].m_save, "0.30" ) && !view.m_splits[ 1 ].m_gold && text_is( view.m_splits[ 2 ].m_save, dash ) && view.m_splits[ 2 ].m_gold;
+			                  view.m_splits[ 0 ].m_gold && text_is( view.m_splits[ 1 ].m_time, "5.16" ) && !view.m_splits[ 1 ].m_gold && view.m_splits[ 2 ].m_gold;
 
-			// a practice attempt (#1111): no gold or time save column, no gold
-			// count, no sum of best.
+			// against a comparison (#1211): each split's time in it and the
+			// delta, a dash where it has no time or lacks the split, and the
+			// footer's gap named after it.
+			const split_t wr[]{ { "Entry", 120 }, { "Button", no_time } };
+			cm::compare_finish( timer::comparison_t::world_record, wr, 2, 500, view );
+			const bool compared = text_is( view.m_gap_label, "Gap to WR" ) && view.m_has_gap && view.m_gap_behind && text_is( view.m_gap, "+1.08" ) &&
+			                      text_is( view.m_splits[ 0 ].m_compare, "2.00" ) && text_is( view.m_splits[ 0 ].m_delta, "-0.14" ) && view.m_splits[ 0 ].m_compared &&
+			                      view.m_splits[ 0 ].m_ahead && !view.m_splits[ 0 ].m_behind && text_is( view.m_splits[ 1 ].m_compare, dash ) && text_is( view.m_splits[ 1 ].m_delta, dash ) &&
+			                      !view.m_splits[ 1 ].m_compared && !view.m_splits[ 1 ].m_ahead && !view.m_splits[ 1 ].m_behind && text_is( view.m_splits[ 2 ].m_delta, dash ) &&
+			                      !view.m_splits[ 2 ].m_compared;
+			const split_t pb_splits[]{ { "Button", 300 } };
+			cm::compare_finish( timer::comparison_t::personal_best, pb_splits, 1, no_time, view );
+			const bool against_pb = text_is( view.m_gap_label, "Gap to PB" ) && !view.m_has_gap && text_is( view.m_gap, dash ) && view.m_splits[ 1 ].m_behind &&
+			                        text_is( view.m_splits[ 1 ].m_delta, "+0.16" ) && !view.m_splits[ 0 ].m_compared;
+
+			// a practice attempt (#1111): no gold count, no sum of best, no
+			// split lit.
 			cm::finish_input_t practice_input = input;
 			practice_input.m_check.m_practice = true;
 			practice_input.m_saved            = false;
 			cm::finish_view_t practice_view{ };
 			cm::build_finish( practice_input, practice_view );
 			const bool practice = !practice_view.m_golds_shown && view.m_golds_shown && text_is( practice_view.m_golds, "3 splits" ) &&
-			                      text_is( practice_view.m_sum_of_best, dash ) && text_is( practice_view.m_splits[ 0 ].m_save, dash ) &&
-			                      text_is( practice_view.m_splits[ 0 ].m_gold_time, dash ) && !practice_view.m_splits[ 0 ].m_gold && !practice_view.m_splits[ 2 ].m_gold;
+			                      text_is( practice_view.m_sum_of_best, dash ) && !practice_view.m_splits[ 0 ].m_gold && !practice_view.m_splits[ 2 ].m_gold;
 
 			// slower than the PB, no new golds, the boards unknown.
 			splits[ 0 ].m_new_gold = splits[ 2 ].m_new_gold = false;
@@ -781,7 +794,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool slower = view.m_has_delta && view.m_behind && text_is( view.m_delta, "+1.00" ) && !view.m_new_pb && text_is( view.m_pb_label, "PB" ) &&
 			                    text_is( view.m_golds, "No new golds \xC2\xB7 3 splits" ) && text_is( view.m_rank, dash ) && text_is( view.m_world_record, dash ) &&
-			                    !view.m_board_known && !view.m_has_wr_gap && text_is( view.m_wr_gap, dash ) && view.m_saved;
+			                    !view.m_board_known && !view.m_has_gap && view.m_saved;
 
 			// the first finish: no PB to compare with, and it is the PB.
 			input.m_previous_pb = no_time;
@@ -838,7 +851,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool waited = view.m_partner_waited && text_is( view.m_partner_wait, "12.00" );
 
-			return pb && rows && practice && slower && first && cheated && unguarded && test && guest && last && workshop && no_wait && waited;
+			return pb && rows && compared && against_pb && practice && slower && first && cheated && unguarded && test && guest && last && workshop && no_wait && waited;
 		}
 
 		// what the panel's buttons did, in order.
@@ -851,6 +864,68 @@ namespace p2sr::tests {
 		bool finish_action( void* context, const char* name ) {
 			static_cast< finish_log_t* >( context )->m_log += std::string( name ) + ";";
 			return true;
+		}
+
+		// the Splits tab (#1211) opens at the timer's Compare against, and a
+		// comparison picked on it changes only the tab: the setting, the
+		// timer and the next opening keep theirs.
+		bool test_cm_finish_compare( ) {
+			Ui                     ui;
+			Events                 events;
+			Config                 config;
+			timer::Timer           timer;
+			timer::timer_sources_t timer_sources{ &events, nullptr, nullptr };
+			timer_sources.m_config = &config;
+			const setting_id_t setting{ timer.install( timer_sources ) ? config.find( timer::compare_setting ) : invalid_setting };
+			if( setting == invalid_setting || !config.set_text( setting, "best" ) )
+				return false;
+
+			// the comparisons as the client's timer would build them: the
+			// golds added up, and the WR without its Button split.
+			cm::finish_actions_t actions{ };
+			actions.m_comparison = []( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) -> std::size_t {
+				final_ticks = comparison == timer::comparison_t::best_segments ? 540 : comparison == timer::comparison_t::world_record ? 500
+				                                                                                                                       : no_time;
+				if( capacity < 2 || final_ticks == no_time )
+					return 0;
+				splits[ 0 ] = { "Entry", comparison == timer::comparison_t::best_segments ? 110 : 120 };
+				splits[ 1 ] = comparison == timer::comparison_t::best_segments ? split_t{ "Button", 300 } : split_t{ "Exit", 500 };
+				return 2;
+			};
+			cm::CmFinishScreen screen;
+			if( !screen.install( { &ui, &events, actions, nullptr, { }, nullptr, &config } ) )
+				return false;
+
+			timer::live_split_t splits[ 2 ]{ { { "Entry", 112 }, 112, no_time, 118, true }, { { "Button", 310 }, 198, no_time, 180, false } };
+			cm::finish_input_t  input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 565;
+			input.m_previous_pb = 600;
+			input.m_splits      = splits;
+			input.m_split_count = 2;
+			input.m_check       = { false, true, false, 0 };
+			input.m_saved       = true;
+			input.m_guarded     = true;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+
+			const auto& shown     = screen.view( );
+			const bool  defaulted = screen.open( view, false ) && screen.comparison( ) == timer::comparison_t::best_segments && text_is( shown.m_gap_label, "Gap to Best segments" ) &&
+			                       text_is( shown.m_gap, "+0.41" ) && text_is( shown.m_splits[ 1 ].m_compare, "5.00" ) && text_is( shown.m_splits[ 1 ].m_delta, "+0.16" );
+			screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_t::world_record ) );
+			const bool picked = screen.comparison( ) == timer::comparison_t::world_record && text_is( shown.m_gap_label, "Gap to WR" ) && text_is( shown.m_gap, "+1.08" ) &&
+			                    text_is( shown.m_splits[ 1 ].m_delta, dash ) && std::strcmp( config.text( setting ), "best" ) == 0 && timer.comparison( ) == timer::comparison_t::best_segments;
+			screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_count ) );
+			const bool refused = screen.comparison( ) == timer::comparison_t::world_record;
+
+			// the setting moves the next opening, never a pick on the tab.
+			screen.close( );
+			config.set_text( setting, "pb" );
+			const bool reopened = screen.open( view, false ) && screen.comparison( ) == timer::comparison_t::personal_best && text_is( shown.m_gap_label, "Gap to PB" ) &&
+			                      text_is( shown.m_gap, dash );
+			screen.close( );
+			timer.remove( );
+			return defaulted && picked && refused && reopened;
 		}
 
 		// the screen opens with a finish, its keys and buttons reach the
@@ -1641,6 +1716,7 @@ namespace p2sr::tests {
 		    { "cm finish view", test_cm_finish_view },
 		    { "cm finish coop splits", test_cm_finish_coop_splits },
 		    { "cm finish screen", test_cm_finish_screen },
+		    { "cm finish compare", test_cm_finish_compare },
 		    { "cm finish pause", test_cm_finish_pause },
 		    { "cm finish board", test_cm_finish_board },
 		    { "cm finish friends", test_cm_finish_friends },

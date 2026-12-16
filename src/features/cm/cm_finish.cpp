@@ -165,20 +165,19 @@ namespace p2sr::cm {
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds, golds == 1 ? "" : "s", input.m_split_count, plural );
 		display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 
-		// each split with its possible time save; a gold one only marked as
-		// such when the attempt counts, as only then is it kept.
+		// each split; a gold one only marked as such when the attempt counts,
+		// as only then is it kept. the golds themselves are the Best
+		// segments comparison (#1211).
 		view.m_split_count = input.m_splits ? std::min( input.m_split_count, max_finish_splits ) : 0;
 		for( std::size_t index = 0; index < view.m_split_count; ++index ) {
 			const timer::live_split_t& live = input.m_splits[ index ];
 			finish_split_t&            row  = view.m_splits[ index ];
 			copy_text( row.m_name, live.m_split.m_name );
+			copy_text( row.m_split, live.m_split.m_name );
+			row.m_ticks = live.m_split.m_ticks;
 			timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
 			const bool gold = view.m_golds_shown && live.m_new_gold;
-			display::format_time( view.m_golds_shown ? timer::time_save( live.m_segment, live.m_gold ) : no_time, row.m_save, sizeof( row.m_save ) );
-			display::format_time( !view.m_golds_shown ? no_time : gold ? live.m_segment
-			                                                           : live.m_gold,
-			                      row.m_gold_time, sizeof( row.m_gold_time ) );
-			row.m_gold = gold && counts && input.m_saved;
+			row.m_gold      = gold && counts && input.m_saved;
 			if( !input.m_players )
 				continue;
 
@@ -196,7 +195,8 @@ namespace p2sr::cm {
 		view.m_board_known        = input.m_board_known;
 		display::format_time( board.m_world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
 		display::format_rank( board.m_rank, view.m_rank, sizeof( view.m_rank ) );
-		view.m_has_wr_gap = display::format_gap( input.m_ticks, board.m_world_record_ticks, view.m_wr_gap, sizeof( view.m_wr_gap ), view.m_wr_behind );
+		// the Splits tab's comparison comes later (compare_finish): dashes until then.
+		compare_finish( timer::comparison_t::personal_best, nullptr, 0, no_time, view );
 
 		// saved, and what happens with the boards.
 		view.m_saved = counts && input.m_saved;
@@ -219,5 +219,25 @@ namespace p2sr::cm {
 			copy_text( view.m_boards, test_kept_text );
 		else
 			copy_text( view.m_boards, kept_back_text );
+	}
+
+	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count, std::int32_t final_ticks, finish_view_t& view ) noexcept {
+		for( std::size_t index = 0; index < view.m_split_count; ++index ) {
+			finish_split_t&    row       = view.m_splits[ index ];
+			const split_t*     reference = splits ? timer::find_split( splits, count, row.m_split ) : nullptr;
+			const std::int32_t ticks     = reference ? reference->m_ticks : no_time;
+			std::int64_t       centiseconds{ };
+			row.m_compared = ticks != no_time;
+			display::format_time( ticks, row.m_compare, sizeof( row.m_compare ) );
+			if( timer::delta_centiseconds( row.m_ticks, ticks, centiseconds ) )
+				timer::format_delta_centiseconds( centiseconds, row.m_delta, sizeof( row.m_delta ) );
+			else
+				copy_text( row.m_delta, display::missing_text );
+			row.m_ahead  = row.m_compared && centiseconds < 0;
+			row.m_behind = row.m_compared && centiseconds > 0;
+		}
+
+		std::snprintf( view.m_gap_label, sizeof( view.m_gap_label ), "Gap to %s", timer::comparison_short_label( comparison ) );
+		view.m_has_gap = display::format_gap( view.m_ticks, final_ticks, view.m_gap, sizeof( view.m_gap ), view.m_gap_behind );
 	}
 }

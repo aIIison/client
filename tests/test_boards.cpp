@@ -1565,6 +1565,59 @@ namespace p2sr::tests {
 			return asked && splits_ok && noted && picked && fallback && path_note && unpicked;
 		}
 
+		// a view's comparison (the finish screen's Splits tab, #1211) never
+		// replaces the run the timer waits for: the timer asks for the run
+		// picked on the board (row 2, from its demo) and the view for the WR
+		// (from the boards' segments) while that is still out, both asking
+		// again every frame as they do, and each gets its own run.
+		bool test_boards_view_run( ) {
+			boards_rig_t            rig;
+			triggers::trigger_set_t set;
+			if( !rig.start( ) || !ricochet_set( set ) )
+				return false;
+
+			const std::string path = triggers::user_path( rig.m_folder.path( ), "sp_a2_ricochet" );
+			std::error_code   error;
+			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+			if( !write_file( path, triggers::write_set( set ) ) )
+				return false;
+
+			rig.m_network.m_segments    = fixture( "segments_264232.json" );
+			rig.m_network.m_segments_id = "7000";
+			rig.m_network.m_demo        = walking_demo( "sp_a2_ricochet" );
+			rig.m_boards.set_board( "sp_a2_ricochet", changelog_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+
+			split_t             timer_splits[ 8 ]{ };
+			split_t             view_splits[ 8 ]{ };
+			timer::path_point_t timer_points[ 64 ]{ };
+			timer::board_run_t  timer_run{ };
+			timer::board_run_t  view_run{ };
+			const auto          ask = [ & ] {
+                timer_run                  = { };
+                timer_run.m_splits         = timer_splits;
+                timer_run.m_split_capacity = 8;
+                timer_run.m_path           = timer_points;
+                timer_run.m_path_capacity  = 64;
+                view_run                   = { };
+                view_run.m_splits          = view_splits;
+                view_run.m_split_capacity  = 8;
+                const bool timer_asked     = rig.m_boards.board_run( "sp_a2_ricochet", timer::comparison_t::board_run, timer_run );
+                return rig.m_boards.view_run( "sp_a2_ricochet", timer::comparison_t::world_record, view_run ) && timer_asked;
+			};
+
+			// the timer's run (A) goes out first; the view's (B) while it is out.
+			const bool picked = rig.m_boards.compare( "sp_a2_ricochet", 2 ) && ask( ) && timer_run.m_path_count == 0 && view_run.m_split_count == 0;
+			const bool both   = wait_until( rig.m_boards, [ & ] {
+                return ask( ) && timer_run.m_path_count == 30 && view_run.m_split_count == 4;
+            } );
+			const bool right  = both && text_is( timer_run.m_label, "runner 3 (#3)" ) && timer_run.m_split_count == 0 && timer_points[ 10 ].m_ticks == 10 &&
+			                   text_is( view_run.m_label, "runner 1 (WR)" ) && text_is( view_splits[ 0 ].m_name, "Door Trigger" ) && view_splits[ 3 ].m_ticks == 908 &&
+			                   view_run.m_path_count == 0;
+			if( !( picked && both && right ) )
+				std::printf( "  picked=%d both=%d right=%d timer path %zu, view splits %zu\n", picked, both, right, timer_run.m_path_count, view_run.m_split_count );
+			return picked && both && right;
+		}
+
 		// the player's own board run (#360): found by their Steam ID, its
 		// time and its splits come the way any board
 		// run's do while the WR's come beside them (neither fetch cancels
@@ -2975,6 +3028,7 @@ namespace p2sr::tests {
 		    { "boards match a coop run's segments", test_match_coop_segments },
 		    { "boards import the finish segment", test_import_finish },
 		    { "boards compare with the boards' splits", test_boards_compare_segments },
+		    { "boards view run", test_boards_view_run },
 		    { "boards own run", test_boards_own_run },
 		    { "boards own zones replay the run's demo", test_boards_own_zones },
 		    { "boards demo watch", test_demo_watch },

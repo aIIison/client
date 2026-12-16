@@ -71,23 +71,6 @@ namespace p2sr::timer {
 		return segment != no_time && segment >= 0 && ( gold == no_time || segment < gold );
 	}
 
-	// LiveSplit's possible time save (#613): how much faster a segment could
-	// have been, its time minus the gold for it, never below 0 (a segment
-	// that sets a new gold has nothing left to save). no_time when either is
-	// missing.
-	inline std::int32_t time_save( std::int32_t segment, std::int32_t gold ) noexcept {
-		if( segment == no_time || segment < 0 || gold == no_time )
-			return no_time;
-
-		return segment > gold ? segment - gold : 0;
-	}
-
-	// the possible time save of a run's split named name (its splits
-	// cumulative, in route order) against the golds: the PB's for a split
-	// the attempt hasn't reached yet. no_time when the run or the golds
-	// don't have it.
-	std::int32_t time_save( const split_t* splits, std::size_t count, const split_t* golds, std::size_t gold_count, const char* name ) noexcept;
-
 	// ---- the PB --------------------------------------------------------------
 
 	// whether the player's board time is their PB rather than the client's
@@ -410,6 +393,10 @@ namespace p2sr::timer {
 		// (board_run_t). false when there is none. asking never waits.
 		// null: board runs are unknown.
 		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
+		// the same for comparison_splits, which only shows a comparison: its
+		// fetches must never replace the one m_board_run waits on (#1211).
+		// null: m_board_run answers.
+		bool ( *m_view_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
 		// the chamber's split triggers: the route while there is no PB (#647).
 		// null: only the PB says it.
 		const triggers::Matcher* m_triggers{ };
@@ -566,6 +553,14 @@ namespace p2sr::timer {
 			return m_compare_split_count;
 		}
 
+		// any comparison's splits and final time as the timer would build
+		// them now (build_comparison), without picking it: the finish
+		// screen's Splits tab shows the one its player picks there (#1211).
+		// a board run is asked of the boards through m_view_board_run, never
+		// waiting, so the timer's own fetch is left alone. returns the split
+		// count.
+		std::size_t comparison_splits( comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) const;
+
 		// each coop player's own splits in it (build_player_comparison).
 		const split_t* compare_player_splits( ) const noexcept {
 			return m_compare_players.data( );
@@ -637,8 +632,8 @@ namespace p2sr::timer {
 			return !m_practice && m_not_legal == 0 && !m_watching;
 		}
 
-		// golds and what is built from them (a split's gold, a new gold, a
-		// time save, the sum of best) show only outside practice (#1111):
+		// golds and what is built from them (a split's gold, a new gold, the
+		// sum of best) show only outside practice (#1111):
 		// savestates, noclip and the rest make a practice segment
 		// meaningless. the mode an attempt starts in decides, for the whole
 		// attempt and until the next starts; before any, the mode now does.
@@ -724,6 +719,11 @@ namespace p2sr::timer {
 		// the route (#647): the trigger set's checkpoints with the PB's
 		// times, else the PB's (route( )).
 		void load_route( );
+
+		// what build_comparison takes for a comparison: run is filled with
+		// the board run (only for world_record and board_run) and its splits
+		// folded into checkpoints, which the source points into.
+		comparison_source_t comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints, bool view = false ) const;
 
 		// the comparison from the setting and the loaded PB, golds and WR.
 		void load_comparison( );

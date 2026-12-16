@@ -1740,17 +1740,17 @@ namespace p2sr::tests {
 			rig.m_state.m_tick = 1000;
 			rig.frame( );
 			const hud::split_row_t* rows  = rig.m_hud.splits( );
-			const bool              ahead = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 1 ].m_save, "0.00" ) == 0 && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.41" ) == 0 && !rows[ 0 ].m_flash;
+			const bool              ahead = rig.m_hud.split_count( ) == 3 && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.41" ) == 0 && !rows[ 0 ].m_flash;
 
 			// Entry in 1.91: a gold, lit up; the sum of best takes its 0.05.
 			rig.m_timer.split( "Entry", 1115 );
 			rig.frame( );
-			const bool gold = rows[ 0 ].m_gold && rows[ 0 ].m_flash && std::strcmp( rows[ 0 ].m_save, "0.00" ) == 0 && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.36" ) == 0;
+			const bool gold = rows[ 0 ].m_gold && rows[ 0 ].m_flash && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.36" ) == 0;
 
-			// Button 22 ticks slower than its gold: 0.36 to save as shown, no light.
+			// Button 22 ticks slower than its gold: no light.
 			rig.m_timer.split( "Button", 1320 );
 			rig.frame( );
-			const bool slower = !rows[ 1 ].m_gold && !rows[ 1 ].m_flash && std::strcmp( rows[ 1 ].m_save, "0.36" ) == 0 && rows[ 0 ].m_flash;
+			const bool slower = !rows[ 1 ].m_gold && !rows[ 1 ].m_flash && rows[ 0 ].m_flash;
 
 			// still: nothing pushed while lit, once when the light goes, then nothing.
 			const std::uint64_t lit = rig.m_hud.pushes( );
@@ -1769,8 +1769,17 @@ namespace p2sr::tests {
 			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
 			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
 			bool                        options = view != nullptr;
-			for( const char* id : { "sum_of_best", "time_save", "gold_flash" } )
+			for( const char* id : { "sum_of_best", "gold_flash" } )
 				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
+
+			// the time save went with its column (#1211). layouts save options
+			// by id, so one saved with it on, or off, loads with its word
+			// skipped and every other option where it was.
+			const hud::option_values_t old        = hud::parse_options( table, " splits=5 decimals=1 time_save=0 sum_of_best=0 gold_flash=0" );
+			const bool                 old_layout = table.find( "time_save" ) == table.count( ) && old[ table.find( "splits" ) ] == 5 && old[ table.find( "decimals" ) ] == 0 &&
+			                        old[ table.find( "sum_of_best" ) ] == 0 && old[ table.find( "gold_flash" ) ] == 0 && old[ table.find( "pace" ) ] == 1 &&
+			                        hud::parse_options( table, " time_save=1" ) == hud::default_values( table );
+			options = options && old_layout;
 
 			// the highlight off: the next gold isn't lit.
 			const bool off = rig.m_hud.registry( ).set_value( 0, table.find( "gold_flash" ), 0 );
@@ -1781,8 +1790,8 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool unlit = off && rows[ 0 ].m_gold && !rows[ 0 ].m_flash;
 			if( !( ahead && gold && slower && still_lit && faded && still && options && unlit ) )
-				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d save=%s/%s sum=%s frames=%u\n", ahead, gold, slower, still_lit, faded, still, options,
-				             unlit, rows[ 0 ].m_save, rows[ 1 ].m_save, rig.m_hud.sum_of_best_text( ), frames );
+				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d delta=%s/%s sum=%s frames=%u\n", ahead, gold, slower, still_lit, faded, still, options,
+				             unlit, rows[ 0 ].m_delta, rows[ 1 ].m_delta, rig.m_hud.sum_of_best_text( ), frames );
 
 			return ahead && gold && slower && still_lit && faded && still && options && unlit;
 		}

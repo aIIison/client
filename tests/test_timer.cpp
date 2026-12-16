@@ -96,15 +96,11 @@ namespace p2sr::tests {
 			return partial && unknown && known && timer::sum_of_best( route, 3, golds, 4 ) == 880;
 		}
 
-		// the possible time save and the sum of best with an attempt's new
-		// golds (#613), with and without history.
-		bool test_time_save( ) {
+		// the sum of best with an attempt's new golds (#613), with and
+		// without history.
+		bool test_golds_sum( ) {
 			const split_t pb[]{ { "a", 300 }, { "b", 650 }, { "c", no_time } };
 			const split_t golds[]{ { "a", 280 }, { "b", 300 } };
-			const bool    single = timer::time_save( 350, 300 ) == 50 && timer::time_save( 250, 300 ) == 0 && timer::time_save( 300, 300 ) == 0 && timer::time_save( no_time, 300 ) == no_time &&
-			                    timer::time_save( 300, no_time ) == no_time && timer::time_save( -5, 300 ) == no_time;
-			const bool route = timer::time_save( pb, 3, golds, 2, "a" ) == 20 && timer::time_save( pb, 3, golds, 2, "b" ) == 50 && timer::time_save( pb, 3, golds, 2, "c" ) == no_time &&
-			                   timer::time_save( pb, 3, golds, 2, "z" ) == no_time && timer::time_save( pb, 3, nullptr, 0, "a" ) == no_time && timer::time_save( nullptr, 0, golds, 2, "a" ) == no_time;
 
 			// an attempt: a 290 (not a gold), b 290 (a gold), c 400 (no gold yet).
 			timer::live_split_t live[ 3 ]{ { { "a", 290 }, 290, no_time, 280, false }, { { "b", 580 }, 290, no_time, 300, true }, { { "c", 980 }, 400, no_time, no_time, true } };
@@ -112,12 +108,12 @@ namespace p2sr::tests {
 			                    timer::sum_of_best( pb, 3, golds, 2, live, 2 ) == no_time && timer::sum_of_best( pb, 3, golds, 2, live, 3 ) == 970;
 
 			// no history: the finished first attempt's segments are the sum of
-			// best, and nothing is there to save yet.
+			// best, and there is no gold before them.
 			timer::live_split_t first[ 2 ]{ { { "a", 300 }, 300, no_time, no_time, true }, { { "b", 650 }, 350, no_time, no_time, true } };
 			const bool          fresh = timer::finished_sum_of_best( nullptr, 0, first, 2 ) == 650 && timer::finished_sum_of_best( nullptr, 0, first, 0 ) == no_time &&
-			                   timer::finished_sum_of_best( nullptr, 0, nullptr, 0 ) == no_time && timer::time_save( first[ 0 ].m_segment, first[ 0 ].m_gold ) == no_time;
+			                   timer::finished_sum_of_best( nullptr, 0, nullptr, 0 ) == no_time && first[ 0 ].m_gold == no_time;
 
-			return single && route && folded && fresh;
+			return folded && fresh;
 		}
 
 		// drives a Timer with synthetic engine events the way the engine bridge will.
@@ -232,7 +228,7 @@ namespace p2sr::tests {
 			rig.m_timer.split( "a", 1300 );
 			rig.m_timer.split( "b", 1650 );
 			const timer::live_split_t* splits = rig.m_timer.splits( );
-			const bool                 first  = rig.m_timer.chamber_sum_of_best( ) == no_time && splits[ 1 ].m_new_gold && timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == no_time;
+			const bool                 first  = rig.m_timer.chamber_sum_of_best( ) == no_time && splits[ 1 ].m_new_gold && splits[ 1 ].m_gold == no_time;
 			rig.stop( 1900, 900, true );
 			const bool ended = rig.m_timer.chamber_sum_of_best( ) == 900;
 			if( !ended || !rig.flush( folder.path( ) ) )
@@ -248,15 +244,15 @@ namespace p2sr::tests {
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
-			// a counts again at 2.50 (a gold, nothing to save), b 4.00 against
-			// its 3.50: 0.50 to save, and the sum of best is 8.50, with the 2.50
-			// from b to the finish (#722).
+			// a counts again at 2.50 (a gold against its 3.00), b 4.00 against
+			// its gold 3.50, and the sum of best is 8.50, with the 2.50 from b
+			// to the finish (#722). the PB's b is its gold.
 			rig.start( 5000 );
 			rig.m_timer.split( "a", 5250 );
 			rig.m_timer.split( "b", 5650 );
-			const bool second = splits[ 0 ].m_new_gold && timer::time_save( splits[ 0 ].m_segment, splits[ 0 ].m_gold ) == 0 && !splits[ 1 ].m_new_gold &&
-			                    timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == 50 && rig.m_timer.chamber_sum_of_best( ) == 850 &&
-			                    timer::time_save( rig.m_timer.pb_splits( ), rig.m_timer.pb_split_count( ), rig.m_timer.golds( ), rig.m_timer.gold_count( ), "b" ) == 0;
+			const split_t* b_gold = timer::find_split( rig.m_timer.golds( ), rig.m_timer.gold_count( ), "b" );
+			const bool     second = splits[ 0 ].m_new_gold && splits[ 0 ].m_segment == 250 && splits[ 0 ].m_gold == 300 && !splits[ 1 ].m_new_gold && splits[ 1 ].m_segment == 400 &&
+			                    splits[ 1 ].m_gold == 350 && rig.m_timer.chamber_sum_of_best( ) == 850 && b_gold && b_gold->m_ticks == 350;
 			rig.stop( 5900, 900, true );
 			if( !rig.flush( folder.path( ) ) )
 				return false;
@@ -406,8 +402,12 @@ namespace p2sr::tests {
 			                    std::strcmp( route[ 1 ].m_name, "Mid Room" ) == 0 && route[ 1 ].m_ticks == 562 && std::strcmp( route[ 4 ].m_name, "Flags" ) == 0 && route[ 4 ].m_ticks == no_time;
 			const bool     summed = timer.chamber_sum_of_best( ) == 1078;
 			const split_t* mid    = timer::find_split( timer.golds( ), timer.gold_count( ), "Mid Room" );
-			const bool     kept   = mid && mid->m_ticks == 418 && timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), "Mid Room" ) == no_time &&
-			                  timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), "Stairs" ) == 8;
+			// Mid Room has no segment of its own (Ground has no time); Stairs is
+			// 8 ticks slower than its gold.
+			const split_t* stairs      = timer::find_split( route, timer.route_count( ), "Stairs" );
+			const split_t* stairs_gold = timer::find_split( timer.golds( ), timer.gold_count( ), "Stairs" );
+			const bool     kept        = mid && mid->m_ticks == 418 && timer::segment_ticks( route, timer.route_count( ), 1 ) == no_time && stairs && stairs_gold &&
+			                  timer::segment_ticks( route, timer.route_count( ), static_cast< std::size_t >( stairs - route ) ) - stairs_gold->m_ticks == 8;
 			timer.set_comparison( timer::comparison_t::best_segments );
 			const bool best = timer.compare_split_count( ) == 5 && timer.compare_splits( )[ 0 ].m_ticks == 135 && timer.compare_ticks( ) == 1078;
 			timer.remove( );
@@ -473,7 +473,7 @@ namespace p2sr::tests {
 			};
 			const auto hidden = [ & ]( ) {
 				const timer::live_split_t& a = rig.m_timer.splits( )[ 0 ];
-				return !rig.m_timer.shows_golds( ) && !a.m_new_gold && a.m_gold == no_time && timer::time_save( a.m_segment, a.m_gold ) == no_time &&
+				return !rig.m_timer.shows_golds( ) && !a.m_new_gold && a.m_gold == no_time &&
 				       rig.m_timer.chamber_sum_of_best( ) == no_time;
 			};
 			const auto to_mode = [ & ]( run_mode_t mode ) {
@@ -980,6 +980,14 @@ namespace p2sr::tests {
 			sources.m_config    = &config;
 			sources.m_board_run = board_run;
 			sources.m_context   = &board;
+			// the view's own board downloads (#1211): the same WR, and a board
+			// run the timer never gets.
+			sources.m_view_board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
+				if( comparison == timer::comparison_t::personal_best )
+					return false;
+				run.m_ticks = comparison == timer::comparison_t::world_record ? static_cast< board_runs_t* >( context )->m_world_record : 777;
+				return true;
+			};
 			timer::Timer timer;
 			if( !timer.install( sources ) )
 				return false;
@@ -1024,6 +1032,24 @@ namespace p2sr::tests {
 			                 timer.comparison( ) == timer::comparison_t::board_run && timer.compare_ticks( ) == 850 && timer.compare_split_count( ) == 2 &&
 			                 timer.compare_splits( )[ 0 ].m_ticks == 280 && timer.compare_splits( )[ 1 ].m_ticks == 610;
 
+			// any comparison, built without picking it (#1211): the finish
+			// screen's Splits tab shows the one picked there.
+			split_t      other[ max_store_splits ]{ };
+			std::int32_t other_ticks{ };
+			const bool   unpicked = timer.comparison_splits( timer::comparison_t::world_record, other, max_store_splits, other_ticks ) == 2 && other_ticks == 800 &&
+			                      other[ 0 ].m_ticks == no_time && timer.comparison_splits( timer::comparison_t::personal_best, other, max_store_splits, other_ticks ) == 2 &&
+			                      other_ticks == 900 && other[ 1 ].m_ticks == 600 && timer.comparison( ) == timer::comparison_t::board_run && timer.compare_ticks( ) == 850 &&
+			                      std::strcmp( config.text( setting ), "run" ) == 0;
+			// best segments: at each split the golds up to it added up (300 + 300),
+			// so its delta is against the gold pace; a board run from the
+			// view's downloads, never the timer's.
+			const std::size_t gold_count = timer.comparison_splits( timer::comparison_t::best_segments, other, max_store_splits, other_ticks );
+			const bool        golds      = gold_count == 2 && other[ 0 ].m_ticks == 300 && other[ 1 ].m_ticks == 600 && other_ticks == 900;
+			if( !golds )
+				std::printf( "  golds: %zu %d %d %d\n", gold_count, other[ 0 ].m_ticks, other[ 1 ].m_ticks, other_ticks );
+			const bool viewed = timer.comparison_splits( timer::comparison_t::board_run, other, max_store_splits, other_ticks ) == 2 && other_ticks == 777 && other[ 0 ].m_ticks == no_time &&
+			                    timer.compare_ticks( ) == 850;
+
 			// p2sr_compare lists the attempt's splits against the run's.
 			events.dispatch( cm_timer_start_event_t{ 3000 } );
 			timer.split( "a", 3300 );
@@ -1037,7 +1063,7 @@ namespace p2sr::tests {
 			timer.remove( );
 			const bool removed = config.set_text( setting, "pb" ) && timer.comparison( ) == timer::comparison_t::board_run;
 
-			return added && picked && refused && best && world && status && run && listed && kept && removed;
+			return added && picked && refused && best && world && status && run && unpicked && golds && viewed && listed && kept && removed;
 		}
 
 		// a route out along x to 300 and back, a point every second tick,
@@ -1590,7 +1616,7 @@ namespace p2sr::tests {
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
 		    { "timer comparisons", test_comparisons },
-		    { "timer time save", test_time_save },
+		    { "timer golds sum", test_golds_sum },
 		    { "timer sum of best", test_timer_sum_of_best },
 		    { "timer route sum", test_route_sum },
 		    { "timer fold golds", test_fold_golds },

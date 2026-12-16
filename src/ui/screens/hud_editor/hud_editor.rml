@@ -15,7 +15,9 @@
 		(#500) lists the selected element's options, type 0 a toggle, 1 a
 		choice, 2 a number (hud_options.h); every click saves at once. The
 		picker (Add element, hud_picker.h) lists every element in a window of
-		rows that scrolls with the wheel, grouped under headings. Share on the
+		rows that scrolls with the wheel, grouped under headings; Close (or
+		Escape) on it closes it, and the elements stay editable beside it
+		(#1213). Share on the
 		bar opens the shared Share panel (share_panel.rml, #616) over the
 		middle, exporting or importing the layout edited.
 		The bar's contents never change with the selection (#875): what is
@@ -445,8 +447,14 @@
 			text-align: center;
 		}
 
+		/* the options panel on the left moves past the open picker
+		   (#1213), so both stay usable side by side. */
+		.options-row.left.past-picker {
+			margin-left: 332dp;
+		}
+
 		/* the element picker: at the left edge's middle, a panel like the
-		   options one, which hides while it is open. the list is a window of
+		   options one, which moves past it. the list is a window of
 		   ten rows of one height, so the panel keeps its size as the search
 		   and the scroll change what it shows. */
 		.picker-track {
@@ -478,6 +486,12 @@
 			margin-bottom: 10dp;
 		}
 
+		.picker-title {
+			display: flex;
+			flex-direction: column;
+			gap: 2dp;
+		}
+
 		.picker .text-field {
 			display: block;
 			width: 100%;
@@ -506,9 +520,15 @@
 			box-sizing: border-box;
 		}
 
+		/* the hover fill keeps the theme's row inset (#1211): 10dp clear of
+		   the label and the toggle, the margin giving back what the padding
+		   adds, so neither moves. */
 		.picker .setting {
 			height: 36dp;
 			gap: 12dp;
+			margin: 0dp -6dp;
+			padding: 0dp 10dp;
+			border-radius: 6dp;
 			transition: background-color 0.12s quadratic-out;
 		}
 
@@ -581,11 +601,13 @@
 	<div class="picker-track">
 		<div class="picker tool-panel reveal" data-class-hidden="!picker_shown" data-event-mousescroll="picker_scroll(ev.wheel_delta_y)">
 			<div class="picker-head">
-				<span class="options-title">Add element</span>
-				<span class="mono caption text-4">{{ picker_total }} on</span>
-				<span class="mono caption text-4 swap" data-class-hidden="!all_layouts">in all layouts</span>
+				<div class="picker-title">
+					<span class="options-title">Add element</span>
+					<span class="mono caption text-4">{{ picker_total }} on<span class="swap" data-class-hidden="!all_layouts"> in all layouts</span></span>
+				</div>
+				<div class="button small" data-event-click="picker('close')">Close<span class="kbd">Esc</span></div>
 			</div>
-			<input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
+			<input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)" data-event-focus="picker_searching(1)" data-event-blur="picker_searching(0)"/>
 			<div class="picker-list">
 				<div class="picker-row" data-for="row : picker_rows">
 					<div class="picker-heading" data-if="row.heading"><span class="eyebrow">{{ row.label }}</span><span class="mono caption text-5">{{ row.count }}</span></div>
@@ -598,7 +620,7 @@
 	</div>
 
 	<div class="options-track">
-		<div class="options-row" data-class-left="options_left"><div class="options tool-panel reveal" data-class-hidden="!options_shown">
+		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><div class="options tool-panel reveal" data-class-hidden="!options_shown">
 			<span class="options-title">{{ selected_label }}</span>
 			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
 			<div class="options-actions">

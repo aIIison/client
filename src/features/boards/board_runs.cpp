@@ -635,14 +635,15 @@ namespace p2sr::boards {
 		++m_runs_revision;
 		const cached_run_t* run = m_runs.find( key );
 		if( run && run->m_status == run_status_t::unmatched )
-			request_run( key, false, same_run( key, m_own_fetch.m_key ) ? m_own_fetch : m_compare_fetch );
+			request_run( key, false, same_run( key, m_own_fetch.m_key ) ? m_own_fetch : same_run( key, m_view_fetch.m_key ) ? m_view_fetch
+			                                                                                                                : m_compare_fetch );
 	}
 
 	// every run fetch and the own run's demo stop; a run still out is
 	// asked for again when wanted.
 	void Boards::cancel_runs( ) {
 		Leaderboard* source = m_sources.m_leaderboard;
-		for( run_fetch_t* fetch : { &m_compare_fetch, &m_own_fetch } ) {
+		for( run_fetch_t* fetch : { &m_compare_fetch, &m_own_fetch, &m_view_fetch } ) {
 			if( fetch->m_request == invalid_board_request )
 				continue;
 
@@ -874,6 +875,26 @@ namespace p2sr::boards {
 	}
 
 	bool Boards::board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
+		return find_run( map, comparison, run, m_own_fetch, m_compare_fetch );
+	}
+
+	bool Boards::view_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
+		return find_run( map, comparison, run, m_view_fetch, m_view_fetch );
+	}
+
+	Boards::run_fetch_t* Boards::run_fetch( board_request_id_t request ) noexcept {
+		if( request == invalid_board_request )
+			return nullptr;
+
+		for( run_fetch_t* fetch : { &m_compare_fetch, &m_own_fetch, &m_view_fetch } ) {
+			if( fetch->m_request == request )
+				return fetch;
+		}
+
+		return nullptr;
+	}
+
+	bool Boards::find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own, run_fetch_t& compared ) {
 		run.m_ticks        = no_time;
 		run.m_label[ 0 ]   = '\0';
 		run.m_split_count  = 0;
@@ -895,7 +916,7 @@ namespace p2sr::boards {
 				return false;
 			}
 
-			fill_run( key, row, row.m_entry == 0, run, m_own_fetch );
+			fill_run( key, row, row.m_entry == 0, run, own );
 			return true;
 		}
 
@@ -907,7 +928,7 @@ namespace p2sr::boards {
 			return false;
 		}
 
-		fill_run( key, row, world_record, run, m_compare_fetch );
+		fill_run( key, row, world_record, run, compared );
 		return true;
 	}
 

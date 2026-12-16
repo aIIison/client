@@ -398,8 +398,9 @@ namespace p2sr::sandbox {
 		if( m_edit_state == "nobar" && m_frame == 6 )
 			m_editor.toggle_bar( );
 
-		// --hud-editor picker or search: the picker open, searched.
-		if( ( m_edit_state == "picker" || m_edit_state == "search" ) && m_frame == 10 ) {
+		// --hud-editor picker, search, picker-edit or picker-edit-right: the picker open, searched.
+		const bool picker_edit = m_edit_state == "picker-edit" || m_edit_state == "picker-edit-right";
+		if( ( m_edit_state == "picker" || m_edit_state == "search" || picker_edit ) && m_frame == 10 ) {
 			m_editor.open_picker( );
 			if( m_edit_state == "search" )
 				m_editor.search( "speed" );
@@ -422,10 +423,13 @@ namespace p2sr::sandbox {
 			}
 		}
 
-		// --hud-editor options: the element selected once it has a size.
-		if( m_edit_state == "options" && m_frame == 20 ) {
+		// --hud-editor options: the element selected once it has a size; with
+		// the picker open (#1213), the timer, or for picker-edit-right a mod's
+		// element in the right half, so the options panel goes past the picker.
+		if( ( m_edit_state == "options" || picker_edit ) && m_frame == 20 ) {
+			const std::string selected = m_edit_state == "picker-edit-right" ? "mod1_element_2" : m_select;
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
-				if( m_hud.registry( ).element( index )->m_id == m_select )
+				if( m_hud.registry( ).element( index )->m_id == selected )
 					m_editor.select( static_cast< std::int32_t >( index ) );
 			}
 		}
@@ -547,7 +551,7 @@ namespace p2sr::sandbox {
 		}
 
 		// six made-up mods with twenty elements each; two shown, in the middle of the screen.
-		if( state == "picker" || state == "search" ) {
+		if( state == "picker" || state == "search" || state == "picker-edit" || state == "picker-edit-right" ) {
 			const char* const mods[]{ "Route notes", "Speed tools", "Coop helpers", "Input display", "Practice aids", "Stream overlay" };
 			const char* const stems[]{ "Route marker", "Speed graph", "Partner panel", "Key overlay", "Practice note", "Stream label" };
 			for( std::size_t mod = 0; mod < 6; ++mod ) {
