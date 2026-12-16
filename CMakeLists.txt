@@ -240,6 +240,7 @@ add_executable(p2sr_tests
   tests/test_update_check.cpp
   tests/test_settings.cpp
   tests/test_custom_actions.cpp
+  tests/test_sar_import.cpp
   tests/test_livesplit_import.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)

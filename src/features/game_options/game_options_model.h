@@ -399,6 +399,11 @@ namespace p2sr::game_options {
 
 		static std::size_t option_count( ) noexcept;
 
+		// binds a key as the page does (an empty command unbinds it): the
+		// SAR setup import's Apply and Undo (#1243) too. false for a command
+		// with a '"' or too long for the console's line.
+		bool bind( std::int32_t code, const char* command );
+
 		const option_row_t* rows( ) const noexcept {
 			return m_rows.data( );
 		}
@@ -497,7 +502,6 @@ namespace p2sr::game_options {
 		bool undoable( const char* text, edit_t edit );
 		bool run( const char* command );
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
-		bool bind( std::int32_t code, const char* command );
 		bool add_key( std::int32_t code );
 		// binds command to code too, after what the key does already.
 		bool also_bind( std::int32_t code, const char* command );

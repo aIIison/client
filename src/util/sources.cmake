@@ -3,6 +3,7 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/util/blake3.cpp
+  src/util/cfg_text.cpp
   src/util/ed25519.cpp
   src/util/files.cpp
   src/util/job_queue.cpp

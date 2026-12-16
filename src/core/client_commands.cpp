@@ -603,6 +603,10 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_preflight", "Print the pre-run check: what keeps an attempt from counting or from showing as verified.", []( const sdk::CCommand& ) {
 			g_client.m_preflight.print( &console_print_line, nullptr );
 		} );
+		// the SAR setup import (#1243), for development and the game test.
+		client.m_engine.add_command( "p2sr_import_sar", "Import the SAR setup from the cfg folder or another: p2sr_import_sar [plan|apply|undo] [folder].", []( const sdk::CCommand& command ) {
+			g_client.import_command( command.Arg( 1 ), command.Arg( 2 ) );
+		} );
 		// the modpacks' commands (#230), for development and game tests
 		// (tests/game/modpacks.cfg); the Modpacks page in Settings does the same.
 		client.m_engine.add_command( "p2sr_modpacks", "List the modpacks, their state and what is mounted.", []( const sdk::CCommand& ) {

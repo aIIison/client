@@ -24,6 +24,24 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Import a player's SAR setup
+
+- **Decision:** players coming from SourceAutoRecord can bring their setup over in one step:
+  the client reads their cfg files (autoexec and what it runs, other SAR files, srconfigs),
+  shows every change it would make, and applies it only when they confirm. Binds become the
+  client's own (setting toggles, hold and switch binds, custom actions), SAR settings become
+  rows, and split triggers become trigger sets. Anything without a client equivalent is listed
+  with a reason, and map-specific rules are handed to Load rules (#1245) without being applied.
+  The import can be undone. The game's cfg folder is only read, never written.
+  When a cfg binds imported keys again (autoexec's files at every start, or a file run by hand),
+  the client binds them back at runtime instead of asking the player to edit the file.
+- **Means:** #1243 adds `src/features/sar_import/`, the review screen (the exec chain listed
+  under the file that runs it, Add file through the OS picker), a Settings > General > Import
+  section with an "Import SAR setup" row and an "Undo import" row shown after an import,
+  Settings tool rows with text buttons, hidden while idle and with a note (`row_tool_t::m_labels`,
+  `m_shown`, `m_note`, on the button-only rows #1244 added), the kept binds in the import's snapshot, and `sar_import/load_rule.h` as the
+  hand-over to Load rules.
+
 ### 2026-12-16 · maintainer · Import fullgame splits from a LiveSplit file
 
 - **Decision:** runners coming from LiveSplit can bring their fullgame and chapter history: a

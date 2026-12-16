@@ -1,5 +1,6 @@
 #include "triggers.h"
 
+#include "cfg_text.h"
 #include "text.h"
 
 #include <cstdlib>
@@ -15,63 +16,6 @@
 namespace p2sr::triggers {
 	namespace {
 		using tokens_t = std::vector< std::string >;
-
-		// the console's rules: blanks separate, quotes group, // starts a
-		// comment and ; ends a command outside quotes.
-		std::vector< std::pair< std::size_t, tokens_t > > split_commands( const char* text, std::size_t size ) {
-			std::vector< std::pair< std::size_t, tokens_t > > commands;
-			tokens_t                                          current;
-			std::size_t                                       line = 1, command_line = 1;
-			std::size_t                                       index = 0;
-
-			const auto finish = [ & ]( ) {
-				if( !current.empty( ) )
-					commands.emplace_back( command_line, std::move( current ) );
-				current.clear( );
-			};
-
-			while( index < size ) {
-				const char value = text[ index ];
-				if( value == '\n' ) {
-					finish( );
-					++line;
-					++index;
-					continue;
-				}
-				if( value == ';' ) {
-					finish( );
-					++index;
-					continue;
-				}
-				if( value == ' ' || value == '\t' || value == '\r' ) {
-					++index;
-					continue;
-				}
-				if( value == '/' && index + 1 < size && text[ index + 1 ] == '/' ) {
-					while( index < size && text[ index ] != '\n' )
-						++index;
-					continue;
-				}
-
-				if( current.empty( ) )
-					command_line = line;
-				std::string token;
-				if( value == '"' ) {
-					++index;
-					while( index < size && text[ index ] != '"' && text[ index ] != '\n' )
-						token += text[ index++ ];
-					if( index < size && text[ index ] == '"' )
-						++index;
-				} else {
-					while( index < size && text[ index ] != ' ' && text[ index ] != '\t' && text[ index ] != '\r' && text[ index ] != '\n' && text[ index ] != ';' && text[ index ] != '"' )
-						token += text[ index++ ];
-				}
-				current.push_back( std::move( token ) );
-			}
-			finish( );
-
-			return commands;
-		}
 
 		bool read_options( const tokens_t& tokens, std::size_t first, std::map< std::string, std::string >& options, std::string& error ) {
 			for( std::size_t index = first; index < tokens.size( ); ++index ) {
@@ -229,10 +173,6 @@ namespace p2sr::triggers {
 			return true;
 		}
 
-		std::string quote_if_needed( const std::string& token ) {
-			return token.find_first_of( " \t;" ) == std::string::npos ? token : "\"" + token + "\"";
-		}
-
 		std::string vector_option( const char* key, const vector_t& vector ) {
 			return std::string( " " ) + key + "=" + format_decimal( vector.m_x ) + "," + format_decimal( vector.m_y ) + "," + format_decimal( vector.m_z );
 		}
@@ -251,7 +191,9 @@ namespace p2sr::triggers {
 		trigger_set_t current;
 		bool          open = false;
 
-		for( const auto& [ line, tokens ] : split_commands( text, size ) ) {
+		for( const cfg_command_t& command_line : split_cfg( text, size ) ) {
+			const std::size_t  line    = command_line.m_line;
+			const tokens_t&    tokens  = command_line.m_words;
 			const std::string  where   = "line " + std::to_string( line ) + ": ";
 			const std::string& command = tokens[ 0 ];
 
@@ -338,12 +280,12 @@ namespace p2sr::triggers {
 			switch( rule.m_kind ) {
 			case rule_kind_t::entity:
 				if( !rule.m_target_name.empty( ) )
-					line += " " + quote_if_needed( "targetname=" + rule.m_target_name );
+					line += " " + cfg_word( "targetname=" + rule.m_target_name );
 				if( !rule.m_class_name.empty( ) )
-					line += " " + quote_if_needed( "classname=" + rule.m_class_name );
-				line += " " + quote_if_needed( "inputname=" + rule.m_input_name );
+					line += " " + cfg_word( "classname=" + rule.m_class_name );
+				line += " " + cfg_word( "inputname=" + rule.m_input_name );
 				if( rule.m_has_parameter )
-					line += " " + quote_if_needed( "parameter=" + rule.m_parameter );
+					line += " " + cfg_word( "parameter=" + rule.m_parameter );
 				break;
 			case rule_kind_t::zone:
 			case rule_kind_t::portal:
@@ -359,7 +301,7 @@ namespace p2sr::triggers {
 			if( rule.m_player != -1 )
 				line += " player=" + std::to_string( rule.m_player );
 			if( !rule.m_after.empty( ) )
-				line += " " + quote_if_needed( "ccafter=" + rule.m_after );
+				line += " " + cfg_word( "ccafter=" + rule.m_after );
 			if( rule.m_cycle_every != 0 )
 				line += " cycle=" + std::to_string( rule.m_cycle_start ) + "," + std::to_string( rule.m_cycle_every );
 			if( rule.m_action != action_t::inherit )

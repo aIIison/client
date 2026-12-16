@@ -46,6 +46,8 @@ namespace p2sr::settings {
 		    { "action_icon1", ui_value_t::text, offsetof( row_t, m_action_icon1 ), sizeof( row_t::m_action_icon1 ) },
 		    { "action_tip0", ui_value_t::text, offsetof( row_t, m_action_tip0 ), sizeof( row_t::m_action_tip0 ) },
 		    { "action_tip1", ui_value_t::text, offsetof( row_t, m_action_tip1 ), sizeof( row_t::m_action_tip1 ) },
+		    { "action_label0", ui_value_t::text, offsetof( row_t, m_action_label0 ), sizeof( row_t::m_action_label0 ) },
+		    { "action_label1", ui_value_t::text, offsetof( row_t, m_action_label1 ), sizeof( row_t::m_action_label1 ) },
 		};
 
 		const ui_field_t page_fields[]{

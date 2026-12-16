@@ -47,6 +47,7 @@
 #include "startup_stages.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
+#include "sar_import/sar_import_screen.h"
 #include "livesplit_import/livesplit_import.h"
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
@@ -424,7 +425,18 @@ namespace p2sr {
 		// the pre-run check (#611), which every run badge opens, after run mode.
 		void install_preflight( );
 		void install_console( );
-		void install_chat( );
+
+		// client_import.cpp: the SAR setup import (#1243): its review, the
+		// Import section's rows, the kept binds and p2sr_import_sar.
+		void                        install_sar_import( );
+		void                        refresh_import( );       // m_import from the snapshot: at start, after Apply and Undo
+		void                        keep_imported_binds( );  // the import's binds over a cfg's that bound them again
+		static std::string          cfg_folder( );
+		sar_import::plan_t          import_plan( const std::string& folder, const std::vector< sar_import::cfg_file_t >& files );
+		sar_import::apply_targets_t import_targets( );
+		bool                        undo_import( );
+		void                        import_command( const char* action, const char* folder );
+		void                        install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
 		// link and the match lobby; installed with the coop lobby.
@@ -635,6 +647,10 @@ namespace p2sr {
 		// from showing as verified, with a fix for each.
 		preflight::PreflightScreen m_preflight;
 
+		// the SAR setup import's review (#1243).
+		sar_import::SarImportScreen m_sar_import;
+		sar_import::import_state_t  m_import;       // the last import, read at start, after Apply and Undo
+		std::string                 m_import_note;  // the Undo import row's note: when it was imported
 		// the LiveSplit import (#1244): a row in Settings' Fullgame section
 		// and the review screen it opens.
 		livesplit_import::LivesplitImport m_livesplit_import;
