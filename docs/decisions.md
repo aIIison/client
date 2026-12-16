@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Remove the loading screen repaint rate row
+
+- **Decision:** the `load_progress_fps` row ("Loading screen repaint rate") is removed from the
+  feature table, Settings and `p2sr_status`. It never showed a gain in the load bench (#1180 had
+  already set its default to 0), and capping repaints works against a smoothly moving loading
+  bar. The maintainer approved this one change to the frozen feature table in chat.
+- **Means:** #1240 removes the row, `src/fixes/load_progress.*`, the load hooks' progress
+  filter, its tests and its sections in docs/performance.md, docs/re/loads.md and
+  docs/verification.md; an old saved `feature_load_progress_fps` value is kept in the file but no
+  longer read. The same issue makes the loading and boot screens' bar move on between the
+  engine's stages (`src/features/loading/progress_bar.h`).
+
 ### 2026-12-16 · maintainer · One continuous loading screen from boot to play
 
 - **Decision:** the client shows one continuous loading screen: from the game's first rendered

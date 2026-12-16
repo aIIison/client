@@ -93,7 +93,6 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Mouse on its own thread (`raw_mouse_thread`) | on (unchanged) | the maintainer's call: no cost and identical input on any mouse, and it removes the frame rate drop of 4000/8000 Hz mice |
 | Fewer controller probes (`xinput_throttle`) | on | +10.7% fps without a controller; a new one is found within a second |
 | Faster loads (`load_screen_delays`, `load_uncap`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer |
-| Loading screen repaint rate (`load_progress_fps`) | **0** (was 4) | no difference above the noise in the load bench |
 | Don't sleep when unfocused (`no_focus_sleep`) | **off** (was on) | full speed in the background costs power; not a win for everyone |
 | Keep partners when Steam logon fails, Real frame time above 1000 fps | on | fixes with no cost: a dropped partner, game time running ahead |
 | NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | Reflex lost to Client pacing uncapped and with vsync; Anti-Lag 2 unmeasured |
@@ -774,16 +773,6 @@ works on every OS the fixes start on.
 **Timing.** The old level is paused during the fade (its tick doesn't move), and the new level
 starts at the same tick with the row on or off; see the table below.
 
-### Progress repaints (`load_progress_fps`)
-
-**Problem.** `CEngineVGui::UpdateProgressBar` repaints the loading screen, a whole frame through
-the renderer, for every new load stage and every 50 ms within one, while the load waits.
-
-**Change.** A hook on its one vtable slot lets at most the row's value of repaints a second
-through (default 0, the stock rate, since #1180: 4 made no difference above the noise in the
-load bench below); the others return at once, and the next repaint shows the newest progress.
-0 is the stock rate. It works on both OSes.
-
 ### Uncapped loads (`load_uncap`)
 
 **Problem.** The load call itself runs without frames, but the frames around it (before the old
@@ -825,10 +814,11 @@ the command to the first controllable frame:
 | coop `changelevel` | ~1.3 s | ~1.2 s |
 
 These come from a few rounds each, not the usual five: the runs kept ending in a Steam crash
-unrelated to the client (#193). `load_progress_fps` alone made no difference that showed above
-the noise in those runs; with `load_screen_delays` on the screen is up for well under a second.
+unrelated to the client (#193). With `load_screen_delays` on the screen is up for well under a
+second. A row that capped the loading screen's repaints (`load_progress_fps`, #146) made no
+difference above the noise in those runs and was removed (#1240).
 
-**Timing.** `tests/game/fast_loads.ps1` passes: with both rows on and off, a changelevel and a CM
+**Timing.** `tests/game/fast_loads.ps1` passes: with the row on and off, a changelevel and a CM
 restart count the same ticks (old level after the command, the new level's start, the CM timer's
 start), and a save load restores the same tick. A save load's first controllable tick varies by a
 few ticks in the stock game itself (after the restore, ticks run behind the loading screen for as
@@ -977,8 +967,8 @@ save 1–2%.
   values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
   bridge's command; `Client::trace` writes the file. `display_handover.h`:
   when the display adjustments' hooks reach the fixes (#511).
-- `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*` and
-  `load_progress.*`: the load rows (#146); `load_uncap.*`: `load_uncap` (#355).
+- `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*`: the load
+  row (#146); `load_uncap.*`: `load_uncap` (#355).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache`,

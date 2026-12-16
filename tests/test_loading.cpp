@@ -142,7 +142,8 @@ namespace p2sr::tests {
 		// next stage's percentage, never steps more than max_step (not even
 		// after a stall, and during a load not before the last step was
 		// presented), ignores a lower stage, and once done glides to
-		// exactly 100 in finish_seconds without a jump.
+		// exactly 100 in finish_seconds without a jump, slower after a slow
+		// frame.
 		bool test_progress_bar( ) {
 			constexpr std::int64_t frame = loading::step_interval_us;
 			loading::ProgressBar   bar;
@@ -206,18 +207,21 @@ namespace p2sr::tests {
 				max_glide = std::fmax( max_glide, bar.value( ) - last );
 				last      = bar.value( );
 			}
-			const float even   = 40.0f * static_cast< float >( frame ) / 1000000.0f / loading::finish_seconds;
-			const bool  glides = bar.value( ) == 100.0f && max_glide <= even + 0.01f && steps <= 8;
-			const bool  stays  = !bar.advance( now + frame ) && bar.value( ) == 100.0f;
+			const bool glides = bar.value( ) == 100.0f && max_glide <= loading::max_step + 0.01f && steps <= 8;
+			const bool stays  = !bar.advance( now + frame ) && bar.value( ) == 100.0f;
+			// a slow frame after the finish still steps no more than max_step.
+			bar.start( 90.0f, now );
+			bar.finish( now );
+			const bool slow = bar.advance( now + 90000 ) && bar.value( ) == 95.0f && bar.advance( now + 130000 ) && bar.full( );
 			// a stage after the finish doesn't take it back.
 			bar.reach( 99.0f, 100.0f, now );
 			const bool full = bar.full( );
 
-			return forward && bounded && small && moving && paced && ignored && stalled && caught_up && stepped && waited && shown && glides && stays && full;
+			return forward && bounded && small && moving && paced && ignored && stalled && caught_up && stepped && waited && shown && glides && slow && stays && full;
 		}
 
-		// how a bar's presents moved: its largest step, and the longest it
-		// stood still before 100 (a still stretch runs from the present that
+		// how a bar's steps moved: its largest step, and the longest it
+		// stood still before 100 (a still stretch runs from the step that
 		// moved it to the one that moves it next).
 		bool test_bar_motion( ) {
 			const loading::bar_sample_t samples[]{
@@ -300,8 +304,10 @@ namespace p2sr::tests {
 			// and listens until the bar has glided to 100 as it fades.
 			for( std::uint32_t frame = 0; frame < loading::LoadingScreen::settle_frames; ++frame )
 				events.dispatch( frame_event_t{ 10 + frame, 0.016f, &state } );
-			std::this_thread::sleep_for( std::chrono::milliseconds( 200 ) );
-			events.dispatch( frame_event_t{ 9, 0.016f, &state } );
+			for( std::uint32_t frame = 0; frame < 40 && events.listener_count( event_t::frame ) != 0; ++frame ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+				events.dispatch( frame_event_t{ 50 + frame, 0.02f, &state } );
+			}
 			const bool done = !screen.covering( ) && screen.progress_bar( ).full( ) && g_settled == 1 && events.listener_count( event_t::frame ) == 0 &&
 			                  events.listener_count( event_t::level_start ) == 0;
 

@@ -11,8 +11,9 @@
 // it. it follows that estimate in steps of at most max_step, so a stage
 // that comes late (after an engine stall) never makes it jump, and once the
 // load is done it glides the rest of the way to 100 in finish_seconds, as
-// long as the screen takes to fade. it never runs backwards. purely visual:
-// nothing waits for it.
+// long as the screen takes to fade (in steps of at most max_step too, so a
+// slow frame takes longer). it never runs backwards. purely visual: nothing
+// waits for it.
 namespace p2sr::loading {
 	// between stages the estimate covers 63% of the way to the next stage's
 	// percentage in creep_seconds.

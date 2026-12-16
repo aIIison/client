@@ -561,14 +561,20 @@ namespace p2sr::tests {
 		bool test_client_settings_rows( ) {
 			const TempFolder temp{ "client_settings_rows" };
 			skip_trigger_update( temp.path( ) );
+			// a removed row's saved value (#1240) loads without a problem and
+			// is kept in the file, unread.
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_load_progress_fps = 4\n" );
 			Client client;
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
 			const Config& config = client.config( );
 			bool          rows   = true;
-			for( const char* removed : { "menu_last_chamber", "practice_last_map", "leaderboard_steam_id", "leaderboard_base_url" } )
+			for( const char* removed : { "menu_last_chamber", "practice_last_map", "leaderboard_steam_id", "leaderboard_base_url", "feature_load_progress_fps" } )
 				rows = rows && config.find( removed ) == invalid_setting;
+			std::string status;
+			client.print_status( &collect_line, &status );
+			rows = rows && status.find( "load_progress_fps" ) == std::string::npos;
 			for( const char* hidden : { menu::MenuScreen::last_chamber_setting, practice::PracticeScreen::last_map_setting, practice::PracticeScreen::challenge_setting, boards::Boards::steam_id_setting, "leaderboards.base_url",
 			                            game_options::remembered_fps_max.m_setting } ) {
 				const setting_info_t* info = config.info( config.find( hidden ) );
@@ -582,7 +588,8 @@ namespace p2sr::tests {
 			const setting_info_t* dxvk    = config.info( dxvk_id );
 			const bool            on      = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk && dxvk->m_default == 1.0 && config.toggle( dxvk_id );
 			client.shutdown( );
-			return rows && on;
+			const bool kept = read_text( temp.file( config_file_name ) ).find( "feature_load_progress_fps = 4" ) != std::string::npos;
+			return rows && on && kept;
 		}
 
 		// Console > Show client details (#1036): a Console row, off in a fresh

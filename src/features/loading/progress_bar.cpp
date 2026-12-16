@@ -80,8 +80,9 @@ namespace p2sr::loading {
 		m_step_us           = now_us;
 		float value         = m_value;
 		if( m_finishing ) {
+			// a slow frame after the finish still steps no more than max_step.
 			const float glide = static_cast< float >( now_us - m_finish_us ) / 1000000.0f / finish_seconds;
-			value             = glide >= 1.0f ? 100.0f : m_finish_from + ( 100.0f - m_finish_from ) * glide;
+			value             = std::min< float >( glide >= 1.0f ? 100.0f : m_finish_from + ( 100.0f - m_finish_from ) * glide, m_value + max_step );
 		} else {
 			const float target = estimate( now_us );
 			if( target > m_value )
