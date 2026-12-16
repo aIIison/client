@@ -309,6 +309,9 @@ namespace p2sr::sandbox {
 		if( options.m_document.empty( ) )
 			options.m_document = "test/test.rml";
 
+		// a capture never shows a window: it runs while someone uses this computer.
+		if( !options.m_screenshot.empty( ) )
+			options.m_hidden = true;
 		return options;
 	}
 

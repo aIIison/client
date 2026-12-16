@@ -46,6 +46,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   shows them; one that sets a game option, or names a fullgame category the places can't tell
   apart, is skipped with a reason.
 
+### 2026-12-16 — maintainer — Challenge mode keeps the game's own cheat checks for map-set cvars
+
+- **Decision:** the client does not unlock `r_flashlightbrightness` (or similar cvars) so that
+  maps can set them at a challenge mode start. The game refuses them as it does without the
+  client, even though SAR lets that one through.
+- **Means:** only cvars a client feature sets are unlocked (the movement speeds for Slow walk,
+  #1268).
+
 ### 2026-12-16 · maintainer · Slow walk is a held key, and works in challenge mode
 
 - **Decision:** Slow walk is no longer a switch in Settings but a key the player holds to walk
