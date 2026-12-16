@@ -1862,7 +1862,7 @@ namespace p2sr::tests {
 			                    std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
 
 			// the status chip shows the run badge it is handed.
-			rig.m_hud.set_badge( "Practice", false );
+			rig.m_hud.set_badge( "Practice", run_mode::badge_level_t::practice );
 			rig.frame( );
 			const bool practice = std::strcmp( rig.m_hud.status_text( ), "Practice" ) == 0;
 

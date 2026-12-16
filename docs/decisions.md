@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The HUD status chip keeps the run badge's state colors
+
+- **Decision:** the HUD's Status chips element shows the run badge's level colors (legal,
+  unverified, not legal, practice), taken from the same level class every menu badge uses, not
+  a second mapping. The state rules are shared between the badge and the chip. A demo's chip
+  shows practice's colors.
+- **Means:** #1229. `.run-state` in components.rcss carries the level rules; `Hud::set_badge`
+  takes the badge's level.
+
 ### 2026-12-16 · maintainer · HUD editor: the options panel always fits
 
 - **Decision:** the HUD editor's options panel fits on screen for every element, at every

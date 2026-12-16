@@ -1401,7 +1401,8 @@
    for the others. It opens the pre-run check (#611): a chevron after the
    text says so, and it lights up under the pointer. In a .run-badge-at
    element, .large is the 44dp size and .static neither clicks nor shows
-   the chevron. */
+   the chevron. The level's colours and the check's fold are the
+   .run-state rules below, which the HUD's status chip shares. */
 .tag.run-badge {
 	line-height: 30dp;
 	border: 1dp #5B9DFF59;
@@ -1424,44 +1425,44 @@
 	background-color: #2C3038F2;
 }
 
-.tag.run-badge img {
+.tag.run-state img {
 	transition: image-color 0.12s quadratic-out;
 }
 
-.tag.run-badge .run-badge-check {
+.tag.run-state .run-badge-check {
 	transition: width margin-right opacity image-color 0.12s quadratic-out;
 }
 
-.tag.run-badge.unverified {
+.tag.run-state.unverified {
 	border-color: #F2C14E59;
 	color: #F2C14E;
 }
 
-.tag.run-badge.unverified img {
+.tag.run-state.unverified img {
 	image-color: #F2C14E;
 }
 
-.tag.run-badge.not-legal {
+.tag.run-state.not-legal {
 	border-color: #FF9A4D59;
 	color: #FF9A4D;
 }
 
-.tag.run-badge.not-legal img {
+.tag.run-state.not-legal img {
 	image-color: #FF9A4D;
 }
 
-.tag.run-badge.practice {
+.tag.run-state.practice {
 	border-color: #FFFFFF24;
 	color: #C9CDD3;
 }
 
-.tag.run-badge.practice img {
+.tag.run-state.practice img {
 	image-color: #C9CDD3;
 }
 
-.tag.run-badge.unverified .run-badge-check,
-.tag.run-badge.not-legal .run-badge-check,
-.tag.run-badge.practice .run-badge-check {
+.tag.run-state.unverified .run-badge-check,
+.tag.run-state.not-legal .run-badge-check,
+.tag.run-state.practice .run-badge-check {
 	width: 0dp;
 	margin-right: 0dp;
 	opacity: 0;
@@ -1482,7 +1483,8 @@
 	display: none;
 }
 
-/* the HUD's version: a dark chip with a hairline. */
+/* the HUD's version: a dark chip with a hairline. A status chip adds
+   .run-state and takes the badge's level colours. */
 .tag.hud {
 	height: 36dp;
 	line-height: 34dp;
@@ -1574,7 +1576,7 @@
    fade. */
 .hud-panel,
 .tag.hud {
-	transition: opacity background-color border-color 0.12s quadratic-out;
+	transition: opacity color background-color border-color 0.12s quadratic-out;
 }
 
 .hud-bare .hud-panel,
