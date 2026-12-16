@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
 # Values by place (#1269): in a hidden run of scripts/game_test.ps1, the HUD
-# row is off and the FPS cap 60 on Portal Gun (sp_a1_intro3) only;
+# row is off and the FPS cap 45 on Portal Gun (sp_a1_intro3) only;
 # console.log must show
-# - on that map: the place holding, the HUD row at 0 and fps_max 60;
+# - on that map: the place holding, the HUD row at 0 and fps_max 45;
 # - on the next map (sp_a1_intro4): the row back at its own value, 1, no
 #   place holding, and fps_max back at 300.
 # Exit code 0 when every check holds.
@@ -23,8 +23,8 @@ $lines = @(
     'p2sr_wait 30'
     'p2sr_by_place feature_hud clear'
     'p2sr_by_place feature_hud add @sp_a1_intro3 0'
-    'fps_max 300'
-    'p2sr_by_place game_options.fps_max add @sp_a1_intro3 60'
+    'p2sr_options set fps_max 300'
+    'p2sr_by_place game_options.fps_max add @sp_a1_intro3 45'
     'map sp_a1_intro3'
     'p2sr_wait_event level_start 180'
     'p2sr_wait 30'
@@ -70,7 +70,7 @@ $nextMap = Get-Between 'MARK next map' 'MARK end'
 $checks = [ordered]@{
     'the place holds on its map' = $placeMap -match 'by place: feature_hud is On, Portal Gun: Off; here: Portal Gun: Off'
     'and the HUD row is off there' = $placeMap -match '\bhud\s+0\s+off\b'
-    'and the FPS cap is 60 there' = $placeMap -match '"fps_max" = "60"'
+    'and the FPS cap is 45 there' = $placeMap -match '"fps_max" = "45"'
     'the next map has no place holding' = $nextMap -match 'by place: feature_hud is On, Portal Gun: Off; here: its own value'
     'and the HUD row is back on' = $nextMap -match '\bhud\s+1\s+active\b'
     'and the FPS cap is back at 300' = $nextMap -match '"fps_max" = "300"'
