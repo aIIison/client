@@ -181,7 +181,8 @@ namespace p2sr::sandbox {
 			else if( argument == "--cm-finish" ) {
 				options.m_cm_finish     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" || state == "splits" || state == "practice" || state == "browse" || state == "coop" )
+				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" || state == "splits" || state == "practice" || state == "browse" || state == "coop" ||
+				    state == "splits-best" || state == "splits-wr" || state == "splits-run" || state == "splits-pick" )
 					options.m_cm_finish_state = arguments[ ++index ];
 			} else if( argument == "--coop-lobby" ) {
 				options.m_coop_lobby     = true;

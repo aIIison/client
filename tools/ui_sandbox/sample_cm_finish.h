@@ -6,6 +6,7 @@
 #include "sample_cm.h"
 #include "ui.h"
 
+#include <array>
 #include <string>
 
 // ui_sandbox --cm-finish [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|browse|slower|noboard|cheated|unguarded|guest|partner]: the
@@ -39,6 +40,16 @@ namespace p2sr::sandbox {
 	private:
 		static bool say( void* context, const char* text );
 
+		// each comparison's splits and final time, in comparison_t order.
+		struct compare_t {
+			std::array< split_t, max_store_splits > m_splits{ };
+			std::size_t                             m_count{ };
+			std::int32_t                            m_final{ no_time };
+		};
+
+		static std::size_t comparison( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks );
+		void               build_comparisons( const cm::finish_input_t& input );
+
 		Config             m_config;
 		Ui&                m_ui;
 		Events             m_events;
@@ -48,5 +59,6 @@ namespace p2sr::sandbox {
 		cm::finish_view_t  m_view{ };
 		bool               m_can_watch{ };  // a coop guest's demo isn't shown as recorded
 		int                m_closed_frames{ };
+		std::array< compare_t, timer::comparison_count > m_compares{ };
 	};
 }

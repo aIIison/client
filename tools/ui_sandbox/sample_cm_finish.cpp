@@ -9,34 +9,6 @@ namespace p2sr::sandbox {
 		// about a second at 60 fps.
 		constexpr int reopen_frames = 60;
 
-		// what Portal Gun's Splits tab compares against (#1211), as the
-		// timer would build each: the PB before the run, the golds added up,
-		// the WR known without its Button split, and no board run chosen.
-		std::size_t sample_comparison( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) {
-			static constexpr split_t pb[]{ { "Entry", 320 }, { "Button", 790 }, { "Exit", 1491 } };
-			static constexpr split_t best[]{ { "Entry", 318 }, { "Button", 789 }, { "Exit", 1461 } };
-			static constexpr split_t wr[]{ { "Entry", 287 }, { "Exit", 1346 } };
-			const split_t*           from{ };
-			std::size_t              count{ };
-			final_ticks = no_time;
-			switch( comparison ) {
-			case timer::comparison_t::personal_best:
-				from = pb, count = 3, final_ticks = 1491;
-				break;
-			case timer::comparison_t::best_segments:
-				from = best, count = 3, final_ticks = 1461;
-				break;
-			case timer::comparison_t::world_record:
-				from = wr, count = 2, final_ticks = 1346;
-				break;
-			default:
-				break;
-			}
-			count = count < capacity ? count : capacity;
-			for( std::size_t index = 0; index < count; ++index )
-				splits[ index ] = from[ index ];
-			return count;
-		}
 	}
 
 	SampleCmFinish::SampleCmFinish( Ui& ui )
@@ -158,6 +130,7 @@ namespace p2sr::sandbox {
 			input.m_sum_of_best = 366;
 		}
 		cm::build_finish( input, m_view );
+		build_comparisons( input );
 
 		cm::finish_actions_t actions{ };
 		actions.m_context = this;
@@ -173,7 +146,7 @@ namespace p2sr::sandbox {
 		actions.m_watch = []( void* context, const char* ) {
 			return say( context, "This attempt's demo would play now" );
 		};
-		actions.m_comparison  = &sample_comparison;
+		actions.m_comparison  = &comparison;
 		actions.m_watch_board = []( void* context, const char*, std::int64_t ) {
 			return say( context, "This leaderboard demo would play now" );
 		};
@@ -233,5 +206,46 @@ namespace p2sr::sandbox {
 		}
 		if( ++m_closed_frames >= reopen_frames )
 			m_screen.open( m_view, m_can_watch );
+	}
+
+	// what the Splits tab compares against (#1211), as the timer would build
+	// each from the attempt: a PB a little off it at each split, the golds
+	// before it added up, the WR known at its first split and its finish
+	// only, and no board run chosen.
+	void SampleCmFinish::build_comparisons( const cm::finish_input_t& input ) {
+		const std::size_t count = input.m_split_count < max_store_splits ? input.m_split_count : max_store_splits;
+		std::int32_t      golds{ };
+		m_compares  = { };
+		auto& pb    = m_compares[ static_cast< std::size_t >( timer::comparison_t::personal_best ) ];
+		auto& best  = m_compares[ static_cast< std::size_t >( timer::comparison_t::best_segments ) ];
+		auto& world = m_compares[ static_cast< std::size_t >( timer::comparison_t::world_record ) ];
+		for( std::size_t index = 0; index < count; ++index ) {
+			const split_t& split = input.m_splits[ index ].m_split;
+			copy_text( pb.m_splits[ index ].m_name, split.m_name );
+			pb.m_splits[ index ].m_ticks = index + 1 == count ? input.m_previous_pb : split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
+			golds += input.m_splits[ index ].m_gold;
+			best.m_splits[ index ]         = pb.m_splits[ index ];
+			best.m_splits[ index ].m_ticks = golds;
+		}
+		pb.m_count = best.m_count = count;
+		pb.m_final                = input.m_previous_pb;
+		best.m_final              = golds;
+		world.m_final             = input.m_board.m_world_record_ticks;
+		if( count > 1 ) {
+			world.m_splits[ 0 ]         = pb.m_splits[ 0 ];
+			world.m_splits[ 0 ].m_ticks = input.m_splits[ 0 ].m_split.m_ticks * world.m_final / input.m_ticks;
+			world.m_splits[ 1 ]         = pb.m_splits[ count - 1 ];
+			world.m_splits[ 1 ].m_ticks = world.m_final;
+			world.m_count               = 2;
+		}
+	}
+
+	std::size_t SampleCmFinish::comparison( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) {
+		const compare_t&  from  = static_cast< SampleCmFinish* >( context )->m_compares[ static_cast< std::size_t >( comparison ) ];
+		const std::size_t count = from.m_count < capacity ? from.m_count : capacity;
+		final_ticks             = from.m_final;
+		for( std::size_t index = 0; index < count; ++index )
+			splits[ index ] = from.m_splits[ index ];
+		return count;
 	}
 }

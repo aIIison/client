@@ -506,9 +506,15 @@
 			box-sizing: border-box;
 		}
 
+		/* the hover fill keeps the theme's row inset (#1211): 10dp clear of
+		   the label and the toggle, the margin giving back what the padding
+		   adds, so neither moves. */
 		.picker .setting {
 			height: 36dp;
 			gap: 12dp;
+			margin: 0dp -6dp;
+			padding: 0dp 10dp;
+			border-radius: 6dp;
 			transition: background-color 0.12s quadratic-out;
 		}
 
