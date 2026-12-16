@@ -48,9 +48,9 @@ namespace p2sr::settings {
 	// the most exceptions a row keeps.
 	inline constexpr std::size_t max_exceptions{ 8 };
 
-	// whether the player is in a place: its bits may hold and, when it
-	// names maps, one of them is loaded (ASCII case ignored). An empty
-	// place holds nowhere.
+	// whether the player is in a place: a map is loaded, the place's bits
+	// may hold there and, when it names maps, it is one of them (ASCII case
+	// ignored). An empty place holds nowhere, and none holds at the menu.
 	bool place_holds( const place_t& place, const here_t& here ) noexcept;
 
 	// the exception that holds here: maps first, then the list's order; null

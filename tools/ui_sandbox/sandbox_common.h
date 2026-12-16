@@ -97,7 +97,7 @@ namespace p2sr::sandbox {
 		std::string                                          m_sar_import_query;
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
-		std::string                                          m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
+		std::string                                          m_by_place;              // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)

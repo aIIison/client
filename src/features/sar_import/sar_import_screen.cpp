@@ -518,8 +518,8 @@ namespace p2sr::sar_import {
 			entry_t entry;
 			entry.m_title = change.m_label;
 			entry.m_main  = change.m_before_label + " \xE2\x86\x92 " + change.m_after_label;
-			entry.m_sub = change.m_where;
-			entry.m_id  = line_id( change );
+			entry.m_sub   = change.m_where;
+			entry.m_id    = line_id( change );
 			from( entry, change.m_from );
 			m_entries[ static_cast< std::size_t >( section_t::settings ) ].push_back( std::move( entry ) );
 		}

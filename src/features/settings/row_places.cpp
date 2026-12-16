@@ -24,14 +24,15 @@ namespace p2sr::settings {
 	}
 
 	bool place_holds( const place_t& place, const here_t& here ) noexcept {
-		if( place.empty( ) || !condition_holds( place.m_where, here.m_possible ) )
+		// at the menu the player is in no place yet.
+		if( place.empty( ) || here.m_map.empty( ) || !condition_holds( place.m_where, here.m_possible ) )
 			return false;
 		if( place.m_maps.empty( ) )
 			return true;
 
-		return !here.m_map.empty( ) && std::any_of( place.m_maps.begin( ), place.m_maps.end( ), [ & ]( const std::string& map ) {
-			       return equal_without_case( map, here.m_map.c_str( ) );
-		       } );
+		return std::any_of( place.m_maps.begin( ), place.m_maps.end( ), [ & ]( const std::string& map ) {
+			return equal_without_case( map, here.m_map.c_str( ) );
+		} );
 	}
 
 	const exception_t* holding( const std::vector< exception_t >& exceptions, const here_t& here ) noexcept {
@@ -81,7 +82,7 @@ namespace p2sr::settings {
 			while( *at == '=' || *at == '|' ) {
 				++at;
 				exception_t       exception;
-				const std::string words = part( at, "@:|;" );
+				const std::string words   = part( at, "@:|;" );
 				exception.m_place.m_where = parse_condition( words.c_str( ) );
 				while( *at == '@' || *at == ',' ) {
 					++at;

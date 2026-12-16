@@ -658,12 +658,12 @@ namespace p2sr::sandbox {
 	void Sandbox::show_by_place( ) {
 		// the rows' values by place: Console's two numbers, and the PB
 		// ghost on only as the orange player in coop.
-		namespace only_in                         = settings::only_in;
-		const setting_id_t                 lines = m_config.find( "console_notify_lines" );
-		const std::vector< std::string >   maps{ "sp_a1_intro3", "sp_a1_intro4", "sp_a2_laser_intro" };
-		m_feature_settings.set_places( lines, { settings::exception_t{ { only_in::challenge_mode, { } }, 4.0 }, settings::exception_t{ { only_in::anywhere, maps }, 8.0 } } );
+		namespace only_in                      = settings::only_in;
+		const setting_id_t               lines = m_config.find( "console_notify_lines" );
+		const std::vector< std::string > maps{ "sp_a1_intro3", "sp_a1_intro4", "sp_a2_laser_intro" };
+		m_feature_settings.set_places( lines, { settings::exception_t{ { only_in::challenge_mode, {} }, 4.0 }, settings::exception_t{ { only_in::anywhere, maps }, 8.0 } } );
 		m_feature_settings.set_places( m_config.find( "console_height" ), { settings::exception_t{ { only_in::practice, { "sp_a2_bts6" } }, 60.0 } } );
-		m_feature_settings.set_places( m_config.find( "feature_pb_ghost" ), { settings::exception_t{ { only_in::coop | only_in::orange, { } }, 1.0 } } );
+		m_feature_settings.set_places( m_config.find( "feature_pb_ghost" ), { settings::exception_t{ { only_in::coop | only_in::orange, {} }, 1.0 } } );
 		if( m_options.m_by_place == "editor" || m_options.m_by_place == "maps" )
 			m_settings.places( ).open( lines, 1 );
 		else if( m_options.m_by_place == "new" )

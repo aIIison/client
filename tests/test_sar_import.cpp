@@ -525,11 +525,11 @@ namespace p2sr::tests {
 			     read_file( trigger_file, text ) && result.m_binds == plan.m_binds.size( );
 			// the sar_on_load rules are the rows' values by place, after the
 			// row's own; weapon sway is off outside challenge mode.
-			const setting_id_t                          shadow  = bench->config.find( "feature_no_viewmodel_shadow" );
-			const setting_id_t                          sway    = bench->config.find( "feature_no_weapon_sway" );
+			const setting_id_t                         shadow  = bench->config.find( "feature_no_viewmodel_shadow" );
+			const setting_id_t                         sway    = bench->config.find( "feature_no_weapon_sway" );
 			const std::vector< settings::exception_t > shadows = bench->rows.places( shadow );
 			const std::vector< settings::exception_t > sways   = bench->rows.places( sway );
-			ok = ok && result.m_places == 2 && shadows.size( ) == 1 && shadows[ 0 ].m_value == 0.0 && shadows[ 0 ].m_place.m_maps.size( ) == 2 && bench->config.saved( shadow ) == 1.0 &&
+			ok                                                 = ok && result.m_places == 2 && shadows.size( ) == 1 && shadows[ 0 ].m_value == 0.0 && shadows[ 0 ].m_place.m_maps.size( ) == 2 && bench->config.saved( shadow ) == 1.0 &&
 			     sways.size( ) == 1 && sways[ 0 ].m_value == 1.0 && sways[ 0 ].m_place.m_where == settings::only_in::challenge_mode && bench->config.saved( sway ) == 0.0;
 			if( !ok ) {
 				for( const std::string& failed : result.m_failed )

@@ -40,13 +40,13 @@ namespace p2sr::sar_import {
 		};
 
 		struct snapshot_t {
-			std::vector< bind_before_t >      m_binds;
-			std::vector< setting_before_t >   m_settings;
-			std::vector< places_before_t >    m_places;
-			std::vector< std::uint32_t >      m_actions;
-			std::vector< trigger_before_t >   m_triggers;
-			std::vector< kept_bind_t >        m_keep;
-			std::int64_t                      m_time{ };
+			std::vector< bind_before_t >    m_binds;
+			std::vector< setting_before_t > m_settings;
+			std::vector< places_before_t >  m_places;
+			std::vector< std::uint32_t >    m_actions;
+			std::vector< trigger_before_t > m_triggers;
+			std::vector< kept_bind_t >      m_keep;
+			std::int64_t                    m_time{ };
 		};
 
 		constexpr std::int64_t snapshot_version{ 1 };
@@ -384,7 +384,7 @@ namespace p2sr::sar_import {
 		}
 		// the sar_on_load rules for certain places, after each row's own; a
 		// switch on only there goes off elsewhere.
-		for( const place_change_t& change : targets.m_places && targets.m_set_places ? plan.m_places : std::vector< place_change_t >{ } ) {
+		for( const place_change_t& change : targets.m_places&& targets.m_set_places ? plan.m_places : std::vector< place_change_t >{ } ) {
 			const char*                          row        = change.m_step.m_row.c_str( );
 			std::vector< settings::exception_t > exceptions = targets.m_places( targets.m_context, row );
 			double                               value{ };

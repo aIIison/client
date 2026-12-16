@@ -44,7 +44,7 @@ namespace p2sr::settings {
 		// the group a bit is in: who plays, which colour, which kind of game.
 		std::int32_t group_of( condition_t bit ) noexcept {
 			return ( bit & only_in::players ) ? 0 : ( bit & only_in::colours ) ? 1
-			                                                                     : 2;
+			                                                                   : 2;
 		}
 
 		// "Chapter 1: The Courtesy Call", "Course 1: Team Building", as the
@@ -166,8 +166,8 @@ namespace p2sr::settings {
 			m_edited         = { };
 			m_edited.m_value = info->m_type == setting_type_t::toggle ? ( now != 0.0 ? 0.0 : 1.0 ) : now;
 		}
-		m_shown        = true;
-		m_choosing     = false;
+		m_shown          = true;
+		m_choosing       = false;
 		m_map_query[ 0 ] = '\0';
 		copy_text( m_label, info->m_label );
 		publish( );
@@ -248,7 +248,7 @@ namespace p2sr::settings {
 		const std::string&          file = m_map_list[ index ].m_file;
 		const auto                  at   = std::find_if( maps.begin( ), maps.end( ), [ & ]( const std::string& map ) {
             return equal_without_case( map, file.c_str( ) );
-		} );
+        } );
 		if( at != maps.end( ) )
 			maps.erase( at );
 		else

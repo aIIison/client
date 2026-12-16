@@ -600,7 +600,6 @@ namespace p2sr {
 		custom_actions::CustomActions     m_custom_actions;
 		custom_actions::CustomActionsPage m_custom_actions_page;
 
-
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.
 		run_mode::RunMode m_run_mode;

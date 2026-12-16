@@ -55,7 +55,7 @@ namespace p2sr::tests {
 				ok      = ok && config.add( { "test_size", "client", "HUD", "Test size", "A number.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "test_colour", "client", "HUD", "Test colour", "A choice.", setting_type_t::choice, 0.0, 0.0, 0.0, "red", colours, 2 } ) != invalid_setting;
 				rows.rows_added( );
-				rows.set_context( possible );
+				rows.set_context( possible, "sp_a1_intro3" );
 				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
 
 				game_options::sources_t game{ };
@@ -290,7 +290,7 @@ namespace p2sr::tests {
 			// player's own value, which the place still stands in for, as by hand.
 			const setting_id_t  limited = bench->config.find( "test_switch" );
 			const std::uint32_t lights  = list.add( "Switch" );
-			ok = ok && bench->rows.set_places( limited, { settings::exception_t{ { settings::only_in::single_player, { } }, 0.0 } } ) && list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
+			ok                          = ok && bench->rows.set_places( limited, { settings::exception_t{ { settings::only_in::single_player, {} }, 0.0 } } ) && list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
 			     list.press( lights, true ) == pressed_t::applied && bench->on( "test_switch" ) && !bench->config.toggle( limited );
 
 			// the action's own condition: a press outside it does nothing.

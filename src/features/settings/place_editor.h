@@ -126,19 +126,19 @@ namespace p2sr::settings {
 		void publish( );
 		void publish_maps( );
 
-		Config&     m_config;
-		source_t    m_source{ };
-		Ui*         m_ui{ };
-		ui_model_t  m_model{ invalid_model };
-		exception_t m_edited;
+		Config&      m_config;
+		source_t     m_source{ };
+		Ui*          m_ui{ };
+		ui_model_t   m_model{ invalid_model };
+		exception_t  m_edited;
 		std::int32_t m_index{ -1 };
 
-		static constexpr std::size_t bit_count{ sizeof( condition_names ) / sizeof( condition_names[ 0 ] ) };
-		std::array< place_bit_t, bit_count > m_bits{ };     // in condition_names' order, group by group
+		static constexpr std::size_t         bit_count{ sizeof( condition_names ) / sizeof( condition_names[ 0 ] ) };
+		std::array< place_bit_t, bit_count > m_bits{ };         // in condition_names' order, group by group
 		std::array< std::size_t, 3 >         m_group_sizes{ };  // each group's bits, for its list
-		std::vector< map_t >         m_map_list;  // made on the first search
-		std::vector< place_map_t >   m_maps;      // fixed size, so the UI's pointer stays
-		std::size_t                  m_map_count{ };
+		std::vector< map_t >                 m_map_list;        // made on the first search
+		std::vector< place_map_t >           m_maps;            // fixed size, so the UI's pointer stays
+		std::size_t                          m_map_count{ };
 
 		// bound scalars.
 		bool         m_shown{ };

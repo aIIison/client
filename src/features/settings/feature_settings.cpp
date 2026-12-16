@@ -549,8 +549,8 @@ namespace p2sr::settings {
 		if( !m_installed )
 			return;
 
-		const char* loaded   = map ? map : "";
-		const auto  same     = [ loaded, possible ]( const here_t& here ) {
+		const char* loaded = map ? map : "";
+		const auto  same   = [ loaded, possible ]( const here_t& here ) {
             return here.m_possible == possible && here.m_map == loaded;
 		};
 		const bool gameplay = gameplay_free && !same( m_gameplay_here );
@@ -776,7 +776,7 @@ namespace p2sr::settings {
 		const setting_type_t type   = m_config->info( setting )->m_type;
 		const bool           number = type == setting_type_t::integer || type == setting_type_t::decimal;
 		return row_offer::places | ( type == setting_type_t::toggle ? row_offer::toggle_bind | row_offer::hold_binds : number ? row_offer::value_bind
-		                                                                                                                          : 0u );
+		                                                                                                                      : 0u );
 	}
 
 	std::uint32_t FeatureSettings::row_menu( void* context, setting_id_t setting, char* tag, std::size_t size ) {

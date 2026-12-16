@@ -18,11 +18,15 @@ with it, and a tag without a section fails the release.
   puts everything back.
 - On the first start, after your times come in from the boards, the main menu offers both imports
   once: the SAR setup when one is found in your cfg folder, and LiveSplit splits.
-- Load rules (Settings > Load rules): set a setting or game option when certain maps, chapters or
-  kinds of game load (coop, challenge mode, a fullgame category, Practice mode), and have it put
-  back when you leave them. A SAR setup's per-map `sar_on_load` rules are imported as load rules.
+- Values by place: right-click a setting (or Shift+Enter) and Add a place to give it another
+  value in coop, as orange, in challenge mode, in fullgame, in Practice mode or on maps you pick;
+  it goes back to its own value when you leave. A tag on the row shows them, and "Changed by
+  place" in the Settings bar lists every setting that has one. A SAR setup's per-map
+  `sar_on_load` rules come over as values by place.
 
 **Changed**
+- A setting's "Only in" is now one of its values by place: the setting is off elsewhere and on
+  (or its old value) in that place, as before.
 - The SAR setup import's review is quicker with a big setup: search it, fold sections and the
   tree of cfg files, see the cfg line each change comes from, and switch single lines off.
 - The SAR setup import brings over more of SAR's settings, with their values: the field of view

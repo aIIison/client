@@ -573,13 +573,13 @@ namespace p2sr {
 		// setting_conditions.cfg); players use the row's menu.
 		client.m_engine.add_command( "p2sr_by_place", "Read or change a Settings row's values by place: p2sr_by_place <setting> [clear | add <place> <value>]; a place is cm, coop+orange, @sp_a1_intro3 or cm@map1,map2.",
 		                             []( const sdk::CCommand& command ) {
-			                             settings::FeatureSettings& rows    = g_client.m_feature_settings;
-			                             const setting_id_t         setting = g_client.m_config.find( command.Arg( 1 ) );
+			                             settings::FeatureSettings&           rows       = g_client.m_feature_settings;
+			                             const setting_id_t                   setting    = g_client.m_config.find( command.Arg( 1 ) );
 			                             std::vector< settings::exception_t > exceptions = rows.places( setting );
 			                             if( std::strcmp( command.Arg( 2 ), "clear" ) == 0 )
 				                             exceptions.clear( );
 			                             else if( std::strcmp( command.Arg( 2 ), "add" ) == 0 && command.ArgC( ) >= 5 ) {
-				                             const std::string                         entry = std::string{ command.Arg( 1 ) } + "=" + command.Arg( 3 ) + ":" + command.Arg( 4 );
+				                             const std::string                           entry = std::string{ command.Arg( 1 ) } + "=" + command.Arg( 3 ) + ":" + command.Arg( 4 );
 				                             const std::vector< settings::row_places_t > added = settings::parse_places( entry.c_str( ) );
 				                             if( !added.empty( ) )
 					                             exceptions.push_back( added.front( ).m_exceptions.front( ) );

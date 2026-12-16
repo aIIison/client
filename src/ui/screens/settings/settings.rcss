@@ -530,10 +530,14 @@ keep-in-view.whole-row {
 	flex-shrink: 0;
 }
 
-/* where a limited row acts ("Coop · Orange"), after its label. */
+/* a row's values by place ("CM: 60 · +2", #1269), after its label: the
+   accent badge, in the row's own case, as its values and map names read. */
 .row-tag {
 	margin-left: 8dp;
 	vertical-align: middle;
+	font-size: 12dp;
+	letter-spacing: 0dp;
+	text-transform: none;
 }
 
 /* a row's menu (#609, Key & conditions): the theme's dropdown list under
@@ -689,10 +693,16 @@ scroll-spy {
 	.setting-range,
 	.setting-note,
 	.row-menu-about,
+	.key-capture,
+	.value-bind-note,
 	.place-name,
 	.place-text,
 	.place-pick,
 	.place-pick-where,
+	.place-editor .segment,
+	.place-editor .button.compact,
+	.place-picker-bar .text-field,
+	.place-editor .text-field.number,
 	.hint,
 	.search-more,
 	.search,
@@ -702,6 +712,10 @@ scroll-spy {
 
 	.setting-label {
 		font-size: 18dp;
+	}
+
+	.row-tag {
+		font-size: 14dp;
 	}
 
 	.setting .button.small,

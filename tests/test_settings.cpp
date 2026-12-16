@@ -128,8 +128,8 @@ namespace p2sr::tests {
 		// a hold beats an exception, an exception the row's own value; Run
 		// mode applies after all of it.
 		bool test_effective_values( ) {
-			const exception_t coop{ { only_in::coop, { } }, 1.0 };
-			const exception_t fast{ { only_in::challenge_mode, { } }, 250.0 };
+			const exception_t coop{ { only_in::coop, {} }, 1.0 };
+			const exception_t fast{ { only_in::challenge_mode, {} }, 250.0 };
 			const bool        toggle = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::none ) == 0 && effective_value( feature_t::pb_ghost, 0, &coop, hold_t::none ) == 1;
 			const bool        number = effective_value( feature_t::partner_view_fps, 500, &fast, hold_t::none ) == 250 && effective_value( feature_t::partner_view_fps, 500, nullptr, hold_t::none ) == 500;
 			const bool        held   = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::on ) == 1 && effective_value( feature_t::pb_ghost, 1, &coop, hold_t::off ) == 0;
@@ -147,35 +147,35 @@ namespace p2sr::tests {
 			const here_t coop_cm{ in_level( true, true, false, true, false ), "mp_coop_doors" };
 			const here_t menu{ possible_conditions( { false, false, false, false, false, false } ), "" };
 
-			const place_t cm{ only_in::challenge_mode, { } };
+			const place_t cm{ only_in::challenge_mode, {} };
 			const place_t intro{ only_in::anywhere, { "sp_a1_intro3", "SP_A1_INTRO4" } };
 			const place_t both{ only_in::practice, { "sp_a1_intro3" } };
 			bool          ok = !place_holds( cm, single ) && place_holds( cm, coop_cm ) && place_holds( intro, single ) && !place_holds( intro, coop_cm ) && !place_holds( both, single ) &&
 			          place_holds( intro, { single.m_possible, "Sp_A1_Intro4" } ) && !place_holds( place_t{ }, single );
-			// at the menu a map's place never holds; bits keep #609's "may come".
-			ok = ok && !place_holds( intro, menu ) && place_holds( cm, menu );
+			// at the menu the player is in no place yet.
+			ok = ok && !place_holds( intro, menu ) && !place_holds( cm, menu ) && !holding( { { cm, 1.0 } }, menu );
 
 			// a place with maps beats one without, whatever the order; then the first wins.
-			const std::vector< exception_t > list{ { { only_in::single_player, { } }, 1.0 }, { { only_in::fullgame, { } }, 2.0 }, { intro, 3.0 }, { { only_in::anywhere, { "sp_a1_intro3" } }, 4.0 } };
+			const std::vector< exception_t > list{ { { only_in::single_player, {} }, 1.0 }, { { only_in::fullgame, {} }, 2.0 }, { intro, 3.0 }, { { only_in::anywhere, { "sp_a1_intro3" } }, 4.0 } };
 			const exception_t*               here = holding( list, single );
 			ok                                    = ok && here && here->m_value == 3.0 && holding( list, { single.m_possible, "sp_a2_bts6" } )->m_value == 1.0 && !holding( list, coop_cm );
 
 			// the text: written, read back the same; junk and empty places are dropped, 8 at most.
-			std::vector< row_places_t > rows = with_places( { }, "feature_hud", list );
-			rows                             = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
-			const std::string text           = places_text( rows );
-			ok = ok && text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" );
+			std::vector< row_places_t > rows       = with_places( { }, "feature_hud", list );
+			rows                                   = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
+			const std::string text                 = places_text( rows );
+			ok                                     = ok && text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" );
 			const std::vector< row_places_t > read = parse_places( text.c_str( ) );
-			ok = ok && read.size( ) == 2 && places_text( read ) == text && find_places( read, "console_height" ) && !find_places( read, "feature_pb_ghost" );
-			ok = ok && parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) && with_places( rows, "feature_hud", { } ).size( ) == 1;
-			std::string many = "z=";
+			ok                                     = ok && read.size( ) == 2 && places_text( read ) == text && find_places( read, "console_height" ) && !find_places( read, "feature_pb_ghost" );
+			ok                                     = ok && parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) && with_places( rows, "feature_hud", { } ).size( ) == 1;
+			std::string many                       = "z=";
 			for( int index = 0; index < 10; ++index )
 				many += std::string{ index ? "|" : "" } + "cm:" + std::to_string( index );
 			ok = ok && parse_places( many.c_str( ) ).front( ).m_exceptions.size( ) == max_exceptions;
 
 			// the names a row's menu and tag show.
 			ok = ok && text_is( place_label( cm ).c_str( ), "Challenge mode" ) && text_is( place_label( cm, true ).c_str( ), "CM" ) &&
-			     text_is( place_label( { only_in::coop | only_in::orange, { } } ).c_str( ), "Coop \xC2\xB7 Orange" ) && text_is( place_label( intro ).c_str( ), "2 maps" ) &&
+			     text_is( place_label( { only_in::coop | only_in::orange, {} } ).c_str( ), "Coop \xC2\xB7 Orange" ) && text_is( place_label( intro ).c_str( ), "2 maps" ) &&
 			     text_is( place_label( both ).c_str( ), "Practice \xC2\xB7 Portal Gun" ) && text_is( place_label( { only_in::anywhere, { "my_map" } } ).c_str( ), "my_map" );
 			return ok;
 		}
@@ -264,7 +264,7 @@ namespace p2sr::tests {
 
 			// a row that can't have one: newer_dxvk, settings that aren't rows, too many.
 			ok = ok && !rows.set_places( config.find( "feature_newer_dxvk" ), one_place( only_in::coop, 1.0 ) ) && !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
-			     !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1, exception_t{ { only_in::coop, { } }, 1.0 } ) );
+			     !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1, exception_t{ { only_in::coop, {} }, 1.0 } ) );
 			rows.remove( );
 			return ok;
 		}
@@ -282,11 +282,11 @@ namespace p2sr::tests {
 			bool            ok   = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
 			const auto      rate = config.find( "feature_partner_view_fps" );
 			const auto      only = config.find( FeatureSettings::conditions_setting );
-			ok = ok && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_pb_ghost=coop+orange:1;feature_partner_view_fps=cm:500" ) &&
+			ok                   = ok && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_pb_ghost=coop+orange:1;feature_partner_view_fps=cm:500" ) &&
 			     config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 && config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
 			     rows.places( config.find( "feature_hud" ) ).empty( );
 			// a row added later converts when it comes; then nothing is left.
-			ok = ok && text_is( config.text( only ), "late_row=coop" );
+			ok              = ok && text_is( config.text( only ), "late_row=coop" );
 			const auto late = config.add( { "late_row", "client", "Interface", "Late", "Added after the features.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			rows.rows_added( );
 			ok = ok && text_is( config.text( only ), "" ) && !config.saved( late ) && rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
@@ -549,7 +549,7 @@ namespace p2sr::tests {
 				return "(no row)";
 			};
 			ok = ok && rows.set_places( restart, one_place( only_in::coop | only_in::orange, 1.0 ) ) && text_is( tag_of( restart ).c_str( ), "Coop \xC2\xB7 Orange: On" );
-			ok = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, { } }, 60.0 }, exception_t{ { only_in::coop, { } }, 30.0 }, exception_t{ { only_in::practice, { } }, 20.0 } } ) &&
+			ok = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, {} }, 60.0 }, exception_t{ { only_in::coop, {} }, 30.0 }, exception_t{ { only_in::practice, {} }, 20.0 } } ) &&
 			     text_is( tag_of( rate ).c_str( ), "CM: 60 \xC2\xB7 +2" ) && rows.set_places( rate, { } ) && text_is( tag_of( rate ).c_str( ), "" );
 			rows.remove( );
 			return ok;
@@ -826,7 +826,7 @@ namespace p2sr::tests {
 			FeatureSettings rows;
 			bool            ok   = rows.install( config, client.sources( ) );
 			const auto      rate = config.find( "feature_partner_view_fps" );
-			ok = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, { } }, 60.0 }, exception_t{ { only_in::anywhere, { "sp_a1_intro3" } }, 30.0 } } );
+			ok                   = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, {} }, 60.0 }, exception_t{ { only_in::anywhere, { "sp_a1_intro3" } }, 30.0 } } );
 
 			struct row_source_t {
 				FeatureSettings* m_rows;
@@ -863,7 +863,7 @@ namespace p2sr::tests {
 			ok = ok && row.m_index == -1;
 
 			// a full list offers no more.
-			ok = ok && rows.set_places( rate, std::vector< exception_t >( max_exceptions, exception_t{ { only_in::coop, { } }, 30.0 } ) );
+			ok = ok && rows.set_places( rate, std::vector< exception_t >( max_exceptions, exception_t{ { only_in::coop, {} }, 30.0 } ) );
 			menu.press( static_cast< std::int32_t >( rate ), 1 );
 			ok = ok && label_is( max_exceptions, "Coop: 30" ) && label_is( max_exceptions + 1, "Bind" );
 			menu.close( );

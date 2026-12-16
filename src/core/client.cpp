@@ -203,9 +203,9 @@ namespace p2sr {
 		// each row's menu (#609): its values by place (#1269), edited in the
 		// place editor, and a bind that opens the Controls page for its key.
 		settings::RowMenu::source_t row_menu{ };
-		row_menu.m_context    = this;
-		row_menu.m_offers     = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::offers >;
-		row_menu.m_place      = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
+		row_menu.m_context = this;
+		row_menu.m_offers  = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::offers >;
+		row_menu.m_place   = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
             const auto& client = *static_cast< const Client* >( context );
             return settings::place_item( client.m_feature_settings.places( setting ), *client.m_config.info( setting ), index, label, size );
 		};
@@ -218,12 +218,12 @@ namespace p2sr {
 		places.m_set_places = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::set_places >;
 		m_settings.places( ).set_source( places );
 		row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-            auto&                 client = *static_cast< Client* >( context );
-            const setting_info_t* info   = client.m_config.info( setting );
-            if( settings::number_bind( kind ) )
-                client.m_settings.edit_values( setting, kind );
-            else if( info )
-                client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+			auto&                 client = *static_cast< Client* >( context );
+			const setting_info_t* info   = client.m_config.info( setting );
+			if( settings::number_bind( kind ) )
+				client.m_settings.edit_values( setting, kind );
+			else if( info )
+				client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};
 		// the row's menu can remove a bind it made (#655), instead of
 		// sending the player to the Controls page for it.

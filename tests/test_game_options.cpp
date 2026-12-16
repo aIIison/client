@@ -1637,7 +1637,10 @@ namespace p2sr::tests {
 			// on only in coop, as #609's "Only in" had it.
 			const bool limited = rows.add_only_in( slow, settings::only_in::coop ) && rows.add_only_in( sp, settings::only_in::coop ) && rows.places( slow ).size( ) == 1;
 			cvars.set_ready( );
-			const bool start = walking( );
+			// at the menu no place holds; a coop map in Practice turns it on.
+			const bool at_menu = !walking( );
+			go( true, false, true );
+			const bool start = at_menu && walking( );
 
 			// a fullgame load in a run, single player: the row stays as it was.
 			go( false, false, false );

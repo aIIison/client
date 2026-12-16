@@ -235,24 +235,24 @@ namespace p2sr::settings {
 			hold_t       m_hold;
 		};
 
-		static void on_change( void* context, setting_id_t setting );
-		feature_t   feature_of( setting_id_t setting ) const noexcept;
-		int         value( std::size_t index ) const noexcept;
-		int         effective( std::size_t index ) const noexcept;
-		void        apply( std::size_t index, bool chosen );                      // the effective value to the client
-		void        reapply( std::size_t index );                                 // the same, only when it changed
-		void        read_places( );                                     // from the hidden setting
-		void        convert_conditions( );                              // old "Only in"s of the rows there are now, into exceptions
-		bool        plain_row( setting_id_t setting ) const;            // a row that isn't a feature's and can have exceptions
-		const here_t& here_of( const char* setting ) const noexcept;  // where a row's exceptions look: frozen for a gameplay row in a run
-		const exception_t* holding_of( const char* setting ) const;     // the exception of a row that holds now
-		hold_t      plain_hold( setting_id_t setting ) const noexcept;
-		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
-		void        apply_plain_rows( );
-		void        apply_session( setting_id_t setting );               // a session row's value changed
-		bool        follow_performance( );                               // the switch for all of them follows the rows; true when it changed
-		bool        follow_groups( );                                    // each group's row follows its members; true when one changed
-		std::size_t group_index( setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
+		static void        on_change( void* context, setting_id_t setting );
+		feature_t          feature_of( setting_id_t setting ) const noexcept;
+		int                value( std::size_t index ) const noexcept;
+		int                effective( std::size_t index ) const noexcept;
+		void               apply( std::size_t index, bool chosen );        // the effective value to the client
+		void               reapply( std::size_t index );                   // the same, only when it changed
+		void               read_places( );                                 // from the hidden setting
+		void               convert_conditions( );                          // old "Only in"s of the rows there are now, into exceptions
+		bool               plain_row( setting_id_t setting ) const;        // a row that isn't a feature's and can have exceptions
+		const here_t&      here_of( const char* setting ) const noexcept;  // where a row's exceptions look: frozen for a gameplay row in a run
+		const exception_t* holding_of( const char* setting ) const;        // the exception of a row that holds now
+		hold_t             plain_hold( setting_id_t setting ) const noexcept;
+		void               apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
+		void               apply_plain_rows( );
+		void               apply_session( setting_id_t setting );               // a session row's value changed
+		bool               follow_performance( );                               // the switch for all of them follows the rows; true when it changed
+		bool               follow_groups( );                                    // each group's row follows its members; true when one changed
+		std::size_t        group_index( setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
 
 		Config*                                   m_config{ };
 		SessionRows*                              m_session{ };
@@ -261,8 +261,8 @@ namespace p2sr::settings {
 		std::array< hold_t, feature_count >       m_holds{ };
 		std::array< int, feature_count >          m_applied{ };  // what the client was given last
 		std::vector< plain_hold_t >               m_plain_holds;
-		std::vector< row_places_t >               m_places;        // every row's exceptions, as the hidden setting has them
-		here_t                                    m_here;          // where the player is
+		std::vector< row_places_t >               m_places;         // every row's exceptions, as the hidden setting has them
+		here_t                                    m_here;           // where the player is
 		here_t                                    m_gameplay_here;  // what the gameplay rows' exceptions see
 		setting_id_t                              m_performance{ invalid_setting };
 		std::array< setting_id_t, max_groups >    m_groups{ };
