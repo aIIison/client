@@ -529,7 +529,7 @@ namespace p2sr {
 		run_sources.m_set_mode = member_callback< &Client::set_mode >;
 		run_sources.m_badge    = []( void* context, const run_mode::badge_t& badge ) {
             auto& client = *static_cast< Client* >( context );
-            client.m_hud.set_badge( badge.m_text, badge.m_level == run_mode::badge_level_t::legal );
+            client.m_hud.set_badge( badge.m_text, badge.m_level );
             client.m_menu.set_badge( badge );
             client.m_cm.set_badge( badge );
             client.m_fullgame_menu.set_badge( badge );

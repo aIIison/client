@@ -14,9 +14,9 @@ namespace p2sr::hud {
 		// takes any whole percent, so the editor's resize handle can snap
 		// (#875); its - and + still go by tens (option_steps).
 		constexpr option_t common[]{
-		    { "size", "Size", option_type_t::number, 100, 50, 200, 1, nullptr, 0, "%" },
-		    { "opacity", "Opacity", option_type_t::number, 100, 20, 100, 10, nullptr, 0, "%" },
-		    { "background", "Background", option_type_t::toggle, 1, 0, 1, 1, nullptr, 0, nullptr },
+		    { "size", "Size", option_type_t::number, 100, 50, 200, 1, nullptr, 0, "%", nullptr },
+		    { "opacity", "Opacity", option_type_t::number, 100, 20, 100, 10, nullptr, 0, "%", nullptr },
+		    { "background", "Background", option_type_t::toggle, 1, 0, 1, 1, nullptr, 0, nullptr, nullptr },
 		};
 		static_assert( sizeof( common ) / sizeof( common[ 0 ] ) == common_option_count, "one row per common option" );
 
@@ -74,9 +74,23 @@ namespace p2sr::hud {
 				return false;
 			if( !valid_value( option, option.m_default ) )
 				return false;
+			if( option.m_group && ( !option.m_group[ 0 ] || std::strlen( option.m_group ) > max_group_heading ) )
+				return false;
 		}
 
 		return true;
+	}
+
+	const char* option_heading( const option_table_t& table, std::size_t index ) noexcept {
+		const option_t* option = table.at( index );
+		if( !option )
+			return "";
+		if( index == 0 )
+			return "Look";
+		if( option->m_group )
+			return option->m_group;
+
+		return index == common_option_count ? "Content" : "";
 	}
 
 	option_values_t default_values( const option_table_t& table ) noexcept {

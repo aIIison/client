@@ -131,6 +131,17 @@ namespace p2sr::os {
 	// everything through, so the chain is never broken.
 	void unsubscribe_window_input( ) noexcept;
 
+	// take the routing out of the window's chain, then put it back first:
+	// around a change that hooks or unhooks the window's handler itself.
+	// DXVK hooks it on the way into exclusive fullscreen and, on the way
+	// out, unhooks it only if its handler is still first; with ours above
+	// it, DXVK's stays and hands every message to the default handler
+	// instead of the game's, so the keyboard and Alt+F4 go dead (#1220).
+	// The listener stays subscribed; nothing reaches it in between. Safe to
+	// call when not subscribed; on Linux (SDL's event filter) nothing to do.
+	void suspend_window_input( ) noexcept;
+	void resume_window_input( ) noexcept;
+
 	// the window's client area in pixels; false for an invalid window.
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept;
 

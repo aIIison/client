@@ -11,9 +11,10 @@ namespace p2sr::os {
 	namespace {
 		// one subscription: the game has one window.
 		HWND                      g_window{ };
-		WNDPROC                   g_previous{ };
+		std::atomic< WNDPROC >    g_previous{ };
 		std::atomic< input_fn_t > g_listener{ };
 		std::atomic< void* >      g_context{ };
+		bool                      g_suspended{ };  // out of the chain until resume
 
 		std::uint32_t modifiers( ) noexcept {
 			std::uint32_t bits{ };
@@ -159,7 +160,25 @@ namespace p2sr::os {
 			if( listener && translate( message, wparam, lparam, event ) && listener( g_context.load( std::memory_order_relaxed ), event ) && !always_reaches_game( event.m_kind ) )
 				return 0;
 
-			return CallWindowProcW( g_previous, window, message, wparam, lparam );
+			return CallWindowProcW( g_previous.load( std::memory_order_acquire ), window, message, wparam, lparam );
+		}
+
+		bool first( HWND window ) noexcept {
+			return IsWindow( window ) && GetWindowLongPtrW( window, GWLP_WNDPROC ) == reinterpret_cast< LONG_PTR >( &window_procedure );
+		}
+
+		// put ours first in the window's chain. SetWindowLongPtrW is safe
+		// from any thread of the owning process; the handler below is
+		// published before ours goes in, so a message in between finds it.
+		bool install( HWND window ) noexcept {
+			g_previous.store( reinterpret_cast< WNDPROC >( GetWindowLongPtrW( window, GWLP_WNDPROC ) ), std::memory_order_release );
+			SetLastError( 0 );
+			const LONG_PTR previous = SetWindowLongPtrW( window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( &window_procedure ) );
+			if( !previous && GetLastError( ) != 0 )
+				return false;
+
+			g_previous.store( reinterpret_cast< WNDPROC >( previous ), std::memory_order_release );
+			return true;
 		}
 	}
 
@@ -170,18 +189,13 @@ namespace p2sr::os {
 
 		g_context.store( context, std::memory_order_relaxed );
 		g_listener.store( listener, std::memory_order_release );
-
-		// subclass the game's window procedure. SetWindowLongPtrW is safe from
-		// any thread of the owning process.
-		SetLastError( 0 );
-		const LONG_PTR previous = SetWindowLongPtrW( handle, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( &window_procedure ) );
-		if( !previous && GetLastError( ) != 0 ) {
+		if( !install( handle ) ) {
 			g_listener.store( nullptr, std::memory_order_release );
 			return false;
 		}
 
-		g_previous = reinterpret_cast< WNDPROC >( previous );
-		g_window   = handle;
+		g_window    = handle;
+		g_suspended = false;
 
 		return true;
 	}
@@ -194,11 +208,32 @@ namespace p2sr::os {
 
 		// restore only when we are still first; otherwise a later subclass
 		// chains through us, and ours stays as a pass-through.
-		if( IsWindow( g_window ) && GetWindowLongPtrW( g_window, GWLP_WNDPROC ) == reinterpret_cast< LONG_PTR >( &window_procedure ) ) {
-			SetWindowLongPtrW( g_window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( g_previous ) );
-			g_previous = nullptr;
+		if( !g_suspended && first( g_window ) )
+			SetWindowLongPtrW( g_window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( g_previous.load( std::memory_order_acquire ) ) );
+		g_window    = nullptr;
+		g_suspended = false;
+	}
+
+	void suspend_window_input( ) noexcept {
+		// not first: whatever is above us chains through ours, which can't
+		// leave without breaking that chain, so it stays.
+		if( !g_window || g_suspended || !first( g_window ) )
+			return;
+
+		SetWindowLongPtrW( g_window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( g_previous.load( std::memory_order_acquire ) ) );
+		g_suspended = true;
+	}
+
+	void resume_window_input( ) noexcept {
+		if( !g_window || !g_suspended )
+			return;
+
+		g_suspended = false;
+		// the window is gone or refused: the UI gets no input, the game all of it.
+		if( !IsWindow( g_window ) || !install( g_window ) ) {
+			g_listener.store( nullptr, std::memory_order_release );
+			g_window = nullptr;
 		}
-		g_window = nullptr;
 	}
 
 	bool set_window_icon( void* window ) noexcept {

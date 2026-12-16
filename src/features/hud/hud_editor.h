@@ -95,7 +95,7 @@ namespace p2sr::hud {
 	// one row of the options panel: an option of the selected element.
 	struct editor_option_t {
 		std::int32_t m_index;          // in the element's values (hud_options.h)
-		char         m_heading[ 16 ];  // "Look" over the common options, "Content" over the element's; else ""
+		char         m_heading[ 16 ];  // "Look" over the common options, the group's (option_t::m_group) or "Content" over the element's; else ""
 		char         m_label[ 32 ];
 		std::int32_t m_type;         // option_type_t
 		bool         m_on;           // a toggle's value
@@ -108,6 +108,7 @@ namespace p2sr::hud {
 		char         m_choice_1[ 16 ];
 		char         m_choice_2[ 16 ];
 		char         m_choice_3[ 16 ];
+		bool         m_focused;  // the option last pressed or typed in: the panel scrolls it into view whole (#1221)
 	};
 
 	// the options panel's side: the left edge when the element's middle is
@@ -276,6 +277,16 @@ namespace p2sr::hud {
 
 		const editor_option_t* options( ) const noexcept {
 			return m_options.data( );
+		}
+
+		// an option pressed or its field focused (#1221): marked focused, so
+		// the panel, which scrolls when it is taller than the screen allows,
+		// scrolls it into view whole.
+		void focus_option( std::size_t option );
+
+		// counts selections: when it changes the panel scrolls back to its top.
+		std::int32_t options_serial( ) const noexcept {
+			return m_options_serial;
 		}
 
 		// the panel shows: an element is selected, nothing is dragged and the
@@ -512,6 +523,8 @@ namespace p2sr::hud {
 		std::size_t                                m_option_count{ };
 		bool                                       m_options_shown{ };
 		bool                                       m_options_left{ };
+		std::int32_t                               m_options_serial{ };
+		std::int32_t                               m_focused_option{ -1 };  // in the selected element's values; -1 for none
 		bool                                       m_has_selection{ };
 		bool                                       m_bar_bottom{ };
 		bool                                       m_bar_hidden{ };

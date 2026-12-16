@@ -216,7 +216,7 @@ namespace p2sr::sandbox {
 		const std::string       badge_state = badge.empty( ) && layout == "practice" ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
-		m_hud.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_hud.set_badge( shown.m_text, shown.m_level );
 		if( mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 
@@ -426,7 +426,12 @@ namespace p2sr::sandbox {
 		// --hud-editor options: the element selected once it has a size; with
 		// the picker open (#1213), the timer, or for picker-edit-right a mod's
 		// element in the right half, so the options panel goes past the picker.
-		if( ( m_edit_state == "options" || picker_edit ) && m_frame == 20 ) {
+		// options-end: its last option focused too, which a panel taller than
+		// the screen allows scrolls into view (#1221).
+		const bool options_end = m_edit_state == "options-end";
+		if( options_end && m_frame == 30 && m_editor.option_count( ) > 0 )
+			m_editor.focus_option( m_editor.option_count( ) - 1 );
+		if( ( m_edit_state == "options" || options_end || picker_edit ) && m_frame == 20 ) {
 			const std::string selected = m_edit_state == "picker-edit-right" ? "mod1_element_2" : m_select;
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
 				if( m_hud.registry( ).element( index )->m_id == selected )
