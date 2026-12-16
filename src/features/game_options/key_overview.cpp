@@ -54,19 +54,20 @@ namespace p2sr::game_options {
 				job.m_code    = code;
 				job.m_command = part;
 				std::string named;
-				const bool  row = label && label( context, part, named );
+				bool        own{ };
+				const bool  row = label && label( context, part, named, own );
 				if( named.empty( ) )
 					named = part;
 
 				settings::bind_kind_t kind{ };
 				std::string           setting;
-				if( settings::parse_setting_bind( part.c_str( ), kind, setting ) ) {
+				if( !own && settings::parse_setting_bind( part.c_str( ), kind, setting ) ) {
 					settings::value_pair_t pair;
 					job.m_source = key_source_t::setting;
 					job.m_target = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) ? pair.m_name : setting;
 					job.m_what   = named;
 					job.m_where  = "Settings row";
-				} else if( custom_actions::parse_action_bind( part.c_str( ), job.m_action ) ) {
+				} else if( !own && custom_actions::parse_action_bind( part.c_str( ), job.m_action ) ) {
 					job.m_source = key_source_t::action;
 					job.m_what   = "Custom action " + named;
 					job.m_where  = "Custom actions";
@@ -106,7 +107,8 @@ namespace p2sr::game_options {
 				job.m_action  = remap.m_action;
 				job.m_step    = remap.m_step;
 				std::string named;
-				if( !label || !label( context, remap.m_command, named ) || named.empty( ) )
+				bool        own{ };
+				if( !label || !label( context, remap.m_command, named, own ) || named.empty( ) )
 					named = remap.m_command;
 				job.m_what  = named + " while " + remap.m_name + " is on";
 				job.m_where = "Custom actions";

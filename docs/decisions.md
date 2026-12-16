@@ -24,6 +24,22 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 — maintainer — One list of every bound key on Controls
+
+- **Decision:** a key's job can still be set up in three places (the game's binds on Controls, a
+  Settings row's Key & conditions, and Custom actions), but players see every bound key in one
+  place: a Your keys list on Settings > Controls with each key, what it does in plain words,
+  where it was set up and any conflict (a key doing several things, or a custom action
+  remapping a key that has its own bind). Each entry can get another key, be cleared or open
+  the row or custom action behind it. The list replaces the Controls page's Setting binds and
+  Custom actions sub-sections rather than joining them; the Custom actions page stays where
+  actions are made and edited. The list is built only when binds or actions change.
+- **Means:** #1270. `game_options/key_overview.*`, Your keys in `GameOptionsModel` and
+  `GameOptionsScreen::go_to`, `CustomActions::set_remap_key`,
+  `CustomActionsPage::show_action`, `SettingsScreen::reveal_setting`. A Settings row's bind or a
+  custom action waiting for its key shows at the top of the list until it gets one. The wiki's
+  Controls and Custom actions pages describe the list.
+
 ### 2026-12-16 · maintainer · Slow walk is a held key, and works in challenge mode
 
 - **Decision:** Slow walk is no longer a switch in Settings but a key the player holds to walk

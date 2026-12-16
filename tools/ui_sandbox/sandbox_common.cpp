@@ -82,7 +82,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--custom-actions" ) {
 				options.m_custom_actions = true;
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" || state == "keys" )
+				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" || state == "keys" || state == "keys_end" )
 					options.m_custom_actions_state = arguments[ ++index ];
 			} else if( argument == "--load-rules" ) {
 				options.m_load_rules       = true;

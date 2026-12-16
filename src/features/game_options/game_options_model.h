@@ -380,9 +380,10 @@ namespace p2sr::game_options {
 			return m_capturing != no_option;
 		}
 
-		// a Settings row's bind (setting_binds.h) as a row of Setting binds,
-		// kept without a key until it gets one, so a key can be captured for
-		// it; clearing its last key takes the row away (#711). its
+		// a Settings row's bind (setting_binds.h) as a key option, kept
+		// without a key until it gets one (Your keys lists it as Not bound),
+		// so a key can be captured for it; clearing its last key takes it
+		// away (#711). its
 		// option id, or no_option for a command that isn't a setting bind
 		// or a full list.
 		std::size_t add_setting_bind( const char* command );
@@ -444,7 +445,6 @@ namespace p2sr::game_options {
 			std::string  m_command;
 		};
 
-		// one row of Setting binds.
 		// what an undoable edit changed, before and after.
 		struct value_change_t {
 			std::size_t m_option;
@@ -469,7 +469,7 @@ namespace p2sr::game_options {
 			char         m_name[ 64 ];
 		};
 
-		// one row of Custom actions.
+		// a custom action's key option; a Settings row's bind's below.
 		struct custom_action_row_t {
 			char m_command[ 32 ];
 			char m_label[ 48 ];
@@ -478,8 +478,7 @@ namespace p2sr::game_options {
 		struct setting_bind_row_t {
 			char m_command[ 96 ];
 			char m_label[ 48 ];  // "Ghost: on while held"
-			char m_description[ 160 ];
-			bool m_kept;  // opened by add_setting_bind and waiting for its first key
+			bool m_kept;         // opened by add_setting_bind and waiting for its first key
 		};
 
 		std::vector< other_command_t > others_of( std::size_t option ) const;
@@ -502,15 +501,16 @@ namespace p2sr::game_options {
 		void build( );
 		void build_key_row( option_row_t& row, std::size_t option );
 
-		// a key row's command, label and whether the option is one: the
-		// page's own key rows, Setting binds and Custom actions alike.
+		// a key option's command, label and whether the option is one: the
+		// page's own key rows, the Settings rows' binds and the custom
+		// actions alike.
 		const char* key_command( std::size_t option ) const noexcept;
 		const char* key_label_of( std::size_t option ) const noexcept;
 		std::string key_names_of( const char* command, const char* ( *name )( std::int32_t ) noexcept ) const;
 		bool        key_option( std::size_t option ) const noexcept;
 
-		// every option id in order, the page's own, then Setting binds, then
-		// Custom actions; past the last, no_option.
+		// every key option id in order, the page's own, then the Settings
+		// rows' binds, then the custom actions; past the last, no_option.
 		std::size_t option_at( std::size_t position ) const noexcept;
 		bool        apply( std::size_t option, float value );
 		// the option's default value; false for none.

@@ -63,9 +63,8 @@ namespace p2sr::game_options {
 
 		// a Settings row's bind picked from its menu (#609), or a custom
 		// action's Set key (#1061): Controls opens, or stays, and scrolls
-		// smoothly to the bind's row in Setting binds or Custom actions,
-		// which waits for a key there. false for a command that is neither,
-		// or no page.
+		// smoothly to Your keys (#1270), where the bind's entry waits for a
+		// key at the top. false for a command that is neither, or no page.
 		bool capture_setting_bind( const char* command );
 
 		void set_owners( const owners_t& owners ) noexcept {

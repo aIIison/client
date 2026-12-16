@@ -53,8 +53,10 @@ namespace p2sr::game_options {
 
 	// a command as Controls names it ("Jump" for +jump, "Fullbright:
 	// toggle" for its setting bind, a custom action's name for its bind);
-	// false when no row of Controls has it.
-	using job_label_fn_t = bool ( * )( void* context, const std::string& command, std::string& label );
+	// false when no row of Controls has it. own: one of the page's own key
+	// rows has it (a setting bind with a row of its own, as Slow walk's, is
+	// set up there).
+	using job_label_fn_t = bool ( * )( void* context, const std::string& command, std::string& label, bool& own );
 
 	// every job of every bound key, by key code, then in the bind's order,
 	// then the remaps. A key with several jobs flags each with the others

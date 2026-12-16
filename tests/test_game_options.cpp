@@ -972,27 +972,30 @@ namespace p2sr::tests {
 			bind( "c", "+p2sr_action 2" );
 			bind( "MWHEELUP", "+jump" );
 			bind( "F5", "jpeg" );
+			bind( "ALT", "+p2sr_setting_on slow_walk" );
 			const std::vector< key_remap_t > remaps{ { settings::key_named( "MWHEELUP" ), "+duck", 2, 0, "Scroll" }, { settings::key_named( "MWHEELUP" ), "+use", 3, 1, "Other" } };
-			const auto                       label = []( void*, const std::string& command, std::string& named ) {
+			const auto                       label = []( void*, const std::string& command, std::string& named, bool& own ) {
                 const std::map< std::string, std::string > rows{ { "+jump", "Jump" },
-                                                                 { "+forward", "Move forward" },
-                                                                 { "+duck", "Duck" },
-                                                                 { "p2sr_setting_toggle fullbright", "Fullbright: toggle" },
-                                                                 { "+p2sr_action 2", "Crouch" } };
+				                                                                       { "+forward", "Move forward" },
+				                                                                       { "+duck", "Duck" },
+				                                                                       { "p2sr_setting_toggle fullbright", "Fullbright: toggle" },
+				                                                                       { "+p2sr_action 2", "Crouch" },
+				                                                                       { "+p2sr_setting_on slow_walk", "Slow walk" } };
                 const auto                                 found = rows.find( command );
                 if( found == rows.end( ) )
                     return false;
                 named = found->second;
+                own   = command == "+p2sr_setting_on slow_walk";
                 return true;
 			};
 			const std::vector< key_job_t > jobs = key_jobs( binds, remaps, label, nullptr );
-			const auto job = [ &jobs ]( const char* key, const char* command, key_source_t source ) -> const key_job_t* {
-				for( const key_job_t& found : jobs ) {
-					if( found.m_code == settings::key_named( key ) && found.m_command == command && found.m_source == source )
-						return &found;
-				}
-				std::printf( "\n  no job %s %s\n", key, command );
-				return nullptr;
+			const auto                     job  = [ &jobs ]( const char* key, const char* command, key_source_t source ) -> const key_job_t* {
+                for( const key_job_t& found : jobs ) {
+                    if( found.m_code == settings::key_named( key ) && found.m_command == command && found.m_source == source )
+                        return &found;
+                }
+                std::printf( "\n  no job %s %s\n", key, command );
+                return nullptr;
 			};
 
 			const key_job_t* jump    = job( "SPACE", "+jump", key_source_t::game );
@@ -1005,14 +1008,15 @@ namespace p2sr::tests {
 			const key_job_t* scroll  = job( "MWHEELUP", "+duck", key_source_t::remap );
 			const key_job_t* other   = job( "MWHEELUP", "+use", key_source_t::remap );
 			const key_job_t* jpeg    = job( "F5", "jpeg", key_source_t::game );
-			if( !jump || !forward || !remote || !bright || !fov || !crouch || !wheel || !scroll || !other || !jpeg || jobs.size( ) != 10 )
+			const key_job_t* slow    = job( "ALT", "+p2sr_setting_on slow_walk", key_source_t::game );
+			if( !jump || !forward || !remote || !bright || !fov || !crouch || !wheel || !scroll || !other || !jpeg || !slow || jobs.size( ) != 11 )
 				return false;
 
 			// each source, in plain words, and what Go to opens.
 			const bool sources = jump->m_what == "Jump" && jump->m_where == "Controls" && jump->m_target == "+jump" && jump->m_note.empty( ) && bright->m_what == "Fullbright: toggle" &&
 			                     bright->m_where == "Settings row" && bright->m_target == "fullbright" && fov->m_target == "cl_fov" && crouch->m_what == "Custom action Crouch" &&
 			                     crouch->m_where == "Custom actions" && crouch->m_action == 2 && jpeg->m_what == "jpeg" && jpeg->m_where == "Console or cfg" && jpeg->m_target.empty( ) &&
-			                     scroll->m_what == "Duck while Scroll is on" && scroll->m_action == 2 && scroll->m_step == 0 && other->m_what == "+use while Other is on" && other->m_step == 1;
+			                     slow->m_where == "Controls" && slow->m_target == "+p2sr_setting_on slow_walk" && scroll->m_what == "Duck while Scroll is on" && scroll->m_action == 2 && scroll->m_step == 0 && other->m_what == "+use while Other is on" && other->m_step == 1;
 
 			// one key doing two things, and remaps over a key's own bind.
 			const bool conflicts = forward->m_note == "Also does +remote_view" && remote->m_note == "Also does Move forward" && wheel->m_note == "Remapped while Scroll, Other are on" &&
@@ -1072,8 +1076,8 @@ namespace p2sr::tests {
 			const option_row_t* use   = row_with( model, static_cast< std::int32_t >( option_of( "w", "+use" ) ) );
 			const option_row_t* space = row_of( model, "Space" );
 			const bool          rows  = use && use->m_conflict && std::strcmp( use->m_note, "Also does Move forward" ) == 0 && use->m_owned && space &&
-			                   std::strcmp( space->m_description, "Jump \xC2\xB7 Controls" ) == 0 && !space->m_conflict && space->m_kind == static_cast< std::int32_t >( option_kind_t::bound ) &&
-			                   std::strcmp( model.name_of( static_cast< std::size_t >( space->m_id ) ), "SPACE" ) == 0;
+			                  std::strcmp( space->m_description, "Jump \xC2\xB7 Controls" ) == 0 && !space->m_conflict && space->m_kind == static_cast< std::int32_t >( option_kind_t::bound ) &&
+			                  std::strcmp( model.name_of( static_cast< std::size_t >( space->m_id ) ), "SPACE" ) == 0;
 
 			// Change key moves the job and leaves what else the old key does; Undo moves it back.
 			game.m_log.clear( );

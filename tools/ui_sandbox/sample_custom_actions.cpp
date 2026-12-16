@@ -28,7 +28,7 @@ namespace p2sr::sandbox {
 		m_options.add_bind( "MOUSE4", action_bind( zoom ).c_str( ) );
 		m_options.add_bind( "c", action_bind( crouch ).c_str( ) );
 		// a Settings row's key, for Your keys on Controls (#1270).
-		m_options.add_bind( "g", "p2sr_setting_toggle fullbright" );
+		m_options.add_bind( "g", "p2sr_setting_toggle fullgame_chapter_splits" );
 		return added;
 	}
 
@@ -70,13 +70,19 @@ namespace p2sr::sandbox {
 		owners.m_context = this;
 		options.set_owners( owners );
 
-		// Controls, scrolled to Your keys (#1270), the actions' keys among them.
-		if( state == "controls" || state == "keys" ) {
-			options.model( ).refresh( );
+		// Controls, scrolled to Your keys (#1270), the actions' keys among
+		// them; keys_end at its last entries, the scroll wheel's remaps.
+		if( state == "controls" || state == "keys" || state == "keys_end" ) {
+			game_options::GameOptionsModel& model = options.model( );
+			model.refresh( );
 			if( !options.open( game_options::page_t::controls ) )
 				return false;
 
-			return options.select_section( options.model( ).find_section( game_options::page_t::controls, game_options::GameOptionsModel::key_jobs_section ) );
+			const std::int32_t section = model.find_section( game_options::page_t::controls, game_options::GameOptionsModel::key_jobs_section );
+			std::size_t        last    = game_options::GameOptionsModel::key_job_base;
+			while( model.key_job( last + 1 ) )
+				++last;
+			return state == "keys_end" ? options.reveal( game_options::page_t::controls, section, static_cast< std::int32_t >( last ) ) : options.select_section( section );
 		}
 
 		m_page.refresh( );

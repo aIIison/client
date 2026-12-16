@@ -562,17 +562,13 @@ namespace p2sr::game_options {
 			const std::size_t option      = find( setting.c_str( ) );
 			const char*       label       = nullptr;
 			const char*       description = nullptr;
-			if( valid( option ) ) {
-				label       = options[ option ].m_label;
-				description = options[ option ].m_description;
-			} else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
-				label       = setting.c_str( );
-				description = "";
-			}
+			if( valid( option ) )
+				label = options[ option ].m_label;
+			else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label )
+				label = setting.c_str( );
 			std::string kind_label = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
 			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
 			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
-			copy_text( row.m_description, description ? description : "" );
 		}
 
 		// by name, so the list doesn't move with the keys.
@@ -624,12 +620,13 @@ namespace p2sr::game_options {
 			remaps.push_back( std::move( remap ) );
 
 		// each command by its row's name on Controls.
-		const auto label = []( void* context, const std::string& command, std::string& named ) {
+		const auto label = []( void* context, const std::string& command, std::string& named, bool& own ) {
 			const auto& model = *static_cast< const GameOptionsModel* >( context );
 			for( std::size_t position = 0; model.option_at( position ) != no_option; ++position ) {
 				const std::size_t option = model.option_at( position );
 				if( model.key_option( option ) && command == model.key_command( option ) ) {
 					named = model.key_label_of( option );
+					own   = option < options_size;
 					return true;
 				}
 			}
