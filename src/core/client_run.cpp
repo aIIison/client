@@ -534,8 +534,13 @@ namespace p2sr {
 
 				const std::string    folder = cfg_folder( );
 				menu::import_offer_t offer;
-				offer.m_context    = client;
-				offer.m_sar        = !self.m_import.m_undo && !folder.empty( ) && !self.import_plan( folder, sar_import::find_cfg_files( folder ) ).empty( );
+				offer.m_context = client;
+				// any SAR file found counts here, also the ones the import
+				// screen starts unchosen.
+				std::vector< sar_import::cfg_file_t > files = folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ } : sar_import::find_cfg_files( folder );
+				for( sar_import::cfg_file_t& file : files )
+					file.m_chosen = true;
+				offer.m_sar        = !self.m_import.m_undo && !folder.empty( ) && !self.import_plan( folder, files ).empty( );
 				offer.m_import_sar = []( void* context ) {
 					auto& client = *static_cast< Client* >( context );
 					if( !client.m_sar_import.open( ) )

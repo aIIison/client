@@ -133,7 +133,8 @@ namespace p2sr::tests {
 				return ok && actions.install( config ) && rules.install( config );
 			}
 
-			plan_t plan( const char* folder ) {
+			// all_chosen: every file found is read, not only autoexec.cfg's.
+			plan_t plan( const char* folder, bool all_chosen = false ) {
 				const std::string                               cfg   = fixture_path( ( std::string{ "fixtures/sar_import/" } + folder ).c_str( ) );
 				const std::vector< custom_actions::step_row_t > found = custom_actions::step_rows( config, options );
 				plan_sources_t                                  sources;
@@ -148,7 +149,10 @@ namespace p2sr::tests {
 					const auto& self = *static_cast< bench_t* >( context );
 					return ( self.rows.offers( self.config.find( setting ) ) & settings::row_offer::conditions ) != 0;
 				};
-				return plan_setup( cfg, find_cfg_files( cfg ), sources );
+				std::vector< cfg_file_t > files = find_cfg_files( cfg );
+				for( cfg_file_t& file : files )
+					file.m_chosen = file.m_chosen || all_chosen;
+				return plan_setup( cfg, files, sources );
 			}
 
 			apply_targets_t targets( ) {
@@ -372,7 +376,7 @@ namespace p2sr::tests {
 		bool test_exec_cycle( ) {
 			bool         ok    = false;
 			auto         bench = make_bench( ok );
-			const plan_t plan  = bench->plan( "cycle" );
+			const plan_t plan  = bench->plan( "cycle", true );
 
 			// every file once; the loop and the missing file listed; config.cfg never read.
 			bool loop = false;
@@ -380,8 +384,9 @@ namespace p2sr::tests {
 				loop = loop || ( skip.m_what == "exec a.cfg" && skip.m_reason.find( "loop" ) != std::string::npos );
 			const bool files    = ok && plan.m_files.size( ) >= 4 && loop && skipped( plan, "exec gone.cfg" ) && !skipped( plan, "missing" );
 			const bool settings = changed( plan, "feature_no_focus_sleep", "1" ) && skipped( plan, "sar_always_transmit_heavy_ents" ) && !setting_of( plan, "feature_prevent_ehm" );
-			// practice.cfg, which the player runs by hand, is offered and read.
-			const bool by_hand = bound( plan, "X", "+duck" );
+			// practice.cfg, which the player runs by hand, is read once chosen
+			// and not by default: only autoexec.cfg starts chosen.
+			const bool by_hand = bound( plan, "X", "+duck" ) && !bound( bench->plan( "cycle" ), "X", "+duck" );
 			if( !( files && settings && by_hand ) )
 				dump( plan );
 			return files && settings && by_hand;
@@ -441,7 +446,8 @@ namespace p2sr::tests {
 			const std::vector< cfg_file_t > files = find_cfg_files( fixture_path( "fixtures/sar_import/cycle" ) );
 			const bool                      chain = files.size( ) == 4 && files[ 0 ].m_name == "autoexec.cfg" && files[ 0 ].m_parent.empty( ) && files[ 1 ].m_name == "a.cfg" &&
 			                   files[ 1 ].m_parent == "autoexec.cfg" && files[ 1 ].m_note == "Run by autoexec.cfg" && files[ 2 ].m_name == "b.cfg" &&
-			                   files[ 2 ].m_parent == "autoexec.cfg" && files[ 3 ].m_name == "practice.cfg" && files[ 3 ].m_parent.empty( );
+			                   files[ 2 ].m_parent == "autoexec.cfg" && files[ 3 ].m_name == "practice.cfg" && files[ 3 ].m_parent.empty( ) &&
+			                   files[ 0 ].m_chosen && !files[ 3 ].m_chosen;
 			if( !chain ) {
 				for( const cfg_file_t& file : files )
 					std::printf( "\n  file %s (%s)", file.m_name.c_str( ), file.m_parent.c_str( ) );
