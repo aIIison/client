@@ -106,6 +106,11 @@ namespace p2sr::pause {
 			view.m_restart_note[ 0 ] = static_cast< char >( view.m_restart_note[ 0 ] - 'a' + 'A' );
 	}
 
+	void PauseScreen::clicked( ) {
+		if( m_sources.m_actions.m_clicked )
+			m_sources.m_actions.m_clicked( m_sources.m_actions.m_context );
+	}
+
 	PauseScreen::~PauseScreen( ) {
 		remove( );
 	}
@@ -151,6 +156,10 @@ namespace p2sr::pause {
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
+		// a click anywhere on the menu (its body's), after the element's own.
+		event( "clicked", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PauseScreen* >( context )->clicked( );
+		} );
 		event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t chapter{ };
 			if( argument_number( arguments, count, chapter ) )

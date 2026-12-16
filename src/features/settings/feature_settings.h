@@ -72,6 +72,11 @@ namespace p2sr::settings {
 			// (p2sr_performance); each row then comes back through set( ).
 			// null: no switch for all of them.
 			void ( *m_set_performance )( void* context, bool on );
+
+			// a practice_only row Run mode lets the player switch where
+			// they are (#1212: Funnel into portals in a challenge mode
+			// run); null: none.
+			bool ( *m_run_allowed )( void* context, feature_t which ){ };
 		};
 
 		// the switch for every performance row at once: on while any of

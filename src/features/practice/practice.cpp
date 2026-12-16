@@ -72,6 +72,9 @@ namespace p2sr::practice {
 		m_tool_settings[ 2 ] = find_or_add( { loop_row_setting, "client", "Practice", "Loop between splits",
 		                                      "Plays the segment from the Loop start split to the Loop end split over and over while on. The same as the Loop between splits bind.",
 		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		m_tool_settings[ 3 ] = find_or_add( { bookmark_loop_row_setting, "client", "Practice", "Loop between bookmarks",
+		                                      "Plays the segment from bookmark 1 to bookmark 2 on this map over and over while on. The same as the Loop between bookmarks bind.",
+		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 		// #309: the loop between two split zones, picked from the map's
 		// split set (the lists change with the map, see refresh_zones).
 		setting_info_t zone{ split_loop_start_setting, "client", "Practice", "Loop start split", "The split zone Loop between splits starts in, from this map's splits.",
@@ -98,7 +101,7 @@ namespace p2sr::practice {
 		                                           1.0, 0.0, 1.0, nullptr } );
 		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting,
 		                               m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting, m_guest_bookmarks_setting,
-		                               m_tool_settings[ 0 ], m_tool_settings[ 1 ], m_tool_settings[ 2 ] };
+		                               m_tool_settings[ 0 ], m_tool_settings[ 1 ], m_tool_settings[ 2 ], m_tool_settings[ 3 ] };
 		for( const setting_id_t setting : settings )
 			ok = ok && setting != invalid_setting;
 		m_installed = true;

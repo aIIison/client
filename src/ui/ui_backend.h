@@ -543,7 +543,7 @@ namespace p2sr {
 		void        load( screen_t& screen );
 		void        preload_next( bool busy, double now );
 		void        route_pointer( );
-		screen_t*   top_screen( );
+		screen_t*   top_screen( const screen_t* below = nullptr );  // the open screen in front, or the one under below
 		style_t     adopt( Rml::ElementDocument* document ) const;
 		void        restyle( Rml::ElementDocument* document, const style_t& own ) const;
 		void        restyle_all( ) const;

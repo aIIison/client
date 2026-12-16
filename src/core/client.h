@@ -211,6 +211,8 @@ namespace p2sr {
 		void require( bool installed, const char* error );
 		void require( feature_t which, bool installed, const char* error );
 		void apply_enabled_state( ) noexcept;
+		// the player funnel follows its row, the mode and the map (#1212).
+		void follow_funnel( );
 
 		// client.cpp: Console > Show client details (#1036) follows its row.
 		static void follow_console_details( void* client, setting_id_t setting );
@@ -289,6 +291,7 @@ namespace p2sr {
 		bool        can_restart( ) const;
 		const char* savestates_need( ) const;
 		void        offer_restart( );
+		void        instant_row( );  // the row's restart button (#1212)
 		static void follow_instant_setting( void* client, setting_id_t setting );
 		bool        restart_game( bool instant );
 		static void resume_frame( void* client, const frame_event_t& event );

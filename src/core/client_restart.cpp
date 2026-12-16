@@ -50,8 +50,8 @@ namespace p2sr {
 	const char* Client::savestates_need( ) const {
 		if( m_instant_session )
 			return nullptr;
-		return can_restart( ) ? "savestates need Instant savestates: Session settings has Restart with instant savestates beside Savestate slot"
-		                      : "savestates need Instant savestates: turn them on in Settings, Practice and start the game again";
+		return can_restart( ) ? "savestates need Instant savestates: turn them on in Session settings and use the restart beside them"
+		                      : "savestates need Instant savestates: turn them on in Session settings and start the game again";
 	}
 
 	// the badge's restart offer: Restart for runs while this start has the
@@ -60,6 +60,24 @@ namespace p2sr {
 	void Client::offer_restart( ) {
 		const bool next = m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
 		m_run_mode.set_instant_savestates( m_instant_session, next, can_restart( ) );
+		instant_row( );
+	}
+
+	// the Instant savestates row (#1212): while it asks for another start
+	// than this one, a restart beside it starts the game that way.
+	void Client::instant_row( ) {
+		settings::row_tool_t row{ instant_setting };
+		row.m_context   = this;
+		const bool next = m_instant_setting != invalid_setting && m_config.toggle( m_instant_setting );
+		if( can_restart( ) && next != m_instant_session ) {
+			row.m_icons[ 0 ] = "restart";
+			row.m_tips[ 0 ]  = next ? "Restart with instant savestates" : "Restart without instant savestates";
+			row.m_act        = []( void* context, std::int32_t ) {
+                auto& client = *static_cast< Client* >( context );
+                client.restart_game( client.m_config.toggle( client.m_instant_setting ) );
+			};
+		}
+		m_settings.set_row_tool( row );
 	}
 
 	void Client::follow_instant_setting( void* client, setting_id_t setting ) {

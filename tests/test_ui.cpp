@@ -2078,10 +2078,11 @@ namespace p2sr::tests {
 				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr };
 				return std::string( settings::shown_section( info ) );
 			};
-			const bool moved = shown( "feature_funnel_into_portals", "Movement" ) == "Gameplay" && shown( "guest_bookmarks", "Practice" ) == "Practice tools" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
+			const bool moved = shown( "feature_funnel_into_portals", "Movement" ) == "Run" && shown( "guest_bookmarks", "Practice" ) == "Savestates & bookmarks" && shown( "feature_prevent_ehm", "Fixes" ) == "EHM" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
+			                   shown( "feature_pb_ghost", "Challenge mode" ) == "Challenge mode" && shown( "practice_other", "Practice" ) == "Practice tools" &&
 			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Rendering" ) == "Rendering" &&
 			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
-			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "EHM" ) == settings::session_page && settings::section_page( "Trigger tools" ) == settings::session_page && settings::section_page( "Gameplay" ) == settings::session_page && settings::section_page( "Crosshair" ) == 2 &&
+			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Practice tools" ) == 1 && settings::section_page( "Crosshair" ) == 2 &&
 			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Frame rate & latency" ) == 4 && settings::section_page( "Loading" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
 			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
 			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&

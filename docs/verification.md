@@ -472,6 +472,7 @@ asked.
 | `trigger_editor` | R-hud | shows hidden triggers | as above | off in Run mode | practice |
 | `custom_ehm` | R-cmd (`sar_ent_slot_serial` banned), R-pre | sets up EHM | as above | off in Run mode | practice |
 | `recorded_partner` | R-script | drives the other robot from a demo and teleports it | `test_practice.cpp`, `tests/game/recorded_partner.cfg` (#797) | off in Run mode | practice |
+| `funnel_into_portals` | R-cmd (`sv_player_funnel_into_portals`) | off changes how the player enters a portal | `test_game_options.cpp` ("funnel in challenge mode runs"): the row's lock, the badge and the stamp ("0 off allowed" in a challenge mode run) | on and locked in a fullgame run; a challenge mode run may switch it off (maintainer, #1212) | practice, allowed off in CM runs |
 
 ### Performance
 

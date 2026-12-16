@@ -6,22 +6,20 @@
 
 #include <cstdint>
 
-// the Session settings panel (#1079), which the pause menu opens: the in-play
-// tools a player switches while playing, as Settings rows that last until the
-// game restarts (session_rows.h; a run option keeps its value). It is
+// the Session settings panel (#1079), which the pause menu opens: everything a
+// player changes while playing, in sections that show only where they apply
+// (#1212, session_rows.h): the run options always, the practice tools in
+// Practice mode, the recorded partner in a coop chamber, coop in coop. It is
 // Settings' own row model shown as a game page's client rows are: the
 // "session" page of the layout (settings_layout.h), whose rows keep their
 // binds, conditions, menus and Run mode behaviour. The panel only owns its
-// screen and its keys. Everything on the game thread.
+// screen, its keys and where the player is. Everything on the game thread.
 namespace p2sr::settings {
 	class SessionPanel {
 	public:
 		static constexpr const char* screen_id  = SettingsScreen::session_screen_id;
 		static constexpr const char* model_name = "session";
 		static constexpr const char* document   = "screens/session/session.rml";
-
-		// the section whose heading has the Edit triggers button.
-		static constexpr const char* trigger_section = "Trigger tools";
 
 		struct sources_t {
 			Ui*             m_ui;
@@ -35,9 +33,14 @@ namespace p2sr::settings {
 			// panel closes with it when the game resumes.
 			bool ( *m_active )( void* context ){ };
 			// the run mode, and the switch to Practice (the pause menu's, which
-			// asks first in a run); null: no note on the panel.
+			// asks first in a run); null: Practice, no note on the panel. Run
+			// mode hides the practice sections and says where they are.
 			bool ( *m_run_mode )( void* context ){ };
 			void ( *m_practice )( void* context ){ };
+			// where the player is past the mode (coop, a coop chamber,
+			// hosting online coop): m_practice is left as the mode says.
+			// null: none of them.
+			void ( *m_where )( void* context, session_where_t& where ){ };
 		};
 
 		SessionPanel( ) = default;
@@ -54,6 +57,14 @@ namespace p2sr::settings {
 			return m_open;
 		}
 
+		// a click outside the panel, on the pause menu beside it (#1212),
+		// after that click acted there: the panel closes as Escape closes
+		// it. Not the click that opened it, which comes in the same frame.
+		void clicked_outside( ) {
+			if( !m_fresh )
+				close( );
+		}
+
 		// a key on the panel (ui_key): the arrows and Home and End move
 		// between rows, the rest act on the focused row as in Settings (Left
 		// and Right change, Enter switches, Delete resets, Shift+Enter opens
@@ -61,12 +72,15 @@ namespace p2sr::settings {
 		void key( std::int32_t key, bool shift = false );
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
-		void        refresh_mode( bool rebuild );
+		static void     on_frame( void* context, const frame_event_t& event );
+		session_where_t where_now( ) const;
+		void            refresh_where( );  // the sections follow where the player is, while open
 
-		sources_t  m_sources{ };
-		ui_model_t m_model{ invalid_model };
-		bool       m_run_locked{ };  // bound: Run mode, where the practice tools are locked
-		bool       m_open{ };
+		sources_t       m_sources{ };
+		ui_model_t      m_model{ invalid_model };
+		session_where_t m_where{ };
+		bool            m_run_locked{ };  // bound: Run mode, where the practice sections are hidden
+		bool            m_open{ };
+		bool            m_fresh{ };  // opened since the last frame
 	};
 }

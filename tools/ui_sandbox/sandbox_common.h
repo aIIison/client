@@ -115,6 +115,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_preflight{ };         // --preflight: the pause menu with the pre-run check over it (#611)
 		bool                                                 m_session{ };           // --session: the Session settings panel (#1079)
 		bool                                                 m_session_practice{ };  // --session practice: in Practice mode
+		std::string                                          m_session_place;        // --session [practice] [cm|partner|host|fullgame]: where the player is (#1212)
 		bool                                                 m_hud_editor{ };
 		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
@@ -143,6 +144,7 @@ namespace p2sr::sandbox {
 		std::string  m_mid_section;     // --mid section NAME: the Settings section it opens
 		std::string  m_mid_keys;        // --mid keys down,down,delete: the keys it presses
 		std::string  m_mid_menu;        // --mid menu NAME: the setting whose row it right-clicks, opening its menu
+		std::string  m_mid_row;         // --mid row NAME: the Session settings row it scrolls to and focuses
 		std::int32_t m_mid_x{ };        // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};

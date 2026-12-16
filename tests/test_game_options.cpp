@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "demos/demo_stamps.h"
 #include "display.h"
 #include "dropdown.h"
 #include "game_options/cvar_rows.h"
@@ -8,6 +9,7 @@
 #include "game_options/held_keys.h"
 #include "game_options/old_keys.h"
 #include "game_options/remembered_cvar.h"
+#include "run_mode/run_mode.h"
 #include "files.h"
 #include "settings/feature_settings.h"
 #include "settings/row_conditions.h"
@@ -1521,11 +1523,12 @@ namespace p2sr::tests {
 			cvars.level_started( );
 			const bool again = game.value( "cl_forwardspeed" ) == 84.0f;
 
-			// the funnel is off only in Practice mode, and back on at once.
-			const bool funnel_rule = funnel_off( 0, run_mode_t::practice ) && !funnel_off( 0, run_mode_t::run ) && !funnel_off( 1, run_mode_t::practice ) && !funnel_off( 1, run_mode_t::run );
-			cvars.set_funnel_off( funnel_off( 0, run_mode_t::practice ) );
+			// the funnel is off in Practice mode and a challenge mode run only, and back on at once.
+			const bool funnel_rule = funnel_off( 0, run_mode_t::practice, false ) && !funnel_off( 0, run_mode_t::run, false ) && funnel_off( 0, run_mode_t::run, true ) &&
+			                         !funnel_off( 1, run_mode_t::practice, false ) && !funnel_off( 1, run_mode_t::run, true );
+			cvars.set_funnel_off( funnel_off( 0, run_mode_t::practice, false ) );
 			const bool funnel_off_now = game.value( "sv_player_funnel_into_portals" ) == 0.0f;
-			cvars.set_funnel_off( funnel_off( 0, run_mode_t::run ) );
+			cvars.set_funnel_off( funnel_off( 0, run_mode_t::run, false ) );
 			const bool funnel_on_again = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
 
 			// quitting gives every player's value back, so config.cfg keeps none.
@@ -1607,19 +1610,20 @@ namespace p2sr::tests {
 			go( false, false, true );
 			const bool practice_off = !walking( );
 
-			// the funnel is never off in a run: a condition that turns the row off
+			// the funnel is never off in a fullgame run: a condition that turns the row off
 			// still leaves the game's own, and Practice mode switches it off.
 			funnel = 0;
-			cvars.set_funnel_off( game_options::funnel_off( funnel, mode ) );
+			cvars.set_funnel_off( game_options::funnel_off( funnel, mode, false ) );
 			const bool funnel_kept = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
 			mode                   = run_mode_t::practice;
-			cvars.set_funnel_off( game_options::funnel_off( funnel, mode ) );
+			cvars.set_funnel_off( game_options::funnel_off( funnel, mode, false ) );
 			const bool funnel_practice = game.value( "sv_player_funnel_into_portals" ) == 0.0f;
 			mode                       = run_mode_t::run;
-			cvars.set_funnel_off( game_options::funnel_off( funnel, mode ) );
+			cvars.set_funnel_off( game_options::funnel_off( funnel, mode, false ) );
 			const bool funnel_run = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
 
-			// the funnel row is practice only in the feature table: locked in a run.
+			// the funnel row is practice only in the feature table: locked in a run
+			// without a run exception (#1212), and it says why.
 			char       note[ 160 ]{ };
 			const bool locked = feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only && feature_info( feature_t::funnel_into_portals ).m_default == 1 &&
 			                    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note, sizeof( note ) );
@@ -1640,8 +1644,75 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #1212: a challenge mode run may switch the funnel off, a fullgame run
+		// keeps it on. The row unlocks only where Run mode allows it, the badge
+		// stays legal, and the demo records the row as allowed there.
+		bool test_funnel_in_challenge_mode_runs( ) {
+			TempFolder folder{ "funnel_cm_runs" };
+			Config     config;
+			struct place_t {
+				run_mode_t m_mode;
+				bool       m_challenge_mode;
+			} place{ run_mode_t::run, true };
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context   = &place;
+			sources.m_apply     = []( void*, feature_t, int, bool ) {};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* context ) {
+				return static_cast< place_t* >( context )->m_mode;
+			};
+			sources.m_run_allowed = []( void* context, feature_t which ) {
+				return which == feature_t::funnel_into_portals && game_options::funnel_run_allowed( static_cast< place_t* >( context )->m_challenge_mode );
+			};
+			settings::FeatureSettings rows;
+			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
+				return false;
+			const setting_id_t funnel = config.find( "feature_funnel_into_portals" );
+
+			// the gate: Practice anywhere, a run only in challenge mode.
+			const bool gate = game_options::funnel_off( 0, run_mode_t::run, true ) && !game_options::funnel_off( 0, run_mode_t::run, false ) &&
+			                  game_options::funnel_off( 0, run_mode_t::practice, false ) && !game_options::funnel_off( 1, run_mode_t::run, true );
+
+			// the row: free in a challenge mode run, locked with a note in a fullgame one.
+			char       note[ 160 ]{ };
+			const bool cm_free         = !settings::FeatureSettings::row_state( &rows, funnel, note, sizeof( note ) );
+			place.m_challenge_mode     = false;
+			const bool fullgame_locked = settings::FeatureSettings::row_state( &rows, funnel, note, sizeof( note ) ) && std::strstr( note, "fullgame run keeps the funnel on" );
+			// no other practice_only row gets the exception.
+			place.m_challenge_mode   = true;
+			const bool others_locked = settings::FeatureSettings::row_state( &rows, config.find( "feature_trigger_view" ), note, sizeof( note ) );
+
+			// the badge: the funnel off in a run is legal, as before.
+			feature_values_t values{ };
+			feature_flags_t  available{ };
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				values[ index ]    = feature_table[ index ].m_default;
+				available[ index ] = true;
+			}
+			values[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = 0;
+			const run_mode::badge_t badge                                          = run_mode::make_badge( run_mode_t::run, values, available, false, false, run_mode::game_setup_t{ } );
+			const bool              legal                                          = badge.m_level == run_mode::badge_level_t::legal;
+
+			// the demo: allowed in a challenge mode run, practice only elsewhere.
+			char text[ 64 ]{ };
+			demos::feature_text( text, sizeof( text ), feature_t::funnel_into_portals, { 0, true, false, true } );
+			const bool stamp_cm = std::strcmp( text, "0 off allowed" ) == 0;
+			demos::feature_text( text, sizeof( text ), feature_t::funnel_into_portals, { 0, true, false, false } );
+			const bool stamp_fullgame = std::strcmp( text, "0 off practice_only" ) == 0;
+
+			rows.remove( );
+			const bool ok = gate && cm_free && fullgame_locked && others_locked && legal && stamp_cm && stamp_fullgame;
+			if( !ok )
+				std::printf( "  gate=%d cm_free=%d fullgame_locked=%d others=%d legal=%d stamp=%d/%d\n", gate, cm_free, fullgame_locked, others_locked, legal, stamp_cm, stamp_fullgame );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "game options defaults", test_defaults },
+		    { "game options funnel in challenge mode runs", test_funnel_in_challenge_mode_runs },
 		    { "game options bind undo", test_bind_undo },
 		    { "game options video trial", test_video_trial },
 		    { "game options keyboard", test_keyboard },

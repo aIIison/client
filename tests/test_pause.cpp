@@ -2,6 +2,9 @@
 #include "game_state.h"
 #include "pause/pause_screen.h"
 #include "pause_takeover.h"
+#include "config.h"
+#include "settings/session_panel.h"
+#include "settings/settings_screen.h"
 #include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
@@ -105,6 +108,8 @@ namespace p2sr::tests {
 			bool m_run{ };
 			// the session started from the Practice screen (#988).
 			bool m_practice{ };
+			// the Session settings panel beside the menu (#1212).
+			settings::SessionPanel* m_panel{ };
 		};
 
 		bool log_action( void* context, const char* name ) {
@@ -167,6 +172,10 @@ namespace p2sr::tests {
 				};
 				actions.m_back_to_practice = []( void* context ) {
 					return log_action( context, "practice" );
+				};
+				actions.m_clicked = []( void* context ) {
+					if( settings::SessionPanel* panel = static_cast< log_t* >( context )->m_panel )
+						panel->clicked_outside( );
 				};
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
@@ -238,6 +247,40 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			return opened && stays && resumed && off && !screen.open( );
+		}
+
+		// #1212: with the Session settings panel open beside the menu, one click
+		// on Resume resumes and closes the panel: the entry acts, then the
+		// menu's body hears the same click. The click that opened the panel
+		// (its own entry) leaves it open.
+		bool test_click_beside_session_panel( ) {
+			rig_t  rig;
+			Config config;
+			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			settings::SettingsScreen settings( config, rig.m_ui );
+			settings::SessionPanel   panel;
+			rig.m_log.m_panel = &panel;
+			settings::SessionPanel::sources_t sources{ &rig.m_ui, &rig.m_events, &settings, nullptr };
+			if( !rig.start( ) || !settings.install( ) || !panel.install( sources ) || !rig.m_screen.open( ) )
+				return false;
+
+			// the entry's click opens it; the body's hearing of that click doesn't close it.
+			const bool opened = panel.open( );
+			rig.m_screen.clicked( );
+			const bool stays = panel.showing( );
+			rig.frame( );
+
+			// one click on Resume: both, in the click's order.
+			rig.m_screen.activate( pause::entry_t::resume );
+			rig.m_screen.clicked( );
+			const bool closed  = !panel.showing( ) && !rig.m_ui.showing( settings::SessionPanel::screen_id );
+			const bool resumed = !rig.m_screen.showing( ) && rig.m_log.m_log == "resume;";
+
+			panel.remove( );
+			rig.m_screen.remove( );
+			if( !( opened && stays && closed && resumed ) )
+				std::printf( "  opened=%d stays=%d closed=%d resumed=%d log=%s\n", opened, stays, closed, resumed, rig.m_log.m_log.c_str( ) );
+			return opened && stays && closed && resumed;
 		}
 
 		// the game's UI hiding without the menu (a second start press, a
@@ -661,6 +704,7 @@ namespace p2sr::tests {
 		    { "pause view", &test_view },
 		    { "pause restart follows the restart key", &test_restart_plan },
 		    { "pause screen opens and resumes", &test_screen_open },
+		    { "pause click beside the session panel", &test_click_beside_session_panel },
 		    { "pause screen closes with the game", &test_screen_closes },
 		    { "pause screen entries", &test_screen_entries },
 		    { "pause select chamber per session", &test_chamber_select },

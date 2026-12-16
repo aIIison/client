@@ -68,6 +68,8 @@ namespace p2sr::sandbox {
 		    toggle( "tool_timescale", "client", "Practice", "Timescale", "Plays at the Practice timescale while on. The same as the Timescale bind.", false ),
 		    number( "practice_timescale", "Practice", "Practice timescale", "The game's speed while the Timescale bind has it switched on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
 		    toggle( "tool_segment_loop", "client", "Practice", "Loop between splits", "Plays the segment from the Loop start split to the Loop end split over and over while on. The same as the Loop between splits bind.", false ),
+		    toggle( "tool_loop_bookmarks", "client", "Practice", "Loop between bookmarks", "Plays the segment from bookmark 1 to bookmark 2 on this map over and over while on. The same as the Loop between bookmarks bind.", false ),
+		    toggle( "coop_remote_view", "client", "Coop", "Always show partner's view", "Keeps your coop partner's view open the whole time, as if you held the Remote view key; that key still works as usual.", false ),
 		    toggle( "tool_recorded_partner", "client", "Practice", "Recorded partner", "Replays a board run's partner as the other robot while on. Switching it on starts this coop chamber again with it.", false ),
 		    toggle( "guest_bookmarks", "client", "Practice", "Guest bookmarks", "In Practice mode, lets your coop guest load its bookmarks, which moves its player in your game. Off refuses them.", true ),
 		    choice( "split_loop_start", "Practice", "Loop start split", "The split zone Loop between splits starts in, from this map's splits.", "first", zones, std::size( zones ) ),
@@ -136,15 +138,17 @@ namespace p2sr::sandbox {
 	static bool sample_all_available = false;
 	// a game started without instant savestates (#1019).
 	static bool sample_no_savestates = false;
+	// the map is a challenge mode one: Run mode lets the funnel row act (#1212).
+	static bool sample_challenge_mode = true;
 
 	namespace {
 		// the tools' pretend state: noclip on, the others off; a click switches them.
-		bool sample_tools[ 4 ]{ true, false, false, false };
+		bool sample_tools[ 5 ]{ true, false, false, false, false };
 	}
 
 	void add_sample_tool_rows( settings::SettingsScreen& screen, bool no_savestates ) {
-		const char* const names[ 4 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner" };
-		for( std::size_t index = 0; index < 4; ++index ) {
+		const char* const names[ 5 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner", "tool_loop_bookmarks" };
+		for( std::size_t index = 0; index < 5; ++index ) {
 			settings::row_tool_t tool{ names[ index ] };
 			tool.m_context = &sample_tools[ index ];
 			tool.m_state   = []( void* context ) { return *static_cast< bool* >( context ); };
@@ -153,17 +157,19 @@ namespace p2sr::sandbox {
 		}
 		// the buttons' tools act in the game only.
 		const auto none = []( void*, std::int32_t ) {};
+		screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } } );
+		// a start without instant savestates whose row asks for them: the restart beside it (#1212).
 		if( no_savestates )
-			screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "restart" }, { "Restart with instant savestates" } } );
-		else
-			screen.set_row_tool( { "savestate_slot", nullptr, none, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } } );
+			screen.set_row_tool( { "instant_savestates", nullptr, none, nullptr, { "restart" }, { "Restart with instant savestates" } } );
+		screen.set_heading_button( settings::segment_section, "Restart segment", []( void* ) { return true; }, nullptr );
 		screen.set_row_tool( { "bookmark_slot", nullptr, none, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } } );
 		screen.set_row_tool( { "ehm_serial", nullptr, none, nullptr, { "check" }, { "Set slot serial" } } );
 	}
 
-	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice, bool all_available, bool no_savestates ) {
-		sample_all_available = all_available;
-		sample_no_savestates = no_savestates;
+	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice, bool all_available, bool no_savestates, bool challenge_mode ) {
+		sample_all_available  = all_available;
+		sample_no_savestates  = no_savestates;
+		sample_challenge_mode = challenge_mode;
 		// slow walk and fullbright, as game_options::CvarRows adds them (#1059).
 		for( const setting_info_t& row : {
 		         setting_info_t{ game_options::CvarRows::slow_walk_setting, "client", game_options::CvarRows::movement_section, "Slow walk", "Walks at the speed below instead of the game's: slower, never faster.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
@@ -182,7 +188,10 @@ namespace p2sr::sandbox {
 			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";
 		};
 		sources.m_need = []( void*, feature_t which ) -> const char* {
-			return sample_no_savestates && which == feature_t::savestates ? "Needs Instant savestates: the button restarts the game with them" : nullptr;
+			return sample_no_savestates && which == feature_t::savestates ? "Needs Instant savestates: turn them on below and restart with the button beside them" : nullptr;
+		};
+		sources.m_run_allowed = []( void*, feature_t which ) {
+			return which == feature_t::funnel_into_portals && sample_challenge_mode;
 		};
 		sources.m_context = practice ? &sample_practice : nullptr;
 		sources.m_mode    = []( void* context ) {

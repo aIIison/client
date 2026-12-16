@@ -29,7 +29,7 @@ namespace p2sr::custom_actions {
 				return std::string{ settings::layout_pages[ settings::mods_page ].m_label } + " \xC2\xB7 " + info.m_owner;
 
 			const char* section = settings::shown_section( info );
-			return std::string{ settings::layout_pages[ settings::section_page( section ) ].m_label } + " \xC2\xB7 " + section;
+			return std::string{ settings::layout_pages[ settings::shown_page( info ) ].m_label } + " \xC2\xB7 " + section;
 		}
 
 		std::string saved_text( const Config& config, setting_id_t setting, const setting_info_t& info ) {

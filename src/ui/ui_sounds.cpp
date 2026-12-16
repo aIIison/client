@@ -51,8 +51,10 @@ namespace p2sr {
 		}
 
 		// the element itself or the nearest one around it with a click action.
+		// A screen's body hearing every click (the pause menu's, #1212) is no
+		// control: it sounds as nothing.
 		Rml::Element* clickable( Rml::Element* element ) {
-			for( ; element; element = element->GetParentNode( ) ) {
+			for( ; element && element != element->GetOwnerDocument( ); element = element->GetParentNode( ) ) {
 				if( element->HasAttribute( "data-event-click" ) )
 					return element;
 			}

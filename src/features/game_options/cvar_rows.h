@@ -27,11 +27,18 @@ namespace p2sr::game_options {
 	inline constexpr int   slow_walk_default{ 84 };
 	inline constexpr float fullbright_default{ 0.1f };
 
+	// whether Run mode lets the funnel row act (#1212): a challenge mode run
+	// may switch the funnel off, by the maintainer's ruling; a fullgame run
+	// keeps the game's funnel, as the rules have it.
+	constexpr bool funnel_run_allowed( bool challenge_mode ) noexcept {
+		return challenge_mode;
+	}
+
 	// whether the player funnel goes off: the row says off, in Practice mode
-	// only. A run keeps the game's funnel, whatever a row, a condition or a
-	// bind says: switching it off is banned there.
-	constexpr bool funnel_off( int row_value, run_mode_t mode ) noexcept {
-		return row_value == 0 && mode == run_mode_t::practice;
+	// or a challenge mode run. A fullgame run keeps the game's funnel,
+	// whatever a row, a condition or a bind says.
+	constexpr bool funnel_off( int row_value, run_mode_t mode, bool challenge_mode ) noexcept {
+		return row_value == 0 && ( mode == run_mode_t::practice || funnel_run_allowed( challenge_mode ) );
 	}
 
 	class CvarRows {

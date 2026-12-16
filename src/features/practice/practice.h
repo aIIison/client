@@ -54,6 +54,7 @@ namespace p2sr::practice {
 	inline constexpr const char* noclip_row_setting{ "tool_noclip" };
 	inline constexpr const char* timescale_row_setting{ "tool_timescale" };
 	inline constexpr const char* loop_row_setting{ "tool_segment_loop" };
+	inline constexpr const char* bookmark_loop_row_setting{ "tool_loop_bookmarks" };  // #1212
 
 	// #844: how long a coop host holds sv_cheats on after leaving practice,
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
@@ -173,6 +174,15 @@ namespace p2sr::practice {
 			return m_loop.running( );
 		}
 
+		// which loop runs (#1212): one between split zones ends in a zone,
+		// one between bookmarks at a spot.
+		bool looping_splits( ) const noexcept {
+			return m_loop.running( ) && m_loop.segment( ).m_end_is_zone;
+		}
+		bool looping_bookmarks( ) const noexcept {
+			return m_loop.running( ) && !m_loop.segment( ).m_end_is_zone;
+		}
+
 		// the tools' state as their rows show it (#1102): noclip switched on
 		// by the tools, and the game at another speed than normal (what the
 		// Timescale bind switches back from). The timescale reads the game's
@@ -258,9 +268,9 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
-		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };                               // #1040
-		setting_id_t       m_tool_settings[ 3 ]{ invalid_setting, invalid_setting, invalid_setting };  // #1102: the tool rows
-		std::size_t        m_host_load_slot{ };                                                        // the guest's load its host hasn't answered; 0: none
+		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };                                                // #1040
+		setting_id_t       m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting, invalid_setting };  // #1102, #1212: the tool rows
+		std::size_t        m_host_load_slot{ };                                                                         // the guest's load its host hasn't answered; 0: none
 
 		// each instant savestate's map, timer and split triggers (#619).
 		struct instant_slot_t {

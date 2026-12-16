@@ -22,8 +22,6 @@ namespace p2sr::settings {
 		    // Instant savestates, a choice for the next start (#1019).
 		    { "Savestates", 1 },
 		    { "Practice tools", 1 },
-		    { "Segment loops", 1 },
-		    { "Recorded partner", 1 },
 		    { "HUD", 2 },
 		    { "Crosshair", 2 },
 		    { "Demos", 3 },
@@ -41,20 +39,13 @@ namespace p2sr::settings {
 		    // sections that join the game's own of the same name on its pages:
 		    // the portal gun's look sits with the field of view it's drawn at,
 		    // fullbright with the picture quality, NVIDIA Reflex and AMD Anti-Lag 2
-		    // with the frame cap and vertical sync (#1180), slow walk and funnel with
-		    // the movement keys (#1059), the dialogue mute with the volumes (#1060).
+		    // with the frame cap and vertical sync (#1180), slow walk with the
+		    // movement keys (#1059), the dialogue mute with the volumes (#1060).
 		    { "Display", video_page },
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
 		    { "Volume", audio_page },
 		    { "Movement", controls_page },
-		    // the Session settings panel's sections (#1079), in its order. Run
-		    // has the shortcuts to rows that stay in Settings (session_rows.h).
-		    { run_section, session_page },
-		    { "Gameplay", session_page },
-		    { "Savestates & bookmarks", session_page },
-		    { "EHM", session_page },
-		    { "Trigger tools", session_page },
 		};
 
 		// a feature's section, or one setting, shown under another name.
@@ -71,29 +62,11 @@ namespace p2sr::settings {
 		};
 
 		// rows that split a feature's long section into ones a player scans:
-		// the splits with the timer, and the practice tools by what they do
-		// (Prevent EHM is an EHM row, not a fix).
+		// the split triggers' switches with the splits. The Session settings
+		// panel's rows have their sections in session_rows.h.
 		constexpr moved_t moved_settings[]{
-		    // rows that leave Settings for the Session settings panel (#1079).
-		    { "feature_funnel_into_portals", "Gameplay" },
-		    { "tool_noclip", "Gameplay" },
-		    { "tool_timescale", "Gameplay" },
-		    { "practice_timescale", "Gameplay" },
-		    { "tool_segment_loop", "Gameplay" },
-		    { "tool_recorded_partner", "Gameplay" },
-		    { "savestate_slot", "Savestates & bookmarks" },
-		    { "bookmark_slot", "Savestates & bookmarks" },
 		    { "feature_triggers", "Custom splits" },
 		    { "triggers_base_updates", "Custom splits" },
-		    { "split_loop_start", "Segment loops" },
-		    { "split_loop_end", "Segment loops" },
-		    { "feature_prevent_ehm", "EHM" },
-		    { "ehm_slot", "EHM" },
-		    { "ehm_serial", "EHM" },
-		    { "recorded_partner_robot", "Recorded partner" },
-		    { "recorded_partner_pings", "Recorded partner" },
-		    { "recorded_partner_wait", "Recorded partner" },
-		    { "recorded_partner_skip", "Recorded partner" },
 		};
 
 		const char* moved( const moved_t* table, std::size_t count, const char* from ) noexcept {
@@ -123,6 +96,8 @@ namespace p2sr::settings {
 	}
 
 	const char* shown_section( const setting_info_t& info ) noexcept {
+		if( panel_only( info.m_name ) )
+			return find_session_row( info.m_name )->m_section;
 		if( const char* to = moved( moved_settings, std::size( moved_settings ), info.m_name ) )
 			return to;
 
@@ -141,5 +116,9 @@ namespace p2sr::settings {
 	std::size_t section_page( const char* section ) noexcept {
 		const std::size_t rank = section_rank( section );
 		return rank < std::size( layout_sections ) ? layout_sections[ rank ].m_page : general_page;
+	}
+
+	std::size_t shown_page( const setting_info_t& info ) noexcept {
+		return panel_only( info.m_name ) ? session_page : section_page( shown_section( info ) );
 	}
 }

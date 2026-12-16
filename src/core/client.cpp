@@ -175,9 +175,15 @@ namespace p2sr {
 			const Client& client = *static_cast< const Client* >( context );
 			if( which != feature_t::savestates || !client.savestates_need( ) )
 				return nullptr;
-			return client.can_restart( ) ? "Needs Instant savestates: the button restarts the game with them" : "Needs Instant savestates: turn them on in Settings, Practice and start the game again";
+			return client.can_restart( ) ? "Needs Instant savestates: turn them on below and restart with the button beside them" : "Needs Instant savestates: turn them on below and start the game again";
 		};
-		feature_sources.m_mode            = member_callback< &Client::mode >;
+		feature_sources.m_mode = member_callback< &Client::mode >;
+		// the funnel row in Run mode: a challenge mode run may switch it, and
+		// so may the menu, where it waits for the map; a fullgame run can't (#1212).
+		feature_sources.m_run_allowed = []( void* context, feature_t which ) {
+			const game_state_t& state = static_cast< const Client* >( context )->m_game_state;
+			return which == feature_t::funnel_into_portals && ( !state.m_map[ 0 ] || game_options::funnel_run_allowed( state.m_challenge_mode ) );
+		};
 		feature_sources.m_set_performance = []( void* context, bool on ) {
 			auto& client = *static_cast< Client* >( context );
 			if( client.m_fixes.installed( ) )
@@ -269,6 +275,7 @@ namespace p2sr {
 		             []( void* context, const map_loaded_event_t& event ) {
 			             auto& client = *static_cast< Client* >( context );
 			             follow_play( client.m_feature_settings, play_of( client.m_game_state, event.m_map, false, client.m_mode ) );
+			             client.follow_funnel( );
 			             // the crosshair and portal indicator keep what they have
 			             // until the map unloads, in every mode (#1012).
 			             if( client.m_crosshair_lock )
@@ -279,6 +286,7 @@ namespace p2sr {
 		                 []( void* context, const level_start_event_t& event ) {
 			                 auto& client = *static_cast< Client* >( context );
 			                 follow_play( client.m_feature_settings, play_of( client.m_game_state, event.m_map, true, client.m_mode ) );
+			                 client.follow_funnel( );
 		                 },
 		                 this ) &&
 		             m_events.add_listener< level_end_event_t >(
@@ -675,6 +683,14 @@ namespace p2sr {
 
 	// each feature member follows its row: one line per feature,
 	// m_x.set_enabled( feature_active( feature_t::x ) ).
+	// Practice mode and a challenge mode run may switch the funnel off; a
+	// fullgame run keeps the game's (#1059, #1212). At map loads too, since
+	// whether the map is a challenge mode one decides it.
+	void Client::follow_funnel( ) {
+		const int row = m_features[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
+		m_cvar_rows.set_funnel_off( game_options::funnel_off( row, m_mode, m_game_state.m_challenge_mode ) );
+	}
+
 	void Client::apply_enabled_state( ) noexcept {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
@@ -730,8 +746,7 @@ namespace p2sr {
 		const char* menu_status[]{ "Auto demos", "Split triggers" };
 		const bool  menu_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
 		m_menu.set_status( menu_status, menu_on, 2 );
-		// a run keeps the game's funnel; only Practice mode switches it off (#1059).
-		m_cvar_rows.set_funnel_off( game_options::funnel_off( m_features[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ], m_mode ) );
+		follow_funnel( );
 		m_run_mode.update( m_mode, m_features, m_available );
 		// the rows fixes/ serves (the performance rows and hold_fov): each fix
 		// gets its row's value while the row is active (on, installed, allowed
