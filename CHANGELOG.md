@@ -6,21 +6,33 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
-## Unreleased
+## 0.1.0-beta.4
 
 **New**
 - Lower input delay: Low latency (Settings > Performance, on by default) starts each frame just in
   time when it would wait for the graphics card or the display, so what you do shows about 2 ms
-  sooner with no frame cap and about 4 ms sooner with vertical sync. Windows for now.
+  sooner with no frame cap and about 4 ms sooner with vertical sync.
 - Mouse on its own thread (on by default): a 4000 or 8000 Hz mouse no longer lowers the frame
   rate; aiming, clicks and the wheel stay the same. Windows for now.
 - NVIDIA Reflex (Off, On, On + Boost) and AMD Anti-Lag 2 (Off, On) under Settings > Video >
-  Display, shown only on a graphics card that has them. Both off by default.
+  Display, shown only on a graphics card that has them. Both off by default, and they switch
+  without a restart, also when Steam runs as administrator.
+- Instant savestates are a choice per launch (Settings > Practice, off by default): Restart with
+  instant savestates starts the game with them, and Restart for runs goes back, each in a few
+  seconds.
+- Performance HUD: Input delay (average, or with the 1% high), Render time and an Input delay
+  graph, all off by default and measured only while shown.
+- The challenge mode finish screen's Splits tab has its own Compare against, starting at your
+  timer's comparison, with Compare and Delta columns.
+- Session settings shows what you change while playing, by where you are: Run options always,
+  practice tools, savestates, segment loops, the recorded partner and its options, coop, trigger
+  tools and EHM in Practice mode. A click beside it closes it, and a click on the pause menu acts
+  at once.
 - Vertical sync works in a borderless or normal window too, not only in fullscreen.
 
 **Changed**
 - Steadier frames: the frame limiter waits on a precise timer instead of keeping a processor core
-  busy. Windows for now.
+  busy.
 - The Performance page is grouped into Frame rate & latency, Rendering, Input, Loading and Fixes.
   The six rendering fixes are one Faster rendering row and the two loading fixes one Faster loads
   row.
@@ -31,6 +43,20 @@ with it, and a tag without a section fails the release.
   speed), or the nearest allowed value for a personal choice such as the field of view.
 - Don't sleep when unfocused is off by default, and Loading screen repaint rate is 0 (the game's
   own rate) by default.
+- Render queue depth offers 1 to 2.
+- Funnel into portals can be switched in a challenge mode run; fullgame runs keep it on.
+- The Timer and Fullgame timer elements and the finish screen drop the Gold and Time save
+  columns; compare against Best segments instead.
+- Loop start and end split, the recorded partner's options and Guest bookmarks moved from
+  Settings to Session settings.
+- File savestates are gone.
+- HUD elements leave no space for parts they don't show, and a single readout is centered.
+- The HUD editor keeps an element's options open while Add element is open, and Add element has
+  a Close button.
+
+**Fixed**
+- The first instant savestate load no longer stops the game.
+- Highlighted rows in lists no longer touch their text.
 
 ## 0.1.0-beta.3
 
