@@ -204,26 +204,29 @@ namespace p2sr::sar_import {
 			bool map_cvar( const std::string& name, const std::string& value, std::vector< mapped_t >& out, std::string& why ) const {
 				double     number{ };
 				const bool numeric = parse_decimal( value, number );
-				if( starts_with( name, "sar_" ) ) {
-					const sar_cvar_t* known = find_sar_cvar( name );
+				// SAR's own, sar_ and the few it names otherwise (cl_crosshairalpha).
+				const sar_cvar_t* known = find_sar_cvar( name );
+				if( known || starts_with( name, "sar_" ) ) {
 					if( !known ) {
 						why = "No client setting does what this SAR setting did.";
 						return false;
 					}
-					std::string mapped;
 					if( !known->m_setting ) {
 						why = known->m_note;
 						return false;
 					}
-					if( !sar_cvar_value( *known, value, mapped ) ) {
-						why = "This value sets nothing in the client.";
-						return false;
-					}
-					if( !row( step_kind_t::setting, known->m_setting ) ) {
+					// a Settings row, else a game option (sar_force_fov's cl_fov).
+					const step_row_t* target = any_row( known->m_setting );
+					std::string       mapped;
+					if( !target ) {
 						why = "The client's row for it isn't available here.";
 						return false;
 					}
-					out.push_back( { { step_kind_t::setting, known->m_setting, mapped }, false } );
+					if( !sar_cvar_value( *known, value, { target->m_minimum, target->m_maximum, target->m_whole }, mapped ) ) {
+						why = "This value sets nothing in the client.";
+						return false;
+					}
+					out.push_back( { { target->m_kind, known->m_setting, mapped }, false } );
 					return true;
 				}
 
@@ -927,7 +930,7 @@ namespace p2sr::sar_import {
 			void plan_cvars( ) {
 				std::map< std::string, bool > kept;
 				for( const cvar_line_t& line : m_script.m_cvar_lines ) {
-					const bool sar = starts_with( line.m_name, "sar_" );
+					const bool sar = starts_with( line.m_name, "sar_" ) || find_sar_cvar( line.m_name );
 					if( !sar && !line.m_sar ) {
 						// a cfg sets it itself, so it still does.
 						if( !line.m_srconfigs )

@@ -21,6 +21,12 @@ with it, and a tag without a section fails the release.
   kinds of game load (coop, challenge mode, a fullgame category, Practice mode), and have it put
   back when you leave them. A SAR setup's per-map `sar_on_load` rules are imported as load rules.
 
+**Changed**
+- The SAR setup import brings over more of SAR's settings, with their values: the field of view
+  (`sar_force_fov`), the portal gun's, real frame time above 1000 fps and blocking demo commands.
+  HUD and crosshair settings don't come over; each skipped line says where to set it in the
+  client.
+
 ## 0.1.0-beta.5
 
 **New**

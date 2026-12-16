@@ -2,7 +2,9 @@
 
 #include "settings/row_conditions.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 
 // the SAR setup import's tables (#1243): which client row does what a SAR
@@ -12,62 +14,180 @@
 namespace p2sr::sar_import {
 	// how a SAR cvar's value becomes its row's.
 	enum class value_map_t : std::uint8_t {
-		toggle,     // any value but 0 is on
-		positive,   // above 0 is on; 0 and below set nothing (SAR's off and "don't")
-		fast_load,  // a preset (full, normal, sla) is on, none is off
-		skip,       // nothing to set: m_note says why
+		toggle,           // any value but 0 is on
+		positive,         // above 0 is on; 0 and below set nothing (SAR's off and "don't")
+		fast_load,        // a preset (full, normal, sla) is on, none is off
+		positive_number,  // above 0 the number as is, kept in the row's range; 0 and below set nothing (SAR's "not forced")
+		choice,           // value by value through m_values; a value not listed sets nothing
+		skip,             // nothing to set: m_note says why
+	};
+
+	// one SAR value and the row's for it.
+	struct sar_value_t {
+		const char* m_sar;
+		const char* m_row;
 	};
 
 	struct sar_cvar_t {
 		const char* m_cvar;     // the name, or a prefix ending in '*'
-		const char* m_setting;  // the client's row (a setting's name); null for skip
+		const char* m_setting;  // the client's row: a setting's name, else a game option's cvar; null for skip
 		value_map_t m_map;
 		const char* m_note;    // why it is skipped; null for a row
 		const char* m_source;  // what SAR says it does
+
+		// choice only.
+		const sar_value_t* m_values{ };
+		std::size_t        m_value_count{ };
+	};
+
+	// the range of the row a number goes to.
+	struct row_range_t {
+		double m_minimum{ };
+		double m_maximum{ };
+		bool   m_whole{ };
 	};
 
 	inline constexpr const char* sar_docs{ "SAR docs/cvars.md" };
 
+	inline constexpr sar_value_t demo_block_all[]{ { "1", "all" } };  // 0 leaves sar_demo_blacklist to say
+
+	// the HUD's elements are set up in the HUD editor, for each layout.
+	inline constexpr const char* hud_editor{ "The client's HUD is set up in the HUD editor (HUD & crosshair > HUD)." };
+
 	inline constexpr sar_cvar_t sar_cvars[]{
+	    // ---- rows -------------------------------------------------------------
 	    { "sar_prevent_ehm", "feature_prevent_ehm", value_map_t::toggle, nullptr, "Prevents Entity Handle Misinterpretation (EHM) from happening." },
 	    { "sar_disable_no_focus_sleep", "feature_no_focus_sleep", value_map_t::toggle, nullptr, "Does not yield the CPU when game is not focused." },
 	    { "sar_prevent_steam_logon_disconnect", "feature_keep_steam_logon", value_map_t::toggle, nullptr, "Prevents the engine from kicking clients due to No Steam logon." },
-	    { "sar_disable_coop_score_hud", nullptr, value_map_t::skip, "Nothing to set: the client never draws the coop score panel.", "Disables the coop score HUD which appears in demo playback." },
-	    { "sar_disable_challenge_stats_hud", nullptr, value_map_t::skip, "Nothing to set: the client never shows the game's challenge mode popup.", "Disables opening the challenge mode stats HUD." },
 	    { "sar_disable_weapon_sway", "feature_no_weapon_sway", value_map_t::toggle, nullptr, "Disables the viewmodel lagging behind." },
 	    { "sar_disable_viewmodel_shadows", "feature_no_viewmodel_shadow", value_map_t::toggle, nullptr, "Disables the shadows on the viewmodel." },
-	    { "sar_always_transmit_heavy_ents", nullptr, value_map_t::skip, "Nothing to set: the client always sends them.", "Always transmit large but seldom changing edicts to clients to prevent lag spikes." },
+	    { "sar_frametime_uncap", "feature_frametime_uncap", value_map_t::toggle, nullptr, "Removes the 10-1000 FPS cap on frametime." },
 	    { "sar_fast_load_preset", "performance_loading", value_map_t::fast_load, nullptr, "Sets all loading fixes to preset values." },
 	    { "sar_loads_uncap", "performance_loading", value_map_t::toggle, nullptr, "Temporarily set fps_max to 0 during loads." },
 	    { "sar_autorecord", "feature_auto_demos", value_map_t::positive, nullptr, "Enables or disables automatic demo recording." },
-	    { "sar_fix_viewmodel_bug", nullptr, value_map_t::skip, "The client always brings the portal gun back.", "Fixes the viewmodel seemingly randomly disappearing." },
+	    { "sar_force_fov", "cl_fov", value_map_t::positive_number, nullptr, "Forces player FOV." },
+	    { "sar_force_viewmodel_fov", "cl_viewmodelfov", value_map_t::positive_number, nullptr, "Forces viewmodel FOV." },
+	    { "sar_demo_blacklist_all", "demo_commands_block", value_map_t::choice, nullptr, "Stop all commands from being run by demo playback.", demo_block_all, std::size( demo_block_all ) },
+
+	    // ---- nothing to set: the client does it, or has a place for it ---------
+	    { "sar_disable_coop_score_hud", nullptr, value_map_t::skip, "Nothing to set: the client never draws the coop score panel.", "Disables the coop score HUD which appears in demo playback." },
+	    { "sar_disable_challenge_stats_hud", nullptr, value_map_t::skip, "Nothing to set: the client never shows the game's challenge mode popup.", "Disables opening the challenge mode stats HUD." },
 	    { "sar_disable_challenge_stats_hud_partner", nullptr, value_map_t::skip, "The client never shows the game's challenge mode stats popup.", "Closes the challenge mode stats HUD after your coop partner does." },
-	    { "sar_demo_blacklist*", nullptr, value_map_t::skip, "The client keeps a demo from changing your setup itself (Demos & boards).", "Stop all commands from being run by demo playback." },
+	    { "sar_always_transmit_heavy_ents", nullptr, value_map_t::skip, "Nothing to set: the client always sends them.", "Always transmit large but seldom changing edicts to clients to prevent lag spikes." },
+	    { "sar_fix_viewmodel_bug", nullptr, value_map_t::skip, "The client always brings the portal gun back.", "Fixes the viewmodel seemingly randomly disappearing." },
+	    { "sar_demo_blacklist", nullptr, value_map_t::skip, "Set Block demo commands in Demos & boards > Demos; it blocks all of a demo's commands unless you pick the list. SAR's list doesn't come over.",
+	      "Stop a set of commands from being run by demo playback." },
+	    { "sar_demo_blacklist*", nullptr, value_map_t::skip, "Set Blocked demo commands in Demos & boards > Demos; SAR's list doesn't come over.", "Add a command to the demo blacklist." },
 	    { "sar_record_*", nullptr, value_map_t::skip, "The client records every attempt and names its demos itself.", "Start recording a demo at the tick specified." },
 	    { "sar_demo_*", nullptr, value_map_t::skip, "The client records every attempt and names its demos itself.", "Demo recording options." },
 	    { "sar_challenge_autostop", nullptr, value_map_t::skip, "The client records every attempt and names its demos itself.", "Stops demo recording at the end of a challenge mode run." },
 	    { "sar_speedrun_*", nullptr, value_map_t::skip, "The client times runs by the speedrun rules itself (Timer & splits).", "The speedrun timer's options." },
 	    { "sar_mtrigger_*", nullptr, value_map_t::skip, "The client times runs by the speedrun rules itself (Timer & splits).", "The speedrun timer's options." },
+	    { "sar_timer_*", nullptr, value_map_t::skip, "The client times runs by the speedrun rules itself (Timer & splits).", "SAR's timer." },
 	    { "sar_cm_rightwarp", nullptr, value_map_t::skip, "Not needed: the client starts the chamber you pick.", "Fix CM wrongwarp." },
-	    { "sar_hud_*", nullptr, value_map_t::skip, "The client's HUD is set up in the HUD editor.", "SAR's text HUD." },
-	    { "sar_ihud*", nullptr, value_map_t::skip, "The client's HUD is set up in the HUD editor.", "SAR's input HUD." },
-	    { "sar_portalgun_hud*", nullptr, value_map_t::skip, "The client's HUD is set up in the HUD editor.", "SAR's portal gun HUD." },
-	    { "sar_crosshair*", nullptr, value_map_t::skip, "Set your own crosshair in HUD & crosshair > Crosshair.", "Set the crosshair mode." },
-	    { "sar_quickhud*", nullptr, value_map_t::skip, "Set your own portal indicator in HUD & crosshair > Crosshair.", "Set the quickhud mode." },
-	    { "sar_ghost_*", nullptr, value_map_t::skip, "Ghost servers are SAR's; the client races your own runs instead.", "SAR's ghost servers." },
-	    { "sar_con_filter*", nullptr, value_map_t::skip, "The client's console has its own filter (General > Console).", "SAR's console filter." },
-	    { "sar_toast_*", nullptr, value_map_t::skip, "Toasts are SAR's; the client shows its own notices.", "SAR's toasts." },
 	    { "sar_loads_norender", nullptr, value_map_t::skip, "The client's loading screen covers every load itself.", "Temporarily set mat_norendering to 1 during loads." },
 	    { "sar_disable_progress_bar_update", nullptr, value_map_t::skip, "The client's loading screen covers every load itself.", "Disables excessive usage of progress bar." },
+	    { "sar_prevent_mat_snapshot_recompute", nullptr, value_map_t::skip, "The client has no such fix; Faster loads (Performance > Loading) speeds loads up its own way.",
+	      "Shortens loading times by preventing state snapshot recomputation." },
+	    { "sar_con_filter*", nullptr, value_map_t::skip, "The client's console has its own filter (General > Console).", "SAR's console filter." },
+	    { "sar_toast_*", nullptr, value_map_t::skip, "Toasts are SAR's; the client shows its own notices.", "SAR's toasts." },
+	    { "sar_ghost_*", nullptr, value_map_t::skip, "Ghost servers are SAR's; the client races your own runs instead.", "SAR's ghost servers." },
 	    { "sar_dpi_scale", nullptr, value_map_t::skip, "Viewsnaps are SAR's.", "Fraction to scale mouse DPI down by." },
+
+	    // ---- the crosshair: the client's own, set in its section ---------------
+	    { "sar_crosshair_mode", nullptr, value_map_t::skip, "Set your own crosshair in HUD & crosshair > Crosshair.", "Set the crosshair mode: 0 default, 1 customizable, 2 from a .png." },
+	    { "sar_quickhud_mode", nullptr, value_map_t::skip, "Set your own portal indicator in HUD & crosshair > Crosshair.", "Set the quickhud mode: 0 default, 1 customizable, 2 from a .png." },
+	    { "cl_crosshair_t", nullptr, value_map_t::skip, "Set Crosshair style in HUD & crosshair > Crosshair.", "Removes the top line from the crosshair." },
+	    { "cl_crosshairdot", nullptr, value_map_t::skip, "Set Centre dot in HUD & crosshair > Crosshair.", "Decides if there is a dot in the middle of the crosshair." },
+	    { "cl_crosshairalpha", nullptr, value_map_t::skip, "Set Opacity in HUD & crosshair > Crosshair.", "Change the amount of transparency." },
+	    { "sar_crosshair*", nullptr, value_map_t::skip, "Set your own crosshair in HUD & crosshair > Crosshair.", "Set the crosshair mode." },
+	    { "sar_quickhud*", nullptr, value_map_t::skip, "Set your own portal indicator in HUD & crosshair > Crosshair.", "Set the quickhud mode." },
+	    { "cl_crosshairsize", nullptr, value_map_t::skip, "Set Arm length in HUD & crosshair > Crosshair; SAR's numbers aren't the client's pixels.", "Changes the size of the crosshair." },
+	    { "cl_crosshairgap", nullptr, value_map_t::skip, "Set Gap in HUD & crosshair > Crosshair; SAR's numbers aren't the client's pixels.", "Changes the distance of the crosshair lines from the center of screen." },
+	    { "cl_crosshairthickness", nullptr, value_map_t::skip, "Set Thickness in HUD & crosshair > Crosshair; SAR's numbers aren't the client's pixels.", "Changes the thickness of the crosshair lines." },
+	    { "cl_crosshaircolor_r", nullptr, value_map_t::skip, "Set Colour in HUD & crosshair > Crosshair.", "Changes the color of the crosshair." },
+	    { "cl_crosshaircolor_g", nullptr, value_map_t::skip, "Set Colour in HUD & crosshair > Crosshair.", "Changes the color of the crosshair." },
+	    { "cl_crosshaircolor_b", nullptr, value_map_t::skip, "Set Colour in HUD & crosshair > Crosshair.", "Changes the color of the crosshair." },
+	    { "cl_quickhud_alpha", nullptr, value_map_t::skip, "The client's portal indicator has no opacity of its own; set its colours in HUD & crosshair > Crosshair.", "Change the amount of transparency." },
+	    { "cl_quickhudleftcolor_r", nullptr, value_map_t::skip, "Set Blue portal colour in HUD & crosshair > Crosshair.", "Changes the color of the left quickhud." },
+	    { "cl_quickhudleftcolor_g", nullptr, value_map_t::skip, "Set Blue portal colour in HUD & crosshair > Crosshair.", "Changes the color of the left quickhud." },
+	    { "cl_quickhudleftcolor_b", nullptr, value_map_t::skip, "Set Blue portal colour in HUD & crosshair > Crosshair.", "Changes the color of the left quickhud." },
+	    { "cl_quickhudrightcolor_r", nullptr, value_map_t::skip, "Set Orange portal colour in HUD & crosshair > Crosshair.", "Changes the color of the right quickhud." },
+	    { "cl_quickhudrightcolor_g", nullptr, value_map_t::skip, "Set Orange portal colour in HUD & crosshair > Crosshair.", "Changes the color of the right quickhud." },
+	    { "cl_quickhudrightcolor_b", nullptr, value_map_t::skip, "Set Orange portal colour in HUD & crosshair > Crosshair.", "Changes the color of the right quickhud." },
+
+	    // ---- the HUD: an element of the client's, shown in the HUD editor ------
+	    { "sar_hud_position", nullptr, value_map_t::skip, "Show the Position element in the HUD editor (HUD & crosshair > HUD).", "Draws absolute position of the client." },
+	    { "sar_hud_angles", nullptr, value_map_t::skip, "Show the Angles element in the HUD editor (HUD & crosshair > HUD).", "Draws absolute view angles of the client." },
+	    { "sar_hud_velocity", nullptr, value_map_t::skip, "Show the Velocity or Speed element in the HUD editor (HUD & crosshair > HUD).", "Draws velocity of the client." },
+	    { "sar_hud_precision", nullptr, value_map_t::skip, "Set Decimals in the Position, Angles and Velocity elements' options in the HUD editor.", "Precision of HUD numbers." },
+	    { "sar_hud_velocity_precision", nullptr, value_map_t::skip, "Set Decimals in the Velocity element's options in the HUD editor.", "Precision of velocity HUD numbers." },
+	    { "sar_hud_fps", nullptr, value_map_t::skip, "Show the Performance element in the HUD editor (HUD & crosshair > HUD).", "Show fps (frames per second) on the SAR hud." },
+	    { "sar_hud_jump", nullptr, value_map_t::skip, "Show the Jump stats element in the HUD editor (HUD & crosshair > HUD).", "Draws current jump distance." },
+	    { "sar_hud_groundspeed", nullptr, value_map_t::skip, "Show the Jump stats element (its Takeoff speed) in the HUD editor (HUD & crosshair > HUD).", "Draw the speed of the player upon leaving the ground." },
+	    { "sar_hud_*", nullptr, value_map_t::skip, hud_editor, "SAR's text HUD." },
+	    { "sar_sr_hud*", nullptr, value_map_t::skip, "Show the Timer element in the HUD editor (HUD & crosshair > HUD).", "Draws speedrun timer." },
+	    { "sar_ihud*", nullptr, value_map_t::skip, "Show the Inputs element in the HUD editor (HUD & crosshair > HUD).", "SAR's input HUD." },
+	    { "sar_strafesync*", nullptr, value_map_t::skip, "Show the Strafe sync element in the HUD editor (HUD & crosshair > HUD).", "Shows strafe sync stats." },
+	    { "sar_performance_hud*", nullptr, value_map_t::skip, "Show the Performance element in the HUD editor (HUD & crosshair > HUD).", "Enables the performance HUD." },
+	    { "sar_portalgun_hud*", nullptr, value_map_t::skip, hud_editor, "SAR's portal gun HUD." },
+	    { "sar_lphud*", nullptr, value_map_t::skip, "The client's HUD has no portal counter.", "Enables or disables the portals display on screen." },
+	    { "sar_strafehud*", nullptr, value_map_t::skip, "The client's HUD has no strafe graph; the Strafe sync element is the nearest (HUD editor).", "Enables or disables strafe hud." },
+	    { "sar_strafe_quality*", nullptr, value_map_t::skip, "The client's HUD has no strafe quality bar; the Strafe sync element is the nearest (HUD editor).", "Enables or disables the strafe quality HUD." },
+	    { "sar_velocitygraph*", nullptr, value_map_t::skip, "The client's HUD has no velocity graph; the Speed element shows your speed (HUD editor).", "Shows velocity graph." },
+	    { "sar_cheat_hud*", nullptr, value_map_t::skip, "The client's HUD has no cheat warning; its Status chips show the run's status (HUD editor).", "Display a warning in the HUD when cheats are active." },
+	    { "sar_scrollspeed*", nullptr, value_map_t::skip, "The client's HUD has no scroll speed meter.", "Show a HUD indicating your scroll speed for coop." },
+	    { "sar_rhythmgame*", nullptr, value_map_t::skip, "The client's HUD has no ground frame popups.", "Show a HUD indicating your groundframes as rhythm game like popups." },
+	    { "sar_pp_*", nullptr, value_map_t::skip, "The client has no portal placement preview.", "Enables or disables the portals placement HUD." },
+	    { "sar_aim_point*", nullptr, value_map_t::skip, "The client has no aim point marker.", "Overlays a marker with coordinates at the point you're aiming at." },
+	    { "sar_minimap_*", nullptr, value_map_t::skip, "The client has no minimap.", "SAR's minimap." },
+
+	    // ---- SAR's own tools, which the client has nothing like ----------------
+	    { "sar_tas_*", nullptr, value_map_t::skip, "TAS playback is SAR's; the client doesn't play TAS scripts.", "SAR's TAS player." },
+	    { "sar_cam_*", nullptr, value_map_t::skip, "The client has no free camera or camera paths.", "SAR's camera tools." },
+	    { "sar_trace_*", nullptr, value_map_t::skip, "The client has no player trace.", "SAR's player trace." },
+	    { "sar_render_*", nullptr, value_map_t::skip, "The client doesn't render demos to video.", "SAR's demo renderer." },
+	    { "sar_ruler_*", nullptr, value_map_t::skip, "The client has no ruler.", "SAR's ruler." },
+	    { "sar_vphys_*", nullptr, value_map_t::skip, "The client has no physics debug HUD.", "Enables or disables the vphys HUD." },
+	    { "sar_ehm_hud*", nullptr, value_map_t::skip, "The client has no EHM debug HUD.", "Enables EHM debug HUD." },
+	    { "sar_ei_hud*", nullptr, value_map_t::skip, "The client has no entity inspection.", "Draws entity inspection data." },
+	    { "sar_inspection_*", nullptr, value_map_t::skip, "The client has no entity inspection.", "Saves inspection data even when session tick does not increment." },
+	    { "sar_stats_*", nullptr, value_map_t::skip, "The client keeps no such stats.", "SAR's jump, step and velocity stats." },
+	    { "sar_patch_*", nullptr, value_map_t::skip, "The client has none of SAR's patches.", "Patches to the game's movement and view." },
+	    { "sar_portalcolor_*", nullptr, value_map_t::skip, "The client doesn't change portal colours.", "Enable custom portal colors." },
+	    { "sar_metronome*", nullptr, value_map_t::skip, "The client has no metronome.", "Enable metronome." },
+	    { "sar_discord_*", nullptr, value_map_t::skip, "The client has no Discord presence.", "Enables Discord Rich Presence integration." },
+	    { "sar_twitch_*", nullptr, value_map_t::skip, "The client has no Twitch chat.", "Enables Twitch chat integration." },
+	    { "sar_achievement_*", nullptr, value_map_t::skip, "The client has no achievement tracker.", "Enables achievement tracker toasts." },
+	    { "sar_timeline_*", nullptr, value_map_t::skip, "The client adds no Steam Timeline markers.", "Add split markers to the Steam Timeline." },
+	    { "sar_stitcher*", nullptr, value_map_t::skip, "The client has no image stitcher.", "Enable the image stitcher." },
+	    { "sar_fcps_*", nullptr, value_map_t::skip, "The client has no FCPS tools.", "SAR's FCPS animation." },
+	    { "sar_autojump", nullptr, value_map_t::skip, "The client has no auto jump.", "Enables automatic jumping on the server." },
+	    { "sar_autostrafe", nullptr, value_map_t::skip, "The client has no auto strafe.", "Automatically strafes in your current wishdir." },
+	    { "sar_aircontrol", nullptr, value_map_t::skip, "The client doesn't change the game's movement.", "Enables more air-control on the server." },
+	    { "sar_jumpboost", nullptr, value_map_t::skip, "The client doesn't change the game's movement.", "Enables special game movement on the server." },
+	    { "sar_duckjump", nullptr, value_map_t::skip, "The client doesn't change the game's movement.", "Allows duck-jumping even when fully crouched." },
+	    { "sar_ensure_slope_boost", nullptr, value_map_t::skip, "The client doesn't change the game's movement.", "Ensures a successful slope boost." },
+	    { "sar_force_qc", nullptr, value_map_t::skip, "The client doesn't change the game's movement.", "When ducking, forces view offset to always be at standing height." },
+	    { "sar_floor_reportals", nullptr, value_map_t::skip, "The client doesn't change how portals are placed.", "Toggles floor reportals." },
+	    { "sar_portals_thru_portals", nullptr, value_map_t::skip, "The client doesn't change how portals are placed.", "Allow firing portals through portals." },
+	    { "sar_disable_autograb", nullptr, value_map_t::skip, "The client doesn't change coop's auto-grab.", "Disables the auto-grab in coop." },
+	    { "sar_disable_save_status_hud", nullptr, value_map_t::skip, "The client has no setting for the game's saving notice.", "Disables the saving/saved HUD which appears when you make a save." },
+	    { "sar_disable_steam_pause", nullptr, value_map_t::skip, "The client doesn't change the Steam overlay's pause.", "Prevents pauses from steam overlay." },
+	    { "sar_unlocked_chapters", nullptr, value_map_t::skip, "The client's Fullgame screen starts any chapter.", "Max unlocked chapter." },
+	    { "sar_load_delay", nullptr, value_map_t::skip, "The client adds no delay to loads.", "Delay for this number of milliseconds at the end of a load." },
+	    { "sar_loads_coop_dots", nullptr, value_map_t::skip, "The client's loading screen covers every load itself.", "Toggles the loading screen dots during map transitions in coop." },
+	    { "sar_pause_*", nullptr, value_map_t::skip, "The client has no pause at a tick.", "Pause at the specified tick." },
 	};
 
 	// the row for a SAR cvar; null for one the table doesn't name.
 	const sar_cvar_t* find_sar_cvar( const std::string& name ) noexcept;
 
-	// a SAR value as its row takes it ("1", "0"); false when the value sets
-	// nothing (a skip row, sar_autorecord -1).
-	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, std::string& out );
+	// a SAR value as its row takes it ("1", "0", "110", "all"): a
+	// number kept in range, the row's when it goes to a number row; false
+	// when the value sets nothing (a skip row, sar_autorecord -1,
+	// sar_force_fov 0, sar_demo_blacklist_all 0).
+	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, const row_range_t& range, std::string& out );
 
 	// ---- srconfigs ----------------------------------------------------------
 
