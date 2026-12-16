@@ -8,7 +8,8 @@
 		files read (on: chosen; toggle_file(index)), pick() adds one through
 		the system's file picker while can_pick (picking while it is open).
 		binds, settings, actions, triggers, rules (needs Load rules) and
-		skipped list the changes: title, before, after and a note. empty is
+		skipped list the changes: title, before, after and a note; notes
+		are warnings (note) shown over the key binds. empty is
 		true when nothing would change; summary counts the changes, problem
 		says why the last pick or apply failed. apply() applies and closes,
 		close() closes with nothing changed.
@@ -29,13 +30,13 @@
 		.review {
 			width: 1080dp;
 			max-width: 94%;
-			height: 88%;
+			max-height: 88%;
 		}
 
 		.lines {
 			gap: 20dp;
 			min-height: 0dp;
-			flex: 1;
+			flex: 0 1 auto;
 			overflow-y: auto;
 		}
 
@@ -73,6 +74,11 @@
 			font-size: 13dp;
 		}
 
+		.notice {
+			display: block;
+			padding: 4dp 16dp 8dp 16dp;
+		}
+
 		.file-toggle {
 			margin-right: 16dp;
 		}
@@ -107,12 +113,12 @@
 
 			<div class="column group swap" data-class-hidden="binds.size == 0">
 				<span class="eyebrow">Key binds</span>
+				<div class="warning-note notice" data-for="line : notes">{{ line.note }}</div>
 				<div class="menu-item appear" data-for="line : binds">
 					<span class="line-title text">{{ line.title }}</span>
 					<div class="column change">
 						<span class="text">{{ line.after }}</span>
 						<span class="caption text-4">Was: {{ line.before }}</span>
-						<span class="warning-note swap" data-class-hidden="line.note == ''">{{ line.note }}</span>
 					</div>
 				</div>
 			</div>

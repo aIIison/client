@@ -120,7 +120,7 @@ namespace p2sr::tests {
 			}
 
 			plan_t plan( const char* folder ) {
-				const std::string                                cfg   = fixture_path( ( std::string{ "fixtures/sar_import/" } + folder ).c_str( ) );
+				const std::string                               cfg   = fixture_path( ( std::string{ "fixtures/sar_import/" } + folder ).c_str( ) );
 				const std::vector< custom_actions::step_row_t > found = custom_actions::step_rows( config, options );
 				plan_sources_t                                  sources;
 				sources.m_rows    = &found;
@@ -205,7 +205,7 @@ namespace p2sr::tests {
 		void dump( const plan_t& plan ) {
 			for( const bind_change_t& bind : plan.m_binds )
 				std::printf( "\n  bind %s: [%s] -> %s (%s) %s", settings::engine_key_name( bind.m_code ), bind.m_before.c_str( ), bind_text( bind, 99 ).c_str( ), bind.m_what.c_str( ),
-				             bind.m_note.c_str( ) );
+				             bind.m_file.c_str( ) );
 			for( const setting_change_t& change : plan.m_settings )
 				std::printf( "\n  setting %s: %s -> %s%s", change.m_step.m_row.c_str( ), change.m_before.c_str( ), change.m_step.m_value.c_str( ), change.m_conditioned ? " (only in)" : "" );
 			for( const action_plan_t& action : plan.m_actions )
@@ -272,14 +272,14 @@ namespace p2sr::tests {
 		}
 
 		bool test_conditions( ) {
-			condition_node_t node;
+			condition_node_t                           node;
 			const std::map< std::string, std::string > svars{ { "category", "sp_cm" }, { "mode", "1" } };
 			const std::map< std::string, std::string > cvars{ { "sv_cheats", "0" } };
-			condition_world_t world;
+			condition_world_t                          world;
 			world.m_svars = &svars;
 			world.m_cvars = &cvars;
-			bool ok = parse_condition( "?mode=1 & !#sv_cheats=1 | coop", node ) && condition_holds( node, world );
-			ok      = ok && parse_condition( "(map=a|map=b) & cm", node );
+			bool ok       = parse_condition( "?mode=1 & !#sv_cheats=1 | coop", node ) && condition_holds( node, world );
+			ok            = ok && parse_condition( "(map=a|map=b) & cm", node );
 			scope_t scope;
 			ok = ok && condition_scope( node, world, scope ) && scope.m_maps.size( ) == 2 && scope.m_where == settings::only_in::challenge_mode;
 			ok = ok && parse_condition( "!coop", node ) && condition_scope( node, world, scope ) && scope.m_maps.empty( ) && scope.m_where == settings::only_in::single_player;
@@ -291,22 +291,22 @@ namespace p2sr::tests {
 		// srconfigs as published: its README's scroll binds and a few of
 		// its toggles bound, as a runner has them in config.cfg.
 		bool test_srconfigs( ) {
-			bool ok    = false;
-			auto bench = make_bench( ok );
-			bench->binds[ settings::key_wheel_up ]       = "+scrollup";
-			bench->binds[ settings::key_wheel_down ]     = "+scrolldown";
-			bench->binds[ settings::key_named( "F" ) ]   = "fullbright_toggle";
-			bench->binds[ settings::key_named( "G" ) ]   = "useswap_toggle";
-			bench->binds[ settings::key_named( "B" ) ]   = "dialogue_toggle";
-			bench->binds[ settings::key_named( "R" ) ]   = "do_reset";
-			bench->binds[ settings::key_named( "Z" ) ]   = "+slowwalk 50";
-			bench->binds[ settings::key_named( "X" ) ]   = "toggleduck";
-			bench->binds[ settings::key_named( "W" ) ]   = "+forward";
-			const plan_t plan = bench->plan( "srconfigs" );
+			bool ok                                    = false;
+			auto bench                                 = make_bench( ok );
+			bench->binds[ settings::key_wheel_up ]     = "+scrollup";
+			bench->binds[ settings::key_wheel_down ]   = "+scrolldown";
+			bench->binds[ settings::key_named( "F" ) ] = "fullbright_toggle";
+			bench->binds[ settings::key_named( "G" ) ] = "useswap_toggle";
+			bench->binds[ settings::key_named( "B" ) ] = "dialogue_toggle";
+			bench->binds[ settings::key_named( "R" ) ] = "do_reset";
+			bench->binds[ settings::key_named( "Z" ) ] = "+slowwalk 50";
+			bench->binds[ settings::key_named( "X" ) ] = "toggleduck";
+			bench->binds[ settings::key_named( "W" ) ] = "+forward";
+			const plan_t plan                          = bench->plan( "srconfigs" );
 
 			// the scroll wheel jumps; use-swap's toggle sends both wheel keys to Use.
 			const action_plan_t* useswap = action_of( plan, "Use-swap" );
-			const bool binds = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) && bound( plan, "F", "p2sr_setting_toggle fullbright" ) &&
+			const bool           binds   = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) && bound( plan, "F", "p2sr_setting_toggle fullbright" ) &&
 			                   bound( plan, "G", "+p2sr_action 7" ) && bound( plan, "B", "p2sr_setting_toggle feature_dialogue_mute" ) && bound( plan, "R", "p2sr_restart" ) &&
 			                   bound( plan, "Z", "+p2sr_setting_on slow_walk" ) && bound( plan, "X", "+p2sr_action 7" ) && !bind_of( plan, "W" ) && useswap &&
 			                   useswap->m_action.m_mode == custom_actions::mode_t::toggle && useswap->m_action.m_steps.size( ) == 1 &&
@@ -330,16 +330,16 @@ namespace p2sr::tests {
 			const plan_t plan  = bench->plan( "handmade" );
 
 			const action_plan_t* crouch = action_of( plan, "Duck" );
-			const bool binds = ok && bound( plan, "F", "p2sr_setting_toggle fullbright" ) && bound( plan, "SHIFT", "+p2sr_setting_on slow_walk" ) &&
+			const bool           binds  = ok && bound( plan, "F", "p2sr_setting_toggle fullbright" ) && bound( plan, "SHIFT", "+p2sr_setting_on slow_walk" ) &&
 			                   bound( plan, "V", "p2sr_setting_switch cl_fov 90 110" ) && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
 			                   bound( plan, "C", "+p2sr_action 7" ) && !bind_of( plan, "E" ) && !bind_of( plan, "Q" ) && !bind_of( plan, "H" ) && skipped( plan, "sar_hud_velocity 0" );
 			const bool action = plan.m_actions.size( ) == 1 && crouch == &plan.m_actions[ 0 ] && crouch->m_action.m_condition == settings::only_in::challenge_mode &&
 			                    crouch->m_action.m_steps.size( ) == 1 && crouch->m_action.m_steps[ 0 ].m_kind == step_kind_t::game_action;
 			// the file re-binds its keys at every start: each new bind says so.
-			const bool note = bind_of( plan, "F" ) && bind_of( plan, "F" )->m_note.find( "binds.cfg" ) != std::string::npos;
+			const bool note = bind_of( plan, "F" ) && bind_of( plan, "F" )->m_file == "binds.cfg" && plan.m_notes.size( ) == 1 && plan.m_notes[ 0 ].find( "binds.cfg" ) == 0;
 
 			const setting_change_t* sway     = setting_of( plan, "feature_no_weapon_sway" );
-			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "fullbright_brightness", "0.2" ) &&
+			const bool              settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "fullbright_brightness", "0.2" ) &&
 			                      changed( plan, "slow_walk_speed", "90" ) && sway && sway->m_conditioned && sway->m_condition == settings::only_in::challenge_mode &&
 			                      !setting_of( plan, "sensitivity" ) && !setting_of( plan, "fps_max" ) && plan.m_kept == 2 && skipped( plan, "sar_hud_velocity 1" ) &&
 			                      skipped( plan, "sar_ghost_enable" );
@@ -361,7 +361,7 @@ namespace p2sr::tests {
 			bool loop = false;
 			for( const skip_t& skip : plan.m_skipped )
 				loop = loop || ( skip.m_what == "exec a.cfg" && skip.m_reason.find( "loop" ) != std::string::npos );
-			const bool files = ok && plan.m_files.size( ) >= 4 && loop && skipped( plan, "exec gone.cfg" ) && !skipped( plan, "missing" );
+			const bool files    = ok && plan.m_files.size( ) >= 4 && loop && skipped( plan, "exec gone.cfg" ) && !skipped( plan, "missing" );
 			const bool settings = changed( plan, "feature_no_focus_sleep", "1" ) && skipped( plan, "sar_always_transmit_heavy_ents" ) && !setting_of( plan, "feature_prevent_ehm" );
 			// practice.cfg, which the player runs by hand, is offered and read.
 			const bool by_hand = bound( plan, "X", "+duck" );
@@ -379,13 +379,13 @@ namespace p2sr::tests {
 		// ---- apply and undo ---------------------------------------------
 
 		bool test_apply_undo( ) {
-			bool ok    = false;
-			auto bench = make_bench( ok );
-			bench->binds[ settings::key_named( "F" ) ]   = "impulse 101";
-			bench->binds[ settings::key_named( "E" ) ]   = "+use";
-			const std::map< std::int32_t, std::string > binds_before = bench->binds;
-			const std::map< std::string, float >        vars_before  = bench->variables;
-			const std::string                           config_before = settings_text( *bench );
+			bool ok                                                    = false;
+			auto bench                                                 = make_bench( ok );
+			bench->binds[ settings::key_named( "F" ) ]                 = "impulse 101";
+			bench->binds[ settings::key_named( "E" ) ]                 = "+use";
+			const std::map< std::int32_t, std::string > binds_before   = bench->binds;
+			const std::map< std::string, float >        vars_before    = bench->variables;
+			const std::string                           config_before  = settings_text( *bench );
 			const std::size_t                           actions_before = bench->actions.actions( ).size( );
 			const std::string                           trigger_file   = triggers::user_path( bench->user_data.c_str( ), "sp_a1_intro1" );
 
@@ -407,8 +407,8 @@ namespace p2sr::tests {
 			}
 
 			// a second import keeps the first's values for Undo.
-			ok = apply_plan( plan, bench->targets( ), result, error );
-			ok = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
+			ok              = apply_plan( plan, bench->targets( ), result, error );
+			ok              = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
 			const bool same = bench->binds == binds_before && bench->variables == vars_before && settings_text( *bench ) == config_before &&
 			                  bench->actions.actions( ).size( ) == actions_before && !read_file( trigger_file, text );
 			if( !same ) {

@@ -22,7 +22,7 @@ namespace p2sr::sar_import {
 		void* m_context{ };
 
 		// the game's bind of a key now; null or "" for none.
-		const char* ( *m_binding )( void* context, std::int32_t code ){ };
+		const char* ( *m_binding )(void* context, std::int32_t code){ };
 
 		// binds a key; an empty command unbinds it. false when refused.
 		bool ( *m_bind )( void* context, std::int32_t code, const char* command ){ };
@@ -49,7 +49,7 @@ namespace p2sr::sar_import {
 		std::size_t                m_settings{ };
 		std::size_t                m_actions{ };
 		std::size_t                m_triggers{ };  // trigger files written
-		std::vector< std::string > m_failed;     // what was refused, one line each
+		std::vector< std::string > m_failed;       // what was refused, one line each
 	};
 
 	// m_store for the client's config: a Settings row's value set as it

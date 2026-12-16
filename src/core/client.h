@@ -433,7 +433,7 @@ namespace p2sr {
 		sar_import::apply_targets_t import_targets( );
 		bool                        undo_import( );
 		void                        import_command( const char* action, const char* folder );
-		void install_chat( );
+		void                        install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
 		// link and the match lobby; installed with the coop lobby.

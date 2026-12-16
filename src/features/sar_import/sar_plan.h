@@ -34,10 +34,10 @@ namespace p2sr::sar_import {
 	struct bind_change_t {
 		std::int32_t               m_code{ };
 		std::string                m_before;
-		std::vector< std::string > m_parts;          // the new bind's ';' parts; an action's part is empty until it has an id
+		std::vector< std::string > m_parts;         // the new bind's ';' parts; an action's part is empty until it has an id
 		std::int32_t               m_action{ -1 };  // the plan's action whose bind takes the empty part
 		std::string                m_what;          // what the key does now, for the review: "Fullbright · Toggle"
-		std::string                m_note;          // a warning; empty for none
+		std::string                m_file;          // the cfg that binds the key again at every start; empty for the game's own bind
 	};
 
 	// the new bind, an action's id in its place.
@@ -77,6 +77,7 @@ namespace p2sr::sar_import {
 		std::vector< triggers::trigger_set_t > m_triggers;
 		std::vector< load_rule_t >             m_load_rules;
 		std::vector< skip_t >                  m_skipped;
+		std::vector< std::string >             m_notes;  // warnings for the review: a file that binds the keys again at every start
 		std::vector< file_read_t >             m_files;
 		std::size_t                            m_kept{ };  // game cvars the cfgs set themselves, which keep working
 		bool                                   m_srconfigs{ };
@@ -93,7 +94,7 @@ namespace p2sr::sar_import {
 		const std::vector< custom_actions::step_row_t >* m_rows{ };
 
 		// the game's bind of an engine key code; null for none.
-		const char* ( *m_binding )( void* context, std::int32_t code ){ };
+		const char* ( *m_binding )(void* context, std::int32_t code){ };
 
 		// whether a Settings row takes "Only in" (FeatureSettings::offers);
 		// null: none does.

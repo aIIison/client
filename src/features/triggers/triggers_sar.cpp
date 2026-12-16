@@ -192,8 +192,8 @@ namespace p2sr::triggers {
 		bool          open = false;
 
 		for( const cfg_command_t& command_line : split_cfg( text, size ) ) {
-			const std::size_t line   = command_line.m_line;
-			const tokens_t&   tokens = command_line.m_words;
+			const std::size_t  line    = command_line.m_line;
+			const tokens_t&    tokens  = command_line.m_words;
 			const std::string  where   = "line " + std::to_string( line ) + ": ";
 			const std::string& command = tokens[ 0 ];
 

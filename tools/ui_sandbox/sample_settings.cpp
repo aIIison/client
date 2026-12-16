@@ -106,6 +106,9 @@ namespace p2sr::sandbox {
 		    number( "console_height", "Console", "Console height", "How far down the screen the console reaches, in percent; the game stays in view below it.", setting_type_t::integer, 40.0, 20.0, 90.0 ),
 		    number( "console_notify_lines", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.", setting_type_t::integer, 0.0, 0.0, 32.0 ),
 		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),
+		    // the SAR setup import's row (core/client_import.cpp, #1243).
+		    toggle( "tool_sar_import", "client", "Import", "Imported SAR setup",
+		            "On after you import your SAR setup. Switch it off to put your binds, settings, custom actions and trigger sets back as they were.", false ),
 		    toggle( "update_check", "client", "Updates", "Check for updates", "At every start, ask whether a newer P2SR Client is out and say so.", true ),
 		    toggle( "update_prereleases", "client", "Updates", "Include pre-releases", "Test versions that come out before a full release count as updates too. Turn it off to wait for full releases.", true ),
 		    toggle( "update_install", "client", "Updates", "Install updates automatically", "Download a newer version in the background and install it the next time you start the game. When it is off, you're only told a new version is out.", true ),

@@ -7,7 +7,6 @@
 #include "sar_plan.h"
 #include "ui.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -88,28 +87,29 @@ namespace p2sr::sar_import {
 		void key( std::int32_t key );
 
 	private:
-		using lines_t = std::array< review_line_t, max_lines >;
-
+		// the rows live on the heap, sized once at install, so the screen
+		// adds little to the client and the bound rows never move.
 		struct list_t {
-			lines_t     m_lines{ };
-			std::size_t m_count{ };
+			std::vector< review_line_t > m_lines;
+			std::size_t                  m_count{ };
 		};
 
-		void replan( );
-		void publish( );
+		void                  replan( );
+		void                  publish( );
 		static review_line_t& add_line( list_t& list, std::size_t total );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
-		import_sources_t                          m_sources{ };
-		ui_model_t                                m_model{ invalid_model };
-		bool                                      m_installed{ };
-		bool                                      m_open{ };
-		std::vector< cfg_file_t >                 m_files;
-		plan_t                                    m_plan;
-		std::shared_ptr< const os::file_pick_t >  m_pick;
+		import_sources_t                         m_sources{ };
+		ui_model_t                               m_model{ invalid_model };
+		bool                                     m_installed{ };
+		bool                                     m_open{ };
+		std::vector< cfg_file_t >                m_files;
+		plan_t                                   m_plan;
+		std::shared_ptr< const os::file_pick_t > m_pick;
 
 		// bound to the document.
+		list_t m_notes;
 		list_t m_file_list;
 		list_t m_binds;
 		list_t m_settings;
@@ -117,7 +117,7 @@ namespace p2sr::sar_import {
 		list_t m_triggers;
 		list_t m_rules;
 		list_t m_skipped;
-		bool   m_empty{ true };   // nothing would change
+		bool   m_empty{ true };  // nothing would change
 		bool   m_can_pick{ };
 		bool   m_picking{ };
 		char   m_summary[ 160 ]{ };

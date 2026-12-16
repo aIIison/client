@@ -116,7 +116,7 @@ namespace p2sr::sar_import {
 			if( const auto* files = items( root, "triggers" ) ) {
 				for( const json::value_t& item : *files ) {
 					const json::value_t* before = json::member( item, "before" );
-					snapshot.m_triggers.push_back( { json::text( item, "map" ), before && before->m_type == json::type_t::string, before ? before->m_text : std::string{ } } );
+					snapshot.m_triggers.push_back( { json::text( item, "map" ), before && before->m_type == json::type_t::string, before ? before->m_text : std::string{} } );
 				}
 			}
 
@@ -224,7 +224,7 @@ namespace p2sr::sar_import {
 					known = known || file.m_map == map;
 				if( known )
 					continue;
-				trigger_before_t file{ map, false, { } };
+				trigger_before_t file{ map, false, {} };
 				file.m_existed = read_file( triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) ), file.m_before );
 				snapshot.m_triggers.push_back( file );
 			}

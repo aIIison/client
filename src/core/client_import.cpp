@@ -24,7 +24,7 @@ namespace p2sr {
 
 	sar_import::plan_t Client::import_plan( const std::string& folder, const std::vector< sar_import::cfg_file_t >& files ) {
 		const std::vector< custom_actions::step_row_t > rows = custom_actions::step_rows( m_config, m_game_options.model( ) );
-		sar_import::plan_sources_t                       sources;
+		sar_import::plan_sources_t                      sources;
 		sources.m_rows    = &rows;
 		sources.m_context = this;
 		sources.m_binding = []( void* context, std::int32_t code ) {
@@ -55,7 +55,7 @@ namespace p2sr {
 			return custom_actions::write_step( client.m_config, client.m_settings.model( ), client.m_game_options.model( ), step, value );
 		};
 		targets.m_store = []( void* context, const custom_actions::step_t& step, const char* value ) {
-			Config& config = static_cast< Client* >( context )->m_config;
+			Config&    config = static_cast< Client* >( context )->m_config;
 			const bool stored = sar_import::store_row( config, step, value );
 			if( stored )
 				config.save( );
@@ -104,8 +104,8 @@ namespace p2sr {
 			sources.m_events  = &m_events;
 			sources.m_context = this;
 			sources.m_find    = []( void* ) {
-				const std::string folder = cfg_folder( );
-				return folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ } : sar_import::find_cfg_files( folder );
+                const std::string folder = cfg_folder( );
+                return folder.empty( ) ? std::vector< sar_import::cfg_file_t >{ } : sar_import::find_cfg_files( folder );
 			};
 			sources.m_plan = []( void* context, const std::vector< sar_import::cfg_file_t >& files ) {
 				return static_cast< Client* >( context )->import_plan( cfg_folder( ), files );
@@ -114,8 +114,7 @@ namespace p2sr {
 				return sar_import::apply_plan( plan, static_cast< Client* >( context )->import_targets( ), result, why );
 			};
 			if( m_sar_import.install( sources ) )
-				m_settings.set_heading_button( import_section, "Import SAR setup", []( void* context ) {
-					return static_cast< Client* >( context )->m_sar_import.open( ); }, this );
+				m_settings.set_heading_button( import_section, "Import SAR setup", []( void* context ) { return static_cast< Client* >( context )->m_sar_import.open( ); }, this );
 			else
 				m_errors.emplace_back( "the SAR setup import's screen couldn't start: the UI refused its document or data" );
 		}
@@ -123,7 +122,7 @@ namespace p2sr {
 		settings::row_tool_t tool{ imported_setting };
 		tool.m_context = this;
 		tool.m_state   = []( void* context ) {
-			return sar_import::can_undo( static_cast< const Client* >( context )->m_user_data );
+            return sar_import::can_undo( static_cast< const Client* >( context )->m_user_data );
 		};
 		tool.m_act = []( void* context, std::int32_t ) {
 			auto& client = *static_cast< Client* >( context );
@@ -148,7 +147,7 @@ namespace p2sr {
 		}
 
 		const std::vector< sar_import::cfg_file_t > files = sar_import::find_cfg_files( folder );
-		const sar_import::plan_t                     plan  = import_plan( folder, files );
+		const sar_import::plan_t                    plan  = import_plan( folder, files );
 		for( const sar_import::cfg_file_t& file : files )
 			console_print( "[p2sr] sar import: file %s\n", file.m_name.c_str( ) );
 		for( const sar_import::bind_change_t& change : plan.m_binds ) {

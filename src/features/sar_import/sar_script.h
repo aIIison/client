@@ -75,9 +75,9 @@ namespace p2sr::sar_import {
 		std::map< std::string, definition_t > m_definitions;  // by name, lowercase
 		std::map< std::string, std::string >  m_svars;
 		std::set< std::string >               m_player_svars;  // svars set outside srconfigs' own files
-		std::map< std::string, std::string >  m_cvars;  // each cvar's last value, lowercase names
+		std::map< std::string, std::string >  m_cvars;         // each cvar's last value, lowercase names
 		std::vector< cvar_line_t >            m_cvar_lines;
-		std::map< std::string, bind_line_t >  m_binds;  // the files' binds, by lowercase key name
+		std::map< std::string, bind_line_t >  m_binds;          // the files' binds, by lowercase key name
 		bool                                  m_unbind_all{ };  // a file ran unbindall: the game's binds before it are gone
 		std::vector< load_line_t >            m_loads;
 		std::string                           m_triggers;  // trigger set lines, as one cfg
@@ -154,12 +154,12 @@ namespace p2sr::sar_import {
 
 		static bool shipped_triggers( const frame_t& frame ) noexcept;
 		void        run_line( const std::string& line, const frame_t& frame );
-		void run( const std::vector< std::string >& words, const frame_t& frame );
-		void run_file( const std::string& name, const frame_t& frame, bool optional = false );
-		void call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
-		void set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
-		void skip( const std::string& what, const char* reason, const frame_t& frame );
-		bool holds( const std::string& condition, const frame_t& frame );
+		void        run( const std::vector< std::string >& words, const frame_t& frame );
+		void        run_file( const std::string& name, const frame_t& frame, bool optional = false );
+		void        call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
+		void        set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
+		void        skip( const std::string& what, const char* reason, const frame_t& frame );
+		bool        holds( const std::string& condition, const frame_t& frame );
 		std::string cvar_value( const std::string& name );
 		std::string expand_svars( const std::string& text ) const;
 

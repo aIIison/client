@@ -63,7 +63,15 @@ namespace p2sr::sandbox {
 					options.m_mods_view = arguments[ ++index ];
 			} else if( argument == "--modpacks" )
 				options.m_modpacks = true;
-			else if( argument == "--custom-actions" ) {
+			else if( argument == "--sar-import" ) {
+				options.m_sar_import       = true;
+				options.m_settings         = true;
+				options.m_settings_section = "Import";
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "empty" ) {
+					options.m_sar_import_empty = true;
+					++index;
+				}
+			} else if( argument == "--custom-actions" ) {
 				options.m_custom_actions = true;
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" )
@@ -304,7 +312,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -539,6 +547,19 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( "Leaderboards", "Import my times", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards", toast_t::info );
 				return true; }, this );
+			m_settings.set_heading_button( "Import", "Import SAR setup", []( void* context ) {
+				auto& sandbox = *static_cast< Sandbox* >( context );
+				return sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty ); }, this );
+			settings::row_tool_t imported{ "tool_sar_import" };
+			imported.m_context = this;
+			imported.m_state   = []( void* ) {
+                return false;
+			};
+			imported.m_act = []( void* context, std::int32_t ) {
+				auto& sandbox = *static_cast< Sandbox* >( context );
+				sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty );
+			};
+			m_settings.set_row_tool( imported );
 			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
 				return true; }, this );
@@ -552,6 +573,8 @@ namespace p2sr::sandbox {
 				std::printf( "the settings screen couldn't start\n" );
 			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
 				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
+			if( m_options.m_sar_import && !m_sar_import.start( m_options.m_sar_import_empty ) )
+				std::printf( "the SAR setup import's review couldn't start\n" );
 			// the pages load ahead as in the client (Client::preload_frame, #946).
 			m_game_options.fill( );
 			for( std::size_t index = 0; index < m_settings.page_count( ); ++index )

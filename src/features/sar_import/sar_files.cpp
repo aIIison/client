@@ -62,7 +62,7 @@ namespace p2sr::sar_import {
 		std::vector< cfg_file_t > files;
 		const fs::path            folder = fs::u8path( cfg_folder );
 		std::error_code           error;
-		auto                      add    = [ & ]( const std::string& name, const char* note ) {
+		auto                      add = [ & ]( const std::string& name, const char* note ) {
             files.push_back( { name, ( folder / fs::u8path( name ) ).u8string( ), note, true, false } );
 		};
 

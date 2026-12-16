@@ -204,7 +204,7 @@ namespace p2sr::sar_import {
 		// a key press that does something the import can't follow keeps it
 		// as the command, which the conversion then refuses.
 		if( m_effects ) {
-			m_effects->push_back( { effect_t::kind_t::command, what, { } } );
+			m_effects->push_back( { effect_t::kind_t::command, what, {} } );
 			return;
 		}
 

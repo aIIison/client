@@ -26,7 +26,7 @@ namespace p2sr::sar_import {
 	}
 
 	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, std::string& out ) {
-		double number{ };
+		double     number{ };
 		const bool numeric = parse_decimal( value, number );
 		switch( row.m_map ) {
 		case value_map_t::toggle:

@@ -202,7 +202,7 @@ namespace p2sr::sar_import {
 
 			// the client steps for a cvar set to a value; false with why.
 			bool map_cvar( const std::string& name, const std::string& value, std::vector< mapped_t >& out, std::string& why ) const {
-				double number{ };
+				double     number{ };
 				const bool numeric = parse_decimal( value, number );
 				if( starts_with( name, "sar_" ) ) {
 					const sar_cvar_t* known = find_sar_cvar( name );
@@ -353,10 +353,10 @@ namespace p2sr::sar_import {
 			void plan_binds( ) {
 				for( const key_t& key : m_keys ) {
 					bind_change_t change;
-					change.m_code   = key.m_code;
-					change.m_before = key.m_bind;
-					bool changed    = false;
-					bool skipped    = false;
+					change.m_code                      = key.m_code;
+					change.m_before                    = key.m_bind;
+					bool                       changed = false;
+					bool                       skipped = false;
 					std::vector< std::string > whats;
 					for( const cfg_command_t& command : split_cfg( key.m_bind ) ) {
 						part_t part = convert( command.m_words, key.m_code, settings::only_in::anywhere, 0 );
@@ -401,10 +401,19 @@ namespace p2sr::sar_import {
 						change.m_what += ( index ? "; " : "" ) + whats[ index ];
 					if( skipped )
 						change.m_what += "; the rest stays";
-					if( !key.m_file.empty( ) )
-						change.m_note = key.m_file + " binds this key again at every start: take that line out, or the game puts the old bind back.";
+					change.m_file = key.m_file;
+					add_bind_note( key.m_file );
 					m_plan.m_binds.push_back( std::move( change ) );
 				}
+			}
+
+			// one line per file that binds the keys again at every start.
+			void add_bind_note( const std::string& file ) {
+				if( file.empty( ) )
+					return;
+				const std::string note = file + " binds these keys again at every start: remove its bind lines, or the old binds come back.";
+				if( std::find( m_plan.m_notes.begin( ), m_plan.m_notes.end( ), note ) == m_plan.m_notes.end( ) )
+					m_plan.m_notes.push_back( note );
 			}
 
 			static part_t skipped( const std::string& why ) {
@@ -424,13 +433,13 @@ namespace p2sr::sar_import {
 
 			part_t action_part( const std::string& name, custom_actions::mode_t mode, std::vector< step_t > steps, const std::string& from ) const {
 				part_t part;
-				part.m_kind                     = part_t::kind_t::action;
-				part.m_action.m_action.m_name   = name.substr( 0, custom_actions::CustomActions::max_name );
-				part.m_action.m_action.m_mode   = mode;
-				part.m_action.m_action.m_steps  = std::move( steps );
-				part.m_action.m_from            = from;
-				part.m_action.m_summary         = action_summary( part.m_action.m_action );
-				part.m_what                     = std::string{ "Custom action " } + part.m_action.m_action.m_name;
+				part.m_kind                    = part_t::kind_t::action;
+				part.m_action.m_action.m_name  = name.substr( 0, custom_actions::CustomActions::max_name );
+				part.m_action.m_action.m_mode  = mode;
+				part.m_action.m_action.m_steps = std::move( steps );
+				part.m_action.m_from           = from;
+				part.m_action.m_summary        = action_summary( part.m_action.m_action );
+				part.m_what                    = std::string{ "Custom action " } + part.m_action.m_action.m_name;
 				return part;
 			}
 
@@ -505,8 +514,8 @@ namespace p2sr::sar_import {
 
 				// cond in the bind itself: only a place can come over.
 				if( word == "cond" && words.size( ) >= 3 ) {
-					condition_node_t node;
-					scope_t          scope;
+					condition_node_t  node;
+					scope_t           scope;
 					condition_world_t world;
 					world.m_svars = &m_script.m_svars;
 					world.m_cvars = &m_script.m_cvars;
@@ -593,12 +602,12 @@ namespace p2sr::sar_import {
 					out = action_part( row_label( name ), mode, { { target, name, value } }, { } );
 				} else if( part.m_text[ 0 ] == '+' && split_cfg( part.m_text ).size( ) == 1 ) {
 					const std::string action = split_cfg( part.m_text )[ 0 ].m_words[ 0 ];
-					out                      = action_part( action_label( action ), custom_actions::mode_t::press, { { step_kind_t::game_action, action, { } } }, { } );
+					out                      = action_part( action_label( action ), custom_actions::mode_t::press, { { step_kind_t::game_action, action, {} } }, { } );
 				} else {
 					return skipped( std::string{ "Only in " } + tag + " can't hold a game command; a custom action holds settings and one game action." );
 				}
 
-				out.m_side                         = part.m_side;
+				out.m_side                        = part.m_side;
 				out.m_action.m_action.m_condition = place;
 				out.m_what += std::string{ ", only in " } + tag;
 				return out;
@@ -609,11 +618,11 @@ namespace p2sr::sar_import {
 			part_t srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words, std::int32_t code, settings::condition_t& place, std::size_t depth ) {
 				using settings::bind_kind_t;
 				const std::vector< std::string > arguments( words.begin( ) + 1, words.end( ) );
-				const std::string                argument = arguments.empty( ) ? std::string{ } : arguments[ 0 ];
-				const bool                       invert   = svar( "useswap_invert" ) == "1";
-				const bool                       both     = svar( "useswap_both" ) == "1";
-				const bool                       down     = svar( "useswap_down" ) == "1";
-				const bool                       swap_up  = !down || both;
+				const std::string                argument  = arguments.empty( ) ? std::string{ } : arguments[ 0 ];
+				const bool                       invert    = svar( "useswap_invert" ) == "1";
+				const bool                       both      = svar( "useswap_both" ) == "1";
+				const bool                       down      = svar( "useswap_down" ) == "1";
+				const bool                       swap_up   = !down || both;
 				const bool                       swap_down = down || both;
 
 				switch( alias.m_kind ) {
@@ -672,10 +681,10 @@ namespace p2sr::sar_import {
 				}
 
 				case srconfigs_word_t::toggleduck:
-					return action_part( "Toggle duck", custom_actions::mode_t::toggle, { { step_kind_t::game_action, "+duck", { } } }, "srconfigs' toggleduck" );
+					return action_part( "Toggle duck", custom_actions::mode_t::toggle, { { step_kind_t::game_action, "+duck", {} } }, "srconfigs' toggleduck" );
 
 				case srconfigs_word_t::swapsplit: {
-					part_t part = replaced( "p2sr_switch_robot", "Switch robot" );
+					part_t            part       = replaced( "p2sr_switch_robot", "Switch robot" );
 					const std::string fullscreen = player_svar( solocoop_fullscreen_svar );
 					if( !fullscreen.empty( ) )
 						side( part, split_screen_row, fullscreen == "1" ? "1" : "0", "srconfigs' solocoop_fullscreen" );
@@ -699,9 +708,9 @@ namespace p2sr::sar_import {
 				case srconfigs_word_t::useswap_hold:
 				case srconfigs_word_t::supershoot_toggle:
 				case srconfigs_word_t::supershoot_hold: {
-					const bool  useswap = alias.m_kind == srconfigs_word_t::useswap_toggle || alias.m_kind == srconfigs_word_t::useswap_hold;
-					const bool  hold    = alias.m_kind == srconfigs_word_t::useswap_hold || alias.m_kind == srconfigs_word_t::supershoot_hold;
-					std::string does    = useswap ? ( invert ? "+jump" : "+use" ) : ( svar( "supershoot_use_orange" ) == "1" ? "+attack2" : "+attack" );
+					const bool                  useswap = alias.m_kind == srconfigs_word_t::useswap_toggle || alias.m_kind == srconfigs_word_t::useswap_hold;
+					const bool                  hold    = alias.m_kind == srconfigs_word_t::useswap_hold || alias.m_kind == srconfigs_word_t::supershoot_hold;
+					std::string                 does    = useswap ? ( invert ? "+jump" : "+use" ) : ( svar( "supershoot_use_orange" ) == "1" ? "+attack2" : "+attack" );
 					std::vector< std::int32_t > keys;
 					if( !useswap || swap_up )
 						keys = keys_with( "+scrollup" );
@@ -769,22 +778,22 @@ namespace p2sr::sar_import {
 			// ---- the player's own aliases -------------------------------------
 
 			part_t definition_part( const std::vector< std::string >& words, std::int32_t code ) {
-				script_t    copy = m_script;
-				Interpreter player{ copy, m_reader };
+				script_t          copy = m_script;
+				Interpreter       player{ copy, m_reader };
 				const std::string word = lowercase( words[ 0 ] );
 				const std::string name = words[ 0 ];
 				const std::string from = origin_text( m_script.m_definitions.at( word ).m_origin );
 
 				if( word[ 0 ] == '+' ) {
-					const std::string                key     = " " + std::to_string( code );
-					const std::vector< effect_t >    pressed = player.press( join_cfg_words( words ) + key );
-					bool                             sar     = player.used_sar( );
-					std::vector< std::string >       release = words;
-					release[ 0 ][ 0 ]                        = '-';
-					const std::vector< effect_t >    let_go  = player.press( join_cfg_words( release ) + key );
-					sar                                      = sar || player.used_sar( );
-					const outcome_t                  down    = outcome_of( pressed );
-					const outcome_t                  up      = outcome_of( let_go );
+					const std::string             key     = " " + std::to_string( code );
+					const std::vector< effect_t > pressed = player.press( join_cfg_words( words ) + key );
+					bool                          sar     = player.used_sar( );
+					std::vector< std::string >    release = words;
+					release[ 0 ][ 0 ]                     = '-';
+					const std::vector< effect_t > let_go  = player.press( join_cfg_words( release ) + key );
+					sar                                   = sar || player.used_sar( );
+					const outcome_t down                  = outcome_of( pressed );
+					const outcome_t up                    = outcome_of( let_go );
 					return hold_part( name, down, up, sar, from );
 				}
 
@@ -829,7 +838,7 @@ namespace p2sr::sar_import {
 				for( const mapped_t& step : outcome.m_steps )
 					out.push_back( step.m_step );
 				for( const std::string& action : outcome.m_presses )
-					out.push_back( { step_kind_t::game_action, action, { } } );
+					out.push_back( { step_kind_t::game_action, action, {} } );
 				return action_part( name, custom_actions::mode_t::press, out, from );
 			}
 
@@ -856,7 +865,7 @@ namespace p2sr::sar_import {
 				for( const mapped_t& step : on.m_steps )
 					out.push_back( step.m_step );
 				for( const std::string& action : on.m_presses )
-					out.push_back( { step_kind_t::game_action, action, { } } );
+					out.push_back( { step_kind_t::game_action, action, {} } );
 				if( out.empty( ) )
 					return skipped( "It does nothing the client can do." );
 				return action_part( name, custom_actions::mode_t::toggle, out, from );
@@ -887,7 +896,7 @@ namespace p2sr::sar_import {
 				for( const mapped_t& step : down.m_steps )
 					out.push_back( step.m_step );
 				for( const std::string& action : down.m_presses )
-					out.push_back( { step_kind_t::game_action, action, { } } );
+					out.push_back( { step_kind_t::game_action, action, {} } );
 				if( out.empty( ) )
 					return skipped( "It does nothing the client can do." );
 				return action_part( name, custom_actions::mode_t::hold, out, from );
@@ -961,7 +970,7 @@ namespace p2sr::sar_import {
 				if( !m_script.m_srconfigs )
 					return;
 
-				setting_change_t change;
+				setting_change_t  change;
 				const std::string amount = player_svar( fullbright_amount_svar );
 				double            value{ };
 				if( parse_decimal( amount, value ) && value >= 0.0 && value <= 1.0 && make_change( { step_kind_t::setting, brightness_row, number_text( value ) }, "srconfigs' fullbright_amount", change ) )
@@ -1009,7 +1018,7 @@ namespace p2sr::sar_import {
 			// cond C x: x where C; conds C1 x1 C2 x2 e: x1 where C1, x2 where
 			// not C1 and C2, e where neither; a plain command at every load.
 			static bool load_branches( const std::vector< std::string >& words, std::vector< branch_t >& branches ) {
-				using kind_t = condition_node_t::kind_t;
+				using kind_t           = condition_node_t::kind_t;
 				const std::string word = lowercase( words[ 0 ] );
 				condition_node_t  always;
 				always.m_kind = kind_t::all;
@@ -1057,9 +1066,9 @@ namespace p2sr::sar_import {
 					return;
 				}
 
-				script_t                      copy = m_script;
-				Interpreter                   player{ copy, m_reader };
-				const outcome_t               outcome = outcome_of( player.press( branch.m_command ) );
+				script_t        copy = m_script;
+				Interpreter     player{ copy, m_reader };
+				const outcome_t outcome = outcome_of( player.press( branch.m_command ) );
 				if( !outcome.m_unmapped.empty( ) ) {
 					skip( "sar_on_load " + branch.m_command, outcome.m_unmapped, from );
 					return;
@@ -1081,7 +1090,7 @@ namespace p2sr::sar_import {
 					// a switch on only in a place is the row's "Only in".
 					const step_row_t* found = row( step.m_step.m_kind, step.m_step.m_row );
 					const bool        only  = scope.m_maps.empty( ) && step.m_step.m_kind == step_kind_t::setting && found && found->m_value_kind == value_kind_t::toggle &&
-					                   step.m_step.m_value == "1" && m_sources.m_conditional && m_sources.m_conditional( m_sources.m_context, step.m_step.m_row.c_str( ) );
+					                  step.m_step.m_value == "1" && m_sources.m_conditional && m_sources.m_conditional( m_sources.m_context, step.m_step.m_row.c_str( ) );
 					if( only ) {
 						change.m_conditioned = true;
 						change.m_condition   = scope.m_where;
@@ -1090,9 +1099,9 @@ namespace p2sr::sar_import {
 						continue;
 					}
 					load_rule_t rule;
-					rule.m_maps     = scope.m_maps;
-					rule.m_where    = scope.m_where;
-					rule.m_category = scope.m_category;
+					rule.m_maps        = scope.m_maps;
+					rule.m_where       = scope.m_where;
+					rule.m_category    = scope.m_category;
 					rule.m_step        = step.m_step;
 					rule.m_label       = change.m_label;
 					rule.m_value_label = change.m_after_label;
@@ -1136,12 +1145,12 @@ namespace p2sr::sar_import {
 				std::string  m_file;  // the file that binds it; empty for the game's own bind
 			};
 
-			const script_t&        m_script;
-			reader_t               m_reader;
-			const plan_sources_t&  m_sources;
-			plan_t                 m_plan;
-			std::vector< key_t >   m_keys;
-			std::size_t            m_srconfigs_skipped{ };
+			const script_t&       m_script;
+			reader_t              m_reader;
+			const plan_sources_t& m_sources;
+			plan_t                m_plan;
+			std::vector< key_t >  m_keys;
+			std::size_t           m_srconfigs_skipped{ };
 		};
 	}
 

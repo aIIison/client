@@ -11,6 +11,7 @@
 #include "sample_menu.h"
 #include "sample_modpacks.h"
 #include "sample_custom_actions.h"
+#include "sample_sar_import.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
 #include "sample_game_options.h"
@@ -90,6 +91,8 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 		bool                                                 m_modpacks{ };
+		bool                                                 m_sar_import{ };        // --sar-import [empty]: Settings > General > Import with the import's review (#1243)
+		bool                                                 m_sar_import_empty{ };  // and no SAR setup found
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
 		bool                                                 m_fullgame{ };
@@ -279,6 +282,7 @@ namespace p2sr::sandbox {
 		// --options: the game options pages in Settings over a made-up game.
 		SampleGameOptions   m_game_options;
 		SampleCustomActions m_custom_actions;
+		SampleSarImport     m_sar_import;
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
 		// --settings: the About page, so the navigation lists every page as the client's does.

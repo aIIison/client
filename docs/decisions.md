@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Import a player's SAR setup
+
+- **Decision:** players coming from SourceAutoRecord can bring their setup over in one step:
+  the client reads their cfg files (autoexec and what it runs, other SAR files, srconfigs),
+  shows every change it would make, and applies it only when they confirm. Binds become the
+  client's own (setting toggles, hold and switch binds, custom actions), SAR settings become
+  rows, and split triggers become trigger sets. Anything without a client equivalent is listed
+  with a reason, and map-specific rules are handed to Load rules (#1245) without being applied.
+  The import can be undone. The game's cfg folder is only read, never written.
+- **Means:** #1243 adds `src/features/sar_import/`, the review screen, a Settings > General >
+  Import section with "Import SAR setup" and an "Imported SAR setup" row whose switching off
+  undoes the import, and `sar_import/load_rule.h` as the hand-over to Load rules.
+
 ### 2026-12-16 · maintainer · Remove the loading screen repaint rate row
 
 - **Decision:** the `load_progress_fps` row ("Loading screen repaint rate") is removed from the
