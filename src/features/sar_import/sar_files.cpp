@@ -93,16 +93,16 @@ namespace p2sr::sar_import {
 		std::vector< cfg_file_t > files;
 		const fs::path            folder = fs::u8path( cfg_folder );
 		std::error_code           error;
-		auto                      add = [ & ]( const std::string& name, const char* note ) {
-            files.push_back( { name, ( folder / fs::u8path( name ) ).u8string( ), note, true, false, {} } );
+		auto                      add = [ & ]( const std::string& name, const char* note, bool chosen ) {
+            files.push_back( { name, ( folder / fs::u8path( name ) ).u8string( ), note, chosen, false, {} } );
             add_chain( cfg_folder, files, files.size( ) - 1 );
 		};
 
 		// the start file, then every file it runs.
 		if( fs::is_regular_file( folder / "autoexec.cfg", error ) )
-			add( "autoexec.cfg", "Runs at every start" );
+			add( "autoexec.cfg", "Runs at every start", true );
 		if( fs::is_regular_file( folder / "srconfigs" / "srconfigs.cfg", error ) && !listed( files, "srconfigs/srconfigs.cfg" ) )
-			add( "srconfigs/srconfigs.cfg", "srconfigs" );
+			add( "srconfigs/srconfigs.cfg", "srconfigs", false );
 
 		std::vector< std::string > others;
 		for( fs::directory_iterator at{ folder, error }, end; !error && at != end; at.increment( error ) ) {
@@ -117,7 +117,7 @@ namespace p2sr::sar_import {
 		std::sort( others.begin( ), others.end( ) );
 		for( const std::string& name : others ) {
 			if( !listed( files, name ) )
-				add( name, "Uses SAR; you run it yourself" );
+				add( name, "Uses SAR; you run it yourself", false );
 		}
 
 		return files;

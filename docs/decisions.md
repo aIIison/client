@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The SAR import reads only autoexec.cfg unless the player picks more
+
+- **Decision:** in the SAR setup import, only `autoexec.cfg` (with the files it runs) starts
+  chosen. Other cfg files that use SAR, srconfigs listed on its own and the like are listed but
+  start off; the player switches on the ones they want. The first-start offer still counts every
+  file found when deciding whether there is a SAR setup to offer.
+- **Means:** `sar_import::find_cfg_files` marks only the autoexec chain chosen.
+
 ### 2026-12-16 · maintainer · The imports are offered once and live in one Settings section
 
 - **Decision:** as part of the approved import plan, both imports are easy to find. On the
