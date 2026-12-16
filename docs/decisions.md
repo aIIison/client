@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 — maintainer — Refresh main's compiler cache after header merges
+
+- **Decision:** main's CI compiler cache is no longer refreshed only overnight. After a merge
+  that changes a header under `src/`, a Build run on main is started right away, so later PRs
+  that day reuse the cache instead of compiling everything again.
+- **Means:** docs/releasing.md ("CI builds and the compiler cache") and the comment in
+  build.yml say so; the maintainer's merge routine starts the run.
+
 ### 2026-12-16 — maintainer — Worktrees live inside the repository
 
 - **Decision:** agents and maintainers no longer create a worktree per issue as a new folder
