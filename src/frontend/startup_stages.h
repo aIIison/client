@@ -75,7 +75,6 @@ namespace p2sr {
 		std::uint32_t           m_stages{ };  // main thread only
 		const char*             m_problem{ };
 		bool                    m_watching{ };
-		std::atomic_bool        m_installed{ };
 	};
 
 }
