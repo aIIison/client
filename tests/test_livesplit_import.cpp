@@ -15,6 +15,7 @@
 #include "tests.h"
 #include "text.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -557,6 +558,13 @@ namespace p2sr::tests {
 			const bool                viewed  = view.m_has_attempts && text_is( view.m_attempts, "10" ) && view.m_resets == 5 && view.m_has_median &&
 			                    view.m_reset_row_count == 3 && text_is( view.m_reset_rows[ 1 ].m_count, "3" ) && view.m_reset_rows[ 1 ].m_most;
 
+			// Best time counts the imported runs like the PB does: none of
+			// the player's own finished, yet it shows the faster of the
+			// imported PB and the fastest imported finish.
+			char best[ 16 ]{ };
+			display::format_time( std::min< std::int32_t >( stats.m_pb_ticks, 9000 ), best, sizeof( best ) );
+			const bool bested = stats.m_local_pb_ticks == no_time && view.m_has_best && text_is( view.m_best, best );
+
 			// Undo: exactly the import goes, the player's own two stay.
 			store.remove_splits_import( store_source, nullptr );
 			if( !flush( store, folder.path( ) ) )
@@ -566,10 +574,13 @@ namespace p2sr::tests {
 			                    store.history( map, category, history, 8 ) == 0 && query_number( path, "select count( * ) from attempts" ) == 2 &&
 			                    query_number( path, "select count( * ) from sessions where source = 'livesplit'" ) == 0 &&
 			                    query_number( path, "select count( * ) from attempt_splits" ) == 4;
-			if( !( stored && graphed && viewed && undone ) )
-				std::printf( "    stored %d graphed %d viewed %d undone %d (attempts %u, resets %u)\n", stored, graphed, viewed, undone, static_cast< unsigned >( stats.m_attempts ),
-				             static_cast< unsigned >( reset_count ) );
-			return stored && graphed && viewed && undone;
+			attempts::stats_view_t left{ };
+			attempts::read_stats( &store, map, category, left );
+			const bool unbested = !left.m_has_best && text_is( left.m_best, display::missing_text );
+			if( !( stored && graphed && viewed && bested && undone && unbested ) )
+				std::printf( "    stored %d graphed %d viewed %d bested %d undone %d unbested %d (attempts %u, resets %u)\n", stored, graphed, viewed, bested, undone, unbested,
+				             static_cast< unsigned >( stats.m_attempts ), static_cast< unsigned >( reset_count ) );
+			return stored && graphed && viewed && bested && undone && unbested;
 		}
 
 		// a chapter file and a course file, imported in one go through the

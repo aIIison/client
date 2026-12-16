@@ -122,8 +122,17 @@ namespace p2sr::attempts {
 			std::snprintf( view.m_median_note, sizeof( view.m_median_note ), timed >= max_store_history ? "Median of the last %u finished runs" : "Median of %u finished runs",
 			               static_cast< unsigned >( timed ) );
 
-		view.m_has_best = chamber.m_local_pb_ticks != no_time;
-		display::format_time( chamber.m_local_pb_ticks, view.m_best, sizeof( view.m_best ) );
+		// the best finished run, the player's own or another timer's
+		// imported ones (#1255): the local PB, the fastest kept finish, and
+		// the PB when it isn't the boards' time (so an imported one).
+		std::int32_t best = chamber.m_local_pb_ticks;
+		for( std::size_t index = 0; index < timed; ++index )
+			if( input.m_history[ index ] != no_time && ( best == no_time || input.m_history[ index ] < best ) )
+				best = input.m_history[ index ];
+		if( chamber.m_pb_ticks != no_time && chamber.m_pb_ticks != chamber.m_board_pb_ticks && ( best == no_time || chamber.m_pb_ticks < best ) )
+			best = chamber.m_pb_ticks;
+		view.m_has_best = best != no_time;
+		display::format_time( best, view.m_best, sizeof( view.m_best ) );
 
 		build_reset_map( input, view );
 	}
