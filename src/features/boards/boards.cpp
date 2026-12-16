@@ -837,7 +837,8 @@ namespace p2sr::boards {
 
 	void Boards::poll( ) {
 		Leaderboard* source   = m_sources.m_leaderboard;
-		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
+		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request ||
+		                      m_view_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
 		                      m_partner_demo[ 0 ].m_request != invalid_board_request || m_partner_demo[ 1 ].m_request != invalid_board_request ||
 		                      m_role_demo.m_request != invalid_board_request || m_watched_fetch != invalid_board_request;
 		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
@@ -867,10 +868,8 @@ namespace p2sr::boards {
 					finish_download( result );
 				else if( result.m_id == m_partner_download )
 					finish_partner( result );
-				else if( result.m_id == m_compare_fetch.m_request )
-					finish_run_download( result, m_compare_fetch );
-				else if( result.m_id == m_own_fetch.m_request )
-					finish_run_download( result, m_own_fetch );
+				else if( run_fetch_t* fetch = run_fetch( result.m_id ) )
+					finish_run_download( result, *fetch );
 				else if( result.m_id == m_ghost_demo.m_request )
 					finish_slot_demo( m_ghost_demo, result );
 				else if( result.m_id == m_partner_demo[ 0 ].m_request )
@@ -884,10 +883,8 @@ namespace p2sr::boards {
 				continue;
 			}
 			if( result.m_request == board_request_t::segments ) {
-				if( result.m_id == m_compare_fetch.m_request )
-					finish_run_segments( result, m_compare_fetch );
-				else if( result.m_id == m_own_fetch.m_request )
-					finish_run_segments( result, m_own_fetch );
+				if( run_fetch_t* fetch = run_fetch( result.m_id ) )
+					finish_run_segments( result, *fetch );
 				else if( result.m_id == m_watched_fetch ) {
 					m_watched_fetch = invalid_board_request;
 					if( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale )

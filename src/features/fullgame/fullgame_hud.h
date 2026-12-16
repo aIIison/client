@@ -9,13 +9,12 @@
 #include <cstdint>
 
 // the fullgame HUD element: the category, the run's time and the last
-// split with its delta to the PB, its possible time save and a short gold
-// highlight, and the category's sum of best (#613), in its own document
+// split with its delta to the PB and a short gold highlight, and the category's sum of best (#613), in its own document
 // (ui/screens/fullgame/fullgame.rml) and data model ("fullgame"),
 // registered with the HUD so the layouts show and place it like the others
 // (#336): shown in the fullgame layout, hidden in the challenge mode and
 // practice ones by default, and held hidden while the timer is off. Its
-// options show or hide the sum of best, the time save and the highlight.
+// options show or hide the sum of best and the highlight.
 // Pushes a value only when it changed; nothing allocates per frame.
 namespace p2sr::fullgame {
 	class FullgameHud {
@@ -47,11 +46,6 @@ namespace p2sr::fullgame {
 
 		const char* delta_text( ) const noexcept {
 			return m_delta;
-		}
-
-		// the last split's possible time save; "" without a split.
-		const char* save_text( ) const noexcept {
-			return m_save;
 		}
 
 		const char* sum_of_best_text( ) const noexcept {
@@ -91,14 +85,12 @@ namespace p2sr::fullgame {
 		char m_delta[ 16 ]{ };
 		bool m_delta_ahead{ };
 		bool m_delta_behind{ };
-		char m_save[ 16 ]{ };
 		bool m_gold{ };
 		char m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
 
-		// the options: the sum of best and the time save shown, and whether
-		// a gold lights the row up.
+		// the options: the sum of best shown, and whether a gold lights the
+		// row up.
 		bool m_show_sum_of_best{ true };
-		bool m_show_save{ true };
 		bool m_gold_flash{ true };
 
 		// the gold highlight, on the frame times added up since install.

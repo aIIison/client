@@ -289,11 +289,10 @@ namespace p2sr::tests {
 			const char* dash = "\xE2\x80\x94";
 			rig.load( "sp_a1_intro1", 100 );
 			rig.input( "camera_intro", "TeleportToView", "", 200 );
-			const bool empty = std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.save_text( )[ 0 ] == '\0';
+			const bool empty = std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.split_text( )[ 0 ] == '\0';
 			rig.level_end( 300 );
 			rig.load( "sp_a1_intro2", 1000 );
-			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 && std::strcmp( element.save_text( ), dash ) == 0 &&
-			                   std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.gold( ) && element.flash( );
+			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 && std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.gold( ) && element.flash( );
 
 			// the highlight goes after gold_flash_seconds of frames.
 			for( std::int32_t tick = 1001; tick < 1100; ++tick )
@@ -312,13 +311,13 @@ namespace p2sr::tests {
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
 			rig.level_end( 60 );
 			rig.load( "sp_a1_intro2", 0 );
-			const bool second = element.gold( ) && element.flash( ) && std::strcmp( element.save_text( ), "0.00" ) == 0 && std::strcmp( element.sum_of_best_text( ), "4.16" ) == 0;
+			const bool second = element.gold( ) && element.flash( ) && std::strcmp( element.sum_of_best_text( ), "4.16" ) == 0;
 
-			// Portal Carousel 0.50 slower than its gold: 0.50 to save, no light.
+			// Portal Carousel 0.50 slower than its gold: no light.
 			rig.level_end( 140 );
 			rig.load( "sp_a1_intro3", 0 );
 			rig.frame( 80 );
-			const bool slower = !element.gold( ) && !element.flash( ) && std::strcmp( element.save_text( ), "0.50" ) == 0;
+			const bool slower = !element.gold( ) && !element.flash( ) && std::strcmp( element.split_text( ), "Portal Carousel" ) == 0;
 
 			// each part has its option, on by default.
 			std::size_t index = 0;
@@ -327,14 +326,18 @@ namespace p2sr::tests {
 			const hud::option_table_t  table   = registry.options( index );
 			const hud::option_values_t values  = registry.values( index );
 			bool                       options = index < registry.count( );
-			for( const char* id : { "sum_of_best", "time_save", "gold_flash" } )
+			for( const char* id : { "sum_of_best", "gold_flash" } )
 				options = options && table.find( id ) < table.count( ) && values[ table.find( id ) ] == 1;
+			// the time save went with its column (#1211): a layout saved with
+			// it off still loads, its word skipped and the highlight's kept.
+			const hud::option_values_t old = hud::parse_options( table, " time_save=0 gold_flash=0" );
+			options                        = options && table.find( "time_save" ) == table.count( ) && old[ table.find( "sum_of_best" ) ] == 1 && old[ table.find( "gold_flash" ) ] == 0;
 
 			element.remove( );
 			registry.remove( );
 			if( !( empty && first && faded && finished && second && slower && options ) )
-				std::printf( "  empty=%d first=%d faded=%d finished=%d second=%d slower=%d options=%d save=%s sum=%s\n", empty, first, faded, finished, second, slower, options,
-				             element.save_text( ), element.sum_of_best_text( ) );
+				std::printf( "  empty=%d first=%d faded=%d finished=%d second=%d slower=%d options=%d split=%s sum=%s\n", empty, first, faded, finished, second, slower, options,
+				             element.split_text( ), element.sum_of_best_text( ) );
 
 			return empty && first && faded && finished && second && slower && options;
 		}

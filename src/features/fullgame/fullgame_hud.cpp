@@ -6,10 +6,10 @@
 namespace p2sr::fullgame {
 	namespace {
 		// its parts the HUD editor shows or hides (#613), in the values
-		// after the common options.
+		// after the common options. layouts save them by id, so the time
+		// save's, gone with its column (#1211), is skipped as it loads.
 		constexpr hud::option_t options[]{
 		    { "sum_of_best", "Sum of best", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
-		    { "time_save", "Possible time save", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
 		    { "gold_flash", "Gold highlight", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
 		};
 		constexpr std::size_t option_count{ sizeof( options ) / sizeof( options[ 0 ] ) };
@@ -31,9 +31,8 @@ namespace p2sr::fullgame {
 		const bool bound = ui.bind_text( m_model, "category", m_category, sizeof( m_category ) ) && ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) &&
 		                   ui.bind_text( m_model, "split", m_split, sizeof( m_split ) ) && ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
 		                   ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
-		                   ui.bind_text( m_model, "save", m_save, sizeof( m_save ) ) && ui.bind_toggle( m_model, "gold", &m_gold ) && ui.bind_toggle( m_model, "flash", &m_flash ) &&
-		                   ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) && ui.bind_toggle( m_model, "show_sum_of_best", &m_show_sum_of_best ) &&
-		                   ui.bind_toggle( m_model, "show_save", &m_show_save );
+		                   ui.bind_toggle( m_model, "gold", &m_gold ) && ui.bind_toggle( m_model, "flash", &m_flash ) &&
+		                   ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) && ui.bind_toggle( m_model, "show_sum_of_best", &m_show_sum_of_best );
 		// the CM timer's corner, which the fullgame layout leaves to it.
 		const hud::hud_element_t element{ element_id, document, "Fullgame timer", 0.025f, 0.044f, true, hud::anchor_t::top_left,
 		                                  hud::layout_bit( hud::layout_id_t::challenge_mode ) | hud::layout_bit( hud::layout_id_t::practice ), options, option_count, &on_options, this };
@@ -79,17 +78,11 @@ namespace p2sr::fullgame {
 	void FullgameHud::on_options( void* context, const char*, const hud::option_values_t& values ) {
 		auto*      hud         = static_cast< FullgameHud* >( context );
 		const bool sum_of_best = values[ hud::common_option_count ] != 0;
-		const bool save        = values[ hud::common_option_count + 1 ] != 0;
-		hud->m_gold_flash      = values[ hud::common_option_count + 2 ] != 0;
+		hud->m_gold_flash      = values[ hud::common_option_count + 1 ] != 0;
 		if( sum_of_best != hud->m_show_sum_of_best ) {
 			hud->m_show_sum_of_best = sum_of_best;
 			if( hud->m_model != invalid_model )
 				hud->push( "show_sum_of_best" );
-		}
-		if( save != hud->m_show_save ) {
-			hud->m_show_save = save;
-			if( hud->m_model != invalid_model )
-				hud->push( "show_save" );
 		}
 	}
 
@@ -134,13 +127,11 @@ namespace p2sr::fullgame {
 			m_last_splits      = timer.split_count( );
 			m_delta[ 0 ]       = '\0';
 			m_split[ 0 ]       = '\0';
-			m_save[ 0 ]        = '\0';
 			m_delta_ahead = m_delta_behind = m_gold = false;
 			m_flash                                 = false;
 			if( m_last_splits > 0 ) {
 				const timer::live_split_t& last = timer.splits( )[ m_last_splits - 1 ];
 				copy_text( m_split, last.m_split.m_name );
-				display::format_time( timer::time_save( last.m_segment, last.m_gold ), m_save, sizeof( m_save ), timer.interval_per_tick( ) );
 				m_gold  = last.m_new_gold;
 				m_flash = reached && m_gold && m_gold_flash;
 				if( m_flash )
@@ -154,7 +145,7 @@ namespace p2sr::fullgame {
 				}
 			}
 			display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ), timer.interval_per_tick( ) );
-			for( const char* name : { "split", "delta", "delta_ahead", "delta_behind", "save", "gold", "flash", "sum_of_best" } )
+			for( const char* name : { "split", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
 				push( name );
 		}
 	}

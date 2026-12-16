@@ -980,6 +980,14 @@ namespace p2sr::tests {
 			sources.m_config    = &config;
 			sources.m_board_run = board_run;
 			sources.m_context   = &board;
+			// the view's own board downloads (#1211): the same WR, and a board
+			// run the timer never gets.
+			sources.m_view_board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
+				if( comparison == timer::comparison_t::personal_best )
+					return false;
+				run.m_ticks = comparison == timer::comparison_t::world_record ? static_cast< board_runs_t* >( context )->m_world_record : 777;
+				return true;
+			};
 			timer::Timer timer;
 			if( !timer.install( sources ) )
 				return false;
@@ -1032,6 +1040,15 @@ namespace p2sr::tests {
 			                      other[ 0 ].m_ticks == no_time && timer.comparison_splits( timer::comparison_t::personal_best, other, max_store_splits, other_ticks ) == 2 &&
 			                      other_ticks == 900 && other[ 1 ].m_ticks == 600 && timer.comparison( ) == timer::comparison_t::board_run && timer.compare_ticks( ) == 850 &&
 			                      std::strcmp( config.text( setting ), "run" ) == 0;
+			// best segments: at each split the golds up to it added up (300 + 300),
+			// so its delta is against the gold pace; a board run from the
+			// view's downloads, never the timer's.
+			const std::size_t gold_count = timer.comparison_splits( timer::comparison_t::best_segments, other, max_store_splits, other_ticks );
+			const bool        golds      = gold_count == 2 && other[ 0 ].m_ticks == 300 && other[ 1 ].m_ticks == 600 && other_ticks == 900;
+			if( !golds )
+				std::printf( "  golds: %zu %d %d %d\n", gold_count, other[ 0 ].m_ticks, other[ 1 ].m_ticks, other_ticks );
+			const bool viewed = timer.comparison_splits( timer::comparison_t::board_run, other, max_store_splits, other_ticks ) == 2 && other_ticks == 777 && other[ 0 ].m_ticks == no_time &&
+			                    timer.compare_ticks( ) == 850;
 
 			// p2sr_compare lists the attempt's splits against the run's.
 			events.dispatch( cm_timer_start_event_t{ 3000 } );
@@ -1046,7 +1063,7 @@ namespace p2sr::tests {
 			timer.remove( );
 			const bool removed = config.set_text( setting, "pb" ) && timer.comparison( ) == timer::comparison_t::board_run;
 
-			return added && picked && refused && best && world && status && run && unpicked && listed && kept && removed;
+			return added && picked && refused && best && world && status && run && unpicked && golds && viewed && listed && kept && removed;
 		}
 
 		// a route out along x to 300 and back, a point every second tick,

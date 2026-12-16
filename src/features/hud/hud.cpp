@@ -50,7 +50,6 @@ namespace p2sr::hud {
             { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0, static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr },
             { "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr },
             on( "sum_of_best", "Sum of best" ),
-            on( "time_save", "Possible time save" ),
             on( "gold_flash", "Gold highlight" ),
         };
 		constexpr option_t status_options[]{
@@ -167,7 +166,7 @@ namespace p2sr::hud {
 		// the values' indexes of the options the HUD itself reads.
 		constexpr std::size_t timer_splits{ common_option_count + 3 };
 		constexpr std::size_t timer_decimals{ common_option_count + 4 };
-		constexpr std::size_t timer_gold_flash{ common_option_count + 7 };
+		constexpr std::size_t timer_gold_flash{ common_option_count + 6 };
 		constexpr std::size_t speed_meter_full{ common_option_count + 3 };
 		constexpr std::size_t inputs_hold{ common_option_count + 4 };
 		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow
@@ -835,7 +834,7 @@ namespace p2sr::hud {
 		if( m_model == invalid_model )
 			return false;
 
-		ui_field_t split_fields[ 14 + pill_field_count ]{
+		ui_field_t split_fields[ 13 + pill_field_count ]{
 		    { "name", ui_value_t::text, offsetof( split_row_t, m_name ), sizeof( split_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( split_row_t, m_time ), sizeof( split_row_t::m_time ) },
 		    { "delta", ui_value_t::text, offsetof( split_row_t, m_delta ), sizeof( split_row_t::m_delta ) },
@@ -848,10 +847,9 @@ namespace p2sr::hud {
 		    { "partner", ui_value_t::toggle, offsetof( split_row_t, m_partner ), 0 },
 		    { "partner_ahead", ui_value_t::toggle, offsetof( split_row_t, m_partner_ahead ), 0 },
 		    { "partner_behind", ui_value_t::toggle, offsetof( split_row_t, m_partner_behind ), 0 },
-		    { "save", ui_value_t::text, offsetof( split_row_t, m_save ), sizeof( split_row_t::m_save ) },
 		    { "flash", ui_value_t::toggle, offsetof( split_row_t, m_flash ), 0 },
 		};
-		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), split_fields + 14 );
+		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), split_fields + 13 );
 		const ui_field_t reset_fields[]{
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
 		    { "count", ui_value_t::integer, offsetof( reset_row_t, m_count ), 0 },
@@ -1194,15 +1192,11 @@ namespace p2sr::hud {
                 current       = current || out.m_current;
                 out.m_target  = timed;
                 display::format_time( timed ? reference->m_ticks : no_time, out.m_time, sizeof( out.m_time ), interval );
-                // no time save from the golds in practice (#1111).
-                display::format_time( timer.shows_golds( ) ? timer::time_save( timer.route( ), timer.route_count( ), timer.golds( ), timer.gold_count( ), name ) : no_time,
-                                      out.m_save, sizeof( out.m_save ), interval );
                 return;
             }
 
             // missing where the comparison has no time (the WR has no splits).
             timer::format_time( live->m_split.m_ticks, out.m_time, sizeof( out.m_time ), interval );
-            display::format_time( timer::time_save( live->m_segment, live->m_gold ), out.m_save, sizeof( out.m_save ), interval );
             out.m_gold  = live->m_new_gold;
             out.m_flash = m_flashing && live_index == m_flash_split;
             std::int64_t centiseconds{ };
@@ -1277,7 +1271,6 @@ namespace p2sr::hud {
 			trim_decimals( row.m_time, keep );
 			trim_decimals( row.m_delta, keep );
 			trim_decimals( row.m_partner_delta, keep );
-			trim_decimals( row.m_save, keep );
 			trim_decimals( row.m_blue.m_text, keep );
 			trim_decimals( row.m_orange.m_text, keep );
 		}
@@ -1689,9 +1682,9 @@ namespace p2sr::hud {
 			if( m_preview_chamber )
 				copy_text( m_chamber, "Chamber" );
 			if( m_row_count == 0 ) {
-				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, false, true, false, true, "", false, false, false, "0.00", false },
-				                             { "Button", "5.12", "+0.11", false, false, false, true, false, "", false, false, false, "0.21", false },
-				                             { "Exit", "9.41", "", true, true, false, false, false, "", false, false, false, "0.30", false } };
+				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, false, true, false, true, "", false, false, false, false },
+				                             { "Button", "5.12", "+0.11", false, false, false, true, false, "", false, false, false, false },
+				                             { "Exit", "9.41", "", true, true, false, false, false, "", false, false, false, false } };
 				for( const split_row_t& sample : samples )
 					m_rows[ m_row_count++ ] = sample;
 				show_splits( );

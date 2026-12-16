@@ -141,12 +141,10 @@ namespace p2sr::cm {
 		toggle( "boards_problem", &view.m_boards_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
 		toggle( "partner_waited", &view.m_partner_waited );
-		constexpr std::size_t own_fields = 10;
+		constexpr std::size_t own_fields = 8;
 		ui_field_t            split_fields[ own_fields + pill_field_count ]{
             { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
             { "time", ui_value_t::text, offsetof( finish_split_t, m_time ), sizeof( finish_split_t::m_time ) },
-            { "save", ui_value_t::text, offsetof( finish_split_t, m_save ), sizeof( finish_split_t::m_save ) },
-            { "gold_time", ui_value_t::text, offsetof( finish_split_t, m_gold_time ), sizeof( finish_split_t::m_gold_time ) },
             { "gold", ui_value_t::toggle, offsetof( finish_split_t, m_gold ), 0 },
             { "compare", ui_value_t::text, offsetof( finish_split_t, m_compare ), sizeof( finish_split_t::m_compare ) },
             { "delta", ui_value_t::text, offsetof( finish_split_t, m_delta ), sizeof( finish_split_t::m_delta ) },

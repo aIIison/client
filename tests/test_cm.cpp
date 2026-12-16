@@ -758,10 +758,9 @@ namespace p2sr::tests {
 			                text_is( view.m_boards, "The game submits it to the boards" ) && !view.m_boards_problem && view.m_next == intro3 + 1 &&
 			                text_is( view.m_next_name, "Smooth Jazz" ) && text_is( view.m_next_label, "Next: Smooth Jazz" );
 
-			// each split with its time and possible time save (#613); the golds lit.
+			// each split with its time (#613); the golds lit.
 			const bool rows = view.m_split_count == 3 && text_is( view.m_splits[ 0 ].m_name, "Entry" ) && text_is( view.m_splits[ 0 ].m_time, "1.86" ) &&
-			                  text_is( view.m_splits[ 0 ].m_save, "0.00" ) && view.m_splits[ 0 ].m_gold && text_is( view.m_splits[ 1 ].m_time, "5.16" ) &&
-			                  text_is( view.m_splits[ 1 ].m_save, "0.30" ) && !view.m_splits[ 1 ].m_gold && text_is( view.m_splits[ 2 ].m_save, dash ) && view.m_splits[ 2 ].m_gold;
+			                  view.m_splits[ 0 ].m_gold && text_is( view.m_splits[ 1 ].m_time, "5.16" ) && !view.m_splits[ 1 ].m_gold && view.m_splits[ 2 ].m_gold;
 
 			// against a comparison (#1211): each split's time in it and the
 			// delta, a dash where it has no time or lacks the split, and the
@@ -778,16 +777,15 @@ namespace p2sr::tests {
 			const bool against_pb = text_is( view.m_gap_label, "Gap to PB" ) && !view.m_has_gap && text_is( view.m_gap, dash ) && view.m_splits[ 1 ].m_behind &&
 			                        text_is( view.m_splits[ 1 ].m_delta, "+0.16" ) && !view.m_splits[ 0 ].m_compared;
 
-			// a practice attempt (#1111): no gold or time save column, no gold
-			// count, no sum of best.
+			// a practice attempt (#1111): no gold count, no sum of best, no
+			// split lit.
 			cm::finish_input_t practice_input = input;
 			practice_input.m_check.m_practice = true;
 			practice_input.m_saved            = false;
 			cm::finish_view_t practice_view{ };
 			cm::build_finish( practice_input, practice_view );
 			const bool practice = !practice_view.m_golds_shown && view.m_golds_shown && text_is( practice_view.m_golds, "3 splits" ) &&
-			                      text_is( practice_view.m_sum_of_best, dash ) && text_is( practice_view.m_splits[ 0 ].m_save, dash ) &&
-			                      text_is( practice_view.m_splits[ 0 ].m_gold_time, dash ) && !practice_view.m_splits[ 0 ].m_gold && !practice_view.m_splits[ 2 ].m_gold;
+			                      text_is( practice_view.m_sum_of_best, dash ) && !practice_view.m_splits[ 0 ].m_gold && !practice_view.m_splits[ 2 ].m_gold;
 
 			// slower than the PB, no new golds, the boards unknown.
 			splits[ 0 ].m_new_gold = splits[ 2 ].m_new_gold = false;

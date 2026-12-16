@@ -45,8 +45,23 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** #1211. The Splits rows are the theme's `.table-row`s (padding, hover and selected
   fills shared with the lists beside them), with Time, Compare and Delta columns and a footer gap
   named after the comparison; a pick fades the columns in again. `Timer::comparison_splits`
-  builds any comparison without picking it. The HUD editor's element picker rows keep the same
-  inset. The wiki page "Challenge mode" names the control.
+  builds any comparison without picking it; a board run it needs downloads in the boards' own
+  view slot, so it never replaces or cancels the run the timer is waiting for. The HUD editor's
+  element picker rows keep the same inset. The wiki page "Challenge mode" names the control.
+
+### 2026-12-16 · maintainer · No Gold or Time save columns on any splits list
+
+- **Decision:** split lists show Split, Time and, where there is a comparison, Compare and Delta.
+  The Gold and Time save (Save) columns are gone everywhere: the CM finish screen's Splits tab,
+  the Timer HUD element and the Fullgame timer HUD element. Golds stay visible another way: the
+  Best segments comparison puts the gold pace in Compare, a gold split's delta keeps the gold
+  color and highlight, and the finish footer still counts new golds next to the sum of best.
+- **Means:** #1211. The Timer and Fullgame timer elements lose their "Possible time save" option.
+  Layouts store options by id, so a saved layout that had it on or off still loads; its word is
+  skipped and every other option keeps its value. The golds, the sum of best and the Best
+  segments comparison are unchanged. `timer::time_save` is now used only by the timer tests that
+  check the golds through it. Wiki pages "The HUD and the HUD editor", "Timer, splits,
+  comparisons and the ghost" and "Challenge mode" updated.
 
 ### 2026-12-16 · maintainer · Latency on the Performance HUD, from the trace's own source
 

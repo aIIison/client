@@ -165,8 +165,9 @@ namespace p2sr::cm {
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds, golds == 1 ? "" : "s", input.m_split_count, plural );
 		display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 
-		// each split with its possible time save; a gold one only marked as
-		// such when the attempt counts, as only then is it kept.
+		// each split; a gold one only marked as such when the attempt counts,
+		// as only then is it kept. the golds themselves are the Best
+		// segments comparison (#1211).
 		view.m_split_count = input.m_splits ? std::min( input.m_split_count, max_finish_splits ) : 0;
 		for( std::size_t index = 0; index < view.m_split_count; ++index ) {
 			const timer::live_split_t& live = input.m_splits[ index ];
@@ -176,11 +177,7 @@ namespace p2sr::cm {
 			row.m_ticks = live.m_split.m_ticks;
 			timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
 			const bool gold = view.m_golds_shown && live.m_new_gold;
-			display::format_time( view.m_golds_shown ? timer::time_save( live.m_segment, live.m_gold ) : no_time, row.m_save, sizeof( row.m_save ) );
-			display::format_time( !view.m_golds_shown ? no_time : gold ? live.m_segment
-			                                                           : live.m_gold,
-			                      row.m_gold_time, sizeof( row.m_gold_time ) );
-			row.m_gold = gold && counts && input.m_saved;
+			row.m_gold      = gold && counts && input.m_saved;
 			if( !input.m_players )
 				continue;
 

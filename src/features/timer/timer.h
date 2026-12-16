@@ -410,6 +410,10 @@ namespace p2sr::timer {
 		// (board_run_t). false when there is none. asking never waits.
 		// null: board runs are unknown.
 		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
+		// the same for comparison_splits, which only shows a comparison: its
+		// fetches must never replace the one m_board_run waits on (#1211).
+		// null: m_board_run answers.
+		bool ( *m_view_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
 		// the chamber's split triggers: the route while there is no PB (#647).
 		// null: only the PB says it.
 		const triggers::Matcher* m_triggers{ };
@@ -569,8 +573,9 @@ namespace p2sr::timer {
 		// any comparison's splits and final time as the timer would build
 		// them now (build_comparison), without picking it: the finish
 		// screen's Splits tab shows the one its player picks there (#1211).
-		// a board run is asked of the boards as for the chosen one, never
-		// waiting. returns the split count.
+		// a board run is asked of the boards through m_view_board_run, never
+		// waiting, so the timer's own fetch is left alone. returns the split
+		// count.
 		std::size_t comparison_splits( comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) const;
 
 		// each coop player's own splits in it (build_player_comparison).
@@ -644,8 +649,8 @@ namespace p2sr::timer {
 			return !m_practice && m_not_legal == 0 && !m_watching;
 		}
 
-		// golds and what is built from them (a split's gold, a new gold, a
-		// time save, the sum of best) show only outside practice (#1111):
+		// golds and what is built from them (a split's gold, a new gold, the
+		// sum of best) show only outside practice (#1111):
 		// savestates, noclip and the rest make a practice segment
 		// meaningless. the mode an attempt starts in decides, for the whole
 		// attempt and until the next starts; before any, the mode now does.
@@ -735,7 +740,7 @@ namespace p2sr::timer {
 		// what build_comparison takes for a comparison: run is filled with
 		// the board run (only for world_record and board_run) and its splits
 		// folded into checkpoints, which the source points into.
-		comparison_source_t comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints ) const;
+		comparison_source_t comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints, bool view = false ) const;
 
 		// the comparison from the setting and the loaded PB, golds and WR.
 		void load_comparison( );

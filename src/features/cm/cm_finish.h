@@ -59,16 +59,13 @@ namespace p2sr::cm {
 		std::int32_t                m_partner_waited;  // the ticks a recorded partner waited for the player in it (#974); 0 for none
 	};
 
-	// one of the attempt's splits on the panel (#613): its time, its
-	// possible time save (timer::time_save, "—" without a gold before it)
-	// and whether it set a gold, which lights it up as the panel opens.
+	// one of the attempt's splits on the panel (#613): its time and whether
+	// it set a gold, which lights it up as the panel opens.
 	struct finish_split_t {
 		char         m_name[ max_store_split_name ];
 		char         m_split[ max_store_split_name ];  // the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
 		std::int32_t m_ticks;                          // this attempt's time at it
 		char         m_time[ 16 ];
-		char         m_save[ 16 ];
-		char         m_gold_time[ 16 ];  // the chamber's gold for the segment, this attempt's when it set it
 		bool         m_gold;
 
 		// against the comparison picked on the tab (compare_finish, #1211):
@@ -104,7 +101,7 @@ namespace p2sr::cm {
 		char           m_pb[ 16 ];           // the PB before it, "—" without one
 		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No golds saved · 3 splits", "No splits"
 		char           m_sum_of_best[ 16 ];  // "—" when unknown, and in practice
-		bool           m_golds_shown;        // not a practice attempt: the gold and time save columns show (#1111)
+		bool           m_golds_shown;        // not a practice attempt: the gold count and the sum of best show (#1111)
 		finish_split_t m_splits[ max_finish_splits ];
 		std::size_t    m_split_count;
 		char           m_rank[ 16 ];          // "#142", "—" while the boards don't know it

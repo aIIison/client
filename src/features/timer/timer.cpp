@@ -893,10 +893,11 @@ namespace p2sr::timer {
 		}
 	}
 
-	comparison_source_t Timer::comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints ) const {
+	comparison_source_t Timer::comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints, bool view ) const {
 		// the board run as the boards know it now; asking never waits.
 		const bool board = comparison == comparison_t::world_record || comparison == comparison_t::board_run;
-		if( !board || !m_sources.m_board_run || !m_map[ 0 ] || !m_sources.m_board_run( m_sources.m_context, m_map, comparison, run ) ) {
+		const auto ask   = view && m_sources.m_view_board_run ? m_sources.m_view_board_run : m_sources.m_board_run;
+		if( !board || !ask || !m_map[ 0 ] || !ask( m_sources.m_context, m_map, comparison, run ) ) {
 			run.m_ticks       = no_time;
 			run.m_label[ 0 ]  = '\0';
 			run.m_split_count = run.m_path_count = 0;
@@ -929,7 +930,7 @@ namespace p2sr::timer {
 		board_run_t                             run{ };
 		run.m_splits         = run_splits.data( );
 		run.m_split_capacity = run_splits.size( );
-		return build_comparison( comparison, comparison_source( comparison, run, checkpoints ), splits, capacity, final_ticks );
+		return build_comparison( comparison, comparison_source( comparison, run, checkpoints, true ), splits, capacity, final_ticks );
 	}
 
 	void Timer::load_comparison( ) {
