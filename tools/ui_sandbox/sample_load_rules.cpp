@@ -6,10 +6,10 @@
 
 namespace p2sr::sandbox {
 	namespace {
+		using custom_actions::step_kind_t;
 		using load_rules::row_rule_t;
 		using load_rules::rule_t;
 		using load_rules::step_t;
-		using custom_actions::step_kind_t;
 
 		rule_t sample_rule( std::vector< std::string > maps, settings::condition_t where, const char* category, step_kind_t kind, const char* row, const char* value ) {
 			rule_t rule;

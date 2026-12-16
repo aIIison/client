@@ -414,7 +414,7 @@ namespace p2sr::tests {
 			     read_file( trigger_file, text ) && result.m_binds == plan.m_binds.size( );
 			// the sar_on_load rule for Tube Ride is a load rule.
 			const std::vector< load_rules::rule_t >& rules = bench->rules.rules( );
-			ok = ok && result.m_rules == 1 && rules.size( ) == 1 && rules[ 0 ].m_maps == std::vector< std::string >{ "sp_a2_bts6" } && rules[ 0 ].m_step.m_row == "fps_max" &&
+			ok                                             = ok && result.m_rules == 1 && rules.size( ) == 1 && rules[ 0 ].m_maps == std::vector< std::string >{ "sp_a2_bts6" } && rules[ 0 ].m_step.m_row == "fps_max" &&
 			     rules[ 0 ].m_step.m_value == "60";
 			if( !ok ) {
 				for( const std::string& failed : result.m_failed )

@@ -424,7 +424,7 @@ namespace p2sr::load_rules {
 			copy_text( m_where, "Anywhere" );
 		const fullgame::category_t* category = category_of( rule->m_category );
 		copy_text( m_category, category ? category->m_name : rule->m_category.empty( ) ? "Any category"
-		                                                                                 : rule->m_category.c_str( ) );
+		                                                                               : rule->m_category.c_str( ) );
 		if( m_choosing_maps )
 			publish_maps( );
 		if( m_picking )
@@ -432,8 +432,8 @@ namespace p2sr::load_rules {
 	}
 
 	void LoadRulesPage::publish_picks( ) {
-		m_pick_count = 0;
-		m_more       = false;
+		m_pick_count        = 0;
+		m_more              = false;
 		const bool run_mode = m_sources.m_run_mode && m_sources.m_run_mode( m_sources.m_context );
 		for( std::size_t index = 0; index < m_step_rows.size( ); ++index ) {
 			const step_row_t& row = m_step_rows[ index ];
@@ -687,9 +687,9 @@ namespace p2sr::load_rules {
 		bool done{ };
 		if( m_picking_new ) {
 			rule_t rule;
-			rule.m_step             = step;
+			rule.m_step            = step;
 			const std::uint32_t id = m_sources.m_rules->add( rule );
-			done                    = id != 0;
+			done                   = id != 0;
 			if( done )
 				m_editing = id;
 		} else

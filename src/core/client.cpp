@@ -78,10 +78,10 @@ namespace p2sr {
 	load_rules::load_t Client::current_load( const char* map, bool started ) const {
 		const settings::play_t play = play_of( m_game_state, map, started, m_mode );
 		load_rules::load_t     load;
-		load.m_map           = map ? map : "";
-		load.m_possible      = settings::possible_conditions( play );
-		load.m_practice      = play.m_practice;
-		load.m_gameplay_free = settings::gameplay_conditions_free( play );
+		load.m_map                  = map ? map : "";
+		load.m_possible             = settings::possible_conditions( play );
+		load.m_practice             = play.m_practice;
+		load.m_gameplay_free        = settings::gameplay_conditions_free( play );
 		const setting_id_t category = m_config.find( fullgame::category_setting );
 		load.m_category             = category != invalid_setting && m_config.text( category ) ? m_config.text( category ) : fullgame::default_category;
 		return load;

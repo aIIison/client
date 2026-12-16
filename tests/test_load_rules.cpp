@@ -71,9 +71,9 @@ namespace p2sr::tests {
 			const rule_t in_cm   = make_rule( { }, "fps_max", "60", only_in::challenge_mode | only_in::practice );
 			const rule_t in_sla  = make_rule( { }, "fps_max", "60", only_in::anywhere, "sp_sla" );
 
-			load_t cm   = run_load( "sp_a1_intro3" );
-			cm.m_possible = only_in::single_player | only_in::challenge_mode;
-			load_t coop   = run_load( "mp_coop_doors" );
+			load_t cm       = run_load( "sp_a1_intro3" );
+			cm.m_possible   = only_in::single_player | only_in::challenge_mode;
+			load_t coop     = run_load( "mp_coop_doors" );
 			coop.m_possible = only_in::coop | only_in::blue | only_in::orange | only_in::fullgame;
 
 			return targets( on_map, run_load( "sp_a2_bts6" ) ) && targets( on_map, run_load( "sp_a3_00" ) ) && !targets( on_map, run_load( "sp_a1_intro1" ) ) &&
@@ -84,7 +84,7 @@ namespace p2sr::tests {
 		bool test_order( ) {
 			// a later rule on the same row wins; one that doesn't target the load doesn't count.
 			const std::vector< rule_t > rules{ make_rule( { }, "fps_max", "60" ), make_rule( { }, "volume", "0.5" ), make_rule( { "sp_a2_bts6" }, "fps_max", "30" ),
-				                               make_rule( { "sp_a3_00" }, "fps_max", "120" ) };
+			                                   make_rule( { "sp_a3_00" }, "fps_max", "120" ) };
 			const std::vector< step_t > bts6  = load_values( rules, run_load( "sp_a2_bts6" ), nullptr, nullptr );
 			const std::vector< step_t > other = load_values( rules, run_load( "sp_a1_intro1" ), nullptr, nullptr );
 			return bts6.size( ) == 2 && bts6[ 0 ].m_row == "fps_max" && bts6[ 0 ].m_value == "30" && bts6[ 1 ].m_row == "volume" && other.size( ) == 2 && other[ 0 ].m_value == "60";
@@ -115,10 +115,10 @@ namespace p2sr::tests {
 			expect( bench.rules.load( run_load( "sp_a2_bts6" ) ) == 2 );
 			{
 				LoadRules next;
-				next.set_targets( { &bench, [ ]( void* context, const step_t& step, std::string& value ) {
+				next.set_targets( { &bench, []( void* context, const step_t& step, std::string& value ) {
 					                   value = static_cast< bench_t* >( context )->values[ step.m_row ];
 					                   return true; },
-				                    [ ]( void* context, const step_t& step, const char* value ) {
+				                    []( void* context, const step_t& step, const char* value ) {
 					                    static_cast< bench_t* >( context )->values[ step.m_row ] = value;
 					                    return true; },
 				                    nullptr, nullptr } );
@@ -155,17 +155,17 @@ namespace p2sr::tests {
 			bool ok = bench.rules.load( run_load( "sp_a1_intro1" ) ) == 0 && bench.values[ "practice_row" ] == "0" && bench.values[ "slow_walk" ] == "0" && bench.values[ "locked" ] == "5";
 
 			// challenge mode lets the gameplay row change at a load, not the practice row.
-			load_t cm     = run_load( "sp_a1_intro1" );
-			cm.m_possible = only_in::single_player | only_in::challenge_mode;
+			load_t cm          = run_load( "sp_a1_intro1" );
+			cm.m_possible      = only_in::single_player | only_in::challenge_mode;
 			cm.m_gameplay_free = true;
 			ok                 = ok && bench.rules.load( cm ) == 1 && bench.values[ "slow_walk" ] == "1" && bench.values[ "practice_row" ] == "0";
 
 			// Practice mode: both; back in Run mode both go back.
-			load_t practice          = cm;
-			practice.m_possible      = only_in::single_player | only_in::practice;
-			practice.m_practice      = true;
-			ok                       = ok && bench.rules.reload( practice ) == 2 && bench.values[ "practice_row" ] == "1";
-			ok                       = ok && bench.rules.reload( run_load( "sp_a1_intro1" ) ) == 0 && bench.values[ "practice_row" ] == "0" && bench.values[ "slow_walk" ] == "0";
+			load_t practice     = cm;
+			practice.m_possible = only_in::single_player | only_in::practice;
+			practice.m_practice = true;
+			ok                  = ok && bench.rules.reload( practice ) == 2 && bench.values[ "practice_row" ] == "1";
+			ok                  = ok && bench.rules.reload( run_load( "sp_a1_intro1" ) ) == 0 && bench.values[ "practice_row" ] == "0" && bench.values[ "slow_walk" ] == "0";
 			return ok && bench.rules.held( ).empty( );
 		}
 
@@ -173,7 +173,7 @@ namespace p2sr::tests {
 			std::vector< rule_t > rules{ make_rule( { "SP_A2_BTS6", "sp_a2_bts6", " sp_a3_00 " }, "fps_max", "30", only_in::coop | only_in::orange, "coop_amc" ) };
 			rules[ 0 ].m_id = 7;
 			std::vector< rule_t > parsed;
-			const bool            read = parse_rules( rules_text( rules ).c_str( ) , parsed );
+			const bool            read = parse_rules( rules_text( rules ).c_str( ), parsed );
 			// a rule with no row, a game action or a repeated id is skipped.
 			std::vector< rule_t > skipped;
 			const bool            rest = parse_rules( R"([{ "id": 1, "step": { "kind": "game_action", "row": "+duck", "value": "" } }, { "id": 2, "step": { "kind": "option", "row": "", "value": "1" } },

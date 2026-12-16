@@ -169,8 +169,8 @@ namespace p2sr::load_rules {
 		static void on_change( void* context, setting_id_t setting );
 
 		rule_t* rule_of( std::uint32_t id ) noexcept;
-		bool    changed( );           // saves, applies again in a level; always true
-		void    save_held( );         // the put-back list to its setting
+		bool    changed( );    // saves, applies again in a level; always true
+		void    save_held( );  // the put-back list to its setting
 		void    put_back( const step_t& step );
 
 		Config*               m_config{ };

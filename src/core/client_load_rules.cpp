@@ -6,9 +6,8 @@
 #include <string>
 
 // load rules (#1245): the rules themselves (features/load_rules), applied
-// at every map load and level start, and again when the mode changes in a
-// level; what they set goes back at the next load no rule fits, and when
-// the game closes. The Load rules page in Settings, and p2sr_load_rule for
+// once each load is over, and again when the mode changes in a level; what they set goes back at the next load no rule fits, and
+// when the game closes. The Load rules page in Settings, and p2sr_load_rule for
 // development and the game test.
 namespace p2sr {
 	namespace {
@@ -34,8 +33,18 @@ namespace p2sr {
 		}
 	}
 
-	void Client::apply_load_rules( const char* map, bool started ) {
-		const std::size_t set = m_load_rules.load( current_load( map, started ) );
+	void Client::load_rules_frame( void* context, const frame_event_t& event ) {
+		auto& client = *static_cast< Client* >( context );
+		if( event.m_state->m_loading ) {
+			client.m_load_rules_frames = 0;
+			return;
+		}
+		if( ++client.m_load_rules_frames < load_rules_settle_frames )
+			return;
+
+		client.m_events.remove_listener< frame_event_t >( &load_rules_frame, &client );
+		const char*       map = event.m_state->m_map;
+		const std::size_t set = client.m_load_rules.load( client.current_load( map, true ) );
 		if( set )
 			console_detail( "[p2sr] load rules: %zu set on %s\n", set, map );
 	}
@@ -62,22 +71,23 @@ namespace p2sr {
 		m_load_rules.set_targets( targets );
 		require( m_load_rules.install( m_config ), "load rules: the config refused their settings" );
 
-		// after the rows' conditions followed the place, so a rule's row
-		// acts where its own condition says.
-		require( m_events.add_listener< map_loaded_event_t >(
-		             []( void* context, const map_loaded_event_t& event ) {
-			             static_cast< Client* >( context )->apply_load_rules( event.m_map, false );
+		// a few frames after the level start: the load is over and what it
+		// did to the options is undone (load_uncap gives fps_max back with a
+		// console command, which runs a frame later), so nothing a load does
+		// is read as the value to put back; who plays which colour is known.
+		// The frame listener is there only for those frames.
+		require( m_events.add_listener< level_start_event_t >(
+		             []( void* context, const level_start_event_t& ) {
+			             auto& client               = *static_cast< Client* >( context );
+			             client.m_load_rules_frames = 0;
+			             client.m_events.add_listener< frame_event_t >( &load_rules_frame, &client );
 		             },
 		             this ) &&
-		             m_events.add_listener< level_start_event_t >(
-		                 []( void* context, const level_start_event_t& event ) {
-			                 // who plays which colour is known now.
-			                 static_cast< Client* >( context )->apply_load_rules( event.m_map, true );
-		                 },
-		                 this ) &&
 		             m_events.add_listener< level_end_event_t >(
 		                 []( void* context, const level_end_event_t& ) {
-			                 static_cast< Client* >( context )->m_load_rules.unload( );
+			                 auto& client = *static_cast< Client* >( context );
+			                 client.m_events.remove_listener< frame_event_t >( &load_rules_frame, &client );
+			                 client.m_load_rules.unload( );
 		                 },
 		                 this ) &&
 		             m_events.add_listener< mode_changed_event_t >(
@@ -124,9 +134,9 @@ namespace p2sr {
 			load_rules::rule_t rule;
 			if( std::strcmp( command.Arg( 2 ), "*" ) != 0 )
 				rule.m_maps.push_back( command.Arg( 2 ) );
-			rule.m_step.m_kind  = std::strcmp( command.Arg( 3 ), "option" ) == 0 ? custom_actions::step_kind_t::option : custom_actions::step_kind_t::setting;
-			rule.m_step.m_row   = command.Arg( 4 );
-			rule.m_step.m_value = command.Arg( 5 );
+			rule.m_step.m_kind     = std::strcmp( command.Arg( 3 ), "option" ) == 0 ? custom_actions::step_kind_t::option : custom_actions::step_kind_t::setting;
+			rule.m_step.m_row      = command.Arg( 4 );
+			rule.m_step.m_value    = command.Arg( 5 );
 			const std::uint32_t id = m_load_rules.add( rule );
 			if( id )
 				console_print( "[p2sr] load rules: added rule %u\n", id );

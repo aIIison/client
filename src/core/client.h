@@ -444,9 +444,9 @@ namespace p2sr {
 		void               install_load_rules( );
 		void               install_load_rules_page( );
 		load_rules::load_t current_load( const char* map, bool started ) const;
-		void               apply_load_rules( const char* map, bool started );
+		static void        load_rules_frame( void* context, const frame_event_t& event );  // only between a level start and the rules' load
 		void               load_rule_command( const sdk::CCommand& command );
-		void                        install_chat( );
+		void               install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
 		// link and the match lobby; installed with the coop lobby.
@@ -613,6 +613,10 @@ namespace p2sr {
 		// value goes through the same models as a custom action's step.
 		load_rules::LoadRules     m_load_rules;
 		load_rules::LoadRulesPage m_load_rules_page;
+		// the frames out of a load counted after a level start; the rules
+		// act at the second (load_uncap's command has run by then).
+		static constexpr std::uint32_t load_rules_settle_frames{ 2 };
+		std::uint32_t                  m_load_rules_frames{ };
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.

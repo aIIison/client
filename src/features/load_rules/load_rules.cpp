@@ -126,19 +126,19 @@ namespace p2sr::load_rules {
 			return false;
 
 		for( const json::value_t& item : root.m_items ) {
-			rule_t             rule;
-			const std::int64_t id    = json::integer( item, "id" );
-			const bool         known = std::any_of( rules.begin( ), rules.end( ), [ id ]( const rule_t& other ) {
+			rule_t               rule;
+			const std::int64_t   id    = json::integer( item, "id" );
+			const bool           known = std::any_of( rules.begin( ), rules.end( ), [ id ]( const rule_t& other ) {
                 return other.m_id == static_cast< std::uint32_t >( id );
             } );
-			const json::value_t* step = json::member( item, "step" );
+			const json::value_t* step  = json::member( item, "step" );
 			if( id <= 0 || id > 0xFFFFFFFF || known || !step || !read_step( *step, rule.m_step ) || rules.size( ) >= LoadRules::max_rules )
 				continue;
 
-			rule.m_id                 = static_cast< std::uint32_t >( id );
-			rule.m_where              = settings::parse_condition( json::text( item, "only_in" ).c_str( ) );
-			rule.m_category           = json::text( item, "category" );
-			const json::value_t* maps = json::member( item, "maps" );
+			rule.m_id                       = static_cast< std::uint32_t >( id );
+			rule.m_where                    = settings::parse_condition( json::text( item, "only_in" ).c_str( ) );
+			rule.m_category                 = json::text( item, "category" );
+			const json::value_t*       maps = json::member( item, "maps" );
 			std::vector< std::string > files;
 			for( std::size_t index = 0; maps && maps->m_type == json::type_t::array && index < maps->m_items.size( ); ++index ) {
 				if( maps->m_items[ index ].m_type == json::type_t::string )

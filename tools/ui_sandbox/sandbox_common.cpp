@@ -77,8 +77,8 @@ namespace p2sr::sandbox {
 				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" )
 					options.m_custom_actions_state = arguments[ ++index ];
 			} else if( argument == "--load-rules" ) {
-				options.m_load_rules     = true;
-				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
+				options.m_load_rules       = true;
+				const std::string state    = index + 1 < count ? arguments[ index + 1 ] : "";
 				options.m_load_rules_state = "list";
 				if( state == "list" || state == "editor" || state == "maps" || state == "new" )
 					options.m_load_rules_state = arguments[ ++index ];
