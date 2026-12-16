@@ -98,6 +98,17 @@ by the address, then each was checked in REA.
 - **Reset keeps the device pointer.** `Reset` is called on the same device; the global isn't
   rewritten. Resources the UI creates in `D3DPOOL_DEFAULT` must be released before `Reset` and
   recreated after, which is why p2boost hooks both.
+- **DXVK hooks the game's window handler in exclusive fullscreen (#1220).** DXVK's d3d9 (public
+  source, `src/d3d9/d3d9_window.cpp` and `d3d9_swapchain.cpp`, v3.0.2) subclasses the focus
+  window (`GWLP_WNDPROC`) in `EnterFullscreenMode`: at device creation when `Windowed` is false
+  and at every `Reset` into fullscreen. `LeaveFullscreenMode` (a `Reset` back to a window) puts
+  the saved handler back **only if DXVK's is still first**, and drops its record either way. A
+  handler left in the chain without its record calls `DefWindowProc`, so with the UI's input
+  subclass above it every message after the switch skips the game's and the input system's
+  handlers: no keys, no Alt+F4, the cursor clip never released. The next switch into
+  fullscreen hooks above the UI's subclass, whose saved handler is DXVK's own: an endless loop.
+  So the Reset hook takes the UI's subclass out before the original `Reset` and puts it back
+  first after (`os::suspend_window_input`, `os::resume_window_input`). No signature involved.
 
 - **Confidence:** observed (slots, convention, codes), inferred (thread). **Status:** verified
   (static, Windows).

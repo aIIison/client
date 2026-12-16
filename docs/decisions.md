@@ -38,6 +38,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   wide, keeps clear of the bar's strip at the top and the bottom, and a new selection scrolls it
   back to its top. The wiki page "The HUD and the HUD editor" shows the new panel.
 
+### 2026-12-16 · maintainer · Display mode switches work both ways without a restart
+
+- **Decision:** switching between exclusive fullscreen and borderless in game must keep the
+  keyboard, Alt+F4 and the cursor working, in both directions, without restarting the game. A
+  feature that depends on the game's window follows a window change by attaching again, rather
+  than turning itself off.
+- **Means:** #1220. The UI's input subclass steps out of the game window's handler chain around
+  every device `Reset` and goes back first after it, so DXVK's own fullscreen hook comes and goes
+  cleanly (docs/re/renderer.md).
+
 ### 2026-12-16 · maintainer · HUD editor: Add element doesn't take over the editor
 
 - **Decision:** with the Add element window open, the elements on the HUD stay selectable and

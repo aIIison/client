@@ -9,6 +9,7 @@
 #include "user_data.h"
 #include "vmt.h"
 #include "vulkan_layer.h"
+#include "window.h"
 
 #include <chrono>
 #include <cstdarg>
@@ -354,10 +355,15 @@ namespace p2sr {
 			UiBackend::instance( ).device_lost( );
 			if( DisplayAdjustments* display = instance->m_display.load( std::memory_order_acquire ) )
 				display->before_reset( parameters );
+			// a switch into or out of exclusive fullscreen hooks or unhooks
+			// DXVK's own window handler; the UI's input routing steps out
+			// for it and comes back first after, whatever DXVK did (#1220).
+			os::suspend_window_input( );
 		}
 
 		const HRESULT result = m_original_reset.load( std::memory_order_acquire )( device, parameters );
 		if( ours ) {
+			os::resume_window_input( );
 			// a reset is rare (video mode changes), so it is logged.
 			if( SUCCEEDED( result ) ) {
 				instance->read_back_buffer( device );
