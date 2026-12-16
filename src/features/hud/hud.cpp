@@ -867,7 +867,7 @@ namespace p2sr::hud {
 		             ui.bind_integer( m_model, "resets", &m_resets ) &&
 		             ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ), m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
+		             ui.bind_text( m_model, "status_level", m_status_level, sizeof( m_status_level ) ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
 		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
 		             ui.bind_toggle( m_model, "connection_sample", &m_connection_sample );
 		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
@@ -1107,27 +1107,27 @@ namespace p2sr::hud {
 		}
 	}
 
-	void Hud::set_badge( const char* text, bool legal ) {
+	void Hud::set_badge( const char* text, run_mode::badge_level_t level ) {
 		if( !text )
 			return;
 
 		copy_text( m_badge, text );
-		m_badge_ok = legal;
+		m_badge_level = level;
 		show_status( );
 	}
 
 	// the chip as shown: the badge, or "Demo" while one plays.
 	void Hud::show_status( ) {
 		const char* text  = m_playback ? "Demo" : m_badge;
-		const bool  legal = !m_playback && m_badge_ok;
-		if( legal == m_status_ok && std::strcmp( text, m_status ) == 0 )
+		const char* level = run_mode::level_class( m_playback ? run_mode::badge_level_t::practice : m_badge_level );
+		if( std::strcmp( level, m_status_level ) == 0 && std::strcmp( text, m_status ) == 0 )
 			return;
 
 		copy_text( m_status, text );
-		m_status_ok = legal;
+		copy_text( m_status_level, level );
 		if( m_model != invalid_model ) {
 			push( "status" );
-			push( "status_ok" );
+			push( "status_level" );
 		}
 	}
 

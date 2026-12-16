@@ -216,7 +216,7 @@ namespace p2sr::sandbox {
 		const std::string       badge_state = badge.empty( ) && layout == "practice" ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
-		m_hud.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_hud.set_badge( shown.m_text, shown.m_level );
 		if( mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 

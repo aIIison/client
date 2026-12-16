@@ -530,14 +530,22 @@ namespace p2sr::tests {
 				return false;
 
 			const std::uint64_t before = hud.pushes( );
-			hud.set_badge( "Run \xC2\xB7 legal", true );
-			hud.set_badge( "Run \xC2\xB7 legal", true );
+			hud.set_badge( "Run \xC2\xB7 legal", run_mode::badge_level_t::legal );
+			hud.set_badge( "Run \xC2\xB7 legal", run_mode::badge_level_t::legal );
 			const bool once = hud.pushes( ) == before + 2 && std::strcmp( hud.status_text( ), "Run \xC2\xB7 legal" ) == 0;
-			hud.set_badge( "Practice", false );
+			hud.set_badge( "Practice", run_mode::badge_level_t::practice );
 			const bool changed = hud.pushes( ) == before + 4 && std::strcmp( hud.status_text( ), "Practice" ) == 0;
+			const bool practice = std::strcmp( hud.status_level( ), "practice" ) == 0;
+
+			// every level reaches the chip as the class every badge takes.
+			bool levels = true;
+			for( const badge_level_t level : { badge_level_t::legal, badge_level_t::unverified, badge_level_t::not_legal, badge_level_t::practice } ) {
+				hud.set_badge( "Run", level );
+				levels = levels && std::strcmp( hud.status_level( ), level_class( level ) ) == 0;
+			}
 			hud.remove( );
 
-			return once && changed;
+			return once && changed && practice && levels;
 		}
 
 		// a screen's run badge carries its level's class for the template

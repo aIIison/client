@@ -10,6 +10,7 @@
 #include "hud_options.h"
 #include "hud_performance.h"
 #include "hud_readouts.h"
+#include "run_mode/run_mode.h"
 #include "screen_fade.h"
 #include "split_pills.h"
 #include "store.h"
@@ -425,11 +426,13 @@ namespace p2sr::hud {
 		// frame_time, in seconds, runs the inputs element's hold.
 		void update( const game_state_t& state, float frame_time );
 
-		// the status chip: the run badge's text (run_mode.h) and whether it
-		// says legal. the client hands it over only when it changed, and an
-		// unchanged one pushes nothing. while a demo plays the chip says
-		// "Demo" instead (#875): the badge is about the game being played.
-		void set_badge( const char* text, bool legal );
+		// the status chip: the run badge's text and level (run_mode.h). the
+		// chip takes the level's class (run_mode::level_class), as every
+		// screen's badge does, so it shows the badge's colours. the client
+		// hands it over only when it changed, and an unchanged one pushes
+		// nothing. while a demo plays the chip says "Demo" instead (#875), in
+		// practice's colours: the badge is about the game being played.
+		void set_badge( const char* text, run_mode::badge_level_t level );
 
 		// the HUD layout editor: the HUD shows over whatever is on screen, with
 		// sample splits, resets and chamber name where it has none, so every
@@ -511,6 +514,12 @@ namespace p2sr::hud {
 
 		const char* status_text( ) const noexcept {
 			return m_status;
+		}
+
+		// the chip's level class, as the badge's: "legal", "unverified",
+		// "not-legal" or "practice".
+		const char* status_level( ) const noexcept {
+			return m_status_level;
 		}
 
 		bool visible( ) const noexcept {
@@ -790,10 +799,10 @@ namespace p2sr::hud {
 		// status: the badge as the client handed it, and as shown (with
 		// "Demo" during a demo's playback).
 		char m_badge[ 32 ]{ "Run" };
-		bool m_badge_ok{ true };
+		run_mode::badge_level_t m_badge_level{ run_mode::badge_level_t::legal };
 		bool m_playback{ };
 		char m_status[ 32 ]{ "Run" };
-		bool m_status_ok{ true };
+		char m_status_level[ 12 ]{ "legal" };
 		bool m_recording{ };
 	};
 }
