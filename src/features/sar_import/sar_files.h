@@ -27,6 +27,8 @@ namespace p2sr::sar_import {
 
 	// the files in a cfg folder worth importing; autoexec.cfg first. Each
 	// is followed by the files it runs (m_parent), which go with its switch.
+	// Only autoexec.cfg (and what it runs) starts chosen: the game runs it
+	// anyway, while the others are the player's to pick.
 	std::vector< cfg_file_t > find_cfg_files( const std::string& cfg_folder );
 
 	// a file the player picked, and the files it runs; its execs still read
