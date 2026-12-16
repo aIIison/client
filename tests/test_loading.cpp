@@ -268,14 +268,16 @@ namespace p2sr::tests {
 			g_cover_closed          = 0;
 			const bool installed    = boot.install( sources, "Switching to runs" ) && boot.showing( );
 			boot.stage( "CSourceAppSystemGroup::Create()" );
-			// the cover's 30 % holds, the stage's 2 % is 2 % of the rest.
-			const bool handed = g_cover_closed == 1 && boot.presents( ) == 1 && boot.bar( ) >= 30.0f;
+			// the cover's 30 % holds, the stage's 2 % is 2 % of the rest; the
+			// cover stays until the second present.
+			const bool handed = g_cover_closed == 0 && boot.presents( ) == 1 && boot.bar( ) >= 30.0f;
 			boot.stage( "game->Init" );
+			boot.stage( "SetMode - Finish" );
 			const bool once = g_cover_closed == 1;
 			boot.remove( );
 
 			g_cover_percent = -1.0f;
-			const bool none = boot.install( sources ) && ( boot.stage( "game->Init" ), g_cover_closed == 1 );
+			const bool none = boot.install( sources ) && ( boot.stage( "game->Init" ), boot.stage( "SetMode - Finish" ), g_cover_closed == 1 );
 			boot.remove( );
 
 			return opened && waiting && ready && closed && installed && handed && once && none;

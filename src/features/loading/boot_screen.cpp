@@ -128,10 +128,10 @@ namespace p2sr::loading {
 		m_progress = boot_stage_percent( stage, m_progress );
 		take_cover( );
 		advance( steady_us( ) );
-		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) ) {
-			++m_presents;
+		// the cover goes after the second present: by then the first is
+		// on screen, whatever the swap chain still had queued.
+		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) && ++m_presents >= 2 )
 			close_cover( );
-		}
 	}
 
 	void BootScreen::set_progress( std::int32_t percent ) {

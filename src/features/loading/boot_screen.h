@@ -22,7 +22,8 @@
 // last frame p2sr.exe's cover window shows over the game's place while one
 // game closes and the next starts; this game's boot screen opens with the
 // same caption, takes the cover's bar over at its first present and closes
-// the cover right after, so the bar runs on from where the cover had it.
+// the cover once that is on screen, so the bar runs on from where the cover
+// had it.
 namespace p2sr::loading {
 	// the bar's percentage for an engine start-up stage, named by the
 	// format string it passes to COM_TimestampedLog (docs/re/boot.md). an
@@ -75,7 +76,8 @@ namespace p2sr::loading {
 
 			// a restart's cover window (#1226): its bar in percent, which
 			// stops moving from then on, or negative when there is none;
-			// and closing it, once this screen's first frame is on screen.
+			// and closing it, once this screen's first frame is surely on
+			// screen (its second present).
 			// may be null: never a cover.
 			float ( *m_cover_percent )( void* context );
 			void ( *m_close_cover )( void* context );
