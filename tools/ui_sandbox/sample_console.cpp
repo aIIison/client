@@ -165,7 +165,8 @@ namespace p2sr::sandbox {
 	void SampleConsole::edge( ) {
 		constexpr std::int32_t x{ 800 };
 		constexpr std::int32_t on_edge{ 356 };
-		const std::int32_t     to = m_edge == edge_t::tall ? 1000 : m_edge == edge_t::low ? 20 : on_edge;
+		const std::int32_t     to = m_edge == edge_t::tall ? 890 : m_edge == edge_t::low ? 20
+		                                                                                 : on_edge;
 		struct step_t {
 			std::uint32_t    m_frame;
 			os::input_kind_t m_kind;

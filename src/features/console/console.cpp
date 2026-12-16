@@ -852,7 +852,6 @@ namespace p2sr::console {
 			paste( );
 		refresh_arguments( );
 
-
 		const std::uint64_t revision = log->revision( );
 		std::uint32_t       state{ };
 		{
@@ -883,10 +882,10 @@ namespace p2sr::console {
 		float live{ };
 		{
 			const std::lock_guard lock{ m_mutex };
-			save     = m_height_save;
-			reset    = m_height_reset;
-			resizing = m_resizing;
-			live     = m_live_height;
+			save          = m_height_save;
+			reset         = m_height_reset;
+			resizing      = m_resizing;
+			live          = m_live_height;
 			m_height_save = m_height_reset = false;
 		}
 

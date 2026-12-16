@@ -287,12 +287,12 @@ namespace p2sr::console {
 
 		std::atomic_bool m_enabled{ true };
 		std::atomic_bool m_have_log{ };
-		std::atomic_bool m_toggle{ };        // the shortcut asked to open or close
-		std::atomic_bool m_key_held{ };      // the shortcut's key is down
-		std::atomic_bool m_swallow_text{ };  // the shortcut's key may still type its character
-		std::atomic_bool m_key_to_game{ };   // the shortcut's key goes to the game's bind (m_sources.m_key_to_game)
+		std::atomic_bool m_toggle{ };          // the shortcut asked to open or close
+		std::atomic_bool m_key_held{ };        // the shortcut's key is down
+		std::atomic_bool m_swallow_text{ };    // the shortcut's key may still type its character
+		std::atomic_bool m_key_to_game{ };     // the shortcut's key goes to the game's bind (m_sources.m_key_to_game)
 		std::atomic_bool m_height_pending{ };  // the frame reads the height even while closed
-		bool             m_paused{ };        // opening it paused the game: closing resumes it
+		bool             m_paused{ };          // opening it paused the game: closing resumes it
 		// engine key codes (below 128) that toggle the console.
 		std::atomic< std::uint64_t > m_keys[ 2 ]{ };
 
@@ -313,24 +313,24 @@ namespace p2sr::console {
 		// the bottom edge's drag: the height it gives, in percent; the
 		// screen's height and dp ratio and how far below the edge the mouse
 		// held it, in pixels; and what the frame does with it.
-		float m_live_height{ static_cast< float >( default_height ) };
-		bool  m_resizing{ };
-		float m_resize_screen{ };
-		float m_resize_dp{ };
-		float m_resize_grab{ };
-		bool  m_height_save{ };   // the drag ended: the setting takes the height
-		bool  m_height_reset{ };  // the double click: the setting takes its default
-		bool               m_menu{ };  // the right click's menu shows
-		std::int32_t       m_menu_x{ };
-		std::int32_t       m_menu_y{ };
-		std::uint64_t      m_row_lines[ row_capacity ]{ };  // the shown rows' lines, for the UI's events
-		std::size_t        m_row_line_count{ };
-		std::string        m_clipboard;  // goes on the clipboard at the next frame
-		bool               m_put_clipboard{ };
-		std::int32_t       m_selected{ -1 };  // the suggestion Tab chose, among all of them
-		std::size_t        m_first_shown{ };  // the first suggestion the list shows while Tab cycles
-		std::string        m_cycle_prefix;    // what was typed before Tab
-		bool               m_cycling{ };
+		float         m_live_height{ static_cast< float >( default_height ) };
+		bool          m_resizing{ };
+		float         m_resize_screen{ };
+		float         m_resize_dp{ };
+		float         m_resize_grab{ };
+		bool          m_height_save{ };   // the drag ended: the setting takes the height
+		bool          m_height_reset{ };  // the double click: the setting takes its default
+		bool          m_menu{ };          // the right click's menu shows
+		std::int32_t  m_menu_x{ };
+		std::int32_t  m_menu_y{ };
+		std::uint64_t m_row_lines[ row_capacity ]{ };  // the shown rows' lines, for the UI's events
+		std::size_t   m_row_line_count{ };
+		std::string   m_clipboard;  // goes on the clipboard at the next frame
+		bool          m_put_clipboard{ };
+		std::int32_t  m_selected{ -1 };  // the suggestion Tab chose, among all of them
+		std::size_t   m_first_shown{ };  // the first suggestion the list shows while Tab cycles
+		std::string   m_cycle_prefix;    // what was typed before Tab
+		bool          m_cycling{ };
 		// the game's completion of a command's arguments, for m_arguments_for
 		// (the frame fills it, #847).
 		std::vector< command_entry_t > m_arguments;

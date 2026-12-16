@@ -673,13 +673,13 @@ namespace p2sr::tests {
 			          near( console::console_height_percent( 10.0f, 1080.0f, 1.5f ), 33000.0f / 1080.0f ) &&
 			          near( console::console_height_pixels( 99.0f, 2160.0f, 2.0f ), 2160.0f - 96.0f ) && near( console::console_height_pixels( 40.0f, 1080.0f, 1.0f ), 432.0f );
 
-			TempFolder   folder{ "console_height" };
-			Ui           ui;
-			Events       events;
-			fake_game_t  game;
-			game_state_t state{ };
+			TempFolder    folder{ "console_height" };
+			Ui            ui;
+			Events        events;
+			fake_game_t   game;
+			game_state_t  state{ };
 			std::uint64_t frame{ };
-			const auto   next = [ & ] {
+			const auto    next = [ & ] {
                 events.dispatch( frame_event_t{ frame++, 0.0f, &state } );
 			};
 			{
