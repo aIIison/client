@@ -169,7 +169,9 @@ cache (#1156):
   only for the identical compile. The key only picks which saved cache a run starts from.
 - **Which cache a run sees:** a PR reads its own and main's. CI doesn't run on main after a merge,
   so a scheduled Build run refreshes main's once a day (a warm build of main, about two minutes a
-  job).
+  job). After a merge that changes a header under `src/`, the maintainer also starts a Build run
+  on main by hand (`gh workflow run build.yml --ref main`), since such a header can make every
+  later PR miss the cache until the nightly run.
 - **Size:** at most 500 MB per cache (`CCACHE_MAXSIZE`), and each run drops the entries it hasn't
   used for a week before it saves. GitHub drops caches unused for a week, and the least recently
   used ones once the repository's 10 GB is full.
