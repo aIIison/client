@@ -154,7 +154,6 @@ namespace p2sr::settings {
 		};
 
 		constexpr dependent_t dependents[]{
-		    { game_options::CvarRows::slow_speed_setting, game_options::CvarRows::slow_walk_setting, "Turn Slow walk on to set its speed" },
 		    { game_options::CvarRows::brightness_setting, game_options::CvarRows::fullbright_setting, "Turn Fullbright on to set its brightness" },
 		};
 
@@ -312,6 +311,10 @@ namespace p2sr::settings {
 		return false;
 	}
 
+	bool FeatureSettings::held_row( const char* setting ) noexcept {
+		return setting && std::strcmp( setting, game_options::CvarRows::slow_walk_setting ) == 0;
+	}
+
 	std::size_t FeatureSettings::group_index( setting_id_t setting ) const noexcept {
 		for( std::size_t slot = 0; setting != invalid_setting && slot < std::size( group_rows ); ++slot ) {
 			if( m_groups[ slot ] == setting )
@@ -453,8 +456,8 @@ namespace p2sr::settings {
 
 	bool FeatureSettings::plain_row( setting_id_t setting ) const {
 		const setting_info_t* info = m_config->info( setting );
-		if( !info || setting == m_performance || group_index( setting ) != max_groups || feature_of( setting ) != feature_t::count || !SettingsModel::listed( *info ) ||
-		    keeps_files( info->m_name ) )
+		if( !info || setting == m_performance || group_index( setting ) != max_groups || feature_of( setting ) != feature_t::count ||
+		    ( !SettingsModel::listed( *info ) && !held_row( info->m_name ) ) || keeps_files( info->m_name ) )
 			return false;
 
 		return info->m_type == setting_type_t::toggle || info->m_type == setting_type_t::integer || info->m_type == setting_type_t::decimal;

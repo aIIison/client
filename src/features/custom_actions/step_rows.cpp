@@ -131,8 +131,9 @@ namespace p2sr::custom_actions {
 			}
 
 			case game_options::option_kind_t::key:
-				// the game's own + actions; the client's commands aren't one.
-				if( name[ 0 ] != '+' )
+				// the game's own + actions; the client's commands (Slow walk's
+				// +p2sr_setting_on) aren't one.
+				if( name[ 0 ] != '+' || std::strncmp( name, "+p2sr_", 6 ) == 0 )
 					break;
 				row.m_kind       = step_kind_t::game_action;
 				row.m_value_kind = value_kind_t::game_action;

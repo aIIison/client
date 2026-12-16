@@ -121,6 +121,9 @@ namespace p2sr::game_options {
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, false, 0, false, nullptr, 0 },
+		    // the client's Slow walk (#1268): a hold of its row (cvar_rows.h)
+		    // through the Settings rows' bind, with the speed row after it.
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Slow walk", "Hold it to walk at the Slow walk speed below: slower than the game's, never faster.", "+p2sr_setting_on slow_walk", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.", "+use", 0, 0, false, 0, false, nullptr, 0 },
@@ -415,7 +418,11 @@ namespace p2sr::game_options {
 
 		// the row as the game's binds would list it, then kept.
 		const std::string text = settings::setting_bind( kind, setting.c_str( ) );
-		std::size_t       found{ };
+		const std::size_t own  = find( text.c_str( ) );
+		if( valid( own ) )
+			return own;
+
+		std::size_t found{ };
 		while( found < m_setting_bind_count && text != m_setting_binds[ found ].m_command )
 			++found;
 		if( found == m_setting_bind_count ) {
@@ -528,8 +535,10 @@ namespace p2sr::game_options {
 				if( m_setting_bind_count >= max_setting_binds || !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
 					continue;
 
-				const std::string text = settings::setting_bind( kind, setting.c_str( ) );
-				bool              known{ };
+				// a bind a key row of the page's own stands for (Slow walk) is
+				// listed there.
+				const std::string text  = settings::setting_bind( kind, setting.c_str( ) );
+				bool              known = valid( find( text.c_str( ) ) );
 				for( std::size_t index = 0; index < m_setting_bind_count && !known; ++index )
 					known = text == m_setting_binds[ index ].m_command;
 				if( known )

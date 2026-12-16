@@ -117,6 +117,7 @@ namespace p2sr::sandbox {
 		    { "MWHEELDOWN", "+jump" },
 		    { "MWHEELUP", "+jump" },
 		    { "SHIFT", "+duck" },
+		    { "ALT", "+p2sr_setting_on slow_walk" },
 		    { "e", "+use" },
 		    { "MOUSE1", "+attack" },
 		    { "MOUSE2", "+attack2" },

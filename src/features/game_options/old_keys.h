@@ -36,15 +36,18 @@ namespace p2sr::game_options {
 	    { "console_key", 0, "toggleconsole" },
 	};
 
-	// what the Controls page bound before #712, and the game's own command.
+	// a bind the client made before, and what does the same now.
 	struct old_command_t {
 		const char* m_old;
 		const char* m_command;
 	};
 
 	inline constexpr old_command_t old_commands[]{
+	    // the Controls page's before #712: the game's own commands.
 	    { "save_quick", "save quick" },
 	    { "load_quick", "load quick" },
+	    // Slow walk's switch, before it became a held key (#1268).
+	    { "p2sr_setting_toggle slow_walk", "+p2sr_setting_on slow_walk" },
 	};
 
 	// gives every key that holds an old command its new one in its place;

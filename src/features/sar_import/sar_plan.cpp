@@ -240,6 +240,8 @@ namespace p2sr::sar_import {
 						out.push_back( { { step_kind_t::setting, brightness_row, number_text( number ) }, true } );
 					return true;
 				}
+				// Slow walk has no row of its own, only its key (#1268): its step
+				// makes a bind (one_row) and is no plain change.
 				if( ( name == "cl_forwardspeed" || name == "cl_backspeed" || name == "cl_sidespeed" ) && numeric ) {
 					out.push_back( { { step_kind_t::setting, slow_walk_row, number < normal_speed ? "1" : "0" }, false } );
 					if( number < normal_speed && number >= 0.0 )
@@ -438,6 +440,11 @@ namespace p2sr::sar_import {
 			}
 
 			part_t action_part( const std::string& name, custom_actions::mode_t mode, std::vector< step_t > steps, const std::string& from ) const {
+				for( const step_t& step : steps ) {
+					if( step.m_kind == step_kind_t::setting && step.m_row == slow_walk_row )
+						return skipped( "The client's Slow walk is a key of its own on Controls; a custom action can't hold it." );
+				}
+
 				part_t part;
 				part.m_kind                    = part_t::kind_t::action;
 				part.m_action.m_action.m_name  = name.substr( 0, custom_actions::CustomActions::max_name );
@@ -679,7 +686,7 @@ namespace p2sr::sar_import {
 
 				case srconfigs_word_t::slowwalk_toggle:
 				case srconfigs_word_t::slowwalk_hold: {
-					part_t part = needs( slow_walk_row, setting_part( alias.m_kind == srconfigs_word_t::slowwalk_toggle ? bind_kind_t::toggle : bind_kind_t::hold_on, slow_walk_row ) );
+					part_t part = slow_walk_part( alias.m_kind == srconfigs_word_t::slowwalk_toggle );
 					double speed{ };
 					if( !argument.empty( ) && parse_decimal( argument, speed ) && speed >= 0.0 && speed < normal_speed )
 						side( part, slow_speed_row, number_text( std::round( speed ) ), "the speed in the bind" );
@@ -766,6 +773,13 @@ namespace p2sr::sar_import {
 				}
 
 				return skipped( alias.m_note ? alias.m_note : "The client has nothing like it." );
+			}
+
+			// Slow walk is a key held on Controls (#1268), never a switch: a
+			// SAR switch for it comes over as that key, and the review says so.
+			part_t slow_walk_part( bool switched ) const {
+				const std::string bind = settings::setting_bind( settings::bind_kind_t::hold_on, slow_walk_row );
+				return needs( slow_speed_row, replaced( bind, switched ? "Slow walk \xC2\xB7 held, as the client has no switch for it" : "Slow walk \xC2\xB7 On while held" ) );
 			}
 
 			part_t needs( const char* setting, part_t part ) const {
@@ -971,6 +985,8 @@ namespace p2sr::sar_import {
 			// one row toggled (or held) between a value and the one it goes back to.
 			part_t one_row( const step_t& step, const std::string& back, bool hold ) const {
 				using settings::bind_kind_t;
+				if( step.m_kind == step_kind_t::setting && step.m_row == slow_walk_row )
+					return step.m_value == "1" ? slow_walk_part( !hold ) : skipped( "The client's Slow walk is a key that walks slowly while held." );
 				const step_row_t* found = row( step.m_kind, step.m_row );
 				if( !found )
 					return skipped( "The client has no row for " + step.m_row + "." );

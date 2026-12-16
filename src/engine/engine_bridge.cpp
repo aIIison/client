@@ -293,6 +293,12 @@ namespace p2sr {
 			// Solo Co-op's Switch robot key (#401, docs/re/coop.md); development-only,
 			// so the console couldn't. it stays a cheat: sv_cheats still decides.
 			m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
+			// Slow walk's speeds (game_options/cvar_rows.h): cheats, so
+			// challenge mode refused them without sv_cheats. SAR, which the
+			// rules allow, frees them the same way; the rules still cap
+			// them at the game's 175 (run_mode/rules.h).
+			for( const char* name : { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" } )
+				m_commands.remove_flags( name, cvar_flag_cheat | cvar_flag_development_only | cvar_flag_hidden );
 			m_force_user    = m_commands.find_variable( "in_forceuser" );
 			m_second_name   = m_commands.find_variable( "name2" );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );

@@ -214,7 +214,7 @@ namespace p2sr::sar_import {
 		fps30_hold,         // +30fps
 		contimes_toggle,    // console lines at the top left
 		contimes_hold,      // +contimes
-		slowwalk_toggle,    // slowwalk_toggle [speed]
+		slowwalk_toggle,    // slowwalk_toggle [speed]: comes over as Slow walk's held key
 		slowwalk_hold,      // +slowwalk [speed]
 		toggleduck,         // crouch on and off
 		swapsplit,          // the other robot in Solo Co-op
