@@ -81,7 +81,7 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 ### 2026-12-16 · maintainer · The imports are offered once and live in one Settings section
 
 - **Decision:** as part of the approved import plan, both imports are easy to find. On the
-  first start, once the board import is over, the main menu shows a card once with Import SAR
+  first start, as soon as the main menu shows (not waiting for the board import), it shows a card once with Import SAR
   setup (only when the SAR import's own discovery finds a setup in the cfg folder that wasn't
   imported yet), Import LiveSplit splits and Not now; a config flag remembers it was shown. Both
   imports sit in one Import section under Settings > General, SAR first, laid out the same way:

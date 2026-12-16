@@ -517,11 +517,11 @@ namespace p2sr {
 		             this ),
 		         "level starts go unheard: the boards don't know your Steam ID" );
 
-		// the first start's import offer (#1246): once the main menu shows and
-		// the board import is over (or there is none), the menu offers the
-		// SAR setup, when the import's own discovery finds one in the cfg
-		// folder and it wasn't imported, and the LiveSplit splits. Asked once
-		// per config; the listener goes as soon as it is answered or was before.
+		// the first start's import offer (#1246): once the main menu shows, the
+		// menu offers the SAR setup, when the import's own discovery finds one
+		// in the cfg folder and it wasn't imported, and the LiveSplit splits.
+		// Asked once per config; the listener goes as soon as it is answered
+		// or was before.
 		struct import_offer_wait_t {
 			static void frame( void* client, const frame_event_t& ) {
 				auto& self = *static_cast< Client* >( client );
@@ -529,7 +529,8 @@ namespace p2sr {
 					self.m_events.remove_listener< frame_event_t >( &frame, client );
 					return;
 				}
-				if( !self.m_menu.showing( ) || self.m_boards.board_import( ).running( ) || ( self.m_boards.installed( ) && !self.m_engine.steam_account_id( ) ) )
+				// the boards' own first import can take minutes; the offer doesn't wait for it.
+				if( !self.m_menu.showing( ) )
 					return;
 
 				const std::string    folder = cfg_folder( );
