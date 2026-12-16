@@ -228,6 +228,10 @@ namespace p2sr {
 		// client.cpp: Console > Show client details (#1036) follows its row.
 		static void follow_console_details( void* client, setting_id_t setting );
 
+		// client.cpp: a kept option's value by place (#1269) goes to its cvar
+		// as it starts or stops standing in for the player's, which comes back.
+		static void follow_placed_option( void* client, setting_id_t setting );
+
 		// client.cpp: the switch itself; the host's mode line (#844) comes
 		// in through follow_host_mode.
 		void        apply_mode( run_mode_t mode );
@@ -590,6 +594,8 @@ namespace p2sr {
 		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
 		// game restarts (#249, #424, #497), in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
+		// which of them a value by place holds now (#1269).
+		std::array< bool, game_options::kept_option_count > m_placed_options{ };
 		// slow walk, fullbright and the funnel: the game's cvars the rows set while they differ
 		// from the default, and give back (#1059).
 		game_options::CvarRows m_cvar_rows;

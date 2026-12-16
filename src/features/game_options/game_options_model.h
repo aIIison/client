@@ -130,6 +130,13 @@ namespace p2sr::game_options {
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
 		std::int32_t m_other_count;                  // what else those keys do (#710), all of it
 		char         m_others[ row_others ][ 80 ];   // the first ones: "Space also does Use"
+		// an option the client keeps in a setting of its own (the FPS cap,
+		// #1269): that setting, whose values by place the row's tag sums up
+		// and the place editor under the row edits (GameOptionsScreen fills
+		// these); -1, empty and false for the others.
+		std::int32_t m_place;
+		bool         m_placing;  // the place editor is open under it
+		char         m_tag[ 96 ];
 	};
 
 	// one sub-section of a page, as the navigation lists it under the page.
@@ -405,6 +412,9 @@ namespace p2sr::game_options {
 		bool bind( std::int32_t code, const char* command );
 
 		const option_row_t* rows( ) const noexcept {
+			return m_rows.data( );
+		}
+		option_row_t* rows( ) noexcept {
 			return m_rows.data( );
 		}
 

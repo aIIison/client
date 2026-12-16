@@ -2,6 +2,7 @@
 
 #include "display.h"
 #include "number_steps.h"
+#include "remembered_cvar.h"
 #include "screen_input.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
@@ -39,6 +40,9 @@ namespace p2sr::game_options {
 		    { "note", ui_value_t::text, offsetof( option_row_t, m_note ), sizeof( option_row_t::m_note ) },
 		    { "key_count", ui_value_t::integer, offsetof( option_row_t, m_key_count ), 0 },
 		    { "other_count", ui_value_t::integer, offsetof( option_row_t, m_other_count ), 0 },
+		    { "place", ui_value_t::integer, offsetof( option_row_t, m_place ), 0 },
+		    { "placing", ui_value_t::toggle, offsetof( option_row_t, m_placing ), 0 },
+		    { "tag", ui_value_t::text, offsetof( option_row_t, m_tag ), sizeof( option_row_t::m_tag ) },
 		    { "other0", ui_value_t::text, offsetof( option_row_t, m_others ) + 0 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
 		    { "other1", ui_value_t::text, offsetof( option_row_t, m_others ) + 1 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
 		    { "other2", ui_value_t::text, offsetof( option_row_t, m_others ) + 2 * sizeof( option_row_t::m_others[ 0 ] ), sizeof( option_row_t::m_others[ 0 ] ) },
@@ -101,6 +105,12 @@ namespace p2sr::game_options {
 
 		m_ui       = &ui;
 		m_settings = &settings;
+		// an option's values by place opened, closed or changed (#1269).
+		settings.places( ).set_changed(
+		    []( void* context ) {
+			    screen_of( context ).publish_places( );
+		    },
+		    this );
 		m_shown_rows.reserve( GameOptionsModel::max_rows );
 		m_shown_sections.reserve( GameOptionsModel::max_sections );
 
@@ -226,6 +236,12 @@ namespace p2sr::game_options {
 			screen.m_model.revert_video( );
 			screen.publish( );
 		} );
+		// an option's tag opens its values by place under it (#1269).
+		event( "places", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t id{ -1 };
+			if( argument_number( arguments, count, id ) && id >= 0 )
+				screen_of( context ).open_places( id );
+		} );
 		// a press on a row moves the keyboard's focus there, without its ring;
 		// the right button opens a number's Key & conditions.
 		event( "press_row", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -333,6 +349,7 @@ namespace p2sr::game_options {
 
 		m_model.cancel_capture( );
 		m_dropdown.close( );
+		m_settings->places( ).set_changed( nullptr, nullptr );
 		m_settings->set_page_press( nullptr, nullptr );
 		m_settings->unbind_navigation( m_handle );
 		for( const char* screen : screen_ids )
@@ -381,6 +398,24 @@ namespace p2sr::game_options {
 		m_settings->focus_page_row( setting_of( m_model.client_setting( m_focus ) ), m_focus_shown );
 		m_settings->highlight_page_row( setting_of( m_model.client_setting( m_highlight ) ) );
 
+		// the options the client keeps in a setting of its own: their values
+		// by place, and whether the editor is open under one.
+		const std::int32_t placing = m_settings->places( ).owner( );
+		for( std::size_t index = 0; index < *m_model.row_count( ); ++index ) {
+			option_row_t& row = m_model.rows( )[ index ];
+			row.m_place       = -1;
+			row.m_placing     = false;
+			row.m_tag[ 0 ]    = '\0';
+			const char* name  = row.m_heading || row.m_client || row.m_id < 0 ? nullptr : m_model.name_of( static_cast< std::size_t >( row.m_id ) );
+			for( const kept_option_t& kept : kept_options ) {
+				if( !name || std::strcmp( name, kept.m_option->m_cvar ) != 0 )
+					continue;
+				const setting_id_t setting = m_settings->place_tag( kept.m_option->m_setting, row.m_tag, sizeof( row.m_tag ) );
+				row.m_place                = setting == invalid_setting ? -1 : static_cast< std::int32_t >( setting );
+				row.m_placing              = row.m_place >= 0 && row.m_place == placing;
+			}
+		}
+
 		m_capturing   = m_model.capturing( );
 		m_undo_shown  = m_model.can_undo( );
 		m_trial_shown = m_model.video_trial( );
@@ -394,6 +429,31 @@ namespace p2sr::game_options {
 		if( m_trial_serial != m_model.trial_serial( ) ) {
 			m_trial_serial = m_model.trial_serial( );
 			m_trial_flip   = !m_trial_flip;
+		}
+	}
+
+	void GameOptionsScreen::publish_places( ) {
+		if( m_handle == invalid_model )
+			return;
+
+		prepare( );
+		if( changed( m_shown_rows, m_model.rows( ), *m_model.row_count( ) ) )
+			m_ui->dirty( m_handle, "rows" );
+	}
+
+	void GameOptionsScreen::open_places( std::int32_t option ) {
+		for( std::size_t index = 0; index < *m_model.row_count( ); ++index ) {
+			const option_row_t& row = m_model.rows( )[ index ];
+			if( row.m_heading || row.m_id != option || row.m_place < 0 )
+				continue;
+
+			// the whole list, the first place picked; a second click closes it.
+			settings::PlaceEditor& places = m_settings->places( );
+			if( places.owner( ) == row.m_place )
+				places.close( );
+			else if( !places.open( static_cast< setting_id_t >( row.m_place ), 0 ) )
+				places.open( static_cast< setting_id_t >( row.m_place ), -1 );
+			return;
 		}
 	}
 

@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "files.h"
 #include "game_options/game_options_model.h"
+#include "game_options/remembered_cvar.h"
 #include "sar_import/sar_apply.h"
 #include "sar_import/sar_condition.h"
 #include "sar_import/sar_files.h"
@@ -46,6 +47,7 @@ namespace p2sr::tests {
 			settings::FeatureSettings             rows;
 			settings::SettingsModel               model{ config };
 			game_options::GameOptionsModel        options;
+			game_options::RememberedCvar          fps;  // the FPS cap's kept setting, which changes by place
 			custom_actions::CustomActions         actions;
 			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "cl_viewmodelfov", 50.0f }, { "sensitivity", 2.0f }, { "fps_max", 300.0f }, { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
@@ -69,6 +71,7 @@ namespace p2sr::tests {
 				ok      = ok && config.add( { "slow_walk_speed", "client", "Movement", "Slow walk speed", "How fast.", setting_type_t::integer, 84.0, 0.0, 175.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "demo_commands_block", "client", "Demos", "Block demo commands", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "all", demo_blocks, std::size( demo_blocks ) } ) !=
 				               invalid_setting;
+				ok = ok && fps.install( config, game_options::remembered_fps_max );
 				rows.rows_added( );
 				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
 
@@ -194,6 +197,7 @@ namespace p2sr::tests {
 			~bench_t( ) {
 				actions.remove( );
 				rows.remove( );
+				fps.remove( );
 				std::error_code error;
 				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
 			}
@@ -404,13 +408,17 @@ namespace p2sr::tests {
 			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "fullbright_brightness", "0.2" ) &&
 			                      changed( plan, "slow_walk_speed", "90" ) && !setting_of( plan, "feature_no_weapon_sway" ) && !setting_of( plan, "sensitivity" ) && !setting_of( plan, "fps_max" ) &&
 			                      plan.m_kept == 2 && skipped( plan, "sar_hud_velocity 1" ) && skipped( plan, "sar_ghost_enable" );
-			// sar_on_load: the shadows' value on two maps, weapon sway on only in
-			// challenge mode (off elsewhere); a game option has no places.
-			const bool rules = plan.m_places.size( ) == 2 && plan.m_places[ 0 ].m_step.m_row == "feature_no_viewmodel_shadow" && plan.m_places[ 0 ].m_step.m_value == "0" &&
-			                   plan.m_places[ 0 ].m_place.m_where == settings::only_in::anywhere && plan.m_places[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a2_bts6", "sp_a2_bts5" } &&
-			                   !plan.m_places[ 0 ].m_normal_off && plan.m_places[ 1 ].m_step.m_row == "feature_no_weapon_sway" && plan.m_places[ 1 ].m_step.m_value == "1" &&
-			                   plan.m_places[ 1 ].m_place.m_where == settings::only_in::challenge_mode && plan.m_places[ 1 ].m_place.m_maps.empty( ) && plan.m_places[ 1 ].m_normal_off &&
-			                   skipped( plan, "fps_max 60" );
+			// sar_on_load: the FPS cap on one map (its kept setting), the
+			// shadows' value on two maps, weapon sway on only in challenge mode
+			// (off elsewhere), the shadows in coop's full game (amc).
+			const bool rules = plan.m_places.size( ) == 4 && plan.m_places[ 0 ].m_step.m_row == "game_options.fps_max" && plan.m_places[ 0 ].m_step.m_value == "60" &&
+			                   plan.m_places[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a2_bts6" } && !plan.m_places[ 0 ].m_normal_off &&
+			                   plan.m_places[ 1 ].m_step.m_row == "feature_no_viewmodel_shadow" && plan.m_places[ 1 ].m_step.m_value == "0" &&
+			                   plan.m_places[ 1 ].m_place.m_where == settings::only_in::anywhere && plan.m_places[ 1 ].m_place.m_maps == std::vector< std::string >{ "sp_a2_bts6", "sp_a2_bts5" } &&
+			                   !plan.m_places[ 1 ].m_normal_off && plan.m_places[ 2 ].m_step.m_row == "feature_no_weapon_sway" && plan.m_places[ 2 ].m_step.m_value == "1" &&
+			                   plan.m_places[ 2 ].m_place.m_where == settings::only_in::challenge_mode && plan.m_places[ 2 ].m_place.m_maps.empty( ) && plan.m_places[ 2 ].m_normal_off &&
+			                   plan.m_places[ 3 ].m_step.m_row == "feature_no_viewmodel_shadow" && plan.m_places[ 3 ].m_place.m_where == ( settings::only_in::coop | settings::only_in::fullgame ) &&
+			                   !skipped( plan, "fps_max 60" );
 			const bool trigger_sets = plan.m_triggers.size( ) == 1 && plan.m_triggers[ 0 ].m_name == "Container" && plan.m_triggers[ 0 ].m_rules.size( ) == 2;
 			if( !( binds && action && note && settings && rules && trigger_sets ) )
 				dump( plan );
@@ -527,10 +535,13 @@ namespace p2sr::tests {
 			// row's own; weapon sway is off outside challenge mode.
 			const setting_id_t                         shadow  = bench->config.find( "feature_no_viewmodel_shadow" );
 			const setting_id_t                         sway    = bench->config.find( "feature_no_weapon_sway" );
+			const setting_id_t                         fps     = bench->config.find( "game_options.fps_max" );
 			const std::vector< settings::exception_t > shadows = bench->rows.places( shadow );
 			const std::vector< settings::exception_t > sways   = bench->rows.places( sway );
-			ok                                                 = ok && result.m_places == 2 && shadows.size( ) == 1 && shadows[ 0 ].m_value == 0.0 && shadows[ 0 ].m_place.m_maps.size( ) == 2 && bench->config.saved( shadow ) == 1.0 &&
-			     sways.size( ) == 1 && sways[ 0 ].m_value == 1.0 && sways[ 0 ].m_place.m_where == settings::only_in::challenge_mode && bench->config.saved( sway ) == 0.0;
+			const std::vector< settings::exception_t > caps    = bench->rows.places( fps );
+			ok                                                 = ok && result.m_places == 4 && shadows.size( ) == 2 && shadows[ 0 ].m_value == 0.0 && shadows[ 0 ].m_place.m_maps.size( ) == 2 &&
+			     shadows[ 1 ].m_place.m_where == ( settings::only_in::coop | settings::only_in::fullgame ) && bench->config.saved( shadow ) == 1.0 && sways.size( ) == 1 && sways[ 0 ].m_value == 1.0 &&
+			     sways[ 0 ].m_place.m_where == settings::only_in::challenge_mode && bench->config.saved( sway ) == 0.0 && caps.size( ) == 1 && caps[ 0 ].m_value == 60.0;
 			if( !ok ) {
 				for( const std::string& failed : result.m_failed )
 					std::printf( "\n  refused: %s", failed.c_str( ) );
@@ -544,6 +555,7 @@ namespace p2sr::tests {
 			ok              = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
 			const bool same = bench->binds == binds_before && bench->variables == vars_before && settings_text( *bench ) == config_before &&
 			                  bench->actions.actions( ).size( ) == actions_before && bench->rows.places( sway ).empty( ) && bench->rows.places( shadow ).empty( ) &&
+			                  bench->rows.places( bench->config.find( "game_options.fps_max" ) ).empty( ) &&
 			                  !read_file( trigger_file, text );
 			if( !same ) {
 				for( const auto& [ code, bind ] : bench->binds )
@@ -683,13 +695,16 @@ namespace p2sr::tests {
 			review.screen.search( "" );
 			const bool back = review.shown( section_t::binds ) == binds && review.count( section_t::binds ) == std::to_string( binds ) && !review.screen.section( section_t::binds ).m_matched;
 			// the values by place read as the row's tag does.
-			const review_line_t* maps   = review.screen.line( section_t::places, 0 );
-			const review_line_t* cm     = review.screen.line( section_t::places, 1 );
-			const bool           places = review.screen.total( section_t::places ) == 2 && maps && cm && std::strstr( maps->m_main, "2 maps: Off" ) && std::strstr( maps->m_sub, "sp_a2_bts6" ) &&
-			                    std::strstr( cm->m_main, "CM: On" ) && std::strstr( cm->m_main, "Off elsewhere" ) && cm->m_switch;
+			const review_line_t* cap    = review.screen.line( section_t::places, 0 );
+			const review_line_t* maps   = review.screen.line( section_t::places, 1 );
+			const review_line_t* cm     = review.screen.line( section_t::places, 2 );
+			const review_line_t* amc    = review.screen.line( section_t::places, 3 );
+			const bool           places = review.screen.total( section_t::places ) == 4 && cap && maps && cm && amc && std::strstr( cap->m_main, ": 60" ) && std::strstr( maps->m_main, "2 maps: Off" ) &&
+			                    std::strstr( maps->m_sub, "sp_a2_bts6" ) && std::strstr( cm->m_main, "CM: On" ) && std::strstr( cm->m_main, "Off elsewhere" ) && cm->m_switch &&
+			                    std::strstr( amc->m_main, "Full game" );
 			if( !( all && fov && by_file && none && back && places ) ) {
-				if( maps && cm )
-					std::printf( "\n  places: [%s] [%s] [%s]", maps->m_main, maps->m_sub, cm->m_main );
+				if( cap && maps && cm && amc )
+					std::printf( "\n  places: [%s] [%s] [%s] [%s] [%s]", cap->m_main, maps->m_main, maps->m_sub, cm->m_main, amc->m_main );
 				std::printf( "\n  all %d fov %d file %d none %d back %d places %d\n", all, fov, by_file, none, back, places );
 				dump( plan );
 			}

@@ -374,6 +374,12 @@ namespace p2sr::settings {
 			return m_places;
 		}
 
+		// a setting no list shows whose values by place a game page's row
+		// edits (the FPS cap's, #1269), by name: its id, and its values by
+		// place as a row's tag sums them up ("Practice: 60"); invalid_setting
+		// when there is none or it doesn't change by place.
+		setting_id_t place_tag( const char* name, char* tag, std::size_t size ) const;
+
 	private:
 		// pushes everything the document shows after the model changed.
 		void publish( );

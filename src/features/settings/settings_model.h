@@ -370,8 +370,10 @@ namespace p2sr::settings {
 			m_row_menu_context = context;
 		}
 
-		// what a row's menu offers; 0 without one.
+		// what a row's menu offers; 0 without one. tag: its values by place
+		// ("CM: 60 · +2"), empty for none.
 		std::uint32_t offers( setting_id_t setting ) const;
+		std::uint32_t offers( setting_id_t setting, char* tag, std::size_t size ) const;
 
 		// a button on the heading of the section with this name, which
 		// carries it as m_button; setting a section again replaces its

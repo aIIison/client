@@ -10,6 +10,7 @@
 #include "label_tween.h"
 #include "mouse_events.h"
 #include "os.h"
+#include "place_slot.h"
 #include "screen_input.h"
 #include "fit_table.h"
 #include "row_window.h"
@@ -417,6 +418,7 @@ namespace p2sr {
 			register_graph_element( );
 			register_icon_button_element( );
 			register_keep_in_view_element( );
+			register_place_slot_element( );
 			register_label_tween_element( );
 			register_row_window_element( );
 			register_scroll_spy_element( );

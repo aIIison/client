@@ -1434,8 +1434,9 @@ namespace p2sr::tests {
 			screen.key( ui_key::del, false, false );
 			const bool reset = !config.toggle( sway ) && page_row( settings, sway ) && !page_row( settings, sway )->m_on;
 
-			// Shift+Enter opens its menu: Add a place opens the place editor,
-			// a place picked there shows on the row's tag; Escape closes it;
+			// Shift+Enter opens its menu: Add a place opens the place editor
+			// with a new place, which shows on the row's tag once it names
+			// somewhere; Escape closes it;
 			// Bind hands over to the page that takes the key.
 			screen.key( ui_key::enter, true, false );
 			settings::RowMenu& row_menu = settings.menu( );

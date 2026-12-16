@@ -46,7 +46,7 @@ namespace p2sr::settings {
 	    { only_in::blue, "blue", "Blue" },
 	    { only_in::orange, "orange", "Orange" },
 	    { only_in::challenge_mode, "cm", "Challenge mode" },
-	    { only_in::fullgame, "fullgame", "Fullgame" },
+	    { only_in::fullgame, "fullgame", "Full game" },
 	    { only_in::practice, "practice", "Practice" },
 	};
 

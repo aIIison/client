@@ -121,6 +121,27 @@ namespace p2sr {
 			set_console_details( self.m_config.toggle( setting ) );
 	}
 
+	void Client::follow_placed_option( void* client, setting_id_t setting ) {
+		auto& self = *static_cast< Client* >( client );
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			game_options::RememberedCvar& option = self.m_remembered[ index ];
+			if( option.setting( ) != setting || setting == invalid_setting )
+				continue;
+
+			// the player's own change: the page's row set the option already.
+			const bool placed = self.m_config.overridden( setting );
+			if( !placed && !self.m_placed_options[ index ] )
+				return;
+
+			// the place's value while it holds, the player's once it doesn't.
+			self.m_placed_options[ index ] = placed;
+			char line[ 48 ]{ };
+			if( option.restore_command( line, sizeof( line ) ) )
+				self.run_command( line );
+			return;
+		}
+	}
+
 	// every feature validates its own signatures and stays off on failure; a
 	// failure is listed under p2sr_status issues. a feature member installs
 	// with require( feature_t::x, m_x.install( ... ), "reason" ), in its
@@ -141,6 +162,7 @@ namespace p2sr {
 			const game_options::remembered_cvar_t& option = *game_options::kept_options[ index ].m_option;
 			require( m_remembered[ index ].install( m_config, option ), ( std::string{ option.m_cvar } + " won't be kept across restarts: its setting couldn't be added" ).c_str( ) );
 		}
+		require( m_config.add_listener( &follow_placed_option, this ), "the FPS cap and the other kept options won't change by place: no room for their listener" );
 		// slow walk, fullbright and their values (#1059): rows of the game's
 		// Controls and Video pages, before the feature rows so Movement
 		// lists them first. nothing is sent to the game before its first frame.
@@ -468,6 +490,7 @@ namespace p2sr {
 		m_custom_actions.remove( );
 		m_feature_settings.remove( );
 		m_config.remove_listener( &follow_console_details, this );
+		m_config.remove_listener( &follow_placed_option, this );
 		// the guard asks the timer and run mode, so it goes before them.
 		m_leaderboard_guard.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.

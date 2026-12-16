@@ -326,7 +326,13 @@ namespace p2sr::settings {
 
 	std::uint32_t SettingsModel::offers( setting_id_t setting ) const {
 		char tag[ sizeof( row_t::m_tag ) ]{ };
-		return m_row_menu ? m_row_menu( m_row_menu_context, setting, tag, sizeof( tag ) ) : 0;
+		return offers( setting, tag, sizeof( tag ) );
+	}
+
+	std::uint32_t SettingsModel::offers( setting_id_t setting, char* tag, std::size_t size ) const {
+		if( tag && size )
+			tag[ 0 ] = '\0';
+		return m_row_menu && tag && size ? m_row_menu( m_row_menu_context, setting, tag, size ) : 0;
 	}
 
 	bool SettingsModel::has_rows( const char* owner ) const {

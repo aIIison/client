@@ -28,7 +28,7 @@
 		right-click or Shift+Enter, under the row's controls, and the row is
 		highlighted while it is open; there is no button for it. row.tag
 		sums up its values by place (#1269), which its menu's places edit in
-		the place editor (p2sr-place-editor) over the top of the list.
+		the place editor (p2sr-place-editor), which unfolds under the row.
 		The keyboard's row (row.focused, #872) has the focus ring and scrolls
 		into view; the hints under the list name its keys.
 		Changed by place (by_place, #1269) lists in the search's place every
@@ -72,7 +72,6 @@
 				<div class="button small" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<template src="p2sr-value-bind"/>
-				<template src="p2sr-place-editor"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
 					<div class="button compact" data-event-click="cancel()">Cancel</div>
@@ -83,6 +82,7 @@
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
 				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
+				<template src="p2sr-place-editor"/>
 			</div>
 
 			<div class="hints settings-hints">

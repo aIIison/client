@@ -119,6 +119,9 @@ namespace p2sr::settings {
 		auto* screen = static_cast< SettingsScreen* >( context );
 		if( setting == screen->m_interface_scale )
 			screen->apply_interface_scale( );
+		// the place editor's "Everywhere else" is the row's own value.
+		if( static_cast< std::int32_t >( setting ) == screen->m_places.owner( ) )
+			screen->m_places.refresh( );
 		if( !screen->m_ui.showing( screen_id ) ) {
 			screen->m_stale = true;
 			screen->publish_page_rows( );
@@ -132,6 +135,14 @@ namespace p2sr::settings {
 	// the chosen percent, 0 for Auto (atoi of "auto").
 	void SettingsScreen::apply_interface_scale( ) const {
 		ui_scale_percent.store( std::atoi( m_config.text( m_interface_scale ) ), std::memory_order_relaxed );
+	}
+
+	setting_id_t SettingsScreen::place_tag( const char* name, char* tag, std::size_t size ) const {
+		const setting_id_t setting = name ? m_config.find( name ) : invalid_setting;
+		if( setting == invalid_setting || !( m_model.offers( setting, tag, size ) & row_offer::places ) )
+			return invalid_setting;
+
+		return setting;
 	}
 
 	void SettingsScreen::refresh( ) {

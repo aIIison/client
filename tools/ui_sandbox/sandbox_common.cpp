@@ -667,10 +667,12 @@ namespace p2sr::sandbox {
 		m_feature_settings.set_places( lines, { settings::exception_t{ { only_in::challenge_mode, {} }, 4.0 }, settings::exception_t{ { only_in::anywhere, maps }, 8.0 } } );
 		m_feature_settings.set_places( m_config.find( "console_height" ), { settings::exception_t{ { only_in::practice, { "sp_a2_bts6" } }, 60.0 } } );
 		m_feature_settings.set_places( m_config.find( "feature_pb_ghost" ), { settings::exception_t{ { only_in::coop | only_in::orange, {} }, 1.0 } } );
-		if( m_options.m_by_place == "editor" || m_options.m_by_place == "maps" )
+		if( m_options.m_by_place == "editor" )
+			m_settings.places( ).open( lines, 0 );
+		else if( m_options.m_by_place == "maps" )
 			m_settings.places( ).open( lines, 1 );
 		else if( m_options.m_by_place == "new" )
-			m_settings.places( ).open( m_config.find( "console_notify_time" ), -1 );
+			m_settings.places( ).open( lines, -1 );
 		else if( m_options.m_by_place == "filter" )
 			m_settings.set_by_place( true );
 		if( m_options.m_by_place == "maps" )

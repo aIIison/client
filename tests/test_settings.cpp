@@ -871,8 +871,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the place editor: where, maps and value go into the row's list as
-		// they change; a place that names nothing leaves it (#1269).
+		// the place editor: the row's whole list, each line's where, maps and
+		// value going into the row's list as they change (#1269).
 		bool test_place_editor( ) {
 			fake_client_t   client;
 			Config          config;
@@ -892,12 +892,14 @@ namespace p2sr::tests {
 			};
 			editor.set_source( source );
 
-			// a new place for a switch starts on (the row is off) and is added once it names somewhere.
-			ok = ok && editor.open( ghost, -1 ) && editor.showing( ) && editor.index( ) == -1 && editor.edited( ).m_value == 1.0 && rows.places( ghost ).empty( );
+			// a new place for a switch starts on (the row is off), picked, and
+			// is added once it names somewhere.
+			ok = ok && editor.open( ghost, -1 ) && editor.showing( ) && editor.line_count( ) == 1 && editor.picked( ) == 0 && editor.lines( )[ 0 ].m_draft && editor.lines( )[ 0 ].m_on &&
+			     rows.places( ghost ).empty( );
 			editor.flip( 4 );
 			editor.flip( 1 );
-			ok = ok && editor.index( ) == 0 && rows.places( ghost ).size( ) == 1 && rows.places( ghost )[ 0 ].m_place.m_where == ( only_in::coop | only_in::challenge_mode );
-			editor.toggle_value( );
+			ok = ok && rows.places( ghost ).size( ) == 1 && rows.places( ghost )[ 0 ].m_place.m_where == ( only_in::coop | only_in::challenge_mode ) && !editor.lines( )[ 0 ].m_draft;
+			editor.toggle_value( 0 );
 			ok = ok && rows.places( ghost )[ 0 ].m_value == 0.0;
 
 			// maps from the search, by name; Any map clears them.
@@ -910,28 +912,41 @@ namespace p2sr::tests {
 			editor.any_map( );
 			ok = ok && rows.places( ghost )[ 0 ].m_place.m_maps.empty( );
 
-			// naming nothing takes it out again.
+			// a line that names nothing stays in the editor but not in the row's list.
 			editor.flip( 1 );
 			editor.flip( 4 );
-			ok = ok && editor.index( ) == -1 && rows.places( ghost ).empty( ) && editor.showing( );
+			ok = ok && rows.places( ghost ).empty( ) && editor.line_count( ) == 1 && editor.lines( )[ 0 ].m_draft;
 			editor.close( );
+			ok = ok && !editor.showing( ) && editor.line_count( ) == 0;
 
 			// a number starts at the row's value; typed and stepped as the row is.
-			ok = ok && editor.open( rate, -1 ) && editor.edited( ).m_value == 500.0;
+			ok = ok && editor.open( rate, -1 ) && editor.lines( )[ 0 ].m_draft;
 			editor.flip( 5 );
-			editor.set_value( "250" );
-			editor.set_value( "lots" );
+			editor.set_value( 0, "250" );
+			editor.set_value( 0, "lots" );
 			ok = ok && rows.places( rate ).size( ) == 1 && rows.places( rate )[ 0 ].m_value == 250.0;
-			editor.step_value( 1.0 );
+			editor.step_value( 0, 1.0 );
 			ok = ok && rows.places( rate )[ 0 ].m_value > 250.0;
 
-			// a second one moves up before the first; Remove takes it out and closes.
-			ok = ok && editor.open( rate, -1 );
+			// the whole list shows: a second place added, then moved up before
+			// the first; picking a line opens its place, again folds it.
+			editor.add( );
+			ok = ok && editor.line_count( ) == 2 && editor.picked( ) == 1;
 			editor.flip( 6 );
-			editor.move_up( );
-			ok = ok && editor.index( ) == 0 && rows.places( rate ).size( ) == 2 && rows.places( rate )[ 0 ].m_place.m_where == only_in::practice;
-			editor.remove( );
-			ok = ok && !editor.showing( ) && rows.places( rate ).size( ) == 1 && rows.places( rate )[ 0 ].m_place.m_where == only_in::fullgame;
+			editor.move( 1, -1 );
+			ok = ok && editor.picked( ) == 0 && rows.places( rate ).size( ) == 2 && rows.places( rate )[ 0 ].m_place.m_where == only_in::practice && editor.lines( )[ 0 ].m_first &&
+			     editor.lines( )[ 1 ].m_last && text_is( editor.lines( )[ 1 ].m_place, "Full game" );
+			editor.pick( 1 );
+			ok = ok && editor.picked( ) == 1;
+			editor.pick( 1 );
+			ok = ok && editor.picked( ) == -1;
+
+			// opened from the menu on one place: the whole list, that one picked.
+			ok = ok && editor.open( rate, 1 ) && editor.line_count( ) == 2 && editor.picked( ) == 1;
+
+			// Remove takes a line out; the editor stays open.
+			editor.remove( 0 );
+			ok = ok && editor.showing( ) && editor.line_count( ) == 1 && editor.picked( ) == 0 && rows.places( rate ).size( ) == 1 && rows.places( rate )[ 0 ].m_place.m_where == only_in::fullgame;
 
 			// an index past the list, or a row with no value to set, opens nothing.
 			ok = ok && !editor.open( rate, 5 ) && !editor.open( invalid_setting, -1 );

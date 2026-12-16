@@ -1,6 +1,7 @@
 #include "feature_settings.h"
 
 #include "game_options/cvar_rows.h"
+#include "game_options/remembered_cvar.h"
 #include "settings_layout.h"
 #include "settings_model.h"
 #include "text.h"
@@ -326,6 +327,15 @@ namespace p2sr::settings {
 		return setting && std::strcmp( setting, game_options::CvarRows::slow_walk_setting ) == 0;
 	}
 
+	bool FeatureSettings::kept_option( const char* setting ) noexcept {
+		for( const game_options::kept_option_t& option : game_options::kept_options ) {
+			if( setting && std::strcmp( setting, option.m_option->m_setting ) == 0 )
+				return true;
+		}
+
+		return false;
+	}
+
 	std::size_t FeatureSettings::group_index( setting_id_t setting ) const noexcept {
 		for( std::size_t slot = 0; setting != invalid_setting && slot < std::size( group_rows ); ++slot ) {
 			if( m_groups[ slot ] == setting )
@@ -488,7 +498,7 @@ namespace p2sr::settings {
 	bool FeatureSettings::plain_row( setting_id_t setting ) const {
 		const setting_info_t* info = m_config->info( setting );
 		if( !info || setting == m_performance || group_index( setting ) != max_groups || feature_of( setting ) != feature_t::count ||
-		    ( !SettingsModel::listed( *info ) && !held_row( info->m_name ) ) || keeps_files( info->m_name ) )
+		    ( !SettingsModel::listed( *info ) && !held_row( info->m_name ) && !kept_option( info->m_name ) ) || keeps_files( info->m_name ) )
 			return false;
 
 		return info->m_type == setting_type_t::toggle || info->m_type == setting_type_t::integer || info->m_type == setting_type_t::decimal;

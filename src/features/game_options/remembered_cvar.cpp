@@ -59,7 +59,7 @@ namespace p2sr::game_options {
 	}
 
 	bool RememberedCvar::remember( float value ) {
-		if( !m_config || !in_range( *m_option, value ) || std::fabs( value - remembered( ) ) < 0.001f )
+		if( !m_config || m_config->overridden( m_setting ) || !in_range( *m_option, value ) || std::fabs( value - remembered( ) ) < 0.001f )
 			return false;
 
 		if( !m_config->set_decimal( m_setting, value ) )

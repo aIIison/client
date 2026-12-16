@@ -1,6 +1,7 @@
 #include "sar_plan.h"
 
 #include "cfg_text.h"
+#include "game_options/remembered_cvar.h"
 #include "sar_condition.h"
 #include "sar_tables.h"
 #include "settings/setting_binds.h"
@@ -1160,29 +1161,33 @@ namespace p2sr::sar_import {
 						continue;
 					}
 					// a place goes on the row's values by place: a Settings row's
-					// switch or number, for maps or where the player plays. A
-					// fullgame category the place bits can't tell apart (amc,
-					// ac, solocoop) would act in every fullgame of its kind.
-					const bool placeable = step.m_step.m_kind == step_kind_t::setting && m_sources.m_placeable && m_sources.m_placeable( m_sources.m_context, step.m_step.m_row.c_str( ) );
-					if( !placeable ) {
-						skip( "sar_on_load " + branch.m_command, "Only the client's own switches and numbers change by place; set this one by hand.", from );
-						continue;
+					// switch or number, or a game option the client keeps in a
+					// setting of its own (the FPS cap, the fields of view), for
+					// maps, where the player plays or a fullgame category (amc,
+					// ac and solocoop are coop's full game).
+					step_t placed = step.m_step;
+					if( placed.m_kind == step_kind_t::option ) {
+						for( const game_options::kept_option_t& kept : game_options::kept_options ) {
+							if( equal_without_case( placed.m_row, kept.m_option->m_cvar ) )
+								placed = { step_kind_t::setting, kept.m_option->m_setting, placed.m_value };
+						}
 					}
-					if( scope.m_category == "amc" || scope.m_category == "ac" || scope.m_category == "solocoop" ) {
-						skip( "sar_on_load " + branch.m_command, "It is for one fullgame category; the client's places name where you play and maps, not categories.", from );
+					const bool placeable = placed.m_kind == step_kind_t::setting && m_sources.m_placeable && m_sources.m_placeable( m_sources.m_context, placed.m_row.c_str( ) );
+					if( !placeable ) {
+						skip( "sar_on_load " + branch.m_command, "The client has no row that changes by place for it; set it by hand.", from );
 						continue;
 					}
 					const step_row_t* found = row( step.m_step.m_kind, step.m_step.m_row );
 					place_change_t    place;
 					place.m_place       = { scope.m_where, scope.m_maps };
-					place.m_step        = step.m_step;
-					place.m_normal_off  = scope.m_maps.empty( ) && found && found->m_value_kind == value_kind_t::toggle && step.m_step.m_value == "1";
+					place.m_step        = placed;
+					place.m_normal_off  = scope.m_maps.empty( ) && step.m_step.m_kind == step_kind_t::setting && found && found->m_value_kind == value_kind_t::toggle && step.m_step.m_value == "1";
 					place.m_label       = change.m_label;
 					place.m_value_label = change.m_after_label;
 					place.m_from        = from;
 					places.push_back( place );
 					if( place.m_normal_off )
-						conditioned.push_back( step.m_step.m_row );
+						conditioned.push_back( placed.m_row );
 				}
 			}
 

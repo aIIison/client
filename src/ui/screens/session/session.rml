@@ -159,11 +159,11 @@
 		<div class="screen-body">
 			<div class="settings-bar" data-model="settings">
 				<template src="p2sr-value-bind"/>
-				<template src="p2sr-place-editor"/>
 			</div>
 			<div class="session-scroll" data-class-fits="run_locked">
 				<div class="settings-list" data-model="settings">
 					<div class="swap page-row" data-for="row, index : page_rows" data-class-hidden="row.kind == 3 || page_settling &amp;&amp; index &gt;= page_kept"><template src="p2sr-settings-row"/></div>
+					<template src="p2sr-place-editor"/>
 				</div>
 				<div class="session-mode swap" data-class-hidden="!run_locked">
 					<span class="text">The practice tools are in Practice mode.</span>

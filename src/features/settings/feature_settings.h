@@ -226,6 +226,12 @@ namespace p2sr::settings {
 		// a row, but holds and is limited like one.
 		static bool held_row( const char* setting ) noexcept;
 
+		// a game option the client keeps in a hidden setting (#1269,
+		// game_options/remembered_cvar.h: the FPS cap, the fields of view):
+		// listed nowhere as a row, it changes by place like one, on its game
+		// page's row; the client sets the option to the setting's value.
+		static bool kept_option( const char* setting ) noexcept;
+
 		// the most group rows there are (feature_settings.cpp, group_rows).
 		static constexpr std::size_t max_groups{ 4 };
 
