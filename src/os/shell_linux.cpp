@@ -1,5 +1,7 @@
 #include "shell.h"
 
+#include "desktop_linux.h"
+
 #include <dlfcn.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -16,26 +18,22 @@
 extern char** environ;
 
 namespace p2sr::os {
-	namespace {
-		// the environment for a desktop program: the game's own runs under
-		// the Steam Runtime, whose libraries and overlay would be loaded into
-		// the file manager or browser too. LD_PRELOAD goes, and the library
-		// path is the one the runtime saved from before it started, if any.
-		std::vector< std::string > desktop_environment( ) {
-			const char*                system_path = std::getenv( "SYSTEM_LD_LIBRARY_PATH" );
-			std::vector< std::string > out;
-			for( char** entry = environ; entry && *entry; ++entry ) {
-				if( std::strncmp( *entry, "LD_PRELOAD=", 11 ) == 0 || std::strncmp( *entry, "LD_LIBRARY_PATH=", 16 ) == 0 )
-					continue;
+	std::vector< std::string > desktop_environment( ) {
+		const char*                system_path = std::getenv( "SYSTEM_LD_LIBRARY_PATH" );
+		std::vector< std::string > out;
+		for( char** entry = environ; entry && *entry; ++entry ) {
+			if( std::strncmp( *entry, "LD_PRELOAD=", 11 ) == 0 || std::strncmp( *entry, "LD_LIBRARY_PATH=", 16 ) == 0 )
+				continue;
 
-				out.emplace_back( *entry );
-			}
-			if( system_path && system_path[ 0 ] )
-				out.emplace_back( std::string{ "LD_LIBRARY_PATH=" } + system_path );
-
-			return out;
+			out.emplace_back( *entry );
 		}
+		if( system_path && system_path[ 0 ] )
+			out.emplace_back( std::string{ "LD_LIBRARY_PATH=" } + system_path );
 
+		return out;
+	}
+
+	namespace {
 		// xdg-open picks the desktop's browser or file manager. it is started
 		// in a session of its own and reaped on a thread that ends with it,
 		// so the game thread never waits and no zombie stays behind.
