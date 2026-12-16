@@ -47,8 +47,8 @@ namespace p2sr {
 		// every PB history row for load_cache's two history reads: the
 		// player's own and the boards' (#523) as pb_history keeps them, and
 		// another timer's import (#1244) as source 2, after them on a tie.
-constexpr const char* pb_rows{ "select map, category, ticks, previous_ticks, set_at, source, id from pb_history union all "
-		                                "select map, category, ticks, previous_ticks, set_at, 2, -1 - position from split_import_rows where kind = 2" };
+		constexpr const char* pb_rows{ "select map, category, ticks, previous_ticks, set_at, source, id from pb_history union all "
+		                               "select map, category, ticks, previous_ticks, set_at, 2, -1 - position from split_import_rows where kind = 2" };
 
 		// the pool covers a burst of resets; more jobs are allocated only when
 		// the worker is stuck behind a slow disk.
@@ -93,13 +93,13 @@ constexpr const char* pb_rows{ "select map, category, ticks, previous_ticks, set
 			attempt_t                               m_attempt;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_split_count;
-			split_t                                 m_finish;  // the segment to the finish, its name empty without one (record_attempt)
-			demo_t                                  m_demo;    // forget_demo uses m_file only
-			std::string                             m_owner;   // board key, mod id, the imported category, or the removed import's source
-			std::string                             m_key;     // mod key, or the removed import's category (empty: every one)
-			std::string                             m_value;   // board body, or mod value
-			bool                                    m_erase;   // mod value removed
-			std::unique_ptr< import_t >             m_import;  // board_import only
+			split_t                                 m_finish;         // the segment to the finish, its name empty without one (record_attempt)
+			demo_t                                  m_demo;           // forget_demo uses m_file only
+			std::string                             m_owner;          // board key, mod id, the imported category, or the removed import's source
+			std::string                             m_key;            // mod key, or the removed import's category (empty: every one)
+			std::string                             m_value;          // board body, or mod value
+			bool                                    m_erase;          // mod value removed
+			std::unique_ptr< import_t >             m_import;         // board_import only
 			std::unique_ptr< splits_data_t >        m_splits_import;  // splits_import only
 		};
 
@@ -466,9 +466,9 @@ constexpr const char* pb_rows{ "select map, category, ticks, previous_ticks, set
 
 			if( result == SQLITE_OK ) {
 				const std::string sql = std::string{ "select map, category, ticks, previous_ticks, set_at, source from ( select *, row_number( ) over "
-				                                    "( partition by map, category order by set_at desc, id desc ) as recent from ( " } +
+				                                     "( partition by map, category order by set_at desc, id desc ) as recent from ( " } +
 				                        pb_rows + " ) ) where recent <= ? order by map, category, set_at desc, id desc";
-				Statement         chamber_pbs{ m_database, sql.c_str( ) };
+				Statement chamber_pbs{ m_database, sql.c_str( ) };
 				chamber_pbs.bind( 1, static_cast< std::int64_t >( max_store_history ) );
 				result = each_row( chamber_pbs, [ & ]( const Statement& row ) {
 					add_chamber( cache, row.text( 0 ), row.text( 1 ) ).m_pbs.push_back( read_pb( row ) );
@@ -531,15 +531,15 @@ constexpr const char* pb_rows{ "select map, category, ticks, previous_ticks, set
 		int load_splits_imports( cache_t& cache ) {
 			Statement imports{ m_database, "select map, category, source, pb_ticks, attempts, finished from split_imports order by map, category, source" };
 			int       result = each_row( imports, [ & ]( const Statement& row ) {
-				chamber_t& chamber = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
-				chamber.m_import_attempts += static_cast< std::uint32_t >( row.integer( 4 ) );
-				chamber.m_import_finished += static_cast< std::uint32_t >( row.integer( 5 ) );
-				const auto ticks = static_cast< std::int32_t >( row.integer( 3 ) );
-				if( ticks != no_time && ( chamber.m_import_pb_ticks == no_time || ticks < chamber.m_import_pb_ticks ) ) {
-					chamber.m_import_pb_ticks = ticks;
-					chamber.m_import_source   = row.text( 2 );
-				}
-			} );
+                chamber_t& chamber = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
+                chamber.m_import_attempts += static_cast< std::uint32_t >( row.integer( 4 ) );
+                chamber.m_import_finished += static_cast< std::uint32_t >( row.integer( 5 ) );
+                const auto ticks = static_cast< std::int32_t >( row.integer( 3 ) );
+                if( ticks != no_time && ( chamber.m_import_pb_ticks == no_time || ticks < chamber.m_import_pb_ticks ) ) {
+                    chamber.m_import_pb_ticks = ticks;
+                    chamber.m_import_source   = row.text( 2 );
+                }
+            } );
 			if( result != SQLITE_OK )
 				return result;
 

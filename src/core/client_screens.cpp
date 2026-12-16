@@ -184,8 +184,7 @@ namespace p2sr {
 
 		// the LiveSplit import's row: Import and Undo.
 		if( m_livesplit_import.installed( ) )
-			m_settings.set_row_tool( { livesplit_import::row_setting, nullptr, &livesplit_import::LivesplitImport::row_action, &m_livesplit_import, { "folder", "delete" },
-			                           { "Choose a splits file", "Undo the import" } } );
+			m_settings.set_row_tool( { livesplit_import::row_setting, nullptr, &livesplit_import::LivesplitImport::row_action, &m_livesplit_import, { "folder", "delete" }, { "Choose a splits file", "Undo the import" } } );
 
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.

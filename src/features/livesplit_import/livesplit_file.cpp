@@ -16,10 +16,10 @@ namespace p2sr::livesplit_import {
 		// the five named entities and character references, comments,
 		// CDATA and the declaration. no namespaces, no DTD.
 		struct node_t {
-			std::string                                        m_name;
+			std::string                                          m_name;
 			std::vector< std::pair< std::string, std::string > > m_attributes;
-			std::string                                        m_text;
-			std::vector< node_t >                              m_children;
+			std::string                                          m_text;
+			std::vector< node_t >                                m_children;
 
 			const node_t* child( const char* name ) const noexcept {
 				for( const node_t& node : m_children ) {
@@ -308,7 +308,7 @@ namespace p2sr::livesplit_import {
 	}
 
 	bool parse_time( std::string_view text, std::int32_t& ticks ) noexcept {
-		text = trimmed( text );
+		text                = trimmed( text );
 		const bool negative = !text.empty( ) && text.front( ) == '-';
 		if( negative )
 			text.remove_prefix( 1 );

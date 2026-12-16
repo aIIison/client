@@ -149,12 +149,12 @@ namespace p2sr::livesplit_import {
 			std::atomic_bool m_done{ };
 		};
 
-		static void on_frame( void* context, const frame_event_t& event );
-		void        poll( );
-		void        start_read( const std::string& path );
-		void        rebuild( );
-		void        publish( );
-		void        store_key( char* out, std::size_t size ) const;
+		static void  on_frame( void* context, const frame_event_t& event );
+		void         poll( );
+		void         start_read( const std::string& path );
+		void         rebuild( );
+		void         publish( );
+		void         store_key( char* out, std::size_t size ) const;
 		std::int32_t start_ticks( ) const;
 
 		sources_t  m_sources{ };
@@ -176,15 +176,15 @@ namespace p2sr::livesplit_import {
 		import_plan_t               m_plan;
 
 		// bound.
-		char                                          m_file[ 96 ]{ };
-		char                                          m_source[ 160 ]{ };
-		char                                          m_summary[ 160 ]{ };
-		char                                          m_warning[ 256 ]{ };
-		bool                                          m_can_import{ };
-		bool                                          m_chapters_shown{ };
-		std::array< category_row_t, 1 >               m_category_rows{ };
-		std::size_t                                   m_category_count{ 1 };
-		std::array< segment_row_t, max_segments >     m_rows{ };
-		std::size_t                                   m_row_count{ };
+		char                                      m_file[ 96 ]{ };
+		char                                      m_source[ 160 ]{ };
+		char                                      m_summary[ 160 ]{ };
+		char                                      m_warning[ 256 ]{ };
+		bool                                      m_can_import{ };
+		bool                                      m_chapters_shown{ };
+		std::array< category_row_t, 1 >           m_category_rows{ };
+		std::size_t                               m_category_count{ 1 };
+		std::array< segment_row_t, max_segments > m_rows{ };
+		std::size_t                               m_row_count{ };
 	};
 }

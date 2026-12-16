@@ -123,7 +123,8 @@ namespace p2sr::livesplit_import {
 			// the run ends in it too.
 			const std::uint8_t course    = fullgame::map_chapter( category.m_first_map );
 			const std::uint8_t first     = course ? course : 1;
-			const std::uint8_t last      = course ? course : category.m_end_count > 1 ? 6 : 5;
+			const std::uint8_t last      = course ? course : category.m_end_count > 1 ? 6
+			                                                                          : 5;
 			const bool         full_game = course == 0;
 			if( full_game )
 				add( category.m_first_map );
@@ -362,14 +363,14 @@ namespace p2sr::livesplit_import {
 	}
 
 	const fullgame::category_t* guess_category( const lss_run_t& run, bool& chapters ) {
-		route_t                     maps;
-		route_t                     chapter_route;
-		const auto                  better_chapters = [ & ]( const fullgame::category_t& category ) {
-            category_route( category, false, maps );
-            category_route( category, true, chapter_route );
-            const std::size_t by_map     = name_score( run, maps );
-            const std::size_t by_chapter = name_score( run, chapter_route );
-            return by_chapter > by_map || ( by_chapter == by_map && run.m_segments.size( ) == chapter_route.m_count && run.m_segments.size( ) != maps.m_count );
+		route_t    maps;
+		route_t    chapter_route;
+		const auto better_chapters = [ & ]( const fullgame::category_t& category ) {
+			category_route( category, false, maps );
+			category_route( category, true, chapter_route );
+			const std::size_t by_map     = name_score( run, maps );
+			const std::size_t by_chapter = name_score( run, chapter_route );
+			return by_chapter > by_map || ( by_chapter == by_map && run.m_segments.size( ) == chapter_route.m_count && run.m_segments.size( ) != maps.m_count );
 		};
 
 		chapters = false;
@@ -403,7 +404,7 @@ namespace p2sr::livesplit_import {
 
 	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
 	                   import_plan_t& plan ) {
-		plan = { };
+		plan                    = { };
 		splits_import_t& import = plan.m_import;
 		copy_text( import.m_source, store_source );
 		copy_text( import.m_map, category.m_first_map );

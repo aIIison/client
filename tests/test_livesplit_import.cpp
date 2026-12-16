@@ -163,7 +163,7 @@ namespace p2sr::tests {
 
 			// an unknown category guesses nothing; a skipped segment drops
 			// the next one's gold but not its PB split.
-			bool chapters_flag{ };
+			bool       chapters_flag{ };
 			const bool unknown_none = !guess_category( unknown, chapters_flag );
 			maps.m_match[ 3 ]       = skipped;
 			import_plan_t gap;

@@ -134,12 +134,9 @@
 
 		<div class="row spread review-footer">
 			<span class="status text-5">{{ summary }}</span>
-			<div class="row" style="gap: 16dp;">
-				<div class="hints">
-					<span class="hint"><span class="kbd">Enter</span>Import</span>
-				</div>
+			<div class="row" style="gap: 8dp;">
 				<div class="button small" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary" data-class-disabled="!can_import" data-event-click="import()">Import</div>
+				<div class="button small primary" data-class-disabled="!can_import" data-event-click="import()">Import<span class="kbd">Enter</span></div>
 			</div>
 		</div>
 	</div>
