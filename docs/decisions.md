@@ -36,6 +36,8 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** #1226. The boot screen follows the engine's own start-up stages
   (docs/re/boot.md) and shares the Loading screen setting; the game's startup picture is
   swapped at runtime only, the install is never touched.
+- **Branch:** built on a separate `continuous-loading` branch and kept out of main until the
+  maintainer had tried it by hand; after that test (2026-12-16) it goes into main.
 
 ### 2026-12-16 · maintainer · Game time must follow wall time; find what made the timescale test lose ticks
 
