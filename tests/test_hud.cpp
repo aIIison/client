@@ -1119,8 +1119,9 @@ namespace p2sr::tests {
 		// the editor with 120 mods' elements (#585): only the shown ones get a
 		// frame; the picker lists every element, finds one, turns it on (a
 		// frame, selected, saved in the edited layout only) and off again
-		// with Remove; while it is open the keys don't move elements, and
-		// Escape closes it, not the editor.
+		// with Remove; while it is open the selected element keeps its options
+		// and its keys (#1213), the search takes the keys only while it has the
+		// focus, and Escape closes the picker, not the editor.
 		bool test_editor_picker( ) {
 			using hud::layout_id_t;
 			editor_rig_t rig;
@@ -1156,18 +1157,31 @@ namespace p2sr::tests {
 			const auto               fake  = static_cast< std::size_t >( rows[ 1 ].m_element );
 			const bool               added = editor.set_shown( fake, true ) && rows[ 1 ].m_on && registry.visible( fake ) && editor.selected( ) == static_cast< std::int32_t >( fake ) &&
 			                   editor.item( fake ) && editor.item( fake )->m_shown && !registry.placement( fake, layout_id_t::fullgame ).m_visible &&
-			                   std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.fake_50" ) ), "1 ", 2 ) == 0 && !editor.options_shown( );
+			                   std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.fake_50" ) ), "1 ", 2 ) == 0 && editor.options_shown( );
 			rig.frame( );
 			const bool measured = editor.item( fake )->m_measured;
 
-			// keys go to the search: no nudge, no hiding the bar, no closing.
+			// with the picker open the selected element still nudges and takes its options.
+			const hud::layout_t before = registry.layout( fake );
+			editor.key( ui_key::right, false );
+			const bool         nudged  = editor.picker_open( ) && !hud::same_placement( { registry.layout( fake ), true }, { before, true } ) && editor.options_shown( );
+			const std::int32_t opacity = registry.values( fake )[ hud::option_opacity ];
+			editor.step_option( hud::option_opacity, -1.0 );
+			const bool edited = editor.picker_open( ) && registry.values( fake )[ hud::option_opacity ] != opacity;
+
+			// while the search has the focus the keys are its own: no nudge, no hiding the bar, no removing.
+			editor.searching( true );
 			const hud::layout_t place = registry.layout( fake );
 			editor.key( ui_key::right, true );
 			editor.key( ui_key::a + ( 'h' - 'a' ), false );
 			editor.key( ui_key::del, false );
 			const bool typed = hud::same_placement( { registry.layout( fake ), true }, { place, true } ) && !editor.bar_hidden( ) && registry.visible( fake ) && editor.showing( );
+			// Escape closes the picker first, with the search focused or not, then the editor would go.
 			editor.key( ui_key::escape, false );
-			const bool closed = !editor.picker_open( ) && editor.showing( ) && editor.options_shown( ) == ( registry.options( fake ).count( ) > 0 );
+			const bool closed = !editor.picker_open( ) && editor.showing( ) && editor.options_shown( );
+			editor.open_picker( );
+			editor.key( ui_key::escape, false );
+			const bool closed_again = !editor.picker_open( ) && editor.showing( );
 
 			// Remove: hidden again, its frame fading out, off in the picker.
 			editor.remove_selected( );
@@ -1181,11 +1195,12 @@ namespace p2sr::tests {
 			editor.search( "" );
 			const bool other = picker.on_count( ) == rig.shown_count( ) && !registry.visible( rig.find( "timer" ) );
 			editor.done( );
-			if( !( framed && listed && found && added && measured && typed && closed && removed && other ) )
-				std::printf( "  framed=%d listed=%d found=%d added=%d measured=%d typed=%d closed=%d removed=%d other=%d\n", framed, listed, found, added, measured, typed, closed, removed,
-				             other );
+			const bool ok = framed && listed && found && added && measured && nudged && edited && typed && closed && closed_again && removed && other;
+			if( !ok )
+				std::printf( "  framed=%d listed=%d found=%d added=%d measured=%d nudged=%d edited=%d typed=%d closed=%d closed_again=%d removed=%d other=%d\n", framed, listed, found, added,
+				             measured, nudged, edited, typed, closed, closed_again, removed, other );
 
-			return framed && listed && found && added && measured && typed && closed && removed && other;
+			return ok;
 		}
 
 		// the info bar moves to the bottom when the element reaches into its

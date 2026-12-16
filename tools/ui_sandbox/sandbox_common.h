@@ -116,7 +116,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_session{ };           // --session: the Session settings panel (#1079)
 		bool                                                 m_session_practice{ };  // --session practice: in Practice mode
 		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|share|import]
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool                                                 m_loading{ };
 		bool                                                 m_coop_lobby{ };

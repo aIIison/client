@@ -202,16 +202,18 @@ namespace p2sr::hud {
 		event( "remove", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->remove_selected( );
 		} );
-		// the bar's Add element opens the picker, or closes it.
-		event( "picker", []( void* context, const char* const*, std::size_t ) {
+		// the bar's Add element opens the picker, or closes it; picker('close') is the picker's own Close.
+		event( "picker", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* editor = static_cast< HudEditor* >( context );
-			if( editor->m_picker_open )
+			if( editor->m_picker_open || ( count > 0 && arguments[ 0 ] && std::strcmp( arguments[ 0 ], "close" ) == 0 ) )
 				editor->close_picker( );
 			else
 				editor->open_picker( );
 		} );
-		event( "picker_close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< HudEditor* >( context )->close_picker( );
+		// picker_searching(focused): the picker's search took the focus (1) or lost it (0).
+		event( "picker_searching", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t focused{ };
+			static_cast< HudEditor* >( context )->searching( argument_number( arguments, count, focused ) && focused != 0 );
 		} );
 		event( "picker_search", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< HudEditor* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
@@ -343,6 +345,7 @@ namespace p2sr::hud {
 		m_item_count     = 0;
 		m_bar_hidden     = false;
 		m_picker_open    = false;
+		m_searching      = false;
 		m_all_layouts    = false;
 		m_slot_of.clear( );
 		// on the layout in use.
@@ -453,6 +456,7 @@ namespace p2sr::hud {
 		m_dragging    = false;
 		m_resizing    = false;
 		m_picker_open = false;
+		m_searching   = false;
 		// back to the layout in use.
 		m_sources.m_hud->set_preview( false );
 		registry( ).apply( );
@@ -699,6 +703,7 @@ namespace p2sr::hud {
 			return;
 
 		m_picker_open = false;
+		m_searching   = false;
 		describe( );
 		publish( );
 	}
@@ -893,7 +898,7 @@ namespace p2sr::hud {
 		const HudRegistry& elements = registry( );
 		const auto         index    = static_cast< std::size_t >( m_selected );
 		const bool         any      = m_has_selection;
-		m_options_shown             = any && !m_dragging && !m_bar_hidden && !m_picker_open;
+		m_options_shown             = any && !m_dragging && !m_bar_hidden;
 		if( !any ) {
 			m_option_count = 0;
 			return;
@@ -1176,12 +1181,14 @@ namespace p2sr::hud {
 		// the Share panel's name field takes the keys; Escape closes it.
 		if( m_share.key( key ) )
 			return;
-		// the picker's search takes the keys; Escape closes it.
-		if( m_picker_open ) {
-			if( key == ui_key::escape )
-				close_picker( );
+		// Escape closes the picker first; its search, while it has the
+		// focus, takes every other key.
+		if( m_picker_open && key == ui_key::escape ) {
+			close_picker( );
 			return;
 		}
+		if( m_searching )
+			return;
 		if( control ) {
 			if( key == ui_key::z )
 				undo( );

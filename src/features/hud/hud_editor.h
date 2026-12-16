@@ -21,7 +21,9 @@
 // on the bar (#585, hud_picker.h) lists every element, grouped by who adds
 // it, with a search and a toggle each, and Remove (or Delete) hides the
 // selected one again. Each element's frame fades in and out with it,
-// and the picker fades in and out beside the bar. Elements snap to the
+// and the picker fades in and out beside the bar. The elements stay editable
+// while it is open (#1213): its search takes the keys only while it has the
+// focus, and the options panel moves past it when both are on the left. Elements snap to the
 // screen's edges, centre lines and safe margin and to each other, with
 // guides for what they line up with (Alt drags freely); arrow keys nudge
 // the selected one (Shift for ten pixels). The info bar keeps out of the
@@ -236,10 +238,14 @@ namespace p2sr::hud {
 		bool copy_to_all( );
 
 		// the Add element picker beside the bar: open lists every element
-		// afresh with an empty search. Escape closes it; while it is open the
-		// keys go to its search, not to the elements.
+		// afresh with an empty search. Escape closes it before anything else.
+		// while its search has the focus (searching) the keys are the
+		// field's; otherwise they edit the elements as with it closed.
 		void open_picker( );
 		void close_picker( );
+		void searching( bool focused ) noexcept {
+			m_searching = focused;
+		}
 		void search( const char* query );
 		void scroll_picker( std::int32_t rows );
 
@@ -272,8 +278,8 @@ namespace p2sr::hud {
 			return m_options.data( );
 		}
 
-		// the panel shows: an element with options is selected, nothing is
-		// dragged and the bar isn't hidden.
+		// the panel shows: an element is selected, nothing is dragged and the
+		// bar isn't hidden, with the picker open or not.
 		bool options_shown( ) const noexcept {
 			return m_options_shown;
 		}
@@ -521,6 +527,7 @@ namespace p2sr::hud {
 		ElementPicker m_picker;
 		bool          m_picker_open{ };
 		bool          m_picker_shown{ };  // open, and neither the bar hidden nor an element dragged
+		bool          m_searching{ };     // its search has the focus
 		bool          m_picker_scrolls{ };
 		bool          m_picker_empty{ };
 		float         m_picker_thumb_top{ };
