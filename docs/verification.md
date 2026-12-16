@@ -104,7 +104,10 @@ measured; see [Linux](#linux).
 in one game: every performance row off, `frame_limiter` alone, off, `frame_limiter` alone, every
 performance row on, off. Game time is the tick count between the stretch's first and last frame
 line (`p2sr_debug_events 2`) over 60; wall time is the client log's timestamps of the two
-markers.
+markers, less the time any frame spent over the engine's 100 ms frame time ceiling (shown as
+"stalled s"). The engine counts such a frame as 100 ms in the stock game too, so a test game
+starved of CPU by other work on the machine (it runs below normal priority) loses that time
+without any client change (#1234).
 
 Before the fix (p2boost's frame limiter as it was):
 
