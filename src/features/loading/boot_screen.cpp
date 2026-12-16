@@ -48,6 +48,15 @@ namespace p2sr::loading {
 		return previous;
 	}
 
+	std::int32_t next_boot_percent( std::int32_t percent ) noexcept {
+		for( const boot_step_t& step : boot_steps ) {
+			if( step.m_percent > percent )
+				return step.m_percent;
+		}
+
+		return percent < first_frame_percent ? first_frame_percent : ready_percent;
+	}
+
 	BootScreen::~BootScreen( ) {
 		remove( );
 	}
@@ -71,7 +80,8 @@ namespace p2sr::loading {
 
 		m_open     = ui.open( screen_id );
 		m_start_us = steady_us( );
-		m_eased_us = m_start_us;
+		m_motion.start( 0.0f, m_start_us );
+		m_motion.reach( 0.0f, static_cast< float >( next_boot_percent( 0 ) ), m_start_us );
 		if( m_open && m_sources.m_presents )
 			m_sources.m_presents( m_sources.m_context, true );
 
@@ -104,9 +114,12 @@ namespace p2sr::loading {
 		if( percent < 0.0f )
 			return;
 
-		m_cover_open = true;
-		m_base       = percent > 100.0f ? 100.0f : percent;
-		m_bar        = m_base;
+		const std::int64_t now = steady_us( );
+		m_cover_open           = true;
+		m_base                 = percent > 100.0f ? 100.0f : percent;
+		m_bar                  = m_base;
+		m_motion.start( m_base, now );
+		m_motion.reach( static_cast< float >( continued_percent( m_base, m_progress ) ), static_cast< float >( continued_percent( m_base, next_boot_percent( m_progress ) ) ), now );
 		m_sources.m_ui->dirty( m_model, "bar" );
 	}
 
@@ -125,34 +138,34 @@ namespace p2sr::loading {
 		if( !m_open || m_framed )
 			return;
 
-		m_progress = boot_stage_percent( stage, m_progress );
 		take_cover( );
-		advance( steady_us( ) );
+		const std::int64_t now = steady_us( );
+		set_progress( boot_stage_percent( stage, m_progress ), now );
+		advance( now, m_motion.due( now ) && m_sources.m_presents_seen ? m_sources.m_presents_seen( m_sources.m_context ) : uncounted_presents );
 		// the cover goes after the second present: by then the first is
 		// on screen, whatever the swap chain still had queued.
 		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) && ++m_presents >= 2 )
 			close_cover( );
 	}
 
-	void BootScreen::set_progress( std::int32_t percent ) {
-		if( percent > m_progress )
+	// the stages' percentage; the bar heads on from it.
+	void BootScreen::set_progress( std::int32_t percent, std::int64_t now_us ) {
+		if( percent > m_progress ) {
 			m_progress = percent;
-		advance( steady_us( ) );
+			m_motion.reach( static_cast< float >( continued_percent( m_base, m_progress ) ), static_cast< float >( continued_percent( m_base, next_boot_percent( m_progress ) ) ),
+			                now_us );
+		}
 	}
 
-	// the bar one step closer to the stages' percentage, as the loading
-	// screen's; the UI hears of it only when it moved enough to show.
-	void BootScreen::advance( std::int64_t now_us ) {
-		const float target = static_cast< float >( continued_percent( m_base, m_progress ) );
-		const float bar    = ease_progress( m_bar, target, static_cast< float >( now_us - m_eased_us ) / 1000000.0f );
-		if( bar - m_bar < 0.01f && bar != target )
+	// the bar's next step, if one is due, as the loading screen's; the UI
+	// hears of it only when it moved.
+	void BootScreen::advance( std::int64_t now_us, std::uint32_t presents ) {
+		if( !m_motion.advance( now_us, presents ) )
 			return;
 
-		m_eased_us = now_us;
-		if( bar != m_bar ) {
-			m_bar = bar;
-			m_sources.m_ui->dirty( m_model, "bar" );
-		}
+		m_motion.sample( now_us, -1 );
+		m_bar = m_motion.value( );
+		m_sources.m_ui->dirty( m_model, "bar" );
 	}
 
 	void BootScreen::hand_over( ) {
@@ -170,11 +183,14 @@ namespace p2sr::loading {
 	}
 
 	// only while open: the first frame hands the presents back to the
-	// engine, and the screen fades once what the start leads to is ready.
+	// engine, and the screen fades once what the start leads to is ready
+	// and the bar is full.
 	void BootScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< BootScreen* >( context );
 		if( !screen->m_open )
 			return;
+
+		const std::int64_t now = steady_us( );
 
 		// no stage presented: the first frame shows the screen, and the
 		// cover goes at the next.
@@ -185,18 +201,20 @@ namespace p2sr::loading {
 			screen->m_framed = true;
 			if( screen->m_sources.m_presents )
 				screen->m_sources.m_presents( screen->m_sources.m_context, false );
-			screen->set_progress( first_frame_percent );
+			screen->set_progress( first_frame_percent, now );
+			screen->advance( now, uncounted_presents );
 			return;
 		}
 
 		screen->m_frame_seconds += event.m_frame_time;
 		const bool ready       = !screen->m_sources.m_ready || screen->m_sources.m_ready( screen->m_sources.m_context );
 		screen->m_ready_frames = ready ? screen->m_ready_frames + 1 : 0;
-		if( ready )
-			screen->set_progress( ready_percent );
-		else
-			screen->advance( steady_us( ) );
-		if( screen->m_ready_frames >= ready_frames || screen->m_frame_seconds >= give_up_seconds )
+		if( ready ) {
+			screen->set_progress( ready_percent, now );
+			screen->m_motion.finish( now );
+		}
+		screen->advance( now, uncounted_presents );
+		if( ( screen->m_ready_frames >= ready_frames && screen->m_motion.full( ) ) || screen->m_frame_seconds >= give_up_seconds )
 			screen->close( );
 	}
 

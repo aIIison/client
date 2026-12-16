@@ -2,6 +2,7 @@
 
 #include "chamber_backdrop.h"
 #include "events.h"
+#include "progress_bar.h"
 #include "screen_shared.h"
 #include "ui.h"
 
@@ -20,7 +21,7 @@
 // the unload, the load and the spawn, and fades into the first playable
 // frame (level_start). besides the engine's own repaints it presents
 // itself from the engine's progress calls, up to 60 times a second, with
-// the bar eased between the engine's stages (#312). a load that starts
+// the bar moving on between the engine's stages (#312, #1240). a load that starts
 // while the screen is still up carries on the same bar. while no load runs it has no listener and
 // costs nothing. everything on the game thread.
 namespace p2sr::loading {
@@ -45,6 +46,10 @@ namespace p2sr::loading {
 	// the bar never runs backwards.
 	std::int32_t stage_percent( std::int32_t stage, bool local_server, std::int32_t previous ) noexcept;
 
+	// the percentage of the stage after the one at percent, in the same
+	// table: where the bar heads between them (#1240). 100 after the last.
+	std::int32_t next_stage_percent( std::int32_t percent, bool local_server ) noexcept;
+
 	// whether a frame ends the screen's load when no level started (the
 	// first playable frame, level_start, ends it at once): after the engine
 	// finished it (a load into a menu or a demo), once frames haven't been
@@ -59,14 +64,6 @@ namespace p2sr::loading {
 	// while the screen was still up) reached percent of its own: the rest
 	// of the bar from base on, so one bar covers both.
 	std::int32_t continued_percent( float base, std::int32_t percent ) noexcept;
-
-	// the bar between the engine's stages (#312): it eases from shown
-	// towards target, the engine's percentage for the stage the load
-	// reached, covering most of the way within ease_seconds. it never goes
-	// backwards or past target, and arrives once it is within a tenth of a
-	// percent. seconds is the time since the last step.
-	inline constexpr float ease_seconds{ 0.3f };
-	float                  ease_progress( float shown, float target, float seconds ) noexcept;
 
 	// how often the screen presents during a load at most: 60 a second.
 	inline constexpr std::int64_t present_interval_us{ 16667 };
@@ -106,6 +103,16 @@ namespace p2sr::loading {
 			// starts: under load removal it stands still until the load is
 			// over. may be null.
 			bool ( *m_run_time )( void* context, char* text, std::size_t size );
+
+			// after a close, the bar is full and the screen stopped
+			// listening: its steps (progress_bar( )) are all in. may be null.
+			void ( *m_settled )( void* context );
+
+			// how many presents (the engine's and the client's) the screen
+			// has had during this load: the bar steps again only once its
+			// last step was presented (progress_bar.h). may be null: it
+			// steps without waiting.
+			std::uint32_t ( *m_presents_seen )( void* context );
 		};
 
 		LoadingScreen( ) = default;
@@ -161,6 +168,11 @@ namespace p2sr::loading {
 			return m_progress;
 		}
 
+		// the bar as shown, and its steps for the load's log.
+		const ProgressBar& progress_bar( ) const noexcept {
+			return m_motion;
+		}
+
 		const char* name( ) const noexcept {
 			return m_text.m_name;
 		}
@@ -182,7 +194,8 @@ namespace p2sr::loading {
 		static void on_level_start( void* context, const level_start_event_t& event );
 
 		void close( );
-		void advance( std::int64_t now_us );
+		void advance( std::int64_t now_us, std::uint32_t presents );
+		void stop_listening( );
 
 		std::atomic_bool m_enabled{ true };
 
@@ -195,10 +208,12 @@ namespace p2sr::loading {
 		float         m_idle_seconds{ };
 		std::int64_t  m_start_us{ };
 		std::int64_t  m_last_update_us{ };
-		std::int64_t  m_eased_us{ };
 		std::uint32_t m_thread{ };  // the load's, the game thread
 		load_timing_t m_timing{ };
 		std::uint32_t m_settle_frames{ };
+		bool          m_listening{ };  // to frames and level starts
+		std::int32_t  m_stage{ -1 };   // the engine's last, for the log
+		ProgressBar   m_motion;        // the bar between the stages
 
 		// bound values.
 		map_text_t      m_text{ };
@@ -206,8 +221,8 @@ namespace p2sr::loading {
 		char            m_run_time[ 24 ]{ };
 		std::int32_t    m_engine{ };    // the engine's percentage for this load
 		float           m_base{ };      // where the bar was when this load continued another
-		std::int32_t    m_progress{ };  // the bar's target from them
-		float           m_bar{ };       // eased towards it
+		std::int32_t    m_progress{ };  // the stage's percentage on the bar
+		float           m_bar{ };       // m_motion's
 		std::int32_t    m_shown{ };     // the bar, rounded, for the label
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // the loading map's picture

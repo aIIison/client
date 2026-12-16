@@ -251,7 +251,6 @@ namespace p2sr {
 			                                                                       "shadow_depth_reuse: not ported to this OS yet" ) );
 		require( m_queued_frames.install( m_modules, m_interfaces ),
 		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet" ) );
-		require( m_load_progress.install( m_host.m_load_hooks ), "load_progress_fps: needs the load hooks, which aren't installed (see their own status line)" );
 
 		// the partner view and the depth reuse's Reset wait for the display
 		// adjustments, which usually attach a few frames from now
@@ -320,7 +319,6 @@ namespace p2sr {
 
 		restore_render_threading( );
 		m_load_screen_delays.remove( );
-		m_load_progress.remove( );
 		m_load_uncap.remove( );
 		m_hold_fov.remove( );
 		m_hold_viewmodel_fov.remove( );
@@ -389,8 +387,6 @@ namespace p2sr {
 			return m_queued_frames.installed( );
 		case feature_t::load_screen_delays:
 			return m_load_screen_delays.installed( );
-		case feature_t::load_progress_fps:
-			return m_load_progress.installed( );
 		case feature_t::load_uncap:
 			return m_load_uncap.installed( );
 		case feature_t::hold_fov:
@@ -463,7 +459,6 @@ namespace p2sr {
 		m_queued_frames.set_depth( on( feature_t::frame_queue_depth ) ? value( values, feature_t::frame_queue_depth ) : 1 );
 		m_shadow_cache.set_stable_depth_order( on( feature_t::shadow_depth_reuse ) && m_shadow_depth_reuse.installed( ) );
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
-		m_load_progress.set_max_fps( value( values, feature_t::load_progress_fps ) );
 		m_load_uncap.set_enabled( on( feature_t::load_uncap ) );
 		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
@@ -626,10 +621,6 @@ namespace p2sr {
 		case feature_t::partner_view_fps:
 			std::snprintf( out, size, "%llu rendered, %llu reused", static_cast< unsigned long long >( m_partner_view.rendered_count( ) ),
 			               static_cast< unsigned long long >( m_partner_view.reused_count( ) ) );
-			break;
-		case feature_t::load_progress_fps:
-			std::snprintf( out, size, "%llu repainted, %llu skipped", static_cast< unsigned long long >( m_load_progress.painted_count( ) ),
-			               static_cast< unsigned long long >( m_load_progress.skipped_count( ) ) );
 			break;
 		case feature_t::load_uncap:
 			std::snprintf( out, size, "%u loads uncapped%s", m_load_uncap.lift_count( ), m_load_uncap.lifted( ) ? ", lifted now" : "" );

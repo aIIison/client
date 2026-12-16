@@ -17,7 +17,7 @@
 #include "splitscreen_fullscreen.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
-#include "load_progress.h"
+#include "load_hooks.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
 #include "load_uncap.h"
@@ -101,7 +101,7 @@ namespace p2sr {
 			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
 			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
 			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
-			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h); load_progress_fps filters their progress. may be null
+			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h): whether a load runs. may be null
 			display_handed_fn_t  m_display_handed;   // after a hand-over later than install_game_thread, to read available( ) again; problem says why partner_view_fps stays off, or null
 			development_fn_t     m_development;      // asked before p2sr_coop_spawn_test turns on (#978); false refuses it. may be null
 		};
@@ -248,7 +248,6 @@ namespace p2sr {
 		PartnerView          m_partner_view;
 
 		LoadScreenDelays m_load_screen_delays;
-		LoadProgress     m_load_progress;
 		LoadUncap        m_load_uncap;  // fps_max during loads (#355)
 
 		// the game's cl_fov and cl_viewmodelfov resets on every load (#210, #248).

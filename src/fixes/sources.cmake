@@ -13,7 +13,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/hide_coop_score.cpp
   src/fixes/hide_sar_chat.cpp
   src/fixes/hold_fov.cpp
-  src/fixes/load_progress.cpp
   src/fixes/load_screen_delays.cpp
   src/fixes/load_trace.cpp
   src/fixes/load_uncap.cpp

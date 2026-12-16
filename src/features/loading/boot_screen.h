@@ -1,6 +1,7 @@
 #pragma once
 
 #include "events.h"
+#include "progress_bar.h"
 #include "ui.h"
 
 #include <cstdint>
@@ -31,6 +32,10 @@ namespace p2sr::loading {
 	// runs backwards.
 	std::int32_t boot_stage_percent( const char* stage, std::int32_t previous ) noexcept;
 
+	// the percentage after percent: the next listed stage's, then
+	// first_frame_percent, then ready_percent. where the bar heads (#1240).
+	std::int32_t next_boot_percent( std::int32_t percent ) noexcept;
+
 	// the bar at the engine's first frame, and once the menu is ready.
 	inline constexpr std::int32_t first_frame_percent{ 96 };
 	inline constexpr std::int32_t ready_percent{ 100 };
@@ -40,7 +45,7 @@ namespace p2sr::loading {
 	inline constexpr std::int32_t switching_percent{ 8 };
 
 	// frames the menu shows under the boot screen before it fades: its
-	// documents and pictures are laid out by then.
+	// documents and pictures are laid out by then, and the bar is full.
 	inline constexpr std::uint32_t ready_frames{ 10 };
 
 	// the boot screen closes after this many seconds of frames even if the
@@ -82,6 +87,11 @@ namespace p2sr::loading {
 			float ( *m_cover_percent )( void* context );
 			void ( *m_close_cover )( void* context );
 
+			// how many presents the screen has had: the bar steps again
+			// only once its last step was presented (progress_bar.h). may
+			// be null: it steps without waiting.
+			std::uint32_t ( *m_presents_seen )( void* context );
+
 			void* m_context;
 		};
 
@@ -115,6 +125,11 @@ namespace p2sr::loading {
 			return m_bar;
 		}
 
+		// the bar and its steps, for the log.
+		const ProgressBar& progress_bar( ) const noexcept {
+			return m_motion;
+		}
+
 		// main thread stages that presented the screen.
 		std::uint32_t presents( ) const noexcept {
 			return m_presents;
@@ -123,8 +138,8 @@ namespace p2sr::loading {
 	private:
 		static void on_frame( void* context, const frame_event_t& event );
 
-		void set_progress( std::int32_t percent );
-		void advance( std::int64_t now_us );
+		void set_progress( std::int32_t percent, std::int64_t now_us );
+		void advance( std::int64_t now_us, std::uint32_t presents );
 		void take_cover( );
 		void close_cover( );
 		void close( );
@@ -137,12 +152,12 @@ namespace p2sr::loading {
 		std::uint32_t m_ready_frames{ };
 		float         m_frame_seconds{ };
 		std::int64_t  m_start_us{ };
-		std::int64_t  m_eased_us{ };
 		std::uint32_t m_presents{ };
 
 		std::int32_t m_progress{ };  // the stages' percentage
 		float        m_base{ };      // where the bar started: a restart's cover's
-		float        m_bar{ };       // bound: eased towards continued_percent( m_base, m_progress )
+		float        m_bar{ };       // bound: m_motion's, towards continued_percent( m_base, m_progress )
+		ProgressBar  m_motion;
 		char         m_caption[ 64 ]{ };
 		bool         m_cover_checked{ };
 		bool         m_cover_open{ };

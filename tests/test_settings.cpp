@@ -300,7 +300,7 @@ namespace p2sr::tests {
 			// included; a row not named steps automatically, by its value's size.
 			ok = ok && row_steps( "feature_partner_view_fps" ).m_values == frame_rates && model.set_value( rate, "120" ) && model.step( rate, 1.0 ) && value( rate ) == 144.0 &&
 			     model.set_value( rate, "0" ) && model.step( rate, 1.0 ) && value( rate ) == 30.0 && model.step( rate, -1.0 ) && value( rate ) == 0.0 &&
-			     model.set_value( rate, "500" ) && model.step( rate, 1.0 ) && value( rate ) == 1000.0 && row_steps( "feature_load_progress_fps" ).m_rule == step_rule_t::automatic &&
+			     model.set_value( rate, "500" ) && model.step( rate, 1.0 ) && value( rate ) == 1000.0 && row_steps( "feature_frame_queue_depth" ).m_rule == step_rule_t::automatic &&
 			     row_steps( nullptr ).m_rule == step_rule_t::automatic;
 			// the table names rows by their settings' own names.
 			const auto named = []( const char* row ) {
@@ -309,7 +309,8 @@ namespace p2sr::tests {
 			ok = ok && named( crosshair::size_setting ) && named( crosshair::gap_setting ) && named( crosshair::alpha_setting ) && named( game_options::CvarRows::slow_speed_setting ) &&
 			     named( MenuSounds::volume_setting ) && named( game_options::remembered_fov.m_setting ) && named( game_options::remembered_viewmodel_fov.m_setting ) &&
 			     named( game_options::remembered_fps_max.m_setting ) && named( game_options::remembered_fps_max.m_cvar ) && named( game_options::remembered_fov.m_cvar );
-			const auto loading = config.find( "feature_load_progress_fps" );
+			// a row not in the table, from 0 to 1000, steps by its value's size.
+			const auto loading = config.add( { "test_rate", "client", "Test", "Rate", "", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
 			ok                 = ok && model.set_value( loading, "4" ) && model.step( loading, 1.0 ) && value( loading ) == 5.0 && model.set_value( loading, "10" ) &&
 			     model.step( loading, -1.0 ) && value( loading ) == 9.0 && model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
 			rows.remove( );
