@@ -362,6 +362,30 @@ namespace p2sr::tests {
 			return result;
 		}
 
+		// #1268: Slow walk is a key held on Controls. srconfigs' hold comes
+		// over as that key with its speed; its switch, and an alias that
+		// switches the speeds, come over as the held key, and the review says so.
+		bool test_slow_walk_import( ) {
+			bool ok                                    = false;
+			auto bench                                 = make_bench( ok );
+			bench->binds[ settings::key_named( "Z" ) ] = "+slowwalk 50";
+			bench->binds[ settings::key_named( "C" ) ] = "slowwalk_toggle";
+			const plan_t         plan                  = bench->plan( "srconfigs" );
+			const bind_change_t* held                  = bind_of( plan, "Z" );
+			const bind_change_t* switched              = bind_of( plan, "C" );
+			const bool           srconfigs             = ok && bound( plan, "Z", "+p2sr_setting_on slow_walk" ) && bound( plan, "C", "+p2sr_setting_on slow_walk" ) && held->m_what == "Slow walk \xC2\xB7 On while held" &&
+			                       switched->m_what.find( "no switch" ) != std::string::npos && changed( plan, "slow_walk_speed", "50" ) && !setting_of( plan, "slow_walk" );
+
+			const plan_t game   = bench->plan( "game" );
+			const bool   alias  = bound( game, "K", "+p2sr_setting_on slow_walk" ) && bind_of( game, "K" )->m_what.find( "no switch" ) != std::string::npos;
+			const bool   result = srconfigs && alias;
+			if( !result ) {
+				dump( plan );
+				dump( game );
+			}
+			return result;
+		}
+
 		bool test_handmade( ) {
 			bool         ok    = false;
 			auto         bench = make_bench( ok );
@@ -802,6 +826,7 @@ namespace p2sr::tests {
 		    { "sar import srconfigs", &test_srconfigs },
 		    { "sar import hand-made autoexec", &test_handmade },
 		    { "sar import rebinding aliases", &test_rebind_aliases },
+		    { "sar import slow walk key", &test_slow_walk_import },
 		    { "sar import exec cycle", &test_exec_cycle },
 		    { "sar import every cvar", &test_every_cvar },
 		    { "sar import cvar table", &test_cvar_table },

@@ -179,8 +179,8 @@ namespace p2sr::sandbox {
 		sample_challenge_mode = challenge_mode;
 		// slow walk and fullbright, as game_options::CvarRows adds them (#1059).
 		for( const setting_info_t& row : {
-		         setting_info_t{ game_options::CvarRows::slow_walk_setting, "client", game_options::CvarRows::movement_section, "Slow walk", "Walks at the speed below instead of the game's: slower, never faster.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
-		         setting_info_t{ game_options::CvarRows::slow_speed_setting, "client", game_options::CvarRows::movement_section, "Slow walk speed", "How fast Slow walk moves; 175 is the game's normal speed.", setting_type_t::integer, game_options::slow_walk_default, 0.0, game_options::slow_walk_normal, nullptr },
+		         setting_info_t{ game_options::CvarRows::slow_walk_setting, "client", game_options::CvarRows::movement_section, "Slow walk", "Walks at Slow walk speed while its key is held.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+		         setting_info_t{ game_options::CvarRows::slow_speed_setting, "client", game_options::CvarRows::movement_section, "Slow walk speed", "How fast you move forward, back and sideways while the Slow walk key is held; 175 is the game's normal speed.", setting_type_t::integer, game_options::slow_walk_default, 0.0, game_options::slow_walk_normal, nullptr },
 		         setting_info_t{ game_options::CvarRows::fullbright_setting, "client", game_options::CvarRows::fullbright_section, "Fullbright", "Lights every surface a little, so dark rooms are easier to see.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
 		         setting_info_t{ game_options::CvarRows::brightness_setting, "client", game_options::CvarRows::fullbright_section, "Fullbright brightness", "How much light Fullbright adds to every surface.", setting_type_t::decimal, game_options::fullbright_default, 0.0, 1.0, nullptr },
 		     } )

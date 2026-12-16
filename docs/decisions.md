@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Slow walk is a held key, and works in challenge mode
+
+- **Decision:** Slow walk is no longer a switch in Settings but a key the player holds to walk
+  slowly, set on Controls' Movement like the game's own keys, with its speed row kept below it.
+  The client takes the cheat flag off the movement speed cvars (`cl_forwardspeed`,
+  `cl_backspeed`, `cl_sidespeed`) as SAR does, so slow walk works in challenge mode. Of SAR's
+  other unlocks the client takes only what one of its features uses or players clearly need, and
+  nothing that changes gameplay beyond what runs allow.
+- **Means:** #1268. A key bound to the old switch or to its hold moves to the new key row once;
+  a switch left on is turned off. The SAR import brings srconfigs' `+slowwalk` and
+  `slowwalk_toggle` over as that key (the toggle as a held key) with the speed. The PR lists
+  each SAR unlock and why it was or wasn't taken.
+
 ### 2026-12-16 — maintainer — Refresh main's compiler cache after header merges
 
 - **Decision:** main's CI compiler cache is no longer refreshed only overnight. After a merge

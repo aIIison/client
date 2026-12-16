@@ -7,9 +7,10 @@
 
 // Settings rows that set game cvars the player usually sets in a config
 // (#1059): Slow walk with its speed (cl_forwardspeed, cl_backspeed and
-// cl_sidespeed together), Fullbright with its brightness (mat_ambient_light_r,
-// _g and _b together) and, as the feature row Funnel into portals, the
-// game's sv_player_funnel_into_portals. A row changes the game's value only
+// cl_sidespeed together; on while its key on Controls is held, #1268),
+// Fullbright with its brightness (mat_ambient_light_r, _g and _b together)
+// and, as the feature row Funnel into portals, the game's
+// sv_player_funnel_into_portals. A row changes the game's value only
 // while it differs from the default; turned off, or when the game quits, the
 // value the game had before comes back, so the game's config.cfg never keeps
 // it. They are set again after the game ran its config and at every level

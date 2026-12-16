@@ -1561,6 +1561,42 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #1268: Slow walk is a key held on Controls' Movement, its bind the
+		// row's hold. A key the old switch had, or a hold of it, is on that
+		// row, the Setting binds don't list it again, and a switch left on
+		// goes off rather than walking slowly for good.
+		bool test_slow_walk_key( ) {
+			fake_game_t game                           = sample_game( );
+			game.m_binds[ settings::key_named( "k" ) ] = "p2sr_setting_toggle slow_walk; +duck";
+			game.m_binds[ settings::key_named( "z" ) ] = "+p2sr_setting_on slow_walk";
+			const sources_t sources                    = game.sources( );
+			const bool      moved                      = move_old_commands( sources ) == 1 && game.m_binds[ settings::key_named( "k" ) ] == "+p2sr_setting_on slow_walk; +duck";
+
+			GameOptionsModel model( sources );
+			model.refresh( );
+			const std::size_t   walk = model.find( "+p2sr_setting_on slow_walk" );
+			const option_row_t* row  = row_of( model, "Slow walk" );
+			const bool          shown =
+			    walk < GameOptionsModel::option_count( ) && row && row->m_kind == static_cast< std::int32_t >( option_kind_t::key ) && row->m_key_count == 2 && model.setting_bind_count( ) == 0 &&
+			    model.add_setting_bind( "+p2sr_setting_on slow_walk" ) == walk && model.setting_bind_count( ) == 0;
+			const bool captured = model.remove_key( walk, settings::key_named( "z" ) ) && model.begin_capture( walk ) && model.capture_key( settings::key_named( "x" ) ) &&
+			                      game.m_binds[ settings::key_named( "x" ) ] == "+p2sr_setting_on slow_walk";
+
+			TempFolder  folder{ "slow_walk_key" };
+			Config      config;
+			cvar_game_t cvar_game;
+			CvarRows    cvars;
+			const bool  loaded = config.load( folder.path( ) ) && config.add( { CvarRows::slow_walk_setting, "client", "Movement", "Slow walk", "Old.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting &&
+			                    config.set_toggle( config.find( CvarRows::slow_walk_setting ), true );
+			const bool switched_off = loaded && cvars.install( config, cvar_game.sources( ) ) && !config.toggle( config.find( CvarRows::slow_walk_setting ) );
+			cvars.remove( );
+
+			const bool ok = moved && shown && captured && switched_off;
+			if( !ok )
+				std::printf( "  moved=%d shown=%d captured=%d switched_off=%d\n", moved, shown, captured, switched_off );
+			return ok;
+		}
+
 		// #1059: in a run a row's place doesn't change slow walk on its own
 		// at a map load, except in challenge mode before the attempt; a key press
 		// always works. The funnel stays on in a run, whatever a place says.
@@ -1645,12 +1681,13 @@ namespace p2sr::tests {
 			const bool locked = feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only && feature_info( feature_t::funnel_into_portals ).m_default == 1 &&
 			                    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note, sizeof( note ) );
 
-			// the speed row only acts while slow walk is on.
+			// slow walk is a held key on Controls (#1268): no row of its own,
+			// and its speed is set with nothing else on.
 			rows.set_places( slow, { } );
 			rows.set_places( sp, { } );
 			config.set_toggle( slow, false );
-			const bool dependent = settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) ) && std::strstr( note, "Turn Slow walk on" ) &&
-			                       config.set_toggle( slow, true ) && !settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) );
+			const bool dependent = !settings::SettingsModel::listed( *config.info( slow ) ) && settings::SettingsModel::listed( *config.info( sp ) ) &&
+			                       !settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) );
 
 			cvars.remove( );
 			rows.remove( );
@@ -1760,6 +1797,7 @@ namespace p2sr::tests {
 		    { "game options remembered fov and fps cap", test_remembered_options },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		    { "game options slow walk, fullbright and funnel cvars", test_cvar_rows },
+		    { "game options slow walk is a held key on Controls", test_slow_walk_key },
 		    { "game options places can't change gameplay rows in a run", test_cvar_rows_conditions_in_runs },
 		};
 	}
