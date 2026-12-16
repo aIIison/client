@@ -49,6 +49,11 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
+	bool SampleLoading::start_switching( bool instant ) {
+		return m_switching.install( m_ui, m_events ) &&
+		       m_switching.open( instant ? "Switching to instant savestates\xE2\x80\xA6" : "Switching to runs\xE2\x80\xA6" );
+	}
+
 	void SampleLoading::tick( double seconds ) {
 		// the boot screen's bar eases on with every stage, here every frame.
 		if( m_boot.showing( ) ) {

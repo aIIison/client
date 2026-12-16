@@ -3,6 +3,7 @@
 #include "loading_screen.h"
 #include "present_trace.h"
 
+#include <cstdio>
 #include <cstring>
 
 namespace p2sr::loading {
@@ -51,7 +52,7 @@ namespace p2sr::loading {
 		remove( );
 	}
 
-	bool BootScreen::install( const sources_t& sources ) {
+	bool BootScreen::install( const sources_t& sources, const char* caption ) {
 		if( !sources.m_ui || !sources.m_events )
 			return false;
 
@@ -62,7 +63,8 @@ namespace p2sr::loading {
 		if( m_model == invalid_model )
 			return false;
 
-		m_installed = ui.bind_decimal( m_model, "bar", &m_bar ) && ui.add_screen( screen_id, document ) &&
+		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
+		m_installed = ui.bind_decimal( m_model, "bar", &m_bar ) && ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) && ui.add_screen( screen_id, document ) &&
 		              m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 		if( !m_installed )
 			return false;
@@ -77,16 +79,44 @@ namespace p2sr::loading {
 	}
 
 	void BootScreen::remove( ) {
+		close_cover( );
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_sources   = { };
+		m_model         = invalid_model;
+		m_open          = false;
+		m_installed     = false;
+		m_cover_checked = false;
+		m_sources       = { };
+	}
+
+	// before the first present: a restart's cover hands its bar over, so
+	// this screen's first frame shows the bar where the cover left it.
+	void BootScreen::take_cover( ) {
+		if( m_cover_checked )
+			return;
+
+		m_cover_checked     = true;
+		const float percent = m_sources.m_cover_percent ? m_sources.m_cover_percent( m_sources.m_context ) : -1.0f;
+		if( percent < 0.0f )
+			return;
+
+		m_cover_open = true;
+		m_base       = percent > 100.0f ? 100.0f : percent;
+		m_bar        = m_base;
+		m_sources.m_ui->dirty( m_model, "bar" );
+	}
+
+	void BootScreen::close_cover( ) {
+		if( !m_cover_open )
+			return;
+
+		m_cover_open = false;
+		if( m_sources.m_close_cover )
+			m_sources.m_close_cover( m_sources.m_context );
 	}
 
 	// the engine's main thread, before its first frame: the screen moves
@@ -96,9 +126,12 @@ namespace p2sr::loading {
 			return;
 
 		m_progress = boot_stage_percent( stage, m_progress );
+		take_cover( );
 		advance( steady_us( ) );
-		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) )
-			++m_presents;
+		// the cover goes after the second present: by then the first is
+		// on screen, whatever the swap chain still had queued.
+		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) && ++m_presents >= 2 )
+			close_cover( );
 	}
 
 	void BootScreen::set_progress( std::int32_t percent ) {
@@ -110,8 +143,9 @@ namespace p2sr::loading {
 	// the bar one step closer to the stages' percentage, as the loading
 	// screen's; the UI hears of it only when it moved enough to show.
 	void BootScreen::advance( std::int64_t now_us ) {
-		const float bar = ease_progress( m_bar, static_cast< float >( m_progress ), static_cast< float >( now_us - m_eased_us ) / 1000000.0f );
-		if( bar - m_bar < 0.01f && bar != static_cast< float >( m_progress ) )
+		const float target = static_cast< float >( continued_percent( m_base, m_progress ) );
+		const float bar    = ease_progress( m_bar, target, static_cast< float >( now_us - m_eased_us ) / 1000000.0f );
+		if( bar - m_bar < 0.01f && bar != target )
 			return;
 
 		m_eased_us = now_us;
@@ -127,6 +161,7 @@ namespace p2sr::loading {
 	}
 
 	void BootScreen::close( ) {
+		close_cover( );
 		m_sources.m_ui->close( screen_id );
 		m_open = false;
 		m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
@@ -141,7 +176,12 @@ namespace p2sr::loading {
 		if( !screen->m_open )
 			return;
 
+		// no stage presented: the first frame shows the screen, and the
+		// cover goes at the next.
+		if( screen->m_framed )
+			screen->close_cover( );
 		if( !screen->m_framed ) {
+			screen->take_cover( );
 			screen->m_framed = true;
 			if( screen->m_sources.m_presents )
 				screen->m_sources.m_presents( screen->m_sources.m_context, false );
@@ -158,5 +198,53 @@ namespace p2sr::loading {
 			screen->advance( steady_us( ) );
 		if( screen->m_ready_frames >= ready_frames || screen->m_frame_seconds >= give_up_seconds )
 			screen->close( );
+	}
+
+	SwitchingScreen::~SwitchingScreen( ) {
+		remove( );
+	}
+
+	bool SwitchingScreen::install( Ui& ui, Events& events ) {
+		remove( );
+		m_ui     = &ui;
+		m_events = &events;
+		m_model  = ui.create_model( model_name );
+		return m_model != invalid_model && ui.bind_decimal( m_model, "bar", &m_bar ) && ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
+		       ui.add_screen( screen_id, document );
+	}
+
+	void SwitchingScreen::remove( ) {
+		close( );
+		if( m_ui && m_model != invalid_model )
+			m_ui->destroy_model( m_model );
+		m_model  = invalid_model;
+		m_ui     = nullptr;
+		m_events = nullptr;
+	}
+
+	bool SwitchingScreen::open( const char* caption ) {
+		if( !m_ui || m_model == invalid_model || m_open )
+			return m_open;
+
+		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
+		m_seconds = 0.0f;
+		m_ui->dirty_all( m_model );
+		m_open = m_ui->open( screen_id ) && m_events->add_listener< frame_event_t >( &on_frame, this );
+		if( !m_open )
+			m_ui->close( screen_id );
+		return m_open;
+	}
+
+	void SwitchingScreen::close( ) {
+		if( !m_open )
+			return;
+
+		m_open = false;
+		m_events->remove_listener< frame_event_t >( &on_frame, this );
+		m_ui->close( screen_id );
+	}
+
+	void SwitchingScreen::on_frame( void* context, const frame_event_t& event ) {
+		static_cast< SwitchingScreen* >( context )->m_seconds += event.m_frame_time;
 	}
 }

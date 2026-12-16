@@ -9,6 +9,7 @@
 #include "game_profile.h"
 #include "os.h"
 #include "platform_signatures.h"
+#include "restart_cover.h"
 #include "text.h"
 #include "ui_backend.h"
 #include "user_data.h"
@@ -395,6 +396,10 @@ namespace p2sr {
 		// the boot screen (#1226) shares the loading screen's row: from the
 		// UI's first frame to the menu, moved and presented by the engine's
 		// start-up stages until the engine runs frames.
+		// a restart's switching screen (#1226), the boot screen's look.
+		require_ui( feature_t::loading_screen, loading::SwitchingScreen::document, []( Client& client ) {
+			return client.m_switching.install( client.m_ui, client.m_events );
+		} );
 		if( this == &g_client && feature( feature_t::loading_screen ) ) {
 			require_ui( feature_t::loading_screen, loading::BootScreen::document, []( Client& client ) {
 				loading::BootScreen::sources_t boot{ };
@@ -420,9 +425,18 @@ namespace p2sr {
 					early_log( "[p2sr] boot: the boot screen showed %.3f s, %u start-up stages, %u presented, the bar at %d%%", static_cast< double >( shown_us ) / 1000000.0,
 					           static_cast< unsigned >( client.m_startup_stages.stages( ) ), static_cast< unsigned >( client.m_boot.presents( ) ), client.m_boot.percent( ) );
 				};
+				// a restart's cover (#1226) hands its bar over and closes
+				// once this screen is on screen.
+				boot.m_cover_percent = []( void* ) {
+					return os::restart_cover_percent( );
+				};
+				boot.m_close_cover = []( void* ) {
+					os::close_restart_cover( );
+					early_log( "[p2sr] restart: the boot screen is on screen; the cover window closed" );
+				};
 				// every present the boot screen is on, for the frame-by-frame log.
 				UiBackend::instance( ).trace_presents( loading::BootScreen::screen_id );
-				return client.m_boot.install( boot );
+				return client.m_boot.install( boot, client.m_resumed ? client.switching_caption( client.m_resume.m_instant ) : nullptr );
 			} );
 			if( m_boot.showing( ) && m_startup_stages.install( ) ) {
 				m_startup_stages.set_listener( &startup_stage, this );

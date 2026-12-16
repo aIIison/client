@@ -100,3 +100,48 @@ first frame, after `AttachToWindow`, so the window chain keeps the order #1220 n
 
 Evidence bundles: `boot-stages-tier0.json` and `boot-startup-picture-engine.json` (tier0 prologue bytes and decompile, the engine's
 start-up picture functions), kept outside the repository; ask for it on the PR.
+
+## Restarts: the switching screen and the cover window (#1226)
+
+No signature: Win32 and the client's own logs. A restart (`Client::restart_game`) is one screen:
+
+1. The old game fades into the switching screen (`screens/boot/switching.rml`: the boot screen's
+   look from `boot.rcss`, a caption, the bar at `switching_percent`) over a still of its last frame,
+   saves that frame as a BMP in the user data folder's `cache` (the UI's capture queue), and
+   starts p2sr.exe again with `P2SR_RESTART_COVER` naming its client rectangle, whether it had the
+   foreground, whether it filled its monitor, its window and the picture (`os/restart_cover.h`).
+2. The new p2sr.exe opens the cover before it waits for the old game: a borderless popup on a
+   thread of its own at the old client rectangle, right above the old window in the z-order, or
+   topmost and foreground when the old game had the foreground (the old game allows it with
+   `AllowSetForegroundWindow`). It never activates otherwise. Its bar eases on from the picture's
+   by moving the fill's rounded end, found from the picture's pixels; nothing else changes.
+3. The old game quits once the cover shows (at most 3 s), the new one starts, and its boot screen
+   (same caption) takes the cover's bar at its first present and closes the cover after its
+   second, so the boot screen's first frame is on screen first. Without the boot screen (the
+   Loading screen row off), the first frame closes the cover. A cover left alone goes after 90 s.
+
+Exclusive fullscreen: the old game's display mode ends with it, so the display blinks once to the
+desktop's mode while the cover (sized to the monitor again on `WM_DISPLAYCHANGE`) shows, and once
+more when the new game takes its mode back. Borderless and windowed games don't blink.
+
+The resume (`game_restart/resume.h`) keeps each player's position, angles and velocity. A switch
+into Practice starts the map and, once the server runs it, teleports the players back with the
+engine teleport bookmarks use (both in split screen); a switch to runs starts the map from its
+start. Split screen comes back through `ss_map` with both players; online coop still lands on the
+menu with a note. A failed teleport leaves the players at the start and says why.
+
+Stage times, hidden 1280x720 Windows runs (`tests/game/game_restart.ps1`, single player and
+`-Splitscreen`, `-BackToRuns`), from p2sr.log:
+
+| Stage | Before | After |
+|---|---|---|
+| Click until the boot step starts | 0 s (no switching screen) | 0.18 s (the switching screen's fade) |
+| Old game's exit until the boot step goes on | 0.7 to 1.9 s | same (process teardown, not cut) |
+| Engine start until the boot screen's first frame (cover shows) | 4.5 to 4.7 s | same |
+| Boot screen to the resume (main menu, then `resume_delay_frames`) | 1.80 s (30 frames) | 1.31 to 1.38 s (5 frames) |
+| Resumed map's load until the players are back | 1.7 to 2.0 s | same |
+
+In all about 0.25 s faster than before, with the switching screen. Cut: the resume's wait at the
+menu (30 frames to 5) and the switching screen's settle (the fade and one frame; its bar doesn't
+ease, so 0.47 s became 0.18 s). Not cut: the old process's teardown after LauncherMain
+returns (the core and the engine still flush there) and the engine's own start.

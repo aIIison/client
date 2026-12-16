@@ -338,24 +338,37 @@ namespace p2sr::tests {
 		}
 
 		// the game restart's resume file (#1019): it says the same after a
-		// round trip, is used once, and a stale one is ignored.
+		// round trip, players' spots included (#1226), is used once, and a
+		// stale one is ignored.
 		bool test_resume_file( ) {
 			const TempFolder       temp{ "game_restart" };
 			game_restart::resume_t written{ };
-			written.m_instant     = true;
-			written.m_mode        = run_mode_t::practice;
-			written.m_map         = "sp_a1_intro3";
-			written.m_challenge   = true;
-			written.m_screen      = "practice";
-			written.m_chamber     = "sp_a2_\"quote\"";
-			written.m_coop        = game_restart::coop_t::splitscreen;
-			written.m_test_script = "C:/tests/after restart.cfg";
-			written.m_written     = 1000;
+			written.m_instant      = true;
+			written.m_mode         = run_mode_t::practice;
+			written.m_map          = "sp_a1_intro3";
+			written.m_challenge    = true;
+			written.m_screen       = "practice";
+			written.m_chamber      = "sp_a2_\"quote\"";
+			written.m_coop         = game_restart::coop_t::splitscreen;
+			written.m_test_script  = "C:/tests/after restart.cfg";
+			written.m_written      = 1000;
+			written.m_players[ 0 ] = { { 1.5f, -2.25f, 3.0f }, { 10.0f, 90.0f, 0.0f }, { 0.0f, 0.0f, -300.125f } };
+			written.m_players[ 1 ] = { { -4096.0f, 0.1f, 64.0f }, { -5.0f, 180.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } };
+			written.m_player_count = 2;
 
 			game_restart::resume_t read{ };
 			const bool             same = game_restart::put( temp.path( ), written ) && game_restart::take( temp.path( ), 1010, read ) && read.m_instant && read.m_mode == run_mode_t::practice &&
 			                  read.m_map == written.m_map && read.m_challenge && read.m_screen == written.m_screen && read.m_chamber == written.m_chamber &&
 			                  read.m_coop == game_restart::coop_t::splitscreen && read.m_test_script == written.m_test_script && read.m_written == 1000;
+			const auto same_vector = []( const vector_t& a, const vector_t& b ) {
+				return a.m_x == b.m_x && a.m_y == b.m_y && a.m_z == b.m_z;
+			};
+			bool players = read.m_player_count == 2;
+			for( std::size_t index = 0; players && index < 2; ++index ) {
+				const game_restart::player_t& a = read.m_players[ index ];
+				const game_restart::player_t& b = written.m_players[ index ];
+				players                         = same_vector( a.m_position, b.m_position ) && same_vector( a.m_angles, b.m_angles ) && same_vector( a.m_velocity, b.m_velocity );
+			}
 			// used once: the file is gone.
 			const bool once = !std::filesystem::exists( std::filesystem::u8path( std::string{ temp.path( ) } + "/" + game_restart::file_name ) ) &&
 			                  !game_restart::take( temp.path( ), 1010, read );
@@ -364,11 +377,12 @@ namespace p2sr::tests {
 			                   !game_restart::take( temp.path( ), 1010, read );
 			game_restart::resume_t junk{ };
 			const bool             refused = !game_restart::parse( "{}", junk ) && !game_restart::parse( "not json", junk );
-			return same && once && stale && refused;
+			return same && players && once && stale && refused;
 		}
 
-		// where a restart lands: the map, a menu screen, or the main menu
-		// with a note for coop and split screen, which one game can't resume.
+		// where a restart lands: the map (split screen's too, #1226, and in
+		// Practice at the players' spots), a menu screen, or the main menu
+		// with a note for online coop, which one game can't resume.
 		bool test_resume_plan( ) {
 			game_restart::resume_t at{ };
 			const bool             menu = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && !game_restart::plan( at ).m_note;
@@ -377,13 +391,21 @@ namespace p2sr::tests {
 			at.m_screen                 = "hud_editor";
 			const bool unknown          = game_restart::plan( at ).m_action == game_restart::action_t::main_menu;
 			at.m_map                    = "sp_a1_intro3";
-			const bool map              = game_restart::plan( at ).m_action == game_restart::action_t::start_map && !game_restart::plan( at ).m_note;
-			at.m_coop                   = game_restart::coop_t::online;
-			const bool online           = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note;
-			at.m_coop                   = game_restart::coop_t::splitscreen;
-			const bool split            = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note &&
-			                   std::strstr( game_restart::plan( at ).m_note, "Split screen" ) != nullptr;
-			return menu && screen && unknown && map && online && split;
+			const bool map              = game_restart::plan( at ).m_action == game_restart::action_t::start_map && !game_restart::plan( at ).m_note && !game_restart::plan( at ).m_place;
+			// runs start the map from its start; Practice goes back to the spot.
+			at.m_player_count    = 1;
+			const bool run_start = !game_restart::plan( at ).m_place;
+			at.m_mode            = run_mode_t::practice;
+			const bool spot      = game_restart::plan( at ).m_place;
+			at.m_coop            = game_restart::coop_t::online;
+			const bool online    = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note;
+			at.m_coop            = game_restart::coop_t::splitscreen;
+			at.m_player_count    = 2;
+			const bool split     = game_restart::plan( at ).m_action == game_restart::action_t::start_map && game_restart::plan( at ).m_place && !game_restart::plan( at ).m_note;
+			at.m_map.clear( );
+			const bool split_no_map = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note &&
+			                          std::strstr( game_restart::plan( at ).m_note, "Split screen" ) != nullptr;
+			return menu && screen && unknown && map && run_start && spot && online && split && split_no_map;
 		}
 
 		// instant savestates for one game (#1218): no setting, and an old

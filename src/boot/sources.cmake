@@ -17,6 +17,7 @@ list(APPEND P2SR_BOOT_SOURCES
   src/os/user_data_windows.cpp
   src/os/user_data_linux.cpp
   src/os/relaunch_windows.cpp
+  src/os/restart_cover_windows.cpp
   src/os/relaunch_linux.cpp
   src/os/dialog_windows.cpp
   src/os/dialog_linux.cpp

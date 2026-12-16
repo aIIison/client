@@ -122,6 +122,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_loading{ };
 		bool                                                 m_loading_fullgame{ };  // --loading fullgame: a fullgame run's time on it
 		std::string                                          m_boot;                 // --boot: the start-up stage its bar is at
+		std::string                                          m_switching;            // --switching: "runs" or "instant"
 		bool                                                 m_coop_lobby{ };
 		std::string                                          m_coop_lobby_screen;  // --coop-lobby [host|guest]
 		bool                                                 m_console{ };
