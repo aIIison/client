@@ -59,8 +59,8 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** #1211. The Timer and Fullgame timer elements lose their "Possible time save" option.
   Layouts store options by id, so a saved layout that had it on or off still loads; its word is
   skipped and every other option keeps its value. The golds, the sum of best and the Best
-  segments comparison are unchanged. `timer::time_save` is now used only by the timer tests that
-  check the golds through it. Wiki pages "The HUD and the HUD editor", "Timer, splits,
+  segments comparison are unchanged; `timer::time_save`, which only those columns used, is
+  deleted and its tests check the golds directly. Wiki pages "The HUD and the HUD editor", "Timer, splits,
   comparisons and the ghost" and "Challenge mode" updated.
 
 ### 2026-12-16 · maintainer · Latency on the Performance HUD, from the trace's own source

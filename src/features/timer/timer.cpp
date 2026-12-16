@@ -110,15 +110,6 @@ namespace p2sr::timer {
 		return nullptr;
 	}
 
-	std::int32_t time_save( const split_t* splits, std::size_t count, const split_t* golds, std::size_t gold_count, const char* name ) noexcept {
-		const split_t* split = find_split( splits, count, name );
-		const split_t* gold  = find_split( golds, gold_count, name );
-		if( !split || !gold )
-			return no_time;
-
-		return time_save( segment_ticks( splits, count, static_cast< std::size_t >( split - splits ) ), gold->m_ticks );
-	}
-
 	namespace {
 		// a split's best segment: its gold, or the attempt's segment that beat
 		// it; no_time without either.

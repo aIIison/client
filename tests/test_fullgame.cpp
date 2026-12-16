@@ -158,7 +158,7 @@ namespace p2sr::tests {
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 300 && rig.m_timer.split_count( ) == 3 &&
 			                      split_is( rig.m_timer, 1, "Portal Carousel", 210 ) && rig.m_timer.splits( )[ 1 ].m_segment == 110 && split_is( rig.m_timer, 2, "Finale 4", 300 ) &&
-			                      rig.m_timer.sum_of_best( ) == 300 && timer::time_save( rig.m_timer.splits( )[ 1 ].m_segment, rig.m_timer.splits( )[ 1 ].m_gold ) == no_time;
+			                      rig.m_timer.sum_of_best( ) == 300 && rig.m_timer.splits( )[ 1 ].m_gold == no_time;
 			if( !waiting || !running || !split || !paused || !death || !other_input || !finished || !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -171,7 +171,7 @@ namespace p2sr::tests {
 			// the first run's segments are the golds (#613): sum of best 3.00,
 			// and this run's 0.50 Container Ride takes 0.50 off it.
 			const bool ahead = split_is( rig.m_timer, 0, "Container Ride", 50 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 && rig.m_timer.splits( )[ 0 ].m_new_gold &&
-			                   rig.m_timer.sum_of_best( ) == 250 && timer::time_save( rig.m_timer.splits( )[ 0 ].m_segment, rig.m_timer.splits( )[ 0 ].m_gold ) == 0;
+			                   rig.m_timer.sum_of_best( ) == 250 && rig.m_timer.splits( )[ 0 ].m_segment == 50 && rig.m_timer.splits( )[ 0 ].m_gold != no_time && rig.m_timer.splits( )[ 0 ].m_gold > 50;
 			rig.level_end( 20 );
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 5 );
