@@ -54,7 +54,7 @@ namespace p2sr::sandbox {
 		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare, const std::string& layout );
 		void tick( );
 
-		// --hud-editor [drag|top|hidden|nobar|options|picker|search|resize]: the HUD layout editor
+		// --hud-editor [drag|top|hidden|nobar|options|picker|search|picker-edit|picker-edit-right|resize]: the HUD layout editor
 		// over the sample run, a demo recording so the status element shows
 		// both its chips (#522). drag holds the speed element mid-drag, snapped to the
 		// screen's centre line with its guide, the info bar faded out; top
@@ -65,7 +65,9 @@ namespace p2sr::sandbox {
 		// last --hud-option set, so the options panel shows (#500). picker
 		// adds 120 elements from six made-up mods (test/hud_element.rml),
 		// two of them shown, and opens the Add element picker (#585);
-		// search also searches it for "speed". resize holds the timer's
+		// search also searches it for "speed"; picker-edit also selects the
+		// timer, picker-edit-right an element in the right half, so its
+		// options show beside the picker (#1213). resize holds the timer's
 		// resize handle, its bottom edge snapped to the middle line (#875).
 		bool edit( const std::string& state );
 

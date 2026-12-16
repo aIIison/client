@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · HUD editor: Add element doesn't take over the editor
+
+- **Decision:** with the Add element window open, the elements on the HUD stay selectable and
+  editable (frames, handle, keys and the options panel); the window and the options panel share
+  the screen rather than one hiding the other. The window gets the theme's Close button with its
+  Esc key cap, and Escape closes it before anything else in the editor.
+- **Means:** #1213. The options panel no longer hides while the picker is open and moves past it
+  when both would be on the left. The picker's search takes the keys only while it has the focus
+  (tracked from its focus and blur, as the other search fields do), instead of the open picker
+  swallowing every key.
+
 ### 2026-12-16 · maintainer · The finish screen's Splits tab picks its own comparison
 
 - **Decision:** the CM finish screen's Splits tab shows each split against a comparison chosen on
