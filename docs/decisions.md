@@ -37,6 +37,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   (docs/re/boot.md) and shares the Loading screen setting; the game's startup picture is
   swapped at runtime only, the install is never touched.
 
+### 2026-12-16 · maintainer · Game time must follow wall time; find what made the timescale test lose ticks
+
+- **Decision:** game time may never drift from wall time, so the timescale test's lost ticks in
+  hidden runs had to be traced to either the client or the test environment and fixed where the
+  cause is.
+- **Means:** #1234. The cause was the environment: the test game runs below normal priority, and
+  other work on the machine starved it for seconds a frame; the engine's stock 100 ms frame time
+  ceiling dropped that time. `tests/game/timescale.ps1` now keeps every frame's line through each
+  stretch, leaves the time frames spent over the ceiling out of the wall time and shows it as
+  "stalled s" (docs/verification.md). Players' games are unaffected.
+
 ### 2026-12-16 · maintainer · Mode switch confirmations are a setting; Session settings switches at once
 
 - **Decision:** the question before a switch between Run and Practice becomes a Settings row,
