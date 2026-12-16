@@ -121,8 +121,9 @@ namespace p2sr::sandbox {
 			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
 				// --fullgame-menu stats [many]: the stats card; many has 1000 attempts.
-				// --fullgame-menu livesplit | imported: the LiveSplit import (#1244).
-				if( index + 1 < count && ( std::string{ arguments[ index + 1 ] } == "livesplit" || std::string{ arguments[ index + 1 ] } == "imported" ) )
+				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244, #1255).
+				const std::string stage = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" )
 					options.m_stats = arguments[ ++index ];
 				else if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;

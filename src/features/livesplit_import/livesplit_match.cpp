@@ -403,7 +403,7 @@ namespace p2sr::livesplit_import {
 			return by_chapter > by_map || ( by_chapter == by_map && run.m_segments.size( ) == chapter_route.m_count && run.m_segments.size( ) != maps.m_count );
 		};
 
-		chapters = false;
+		chapters                   = false;
 		std::string with_variables = run.m_category;
 		for( const lss_variable_t& variable : run.m_variables )
 			with_variables += " " + variable.m_value;
@@ -569,7 +569,7 @@ namespace p2sr::livesplit_import {
 	}
 
 	history_summary_t summarize_history( const lss_run_t& run ) {
-		history_summary_t                                    summary{ };
+		history_summary_t                                      summary{ };
 		std::vector< std::pair< std::int64_t, std::int64_t > > spans;
 		for( const lss_attempt_t& attempt : run.m_attempts ) {
 			if( !dated( attempt ) )
@@ -657,8 +657,8 @@ namespace p2sr::livesplit_import {
 			}
 
 			// a reset's time: how long it ran, wall clock, and at least its last split.
-			const std::int64_t ran   = ( ended( source ) - started( source ) ) * store_ticks_per_second;
-			out.m_attempt.m_ticks    = finished ? source.m_ticks : std::max< std::int32_t >( latest, static_cast< std::int32_t >( std::min< std::int64_t >( ran, INT32_MAX ) ) );
+			const std::int64_t ran = ( ended( source ) - started( source ) ) * store_ticks_per_second;
+			out.m_attempt.m_ticks  = finished ? source.m_ticks : std::max< std::int32_t >( latest, static_cast< std::int32_t >( std::min< std::int64_t >( ran, INT32_MAX ) ) );
 			attempts.push_back( out );
 		}
 	}

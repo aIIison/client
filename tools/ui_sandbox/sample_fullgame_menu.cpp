@@ -1,5 +1,6 @@
 #include "sample_fullgame_menu.h"
 
+#include "display_format.h"
 #include "sandbox_common.h"
 #include "text.h"
 #include "timer/timer.h"
@@ -14,6 +15,8 @@
 #include <fstream>
 #include <system_error>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -48,29 +51,100 @@ namespace p2sr::sandbox {
 			return text;
 		}
 
-		// a made-up splits file: the first two chapters split per map in
-		// LiveSplit's sections, a break no map stands for, segments without
-		// a gold and a start the setting doesn't give (#1244). The review
-		// and the imported screen show the same file.
-		std::string sample_lss( ) {
-			constexpr const char* names[]{ "-Container Ride", "-Portal Carousel", "-Portal Gun", "-Smooth Jazz", "-Cube Momentum", "-Future Starter", "-Secret Panel",
-			                               "-Wakeup", "{Chapter 1}Incinerator", "-Laser Intro", "-Laser Stairs", "-Dual Lasers", "-Laser over Goo", "-Coffee break",
-			                               "-Catapult Intro", "-Trust Fling", "-Pit Flings", "{The Cold Boot}Fizzler Intro" };
-			std::string           text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Run version=\"1.7.0\"><GameName>Portal 2</GameName><CategoryName>Single Player</CategoryName>"
-			                             "<Offset>00:00:05.0000000</Offset><AttemptCount>412</AttemptCount><AttemptHistory>";
-			double                total{ };
-			for( std::size_t index = 0; index < 4; ++index )
-				text += "<Attempt id=\"" + std::to_string( index + 1 ) + "\" ended=\"0" + std::to_string( index + 1 ) + "/12/2026 20:00:00\"><GameTime>" +
-				        lss_time( 3600.0 - static_cast< double >( index ) * 31.4 ) + "</GameTime></Attempt>";
-			text += "</AttemptHistory><Segments>";
-			for( std::size_t index = 0; index < std::size( names ); ++index ) {
-				const double segment = 38.0 + static_cast< double >( ( index * 37 ) % 29 );
-				total += segment;
-				text += "<Segment><Name>" + std::string{ names[ index ] } + "</Name><SplitTimes><SplitTime name=\"Personal Best\"><GameTime>" + lss_time( total ) +
-				        "</GameTime></SplitTime></SplitTimes><BestSegmentTime>" + ( index % 5 == 3 ? std::string{ } : "<GameTime>" + lss_time( segment - 1.7 ) + "</GameTime>" ) +
-				        "</BestSegmentTime></Segment>";
+		// LiveSplit's date, "MM/dd/yyyy HH:mm:ss" UTC, from the shared
+		// formatter's "yyyy-MM-dd HH:mm" (whole minutes are enough here).
+		std::string lss_date( std::int64_t at ) {
+			char iso[ 32 ]{ };
+			display::format_date( at - at % 60, iso, sizeof( iso ) );
+			char text[ 32 ];
+			std::snprintf( text, sizeof( text ), "%.2s/%.2s/%.4s %.5s:00", iso + 5, iso + 8, iso, iso + 11 );
+			return text;
+		}
+
+		// a made-up history: sessions a few weeks apart, from 2024-03-02 to
+		// 2026-11-28, each an evening of attempts a few minutes apart. Most
+		// reset early (Container Ride, Portal Gun, the lasers), and four
+		// finished, the last one the PB.
+		struct sample_attempt_t {
+			std::int64_t m_started;
+			std::size_t  m_reached;  // segments finished; all of them for a finished run
+			double       m_pace;     // how far off PB pace, in seconds a segment
+		};
+
+		std::vector< sample_attempt_t > sample_history( std::size_t segments ) {
+			constexpr std::size_t           sessions = 38;
+			constexpr std::size_t           attempts = 412;
+			constexpr std::size_t           reach[]{ 0, 0, 2, 1, 0, 2, 9, 4, 0, 10, 2, 13, 1, 0, 15, 5, 2, 11 };
+			std::vector< sample_attempt_t > out;
+			for( std::size_t index = 0; index < attempts; ++index ) {
+				const std::size_t  session = index * sessions / attempts;
+				const std::int64_t evening = 1709406000 + static_cast< std::int64_t >( session ) * 2264400;
+				const std::int64_t first   = static_cast< std::int64_t >( session * attempts / sessions );
+				const bool         done    = index == 97 || index == 203 || index == 318 || index == 409;
+				out.push_back( { evening + ( static_cast< std::int64_t >( index ) - first ) * 260, done ? segments : reach[ index % std::size( reach ) ] % segments,
+				                 done ? 0.4 * static_cast< double >( 3 - out.size( ) % 4 ) : 0.8 + static_cast< double >( index % 7 ) * 0.3 } );
 			}
-			return text + "</Segments></Run>";
+			return out;
+		}
+
+		// a made-up splits file (#1244, #1255): the segments given (each its
+		// PB segment in seconds and a gold a little faster, except every
+		// fifth), the history above, Best Split Times and the run's
+		// speedrun.com variables.
+		std::string sample_file( const char* category, const char* variables, const std::vector< std::pair< const char*, double > >& segments, const char* offset ) {
+			const std::vector< sample_attempt_t > history = sample_history( segments.size( ) );
+			std::string                           text    = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Run version=\"1.7.0\"><GameName>Portal 2</GameName><CategoryName>" +
+			                   std::string{ category } + "</CategoryName><Metadata><Run id=\"\" /><Platform usesEmulator=\"False\">PC</Platform><Variables>" + variables +
+			                   "</Variables></Metadata><Offset>" + offset + "</Offset><AttemptCount>" + std::to_string( history.size( ) ) + "</AttemptCount><AttemptHistory>";
+			double pb_total{ };
+			for( const auto& segment : segments )
+				pb_total += segment.second;
+			for( std::size_t index = 0; index < history.size( ); ++index ) {
+				const sample_attempt_t& attempt  = history[ index ];
+				const bool              finished = attempt.m_reached == segments.size( );
+				double                  ran      = 20.0;
+				for( std::size_t segment = 0; segment < attempt.m_reached; ++segment )
+					ran += segments[ segment ].second + attempt.m_pace;
+				text += "<Attempt id=\"" + std::to_string( index + 1 ) + "\" started=\"" + lss_date( attempt.m_started ) + "\" isStartedSynced=\"True\" ended=\"" +
+				        lss_date( attempt.m_started + static_cast< std::int64_t >( ran ) ) + "\" isEndedSynced=\"True\">" +
+				        ( finished ? "<GameTime>" + lss_time( pb_total + attempt.m_pace * static_cast< double >( segments.size( ) ) ) + "</GameTime>" : std::string{ } ) + "</Attempt>";
+			}
+			text += "</AttemptHistory><Segments>";
+			double total{ };
+			for( std::size_t segment = 0; segment < segments.size( ); ++segment ) {
+				total += segments[ segment ].second;
+				text += "<Segment><Name>" + std::string{ segments[ segment ].first } + "</Name><SplitTimes><SplitTime name=\"Personal Best\"><GameTime>" + lss_time( total ) +
+				        "</GameTime></SplitTime><SplitTime name=\"Best Split Times\"><GameTime>" + lss_time( total * 0.98 ) + "</GameTime></SplitTime></SplitTimes><BestSegmentTime>" +
+				        ( segment % 5 == 3 ? std::string{ } : "<GameTime>" + lss_time( segments[ segment ].second - 1.7 ) + "</GameTime>" ) + "</BestSegmentTime><SegmentHistory>";
+				for( std::size_t index = 0; index < history.size( ); ++index ) {
+					if( segment < history[ index ].m_reached )
+						text += "<Time id=\"" + std::to_string( index + 1 ) + "\"><GameTime>" + lss_time( segments[ segment ].second + history[ index ].m_pace ) + "</GameTime></Time>";
+				}
+				text += "</SegmentHistory></Segment>";
+			}
+			return text + "</Segments><AutoSplitterSettings /></Run>";
+		}
+
+		// the first two chapters split per map in LiveSplit's sections, a
+		// break no map stands for, segments without a gold and a start the
+		// setting doesn't give. The review and the imported screen show it.
+		std::string sample_lss( ) {
+			constexpr const char*                           names[]{ "-Container Ride", "-Portal Carousel", "-Portal Gun", "-Smooth Jazz", "-Cube Momentum", "-Future Starter", "-Secret Panel",
+			                                                         "-Wakeup", "{Chapter 1}Incinerator", "-Laser Intro", "-Laser Stairs", "-Dual Lasers", "-Laser over Goo", "-Coffee break",
+			                                                         "-Catapult Intro", "-Trust Fling", "-Pit Flings", "{The Cold Boot}Fizzler Intro" };
+			std::vector< std::pair< const char*, double > > segments;
+			for( std::size_t index = 0; index < std::size( names ); ++index )
+				segments.emplace_back( names[ index ], 38.0 + static_cast< double >( ( index * 37 ) % 29 ) );
+			return sample_file( "Single Player", "<Variable name=\"Glitches\">Inbounds</Variable>", segments, "00:00:05.0000000" );
+		}
+
+		// a second file for the review's tabs: chapter 3 by map, with betsrighter.
+		std::string sample_chapter_lss( ) {
+			constexpr const char*                           names[]{ "Tube Ride", "Long Fall", "Underground", "Cave Johnson", "Repulsion Intro", "Bomb", "Jump" };
+			std::vector< std::pair< const char*, double > > segments;
+			for( std::size_t index = 0; index < std::size( names ); ++index )
+				segments.emplace_back( names[ index ], 24.0 + static_cast< double >( ( index * 13 ) % 17 ) );
+			return sample_file( "Chapter 6", "<Variable name=\"Betsrighter\">Yes</Variable>", segments, "00:00:00" );
 		}
 	}
 
@@ -128,8 +202,8 @@ namespace p2sr::sandbox {
 		if( !m_screen.open( ) )
 			return false;
 
-		if( stats == "livesplit" || stats == "imported" )
-			return start_import( stats == "imported" );
+		if( stats == "livesplit" || stats == "livesplit-one" || stats == "livesplit-start" || stats == "imported" )
+			return start_import( stats );
 		if( !stats.empty( ) )
 			m_screen.show_stats( true );
 		return true;
@@ -137,7 +211,7 @@ namespace p2sr::sandbox {
 
 	bool SampleFullgameMenu::add_runs( const std::string& stats ) {
 		// the LiveSplit samples start without runs of the client's own.
-		if( stats == "livesplit" || stats == "imported" )
+		if( stats == "livesplit" || stats == "livesplit-one" || stats == "livesplit-start" || stats == "imported" )
 			return true;
 
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
@@ -189,29 +263,45 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleFullgameMenu::start_import( bool imported ) {
+	bool SampleFullgameMenu::start_import( const std::string& stage ) {
 		livesplit_import::LivesplitImport::sources_t sources{ };
 		sources.m_ui     = &m_ui;
 		sources.m_events = &m_events;
 		sources.m_store  = &m_store;
 		sources.m_config = &m_config;
-		livesplit_import::lss_run_t run;
-		std::string                 problem;
-		if( !m_import.install( sources ) || !livesplit_import::parse_lss( sample_lss( ), run, problem ) || !m_import.review( std::move( run ), "Portal 2 - Single Player.lss" ) )
+		if( !m_import.install( sources ) )
 			return false;
-		if( !imported )
+		// livesplit-start: the review before a file is in it.
+		if( stage == "livesplit-start" )
+			return m_import.open( );
+
+		livesplit_import::lss_run_t run, chapter;
+		std::string                 problem;
+		if( !livesplit_import::parse_lss( sample_lss( ), run, problem ) || !livesplit_import::parse_lss( sample_chapter_lss( ), chapter, problem ) )
+			return false;
+		const bool both = stage == "livesplit";
+		if( !m_import.review( std::move( run ), "Portal 2 - Single Player.lss", "Portal 2 - Single Player.lss" ) ||
+		    ( both && !m_import.review( std::move( chapter ), "Portal 2 - Chapter 6.lss", "Portal 2 - Chapter 6.lss" ) ) )
+			return false;
+		if( both )
+			return m_import.set_page( 0 );
+		if( stage == "livesplit-one" )
 			return true;
 
-		// Import, then the screen once the store's worker wrote it.
+		// Import, then the screen's stats card once the store's worker wrote it.
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
 		if( !m_import.apply( ) )
 			return false;
+		m_import.finish_apply( );
 		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
 		chamber_stats_t chamber{ };
 		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( category.m_first_map, "fullgame:sp", chamber ) || chamber.m_attempts == 0 ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 		m_screen.close( );
-		return m_screen.open( );
+		if( !m_screen.open( ) )
+			return false;
+		m_screen.show_stats( true );
+		return true;
 	}
 
 	bool SampleFullgameMenu::start_map( void* context, const char* map, bool practice ) {

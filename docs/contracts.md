@@ -254,8 +254,18 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   `chamber( )` adds its attempt counts and takes the faster of its PB and the others in
   `m_pb_ticks` (`m_local_pb_ticks` stays the player's own); `pb_splits( )` gives its splits only
   while its PB is faster than the local one; `gold_splits( )` keeps the faster gold per split;
-  `pb_history( )` and `recent_pbs( )` include its rows (`m_board` false). `reset_segments( )`
-  counts the player's own resets only.
+  `pb_history( )` and `recent_pbs( )` include its rows (`m_board` false). Removing an import also
+  removes the attempts `import_attempts` brought for it.
+- Attempts imported from another timer (#1255, appended): `import_attempts( source, attempts,
+  attempt_count, splits, split_count )` writes `imported_attempt_t` records (an `attempt_t`, a
+  session number within the import, and where its reached splits sit in `splits`) as attempts
+  marked with their source, in sessions of their own (schema 5: a `source` column on `attempts` and
+  `sessions`). They replace the source's earlier attempts for each map and category they name, and
+  `import_splits` for a category drops its old ones too. An attempt starting within
+  `import_overlap_seconds` of one the player recorded for the same chamber is left out, so an
+  attempt is never counted twice. They count everywhere the player's own attempts do (`chamber( )`'s
+  counts, `history( )`, `reset_segments( )`), but never set a PB, a gold or the current session's
+  numbers. `history( )` keeps the newest by start time. Any thread may call it.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

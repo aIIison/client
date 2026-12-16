@@ -108,7 +108,7 @@ namespace p2sr::sandbox {
 		    number( "console_notify_time", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer, 8.0, 1.0, 60.0 ),
 		    // the imports' rows (core/client_import.cpp, #1246): the SAR setup's, then LiveSplit's.
 		    toggle( "tool_sar_import", "client", "Import", "Import SAR setup", "Bring over your binds, settings, split triggers and per-map load rules from SAR or srconfigs.", false ),
-		    toggle( "livesplit_import", "client", "Import", "Import LiveSplit splits", "Bring over your PB, golds, PB history and attempts from a LiveSplit splits file (.lss).", false ),
+		    toggle( "livesplit_import", "client", "Import", "Import LiveSplit splits", "Bring over your PB, golds and every attempt with its resets from LiveSplit's splits files (.lss).", false ),
 		    toggle( "update_check", "client", "Updates", "Check for updates", "At every start, ask whether a newer P2SR Client is out and say so.", true ),
 		    toggle( "update_prereleases", "client", "Updates", "Include pre-releases", "Test versions that come out before a full release count as updates too. Turn it off to wait for full releases.", true ),
 		    toggle( "update_install", "client", "Updates", "Install updates automatically", "Download a newer version in the background and install it the next time you start the game. When it is off, you're only told a new version is out.", true ),

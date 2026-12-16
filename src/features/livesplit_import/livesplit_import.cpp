@@ -485,18 +485,18 @@ namespace p2sr::livesplit_import {
 			m_pages.push_back( nullptr );
 		}
 
-		auto page    = std::make_shared< page_t >( );
-		page->m_name = shown_name( file_name ? file_name : "" );
-		page->m_path = where;
-		page->m_run  = std::move( run );
+		auto page           = std::make_shared< page_t >( );
+		page->m_name        = shown_name( file_name ? file_name : "" );
+		page->m_path        = where;
+		page->m_run         = std::move( run );
 		page->m_betsrighter = setting_on( m_sources.m_config, fullgame::betsrighter_setting );
 		page->m_fly         = setting_on( m_sources.m_config, fullgame::fly_setting );
 		guess_setup( page->m_run, page->m_betsrighter, page->m_fly );
 		page->m_category = guess_category( page->m_run, page->m_chapters );
 		page->m_history  = summarize_history( page->m_run );
 		rebuild( *page );
-		m_pages[ index ] = std::move( page );
-		m_page           = index;
+		m_pages[ index ]  = std::move( page );
+		m_page            = index;
 		m_empty_note[ 0 ] = '\0';
 		publish( );
 		return show( );
@@ -526,8 +526,8 @@ namespace p2sr::livesplit_import {
 		if( index >= fullgame::category_count || m_pages.empty( ) || m_apply )
 			return false;
 
-		page_t& page     = *m_pages[ m_page ];
-		page.m_category  = &fullgame::categories[ index ];
+		page_t& page    = *m_pages[ m_page ];
+		page.m_category = &fullgame::categories[ index ];
 		rebuild( page );
 		publish( );
 		return true;
@@ -720,7 +720,7 @@ namespace p2sr::livesplit_import {
 	void LivesplitImport::rebuild( page_t& page ) {
 		page.m_route = { };
 		page.m_match.assign( page.m_run.m_segments.size( ), skipped );
-		page.m_plan   = { };
+		page.m_plan     = { };
 		page.m_key[ 0 ] = '\0';
 		if( !page.m_category )
 			return;
@@ -749,9 +749,9 @@ namespace p2sr::livesplit_import {
 			copy_text( row.m_name, m_pages[ index ]->m_name.c_str( ) );
 		}
 
-		m_can_import = std::any_of( m_pages.begin( ), m_pages.end( ), []( const std::shared_ptr< page_t >& page ) {
-			return page->m_category != nullptr;
-		} );
+		m_can_import              = std::any_of( m_pages.begin( ), m_pages.end( ), []( const std::shared_ptr< page_t >& page ) {
+            return page->m_category != nullptr;
+        } );
 		m_category_rows[ 0 ].m_id = category_id;
 		m_row_count               = 0;
 		m_warning[ 0 ]            = '\0';
@@ -831,7 +831,8 @@ namespace p2sr::livesplit_import {
 			int written = std::snprintf( m_summary, sizeof( m_summary ), "PB %s · %u golds · %u PBs in its history", pb, static_cast< unsigned >( page.m_plan.m_golds.size( ) ),
 			                             static_cast< unsigned >( page.m_plan.m_history.size( ) ) );
 			if( skipped_count && written > 0 && static_cast< std::size_t >( written ) < sizeof( m_summary ) )
-				std::snprintf( m_summary + written, sizeof( m_summary ) - static_cast< std::size_t >( written ), " · %u segments skipped", static_cast< unsigned >( skipped_count ) );
+				std::snprintf( m_summary + written, sizeof( m_summary ) - static_cast< std::size_t >( written ), " · %u segment%s skipped", static_cast< unsigned >( skipped_count ),
+				               plural( static_cast< std::uint32_t >( skipped_count ) ) );
 		} else
 			copy_text( m_summary, display::missing_text );
 

@@ -32,10 +32,10 @@ namespace p2sr::livesplit_import {
 	// one segment: the PB's time at its end (from the run's start) and its
 	// best segment, each no_time when the file has none.
 	struct lss_segment_t {
-		std::string  m_name;
-		std::int32_t                m_pb_ticks;
-		std::int32_t                m_gold_ticks;
-		std::vector< lss_time_t >   m_history;  // by attempt, in the file's order
+		std::string               m_name;
+		std::int32_t              m_pb_ticks;
+		std::int32_t              m_gold_ticks;
+		std::vector< lss_time_t > m_history;  // by attempt, in the file's order
 	};
 
 	// one speedrun.com variable of the run's metadata: "Chapter" = "Chapter 3".

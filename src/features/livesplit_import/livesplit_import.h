@@ -249,11 +249,11 @@ namespace p2sr::livesplit_import {
 		// files being read on a thread of their own: the paths given, or
 		// the Portal 2 files of a LiveSplit folder's recent splits.
 		struct read_job_t {
-			std::vector< std::string >  m_paths;
-			std::string                 m_folder;  // LiveSplit's folder: read its settings.cfg first
-			std::string                 m_problem;  // why the folder's list couldn't be read
-			std::vector< read_file_t >  m_files;
-			std::atomic_bool            m_done{ };
+			std::vector< std::string > m_paths;
+			std::string                m_folder;   // LiveSplit's folder: read its settings.cfg first
+			std::string                m_problem;  // why the folder's list couldn't be read
+			std::vector< read_file_t > m_files;
+			std::atomic_bool           m_done{ };
 		};
 
 		// an import being built on a thread of its own.

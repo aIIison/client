@@ -36,10 +36,11 @@
 			max-width: none;
 		}
 
+		/* one size whatever it shows, so nothing jumps as files come in. */
 		.review {
 			width: 960dp;
 			max-width: 94%;
-			max-height: 92%;
+			height: 92%;
 			gap: 16dp;
 		}
 
@@ -119,6 +120,7 @@
 		}
 
 		.segments {
+			flex: 1 1 0dp;
 			min-height: 0dp;
 			overflow-y: auto;
 		}
@@ -163,12 +165,15 @@
 
 		/* no file yet: the two ways to bring some. */
 		.start {
+			flex: 1;
 			align-items: center;
-			gap: 16dp;
-			padding: 48dp 24dp;
+			justify-content: center;
+			gap: 20dp;
+			padding: 24dp;
 		}
 
 		.start .text-5 {
+			display: block;
 			max-width: 520dp;
 			text-align: center;
 		}
@@ -197,7 +202,8 @@
 		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
 			<div class="card-head">
 				<span class="card-title">Import LiveSplit splits</span>
-				<span class="card-subtitle swap" data-class-hidden="empty">{{ file }} · {{ source }}</span>
+				<span class="card-subtitle swap" data-class-hidden="empty || pages.size != 0">{{ file }} · {{ source }}</span>
+				<span class="card-subtitle swap" data-class-hidden="pages.size == 0">{{ source }}</span>
 				<span class="card-subtitle swap" data-class-hidden="!empty">Your PB, golds and every attempt with its resets. Nothing changes until you import.</span>
 			</div>
 			<div class="row head-actions swap" data-class-hidden="empty">
@@ -207,7 +213,7 @@
 		</div>
 
 		<div class="column start swap" data-class-hidden="!empty">
-			<span class="text-5">Choose your splits files, one or several at once, or let the client find the Portal 2 splits LiveSplit opened lately. Each file gets a page here before anything is imported.</span>
+			<span class="text-5">Choose one or more splits files, or let the client find the Portal 2 splits LiveSplit opened lately. You check each file here before anything is imported.</span>
 			<div class="row">
 				<div class="button primary" data-class-disabled="busy" data-event-click="choose()">Choose files…</div>
 				<div class="button" data-class-disabled="busy" data-event-click="find()">Find LiveSplit's files</div>
@@ -263,7 +269,7 @@
 			</div>
 			<div class="row" style="gap: 8dp; margin-left: auto;">
 				<div class="button small" data-class-disabled="applying" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary" data-class-disabled="!can_import || busy" data-event-click="import()">{{ import_label }}<span class="kbd">Enter</span></div>
+				<div class="button small primary swap" data-class-hidden="empty" data-class-disabled="!can_import || busy" data-event-click="import()">{{ import_label }}<span class="kbd">Enter</span></div>
 			</div>
 		</div>
 	</div>

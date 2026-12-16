@@ -1,6 +1,7 @@
 ﻿#include "attempts/attempt_stats.h"
 #include "attempts/attempts.h"
 #include "config.h"
+#include "display_format.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "fullgame_screen/fullgame_screen.h"
@@ -393,23 +394,13 @@ namespace p2sr::tests {
 
 		// ---- every attempt (#1255) ----------------------------------------------
 
-		// a unix time as LiveSplit writes it: "MM/dd/yyyy HH:mm:ss", UTC.
+		// a unix time as LiveSplit writes it, "MM/dd/yyyy HH:mm:ss" UTC, from
+		// the shared formatter's "yyyy-MM-dd HH:mm" (the tests use whole minutes).
 		std::string lss_date( std::int64_t at ) {
-			// days to a civil date (Howard Hinnant's days_from_civil, reversed).
-			const std::int64_t days    = at / 86400;
-			const std::int64_t seconds = at % 86400;
-			const std::int64_t shifted = days + 719468;
-			const std::int64_t era     = shifted / 146097;
-			const std::int64_t day     = shifted - era * 146097;
-			const std::int64_t year    = ( day - day / 1460 + day / 36524 - day / 146096 ) / 365;
-			const std::int64_t of_year = day - ( 365 * year + year / 4 - year / 100 );
-			const std::int64_t month   = ( 5 * of_year + 2 ) / 153;
-			const std::int64_t date    = of_year - ( 153 * month + 2 ) / 5 + 1;
-			const std::int64_t civil   = month < 10 ? month + 3 : month - 9;
-			char               text[ 32 ];
-			std::snprintf( text, sizeof( text ), "%02d/%02d/%04d %02d:%02d:%02d", static_cast< int >( civil ), static_cast< int >( date ),
-			               static_cast< int >( year + era * 400 + ( civil <= 2 ? 1 : 0 ) ), static_cast< int >( seconds / 3600 ), static_cast< int >( seconds / 60 % 60 ),
-			               static_cast< int >( seconds % 60 ) );
+			char iso[ 32 ]{ };
+			display::format_date( at, iso, sizeof( iso ) );
+			char text[ 32 ];
+			std::snprintf( text, sizeof( text ), "%.2s/%.2s/%.4s %.5s:%02d", iso + 5, iso + 8, iso, iso + 11, static_cast< int >( at % 60 ) );
 			return text;
 		}
 
@@ -484,10 +475,10 @@ namespace p2sr::tests {
 
 			// six dated attempts in two sessions a day apart; the undated
 			// ones only count.
-			const history_summary_t summary  = summarize_history( run );
-			const bool              summed   = summary.m_attempts == 6 && summary.m_finished == 2 && summary.m_resets == 4 && summary.m_sessions == 2 &&
-			                     summary.m_first_at == 1735808400 && summary.m_last_at == 1735898700;
-			guessed_t               guessed;
+			const history_summary_t summary = summarize_history( run );
+			const bool              summed  = summary.m_attempts == 6 && summary.m_finished == 2 && summary.m_resets == 4 && summary.m_sessions == 2 &&
+			                    summary.m_first_at == 1735808400 && summary.m_last_at == 1735898700;
+			guessed_t guessed;
 			if( !guess( run, guessed ) )
 				return false;
 			const bool counted = guessed.m_plan.m_import.m_attempts == 3 && guessed.m_plan.m_import.m_finished == 1;
@@ -548,11 +539,11 @@ namespace p2sr::tests {
 			// 2 own + 3 only counted + 5 imported (attempt 4 is the player's own).
 			chamber_stats_t stats{ };
 			store.chamber( map, category, stats );
-			std::uint32_t      resets[ 8 ]{ };
-			const std::size_t  reset_count = store.reset_segments( map, category, resets, 8 );
-			std::int32_t       history[ 8 ]{ };
-			const std::size_t  history_count = store.history( map, category, history, 8 );
-			const bool         stored = stats.m_attempts == 10 && stats.m_finished == 3 && reset_count == 4 && resets[ 0 ] == 1 && resets[ 1 ] == 3 && resets[ 2 ] == 0 &&
+			std::uint32_t     resets[ 8 ]{ };
+			const std::size_t reset_count = store.reset_segments( map, category, resets, 8 );
+			std::int32_t      history[ 8 ]{ };
+			const std::size_t history_count = store.history( map, category, history, 8 );
+			const bool        stored        = stats.m_attempts == 10 && stats.m_finished == 3 && reset_count == 4 && resets[ 0 ] == 1 && resets[ 1 ] == 3 && resets[ 2 ] == 0 &&
 			                    resets[ 3 ] == 1 && history_count == 2 && history[ 0 ] == 9000 && history[ 1 ] == 9900 &&
 			                    query_number( path, "select count( * ) from attempts where source = 'livesplit'" ) == 5 &&
 			                    query_number( path, "select count( * ) from sessions where source = 'livesplit'" ) == 2 &&
@@ -564,7 +555,7 @@ namespace p2sr::tests {
 			attempts::history_graph_t graph{ };
 			const bool                graphed = attempts::chamber_graph( store, map, category, graph ) && graph.m_count == 2 && graph.m_bars[ 0 ].m_ticks == 9000;
 			const bool                viewed  = view.m_has_attempts && text_is( view.m_attempts, "10" ) && view.m_resets == 5 && view.m_has_median &&
-			                     view.m_reset_row_count == 3 && text_is( view.m_reset_rows[ 1 ].m_count, "3" ) && view.m_reset_rows[ 1 ].m_most;
+			                    view.m_reset_row_count == 3 && text_is( view.m_reset_rows[ 1 ].m_count, "3" ) && view.m_reset_rows[ 1 ].m_most;
 
 			// Undo: exactly the import goes, the player's own two stay.
 			store.remove_splits_import( store_source, nullptr );
@@ -632,10 +623,10 @@ namespace p2sr::tests {
 			const std::size_t course_resets = store.reset_segments( course4.m_first_map, "fullgame:coop_c4", resets, 8 );
 			const std::string path          = folder.file( store_file_name );
 			const bool        imported      = chapter_stats.m_attempts == 6 && chapter_stats.m_finished == 1 && course_stats.m_attempts == 5 && course_stats.m_finished == 1 &&
-			                          course_resets == 3 && resets[ 1 ] == 1 && resets[ 2 ] == 3 && chapter_stats.m_pb_ticks == 1200 * static_cast< std::int32_t >( chapter_route.m_count ) &&
-			                          query_number( path, "select count( * ) from sessions where source = 'livesplit'" ) == 2 &&
-			                          query_number( path, ( "select count( distinct session_id ) from attempts where source = 'livesplit' and started_at < " + std::to_string( evening + 7200 ) ).c_str( ) ) == 1 &&
-			                          query_number( path, "select count( * ) from attempts where coop = 1 and source = 'livesplit'" ) == 5;
+			                      course_resets == 3 && resets[ 1 ] == 1 && resets[ 2 ] == 3 && chapter_stats.m_pb_ticks == 1200 * static_cast< std::int32_t >( chapter_route.m_count ) &&
+			                      query_number( path, "select count( * ) from sessions where source = 'livesplit'" ) == 2 &&
+			                      query_number( path, ( "select count( distinct session_id ) from attempts where source = 'livesplit' and started_at < " + std::to_string( evening + 7200 ) ).c_str( ) ) == 1 &&
+			                      query_number( path, "select count( * ) from attempts where coop = 1 and source = 'livesplit'" ) == 5;
 			if( !( paged && replaced && imported ) )
 				std::printf( "    paged %d replaced %d imported %d (chapter %u, course %u, resets %u)\n", paged, replaced, imported, static_cast< unsigned >( chapter_stats.m_attempts ),
 				             static_cast< unsigned >( course_stats.m_attempts ), static_cast< unsigned >( course_resets ) );
@@ -645,12 +636,12 @@ namespace p2sr::tests {
 		// LiveSplit's recent splits: the Portal 2 files, newest first.
 		bool test_recent_splits( ) {
 			std::vector< recent_splits_t > recent;
-			const char* const              text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Settings><RecentSplits>"
-			                                      "<SplitsFile gameName=\"Portal 2\" categoryName=\"Single Player\">C:\\Splits\\sp.lss</SplitsFile>"
-			                                      "<SplitsFile gameName=\"Celeste\" categoryName=\"Any%\">C:\\Splits\\celeste.lss</SplitsFile>"
-			                                      "<SplitsFile gameName=\"Portal 2\" categoryName=\"Chapter 3\">C:\\Splits\\ch3.lss</SplitsFile>"
-			                                      "</RecentSplits><RecentLayouts /></Settings>";
-			const bool parsed = parse_recent_splits( text, recent ) && recent.size( ) == 3 && recent[ 0 ].m_path == "C:\\Splits\\ch3.lss" && recent[ 0 ].m_category == "Chapter 3" &&
+			const char* const              text   = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Settings><RecentSplits>"
+			                                        "<SplitsFile gameName=\"Portal 2\" categoryName=\"Single Player\">C:\\Splits\\sp.lss</SplitsFile>"
+			                                        "<SplitsFile gameName=\"Celeste\" categoryName=\"Any%\">C:\\Splits\\celeste.lss</SplitsFile>"
+			                                        "<SplitsFile gameName=\"Portal 2\" categoryName=\"Chapter 3\">C:\\Splits\\ch3.lss</SplitsFile>"
+			                                        "</RecentSplits><RecentLayouts /></Settings>";
+			const bool                     parsed = parse_recent_splits( text, recent ) && recent.size( ) == 3 && recent[ 0 ].m_path == "C:\\Splits\\ch3.lss" && recent[ 0 ].m_category == "Chapter 3" &&
 			                    recent[ 1 ].m_game == "Celeste";
 			const bool refused = !parse_recent_splits( "<Settings />", recent ) && !parse_recent_splits( "nope", recent );
 
@@ -671,7 +662,7 @@ namespace p2sr::tests {
 			LivesplitImport import;
 			if( !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) || !import.read_recent( folder.path( ) ) )
 				return false;
-			const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
+			const auto   deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
 			game_state_t state{ };
 			while( import.page_count( ) == 0 && std::chrono::steady_clock::now( ) < deadline ) {
 				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
@@ -703,9 +694,9 @@ namespace p2sr::tests {
 			if( !write_file( file, text ) || !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) )
 				return false;
 
-			using clock      = std::chrono::steady_clock;
-			const auto start = clock::now( );
-			lss_run_t  run;
+			using clock       = std::chrono::steady_clock;
+			const auto  start = clock::now( );
+			lss_run_t   run;
 			std::string problem;
 			if( !read_lss( file, run, problem ) )
 				return false;

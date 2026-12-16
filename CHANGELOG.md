@@ -9,9 +9,10 @@ with it, and a tag without a section fails the release.
 ## Unreleased
 
 **New**
-- Import LiveSplit splits (Settings > General > Import): pick a `.lss` file, check how its
-  segments match, and bring its PB, best segments, finished runs and attempt count into the
-  Fullgame screen and the splits; Undo removes the import.
+- Import LiveSplit splits (Settings > General > Import): pick one or more `.lss` files, or let
+  the client find the Portal 2 splits LiveSplit opened lately, check how each file's segments
+  match, and bring its PB, best segments and every attempt with its resets into the Fullgame
+  screen, its stats and the splits, chapter and course files included; Undo removes the import.
 - Import your SAR setup (Settings > General > Import): your binds, settings and split triggers
   from SAR or srconfigs, reviewed before anything changes; your cfg files are only read, and Undo
   puts everything back.

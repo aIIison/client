@@ -451,8 +451,8 @@ namespace p2sr::livesplit_import {
 		}
 
 		if( const node_t* metadata = root.child( "Metadata" ) ) {
-			run.m_platform = std::string{ child_text( metadata, "Platform" ) };
-			run.m_region   = std::string{ child_text( metadata, "Region" ) };
+			run.m_platform          = std::string{ child_text( metadata, "Platform" ) };
+			run.m_region            = std::string{ child_text( metadata, "Region" ) };
 			const node_t* variables = metadata->child( "Variables" );
 			for( std::size_t index = 0; variables && index < variables->m_children.size( ); ++index ) {
 				const node_t&      variable = variables->m_children[ index ];
@@ -506,7 +506,7 @@ namespace p2sr::livesplit_import {
 
 			const std::string* game     = file->attribute( "gameName" );
 			const std::string* category = file->attribute( "categoryName" );
-			recent.push_back( { std::string{ path }, game ? *game : std::string{ }, category ? *category : std::string{ } } );
+			recent.push_back( { std::string{ path }, game ? *game : std::string{ }, category ? *category : std::string{} } );
 		}
 		return true;
 	}

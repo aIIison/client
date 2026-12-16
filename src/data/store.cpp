@@ -101,14 +101,14 @@ namespace p2sr {
 			attempt_t                               m_attempt;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_split_count;
-			split_t                                 m_finish;         // the segment to the finish, its name empty without one (record_attempt)
-			demo_t                                  m_demo;           // forget_demo uses m_file only
-			std::string                             m_owner;          // board key, mod id, the imported category, or the removed import's source
-			std::string                             m_key;            // mod key, or the removed import's category (empty: every one)
-			std::string                             m_value;          // board body, or mod value
-			bool                                    m_erase;          // mod value removed
-			std::unique_ptr< import_t >             m_import;         // board_import only
-			std::unique_ptr< splits_data_t >        m_splits_import;  // splits_import only
+			split_t                                 m_finish;           // the segment to the finish, its name empty without one (record_attempt)
+			demo_t                                  m_demo;             // forget_demo uses m_file only
+			std::string                             m_owner;            // board key, mod id, the imported category, or the removed import's source
+			std::string                             m_key;              // mod key, or the removed import's category (empty: every one)
+			std::string                             m_value;            // board body, or mod value
+			bool                                    m_erase;            // mod value removed
+			std::unique_ptr< import_t >             m_import;           // board_import only
+			std::unique_ptr< splits_data_t >        m_splits_import;    // splits_import only
 			std::unique_ptr< attempts_data_t >      m_attempts_import;  // attempts_import only
 		};
 

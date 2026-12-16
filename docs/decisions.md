@@ -24,6 +24,25 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The LiveSplit import brings everything a splits file holds
+
+- **Decision:** the LiveSplit import goes beyond the PB, golds, finished runs and attempt count:
+  every attempt with its start, its result and its splits up to where it ended becomes one of the
+  client's attempts, grouped into sessions, so reset statistics, attempt graphs and history work
+  from the first day. The picker takes several files, each matched to its own category (chapter
+  and course categories and the chapter setups too) and shown on its own page, and the client can
+  find the files in LiveSplit's own recent list from a LiveSplit folder the player shows once
+  (only read). A big history imports on a worker with progress. The maintainer approved
+  extending the frozen `store.h` addition append-only for imported attempts, with Undo and
+  re-import.
+- **Means:** #1255. `Store::import_attempts` and `imported_attempt_t` (schema 5: a `source` on
+  attempts and sessions); `os::pick_files`; the review's pages, its History line and the
+  Find LiveSplit's files button. Imported attempts are left out when they start within 10 s of
+  one the client recorded. A break of over an hour between attempts starts a new session.
+  LiveSplit's other comparisons and best chapters from fullgame runs aren't imported: the client
+  compares with the PB and golds only and has no place for another comparison, so the review
+  names them as not imported.
+
 ### 2026-12-16 · maintainer · The SAR import reads only autoexec.cfg unless the player picks more
 
 - **Decision:** in the SAR setup import, only `autoexec.cfg` (with the files it runs) starts
