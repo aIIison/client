@@ -171,20 +171,11 @@ namespace p2sr {
 		if( feature_available( feature_t::hud ) && feature_available( feature_t::autosplitter ) )
 			require( m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
 
-		// the LiveSplit import (#1244) adds its Settings row's place first,
-		// so the settings screen lists it.
-		if( feature_available( feature_t::autosplitter ) )
-			require( m_livesplit_import.install( { &m_ui, &m_events, &m_store, &m_config, nullptr } ), "the LiveSplit import couldn't start: the UI refused its document or data" );
-
 		// the settings screen lists every setting the features above added;
 		// each edit saves config.ini.
 		require_ui( feature_t::settings_screen, settings::SettingsScreen::document, []( Client& client ) {
 			return client.m_settings.install( );
 		} );
-
-		// the LiveSplit import's row: Import and Undo.
-		if( m_livesplit_import.installed( ) )
-			m_settings.set_row_tool( { livesplit_import::row_setting, nullptr, &livesplit_import::LivesplitImport::row_action, &m_livesplit_import, { "folder", "delete" }, { "Choose a splits file", "Undo the import" } } );
 
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.

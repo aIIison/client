@@ -5,6 +5,7 @@
 #include "livesplit_import/livesplit_file.h"
 #include "livesplit_import/livesplit_import.h"
 #include "livesplit_import/livesplit_match.h"
+#include "settings/settings_layout.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -332,13 +333,19 @@ namespace p2sr::tests {
 			LivesplitImport import;
 			if( !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) || config.find( row_setting ) == invalid_setting )
 				return false;
+			// the row shows in Settings > General > Import with the SAR setup's (#1246).
+			const setting_info_t* row = config.info( config.find( row_setting ) );
+			if( !row || std::strcmp( settings::shown_section( *row ), "Import" ) != 0 || settings::shown_page( *row ) != settings::general_page || import.imported( ) ||
+			    import.imported_note( )[ 0 ] != '\0' )
+				return false;
 
 			const bool reviewed = import.review( chapter, "chapter1_maps.lss" ) && import.category( ) == fullgame::find_category( "sp_ch1", false ) && import.warning( )[ 0 ] == '\0';
 			const bool fixed    = import.set_split( 0, 1 ) && import.match( )[ 0 ] == 1 && import.match( )[ 1 ] == skipped && !import.set_split( 0, 99 );
 			import.set_chapters( true );
 			const bool chapter_route = import.route( ).m_count == 1 && import.chapters( );
 			import.set_chapters( false );
-			const bool applied = import.apply( );
+			const bool applied = import.apply( ) && import.imported( ) && std::strncmp( import.imported_note( ), "Imported 20", 11 ) == 0 &&
+			                     config.text( config.find( imported_setting ) )[ 0 ] != '\0';
 			if( !flush( store, folder.path( ) ) )
 				return false;
 			chamber_stats_t stats{ };
@@ -350,6 +357,9 @@ namespace p2sr::tests {
 				return false;
 			const bool warned = text_is( import.warning( ), "LiveSplit starts this run 5:16.33 in; the client starts it at 0.00 (New game). Times are imported unchanged." );
 			import.close( );
+			// Undo forgets the date, and the next start knows there is none (#1246).
+			import.undo( );
+			const bool undone = !import.imported( ) && import.imported_note( )[ 0 ] == '\0' && config.text( config.find( imported_setting ) )[ 0 ] == '\0';
 
 			// a pick that comes back cancelled reads nothing.
 			static std::shared_ptr< os::file_pick_t > cancelled;
@@ -360,7 +370,7 @@ namespace p2sr::tests {
                                                          return std::shared_ptr< const os::file_pick_t >{ cancelled };
                                                      } } );
 			const bool      picked    = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
-			return reviewed && fixed && chapter_route && applied && stats.m_pb_ticks == 9000 && stats.m_attempts == 7 && warned && picked;
+			return reviewed && fixed && chapter_route && applied && stats.m_pb_ticks == 9000 && stats.m_attempts == 7 && warned && undone && picked;
 		}
 
 		constexpr test_t tests[]{

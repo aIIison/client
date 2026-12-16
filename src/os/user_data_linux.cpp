@@ -31,6 +31,12 @@ namespace p2sr::os {
 		std::snprintf( out, sizeof( out ), "%02d:%02d:%02d.%03ld", local.tm_hour, local.tm_min, local.tm_sec, now.tv_nsec / 1000000 );
 	}
 
+	std::int64_t local_offset_seconds( std::int64_t unix_time ) noexcept {
+		const time_t time = static_cast< time_t >( unix_time );
+		std::tm      local{ };
+		return localtime_r( &time, &local ) ? static_cast< std::int64_t >( local.tm_gmtoff ) : 0;
+	}
+
 	bool append_file( const std::string& path, const char* data, std::size_t size ) {
 		// close-on-exec, so a game the boot step starts doesn't inherit it.
 		const int file = open( path.c_str( ), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644 );

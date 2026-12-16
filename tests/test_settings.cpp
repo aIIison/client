@@ -386,6 +386,23 @@ namespace p2sr::tests {
 			ok           = ok && model.tools_changed( );
 			model.rebuild( );
 			ok = ok && !row( undo_row );
+
+			// an import's row (#1246): Import… always, Undo only while there
+			// is an import; the row is rebuilt when that changes.
+			const auto import_row = config.add( { "tool_import", "client", "Practice", "Import", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			row_tool_t imports{ "tool_import" };
+			imports.m_context      = &undo;
+			imports.m_labels[ 0 ]  = "Import…";
+			imports.m_labels[ 1 ]  = "Undo";
+			imports.m_act          = []( void* context, std::int32_t action ) { static_cast< fake_undo_t* >( context )->m_presses += action == 1 ? 10 : 1; };
+			imports.m_second_shown = []( void* context ) { return static_cast< fake_undo_t* >( context )->m_shown; };
+			undo.m_presses         = 0;
+			ok                     = ok && model.set_row_tool( imports ) && row( import_row ) && row( import_row )->m_actions == 1 &&
+			     std::strcmp( row( import_row )->m_action_label1, "Undo" ) == 0 && !model.act( import_row, 1 ) && model.act( import_row, 0 ) && undo.m_presses == 1;
+			undo.m_shown = true;
+			ok           = ok && model.tools_changed( );
+			model.rebuild( );
+			ok = ok && !model.tools_changed( ) && row( import_row )->m_actions == 2 && model.act( import_row, 1 ) && undo.m_presses == 11;
 			return ok;
 		}
 

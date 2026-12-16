@@ -274,6 +274,8 @@ namespace p2sr::settings {
 				copy_text( tips[ index ], sizeof( row.m_action_tip0 ), tool->m_tips[ index ] ? tool->m_tips[ index ] : "" );
 				row.m_actions = static_cast< std::int32_t >( index + 1 );
 			}
+			if( row.m_actions > 1 && tool->m_second_shown && !tool->m_second_shown( tool->m_context ) )
+				row.m_actions = 1;
 			if( tool->m_note ) {
 				const char* note = tool->m_note( tool->m_context );
 				if( note && note[ 0 ] )
@@ -710,6 +712,8 @@ namespace p2sr::settings {
 		// a toggle's action is 0; a button's is its index, when it has one.
 		if( !( action == 0 && tool->m_state ) && !tool->m_icons[ action ] && !tool->m_labels[ action ] )
 			return false;
+		if( action == 1 && tool->m_second_shown && !tool->m_second_shown( tool->m_context ) )
+			return false;
 
 		tool->m_act( tool->m_context, action );
 		rebuild( );
@@ -740,6 +744,8 @@ namespace p2sr::settings {
 				continue;
 			const row_tool_t* tool = this->tool( static_cast< setting_id_t >( row.m_id ) );
 			if( tool && tool->m_state && tool->m_state( tool->m_context ) != row.m_on )
+				return true;
+			if( tool && tool->m_second_shown && ( tool->m_icons[ 1 ] || tool->m_labels[ 1 ] ) && tool->m_second_shown( tool->m_context ) != ( row.m_actions > 1 ) )
 				return true;
 			if( tool && tool->m_note ) {
 				const char* note = tool->m_note( tool->m_context );

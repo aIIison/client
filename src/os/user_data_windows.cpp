@@ -4,6 +4,8 @@
 
 #include <Windows.h>
 
+#include <ctime>
+
 namespace p2sr::os {
 	std::string user_data_folder( ) {
 		const DWORD length = GetEnvironmentVariableW( L"APPDATA", nullptr, 0 );
@@ -35,6 +37,16 @@ namespace p2sr::os {
 		SYSTEMTIME time{ };
 		GetLocalTime( &time );
 		std::snprintf( out, sizeof( out ), "%02u:%02u:%02u.%03u", time.wHour, time.wMinute, time.wSecond, time.wMilliseconds );
+	}
+
+	std::int64_t local_offset_seconds( std::int64_t unix_time ) noexcept {
+		const __time64_t time = unix_time;
+		std::tm          local{ };
+		if( _localtime64_s( &local, &time ) != 0 )
+			return 0;
+		// the local fields read as UTC, less the time itself.
+		const __time64_t as_utc = _mkgmtime64( &local );
+		return as_utc == -1 ? 0 : static_cast< std::int64_t >( as_utc - time );
 	}
 
 	bool append_file( const std::string& path, const char* data, std::size_t size ) {

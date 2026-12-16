@@ -41,6 +41,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "user_data.h"
 #include "ui_backend.h"
 #include "ui_list.h"
 #include "ui_scale.h"
@@ -3523,6 +3524,12 @@ namespace p2sr::tests {
 			ok = ok && is( "2026-11-29 14:59" );
 			display::format_date( 0, text, sizeof( text ) );
 			ok = ok && is( "1970-01-01 00:00" );
+			// local time (#1246): the same format, moved by the zone's offset (at most 14 h).
+			const std::int64_t offset = os::local_offset_seconds( 1795960800 );
+			char               utc[ 32 ]{ };
+			display::format_date( 1795960800 + offset, utc, sizeof( utc ) );
+			display::format_local_date( 1795960800, text, sizeof( text ) );
+			ok = ok && is( utc ) && offset >= -14 * 3600 && offset <= 14 * 3600;
 			display::format_size( 1500, text, sizeof( text ) );
 			ok = ok && is( "2 KB" );
 			display::format_size( 2516582, text, sizeof( text ) );
@@ -3743,6 +3750,66 @@ namespace p2sr::tests {
 			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice && asked && dropped && moved && log.m_log == expected &&
 			       screen.mode( ) == run_mode_t::run &&
 			       events.listener_count( event_t::frame ) == 0;
+		}
+
+		// the first start's import offer (#1246): shown once per config, only
+		// with something to offer; each button answers it and hides it.
+		bool test_menu_import_offer( ) {
+			Ui     ui;
+			Config config;
+			Events events;
+			struct answers_t {
+				std::string m_log;
+			} answers;
+			menu::import_offer_t offer;
+			offer.m_sar        = true;
+			offer.m_context    = &answers;
+			offer.m_import_sar = []( void* context ) {
+				static_cast< answers_t* >( context )->m_log += "sar ";
+			};
+			offer.m_import_livesplit = []( void* context ) {
+				static_cast< answers_t* >( context )->m_log += "livesplit ";
+			};
+
+			menu::MenuScreen            screen;
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+			if( !screen.install( sources ) || screen.import_offered( ) || screen.offering( ) )
+				return false;
+
+			// nothing to offer: no card, and the next start asks again.
+			const bool nothing = !screen.offer_imports( { true, nullptr, nullptr, &answers } ) && !screen.offering( ) && !screen.import_offered( );
+			// no SAR setup found: only LiveSplit.
+			menu::import_offer_t without = offer;
+			without.m_sar                = false;
+			const bool livesplit_only    = screen.offer_imports( without ) && screen.offering( ) && screen.import_offered( ) && std::strstr( screen.offer_text( ), "SAR" ) == nullptr;
+			// once: it isn't offered again, even with a SAR setup.
+			const bool once = !screen.offer_imports( offer );
+			screen.answer_offer( menu::offer_answer_t::livesplit );
+			const bool answered = !screen.offering( ) && answers.m_log == "livesplit ";
+			screen.remove( );
+
+			// a fresh config: SAR is offered; Escape is Not now and imports nothing.
+			Config fresh;
+			sources.m_config = &fresh;
+			if( !screen.install( sources ) )
+				return false;
+			const bool with_sar = screen.offer_imports( offer ) && std::strstr( screen.offer_text( ), "SAR" ) != nullptr;
+			screen.key( 81 );
+			const bool dismissed = !screen.offering( ) && answers.m_log == "livesplit ";
+			screen.answer_offer( menu::offer_answer_t::sar );
+			const bool late = answers.m_log == "livesplit ";
+			screen.remove( );
+
+			// the next start remembers it (a later install, the same config).
+			if( !screen.install( sources ) )
+				return false;
+			const bool remembered = screen.import_offered( ) && !screen.offer_imports( offer );
+			screen.remove( );
+
+			return nothing && livesplit_only && once && answered && with_sar && dismissed && late && remembered;
 		}
 
 		bool test_render_states( ) {
@@ -4067,6 +4134,7 @@ namespace p2sr::tests {
 		    { "display formats", test_display_formats },
 		    { "menu view", test_menu_view },
 		    { "menu screen", test_menu_screen },
+		    { "menu import offer", test_menu_import_offer },
 		    { "ui render states", test_render_states },
 		    { "display gamma curve", test_monitor_gamma_curve },
 		    { "display intensity", test_r_intensity_clamp },

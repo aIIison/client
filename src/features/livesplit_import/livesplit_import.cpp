@@ -1,5 +1,6 @@
 #include "livesplit_import.h"
 
+#include "clock.h"
 #include "display_format.h"
 #include "screen_input.h"
 #include "screen_shared.h"
@@ -7,6 +8,8 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <thread>
 #include <utility>
 
@@ -48,10 +51,15 @@ namespace p2sr::livesplit_import {
 
 		// the Settings row's place: a toggle that is never read, shown as
 		// the row's two buttons.
-		if( Config* config = m_sources.m_config; config && config->find( row_setting ) == invalid_setting )
-			config->add( { row_setting, "client", row_section, "Import LiveSplit splits",
-			               "Brings your PB, golds, PB history and attempt count over from a LiveSplit splits file (.lss). Undo takes them out again; your own runs stay.",
-			               setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		if( Config* config = m_sources.m_config ) {
+			if( config->find( row_setting ) == invalid_setting )
+				config->add( { row_setting, "client", row_section, "Import LiveSplit splits", "Bring over your PB, golds, PB history and attempts from a LiveSplit splits file (.lss).",
+				               setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			m_imported_setting = config->find( imported_setting );
+			if( m_imported_setting == invalid_setting )
+				m_imported_setting = config->add( { imported_setting, "client", row_section, "Imported at", "When the last LiveSplit import was made.", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			set_imported( m_imported_setting != invalid_setting ? std::strtoll( config->text( m_imported_setting ), nullptr, 10 ) : 0 );
+		}
 
 		bool bound = true;
 		if( Ui* ui = m_sources.m_ui ) {
@@ -179,6 +187,7 @@ namespace p2sr::livesplit_import {
 			return;
 
 		m_sources.m_store->remove_splits_import( store_source, nullptr );
+		set_imported( 0 );
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( "The LiveSplit import was taken out. Your own runs stay." );
 	}
@@ -295,6 +304,7 @@ namespace p2sr::livesplit_import {
 		const import_plan_t& plan = m_plan;
 		m_sources.m_store->import_splits( plan.m_import, plan.m_pb_splits.data( ), plan.m_pb_splits.size( ), plan.m_golds.data( ), plan.m_golds.size( ), plan.m_history.data( ),
 		                                  plan.m_history.size( ) );
+		set_imported( unix_time( ) );
 		if( m_sources.m_ui ) {
 			char pb[ 16 ];
 			display::format_time( plan.m_import.m_pb_ticks, pb, sizeof( pb ) );
@@ -305,6 +315,26 @@ namespace p2sr::livesplit_import {
 		}
 		close( );
 		return true;
+	}
+
+	// remembered in the config, so Undo and the date are there next start.
+	void LivesplitImport::set_imported( std::int64_t at ) {
+		m_imported_at        = at > 0 ? at : 0;
+		m_imported_note[ 0 ] = '\0';
+		if( m_imported_at ) {
+			char date[ 32 ]{ };
+			display::format_local_date( m_imported_at, date, sizeof( date ) );
+			std::snprintf( m_imported_note, sizeof( m_imported_note ), "Imported %s", date );
+		}
+
+		Config* config = m_sources.m_config;
+		if( !config || m_imported_setting == invalid_setting )
+			return;
+		char text[ 24 ]{ };
+		if( m_imported_at )
+			std::snprintf( text, sizeof( text ), "%lld", static_cast< long long >( m_imported_at ) );
+		if( std::strcmp( config->text( m_imported_setting ), text ) != 0 && config->set_text( m_imported_setting, text ) )
+			config->save( );
 	}
 
 	void LivesplitImport::close( ) {

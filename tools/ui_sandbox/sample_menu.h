@@ -22,7 +22,9 @@ namespace p2sr::sandbox {
 		SampleMenu& operator=( const SampleMenu& ) = delete;
 
 		// badge: the --badge state the tag shows; the mode switch keeps it.
-		bool start( const std::string& badge, bool invite = false );
+		// import_offer: the first start's import offer (#1246), 1 with a SAR
+		// setup found, 2 without; 0 none.
+		bool start( const std::string& badge, bool invite = false, int import_offer = 0 );
 
 		// the game's frame while the menu shows, seconds after the last one:
 		// the chamber pictures behind it move on.
