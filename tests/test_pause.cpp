@@ -124,6 +124,7 @@ namespace p2sr::tests {
 			log_t              m_log{ };
 			Store              m_store;  // never opened: rows without PBs
 			pause::PauseScreen m_screen;
+			Config*            m_config{ };  // Confirm mode switches lives here when set (#1219)
 
 			bool start( ) {
 				copy_text( m_state.m_map, "sp_a1_intro2" );
@@ -184,6 +185,7 @@ namespace p2sr::tests {
 				sources.m_actions         = actions;
 				sources.m_store           = &m_store;
 				sources.m_chamber_actions = chamber_actions( );
+				sources.m_config          = m_config;
 				return m_screen.install( sources );
 			}
 
@@ -281,6 +283,71 @@ namespace p2sr::tests {
 			if( !( opened && stays && closed && resumed ) )
 				std::printf( "  opened=%d stays=%d closed=%d resumed=%d log=%s\n", opened, stays, closed, resumed, rig.m_log.m_log.c_str( ) );
 			return opened && stays && closed && resumed;
+		}
+
+		// #1219: Confirm mode switches, on by default in Settings > General >
+		// Interface, makes the switch to Practice in a going run ask; off, it
+		// switches at once while Restart, Exit and Quit still ask. Session
+		// settings' Switch to Practice never asks, and its panel stays open.
+		bool test_confirm_setting( ) {
+			rig_t  rig;
+			Config config;
+			rig.m_config = &config;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen&   screen  = rig.m_screen;
+			const setting_id_t    setting = config.find( pause::PauseScreen::confirm_setting );
+			const setting_info_t* info    = config.info( setting );
+			const bool            on      = info && config.toggle( setting ) && std::strcmp( info->m_section, "Interface" ) == 0 && info->m_type == setting_type_t::toggle;
+
+			// on: the first Tab asks.
+			rig.m_log.m_run = true;
+			screen.open( );
+			screen.key( ui_key::tab );
+			const bool asks = screen.confirming_switch( ) && rig.m_log.m_log.empty( );
+			screen.key( ui_key::escape );
+
+			// off: Tab switches at once; Restart still asks.
+			config.set_toggle( setting, false );
+			screen.open( );
+			screen.key( ui_key::tab );
+			const bool at_once = !screen.confirming_switch( ) && rig.m_log.m_log == "practice;";
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			screen.key( ui_key::tab );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			screen.activate( pause::entry_t::quit );
+			const bool quit_asks = screen.confirming( ) == pause::entry_t::quit && rig.m_log.m_log == "practice;run;";
+			screen.key( ui_key::escape );
+
+			// on again: Session settings' switch never asks, and the panel stays.
+			config.set_toggle( setting, true );
+			settings::SettingsScreen settings( config, rig.m_ui );
+			settings::SessionPanel   panel;
+			struct panel_context_t {
+				rig_t* m_rig;
+				bool   m_practice;
+			} context{ &rig, false };
+			settings::SessionPanel::sources_t sources{ &rig.m_ui, &rig.m_events, &settings, &context };
+			sources.m_run_mode = []( void* data ) {
+				return !static_cast< const panel_context_t* >( data )->m_practice;
+			};
+			sources.m_practice = []( void* data ) {
+				auto& own = *static_cast< panel_context_t* >( data );
+				own.m_rig->m_screen.switch_mode( run_mode_t::practice, false );
+				own.m_practice = true;
+			};
+			rig.m_log.m_log.clear( );
+			const bool opened = screen.open( ) && settings.install( ) && panel.install( sources ) && panel.open( );
+			panel.switch_to_practice( );
+			const bool panel_switch = opened && panel.showing( ) && rig.m_ui.showing( settings::SessionPanel::screen_id ) && !screen.confirming_switch( ) &&
+			                          rig.m_log.m_log == "practice;" && context.m_practice;
+
+			panel.remove( );
+			screen.remove( );
+			if( !( on && asks && at_once && quit_asks && panel_switch ) )
+				std::printf( "  on=%d asks=%d at_once=%d quit_asks=%d panel_switch=%d log=%s\n", on, asks, at_once, quit_asks, panel_switch, rig.m_log.m_log.c_str( ) );
+			return on && asks && at_once && quit_asks && panel_switch;
 		}
 
 		// the game's UI hiding without the menu (a second start press, a
@@ -705,6 +772,7 @@ namespace p2sr::tests {
 		    { "pause restart follows the restart key", &test_restart_plan },
 		    { "pause screen opens and resumes", &test_screen_open },
 		    { "pause click beside the session panel", &test_click_beside_session_panel },
+		    { "pause confirm mode switches setting", &test_confirm_setting },
 		    { "pause screen closes with the game", &test_screen_closes },
 		    { "pause screen entries", &test_screen_entries },
 		    { "pause select chamber per session", &test_chamber_select },

@@ -143,6 +143,10 @@ namespace p2sr::sandbox {
 		bool sample_tools[ 5 ]{ true, false, false, false, false };
 	}
 
+	void set_sample_practice( bool practice ) {
+		sample_practice = practice;
+	}
+
 	void add_sample_tool_rows( settings::SettingsScreen& screen, bool no_savestates ) {
 		const char* const names[ 5 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner", "tool_loop_bookmarks" };
 		for( std::size_t index = 0; index < 5; ++index ) {
@@ -190,9 +194,10 @@ namespace p2sr::sandbox {
 		sources.m_run_allowed = []( void*, feature_t which ) {
 			return which == feature_t::funnel_into_portals && sample_challenge_mode;
 		};
-		sources.m_context = practice ? &sample_practice : nullptr;
+		sample_practice   = practice;
+		sources.m_context = &sample_practice;
 		sources.m_mode    = []( void* context ) {
-            return context ? run_mode_t::practice : run_mode_t::run;
+            return *static_cast< const bool* >( context ) ? run_mode_t::practice : run_mode_t::run;
 		};
 		sources.m_set_performance = []( void*, bool ) {};
 		rows.install( config, sources );

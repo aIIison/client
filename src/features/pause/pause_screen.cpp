@@ -121,6 +121,15 @@ namespace p2sr::pause {
 
 		remove( );
 		m_sources = sources;
+		// the setting lives on with the config; a second install finds it.
+		if( Config* config = m_sources.m_config ) {
+			m_confirm_setting = config->find( confirm_setting );
+			if( m_confirm_setting == invalid_setting )
+				m_confirm_setting = config->add( { confirm_setting, "client", "Interface", "Confirm mode switches",
+				                                   "Switching from Run to Practice while a run is going asks first. Off switches at once. Leaving a run "
+				                                   "(Restart, Exit, Quit) always asks.",
+				                                   setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		}
 		if( m_sources.m_events )
 			m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode_changed, this );
 
@@ -215,10 +224,11 @@ namespace p2sr::pause {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 		m_panel.unbind( );
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_sources   = { };
+		m_model           = invalid_model;
+		m_open            = false;
+		m_installed       = false;
+		m_sources         = { };
+		m_confirm_setting = invalid_setting;
 	}
 
 	bool PauseScreen::open( ) {
@@ -573,13 +583,15 @@ namespace p2sr::pause {
 		return asked;
 	}
 
-	void PauseScreen::switch_mode( run_mode_t mode ) {
+	void PauseScreen::switch_mode( run_mode_t mode, bool ask ) {
 		const pause_actions_t& actions = m_sources.m_actions;
 		if( ( mode == run_mode_t::practice ) == ( m_mode != 0 ) || !actions.m_set_mode )
 			return;
 
-		// Run to Practice ends a going run: the first press asks.
-		const bool going = mode == run_mode_t::practice && actions.m_run_going && actions.m_run_going( actions.m_context );
+		// Run to Practice ends a going run: the first press asks, while the
+		// setting asks for it (#1219).
+		const bool confirms = m_confirm_setting == invalid_setting || m_sources.m_config->toggle( m_confirm_setting );
+		const bool going    = ask && confirms && mode == run_mode_t::practice && actions.m_run_going && actions.m_run_going( actions.m_context );
 		if( going && !m_confirm_switch ) {
 			m_confirm        = -1;
 			m_confirm_switch = true;

@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Mode switch confirmations are a setting; Session settings switches at once
+
+- **Decision:** the question before a switch between Run and Practice becomes a Settings row,
+  on by default; turned off, the switch happens at once. Questions that guard something lost for
+  good stay whatever it says. Session settings' Switch to Practice never asks, and the panel stays
+  open, laying itself out again in place.
+- **Means:** #1219. **Confirm mode switches** (Settings > General > Interface,
+  `confirm_mode_switch`) covers the pause menu's "Leave the run for Practice?", the only mode
+  switch that asks. Kept: the pause menu's Restart, Exit to menu and Quit while a run's timer goes
+  (they end the run), the main menu's and the Mods page's Quit (they close the game), Delete on
+  demos, custom actions and trigger sets, the trigger editor's unsaved changes, and coop's Reset
+  progress (gone for good). The panel's switch keeps the Run section in place and fades the
+  practice sections in. The wiki page Settings names the row.
+
 ### 2026-12-16 · maintainer · Instant savestates are for one game, never a setting
 
 - **Decision:** instant savestates stop being a setting. Practice mode's Restart with instant

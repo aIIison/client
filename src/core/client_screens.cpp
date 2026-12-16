@@ -27,7 +27,7 @@ namespace p2sr {
 		const bool        run   = m_mode == run_mode_t::run;
 		for( std::size_t index = 0; index < count; ++index ) {
 			m_settings.set_heading_button( sections[ index ], "Switch to Practice", run ? []( void* context ) {
-				static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice );
+				static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice, false );
 				return true;
 			}
 			                                                                            : nullptr,
@@ -468,7 +468,7 @@ namespace p2sr {
 					return static_cast< const Client* >( context )->m_mode == run_mode_t::run;
 				};
 				panel.m_practice = []( void* context ) {
-					static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice );
+					static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice, false );
 				};
 				// where the sections apply (#1212): coop, a coop chamber a
 				// recorded partner can play, and hosting an online coop game.

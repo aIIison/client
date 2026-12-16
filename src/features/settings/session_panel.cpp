@@ -43,12 +43,7 @@ namespace p2sr::settings {
                             if( argument_number( arguments, count, key ) )
                                 panel_of( context ).key( key, shift != 0 ); }, this );
 		bound      = bound && ui.bind_toggle( m_model, "run_locked", &m_run_locked );
-		bound      = bound && ui.bind_event( m_model, "practice", []( void* context, const char* const*, std::size_t ) {
-                            auto& panel = panel_of( context );
-                            if( panel.m_sources.m_practice ) {
-                                panel.close( );
-                                panel.m_sources.m_practice( panel.m_sources.m_context );
-                            } }, this );
+		bound      = bound && ui.bind_event( m_model, "practice", []( void* context, const char* const*, std::size_t ) { panel_of( context ).switch_to_practice( ); }, this );
 		bound      = bound && ui.bind_event( m_model, "close", []( void* context, const char* const*, std::size_t ) { panel_of( context ).close( ); }, this );
 
 		// Edit triggers is a button on the Trigger tools heading: the editor
@@ -131,6 +126,15 @@ namespace p2sr::settings {
 		m_sources.m_ui->dirty( m_model, "run_locked" );
 		m_sources.m_settings->set_session_where( m_where );
 		m_sources.m_settings->show_page_rows( session_page_id, slots.data( ), slots.size( ) );
+	}
+
+	void SessionPanel::switch_to_practice( ) {
+		if( !m_sources.m_practice )
+			return;
+
+		m_sources.m_practice( m_sources.m_context );
+		if( m_open )
+			refresh_where( );
 	}
 
 	// only while open: the menu under it going away (the game resumed, the
