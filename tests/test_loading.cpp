@@ -3,6 +3,7 @@
 #include "load_hooks.h"
 #include "loading/boot_screen.h"
 #include "loading/loading_screen.h"
+#include "loading/startup_files.h"
 #include "present_trace.h"
 #include "tests.h"
 #include "ui.h"
@@ -76,6 +77,27 @@ namespace p2sr::tests {
 			const bool below    = loading::boot_stage_percent( "IGameSystem::PostInitAllSystems - Finish", 0 ) < loading::first_frame_percent;
 
 			return listed && unlisted && forward && below;
+		}
+
+		// the startup picture's VTF (#1226): a 7.2 header the engine reads
+		// (80 bytes, BGRA8888, one level, no low-res image), then the pixels
+		// in blue, green, red, alpha order.
+		bool test_startup_vtf( ) {
+			const std::uint8_t rgba[ 8 ]{ 1, 2, 3, 4, 5, 6, 7, 8 };
+			const std::string  vtf    = loading::vtf_from_rgba( rgba, 2, 1 );
+			std::uint32_t      header = 0, format = 0, low_res = 0;
+			std::uint16_t      width = 0, height = 0;
+			if( vtf.size( ) != 88 )
+				return false;
+			std::memcpy( &header, vtf.data( ) + 12, 4 );
+			std::memcpy( &width, vtf.data( ) + 16, 2 );
+			std::memcpy( &height, vtf.data( ) + 18, 2 );
+			std::memcpy( &format, vtf.data( ) + 52, 4 );
+			std::memcpy( &low_res, vtf.data( ) + 57, 4 );
+			const bool head   = std::memcmp( vtf.data( ), "VTF\0", 4 ) == 0 && header == 80 && width == 2 && height == 1 && format == 12 && vtf[ 56 ] == 1 && low_res == 0xFFFFFFFF;
+			const bool pixels = vtf[ 80 ] == 3 && vtf[ 81 ] == 2 && vtf[ 82 ] == 1 && vtf[ 83 ] == 4 && vtf[ 84 ] == 7;
+
+			return head && pixels && loading::vtf_from_rgba( rgba, 0, 1 ).empty( );
 		}
 
 		// the first frame that isn't loading ends a finished load; an
@@ -240,6 +262,7 @@ namespace p2sr::tests {
 		    { "describe_map", &test_describe_map },
 		    { "stage_percent", &test_stage_percent },
 		    { "boot_stage_percent", &test_boot_stage_percent },
+		    { "startup_vtf", &test_startup_vtf },
 		    { "load_over", &test_load_over },
 		    { "ease_progress", &test_ease_progress },
 		    { "loading_screen", &test_loading_screen },

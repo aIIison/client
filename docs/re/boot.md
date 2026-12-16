@@ -66,16 +66,37 @@ The device exists from `SetMode`, so the render hook now hooks Present as soon a
 device is found and the UI attaches then; the UI's window input is still attached only at the
 first frame, after `AttachToWindow`, so the window chain keeps the order #1220 needs.
 
-## The startup picture (engine, for part B)
+## The startup picture (engine)
 
-- `CVideoMode_Common::SetupStartupGraphic` (0x101fc4a0 here) reads
+`frontend/startup_picture.cpp`. No new signature: it uses the file system module and the
+`IFileSystem` open slot `SaveRedirect` already uses (`file_system_module`,
+`file_system_open_ex_slot` = 71, [practice.md](practice.md)).
+
+- `CVideoMode_Common::SetupStartupGraphic` (0x101fc4a0 here) first logs its own stage
+  (`CVideoMode_Common::Init  SetupStartupGraphic`), then reads
   `materials/console/portal2_product_%d%s.vtf` (`%s` = `_widescreen` or empty),
   `materials/console/startup_loading.vtf` and `materials/vgui/portal2logo.vtf`, each through
-  `g_pFullFileSystem`'s `IBaseFileSystem::ReadFile` (the +4 subobject's vtable slot 14), then
-  unserializes them as VTF.
-- The draw (0x101fc620) stretches the background over the whole back buffer and draws the logo
-  centred at y = 390, 240 x 60 (scaled by height / 480; 380 and 300 x 75 with the gamepad UI).
-  `startup_loading` is drawn only with `-debugstartupscreen`.
+  `g_pFullFileSystem`'s `IBaseFileSystem::ReadFile` (the +4 subobject's slot 14), and
+  unserializes them as VTF for their sizes. A missing or broken file is a fatal `Error`.
+- The draw (0x101fc620) then makes `UnlitGeneric` materials whose `$basetexture` names the same
+  files, so the material system loads them again. It stretches the background over the whole
+  back buffer and draws the title centred at y = 390, 240 x 60, in units of height / 480
+  (380 and 300 x 75 with the gamepad UI). `startup_loading` is drawn only with
+  `-debugstartupscreen`. It logs `DrawStartupGraphic - Finish` once all of it is drawn and freed.
+- Both reads end in the file system's `OpenEx`. Between those two stages the client hooks that
+  slot and hands the background and title names its own files: a solid background of the boot
+  screen's colour and the boot screen's mark (`screens/boot/startup_title.png`, written as VTF
+  7.2 BGRA8888 into the user data's `cache/startup`). Every other name passes through. The hook
+  goes in only while the slot is still the file system's own and comes out at the second stage.
+- **Evidence at runtime** (hidden smoke run, Windows): 4 opens were redirected (two engine
+  reads, two texture loads). The back buffer read at `DrawStartupGraphic - Finish` showed the
+  client's picture. Its background matched the boot screen's first frame exactly. The mark
+  differed only along its edges, from resampling the 2048 x 512 picture to the window.
+- The gamepad UI draws the title larger, so there the mark is a little off until the boot
+  screen's first frame.
+- The engine opens the files with the C library, so the cache path must be plain ASCII.
+  Otherwise the game's own picture stays and `p2sr_status` says why.
+- **Linux:** it is driven by the start-up stages, so it comes with their port (#1233).
 
-Evidence bundle: `boot-stages-tier0.json` (tier0 prologue bytes and decompile, the engine's
+Evidence bundles: `boot-stages-tier0.json` and `boot-startup-picture-engine.json` (tier0 prologue bytes and decompile, the engine's
 start-up picture functions), kept outside the repository; ask for it on the PR.

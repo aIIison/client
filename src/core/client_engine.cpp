@@ -412,9 +412,16 @@ namespace p2sr {
 				UiBackend::instance( ).trace_presents( loading::BootScreen::screen_id );
 				return client.m_boot.install( boot );
 			} );
-			if( m_boot.showing( ) && m_startup_stages.install( ) )
-				m_startup_stages.set_listener( member_callback< &Client::m_boot, &loading::BootScreen::stage >, this );
-			else if( m_boot.showing( ) )
+			if( m_boot.showing( ) && m_startup_stages.install( ) ) {
+				m_startup_stages.set_listener( &startup_stage, this );
+				// the game's startup picture, drawn before the UI's first
+				// frame, shows the boot screen's background and mark.
+				loading::startup_files_t files;
+				if( !loading::prepare_startup_files( m_ui_folder + "/screens/boot/startup_title.png", m_user_data + "/cache/startup", files ) )
+					m_errors.emplace_back( "the game's startup picture stays: the client's couldn't be written to its cache folder, or its path isn't plain ASCII" );
+				else if( !m_startup_picture.install( files.m_background.c_str( ), files.m_title.c_str( ) ) )
+					m_errors.emplace_back( std::string{ "the game's startup picture stays: " } + m_startup_picture.problem( ) );
+			} else if( m_boot.showing( ) )
 				m_errors.emplace_back( std::string{ "the boot screen's bar moves only from the first frame: the engine's start-up stages " } +
 				                       ( m_startup_stages.problem( ) ? m_startup_stages.problem( ) : "couldn't be watched" ) );
 		}
@@ -630,6 +637,17 @@ namespace p2sr {
 			}
 			early_log( "[p2sr] frames %s #%u: %s", what, static_cast< unsigned >( first ), line );
 		}
+	}
+
+	// an engine start-up stage on the main thread (#1226): the startup
+	// picture's redirect and the boot screen's bar.
+	void Client::startup_stage( void* context, const char* stage ) {
+		auto& client = *static_cast< Client* >( context );
+		client.m_startup_picture.stage( stage );
+		client.m_boot.stage( stage );
+		if( std::strcmp( stage, "DrawStartupGraphic - Finish" ) == 0 )
+			early_log( "[p2sr] boot: startup picture: %u files the client's%s%s", static_cast< unsigned >( client.m_startup_picture.redirected( ) ),
+			           client.m_startup_picture.problem( ) ? "; " : "", client.m_startup_picture.problem( ) ? client.m_startup_picture.problem( ) : "" );
 	}
 
 	void Client::log_load( ) {

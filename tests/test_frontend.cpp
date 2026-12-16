@@ -9,6 +9,7 @@
 #include "map_from_challenge.h"
 #include "menu_cursor.h"
 #include "os.h"
+#include "startup_picture.h"
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
@@ -477,6 +478,21 @@ namespace p2sr::tests {
 			return !console->IsConsoleVisible( ) && stock.called( 2 ) && ok;
 		}
 
+		// the startup picture's names (#1226): the background in any of its
+		// variants and the title, either slash and any case; nothing else.
+		bool test_startup_picture_names( ) {
+			const bool background = startup_picture_of( "materials/console/portal2_product_1_widescreen.vtf" ) == startup_picture_t::background &&
+			                        startup_picture_of( "MATERIALS\\Console\\portal2_product_2.VTF" ) == startup_picture_t::background;
+			const bool title  = startup_picture_of( "materials/vgui/portal2logo.vtf" ) == startup_picture_t::title;
+			const bool others = startup_picture_of( "materials/console/startup_loading.vtf" ) == startup_picture_t::none &&
+			                    startup_picture_of( "materials/vgui/portal2logo.vtf.bak" ) == startup_picture_t::none &&
+			                    startup_picture_of( "materials/console/portal2_product_1/x.vtf" ) == startup_picture_t::none &&
+			                    startup_picture_of( "materials/console/portal2_product_.vtf" ) == startup_picture_t::none && startup_picture_of( "materials" ) == startup_picture_t::none &&
+			                    startup_picture_of( nullptr ) == startup_picture_t::none;
+
+			return background && title && others;
+		}
+
 		constexpr test_t tests[]{
 		    { "menu cursor step", test_menu_cursor_step },
 		    { "menu cursor transitions", test_menu_cursor_transitions },
@@ -490,6 +506,7 @@ namespace p2sr::tests {
 		    { "cm popup cheat session", test_cm_popup_cheat_session },
 		    { "map from challenge lines", test_map_from_challenge_lines },
 		    { "map from challenge wrap", test_map_from_challenge_wrap },
+		    { "startup picture names", test_startup_picture_names },
 		};
 	}
 

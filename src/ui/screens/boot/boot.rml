@@ -29,6 +29,7 @@
 			width: 50vh;
 			height: 12.5vh;
 			margin-left: -25vh;
+			display: flex;
 			flex-direction: row;
 			align-items: center;
 			justify-content: center;
