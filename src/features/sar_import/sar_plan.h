@@ -25,7 +25,7 @@
 //   actions   the custom actions those binds need
 //   triggers  sar_speedrun_cc_* sets and their hookups
 //   load rules  sar_on_load rules tied to maps or values "Only in" can't
-//             say, for Load rules (#1245, load_rule.h); not applied yet
+//             say, added as load rules (#1245, load_rule.h)
 //   skipped   everything else, each with why
 // Game cvars a cfg sets itself keep working as they are and are only
 // counted. Portable and UI-free; never per frame.
@@ -84,7 +84,7 @@ namespace p2sr::sar_import {
 
 		// nothing would change.
 		bool empty( ) const noexcept {
-			return m_binds.empty( ) && m_settings.empty( ) && m_actions.empty( ) && m_triggers.empty( );
+			return m_binds.empty( ) && m_settings.empty( ) && m_actions.empty( ) && m_triggers.empty( ) && m_load_rules.empty( );
 		}
 	};
 

@@ -93,6 +93,7 @@ namespace p2sr {
 			client.m_feature_settings.set_condition( client.m_config.find( setting ), condition );
 		};
 		targets.m_actions   = &m_custom_actions;
+		targets.m_rules     = &m_load_rules;
 		targets.m_user_data = m_user_data;
 		return targets;
 	}
@@ -105,7 +106,7 @@ namespace p2sr {
 		}
 
 		refresh_import( );
-		m_ui.toast( "The SAR setup import is undone: your binds, settings, custom actions and trigger sets are back.", toast_t::success );
+		m_ui.toast( "The SAR setup import is undone: your binds, settings, custom actions and trigger sets are back, and its load rules are gone.", toast_t::success );
 		return true;
 	}
 
@@ -117,7 +118,7 @@ namespace p2sr {
 			return row != invalid_setting ? row : m_config.add( { name, "client", import_section, label, description, setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 		};
 		if( add_row( import_setting, "Import SAR setup", "Bring over your binds, settings and split triggers from SAR or srconfigs." ) == invalid_setting ||
-		    add_row( undo_setting, "Undo import", "Put your binds, settings, custom actions and trigger sets back as they were before the import." ) == invalid_setting ) {
+		    add_row( undo_setting, "Undo import", "Put your binds, settings, custom actions and trigger sets back as they were before the import, and take its load rules out." ) == invalid_setting ) {
 			m_errors.emplace_back( "the SAR setup import's rows couldn't be added" );
 			return;
 		}
@@ -214,7 +215,7 @@ namespace p2sr {
 			console_print( "[p2sr] sar import: %s\n", error.c_str( ) );
 			return;
 		}
-		console_print( "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files\n", result.m_binds, result.m_settings, result.m_actions, result.m_triggers );
+		console_print( "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files, %zu load rules\n", result.m_binds, result.m_settings, result.m_actions, result.m_triggers, result.m_rules );
 		for( const std::string& failed : result.m_failed )
 			console_print( "[p2sr] sar import: refused %s\n", failed.c_str( ) );
 	}

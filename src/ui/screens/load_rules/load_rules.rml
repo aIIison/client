@@ -1,0 +1,397 @@
+<rml>
+<head>
+	<title>Load rules</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Load rules page in Settings (#1245). Every row comes from the
+		'load_rules' data model (features/load_rules/load_rules_page): the
+		player's rules in the order they apply (sub-section 0), each with
+		Edit, Move up, Move down and Delete (confirm is the row asking, -1 for
+		none), and how they work (1), one under the other in one scrolling
+		list, as on the settings list (#902). New rule opens the setting search
+		above the list (picking_new); picking a row makes the rule. Edit opens
+		the rule's editor under its row (rule.editing, edit_index): its
+		setting with Change (the same search, under it: picking), its value
+		(value_kind: 0 switch, 1 number, 2 choice), its maps (map_text, any_map;
+		Choose maps opens the map search: choosing_maps, maps), where it acts
+		(the rows' "Only in" picker, menu_*: settings/row_menu.h) and its
+		fullgame category (category_step). A refused pick (a Practice mode
+		only setting in Run mode) fills note with why. The navigation is
+		Settings' own (SettingsScreen::bind_navigation), and the bar has its
+		search (bind_search), bound into this model.
+	-->
+	<style>
+		/* the second press: the row's buttons give way to the question. the
+		   negative margin keeps the row's height, so nothing below moves. */
+		.rule-confirm {
+			gap: 16dp;
+			margin: -7dp 0dp;
+			padding: 6dp 6dp 6dp 16dp;
+			border-radius: 6dp;
+			border: 1dp #FF5C5C59;
+			background-color: #FF5C5C14;
+		}
+
+		.rule-editor {
+			display: flex;
+			flex-direction: column;
+			gap: 4dp;
+			margin: 4dp 0dp 16dp 0dp;
+			padding: 12dp 20dp 16dp 20dp;
+			border-radius: 6dp;
+			border: 1dp #5B9DFF;
+			background-color: #15171B;
+		}
+
+		.editor-line {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 16dp;
+			min-height: 44dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.editor-label {
+			flex: 0 0 200dp;
+			font-size: 15dp;
+			color: #B4B9C1;
+		}
+
+		.editor-value {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			flex: 1 1 auto;
+			gap: 12dp;
+			min-width: 0dp;
+		}
+
+		.editor-text {
+			flex: 0 1 auto;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.editor-text.missing {
+			color: #868C96;
+		}
+
+		.editor-value .setting-description {
+			flex: 1 1 auto;
+		}
+
+		.choice-value {
+			min-width: 120dp;
+			text-align: center;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.category-value {
+			min-width: 300dp;
+		}
+
+		.editor-note {
+			margin-top: 8dp;
+			font-size: 14dp;
+			color: #FF9A4D;
+		}
+
+		.picker {
+			display: flex;
+			flex-direction: column;
+			gap: 8dp;
+			margin-top: 12dp;
+			padding: 12dp;
+			border-radius: 6dp;
+			border: 1dp #FFFFFF14;
+			background-color: #0E0F11;
+		}
+
+		.picker.new-rule {
+			margin: 0dp 0dp 16dp 0dp;
+		}
+
+		.picker-bar {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+		}
+
+		.picker-bar .text-field {
+			flex: 1 1 auto;
+		}
+
+		.pick-prompt {
+			flex: 0 0 auto;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.picker-list {
+			max-height: 280dp;
+			overflow-y: auto;
+		}
+
+		.pick-row {
+			display: flex;
+			flex-direction: row;
+			align-items: baseline;
+			gap: 12dp;
+			padding: 8dp 12dp;
+			border-radius: 8dp;
+			font-size: 15dp;
+			color: #ECEDEF;
+			transition: background-color color 0.12s quadratic-out;
+		}
+
+		.pick-row:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.pick-row.refused {
+			color: #868C96;
+		}
+
+		.pick-row img {
+			width: 14dp;
+			height: 14dp;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.pick-row.checked img {
+			opacity: 1;
+		}
+
+		.pick-where {
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.row-menu {
+			position: relative;
+			width: 0dp;
+			height: 0dp;
+		}
+
+		.row-menu-list {
+			top: 24dp;
+			left: -200dp;
+			width: 260dp;
+		}
+
+		.row-menu-heading {
+			display: block;
+			padding: 8dp 10dp 4dp 10dp;
+		}
+
+		.row-menu-item img {
+			width: 14dp;
+			height: 14dp;
+			margin-right: 8dp;
+			vertical-align: middle;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.row-menu-item img.checked {
+			opacity: 1;
+		}
+
+		/* small screens (#872): the small text stays readable. */
+		@media (max-height: 860px) {
+			.pick-where,
+			.editor-note {
+				font-size: 16.5dp;
+			}
+		}
+	</style>
+</head>
+<body template="p2sr-screen" screen-group="settings" data-model="load_rules" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="settings-nav-list">
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.id == 'load_rules'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'load_rules'">
+						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Your rules</div>
+						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">How they work</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<div class="button small primary" data-class-disabled="full" data-event-click="add()">New rule</div>
+				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+			</div>
+			<div class="settings-notice"><span><span class="status">{{ status }}</span>Set a setting when certain maps or kinds of game load. Leaving them puts it back.</span></div>
+
+			<div class="settings-list page-turn" data-class-turned="turned">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+				<template src="p2sr-settings-search"/>
+				<div class="swap" spy-section="0" data-class-hidden="searching">
+					<div class="owner-heading">Your rules</div>
+					<div class="picker new-rule reveal" data-class-hidden="!picking_new">
+						<div class="picker-bar">
+							<span class="pick-prompt">What should the rule set?</span>
+							<input type="text" class="text-field" placeholder="Search settings and game options" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
+							<div class="button small" data-event-click="pick_close()">Cancel<span class="kbd">Esc</span></div>
+						</div>
+						<div class="editor-note reveal" data-class-hidden="note == ''">{{ note }}</div>
+						<div class="picker-list">
+							<div class="pick-row" data-for="pick : picks" data-class-refused="pick.refused" data-event-click="pick(pick.index)"><span>{{ pick.label }}</span><span class="pick-where">{{ pick.where }}</span></div>
+							<div class="empty-state" data-if="picks.size == 0">Nothing matches.</div>
+							<div class="pick-where" data-if="more">More match: type to narrow them down.</div>
+						</div>
+					</div>
+					<div class="empty-state swap" data-class-hidden="rules.size != 0 || picking_new">None yet. Press New rule, pick a setting, then the maps or kind of game it is for.</div>
+					<div data-for="rule : rules">
+						<div class="setting appear" data-class-highlighted="rule.editing">
+							<div class="setting-text">
+								<div class="setting-label">{{ rule.title }}</div>
+								<div class="setting-description">{{ rule.summary }}</div>
+							</div>
+							<div class="setting-controls swap" data-class-hidden="confirm == rule.index">
+								<icon-button class="button small icon-button ghost" data-class-on="rule.editing" data-event-click="edit(rule.index)" data-attr-tip="rule.editing ? 'Done editing' : 'Edit'"><img src="../../theme/icons/edit.tga"/></icon-button>
+								<icon-button class="button small icon-button ghost" data-class-disabled="rule.first" data-event-click="move_up(rule.index)" tip="Move up: applies earlier"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
+								<icon-button class="button small icon-button ghost" data-class-disabled="rule.last" data-event-click="move_down(rule.index)" tip="Move down: applies later and wins"><img src="../../theme/icons/chevron-down.tga"/></icon-button>
+								<icon-button class="button small icon-button ghost danger" data-event-click="delete(rule.index)" tip="Delete"><img src="../../theme/icons/delete.tga"/></icon-button>
+							</div>
+							<div class="setting-controls rule-confirm swap" data-class-hidden="confirm != rule.index">
+								<span class="body-s text">Delete this rule?</span>
+								<div class="button small primary" data-event-click="delete(rule.index)">Delete</div>
+								<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+							</div>
+						</div>
+						<div class="rule-editor appear" data-if="rule.editing">
+							<div class="editor-line">
+								<span class="editor-label">Setting</span>
+								<div class="editor-value">
+									<span class="editor-text" data-class-missing="missing">{{ setting }}</span>
+									<span class="setting-description">{{ setting_where }}</span>
+									<div class="button small" data-event-click="pick_open()">Change</div>
+								</div>
+							</div>
+							<div class="editor-line" number-row="">
+								<span class="editor-label">Value</span>
+								<div class="editor-value">
+									<div class="toggle" data-if="value_kind == 0" data-class-on="value_on" data-event-click="value_toggle()"><div class="toggle-knob"/></div>
+									<div class="button small stepper" data-if="value_kind == 1" data-class-disabled="at_minimum" data-event-click="value_step(-1, ev.shift_key, ev.alt_key)">−</div>
+									<input type="text" class="text-field number" data-if="value_kind == 1" data-attr-value="value" data-event-commit="value_set(ev.value)" data-event-step="value_step(ev.direction, ev.shift_key, ev.alt_key)"/>
+									<div class="button small stepper" data-if="value_kind == 1" data-class-disabled="at_maximum" data-event-click="value_step(1, ev.shift_key, ev.alt_key)">+</div>
+									<span class="setting-range" data-if="value_kind == 1">{{ range }}</span>
+									<div class="button small stepper" data-if="value_kind == 2" data-event-click="value_step(-1, ev.shift_key, ev.alt_key)">−</div>
+									<span class="choice-value" data-if="value_kind == 2">{{ value }}</span>
+									<div class="button small stepper" data-if="value_kind == 2" data-event-click="value_step(1, ev.shift_key, ev.alt_key)">+</div>
+								</div>
+							</div>
+							<div class="picker reveal" data-class-hidden="!picking || picking_new">
+								<div class="picker-bar">
+									<input type="text" class="text-field" placeholder="Search settings and game options" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
+									<div class="button small" data-event-click="pick_close()">Cancel</div>
+								</div>
+								<div class="editor-note reveal" data-class-hidden="note == ''">{{ note }}</div>
+								<div class="picker-list">
+									<div class="pick-row" data-for="pick : picks" data-class-refused="pick.refused" data-event-click="pick(pick.index)"><span>{{ pick.label }}</span><span class="pick-where">{{ pick.where }}</span></div>
+									<div class="empty-state" data-if="picks.size == 0">Nothing matches.</div>
+									<div class="pick-where" data-if="more">More match: type to narrow them down.</div>
+								</div>
+							</div>
+							<div class="editor-line">
+								<span class="editor-label">Maps</span>
+								<div class="editor-value">
+									<span class="editor-text">{{ map_text }}</span>
+									<div class="button small" data-event-click="maps_open()">Choose maps</div>
+									<div class="button small swap" data-class-hidden="any_map" data-event-click="any_map()">Any map</div>
+								</div>
+							</div>
+							<div class="picker reveal" data-class-hidden="!choosing_maps">
+								<div class="picker-bar">
+									<input type="text" class="text-field" placeholder="Search maps and chapters" data-attr-value="map_query" data-event-change="maps_search(ev.value)"/>
+									<div class="button small" data-event-click="maps_close()">Done</div>
+								</div>
+								<div class="picker-list">
+									<div class="pick-row" data-for="map : maps" data-class-checked="map.checked" data-event-click="map_toggle(map.index)"><img src="../../theme/icons/check.tga"/><span>{{ map.name }}</span><span class="pick-where">{{ map.where }}</span></div>
+									<div class="empty-state" data-if="maps.size == 0">No map matches.</div>
+								</div>
+							</div>
+							<div class="editor-line">
+								<span class="editor-label">Only in</span>
+								<div class="editor-value">
+									<div class="button small" data-event-click="conditions()">{{ where }}</div>
+									<div class="row-menu">
+										<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner &lt; 0" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+											<keep-on-screen data-attrif-on="menu_owner &gt;= 0"/>
+											<div class="row-menu-about">What kind of game the rule is for.</div>
+											<div data-for="item : menu_items">
+												<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
+												<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="../../theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
+											</div>
+										</div>
+									</div>
+								</div>
+							</div>
+							<div class="editor-line">
+								<span class="editor-label">Fullgame category</span>
+								<div class="editor-value">
+									<div class="button small stepper" data-event-click="category_step(-1)">−</div>
+									<span class="choice-value category-value">{{ category }}</span>
+									<div class="button small stepper" data-event-click="category_step(1)">+</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<div class="swap" spy-section="1" data-class-hidden="searching">
+					<div class="owner-heading">How they work</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">When a rule acts</div>
+							<div class="setting-description">Each time a map loads, every rule whose maps, Only in and category fit sets its setting. A rule with no maps acts on every map, and one with no category in every kind of game.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Order</div>
+							<div class="setting-description">The rules act from the top down, so when two set the same setting, the lower one wins. Move a rule up or down to change that.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Putting it back</div>
+							<div class="setting-description">When a map loads that no rule for a setting fits, the setting goes back to what it was before the first rule set it. If the game closes on a rule's map, it goes back at the next start.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Run mode</div>
+							<div class="setting-description">A rule sets its setting exactly as if you set it yourself, in its range. A Practice mode only setting can't get a rule in Run mode, and its rule acts only in Practice mode. Settings that change how you move, like Slow walk, change at a load only in Practice mode and challenge mode, as the rules allow.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">From SAR</div>
+							<div class="setting-description">Importing a SAR setup turns its sar_on_load rules for certain maps or categories into load rules here. Undo import takes them out again.</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="hints settings-hints">
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

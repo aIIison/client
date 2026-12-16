@@ -65,6 +65,8 @@
 #include "crosshair/crosshair.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
+#include "load_rules/load_rules.h"
+#include "load_rules/load_rules_page.h"
 #include "ghost/ghost.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -436,6 +438,14 @@ namespace p2sr {
 		sar_import::apply_targets_t import_targets( );
 		bool                        undo_import( );
 		void                        import_command( const char* action, const char* folder );
+
+		// client_load_rules.cpp: load rules (#1245), their listeners, page
+		// and p2sr_load_rule; current_load is client.cpp's, by play_of.
+		void               install_load_rules( );
+		void               install_load_rules_page( );
+		load_rules::load_t current_load( const char* map, bool started ) const;
+		void               apply_load_rules( const char* map, bool started );
+		void               load_rule_command( const sdk::CCommand& command );
 		void                        install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
@@ -598,6 +608,11 @@ namespace p2sr {
 		// own models.
 		custom_actions::CustomActions     m_custom_actions;
 		custom_actions::CustomActionsPage m_custom_actions_page;
+
+		// the player's load rules (#1245) and their page in Settings; each
+		// value goes through the same models as a custom action's step.
+		load_rules::LoadRules     m_load_rules;
+		load_rules::LoadRulesPage m_load_rules_page;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.

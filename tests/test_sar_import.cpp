@@ -40,6 +40,7 @@ namespace p2sr::tests {
 			settings::SettingsModel               model{ config };
 			game_options::GameOptionsModel        options;
 			custom_actions::CustomActions         actions;
+			load_rules::LoadRules                 rules;
 			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "fps_max", 300.0f }, { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
 			std::string                           user_data;
@@ -117,7 +118,7 @@ namespace p2sr::tests {
 				user_data = ( std::filesystem::temp_directory_path( error ) / "p2sr-tests" / "sar_import" ).u8string( );
 				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
 				std::filesystem::create_directories( std::filesystem::u8path( user_data ), error );
-				return ok && actions.install( config );
+				return ok && actions.install( config ) && rules.install( config );
 			}
 
 			plan_t plan( const char* folder ) {
@@ -169,11 +170,13 @@ namespace p2sr::tests {
 					self.rows.set_condition( self.config.find( setting ), condition );
 				};
 				out.m_actions   = &actions;
+				out.m_rules     = &rules;
 				out.m_user_data = user_data;
 				return out;
 			}
 
 			~bench_t( ) {
+				rules.remove( );
 				actions.remove( );
 				rows.remove( );
 				std::error_code error;
@@ -186,7 +189,7 @@ namespace p2sr::tests {
 			std::string out;
 			for( setting_id_t setting = 0; setting < bench.config.count( ); ++setting ) {
 				const setting_info_t* info = bench.config.info( setting );
-				if( !info || std::strcmp( info->m_name, custom_actions::CustomActions::list_setting ) == 0 ||
+				if( !info || std::strcmp( info->m_name, custom_actions::CustomActions::list_setting ) == 0 || std::strcmp( info->m_name, load_rules::LoadRules::list_setting ) == 0 ||
 				    std::strcmp( info->m_name, settings::FeatureSettings::conditions_setting ) == 0 )
 					continue;
 				const bool text = info->m_type == setting_type_t::text || info->m_type == setting_type_t::choice;
@@ -409,6 +412,10 @@ namespace p2sr::tests {
 			ok = ok && bench->binds[ settings::key_named( "F" ) ] == "p2sr_setting_toggle fullbright" && bench->binds[ settings::key_wheel_up ] == "+jump" &&
 			     bench->config.saved( bench->config.find( "feature_prevent_ehm" ) ) == 1.0 && bench->actions.actions( ).size( ) == actions_before + 1 &&
 			     read_file( trigger_file, text ) && result.m_binds == plan.m_binds.size( );
+			// the sar_on_load rule for Tube Ride is a load rule.
+			const std::vector< load_rules::rule_t >& rules = bench->rules.rules( );
+			ok = ok && result.m_rules == 1 && rules.size( ) == 1 && rules[ 0 ].m_maps == std::vector< std::string >{ "sp_a2_bts6" } && rules[ 0 ].m_step.m_row == "fps_max" &&
+			     rules[ 0 ].m_step.m_value == "60";
 			if( !ok ) {
 				for( const std::string& failed : result.m_failed )
 					std::printf( "\n  refused: %s", failed.c_str( ) );
@@ -421,7 +428,7 @@ namespace p2sr::tests {
 			ok              = apply_plan( plan, bench->targets( ), result, error );
 			ok              = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
 			const bool same = bench->binds == binds_before && bench->variables == vars_before && settings_text( *bench ) == config_before &&
-			                  bench->actions.actions( ).size( ) == actions_before && !read_file( trigger_file, text );
+			                  bench->actions.actions( ).size( ) == actions_before && bench->rules.rules( ).empty( ) && !read_file( trigger_file, text );
 			if( !same ) {
 				for( const auto& [ code, bind ] : bench->binds )
 					std::printf( "\n  bind %s: %s", settings::engine_key_name( code ), bind.c_str( ) );

@@ -17,7 +17,7 @@
 // the cfg files found, each with a switch and the files it runs under it,
 // and Add file for one the player picks; then every change before it happens: each key's bind old
 // and new, the settings, the new custom actions and trigger sets, what
-// needs Load rules and what is skipped with why. Nothing changes until
+// becomes a load rule and what is skipped with why. Nothing changes until
 // Apply. Everything on the game thread; the picker runs on its own and is
 // polled on frames while the screen is up.
 namespace p2sr::sar_import {

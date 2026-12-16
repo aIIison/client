@@ -9,7 +9,7 @@
 		one above it runs, shown indented and switched with it. pick() adds
 		one through the system's file picker while can_pick (picking while
 		it is open).
-		binds, settings, actions, triggers, rules (needs Load rules) and
+		binds, settings, actions, triggers, rules (new Load rules) and
 		skipped list the changes: title, before, after and a note; notes
 		(note) say which files bind imported keys again, over the key binds. empty is
 		true when nothing would change; summary counts the changes, problem
@@ -177,7 +177,7 @@
 			</div>
 
 			<div class="column group swap" data-class-hidden="rules.size == 0">
-				<span class="eyebrow">Needs Load rules · not applied</span>
+				<span class="eyebrow">Load rules</span>
 				<div class="menu-item appear" data-for="line : rules">
 					<span class="line-title text">{{ line.title }}</span>
 					<div class="column change">

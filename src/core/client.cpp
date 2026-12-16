@@ -73,6 +73,20 @@ namespace p2sr {
 		}
 	}
 
+	// a load as the load rules see it (#1245): the place as the rows'
+	// conditions see it, and the fullgame category picked.
+	load_rules::load_t Client::current_load( const char* map, bool started ) const {
+		const settings::play_t play = play_of( m_game_state, map, started, m_mode );
+		load_rules::load_t     load;
+		load.m_map           = map ? map : "";
+		load.m_possible      = settings::possible_conditions( play );
+		load.m_practice      = play.m_practice;
+		load.m_gameplay_free = settings::gameplay_conditions_free( play );
+		const setting_id_t category = m_config.find( fullgame::category_setting );
+		load.m_category             = category != invalid_setting && m_config.text( category ) ? m_config.text( category ) : fullgame::default_category;
+		return load;
+	}
+
 	Client::~Client( ) {
 		shutdown( );
 	}
@@ -313,6 +327,8 @@ namespace p2sr {
 		                 },
 		                 this ),
 		         "settings rows: no room for the listeners their conditions follow" );
+		// load rules (#1245) act after the rows' conditions followed the place.
+		install_load_rules( );
 		// the bundled DXVK reads its saved row, and loads before the engine.
 		install_bundled_dxvk( );
 		// the Vulkan layer for NVIDIA Reflex and AMD Anti-Lag 2, likewise.
@@ -452,6 +468,8 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+		m_load_rules_page.remove( );
+		m_load_rules.remove( );
 		m_custom_actions_page.remove( );
 		m_custom_actions.remove( );
 		m_feature_settings.remove( );
@@ -782,6 +800,8 @@ namespace p2sr {
 		m_cvar_rows.set_ready( );
 		// a cfg the game ran at its start bound imported keys again (#1243).
 		keep_imported_binds( );
+		// what a load rule held when the game last closed goes back (#1245).
+		m_load_rules.restore_all( );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes
