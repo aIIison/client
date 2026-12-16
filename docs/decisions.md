@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · HUD editor: the options panel always fits
+
+- **Decision:** the HUD editor's options panel fits on screen for every element, at every
+  Interface scale and resolution down to 1280×720. It is wide enough for each row's label beside
+  its control, and a row that still doesn't fit puts the control under the label; nothing is cut
+  off at the panel's edge. A panel taller than the screen allows scrolls its options inside it,
+  with the theme's scrollbar, and an option pressed or typed in scrolls into view whole, as the
+  settings rows do. Long option lists may be split under small headings, which the element
+  declares with its options.
+- **Means:** #1221. Options take an optional group heading (`option_t::m_group`), shown in place
+  of "Content"; Performance lists Frame rate, Latency, Graphs and Display. The panel is 360dp
+  wide, keeps clear of the bar's strip at the top and the bottom, and a new selection scrolls it
+  back to its top. The wiki page "The HUD and the HUD editor" shows the new panel.
+
 ### 2026-12-16 · maintainer · Display mode switches work both ways without a restart
 
 - **Decision:** switching between exclusive fullscreen and borderless in game must keep the

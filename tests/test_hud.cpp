@@ -1931,10 +1931,10 @@ namespace p2sr::tests {
 		// a small table like an element declares one (#500), and its choices.
 		constexpr setting_choice_t sample_choices[]{ { "short", "Short" }, { "long", "Long" } };
 		constexpr hud::option_t    sample_options[]{
-            { "rows", "Rows", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
-            { "count", "Count", hud::option_type_t::number, 4, 0, 8, 2, nullptr, 0, nullptr },
-            { "style", "Style", hud::option_type_t::choice, 0, 0, 0, 0, sample_choices, 2, nullptr },
-            { "speed", "Speed", hud::option_type_t::number, 500, 100, 1000, 100, nullptr, 0, "u/s" },
+            { "rows", "Rows", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
+            { "count", "Count", hud::option_type_t::number, 4, 0, 8, 2, nullptr, 0, nullptr, nullptr },
+            { "style", "Style", hud::option_type_t::choice, 0, 0, 0, 0, sample_choices, 2, nullptr, nullptr },
+            { "speed", "Speed", hud::option_type_t::number, 500, 100, 1000, 100, nullptr, 0, "u/s", nullptr },
         };
 
 		// the table: its checks, defaults (the common options first), steps
@@ -1944,13 +1944,25 @@ namespace p2sr::tests {
 			using hud::option_type_t;
 			const hud::option_table_t table{ sample_options, 4 };
 			const option_t            same_id[]{ sample_options[ 0 ], sample_options[ 0 ] };
-			const option_t            common_id[]{ { "size", "Size", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr } };
-			const option_t            bad_default[]{ { "count", "Count", option_type_t::number, 3, 0, 8, 2, nullptr, 0, nullptr } };
-			const option_t            no_choices[]{ { "style", "Style", option_type_t::choice, 0, 0, 0, 0, nullptr, 0, nullptr } };
-			const option_t            bad_id[]{ { "Rows", "Rows", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr } };
+			const option_t            common_id[]{ { "size", "Size", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
+			const option_t            bad_default[]{ { "count", "Count", option_type_t::number, 3, 0, 8, 2, nullptr, 0, nullptr, nullptr } };
+			const option_t            no_choices[]{ { "style", "Style", option_type_t::choice, 0, 0, 0, 0, nullptr, 0, nullptr, nullptr } };
+			const option_t            bad_id[]{ { "Rows", "Rows", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
 			const bool                checks = hud::valid_options( sample_options, 4 ) && hud::valid_options( nullptr, 0 ) && !hud::valid_options( same_id, 2 ) &&
 			                    !hud::valid_options( common_id, 1 ) && !hud::valid_options( bad_default, 1 ) && !hud::valid_options( no_choices, 1 ) &&
 			                    !hud::valid_options( bad_id, 1 ) && !hud::valid_options( sample_options, hud::max_element_options + 1 );
+
+			// a group's heading over the option that starts it (#1221): 1 to 15 characters.
+			option_t grouped[]{ sample_options[ 0 ], sample_options[ 1 ] };
+			grouped[ 1 ].m_group = "Numbers";
+			const hud::option_table_t grouped_table{ grouped, 2 };
+			const bool                headings = hud::valid_options( grouped, 2 ) && std::strcmp( hud::option_heading( grouped_table, 0 ), "Look" ) == 0 &&
+			                      std::strcmp( hud::option_heading( grouped_table, 1 ), "" ) == 0 && std::strcmp( hud::option_heading( grouped_table, 3 ), "Content" ) == 0 &&
+			                      std::strcmp( hud::option_heading( grouped_table, 4 ), "Numbers" ) == 0 && std::strcmp( hud::option_heading( grouped_table, 5 ), "" ) == 0;
+			grouped[ 1 ].m_group     = "A heading too long";
+			const bool long_heading  = !hud::valid_options( grouped, 2 );
+			grouped[ 1 ].m_group     = "";
+			const bool empty_heading = !hud::valid_options( grouped, 2 );
 
 			const hud::option_values_t values   = hud::default_values( table );
 			const bool                 defaults = table.count( ) == 7 && values[ hud::option_size ] == 100 && values[ hud::option_opacity ] == 100 &&
@@ -1968,7 +1980,7 @@ namespace p2sr::tests {
 			// #1172: the size goes by tens, Alt a whole percent; a wide range
 			// (the speed meter's, 100 to 2000 by 50) steps by its value's size.
 			const option_t& size = *table.at( hud::option_size );
-			const option_t  meter{ "meter", "Meter", option_type_t::number, 500, 100, 2000, 50, nullptr, 0, "u/s" };
+			const option_t  meter{ "meter", "Meter", option_type_t::number, 500, 100, 2000, 50, nullptr, 0, "u/s", nullptr };
 			const bool      sized = hud::step_value( size, 105, 1 ) == 110 && hud::step_value( size, 105, 0.1 ) == 106 && hud::step_value( size, 100, -1 ) == 90 &&
 			                   hud::step_value( meter, 100, 1 ) == 200 && hud::step_value( meter, 100, -1 ) == 100 && hud::step_value( meter, 150, -1 ) == 100;
 
@@ -1981,9 +1993,9 @@ namespace p2sr::tests {
 
 			const bool common = hud::scale_of( values ) == 1.0f && hud::opacity_of( values ) == 1.0f && hud::panel_of( values );
 
-			if( !( checks && defaults && steps && sized && shown && common ) )
+			if( !( checks && defaults && steps && sized && shown && common && headings && long_heading && empty_heading ) )
 				std::printf( "checks=%d defaults=%d steps=%d shown=%d (%s %s %s %s) common=%d\n", checks, defaults, steps, shown, percent, speed, choice, toggle, common );
-			return checks && defaults && steps && sized && shown && common;
+			return checks && defaults && steps && sized && shown && common && headings && long_heading && empty_heading;
 		}
 
 		// a layout's setting: the placement, then only the options that
@@ -2216,12 +2228,23 @@ namespace p2sr::tests {
 			                     registry.values( timer )[ decimals ] == 0 && registry.values( timer )[ table.find( "pace" ) ] == 0 &&
 			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
 
+			// an option pressed is marked focused, so the panel scrolls it into
+			// view (#1221); another selection clears it and moves the serial,
+			// which scrolls the panel back to its top.
+			const std::int32_t serial = rig.m_editor.options_serial( );
+			rig.m_editor.focus_option( table.count( ) - 1 );
+			const bool focused = rig.m_editor.options( )[ table.count( ) - 1 ].m_focused && !rig.m_editor.options( )[ 0 ].m_focused && rig.m_editor.options_serial( ) == serial;
+			rig.m_editor.select( -1 );
+			const bool cleared = rig.m_editor.options_serial( ) != serial;
+			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
+			const bool unfocused = !rig.m_editor.options( )[ table.count( ) - 1 ].m_focused;
+
 			rig.m_editor.cancel( );
 			const bool cancelled = registry.values( timer ) == hud::default_values( table );
 
-			if( !( mod && listed && stepped && cancelled ) )
-				std::printf( "mod=%d listed=%d stepped=%d cancelled=%d\n", mod, listed, stepped, cancelled );
-			return mod && listed && stepped && cancelled;
+			if( !( mod && listed && stepped && focused && cleared && unfocused && cancelled ) )
+				std::printf( "mod=%d listed=%d stepped=%d focused=%d cleared=%d unfocused=%d cancelled=%d\n", mod, listed, stepped, focused, cleared, unfocused, cancelled );
+			return mod && listed && stepped && focused && cleared && unfocused && cancelled;
 		}
 
 		// the editor's frame is the element's drawn box at every size and
