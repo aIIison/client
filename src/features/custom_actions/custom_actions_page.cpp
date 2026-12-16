@@ -53,10 +53,6 @@ namespace p2sr::custom_actions {
 			return true;
 		}
 
-		const char* text_argument( const char* const* arguments, std::size_t count, std::size_t index = 0 ) noexcept {
-			return index < count && arguments && arguments[ index ] ? arguments[ index ] : "";
-		}
-
 		CustomActionsPage& page_of( void* context ) noexcept {
 			return *static_cast< CustomActionsPage* >( context );
 		}

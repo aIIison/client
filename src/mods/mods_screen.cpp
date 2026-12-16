@@ -331,6 +331,8 @@ namespace p2sr::mods {
 				m_sources.m_settings->end_search( );
 			else if( m_viewing >= 0 && m_sources.m_settings->values( ).showing( ) )
 				m_sources.m_settings->values( ).close( );
+			else if( m_viewing >= 0 && m_sources.m_settings->places( ).showing( ) )
+				m_sources.m_settings->places( ).close( );
 			else if( m_viewing >= 0 ) {
 				back( );
 				focus( m_focus, true );
@@ -480,6 +482,7 @@ namespace p2sr::mods {
 		if( settings::SettingsScreen* settings = m_sources.m_settings ) {
 			settings->menu( ).close( );
 			settings->values( ).close( );
+			settings->places( ).close( );
 			settings->dropdown( ).close( );
 			settings->highlight_page_row( invalid_setting );
 			settings->focus_page_row( invalid_setting, false );

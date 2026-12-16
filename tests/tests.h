@@ -63,5 +63,4 @@ namespace p2sr::tests {
 	test_table_t custom_actions_tests( ) noexcept;
 	test_table_t sar_import_tests( ) noexcept;
 	test_table_t livesplit_import_tests( ) noexcept;
-	test_table_t load_rules_tests( ) noexcept;
 }

@@ -315,6 +315,104 @@ keep-in-view.whole-row {
 	color: #868C96;
 }
 
+/* a row's value in one place (#1269, theme/place_editor.rml): the same
+   panel as the key's two values, its lines a name column and the row's
+   own controls; the map search lies under the maps, its list scrolling. */
+.place-editor {
+	gap: 8dp;
+}
+
+.place-line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8dp 12dp;
+	min-height: 32dp;
+}
+
+.place-name {
+	flex: 0 0 64dp;
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+.place-text {
+	flex: 0 1 auto;
+	font-size: 14dp;
+	color: #ECEDEF;
+}
+
+.place-editor .text-field.number {
+	width: 72dp;
+}
+
+.place-editor .setting-range {
+	flex: 0 0 auto;
+}
+
+.place-picker {
+	display: flex;
+	flex-direction: column;
+	gap: 8dp;
+	margin-left: 76dp;
+	padding: 8dp;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF14;
+	background-color: #0E0F11;
+}
+
+.place-picker-bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+.place-picker-bar .text-field {
+	flex: 1 1 auto;
+	width: auto;
+	height: 30dp;
+	padding: 4dp 8dp;
+}
+
+.place-picker-list {
+	max-height: 220dp;
+	overflow-y: auto;
+}
+
+.place-pick {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 10dp;
+	padding: 6dp 10dp;
+	border-radius: 6dp;
+	font-size: 14dp;
+	color: #ECEDEF;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.place-pick:hover {
+	background-color: #FFFFFF0A;
+}
+
+.place-pick img {
+	width: 14dp;
+	height: 14dp;
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.place-pick.checked img {
+	opacity: 1;
+}
+
+.place-pick-where {
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
 /* the search (#610): Down from the field reaches the first match; a
    match is a row that opens its page (Enter or a click), Up and Down move
    between matches. It shares the selection mark and the nav's hover. */
@@ -591,6 +689,10 @@ scroll-spy {
 	.setting-range,
 	.setting-note,
 	.row-menu-about,
+	.place-name,
+	.place-text,
+	.place-pick,
+	.place-pick-where,
 	.hint,
 	.search-more,
 	.search,

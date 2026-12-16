@@ -2,7 +2,6 @@
 
 #include "config.h"
 #include "custom_actions/custom_actions.h"
-#include "load_rules/load_rules.h"
 #include "sar_plan.h"
 
 #include <cstdint>
@@ -15,15 +14,16 @@
 // controls do, adds the custom actions and writes the trigger sets to the
 // player's own triggers/user files; before it changes anything it keeps
 // what each of those was in <user data>/sar_import/undo.json, so Undo puts
-// every bind, row, "Only in", action and trigger file back; the sar_on_load
-// rules become load rules (#1245), which Undo takes out again. The snapshot
+// every bind, row, value by place, action and trigger file back; the
+// sar_on_load rules for certain places become the rows' values by place
+// (#1269), after the row's own. The snapshot
 // also keeps the imported binds a cfg file would put back (kept_bind_t);
 // Undo ends that. A second import
 // adds to the same snapshot and keeps the oldest values, so one Undo goes
 // back to before the first. Portable; runs on a button, never per frame.
 namespace p2sr::sar_import {
 	// where Apply goes: the calls the Controls page, the rows' controls and
-	// "Only in" make. A test gives fakes.
+	// their place editor make. A test gives fakes.
 	struct apply_targets_t {
 		void* m_context{ };
 
@@ -41,12 +41,12 @@ namespace p2sr::sar_import {
 		// off); null: such a row keeps its value.
 		bool ( *m_store )( void* context, const custom_actions::step_t& step, const char* value ){ };
 
-		// a Settings row's "Only in" (FeatureSettings::condition, set_condition).
-		settings::condition_t ( *m_condition )( void* context, const char* setting ){ };
-		void ( *m_set_condition )( void* context, const char* setting, settings::condition_t condition ){ };
+		// a Settings row's values by place (FeatureSettings::places,
+		// set_places); null: the places are left out.
+		std::vector< settings::exception_t > ( *m_places )( void* context, const char* setting ){ };
+		bool ( *m_set_places )( void* context, const char* setting, const std::vector< settings::exception_t >& exceptions ){ };
 
 		custom_actions::CustomActions* m_actions{ };
-		load_rules::LoadRules*         m_rules{ };  // null: the load rules are left out
 		std::string                    m_user_data;
 	};
 
@@ -56,7 +56,7 @@ namespace p2sr::sar_import {
 		std::size_t                m_settings{ };
 		std::size_t                m_actions{ };
 		std::size_t                m_triggers{ };  // trigger files written
-		std::size_t                m_rules{ };     // load rules added
+		std::size_t                m_places{ };    // values by place added
 		std::vector< std::string > m_failed;       // what was refused, one line each
 	};
 
@@ -84,10 +84,6 @@ namespace p2sr::sar_import {
 	// and at each map load for files run by hand.
 	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets );
 
-	// a sar_on_load rule as a load rule: its srconfigs category as the
-	// fullgame category that is clearly the same one, else only its place.
-	load_rules::rule_t load_rule_of( const load_rule_t& rule );
-
 	// m_store for the client's config: a Settings row's value set as it
 	// is, kept in its range; false for an option or a value it refuses.
 	bool store_row( Config& config, const custom_actions::step_t& step, const char* value );
@@ -95,12 +91,13 @@ namespace p2sr::sar_import {
 	// the lines of a plan the player can leave out in the review (#1254),
 	// each named so the choice holds when the plan is made again for other
 	// files: a key by its code, an action and a trigger set by their names, a
-	// setting and a load rule by their row and where the setup says them.
+	// setting and a value by place by their row (and place) and where the
+	// setup says them.
 	std::string line_id( const bind_change_t& change );
 	std::string line_id( const setting_change_t& change );
 	std::string line_id( const action_plan_t& action );
 	std::string line_id( const triggers::trigger_set_t& set );
-	std::string line_id( const load_rule_t& rule );
+	std::string line_id( const place_change_t& change );
 
 	// the plan without the lines left out (line_id). A key whose custom
 	// action is left out goes with it; the other keys find their actions in

@@ -47,7 +47,6 @@ namespace p2sr::tests {
 			settings::SettingsModel               model{ config };
 			game_options::GameOptionsModel        options;
 			custom_actions::CustomActions         actions;
-			load_rules::LoadRules                 rules;
 			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "cl_viewmodelfov", 50.0f }, { "sensitivity", 2.0f }, { "fps_max", 300.0f }, { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
 			std::string                           user_data;
@@ -127,7 +126,7 @@ namespace p2sr::tests {
 				user_data = ( std::filesystem::temp_directory_path( error ) / "p2sr-tests" / "sar_import" ).u8string( );
 				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
 				std::filesystem::create_directories( std::filesystem::u8path( user_data ), error );
-				return ok && actions.install( config ) && rules.install( config );
+				return ok && actions.install( config );
 			}
 
 			// all_chosen: every file found is read, not only autoexec.cfg's.
@@ -150,9 +149,9 @@ namespace p2sr::tests {
 					const auto  at    = binds.find( code );
 					return at == binds.end( ) ? nullptr : at->second.c_str( );
 				};
-				sources.m_conditional = []( void* context, const char* setting ) {
+				sources.m_placeable = []( void* context, const char* setting ) {
 					const auto& self = *static_cast< bench_t* >( context );
-					return ( self.rows.offers( self.config.find( setting ) ) & settings::row_offer::conditions ) != 0;
+					return self.rows.placeable( self.config.find( setting ) );
 				};
 				return plan_setup( cfg, files, sources );
 			}
@@ -179,22 +178,20 @@ namespace p2sr::tests {
 				out.m_store = []( void* context, const custom_actions::step_t& step, const char* value ) {
 					return store_row( static_cast< bench_t* >( context )->config, step, value );
 				};
-				out.m_condition = []( void* context, const char* setting ) {
+				out.m_places = []( void* context, const char* setting ) {
 					const auto& self = *static_cast< bench_t* >( context );
-					return self.rows.condition( self.config.find( setting ) );
+					return self.rows.places( self.config.find( setting ) );
 				};
-				out.m_set_condition = []( void* context, const char* setting, settings::condition_t condition ) {
+				out.m_set_places = []( void* context, const char* setting, const std::vector< settings::exception_t >& exceptions ) {
 					auto& self = *static_cast< bench_t* >( context );
-					self.rows.set_condition( self.config.find( setting ), condition );
+					return self.rows.set_places( self.config.find( setting ), exceptions );
 				};
 				out.m_actions   = &actions;
-				out.m_rules     = &rules;
 				out.m_user_data = user_data;
 				return out;
 			}
 
 			~bench_t( ) {
-				rules.remove( );
 				actions.remove( );
 				rows.remove( );
 				std::error_code error;
@@ -202,17 +199,16 @@ namespace p2sr::tests {
 			}
 		};
 
-		// every setting's value and "Only in", but the actions' list (its ids move on).
+		// every setting's value, the rows' values by place among them, but the
+		// actions' list (its ids move on).
 		std::string settings_text( const bench_t& bench ) {
 			std::string out;
 			for( setting_id_t setting = 0; setting < bench.config.count( ); ++setting ) {
 				const setting_info_t* info = bench.config.info( setting );
-				if( !info || std::strcmp( info->m_name, custom_actions::CustomActions::list_setting ) == 0 || std::strcmp( info->m_name, load_rules::LoadRules::list_setting ) == 0 ||
-				    std::strcmp( info->m_name, settings::FeatureSettings::conditions_setting ) == 0 )
+				if( !info || std::strcmp( info->m_name, custom_actions::CustomActions::list_setting ) == 0 )
 					continue;
 				const bool text = info->m_type == setting_type_t::text || info->m_type == setting_type_t::choice;
-				out += std::string{ info->m_name } + "=" + ( text ? std::string{ bench.config.text( setting ) } : std::to_string( bench.config.saved( setting ) ) ) + "@" +
-				       std::to_string( bench.rows.condition( setting ) ) + "\n";
+				out += std::string{ info->m_name } + "=" + ( text ? std::string{ bench.config.text( setting ) } : std::to_string( bench.config.saved( setting ) ) ) + "\n";
 			}
 			return out;
 		}
@@ -229,13 +225,13 @@ namespace p2sr::tests {
 				std::printf( "\n  bind %s: [%s] -> %s (%s) %s", settings::engine_key_name( bind.m_code ), bind.m_before.c_str( ), bind_text( bind, 99 ).c_str( ), bind.m_what.c_str( ),
 				             bind.m_file.c_str( ) );
 			for( const setting_change_t& change : plan.m_settings )
-				std::printf( "\n  setting %s: %s -> %s%s", change.m_step.m_row.c_str( ), change.m_before.c_str( ), change.m_step.m_value.c_str( ), change.m_conditioned ? " (only in)" : "" );
+				std::printf( "\n  setting %s: %s -> %s", change.m_step.m_row.c_str( ), change.m_before.c_str( ), change.m_step.m_value.c_str( ) );
 			for( const action_plan_t& action : plan.m_actions )
 				std::printf( "\n  action %s: %s", action.m_action.m_name.c_str( ), action.m_summary.c_str( ) );
 			for( const triggers::trigger_set_t& set : plan.m_triggers )
 				std::printf( "\n  triggers %s (%zu rules)", set.m_name.c_str( ), set.m_rules.size( ) );
-			for( const load_rule_t& rule : plan.m_load_rules )
-				std::printf( "\n  load rule %s = %s on %zu maps", rule.m_step.m_row.c_str( ), rule.m_step.m_value.c_str( ), rule.m_maps.size( ) );
+			for( const place_change_t& place : plan.m_places )
+				std::printf( "\n  by place %s = %s in %s%s", place.m_step.m_row.c_str( ), place.m_step.m_value.c_str( ), settings::place_label( place.m_place ).c_str( ), place.m_normal_off ? " (off elsewhere)" : "" );
 			for( const skip_t& skip : plan.m_skipped )
 				std::printf( "\n  skipped %s: %s (%s)", skip.m_what.c_str( ), skip.m_reason.c_str( ), skip.m_from.c_str( ) );
 			for( const file_read_t& file : plan.m_files )
@@ -340,7 +336,7 @@ namespace p2sr::tests {
 			// srconfigs' defaults for its svars change nothing; the rows the
 			// client has on already (Keep partners, Auto demos) stay as they are.
 			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "slow_walk_speed", "50" ) &&
-			                      plan.m_settings.size( ) == 3 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_load_rules.empty( );
+			                      plan.m_settings.size( ) == 3 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
 			if( !( binds && settings ) )
 				dump( plan );
 			return binds && settings;
@@ -381,14 +377,16 @@ namespace p2sr::tests {
 			const bool note = bind_of( plan, "F" ) && bind_of( plan, "F" )->m_file == "binds.cfg" && plan.m_notes.size( ) == 1 &&
 			                  plan.m_notes[ 0 ] == "binds.cfg sets these keys at every start; the client keeps your imported binds over it.";
 
-			const setting_change_t* sway     = setting_of( plan, "feature_no_weapon_sway" );
-			const bool              settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "fullbright_brightness", "0.2" ) &&
-			                      changed( plan, "slow_walk_speed", "90" ) && sway && sway->m_conditioned && sway->m_condition == settings::only_in::challenge_mode &&
-			                      !setting_of( plan, "sensitivity" ) && !setting_of( plan, "fps_max" ) && plan.m_kept == 2 && skipped( plan, "sar_hud_velocity 1" ) &&
-			                      skipped( plan, "sar_ghost_enable" );
-			const bool rules = plan.m_load_rules.size( ) == 1 && plan.m_load_rules[ 0 ].m_maps == std::vector< std::string >{ "sp_a2_bts6" } &&
-			                   plan.m_load_rules[ 0 ].m_step.m_kind == step_kind_t::option && plan.m_load_rules[ 0 ].m_step.m_row == "fps_max" &&
-			                   plan.m_load_rules[ 0 ].m_step.m_value == "60";
+			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "fullbright_brightness", "0.2" ) &&
+			                      changed( plan, "slow_walk_speed", "90" ) && !setting_of( plan, "feature_no_weapon_sway" ) && !setting_of( plan, "sensitivity" ) && !setting_of( plan, "fps_max" ) &&
+			                      plan.m_kept == 2 && skipped( plan, "sar_hud_velocity 1" ) && skipped( plan, "sar_ghost_enable" );
+			// sar_on_load: the shadows' value on two maps, weapon sway on only in
+			// challenge mode (off elsewhere); a game option has no places.
+			const bool rules = plan.m_places.size( ) == 2 && plan.m_places[ 0 ].m_step.m_row == "feature_no_viewmodel_shadow" && plan.m_places[ 0 ].m_step.m_value == "0" &&
+			                   plan.m_places[ 0 ].m_place.m_where == settings::only_in::anywhere && plan.m_places[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a2_bts6", "sp_a2_bts5" } &&
+			                   !plan.m_places[ 0 ].m_normal_off && plan.m_places[ 1 ].m_step.m_row == "feature_no_weapon_sway" && plan.m_places[ 1 ].m_step.m_value == "1" &&
+			                   plan.m_places[ 1 ].m_place.m_where == settings::only_in::challenge_mode && plan.m_places[ 1 ].m_place.m_maps.empty( ) && plan.m_places[ 1 ].m_normal_off &&
+			                   skipped( plan, "fps_max 60" );
 			const bool trigger_sets = plan.m_triggers.size( ) == 1 && plan.m_triggers[ 0 ].m_name == "Container" && plan.m_triggers[ 0 ].m_rules.size( ) == 2;
 			if( !( binds && action && note && settings && rules && trigger_sets ) )
 				dump( plan );
@@ -501,10 +499,14 @@ namespace p2sr::tests {
 			ok = ok && bench->binds[ settings::key_named( "F" ) ] == "p2sr_setting_toggle fullbright" && bench->binds[ settings::key_wheel_up ] == "+jump" &&
 			     bench->config.saved( bench->config.find( "feature_prevent_ehm" ) ) == 1.0 && bench->actions.actions( ).size( ) == actions_before + 1 &&
 			     read_file( trigger_file, text ) && result.m_binds == plan.m_binds.size( );
-			// the sar_on_load rule for Tube Ride is a load rule.
-			const std::vector< load_rules::rule_t >& rules = bench->rules.rules( );
-			ok                                             = ok && result.m_rules == 1 && rules.size( ) == 1 && rules[ 0 ].m_maps == std::vector< std::string >{ "sp_a2_bts6" } && rules[ 0 ].m_step.m_row == "fps_max" &&
-			     rules[ 0 ].m_step.m_value == "60";
+			// the sar_on_load rules are the rows' values by place, after the
+			// row's own; weapon sway is off outside challenge mode.
+			const setting_id_t                          shadow  = bench->config.find( "feature_no_viewmodel_shadow" );
+			const setting_id_t                          sway    = bench->config.find( "feature_no_weapon_sway" );
+			const std::vector< settings::exception_t > shadows = bench->rows.places( shadow );
+			const std::vector< settings::exception_t > sways   = bench->rows.places( sway );
+			ok = ok && result.m_places == 2 && shadows.size( ) == 1 && shadows[ 0 ].m_value == 0.0 && shadows[ 0 ].m_place.m_maps.size( ) == 2 && bench->config.saved( shadow ) == 1.0 &&
+			     sways.size( ) == 1 && sways[ 0 ].m_value == 1.0 && sways[ 0 ].m_place.m_where == settings::only_in::challenge_mode && bench->config.saved( sway ) == 0.0;
 			if( !ok ) {
 				for( const std::string& failed : result.m_failed )
 					std::printf( "\n  refused: %s", failed.c_str( ) );
@@ -513,11 +515,12 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			// a second import keeps the first's values for Undo.
-			ok              = apply_plan( plan, bench->targets( ), result, error );
+			// a second import keeps the first's values for Undo, and adds no place twice.
+			ok              = apply_plan( plan, bench->targets( ), result, error ) && bench->rows.places( sway ).size( ) == 1;
 			ok              = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
 			const bool same = bench->binds == binds_before && bench->variables == vars_before && settings_text( *bench ) == config_before &&
-			                  bench->actions.actions( ).size( ) == actions_before && bench->rules.rules( ).empty( ) && !read_file( trigger_file, text );
+			                  bench->actions.actions( ).size( ) == actions_before && bench->rows.places( sway ).empty( ) && bench->rows.places( shadow ).empty( ) &&
+			                  !read_file( trigger_file, text );
 			if( !same ) {
 				for( const auto& [ code, bind ] : bench->binds )
 					std::printf( "\n  bind %s: %s", settings::engine_key_name( code ), bind.c_str( ) );
@@ -655,11 +658,18 @@ namespace p2sr::tests {
 
 			review.screen.search( "" );
 			const bool back = review.shown( section_t::binds ) == binds && review.count( section_t::binds ) == std::to_string( binds ) && !review.screen.section( section_t::binds ).m_matched;
-			if( !( all && fov && by_file && none && back ) ) {
-				std::printf( "\n  all %d fov %d file %d none %d back %d\n", all, fov, by_file, none, back );
+			// the values by place read as the row's tag does.
+			const review_line_t* maps   = review.screen.line( section_t::places, 0 );
+			const review_line_t* cm     = review.screen.line( section_t::places, 1 );
+			const bool           places = review.screen.total( section_t::places ) == 2 && maps && cm && std::strstr( maps->m_main, "2 maps: Off" ) && std::strstr( maps->m_sub, "sp_a2_bts6" ) &&
+			                    std::strstr( cm->m_main, "CM: On" ) && std::strstr( cm->m_main, "Off elsewhere" ) && cm->m_switch;
+			if( !( all && fov && by_file && none && back && places ) ) {
+				if( maps && cm )
+					std::printf( "\n  places: [%s] [%s] [%s]", maps->m_main, maps->m_sub, cm->m_main );
+				std::printf( "\n  all %d fov %d file %d none %d back %d places %d\n", all, fov, by_file, none, back, places );
 				dump( plan );
 			}
-			return all && fov && by_file && none && back;
+			return all && fov && by_file && none && back && places;
 		}
 
 		// sections fold and keep it for the session, Skipped starts folded;

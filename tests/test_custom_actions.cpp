@@ -286,11 +286,11 @@ namespace p2sr::tests {
 			     bench->on( "feature_funnel_into_portals" ) == funnel_before;
 			bench->mode = run_mode_t::run;
 
-			// a row limited to coop: the step sets the player's value, which
-			// still counts only in coop (off here), as by hand.
+			// a row off by place here (single player): the step sets the
+			// player's own value, which the place still stands in for, as by hand.
 			const setting_id_t  limited = bench->config.find( "test_switch" );
 			const std::uint32_t lights  = list.add( "Switch" );
-			ok                          = ok && bench->rows.set_condition( limited, settings::only_in::coop ) && list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
+			ok = ok && bench->rows.set_places( limited, { settings::exception_t{ { settings::only_in::single_player, { } }, 0.0 } } ) && list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
 			     list.press( lights, true ) == pressed_t::applied && bench->on( "test_switch" ) && !bench->config.toggle( limited );
 
 			// the action's own condition: a press outside it does nothing.

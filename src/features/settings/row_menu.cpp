@@ -73,11 +73,11 @@ namespace p2sr::settings {
 		return bound;
 	}
 
-	void RowMenu::add( action_t action, const char* label, condition_t bit, bind_kind_t kind ) {
+	void RowMenu::add( action_t action, const char* label, condition_t bit, bind_kind_t kind, std::int32_t place ) {
 		if( m_count >= max_items )
 			return;
 
-		m_entries[ m_count ]  = { action, bit, kind };
+		m_entries[ m_count ]  = { action, bit, kind, place };
 		row_menu_item_t& item = m_items[ m_count ];
 		item                  = { };
 		item.m_index          = static_cast< std::int32_t >( m_count );
@@ -91,6 +91,15 @@ namespace p2sr::settings {
 		const auto          setting   = static_cast< setting_id_t >( m_owner );
 		const std::uint32_t offers    = m_source.m_offers ? m_source.m_offers( m_source.m_context, setting ) : 0;
 		const condition_t   condition = m_source.m_condition ? m_source.m_condition( m_source.m_context, setting ) : only_in::anywhere;
+		if( offers & row_offer::places ) {
+			add( action_t::heading, "By place" );
+			char        label[ sizeof( row_menu_item_t::m_label ) ];
+			std::size_t index = 0;
+			for( ; m_source.m_place && index < max_exceptions && m_source.m_place( m_source.m_context, setting, index, label, sizeof( label ) ); ++index )
+				add( action_t::place, label, only_in::anywhere, bind_kind_t::toggle, static_cast< std::int32_t >( index ) );
+			if( index < max_exceptions )
+				add( action_t::add_place, "Add a place\xE2\x80\xA6" );
+		}
 		if( offers & row_offer::conditions ) {
 			add( action_t::heading, "Only in" );
 			add( action_t::anywhere, "Anywhere" );
@@ -245,6 +254,16 @@ namespace p2sr::settings {
 			m_highlighted = index;
 			fill( );
 			publish( );
+			return;
+		}
+
+		// closed first: the place editor opens over the page.
+		case action_t::place:
+		case action_t::add_place: {
+			const std::int32_t place = entry.m_action == action_t::place ? entry.m_place : -1;
+			close( );
+			if( m_source.m_edit_place )
+				m_source.m_edit_place( m_source.m_context, setting, place );
 			return;
 		}
 

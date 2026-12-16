@@ -49,7 +49,6 @@ int main( ) {
 	    custom_actions_tests,
 	    sar_import_tests,
 	    livesplit_import_tests,
-	    load_rules_tests,
 	};
 
 	bool passed = true;

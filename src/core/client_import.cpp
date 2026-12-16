@@ -54,9 +54,9 @@ namespace p2sr {
 		sources.m_binding = []( void* context, std::int32_t code ) {
 			return static_cast< Client* >( context )->m_engine.key_binding( code );
 		};
-		sources.m_conditional = []( void* context, const char* setting ) {
+		sources.m_placeable = []( void* context, const char* setting ) {
 			const auto& client = *static_cast< Client* >( context );
-			return ( client.m_feature_settings.offers( client.m_config.find( setting ) ) & settings::row_offer::conditions ) != 0;
+			return client.m_feature_settings.placeable( client.m_config.find( setting ) );
 		};
 		return sar_import::plan_setup( folder, files, sources );
 	}
@@ -85,16 +85,15 @@ namespace p2sr {
 				config.save( );
 			return stored;
 		};
-		targets.m_condition = []( void* context, const char* setting ) {
+		targets.m_places = []( void* context, const char* setting ) {
 			const auto& client = *static_cast< Client* >( context );
-			return client.m_feature_settings.condition( client.m_config.find( setting ) );
+			return client.m_feature_settings.places( client.m_config.find( setting ) );
 		};
-		targets.m_set_condition = []( void* context, const char* setting, settings::condition_t condition ) {
+		targets.m_set_places = []( void* context, const char* setting, const std::vector< settings::exception_t >& exceptions ) {
 			auto& client = *static_cast< Client* >( context );
-			client.m_feature_settings.set_condition( client.m_config.find( setting ), condition );
+			return client.m_feature_settings.set_places( client.m_config.find( setting ), exceptions );
 		};
 		targets.m_actions   = &m_custom_actions;
-		targets.m_rules     = &m_load_rules;
 		targets.m_user_data = m_user_data;
 		return targets;
 	}
@@ -107,7 +106,7 @@ namespace p2sr {
 		}
 
 		refresh_import( );
-		m_ui.toast( "The SAR setup import is undone: your binds, settings, custom actions and trigger sets are back, and its load rules are gone.", toast_t::success );
+		m_ui.toast( "The SAR setup import is undone: your binds, settings, values by place, custom actions and trigger sets are back.", toast_t::success );
 		return true;
 	}
 
@@ -159,7 +158,7 @@ namespace p2sr {
 		// the SAR setup's row: buttons only, so its setting is only its place.
 		// added before the LiveSplit import's, so it is listed first.
 		if( m_config.find( import_setting ) == invalid_setting &&
-		    m_config.add( { import_setting, "client", import_section, "Import SAR setup", "Bring over your binds, settings, split triggers and per-map load rules from SAR or srconfigs.",
+		    m_config.add( { import_setting, "client", import_section, "Import SAR setup", "Bring over your binds, settings, split triggers and per-map settings from SAR or srconfigs.",
 		                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) == invalid_setting ) {
 			m_errors.emplace_back( "the SAR setup import's row couldn't be added" );
 			return;
@@ -273,7 +272,7 @@ namespace p2sr {
 			console_print( "[p2sr] sar import: %s\n", error.c_str( ) );
 			return;
 		}
-		console_print( "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files, %zu load rules\n", result.m_binds, result.m_settings, result.m_actions, result.m_triggers, result.m_rules );
+		console_print( "[p2sr] sar import: applied %zu binds, %zu settings, %zu actions, %zu trigger files, %zu values by place\n", result.m_binds, result.m_settings, result.m_actions, result.m_triggers, result.m_places );
 		for( const std::string& failed : result.m_failed )
 			console_print( "[p2sr] sar import: refused %s\n", failed.c_str( ) );
 	}

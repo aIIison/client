@@ -2,7 +2,7 @@
 
 #include "config.h"
 #include "feature_table.h"
-#include "row_conditions.h"
+#include "row_places.h"
 #include "session_rows.h"
 
 #include <array>
@@ -14,11 +14,11 @@
 // the feature table's rows a player switches, as settings rows (#263): the
 // settings screen shows them like any other setting, the config saves them,
 // and a row that can't be used says why instead of hiding. The console's
-// p2sr_feature is for development only. A row may also be limited to where
-// it acts ("only in…") and held on or off by a bind (#609): the client gets
-// the row's effective value, and Run mode applies after that. Any other on/off
-// or number row gets the same (#620), as the value the config returns in place
-// of the saved one.
+// p2sr_feature is for development only. A row may also have other values in
+// certain places (row_places.h, #1269) and be held on or off by a bind
+// (#609): the client gets the row's effective value, and Run mode applies
+// after that. Any other on/off or number row gets the same (#620), as the
+// value the config returns in place of the saved one.
 namespace p2sr::settings {
 	// a hold bind on a row: none, or the row on or off while its key is down.
 	enum class hold_t : std::uint8_t {
@@ -28,10 +28,10 @@ namespace p2sr::settings {
 	};
 
 	// what a row gives the client (#609): held on (its maximum) or off by a
-	// bind; else off, or its default for a number row, where its condition
-	// doesn't hold; else its value. Run mode applies after this
-	// (feature_active), so nothing here turns on what Run mode keeps off.
-	int effective_value( feature_t which, int value, condition_t condition, condition_t possible, hold_t hold ) noexcept;
+	// bind; else the value of the exception that holds where the player is
+	// (row_places.h; null for none); else its value. Run mode applies after
+	// this (feature_active), so nothing here turns on what Run mode keeps off.
+	int effective_value( feature_t which, int value, const exception_t* place, hold_t hold ) noexcept;
 
 	// rows the client reads once, as the game starts: their setting is the
 	// next start's, the row stays what this run has.
@@ -83,7 +83,11 @@ namespace p2sr::settings {
 		// them is on.
 		static constexpr const char* performance_setting = "performance_fixes";
 
-		// every row's condition, in one hidden text setting (row_conditions.h).
+		// every row's exceptions, in one hidden text setting (row_places.h).
+		static constexpr const char* places_setting = "settings.by_place";
+		// the rows' "Only in" conditions from before #1269, in the same kind
+		// of setting: each becomes an exception as its row is added, and
+		// leaves this list.
 		static constexpr const char* conditions_setting = "settings.only_in";
 
 		FeatureSettings( ) = default;
@@ -98,7 +102,7 @@ namespace p2sr::settings {
 		void remove( );
 
 		// the Session settings panel's rows (#1079, session_rows.h): their edits
-		// are kept there and never saved, so a hold or a condition that stands in
+		// are kept there and never saved, so a hold or an exception that stands in
 		// for a row goes through here, and a row from an old file starts at its
 		// default. before install( ).
 		void use_session( SessionRows* session ) noexcept;
@@ -106,35 +110,59 @@ namespace p2sr::settings {
 		// a row changed elsewhere (p2sr_feature, p2sr_performance): the
 		// setting follows and is saved, without applying it again, and so
 		// does the switch for all performance rows. false for a row without
-		// a setting. A row whose condition or hold bind says otherwise gets
+		// a setting. A row whose exception or hold bind says otherwise gets
 		// its effective value again.
 		bool set( feature_t which, int value );
 
-		// where the player is (possible_conditions): each row whose
-		// effective value changes with it is applied again. Called at map
-		// loads, level starts and ends, and mode changes; never per frame.
-		// gameplay_free (gameplay_conditions_free): the rows that affect
-		// gameplay (gameplay_row) follow it too; else they keep what the
-		// last free place gave them, so a load in a run changes none of them.
-		void set_context( condition_t possible, bool gameplay_free = true );
+		// where the player is (possible_conditions, and the map loaded;
+		// null or empty at the menu): each row whose effective value changes
+		// with it is applied again. Called at map loads, level starts and
+		// ends, and mode changes; never per frame. gameplay_free
+		// (gameplay_conditions_free): the rows that affect gameplay
+		// (gameplay_row) follow it too; else they keep what the last free
+		// place gave them, so a load in a run changes none of them (#1059).
+		void set_context( condition_t possible, const char* map = nullptr, bool gameplay_free = true );
 
-		// the plain rows whose condition may not act on its own in a run
+		// the plain rows whose exceptions may not act on their own in a run
 		// (#1059): slow walk and its speed.
 		static bool gameplay_row( const char* setting ) noexcept;
 
 		// the features and mods added their settings: their rows' saved
-		// conditions count from here.
+		// exceptions count from here, and an old "Only in" of theirs turns
+		// into one.
 		void rows_added( );
 
+		// where the player is, as the rows see it: the bits (custom
+		// actions' conditions read them too) and the map.
 		condition_t context( ) const noexcept {
-			return m_possible;
+			return m_here.m_possible;
+		}
+		const here_t& here( ) const noexcept {
+			return m_here;
 		}
 
-		// a row's condition; anywhere for a row without one or that can't
-		// have one. set_condition saves it with the config; false for a row
-		// that can't have one.
-		condition_t condition( setting_id_t setting ) const noexcept;
-		bool        set_condition( setting_id_t setting, condition_t condition );
+		// whether a row can have exceptions: the on/off and number rows,
+		// but not those read at the start only.
+		bool placeable( setting_id_t setting ) const;
+
+		// a row's exceptions, in their order; empty for none. set_places
+		// replaces them and saves the config; false for a row that can't
+		// have them, or a list longer than max_exceptions. Places that name
+		// nothing are dropped.
+		std::vector< exception_t > places( setting_id_t setting ) const;
+		bool                       set_places( setting_id_t setting, const std::vector< exception_t >& exceptions );
+
+		// an "Only in" condition as #609 had it: the row's value only counts
+		// there. It becomes the exception "there: the value" after the row's
+		// own, and the row's normal value off (its default for a number).
+		// Old configs and the SAR import's place-only switches go through it.
+		// Anywhere, or a value already off, changes nothing. false for a row
+		// that can't have exceptions.
+		bool add_only_in( setting_id_t setting, condition_t condition );
+
+		// the exception that gives the row its value where the player is
+		// now; null for none.
+		const exception_t* holding_here( setting_id_t setting ) const;
 
 		// every row of one section locked, with a note, until it is called
 		// again with null (#1012: the Crosshair section while a map is
@@ -156,8 +184,9 @@ namespace p2sr::settings {
 		void release_holds( );
 
 		// what a settings row's menu offers (row_offer bits in
-		// settings_model.h) and the row's tag; context is this
-		// (SettingsModel::set_row_menu). conditions on the on/off and number
+		// settings_model.h) and the row's tag ("CM: 60 · +2": its first
+		// exception, and how many more); context is this
+		// (SettingsModel::set_row_menu). places on the on/off and number
 		// rows, toggle and hold binds on the on/off ones.
 		static std::uint32_t row_menu( void* context, setting_id_t setting, char* tag, std::size_t size );
 		std::uint32_t        offers( setting_id_t setting ) const;
@@ -207,9 +236,11 @@ namespace p2sr::settings {
 		int         effective( std::size_t index ) const noexcept;
 		void        apply( std::size_t index, bool chosen );                      // the effective value to the client
 		void        reapply( std::size_t index );                                 // the same, only when it changed
-		void        read_conditions( );                                           // from the hidden setting
-		bool        plain_row( setting_id_t setting ) const;                      // a row that isn't a feature's and can be limited
-		condition_t plain_possible( const setting_info_t& info ) const noexcept;  // where a plain row's condition looks
+		void        read_places( );                                     // from the hidden setting
+		void        convert_conditions( );                              // old "Only in"s of the rows there are now, into exceptions
+		bool        plain_row( setting_id_t setting ) const;            // a row that isn't a feature's and can have exceptions
+		const here_t& here_of( const char* setting ) const noexcept;  // where a row's exceptions look: frozen for a gameplay row in a run
+		const exception_t* holding_of( const char* setting ) const;     // the exception of a row that holds now
 		hold_t      plain_hold( setting_id_t setting ) const noexcept;
 		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
 		void        apply_plain_rows( );
@@ -222,20 +253,25 @@ namespace p2sr::settings {
 		SessionRows*                              m_session{ };
 		sources_t                                 m_sources{ };
 		std::array< setting_id_t, feature_count > m_ids{ };
-		std::array< condition_t, feature_count >  m_conditions{ };
 		std::array< hold_t, feature_count >       m_holds{ };
 		std::array< int, feature_count >          m_applied{ };  // what the client was given last
 		std::vector< plain_hold_t >               m_plain_holds;
-		condition_t                               m_possible{ only_in::every };
-		condition_t                               m_gameplay_possible{ only_in::every };  // what the gameplay rows' conditions see
+		std::vector< row_places_t >               m_places;        // every row's exceptions, as the hidden setting has them
+		here_t                                    m_here;          // where the player is
+		here_t                                    m_gameplay_here;  // what the gameplay rows' exceptions see
 		setting_id_t                              m_performance{ invalid_setting };
 		std::array< setting_id_t, max_groups >    m_groups{ };
-		setting_id_t                              m_conditions_id{ invalid_setting };
+		setting_id_t                              m_places_id{ invalid_setting };
+		setting_id_t                              m_conditions_id{ invalid_setting };  // the old "Only in"s left to turn into exceptions
 		bool                                      m_installed{ };
 		bool                                      m_writing{ };  // set( ) is writing; the listener stays out
 		const char*                               m_locked_section{ };
 		const char*                               m_locked_note{ };
 	};
+
+	// a row's exception at index as its menu lists it, its place and its
+	// value as the row shows it ("Challenge mode: 60"); false past the last.
+	bool place_item( const std::vector< exception_t >& exceptions, const setting_info_t& info, std::size_t index, char* label, std::size_t size );
 
 	// a feature's problem among the client's errors, without the feature's
 	// name in front ("hold_fov: the reset wasn't found" gives "the reset

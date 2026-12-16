@@ -1326,7 +1326,7 @@ namespace p2sr::tests {
 		// and value binds work as on a client page.
 		bool test_client_rows( ) {
 			TempFolder folder{ "client_rows" };
-			write_file( folder.file( config_file_name ), "version = 2\nfeature_no_weapon_sway = 1\nsettings.only_in = \"feature_no_viewmodel_shadow=coop\"\n" );
+			write_file( folder.file( config_file_name ), "version = 2\nfeature_no_weapon_sway = 1\nsettings.only_in = \"feature_no_viewmodel_shadow=coop\"\nfeature_no_viewmodel_shadow = 1\n" );
 
 			Ui                                   ui;
 			Config                               config;
@@ -1354,20 +1354,31 @@ namespace p2sr::tests {
 			struct wiring_t {
 				settings::FeatureSettings* m_rows;
 				settings::SettingsScreen*  m_settings;
+				Config*                    m_config;
 				setting_id_t               m_bound{ invalid_setting };
 				settings::bind_kind_t      m_kind{ };
-			} wiring{ &rows, &settings };
+			} wiring{ &rows, &settings, &config };
 			settings::RowMenu::source_t menu{ };
 			menu.m_context = &wiring;
 			menu.m_offers  = []( void* context, setting_id_t setting ) {
                 return static_cast< wiring_t* >( context )->m_rows->offers( setting );
 			};
-			menu.m_condition = []( void* context, setting_id_t setting ) {
-				return static_cast< wiring_t* >( context )->m_rows->condition( setting );
+			menu.m_place = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
+				const auto& wired = *static_cast< wiring_t* >( context );
+				return settings::place_item( wired.m_rows->places( setting ), *wired.m_config->info( setting ), index, label, size );
 			};
-			menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
-				return static_cast< wiring_t* >( context )->m_rows->set_condition( setting, condition );
+			menu.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
+				static_cast< wiring_t* >( context )->m_settings->places( ).open( setting, index );
 			};
+			settings::PlaceEditor::source_t places{ };
+			places.m_context = &rows;
+			places.m_places  = []( void* context, setting_id_t setting ) {
+                return static_cast< settings::FeatureSettings* >( context )->places( setting );
+			};
+			places.m_set_places = []( void* context, setting_id_t setting, const std::vector< settings::exception_t >& exceptions ) {
+				return static_cast< settings::FeatureSettings* >( context )->set_places( setting, exceptions );
+			};
+			settings.places( ).set_source( places );
 			menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
 				auto& wired   = *static_cast< wiring_t* >( context );
 				wired.m_bound = setting;
@@ -1394,7 +1405,7 @@ namespace p2sr::tests {
 			// the file's value, condition and bind are the rows' still.
 			const settings::row_t* sway_row   = page_row( settings, sway );
 			const settings::row_t* shadow_row = page_row( settings, shadow );
-			const bool             loaded     = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on && std::strcmp( shadow_row->m_tag, "Coop" ) == 0 && rows.condition( shadow ) == settings::only_in::coop &&
+			const bool             loaded     = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on && std::strcmp( shadow_row->m_tag, "Coop: On" ) == 0 && rows.places( shadow ).size( ) == 1 &&
 			                    model.find( settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" ).c_str( ) ) >= GameOptionsModel::setting_bind_base;
 
 			// Video's own Portal gun section, after the game's portal gun
@@ -1423,13 +1434,18 @@ namespace p2sr::tests {
 			screen.key( ui_key::del, false, false );
 			const bool reset = !config.toggle( sway ) && page_row( settings, sway ) && !page_row( settings, sway )->m_on;
 
-			// Shift+Enter opens its menu: a condition picked limits it, and
-			// its tag shows; Bind hands over to the page that takes the key.
+			// Shift+Enter opens its menu: Add a place opens the place editor,
+			// a place picked there shows on the row's tag; Escape closes it;
+			// Bind hands over to the page that takes the key.
 			screen.key( ui_key::enter, true, false );
 			settings::RowMenu& row_menu = settings.menu( );
 			const bool         opened   = row_menu.showing( ) && row_menu.owner( ) == static_cast< std::int32_t >( sway );
-			row_menu.pick( menu_item( row_menu, "Coop" ) );
-			const bool limited = rows.condition( sway ) == settings::only_in::coop && page_row( settings, sway ) && std::strcmp( page_row( settings, sway )->m_tag, "Coop" ) == 0;
+			row_menu.pick( menu_item( row_menu, "Add a place\xE2\x80\xA6" ) );
+			settings.places( ).flip( 1 );
+			const bool limited = settings.places( ).showing( ) && rows.places( sway ).size( ) == 1 && page_row( settings, sway ) && std::strcmp( page_row( settings, sway )->m_tag, "Coop: On" ) == 0;
+			screen.key( ui_key::escape, false, false );
+			screen.key( ui_key::enter, true, false );
+			const bool reopened = !settings.places( ).showing( ) && screen.showing( ) && row_menu.showing( );
 			row_menu.pick( menu_item( row_menu, settings::bind_kind_label( settings::bind_kind_t::toggle ) ) );
 			const bool bound = wiring.m_bound == sway && wiring.m_kind == settings::bind_kind_t::toggle && !row_menu.showing( );
 
@@ -1452,10 +1468,10 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			rows.remove( );
-			if( !( loaded && placed && last && focused && left && right && enter && reset && opened && limited && bound && pressed && values && closed && found ) )
-				std::printf( "\n  loaded=%d placed=%d last=%d focused=%d left=%d right=%d enter=%d reset=%d opened=%d limited=%d bound=%d pressed=%d values=%d closed=%d found=%d\n", loaded, placed,
-				             last, focused, left, right, enter, reset, opened, limited, bound, pressed, values, closed, found );
-			return loaded && placed && last && focused && left && right && enter && reset && opened && limited && bound && pressed && values && closed && found;
+			if( !( loaded && placed && last && focused && left && right && enter && reset && opened && limited && reopened && bound && pressed && values && closed && found ) )
+				std::printf( "\n  loaded=%d placed=%d last=%d focused=%d left=%d right=%d enter=%d reset=%d opened=%d limited=%d reopened=%d bound=%d pressed=%d values=%d closed=%d found=%d\n", loaded,
+				             placed, last, focused, left, right, enter, reset, opened, limited, reopened, bound, pressed, values, closed, found );
+			return loaded && placed && last && focused && left && right && enter && reset && opened && limited && reopened && bound && pressed && values && closed && found;
 		}
 
 		// slow walk, fullbright and the funnel (#1059): the rows set the game's cvars
@@ -1545,9 +1561,9 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #1059: in a run a row's condition doesn't change slow walk on its own
+		// #1059: in a run a row's place doesn't change slow walk on its own
 		// at a map load, except in challenge mode before the attempt; a key press
-		// always works. The funnel stays on in a run, whatever a condition says.
+		// always works. The funnel stays on in a run, whatever a place says.
 		bool test_cvar_rows_conditions_in_runs( ) {
 			TempFolder  folder{ "cvar_rows_conditions" };
 			Config      config;
@@ -1574,7 +1590,7 @@ namespace p2sr::tests {
 			// where the player is: gameplay_conditions_free decides what follows.
 			const auto go = [ & ]( bool coop, bool challenge_mode, bool practice ) {
 				const settings::play_t play{ true, coop, true, false, challenge_mode, practice };
-				rows.set_context( settings::possible_conditions( play ), settings::gameplay_conditions_free( play ) );
+				rows.set_context( settings::possible_conditions( play ), coop ? "mp_coop_doors" : "sp_a1_intro3", settings::gameplay_conditions_free( play ) );
 			};
 			const auto walking = [ & ] {
 				return game.value( "cl_forwardspeed" ) == 84.0f;
@@ -1582,7 +1598,8 @@ namespace p2sr::tests {
 
 			config.set_toggle( slow, true );
 			rows.rows_added( );
-			const bool limited = rows.set_condition( slow, settings::only_in::coop ) && rows.set_condition( sp, settings::only_in::coop );
+			// on only in coop, as #609's "Only in" had it.
+			const bool limited = rows.add_only_in( slow, settings::only_in::coop ) && rows.add_only_in( sp, settings::only_in::coop ) && rows.places( slow ).size( ) == 1;
 			cvars.set_ready( );
 			const bool start = walking( );
 
@@ -1590,7 +1607,7 @@ namespace p2sr::tests {
 			go( false, false, false );
 			const bool fullgame_kept = walking( ) && config.toggle( slow );
 
-			// a challenge mode load, before the attempt: the condition acts.
+			// a challenge mode load, before the attempt: the place acts.
 			go( false, true, false );
 			const bool cm_acts = !walking( ) && !config.toggle( slow );
 
@@ -1610,7 +1627,7 @@ namespace p2sr::tests {
 			go( false, false, true );
 			const bool practice_off = !walking( );
 
-			// the funnel is never off in a fullgame run: a condition that turns the row off
+			// the funnel is never off in a fullgame run: a place that turns the row off
 			// still leaves the game's own, and Practice mode switches it off.
 			funnel = 0;
 			cvars.set_funnel_off( game_options::funnel_off( funnel, mode, false ) );
@@ -1629,9 +1646,9 @@ namespace p2sr::tests {
 			                    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note, sizeof( note ) );
 
 			// the speed row only acts while slow walk is on.
+			rows.set_places( slow, { } );
+			rows.set_places( sp, { } );
 			config.set_toggle( slow, false );
-			rows.set_condition( slow, settings::only_in::anywhere );
-			rows.set_condition( sp, settings::only_in::anywhere );
 			const bool dependent = settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) ) && std::strstr( note, "Turn Slow walk on" ) &&
 			                       config.set_toggle( slow, true ) && !settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) );
 
@@ -1743,7 +1760,7 @@ namespace p2sr::tests {
 		    { "game options remembered fov and fps cap", test_remembered_options },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		    { "game options slow walk, fullbright and funnel cvars", test_cvar_rows },
-		    { "game options conditions can't change gameplay rows in a run", test_cvar_rows_conditions_in_runs },
+		    { "game options places can't change gameplay rows in a run", test_cvar_rows_conditions_in_runs },
 		};
 	}
 

@@ -84,12 +84,13 @@ namespace p2sr::sandbox {
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" )
 					options.m_custom_actions_state = arguments[ ++index ];
-			} else if( argument == "--load-rules" ) {
-				options.m_load_rules       = true;
+			} else if( argument == "--by-place" ) {
+				options.m_settings         = true;
+				options.m_settings_section = "Console";
+				options.m_by_place         = "tag";
 				const std::string state    = index + 1 < count ? arguments[ index + 1 ] : "";
-				options.m_load_rules_state = "list";
-				if( state == "list" || state == "editor" || state == "choice" || state == "category" || state == "maps" || state == "new" )
-					options.m_load_rules_state = arguments[ ++index ];
+				if( state == "tag" || state == "editor" || state == "maps" || state == "new" || state == "filter" )
+					options.m_by_place = arguments[ ++index ];
 			} else if( argument == "--fullgame" )
 				options.m_fullgame = true;
 			else if( argument == "--cm" ) {
@@ -330,7 +331,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_load_rules( m_ui, m_config, m_settings, m_game_options ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -431,10 +432,6 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( m_options.m_custom_actions_state ) )
 				std::printf( "the Custom actions page couldn't start\n" );
-		} else if( m_options.m_load_rules ) {
-			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_load_rules.start( m_options.m_load_rules_state ) )
-				std::printf( "the Load rules page couldn't start\n" );
 		} else if( m_options.m_triggers ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
@@ -451,25 +448,7 @@ namespace p2sr::sandbox {
 			m_feature_settings.rows_added( );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
-			settings::RowMenu::source_t row_menu{ };
-			row_menu.m_context = this;
-			row_menu.m_offers  = []( void* context, setting_id_t setting ) {
-                return static_cast< Sandbox* >( context )->m_feature_settings.offers( setting );
-			};
-			row_menu.m_condition = []( void* context, setting_id_t setting ) {
-				return static_cast< Sandbox* >( context )->m_feature_settings.condition( setting );
-			};
-			row_menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
-				return static_cast< Sandbox* >( context )->m_feature_settings.set_condition( setting, condition );
-			};
-			row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-				auto& sandbox = *static_cast< Sandbox* >( context );
-				if( settings::number_bind( kind ) )
-					sandbox.m_settings.edit_values( setting, kind );
-				else
-					sandbox.m_ui.toast( "The Controls page would wait for a key now", toast_t::info );
-			};
-			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+			use_row_menu( );
 			settings::SessionPanel::sources_t panel{ &m_ui, nullptr, &m_settings, this };
 			panel.m_edit_triggers = []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The trigger editor would open for this map", toast_t::success );
@@ -528,29 +507,10 @@ namespace p2sr::sandbox {
 			add_sample_latency_rows( m_config, m_options.m_gpu, m_options.m_gpu_value );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
-			// the rows' menus (#609), with one row limited to where it acts; a
-			// bind opens the sample Controls page at its row, waiting for a key.
-			settings::RowMenu::source_t row_menu{ };
-			row_menu.m_context = this;
-			row_menu.m_offers  = []( void* context, setting_id_t setting ) {
-                return static_cast< Sandbox* >( context )->m_feature_settings.offers( setting );
-			};
-			row_menu.m_condition = []( void* context, setting_id_t setting ) {
-				return static_cast< Sandbox* >( context )->m_feature_settings.condition( setting );
-			};
-			row_menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
-				return static_cast< Sandbox* >( context )->m_feature_settings.set_condition( setting, condition );
-			};
-			row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-				auto&                 sandbox = *static_cast< Sandbox* >( context );
-				const setting_info_t* info    = sandbox.m_config.info( setting );
-				if( settings::number_bind( kind ) )
-					sandbox.m_settings.edit_values( setting, kind );
-				else if( info )
-					sandbox.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
-			};
-			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
-			m_feature_settings.set_condition( m_config.find( "feature_pb_ghost" ), settings::only_in::coop | settings::only_in::orange );
+			// the rows' menus, with a few values by place; a bind opens the
+			// sample Controls page at its row, waiting for a key.
+			m_feature_settings.rows_added( );
+			use_row_menu( );
 			// Run mode: each section of practice-only rows offers Practice (#1102).
 			const char*       practice_sections[ settings::FeatureSettings::max_practice_sections ]{ };
 			const std::size_t practice_count = m_feature_settings.practice_sections( practice_sections, std::size( practice_sections ) );
@@ -604,7 +564,7 @@ namespace p2sr::sandbox {
 			m_settings.set_heading_button( update_check::UpdateCheck::section,
 			                               update_check::UpdateCheck::install_label( update_check::dev_install_t::idle, sample_offer ).c_str( ), &press_offer, this );
 			// every page the client adds, in its order (core/client_screens.cpp).
-			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_load_rules.start( "settings" ) || !m_mods.start( ) || !m_modpacks.start( ) ||
+			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_mods.start( ) || !m_modpacks.start( ) ||
 			    !m_triggers.start( "page" ) ||
 			    !m_about.install( m_ui, m_settings, version( ), folder_of( os::executable_path( ) ).c_str( ) ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
@@ -612,6 +572,7 @@ namespace p2sr::sandbox {
 				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
 			if( m_options.m_sar_import && !m_sar_import.start( m_options.m_sar_import_state, m_options.m_sar_import_query ) )
 				std::printf( "the SAR setup import's review couldn't start\n" );
+			show_by_place( );
 			// the pages load ahead as in the client (Client::preload_frame, #946).
 			m_game_options.fill( );
 			for( std::size_t index = 0; index < m_settings.page_count( ); ++index )
@@ -657,6 +618,60 @@ namespace p2sr::sandbox {
 
 		return sandbox.m_settings.set_heading_button( update_check::UpdateCheck::section, update_check::UpdateCheck::install_label( sandbox.m_offer_step, sample_offer ).c_str( ),
 		                                              &press_offer, context );
+	}
+
+	void Sandbox::use_row_menu( ) {
+		settings::RowMenu::source_t row_menu{ };
+		row_menu.m_context = this;
+		row_menu.m_offers  = []( void* context, setting_id_t setting ) {
+            return static_cast< Sandbox* >( context )->m_feature_settings.offers( setting );
+		};
+		row_menu.m_place = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
+			const auto& sandbox = *static_cast< const Sandbox* >( context );
+			return settings::place_item( sandbox.m_feature_settings.places( setting ), *sandbox.m_config.info( setting ), index, label, size );
+		};
+		row_menu.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
+			static_cast< Sandbox* >( context )->m_settings.places( ).open( setting, index );
+		};
+		row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+			auto&                 sandbox = *static_cast< Sandbox* >( context );
+			const setting_info_t* info    = sandbox.m_config.info( setting );
+			if( settings::number_bind( kind ) )
+				sandbox.m_settings.edit_values( setting, kind );
+			else if( sandbox.m_options.m_session )
+				sandbox.m_ui.toast( "The Controls page would wait for a key now", toast_t::info );
+			else if( info )
+				sandbox.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+		};
+		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+		settings::PlaceEditor::source_t places{ };
+		places.m_context = this;
+		places.m_places  = []( void* context, setting_id_t setting ) {
+            return static_cast< Sandbox* >( context )->m_feature_settings.places( setting );
+		};
+		places.m_set_places = []( void* context, setting_id_t setting, const std::vector< settings::exception_t >& exceptions ) {
+			return static_cast< Sandbox* >( context )->m_feature_settings.set_places( setting, exceptions );
+		};
+		m_settings.places( ).set_source( places );
+	}
+
+	void Sandbox::show_by_place( ) {
+		// the rows' values by place: Console's two numbers, and the PB
+		// ghost on only as the orange player in coop.
+		namespace only_in                         = settings::only_in;
+		const setting_id_t                 lines = m_config.find( "console_notify_lines" );
+		const std::vector< std::string >   maps{ "sp_a1_intro3", "sp_a1_intro4", "sp_a2_laser_intro" };
+		m_feature_settings.set_places( lines, { settings::exception_t{ { only_in::challenge_mode, { } }, 4.0 }, settings::exception_t{ { only_in::anywhere, maps }, 8.0 } } );
+		m_feature_settings.set_places( m_config.find( "console_height" ), { settings::exception_t{ { only_in::practice, { "sp_a2_bts6" } }, 60.0 } } );
+		m_feature_settings.set_places( m_config.find( "feature_pb_ghost" ), { settings::exception_t{ { only_in::coop | only_in::orange, { } }, 1.0 } } );
+		if( m_options.m_by_place == "editor" || m_options.m_by_place == "maps" )
+			m_settings.places( ).open( lines, 1 );
+		else if( m_options.m_by_place == "new" )
+			m_settings.places( ).open( m_config.find( "console_notify_time" ), -1 );
+		else if( m_options.m_by_place == "filter" )
+			m_settings.set_by_place( true );
+		if( m_options.m_by_place == "maps" )
+			m_settings.places( ).open_maps( );
 	}
 
 	bool Sandbox::show_settings( const std::string& name, std::int32_t subsection ) {

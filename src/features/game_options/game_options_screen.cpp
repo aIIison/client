@@ -416,6 +416,8 @@ namespace p2sr::game_options {
 				m_values.close( );
 			} else if( m_settings->values( ).showing( ) ) {
 				m_settings->values( ).close( );
+			} else if( m_settings->places( ).showing( ) ) {
+				m_settings->places( ).close( );
 			} else if( m_settings->search( ).searching( ) ) {
 				m_settings->end_search( );
 			} else {
@@ -425,7 +427,7 @@ namespace p2sr::game_options {
 		}
 
 		// a field's keys are its own, and the search lists its matches.
-		if( m_editing || m_values.showing( ) || m_settings->values( ).showing( ) || m_model.capturing( ) || m_settings->search( ).searching( ) )
+		if( m_editing || m_values.showing( ) || m_settings->values( ).showing( ) || m_settings->places( ).showing( ) || m_model.capturing( ) || m_settings->search( ).searching( ) )
 			return;
 
 		if( control ) {
@@ -768,6 +770,7 @@ namespace p2sr::game_options {
 		m_settings->menu( ).close( );
 		m_settings->dropdown( ).close( );
 		m_settings->values( ).close( );
+		m_settings->places( ).close( );
 		m_settings->end_search( );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );

@@ -122,6 +122,11 @@ namespace p2sr {
 		return true;
 	}
 
+	// event argument index as text; "" when it is missing.
+	inline const char* text_argument( const char* const* arguments, std::size_t count, std::size_t index = 0 ) noexcept {
+		return index < count && arguments && arguments[ index ] ? arguments[ index ] : "";
+	}
+
 	// event argument index as a number, fractions kept (a dp ratio). false,
 	// leaving value as it was, when the argument is missing or isn't a number.
 	inline bool argument_decimal( const char* const* arguments, std::size_t count, float& value, std::size_t index = 0 ) noexcept {

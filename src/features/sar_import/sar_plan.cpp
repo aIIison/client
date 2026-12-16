@@ -176,7 +176,7 @@ namespace p2sr::sar_import {
 						break;
 					}
 				}
-				if( same_value( change.m_before, change.m_step.m_value ) && !change.m_conditioned )
+				if( same_value( change.m_before, change.m_step.m_value ) )
 					return;
 
 				m_plan.m_settings.push_back( change );
@@ -1036,7 +1036,7 @@ namespace p2sr::sar_import {
 					add_change( change );
 			}
 
-			// ---- load rules ---------------------------------------------------
+			// ---- values by place ----------------------------------------------
 
 			struct branch_t {
 				condition_node_t m_condition;
@@ -1044,8 +1044,8 @@ namespace p2sr::sar_import {
 			};
 
 			void plan_loads( ) {
-				std::vector< std::string > conditioned;
-				std::vector< load_rule_t > rules;
+				std::vector< std::string >    conditioned;
+				std::vector< place_change_t > places;
 				for( const load_line_t& load : m_script.m_loads ) {
 					if( load.m_srconfigs ) {
 						++m_srconfigs_skipped;
@@ -1059,15 +1059,15 @@ namespace p2sr::sar_import {
 							continue;
 						}
 						for( const branch_t& branch : branches )
-							load_branch( branch, from, rules, conditioned );
+							load_branch( branch, from, places, conditioned );
 					}
 				}
 
-				// a row "Only in" took has its off elsewhere already.
-				for( const load_rule_t& rule : rules ) {
-					const bool taken = std::find( conditioned.begin( ), conditioned.end( ), rule.m_step.m_row ) != conditioned.end( );
-					if( !( taken && rule.m_maps.empty( ) && rule.m_step.m_value == "0" ) )
-						m_plan.m_load_rules.push_back( rule );
+				// a switch that is on only in a place is off elsewhere already.
+				for( const place_change_t& place : places ) {
+					const bool taken = std::find( conditioned.begin( ), conditioned.end( ), place.m_step.m_row ) != conditioned.end( );
+					if( !( taken && !place.m_normal_off && place.m_place.m_maps.empty( ) && place.m_step.m_value == "0" ) )
+						m_plan.m_places.push_back( place );
 				}
 			}
 
@@ -1112,7 +1112,7 @@ namespace p2sr::sar_import {
 				return true;
 			}
 
-			void load_branch( const branch_t& branch, const std::string& from, std::vector< load_rule_t >& rules, std::vector< std::string >& conditioned ) {
+			void load_branch( const branch_t& branch, const std::string& from, std::vector< place_change_t >& places, std::vector< std::string >& conditioned ) {
 				condition_world_t world;
 				world.m_svars = &m_script.m_svars;
 				world.m_cvars = &m_script.m_cvars;
@@ -1143,26 +1143,30 @@ namespace p2sr::sar_import {
 						add_change( change );
 						continue;
 					}
-					// a switch on only in a place is the row's "Only in".
-					const step_row_t* found = row( step.m_step.m_kind, step.m_step.m_row );
-					const bool        only  = scope.m_maps.empty( ) && step.m_step.m_kind == step_kind_t::setting && found && found->m_value_kind == value_kind_t::toggle &&
-					                  step.m_step.m_value == "1" && m_sources.m_conditional && m_sources.m_conditional( m_sources.m_context, step.m_step.m_row.c_str( ) );
-					if( only ) {
-						change.m_conditioned = true;
-						change.m_condition   = scope.m_where;
-						add_change( change );
-						conditioned.push_back( step.m_step.m_row );
+					// a place goes on the row's values by place: a Settings row's
+					// switch or number, for maps or where the player plays. A
+					// fullgame category the place bits can't tell apart (amc,
+					// ac, solocoop) would act in every fullgame of its kind.
+					const bool placeable = step.m_step.m_kind == step_kind_t::setting && m_sources.m_placeable && m_sources.m_placeable( m_sources.m_context, step.m_step.m_row.c_str( ) );
+					if( !placeable ) {
+						skip( "sar_on_load " + branch.m_command, "Only the client's own switches and numbers change by place; set this one by hand.", from );
 						continue;
 					}
-					load_rule_t rule;
-					rule.m_maps        = scope.m_maps;
-					rule.m_where       = scope.m_where;
-					rule.m_category    = scope.m_category;
-					rule.m_step        = step.m_step;
-					rule.m_label       = change.m_label;
-					rule.m_value_label = change.m_after_label;
-					rule.m_from        = from;
-					rules.push_back( rule );
+					if( scope.m_category == "amc" || scope.m_category == "ac" || scope.m_category == "solocoop" ) {
+						skip( "sar_on_load " + branch.m_command, "It is for one fullgame category; the client's places name where you play and maps, not categories.", from );
+						continue;
+					}
+					const step_row_t* found = row( step.m_step.m_kind, step.m_step.m_row );
+					place_change_t    place;
+					place.m_place       = { scope.m_where, scope.m_maps };
+					place.m_step        = step.m_step;
+					place.m_normal_off  = scope.m_maps.empty( ) && found && found->m_value_kind == value_kind_t::toggle && step.m_step.m_value == "1";
+					place.m_label       = change.m_label;
+					place.m_value_label = change.m_after_label;
+					place.m_from        = from;
+					places.push_back( place );
+					if( place.m_normal_off )
+						conditioned.push_back( step.m_step.m_row );
 				}
 			}
 

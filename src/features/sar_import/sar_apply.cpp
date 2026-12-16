@@ -27,9 +27,10 @@ namespace p2sr::sar_import {
 			step_t m_step;  // the row, with its value from before
 		};
 
-		struct condition_before_t {
-			std::string           m_setting;
-			settings::condition_t m_before{ };
+		// a row's values by place, as row_places.h writes them.
+		struct places_before_t {
+			std::string m_setting;
+			std::string m_before;
 		};
 
 		struct trigger_before_t {
@@ -41,9 +42,8 @@ namespace p2sr::sar_import {
 		struct snapshot_t {
 			std::vector< bind_before_t >      m_binds;
 			std::vector< setting_before_t >   m_settings;
-			std::vector< condition_before_t > m_conditions;
+			std::vector< places_before_t >    m_places;
 			std::vector< std::uint32_t >      m_actions;
-			std::vector< std::uint32_t >      m_rules;  // the load rules added
 			std::vector< trigger_before_t >   m_triggers;
 			std::vector< kept_bind_t >        m_keep;
 			std::int64_t                      m_time{ };
@@ -64,15 +64,12 @@ namespace p2sr::sar_import {
 				const step_t& step = snapshot.m_settings[ index ].m_step;
 				out += std::string{ index ? "," : "" } + "\n    { \"kind\": \"" + kind_word( step.m_kind ) + "\", \"row\": " + json::quoted( step.m_row ) + ", \"before\": " + json::quoted( step.m_value ) + " }";
 			}
-			out += "\n  ],\n  \"conditions\": [";
-			for( std::size_t index = 0; index < snapshot.m_conditions.size( ); ++index )
-				out += std::string{ index ? "," : "" } + "\n    { \"setting\": " + json::quoted( snapshot.m_conditions[ index ].m_setting ) + ", \"before\": " + std::to_string( snapshot.m_conditions[ index ].m_before ) + " }";
+			out += "\n  ],\n  \"places\": [";
+			for( std::size_t index = 0; index < snapshot.m_places.size( ); ++index )
+				out += std::string{ index ? "," : "" } + "\n    { \"setting\": " + json::quoted( snapshot.m_places[ index ].m_setting ) + ", \"before\": " + json::quoted( snapshot.m_places[ index ].m_before ) + " }";
 			out += "\n  ],\n  \"actions\": [";
 			for( std::size_t index = 0; index < snapshot.m_actions.size( ); ++index )
 				out += std::string{ index ? ", " : " " } + std::to_string( snapshot.m_actions[ index ] );
-			out += " ],\n  \"rules\": [";
-			for( std::size_t index = 0; index < snapshot.m_rules.size( ); ++index )
-				out += std::string{ index ? ", " : " " } + std::to_string( snapshot.m_rules[ index ] );
 			out += " ],\n  \"triggers\": [";
 			for( std::size_t index = 0; index < snapshot.m_triggers.size( ); ++index ) {
 				const trigger_before_t& file = snapshot.m_triggers[ index ];
@@ -117,9 +114,9 @@ namespace p2sr::sar_import {
 					snapshot.m_settings.push_back( { { kind, json::text( item, "row" ), json::text( item, "before" ) } } );
 				}
 			}
-			if( const auto* conditions = items( root, "conditions" ) ) {
-				for( const json::value_t& item : *conditions )
-					snapshot.m_conditions.push_back( { json::text( item, "setting" ), static_cast< settings::condition_t >( json::integer( item, "before" ) ) } );
+			if( const auto* places = items( root, "places" ) ) {
+				for( const json::value_t& item : *places )
+					snapshot.m_places.push_back( { json::text( item, "setting" ), json::text( item, "before" ) } );
 			}
 			const auto ids = [ &items, &root ]( const char* key, std::vector< std::uint32_t >& out ) {
 				const auto* list = items( root, key );
@@ -130,7 +127,6 @@ namespace p2sr::sar_import {
 				}
 			};
 			ids( "actions", snapshot.m_actions );
-			ids( "rules", snapshot.m_rules );
 			if( const auto* files = items( root, "triggers" ) ) {
 				for( const json::value_t& item : *files ) {
 					const json::value_t* before = json::member( item, "before" );
@@ -182,27 +178,6 @@ namespace p2sr::sar_import {
 		}
 	}
 
-	load_rules::rule_t load_rule_of( const load_rule_t& rule ) {
-		// srconfigs' categories the Fullgame screen has by the same name;
-		// the rest (sp_cm, fullgame, anypc) keep only their place bits.
-		struct category_name_t {
-			const char* m_srconfigs;
-			const char* m_fullgame;
-		};
-		constexpr category_name_t categories[]{ { "amc", "coop_amc" }, { "ac", "coop_all" }, { "solocoop", "solo" } };
-
-		load_rules::rule_t out;
-		out.m_maps  = rule.m_maps;
-		out.m_where = rule.m_where;
-		out.m_step  = rule.m_step;
-		for( const category_name_t& name : categories ) {
-			if( rule.m_category == name.m_srconfigs )
-				out.m_category = name.m_fullgame;
-		}
-
-		return out;
-	}
-
 	bool store_row( Config& config, const step_t& step, const char* value ) {
 		const setting_id_t    setting = step.m_kind == step_kind_t::setting ? config.find( step.m_row.c_str( ) ) : invalid_setting;
 		const setting_info_t* info    = config.info( setting );
@@ -243,8 +218,8 @@ namespace p2sr::sar_import {
 		return "triggers:" + set.m_name;
 	}
 
-	std::string line_id( const load_rule_t& rule ) {
-		return "rule:" + rule.m_label + "@" + rule.m_from;
+	std::string line_id( const place_change_t& change ) {
+		return "place:" + change.m_label + "/" + settings::place_label( change.m_place ) + "@" + change.m_from;
 	}
 
 	plan_t chosen_plan( const plan_t& plan, const std::set< std::string >& left_out ) {
@@ -280,7 +255,7 @@ namespace p2sr::sar_import {
 		};
 		keep_chosen( chosen.m_settings );
 		keep_chosen( chosen.m_triggers );
-		keep_chosen( chosen.m_load_rules );
+		keep_chosen( chosen.m_places );
 		return chosen;
 	}
 
@@ -318,14 +293,22 @@ namespace p2sr::sar_import {
 			step_t before = change.m_step;
 			if( !known && targets.m_read && targets.m_read( targets.m_context, change.m_step, before.m_value ) )
 				snapshot.m_settings.push_back( { before } );
-
-			if( !change.m_conditioned || !targets.m_condition )
-				continue;
-			known = false;
-			for( const condition_before_t& condition : snapshot.m_conditions )
-				known = known || condition.m_setting == change.m_step.m_row;
+		}
+		// a row's places as they were, and its value when a place turns it off elsewhere.
+		for( const place_change_t& change : targets.m_places ? plan.m_places : std::vector< place_change_t >{ } ) {
+			const std::string& row   = change.m_step.m_row;
+			bool               known = false;
+			for( const places_before_t& places : snapshot.m_places )
+				known = known || places.m_setting == row;
 			if( !known )
-				snapshot.m_conditions.push_back( { change.m_step.m_row, targets.m_condition( targets.m_context, change.m_step.m_row.c_str( ) ) } );
+				snapshot.m_places.push_back( { row, settings::places_text( { { row, targets.m_places( targets.m_context, row.c_str( ) ) } } ) } );
+
+			known = false;
+			for( const setting_before_t& setting : snapshot.m_settings )
+				known = known || ( setting.m_step.m_kind == change.m_step.m_kind && setting.m_step.m_row == row );
+			step_t before = change.m_step;
+			if( change.m_normal_off && !known && targets.m_read && targets.m_read( targets.m_context, change.m_step, before.m_value ) )
+				snapshot.m_settings.push_back( { before } );
 		}
 		for( const triggers::trigger_set_t& set : plan.m_triggers ) {
 			for( const std::string& map : set_maps( set ) ) {
@@ -363,18 +346,6 @@ namespace p2sr::sar_import {
 				++result.m_actions;
 			}
 		}
-		// the sar_on_load rules, as load rules after the player's own.
-		std::vector< std::uint32_t > rules;
-		for( const load_rule_t& rule : targets.m_rules ? plan.m_load_rules : std::vector< load_rule_t >{ } ) {
-			const std::uint32_t id = targets.m_rules->add( load_rule_of( rule ) );
-			if( !id ) {
-				result.m_failed.push_back( "Load rule " + rule.m_label + ": the list is full." );
-				continue;
-			}
-			rules.push_back( id );
-			snapshot.m_rules.push_back( id );
-			++result.m_rules;
-		}
 		// the keys a cfg binds again: the newest import's bind is kept.
 		for( const bind_change_t& change : plan.m_binds ) {
 			snapshot.m_keep.erase( std::remove_if( snapshot.m_keep.begin( ), snapshot.m_keep.end( ), [ & ]( const kept_bind_t& keep ) { return keep.m_code == change.m_code; } ),
@@ -389,8 +360,6 @@ namespace p2sr::sar_import {
 				if( id )
 					targets.m_actions->erase( id );
 			}
-			for( const std::uint32_t id : rules )
-				targets.m_rules->erase( id );
 			return false;
 		}
 
@@ -412,8 +381,28 @@ namespace p2sr::sar_import {
 				++result.m_settings;
 			else
 				result.m_failed.push_back( change.m_label + " refused " + change.m_after_label + "." );
-			if( change.m_conditioned && targets.m_set_condition )
-				targets.m_set_condition( targets.m_context, change.m_step.m_row.c_str( ), change.m_condition );
+		}
+		// the sar_on_load rules for certain places, after each row's own; a
+		// switch on only there goes off elsewhere.
+		for( const place_change_t& change : targets.m_places && targets.m_set_places ? plan.m_places : std::vector< place_change_t >{ } ) {
+			const char*                          row        = change.m_step.m_row.c_str( );
+			std::vector< settings::exception_t > exceptions = targets.m_places( targets.m_context, row );
+			double                               value{ };
+			if( change.m_normal_off && targets.m_write )
+				targets.m_write( targets.m_context, { change.m_step.m_kind, change.m_step.m_row, "0" }, "0" );
+			// an import again finds its own already there.
+			const auto same = [ & ]( const settings::exception_t& exception ) {
+				return exception.m_place.m_where == change.m_place.m_where && exception.m_place.m_maps == change.m_place.m_maps && exception.m_value == value;
+			};
+			bool added = parse_decimal( change.m_step.m_value, value ) && std::any_of( exceptions.begin( ), exceptions.end( ), same );
+			if( !added && exceptions.size( ) < settings::max_exceptions && parse_decimal( change.m_step.m_value, value ) ) {
+				exceptions.push_back( { change.m_place, value } );
+				added = targets.m_set_places( targets.m_context, row, exceptions );
+			}
+			if( added )
+				++result.m_places;
+			else
+				result.m_failed.push_back( change.m_label + ": " + settings::place_label( change.m_place ) + " couldn't be added." );
 		}
 		for( const triggers::trigger_set_t& set : plan.m_triggers ) {
 			const std::string text = triggers::write_set( set );
@@ -472,17 +461,14 @@ namespace p2sr::sar_import {
 			if( !( targets.m_write && targets.m_write( targets.m_context, row.m_step, value ) ) && targets.m_store )
 				targets.m_store( targets.m_context, row.m_step, value );
 		}
-		for( const condition_before_t& condition : snapshot.m_conditions ) {
-			if( targets.m_set_condition )
-				targets.m_set_condition( targets.m_context, condition.m_setting.c_str( ), condition.m_before );
+		for( const places_before_t& places : snapshot.m_places ) {
+			const std::vector< settings::row_places_t > rows = settings::parse_places( places.m_before.c_str( ) );
+			if( targets.m_set_places )
+				targets.m_set_places( targets.m_context, places.m_setting.c_str( ), rows.empty( ) ? std::vector< settings::exception_t >{ } : rows.front( ).m_exceptions );
 		}
 		for( const std::uint32_t id : snapshot.m_actions ) {
 			if( targets.m_actions )
 				targets.m_actions->erase( id );
-		}
-		for( const std::uint32_t id : snapshot.m_rules ) {
-			if( targets.m_rules )
-				targets.m_rules->erase( id );
 		}
 		for( const trigger_before_t& file : snapshot.m_triggers ) {
 			const std::string path = triggers::user_path( targets.m_user_data.c_str( ), file.m_map.c_str( ) );

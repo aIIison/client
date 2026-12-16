@@ -9,8 +9,8 @@
 		the 'sar_import' data model from features/sar_import. Seven sections,
 		each a list of lines in the p2sr-review-line template
 		(sar_import_line.rml): files (the cfg files read, in a tree by which
-		file runs which), binds, settings, actions, triggers, rules (new Load
-		rules) and skipped. sections[n] is section n's heading: open, its
+		file runs which), binds, settings, actions, triggers, places (values
+		by place, #1269) and skipped. sections[n] is section n's heading: open, its
 		count ("12", "3 of 12" while searching), matched and focused (the
 		keyboard's place); fold(n) folds it, fold_line(n, i) a file that runs
 		others, toggle_line(n, i) switches a line (a file, or one change left
@@ -252,12 +252,12 @@
 				</div>
 			</div>
 
-			<div class="column group swap" data-class-hidden="rules.size == 0">
+			<div class="column group swap" data-class-hidden="places.size == 0">
 				<div class="review-head" data-class-open="sections[5].open" data-class-focused="sections[5].focused" data-event-click="fold(5)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Load rules</span><span class="head-count" data-class-matched="sections[5].matched">{{ sections[5].count }}</span>
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Changed by place</span><span class="head-count" data-class-matched="sections[5].matched">{{ sections[5].count }}</span>
 				</div>
 				<div class="column swap" data-class-hidden="!sections[5].open">
-					<div data-for="line : rules"><template src="p2sr-review-line"/></div>
+					<div data-for="line : places"><template src="p2sr-review-line"/></div>
 				</div>
 			</div>
 

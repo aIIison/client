@@ -661,8 +661,14 @@ namespace p2sr::settings {
 				const section_key_t part{ key.m_owner, section };
 				for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 					const setting_info_t* info = m_config.info( setting );
-					if( info && in_section( *info, part ) )
-						add( sink, { info->m_label, info->m_description, label, info->m_name, static_cast< std::int32_t >( index ), static_cast< std::int32_t >( setting ) } );
+					if( !info || !in_section( *info, part ) )
+						continue;
+
+					// its values by place, for the search's "Changed by place".
+					char places[ sizeof( row_t::m_tag ) ]{ };
+					if( m_row_menu && !tool( setting ) )
+						m_row_menu( m_row_menu_context, setting, places, sizeof( places ) );
+					add( sink, { info->m_label, info->m_description, label, info->m_name, static_cast< std::int32_t >( index ), static_cast< std::int32_t >( setting ), places } );
 				}
 			}
 		}
@@ -784,13 +790,7 @@ namespace p2sr::settings {
 		// kept in range, and a whole number rounded. text that isn't a
 		// number ("", "-") changes nothing, and the field shows the value again.
 		double number{ };
-		if( !parse_decimal( text, number ) )
-			return false;
-
-		if( info->m_type == setting_type_t::integer )
-			return put( setting, std::round( std::clamp( number, info->m_minimum, info->m_maximum ) ) );
-
-		return put( setting, decimal_in_range( number, *info ) );
+		return typed( *info, text, number ) && put( setting, number );
 	}
 
 	std::size_t SettingsModel::choice_count( setting_id_t setting ) const noexcept {
@@ -817,6 +817,30 @@ namespace p2sr::settings {
 		return changed( m_config.set_text( setting, m_config.info( setting )->m_choices[ index ].m_id ) );
 	}
 
+	std::string SettingsModel::value_text( const setting_info_t& info, double value ) {
+		if( info.m_type == setting_type_t::toggle )
+			return value != 0.0 ? "On" : "Off";
+
+		char text[ 32 ]{ };
+		format_number( text, value, info.m_type == setting_type_t::integer );
+		return text;
+	}
+
+	double SettingsModel::stepped( const setting_info_t& info, double value, double steps ) noexcept {
+		const bool   whole = info.m_type == setting_type_t::integer;
+		const double next  = step_number( value, steps, row_steps( info.m_name ), info.m_minimum, info.m_maximum, whole ? 1.0 : finest_decimal );
+		return whole ? std::round( next ) : decimal_in_range( next, info );
+	}
+
+	bool SettingsModel::typed( const setting_info_t& info, const char* text, double& value ) {
+		double number{ };
+		if( !text || !parse_decimal( text, number ) )
+			return false;
+
+		value = info.m_type == setting_type_t::integer ? std::round( std::clamp( number, info.m_minimum, info.m_maximum ) ) : decimal_in_range( number, info );
+		return true;
+	}
+
 	bool SettingsModel::step( setting_id_t setting, double steps ) {
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || steps == 0.0 || locked( setting ) )
@@ -836,11 +860,7 @@ namespace p2sr::settings {
 		if( !whole && info->m_type != setting_type_t::decimal )
 			return false;
 
-		const double next = step_number( stored( setting ), steps, row_steps( info->m_name ), info->m_minimum, info->m_maximum, whole ? 1.0 : finest_decimal );
-		if( whole )
-			return put( setting, std::round( next ) );
-
-		return put( setting, decimal_in_range( next, *info ) );
+		return put( setting, stepped( *info, stored( setting ), steps ) );
 	}
 
 	bool SettingsModel::reset( setting_id_t setting ) {

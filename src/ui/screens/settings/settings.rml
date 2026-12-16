@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/template" href="settings_row.rml"/>
 	<link type="text/rcss" href="settings.rcss"/>
@@ -25,10 +26,13 @@
 		A row with a menu (#609: where it acts and its binds,
 		features/settings/row_menu.h) opens it, "Key & conditions", on a
 		right-click or Shift+Enter, under the row's controls, and the row is
-		highlighted while it is open; there is no button for it. row.tag is
-		where it acts, when limited.
+		highlighted while it is open; there is no button for it. row.tag
+		sums up its values by place (#1269), which its menu's places edit in
+		the place editor (p2sr-place-editor) over the top of the list.
 		The keyboard's row (row.focused, #872) has the focus ring and scrolls
 		into view; the hints under the list name its keys.
+		Changed by place (by_place, #1269) lists in the search's place every
+		row with values by place, with them; the field narrows it.
 		The search (#610, features/settings/settings_search.h) lists results in
 		place of the rows while searching: kind 0 a page's heading, 1 a
 		sub-section's, 2 a match, which opens its page with its row
@@ -65,8 +69,10 @@
 		<div class="settings-main">
 			<div class="settings-bar">
 				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<div class="button small" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<template src="p2sr-value-bind"/>
+				<template src="p2sr-place-editor"/>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
 					<div class="button compact" data-event-click="cancel()">Cancel</div>

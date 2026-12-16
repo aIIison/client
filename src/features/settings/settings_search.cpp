@@ -69,8 +69,9 @@ namespace p2sr::settings {
 
 	void SettingsSearch::add( void* sink, const search_entry_t& entry ) {
 		auto&             search = *static_cast< SettingsSearch* >( sink );
-		const char* const texts[]{ entry.m_label, entry.m_description, entry.m_section, entry.m_keywords, search.m_page->m_label };
-		if( !entry.m_label || !matches( search.m_query, texts, sizeof( texts ) / sizeof( texts[ 0 ] ) ) )
+		const char* const texts[]{ entry.m_label, entry.m_description, entry.m_section, entry.m_keywords, search.m_page->m_label, entry.m_places };
+		const bool        placed = entry.m_places && entry.m_places[ 0 ];
+		if( !entry.m_label || !matches( search.m_query, texts, sizeof( texts ) / sizeof( texts[ 0 ] ) ) || ( search.m_by_place && !placed ) )
 			return;
 
 		++search.m_matches;
@@ -90,15 +91,15 @@ namespace p2sr::settings {
 			search.push( result_kind_t::section, entry.m_section, nullptr, &entry );
 			copy_text( search.m_section, entry.m_section );
 		}
-		search.push( result_kind_t::match, entry.m_label, entry.m_description, &entry );
+		search.push( result_kind_t::match, entry.m_label, search.m_by_place ? entry.m_places : entry.m_description, &entry );
 	}
 
-	void SettingsSearch::run( const char* query, const search_page_t* pages, std::size_t page_count ) {
+	void SettingsSearch::run( const char* query, const search_page_t* pages, std::size_t page_count, bool by_place ) {
 		// only spaces search for nothing.
 		const char* first = query ? query : "";
 		while( *first == ' ' )
 			++first;
-		if( !*first ) {
+		if( !*first && !by_place ) {
 			clear( );
 			return;
 		}
@@ -106,7 +107,8 @@ namespace p2sr::settings {
 		// the rows are filled again in place: one that shows what it showed
 		// before stays as it is.
 		reset( );
-		copy_text( m_query, query );
+		copy_text( m_query, *first ? query : "" );
+		m_by_place = by_place;
 
 		for( std::size_t index = 0; index < page_count; ++index ) {
 			const search_page_t& page = pages[ index ];
@@ -137,6 +139,7 @@ namespace p2sr::settings {
 		m_matches    = 0;
 		m_truncated  = false;
 		m_changed    = false;
+		m_by_place   = false;
 		m_query[ 0 ] = '\0';
 	}
 

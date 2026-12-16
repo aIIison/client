@@ -9,7 +9,9 @@
 #include "settings/feature_settings.h"
 #include "settings/menu_sounds.h"
 #include "settings/row_conditions.h"
+#include "settings/place_editor.h"
 #include "settings/row_menu.h"
+#include "settings/row_places.h"
 #include "settings/row_steps.h"
 #include "settings/session_panel.h"
 #include "settings/session_rows.h"
@@ -31,7 +33,7 @@
 #include <string>
 #include <vector>
 
-// a Settings row's menu (#609): where a row acts ("only inâ€¦"), its binds, and
+// a Settings row's menu (#609): its values by place (#1269), its binds, and
 // that Run mode and the run stamp stay what the client really runs.
 namespace p2sr::tests {
 	namespace {
@@ -118,22 +120,64 @@ namespace p2sr::tests {
 			return ok && list == "feature_hud=single_player+blue";
 		}
 
-		// a hold beats the condition; off where it doesn't hold, a number row
-		// at its default; Run mode applies after all of it.
+		// one exception: a place and the row's value there.
+		std::vector< exception_t > one_place( condition_t where, double value, std::vector< std::string > maps = { } ) {
+			return { exception_t{ { where, std::move( maps ) }, value } };
+		}
+
+		// a hold beats an exception, an exception the row's own value; Run
+		// mode applies after all of it.
 		bool test_effective_values( ) {
-			const condition_t single = in_level( false, false, false, false, false );
-			const condition_t coop   = in_level( true, true, false, true, false );
-			const bool        toggle = effective_value( feature_t::pb_ghost, 1, only_in::coop, single, hold_t::none ) == 0 &&
-			                    effective_value( feature_t::pb_ghost, 1, only_in::coop, coop, hold_t::none ) == 1 &&
-			                    effective_value( feature_t::pb_ghost, 0, only_in::coop, coop, hold_t::none ) == 0;
-			const bool number = effective_value( feature_t::partner_view_fps, 500, only_in::fullgame, coop, hold_t::none ) == feature_info( feature_t::partner_view_fps ).m_default &&
-			                    effective_value( feature_t::partner_view_fps, 500, only_in::challenge_mode, coop, hold_t::none ) == 500;
-			const bool held = effective_value( feature_t::pb_ghost, 0, only_in::coop, single, hold_t::on ) == 1 && effective_value( feature_t::pb_ghost, 1, only_in::anywhere, coop, hold_t::off ) == 0;
+			const exception_t coop{ { only_in::coop, { } }, 1.0 };
+			const exception_t fast{ { only_in::challenge_mode, { } }, 250.0 };
+			const bool        toggle = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::none ) == 0 && effective_value( feature_t::pb_ghost, 0, &coop, hold_t::none ) == 1;
+			const bool        number = effective_value( feature_t::partner_view_fps, 500, &fast, hold_t::none ) == 250 && effective_value( feature_t::partner_view_fps, 500, nullptr, hold_t::none ) == 500;
+			const bool        held   = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::on ) == 1 && effective_value( feature_t::pb_ghost, 1, &coop, hold_t::off ) == 0;
 
 			// held on, a practice-only row is still off in Run mode.
-			const int  noclip = effective_value( feature_t::noclip, 0, only_in::anywhere, single, hold_t::on );
+			const int  noclip = effective_value( feature_t::noclip, 0, nullptr, hold_t::on );
 			const bool run    = noclip == 1 && !feature_active( feature_t::noclip, noclip, true, run_mode_t::run ) && feature_active( feature_t::noclip, noclip, true, run_mode_t::practice );
 			return toggle && number && held && run;
+		}
+
+		// where an exception holds, the overlap rule (maps first, then the
+		// list's order), and the text the config keeps.
+		bool test_place_resolution( ) {
+			const here_t single{ in_level( false, false, false, false, false ), "sp_a1_intro3" };
+			const here_t coop_cm{ in_level( true, true, false, true, false ), "mp_coop_doors" };
+			const here_t menu{ possible_conditions( { false, false, false, false, false, false } ), "" };
+
+			const place_t cm{ only_in::challenge_mode, { } };
+			const place_t intro{ only_in::anywhere, { "sp_a1_intro3", "SP_A1_INTRO4" } };
+			const place_t both{ only_in::practice, { "sp_a1_intro3" } };
+			bool          ok = !place_holds( cm, single ) && place_holds( cm, coop_cm ) && place_holds( intro, single ) && !place_holds( intro, coop_cm ) && !place_holds( both, single ) &&
+			          place_holds( intro, { single.m_possible, "Sp_A1_Intro4" } ) && !place_holds( place_t{ }, single );
+			// at the menu a map's place never holds; bits keep #609's "may come".
+			ok = ok && !place_holds( intro, menu ) && place_holds( cm, menu );
+
+			// a place with maps beats one without, whatever the order; then the first wins.
+			const std::vector< exception_t > list{ { { only_in::single_player, { } }, 1.0 }, { { only_in::fullgame, { } }, 2.0 }, { intro, 3.0 }, { { only_in::anywhere, { "sp_a1_intro3" } }, 4.0 } };
+			const exception_t*               here = holding( list, single );
+			ok                                    = ok && here && here->m_value == 3.0 && holding( list, { single.m_possible, "sp_a2_bts6" } )->m_value == 1.0 && !holding( list, coop_cm );
+
+			// the text: written, read back the same; junk and empty places are dropped, 8 at most.
+			std::vector< row_places_t > rows = with_places( { }, "feature_hud", list );
+			rows                             = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
+			const std::string text           = places_text( rows );
+			ok = ok && text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" );
+			const std::vector< row_places_t > read = parse_places( text.c_str( ) );
+			ok = ok && read.size( ) == 2 && places_text( read ) == text && find_places( read, "console_height" ) && !find_places( read, "feature_pb_ghost" );
+			ok = ok && parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) && with_places( rows, "feature_hud", { } ).size( ) == 1;
+			std::string many = "z=";
+			for( int index = 0; index < 10; ++index )
+				many += std::string{ index ? "|" : "" } + "cm:" + std::to_string( index );
+			ok = ok && parse_places( many.c_str( ) ).front( ).m_exceptions.size( ) == max_exceptions;
+
+			// the names a row's menu and tag show.
+			ok = ok && text_is( place_label( cm ).c_str( ), "Challenge mode" ) && text_is( place_label( cm, true ).c_str( ), "CM" ) &&
+			     text_is( place_label( { only_in::coop | only_in::orange, { } } ).c_str( ), "Coop \xC2\xB7 Orange" ) && text_is( place_label( intro ).c_str( ), "2 maps" ) &&
+			     text_is( place_label( both ).c_str( ), "Practice \xC2\xB7 Portal Gun" ) && text_is( place_label( { only_in::anywhere, { "my_map" } } ).c_str( ), "my_map" );
+			return ok;
 		}
 
 		// the client FeatureSettings feeds: each row's value, and its state as
@@ -177,49 +221,77 @@ namespace p2sr::tests {
 			return text_is( client.stamp( which ).c_str( ), expected );
 		}
 
-		// a row's condition follows where the player is, says so on the row,
+		// a row's exceptions follow where the player is, say so on the row,
 		// and the stamp records what the client runs.
-		bool test_row_conditions( ) {
+		bool test_row_places( ) {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
 			bool            ok    = rows.install( config, client.sources( ) );
 			const auto      ghost = config.find( "feature_pb_ghost" );
 			const auto      rate  = config.find( "feature_partner_view_fps" );
-			ok                    = ok && config.set_toggle( ghost, true ) && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 1;
+			ok                    = ok && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 0;
 
-			// coop only: off in single player, on in coop, and back.
-			ok = ok && rows.set_condition( ghost, only_in::coop ) && rows.condition( ghost ) == only_in::coop &&
-			     std::strcmp( config.text( config.find( FeatureSettings::conditions_setting ) ), "feature_pb_ghost=coop" ) == 0;
-			rows.set_context( in_level( false, false, false, false, false ) );
+			// on in coop: off in single player, on in coop, and back.
+			ok = ok && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) ) && rows.places( ghost ).size( ) == 1 &&
+			     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_pb_ghost=coop:1" );
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 			char note[ 160 ]{ };
-			ok = ok && client.value( feature_t::pb_ghost ) == 0 && config.toggle( ghost ) && stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
-			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && text_is( note, "Off here: it acts only in Coop" );
+			ok = ok && client.value( feature_t::pb_ghost ) == 0 && stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) && !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) &&
+			     note[ 0 ] == '\0';
 			const int applied = client.m_applied;
-			rows.set_context( in_level( false, false, false, false, false ) );
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 			ok = ok && client.m_applied == applied;
-			rows.set_context( in_level( true, false, true, false, false ) );
-			ok = ok && client.value( feature_t::pb_ghost ) == 1 && stamp_is( client, feature_t::pb_ghost, "1 active allowed" );
+			rows.set_context( in_level( true, false, true, false, false ), "mp_coop_doors" );
+			ok = ok && client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) && stamp_is( client, feature_t::pb_ghost, "1 active allowed" ) &&
+			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && text_is( note, "Coop here: On" );
 
-			// a number row is at its default where it doesn't act.
-			ok        = ok && rows.set_condition( rate, only_in::challenge_mode ) && client.value( feature_t::partner_view_fps ) == feature_info( feature_t::partner_view_fps ).m_default;
-			note[ 0 ] = '\0';
-			FeatureSettings::row_state( &rows, rate, note, sizeof( note ) );
-			ok = ok && text_is( note, "At its default here: it acts only in Challenge mode" );
-			rows.set_context( in_level( true, true, false, true, false ) );
-			ok = ok && client.value( feature_t::partner_view_fps ) == 500;
+			// a number on one map, and back to its own value on the next.
+			ok = ok && rows.set_places( rate, one_place( only_in::anywhere, 250.0, { "mp_coop_doors" } ) ) && client.value( feature_t::partner_view_fps ) == 250;
+			rows.set_context( in_level( true, false, true, false, false ), "mp_coop_race_2" );
+			ok = ok && client.value( feature_t::partner_view_fps ) == 500 && client.value( feature_t::pb_ghost ) == 1;
 
-			// set elsewhere (p2sr_feature): the row is saved, the condition still counts.
-			rows.set_context( in_level( false, false, false, false, false ) );
-			client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] = 1;
-			ok                                                                   = ok && rows.set( feature_t::pb_ghost, 1 ) && client.value( feature_t::pb_ghost ) == 0;
+			// set elsewhere (p2sr_feature): the row's own value is saved, the exception still counts.
+			ok = ok && rows.set( feature_t::pb_ghost, 0 ) && client.value( feature_t::pb_ghost ) == 1 && config.saved( ghost ) == 0.0;
 
-			// anywhere again: the entry goes and the row acts.
-			ok = ok && rows.set_condition( ghost, only_in::anywhere ) && client.value( feature_t::pb_ghost ) == 1 &&
-			     std::strcmp( config.text( config.find( FeatureSettings::conditions_setting ) ), "feature_partner_view_fps=cm" ) == 0;
+			// none again: the entry goes and the row is its own.
+			ok = ok && rows.set_places( ghost, { } ) && client.value( feature_t::pb_ghost ) == 0 &&
+			     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_partner_view_fps=@mp_coop_doors:250" );
 
-			// a row that can't have one: newer_dxvk and settings that aren't rows.
-			ok = ok && !rows.set_condition( config.find( "feature_newer_dxvk" ), only_in::coop ) && !rows.set_condition( invalid_setting, only_in::coop );
+			// values are kept as the row keeps them: a switch's 0 or 1, a number in its range.
+			ok = ok && rows.set_places( rate, one_place( only_in::coop, 1e9 ) ) && rows.places( rate )[ 0 ].m_value == feature_info( feature_t::partner_view_fps ).m_maximum &&
+			     rows.set_places( ghost, one_place( only_in::coop, 7.0 ) ) && rows.places( ghost )[ 0 ].m_value == 1.0;
+
+			// a row that can't have one: newer_dxvk, settings that aren't rows, too many.
+			ok = ok && !rows.set_places( config.find( "feature_newer_dxvk" ), one_place( only_in::coop, 1.0 ) ) && !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
+			     !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1, exception_t{ { only_in::coop, { } }, 1.0 } ) );
+			rows.remove( );
+			return ok;
+		}
+
+		// #609's "Only in" kept from before: the row's value moves to an
+		// exception there, the row's own goes off (a number to its default).
+		bool test_only_in_conversion( ) {
+			TempFolder folder{ "only_in_conversion" };
+			write_file( folder.file( "config.ini" ),
+			            "version = 2\nsettings.only_in = \"feature_pb_ghost=coop+orange;feature_partner_view_fps=cm;feature_hud=practice;late_row=coop\"\n"
+			            "feature_pb_ghost = 1\nfeature_partner_view_fps = 500\nfeature_hud = 0\nlate_row = 1\n" );
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok   = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto      rate = config.find( "feature_partner_view_fps" );
+			const auto      only = config.find( FeatureSettings::conditions_setting );
+			ok = ok && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_pb_ghost=coop+orange:1;feature_partner_view_fps=cm:500" ) &&
+			     config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 && config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
+			     rows.places( config.find( "feature_hud" ) ).empty( );
+			// a row added later converts when it comes; then nothing is left.
+			ok = ok && text_is( config.text( only ), "late_row=coop" );
+			const auto late = config.add( { "late_row", "client", "Interface", "Late", "Added after the features.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			rows.rows_added( );
+			ok = ok && text_is( config.text( only ), "" ) && !config.saved( late ) && rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
+			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_doors" );
+			ok = ok && client.value( feature_t::pb_ghost ) == 1 && client.value( feature_t::partner_view_fps ) == 500 && config.toggle( late );
 			rows.remove( );
 			return ok;
 		}
@@ -236,10 +308,10 @@ namespace p2sr::tests {
 			client.m_mode = run_mode_t::practice;
 			ok            = ok && stamp_is( client, feature_t::trigger_view, "1 active practice_only" );
 
-			// a condition doesn't turn it on in Run mode either.
+			// an exception doesn't turn it on in Run mode either.
 			client.m_mode = run_mode_t::run;
-			ok            = ok && rows.hold( view, hold_t::none ) && config.set_toggle( view, true ) && rows.set_condition( view, only_in::practice );
-			rows.set_context( in_level( false, false, false, false, true ) );
+			ok            = ok && rows.hold( view, hold_t::none ) && rows.set_places( view, one_place( only_in::practice, 1.0 ) );
+			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
 			ok = ok && client.value( feature_t::trigger_view ) == 1 && stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			rows.remove( );
 			return ok;
@@ -259,9 +331,9 @@ namespace p2sr::tests {
 			     client.value( feature_t::pb_ghost ) == 0;
 			ok = ok && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) && rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
 
-			// held on where its condition doesn't hold: the hold wins.
-			ok = ok && config.set_toggle( ghost, true ) && rows.set_condition( ghost, only_in::coop );
-			rows.set_context( in_level( false, false, false, false, false ) );
+			// held on where its exception doesn't hold: the hold wins.
+			ok = ok && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) );
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 			ok = ok && client.value( feature_t::pb_ghost ) == 0 && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 && rows.hold( hud, hold_t::off );
 			rows.release_holds( );
 			ok = ok && client.value( feature_t::pb_ghost ) == 0 && client.value( feature_t::hud ) == 1;
@@ -463,88 +535,91 @@ namespace p2sr::tests {
 			ok = ok && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
 			     client.value( feature_t::pb_ghost ) == 0;
 			ok = ok && !model.toggle( funnel ) && config.toggle( funnel );
-			ok = ok && model.offers( rate ) == ( row_offer::conditions | row_offer::value_bind ) && model.offers( plain ) == ( row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
-			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::conditions_setting ) ) == 0;
+			ok = ok && model.offers( rate ) == ( row_offer::places | row_offer::value_bind ) && model.offers( plain ) == ( row_offer::places | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
+			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::places_setting ) ) == 0;
 
-			// the row shows its menu and where it acts.
-			ok = ok && rows.set_condition( restart, only_in::coop | only_in::orange );
-			model.reveal( restart );
-			bool tagged{ };
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const row_t& row = model.rows( )[ index ];
-				tagged           = tagged || ( row.m_id == static_cast< std::int32_t >( restart ) && row.m_menu && std::strcmp( row.m_tag, "Coop \xC2\xB7 Orange" ) == 0 );
-			}
+			// the row shows its menu and its first place, then how many more.
+			const auto tag_of = [ & ]( setting_id_t setting ) -> std::string {
+				model.reveal( setting );
+				for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+					const row_t& row = model.rows( )[ index ];
+					if( row.m_id == static_cast< std::int32_t >( setting ) && row.m_menu )
+						return row.m_tag;
+				}
+				return "(no row)";
+			};
+			ok = ok && rows.set_places( restart, one_place( only_in::coop | only_in::orange, 1.0 ) ) && text_is( tag_of( restart ).c_str( ), "Coop \xC2\xB7 Orange: On" );
+			ok = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, { } }, 60.0 }, exception_t{ { only_in::coop, { } }, 30.0 }, exception_t{ { only_in::practice, { } }, 20.0 } } ) &&
+			     text_is( tag_of( rate ).c_str( ), "CM: 60 \xC2\xB7 +2" ) && rows.set_places( rate, { } ) && text_is( tag_of( rate ).c_str( ), "" );
 			rows.remove( );
-			return ok && tagged;
+			return ok;
 		}
 
-		// a row that isn't a feature's (#620): its condition and holds change
+		// a row that isn't a feature's (#620): its exceptions and holds change
 		// what the config returns, never the saved value the screen shows.
 		bool test_plain_rows( ) {
-			TempFolder folder{ "plain_rows" };
-			write_file( folder.file( "config.ini" ), "version = 2\nsettings.only_in = \"plain_switch=coop\"\nplain_switch = 1\n" );
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			bool            ok = rows.install( config, client.sources( ) );
 			SettingsModel   model( config );
 			model.set_row_state( &FeatureSettings::row_state, &rows );
 			model.set_row_menu( &FeatureSettings::row_menu, &rows );
-			rows.set_context( in_level( false, false, false, false, false ) );
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 
 			// added after the context was known, as the features' settings are.
 			const auto plain = config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			const auto rate  = config.add( { "plain_rate", "client", "Interface", "A number", "A number that isn't a feature row.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } );
 			const auto keep  = config.add( { "demos_keep", "client", "Demos", "Demos to keep", "How many demos are kept.", setting_type_t::integer, 100.0, 0.0, 1000.0, nullptr } );
-			ok               = ok && config.toggle( plain );
 			rows.rows_added( );
+			ok = ok && rows.set_places( plain, one_place( only_in::coop, 1.0 ) ) && !config.toggle( plain );
+
+			// a click changes the row's own value only.
+			ok = ok && model.toggle( plain ) && config.saved( plain ) == 1.0 && config.toggle( plain ) && model.toggle( plain ) && config.saved( plain ) == 0.0 && !config.toggle( plain );
+
+			// a number on two maps; it steps its own value, the exception stays.
+			ok = ok && config.set_integer( rate, 8 ) && rows.set_places( rate, one_place( only_in::anywhere, 3.0, { "sp_a1_intro3", "sp_a1_intro4" } ) ) && config.integer( rate ) == 3 &&
+			     model.step( rate, 1 ) && config.saved( rate ) == 9.0 && config.integer( rate ) == 3 && !rows.hold( rate, hold_t::on );
 			char note[ 160 ]{ };
-			ok = ok && !config.toggle( plain ) && config.saved( plain ) == 1.0 && !FeatureSettings::row_state( &rows, plain, note, sizeof( note ) ) &&
-			     text_is( note, "Off here: it acts only in Coop" );
+			ok = ok && !FeatureSettings::row_state( &rows, rate, note, sizeof( note ) ) && text_is( note, "2 maps here: 3" );
 
-			// a click there changes the saved value only.
-			ok = ok && model.toggle( plain ) && config.saved( plain ) == 0.0 && model.toggle( plain ) && config.saved( plain ) == 1.0 && !config.toggle( plain );
-
-			// a number is at its default where it doesn't act, and steps from its saved value.
-			ok = ok && config.set_integer( rate, 8 ) && rows.set_condition( rate, only_in::challenge_mode ) && config.integer( rate ) == 5 && model.step( rate, 1 ) &&
-			     config.saved( rate ) == 9.0 && config.integer( rate ) == 5 && !rows.hold( rate, hold_t::on );
-
-			// a hold wins over the condition until it is let go.
-			ok = ok && rows.hold( plain, hold_t::on ) && config.toggle( plain ) && rows.hold( plain, hold_t::none ) && !config.toggle( plain );
-			rows.set_context( in_level( true, true, false, true, false ) );
+			// a hold wins over the exception until it is let go.
+			rows.set_context( in_level( true, true, false, true, false ), "mp_coop_doors" );
 			ok = ok && config.toggle( plain ) && config.integer( rate ) == 9 && rows.hold( plain, hold_t::off ) && !config.toggle( plain );
 			rows.release_holds( );
-			ok = ok && config.toggle( plain ) && !config.overridden( plain );
+			ok = ok && config.toggle( plain ) && config.overridden( plain );
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a2_bts6" );
+			ok = ok && !config.toggle( plain ) && !config.overridden( plain ) && !config.overridden( rate );
 
 			// the number of demos kept never reads as another: it would delete demos.
-			ok = ok && model.offers( keep ) == 0 && !rows.set_condition( keep, only_in::coop );
+			ok = ok && model.offers( keep ) == 0 && !rows.set_places( keep, one_place( only_in::coop, 5.0 ) );
 			rows.remove( );
 			return ok;
 		}
 
-		// conditions are saved with the settings and come back at the next start.
-		bool test_conditions_saved( ) {
-			TempFolder folder{ "row_conditions" };
+		// exceptions are saved with the settings and come back at the next start.
+		bool test_places_saved( ) {
+			TempFolder folder{ "row_places" };
 			{
 				fake_client_t   client;
 				Config          config;
 				FeatureSettings rows;
-				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) || !config.set_toggle( config.find( "feature_pb_ghost" ), true ) ||
-				    !rows.set_condition( config.find( "feature_pb_ghost" ), only_in::challenge_mode | only_in::practice ) || !config.save( ) )
+				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) ||
+				    !rows.set_places( config.find( "feature_pb_ghost" ), one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) || !config.save( ) )
 					return false;
 				rows.remove( );
 			}
 
-			// the next start: at the menu a chamber may come, so the row acts;
-			// in fullgame it doesn't.
+			// the next start: at the menu no map is loaded, so the row is its own.
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
 			bool            ok    = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
 			const auto      ghost = config.find( "feature_pb_ghost" );
-			ok                    = ok && rows.condition( ghost ) == ( only_in::challenge_mode | only_in::practice ) && client.value( feature_t::pb_ghost ) == 1;
-			rows.set_context( in_level( false, false, false, false, false ) );
-			ok = ok && client.value( feature_t::pb_ghost ) == 0;
+			ok                    = ok && rows.places( ghost ).size( ) == 1 && rows.places( ghost )[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a1_intro3" } &&
+			     client.value( feature_t::pb_ghost ) == 0;
+			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
+			ok = ok && client.value( feature_t::pb_ghost ) == 1;
 			rows.remove( );
 			return ok;
 		}
@@ -739,6 +814,127 @@ namespace p2sr::tests {
 			ok = ok && press( bind_kind_t::hold_second, true, 60.0 ) && press( bind_kind_t::hold_second, false, 40.0 );
 			ok = ok && press( bind_kind_t::hold_first, true, 40.0 ) && press( bind_kind_t::hold_first, false, 60.0 );
 			ok = ok && !screen.press_value( bind_kind_t::hold_second, { "feature_pb_ghost", 0.0, 1.0 }, true ) && !screen.press_value( bind_kind_t::values, { "no_such_row", 0.0, 1.0 }, true );
+			rows.remove( );
+			return ok;
+		}
+
+		// a row's menu lists its places by name and value, then Add a place;
+		// either opens the place editor (#1269).
+		bool test_place_menu( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok   = rows.install( config, client.sources( ) );
+			const auto      rate = config.find( "feature_partner_view_fps" );
+			ok = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, { } }, 60.0 }, exception_t{ { only_in::anywhere, { "sp_a1_intro3" } }, 30.0 } } );
+
+			struct row_source_t {
+				FeatureSettings* m_rows;
+				Config*          m_config;
+				setting_id_t     m_edited{ invalid_setting };
+				std::int32_t     m_index{ -2 };
+			} row{ &rows, &config };
+			RowMenu::source_t source{ };
+			source.m_context = &row;
+			source.m_offers  = []( void* context, setting_id_t setting ) {
+                return static_cast< row_source_t* >( context )->m_rows->offers( setting );
+			};
+			source.m_place = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
+				const auto& self = *static_cast< row_source_t* >( context );
+				return place_item( self.m_rows->places( setting ), *self.m_config->info( setting ), index, label, size );
+			};
+			source.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
+				auto& self    = *static_cast< row_source_t* >( context );
+				self.m_edited = setting;
+				self.m_index  = index;
+			};
+			RowMenu menu;
+			menu.set_source( source );
+			const auto label_is = [ & ]( std::size_t index, const char* label ) {
+				return index < menu.count( ) && text_is( menu.items( )[ index ].m_label, label );
+			};
+			menu.press( static_cast< std::int32_t >( rate ), 1 );
+			ok = ok && menu.showing( ) && label_is( 0, "By place" ) && menu.items( )[ 0 ].m_heading && label_is( 1, "Challenge mode: 60" ) && label_is( 2, "Portal Gun: 30" ) &&
+			     label_is( 3, "Add a place\xE2\x80\xA6" ) && label_is( 4, "Bind" );
+			menu.pick( 2 );
+			ok = ok && !menu.showing( ) && row.m_edited == rate && row.m_index == 1;
+			menu.press( static_cast< std::int32_t >( rate ), 1 );
+			menu.pick( 3 );
+			ok = ok && row.m_index == -1;
+
+			// a full list offers no more.
+			ok = ok && rows.set_places( rate, std::vector< exception_t >( max_exceptions, exception_t{ { only_in::coop, { } }, 30.0 } ) );
+			menu.press( static_cast< std::int32_t >( rate ), 1 );
+			ok = ok && label_is( max_exceptions, "Coop: 30" ) && label_is( max_exceptions + 1, "Bind" );
+			menu.close( );
+			rows.remove( );
+			return ok;
+		}
+
+		// the place editor: where, maps and value go into the row's list as
+		// they change; a place that names nothing leaves it (#1269).
+		bool test_place_editor( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok    = rows.install( config, client.sources( ) );
+			const auto      ghost = config.find( "feature_pb_ghost" );
+			const auto      rate  = config.find( "feature_partner_view_fps" );
+			ok                    = ok && config.set_integer( rate, 500 );
+			PlaceEditor           editor( config );
+			PlaceEditor::source_t source{ };
+			source.m_context = &rows;
+			source.m_places  = []( void* context, setting_id_t setting ) {
+                return static_cast< FeatureSettings* >( context )->places( setting );
+			};
+			source.m_set_places = []( void* context, setting_id_t setting, const std::vector< exception_t >& exceptions ) {
+				return static_cast< FeatureSettings* >( context )->set_places( setting, exceptions );
+			};
+			editor.set_source( source );
+
+			// a new place for a switch starts on (the row is off) and is added once it names somewhere.
+			ok = ok && editor.open( ghost, -1 ) && editor.showing( ) && editor.index( ) == -1 && editor.edited( ).m_value == 1.0 && rows.places( ghost ).empty( );
+			editor.flip( 4 );
+			editor.flip( 1 );
+			ok = ok && editor.index( ) == 0 && rows.places( ghost ).size( ) == 1 && rows.places( ghost )[ 0 ].m_place.m_where == ( only_in::coop | only_in::challenge_mode );
+			editor.toggle_value( );
+			ok = ok && rows.places( ghost )[ 0 ].m_value == 0.0;
+
+			// maps from the search, by name; Any map clears them.
+			editor.open_maps( );
+			editor.search_maps( "portal gun" );
+			ok = ok && editor.map_count( ) == 1 && text_is( editor.maps( )[ 0 ].m_name, "Portal Gun" );
+			if( ok )
+				editor.toggle_map( static_cast< std::size_t >( editor.maps( )[ 0 ].m_index ) );
+			ok = ok && rows.places( ghost )[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a1_intro3" } && editor.maps( )[ 0 ].m_checked;
+			editor.any_map( );
+			ok = ok && rows.places( ghost )[ 0 ].m_place.m_maps.empty( );
+
+			// naming nothing takes it out again.
+			editor.flip( 1 );
+			editor.flip( 4 );
+			ok = ok && editor.index( ) == -1 && rows.places( ghost ).empty( ) && editor.showing( );
+			editor.close( );
+
+			// a number starts at the row's value; typed and stepped as the row is.
+			ok = ok && editor.open( rate, -1 ) && editor.edited( ).m_value == 500.0;
+			editor.flip( 5 );
+			editor.set_value( "250" );
+			editor.set_value( "lots" );
+			ok = ok && rows.places( rate ).size( ) == 1 && rows.places( rate )[ 0 ].m_value == 250.0;
+			editor.step_value( 1.0 );
+			ok = ok && rows.places( rate )[ 0 ].m_value > 250.0;
+
+			// a second one moves up before the first; Remove takes it out and closes.
+			ok = ok && editor.open( rate, -1 );
+			editor.flip( 6 );
+			editor.move_up( );
+			ok = ok && editor.index( ) == 0 && rows.places( rate ).size( ) == 2 && rows.places( rate )[ 0 ].m_place.m_where == only_in::practice;
+			editor.remove( );
+			ok = ok && !editor.showing( ) && rows.places( rate ).size( ) == 1 && rows.places( rate )[ 0 ].m_place.m_where == only_in::fullgame;
+
+			// an index past the list, or a row with no value to set, opens nothing.
+			ok = ok && !editor.open( rate, 5 ) && !editor.open( invalid_setting, -1 );
 			rows.remove( );
 			return ok;
 		}
@@ -1123,11 +1319,11 @@ namespace p2sr::tests {
 				// a hold bind stands in for the row while the key is down, and the session value is back after.
 				ok = ok && model.toggle( every ) && config.toggle( every ) && rows.hold( every, hold_t::off ) && !config.toggle( every ) && model.stored( every ) == 1.0 &&
 				     rows.hold( every, hold_t::none ) && config.toggle( every );
-				// so does a condition, and the row is the session's again where it holds.
-				ok = ok && rows.set_condition( every, only_in::coop );
-				rows.set_context( in_level( false, false, false, false, false ) );
+				// so does an exception, and the row is the session's again where it doesn't hold.
+				ok = ok && rows.set_places( every, one_place( only_in::coop, 0.0 ) );
+				rows.set_context( in_level( true, true, false, true, false ), "mp_coop_doors" );
 				ok = ok && !config.toggle( every ) && model.stored( every ) == 1.0;
-				rows.set_context( in_level( true, true, false, true, false ) );
+				rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 				ok = ok && config.toggle( every );
 				// p2sr_feature edits a session row the same way.
 				ok = ok && rows.set( feature_t::trigger_view, 1 ) && config.toggle( view ) && config.saved( view ) == 0.0;
@@ -1458,7 +1654,9 @@ namespace p2sr::tests {
 		    { "settings row condition kinds", test_condition_kinds },
 		    { "settings row condition text", test_condition_text },
 		    { "settings row effective values", test_effective_values },
-		    { "settings row conditions follow the context", test_row_conditions },
+		    { "settings row places resolve", test_place_resolution },
+		    { "settings row places follow the context", test_row_places },
+		    { "settings row only in converts to places", test_only_in_conversion },
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row toggle bind", test_toggle_bind },
@@ -1466,8 +1664,10 @@ namespace p2sr::tests {
 		    { "settings practice-only rows", test_practice_only_rows },
 		    { "settings window height steps", test_window_height_steps },
 		    { "settings row plain rows", test_plain_rows },
-		    { "settings row conditions saved", test_conditions_saved },
+		    { "settings row places saved", test_places_saved },
 		    { "settings row menu", test_row_menu },
+		    { "settings row menu lists places", test_place_menu },
+		    { "settings place editor", test_place_editor },
 		    { "settings row bind commands", test_bind_commands },
 		    { "settings row value binds", test_value_binds },
 		    { "settings number bind kinds", test_number_bind_kinds },

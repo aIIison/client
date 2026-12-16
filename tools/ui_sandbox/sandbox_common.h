@@ -11,7 +11,6 @@
 #include "sample_menu.h"
 #include "sample_modpacks.h"
 #include "sample_custom_actions.h"
-#include "sample_load_rules.h"
 #include "sample_sar_import.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
@@ -98,8 +97,7 @@ namespace p2sr::sandbox {
 		std::string                                          m_sar_import_query;
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
-		bool                                                 m_load_rules{ };
-		std::string                                          m_load_rules_state;  // --load-rules [list|editor|maps|new]
+		std::string                                          m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
@@ -220,6 +218,11 @@ namespace p2sr::sandbox {
 		// --settings <name> [n]: a page with its nth sub-section, or a section
 		// of the list; false when there is none by that name.
 		bool show_settings( const std::string& name, std::int32_t subsection );
+		// the rows' menus as the client gives them (#609), their values by
+		// place edited in the place editor (#1269).
+		void use_row_menu( );
+		// --by-place: a few rows with values by place, and the state asked for.
+		void show_by_place( );
 
 		// the Updates heading's button of a development build (#1054).
 		static bool press_offer( void* context );
@@ -287,7 +290,6 @@ namespace p2sr::sandbox {
 		// --options: the game options pages in Settings over a made-up game.
 		SampleGameOptions   m_game_options;
 		SampleCustomActions m_custom_actions;
-		SampleLoadRules     m_load_rules;
 		SampleSarImport     m_sar_import;
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
