@@ -146,6 +146,11 @@ namespace p2sr::sar_import {
 				return found == m_script.m_svars.end( ) ? std::string{ } : found->second;
 			}
 
+			// an svar the player set themselves, not srconfigs' default; empty for none.
+			std::string player_svar( const char* name ) const {
+				return m_script.m_player_svars.count( name ) ? svar( name ) : std::string{ };
+			}
+
 			// a row to a value as a plain change, when the row is there.
 			bool make_change( const step_t& step, const std::string& from, setting_change_t& change ) const {
 				const step_row_t* found = row( step.m_kind, step.m_row );
@@ -247,6 +252,34 @@ namespace p2sr::sar_import {
 				return false;
 			}
 
+			// "cl_forwardspeed 90 42": a cvar with more words after its value
+			// (a sar_alias passes a key's code on), which the game sets to
+			// the first. false when the name is no row's cvar.
+			bool cvar_with_more( const effect_t& effect, outcome_t& out ) const {
+				const std::vector< cfg_command_t > words = split_cfg( effect.m_value );
+				std::vector< mapped_t >            steps;
+				std::string                        why;
+				if( words.size( ) != 1 || !map_cvar( effect.m_name, words[ 0 ].m_words[ 0 ], steps, why ) )
+					return false;
+
+				merge_steps( steps, out );
+				return true;
+			}
+
+			static void merge_steps( const std::vector< mapped_t >& steps, outcome_t& out ) {
+				for( const mapped_t& step : steps ) {
+					bool merged = false;
+					for( mapped_t& known : out.m_steps ) {
+						if( known.m_step.m_kind == step.m_step.m_kind && known.m_step.m_row == step.m_step.m_row ) {
+							known  = step;
+							merged = true;
+						}
+					}
+					if( !merged )
+						out.m_steps.push_back( step );
+				}
+			}
+
 			// a press's effects as the client's steps; the same row set twice
 			// (mat_ambient_light_r, _g and _b) counts once.
 			outcome_t outcome_of( const std::vector< effect_t >& effects ) const {
@@ -259,7 +292,7 @@ namespace p2sr::sar_import {
 							out.m_releases.push_back( effect.m_name );
 						else if( starts_with( effect.m_name, "sar_" ) || starts_with( effect.m_name, "svar_" ) || starts_with( effect.m_name, "ghost_" ) || starts_with( effect.m_name, "cond" ) )
 							out.m_unmapped = "Runs a SAR command the client has nothing like (" + effect.m_name + ").";
-						else
+						else if( !cvar_with_more( effect, out ) )
 							out.m_commands.push_back( effect.m_value.empty( ) ? effect.m_name : effect.m_name + " " + effect.m_value );
 						continue;
 					}
@@ -271,17 +304,7 @@ namespace p2sr::sar_import {
 							out.m_unmapped = why;
 						continue;
 					}
-					for( const mapped_t& step : steps ) {
-						bool merged = false;
-						for( mapped_t& known : out.m_steps ) {
-							if( known.m_step.m_kind == step.m_step.m_kind && known.m_step.m_row == step.m_step.m_row ) {
-								known  = step;
-								merged = true;
-							}
-						}
-						if( !merged )
-							out.m_steps.push_back( step );
-					}
+					merge_steps( steps, out );
 				}
 
 				return out;
@@ -495,6 +518,15 @@ namespace p2sr::sar_import {
 					return convert( inner[ 0 ].m_words, code, place | scope.m_where, depth + 1 );
 				}
 
+				// sar_alias cm_only cond "cm": a place to put before a command.
+				if( found != m_script.m_definitions.end( ) && found->second.m_sar && !found->second.m_function && words.size( ) >= 2 ) {
+					const std::vector< cfg_command_t > body = split_cfg( found->second.m_body );
+					if( body.size( ) == 1 && body[ 0 ].m_words.size( ) == 2 && equal_without_case( body[ 0 ].m_words[ 0 ], "cond" ) ) {
+						std::vector< std::string > inner = body[ 0 ].m_words;
+						inner.insert( inner.end( ), words.begin( ) + 1, words.end( ) );
+						return convert( inner, code, place, depth + 1 );
+					}
+				}
 				if( found != m_script.m_definitions.end( ) )
 					return placed( definition_part( words, code ), place );
 
@@ -644,7 +676,7 @@ namespace p2sr::sar_import {
 
 				case srconfigs_word_t::swapsplit: {
 					part_t part = replaced( "p2sr_switch_robot", "Switch robot" );
-					const std::string fullscreen = svar( solocoop_fullscreen_svar );
+					const std::string fullscreen = player_svar( solocoop_fullscreen_svar );
 					if( !fullscreen.empty( ) )
 						side( part, split_screen_row, fullscreen == "1" ? "1" : "0", "srconfigs' solocoop_fullscreen" );
 					return part;
@@ -728,8 +760,10 @@ namespace p2sr::sar_import {
 			// a plain setting that goes with a bind (Fullbright's brightness).
 			void side( part_t& part, const char* setting, const std::string& value, const char* from ) const {
 				setting_change_t change;
-				if( !value.empty( ) && make_change( { step_kind_t::setting, setting, value }, from, change ) )
+				if( !value.empty( ) && make_change( { step_kind_t::setting, setting, value }, from, change ) ) {
+					change.m_follows = true;
 					part.m_side.push_back( change );
+				}
 			}
 
 			// ---- the player's own aliases -------------------------------------
@@ -862,8 +896,10 @@ namespace p2sr::sar_import {
 			void add_sides( part_t& part, const outcome_t& outcome ) const {
 				for( const mapped_t& step : outcome.m_steps ) {
 					setting_change_t change;
-					if( step.m_side && make_change( step.m_step, "the alias", change ) )
+					if( step.m_side && make_change( step.m_step, "the alias", change ) ) {
+						change.m_follows = true;
 						part.m_side.push_back( change );
+					}
 				}
 			}
 
@@ -911,8 +947,10 @@ namespace p2sr::sar_import {
 					}
 					for( const mapped_t& step : steps ) {
 						setting_change_t change;
-						if( make_change( step.m_step, origin_text( line.m_origin ), change ) )
+						if( make_change( step.m_step, origin_text( line.m_origin ), change ) ) {
+							change.m_follows = step.m_side;
 							add_change( change );
+						}
 					}
 				}
 				m_plan.m_kept = kept.size( );
@@ -924,11 +962,11 @@ namespace p2sr::sar_import {
 					return;
 
 				setting_change_t change;
-				const std::string amount = svar( fullbright_amount_svar );
+				const std::string amount = player_svar( fullbright_amount_svar );
 				double            value{ };
 				if( parse_decimal( amount, value ) && value >= 0.0 && value <= 1.0 && make_change( { step_kind_t::setting, brightness_row, number_text( value ) }, "srconfigs' fullbright_amount", change ) )
 					add_change( change );
-				const std::string fullscreen = svar( solocoop_fullscreen_svar );
+				const std::string fullscreen = player_svar( solocoop_fullscreen_svar );
 				if( !fullscreen.empty( ) && make_change( { step_kind_t::setting, split_screen_row, fullscreen == "1" ? "1" : "0" }, "srconfigs' solocoop_fullscreen", change ) )
 					add_change( change );
 			}
@@ -1085,8 +1123,9 @@ namespace p2sr::sar_import {
 				}
 				if( m_srconfigs_skipped )
 					skip( "srconfigs' own setup (" + std::to_string( m_srconfigs_skipped ) + " lines)", "Category detection, toasts, ghost servers and demo names: the client does what runs need of these itself.", "srconfigs/" );
+				// srconfigs' mtriggers/ is a separate download the client ships already.
 				for( const file_read_t& file : m_script.m_files ) {
-					if( !file.m_found )
+					if( !file.m_found && !starts_without_case( file.m_name.c_str( ), "mtriggers/" ) )
 						skip( "exec " + file.m_name, "The file isn't there.", file.m_name );
 				}
 			}

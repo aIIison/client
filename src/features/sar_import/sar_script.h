@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -73,6 +74,7 @@ namespace p2sr::sar_import {
 	struct script_t {
 		std::map< std::string, definition_t > m_definitions;  // by name, lowercase
 		std::map< std::string, std::string >  m_svars;
+		std::set< std::string >               m_player_svars;  // svars set outside srconfigs' own files
 		std::map< std::string, std::string >  m_cvars;  // each cvar's last value, lowercase names
 		std::vector< cvar_line_t >            m_cvar_lines;
 		std::map< std::string, bind_line_t >  m_binds;  // the files' binds, by lowercase key name
@@ -150,9 +152,10 @@ namespace p2sr::sar_import {
 			std::size_t m_depth{ };
 		};
 
-		void run_line( const std::string& line, const frame_t& frame );
+		static bool shipped_triggers( const frame_t& frame ) noexcept;
+		void        run_line( const std::string& line, const frame_t& frame );
 		void run( const std::vector< std::string >& words, const frame_t& frame );
-		void run_file( const std::string& name, const frame_t& frame );
+		void run_file( const std::string& name, const frame_t& frame, bool optional = false );
 		void call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
 		void set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
 		void skip( const std::string& what, const char* reason, const frame_t& frame );

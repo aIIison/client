@@ -51,6 +51,7 @@ namespace p2sr::sar_import {
 		std::string            m_before;  // the value now, as the row takes it
 		std::string            m_before_label;
 		std::string            m_after_label;
+		bool                   m_follows{ };  // a row that works with another (Fullbright's brightness): stored even while that one is off
 		bool                   m_conditioned{ };
 		settings::condition_t  m_condition{ settings::only_in::anywhere };
 		std::string            m_from;

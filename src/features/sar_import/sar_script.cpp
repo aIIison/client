@@ -131,6 +131,12 @@ namespace p2sr::sar_import {
 	    : m_script( script ), m_reader( reader ) {
 	}
 
+	// the community sets srconfigs runs from mtriggers/ ship with the
+	// client, and srconfigs' own chapter categories are its fullgame splits.
+	bool Interpreter::shipped_triggers( const frame_t& frame ) noexcept {
+		return frame.m_srconfigs || starts_without_case( frame.m_origin.m_file.c_str( ), "mtriggers/" );
+	}
+
 	void Interpreter::exec( const std::string& name ) {
 		m_steps = 0;
 		run_file( name, frame_t{ } );
@@ -149,7 +155,7 @@ namespace p2sr::sar_import {
 		return effects;
 	}
 
-	void Interpreter::run_file( const std::string& name, const frame_t& frame ) {
+	void Interpreter::run_file( const std::string& name, const frame_t& frame, bool optional ) {
 		const std::string file = cfg_name( name );
 		const std::string key  = lowercase( file );
 		for( const std::string& running : m_running ) {
@@ -166,7 +172,7 @@ namespace p2sr::sar_import {
 		bool        seen  = false;
 		for( const file_read_t& read : m_script.m_files )
 			seen = seen || lowercase( read.m_name ) == key;
-		if( !seen )
+		if( !seen && ( found || !optional ) )
 			m_script.m_files.push_back( { file, found, srconfigs_file( file ) } );
 		if( !found )
 			return;
@@ -283,7 +289,7 @@ namespace p2sr::sar_import {
 
 		if( name == "exec" || name == "execifexists" ) {
 			if( words.size( ) >= 2 )
-				run_file( words[ 1 ], frame );
+				run_file( words[ 1 ], frame, name == "execifexists" );
 			return;
 		}
 
@@ -329,8 +335,11 @@ namespace p2sr::sar_import {
 			return;
 
 		if( name == "svar_set" ) {
-			if( words.size( ) >= 2 )
+			if( words.size( ) >= 2 ) {
 				m_script.m_svars[ words[ 1 ] ] = cfg_body( words, 2 );
+				if( !frame.m_srconfigs )
+					m_script.m_player_svars.insert( words[ 1 ] );
+			}
 			return;
 		}
 		if( name == "svar_from_cvar" ) {
@@ -358,7 +367,7 @@ namespace p2sr::sar_import {
 				return;
 			// a trigger set's hookup goes with its set.
 			if( words.size( ) == 5 && lowercase( words[ 1 ] ) == "cond" && lowercase( words[ 3 ] ) == "sar_speedrun_category" ) {
-				if( !starts_without_case( frame.m_origin.m_file.c_str( ), "mtriggers/" ) )
+				if( !shipped_triggers( frame ) )
 					m_script.m_triggers += "sar_on_load " + join_cfg_words( words, 1 ) + "\n";
 				return;
 			}
@@ -379,8 +388,7 @@ namespace p2sr::sar_import {
 		}
 
 		if( starts_with( name, "sar_speedrun_cc_" ) ) {
-			// the community sets srconfigs runs from mtriggers/ ship with the client.
-			if( starts_without_case( frame.m_origin.m_file.c_str( ), "mtriggers/" ) )
+			if( shipped_triggers( frame ) )
 				return;
 			m_script.m_triggers += join_cfg_words( words ) + "\n";
 			return;

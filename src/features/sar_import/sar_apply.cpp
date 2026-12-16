@@ -2,6 +2,10 @@
 
 #include "files.h"
 #include "json.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cmath>
 
 #include <filesystem>
 
@@ -146,6 +150,30 @@ namespace p2sr::sar_import {
 		}
 	}
 
+	bool store_row( Config& config, const step_t& step, const char* value ) {
+		const setting_id_t    setting = step.m_kind == step_kind_t::setting ? config.find( step.m_row.c_str( ) ) : invalid_setting;
+		const setting_info_t* info    = config.info( setting );
+		double                number{ };
+		if( !info || !value )
+			return false;
+		if( info->m_type == setting_type_t::text || info->m_type == setting_type_t::choice )
+			return config.set_text( setting, value );
+		if( !parse_decimal( value, number ) )
+			return false;
+
+		number = std::clamp( number, info->m_minimum, info->m_maximum );
+		switch( info->m_type ) {
+		case setting_type_t::toggle:
+			return config.set_toggle( setting, number != 0.0 );
+		case setting_type_t::integer:
+			return config.set_integer( setting, static_cast< std::int32_t >( std::lround( number ) ) );
+		case setting_type_t::decimal:
+			return config.set_decimal( setting, static_cast< float >( number ) );
+		default:
+			return false;
+		}
+	}
+
 	std::string undo_path( const std::string& user_data ) {
 		return ( fs::u8path( user_data ) / "sar_import" / "undo.json" ).u8string( );
 	}
@@ -245,7 +273,9 @@ namespace p2sr::sar_import {
 				result.m_failed.push_back( "A bind was refused: " + bind_text( change, id ) );
 		}
 		for( const setting_change_t& change : plan.m_settings ) {
-			if( targets.m_write && targets.m_write( targets.m_context, change.m_step, change.m_step.m_value.c_str( ) ) )
+			const char* value = change.m_step.m_value.c_str( );
+			if( ( targets.m_write && targets.m_write( targets.m_context, change.m_step, value ) ) ||
+			    ( change.m_follows && targets.m_store && targets.m_store( targets.m_context, change.m_step, value ) ) )
 				++result.m_settings;
 			else
 				result.m_failed.push_back( change.m_label + " refused " + change.m_after_label + "." );
@@ -278,8 +308,10 @@ namespace p2sr::sar_import {
 				targets.m_bind( targets.m_context, bind.m_code, bind.m_before.c_str( ) );
 		}
 		for( const setting_before_t& row : snapshot.m_settings ) {
-			if( targets.m_write )
-				targets.m_write( targets.m_context, row.m_step, row.m_step.m_value.c_str( ) );
+			// a row that waits for another is stored back as it was.
+			const char* value = row.m_step.m_value.c_str( );
+			if( !( targets.m_write && targets.m_write( targets.m_context, row.m_step, value ) ) && targets.m_store )
+				targets.m_store( targets.m_context, row.m_step, value );
 		}
 		for( const condition_before_t& condition : snapshot.m_conditions ) {
 			if( targets.m_set_condition )

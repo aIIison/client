@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "sar_plan.h"
 
@@ -29,6 +30,10 @@ namespace p2sr::sar_import {
 		// a row's value now and setting it (custom_actions::read_step, write_step).
 		bool ( *m_read )( void* context, const custom_actions::step_t& step, std::string& value ){ };
 		bool ( *m_write )( void* context, const custom_actions::step_t& step, const char* value ){ };
+		// stores a Settings row's value as it is, for a row whose control
+		// waits for another (Fullbright's brightness while Fullbright is
+		// off); null: such a row keeps its value.
+		bool ( *m_store )( void* context, const custom_actions::step_t& step, const char* value ){ };
 
 		// a Settings row's "Only in" (FeatureSettings::condition, set_condition).
 		settings::condition_t ( *m_condition )( void* context, const char* setting ){ };
@@ -46,6 +51,10 @@ namespace p2sr::sar_import {
 		std::size_t                m_triggers{ };  // trigger files written
 		std::vector< std::string > m_failed;     // what was refused, one line each
 	};
+
+	// m_store for the client's config: a Settings row's value set as it
+	// is, kept in its range; false for an option or a value it refuses.
+	bool store_row( Config& config, const custom_actions::step_t& step, const char* value );
 
 	std::string undo_path( const std::string& user_data );
 

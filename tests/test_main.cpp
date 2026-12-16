@@ -47,6 +47,7 @@ int main( ) {
 	    update_check_tests,
 	    settings_tests,
 	    custom_actions_tests,
+	    sar_import_tests,
 	};
 
 	bool passed = true;

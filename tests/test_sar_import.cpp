@@ -1,0 +1,436 @@
+#include "config.h"
+#include "custom_actions/custom_actions.h"
+#include "custom_actions/step_rows.h"
+#include "feature_table.h"
+#include "files.h"
+#include "game_options/game_options_model.h"
+#include "sar_import/sar_apply.h"
+#include "sar_import/sar_condition.h"
+#include "sar_import/sar_files.h"
+#include "sar_import/sar_plan.h"
+#include "sar_import/sar_script.h"
+#include "settings/feature_settings.h"
+#include "settings/settings_keys.h"
+#include "settings/settings_model.h"
+#include "test_support.h"
+#include "tests.h"
+#include "triggers/triggers.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+
+namespace p2sr::tests {
+	namespace {
+		using namespace sar_import;
+		using custom_actions::step_kind_t;
+
+		// a client in miniature, as the custom actions' tests make it: the
+		// config with the feature rows and the cvar rows the import sets,
+		// Settings' model, a made-up game's options and binds, and the
+		// actions; Apply and Undo go through it as the client's do.
+		struct bench_t {
+			Config                                config;
+			settings::FeatureSettings             rows;
+			settings::SettingsModel               model{ config };
+			game_options::GameOptionsModel        options;
+			custom_actions::CustomActions         actions;
+			std::map< std::string, float >        variables{ { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "fps_max", 300.0f }, { "volume", 0.5f } };
+			std::map< std::int32_t, std::string > binds;
+			std::string                           user_data;
+
+			bool start( ) {
+				settings::FeatureSettings::sources_t sources{ };
+				sources.m_context = this;
+				sources.m_apply   = []( void*, feature_t, int, bool ) {
+                };
+				sources.m_available = []( void*, feature_t ) {
+					return true;
+				};
+				sources.m_mode = []( void* ) {
+					return run_mode_t::practice;
+				};
+				bool ok = rows.install( config, sources );
+				ok      = ok && config.add( { "fullbright", "client", "Video", "Fullbright", "Lights every surface.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
+				ok      = ok && config.add( { "fullbright_brightness", "client", "Video", "Fullbright brightness", "How bright.", setting_type_t::decimal, 0.1, 0.0, 1.0, nullptr } ) != invalid_setting;
+				ok      = ok && config.add( { "slow_walk", "client", "Movement", "Slow walk", "Walks slowly.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
+				ok      = ok && config.add( { "slow_walk_speed", "client", "Movement", "Slow walk speed", "How fast.", setting_type_t::integer, 84.0, 0.0, 175.0, nullptr } ) != invalid_setting;
+				rows.rows_added( );
+				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+
+				game_options::sources_t game{ };
+				game.m_context  = this;
+				game.m_variable = []( void* context, const char* name, float& value ) {
+					auto&      self  = *static_cast< bench_t* >( context );
+					const auto found = self.variables.find( name );
+					if( found == self.variables.end( ) )
+						return false;
+					value = found->second;
+					return true;
+				};
+				game.m_command = []( void* context, const char* command ) {
+					auto&       self  = *static_cast< bench_t* >( context );
+					const char* space = std::strchr( command, ' ' );
+					if( space && self.variables.count( std::string( command, space ) ) )
+						self.variables[ std::string( command, space ) ] = std::strtof( space + 1, nullptr );
+					else if( std::strncmp( command, "bind \"", 6 ) == 0 ) {
+						const char*       key_start  = command + 6;
+						const char*       key_end    = std::strchr( key_start, '"' );
+						const char*       bind_start = std::strchr( key_end + 1, '"' ) + 1;
+						const std::string key( key_start, key_end );
+						self.binds[ settings::key_named( key.c_str( ) ) ].assign( bind_start, std::strchr( bind_start, '"' ) );
+					} else if( std::strncmp( command, "unbind \"", 8 ) == 0 ) {
+						const char* key_start = command + 8;
+						self.binds.erase( settings::key_named( std::string( key_start, std::strchr( key_start, '"' ) ).c_str( ) ) );
+					}
+					return true;
+				};
+				game.m_binding = []( void* context, std::int32_t code ) -> const char* {
+					const auto& binds = static_cast< bench_t* >( context )->binds;
+					const auto  found = binds.find( code );
+					return found == binds.end( ) ? nullptr : found->second.c_str( );
+				};
+				options.set_sources( game );
+				options.refresh( );
+
+				custom_actions::targets_t targets{ };
+				targets.m_context = this;
+				targets.m_read    = []( void* context, const custom_actions::step_t& step, std::string& value ) {
+                    auto& self = *static_cast< bench_t* >( context );
+                    return custom_actions::read_step( self.config, self.options, step, value );
+				};
+				targets.m_write = []( void* context, const custom_actions::step_t& step, const char* value ) {
+					auto& self = *static_cast< bench_t* >( context );
+					return custom_actions::write_step( self.config, self.model, self.options, step, value );
+				};
+				targets.m_command = []( void*, const char* ) {
+					return true;
+				};
+				actions.set_targets( targets );
+
+				std::error_code error;
+				user_data = ( std::filesystem::temp_directory_path( error ) / "p2sr-tests" / "sar_import" ).u8string( );
+				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
+				std::filesystem::create_directories( std::filesystem::u8path( user_data ), error );
+				return ok && actions.install( config );
+			}
+
+			plan_t plan( const char* folder ) {
+				const std::string                                cfg   = fixture_path( ( std::string{ "fixtures/sar_import/" } + folder ).c_str( ) );
+				const std::vector< custom_actions::step_row_t > found = custom_actions::step_rows( config, options );
+				plan_sources_t                                  sources;
+				sources.m_rows    = &found;
+				sources.m_context = this;
+				sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
+					const auto& binds = static_cast< bench_t* >( context )->binds;
+					const auto  at    = binds.find( code );
+					return at == binds.end( ) ? nullptr : at->second.c_str( );
+				};
+				sources.m_conditional = []( void* context, const char* setting ) {
+					const auto& self = *static_cast< bench_t* >( context );
+					return ( self.rows.offers( self.config.find( setting ) ) & settings::row_offer::conditions ) != 0;
+				};
+				return plan_setup( cfg, find_cfg_files( cfg ), sources );
+			}
+
+			apply_targets_t targets( ) {
+				apply_targets_t out;
+				out.m_context = this;
+				out.m_binding = []( void* context, std::int32_t code ) -> const char* {
+					const auto& binds = static_cast< bench_t* >( context )->binds;
+					const auto  at    = binds.find( code );
+					return at == binds.end( ) ? nullptr : at->second.c_str( );
+				};
+				out.m_bind = []( void* context, std::int32_t code, const char* command ) {
+					return static_cast< bench_t* >( context )->options.bind( code, command );
+				};
+				out.m_read = []( void* context, const custom_actions::step_t& step, std::string& value ) {
+					auto& self = *static_cast< bench_t* >( context );
+					return custom_actions::read_step( self.config, self.options, step, value );
+				};
+				out.m_write = []( void* context, const custom_actions::step_t& step, const char* value ) {
+					auto& self = *static_cast< bench_t* >( context );
+					return custom_actions::write_step( self.config, self.model, self.options, step, value );
+				};
+				out.m_store = []( void* context, const custom_actions::step_t& step, const char* value ) {
+					return store_row( static_cast< bench_t* >( context )->config, step, value );
+				};
+				out.m_condition = []( void* context, const char* setting ) {
+					const auto& self = *static_cast< bench_t* >( context );
+					return self.rows.condition( self.config.find( setting ) );
+				};
+				out.m_set_condition = []( void* context, const char* setting, settings::condition_t condition ) {
+					auto& self = *static_cast< bench_t* >( context );
+					self.rows.set_condition( self.config.find( setting ), condition );
+				};
+				out.m_actions   = &actions;
+				out.m_user_data = user_data;
+				return out;
+			}
+
+			~bench_t( ) {
+				actions.remove( );
+				rows.remove( );
+				std::error_code error;
+				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
+			}
+		};
+
+		// every setting's value and "Only in", but the actions' list (its ids move on).
+		std::string settings_text( const bench_t& bench ) {
+			std::string out;
+			for( setting_id_t setting = 0; setting < bench.config.count( ); ++setting ) {
+				const setting_info_t* info = bench.config.info( setting );
+				if( !info || std::strcmp( info->m_name, custom_actions::CustomActions::list_setting ) == 0 ||
+				    std::strcmp( info->m_name, settings::FeatureSettings::conditions_setting ) == 0 )
+					continue;
+				const bool text = info->m_type == setting_type_t::text || info->m_type == setting_type_t::choice;
+				out += std::string{ info->m_name } + "=" + ( text ? std::string{ bench.config.text( setting ) } : std::to_string( bench.config.saved( setting ) ) ) + "@" +
+				       std::to_string( bench.rows.condition( setting ) ) + "\n";
+			}
+			return out;
+		}
+
+		std::unique_ptr< bench_t > make_bench( bool& ok ) {
+			auto bench = std::make_unique< bench_t >( );
+			ok         = bench->start( );
+			return bench;
+		}
+
+		// the plan, for a failing test's output.
+		void dump( const plan_t& plan ) {
+			for( const bind_change_t& bind : plan.m_binds )
+				std::printf( "\n  bind %s: [%s] -> %s (%s) %s", settings::engine_key_name( bind.m_code ), bind.m_before.c_str( ), bind_text( bind, 99 ).c_str( ), bind.m_what.c_str( ),
+				             bind.m_note.c_str( ) );
+			for( const setting_change_t& change : plan.m_settings )
+				std::printf( "\n  setting %s: %s -> %s%s", change.m_step.m_row.c_str( ), change.m_before.c_str( ), change.m_step.m_value.c_str( ), change.m_conditioned ? " (only in)" : "" );
+			for( const action_plan_t& action : plan.m_actions )
+				std::printf( "\n  action %s: %s", action.m_action.m_name.c_str( ), action.m_summary.c_str( ) );
+			for( const triggers::trigger_set_t& set : plan.m_triggers )
+				std::printf( "\n  triggers %s (%zu rules)", set.m_name.c_str( ), set.m_rules.size( ) );
+			for( const load_rule_t& rule : plan.m_load_rules )
+				std::printf( "\n  load rule %s = %s on %zu maps", rule.m_step.m_row.c_str( ), rule.m_step.m_value.c_str( ), rule.m_maps.size( ) );
+			for( const skip_t& skip : plan.m_skipped )
+				std::printf( "\n  skipped %s: %s (%s)", skip.m_what.c_str( ), skip.m_reason.c_str( ), skip.m_from.c_str( ) );
+			for( const file_read_t& file : plan.m_files )
+				std::printf( "\n  file %s%s", file.m_name.c_str( ), file.m_found ? "" : " (missing)" );
+			std::printf( "\n" );
+		}
+
+		const bind_change_t* bind_of( const plan_t& plan, const char* key ) {
+			for( const bind_change_t& bind : plan.m_binds ) {
+				if( bind.m_code == settings::key_named( key ) )
+					return &bind;
+			}
+			return nullptr;
+		}
+
+		const setting_change_t* setting_of( const plan_t& plan, const char* row ) {
+			for( const setting_change_t& change : plan.m_settings ) {
+				if( change.m_step.m_row == row )
+					return &change;
+			}
+			return nullptr;
+		}
+
+		const action_plan_t* action_of( const plan_t& plan, const char* name ) {
+			for( const action_plan_t& action : plan.m_actions ) {
+				if( action.m_action.m_name == name )
+					return &action;
+			}
+			return nullptr;
+		}
+
+		bool skipped( const plan_t& plan, const char* what ) {
+			for( const skip_t& skip : plan.m_skipped ) {
+				if( skip.m_what.find( what ) != std::string::npos )
+					return true;
+			}
+			return false;
+		}
+
+		bool bound( const plan_t& plan, const char* key, const char* expected ) {
+			const bind_change_t* bind = bind_of( plan, key );
+			return bind && bind_text( *bind, 7 ) == expected;
+		}
+
+		bool changed( const plan_t& plan, const char* row, const char* value ) {
+			const setting_change_t* change = setting_of( plan, row );
+			return change && change->m_step.m_value == value;
+		}
+
+		// ---- the reader -------------------------------------------------
+
+		bool test_function_expansion( ) {
+			const std::map< std::string, std::string > svars{ { "amount", "0.3" } };
+			return expand_function( "a $1 $2; b $+2; c $#", { "x", "y", "z" }, svars ) == "a x y; b y z; c 3" &&
+			       expand_function( "say $'hi$'; cost $$5; $-x $amount", { }, svars ) == "say \"hi\"; cost $5; x 0.3";
+		}
+
+		bool test_conditions( ) {
+			condition_node_t node;
+			const std::map< std::string, std::string > svars{ { "category", "sp_cm" }, { "mode", "1" } };
+			const std::map< std::string, std::string > cvars{ { "sv_cheats", "0" } };
+			condition_world_t world;
+			world.m_svars = &svars;
+			world.m_cvars = &cvars;
+			bool ok = parse_condition( "?mode=1 & !#sv_cheats=1 | coop", node ) && condition_holds( node, world );
+			ok      = ok && parse_condition( "(map=a|map=b) & cm", node );
+			scope_t scope;
+			ok = ok && condition_scope( node, world, scope ) && scope.m_maps.size( ) == 2 && scope.m_where == settings::only_in::challenge_mode;
+			ok = ok && parse_condition( "!coop", node ) && condition_scope( node, world, scope ) && scope.m_maps.empty( ) && scope.m_where == settings::only_in::single_player;
+			return ok && !parse_condition( "(cm", node );
+		}
+
+		// ---- plans from fixtures ----------------------------------------
+
+		// srconfigs as published: its README's scroll binds and a few of
+		// its toggles bound, as a runner has them in config.cfg.
+		bool test_srconfigs( ) {
+			bool ok    = false;
+			auto bench = make_bench( ok );
+			bench->binds[ settings::key_wheel_up ]       = "+scrollup";
+			bench->binds[ settings::key_wheel_down ]     = "+scrolldown";
+			bench->binds[ settings::key_named( "F" ) ]   = "fullbright_toggle";
+			bench->binds[ settings::key_named( "G" ) ]   = "useswap_toggle";
+			bench->binds[ settings::key_named( "B" ) ]   = "dialogue_toggle";
+			bench->binds[ settings::key_named( "R" ) ]   = "do_reset";
+			bench->binds[ settings::key_named( "Z" ) ]   = "+slowwalk 50";
+			bench->binds[ settings::key_named( "X" ) ]   = "toggleduck";
+			bench->binds[ settings::key_named( "W" ) ]   = "+forward";
+			const plan_t plan = bench->plan( "srconfigs" );
+
+			// the scroll wheel jumps; use-swap's toggle sends both wheel keys to Use.
+			const action_plan_t* useswap = action_of( plan, "Use-swap" );
+			const bool binds = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) && bound( plan, "F", "p2sr_setting_toggle fullbright" ) &&
+			                   bound( plan, "G", "+p2sr_action 7" ) && bound( plan, "B", "p2sr_setting_toggle feature_dialogue_mute" ) && bound( plan, "R", "p2sr_restart" ) &&
+			                   bound( plan, "Z", "+p2sr_setting_on slow_walk" ) && bound( plan, "X", "+p2sr_action 7" ) && !bind_of( plan, "W" ) && useswap &&
+			                   useswap->m_action.m_mode == custom_actions::mode_t::toggle && useswap->m_action.m_steps.size( ) == 1 &&
+			                   useswap->m_action.m_steps[ 0 ].m_kind == step_kind_t::key_remap && useswap->m_action.m_steps[ 0 ].m_row == "MWHEELUP" &&
+			                   useswap->m_action.m_steps[ 0 ].m_value == "+use" && action_of( plan, "Toggle duck" );
+
+			// its settings: the SAR rows it sets, fullbright_amount, the slow
+			// walk speed in the bind; its own machinery collapses to one line.
+			// srconfigs' defaults for its svars change nothing; the rows the
+			// client has on already (Keep partners, Auto demos) stay as they are.
+			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "slow_walk_speed", "50" ) &&
+			                      plan.m_settings.size( ) == 3 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_load_rules.empty( );
+			if( !( binds && settings ) )
+				dump( plan );
+			return binds && settings;
+		}
+
+		bool test_handmade( ) {
+			bool         ok    = false;
+			auto         bench = make_bench( ok );
+			const plan_t plan  = bench->plan( "handmade" );
+
+			const action_plan_t* crouch = action_of( plan, "Duck" );
+			const bool binds = ok && bound( plan, "F", "p2sr_setting_toggle fullbright" ) && bound( plan, "SHIFT", "+p2sr_setting_on slow_walk" ) &&
+			                   bound( plan, "V", "p2sr_setting_switch cl_fov 90 110" ) && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
+			                   bound( plan, "C", "+p2sr_action 7" ) && !bind_of( plan, "E" ) && !bind_of( plan, "Q" ) && !bind_of( plan, "H" ) && skipped( plan, "sar_hud_velocity 0" );
+			const bool action = plan.m_actions.size( ) == 1 && crouch == &plan.m_actions[ 0 ] && crouch->m_action.m_condition == settings::only_in::challenge_mode &&
+			                    crouch->m_action.m_steps.size( ) == 1 && crouch->m_action.m_steps[ 0 ].m_kind == step_kind_t::game_action;
+			// the file re-binds its keys at every start: each new bind says so.
+			const bool note = bind_of( plan, "F" ) && bind_of( plan, "F" )->m_note.find( "binds.cfg" ) != std::string::npos;
+
+			const setting_change_t* sway     = setting_of( plan, "feature_no_weapon_sway" );
+			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "fullbright_brightness", "0.2" ) &&
+			                      changed( plan, "slow_walk_speed", "90" ) && sway && sway->m_conditioned && sway->m_condition == settings::only_in::challenge_mode &&
+			                      !setting_of( plan, "sensitivity" ) && !setting_of( plan, "fps_max" ) && plan.m_kept == 2 && skipped( plan, "sar_hud_velocity 1" ) &&
+			                      skipped( plan, "sar_ghost_enable" );
+			const bool rules = plan.m_load_rules.size( ) == 1 && plan.m_load_rules[ 0 ].m_maps == std::vector< std::string >{ "sp_a2_bts6" } &&
+			                   plan.m_load_rules[ 0 ].m_step.m_kind == step_kind_t::option && plan.m_load_rules[ 0 ].m_step.m_row == "fps_max" &&
+			                   plan.m_load_rules[ 0 ].m_step.m_value == "60";
+			const bool trigger_sets = plan.m_triggers.size( ) == 1 && plan.m_triggers[ 0 ].m_name == "Container" && plan.m_triggers[ 0 ].m_rules.size( ) == 2;
+			if( !( binds && action && note && settings && rules && trigger_sets ) )
+				dump( plan );
+			return binds && action && note && settings && rules && trigger_sets;
+		}
+
+		bool test_exec_cycle( ) {
+			bool         ok    = false;
+			auto         bench = make_bench( ok );
+			const plan_t plan  = bench->plan( "cycle" );
+
+			// every file once; the loop and the missing file listed; config.cfg never read.
+			bool loop = false;
+			for( const skip_t& skip : plan.m_skipped )
+				loop = loop || ( skip.m_what == "exec a.cfg" && skip.m_reason.find( "loop" ) != std::string::npos );
+			const bool files = ok && plan.m_files.size( ) >= 4 && loop && skipped( plan, "exec gone.cfg" ) && !skipped( plan, "missing" );
+			const bool settings = changed( plan, "feature_no_focus_sleep", "1" ) && skipped( plan, "sar_always_transmit_heavy_ents" ) && !setting_of( plan, "feature_prevent_ehm" );
+			// practice.cfg, which the player runs by hand, is offered and read.
+			const bool by_hand = bound( plan, "X", "+duck" );
+			if( !( files && settings && by_hand ) )
+				dump( plan );
+			return files && settings && by_hand;
+		}
+
+		bool test_file_list( ) {
+			const std::vector< cfg_file_t > files = find_cfg_files( fixture_path( "fixtures/sar_import/cycle" ) );
+			return files.size( ) == 2 && files[ 0 ].m_name == "autoexec.cfg" && files[ 1 ].m_name == "practice.cfg" && game_file( "config.cfg" ) && game_file( "VALVE.RC" ) &&
+			       !game_file( "extra.cfg" );
+		}
+
+		// ---- apply and undo ---------------------------------------------
+
+		bool test_apply_undo( ) {
+			bool ok    = false;
+			auto bench = make_bench( ok );
+			bench->binds[ settings::key_named( "F" ) ]   = "impulse 101";
+			bench->binds[ settings::key_named( "E" ) ]   = "+use";
+			const std::map< std::int32_t, std::string > binds_before = bench->binds;
+			const std::map< std::string, float >        vars_before  = bench->variables;
+			const std::string                           config_before = settings_text( *bench );
+			const std::size_t                           actions_before = bench->actions.actions( ).size( );
+			const std::string                           trigger_file   = triggers::user_path( bench->user_data.c_str( ), "sp_a1_intro1" );
+
+			const plan_t plan = bench->plan( "handmade" );
+			applied_t    result;
+			std::string  error;
+			ok = ok && apply_plan( plan, bench->targets( ), result, error ) && result.m_failed.empty( ) && can_undo( bench->user_data );
+			// applied: the binds, a setting, the action and the trigger file are there.
+			std::string text;
+			ok = ok && bench->binds[ settings::key_named( "F" ) ] == "p2sr_setting_toggle fullbright" && bench->binds[ settings::key_wheel_up ] == "+jump" &&
+			     bench->config.saved( bench->config.find( "feature_prevent_ehm" ) ) == 1.0 && bench->actions.actions( ).size( ) == actions_before + 1 &&
+			     read_file( trigger_file, text ) && result.m_binds == plan.m_binds.size( );
+			if( !ok ) {
+				for( const std::string& failed : result.m_failed )
+					std::printf( "\n  refused: %s", failed.c_str( ) );
+				std::printf( "\n  apply: %s\n", error.c_str( ) );
+				dump( plan );
+				return false;
+			}
+
+			// a second import keeps the first's values for Undo.
+			ok = apply_plan( plan, bench->targets( ), result, error );
+			ok = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
+			const bool same = bench->binds == binds_before && bench->variables == vars_before && settings_text( *bench ) == config_before &&
+			                  bench->actions.actions( ).size( ) == actions_before && !read_file( trigger_file, text );
+			if( !same ) {
+				for( const auto& [ code, bind ] : bench->binds )
+					std::printf( "\n  bind %s: %s", settings::engine_key_name( code ), bind.c_str( ) );
+				std::printf( "\n" );
+			}
+			return ok && same;
+		}
+
+		constexpr test_t tests[]{
+		    { "sar import function expansion", &test_function_expansion },
+		    { "sar import conditions", &test_conditions },
+		    { "sar import srconfigs", &test_srconfigs },
+		    { "sar import hand-made autoexec", &test_handmade },
+		    { "sar import exec cycle", &test_exec_cycle },
+		    { "sar import file list", &test_file_list },
+		    { "sar import apply undo", &test_apply_undo },
+		};
+	}
+
+	test_table_t sar_import_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

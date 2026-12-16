@@ -54,6 +54,13 @@ namespace p2sr {
 			auto& client = *static_cast< Client* >( context );
 			return custom_actions::write_step( client.m_config, client.m_settings.model( ), client.m_game_options.model( ), step, value );
 		};
+		targets.m_store = []( void* context, const custom_actions::step_t& step, const char* value ) {
+			Config& config = static_cast< Client* >( context )->m_config;
+			const bool stored = sar_import::store_row( config, step, value );
+			if( stored )
+				config.save( );
+			return stored;
+		};
 		targets.m_condition = []( void* context, const char* setting ) {
 			const auto& client = *static_cast< Client* >( context );
 			return client.m_feature_settings.condition( client.m_config.find( setting ) );
