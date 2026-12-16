@@ -29,7 +29,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    PR; never redo it from scratch.
 3. **Branch** from up-to-date `main`: `<issue-number>-<short-slug>`, e.g. `12-cm-timer-core`.
    Running several agents on one machine? Give each its own worktree:
-   `git worktree add ../client-12 -b 12-cm-timer-core`.
+   `git worktree add .claude/worktrees/12 -b 12-cm-timer-core`. Worktrees live there, inside the
+   repository (gitignored), never as new folders next to it.
 4. **Stay in scope.** Each issue lists the folders you may touch. Don't edit anything else.
    If you truly must, stop and comment on the issue first.
 5. **Build, test, format** before every push:
@@ -183,6 +184,6 @@ Two open tasks must never share a scope folder.
 ```powershell
 gh issue list --label agent-ready --label headless --search "no:assignee -label:blocked"
 gh issue edit <n> --add-assignee @me --add-label in-progress
-git worktree add ../client-<n> -b <n>-<slug>
+git worktree add .claude/worktrees/<n> -b <n>-<slug>
 gh pr create --fill --body "Closes #<n>"
 ```

@@ -272,12 +272,12 @@ again, up to three times. The summary lists it.
 
 ## Numbers for a `performance` PR
 1. Build `main` and your branch. A second worktree is easiest:
-   `git worktree add ../client-main origin/main`, then run `scripts/build.ps1` in each.
+   `git worktree add .claude/worktrees/main origin/main`, then run `scripts/build.ps1` in each.
 2. Close anything heavy, and don't play a game on the same machine while it runs. Plug in the
    laptop.
 3. Run, from your branch:
    ```powershell
-   pwsh scripts/bench.ps1 -Preset change -BaselineClientDirectory ../client-main/build/vs2022-x86/Release
+   pwsh scripts/bench.ps1 -Preset change -BaselineClientDirectory .claude/worktrees/main/build/vs2022-x86/Release
    pwsh scripts/bench.ps1 -Preset overhead
    ```
    If the change has a switch, measure it in one game instead: for example,

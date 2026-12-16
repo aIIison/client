@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 — maintainer — Worktrees live inside the repository
+
+- **Decision:** agents and maintainers no longer create a worktree per issue as a new folder
+  next to the repository on the drive. Every worktree goes in `.claude/worktrees/<n>` inside
+  the checkout, which git already ignores.
+- **Means:** AGENTS.md, docs/plan.md and docs/benchmarking.md give the new path.
+
 ### 2026-12-16 · maintainer · The LiveSplit import brings everything a splits file holds
 
 - **Decision:** the LiveSplit import goes beyond the PB, golds, finished runs and attempt count:
