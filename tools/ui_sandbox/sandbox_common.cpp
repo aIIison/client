@@ -144,7 +144,8 @@ namespace p2sr::sandbox {
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" )
+				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" || state == "tall" || state == "short" ||
+				    state == "hover" )
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--chat" ) {
 				options.m_chat          = true;

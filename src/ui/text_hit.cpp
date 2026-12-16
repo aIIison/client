@@ -1,7 +1,5 @@
 #include "text_hit.h"
 
-#include "screen_input.h"
-
 #include <RmlUi/Core.h>
 
 #include <limits>
@@ -9,10 +7,6 @@
 
 namespace p2sr {
 	namespace {
-		bool mouse_event( Rml::EventId id ) noexcept {
-			return id == Rml::EventId::Mousedown || id == Rml::EventId::Mousemove || id == Rml::EventId::Mouseup || id == Rml::EventId::Click || id == Rml::EventId::Dblclick;
-		}
-
 		bool continuation( char byte ) noexcept {
 			return ( static_cast< unsigned char >( byte ) & 0xC0 ) == 0x80;
 		}
@@ -99,22 +93,5 @@ namespace p2sr {
 			visit_texts( element, point, base, best );
 
 		return best.m_offset;
-	}
-
-	Rml::EventPtr TextHitEvents::InstanceEvent( Rml::Element* target, Rml::EventId id, const Rml::String& type, const Rml::Dictionary& parameters, bool interruptible ) {
-		Rml::Element* hit = mouse_event( id ) ? target : nullptr;
-		while( hit && !hit->HasAttribute( ui_text_hit::attribute ) )
-			hit = hit->GetParentNode( );
-		if( !hit )
-			return Rml::EventPtr( new Rml::Event( target, id, type, parameters, interruptible ) );
-
-		Rml::Dictionary     with_offset{ parameters };
-		const Rml::Vector2f point{ with_offset[ "mouse_x" ].Get< float >( ), with_offset[ "mouse_y" ].Get< float >( ) };
-		with_offset[ ui_text_hit::parameter ] = text_offset_at( hit, point );
-		return Rml::EventPtr( new Rml::Event( target, id, type, with_offset, interruptible ) );
-	}
-
-	void TextHitEvents::ReleaseEvent( Rml::Event* event ) {
-		delete event;
 	}
 }

@@ -6,6 +6,7 @@
 #include "shell.h"
 #include "text.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,9 +23,10 @@ namespace p2sr::console {
 		constexpr std::int32_t left_button{ 0 };
 		constexpr std::int32_t right_button{ 1 };
 
-		// the console's height setting's bounds, in percent of the screen.
-		constexpr std::int32_t min_height{ 20 };
-		constexpr std::int32_t max_height{ 90 };
+		// the console's height setting's bounds, in percent of the screen:
+		// wide, as the limits it shows within are in dp (console_height_pixels).
+		constexpr std::int32_t min_height{ 5 };
+		constexpr std::int32_t max_height{ 100 };
 
 		// lines a wheel notch moves.
 		constexpr float wheel_lines{ 3.0f };
@@ -104,7 +106,7 @@ namespace p2sr::console {
 				height.m_owner       = "client";
 				height.m_section     = "Console";
 				height.m_label       = "Console height";
-				height.m_description = "How far down the screen the console reaches, in percent; the game stays in view below it.";
+				height.m_description = "How far down the screen the console reaches, in percent; the game stays in view below it. Dragging the console's bottom edge sets it too, and a double click there puts it back.";
 				height.m_type        = setting_type_t::integer;
 				height.m_default     = default_height;
 				height.m_minimum     = min_height;
@@ -131,6 +133,7 @@ namespace p2sr::console {
 			m_engine_pending   = ( 1u << engine_setting_count ) - 1;
 		}
 		m_start_pending = true;
+		m_height_pending.store( true, std::memory_order_release );
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -160,7 +163,7 @@ namespace p2sr::console {
 		};
 		bool bound = bind_field( "input", m_input_view ) && bind_field( "filter", m_filter_view ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
 		             ui.bind_toggle( m_model, "filtering", &m_filtering ) && ui.bind_toggle( m_model, "scrolled", &m_scrolled ) &&
-		             ui.bind_integer( m_model, "height", &m_height ) && ui.bind_toggle( m_model, "menu", &m_menu_shown ) &&
+		             ui.bind_decimal( m_model, "height", &m_height ) && ui.bind_toggle( m_model, "resizing", &m_resizing_shown ) && ui.bind_toggle( m_model, "menu", &m_menu_shown ) &&
 		             ui.bind_integer( m_model, "menu_left", &m_menu_left ) && ui.bind_integer( m_model, "menu_top", &m_menu_top ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.get( ), sizeof( row_t ), &m_row_count ) &&
@@ -265,9 +268,31 @@ namespace p2sr::console {
 		} );
 		// the left button let go anywhere: the drag ends.
 		event( "release", []( void* context, const char* const*, std::size_t ) {
-			auto&                 console = *static_cast< Console* >( context );
-			const std::lock_guard lock{ console.m_mutex };
-			console.m_drag = drag_t::none;
+			auto& console = *static_cast< Console* >( context );
+			{
+				const std::lock_guard lock{ console.m_mutex };
+				console.m_drag = drag_t::none;
+			}
+			console.resize_release( );
+		} );
+		// the bottom edge's handle (#1228): a left press starts sizing the
+		// console; the mouse moving anywhere on the screen sizes it; a double
+		// click puts the default height back. arguments: the mouse's y, the
+		// screen's height and dp ratio (ui_screen_size), the button.
+		event( "resize_press", []( void* context, const char* const* arguments, std::size_t count ) {
+			float        y{ }, screen{ }, dp{ };
+			std::int32_t button{ };
+			if( argument_decimal( arguments, count, y ) && argument_decimal( arguments, count, screen, 1 ) && argument_decimal( arguments, count, dp, 2 ) &&
+			    argument_number( arguments, count, button, 3 ) && button == left_button )
+				static_cast< Console* >( context )->resize_press( y, screen, dp );
+		} );
+		event( "resize_move", []( void* context, const char* const* arguments, std::size_t count ) {
+			float y{ };
+			if( argument_decimal( arguments, count, y ) )
+				static_cast< Console* >( context )->resize_move( y );
+		} );
+		event( "resize_reset", []( void* context, const char* const*, std::size_t ) {
+			static_cast< Console* >( context )->resize_reset( );
 		} );
 		event( "complete", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
@@ -353,6 +378,7 @@ namespace p2sr::console {
 			m_scroll       = 0;
 			m_output_focus = false;
 			m_drag         = drag_t::none;
+			m_resizing     = false;
 			m_menu         = false;
 			++m_state_revision;
 		}
@@ -769,6 +795,10 @@ namespace p2sr::console {
 		const bool enabled = m_enabled.load( std::memory_order_relaxed );
 		if( ( m_start_pending || m_engine_pending ) && enabled )
 			apply_engine_settings( );
+		// the height while open; while closed only when the edge's drag or
+		// the setting changed it, or it was never read.
+		if( m_open || m_height_pending.exchange( false, std::memory_order_acquire ) )
+			refresh_height( );
 		if( m_toggle.exchange( false, std::memory_order_acquire ) ) {
 			if( m_open )
 				close( );
@@ -822,14 +852,6 @@ namespace p2sr::console {
 			paste( );
 		refresh_arguments( );
 
-		// the height setting, read live: the settings screen may change it while the console is open.
-		if( m_sources.m_config && m_height_setting != invalid_setting ) {
-			const std::int32_t height = m_sources.m_config->integer( m_height_setting );
-			if( height != m_height ) {
-				m_height     = height;
-				m_rows_stale = true;
-			}
-		}
 
 		const std::uint64_t revision = log->revision( );
 		std::uint32_t       state{ };
@@ -849,6 +871,100 @@ namespace p2sr::console {
 		m_built_log      = revision;
 		m_rows_stale     = false;
 		publish( );
+	}
+
+	// the height: the bottom edge's drag, saved when it ends, and the
+	// setting, read live (the Settings screen may change it while the
+	// console is open).
+	void Console::refresh_height( ) {
+		bool  save{ };
+		bool  reset{ };
+		bool  resizing{ };
+		float live{ };
+		{
+			const std::lock_guard lock{ m_mutex };
+			save     = m_height_save;
+			reset    = m_height_reset;
+			resizing = m_resizing;
+			live     = m_live_height;
+			m_height_save = m_height_reset = false;
+		}
+
+		Config* config = m_height_setting != invalid_setting ? m_sources.m_config : nullptr;
+		if( config ) {
+			if( reset )
+				config->set_integer( m_height_setting, default_height );
+			else if( save )
+				config->set_integer( m_height_setting, static_cast< std::int32_t >( std::lround( live ) ) );
+			if( reset || save )
+				config->save( );
+			const std::int32_t stored = config->integer( m_height_setting );
+			// the drag's own height stays shown, not the whole percent saved.
+			if( save && !reset )
+				m_height_stored = stored;
+			if( stored != m_height_stored ) {
+				m_height_stored = stored;
+				if( !resizing ) {
+					live = static_cast< float >( stored );
+					const std::lock_guard lock{ m_mutex };
+					m_live_height = live;
+				}
+			}
+		}
+
+		if( live == m_height && resizing == m_resizing_shown )
+			return;
+
+		m_height         = live;
+		m_resizing_shown = resizing;
+		if( m_sources.m_ui && m_model != invalid_model ) {
+			m_sources.m_ui->dirty( m_model, "height" );
+			m_sources.m_ui->dirty( m_model, "resizing" );
+		}
+	}
+
+	void Console::resize_press( float y, float screen, float dp ) {
+		if( !( screen > 0.0f ) || !( dp > 0.0f ) )
+			return;
+
+		const std::lock_guard lock{ m_mutex };
+		// the edge where it shows, held where the mouse took it.
+		const float edge = console_height_pixels( m_live_height, screen, dp );
+		m_resizing       = true;
+		m_resize_screen  = screen;
+		m_resize_dp      = dp;
+		m_resize_grab    = y - edge;
+		m_live_height    = console_height_percent( edge, screen, dp );
+		m_drag           = drag_t::none;
+		m_menu           = false;
+		++m_state_revision;
+	}
+
+	void Console::resize_move( float y ) {
+		const std::lock_guard lock{ m_mutex };
+		if( !m_resizing )
+			return;
+
+		m_live_height = console_height_percent( y - m_resize_grab, m_resize_screen, m_resize_dp );
+		m_height_pending.store( true, std::memory_order_release );
+	}
+
+	void Console::resize_release( ) {
+		const std::lock_guard lock{ m_mutex };
+		if( !m_resizing )
+			return;
+
+		m_resizing    = false;
+		m_height_save = true;
+		m_height_pending.store( true, std::memory_order_release );
+	}
+
+	void Console::resize_reset( ) {
+		const std::lock_guard lock{ m_mutex };
+		m_resizing     = false;
+		m_live_height  = static_cast< float >( default_height );
+		m_height_reset = true;
+		m_height_pending.store( true, std::memory_order_release );
 	}
 
 	void Console::refresh_keys( ) {
@@ -993,6 +1109,8 @@ namespace p2sr::console {
 			if( setting == console.m_engine_settings[ index ] )
 				console.m_engine_pending |= 1u << index;
 		}
+		if( setting == console.m_height_setting )
+			console.m_height_pending.store( true, std::memory_order_release );
 	}
 
 	// what the screen shows besides the output: the suggestions, the fields
