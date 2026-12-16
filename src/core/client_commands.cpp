@@ -568,19 +568,36 @@ namespace p2sr {
 		};
 		client.m_engine.add_command( custom_actions::press_command, "Run a custom action, as its key on Controls does: +p2sr_action <id>.", custom_action );
 		client.m_engine.add_command( custom_actions::release_command, "Let go of +p2sr_action: a held action puts its values back.", custom_action );
-		// p2sr_only_in: where a row acts, as its menu's "Only in" sets it, for
-		// game tests (tests/game/setting_conditions.cfg).
-		client.m_engine.add_command( "p2sr_only_in", "Read or set where a Settings row acts: p2sr_only_in <setting> [anywhere|single_player|coop|blue|orange|cm|fullgame|practice, '+' between them].", []( const sdk::CCommand& command ) {
-			const setting_id_t setting = g_client.m_config.find( command.Arg( 1 ) );
-			if( setting == invalid_setting || ( command.ArgC( ) >= 3 && !g_client.m_feature_settings.set_condition( setting, settings::parse_condition( command.Arg( 2 ) ) ) ) ) {
-				console_print( "[p2sr] p2sr_only_in: %s can't be limited to where it acts\n", command.Arg( 1 ) );
-				return;
-			}
-			char tag[ 96 ];
-			settings::condition_tag( g_client.m_feature_settings.condition( setting ), tag, sizeof( tag ) );
-			console_print( "[p2sr] p2sr_only_in: %s acts %s%s (%s here)\n", command.Arg( 1 ), tag[ 0 ] ? "only in " : "anywhere", tag,
-			               settings::condition_holds( g_client.m_feature_settings.condition( setting ), g_client.m_feature_settings.context( ) ) ? "acting" : "not acting" );
-		} );
+		// p2sr_by_place: a row's values by place, as its place editor sets
+		// them (#1269), for game tests (tests/game/by_place.ps1,
+		// setting_conditions.cfg); players use the row's menu.
+		client.m_engine.add_command( "p2sr_by_place", "Read or change a Settings row's values by place: p2sr_by_place <setting> [clear | add <place> <value>]; a place is cm, coop+orange, @sp_a1_intro3 or cm@map1,map2.",
+		                             []( const sdk::CCommand& command ) {
+			                             settings::FeatureSettings&           rows       = g_client.m_feature_settings;
+			                             const setting_id_t                   setting    = g_client.m_config.find( command.Arg( 1 ) );
+			                             std::vector< settings::exception_t > exceptions = rows.places( setting );
+			                             if( std::strcmp( command.Arg( 2 ), "clear" ) == 0 )
+				                             exceptions.clear( );
+			                             else if( std::strcmp( command.Arg( 2 ), "add" ) == 0 && command.ArgC( ) >= 5 ) {
+				                             const std::string                           entry = std::string{ command.Arg( 1 ) } + "=" + command.Arg( 3 ) + ":" + command.Arg( 4 );
+				                             const std::vector< settings::row_places_t > added = settings::parse_places( entry.c_str( ) );
+				                             if( !added.empty( ) )
+					                             exceptions.push_back( added.front( ).m_exceptions.front( ) );
+			                             }
+			                             if( !rows.placeable( setting ) || ( command.ArgC( ) >= 3 && !rows.set_places( setting, exceptions ) ) ) {
+				                             console_print( "[p2sr] by place: %s can't change by place like that\n", command.Arg( 1 ) );
+				                             return;
+			                             }
+			                             const setting_info_t& info = *g_client.m_config.info( setting );
+			                             std::string           list;
+			                             char                  item[ 96 ];
+			                             for( std::size_t index = 0; settings::place_item( rows.places( setting ), info, index, item, sizeof( item ) ); ++index )
+				                             list += std::string{ index ? " | " : "" } + item;
+			                             const settings::exception_t* here = rows.holding_here( setting );
+			                             console_print( "[p2sr] by place: %s is %s, %s; here: %s\n", command.Arg( 1 ), settings::SettingsModel::value_text( info, g_client.m_config.saved( setting ) ).c_str( ),
+			                                            list.empty( ) ? "no places" : list.c_str( ),
+			                                            here ? ( settings::place_label( here->m_place ) + ": " + settings::SettingsModel::value_text( info, here->m_value ) ).c_str( ) : "its own value" );
+		                             } );
 		// the practice tools' commands (3.6); each says why when it can't act.
 		client.m_engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].", []( const sdk::CCommand& command ) {
 			g_client.m_practice_tools.bookmark( command.ArgC( ), arguments_of< 3 >( command ).data( ), &console_print_line, nullptr );
@@ -606,10 +623,6 @@ namespace p2sr {
 		// the SAR setup import (#1243), for development and the game test.
 		client.m_engine.add_command( "p2sr_import_sar", "Import the SAR setup from the cfg folder or another: p2sr_import_sar [plan|apply|undo] [folder].", []( const sdk::CCommand& command ) {
 			g_client.import_command( command.Arg( 1 ), command.Arg( 2 ) );
-		} );
-		// load rules (#1245), for development and the game test.
-		client.m_engine.add_command( "p2sr_load_rule", "List, add or clear load rules: p2sr_load_rule list | clear | add <map|*> <setting|option> <row> <value>.", []( const sdk::CCommand& command ) {
-			g_client.load_rule_command( command );
 		} );
 		// the modpacks' commands (#230), for development and game tests
 		// (tests/game/modpacks.cfg); the Modpacks page in Settings does the same.

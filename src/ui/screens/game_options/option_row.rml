@@ -4,7 +4,9 @@
 	inline template element whose src is p2sr-option-row, inside a data-for over
 	rows named row, in an element bound to the game_options model. The page's
 	document shows the loop twice, around the client's rows that join one of its
-	sub-sections (row.seg), so the markup is kept here once. The document links
+	sub-sections (row.seg), so the markup is kept here once. An option the
+	client keeps in a setting (the FPS cap) shows its values by place in a
+	tag, which opens them under the row (place-slot, ui/place_slot.h). The document links
 	this file, the dropdown and settings.rcss. Keep markup out of this comment:
 	RmlUi finds the template's head and body by searching for their tags.
 -->
@@ -16,7 +18,7 @@
 					<div class="empty-state swap" data-if="row.heading &amp;&amp; !row.client" data-class-hidden="row.note == ''">{{ row.note }}</div>
 					<div class="setting option" number-row="" data-if="!row.heading &amp;&amp; !row.client" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
 						<div class="setting-text">
-							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
+							<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}<span class="badge accent row-tag place-tag" data-if="row.tag != ''" data-event-click="places(row.id)">{{ row.tag }}</span></div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
 							<div class="setting-range" data-if="row.range != ''">{{ row.range }}</div>
 							<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
@@ -48,5 +50,6 @@
 
 						</div>
 					</div>
+					<place-slot data-if="!row.heading &amp;&amp; !row.client" data-attrif-on="row.placing"/>
 				</body>
 </template>

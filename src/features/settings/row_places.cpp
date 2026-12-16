@@ -1,0 +1,157 @@
+#include "row_places.h"
+
+#include "game_maps.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace p2sr::settings {
+	namespace {
+		constexpr const char* middle_dot{ " \xC2\xB7 " };  // U+00B7, between a place's parts
+
+		// the text of one part of an entry, up to the first of stops.
+		std::string part( const char*& at, const char* stops ) {
+			const std::size_t length = std::strcspn( at, stops );
+			std::string       text{ at, length };
+			at += length;
+			return text;
+		}
+
+		std::string number_text( double value ) {
+			return format_decimal( static_cast< float >( value ) );
+		}
+	}
+
+	bool place_holds( const place_t& place, const here_t& here ) noexcept {
+		// at the menu the player is in no place yet.
+		if( place.empty( ) || here.m_map.empty( ) || !condition_holds( place.m_where, here.m_possible ) )
+			return false;
+		if( place.m_maps.empty( ) )
+			return true;
+
+		return std::any_of( place.m_maps.begin( ), place.m_maps.end( ), [ & ]( const std::string& map ) {
+			return equal_without_case( map, here.m_map.c_str( ) );
+		} );
+	}
+
+	const exception_t* holding( const std::vector< exception_t >& exceptions, const here_t& here ) noexcept {
+		for( const bool maps : { true, false } ) {
+			for( const exception_t& exception : exceptions ) {
+				if( exception.m_place.m_maps.empty( ) != maps && place_holds( exception.m_place, here ) )
+					return &exception;
+			}
+		}
+
+		return nullptr;
+	}
+
+	const row_places_t* find_places( const std::vector< row_places_t >& rows, const char* setting ) noexcept {
+		for( const row_places_t& row : rows ) {
+			if( setting && row.m_setting == setting )
+				return &row;
+		}
+
+		return nullptr;
+	}
+
+	std::string places_text( const std::vector< row_places_t >& rows ) {
+		std::string text;
+		for( const row_places_t& row : rows ) {
+			if( row.m_setting.empty( ) || row.m_exceptions.empty( ) )
+				continue;
+
+			text += ( text.empty( ) ? "" : ";" ) + row.m_setting + "=";
+			for( std::size_t index = 0; index < row.m_exceptions.size( ); ++index ) {
+				const exception_t& exception = row.m_exceptions[ index ];
+				text += ( index ? "|" : "" ) + condition_words( exception.m_place.m_where & only_in::every );
+				for( std::size_t map = 0; map < exception.m_place.m_maps.size( ); ++map )
+					text += ( map ? "," : "@" ) + exception.m_place.m_maps[ map ];
+				text += ":" + number_text( exception.m_value );
+			}
+		}
+
+		return text;
+	}
+
+	std::vector< row_places_t > parse_places( const char* text ) {
+		std::vector< row_places_t > rows;
+		for( const char* at = text; at && *at; ) {
+			row_places_t row;
+			row.m_setting = part( at, "=;" );
+			while( *at == '=' || *at == '|' ) {
+				++at;
+				exception_t       exception;
+				const std::string words   = part( at, "@:|;" );
+				exception.m_place.m_where = parse_condition( words.c_str( ) );
+				while( *at == '@' || *at == ',' ) {
+					++at;
+					std::string map = part( at, ",:|;" );
+					if( !map.empty( ) )
+						exception.m_place.m_maps.push_back( std::move( map ) );
+				}
+				double value{ };
+				if( *at == ':' ) {
+					++at;
+					if( parse_decimal( part( at, "|;" ), value ) && !exception.m_place.empty( ) && row.m_exceptions.size( ) < max_exceptions ) {
+						exception.m_value = value;
+						row.m_exceptions.push_back( std::move( exception ) );
+					}
+				}
+				part( at, "|;" );
+			}
+			if( !row.m_setting.empty( ) && !row.m_exceptions.empty( ) && !find_places( rows, row.m_setting.c_str( ) ) )
+				rows.push_back( std::move( row ) );
+			if( *at == ';' )
+				++at;
+		}
+
+		return rows;
+	}
+
+	std::vector< row_places_t > with_places( const std::vector< row_places_t >& rows, const char* setting, const std::vector< exception_t >& exceptions ) {
+		std::vector< row_places_t > result;
+		bool                        placed{ };
+		for( const row_places_t& row : rows ) {
+			if( setting && row.m_setting == setting ) {
+				if( !exceptions.empty( ) )
+					result.push_back( { row.m_setting, exceptions } );
+				placed = true;
+				continue;
+			}
+			result.push_back( row );
+		}
+		if( !placed && setting && setting[ 0 ] && !exceptions.empty( ) )
+			result.push_back( { setting, exceptions } );
+
+		return result;
+	}
+
+	std::string place_label( const place_t& place, bool short_form ) {
+		// the bits as a row's "Only in" tag says them, " or " inside a group.
+		char tag[ 128 ]{ };
+		condition_tag( place.m_where, tag, sizeof( tag ) );
+		std::string label = tag;
+		for( const char* long_form : { "Challenge mode", "challenge mode" } ) {
+			const std::size_t at = label.find( long_form );
+			if( short_form && at != std::string::npos )
+				label.replace( at, std::strlen( long_form ), "CM" );
+		}
+		if( place.m_maps.size( ) == 1 )
+			label += ( label.empty( ) ? "" : middle_dot ) + map_label( place.m_maps.front( ) );
+		else if( !place.m_maps.empty( ) )
+			label += ( label.empty( ) ? "" : middle_dot ) + std::to_string( place.m_maps.size( ) ) + " maps";
+
+		return label;
+	}
+
+	std::string map_label( const std::string& file ) {
+		const cm_map_t* maps = game_maps( );
+		for( std::size_t index = 0; index < game_map_count; ++index ) {
+			if( equal_without_case( file, maps[ index ].m_file ) )
+				return maps[ index ].m_name;
+		}
+
+		return file;
+	}
+}

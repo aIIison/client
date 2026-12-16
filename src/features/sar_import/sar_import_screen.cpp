@@ -45,7 +45,7 @@ namespace p2sr::sar_import {
 		constexpr std::size_t section_field_count = sizeof( section_fields ) / sizeof( section_fields[ 0 ] );
 
 		// the lists' names in the document, by section.
-		constexpr const char* list_names[ section_count ]{ "files", "binds", "settings", "actions", "triggers", "rules", "skipped" };
+		constexpr const char* list_names[ section_count ]{ "files", "binds", "settings", "actions", "triggers", "places", "skipped" };
 
 		constexpr const char* middle_dot = " \xC2\xB7 ";
 
@@ -518,10 +518,8 @@ namespace p2sr::sar_import {
 			entry_t entry;
 			entry.m_title = change.m_label;
 			entry.m_main  = change.m_before_label + " \xE2\x86\x92 " + change.m_after_label;
-			if( change.m_conditioned )
-				entry.m_main += middle_dot + std::string{ "only in " } + place_text( change.m_condition );
-			entry.m_sub = change.m_where;
-			entry.m_id  = line_id( change );
+			entry.m_sub   = change.m_where;
+			entry.m_id    = line_id( change );
 			from( entry, change.m_from );
 			m_entries[ static_cast< std::size_t >( section_t::settings ) ].push_back( std::move( entry ) );
 		}
@@ -543,18 +541,18 @@ namespace p2sr::sar_import {
 			entry.m_id    = line_id( set );
 			m_entries[ static_cast< std::size_t >( section_t::triggers ) ].push_back( std::move( entry ) );
 		}
-		for( const load_rule_t& rule : m_plan.m_load_rules ) {
-			std::string when = first_three( rule.m_maps );
-			if( !rule.m_category.empty( ) )
-				when += ( when.empty( ) ? "" : middle_dot ) + rule.m_category;
-			else if( rule.m_where != settings::only_in::anywhere )
-				when += ( when.empty( ) ? "" : middle_dot ) + place_text( rule.m_where );
+		// each as the row's tag says it ("CM: On"), and Off elsewhere when
+		// it switches the row off outside its place.
+		for( const place_change_t& change : m_plan.m_places ) {
 			entry_t entry;
-			entry.m_title = rule.m_label;
-			entry.m_main  = rule.m_value_label + ( when.empty( ) ? "" : " on " + when );
-			entry.m_id    = line_id( rule );
-			from( entry, rule.m_from );
-			m_entries[ static_cast< std::size_t >( section_t::rules ) ].push_back( std::move( entry ) );
+			entry.m_title = change.m_label;
+			entry.m_main  = settings::place_label( change.m_place, true ) + ": " + change.m_value_label;
+			if( change.m_normal_off )
+				entry.m_main += middle_dot + std::string{ "Off elsewhere" };
+			entry.m_sub = first_three( change.m_place.m_maps );
+			entry.m_id  = line_id( change );
+			from( entry, change.m_from );
+			m_entries[ static_cast< std::size_t >( section_t::places ) ].push_back( std::move( entry ) );
 		}
 		for( const skip_t& skip : m_plan.m_skipped ) {
 			entry_t entry;
@@ -771,15 +769,15 @@ namespace p2sr::sar_import {
 		if( !m_empty ) {
 			summary = count_text( chosen.m_binds.size( ), "key bind", "key binds" ) + middle_dot + count_text( chosen.m_settings.size( ), "setting", "settings" ) + middle_dot +
 			          count_text( chosen.m_actions.size( ), "custom action", "custom actions" ) + middle_dot + count_text( chosen.m_triggers.size( ), "trigger set", "trigger sets" );
-			if( !chosen.m_load_rules.empty( ) )
-				summary += middle_dot + count_text( chosen.m_load_rules.size( ), "load rule", "load rules" );
+			if( !chosen.m_places.empty( ) )
+				summary += middle_dot + count_text( chosen.m_places.size( ), "value by place", "values by place" );
 		} else if( m_files.empty( ) ) {
 			summary = "Nothing to import";
 		} else {
 			summary = "Nothing to change";
 		}
-		const std::size_t left = m_plan.m_binds.size( ) + m_plan.m_settings.size( ) + m_plan.m_actions.size( ) + m_plan.m_triggers.size( ) + m_plan.m_load_rules.size( ) -
-		                         ( chosen.m_binds.size( ) + chosen.m_settings.size( ) + chosen.m_actions.size( ) + chosen.m_triggers.size( ) + chosen.m_load_rules.size( ) );
+		const std::size_t left = m_plan.m_binds.size( ) + m_plan.m_settings.size( ) + m_plan.m_actions.size( ) + m_plan.m_triggers.size( ) + m_plan.m_places.size( ) -
+		                         ( chosen.m_binds.size( ) + chosen.m_settings.size( ) + chosen.m_actions.size( ) + chosen.m_triggers.size( ) + chosen.m_places.size( ) );
 		if( left > 0 )
 			summary += middle_dot + std::to_string( left ) + " left out";
 		copy_text( m_summary, summary.c_str( ) );

@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace p2sr {
@@ -23,8 +24,8 @@ namespace p2sr {
 	Client g_client;
 
 	namespace {
-		// where the player is, for the Settings rows' "only in…" conditions
-		// (#609): the map that loaded or started (none at the menu), the
+		// where the player is, for the Settings rows' values by place (#609,
+		// #1269): the map that loaded or started (none at the menu), the
 		// game state, and the mode. who plays which colour is known once
 		// the level started; until then either may.
 		settings::play_t play_of( const game_state_t& state, const char* map, bool started, run_mode_t mode ) noexcept {
@@ -38,10 +39,12 @@ namespace p2sr {
 			return play;
 		}
 
-		// the rows' conditions follow the player's place (#609); the rows that
-		// affect gameplay only where the rules let a condition act (#1059).
-		void follow_play( settings::FeatureSettings& rows, const settings::play_t& play ) {
-			rows.set_context( settings::possible_conditions( play ), settings::gameplay_conditions_free( play ) );
+		// the rows' values by place follow the player's place and map (#609,
+		// #1269); the rows that affect gameplay only where the rules let a
+		// place act (#1059).
+		void follow_play( settings::FeatureSettings& rows, const game_state_t& state, const char* map, bool started, run_mode_t mode ) {
+			const settings::play_t play = play_of( state, map, started, mode );
+			rows.set_context( settings::possible_conditions( play ), map, settings::gameplay_conditions_free( play ) );
 		}
 
 		// the commands of one kind a setting has on keys now: one at most,
@@ -71,20 +74,6 @@ namespace p2sr {
 
 			return commands;
 		}
-	}
-
-	// a load as the load rules see it (#1245): the place as the rows'
-	// conditions see it, and the fullgame category picked.
-	load_rules::load_t Client::current_load( const char* map, bool started ) const {
-		const settings::play_t play = play_of( m_game_state, map, started, m_mode );
-		load_rules::load_t     load;
-		load.m_map                  = map ? map : "";
-		load.m_possible             = settings::possible_conditions( play );
-		load.m_practice             = play.m_practice;
-		load.m_gameplay_free        = settings::gameplay_conditions_free( play );
-		const setting_id_t category = m_config.find( fullgame::category_setting );
-		load.m_category             = category != invalid_setting && m_config.text( category ) ? m_config.text( category ) : fullgame::default_category;
-		return load;
 	}
 
 	Client::~Client( ) {
@@ -133,6 +122,61 @@ namespace p2sr {
 			set_console_details( self.m_config.toggle( setting ) );
 	}
 
+	void Client::follow_placed_option( void* client, setting_id_t setting ) {
+		auto& self = *static_cast< Client* >( client );
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			game_options::RememberedCvar& option = self.m_remembered[ index ];
+			if( option.setting( ) != setting || setting == invalid_setting )
+				continue;
+
+			// the player's own change: the page's row set the option already.
+			const bool placed = self.m_config.overridden( setting );
+			if( !placed && !self.m_placed_options[ index ] )
+				return;
+
+			// nothing kept yet (a first start): the option's value now is the
+			// player's, to come back to.
+			const game_options::remembered_cvar_t& range = *game_options::kept_options[ index ].m_option;
+			float                                  live{ };
+			if( placed && !self.m_placed_options[ index ] && self.m_config.saved( setting ) == 0.0 && self.variable_value( range.m_cvar, live ) && live >= range.m_minimum && live <= range.m_maximum &&
+			    self.m_config.set_decimal( setting, live ) )
+				self.m_config.save( );
+
+			// the place's value while it holds, the player's once it doesn't,
+			// once a load is over.
+			self.m_placed_options[ index ] = placed;
+			self.m_placed_pending[ index ] = true;
+			self.m_placed_frames           = 0;
+			self.m_placed_waited           = 0;
+			self.m_events.add_listener< frame_event_t >( &placed_options_frame, &self );
+			return;
+		}
+	}
+
+	void Client::placed_options_frame( void* client, const frame_event_t& event ) {
+		// after the load, and after load_uncap gave the cap back: until then
+		// fps_max reads 0, and its command would run after one queued here.
+		// A player's own 0 waits only so long.
+		auto&      self   = *static_cast< Client* >( client );
+		float      cap    = 0.0f;
+		const bool lifted = self.variable_value( "fps_max", cap ) && cap == 0.0f && ++self.m_placed_waited < placed_wait_frames;
+		if( event.m_state->m_loading || lifted ) {
+			self.m_placed_frames = 0;
+			return;
+		}
+		if( ++self.m_placed_frames < placed_settle_frames )
+			return;
+
+		self.m_placed_waited = 0;
+
+		self.m_events.remove_listener< frame_event_t >( &placed_options_frame, &self );
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			char line[ 48 ]{ };
+			if( std::exchange( self.m_placed_pending[ index ], false ) && self.m_remembered[ index ].restore_command( line, sizeof( line ) ) )
+				self.run_command( line );
+		}
+	}
+
 	// every feature validates its own signatures and stays off on failure; a
 	// failure is listed under p2sr_status issues. a feature member installs
 	// with require( feature_t::x, m_x.install( ... ), "reason" ), in its
@@ -153,6 +197,7 @@ namespace p2sr {
 			const game_options::remembered_cvar_t& option = *game_options::kept_options[ index ].m_option;
 			require( m_remembered[ index ].install( m_config, option ), ( std::string{ option.m_cvar } + " won't be kept across restarts: its setting couldn't be added" ).c_str( ) );
 		}
+		require( m_config.add_listener( &follow_placed_option, this ), "the FPS cap and the other kept options won't change by place: no room for their listener" );
 		// slow walk, fullbright and their values (#1059): rows of the game's
 		// Controls and Video pages, before the feature rows so Movement
 		// lists them first. nothing is sent to the game before its first frame.
@@ -212,20 +257,30 @@ namespace p2sr {
 		m_available[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 		m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
-		// each row's menu (#609): its "only in…" conditions, and a bind that
-		// opens the Controls page for its key.
+		// each row's menu (#609): its values by place (#1269), edited in the
+		// place editor, and a bind that opens the Controls page for its key.
 		settings::RowMenu::source_t row_menu{ };
-		row_menu.m_context       = this;
-		row_menu.m_offers        = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::offers >;
-		row_menu.m_condition     = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::condition >;
-		row_menu.m_set_condition = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::set_condition >;
-		row_menu.m_bind          = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-            auto&                 client = *static_cast< Client* >( context );
-            const setting_info_t* info   = client.m_config.info( setting );
-            if( settings::number_bind( kind ) )
-                client.m_settings.edit_values( setting, kind );
-            else if( info )
-                client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+		row_menu.m_context = this;
+		row_menu.m_offers  = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::offers >;
+		row_menu.m_place   = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
+            const auto& client = *static_cast< const Client* >( context );
+            return settings::place_item( client.m_feature_settings.places( setting ), *client.m_config.info( setting ), index, label, size );
+		};
+		row_menu.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
+			static_cast< Client* >( context )->m_settings.places( ).open( setting, index );
+		};
+		settings::PlaceEditor::source_t places{ };
+		places.m_context    = this;
+		places.m_places     = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::places >;
+		places.m_set_places = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::set_places >;
+		m_settings.places( ).set_source( places );
+		row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+			auto&                 client = *static_cast< Client* >( context );
+			const setting_info_t* info   = client.m_config.info( setting );
+			if( settings::number_bind( kind ) )
+				client.m_settings.edit_values( setting, kind );
+			else if( info )
+				client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};
 		// the row's menu can remove a bind it made (#655), instead of
 		// sending the player to the Controls page for it.
@@ -281,14 +336,14 @@ namespace p2sr {
 		m_custom_actions.set_targets( targets );
 		require( m_custom_actions.install( m_config ), "custom actions: the config refused their setting" );
 		m_settings.set_value_capture( member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >, this );
-		// the rows' conditions follow where the player is, at the events that
+		// the rows' values by place follow where the player is, at the events that
 		// change it, never per frame; their listeners come first, so every
 		// feature already acts on the row's value when its own listener runs.
-		follow_play( m_feature_settings, play_of( m_game_state, "", false, m_mode ) );
+		follow_play( m_feature_settings, m_game_state, "", false, m_mode );
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* context, const map_loaded_event_t& event ) {
 			             auto& client = *static_cast< Client* >( context );
-			             follow_play( client.m_feature_settings, play_of( client.m_game_state, event.m_map, false, client.m_mode ) );
+			             follow_play( client.m_feature_settings, client.m_game_state, event.m_map, false, client.m_mode );
 			             client.follow_funnel( );
 			             // the crosshair and portal indicator keep what they have
 			             // until the map unloads, in every mode (#1012).
@@ -299,7 +354,7 @@ namespace p2sr {
 		             m_events.add_listener< level_start_event_t >(
 		                 []( void* context, const level_start_event_t& event ) {
 			                 auto& client = *static_cast< Client* >( context );
-			                 follow_play( client.m_feature_settings, play_of( client.m_game_state, event.m_map, true, client.m_mode ) );
+			                 follow_play( client.m_feature_settings, client.m_game_state, event.m_map, true, client.m_mode );
 			                 client.follow_funnel( );
 		                 },
 		                 this ) &&
@@ -309,7 +364,7 @@ namespace p2sr {
 			                 auto& client = *static_cast< Client* >( context );
 			                 client.m_feature_settings.release_holds( );
 			                 client.m_feature_settings.lock_section( nullptr, nullptr );
-			                 follow_play( client.m_feature_settings, play_of( client.m_game_state, "", false, client.m_mode ) );
+			                 follow_play( client.m_feature_settings, client.m_game_state, "", false, client.m_mode );
 		                 },
 		                 this ) &&
 		             m_events.add_listener< client_shutdown_event_t >(
@@ -322,13 +377,11 @@ namespace p2sr {
 		                 []( void* context, const mode_changed_event_t& ) {
 			                 auto&       client = *static_cast< Client* >( context );
 			                 const char* map    = client.m_game_state.m_loading ? "" : client.m_game_state.m_map;
-			                 follow_play( client.m_feature_settings, play_of( client.m_game_state, map, map[ 0 ] != '\0', client.m_mode ) );
+			                 follow_play( client.m_feature_settings, client.m_game_state, map, map[ 0 ] != '\0', client.m_mode );
 			                 client.practice_headings( );
 		                 },
 		                 this ),
-		         "settings rows: no room for the listeners their conditions follow" );
-		// load rules (#1245) act after the rows' conditions followed the place.
-		install_load_rules( );
+		         "settings rows: no room for the listeners their places follow" );
 		// the bundled DXVK reads its saved row, and loads before the engine.
 		install_bundled_dxvk( );
 		// the Vulkan layer for NVIDIA Reflex and AMD Anti-Lag 2, likewise.
@@ -468,12 +521,11 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
-		m_load_rules_page.remove( );
-		m_load_rules.remove( );
 		m_custom_actions_page.remove( );
 		m_custom_actions.remove( );
 		m_feature_settings.remove( );
 		m_config.remove_listener( &follow_console_details, this );
+		m_config.remove_listener( &follow_placed_option, this );
 		// the guard asks the timer and run mode, so it goes before them.
 		m_leaderboard_guard.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.
@@ -800,8 +852,6 @@ namespace p2sr {
 		m_cvar_rows.set_ready( );
 		// a cfg the game ran at its start bound imported keys again (#1243).
 		keep_imported_binds( );
-		// what a load rule held when the game last closed goes back (#1245).
-		m_load_rules.restore_all( );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes

@@ -148,6 +148,10 @@ namespace p2sr::game_options {
 		// Other rows have none, and a right press on them does nothing more.
 		void press_row( std::int32_t option, std::int32_t button );
 
+		// an option the client keeps in a setting (the FPS cap, #1269): its
+		// tag opens its values by place under it, or closes them.
+		void open_places( std::int32_t option );
+
 		// the value-bind bar Key & conditions opens.
 		const settings::ValueBind& values( ) const noexcept {
 			return m_values;
@@ -170,6 +174,8 @@ namespace p2sr::game_options {
 		void publish_opened( );
 		// the scalars both work out from the model, and the navigation's.
 		void prepare( );
+		// the place editor changed: the option rows' tags and which has it.
+		void publish_places( );
 		void read_display_sizes( );
 
 		// the focused row: Left or Right (direction), and Enter.

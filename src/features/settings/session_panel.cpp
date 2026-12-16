@@ -98,6 +98,7 @@ namespace p2sr::settings {
 			return;
 
 		m_sources.m_settings->values( ).close( );
+		m_sources.m_settings->places( ).close( );
 		m_sources.m_settings->menu( ).close( );
 		m_sources.m_settings->dropdown( ).close( );
 		hide_screen( m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
@@ -178,6 +179,8 @@ namespace p2sr::settings {
 		case ui_key::escape:
 			if( settings.values( ).showing( ) )
 				settings.values( ).close( );
+			else if( settings.places( ).showing( ) )
+				settings.places( ).close( );
 			else
 				close( );
 			return;

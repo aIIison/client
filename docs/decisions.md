@@ -24,6 +24,35 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Values by place replace Only in and Load rules
+
+- **Decision:** a Settings row's "Only in" and the Load rules page become one thing. Each row
+  keeps its own value plus an ordered list of exceptions, each a place and the row's value
+  there. A place is the "Only in" kinds (who plays, which colour, which kind of game), a set of
+  maps, or both. An exception holds while the player is in its place, and the row is back at its
+  own value once they leave; nothing is set once at a load. Old "Only in" settings carry over
+  (the row's own value goes off, and the old value becomes an exception there); Load rules,
+  never released, are dropped. Run mode still applies after the exceptions, the #1059 rule for
+  rows that change gameplay still holds, and values change only when the place does, never per
+  frame. Where several exceptions hold, one that names maps wins over one that doesn't, then the
+  first in the list; no place holds at the menu. The editor unfolds under its row, pushing the rows below
+  down, and shows the whole list: the row's own value ("Everywhere else"), each exception on a
+  line with its value, Move up, Move down and Remove, then Add a place. The kinds read "Full
+  game", as the Full game screen writes it.
+- **Means:** #1269. `settings/row_places.*` (the model, its text in `settings.by_place`),
+  `settings/place_editor.*` and `theme/place_editor.rml` (the editor, from a row's
+  Key & conditions menu: By place, then Add a place; `ui/place_slot.*` makes its room under the
+  row), a tag on the row ("CM: 60 · +2"), and a "Changed by place" filter in the Settings bar.
+  The game options the client keeps in a setting of its own (the FPS cap, the fields of view,
+  `game_options/remembered_cvar.h`) change by place too: the Video page's row shows the tag and
+  opens the editor, and the client sets the option while a place holds. `src/features/load_rules/`, its page, its
+  sidebar entry, `p2sr_load_rule` and `p2sr_only_in` are gone; `p2sr_by_place` is the
+  development command (`tests/game/by_place.ps1`). The SAR import turns `sar_on_load` rules for
+  maps or places into exceptions (`sar_import/place_change.h`), shown in the review as the tag
+  shows them; a fullgame category becomes its place (amc, ac and solocoop are Coop and Full
+  game). Only a rule for something with no such row (another game option, a game command) is
+  skipped, with a reason.
+
 ### 2026-12-16 — maintainer — One list of every bound key on Controls
 
 - **Decision:** a key's job can still be set up in three places (the game's binds on Controls, a

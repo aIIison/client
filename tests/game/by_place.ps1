@@ -1,12 +1,13 @@
 #!/usr/bin/env pwsh
-# Load rules (#1245): in a hidden run of scripts/game_test.ps1, a rule sets
-# fps_max to 30 on Portal Gun (sp_a1_intro3); console.log must show
-# - fps_max at 30 once that map has loaded;
-# - fps_max back at its value from before (120) on the next map, and the
-#   rule holding nothing there.
+# Values by place (#1269): in a hidden run of scripts/game_test.ps1, the HUD
+# row is off and the FPS cap 45 on Portal Gun (sp_a1_intro3) only;
+# console.log must show
+# - on that map: the place holding, the HUD row at 0 and fps_max 45;
+# - on the next map (sp_a1_intro4): the row back at its own value, 1, no
+#   place holding, and fps_max back at 300.
 # Exit code 0 when every check holds.
 #
-#   pwsh tests/game/load_rules.ps1
+#   pwsh tests/game/by_place.ps1
 param(
     [string]$Build = '',
     [string]$Game = ''
@@ -15,28 +16,33 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
-$data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-load-rules-' + [guid]::NewGuid().ToString('N'))
+$data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-by-place-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $data | Out-Null
-$script = Join-Path $data 'load_rules.cfg'
+$script = Join-Path $data 'by_place.cfg'
 $lines = @(
     'p2sr_wait 30'
-    'fps_max 120'
-    'p2sr_load_rule clear'
-    'p2sr_load_rule add sp_a1_intro3 option fps_max 30'
+    'p2sr_by_place feature_hud clear'
+    'p2sr_by_place feature_hud add @sp_a1_intro3 0'
+    'p2sr_options set fps_max 300'
+    'p2sr_by_place game_options.fps_max add @sp_a1_intro3 45'
     'map sp_a1_intro3'
     'p2sr_wait_event level_start 180'
     'p2sr_wait 30'
-    'echo MARK rule map'
+    'echo MARK place map'
+    'p2sr_by_place feature_hud'
+    'p2sr_feature hud'
+    'p2sr_by_place game_options.fps_max'
     'fps_max'
-    'p2sr_load_rule list'
     'map sp_a1_intro4'
     'p2sr_wait_event level_start 180'
     'p2sr_wait 30'
     'echo MARK next map'
+    'p2sr_by_place feature_hud'
+    'p2sr_feature hud'
     'fps_max'
-    'p2sr_load_rule list'
     'echo MARK end'
-    'p2sr_load_rule clear'
+    'p2sr_by_place feature_hud clear'
+    'p2sr_by_place game_options.fps_max clear'
     'p2sr_pass'
 )
 [IO.File]::WriteAllText($script, ($lines -join "`n") + "`n")
@@ -59,13 +65,15 @@ function Get-Between([string]$From, [string]$To) {
     return ($log[($at + 1)..($end - 1)] -join "`n")
 }
 
-$ruleMap = Get-Between 'MARK rule map' 'MARK next map'
+$placeMap = Get-Between 'MARK place map' 'MARK next map'
 $nextMap = Get-Between 'MARK next map' 'MARK end'
 $checks = [ordered]@{
-    'the rule sets fps_max 30 on its map' = $ruleMap -match '"fps_max" = "30"'
-    'and holds it, to go back to 120' = $ruleMap -match 'load rules: holding fps_max, back to 120'
-    'the next map puts fps_max back' = $nextMap -match '"fps_max" = "120"'
-    'and the rule holds nothing there' = $nextMap -notmatch 'load rules: holding'
+    'the place holds on its map' = $placeMap -match 'by place: feature_hud is On, Portal Gun: Off; here: Portal Gun: Off'
+    'and the HUD row is off there' = $placeMap -match '\bhud\s+0\s+off\b'
+    'and the FPS cap is 45 there' = $placeMap -match '"fps_max" = "45"'
+    'the next map has no place holding' = $nextMap -match 'by place: feature_hud is On, Portal Gun: Off; here: its own value'
+    'and the HUD row is back on' = $nextMap -match '\bhud\s+1\s+active\b'
+    'and the FPS cap is back at 300' = $nextMap -match '"fps_max" = "300"'
     'the game test passed' = ($output | Select-Object -Last 1) -eq 'PASS'
 }
 
@@ -75,6 +83,6 @@ foreach ($check in $checks.GetEnumerator()) {
     $failed = $failed -or -not $check.Value
 }
 if ($failed) {
-    Write-Host "--- on the rule's map:`n$ruleMap`n--- on the next map:`n$nextMap"
+    Write-Host "--- on the place's map:`n$placeMap`n--- on the next map:`n$nextMap"
 }
 exit $(if ($failed) { 1 } else { 0 })

@@ -66,7 +66,6 @@ namespace p2sr::settings {
 	    "practice",
 	    "triggers",
 	    "custom_actions",
-	    "load_rules",
 	    "performance",
 	    "mods",
 	    "modpacks",

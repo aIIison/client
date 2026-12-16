@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/template" href="option_row.rml"/>
@@ -261,6 +262,7 @@
 				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="( row.kind != 2 &amp;&amp; row.place &lt; 0 ) || row.seg != 0" data-attr-spy-section="row.anchor &lt; 0 || row.place &lt; 0 ? -1 : row.place"><template src="p2sr-settings-row"/></div>
 				<div class="swap option-row" data-class-hidden="searching || row.seg != 1" data-for="row : rows" data-attr-option-page="row.page" data-attr-spy-row="row.id" data-attr-spy-section="row.heading &amp;&amp; !row.client ? row.section : -1"><template src="p2sr-option-row"/></div>
 				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="( row.kind != 2 &amp;&amp; row.place &lt; 0 ) || row.seg != 1" data-attr-spy-section="row.anchor &lt; 0 || row.place &lt; 0 ? -1 : row.place"><template src="p2sr-settings-row"/></div>
+				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 			</div>
 			<div class="hints settings-hints">
 				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>

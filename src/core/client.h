@@ -65,8 +65,6 @@
 #include "crosshair/crosshair.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
-#include "load_rules/load_rules.h"
-#include "load_rules/load_rules_page.h"
 #include "ghost/ghost.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -229,6 +227,12 @@ namespace p2sr {
 
 		// client.cpp: Console > Show client details (#1036) follows its row.
 		static void follow_console_details( void* client, setting_id_t setting );
+
+		// client.cpp: a kept option's value by place (#1269) goes to its cvar
+		// as it starts or stops standing in for the player's, which comes back,
+		// once a load is over (placed_options_frame, listening only until then).
+		static void follow_placed_option( void* client, setting_id_t setting );
+		static void placed_options_frame( void* client, const frame_event_t& event );
 
 		// client.cpp: the switch itself; the host's mode line (#844) comes
 		// in through follow_host_mode.
@@ -439,14 +443,7 @@ namespace p2sr {
 		bool                        undo_import( );
 		void                        import_command( const char* action, const char* folder );
 
-		// client_load_rules.cpp: load rules (#1245), their listeners, page
-		// and p2sr_load_rule; current_load is client.cpp's, by play_of.
-		void               install_load_rules( );
-		void               install_load_rules_page( );
-		load_rules::load_t current_load( const char* map, bool started ) const;
-		static void        load_rules_frame( void* context, const frame_event_t& event );  // only between a level start and the rules' load
-		void               load_rule_command( const sdk::CCommand& command );
-		void               install_chat( );
+		void install_chat( );
 
 		// the coop host swap (#431): the pause menu's entry, over the coop
 		// link and the match lobby; installed with the coop lobby.
@@ -599,6 +596,15 @@ namespace p2sr {
 		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
 		// game restarts (#249, #424, #497), in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
+		// which of them a value by place holds now (#1269), and which still
+		// go to the game: a few frames after a load, once load_uncap gave the
+		// FPS cap back (its command runs after any queued before it).
+		std::array< bool, game_options::kept_option_count > m_placed_options{ };
+		std::array< bool, game_options::kept_option_count > m_placed_pending{ };
+		static constexpr std::uint32_t                      placed_settle_frames{ 4 };
+		std::uint32_t                                       m_placed_frames{ };
+		static constexpr std::uint32_t                      placed_wait_frames{ 600 };
+		std::uint32_t                                       m_placed_waited{ };
 		// slow walk, fullbright and the funnel: the game's cvars the rows set while they differ
 		// from the default, and give back (#1059).
 		game_options::CvarRows m_cvar_rows;
@@ -608,15 +614,6 @@ namespace p2sr {
 		// own models.
 		custom_actions::CustomActions     m_custom_actions;
 		custom_actions::CustomActionsPage m_custom_actions_page;
-
-		// the player's load rules (#1245) and their page in Settings; each
-		// value goes through the same models as a custom action's step.
-		load_rules::LoadRules     m_load_rules;
-		load_rules::LoadRulesPage m_load_rules_page;
-		// the frames out of a load counted after a level start; the rules
-		// act at the second (load_uncap's command has run by then).
-		static constexpr std::uint32_t load_rules_settle_frames{ 2 };
-		std::uint32_t                  m_load_rules_frames{ };
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.

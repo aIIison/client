@@ -70,6 +70,11 @@ namespace p2sr::game_options {
 		bool install( Config& config, const remembered_cvar_t& option );
 		void remove( ) noexcept;
 
+		// its hidden setting; invalid_setting before install.
+		setting_id_t setting( ) const noexcept {
+			return m_setting;
+		}
+
 		// the cvar this one keeps; null before install.
 		const char* cvar( ) const noexcept {
 			return m_option ? m_option->m_cvar : nullptr;
@@ -80,7 +85,9 @@ namespace p2sr::game_options {
 		bool restore_command( char* line, std::size_t size ) const;
 
 		// keeps value when it is in range and differs from what is kept, and
-		// saves the config then. false when nothing changed.
+		// saves the config then. false when nothing changed, and while a value
+		// by place stands in for the kept one (#1269): the option then holds
+		// the place's value, not the player's.
 		bool remember( float value );
 
 		// the kept value; 0 for none.

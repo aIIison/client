@@ -101,7 +101,7 @@ namespace p2sr::settings {
 	}
 
 	SettingsScreen::SettingsScreen( Config& config, Ui& ui )
-	    : m_config( config ), m_ui( ui ), m_model( config ), m_page_model( config, true ) {
+	    : m_config( config ), m_ui( ui ), m_model( config ), m_page_model( config, true ), m_places( config ) {
 	}
 
 	SettingsScreen::~SettingsScreen( ) {
@@ -119,6 +119,9 @@ namespace p2sr::settings {
 		auto* screen = static_cast< SettingsScreen* >( context );
 		if( setting == screen->m_interface_scale )
 			screen->apply_interface_scale( );
+		// the place editor's "Everywhere else" is the row's own value.
+		if( static_cast< std::int32_t >( setting ) == screen->m_places.owner( ) )
+			screen->m_places.refresh( );
 		if( !screen->m_ui.showing( screen_id ) ) {
 			screen->m_stale = true;
 			screen->publish_page_rows( );
@@ -132,6 +135,14 @@ namespace p2sr::settings {
 	// the chosen percent, 0 for Auto (atoi of "auto").
 	void SettingsScreen::apply_interface_scale( ) const {
 		ui_scale_percent.store( std::atoi( m_config.text( m_interface_scale ) ), std::memory_order_relaxed );
+	}
+
+	setting_id_t SettingsScreen::place_tag( const char* name, char* tag, std::size_t size ) const {
+		const setting_id_t setting = name ? m_config.find( name ) : invalid_setting;
+		if( setting == invalid_setting || !( m_model.offers( setting, tag, size ) & row_offer::places ) )
+			return invalid_setting;
+
+		return setting;
 	}
 
 	void SettingsScreen::refresh( ) {
@@ -274,6 +285,7 @@ namespace p2sr::settings {
 	void SettingsScreen::publish_search( ) {
 		m_truncated = m_search.truncated( );
 		m_found     = *m_search.result_count( ) > 0;
+		m_by_place  = m_search.by_place( );
 		copy_text( m_query, m_search.query( ) );
 		const ui_model_t searcher = m_searcher != invalid_model ? m_searcher : m_handle;
 		for( navigation_t& slot : m_navigation ) {
@@ -298,6 +310,7 @@ namespace p2sr::settings {
 			m_ui.dirty( slot.m_model, "query" );
 			m_ui.dirty( slot.m_model, "truncated" );
 			m_ui.dirty( slot.m_model, "found" );
+			m_ui.dirty( slot.m_model, "by_place" );
 		}
 	}
 
@@ -337,7 +350,7 @@ namespace p2sr::settings {
 		}
 
 		const bool was = m_search.searching( );
-		m_search.run( query, pages.data( ), m_nav_count );
+		m_search.run( query, pages.data( ), m_nav_count, m_by_place );
 		if( m_search.searching( ) )
 			m_highlight = -1;
 		if( m_handle == invalid_model )
@@ -358,11 +371,17 @@ namespace p2sr::settings {
 		}
 	}
 
+	void SettingsScreen::set_by_place( bool on ) {
+		m_by_place = on;
+		set_query( m_search.query( ) );
+	}
+
 	void SettingsScreen::end_search( ) {
 		if( !m_search.searching( ) )
 			return;
 
 		m_search.clear( );
+		m_by_place = false;
 		if( m_handle != invalid_model )
 			publish( );
 	}
@@ -372,7 +391,7 @@ namespace p2sr::settings {
 		const bool field = key == m_field_key;
 		m_field_key      = -1;
 		if( key != ui_key::escape ) {
-			if( !field && !m_model.capturing( ) && !m_values.showing( ) && !m_search.searching( ) )
+			if( !field && !m_model.capturing( ) && !m_values.showing( ) && !m_places.showing( ) && !m_search.searching( ) )
 				row_key( key, shift );
 			return;
 		}
@@ -382,8 +401,10 @@ namespace p2sr::settings {
 			publish( );
 		} else if( m_values.showing( ) ) {
 			m_values.close( );
+		} else if( m_places.showing( ) ) {
+			m_places.close( );
 		} else if( m_search.searching( ) ) {
-			set_query( "" );
+			end_search( );
 		} else {
 			close( );
 		}
@@ -695,7 +716,15 @@ namespace p2sr::settings {
 		slot->m_searching = false;
 		slot->m_search    = m_ui.bind_list( model, "results", result_fields, sizeof( result_fields ) / sizeof( result_fields[ 0 ] ), m_search.results( ), sizeof( search_result_t ), &slot->m_results ) &&
 		                 m_ui.bind_text( model, "query", m_query, sizeof( m_query ) ) && m_ui.bind_toggle( model, "searching", &slot->m_searching ) && m_ui.bind_toggle( model, "truncated", &m_truncated ) && m_ui.bind_toggle( model, "found", &m_found ) &&
-		                 m_ui.bind_event( model, "search", search, slot ) && m_ui.bind_event( model, "result", result, this ) && m_ui.bind_event( model, "search_key", key, this );
+		                 m_ui.bind_toggle( model, "by_place", &m_by_place ) && m_ui.bind_event( model, "search", search, slot ) && m_ui.bind_event( model, "result", result, this ) &&
+		                 m_ui.bind_event( model, "search_key", key, this ) &&
+		                 m_ui.bind_event(
+		                     model, "by_place", []( void* context, const char* const*, std::size_t ) {
+			                     const navigation_t& slot  = *static_cast< navigation_t* >( context );
+			                     slot.m_screen->m_searcher = slot.m_model;
+			                     slot.m_screen->set_by_place( !slot.m_screen->m_by_place );
+		                     },
+		                     slot );
 		return slot->m_search;
 	}
 
@@ -912,7 +941,8 @@ namespace p2sr::settings {
 
 		             m_ui.bind_integer( m_handle, "highlight", &m_highlight ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             m_ui.bind_toggle( m_handle, "page_settling", &m_page_settling ) && m_ui.bind_integer( m_handle, "page_kept", &m_page_kept ) &&
-		             bind_navigation( m_handle ) && bind_search( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle );
+		             bind_navigation( m_handle ) && bind_search( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle ) &&
+		             m_places.bind( m_ui, m_handle );
 
 		// each event edits the model, then the screen shows the result.
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -1114,6 +1144,7 @@ namespace p2sr::settings {
 		m_dropdown.close( );
 		m_menu.close( );
 		m_values.close( );
+		m_places.close( );
 		m_ui.close( screen_id );
 	}
 

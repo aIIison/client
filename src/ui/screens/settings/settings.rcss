@@ -315,6 +315,232 @@ keep-in-view.whole-row {
 	color: #868C96;
 }
 
+/* a row's values by place (#1269, theme/place_editor.rml): unfolded under
+   the row (its place-slot, ui/place_slot.h, makes the room and puts the
+   editor on it, clipped to the room while it unfolds), indented under the
+   row's text, in the menus' panel colour. A line is a place and its value
+   with the row's own controls, then Move up, Move down and Remove; the
+   picked line's place opens under it, the map search under its maps. */
+.settings-list {
+	position: relative;
+}
+
+place-slot {
+	display: block;
+	height: 0px;
+}
+
+.place-editor {
+	position: absolute;
+	top: 0px;
+	left: 0px;
+	overflow: hidden;
+	z-index: 1;
+}
+
+.place-editor-body {
+	display: flex;
+	flex-direction: column;
+	gap: 2dp;
+	margin: 0dp 0dp 0dp 15dp;
+	padding: 6dp 10dp 10dp 12dp;
+	border-left: 2dp #5B9DFF66;
+	border-bottom: 1dp #FFFFFF0A;
+	background-color: #15171B;
+}
+
+.place-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+	min-height: 36dp;
+	padding: 0dp 4dp;
+	border-radius: 6dp;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.place-row.selected {
+	background-color: #FFFFFF0A;
+}
+
+.place-where {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6dp;
+	flex: 1 1 auto;
+	min-width: 0dp;
+	font-size: 15dp;
+	color: #ECEDEF;
+}
+
+.place-own .place-where {
+	padding-left: 20dp;
+	color: #9BA1AB;
+}
+
+.place-pickable {
+	cursor: pointer;
+	transition: color 0.12s quadratic-out;
+}
+
+.place-pickable:hover {
+	color: #FFFFFF;
+}
+
+.place-pickable.draft {
+	color: #5B9DFF;
+}
+
+/* the picked line's chevron points down at its place. */
+.place-fold {
+	width: 14dp;
+	height: 14dp;
+	image-color: #9BA1AB;
+}
+
+.place-fold.open,
+.place-row.selected .place-fold {
+	display: none;
+}
+
+.place-row.selected .place-fold.open {
+	display: inline-block;
+}
+
+/* the values line up under each other, the own one with the fields' text. */
+.place-value {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 8dp;
+	flex: 0 0 auto;
+	min-width: 160dp;
+}
+
+.place-value-text {
+	font-size: 15dp;
+	color: #9BA1AB;
+}
+
+.place-tools {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+	flex: 0 0 88dp;
+}
+
+
+.place-editor .text-field.number {
+	width: 72dp;
+	height: 30dp;
+	padding: 4dp 6dp;
+}
+
+.place-add {
+	justify-content: space-between;
+	padding-top: 6dp;
+}
+
+.place-detail {
+	display: flex;
+	flex-direction: column;
+	gap: 8dp;
+	margin: 2dp 0dp 6dp 24dp;
+}
+
+.place-line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8dp 12dp;
+	min-height: 32dp;
+}
+
+.place-name {
+	flex: 0 0 64dp;
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+.place-text {
+	flex: 0 1 auto;
+	font-size: 14dp;
+	color: #ECEDEF;
+}
+
+.place-note {
+	margin-left: 76dp;
+	font-size: 13dp;
+	color: #868C96;
+}
+
+.place-picker {
+	display: flex;
+	flex-direction: column;
+	gap: 8dp;
+	margin-left: 76dp;
+	padding: 8dp;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF14;
+	background-color: #0E0F11;
+}
+
+.place-picker-bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+.place-picker-bar .text-field {
+	flex: 1 1 auto;
+	width: auto;
+	height: 30dp;
+	padding: 4dp 8dp;
+}
+
+.place-picker-list {
+	max-height: 220dp;
+	overflow-y: auto;
+}
+
+.place-pick {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 10dp;
+	padding: 6dp 10dp;
+	border-radius: 6dp;
+	font-size: 14dp;
+	color: #ECEDEF;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.place-pick:hover {
+	background-color: #FFFFFF0A;
+}
+
+.place-pick img {
+	width: 14dp;
+	height: 14dp;
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.place-pick.checked img {
+	opacity: 1;
+}
+
+.place-pick-where {
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
 /* the search (#610): Down from the field reaches the first match; a
    match is a row that opens its page (Enter or a click), Up and Down move
    between matches. It shares the selection mark and the nav's hover. */
@@ -432,10 +658,14 @@ keep-in-view.whole-row {
 	flex-shrink: 0;
 }
 
-/* where a limited row acts ("Coop · Orange"), after its label. */
+/* a row's values by place ("CM: 60 · +2", #1269), after its label: the
+   accent badge, in the row's own case, as its values and map names read. */
 .row-tag {
 	margin-left: 8dp;
 	vertical-align: middle;
+	font-size: 12dp;
+	letter-spacing: 0dp;
+	text-transform: none;
 }
 
 /* a row's menu (#609, Key & conditions): the theme's dropdown list under
@@ -591,6 +821,19 @@ scroll-spy {
 	.setting-range,
 	.setting-note,
 	.row-menu-about,
+	.key-capture,
+	.value-bind-note,
+	.place-name,
+	.place-text,
+	.place-note,
+	.place-where,
+	.place-value-text,
+	.place-pick,
+	.place-pick-where,
+	.place-editor .segment,
+	.place-editor .button.compact,
+	.place-picker-bar .text-field,
+	.place-editor .text-field.number,
 	.hint,
 	.search-more,
 	.search,
@@ -600,6 +843,10 @@ scroll-spy {
 
 	.setting-label {
 		font-size: 18dp;
+	}
+
+	.row-tag {
+		font-size: 14dp;
 	}
 
 	.setting .button.small,

@@ -71,6 +71,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/row_steps.cpp
   src/features/settings/menu_sounds.cpp
   src/features/settings/row_conditions.cpp
+  src/features/settings/row_places.cpp
+  src/features/settings/place_editor.cpp
   src/features/settings/row_menu.cpp
   src/features/settings/value_bind.cpp
   src/features/settings/setting_binds.cpp
@@ -143,8 +145,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/loading/startup_files.cpp
   src/features/loading/loading_screen.cpp
   src/features/loading/progress_bar.cpp
-  src/features/load_rules/load_rules.cpp
-  src/features/load_rules/load_rules_page.cpp
   src/features/coop_lobby/coop_lobby_screen.cpp
   src/features/coop_lobby/invite_card.cpp
   src/features/coop_lobby/progress_reset.cpp

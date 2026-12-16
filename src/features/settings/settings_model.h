@@ -23,14 +23,16 @@ namespace p2sr::settings {
 		none,  // a blank row after the page's (listed_count)
 	};
 
-	// what a row's menu offers (#609), as bits: its "only in…" conditions,
-	// a toggle bind, binds that hold it on or off, and a number's binds,
-	// which toggle between two values or hold one of them (#903).
+	// what a row's menu offers (#609), as bits: "only in…" conditions (a
+	// custom action's), a toggle bind, binds that hold it on or off, a
+	// number's binds, which toggle between two values or hold one of them
+	// (#903), and a Settings row's values by place (row_places.h, #1269).
 	namespace row_offer {
 		inline constexpr std::uint32_t conditions{ 1u << 0 };
 		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };
 		inline constexpr std::uint32_t hold_binds{ 1u << 2 };
 		inline constexpr std::uint32_t value_bind{ 1u << 3 };
+		inline constexpr std::uint32_t places{ 1u << 4 };
 	}
 
 	// a tool's row (#1102): the tools that act only when used get rows that
@@ -85,7 +87,7 @@ namespace p2sr::settings {
 		char         m_range[ 48 ];   // a number's range ("0 to 1000"), the same on every number row
 		char         m_note[ 160 ];   // conflict or row state note; a heading's note (set_heading_state)
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
-		char         m_tag[ 96 ];     // where it acts ("Coop · Orange", set_row_menu); empty for anywhere
+		char         m_tag[ 96 ];     // its values by place ("CM: 60 · +2", set_row_menu); empty for none
 		char         m_image[ 48 ];   // a heading's picture source (set_heading_image); empty for none
 		// a game page's client rows (set_page_slots): the part of the page it
 		// shows in, and the navigation section it counts as (-1: the game's
@@ -368,8 +370,10 @@ namespace p2sr::settings {
 			m_row_menu_context = context;
 		}
 
-		// what a row's menu offers; 0 without one.
+		// what a row's menu offers; 0 without one. tag: its values by place
+		// ("CM: 60 · +2"), empty for none.
 		std::uint32_t offers( setting_id_t setting ) const;
+		std::uint32_t offers( setting_id_t setting, char* tag, std::size_t size ) const;
 
 		// a button on the heading of the section with this name, which
 		// carries it as m_button; setting a section again replaces its
@@ -382,6 +386,15 @@ namespace p2sr::settings {
 		// section again replaces it, an empty source takes it away. false
 		// for a full table.
 		bool set_heading_image( const char* section, const char* source );
+
+		// a switch or number row's value as the row shows it: On or Off, or
+		// the number without trailing zeros. stepped is the value a step
+		// from it gives (row_steps.h), and typed a number typed for it, both
+		// kept in the row's range as the row keeps its own; typed is false
+		// for text that is no number.
+		static std::string value_text( const setting_info_t& info, double value );
+		static double      stepped( const setting_info_t& info, double value, double steps ) noexcept;
+		static bool        typed( const setting_info_t& info, const char* text, double& value );
 
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
 		// it itself (SettingsScreen::add_page), or to a tool such as the HUD

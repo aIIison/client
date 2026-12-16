@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "dropdown.h"
+#include "place_editor.h"
 #include "row_menu.h"
 #include "settings_model.h"
 #include "settings_search.h"
@@ -87,9 +88,10 @@ namespace p2sr::settings {
 		bool bind_navigation( ui_model_t model );
 
 		// the search's field and matches on that page too (#721): binds "query",
-		// "searching", "results", "found" and "truncated" and the events
-		// "search( text )", "search_key( key )" and "result( index )", which the
-		// document shows as the list does. after bind_navigation.
+		// "searching", "results", "found", "truncated" and "by_place" and the
+		// events "search( text )", "search_key( key )", "result( index )" and
+		// "by_place( )" (Changed by place on or off), which the document shows
+		// as the list does. after bind_navigation.
 		bool bind_search( ui_model_t model );
 
 		// before the page destroys that model.
@@ -166,8 +168,14 @@ namespace p2sr::settings {
 		// one is found by its name. false for an unknown page.
 		bool add_search_source( const char* id, const search_source_t& source );
 
-		// runs a search (the field's text); an empty one shows the page again.
+		// runs a search (the field's text); an empty one shows the page again,
+		// unless Changed by place is on.
 		void set_query( const char* query );
+
+		// Changed by place (#1269): the search lists every row with values by
+		// place, narrowed by the field's text; off goes back to the search
+		// alone. Ending the search ends it too.
+		void set_by_place( bool on );
 
 		// the page showing changes: a search there is over.
 		void end_search( );
@@ -362,6 +370,21 @@ namespace p2sr::settings {
 			return m_menu;
 		}
 
+		// a row's value by place (#1269), opened from its menu, on the list
+		// or a game page's rows; its owner is the setting.
+		PlaceEditor& places( ) noexcept {
+			return m_places;
+		}
+		const PlaceEditor& places( ) const noexcept {
+			return m_places;
+		}
+
+		// a setting no list shows whose values by place a game page's row
+		// edits (the FPS cap's, #1269), by name: its id, and its values by
+		// place as a row's tag sums them up ("Practice: 60"); invalid_setting
+		// when there is none or it doesn't change by place.
+		setting_id_t place_tag( const char* name, char* tag, std::size_t size ) const;
+
 	private:
 		// pushes everything the document shows after the model changed.
 		void publish( );
@@ -401,6 +424,7 @@ namespace p2sr::settings {
 		Dropdown      m_dropdown;
 		RowMenu       m_menu;
 		ValueBind     m_values;
+		PlaceEditor   m_places;
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
 		bool          m_stale{ };  // a setting changed while Settings was closed
@@ -417,6 +441,7 @@ namespace p2sr::settings {
 		char         m_query[ SettingsSearch::max_query ]{ };
 		bool         m_truncated{ };
 		bool         m_found{ };  // the search has results (its list keeps rows when it hasn't)
+		bool         m_by_place{ };
 		std::int32_t m_highlight{ -1 };
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
 

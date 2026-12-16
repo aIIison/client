@@ -9,7 +9,9 @@
 // the matches grouped by page, then by the sub-section they sit in. Pages
 // hand their rows over through a search_source_t when a search runs, so
 // nothing is run while nobody types. A key fills the same rows again in
-// place, and only a row that changed fades in anew (#910). Portable and UI-free:
+// place, and only a row that changed fades in anew (#910). "Changed by place"
+// (#1269) lists only the rows with values by place, with what they are,
+// query or not. Portable and UI-free:
 // SettingsScreen binds the results, the tests drive it directly. All calls
 // on the game thread.
 namespace p2sr::settings {
@@ -22,6 +24,7 @@ namespace p2sr::settings {
 		const char*  m_keywords;       // more text that finds it (a variable's name); may be null
 		std::int32_t m_section_index;  // that sub-section's place on its page
 		std::int32_t m_item;           // the row on its page: a setting id, an option id
+		const char*  m_places{ };      // its values by place, as its tag says them ("CM: 60 · +2"); null or empty for none
 	};
 
 	using search_add_fn_t = void ( * )( void* sink, const search_entry_t& entry );
@@ -76,8 +79,10 @@ namespace p2sr::settings {
 		// runs the query over the pages' rows: a row matches when every word
 		// of it (split at spaces) is in its label, description, sub-section,
 		// keywords or page label, without case. an empty query clears the
-		// results. the pages' texts are copied; the array may go after.
-		void run( const char* query, const search_page_t* pages, std::size_t page_count );
+		// results. by_place keeps only the rows with values by place, shown
+		// with them in place of their description, and lists them all for an
+		// empty query. the pages' texts are copied; the array may go after.
+		void run( const char* query, const search_page_t* pages, std::size_t page_count, bool by_place = false );
 
 		// ends the search; the rows it kept show nothing.
 		void clear( ) noexcept;
@@ -87,7 +92,12 @@ namespace p2sr::settings {
 		}
 
 		bool searching( ) const noexcept {
-			return m_query[ 0 ] != '\0';
+			return m_query[ 0 ] != '\0' || m_by_place;
+		}
+
+		// the search lists only the rows with values by place.
+		bool by_place( ) const noexcept {
+			return m_by_place;
 		}
 
 		const search_result_t* results( ) const noexcept {
@@ -148,6 +158,7 @@ namespace p2sr::settings {
 		bool                                       m_changed{ };
 		std::size_t                                m_matches{ };
 		bool                                       m_truncated{ };
+		bool                                       m_by_place{ };
 		char                                       m_query[ max_query ]{ };
 
 		// while run( ) walks a page: which one, and the headings added so far.

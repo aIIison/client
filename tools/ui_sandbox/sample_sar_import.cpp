@@ -160,7 +160,7 @@ namespace p2sr::sandbox {
 			plan.m_binding = []( void*, std::int32_t code ) -> const char* {
 				return code == settings::key_named( "E" ) ? "+use" : nullptr;
 			};
-			plan.m_conditional = []( void*, const char* ) {
+			plan.m_placeable = []( void*, const char* ) {
 				return true;
 			};
 			return sar_import::plan_setup( self.m_folder, files, plan );

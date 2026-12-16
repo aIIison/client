@@ -308,8 +308,6 @@ namespace p2sr {
 		actions.m_unbind  = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
 		require( m_custom_actions_page.install( actions ), "the Custom actions page couldn't start: the UI refused its document or data" );
 		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ), "a key with several actions keeps some of them held: no room for its frame listener" );
-		// the Load rules page (#1245), after Custom actions.
-		install_load_rules_page( );
 
 		// the Mods page joins the settings screen's navigation.
 		const std::string    mods_folder = m_user_data + "/mods";

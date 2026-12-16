@@ -1,7 +1,8 @@
 <!--
 	Template for the matches of Settings' search (p2sr-settings-search,
 	settings/settings_search.h), listed in place of a page's rows while
-	searching: kind 0 is a page's heading, 1 a sub-section's, 2 a match, 3 a
+	searching: kind 0 is a page's heading, 1 a sub-section's, 2 a match (with
+	its values by place as its description while by_place, #1269), 3 a
 	row kept for a later search that shows nothing now. A key changes the rows
 	in place, and a row that shows something else fades in again (turned
 	flips; #910). Every page with a search field shows the same ones. Inject
@@ -15,7 +16,8 @@
 </head>
 <body>
 	<div class="search-results swap" data-class-hidden="!searching">
-		<div class="empty-state swap" data-class-hidden="found">No settings match your search.</div>
+		<div class="empty-state swap" data-class-hidden="found || by_place">No settings match your search.</div>
+		<div class="empty-state swap" data-class-hidden="found || !by_place">No setting has other values by place yet. Right-click a setting, or press Shift+Enter on it, then pick Add a place.</div>
 		<div class="search-row" data-class-turned="result.turned" data-for="result : results">
 			<div class="owner-heading" data-if="result.kind == 0">{{ result.label }}</div>
 			<div class="eyebrow section-heading" data-if="result.kind == 1">{{ result.label }}</div>

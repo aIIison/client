@@ -34,7 +34,7 @@ namespace p2sr::sar_import {
 		settings,
 		actions,
 		triggers,
-		rules,
+		places,
 		skipped,
 	};
 	inline constexpr std::size_t section_count{ 7 };

@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
@@ -211,6 +212,7 @@
 						<span>{{ view_name }}</span><span class="mod-version" data-if="view_version != ''">{{ view_version }}</span>
 					</div>
 					<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind != 1 &amp;&amp; row.kind != 2" data-attr-spy-row="row.index"><template src="p2sr-settings-row"/></div>
+					<div data-model="settings"><template src="p2sr-place-editor"/></div>
 				</div>
 			</div>
 

@@ -2,7 +2,7 @@
 
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/step_rows.h"
-#include "load_rule.h"
+#include "place_change.h"
 #include "sar_script.h"
 #include "triggers/triggers.h"
 
@@ -20,12 +20,11 @@
 //             cm_only and its kind "Only in" on that action; a plain game
 //             command stays as it is
 //   settings  SAR cvars through the table (sar_tables.h), game cvars only
-//             SAR set, srconfigs' svars, sar_on_load rules that only say
-//             where ("Only in" on the row)
+//             SAR set, srconfigs' svars
 //   actions   the custom actions those binds need
 //   triggers  sar_speedrun_cc_* sets and their hookups
-//   load rules  sar_on_load rules tied to maps or values "Only in" can't
-//             say, added as load rules (#1245, load_rule.h)
+//   places    sar_on_load rules for certain maps or where the player
+//             plays: the rows' values by place (#1269, place_change.h)
 //   skipped   everything else, each with why
 // Game cvars a cfg sets itself keep working as they are and are only
 // counted. Portable and UI-free; never per frame.
@@ -44,7 +43,7 @@ namespace p2sr::sar_import {
 	// the new bind, an action's id in its place.
 	std::string bind_text( const bind_change_t& change, std::uint32_t action_id );
 
-	// a Settings row or game option to a new value, and maybe its "Only in".
+	// a Settings row or game option to a new value.
 	struct setting_change_t {
 		custom_actions::step_t m_step;  // setting or option, the row, the new value
 		std::string            m_label;
@@ -53,8 +52,6 @@ namespace p2sr::sar_import {
 		std::string            m_before_label;
 		std::string            m_after_label;
 		bool                   m_follows{ };  // a row that works with another (Fullbright's brightness): stored even while that one is off
-		bool                   m_conditioned{ };
-		settings::condition_t  m_condition{ settings::only_in::anywhere };
 		std::string            m_from;
 	};
 
@@ -76,7 +73,7 @@ namespace p2sr::sar_import {
 		std::vector< setting_change_t >        m_settings;
 		std::vector< action_plan_t >           m_actions;
 		std::vector< triggers::trigger_set_t > m_triggers;
-		std::vector< load_rule_t >             m_load_rules;
+		std::vector< place_change_t >          m_places;
 		std::vector< skip_t >                  m_skipped;
 		std::vector< std::string >             m_notes;  // for the review: each file that binds imported keys again, and that the client keeps them
 		std::vector< file_read_t >             m_files;
@@ -85,7 +82,7 @@ namespace p2sr::sar_import {
 
 		// nothing would change.
 		bool empty( ) const noexcept {
-			return m_binds.empty( ) && m_settings.empty( ) && m_actions.empty( ) && m_triggers.empty( ) && m_load_rules.empty( );
+			return m_binds.empty( ) && m_settings.empty( ) && m_actions.empty( ) && m_triggers.empty( ) && m_places.empty( );
 		}
 	};
 
@@ -97,9 +94,9 @@ namespace p2sr::sar_import {
 		// the game's bind of an engine key code; null for none.
 		const char* ( *m_binding )(void* context, std::int32_t code){ };
 
-		// whether a Settings row takes "Only in" (FeatureSettings::offers);
-		// null: none does.
-		bool ( *m_conditional )( void* context, const char* setting ){ };
+		// whether a Settings row can have values by place
+		// (FeatureSettings::placeable); null: none can.
+		bool ( *m_placeable )( void* context, const char* setting ){ };
 
 		void* m_context{ };
 	};
