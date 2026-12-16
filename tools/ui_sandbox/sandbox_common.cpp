@@ -177,7 +177,7 @@ namespace p2sr::sandbox {
 				options.m_hud           = true;
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "picker" || state == "search" || state == "picker-edit" ||
+				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "options-end" || state == "picker" || state == "search" || state == "picker-edit" ||
 				    state == "picker-edit-right" || state == "share" ||
 				    state == "import" || state == "resize" )
 					options.m_hud_editor_state = arguments[ ++index ];

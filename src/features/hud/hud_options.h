@@ -33,7 +33,8 @@ namespace p2sr::hud {
 		std::int32_t            m_step;     // number only: what - and + move it by, and the values it takes
 		const setting_choice_t* m_choices;  // choice only: ids saved, labels shown
 		std::size_t             m_choice_count;
-		const char*             m_unit;  // number only, after the value ("%", "u/s"); null for none
+		const char*             m_unit;   // number only, after the value ("%", "u/s"); null for none
+		const char*             m_group;  // a heading over this option that starts a group of the ones after it ("Graphs", #1221); null for none
 	};
 
 	// an element's own options at most, and the choices one may offer (the
@@ -70,11 +71,20 @@ namespace p2sr::hud {
 		std::size_t find( const char* id ) const noexcept;
 	};
 
+	// a group's heading, in characters at most: the editor's row holds it.
+	inline constexpr std::size_t max_group_heading{ 15 };
+
 	// a table an element may declare: at most max_element_options, every id
 	// a snake_case identifier taken by no other option (the common ones
 	// included), every default valid, a choice with 1 to max_option_choices
-	// choices and a number with a step that reaches its default.
+	// choices, a number with a step that reaches its default and a group
+	// heading 1 to max_group_heading characters long.
 	bool valid_options( const option_t* options, std::size_t count ) noexcept;
+
+	// the heading the editor shows over an option (by index in the values),
+	// "" for none: "Look" over the common options, then over the element's
+	// its group's (option_t::m_group), or "Content" when its first starts none.
+	const char* option_heading( const option_table_t& table, std::size_t index ) noexcept;
 
 	// whether a value is one the option takes.
 	bool valid_value( const option_t& option, std::int32_t value ) noexcept;

@@ -184,7 +184,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Chapter tab | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
-| Run badge | template `p2sr-run-badge` (`run_badge.rml`) in a `.run-badge-at` (`.large`, `.static`); `.tag.run-badge` (`.unverified`, `.not-legal`, `.practice`), `.run-badge-check`, `.tag-chevron` |
+| Run badge | template `p2sr-run-badge` (`run_badge.rml`) in a `.run-badge-at` (`.large`, `.static`); `.tag.run-badge` (`.run-state` with `.unverified`, `.not-legal`, `.practice`, shared with the HUD status chip), `.run-badge-check`, `.tag-chevron` |
 | HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`; under a `.hud-bare` body, which the UI sets for Background off, #512, no panel and shadowed text), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`, `.gold-flash`; `.split-time` with `.target` for a split not reached yet; `.split-delta` with `.gold`; `.split-label` holds `.split-name` and, on a line under it, the coop `.split-pills`: `.player-pill`s, `.orange`, `.muted`, with `.pill-value`, `.gold`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
 | Toast | `.toasts`, `.toast-slot`, `.toast` (`.success`, `.warning`, `.error`, `.leaving`), `.toast-mark`, `.toast-text`; the stack rises above the HUD's bottom-right elements and a screen's `.footer`, `.hints` and `.backdrop-caption` |
 | Text field | `.text-field` (`.number`) |

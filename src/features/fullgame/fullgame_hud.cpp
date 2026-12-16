@@ -9,8 +9,8 @@ namespace p2sr::fullgame {
 		// after the common options. layouts save them by id, so the time
 		// save's, gone with its column (#1211), is skipped as it loads.
 		constexpr hud::option_t options[]{
-		    { "sum_of_best", "Sum of best", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
-		    { "gold_flash", "Gold highlight", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
+		    { "sum_of_best", "Sum of best", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
+		    { "gold_flash", "Gold highlight", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
 		};
 		constexpr std::size_t option_count{ sizeof( options ) / sizeof( options[ 0 ] ) };
 	}
