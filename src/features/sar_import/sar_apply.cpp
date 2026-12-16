@@ -227,6 +227,63 @@ namespace p2sr::sar_import {
 		}
 	}
 
+	std::string line_id( const bind_change_t& change ) {
+		return "bind:" + std::to_string( change.m_code );
+	}
+
+	std::string line_id( const setting_change_t& change ) {
+		return "setting:" + change.m_label + "@" + change.m_from;
+	}
+
+	std::string line_id( const action_plan_t& action ) {
+		return "action:" + action.m_action.m_name;
+	}
+
+	std::string line_id( const triggers::trigger_set_t& set ) {
+		return "triggers:" + set.m_name;
+	}
+
+	std::string line_id( const load_rule_t& rule ) {
+		return "rule:" + rule.m_label + "@" + rule.m_from;
+	}
+
+	plan_t chosen_plan( const plan_t& plan, const std::set< std::string >& left_out ) {
+		const auto kept = [ & ]( const auto& line ) {
+			return left_out.count( line_id( line ) ) == 0;
+		};
+
+		plan_t chosen = plan;
+		chosen.m_actions.clear( );
+		std::vector< std::int32_t > place( plan.m_actions.size( ), -1 );
+		for( std::size_t index = 0; index < plan.m_actions.size( ); ++index ) {
+			if( !kept( plan.m_actions[ index ] ) )
+				continue;
+			place[ index ] = static_cast< std::int32_t >( chosen.m_actions.size( ) );
+			chosen.m_actions.push_back( plan.m_actions[ index ] );
+		}
+
+		chosen.m_binds.clear( );
+		for( const bind_change_t& change : plan.m_binds ) {
+			const bool action = change.m_action >= 0 && static_cast< std::size_t >( change.m_action ) < place.size( );
+			if( !kept( change ) || ( action && place[ static_cast< std::size_t >( change.m_action ) ] < 0 ) )
+				continue;
+			chosen.m_binds.push_back( change );
+			if( action )
+				chosen.m_binds.back( ).m_action = place[ static_cast< std::size_t >( change.m_action ) ];
+		}
+
+		const auto keep_chosen = [ & ]( auto& lines ) {
+			lines.erase( std::remove_if( lines.begin( ), lines.end( ), [ & ]( const auto& line ) {
+				             return !kept( line );
+			             } ),
+			             lines.end( ) );
+		};
+		keep_chosen( chosen.m_settings );
+		keep_chosen( chosen.m_triggers );
+		keep_chosen( chosen.m_load_rules );
+		return chosen;
+	}
+
 	std::string undo_path( const std::string& user_data ) {
 		return ( fs::u8path( user_data ) / "sar_import" / "undo.json" ).u8string( );
 	}

@@ -20,6 +20,7 @@ namespace p2sr::sar_import {
 		bool        m_chosen{ true };
 		bool        m_picked{ };  // the player picked it (outside the cfg folder, maybe)
 		std::string m_parent;     // the listed file that runs it ("autoexec.cfg"); empty for one read on its own
+		std::string m_runner;     // the file whose exec runs it, for the review's tree; empty for one read on its own
 	};
 
 	// the game's own files that hold no SAR setup.

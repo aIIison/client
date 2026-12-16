@@ -2,19 +2,26 @@
 <head>
 	<title>Import SAR setup</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="sar_import_line.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The SAR setup import's review (#1243), over Settings, bound to the
-		'sar_import' data model from features/sar_import. files are the cfg
-		files read (on: chosen; toggle_file(index)); a child is a file the
-		one above it runs, shown indented and switched with it. pick() adds
-		one through the system's file picker while can_pick (picking while
-		it is open).
-		binds, settings, actions, triggers, rules (new Load rules) and
-		skipped list the changes: title, before, after and a note; notes
-		(note) say which files bind imported keys again, over the key binds. empty is
-		true when nothing would change; summary counts the changes, problem
-		says why the last pick or apply failed. apply() applies and closes,
-		close() closes with nothing changed.
+		The SAR setup import's review (#1243, #1254), over Settings, bound to
+		the 'sar_import' data model from features/sar_import. Seven sections,
+		each a list of lines in the p2sr-review-line template
+		(sar_import_line.rml): files (the cfg files read, in a tree by which
+		file runs which), binds, settings, actions, triggers, rules (new Load
+		rules) and skipped. sections[n] is section n's heading: open, its
+		count ("12", "3 of 12" while searching), matched and focused (the
+		keyboard's place); fold(n) folds it, fold_line(n, i) a file that runs
+		others, toggle_line(n, i) switches a line (a file, or one change left
+		out). The search field (query; search, search_key) filters every
+		section at once, found is false when it finds nothing. notes (main) say
+		which files bind imported keys again, over the key binds. pick() adds
+		a file through the system's file picker while can_pick (picking while
+		it is open). empty is true when nothing chosen would change; summary
+		counts the chosen changes, problem says why the last pick or apply
+		failed. apply() applies the chosen lines and closes, close() closes
+		with nothing changed.
 	-->
 	<style>
 		/* Settings stays in view behind it, darkened. */
@@ -29,76 +36,144 @@
 			max-width: none;
 		}
 
+		/* a fixed height: a search or a fold changes what the list holds,
+		   never where the card and its buttons are. */
 		.review {
 			width: 1080dp;
 			max-width: 94%;
-			max-height: 88%;
+			height: 88%;
+		}
+
+		.review-bar {
+			gap: 16dp;
+			align-items: center;
 		}
 
 		.lines {
-			gap: 20dp;
+			gap: 16dp;
 			min-height: 0dp;
-			flex: 0 1 auto;
+			flex: 1 1 auto;
 			overflow-y: auto;
 		}
 
 		.group {
-			gap: 4dp;
+			gap: 0dp;
 		}
 
-		.group > .eyebrow {
-			padding-bottom: 10dp;
-			margin-bottom: 4dp;
+		/* a section's heading: its arrow, name and count; it folds the
+		   section. */
+		.review-head {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+			min-height: 36dp;
+			padding: 0dp 12dp 0dp 4dp;
 			border-bottom: 1dp #FFFFFF1F;
+			border-left: 3dp transparent;
+			transition: background-color border-color 0.12s quadratic-out;
 		}
 
-		.group .menu-item {
-			padding: 8dp 16dp;
-			min-height: 40dp;
+		.review-head:hover {
+			background-color: #FFFFFF0A;
 		}
 
-		.group .menu-subtitle {
-			font-size: 14dp;
+		.review-head.focused {
+			border-left-color: #5B9DFF;
+			background-color: #5B9DFF1F;
 		}
 
-		.line-title {
-			width: 220dp;
-			flex-shrink: 0;
-		}
-
-		.change {
-			flex: 1;
-			gap: 2dp;
-		}
-
-		.warning-note {
-			color: #F2C14E;
+		.head-count {
 			font-size: 13dp;
+			color: #868C96;
+			transition: color 0.12s quadratic-out;
+		}
+
+		.head-count.matched {
+			color: #5B9DFF;
+		}
+
+		/* the arrow turns down when its section or file is open. */
+		.fold-arrow {
+			width: 16dp;
+			height: 16dp;
+			image-color: #9BA1AB;
+			transform: rotate(0deg);
+			transition: transform opacity image-color 0.12s quadratic-out;
+		}
+
+		.open > .fold-arrow,
+		.fold-arrow.open {
+			transform: rotate(90deg);
+		}
+
+		.fold-arrow:hover {
+			image-color: #FFFFFF;
+		}
+
+		.fold-slot {
+			display: flex;
+			flex: 0 0 24dp;
+			align-items: center;
+			justify-content: center;
+			margin-right: 4dp;
+		}
+
+		.review-line {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			padding-left: 4dp;
+		}
+
+		.review-body {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			flex: 1 1 auto;
+			gap: 16dp;
+			min-width: 0dp;
+		}
+
+		/* a line switched off, or following a switch that is off, dims; a
+		   following line's switch with it. */
+		.review-line .setting-text,
+		.review-line .toggle {
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.review-line.off .setting-text,
+		.review-line.follows .toggle {
+			opacity: 0.45;
+		}
+
+		/* the search's matches. */
+		.hit {
+			color: #FFFFFF;
+			background-color: #5B9DFF40;
+		}
+
+		/* where the line comes from; its tip is the cfg line itself. */
+		.where {
+			font-size: 13dp;
+			color: #9BA1AB;
+			white-space: nowrap;
 		}
 
 		.notice {
 			display: block;
-			padding: 4dp 16dp 8dp 16dp;
-		}
-
-		.file-toggle {
-			margin-right: 16dp;
-		}
-
-		/* a file another runs: under it, indented past its name. */
-		.group .menu-item.child {
-			padding-left: 100dp;
-			transition: opacity 0.2s cubic-in-out;
-		}
-
-		.group .menu-item.child.off {
-			opacity: 0.5;
+			padding: 8dp 16dp 4dp 16dp;
 		}
 
 		.add-file {
 			gap: 12dp;
 			align-items: center;
-			padding: 8dp 16dp 0dp 16dp;
+			padding: 8dp 16dp 0dp 32dp;
+		}
+
+		.review-hints {
+			flex-wrap: wrap;
+			row-gap: 8dp;
 		}
 
 		.review-footer {
@@ -106,97 +181,101 @@
 			border-top: 1dp #FFFFFF12;
 			gap: 16dp;
 		}
+
+		.warning-note {
+			color: #F2C14E;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="sar_import" data-event-keydown="key(ev.key_identifier)">
 	<div class="card review">
-		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
-			<div class="card-head">
-				<span class="card-title">Import SAR setup</span>
-				<span class="card-subtitle">Your SAR binds, settings and triggers in the client. Nothing changes until you apply.</span>
-			</div>
+		<div class="card-head">
+			<span class="card-title">Import SAR setup</span>
+			<span class="card-subtitle">Your SAR binds, settings and triggers in the client. Nothing changes until you apply.</span>
+		</div>
+
+		<div class="row review-bar">
+			<input type="text" find-field="" class="text-field search" placeholder="Search keys, binds, settings and files" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
 		</div>
 
 		<div class="column lines">
+			<div class="empty-state swap" data-class-hidden="found">Nothing in this setup matches your search.</div>
+
 			<div class="column group">
-				<span class="eyebrow">Files</span>
-				<span class="empty-state swap" data-class-hidden="files.size != 0">No SAR setup in your cfg folder. Add a file you run yourself.</span>
-				<div class="menu-item appear" data-for="line : files" data-class-child="line.child" data-class-off="!line.on" data-event-click="toggle_file(line.index)">
-					<div class="toggle file-toggle" data-if="!line.child" data-class-on="line.on"><div class="toggle-knob"/></div>
-					<div class="menu-text"><div class="menu-title">{{ line.title }}</div><div class="menu-subtitle">{{ line.note }}</div></div>
+				<div class="review-head" data-class-open="sections[0].open" data-class-focused="sections[0].focused" data-event-click="fold(0)">
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Files</span><span class="head-count" data-class-matched="sections[0].matched">{{ sections[0].count }}</span>
 				</div>
-				<div class="row add-file">
-					<div class="button small" data-class-disabled="!can_pick" data-event-click="pick()">Add file…</div>
-					<span class="caption text-4 swap" data-class-hidden="!picking">Choose a file in the window that opened</span>
+				<div class="column swap" data-class-hidden="!sections[0].open">
+					<span class="empty-state swap" data-class-hidden="files.size != 0">No SAR setup in your cfg folder. Add a file you run yourself.</span>
+					<div data-for="line : files"><template src="p2sr-review-line"/></div>
+					<div class="row add-file">
+						<div class="button small" data-class-disabled="!can_pick" data-event-click="pick()">Add file…</div>
+						<span class="caption text-4 swap" data-class-hidden="!picking">Choose a file in the window that opened</span>
+					</div>
 				</div>
 			</div>
 
 			<div class="column group swap" data-class-hidden="binds.size == 0">
-				<span class="eyebrow">Key binds</span>
-				<div class="caption text-4 notice" data-for="line : notes">{{ line.note }}</div>
-				<div class="menu-item appear" data-for="line : binds">
-					<span class="line-title text">{{ line.title }}</span>
-					<div class="column change">
-						<span class="text">{{ line.after }}</span>
-						<span class="caption text-4">Was: {{ line.before }}</span>
-					</div>
+				<div class="review-head" data-class-open="sections[1].open" data-class-focused="sections[1].focused" data-event-click="fold(1)">
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Key binds</span><span class="head-count" data-class-matched="sections[1].matched">{{ sections[1].count }}</span>
+				</div>
+				<div class="column swap" data-class-hidden="!sections[1].open">
+					<div class="caption text-4 notice swap" data-for="note : notes" data-class-hidden="query != ''">{{ note.main }}</div>
+					<div data-for="line : binds"><template src="p2sr-review-line"/></div>
 				</div>
 			</div>
 
 			<div class="column group swap" data-class-hidden="settings.size == 0">
-				<span class="eyebrow">Settings</span>
-				<div class="menu-item appear" data-for="line : settings">
-					<span class="line-title text">{{ line.title }}</span>
-					<div class="column change">
-						<span class="text">{{ line.before }} → {{ line.after }}</span>
-						<span class="caption text-4">{{ line.note }}</span>
-					</div>
+				<div class="review-head" data-class-open="sections[2].open" data-class-focused="sections[2].focused" data-event-click="fold(2)">
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Settings</span><span class="head-count" data-class-matched="sections[2].matched">{{ sections[2].count }}</span>
+				</div>
+				<div class="column swap" data-class-hidden="!sections[2].open">
+					<div data-for="line : settings"><template src="p2sr-review-line"/></div>
 				</div>
 			</div>
 
 			<div class="column group swap" data-class-hidden="actions.size == 0">
-				<span class="eyebrow">New custom actions</span>
-				<div class="menu-item appear" data-for="line : actions">
-					<span class="line-title text">{{ line.title }}</span>
-					<div class="column change">
-						<span class="text">{{ line.after }}</span>
-						<span class="caption text-4 swap" data-class-hidden="line.note == ''">From {{ line.note }}</span>
-					</div>
+				<div class="review-head" data-class-open="sections[3].open" data-class-focused="sections[3].focused" data-event-click="fold(3)">
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">New custom actions</span><span class="head-count" data-class-matched="sections[3].matched">{{ sections[3].count }}</span>
+				</div>
+				<div class="column swap" data-class-hidden="!sections[3].open">
+					<div data-for="line : actions"><template src="p2sr-review-line"/></div>
 				</div>
 			</div>
 
 			<div class="column group swap" data-class-hidden="triggers.size == 0">
-				<span class="eyebrow">New trigger sets</span>
-				<div class="menu-item appear" data-for="line : triggers">
-					<span class="line-title text">{{ line.title }}</span>
-					<div class="column change">
-						<span class="text">{{ line.after }}</span>
-						<span class="caption text-4">{{ line.note }}</span>
-					</div>
+				<div class="review-head" data-class-open="sections[4].open" data-class-focused="sections[4].focused" data-event-click="fold(4)">
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">New trigger sets</span><span class="head-count" data-class-matched="sections[4].matched">{{ sections[4].count }}</span>
+				</div>
+				<div class="column swap" data-class-hidden="!sections[4].open">
+					<div data-for="line : triggers"><template src="p2sr-review-line"/></div>
 				</div>
 			</div>
 
 			<div class="column group swap" data-class-hidden="rules.size == 0">
-				<span class="eyebrow">Load rules</span>
-				<div class="menu-item appear" data-for="line : rules">
-					<span class="line-title text">{{ line.title }}</span>
-					<div class="column change">
-						<span class="text">{{ line.after }} on {{ line.before }}</span>
-						<span class="caption text-4">From {{ line.note }}</span>
-					</div>
+				<div class="review-head" data-class-open="sections[5].open" data-class-focused="sections[5].focused" data-event-click="fold(5)">
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Load rules</span><span class="head-count" data-class-matched="sections[5].matched">{{ sections[5].count }}</span>
+				</div>
+				<div class="column swap" data-class-hidden="!sections[5].open">
+					<div data-for="line : rules"><template src="p2sr-review-line"/></div>
 				</div>
 			</div>
 
 			<div class="column group swap" data-class-hidden="skipped.size == 0">
-				<span class="eyebrow">Skipped</span>
-				<div class="menu-item appear" data-for="line : skipped">
-					<span class="line-title text-3">{{ line.title }}</span>
-					<div class="column change">
-						<span class="text-3">{{ line.after }}</span>
-						<span class="caption text-5 swap" data-class-hidden="line.note == ''">{{ line.note }}</span>
-					</div>
+				<div class="review-head" data-class-open="sections[6].open" data-class-focused="sections[6].focused" data-event-click="fold(6)">
+					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Skipped</span><span class="head-count" data-class-matched="sections[6].matched">{{ sections[6].count }}</span>
+				</div>
+				<div class="column swap" data-class-hidden="!sections[6].open">
+					<div data-for="line : skipped"><template src="p2sr-review-line"/></div>
 				</div>
 			</div>
+		</div>
+
+		<div class="hints review-hints">
+			<span class="hint"><span class="kbd">↑↓</span>Move</span>
+			<span class="hint"><span class="kbd">Space</span>Switch</span>
+			<span class="hint"><span class="kbd">←→</span>Fold</span>
+			<span class="hint"><span class="kbd">Ctrl+F</span>Search</span>
 		</div>
 
 		<div class="row spread review-footer">

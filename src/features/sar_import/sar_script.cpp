@@ -173,7 +173,7 @@ namespace p2sr::sar_import {
 		for( const file_read_t& read : m_script.m_files )
 			seen = seen || lowercase( read.m_name ) == key;
 		if( !seen && ( found || !optional ) )
-			m_script.m_files.push_back( { file, found, srconfigs_file( file ) } );
+			m_script.m_files.push_back( { file, found, srconfigs_file( file ), frame.m_origin.m_file } );
 		if( !found )
 			return;
 

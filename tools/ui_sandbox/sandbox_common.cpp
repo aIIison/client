@@ -73,9 +73,11 @@ namespace p2sr::sandbox {
 				options.m_sar_import       = true;
 				options.m_settings         = true;
 				options.m_settings_section = "Import";
-				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "empty" ) {
-					options.m_sar_import_empty = true;
-					++index;
+				const std::string state    = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( state == "empty" || state == "expanded" || state == "off" || state == "search" ) {
+					options.m_sar_import_state = arguments[ ++index ];
+					if( state == "search" && index + 1 < count )
+						options.m_sar_import_query = arguments[ ++index ];
 				}
 			} else if( argument == "--custom-actions" ) {
 				options.m_custom_actions = true;
@@ -575,7 +577,7 @@ namespace p2sr::sandbox {
 			import.m_act         = []( void* context, std::int32_t action ) {
                 auto& sandbox = *static_cast< Sandbox* >( context );
                 if( action == 0 )
-                    sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_empty );
+                    sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_state, sandbox.m_options.m_sar_import_query );
                 else
                     sandbox.m_ui.toast( "The game would undo the SAR setup import now", toast_t::info );
 			};
@@ -607,7 +609,7 @@ namespace p2sr::sandbox {
 				std::printf( "the settings screen couldn't start\n" );
 			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
 				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
-			if( m_options.m_sar_import && !m_sar_import.start( m_options.m_sar_import_empty ) )
+			if( m_options.m_sar_import && !m_sar_import.start( m_options.m_sar_import_state, m_options.m_sar_import_query ) )
 				std::printf( "the SAR setup import's review couldn't start\n" );
 			// the pages load ahead as in the client (Client::preload_frame, #946).
 			m_game_options.fill( );
