@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace p2sr {
@@ -133,12 +134,46 @@ namespace p2sr {
 			if( !placed && !self.m_placed_options[ index ] )
 				return;
 
-			// the place's value while it holds, the player's once it doesn't.
+			// nothing kept yet (a first start): the option's value now is the
+			// player's, to come back to.
+			const game_options::remembered_cvar_t& range = *game_options::kept_options[ index ].m_option;
+			float                                  live{ };
+			if( placed && !self.m_placed_options[ index ] && self.m_config.saved( setting ) == 0.0 && self.variable_value( range.m_cvar, live ) && live >= range.m_minimum && live <= range.m_maximum &&
+			    self.m_config.set_decimal( setting, live ) )
+				self.m_config.save( );
+
+			// the place's value while it holds, the player's once it doesn't,
+			// once a load is over.
 			self.m_placed_options[ index ] = placed;
-			char line[ 48 ]{ };
-			if( option.restore_command( line, sizeof( line ) ) )
-				self.run_command( line );
+			self.m_placed_pending[ index ] = true;
+			self.m_placed_frames           = 0;
+			self.m_placed_waited           = 0;
+			self.m_events.add_listener< frame_event_t >( &placed_options_frame, &self );
 			return;
+		}
+	}
+
+	void Client::placed_options_frame( void* client, const frame_event_t& event ) {
+		// after the load, and after load_uncap gave the cap back: until then
+		// fps_max reads 0, and its command would run after one queued here.
+		// A player's own 0 waits only so long.
+		auto&      self   = *static_cast< Client* >( client );
+		float      cap    = 0.0f;
+		const bool lifted = self.variable_value( "fps_max", cap ) && cap == 0.0f && ++self.m_placed_waited < placed_wait_frames;
+		if( event.m_state->m_loading || lifted ) {
+			self.m_placed_frames = 0;
+			return;
+		}
+		if( ++self.m_placed_frames < placed_settle_frames )
+			return;
+
+		self.m_placed_waited = 0;
+
+		self.m_events.remove_listener< frame_event_t >( &placed_options_frame, &self );
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			char line[ 48 ]{ };
+			if( std::exchange( self.m_placed_pending[ index ], false ) && self.m_remembered[ index ].restore_command( line, sizeof( line ) ) )
+				self.run_command( line );
 		}
 	}
 

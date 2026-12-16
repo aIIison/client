@@ -170,7 +170,6 @@ namespace p2sr::settings {
 		Ui*                        m_ui{ };
 		ui_model_t                 m_model{ invalid_model };
 		std::vector< exception_t > m_exceptions;  // the row's list as last read, then the draft
-		bool                       m_drafting{ };
 
 		static constexpr std::size_t                   bit_count{ sizeof( condition_names ) / sizeof( condition_names[ 0 ] ) };
 		std::array< place_bit_t, bit_count >           m_bits{ };         // in condition_names' order, group by group

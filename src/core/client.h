@@ -229,8 +229,10 @@ namespace p2sr {
 		static void follow_console_details( void* client, setting_id_t setting );
 
 		// client.cpp: a kept option's value by place (#1269) goes to its cvar
-		// as it starts or stops standing in for the player's, which comes back.
+		// as it starts or stops standing in for the player's, which comes back,
+		// once a load is over (placed_options_frame, listening only until then).
 		static void follow_placed_option( void* client, setting_id_t setting );
+		static void placed_options_frame( void* client, const frame_event_t& event );
 
 		// client.cpp: the switch itself; the host's mode line (#844) comes
 		// in through follow_host_mode.
@@ -594,8 +596,15 @@ namespace p2sr {
 		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
 		// game restarts (#249, #424, #497), in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
-		// which of them a value by place holds now (#1269).
+		// which of them a value by place holds now (#1269), and which still
+		// go to the game: a few frames after a load, once load_uncap gave the
+		// FPS cap back (its command runs after any queued before it).
 		std::array< bool, game_options::kept_option_count > m_placed_options{ };
+		std::array< bool, game_options::kept_option_count > m_placed_pending{ };
+		static constexpr std::uint32_t                      placed_settle_frames{ 4 };
+		std::uint32_t                                       m_placed_frames{ };
+		static constexpr std::uint32_t                      placed_wait_frames{ 600 };
+		std::uint32_t                                       m_placed_waited{ };
 		// slow walk, fullbright and the funnel: the game's cvars the rows set while they differ
 		// from the default, and give back (#1059).
 		game_options::CvarRows m_cvar_rows;

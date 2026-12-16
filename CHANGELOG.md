@@ -19,10 +19,12 @@ with it, and a tag without a section fails the release.
 - On the first start, after your times come in from the boards, the main menu offers both imports
   once: the SAR setup when one is found in your cfg folder, and LiveSplit splits.
 - Values by place: right-click a setting (or Shift+Enter) and Add a place to give it another
-  value in coop, as orange, in challenge mode, in fullgame, in Practice mode or on maps you pick;
-  it goes back to its own value when you leave. A tag on the row shows them, and "Changed by
-  place" in the Settings bar lists every setting that has one. A SAR setup's per-map
-  `sar_on_load` rules come over as values by place.
+  value in coop, as orange, in challenge mode, in a full game, in Practice mode or on maps you
+  pick; it goes back to its own value when you leave. The list opens under the setting, with its
+  own value first and each place on a line you can change, move or remove. A tag on the row
+  shows them, and "Changed by place" in the Settings bar lists every setting that has one. The
+  FPS cap and the fields of view on the Video page change by place too. A SAR setup's
+  `sar_on_load` rules for maps, modes and fullgame categories come over as values by place.
 
 **Changed**
 - A setting's "Only in" is now one of its values by place: the setting is off elsewhere and on
