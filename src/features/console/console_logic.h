@@ -310,4 +310,19 @@ namespace p2sr::console {
 	// rows come unmarked: their whole text in m_before.
 	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity );
 
+	// the console's height (#1228): a share of the screen, in percent, kept
+	// in pixels between the limits, which follow the Interface scale (dp).
+	// at least the header, the input line, the footer and about 3 output
+	// lines; at most the screen less a margin, so the game and the press
+	// that closes the console stay below it. console.rml keeps the same
+	// limits in its layout (the bar's min-height, .below's).
+	inline constexpr float console_min_height_dp{ 220.0f };
+	inline constexpr float console_bottom_margin_dp{ 48.0f };
+
+	// a percentage of a screen screen pixels high, dp pixels per dp, as the
+	// pixels it takes within the limits.
+	float console_height_pixels( float percent, float screen, float dp ) noexcept;
+	// a height in pixels, kept within the limits, as a percentage of the screen.
+	float console_height_percent( float pixels, float screen, float dp ) noexcept;
+
 }

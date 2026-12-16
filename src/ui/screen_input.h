@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -93,6 +94,17 @@ namespace p2sr::ui_text_hit {
 	inline constexpr const char* parameter{ "text_offset" };
 }
 
+// the screen's size, for a drag that sizes something (the console's bottom
+// edge, #1228): mouse events (as for text-hit) inside an element that
+// carries the attribute carry screen_height, the screen's height in pixels,
+// and dp_ratio, its pixels per dp (the Interface scale):
+//   <body screen-size="" data-event-mousemove="drag(ev.mouse_y, ev.screen_height, ev.dp_ratio)">
+namespace p2sr::ui_screen_size {
+	inline constexpr const char* attribute{ "screen-size" };
+	inline constexpr const char* height{ "screen_height" };
+	inline constexpr const char* dp{ "dp_ratio" };
+}
+
 namespace p2sr {
 	// event argument index as a whole number. arguments arrive as text, and
 	// RmlUi may hand integers over as "3.000000". false, leaving value as it
@@ -107,6 +119,21 @@ namespace p2sr {
 			return false;
 
 		value = static_cast< std::int32_t >( parsed );
+		return true;
+	}
+
+	// event argument index as a number, fractions kept (a dp ratio). false,
+	// leaving value as it was, when the argument is missing or isn't a number.
+	inline bool argument_decimal( const char* const* arguments, std::size_t count, float& value, std::size_t index = 0 ) noexcept {
+		if( index >= count || !arguments || !arguments[ index ] )
+			return false;
+
+		char*       end    = nullptr;
+		const float parsed = std::strtof( arguments[ index ], &end );
+		if( end == arguments[ index ] || *end != '\0' || !std::isfinite( parsed ) )
+			return false;
+
+		value = parsed;
 		return true;
 	}
 }

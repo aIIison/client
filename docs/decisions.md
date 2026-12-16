@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · The console's height is set by dragging its bottom edge
+
+- **Decision:** the client's console can be made taller or shorter by dragging its bottom edge,
+  within limits that follow the Interface scale (room for the input line and a few output lines
+  at least, the screen less a small margin at most). The height is kept between sessions, and a
+  double click on the edge puts the default back.
+- **Means:** #1228. The edge's drag sets the existing Console height setting, whose range widens
+  to 5 to 100 percent while the shown height keeps the dp limits. Screens' mouse events can carry
+  the screen's height and dp ratio (`screen-size`, ui/screen_input.h) for drags that size
+  something.
+
 ### 2026-12-16 · maintainer · The HUD status chip keeps the run badge's state colors
 
 - **Decision:** the HUD's Status chips element shows the run badge's level colors (legal,

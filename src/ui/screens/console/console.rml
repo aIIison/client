@@ -20,24 +20,69 @@
 		elements marked text-hit), a right press on a line opens the menu at
 		menu_left and menu_top, and on the input line or the filter pastes.
 		Nothing here is a real text field.
+		The bar's bottom edge sizes it (#1228): a press there passes the
+		mouse's y and the screen's size (the body's screen-size attribute)
+		to resize_press, the mouse moving anywhere to resize_move, and a
+		double click resets it. resizing is true while the edge is held: the
+		height follows the mouse directly then, and tweens otherwise (the
+		double click, the Settings row). The bar keeps the limits
+		features/console/console_logic.h gives the drag: min-height on the
+		bar, and .below's min-height for the margin under it.
 	-->
 	<style>
 		body {
 			background-color: transparent;
 		}
 
+		/* min-height: console_min_height_dp. */
 		.bar {
+			position: relative;
 			display: flex;
 			flex-direction: column;
-			flex-shrink: 0;
+			flex-shrink: 1;
 			min-height: 220dp;
 			background-color: #0E0F11F2;
 			border-bottom: 1dp #5B9DFF40;
+			transition: height 0.18s quadratic-out;
 		}
 
-		/* the game below the bar: a press there closes the console. */
+		.bar.resizing {
+			transition: none;
+		}
+
+		/* the game below the bar: a press there closes the console.
+		   min-height: console_bottom_margin_dp. */
 		.below {
 			flex: 1 1 0dp;
+			min-height: 48dp;
+		}
+
+		/* the bottom edge, the full width: a drag sizes the console. */
+		.resize-edge {
+			position: absolute;
+			left: 0dp;
+			right: 0dp;
+			bottom: 0dp;
+			height: 10dp;
+			cursor: ns-resize;
+		}
+
+		.grip {
+			position: absolute;
+			left: 50%;
+			bottom: 3dp;
+			width: 48dp;
+			height: 4dp;
+			margin-left: -24dp;
+			border-radius: 2dp;
+			background-color: #FFFFFF26;
+			transition: background-color width margin-left 0.12s quadratic-out;
+		}
+
+		.resize-edge:hover .grip, .bar.resizing .grip {
+			width: 72dp;
+			margin-left: -36dp;
+			background-color: #5B9DFF;
 		}
 
 		.header {
@@ -280,8 +325,8 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="console" data-event-keydown="key(ev.key_identifier, ev.ctrl_key, ev.shift_key)" data-event-textinput="text(ev.text)" data-event-mouseup="release()">
-	<div class="bar" data-style-height="height + '%'">
+<body template="p2sr-screen" data-model="console" data-event-keydown="key(ev.key_identifier, ev.ctrl_key, ev.shift_key)" data-event-textinput="text(ev.text)" data-event-mouseup="release()" data-event-mousemove="resize_move(ev.mouse_y)" screen-size="">
+	<div class="bar" data-class-resizing="resizing" data-style-height="height + '%'">
 		<div class="row spread header">
 			<div class="row" style="gap: 16dp;">
 				<span class="title-s">Console</span>
@@ -319,6 +364,8 @@
 				<span class="hint"><span class="kbd">Esc</span>Close</span>
 			</div>
 		</div>
+
+		<div class="resize-edge" data-event-mousedown="resize_press(ev.mouse_y, ev.screen_height, ev.dp_ratio, ev.button)" data-event-dblclick="resize_reset()"><div class="grip"/></div>
 	</div>
 
 	<div class="below" data-event-mousedown="action('close')"/>
