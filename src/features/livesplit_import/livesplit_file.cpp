@@ -305,6 +305,19 @@ namespace p2sr::livesplit_import {
 			}
 			return true;
 		}
+
+		// a whole number that may be negative: LiveSplit gives the PB's
+		// times it carried over from before its history attempt ids of 0 and below.
+		bool signed_whole( std::string_view text, std::int64_t& value ) noexcept {
+			const bool negative = !text.empty( ) && text.front( ) == '-';
+			if( negative )
+				text.remove_prefix( 1 );
+			if( !whole( text, value ) )
+				return false;
+
+			value = negative ? -value : value;
+			return true;
+		}
 	}
 
 	bool parse_time( std::string_view text, std::int32_t& ticks ) noexcept {
@@ -415,6 +428,38 @@ namespace p2sr::livesplit_import {
 			out.m_name         = std::string{ child_text( &segment, "Name" ) };
 			out.m_pb_ticks     = time_of( personal_best( segment ), run.m_game_time );
 			out.m_gold_ticks   = time_of( segment.child( "BestSegmentTime" ), run.m_game_time );
+
+			// its time in each attempt; an id that isn't a number is no attempt.
+			const node_t* times = segment.child( "SegmentHistory" );
+			if( times )
+				out.m_history.reserve( times->m_children.size( ) );
+			for( std::size_t index = 0; times && index < times->m_children.size( ); ++index ) {
+				const node_t&      time    = times->m_children[ index ];
+				const std::string* text_id = time.attribute( "id" );
+				std::int64_t       id{ };
+				if( time.m_name == "Time" && text_id && signed_whole( *text_id, id ) )
+					out.m_history.push_back( { static_cast< std::int32_t >( id ), time_of( &time, run.m_game_time ) } );
+			}
+
+			// the comparisons, named once, in the first segment's order.
+			const node_t* split_times = segment.child( "SplitTimes" );
+			for( std::size_t index = 0; split_times && index < split_times->m_children.size( ); ++index ) {
+				const std::string* name = split_times->m_children[ index ].attribute( "name" );
+				if( name && *name != "Personal Best" && std::find( run.m_comparisons.begin( ), run.m_comparisons.end( ), *name ) == run.m_comparisons.end( ) )
+					run.m_comparisons.push_back( *name );
+			}
+		}
+
+		if( const node_t* metadata = root.child( "Metadata" ) ) {
+			run.m_platform          = std::string{ child_text( metadata, "Platform" ) };
+			run.m_region            = std::string{ child_text( metadata, "Region" ) };
+			const node_t* variables = metadata->child( "Variables" );
+			for( std::size_t index = 0; variables && index < variables->m_children.size( ); ++index ) {
+				const node_t&      variable = variables->m_children[ index ];
+				const std::string* name     = variable.attribute( "name" );
+				if( variable.m_name == "Variable" && name )
+					run.m_variables.push_back( { *name, std::string{ trimmed( variable.m_text ) } } );
+			}
 		}
 
 		for( std::size_t index = 0; history && index < history->m_children.size( ); ++index ) {
@@ -422,15 +467,17 @@ namespace p2sr::livesplit_import {
 			if( attempt.m_name != "Attempt" )
 				continue;
 
-			lss_attempt_t out{ 0, time_of( &attempt, run.m_game_time ), 0 };
+			lss_attempt_t out{ 0, time_of( &attempt, run.m_game_time ), 0, 0 };
 			std::int64_t  id{ };
-			if( const std::string* text_id = attempt.attribute( "id" ); text_id && whole( *text_id, id ) )
+			if( const std::string* text_id = attempt.attribute( "id" ); text_id && signed_whole( *text_id, id ) )
 				out.m_id = static_cast< std::int32_t >( id );
 			std::int64_t when{ };
+			if( const std::string* started = attempt.attribute( "started" ); started && parse_date( *started, when ) )
+				out.m_started_at = when;
 			if( const std::string* ended = attempt.attribute( "ended" ); ended && parse_date( *ended, when ) )
 				out.m_ended_at = when;
-			else if( const std::string* started = attempt.attribute( "started" ); started && parse_date( *started, when ) )
-				out.m_ended_at = when;
+			else
+				out.m_ended_at = out.m_started_at;
 			run.m_attempts.push_back( out );
 		}
 
@@ -442,9 +489,33 @@ namespace p2sr::livesplit_import {
 		return true;
 	}
 
+	bool parse_recent_splits( std::string_view text, std::vector< recent_splits_t >& recent ) {
+		recent.clear( );
+		node_t root;
+		if( !Reader{ text }.root( root ) )
+			return false;
+		const node_t* list = root.child( "RecentSplits" );
+		if( !list )
+			return false;
+
+		// LiveSplit adds a file it opens at the end: the newest is last.
+		for( auto file = list->m_children.rbegin( ); file != list->m_children.rend( ); ++file ) {
+			const std::string_view path = trimmed( file->m_text );
+			if( file->m_name != "SplitsFile" || path.empty( ) )
+				continue;
+
+			const std::string* game     = file->attribute( "gameName" );
+			const std::string* category = file->attribute( "categoryName" );
+			recent.push_back( { std::string{ path }, game ? *game : std::string{ }, category ? *category : std::string{} } );
+		}
+		return true;
+	}
+
 	bool read_lss( const std::string& path, lss_run_t& run, std::string& problem ) {
-		std::string text;
-		if( !read_file( path, text ) ) {
+		// a long history per map runs to tens of megabytes.
+		constexpr std::size_t max_lss_size{ 256 * 1024 * 1024 };
+		std::string           text;
+		if( !read_file( path, text, max_lss_size ) ) {
 			problem = "it couldn't be read";
 			return false;
 		}

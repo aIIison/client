@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 // the system's file picker, for importing a file the player has (a LiveSplit
 // splits file, #1244; SAR configs, #1243). not part of os.h, like shell.h.
@@ -23,6 +24,7 @@ namespace p2sr::os {
 		std::atomic< pick_status_t > m_status{ pick_status_t::waiting };
 		std::string                  m_path;     // UTF-8, '/' separators
 		std::string                  m_problem;  // why it was unavailable
+		std::vector< std::string >   m_paths;    // every chosen file, m_path first (pick_files; pick_file's one)
 	};
 
 	// opens the picker for one existing file and returns at once: the dialog
@@ -32,4 +34,7 @@ namespace p2sr::os {
 	// copied. never null: when no thread could be started the pick is
 	// already unavailable.
 	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label, const char* extension );
+
+	// the same picker for one or more files at once (#1255): m_paths has each.
+	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label, const char* extension );
 }

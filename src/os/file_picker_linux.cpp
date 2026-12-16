@@ -7,6 +7,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdlib>
 #include <string>
@@ -85,15 +86,35 @@ namespace p2sr::os {
 			return run_t::picked;
 		}
 
-		void run_dialog( file_pick_t& pick, const std::string& title, const std::string& label, const std::string& extension ) {
+		void run_dialog( file_pick_t& pick, const std::string& title, const std::string& label, const std::string& extension, bool multiple ) {
 			const std::string pattern = "*." + extension;
 			const char*       home    = std::getenv( "HOME" );
 			const std::string start   = home && home[ 0 ] ? std::string{ home } + "/" : std::string{ "." };
 
 			// zenity first (GNOME and most desktops), then kdialog (KDE).
-			run_t ran = run_picker( { "zenity", "--file-selection", "--title=" + title, "--filename=" + start, "--file-filter=" + label + " (" + pattern + ") | " + pattern }, pick.m_path );
+			// with several files, one path a line.
+			std::vector< std::string > zenity{ "zenity", "--file-selection", "--title=" + title, "--filename=" + start, "--file-filter=" + label + " (" + pattern + ") | " + pattern };
+			std::vector< std::string > kdialog{ "kdialog", "--title", title, "--getopenfilename", start, pattern + "|" + label };
+			if( multiple ) {
+				zenity.insert( zenity.end( ), { "--multiple", "--separator=\n" } );
+				kdialog.insert( kdialog.begin( ) + 3, { "--multiple", "--separate-output" } );
+			}
+			run_t ran = run_picker( zenity, pick.m_path );
 			if( ran == run_t::missing )
-				ran = run_picker( { "kdialog", "--title", title, "--getopenfilename", start, pattern + "|" + label }, pick.m_path );
+				ran = run_picker( kdialog, pick.m_path );
+			if( ran == run_t::picked ) {
+				std::size_t from = 0;
+				while( from <= pick.m_path.size( ) ) {
+					const std::size_t end  = std::min( pick.m_path.find( '\n', from ), pick.m_path.size( ) );
+					std::string       path = pick.m_path.substr( from, end - from );
+					if( !path.empty( ) && path.back( ) == '\r' )
+						path.pop_back( );
+					if( !path.empty( ) )
+						pick.m_paths.push_back( std::move( path ) );
+					from = end + 1;
+				}
+				pick.m_path = pick.m_paths.empty( ) ? std::string{ } : pick.m_paths.front( );
+			}
 
 			if( ran == run_t::missing ) {
 				pick.m_path.clear( );
@@ -105,17 +126,28 @@ namespace p2sr::os {
 		}
 	}
 
-	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label, const char* extension ) {
-		auto pick = std::make_shared< file_pick_t >( );
-		try {
-			std::thread{ [ pick, title = std::string{ title ? title : "" }, label = std::string{ filter_label ? filter_label : "" }, extension = std::string{ extension ? extension : "" } ] {
-				run_dialog( *pick, title, label, extension );
-			} }.detach( );
-		} catch( ... ) {
-			pick->m_problem = "the file picker's thread couldn't be started";
-			pick->m_status.store( pick_status_t::unavailable, std::memory_order_release );
-		}
+	namespace {
+		std::shared_ptr< const file_pick_t > start_pick( const char* title, const char* filter_label, const char* extension, bool multiple ) {
+			auto pick = std::make_shared< file_pick_t >( );
+			try {
+				std::thread{ [ pick, title = std::string{ title ? title : "" }, label = std::string{ filter_label ? filter_label : "" }, extension = std::string{ extension ? extension : "" },
+				               multiple ] {
+					run_dialog( *pick, title, label, extension, multiple );
+				} }.detach( );
+			} catch( ... ) {
+				pick->m_problem = "the file picker's thread couldn't be started";
+				pick->m_status.store( pick_status_t::unavailable, std::memory_order_release );
+			}
 
-		return pick;
+			return pick;
+		}
+	}
+
+	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label, const char* extension ) {
+		return start_pick( title, filter_label, extension, false );
+	}
+
+	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label, const char* extension ) {
+		return start_pick( title, filter_label, extension, true );
 	}
 }

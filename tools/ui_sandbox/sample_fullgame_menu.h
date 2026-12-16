@@ -14,8 +14,10 @@
 // runs split by chapter and a Container Ride save but no Vault save. Play,
 // Practice and Continue say what the game would do. Its resets reached a
 // few chapters each, which the stats card's reset map shows (#614).
-// --fullgame-menu livesplit opens the LiveSplit import's review over a
-// made-up splits file instead; imported shows the screen after Import (#1244).
+// --fullgame-menu livesplit opens the LiveSplit import's review over two
+// made-up splits files with their histories instead (livesplit-one: the
+// first only; livesplit-start: before a file is in it); imported shows the
+// screen's stats card after Import (#1244, #1255).
 namespace p2sr::sandbox {
 	class SampleFullgameMenu {
 	public:
@@ -26,14 +28,15 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; stats: "stats" opens the
 		// stats card, "many" too with 1000 attempts; "livesplit" and
-		// "imported" the LiveSplit import; empty: none of them.
+		// "livesplit", "livesplit-one", "livesplit-start" and "imported" the
+		// LiveSplit import; empty: none of them.
 		bool start( const std::string& badge, const std::string& stats );
 
 	private:
 		static bool start_map( void* context, const char* map, bool practice );
 		static bool load( void* context, const char* save, bool practice );
 		bool        add_runs( const std::string& stats );
-		bool        start_import( bool imported );
+		bool        start_import( const std::string& stage );
 
 		Ui&                               m_ui;
 		Config                            m_config;

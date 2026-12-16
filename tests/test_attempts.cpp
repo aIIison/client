@@ -437,6 +437,30 @@ namespace p2sr::tests {
 			       !closed.m_has_reset_map;
 		}
 
+		// Best time counts imported finished runs (#1255): an imported PB
+		// or a faster kept finish beats the local PB, a board time doesn't.
+		bool test_stats_imported_best( ) {
+			const std::int32_t      history[]{ 800, 700 };
+			attempts::stats_input_t input{ };
+			input.m_chamber            = chamber_counts( 3, 2, 900 );
+			input.m_chamber.m_pb_ticks = 650;
+			input.m_history            = history;
+			input.m_history_count      = 2;
+			attempts::stats_view_t imported;
+			attempts::build_stats( input, imported );
+
+			input.m_chamber.m_board_pb_ticks = 650;
+			attempts::stats_view_t board;
+			attempts::build_stats( input, board );
+
+			input.m_chamber = chamber_counts( 3, 2, no_time );
+			attempts::stats_view_t kept;
+			attempts::build_stats( input, kept );
+
+			return text_is( imported.m_best, shown_time( 650 ).c_str( ) ) && text_is( board.m_best, shown_time( 700 ).c_str( ) ) && kept.m_has_best &&
+			       text_is( kept.m_best, shown_time( 700 ).c_str( ) );
+		}
+
 		constexpr test_t tests[]{
 		    { "attempts median", test_median },
 		    { "attempts graph empty and single", test_graph_empty_and_single },
@@ -451,6 +475,7 @@ namespace p2sr::tests {
 		    { "attempts stats none", test_stats_none },
 		    { "attempts stats one", test_stats_one },
 		    { "attempts stats many", test_stats_many },
+		    { "attempts stats imported best", test_stats_imported_best },
 		    { "attempts stats from store", test_stats_from_store },
 		};
 	}

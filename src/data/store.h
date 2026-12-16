@@ -19,6 +19,9 @@ namespace p2sr {
 	// a time of -1 means none (no PB yet, no gold yet).
 	inline constexpr std::int32_t no_time{ -1 };
 
+	// an imported attempt this close to one recorded here (#1255) is the same one.
+	inline constexpr std::int64_t import_overlap_seconds{ 10 };
+
 	enum class attempt_result_t : std::uint8_t {
 		finished,  // the run reached its end
 		reset,     // restarted or abandoned before the end
@@ -110,6 +113,18 @@ namespace p2sr {
 		std::int32_t  m_pb_ticks;  // no_time without a PB
 		std::uint32_t m_attempts;  // every attempt, finished or reset
 		std::uint32_t m_finished;  // finished attempts
+	};
+
+	// one attempt another timer recorded (#1255), for import_attempts: the
+	// attempt as record_attempt takes it (map, category, result, ticks,
+	// started_at; never practice, no demo), the session it belongs to and
+	// where its splits are in the import's splits: the cumulative time at
+	// each split it reached, in route order (no_time for one it skipped).
+	struct imported_attempt_t {
+		attempt_t     m_attempt;
+		std::uint32_t m_session;      // attempts of one import with the same number share a session
+		std::uint32_t m_first_split;  // its first split in the splits array
+		std::uint32_t m_split_count;  // the splits it reached
 	};
 
 	// the run history: attempts, PBs, splits, sessions, the demo index, the
@@ -208,10 +223,22 @@ namespace p2sr {
 		void import_splits( const splits_import_t& import, const split_t* pb_splits, std::size_t pb_count, const split_t* golds, std::size_t gold_count, const pb_t* history,
 		                    std::size_t history_count );
 
-		// removes what import_splits brought from source: one category's
-		// import, or every one with a null category. the player's own rows
-		// stay as they are.
+		// removes what import_splits and import_attempts brought from
+		// source: one category's import, or every one with a null category.
+		// the player's own rows stay as they are.
 		void remove_splits_import( const char* source, const char* category );
+
+		// another timer's attempts (#1255), kept as attempts marked with
+		// their source, in sessions of their own (one per session number,
+		// starting with its first attempt), so chamber( )'s counts,
+		// history( ) and reset_segments( ) count them like the player's own.
+		// they never set a PB, a gold or this session's numbers. they
+		// replace source's earlier attempts for each map and category they
+		// name, and import_splits for a category drops its old ones too. an
+		// attempt that starts within import_overlap_seconds of one the
+		// player recorded here for the same chamber is that attempt and is
+		// left out. queued like every write, in one transaction; any thread.
+		void import_attempts( const char* source, const imported_attempt_t* attempts, std::size_t attempt_count, const split_t* splits, std::size_t split_count );
 
 	private:
 		// data/store.cpp: the implementing task owns this type, so the database

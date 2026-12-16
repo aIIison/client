@@ -14,17 +14,24 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
-// the LiveSplit import (#1244): the Settings row's Import button opens the
-// system's file picker for a .lss file, which is read on a thread of its
-// own; a review screen then shows how its segments go to the category's
-// splits and lets the player change the category, chapter splits and any
-// segment before Import writes it to the store (Store::import_splits, source
-// "livesplit"). Importing a file for the same category again replaces the
-// earlier import; the row's Undo, shown while there is an import, removes
-// every LiveSplit import. The player's own runs are never changed. Everything on the game thread; the
-// frame listener runs only while a pick or a read is pending.
+// the LiveSplit import (#1244, #1255): the Settings row's Import button
+// opens a review screen. Its files come from the system's file picker (one
+// or more .lss files) or from LiveSplit's own recent splits list (its
+// settings.cfg, in a folder the player shows once and the client then
+// remembers; only read). Files are read on a thread of their own, each one
+// a page of the review that shows how its segments go to its category's
+// splits, what its history brings (every attempt with its resets, in
+// sessions) and what can't come over; the player can change the category,
+// chapter splits and any segment. Import builds every page's attempts on a
+// thread of its own, with progress, and hands them to the store
+// (Store::import_splits and import_attempts, source "livesplit"). Importing
+// a category again replaces the earlier import; the row's Undo, shown while
+// there is an import, removes every LiveSplit import. The player's own runs
+// are never changed. The frame listener runs only while a pick, a read or an
+// import is pending.
 namespace p2sr::livesplit_import {
 	// the Settings row (a row of buttons in Settings > General > Import,
 	// with the SAR setup's, #1246): Import, Undo.
@@ -33,6 +40,11 @@ namespace p2sr::livesplit_import {
 	// when the last import was made (unix seconds), "" after Undo: state,
 	// so the '.' keeps it off the Settings screen.
 	inline constexpr const char* imported_setting{ "livesplit_import.imported_at" };
+	// LiveSplit's folder, once the player showed its settings.cfg; state too.
+	inline constexpr const char* folder_setting{ "livesplit_import.folder" };
+
+	// the most files one review holds.
+	inline constexpr std::size_t max_pages{ 12 };
 
 	// the most segments a file may have: twice a full game's maps.
 	inline constexpr std::size_t max_segments{ 128 };
@@ -56,6 +68,29 @@ namespace p2sr::livesplit_import {
 		char         m_value[ 64 ];
 	};
 
+	// one file's tab, when there are several.
+	struct page_row_t {
+		std::int32_t m_index;
+		char         m_name[ 64 ];
+		bool         m_selected;
+	};
+
+	// one file of the review: what it holds and how it is imported.
+	struct page_t {
+		std::string                 m_name;  // shown
+		std::string                 m_path;  // where it was read; "" for one handed over (the tests)
+		lss_run_t                   m_run;
+		const fullgame::category_t* m_category{ };
+		bool                        m_chapters{ };
+		bool                        m_betsrighter{ };  // the chapter setup its store key takes
+		bool                        m_fly{ };
+		route_t                     m_route;
+		std::vector< std::int32_t > m_match;
+		import_plan_t               m_plan;
+		history_summary_t           m_history;
+		char                        m_key[ max_store_category ]{ };  // the store's category
+	};
+
 	class LivesplitImport {
 	public:
 		static constexpr const char* screen_id  = "livesplit_import";
@@ -66,6 +101,7 @@ namespace p2sr::livesplit_import {
 		static constexpr std::int32_t category_id{ 0 };
 		static constexpr std::int32_t segment_id_base{ 1 };
 
+		// os::pick_files for the splits files, os::pick_file for LiveSplit's settings.
 		using pick_fn_t = std::shared_ptr< const os::file_pick_t > ( * )( const char* title, const char* filter_label, const char* extension );
 
 		struct sources_t {
@@ -73,7 +109,7 @@ namespace p2sr::livesplit_import {
 			Events*   m_events;  // the frames a pending pick or read is polled on
 			Store*    m_store;
 			Config*   m_config;  // the place of the Settings row; fullgame_start and the chapter setups
-			pick_fn_t m_pick;    // null: os::pick_file
+			pick_fn_t m_pick;    // null: the system's picker
 		};
 
 		LivesplitImport( ) = default;
@@ -88,12 +124,26 @@ namespace p2sr::livesplit_import {
 			return m_installed;
 		}
 
-		// the row's buttons: action 0 picks a file, 1 undoes the import.
+		// the row's buttons: action 0 opens the review, 1 undoes the import.
 		static void row_action( void* context, std::int32_t action );
 
-		// opens the file picker; false when one is already open or the
-		// feature isn't installed.
+		// opens the review: with LiveSplit's recent Portal 2 files when its
+		// folder is known, else empty, offering to choose files or find
+		// LiveSplit's. false when the screen couldn't open.
+		bool open( );
+
+		// opens the file picker for splits files; each becomes a page. false
+		// when a pick, a read or an import is going or the feature isn't installed.
 		bool choose_file( );
+
+		// asks for LiveSplit's settings.cfg (its folder is remembered) and
+		// adds the Portal 2 splits files it opened recently; with the folder
+		// known, reads them at once. false as for choose_file.
+		bool find_files( );
+
+		// reads the recent splits of the LiveSplit folder at folder now (on
+		// the read thread); false as for choose_file.
+		bool read_recent( const std::string& folder );
 
 		// removes every LiveSplit import from the store.
 		void undo( );
@@ -108,73 +158,137 @@ namespace p2sr::livesplit_import {
 			return m_imported_note;
 		}
 
-		// shows the review for a file read already (file_name is shown as
-		// it is); false when the screen couldn't open.
-		bool review( lss_run_t run, const char* file_name );
+		// adds a file read already as a page and shows it (file_name is
+		// shown as it is; a page of the same path is replaced); false when
+		// the screen couldn't open.
+		bool review( lss_run_t run, const char* file_name, const char* path = "" );
 
-		// the review's changes. a category index into fullgame::categories;
-		// a split index into the route, or skipped.
+		// the page shown; false for one that isn't there.
+		bool set_page( std::size_t index );
+		// takes the shown file out of the review.
+		void remove_page( );
+
+		std::size_t page_count( ) const noexcept {
+			return m_pages.size( );
+		}
+
+		std::size_t page( ) const noexcept {
+			return m_page;
+		}
+
+		// the shown page's changes. a category index into
+		// fullgame::categories; a split index into the route, or skipped.
 		bool set_category( std::size_t index );
 		void set_chapters( bool chapters );
 		bool set_split( std::size_t segment, std::int32_t split );
 
-		// writes the import to the store and closes; false without a category.
+		// imports every page with a category: their attempts are built on
+		// a thread of their own and the screen closes once the store has
+		// them all; false without a page to import or while one is going.
 		bool apply( );
 		void close( );
+
+		// an import is being built; its progress in whole percent.
+		bool applying( ) const noexcept {
+			return m_apply != nullptr;
+		}
+
+		// waits for the import being built and finishes it (the tests);
+		// pending reads are left alone.
+		void finish_apply( );
 
 		bool showing( ) const noexcept {
 			return m_open;
 		}
 
-		// the review as it stands, for the tests and ui_sandbox.
+		// the shown page as it stands, for the tests and ui_sandbox.
 		const fullgame::category_t* category( ) const noexcept {
-			return m_category;
+			return m_pages.empty( ) ? nullptr : m_pages[ m_page ]->m_category;
 		}
 
 		bool chapters( ) const noexcept {
-			return m_chapters;
+			return !m_pages.empty( ) && m_pages[ m_page ]->m_chapters;
 		}
 
 		const route_t& route( ) const noexcept {
-			return m_route;
+			return m_pages.empty( ) ? m_empty.m_route : m_pages[ m_page ]->m_route;
 		}
 
 		const std::vector< std::int32_t >& match( ) const noexcept {
-			return m_match;
+			return m_pages.empty( ) ? m_empty.m_match : m_pages[ m_page ]->m_match;
 		}
 
 		const import_plan_t& plan( ) const noexcept {
-			return m_plan;
+			return m_pages.empty( ) ? m_empty.m_plan : m_pages[ m_page ]->m_plan;
 		}
 
 		const char* warning( ) const noexcept {
 			return m_warning;
 		}
 
+		const char* history_text( ) const noexcept {
+			return m_history;
+		}
+
+		const char* skipped_text( ) const noexcept {
+			return m_skipped;
+		}
+
 		// keyboard: Enter imports, Escape closes.
 		void key( std::int32_t key );
 
 	private:
-		// a file being read on its own thread.
+		// one file read on the read thread.
+		struct read_file_t {
+			std::string m_path;
+			lss_run_t   m_run;
+			std::string m_problem;
+			bool        m_read{ };
+		};
+
+		// files being read on a thread of their own: the paths given, or
+		// the Portal 2 files of a LiveSplit folder's recent splits.
 		struct read_job_t {
-			std::string      m_path;
-			lss_run_t        m_run;
-			std::string      m_problem;
-			bool             m_read{ };
-			std::atomic_bool m_done{ };
+			std::vector< std::string > m_paths;
+			std::string                m_folder;   // LiveSplit's folder: read its settings.cfg first
+			std::string                m_problem;  // why the folder's list couldn't be read
+			std::vector< read_file_t > m_files;
+			std::atomic_bool           m_done{ };
+		};
+
+		// an import being built on a thread of its own.
+		struct apply_job_t {
+			std::vector< std::shared_ptr< page_t > > m_pages;  // the ones imported
+			Store*                                   m_store{ };
+			std::uint32_t                            m_attempts{ };  // brought, for the toast
+			std::uint32_t                            m_sessions{ };
+			std::atomic< std::uint32_t >             m_built{ };  // attempts built so far
+			std::uint32_t                            m_total{ };
+			std::atomic_bool                         m_done{ };
+		};
+
+		enum class pick_kind_t : std::uint8_t {
+			splits,
+			settings,
 		};
 
 		static void on_frame( void* context, const frame_event_t& event );
+		static void build( apply_job_t& job );
+		void        listen( );
 		void        poll( );
-		void        start_read( const std::string& path );
-		void        rebuild( );
+		void        start_read( std::shared_ptr< read_job_t > job );
+		void        take_read( read_job_t& job );
+		bool        busy( ) const noexcept;
+		bool        show( );
+		void        rebuild( page_t& page );
 		void        publish( );
-		void        store_key( char* out, std::size_t size ) const;
+		void        store_key( page_t& page ) const;
 		void        set_imported( std::int64_t at );
+		void        set_folder( const std::string& folder );
 		// the single player start the start setting picks; null for a
 		// category without that choice.
-		const fullgame::start_choice_t* start_choice( ) const;
-		std::int32_t                    start_ticks( ) const;
+		const fullgame::start_choice_t* start_choice( const page_t& page ) const;
+		std::int32_t                    start_ticks( const page_t& page ) const;
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };
@@ -188,26 +302,39 @@ namespace p2sr::livesplit_import {
 		Dropdown     m_dropdown;
 
 		std::shared_ptr< const os::file_pick_t > m_pick;
+		pick_kind_t                              m_pick_kind{ };
 		std::shared_ptr< read_job_t >            m_read;
+		std::shared_ptr< apply_job_t >           m_apply;
+		std::thread                              m_apply_thread;
+		setting_id_t                             m_folder_setting{ invalid_setting };
+		std::string                              m_folder;  // LiveSplit's, "" until the player showed it
 
-		// the review.
-		lss_run_t                   m_run;
-		const fullgame::category_t* m_category{ };
-		bool                        m_chapters{ };
-		route_t                     m_route;
-		std::vector< std::int32_t > m_match;
-		import_plan_t               m_plan;
+		// the review: a page per file.
+		std::vector< std::shared_ptr< page_t > > m_pages;
+		std::size_t                              m_page{ };
+		page_t                                   m_empty;  // what the getters give without a page
 
 		// bound.
 		char                                      m_file[ 96 ]{ };
-		char                                      m_source[ 160 ]{ };
+		char                                      m_source[ 192 ]{ };
 		char                                      m_summary[ 160 ]{ };
+		char                                      m_history[ 192 ]{ };
+		char                                      m_skipped[ 256 ]{ };
 		char                                      m_warning[ 256 ]{ };
+		char                                      m_progress_text[ 96 ]{ };
+		char                                      m_import_label[ 32 ]{ };
+		char                                      m_empty_note[ 160 ]{ };
+		std::int32_t                              m_progress{ };
 		bool                                      m_can_import{ };
 		bool                                      m_chapters_shown{ };
+		bool                                      m_empty_shown{ true };
+		bool                                      m_busy_shown{ };
+		bool                                      m_applying_shown{ };
 		std::array< category_row_t, 1 >           m_category_rows{ };
 		std::size_t                               m_category_count{ 1 };
 		std::array< segment_row_t, max_segments > m_rows{ };
 		std::size_t                               m_row_count{ };
+		std::array< page_row_t, max_pages >       m_page_rows{ };
+		std::size_t                               m_page_row_count{ };
 	};
 }
