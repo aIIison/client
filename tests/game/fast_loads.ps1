@@ -6,17 +6,21 @@
 # fullgame timer counts them), the new level's tick at level_start (where the
 # fullgame timer starts counting it) and the CM timer's start relative to it.
 # Exit code 0 when every load of a kind counted the same ticks.
+# -Script runs another script with the same loads and switches, e.g.
+# tests/game/loading_timing.cfg, the loading screen off, on and off (#1226).
 #
-#   pwsh tests/game/fast_loads.ps1
+#   pwsh tests/game/fast_loads.ps1 [-Script tests/game/loading_timing.cfg]
 param(
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    [string]$Script = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'fast_loads.cfg'); KeepData = $true; TimeoutSeconds = 600 }
+if (-not $Script) { $Script = Join-Path $PSScriptRoot 'fast_loads.cfg' }
+$arguments = @{ Script = $Script; KeepData = $true; TimeoutSeconds = 600 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
@@ -93,5 +97,5 @@ for ($kind = 0; $kind -lt $kinds.Count; $kind += 3) {
 if ($failed) {
     exit 1
 }
-Write-Host 'PASS: every load of a kind counted the same ticks with the load rows off and on'
+Write-Host 'PASS: every load of a kind counted the same ticks with the switch off and on'
 exit 0

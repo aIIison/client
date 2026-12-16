@@ -154,3 +154,29 @@ Rejected; each option below was weighed against the facts above.
    separate Linux path. The maintainer declined it
    ([#323](https://github.com/aIIison/client/issues/323), decisions log): the client keeps to the
    game's one device, so the game-thread presents above are the final design.
+
+## The still a load's screen fades in over (#1226)
+
+No signature: this is what the device and the load hooks showed in hidden runs
+(Windows, DXVK, 640x360 and 1920x1080), recorded frame by frame with `-p2sr_test`
+scripts and the per-load `frames <map>` line.
+
+- **The back buffer is not the last frame.** By the first UI draw after
+  `OnLevelLoadingStarted`, the engine has often drawn and presented its own frames
+  already: a first map load presented at +32 ms with the first progress call at
+  +48 ms, a save load presented at +3 ms with the first progress call at +168 ms.
+  DXVK also rotates its back buffers, so `StretchRect` from the back buffer gave a
+  black or stale frame for these loads.
+- **The front buffer is.** `IDirect3DSwapChain9::GetFrontBufferData` returns the image
+  last presented, which at the first UI draw after the load starts is the game's last
+  frame (or, for the cases above, the engine's first load frame, which is the same
+  picture before its own loading panel appears). Read back into a system-memory surface
+  and `UpdateSurface`d into a texture, it costs 2.5–3.5 ms once per load at 1080p and
+  640x360 alike, which the `loading:` detail line reports ("still ... read in").
+- **Alpha.** The front buffer's alpha is undefined; the still is drawn with blending
+  off, so the readback needs no fix-up.
+- **When it fails** (no swap chain, a lost device, a size change), the loading screen
+  opens opaque at once instead, as before: no gap frame either way.
+- **The pause menu at a load's start.** The game activates its UI as a load starts,
+  before the frame's state says loading; the pause takeover now answers that activation
+  itself without opening the client's menu, so neither menu shows under the fade.

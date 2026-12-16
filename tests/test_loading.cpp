@@ -1,7 +1,9 @@
 #include "events.h"
 #include "game_state.h"
 #include "load_hooks.h"
+#include "loading/boot_screen.h"
 #include "loading/loading_screen.h"
+#include "loading/startup_files.h"
 #include "present_trace.h"
 #include "tests.h"
 #include "ui.h"
@@ -65,17 +67,58 @@ namespace p2sr::tests {
 			return local && unlisted && remote && forward;
 		}
 
+		// the boot screen's bar (#1226): each start-up stage the engine logs
+		// moves it to that stage's share; unknown stages and ones logged out
+		// of order leave it, and it never reaches the first frame's share.
+		bool test_boot_stage_percent( ) {
+			const bool listed   = loading::boot_stage_percent( "game->Init", 2 ) == 40 && loading::boot_stage_percent( "IGameSystem::PostInitAllSystems - Finish", 84 ) == 92;
+			const bool unlisted = loading::boot_stage_percent( "Load of %s took %.3f", 40 ) == 40 && loading::boot_stage_percent( nullptr, 12 ) == 12;
+			const bool forward  = loading::boot_stage_percent( "CSourceAppSystemGroup::Create()", 61 ) == 61;
+			const bool below    = loading::boot_stage_percent( "IGameSystem::PostInitAllSystems - Finish", 0 ) < loading::first_frame_percent;
+
+			return listed && unlisted && forward && below;
+		}
+
+		// the startup picture's VTF (#1226): a 7.2 header the engine reads
+		// (80 bytes, BGRA8888, one level, no low-res image), then the pixels
+		// in blue, green, red, alpha order.
+		bool test_startup_vtf( ) {
+			const std::uint8_t rgba[ 8 ]{ 1, 2, 3, 4, 5, 6, 7, 8 };
+			const std::string  vtf    = loading::vtf_from_rgba( rgba, 2, 1 );
+			std::uint32_t      header = 0, format = 0, low_res = 0;
+			std::uint16_t      width = 0, height = 0;
+			if( vtf.size( ) != 88 )
+				return false;
+			std::memcpy( &header, vtf.data( ) + 12, 4 );
+			std::memcpy( &width, vtf.data( ) + 16, 2 );
+			std::memcpy( &height, vtf.data( ) + 18, 2 );
+			std::memcpy( &format, vtf.data( ) + 52, 4 );
+			std::memcpy( &low_res, vtf.data( ) + 57, 4 );
+			const bool head   = std::memcmp( vtf.data( ), "VTF\0", 4 ) == 0 && header == 80 && width == 2 && height == 1 && format == 12 && vtf[ 56 ] == 1 && low_res == 0xFFFFFFFF;
+			const bool pixels = vtf[ 80 ] == 3 && vtf[ 81 ] == 2 && vtf[ 82 ] == 1 && vtf[ 83 ] == 4 && vtf[ 84 ] == 7;
+
+			return head && pixels && loading::vtf_from_rgba( rgba, 0, 1 ).empty( );
+		}
+
 		// the first frame that isn't loading ends a finished load; an
 		// unfinished one ends after a while of frames that aren't loading.
 		bool test_load_over( ) {
-			float      idle     = 0.0f;
-			const bool loading  = !loading::load_over( true, true, 0.016f, idle ) && idle == 0.0f;
-			const bool finished = loading::load_over( true, false, 0.016f, idle );
+			float      idle    = 0.0f;
+			const bool loading = !loading::load_over( true, true, 0.016f, idle ) && idle == 0.0f;
+			// after the finish without a level start, spawn_seconds of
+			// frames that don't load.
+			const bool spawns   = !loading::load_over( true, false, 0.3f, idle ) && loading::load_over( true, false, 0.3f, idle );
 			idle                = 0.0f;
 			const bool waits    = !loading::load_over( false, false, 1.0f, idle ) && !loading::load_over( false, true, 0.5f, idle ) && idle == 0.0f;
 			const bool gives_up = !loading::load_over( false, false, 1.5f, idle ) && loading::load_over( false, false, 0.6f, idle );
 
-			return loading && finished && waits && gives_up;
+			return loading && spawns && waits && gives_up;
+		}
+
+		// a load chained to another goes on along the rest of the same bar.
+		bool test_continued_percent( ) {
+			return loading::continued_percent( 0.0f, 20 ) == 20 && loading::continued_percent( 50.0f, 0 ) == 50 && loading::continued_percent( 50.0f, 50 ) == 75 &&
+			       loading::continued_percent( 50.0f, 100 ) == 100 && loading::continued_percent( 99.5f, 100 ) == 100;
 		}
 
 		// the bar eases towards the engine's percentage: most of the way in
@@ -107,22 +150,30 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a load opens it with the map, moves the bar, and the first frame
-		// after the finish closes it; no frame listener outside a load and
-		// its settle frames, and off keeps the stock loading screen.
+		bool run_time( void*, char* text, std::size_t size ) {
+			std::snprintf( text, size, "%s", "1:02:03.45" );
+			return true;
+		}
+
+		// a load opens it with the map and a fullgame run's time, moves the
+		// bar, and the first playable frame after the finish closes it; no
+		// frame listener outside a load and its settle frames, and off keeps
+		// the stock loading screen.
 		bool test_loading_screen( ) {
 			Ui     ui;
 			Events events;
 			int    closed = 0;
 
-			loading::LoadingScreen screen;
+			loading::LoadingScreen            screen;
+			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present, &run_time };
 			g_presents = 0;
-			if( !screen.install( { &ui, &events, &count_close, &closed, &count_present } ) || events.listener_count( event_t::frame ) != 0 )
+			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
 			screen.set_badge( { run_mode::badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0 } );
 			const bool opened = screen.begin( "sp_a1_intro4", true ) && ui.showing( loading::LoadingScreen::screen_id ) && events.listener_count( event_t::frame ) == 1 &&
-			                    text_is( screen.name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) && screen.percent( ) == 0;
+			                    text_is( screen.name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) && screen.percent( ) == 0 &&
+			                    text_is( screen.run_time( ), "1:02:03.45" ) && events.listener_count( event_t::level_start ) == 1;
 			screen.progress( 9 );
 			screen.progress( 2 );
 			// every progress call offers the UI a present.
@@ -137,11 +188,13 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
 			state.m_loading = false;
 			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
+			const bool spawning = screen.showing( ) && closed == 0;
+			events.dispatch( level_start_event_t{ } );
 			const bool closing = !screen.showing( ) && screen.covering( ) && !ui.showing( loading::LoadingScreen::screen_id ) && closed == 1;
 			// it covers a few more frames, until the UI has applied the close.
 			for( std::uint32_t frame = 0; frame < loading::LoadingScreen::settle_frames; ++frame )
 				events.dispatch( frame_event_t{ 10 + frame, 0.016f, &state } );
-			const bool done = !screen.covering( ) && events.listener_count( event_t::frame ) == 0;
+			const bool done = !screen.covering( ) && events.listener_count( event_t::frame ) == 0 && events.listener_count( event_t::level_start ) == 0;
 
 			// a remote load starts again from 0; a map that isn't official
 			// shows its file.
@@ -158,14 +211,76 @@ namespace p2sr::tests {
 				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
 			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
 			screen.remove( );
-			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr } ) )
+			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr } ) )
 				return false;
 
 			screen.set_enabled( false );
 			const bool off = !screen.begin( "sp_a1_intro4", true ) && !screen.showing( ) && !screen.covering( ) && events.listener_count( event_t::frame ) == 0;
 			screen.remove( );
 
-			return opened && moved && kept && closing && done && again && remote && abandoned && settling && stays && off;
+			return opened && moved && kept && spawning && closing && done && again && remote && abandoned && settling && stays && off;
+		}
+
+		float g_cover_percent{ -1.0f };
+		int   g_cover_closed{ };
+
+		float cover_percent( void* ) {
+			return g_cover_percent;
+		}
+
+		void close_cover( void* ) {
+			++g_cover_closed;
+		}
+
+		bool present_always( void* ) {
+			return true;
+		}
+
+		// a restart is one screen (#1226): the switching screen is ready once
+		// it faded in, with its bar at switching_percent; the next game's boot
+		// screen shows the caption, starts its bar where the cover left it,
+		// closes the cover after its first present, and runs the rest of the
+		// bar from there. without a cover nothing is closed.
+		bool test_restart_screens( ) {
+			Ui     ui;
+			Events events;
+
+			loading::SwitchingScreen switching;
+			game_state_t             state{ };
+			const bool               opened = switching.install( ui, events ) && switching.open( "Switching to runs" ) && ui.showing( loading::SwitchingScreen::screen_id ) &&
+			                    !switching.ready( ) && events.listener_count( event_t::frame ) == 1;
+			events.dispatch( frame_event_t{ 1, 0.1f, &state } );
+			const bool waiting = !switching.ready( );
+			events.dispatch( frame_event_t{ 2, 0.1f, &state } );
+			const bool ready = switching.ready( );
+			switching.close( );
+			const bool closed = !ui.showing( loading::SwitchingScreen::screen_id ) && events.listener_count( event_t::frame ) == 0;
+			switching.remove( );
+
+			loading::BootScreen            boot;
+			loading::BootScreen::sources_t sources{ };
+			sources.m_ui            = &ui;
+			sources.m_events        = &events;
+			sources.m_present       = &present_always;
+			sources.m_cover_percent = &cover_percent;
+			sources.m_close_cover   = &close_cover;
+			g_cover_percent         = 30.0f;
+			g_cover_closed          = 0;
+			const bool installed    = boot.install( sources, "Switching to runs" ) && boot.showing( );
+			boot.stage( "CSourceAppSystemGroup::Create()" );
+			// the cover's 30 % holds, the stage's 2 % is 2 % of the rest; the
+			// cover stays until the second present.
+			const bool handed = g_cover_closed == 0 && boot.presents( ) == 1 && boot.bar( ) >= 30.0f;
+			boot.stage( "game->Init" );
+			boot.stage( "SetMode - Finish" );
+			const bool once = g_cover_closed == 1;
+			boot.remove( );
+
+			g_cover_percent = -1.0f;
+			const bool none = boot.install( sources ) && ( boot.stage( "game->Init" ), boot.stage( "SetMode - Finish" ), g_cover_closed == 1 );
+			boot.remove( );
+
+			return opened && waiting && ready && closed && installed && handed && once && none;
 		}
 
 		void listener_started( void*, const char*, bool ) {
@@ -191,39 +306,51 @@ namespace p2sr::tests {
 		}
 
 		// a load's presents: the first one, the covered ones, the longest
-		// interval, other threads; nothing counts while disarmed.
+		// interval, other threads, the ones over a still (#1226), which
+		// aren't gap frames; nothing counts while disarmed.
 		bool test_present_trace( ) {
 			PresentTrace trace;
-			trace.record( 100, false, 1 );
+			trace.record( 100, 0, false, 1 );
 			const bool idle = !trace.armed( ) && trace.read( ).m_presents == 0;
 
 			trace.arm( 1000, 7 );
-			trace.record( 1500, false, 7 );
-			trace.record( 2000, true, 7 );
-			trace.record( 12000, true, 9 );
-			trace.record( 14000, true, 7 );
+			trace.record( 1200, 0, true, 7 );
+			trace.record( 1500, 400, false, 7 );
+			trace.record( 2000, PresentTrace::covered, false, 7 );
+			trace.record( 12000, PresentTrace::covered, false, 9 );
+			trace.record( 14000, PresentTrace::covered, false, 7 );
 			const present_stats_t stats   = trace.read( );
-			const bool            counted = stats.m_presents == 4 && stats.m_uncovered == 1 && stats.m_other_thread == 1 && stats.m_first_us == 500 && stats.m_first_covered_us == 1000 &&
-			                     stats.m_max_interval_us == 10000 && stats.m_total_interval_us == 12500;
+			const bool            counted = stats.m_presents == 5 && stats.m_uncovered == 1 && stats.m_stilled == 1 && stats.m_other_thread == 1 && stats.m_first_us == 200 &&
+			                     stats.m_first_covered_us == 200 && stats.m_max_interval_us == 10000 && stats.m_total_interval_us == 12800;
+			// frame by frame (#1226): each present's time, opacity, still and thread.
+			const present_frame_t first  = trace.frame( 0 );
+			const present_frame_t second = trace.frame( 1 );
+			const present_frame_t fourth = trace.frame( 3 );
+			const bool            frames = first.m_us == 200 && first.m_opacity == 0 && first.m_still == 1 && second.m_opacity == 400 && second.m_still == 0 && second.m_thread == 0 &&
+			                    fourth.m_us == 11000 && fourth.m_thread == 1 && trace.frame( PresentTrace::max_frames ).m_us == 0;
 			trace.disarm( );
-			trace.record( 20000, false, 7 );
-			const bool stopped = trace.read( ).m_presents == 4;
+			trace.record( 20000, 0, false, 7 );
+			const bool stopped = trace.read( ).m_presents == 5;
 
 			// armed again, it starts over.
 			trace.arm( 30000, 7 );
 			const present_stats_t fresh = trace.read( );
-			const bool            again = fresh.m_presents == 0 && fresh.m_first_us == -1 && fresh.m_first_covered_us == -1 && fresh.m_total_interval_us == 0;
+			const bool            again = fresh.m_presents == 0 && fresh.m_stilled == 0 && fresh.m_first_us == -1 && fresh.m_first_covered_us == -1 && fresh.m_total_interval_us == 0;
 
-			return idle && counted && stopped && again;
+			return idle && counted && frames && stopped && again;
 		}
 
 		const test_t tests[]{
 		    { "level_map", &test_level_map },
 		    { "describe_map", &test_describe_map },
 		    { "stage_percent", &test_stage_percent },
+		    { "boot_stage_percent", &test_boot_stage_percent },
+		    { "startup_vtf", &test_startup_vtf },
 		    { "load_over", &test_load_over },
+		    { "continued_percent", &test_continued_percent },
 		    { "ease_progress", &test_ease_progress },
 		    { "loading_screen", &test_loading_screen },
+		    { "restart_screens", &test_restart_screens },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },
 		    { "present_trace", &test_present_trace },
 		};

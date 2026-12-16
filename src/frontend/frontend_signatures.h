@@ -72,6 +72,16 @@ namespace p2sr::game {
 		const char* chat_type{ };
 		std::size_t chat_printf_slot{ };
 		std::size_t chat_start_message_mode_slot{ };
+
+		// the boot screen's stages (#1226, docs/re/boot.md): tier0's
+		// COM_TimestampedLog( format, ... ) export, a cdecl varargs function
+		// every module calls at each step of its start-up, detoured past its
+		// first whole instructions (no relative operand). checked against
+		// startup_stage_log before it is moved. null: the boot screen's bar
+		// moves only with the client's own milestones.
+		const char* startup_stage_export{ };
+		const char* startup_stage_log{ };
+		std::size_t startup_stage_log_prologue{ };
 	};
 
 	// Portal 2's values for the running OS.

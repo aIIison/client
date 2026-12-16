@@ -1,0 +1,147 @@
+# Boot screen: the engine's start-up stages and startup picture
+
+Task #1226. Format: [README](README.md). Background: [renderer.md](renderer.md) (the device and
+its Present hook), [loading_thread.md](loading_thread.md) (who may present while the game thread
+is busy), [frontend.md](frontend.md) (the load hooks).
+
+## Binaries
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Windows | `bin/tier0.dll` | `51cae0fcafb86b4a2794365d87dd1ac8936c928d9cd473127dfa8cdc4c98bf1b` | opened in REA (Ghidra 12.2) |
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | opened in REA (Ghidra 12.2) |
+
+Copies in `research/rea/bin/` were opened; the game folder was only read. Linux: not checked
+(no Linux binaries on the machine); the signatures are left empty there, so the boot screen
+stays off on Linux and reports why (port issue linked from the PR).
+
+---
+
+## The start-up stages: `COM_TimestampedLog` (tier0)
+
+`frontend/startup_stages.cpp`, signatures `startup_stage_export`, `startup_stage_log` and
+`startup_stage_log_prologue` (`frontend/frontend_signatures.h`).
+
+- **Windows:** export `COM_TimestampedLog` of `tier0.dll` (0x10004b10 in this build). The
+  export is checked against `55 8B EC 81 EC ? ? 00 00 0F B6 05` before it is detoured; the
+  detour copies the first 9 bytes (`push ebp; mov ebp, esp; sub esp, 0x41c`), which are position
+  independent.
+- **Linux:** not done (port issue).
+
+**What it is.** A cdecl varargs function, `void COM_TimestampedLog( const char* format, ... )`.
+REA's decompile shows it formats the message into a 1 KB stack buffer and, only while its own
+switch byte (the one the prologue's `movzx` reads) is set, writes
+it with a timestamp. Every module calls it at each start-up step and at each step of a map load,
+always with a literal format string, so the format string names the stage.
+
+**How it was found.** Its strings (`CModAppSystemGroup::Create() - Start`, `game->Init`,
+`AttachToWindow`, `IGameSystem::PostInitAllSystems - Finish`, ...) are each referenced from one
+call to the same tier0 import in engine.dll, client.dll and materialsystem.dll; REA resolved the
+import to the export above.
+
+**Evidence at runtime** (hidden test copy, Windows, `tests/game/smoke.cfg`): 638 calls in one
+boot to the menu and one map load, all on the main thread. The detour forwards the varargs by
+formatting them once into a 512-byte buffer and calling the original with `"%s"`, so the
+engine's own log is unchanged.
+
+Stages one boot logs, seconds from process start (the boot screen's bar table,
+`features/loading/boot_screen.cpp`, is the share of the time to the first frame at each):
+
+| Stage | s |
+|---|---:|
+| `CSourceAppSystemGroup::Create()` | 7.25 |
+| `game->Init` | 8.58 |
+| `SetMode - Finish` (device created) | 8.79 |
+| `DrawStartupGraphic - Finish` | 8.89 |
+| `CModAppSystemGroup::Create() - Finish` | 9.04 |
+| `AttachToWindow` | 9.18 |
+| `materials->CacheUsedMaterials()` | 9.25 |
+| `g_pVGuiLocalize->AddFile` | 9.36 |
+| `g_ClientDLL->Init` | 9.43 |
+| `InitGameSystems - End` | 9.83 |
+| `IGameSystem::PostInitAllSystems - Finish` | 10.06 |
+| first frame | about 10.2 |
+
+The device exists from `SetMode`, so the render hook now hooks Present as soon as the DXVK
+device is found and the UI attaches then; the UI's window input is still attached only at the
+first frame, after `AttachToWindow`, so the window chain keeps the order #1220 needs.
+
+## The startup picture (engine)
+
+`frontend/startup_picture.cpp`. No new signature: it uses the file system module and the
+`IFileSystem` open slot `SaveRedirect` already uses (`file_system_module`,
+`file_system_open_ex_slot` = 71, [practice.md](practice.md)).
+
+- `CVideoMode_Common::SetupStartupGraphic` (0x101fc4a0 here) first logs its own stage
+  (`CVideoMode_Common::Init  SetupStartupGraphic`), then reads
+  `materials/console/portal2_product_%d%s.vtf` (`%s` = `_widescreen` or empty),
+  `materials/console/startup_loading.vtf` and `materials/vgui/portal2logo.vtf`, each through
+  `g_pFullFileSystem`'s `IBaseFileSystem::ReadFile` (the +4 subobject's slot 14), and
+  unserializes them as VTF for their sizes. A missing or broken file is a fatal `Error`.
+- The draw (0x101fc620) then makes `UnlitGeneric` materials whose `$basetexture` names the same
+  files, so the material system loads them again. It stretches the background over the whole
+  back buffer and draws the title centred at y = 390, 240 x 60, in units of height / 480
+  (380 and 300 x 75 with the gamepad UI). `startup_loading` is drawn only with
+  `-debugstartupscreen`. It logs `DrawStartupGraphic - Finish` once all of it is drawn and freed.
+- Both reads end in the file system's `OpenEx`. Between those two stages the client hooks that
+  slot and hands the background and title names its own files: a solid background of the boot
+  screen's colour and the boot screen's mark (`screens/boot/startup_title.png`, written as VTF
+  7.2 BGRA8888 into the user data's `cache/startup`). Every other name passes through. The hook
+  goes in only while the slot is still the file system's own and comes out at the second stage.
+- **Evidence at runtime** (hidden smoke run, Windows): 4 opens were redirected (two engine
+  reads, two texture loads). The back buffer read at `DrawStartupGraphic - Finish` showed the
+  client's picture. Its background matched the boot screen's first frame exactly. The mark
+  differed only along its edges, from resampling the 2048 x 512 picture to the window.
+- The gamepad UI draws the title larger, so there the mark is a little off until the boot
+  screen's first frame.
+- The engine opens the files with the C library, so the cache path must be plain ASCII.
+  Otherwise the game's own picture stays and `p2sr_status` says why.
+- **Linux:** it is driven by the start-up stages, so it comes with their port (#1233).
+
+Evidence bundles: `boot-stages-tier0.json` and `boot-startup-picture-engine.json` (tier0 prologue bytes and decompile, the engine's
+start-up picture functions), kept outside the repository; ask for it on the PR.
+
+## Restarts: the switching screen and the cover window (#1226)
+
+No signature: Win32 and the client's own logs. A restart (`Client::restart_game`) is one screen:
+
+1. The old game fades into the switching screen (`screens/boot/switching.rml`: the boot screen's
+   look from `boot.rcss`, a caption, the bar at `switching_percent`) over a still of its last frame,
+   saves that frame as a BMP in the user data folder's `cache` (the UI's capture queue), and
+   starts p2sr.exe again with `P2SR_RESTART_COVER` naming its client rectangle, whether it had the
+   foreground, whether it filled its monitor, its window and the picture (`os/restart_cover.h`).
+2. The new p2sr.exe opens the cover before it waits for the old game: a borderless popup on a
+   thread of its own at the old client rectangle, right above the old window in the z-order, or
+   topmost and foreground when the old game had the foreground (the old game allows it with
+   `AllowSetForegroundWindow`). It never activates otherwise. Its bar eases on from the picture's
+   by moving the fill's rounded end, found from the picture's pixels; nothing else changes.
+3. The old game quits once the cover shows (at most 3 s), the new one starts, and its boot screen
+   (same caption) takes the cover's bar at its first present and closes the cover after its
+   second, so the boot screen's first frame is on screen first. Without the boot screen (the
+   Loading screen row off), the first frame closes the cover. A cover left alone goes after 90 s.
+
+Exclusive fullscreen: the old game's display mode ends with it, so the display blinks once to the
+desktop's mode while the cover (sized to the monitor again on `WM_DISPLAYCHANGE`) shows, and once
+more when the new game takes its mode back. Borderless and windowed games don't blink.
+
+The resume (`game_restart/resume.h`) keeps each player's position, angles and velocity. A switch
+into Practice starts the map and, once the server runs it, teleports the players back with the
+engine teleport bookmarks use (both in split screen); a switch to runs starts the map from its
+start. Split screen comes back through `ss_map` with both players; online coop still lands on the
+menu with a note. A failed teleport leaves the players at the start and says why.
+
+Stage times, hidden 1280x720 Windows runs (`tests/game/game_restart.ps1`, single player and
+`-Splitscreen`, `-BackToRuns`), from p2sr.log:
+
+| Stage | Before | After |
+|---|---|---|
+| Click until the boot step starts | 0 s (no switching screen) | 0.18 s (the switching screen's fade) |
+| Old game's exit until the boot step goes on | 0.7 to 1.9 s | same (process teardown, not cut) |
+| Engine start until the boot screen's first frame (cover shows) | 4.5 to 4.7 s | same |
+| Boot screen to the resume (main menu, then `resume_delay_frames`) | 1.80 s (30 frames) | 1.31 to 1.38 s (5 frames) |
+| Resumed map's load until the players are back | 1.7 to 2.0 s | same |
+
+In all about 0.25 s faster than before, with the switching screen. Cut: the resume's wait at the
+menu (30 frames to 5) and the switching screen's settle (the fade and one frame; its bar doesn't
+ease, so 0.47 s became 0.18 s). Not cut: the old process's teardown after LauncherMain
+returns (the core and the engine still flush there) and the engine's own start.

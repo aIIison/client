@@ -1,0 +1,28 @@
+<rml>
+<head>
+	<title>Starting</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The client's boot screen (#1226), bound to the 'boot' data model from
+		features/loading. It shows from the UI's first frame until the main
+		menu (or where a restart goes back to) is ready: bar is the start's
+		progress in percent, eased between the engine's start-up stages. Before the engine runs frames it is
+		presented from those stages; nothing on it moves by itself.
+		Its look is boot.rcss: the mark sits where the engine draws its
+		startup title, so the first frame the UI draws over the client's
+		startup picture changes nothing but adding the bar. After a restart
+		caption says what the restart switches to, as switching.rml did in
+		the game before.
+		p2sr-open="instant" opens it fully opaque; it fades into the menu.
+		z-index keeps it above the menu opening under it.
+	-->
+	<link type="text/rcss" href="boot.rcss"/>
+</head>
+<body template="p2sr-screen" data-model="boot" p2sr-open="instant">
+	<span class="caption" data-if="caption != ''">{{ caption }}</span>
+	<div class="mark"><img src="../../theme/icons/p2sr.tga"/><span>P2SR</span></div>
+	<div class="boot-progress">
+		<div class="meter"><div class="meter-fill" data-style-width="bar + '%'"/></div>
+	</div>
+</body>
+</rml>

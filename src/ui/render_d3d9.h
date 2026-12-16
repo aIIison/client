@@ -120,6 +120,20 @@ namespace p2sr {
 		// free the backdrop's textures.
 		void release_backdrop( ) noexcept;
 
+		// a still of what was on screen (#1226): between begin_frame and
+		// end_frame, the frame last presented, read back from the swap
+		// chain's front buffer, for a screen that fades in over it (a load's
+		// first frames under it are the engine's, not the game). about a
+		// millisecond at 720p; the texture is the back buffer's size and
+		// lives until release_still. false when the device refused a step.
+		bool capture_still( );
+
+		// between begin_frame and end_frame: the last capture_still over the
+		// whole back buffer, opaque. nothing without one at this size.
+		void draw_still( );
+
+		void release_still( ) noexcept;
+
 		// whether the backdrop holds a capture (for the game test's probe).
 		bool backdrop_ready( ) const noexcept {
 			return m_backdrop_ready;
@@ -257,6 +271,12 @@ namespace p2sr {
 		std::int32_t                 m_backdrop_width{ };
 		std::int32_t                 m_backdrop_height{ };
 		bool                         m_backdrop_ready{ };
+
+		// the still: the back buffer's size.
+		com_ptr< IDirect3DTexture9 > m_still;
+		std::int32_t                 m_still_width{ };
+		std::int32_t                 m_still_height{ };
+		bool                         m_still_ready{ };
 
 		// the world overlay drawn against the scene's depth: a texture the
 		// size of the back buffer and, when the depth is multisampled, a

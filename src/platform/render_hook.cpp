@@ -170,14 +170,11 @@ namespace p2sr {
 				set_state( render_state_t::waiting_for_device );
 			}
 
-			// the game profile needs client.dll, which loads after the shader
-			// API; until then, and until the shader device initialises (its
-			// global is null before), keep looking. the time limit above ends it.
-			if( !game::active( ) && !game::detect( modules ) ) {
-				std::this_thread::sleep_for( std::chrono::milliseconds{ poll_interval_ms } );
-				continue;
-			}
-			if( !game::active( )->engine->dxvk_device ) {
+			// the device is found as soon as the shader device initialises (its
+			// global is null before), long before client.dll identifies the
+			// game, so the boot screen draws from the engine's start-up
+			// (#1226). the time limit above ends the wait.
+			if( !game::portal2_engine_signatures( ).dxvk_device ) {
 				set_state( render_state_t::no_device );
 				return;
 			}
@@ -255,14 +252,10 @@ namespace p2sr {
 			if( display )
 				display->begin_present( device );
 
-			// RmlUi starts on the presenting thread, the one that draws.
-			if( !instance->m_attached.load( std::memory_order_relaxed ) && !instance->m_attach_failed.load( std::memory_order_relaxed ) ) {
-				if( backend.attach( device, instance->m_window, instance->m_ui_folder.c_str( ) ) )
-					instance->m_attached.store( true, std::memory_order_relaxed );
-				else
-					instance->m_attach_failed.store( true, std::memory_order_relaxed );
-			}
-			if( instance->m_attached.load( std::memory_order_relaxed ) )
+			// RmlUi starts on the presenting thread, the one that draws, and
+			// takes the window's input at the first present once the engine
+			// runs frames (attach_input).
+			if( instance->attach( backend, instance->m_input_ready.load( std::memory_order_acquire ) ) )
 				instance->draw_ui( display );
 			if( instance->m_load_presents.load( std::memory_order_relaxed ) )
 				instance->m_last_present_us.store( steady_us( ), std::memory_order_relaxed );
@@ -288,6 +281,30 @@ namespace p2sr {
 			display->end_present( device, adjusted );
 
 		return result;
+	}
+
+	// RmlUi on the device, once; with with_input the window's input too,
+	// which the UI takes only after the engine's own window handlers are in
+	// (#1220, #1226). on the presenting thread.
+	bool RenderHook::attach( UiBackend& backend, bool with_input ) {
+		const bool attached = m_attached.load( std::memory_order_relaxed );
+		if( m_attach_failed.load( std::memory_order_relaxed ) || ( attached && ( !with_input || m_input_attached ) ) )
+			return attached;
+
+		IDirect3DDevice9* device = m_device.load( std::memory_order_acquire );
+		if( !backend.attach( device, with_input ? m_window : nullptr, m_ui_folder.c_str( ) ) ) {
+			if( !attached )
+				m_attach_failed.store( true, std::memory_order_relaxed );
+			return attached;
+		}
+
+		m_input_attached = with_input;
+		m_attached.store( true, std::memory_order_relaxed );
+		return true;
+	}
+
+	void RenderHook::attach_input( ) noexcept {
+		m_input_ready.store( true, std::memory_order_release );
 	}
 
 	// the UI's own viewports are never a game view the display adjustments
@@ -316,7 +333,11 @@ namespace p2sr {
 	// device is never used by two threads at once (docs/re/loading_thread.md).
 	bool RenderHook::present_ui( std::int64_t min_interval_us ) {
 		IDirect3DDevice9* device = m_device.load( std::memory_order_acquire );
-		if( !m_load_presents.load( std::memory_order_relaxed ) || m_present_failed || !device || !m_attached.load( std::memory_order_relaxed ) )
+		if( !m_load_presents.load( std::memory_order_relaxed ) || m_present_failed || !device )
+			return false;
+		// before the engine's first frame the UI may not be on the device
+		// yet; it starts here without the window's input (#1226).
+		if( !attach( UiBackend::instance( ), false ) )
 			return false;
 
 		const std::int64_t now = steady_us( );

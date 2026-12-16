@@ -15,6 +15,7 @@
 
 namespace p2sr {
 	class FrameMetrics;
+	class UiBackend;
 
 	// where the render hook is; status( ) reports it for p2sr_status.
 	enum class render_state_t : std::uint8_t {
@@ -109,6 +110,11 @@ namespace p2sr {
 		void set_load_presents( bool enabled ) noexcept;
 		bool present_ui( std::int64_t min_interval_us );
 
+		// the engine runs frames, so its own window handlers are in place:
+		// the UI takes the window's input at the next Present (#1226). until
+		// then it draws (the boot screen) without it. any thread.
+		void attach_input( ) noexcept;
+
 		// since the last set_load_presents( true ): how many times
 		// present_ui( ) presented and the time it spent doing so, which is
 		// what it adds to the load. game thread.
@@ -136,6 +142,7 @@ namespace p2sr {
 		bool hook_device( IDirect3DDevice9* device );
 		void read_back_buffer( IDirect3DDevice9* device ) noexcept;
 		void draw_ui( DisplayAdjustments* display );
+		bool attach( UiBackend& backend, bool with_input );
 		void set_state( render_state_t state );
 
 		// appends a printf-style line to the log file, if there is one.
@@ -155,6 +162,8 @@ namespace p2sr {
 		std::atomic< present_timing_t* >   m_timing{ };
 		std::atomic_bool                   m_attached{ };
 		std::atomic_bool                   m_attach_failed{ };
+		std::atomic_bool                   m_input_ready{ };
+		bool                               m_input_attached{ };   // presenting thread only
 		std::atomic_bool                   m_load_presents{ };    // a load runs; Present stamps its time
 		std::atomic< std::int64_t >        m_last_present_us{ };  // only while m_load_presents
 		bool                               m_present_failed{ };   // present_ui's thread only

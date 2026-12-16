@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · One continuous loading screen from boot to play
+
+- **Decision:** the client shows one continuous loading screen: from the game's first rendered
+  frame at boot until the menu or resumed map is ready, across a seamless restart (with a cover
+  window over the process swap), and over every load in play, one bar per load. It is purely
+  visual: load timing, the timer and load removal don't change, and nothing in it pops. A
+  restart lands exactly where the player was (same menu screen, same map in single player and
+  split screen, position and velocity when switching into instant savestates); a resume that
+  fails falls back to today's behaviour and says why.
+- **Means:** #1226. The boot screen follows the engine's own start-up stages
+  (docs/re/boot.md) and shares the Loading screen setting; the game's startup picture is
+  swapped at runtime only, the install is never touched.
+- **Branch:** built on a separate `continuous-loading` branch and kept out of main until the
+  maintainer had tried it by hand; after that test (2026-12-16) it goes into main.
+
 ### 2026-12-16 · maintainer · Game time must follow wall time; find what made the timescale test lose ticks
 
 - **Decision:** game time may never drift from wall time, so the timescale test's lost ticks in
