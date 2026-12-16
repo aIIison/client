@@ -396,14 +396,16 @@ namespace p2sr::sar_import {
 		if( name == "sar_speedrun_category" )
 			return;
 
-		if( name == "bind" ) {
-			if( words.size( ) >= 3 )
-				m_script.m_binds[ lowercase( words[ 1 ] ) ] = { cfg_body( words, 2 ), frame.m_origin };
-			return;
-		}
-		if( name == "unbind" ) {
-			if( words.size( ) >= 2 )
-				m_script.m_binds[ lowercase( words[ 1 ] ) ] = { std::string{ }, frame.m_origin };
+		if( name == "bind" || name == "unbind" ) {
+			const bool bind = name == "bind";
+			if( words.size( ) < ( bind ? 3u : 2u ) )
+				return;
+			const std::string command = bind ? cfg_body( words, 2 ) : std::string{ };
+			// a key press that rebinds a key changes what that key does, not the start's binds.
+			if( m_effects )
+				m_effects->push_back( { effect_t::kind_t::rebind, lowercase( words[ 1 ] ), command } );
+			else
+				m_script.m_binds[ lowercase( words[ 1 ] ) ] = { command, frame.m_origin };
 			return;
 		}
 		if( name == "unbindall" ) {

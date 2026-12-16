@@ -288,6 +288,16 @@ namespace p2sr::sar_import {
 			outcome_t outcome_of( const std::vector< effect_t >& effects ) const {
 				outcome_t out;
 				for( const effect_t& effect : effects ) {
+					if( effect.m_kind == effect_t::kind_t::rebind ) {
+						const std::int32_t code = settings::key_named( effect.m_name.c_str( ) );
+						if( code == settings::key_none ) {
+							if( out.m_unmapped.empty( ) )
+								out.m_unmapped = "It binds " + effect.m_name + ", a key the client doesn't know.";
+							continue;
+						}
+						merge_steps( { { { step_kind_t::key_remap, settings::engine_key_name( code ), trim( effect.m_value ) }, false } }, out );
+						continue;
+					}
 					if( effect.m_kind == effect_t::kind_t::command ) {
 						if( effect.m_name[ 0 ] == '+' )
 							out.m_presses.push_back( effect.m_name );
@@ -790,7 +800,7 @@ namespace p2sr::sar_import {
 					sar                                   = sar || player.used_sar( );
 					const outcome_t down                  = outcome_of( pressed );
 					const outcome_t up                    = outcome_of( let_go );
-					return hold_part( name, down, up, sar, from );
+					return hold_part( name.substr( 1 ), down, up, sar, from );
 				}
 
 				const std::vector< effect_t > first  = player.press( join_cfg_words( words ) );
@@ -825,6 +835,8 @@ namespace p2sr::sar_import {
 					return { };
 				if( !outcome.m_unmapped.empty( ) )
 					return skipped( outcome.m_unmapped );
+				if( remaps( outcome ) )
+					return skipped( "It rebinds a key for good; a client bind changes another key only while held or switched on." );
 				if( steps.empty( ) )
 					return outcome.m_commands.empty( ) && outcome.m_presses.empty( ) ? skipped( "It does nothing the client can do." ) : commands_part( outcome );
 				if( !outcome.m_commands.empty( ) || outcome.m_presses.size( ) > 1 )
@@ -847,9 +859,12 @@ namespace p2sr::sar_import {
 					return skipped( !on.m_unmapped.empty( ) ? on.m_unmapped : off.m_unmapped );
 				if( !on.m_commands.empty( ) || !off.m_commands.empty( ) )
 					return skipped( "It runs game commands on and off, which a client toggle can't." );
+				std::string why;
+				if( !remaps_undone( on, off, why ) )
+					return skipped( why );
 
 				// one row: the row's own toggle or two values.
-				if( steps.size( ) == 1 && back.size( ) == 1 && on.m_presses.empty( ) && steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
+				if( steps.size( ) == 1 && back.size( ) == 1 && on.m_presses.empty( ) && !remaps( on ) && steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
 					part_t part = one_row( steps[ 0 ].m_step, back[ 0 ].m_step.m_value, false );
 					add_sides( part, on );
 					return part;
@@ -876,11 +891,14 @@ namespace p2sr::sar_import {
 					return skipped( !down.m_unmapped.empty( ) ? down.m_unmapped : up.m_unmapped );
 				if( !down.m_commands.empty( ) )
 					return skipped( "It runs game commands while held, which a client bind can't." );
+				std::string why;
+				if( !remaps_undone( down, up, why ) )
+					return skipped( why );
 
 				// only a game action: that action itself.
 				if( steps.empty( ) && down.m_presses.size( ) == 1 )
 					return replaced( down.m_presses[ 0 ], action_label( down.m_presses[ 0 ] ) );
-				if( steps.size( ) == 1 && back.size( ) == 1 && down.m_presses.empty( ) && steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
+				if( steps.size( ) == 1 && back.size( ) == 1 && down.m_presses.empty( ) && !remaps( down ) && steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
 					part_t part = one_row( steps[ 0 ].m_step, back[ 0 ].m_step.m_value, true );
 					add_sides( part, down );
 					return part;
@@ -906,6 +924,48 @@ namespace p2sr::sar_import {
 						part.m_side.push_back( change );
 					}
 				}
+			}
+
+			static bool remaps( const outcome_t& outcome ) {
+				for( const mapped_t& step : outcome.m_steps ) {
+					if( step.m_step.m_kind == step_kind_t::key_remap )
+						return true;
+				}
+
+				return false;
+			}
+
+			// the key's bind at the game's start, as the files leave it.
+			std::string start_bind( const std::string& key ) const {
+				const std::int32_t code = settings::key_named( key.c_str( ) );
+				for( const key_t& known : m_keys ) {
+					if( known.m_code == code )
+						return trim( known.m_bind );
+				}
+
+				return { };
+			}
+
+			// a client action puts a remapped key's own bind back when let go or
+			// switched off, so SAR's alias must do the same to come over.
+			bool remaps_undone( const outcome_t& on, const outcome_t& off, std::string& why ) const {
+				for( const mapped_t& step : on.m_steps ) {
+					if( step.m_step.m_kind != step_kind_t::key_remap )
+						continue;
+					const std::string own  = start_bind( step.m_step.m_row );
+					std::string       back = own;
+					for( const mapped_t& undo : off.m_steps ) {
+						if( undo.m_step.m_kind == step_kind_t::key_remap && undo.m_step.m_row == step.m_step.m_row )
+							back = trim( undo.m_step.m_value );
+					}
+					if( !equal_without_case( back, own.c_str( ) ) ) {
+						why = "It binds " + step.m_step.m_row + " back to " + ( back.empty( ) ? std::string{ "nothing" } : back ) + ", not to its own bind (" +
+						      ( own.empty( ) ? std::string{ "nothing" } : own ) + "); a client action puts a key's own bind back.";
+						return false;
+					}
+				}
+
+				return true;
 			}
 
 			// one row toggled (or held) between a value and the one it goes back to.

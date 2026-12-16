@@ -92,6 +92,7 @@ namespace p2sr::sar_import {
 		enum class kind_t : unsigned char {
 			cvar,     // m_name set to m_value
 			command,  // a game command: m_name ("+jump", "restart_level"), m_value its words
+			rebind,   // a bind the press runs: m_name the key ("mwheelup"), m_value its new command
 		};
 
 		kind_t      m_kind{ kind_t::cvar };
