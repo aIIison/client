@@ -1,5 +1,6 @@
 #include "sample_loading.h"
 
+#include "display_format.h"
 #include "sandbox_common.h"
 
 namespace p2sr::sandbox {
@@ -13,8 +14,18 @@ namespace p2sr::sandbox {
 	    : m_ui( ui ) {
 	}
 
-	bool SampleLoading::start( const std::string& badge ) {
-		if( !m_screen.install( { &m_ui, &m_events, nullptr, nullptr, nullptr } ) )
+	bool SampleLoading::start( const std::string& badge, bool fullgame ) {
+		loading::LoadingScreen::sources_t sources{ };
+		sources.m_ui     = &m_ui;
+		sources.m_events = &m_events;
+		if( fullgame ) {
+			sources.m_run_time = []( void*, char* text, std::size_t size ) {
+				// 1:02:43.52 at 60 ticks a second.
+				display::format_time( 225812, text, size );
+				return true;
+			};
+		}
+		if( !m_screen.install( sources ) )
 			return false;
 
 		const run_mode::badge_t shown = sample_badge( badge, sample_mode( badge ) );

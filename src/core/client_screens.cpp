@@ -489,11 +489,17 @@ namespace p2sr {
 			PauseTakeover::sources_t takeover{ };
 			takeover.m_events  = &client.m_events;
 			takeover.m_context = &client;
-			// the game's UI is up and paused; the client's menu opens only in a running map.
+			// the game's UI is up and paused; the client's menu opens only in a
+			// running map. a load activates the game's UI as it starts, before
+			// the frame's state says it loads: the stock menu stays closed
+			// as before, and the client's doesn't open either, since the
+			// loading screen fades in over a still of the game (#1226).
 			takeover.m_open = []( void* context ) {
 				auto&               client = *static_cast< Client* >( context );
 				const game_state_t& state  = client.m_game_state;
-				return client.feature_active( feature_t::pause_menu ) && state.m_map[ 0 ] && !state.m_loading && client.m_pause.open( );
+				if( !client.feature_active( feature_t::pause_menu ) || !state.m_map[ 0 ] || state.m_loading )
+					return false;
+				return client.m_load_hooks.loading( ) || client.m_pause.open( );
 			};
 			// the run-finished panel paused the game the stock way: it stays the only thing over it.
 			// so does the pre-run check holding a restart (#934).

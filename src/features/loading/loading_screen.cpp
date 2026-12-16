@@ -148,11 +148,14 @@ namespace p2sr::loading {
 			idle_seconds = 0.0f;
 			return false;
 		}
-		if( finished )
-			return true;
 
 		idle_seconds += frame_time;
-		return idle_seconds >= abandon_seconds;
+		return idle_seconds >= ( finished ? spawn_seconds : abandon_seconds );
+	}
+
+	std::int32_t continued_percent( float base, std::int32_t percent ) noexcept {
+		const float bar = base + ( 100.0f - base ) * static_cast< float >( percent ) / 100.0f;
+		return bar >= 100.0f ? 100 : static_cast< std::int32_t >( bar );
 	}
 
 	// exponential: the same share of what is left in every equal step of
@@ -184,6 +187,7 @@ namespace p2sr::loading {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) && text( "where", m_text.m_where, sizeof( m_text.m_where ) ) && text( "file", m_file, sizeof( m_file ) ) &&
+		              text( "run_time", m_run_time, sizeof( m_run_time ) ) &&
 		              m_badge.bind( ui, m_model ) && ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
 
@@ -211,12 +215,21 @@ namespace p2sr::loading {
 		level_map( level, m_file, sizeof( m_file ) );
 		describe_map( m_file, m_text );
 		m_backdrop.show( m_file );
-		m_local_server   = local_server;
-		m_finished       = false;
-		m_idle_seconds   = 0.0f;
-		m_progress       = 0;
-		m_bar            = 0.0f;
-		m_shown          = 0;
+		m_run_time[ 0 ] = '\0';
+		if( m_sources.m_run_time && !m_sources.m_run_time( m_sources.m_context, m_run_time, sizeof( m_run_time ) ) )
+			m_run_time[ 0 ] = '\0';
+		// a load that starts while the screen is up (one load chained to
+		// another) carries on the bar from where it is.
+		m_base         = m_open && !m_finished ? m_bar : 0.0f;
+		m_local_server = local_server;
+		m_finished     = false;
+		m_idle_seconds = 0.0f;
+		m_engine       = 0;
+		m_progress     = continued_percent( m_base, 0 );
+		if( m_base == 0.0f ) {
+			m_bar   = 0.0f;
+			m_shown = 0;
+		}
 		m_start_us       = steady_us( );
 		m_last_update_us = m_start_us;
 		m_eased_us       = m_start_us;
@@ -229,8 +242,10 @@ namespace p2sr::loading {
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// frames don't run while the engine loads; the first ones after it
 		// close the screen, so it listens only while open or settling.
-		if( m_open && m_settle_frames == 0 )
+		if( m_open && m_settle_frames == 0 ) {
 			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+			m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this );
+		}
 		if( m_open )
 			m_settle_frames = 0;
 
@@ -249,7 +264,8 @@ namespace p2sr::loading {
 		m_last_update_us = now;
 		++m_timing.m_updates;
 
-		m_progress = stage_percent( stage, m_local_server, m_progress );
+		m_engine   = stage_percent( stage, m_local_server, m_engine );
+		m_progress = continued_percent( m_base, m_engine );
 		advance( now );
 		if( m_sources.m_present )
 			m_sources.m_present( m_sources.m_context );
@@ -311,7 +327,7 @@ namespace p2sr::loading {
 		auto* screen = static_cast< LoadingScreen* >( context );
 		if( !screen->m_open ) {
 			if( --screen->m_settle_frames == 0 )
-				screen->m_sources.m_events->remove_listener< frame_event_t >( &on_frame, screen );
+				screen->m_sources.m_events->remove_listeners( screen );
 			return;
 		}
 
@@ -319,4 +335,12 @@ namespace p2sr::loading {
 		if( load_over( screen->m_finished, loading, event.m_frame_time, screen->m_idle_seconds ) )
 			screen->close( );
 	}
+
+	// the first playable frame after the load: the screen fades into it.
+	void LoadingScreen::on_level_start( void* context, const level_start_event_t& ) {
+		auto* screen = static_cast< LoadingScreen* >( context );
+		if( screen->m_open && screen->m_finished )
+			screen->close( );
+	}
+
 }

@@ -353,6 +353,12 @@ namespace p2sr {
 		// how long the last backdrop capture took on the presenting thread,
 		// in microseconds (#246): the copy and the blur passes, sent to the
 		// GPU once per screen that opens. 0 before the first.
+		// how long the last still (p2sr-open="still") took to read back, in
+		// microseconds, for the load's detail line.
+		std::uint32_t still_us( ) const noexcept {
+			return m_still_us.load( std::memory_order_relaxed );
+		}
+
 		std::uint32_t backdrop_us( ) const noexcept {
 			return m_backdrop_us.load( std::memory_order_relaxed );
 		}
@@ -532,7 +538,9 @@ namespace p2sr {
 		~UiBackend( );
 
 		// ui_backend.cpp
-		std::uint16_t draw( std::int32_t width, std::int32_t height );
+		std::uint16_t draw( std::int32_t width, std::int32_t height, bool& still );
+		void          take_still( );
+		bool          still_frame( );
 		void          subscribe_window( void* window );
 		std::uint16_t traced_screen_opacity( ) const noexcept;
 		void          apply( ui_command_t& command );
@@ -628,7 +636,14 @@ namespace p2sr {
 		// a screen opened or the size changed while one is open: the next
 		// frame copies and blurs the game's frame for documents that show
 		// it (D3d9RenderInterface::backdrop_source). render thread only.
-		bool                         m_backdrop_wanted{ };
+		bool m_backdrop_wanted{ };
+
+		// a screen that fades in over a still of the frame before it (#1226,
+		// p2sr-open="still"): its document while the still shows under it,
+		// and whether the next frame takes the still. render thread only.
+		const Rml::ElementDocument*  m_still_document{ };
+		bool                         m_still_wanted{ };
+		std::atomic< std::uint32_t > m_still_us{ };
 		std::atomic< std::uint32_t > m_backdrop_us{ };
 		struct capture_t {
 			std::string                           m_path;
