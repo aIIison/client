@@ -798,11 +798,11 @@ namespace p2sr::hud {
 
 		// status: the badge as the client handed it, and as shown (with
 		// "Demo" during a demo's playback).
-		char m_badge[ 32 ]{ "Run" };
+		char                    m_badge[ 32 ]{ "Run" };
 		run_mode::badge_level_t m_badge_level{ run_mode::badge_level_t::legal };
-		bool m_playback{ };
-		char m_status[ 32 ]{ "Run" };
-		char m_status_level[ 12 ]{ "legal" };
-		bool m_recording{ };
+		bool                    m_playback{ };
+		char                    m_status[ 32 ]{ "Run" };
+		char                    m_status_level[ 12 ]{ "legal" };
+		bool                    m_recording{ };
 	};
 }

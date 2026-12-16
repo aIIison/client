@@ -534,7 +534,7 @@ namespace p2sr::tests {
 			hud.set_badge( "Run \xC2\xB7 legal", run_mode::badge_level_t::legal );
 			const bool once = hud.pushes( ) == before + 2 && std::strcmp( hud.status_text( ), "Run \xC2\xB7 legal" ) == 0;
 			hud.set_badge( "Practice", run_mode::badge_level_t::practice );
-			const bool changed = hud.pushes( ) == before + 4 && std::strcmp( hud.status_text( ), "Practice" ) == 0;
+			const bool changed  = hud.pushes( ) == before + 4 && std::strcmp( hud.status_text( ), "Practice" ) == 0;
 			const bool practice = std::strcmp( hud.status_level( ), "practice" ) == 0;
 
 			// every level reaches the chip as the class every badge takes.
