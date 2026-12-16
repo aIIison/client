@@ -774,8 +774,10 @@ namespace p2sr::sandbox {
 		bool running = !recording || record_frame( parameters );
 		// --mid: the change a few frames before the picture, so the picture
 		// catches its transition (0.12 s) on the way; an opened row menu
-		// once it has settled, and so does a Session settings row scrolled to.
-		const double mid_lead = m_options.m_mid == "menu" || m_options.m_mid == "row" ? 0.3 : 0.05;
+		// once it has settled; a Session settings row once the smooth scroll
+		// to it has ended.
+		const double mid_lead = m_options.m_mid == "row" ? 1.5 : m_options.m_mid == "menu" ? 0.3
+		                                                                                   : 0.05;
 		if( !m_options.m_mid.empty( ) && m_mid_at < 0.0 && seconds > m_options.m_wait - mid_lead && m_frames >= 10 ) {
 			start_mid( );
 			m_mid_at = seconds;

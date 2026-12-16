@@ -199,6 +199,13 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	border-radius: 6dp;
 }
 
+/* a focused row scrolls into view whole, its bottom clear of the footer
+   too: the marker sits in the row itself (its parent is what scrolls into
+   view) and takes no room in it. */
+keep-in-view.whole-row {
+	position: absolute;
+}
+
 /* a page's empty list (the theme's .empty-state) under the bar. */
 .settings-list .empty-state {
 	padding: 24dp 4dp;
