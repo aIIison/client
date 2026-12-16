@@ -7,8 +7,7 @@
 	<!-- the timer with pace and splits; the 'hud' data model is features/hud.
 	     its options (#500): chamber name, pace, comparison, the splits shown
 	     and the decimal places, which the model applies to the texts, then
-	     the sum of best, the possible time save and the gold highlight
-	     (#613), which the model applies to the rows' flash.
+	     the sum of best and the gold highlight (#613), which the model applies to the rows' flash.
 	     a split row's delta (#1127) is when this attempt reached it (in
 	     coop when both players had) minus the comparison's time there; a
 	     split not reached yet has none and shows the comparison's time as
@@ -63,8 +62,7 @@
 
 		.split-head .split-name,
 		.split-head .split-time,
-		.split-head .split-delta,
-		.split-head .split-save {
+		.split-head .split-delta {
 			font-family: Inter;
 			font-weight: 600;
 			font-size: 11dp;
@@ -98,14 +96,12 @@
 				<span class="split-time">Time</span>
 				<span class="split-delta">Delta</span>
 				<span class="split-delta split-partner swap" data-class-hidden="!partner_column"><span class="robot-dot" data-class-orange="partner_orange"/>Partner</span>
-				<span class="split-save swap" data-class-hidden="!view.time_save">Save</span>
 			</div>
 			<div class="split" data-for="split : splits" data-class-current="split.current" data-class-gold-flash="split.flash">
 				<span class="split-label"><span class="split-name">{{ split.name }}</span><span class="split-pills swap" data-class-hidden="!split.blue_shown &amp;&amp; !split.orange_shown"><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span></span>
 				<span class="split-time" data-class-target="split.target">{{ split.time }}</span>
 				<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
 				<span class="split-delta split-partner swap" data-class-hidden="!partner_column" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>
-				<span class="split-save swap" data-class-hidden="!view.time_save" data-class-gold="split.gold">{{ split.save }}</span>
 			</div>
 		</div>
 		<div class="split swap" data-class-hidden="!view.sum_of_best"><span class="split-name">Sum of best</span><span class="split-time">{{ sum_of_best }}</span></div>

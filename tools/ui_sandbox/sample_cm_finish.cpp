@@ -8,6 +8,7 @@ namespace p2sr::sandbox {
 	namespace {
 		// about a second at 60 fps.
 		constexpr int reopen_frames = 60;
+
 	}
 
 	SampleCmFinish::SampleCmFinish( Ui& ui )
@@ -129,6 +130,7 @@ namespace p2sr::sandbox {
 			input.m_sum_of_best = 366;
 		}
 		cm::build_finish( input, m_view );
+		build_comparisons( input );
 
 		cm::finish_actions_t actions{ };
 		actions.m_context = this;
@@ -144,6 +146,7 @@ namespace p2sr::sandbox {
 		actions.m_watch = []( void* context, const char* ) {
 			return say( context, "This attempt's demo would play now" );
 		};
+		actions.m_comparison  = &comparison;
 		actions.m_watch_board = []( void* context, const char*, std::int64_t ) {
 			return say( context, "This leaderboard demo would play now" );
 		};
@@ -168,14 +171,28 @@ namespace p2sr::sandbox {
 			browser.m_board_panel    = nullptr;
 			browser.m_board_revision = nullptr;
 		}
+		// the timer's Compare against, which the Splits tab starts at:
+		// --cm-finish splits-best, splits-wr and splits-run pick another.
+		setting_info_t compare_info{ timer::compare_setting, "client", "Timer", "Compare against", "", setting_type_t::choice, 0.0, 0.0, 0.0, "pb" };
+		compare_info.m_choices         = timer::comparison_choices( );
+		compare_info.m_choice_count    = timer::comparison_count;
+		const setting_id_t  compare_id = m_config.find( timer::compare_setting ) != invalid_setting ? m_config.find( timer::compare_setting ) : m_config.add( compare_info );
+		const bool          splits_tab = state.rfind( "splits", 0 ) == 0;
+		timer::comparison_t named{ };
+		if( splits_tab && state.size( ) > 7 && timer::comparison_named( state.c_str( ) + 7, named ) )
+			m_config.set_text( compare_id, timer::comparison_id( named ) );
 		if( !m_screen.install( { &m_ui, &m_events, actions, &m_chambers.store( ), browser, &m_chambers.boards( ), &m_config } ) )
 			return false;
 		if( state == "wr" || state == "friends" )
 			m_config.set_text( m_config.find( cm::board_start_setting( ).m_name ), state.c_str( ) );
 		if( !m_screen.open( m_view, m_can_watch ) )
 			return false;
-		if( state == "splits" || state == "practice" || coop )
+		if( splits_tab || state == "practice" || coop )
 			m_screen.set_board_tab( static_cast< std::int32_t >( cm::finish_board_tab_t::splits ) );
+		// --cm-finish splits-pick: PB at the start, then Best segments
+		// picked on the tab, which tweens the columns in.
+		if( state == "splits-pick" )
+			m_screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_t::best_segments ) );
 		if( state == "browse" )
 			m_screen.pick_level( m_view.m_next );
 		return true;
@@ -189,5 +206,46 @@ namespace p2sr::sandbox {
 		}
 		if( ++m_closed_frames >= reopen_frames )
 			m_screen.open( m_view, m_can_watch );
+	}
+
+	// what the Splits tab compares against (#1211), as the timer would build
+	// each from the attempt: a PB a little off it at each split, the golds
+	// before it added up, the WR known at its first split and its finish
+	// only, and no board run chosen.
+	void SampleCmFinish::build_comparisons( const cm::finish_input_t& input ) {
+		const std::size_t count = input.m_split_count < max_store_splits ? input.m_split_count : max_store_splits;
+		std::int32_t      golds{ };
+		m_compares  = { };
+		auto& pb    = m_compares[ static_cast< std::size_t >( timer::comparison_t::personal_best ) ];
+		auto& best  = m_compares[ static_cast< std::size_t >( timer::comparison_t::best_segments ) ];
+		auto& world = m_compares[ static_cast< std::size_t >( timer::comparison_t::world_record ) ];
+		for( std::size_t index = 0; index < count; ++index ) {
+			const split_t& split = input.m_splits[ index ].m_split;
+			copy_text( pb.m_splits[ index ].m_name, split.m_name );
+			pb.m_splits[ index ].m_ticks = index + 1 == count ? input.m_previous_pb : split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
+			golds += input.m_splits[ index ].m_gold;
+			best.m_splits[ index ]         = pb.m_splits[ index ];
+			best.m_splits[ index ].m_ticks = golds;
+		}
+		pb.m_count = best.m_count = count;
+		pb.m_final                = input.m_previous_pb;
+		best.m_final              = golds;
+		world.m_final             = input.m_board.m_world_record_ticks;
+		if( count > 1 ) {
+			world.m_splits[ 0 ]         = pb.m_splits[ 0 ];
+			world.m_splits[ 0 ].m_ticks = input.m_splits[ 0 ].m_split.m_ticks * world.m_final / input.m_ticks;
+			world.m_splits[ 1 ]         = pb.m_splits[ count - 1 ];
+			world.m_splits[ 1 ].m_ticks = world.m_final;
+			world.m_count               = 2;
+		}
+	}
+
+	std::size_t SampleCmFinish::comparison( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) {
+		const compare_t&  from  = static_cast< SampleCmFinish* >( context )->m_compares[ static_cast< std::size_t >( comparison ) ];
+		const std::size_t count = from.m_count < capacity ? from.m_count : capacity;
+		final_ticks             = from.m_final;
+		for( std::size_t index = 0; index < count; ++index )
+			splits[ index ] = from.m_splits[ index ];
+		return count;
 	}
 }

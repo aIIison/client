@@ -349,6 +349,7 @@ namespace p2sr {
 		finish_actions.m_resume      = member_callback< &Client::resume_game >;
 		finish_actions.m_paused      = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
 		finish_actions.m_watch_board = member_callback< &Client::m_boards, &boards::Boards::watch_demo >;
+		finish_actions.m_comparison  = member_callback< &Client::m_timer, &timer::Timer::comparison_splits >;
 		finish_actions.m_friend_ids  = member_callback< &Client::m_match_lobby, &MatchLobby::friend_ids >;
 		finish_actions.m_avatar      = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
 		require( m_cm_finish.install( { &m_ui, &m_events, finish_actions, &m_store, m_cm.actions( ), &m_boards, &m_config } ) &&

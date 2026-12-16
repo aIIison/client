@@ -295,11 +295,9 @@ namespace p2sr::hud {
 		bool m_partner_ahead;
 		bool m_partner_behind;
 
-		// the possible time save (#613, timer::time_save): this attempt's
-		// segment against the gold before it, for a split ahead the PB's;
-		// "—" without a gold. m_flash lights the row up for a moment after
-		// its segment set a gold (gold_flash_seconds).
-		char m_save[ 16 ];
+		// lights the row up for a moment after its segment set a gold
+		// (gold_flash_seconds, #613). comparing against the golds is the
+		// Best segments comparison; the row has no time save (#1211).
 		bool m_flash;
 
 		// a coop checkpoint's players (#723, #1101): each one's pill against

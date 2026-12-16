@@ -84,9 +84,14 @@ namespace p2sr::cm {
 		bool ( *m_paused )( void* context );
 
 		void* m_context;
-		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids )   = nullptr;
-		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo ) = nullptr;
-		AvatarCache::load_fn_t m_avatar                                              = nullptr;
+		// what the Splits tab compares against (#1211): a comparison's
+		// splits and final time for the finished chamber, as the timer
+		// builds them (Timer::comparison_splits); never waits. null: every
+		// comparison time is a dash.
+		std::size_t ( *m_comparison )( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) = nullptr;
+		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids )                                                                       = nullptr;
+		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo )                                                                     = nullptr;
+		AvatarCache::load_fn_t m_avatar                                                                                                                  = nullptr;
 	};
 
 	class CmFinishScreen {
@@ -133,7 +138,9 @@ namespace p2sr::cm {
 		// keyboard: R restarts, N the next chamber, M the main menu, W
 		// watches the demo, Left and Right move between the columns, Up
 		// and Down within one, Page Up and Page Down the chapter, Tab the
-		// board's view, Enter acts on the focused column, Esc closes.
+		// board's view, Space opens the chapter list (the comparison's on
+		// the focused Splits tab), Enter acts on the focused column, Esc
+		// closes.
 		void key( std::int32_t key );
 		void activate( finish_action_t action );
 
@@ -191,6 +198,19 @@ namespace p2sr::cm {
 		std::int32_t board_cursor( ) const noexcept {
 			return m_board_cursor;
 		}
+
+		// what the Splits tab compares against (#1211): the timer's
+		// Compare against (timer::compare_setting) as the screen opens,
+		// then whatever is picked on the tab, for this screen only: it never
+		// changes the setting.
+		timer::comparison_t comparison( ) const noexcept {
+			return static_cast< timer::comparison_t >( m_comparison );
+		}
+
+		void choose_comparison( std::int32_t entry );
+
+		// focuses a split of the Splits tab.
+		void pick_split( std::int32_t index );
 
 		// focuses a bound place of the board.
 		void pick_board( std::int32_t place );
@@ -261,10 +281,15 @@ namespace p2sr::cm {
 		void          select_level( std::int32_t index );
 		std::uint32_t revision( ) const;
 		void          build_spark( const cm_map_t& map );
+		void          compare_splits( );
 		void          refresh_boards( );
 		// a board place's row while bound; null outside the window.
 		const finish_board_row_t* bound_place( std::int32_t place ) const noexcept;
 		void                      start_practice( std::int64_t demo );
+
+		// the dropdowns' owners: the level select's chapter, the Splits tab's comparison.
+		static constexpr std::int32_t chapter_owner = 0;
+		static constexpr std::int32_t compare_owner = 1;
 
 		// what leave( ) does at the menu: a chamber to start (an index into
 		// cm_maps), or one of these.
@@ -318,12 +343,16 @@ namespace p2sr::cm {
 		std::array< chamber_row_t, max_rows >                   m_levels{ };
 		std::size_t                                             m_level_count{ };
 		Dropdown                                                m_dropdown;
-		choice_row_t                                            m_choice{ };
+		choice_row_t                                            m_choice{ chapter_owner, { }, 0 };
 		std::size_t                                             m_choice_count{ 1 };
 		char                                                    m_picked[ 48 ]{ };
 		bool                                                    m_picking{ };
 		bool                                                    m_details{ };
 		std::int32_t                                            m_split_cursor{ };
+		std::int32_t                                            m_comparison{ };  // a timer::comparison_t
+		choice_row_t                                            m_compare_row{ compare_owner, { }, 0 };
+		std::size_t                                             m_compare_count{ 1 };
+		bool                                                    m_compare_turned{ };  // flips with each pick, so the columns fade in again
 		std::vector< std::uint64_t >                            m_friends;
 		AvatarCache                                             m_avatars;
 		bool                                                    m_steam{ };

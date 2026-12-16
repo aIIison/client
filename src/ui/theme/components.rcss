@@ -1632,7 +1632,7 @@
 	color: #B4B9C1;
 }
 
-/* time, delta and save grow for a longer value instead of spilling into the
+/* time and delta grow for a longer value instead of spilling into the
    next column: min-width is a floor, not a cap. */
 .split-time {
 	min-width: 56dp;
@@ -1749,23 +1749,6 @@
 	background-color: #FF9A4D12;
 }
 
-/* the possible time save (#613): how much the segment could still lose to
-   its gold. a value, so it changes at once like the delta. */
-.split-save {
-	min-width: 44dp;
-	flex-shrink: 0;
-	text-align: right;
-	white-space: nowrap;
-	font-family: "JetBrains Mono";
-	font-weight: 500;
-	font-size: 12dp;
-	color: #B4B9C1;
-}
-
-.split-save.gold {
-	color: #F2C14E;
-}
-
 /* a split that just set a gold (#613): the row lights up gold for a moment
    and fades back, once, when the class comes; a still row costs nothing.
    The model drops the class after the animation, so the next gold plays it
@@ -1782,7 +1765,8 @@
 	}
 }
 
-.split.gold-flash {
+.split.gold-flash,
+.table-row.gold-flash {
 	animation: 1.2s quadratic-out gold-flash;
 }
 
