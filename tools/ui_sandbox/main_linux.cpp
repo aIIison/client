@@ -9,7 +9,7 @@
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like
 // the game, through ~/.local/share/Steam/ubuntu12_32/steam-runtime/run.sh,
 // which supplies 32-bit SDL2 and the Vulkan loader.
-// --hidden never maps the window; --screenshot saves the back buffer (PNG or
+// --hidden never maps the window (--screenshot implies it); --screenshot saves the back buffer (PNG or
 // BMP by the name, as on Windows) after half a second, or --wait seconds,
 // and exits. --record and --timeline make a recording as on Windows
 // (main_windows.cpp).

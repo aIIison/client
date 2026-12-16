@@ -5,7 +5,7 @@
 //
 //   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | present] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
 //
-// --hidden never shows the window; --screenshot saves the back buffer, as a
+// --hidden never shows the window (--screenshot implies it); --screenshot saves the back buffer, as a
 // PNG for a name ending in .png and a BMP otherwise, after half a second, or
 // --wait seconds, and exits. Without a document
 // it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
