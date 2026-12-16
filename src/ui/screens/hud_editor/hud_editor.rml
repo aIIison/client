@@ -389,6 +389,7 @@
 			flex-direction: column;
 			flex: 0 1 auto;
 			min-height: 0dp;
+			max-height: 100%;
 			width: 360dp;
 			padding: 14dp 16dp 16dp 16dp;
 		}
@@ -449,10 +450,8 @@
 			flex-wrap: wrap;
 			align-items: center;
 			justify-content: space-between;
-			gap: 4dp 12dp;
+			gap: 6dp 12dp;
 			min-height: 38dp;
-			padding: 5dp 0dp;
-			box-sizing: border-box;
 		}
 
 		.option-label {

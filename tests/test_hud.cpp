@@ -1959,9 +1959,9 @@ namespace p2sr::tests {
 			const bool                headings = hud::valid_options( grouped, 2 ) && std::strcmp( hud::option_heading( grouped_table, 0 ), "Look" ) == 0 &&
 			                      std::strcmp( hud::option_heading( grouped_table, 1 ), "" ) == 0 && std::strcmp( hud::option_heading( grouped_table, 3 ), "Content" ) == 0 &&
 			                      std::strcmp( hud::option_heading( grouped_table, 4 ), "Numbers" ) == 0 && std::strcmp( hud::option_heading( grouped_table, 5 ), "" ) == 0;
-			grouped[ 1 ].m_group = "A heading too long";
-			const bool long_heading = !hud::valid_options( grouped, 2 );
-			grouped[ 1 ].m_group    = "";
+			grouped[ 1 ].m_group     = "A heading too long";
+			const bool long_heading  = !hud::valid_options( grouped, 2 );
+			grouped[ 1 ].m_group     = "";
 			const bool empty_heading = !hud::valid_options( grouped, 2 );
 
 			const hud::option_values_t values   = hud::default_values( table );

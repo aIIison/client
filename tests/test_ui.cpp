@@ -1518,15 +1518,33 @@ namespace p2sr::tests {
 				hud.remove( );
 				return false;
 			}
-			std::string markup = page.substr( track, track_to - track );
-			for( std::size_t at = markup.find( "data-for=\"option : options\"" ); at != std::string::npos; at = std::string::npos )
-				markup.replace( at, std::strlen( "data-for=\"option : options\"" ), "class=\"option-slot\"" );
+			std::string       markup = page.substr( track, track_to - track );
+			const std::size_t slot   = markup.find( "<div data-for=\"option : options\">" );
+			if( slot == std::string::npos ) {
+				hud.remove( );
+				return false;
+			}
+			markup.replace( slot, std::strlen( "<div data-for=\"option : options\">" ), "<div class=\"option-slot\">" );
 			for( std::size_t at = markup.find( " data-" ); at != std::string::npos; at = markup.find( " data-", at ) ) {
 				const std::size_t quote = markup.find( '"', markup.find( '=', at ) + 2 );
 				markup.erase( at, quote + 1 - at );
 			}
 			for( std::size_t at = markup.find( "{{" ); at != std::string::npos; at = markup.find( "{{", at ) )
 				markup.erase( at, markup.find( "}}", at ) + 2 - at );
+			// the row once per option, as the list would make it.
+			const std::size_t row_at   = markup.find( "<div class=\"option-slot\">" );
+			std::size_t       slot_end = row_at + 1;
+			for( int depth = 1; depth > 0 && slot_end != std::string::npos; ) {
+				const std::size_t open  = markup.find( "<div", slot_end );
+				const std::size_t close = markup.find( "</div>", slot_end );
+				const bool        empty = open < close && markup[ markup.find( '>', open ) - 1 ] == '/';  // <div .../>
+				depth += open < close ? ( empty ? 0 : 1 ) : -1;
+				slot_end = ( open < close ? open : close ) + 1;
+			}
+			slot_end += std::strlen( "</div>" ) - 1;
+			const std::string template_row = markup.substr( row_at, slot_end - row_at );
+			for( std::size_t index = 1; index < table.count( ); ++index )
+				markup.insert( slot_end, template_row );
 			const std::string text = "<rml><head><style>" + read_text( fixture_path( "../src/ui/theme/theme.rcss" ) ) + read_text( fixture_path( "../src/ui/theme/components.rcss" ) ) +
 			                         page.substr( style + 7, style_to - style - 7 ) + "</style></head><body>" + markup + "</body></rml>";
 
@@ -1566,21 +1584,20 @@ namespace p2sr::tests {
 				Rml::ElementList scrolls;
 				if( document )
 					document->GetElementsByClassName( scrolls, "options-scroll" );
-				if( found.size( ) != 1 || scrolls.size( ) != 1 ) {
-					std::printf( "\n  %dx%d: no options panel", screen[ 0 ], screen[ 1 ] );
+				if( found.size( ) != table.count( ) || scrolls.size( ) != 1 ) {
+					std::printf( "\n  %dx%d: no options panel (%d rows, %d lists)", screen[ 0 ], screen[ 1 ], static_cast< int >( found.size( ) ), static_cast< int >( scrolls.size( ) ) );
 					++failures;
 					if( context )
 						Rml::RemoveContext( "hud_options_panel" );
 					continue;
 				}
 				context->SetDensityIndependentPixelRatio( ui_dp_ratio( static_cast< float >( screen[ 1 ] ) ) );
+				document->Show( );
 				Rml::Element* const scroll = scrolls[ 0 ];
 
-				// a row per option, as the editor fills them: its heading,
-				// label and only its own control with its widest value.
-				std::vector< Rml::Element* > slots{ found[ 0 ] };
-				for( std::size_t index = 1; index < table.count( ); ++index )
-					slots.push_back( found[ 0 ]->GetParentNode( )->AppendChild( found[ 0 ]->Clone( ) ) );
+				// each row as the editor fills it: its heading, label and only
+				// its own control, with its choices.
+				const std::vector< Rml::Element* > slots( found.begin( ), found.end( ) );
 				for( std::size_t index = 0; index < table.count( ); ++index ) {
 					const hud::option_t& option = *table.at( index );
 					Rml::ElementList     parts;
@@ -1619,11 +1636,11 @@ namespace p2sr::tests {
 				// on screen, clear of the bar's strip, and scrolling inside.
 				Rml::ElementList panels;
 				document->GetElementsByClassName( panels, "options" );
-				const float         height  = static_cast< float >( screen[ 1 ] );
-				const Rml::Vector2f at      = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Border );
-				const Rml::Vector2f size    = panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Border );
-				const float         strip   = hud::editor_bar_strip( static_cast< float >( screen[ 0 ] ), height );
-				const bool          capped  = at.y >= strip && at.y + size.y <= height - strip && size.y > 0.0f;
+				const float         height    = static_cast< float >( screen[ 1 ] );
+				const Rml::Vector2f at        = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Border );
+				const Rml::Vector2f size      = panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Border );
+				const float         strip     = hud::editor_bar_strip( static_cast< float >( screen[ 0 ] ), height );
+				const bool          capped    = at.y >= strip && at.y + size.y <= height - strip && size.y > 0.0f;
 				const bool          overflows = scroll->GetScrollHeight( ) > scroll->GetClientHeight( ) + 1.0f;
 				if( !capped || !overflows ) {
 					std::printf( "\n  %dx%d: panel %.0f to %.0f of %.0f, scrolls %d", screen[ 0 ], screen[ 1 ], at.y, at.y + size.y, height, overflows );
@@ -1663,12 +1680,13 @@ namespace p2sr::tests {
 				const float view_bottom = view_top + scroll->GetClientHeight( );
 				const float row_top     = slots.back( )->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
 				const float row_bottom  = row_top + slots.back( )->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
-				const bool  in_view     = scroll->GetScrollTop( ) > 0.0f && row_top >= view_top - 0.5f && row_bottom <= view_bottom + 0.5f;
+				const float scrolled    = scroll->GetScrollTop( );
+				const bool  in_view     = scrolled > 0.0f && row_top >= view_top - 0.5f && row_bottom <= view_bottom + 0.5f;
 				scroll->GetChild( 0 )->GetChild( 0 )->SetAttribute( "on", "1" );
 				settle( );
 				const bool top = scroll->GetScrollTop( ) < 0.5f;
 				if( !in_view || !top ) {
-					std::printf( "\n  %dx%d: last option %.0f to %.0f in %.0f to %.0f, back to top %d", screen[ 0 ], screen[ 1 ], row_top, row_bottom, view_top, view_bottom, top );
+					std::printf( "\n  %dx%d: last option %.0f to %.0f in %.0f to %.0f (scrolled %.0f), back to top %d", screen[ 0 ], screen[ 1 ], row_top, row_bottom, view_top, view_bottom, scrolled, top );
 					++failures;
 				}
 
