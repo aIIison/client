@@ -9,6 +9,14 @@
 # after each echo. Both ends are read the same way, so each stretch is off by
 # at most a tick (1/60 s) and the log clock's step.
 #
+# The engine counts a frame as at most 100 ms of game time (Host_AccumulateTime,
+# stock), so a game that gets no CPU for seconds loses that time. The test game
+# runs below normal priority (scripts/lib/game_launcher.cs), and other work on
+# the machine (a build) can starve it for several seconds a frame (#1234). The
+# frame lines stay on through each stretch, so the time frames spent over the
+# ceiling is taken off the wall time and shown as "stalled s"; game/wall is
+# measured over the rest.
+#
 #   pwsh tests/game/timescale.ps1
 #   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_latency.cfg   (#1168's stretches)
 #   pwsh tests/game/timescale.ps1 -Script tests/game/timescale_reflex.cfg   (#1205: Reflex switched live)
@@ -65,32 +73,48 @@ foreach ($line in Get-Content -LiteralPath $clientLog.FullName) {
     }
 }
 
-# the first frame line after each echoed marker in console.log.
+# the first frame line after each echoed marker in console.log, and the
+# frames between them: the time they spent over the engine's 100 ms ceiling
+# and the longest.
 $ticks = @{}
 $frames = @{}
+$stalled = @{}
+$longest = @{}
 $pending = $null
+$within = $null
 foreach ($line in Get-Content -LiteralPath $console) {
     $marker = [regex]::Match($line, '^timescale (\S+) (start|end)\s*$')
     if ($marker.Success) {
         $pending = "$($marker.Groups[1].Value) $($marker.Groups[2].Value)"
         continue
     }
-    $frame = [regex]::Match($line, 'event frame frame=(\d+) .* tick=(\d+) ')
-    if ($frame.Success -and $pending) {
+    $frame = [regex]::Match($line, 'event frame frame=(\d+) dt=([\d.]+) .* tick=(\d+) ')
+    if (-not $frame.Success) { continue }
+    $name = $within
+    if ($pending) {
         $frames[$pending] = [long]$frame.Groups[1].Value
-        $ticks[$pending] = [long]$frame.Groups[2].Value
+        $ticks[$pending] = [long]$frame.Groups[3].Value
+        $name = $pending -replace ' (start|end)$', ''
+        $within = $(if ($pending -like '* start') { $name } else { $null })
+        if ($pending -like '* start') { $stalled[$name] = 0.0; $longest[$name] = 0.0; $name = $null }
         $pending = $null
+    }
+    if ($name) {
+        $seconds = [double]$frame.Groups[2].Value
+        $stalled[$name] += [math]::Max(0.0, $seconds - 0.1)
+        $longest[$name] = [math]::Max($longest[$name], $seconds)
     }
 }
 
 $failed = $false
+$anyStall = $false
 $names = $wall.Keys | Where-Object { $_ -like '* start' } | ForEach-Object { $_ -replace ' start$', '' } |
     Sort-Object { $wall["$_ start"] }
 if (-not $names) {
     Write-Host 'FAIL: no stretches found'
     exit 1
 }
-Write-Host ('{0,-16} {1,9} {2,7} {3,9} {4,8} {5,10}' -f 'stretch', 'wall s', 'ticks', 'game s', 'fps', 'game/wall')
+Write-Host ('{0,-16} {1,9} {2,9} {3,10} {4,7} {5,9} {6,8} {7,10}' -f 'stretch', 'wall s', 'stalled s', 'longest ms', 'ticks', 'game s', 'fps', 'game/wall')
 foreach ($name in $names) {
     if (-not $wall.ContainsKey("$name end") -or -not $ticks.ContainsKey("$name start") -or -not $ticks.ContainsKey("$name end")) {
         Write-Host "FAIL: $name is missing a start or an end"
@@ -101,11 +125,16 @@ foreach ($name in $names) {
     if ($seconds -lt 0) { $seconds += 86400 }
     $count = $ticks["$name end"] - $ticks["$name start"]
     $fps = ($frames["$name end"] - $frames["$name start"]) / $seconds
-    $ratio = ($count / 60.0) / $seconds
-    $ok = [math]::Abs($ratio - 1) -le $Tolerance
+    $lost = [double]$stalled[$name]
+    # at least 10 s left to measure, where a tick (1/60 s) is under the tolerance.
+    $measured = $seconds - $lost
+    $ratio = ($count / 60.0) / $measured
+    $ok = $measured -ge 10 -and [math]::Abs($ratio - 1) -le $Tolerance
     if (-not $ok) { $failed = $true }
-    Write-Host ('{0,-16} {1,9:N3} {2,7} {3,9:N3} {4,8:N1} {5,10:N5} {6}' -f $name, $seconds, $count, ($count / 60.0), $fps, $ratio, $(if ($ok) { 'ok' } else { 'FAIL' }))
+    if ($lost -gt 0) { $anyStall = $true }
+    Write-Host ('{0,-16} {1,9:N3} {2,9:N3} {3,10:F0} {4,7} {5,9:N3} {6,8:N1} {7,10:N5} {8}' -f $name, $seconds, $lost, (1000 * [double]$longest[$name]), $count, ($count / 60.0), $fps, $ratio, $(if ($ok) { 'ok' } else { 'FAIL' }))
 }
+if ($anyStall) { Write-Host 'note: some frames took over 100 ms; the engine counts each as 100 ms, so that time is left out (stalled s). Something else on the machine held the game back.' }
 if ($failed) { exit 1 }
 Write-Host 'PASS'
 exit 0
