@@ -32,8 +32,7 @@ namespace p2sr::tests {
 		using namespace sar_import;
 		using custom_actions::step_kind_t;
 
-		// the choices of the Crosshair's and Demos' rows the import sets.
-		constexpr setting_choice_t crosshair_styles[]{ { "classic", "Classic" }, { "t", "T" }, { "dot", "Dot" } };
+		// the choices of the Demos row the import sets.
 		constexpr setting_choice_t demo_blocks[]{ { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
 
 		// a client in miniature, as the custom actions' tests make it: the
@@ -67,11 +66,7 @@ namespace p2sr::tests {
 				ok      = ok && config.add( { "fullbright_brightness", "client", "Video", "Fullbright brightness", "How bright.", setting_type_t::decimal, 0.1, 0.0, 1.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "slow_walk", "client", "Movement", "Slow walk", "Walks slowly.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "slow_walk_speed", "client", "Movement", "Slow walk speed", "How fast.", setting_type_t::integer, 84.0, 0.0, 175.0, nullptr } ) != invalid_setting;
-				ok      = ok && config.add( { "crosshair_style", "client", "Crosshair", "Crosshair style", "Its shape.", setting_type_t::choice, 0.0, 0.0, 0.0, "classic", crosshair_styles, std::size( crosshair_styles ) } ) !=
-				               invalid_setting;
-				ok = ok && config.add( { "crosshair_centre_dot", "client", "Crosshair", "Centre dot", "A dot.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "crosshair_alpha", "client", "Crosshair", "Opacity", "How opaque.", setting_type_t::integer, 255.0, 0.0, 255.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "demo_commands_block", "client", "Demos", "Block demo commands", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "all", demo_blocks, std::size( demo_blocks ) } ) !=
+				ok      = ok && config.add( { "demo_commands_block", "client", "Demos", "Block demo commands", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "all", demo_blocks, std::size( demo_blocks ) } ) !=
 				               invalid_setting;
 				rows.rows_added( );
 				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
@@ -406,10 +401,10 @@ namespace p2sr::tests {
 			const bool              options = fov && fov->m_step.m_kind == step_kind_t::option && fov->m_step.m_value == "110" && changed( plan, "cl_viewmodelfov", "90" );
 			const bool              rows    = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "feature_keep_steam_logon", "0" ) &&
 			                  changed( plan, "feature_no_weapon_sway", "1" ) && changed( plan, "feature_no_viewmodel_shadow", "1" ) && changed( plan, "feature_frametime_uncap", "0" ) &&
-			                  changed( plan, "performance_loading", "0" ) && changed( plan, "feature_auto_demos", "0" ) && changed( plan, "feature_custom_crosshair", "1" ) &&
-			                  changed( plan, "feature_custom_quickhud", "1" ) && changed( plan, "crosshair_style", "t" ) && changed( plan, "crosshair_centre_dot", "1" ) &&
-			                  changed( plan, "crosshair_alpha", "128" ) && changed( plan, "demo_commands_block", "all" ) && plan.m_settings.size( ) == 16;
-			const bool skips = skipped( plan, "cl_crosshairsize 4" ) && skipped( plan, "sar_hud_position 1" ) && skipped( plan, "sar_tas_playback_rate 2" ) && plan.m_kept == 0;
+			                  changed( plan, "performance_loading", "0" ) && changed( plan, "feature_auto_demos", "0" ) && changed( plan, "demo_commands_block", "all" ) &&
+			                  plan.m_settings.size( ) == 11;
+			const bool skips = skipped( plan, "cl_crosshairsize 4" ) && skipped( plan, "cl_crosshairalpha 128" ) && skipped( plan, "sar_crosshair_mode 1" ) &&
+			                   skipped( plan, "sar_hud_position 1" ) && skipped( plan, "sar_tas_playback_rate 2" ) && plan.m_kept == 0;
 
 			// the values that set nothing, and the kinds on their own.
 			const row_range_t fov_range{ 45.0, 140.0, true };
@@ -417,8 +412,8 @@ namespace p2sr::tests {
 			const bool        kinds = !sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "0", fov_range, value ) &&
 			                   sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "120.4", fov_range, value ) && value == "120" &&
 			                   sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "20", fov_range, value ) && value == "45" &&
-			                   !sar_cvar_value( *find_sar_cvar( "sar_crosshair_mode" ), "2", { }, value ) && sar_cvar_value( *find_sar_cvar( "cl_crosshair_t" ), "0", { }, value ) &&
-			                   value == "classic" && sar_cvar_value( *find_sar_cvar( "sar_fast_load_preset" ), "none", { }, value ) && value == "0" &&
+			                   sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "1", { }, value ) && value == "all" &&
+			                   sar_cvar_value( *find_sar_cvar( "sar_fast_load_preset" ), "none", { }, value ) && value == "0" &&
 			                   !sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "0", { }, value );
 			if( !( ok && options && rows && skips && kinds ) )
 				dump( plan );

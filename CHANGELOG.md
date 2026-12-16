@@ -23,9 +23,9 @@ with it, and a tag without a section fails the release.
 
 **Changed**
 - The SAR setup import brings over more of SAR's settings, with their values: the field of view
-  (`sar_force_fov`), the portal gun's, the custom crosshair and portal indicator, the crosshair's
-  style, dot and opacity, real frame time above 1000 fps and blocking demo commands. What it
-  can't bring over says where to set it in the client.
+  (`sar_force_fov`), the portal gun's, real frame time above 1000 fps and blocking demo commands.
+  HUD and crosshair settings don't come over; each skipped line says where to set it in the
+  client.
 
 ## 0.1.0-beta.5
 

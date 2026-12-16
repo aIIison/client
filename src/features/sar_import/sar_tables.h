@@ -17,8 +17,7 @@ namespace p2sr::sar_import {
 		toggle,           // any value but 0 is on
 		positive,         // above 0 is on; 0 and below set nothing (SAR's off and "don't")
 		fast_load,        // a preset (full, normal, sla) is on, none is off
-		number,           // the number as is, kept in the row's range
-		positive_number,  // above 0 as number; 0 and below set nothing (SAR's "not forced")
+		positive_number,  // above 0 the number as is, kept in the row's range; 0 and below set nothing (SAR's "not forced")
 		choice,           // value by value through m_values; a value not listed sets nothing
 		skip,             // nothing to set: m_note says why
 	};
@@ -50,8 +49,6 @@ namespace p2sr::sar_import {
 
 	inline constexpr const char* sar_docs{ "SAR docs/cvars.md" };
 
-	inline constexpr sar_value_t crosshair_modes[]{ { "0", "0" }, { "1", "1" } };  // 2, a picture from a file, has no row
-	inline constexpr sar_value_t crosshair_tops[]{ { "0", "classic" }, { "1", "t" } };
 	inline constexpr sar_value_t demo_block_all[]{ { "1", "all" } };  // 0 leaves sar_demo_blacklist to say
 
 	// the HUD's elements are set up in the HUD editor, for each layout.
@@ -70,11 +67,6 @@ namespace p2sr::sar_import {
 	    { "sar_autorecord", "feature_auto_demos", value_map_t::positive, nullptr, "Enables or disables automatic demo recording." },
 	    { "sar_force_fov", "cl_fov", value_map_t::positive_number, nullptr, "Forces player FOV." },
 	    { "sar_force_viewmodel_fov", "cl_viewmodelfov", value_map_t::positive_number, nullptr, "Forces viewmodel FOV." },
-	    { "sar_crosshair_mode", "feature_custom_crosshair", value_map_t::choice, nullptr, "Set the crosshair mode: 0 default, 1 customizable, 2 from a .png.", crosshair_modes, std::size( crosshair_modes ) },
-	    { "sar_quickhud_mode", "feature_custom_quickhud", value_map_t::choice, nullptr, "Set the quickhud mode: 0 default, 1 customizable, 2 from a .png.", crosshair_modes, std::size( crosshair_modes ) },
-	    { "cl_crosshair_t", "crosshair_style", value_map_t::choice, nullptr, "Removes the top line from the crosshair.", crosshair_tops, std::size( crosshair_tops ) },
-	    { "cl_crosshairdot", "crosshair_centre_dot", value_map_t::toggle, nullptr, "Decides if there is a dot in the middle of the crosshair." },
-	    { "cl_crosshairalpha", "crosshair_alpha", value_map_t::number, nullptr, "Change the amount of transparency." },
 	    { "sar_demo_blacklist_all", "demo_commands_block", value_map_t::choice, nullptr, "Stop all commands from being run by demo playback.", demo_block_all, std::size( demo_block_all ) },
 
 	    // ---- nothing to set: the client does it, or has a place for it ---------
@@ -103,6 +95,11 @@ namespace p2sr::sar_import {
 	    { "sar_dpi_scale", nullptr, value_map_t::skip, "Viewsnaps are SAR's.", "Fraction to scale mouse DPI down by." },
 
 	    // ---- the crosshair: the client's own, set in its section ---------------
+	    { "sar_crosshair_mode", nullptr, value_map_t::skip, "Set your own crosshair in HUD & crosshair > Crosshair.", "Set the crosshair mode: 0 default, 1 customizable, 2 from a .png." },
+	    { "sar_quickhud_mode", nullptr, value_map_t::skip, "Set your own portal indicator in HUD & crosshair > Crosshair.", "Set the quickhud mode: 0 default, 1 customizable, 2 from a .png." },
+	    { "cl_crosshair_t", nullptr, value_map_t::skip, "Set Crosshair style in HUD & crosshair > Crosshair.", "Removes the top line from the crosshair." },
+	    { "cl_crosshairdot", nullptr, value_map_t::skip, "Set Centre dot in HUD & crosshair > Crosshair.", "Decides if there is a dot in the middle of the crosshair." },
+	    { "cl_crosshairalpha", nullptr, value_map_t::skip, "Set Opacity in HUD & crosshair > Crosshair.", "Change the amount of transparency." },
 	    { "sar_crosshair*", nullptr, value_map_t::skip, "Set your own crosshair in HUD & crosshair > Crosshair.", "Set the crosshair mode." },
 	    { "sar_quickhud*", nullptr, value_map_t::skip, "Set your own portal indicator in HUD & crosshair > Crosshair.", "Set the quickhud mode." },
 	    { "cl_crosshairsize", nullptr, value_map_t::skip, "Set Arm length in HUD & crosshair > Crosshair; SAR's numbers aren't the client's pixels.", "Changes the size of the crosshair." },
@@ -186,10 +183,10 @@ namespace p2sr::sar_import {
 	// the row for a SAR cvar; null for one the table doesn't name.
 	const sar_cvar_t* find_sar_cvar( const std::string& name ) noexcept;
 
-	// a SAR value as its row takes it ("1", "0", "110", "classic"): a
+	// a SAR value as its row takes it ("1", "0", "110", "all"): a
 	// number kept in range, the row's when it goes to a number row; false
 	// when the value sets nothing (a skip row, sar_autorecord -1,
-	// sar_force_fov 0, sar_crosshair_mode 2).
+	// sar_force_fov 0, sar_demo_blacklist_all 0).
 	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, const row_range_t& range, std::string& out );
 
 	// ---- srconfigs ----------------------------------------------------------

@@ -48,9 +48,8 @@ namespace p2sr::sar_import {
 			out = equal_without_case( value, "none" ) || ( numeric && number == 0.0 ) ? "0" : "1";
 			return true;
 
-		case value_map_t::number:
 		case value_map_t::positive_number:
-			if( !numeric || ( row.m_map == value_map_t::positive_number && number <= 0.0 ) )
+			if( !numeric || number <= 0.0 )
 				return false;
 			number = std::clamp( number, range.m_minimum, range.m_maximum );
 			out    = settings::value_text( range.m_whole ? std::round( number ) : number );
