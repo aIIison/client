@@ -296,14 +296,19 @@ namespace p2sr {
 		// start has. savestates exist only in a start with them;
 		// savestates_need says what one without them needs, for the
 		// savestate row and keys (null in a start with them).
-		bool        can_restart( ) const;
-		const char* savestates_need( ) const;
-		void        offer_restart( );
-		bool        restart_game( bool instant );
-		static void resume_frame( void* client, const frame_event_t& event );
-		void        resume( );
-		bool        open_resumed_screen( );
-		void        print_instant_status( print_fn_t print, void* context ) const;
+		bool               can_restart( ) const;
+		const char*        savestates_need( ) const;
+		void               offer_restart( );
+		bool               restart_game( bool instant );
+		static const char* switching_caption( bool instant ) noexcept;
+		bool               launch_restart( bool instant, const std::string& picture );
+		static void        switch_frame( void* client, const frame_event_t& event );
+		static void        resume_frame( void* client, const frame_event_t& event );
+		static void        resume_place( void* client, const level_start_event_t& event );
+		static void        resume_place_frame( void* client, const frame_event_t& event );
+		void               resume( );
+		bool               open_resumed_screen( );
+		void               print_instant_status( print_fn_t print, void* context ) const;
 
 		// client_engine.cpp: the first frame, with the engine up: the engine
 		// bridge's save redirect for the run saves (#393) goes in.
@@ -494,6 +499,7 @@ namespace p2sr {
 		LoadHooks                  m_load_hooks;
 		loading::LoadingScreen     m_loading;
 		loading::BootScreen        m_boot;
+		loading::SwitchingScreen   m_switching;  // a restart's last frames (#1226)
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };
 		feature_flags_t            m_available{ };
@@ -525,22 +531,37 @@ namespace p2sr {
 		// the switchable feature rows as settings rows (#263), saved with the config.
 		settings::FeatureSettings m_feature_settings;
 		menu::MenuScreen          m_menu;
-		cm::CmScreen              m_cm;                             // the challenge mode browser the menu opens
-		cm::CmFinishScreen        m_cm_finish;                      // the run-finished panel (#326)
-		fullgame::FullgameScreen  m_fullgame_menu;                  // the Fullgame screen the menu opens
-		practice::PracticeScreen  m_practice;                       // the Practice screen the menu opens
-		practice::Practice        m_practice_tools;                 // bookmarks, savestates, noclip, timescale, segment loops (3.6)
-		std::string               m_instant_problem;                // why instant savestates (#619) are off in this run; empty while they're on
-		bool                      m_instant_start{ };               // this start was asked for them: a restart's or the boot step's (#1218)
-		bool                      m_instant_session{ };             // this start installed their hooks: never legal (#1019)
-		game_restart::resume_t    m_resume;                         // the restart this start came from (#1019)
-		bool                      m_resumed{ };                     // m_resume holds one, not yet gone back to
-		std::uint32_t             m_resume_frames{ };               // frames the main menu has been up, before going back
-		std::string               m_restart_script;                 // p2sr_test_restart's script for the next start (test mode)
-		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
-		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
-		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
-		bool                      m_start_challenge{ };             // and whether it is in challenge mode
+		cm::CmScreen              m_cm;                  // the challenge mode browser the menu opens
+		cm::CmFinishScreen        m_cm_finish;           // the run-finished panel (#326)
+		fullgame::FullgameScreen  m_fullgame_menu;       // the Fullgame screen the menu opens
+		practice::PracticeScreen  m_practice;            // the Practice screen the menu opens
+		practice::Practice        m_practice_tools;      // bookmarks, savestates, noclip, timescale, segment loops (3.6)
+		std::string               m_instant_problem;     // why instant savestates (#619) are off in this run; empty while they're on
+		bool                      m_instant_start{ };    // this start was asked for them: a restart's or the boot step's (#1218)
+		bool                      m_instant_session{ };  // this start installed their hooks: never legal (#1019)
+		game_restart::resume_t    m_resume;              // the restart this start came from (#1019)
+		bool                      m_resumed{ };          // m_resume holds one, not yet gone back to
+		std::uint32_t             m_resume_frames{ };    // frames the main menu has been up, before going back
+		// a restart on its way out (#1226): the switching screen fades in,
+		// its frame is saved for the cover, the boot step starts, and this
+		// game quits once the cover shows.
+		enum class switch_step_t : std::uint8_t {
+			none,
+			fading,
+			saving,
+			covering
+		};
+		switch_step_t          m_switch_step{ switch_step_t::none };
+		bool                   m_switch_instant{ };
+		std::uint32_t          m_switch_process{ };              // the boot step started again
+		float                  m_switch_seconds{ };              // in this step
+		std::string            m_switch_picture;                 // the switching screen's frame, for the cover
+		bool                   m_cover_gone{ };                  // this start's first frame closed any cover the boot screen didn't take
+		std::string            m_restart_script;                 // p2sr_test_restart's script for the next start (test mode)
+		demos::DemosScreen     m_demos_screen;                   // the Demos screen the menu opens
+		attempts::SessionStats m_attempts;                       // this session's attempts, for the HUD and the CM browser
+		char                   m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
+		bool                   m_start_challenge{ };             // and whether it is in challenge mode
 		// Practice's Edit triggers: the trigger editor opens once this map starts (#877).
 		char m_edit_triggers_map[ max_store_map ]{ };
 

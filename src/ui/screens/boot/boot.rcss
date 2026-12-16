@@ -1,0 +1,62 @@
+/* The boot screen's look (#1226), shared by boot.rml (the start) and
+   switching.rml (a restart's last frames in the game it replaces), so both
+   are one picture: the cover window p2sr.exe shows between the two games
+   draws the last of them, and the next game's first continues it.
+   The mark sits exactly where the engine draws its startup title
+   (docs/re/boot.md): centred, its top at 390/480 of the window's height,
+   240/480 of the height wide and 60/480 tall. The client's startup picture
+   is this mark at that place. */
+body {
+	background-color: #0E0F11;
+	z-index: 101;
+}
+
+/* what a restart switches to (#1226): above the mark, so the bar's row
+   stays the bar's alone. */
+.caption {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 74vh;
+	text-align: center;
+	font-size: 2.6vh;
+	font-weight: 600;
+	color: #A9ADB5;
+}
+
+.mark {
+	position: absolute;
+	left: 50%;
+	top: 81.25vh;
+	width: 50vh;
+	height: 12.5vh;
+	margin-left: -25vh;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 2.5vh;
+}
+
+.mark img {
+	width: 7.5vh;
+	height: 7.5vh;
+}
+
+.mark span {
+	font-size: 5.6vh;
+	font-weight: 700;
+	color: #ECEDEF;
+}
+
+.boot-progress {
+	position: absolute;
+	left: 50%;
+	top: 95vh;
+	width: 50vh;
+	margin-left: -25vh;
+}
+
+.boot-progress .meter {
+	width: 100%;
+}

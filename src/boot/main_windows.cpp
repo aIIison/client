@@ -7,6 +7,7 @@
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
+#include "restart_cover.h"
 #include "text.h"
 #include "text_windows.h"
 #include "user_data.h"
@@ -44,6 +45,8 @@ namespace p2sr::boot {
 				if( value == '\n' )
 					value = ' ';
 			write_log( "[p2sr] boot failed: %s", line.c_str( ) );
+			// a restart's cover would hide the dialog.
+			os::close_restart_cover( );
 			if( !log_path( ).empty( ) )
 				message += "\n\nThe log is at " + log_path( ) + ".";
 			MessageBoxW( nullptr, os::to_wide( message ).c_str( ), dialog_title, MB_OK | MB_ICONERROR );
@@ -245,7 +248,11 @@ namespace p2sr::boot {
 				return fail( "p2sr.exe couldn't find its own folder." );
 
 			// a restart from the game (#1019): the game it replaces still
-			// holds the core and the game's files until it has exited.
+			// holds the core and the game's files until it has exited. its
+			// last frame covers its place meanwhile, until this game's first
+			// is on screen (#1226).
+			if( os::open_restart_cover( ) )
+				write_log( "[p2sr] restart: the cover window shows the last frame of the game before" );
 			std::string waited;
 			if( !os::wait_for_previous_game( 120000, waited ) )
 				return fail( "P2SR Client couldn't restart the game: " + waited + ".\n\nClose Portal 2, then start P2SR Client again." );
@@ -259,6 +266,8 @@ namespace p2sr::boot {
 			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr.exe", "p2sr_core.dll", update_version, update_problem );
 			if( update == apply_t::applied ) {
 				write_log( "[p2sr] update %s installed; starting it", update_version.c_str( ) );
+				// the cover belongs to this process, which only waits now.
+				os::close_restart_cover( );
 				return run_updated( client_folder + "\\p2sr.exe" );
 			}
 			if( update == apply_t::failed )

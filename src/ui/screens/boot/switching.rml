@@ -1,0 +1,22 @@
+<rml>
+<head>
+	<title>Switching</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		A restart's switching screen (#1226), bound to the 'switching' data
+		model from features/loading: the boot screen's look (boot.rcss) with
+		caption saying what the restart switches to and bar the restart's
+		progress. It fades in over a still of the game (p2sr-open="still");
+		once it is in, its frame is the picture p2sr.exe's cover window shows
+		while one game closes and the next starts.
+	-->
+	<link type="text/rcss" href="boot.rcss"/>
+</head>
+<body template="p2sr-screen" data-model="switching" p2sr-open="still">
+	<span class="caption" data-if="caption != ''">{{ caption }}</span>
+	<div class="mark"><img src="../../theme/icons/p2sr.tga"/><span>P2SR</span></div>
+	<div class="boot-progress">
+		<div class="meter"><div class="meter-fill" data-style-width="bar + '%'"/></div>
+	</div>
+</body>
+</rml>

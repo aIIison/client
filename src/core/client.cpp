@@ -500,6 +500,7 @@ namespace p2sr {
 		// they come out first.
 		m_load_hooks.remove( );
 		m_loading.remove( );
+		m_switching.remove( );
 		m_hide_stock_menu.remove( );
 		m_hide_cm_popup.remove( );
 		m_map_from_challenge.remove( );

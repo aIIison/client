@@ -221,6 +221,66 @@ namespace p2sr::tests {
 			return opened && moved && kept && spawning && closing && done && again && remote && abandoned && settling && stays && off;
 		}
 
+		float g_cover_percent{ -1.0f };
+		int   g_cover_closed{ };
+
+		float cover_percent( void* ) {
+			return g_cover_percent;
+		}
+
+		void close_cover( void* ) {
+			++g_cover_closed;
+		}
+
+		bool present_always( void* ) {
+			return true;
+		}
+
+		// a restart is one screen (#1226): the switching screen is ready once
+		// it faded in, with its bar at switching_percent; the next game's boot
+		// screen shows the caption, starts its bar where the cover left it,
+		// closes the cover after its first present, and runs the rest of the
+		// bar from there. without a cover nothing is closed.
+		bool test_restart_screens( ) {
+			Ui     ui;
+			Events events;
+
+			loading::SwitchingScreen switching;
+			game_state_t             state{ };
+			const bool               opened = switching.install( ui, events ) && switching.open( "Switching to runs" ) && ui.showing( loading::SwitchingScreen::screen_id ) &&
+			                    !switching.ready( ) && events.listener_count( event_t::frame ) == 1;
+			events.dispatch( frame_event_t{ 1, 0.1f, &state } );
+			const bool waiting = !switching.ready( );
+			events.dispatch( frame_event_t{ 2, 0.1f, &state } );
+			const bool ready = switching.ready( );
+			switching.close( );
+			const bool closed = !ui.showing( loading::SwitchingScreen::screen_id ) && events.listener_count( event_t::frame ) == 0;
+			switching.remove( );
+
+			loading::BootScreen            boot;
+			loading::BootScreen::sources_t sources{ };
+			sources.m_ui            = &ui;
+			sources.m_events        = &events;
+			sources.m_present       = &present_always;
+			sources.m_cover_percent = &cover_percent;
+			sources.m_close_cover   = &close_cover;
+			g_cover_percent         = 30.0f;
+			g_cover_closed          = 0;
+			const bool installed    = boot.install( sources, "Switching to runs" ) && boot.showing( );
+			boot.stage( "CSourceAppSystemGroup::Create()" );
+			// the cover's 30 % holds, the stage's 2 % is 2 % of the rest.
+			const bool handed = g_cover_closed == 1 && boot.presents( ) == 1 && boot.bar( ) >= 30.0f;
+			boot.stage( "game->Init" );
+			const bool once = g_cover_closed == 1;
+			boot.remove( );
+
+			g_cover_percent = -1.0f;
+			const bool none = boot.install( sources ) && ( boot.stage( "game->Init" ), g_cover_closed == 1 );
+			boot.remove( );
+
+			return opened && waiting && ready && closed && installed && handed && once && none;
+		}
+
 		void listener_started( void*, const char*, bool ) {
 		}
 
@@ -288,6 +348,7 @@ namespace p2sr::tests {
 		    { "continued_percent", &test_continued_percent },
 		    { "ease_progress", &test_ease_progress },
 		    { "loading_screen", &test_loading_screen },
+		    { "restart_screens", &test_restart_screens },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },
 		    { "present_trace", &test_present_trace },
 		};
