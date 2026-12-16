@@ -192,6 +192,11 @@ namespace p2sr::settings {
 		// group's row, which switches all its members at once.
 		static bool grouped( const char* setting ) noexcept;
 
+		// an on/off row the Controls page shows as a key row instead, its
+		// key holding the row on (#1268): Slow walk. It is listed nowhere as
+		// a row, but holds and is limited like one.
+		static bool held_row( const char* setting ) noexcept;
+
 		// the most group rows there are (feature_settings.cpp, group_rows).
 		static constexpr std::size_t max_groups{ 4 };
 
