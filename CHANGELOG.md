@@ -6,9 +6,16 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
-## Unreleased
+## 0.1.0-beta.5
 
 **New**
+- One continuous loading screen: from the game's first frame at start-up to the menu, and over
+  every load in play (level changes, chapters, challenge mode, coop, save loads), with no black
+  frames between. Load times, the timer and load removal are unchanged.
+- Seamless restarts: switching to or from instant savestates keeps one screen up through the
+  restart and lands where you were: the same menu or map, split screen with both players, and in
+  Practice mode your position and speed.
+- The console's height can be changed by dragging its bottom edge; a double-click resets it.
 - Confirm mode switches (Settings > General > Interface, on by default): turn it off and the pause
   menu's switch to Practice no longer asks while a run is going.
 
@@ -22,6 +29,13 @@ with it, and a tag without a section fails the release.
   stepping and stalling, and fills to 100% as the screen fades instead of jumping there.
 - Removed the Loading screen repaint rate setting; it never made loads measurably faster. A saved
   value is ignored.
+- The HUD's status chip keeps the run badge's colors.
+- The HUD editor's options panel always fits on screen: long lists scroll, a row too wide for
+  its label puts its control below, and the Performance element's options are grouped.
+
+**Fixed**
+- Switching between exclusive and borderless fullscreen no longer leaves the keyboard dead and the
+  mouse locked until a restart.
 
 ## 0.1.0-beta.4
 
