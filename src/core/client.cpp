@@ -462,6 +462,9 @@ namespace p2sr {
 		// every badge stops opening the pre-run check before it goes.
 		g_badge_click = { };
 		m_preflight.remove( );
+		// the LiveSplit import's screen and row go before the settings and
+		// the UI; a write it queued lands when the store closes.
+		m_livesplit_import.remove( );
 		// the trigger tools hold world shapes and a page in Settings, so they
 		// go before the settings and the UI.
 		m_triggers_page.remove( );

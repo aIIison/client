@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- made up for the tests: no real runner's file -->
+<Run version="1.7.0">
+  <GameIcon />
+  <GameName>Portal 2</GameName>
+  <CategoryName>Glitched Extension &amp; More</CategoryName>
+  <LayoutPath>
+  </LayoutPath>
+  <Metadata><Run id="" /><Platform usesEmulator="False">PC</Platform><Variables /></Metadata>
+  <Offset>-00:00:01.5000000</Offset>
+  <AttemptCount>1</AttemptCount>
+  <AttemptHistory>
+  </AttemptHistory>
+  <Segments>
+    <Segment>
+      <Name>Part A</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:00:08.8333333</RealTime><GameTime>00:00:08.3333333</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:08.4166667</RealTime><GameTime>00:00:08.3333333</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Part B</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:00:17.1666667</RealTime><GameTime>00:00:16.6666667</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:08.0833333</RealTime><GameTime>00:00:08.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+  </Segments>
+  <AutoSplitterSettings />
+</Run>

@@ -47,6 +47,7 @@
 #include "startup_stages.h"
 #include "practice_screen/practice_screen.h"
 #include "preflight/preflight_screen.h"
+#include "livesplit_import/livesplit_import.h"
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
 #include "screen_lines.h"
@@ -633,6 +634,10 @@ namespace p2sr {
 		// the pre-run check (#611): what keeps an attempt from counting or
 		// from showing as verified, with a fix for each.
 		preflight::PreflightScreen m_preflight;
+
+		// the LiveSplit import (#1244): a row in Settings' Fullgame section
+		// and the review screen it opens.
+		livesplit_import::LivesplitImport m_livesplit_import;
 
 		// the HUD layout editor, and which screens (bits in open_hud_editor's
 		// order) it closed and brings back.

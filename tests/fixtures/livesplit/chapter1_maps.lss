@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- made up for the tests: no real runner's file -->
+<Run version="1.7.0">
+  <GameIcon />
+  <GameName>Portal 2</GameName>
+  <CategoryName>Chapter 1</CategoryName>
+  <LayoutPath>
+  </LayoutPath>
+  <Metadata><Run id="" /><Platform usesEmulator="False">PC</Platform><Variables /></Metadata>
+  <Offset>00:00:00</Offset>
+  <AttemptCount>7</AttemptCount>
+  <AttemptHistory>
+    <Attempt id="1" started="01/02/2025 09:00:00" isStartedSynced="True" ended="01/02/2025 10:00:00" isEndedSynced="True"><RealTime>00:02:38.8333333</RealTime><GameTime>00:02:38.3333333</GameTime></Attempt>
+    <Attempt id="2" started="01/02/2025 09:00:00" isStartedSynced="True" ended="01/02/2025 11:00:00" isEndedSynced="True"></Attempt>
+    <Attempt id="3" started="01/03/2025 09:00:00" isStartedSynced="True" ended="01/03/2025 10:00:00" isEndedSynced="True"><RealTime>00:02:30.5000000</RealTime><GameTime>00:02:30.0000000</GameTime></Attempt>
+    <Attempt id="4" started="01/04/2025 09:00:00" isStartedSynced="True" ended="01/04/2025 10:00:00" isEndedSynced="True"><RealTime>00:02:33.8333333</RealTime><GameTime>00:02:33.3333333</GameTime></Attempt>
+  </AttemptHistory>
+  <Segments>
+    <Segment>
+      <Name>Intro 1</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:00:17.1666667</RealTime><GameTime>00:00:16.6666667</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>-Portal Carousel</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:00:33.8333333</RealTime><GameTime>00:00:33.3333333</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>-Portal Gun</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:00:50.5000000</RealTime><GameTime>00:00:50.0000000</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Smooth Jazz</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:01:07.1666667</RealTime><GameTime>00:01:06.6666667</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>cube momentum</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:01:23.8333333</RealTime><GameTime>00:01:23.3333333</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Future Starter</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:01:40.5000000</RealTime><GameTime>00:01:40.0000000</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Secret Panel</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:01:57.1666667</RealTime><GameTime>00:01:56.6666667</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Wake Up</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:02:13.8333333</RealTime><GameTime>00:02:13.3333333</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>{Chapter 1}Incinerator</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:02:30.5000000</RealTime><GameTime>00:02:30.0000000</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:15.0833333</RealTime><GameTime>00:00:15.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+  </Segments>
+  <AutoSplitterSettings />
+</Run>

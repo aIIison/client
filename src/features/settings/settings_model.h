@@ -38,8 +38,10 @@ namespace p2sr::settings {
 	// toggle row shows the tool's state (m_state) and switching it runs the
 	// tool's action (m_act with 0), as the bind does; its setting is only
 	// the row's place, never read. Any row can carry buttons too, which run
-	// m_act with their index (Save and Load beside a slot row). Tool rows
-	// have no Reset and no bind menu: the tool's own bind is on Controls.
+	// m_act with their index (Save and Load beside a slot row); a toggle
+	// setting's row without m_state is buttons only, with no switch (the
+	// LiveSplit import's, #1244). Tool rows have no Reset and no bind menu:
+	// the tool's own bind is on Controls.
 	inline constexpr std::size_t max_row_actions{ 2 };
 	struct row_tool_t {
 		const char* m_setting{ };
@@ -334,6 +336,8 @@ namespace p2sr::settings {
 		bool tools_changed( ) const;
 		// a toggle row's state: a tool's, else the value it stands at.
 		bool on( setting_id_t setting ) const;
+		// a row of buttons only (row_tool_t): Enter runs its first, the arrows nothing.
+		bool buttons_only( setting_id_t setting ) const;
 
 		// a heading's note, shown once under it for the whole section
 		// (#1012: the Crosshair section is locked while a map is loaded):

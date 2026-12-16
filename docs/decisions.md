@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-16 · maintainer · Import fullgame splits from a LiveSplit file
+
+- **Decision:** runners coming from LiveSplit can bring their fullgame and chapter history: a
+  Settings row picks a `.lss` file through the system's file dialog, a review screen shows how its
+  segments match the client's splits (category and every segment can be changed) and warns when
+  the file's start offset differs from the client's start, and Import merges PB splits, golds,
+  finished runs as PB history and attempt counts. The maintainer approved one append-only
+  addition to the frozen `store.h` for it.
+- **Means:** #1244 (with the file picker in `src/os/file_picker.h` from #1247). Imported data
+  keeps its own tables, so the player's own times are never rewritten: the faster PB and gold
+  win when read, a new import of the same category replaces the old one, and Undo the import
+  removes every LiveSplit import. Game Time is used when the file has it, Real Time otherwise.
+  Individual level categories aren't imported.
+
 ### 2026-12-16 · maintainer · Remove the loading screen repaint rate row
 
 - **Decision:** the `load_progress_fps` row ("Loading screen repaint rate") is removed from the
