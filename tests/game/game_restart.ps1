@@ -113,6 +113,9 @@ if (-not $result) {
             if (Test-Path -LiteralPath $test) { $result = Get-Content -LiteralPath $test | Where-Object { $_ -match '\[p2sr\] test (PASS|FAIL)' } | Select-Object -Last 1 }
             Start-Sleep -Milliseconds 250
         }
+        # the test quits the game once it passes; its console log is whole then.
+        $closing = (Get-Date).AddSeconds(30)
+        while ((Get-BuildProcesses).Count -and (Get-Date) -lt $closing) { Start-Sleep -Milliseconds 250 }
     } finally {
         $console = if ($started) { Join-Path $started.Profile 'console.log' } else { '' }
         if ($console -and (Test-Path -LiteralPath $console)) { $lines += @(Get-Content -LiteralPath $console -Encoding UTF8) }
