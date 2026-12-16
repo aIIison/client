@@ -6,11 +6,14 @@
 #include "timer/timer.h"
 
 #include <algorithm>
+#include <climits>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unordered_map>
+#include <utility>
 
 namespace p2sr::livesplit_import {
 	namespace {
@@ -401,9 +404,14 @@ namespace p2sr::livesplit_import {
 		};
 
 		chapters = false;
-		if( const fullgame::category_t* named = category_by_name( run.m_category ) ) {
-			chapters = better_chapters( *named );
-			return named;
+		std::string with_variables = run.m_category;
+		for( const lss_variable_t& variable : run.m_variables )
+			with_variables += " " + variable.m_value;
+		for( const std::string& name : { run.m_category, with_variables } ) {
+			if( const fullgame::category_t* named = category_by_name( name ) ) {
+				chapters = better_chapters( *named );
+				return named;
+			}
 		}
 
 		// no name to go by: the route the segment names fit best, when at
@@ -427,6 +435,21 @@ namespace p2sr::livesplit_import {
 		}
 
 		return best;
+	}
+
+	void guess_setup( const lss_run_t& run, bool& betsrighter, bool& fly ) {
+		std::vector< std::string > list = words( run.m_category );
+		for( const lss_variable_t& variable : run.m_variables ) {
+			for( std::string& word : words( variable.m_name + " " + variable.m_value ) )
+				list.push_back( std::move( word ) );
+		}
+		for( std::size_t index = 0; index < list.size( ); ++index ) {
+			const bool on = index == 0 || ( list[ index - 1 ] != "no" && list[ index - 1 ] != "without" );
+			if( list[ index ] == "betsrighter" || list[ index ] == "bets" )
+				betsrighter = on;
+			else if( list[ index ] == "fly" )
+				fly = on;
+		}
 	}
 
 	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
@@ -505,8 +528,155 @@ namespace p2sr::livesplit_import {
 		if( plan.m_history.size( ) > max_store_history )
 			plan.m_history.resize( max_store_history );
 
-		import.m_attempts = std::max< std::uint32_t >( run.m_attempt_count, static_cast< std::uint32_t >( attempts.size( ) ) );
-		import.m_finished = std::min( import.m_finished, import.m_attempts );
+		// the dated attempts come as attempts of their own (build_attempts).
+		std::uint32_t own_attempts{ };
+		std::uint32_t own_finished{ };
+		for( const lss_attempt_t& attempt : attempts ) {
+			if( !dated( attempt ) )
+				continue;
+			++own_attempts;
+			own_finished += attempt.m_ticks != no_time ? 1 : 0;
+		}
+		import.m_attempts = std::max< std::uint32_t >( run.m_attempt_count, static_cast< std::uint32_t >( attempts.size( ) ) ) - own_attempts;
+		import.m_finished = std::min( import.m_finished - own_finished, import.m_attempts );
+	}
+
+	bool dated( const lss_attempt_t& attempt ) noexcept {
+		return attempt.m_started_at > 0 || attempt.m_ended_at > 0;
+	}
+
+	namespace {
+		// when an attempt started and ended; a missing one is the other.
+		std::int64_t started( const lss_attempt_t& attempt ) noexcept {
+			return attempt.m_started_at > 0 ? attempt.m_started_at : attempt.m_ended_at;
+		}
+
+		std::int64_t ended( const lss_attempt_t& attempt ) noexcept {
+			return std::max( attempt.m_ended_at, started( attempt ) );
+		}
+
+		// the sessions of attempts (start, end) in start order.
+		std::uint32_t count_sessions( const std::vector< std::pair< std::int64_t, std::int64_t > >& spans ) noexcept {
+			std::uint32_t sessions{ };
+			std::int64_t  last_end{ };
+			for( const auto& [ start, end ] : spans ) {
+				if( sessions == 0 || start - last_end > session_gap_seconds )
+					++sessions;
+				last_end = std::max( last_end, end );
+			}
+			return sessions;
+		}
+	}
+
+	history_summary_t summarize_history( const lss_run_t& run ) {
+		history_summary_t                                    summary{ };
+		std::vector< std::pair< std::int64_t, std::int64_t > > spans;
+		for( const lss_attempt_t& attempt : run.m_attempts ) {
+			if( !dated( attempt ) )
+				continue;
+			++summary.m_attempts;
+			summary.m_finished += attempt.m_ticks != no_time ? 1 : 0;
+			// as group_sessions sees it: a finished run ends with its time.
+			const std::int64_t start = started( attempt );
+			spans.emplace_back( start, attempt.m_ticks != no_time ? start + attempt.m_ticks / store_ticks_per_second : ended( attempt ) );
+		}
+		std::sort( spans.begin( ), spans.end( ) );
+		summary.m_resets   = summary.m_attempts - summary.m_finished;
+		summary.m_sessions = count_sessions( spans );
+		if( !spans.empty( ) ) {
+			summary.m_first_at = spans.front( ).first;
+			summary.m_last_at  = spans.back( ).first;
+		}
+		return summary;
+	}
+
+	void build_attempts( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
+	                     std::vector< imported_attempt_t >& attempts, std::vector< split_t >& splits ) {
+		// each dated attempt's row, found by its id.
+		std::vector< const lss_attempt_t* > dated_attempts;
+		for( const lss_attempt_t& attempt : run.m_attempts ) {
+			if( dated( attempt ) )
+				dated_attempts.push_back( &attempt );
+		}
+		std::stable_sort( dated_attempts.begin( ), dated_attempts.end( ), []( const lss_attempt_t* left, const lss_attempt_t* right ) {
+			return started( *left ) < started( *right );
+		} );
+		std::unordered_map< std::int32_t, std::size_t > by_id;
+		by_id.reserve( dated_attempts.size( ) );
+		for( std::size_t index = 0; index < dated_attempts.size( ); ++index )
+			by_id.emplace( dated_attempts[ index ]->m_id, index );
+
+		// every attempt's segment times, absent where it has none.
+		constexpr std::int32_t      absent = INT32_MIN;
+		const std::size_t           width  = run.m_segments.size( );
+		std::vector< std::int32_t > times( dated_attempts.size( ) * width, absent );
+		std::vector< std::size_t >  reached( dated_attempts.size( ), 0 );
+		for( std::size_t segment = 0; segment < width; ++segment ) {
+			for( const lss_time_t& time : run.m_segments[ segment ].m_history ) {
+				const auto found = by_id.find( time.m_attempt );
+				if( found == by_id.end( ) )
+					continue;
+				times[ found->second * width + segment ] = time.m_ticks;
+				reached[ found->second ]                 = std::max( reached[ found->second ], segment + 1 );
+			}
+		}
+
+		attempts.reserve( attempts.size( ) + dated_attempts.size( ) );
+		const std::size_t count = std::min( width, match.size( ) );
+		for( std::size_t index = 0; index < dated_attempts.size( ); ++index ) {
+			const lss_attempt_t& source   = *dated_attempts[ index ];
+			const bool           finished = source.m_ticks != no_time;
+			imported_attempt_t   out{ };
+			copy_text( out.m_attempt.m_map, category.m_first_map );
+			copy_text( out.m_attempt.m_category, store_key );
+			out.m_attempt.m_result     = finished ? attempt_result_t::finished : attempt_result_t::reset;
+			out.m_attempt.m_started_at = started( source );
+			out.m_attempt.m_coop       = category.m_coop;
+			out.m_first_split          = static_cast< std::uint32_t >( splits.size( ) );
+
+			// the cumulative time at each matched segment it finished: a
+			// skipped split's time counts in the next one's segment.
+			const std::size_t last       = finished ? count : std::min( reached[ index ], count );
+			std::int32_t      cumulative = 0;
+			std::int32_t      latest     = 0;
+			for( std::size_t segment = 0; segment < last; ++segment ) {
+				const std::int32_t time  = times[ index * width + segment ];
+				const bool         known = time != absent && time != no_time;
+				if( known ) {
+					cumulative += time;
+					latest = cumulative;
+				}
+
+				const std::int32_t split = match[ segment ];
+				if( split == skipped || static_cast< std::size_t >( split ) >= route.m_count || out.m_split_count >= max_store_splits )
+					continue;
+				split_t& at = splits.emplace_back( );
+				copy_text( at.m_name, route.m_splits[ split ].m_name );
+				at.m_ticks = known ? cumulative : no_time;
+				++out.m_split_count;
+			}
+
+			// a reset's time: how long it ran, wall clock, and at least its last split.
+			const std::int64_t ran   = ( ended( source ) - started( source ) ) * store_ticks_per_second;
+			out.m_attempt.m_ticks    = finished ? source.m_ticks : std::max< std::int32_t >( latest, static_cast< std::int32_t >( std::min< std::int64_t >( ran, INT32_MAX ) ) );
+			attempts.push_back( out );
+		}
+	}
+
+	std::uint32_t group_sessions( std::vector< imported_attempt_t >& attempts ) {
+		std::stable_sort( attempts.begin( ), attempts.end( ), []( const imported_attempt_t& left, const imported_attempt_t& right ) {
+			return left.m_attempt.m_started_at < right.m_attempt.m_started_at;
+		} );
+		std::uint32_t sessions{ };
+		std::int64_t  last_end{ };
+		for( imported_attempt_t& attempt : attempts ) {
+			const std::int64_t start = attempt.m_attempt.m_started_at;
+			if( sessions == 0 || start - last_end > session_gap_seconds )
+				++sessions;
+			attempt.m_session = sessions - 1;
+			last_end          = std::max( last_end, start + attempt.m_attempt.m_ticks / store_ticks_per_second );
+		}
+		return sessions;
 	}
 
 	bool offset_differs( const lss_run_t& run, std::int32_t start_ticks ) noexcept {

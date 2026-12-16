@@ -2,9 +2,12 @@
 
 #include "files.h"
 
+#include <sqlite3.h>
+
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -74,6 +77,20 @@ namespace p2sr::tests {
 		read_file( path, text );
 
 		return text;
+	}
+
+	// the first column of the first row of a query on the store's file,
+	// read beside the open store; -1 when it fails.
+	inline std::int64_t query_number( const std::string& path, const char* sql ) {
+		sqlite3*      database{ };
+		sqlite3_stmt* statement{ };
+		std::int64_t  value = -1;
+		if( sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READONLY, nullptr ) == SQLITE_OK && sqlite3_prepare_v2( database, sql, -1, &statement, nullptr ) == SQLITE_OK &&
+		    sqlite3_step( statement ) == SQLITE_ROW )
+			value = sqlite3_column_int64( statement, 0 );
+		sqlite3_finalize( statement );
+		sqlite3_close_v2( database );
+		return value;
 	}
 
 	// true when text is expected; prints both when it isn't.

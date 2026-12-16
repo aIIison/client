@@ -28,20 +28,6 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the first column of the first row of a query on the store's file,
-		// read beside the open store; -1 when it fails.
-		std::int64_t query_number( const std::string& path, const char* sql ) {
-			sqlite3*      database{ };
-			sqlite3_stmt* statement{ };
-			std::int64_t  value = -1;
-			if( sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READONLY, nullptr ) == SQLITE_OK && sqlite3_prepare_v2( database, sql, -1, &statement, nullptr ) == SQLITE_OK &&
-			    sqlite3_step( statement ) == SQLITE_ROW )
-				value = sqlite3_column_int64( statement, 0 );
-			sqlite3_finalize( statement );
-			sqlite3_close_v2( database );
-			return value;
-		}
-
 		// cached_response waits until every queued write has landed, which
 		// makes it the tests' barrier against the worker.
 		void flush( const Store& store ) {

@@ -67,6 +67,7 @@ namespace p2sr {
 			board_import,
 			splits_import,
 			splits_remove,
+			attempts_import,
 		};
 
 		// what import_board hands the worker: large, so it is allocated per
@@ -85,6 +86,13 @@ namespace p2sr {
 			std::vector< pb_t >    m_history;
 		};
 
+		// what import_attempts hands the worker, allocated per import like import_t.
+		struct attempts_data_t {
+			std::string                       m_source;
+			std::vector< imported_attempt_t > m_attempts;
+			std::vector< split_t >            m_splits;
+		};
+
 		// one queued write. records are fixed size, so a pooled job is reused
 		// without allocating; only the leaderboard and mod jobs use strings.
 		struct job_t {
@@ -101,6 +109,7 @@ namespace p2sr {
 			bool                                    m_erase;          // mod value removed
 			std::unique_ptr< import_t >             m_import;         // board_import only
 			std::unique_ptr< splits_data_t >        m_splits_import;  // splits_import only
+			std::unique_ptr< attempts_data_t >      m_attempts_import;  // attempts_import only
 		};
 
 		// m_stats.m_pb_ticks is the local PB here; chamber( ) folds the
@@ -303,6 +312,7 @@ namespace p2sr {
 					for( job_t* job : m_batch ) {
 						job->m_import.reset( );
 						job->m_splits_import.reset( );
+						job->m_attempts_import.reset( );
 						m_free.push_back( job );
 					}
 					m_batch.clear( );
@@ -407,9 +417,9 @@ namespace p2sr {
 			}
 
 			if( result == SQLITE_OK ) {
-				Statement history{ m_database, "select map, category, ticks from ( select map, category, ticks, id, row_number( ) over "
-				                               "( partition by map, category order by id desc ) as recent from attempts where result = 0 and practice = 0 ) "
-				                               "where recent <= ? order by map, category, id" };
+				Statement history{ m_database, "select map, category, ticks from ( select map, category, ticks, id, started_at, row_number( ) over "
+				                               "( partition by map, category order by started_at desc, id desc ) as recent from attempts where result = 0 and practice = 0 ) "
+				                               "where recent <= ? order by map, category, started_at, id" };
 				history.bind( 1, static_cast< std::int64_t >( max_store_history ) );
 				result = each_row( history, [ & ]( const Statement& row ) {
 					add_chamber( cache, row.text( 0 ), row.text( 1 ) ).m_history.push_back( static_cast< std::int32_t >( row.integer( 2 ) ) );
@@ -639,6 +649,8 @@ namespace p2sr {
 				return write_splits_import( job );
 			case job_kind_t::splits_remove:
 				return write_splits_remove( job );
+			case job_kind_t::attempts_import:
+				return write_attempts_import( job );
 			default:
 				return false;
 			}
@@ -1019,10 +1031,13 @@ namespace p2sr {
 			return delete_splits_import( job.m_owner, job.m_key ) && load_cache( ) == SQLITE_OK;
 		}
 
-		// an empty category removes every one of the source's imports.
+		// an empty category removes every one of the source's imports, with
+		// its attempts (their splits go with them) and the sessions left empty.
 		bool delete_splits_import( const std::string& source, const std::string& category ) {
 			for( const char* sql : { "delete from split_imports where source = ?1 and ( ?2 = '' or category = ?2 )",
-			                         "delete from split_import_rows where source = ?1 and ( ?2 = '' or category = ?2 )" } ) {
+			                         "delete from split_import_rows where source = ?1 and ( ?2 = '' or category = ?2 )",
+			                         "delete from attempts where source = ?1 and ( ?2 = '' or category = ?2 )",
+			                         "delete from sessions where source = ?1 and not exists ( select 1 from attempts a where a.session_id = sessions.id )" } ) {
 				Statement remove{ m_database, sql };
 				remove.bind( 1, source );
 				remove.bind( 2, category );
@@ -1031,6 +1046,98 @@ namespace p2sr {
 			}
 
 			return true;
+		}
+
+		// another timer's attempts replace its earlier ones for each chamber
+		// they name. the player's own attempts near each start are looked up
+		// once per chamber, sorted, so a long history doesn't scan them per
+		// attempt. the cache is rebuilt from disk afterwards.
+		bool write_attempts_import( const job_t& job ) {
+			if( !job.m_attempts_import )
+				return false;
+
+			const attempts_data_t& data = *job.m_attempts_import;
+			using chamber_key_t         = std::pair< std::string, std::string >;
+			std::map< chamber_key_t, std::vector< std::int64_t > > own;
+			for( const imported_attempt_t& imported : data.m_attempts ) {
+				const attempt_t& attempt = imported.m_attempt;
+				own.emplace( chamber_key_t{ field( attempt.m_map, sizeof( attempt.m_map ) ), field( attempt.m_category, sizeof( attempt.m_category ) ) }, std::vector< std::int64_t >{ } );
+			}
+
+			Statement remove{ m_database, "delete from attempts where source = ? and map = ? and category = ?" };
+			for( auto& [ chamber, times ] : own ) {
+				remove.bind( 1, data.m_source );
+				remove.bind( 2, chamber.first );
+				remove.bind( 3, chamber.second );
+				if( remove.run( ) != SQLITE_OK )
+					return false;
+
+				Statement starts{ m_database, "select started_at from attempts where source = '' and map = ? and category = ? order by started_at" };
+				starts.bind( 1, chamber.first );
+				starts.bind( 2, chamber.second );
+				std::vector< std::int64_t >& list = times;
+				if( each_row( starts, [ & ]( const Statement& row ) {
+					    list.push_back( row.integer( 0 ) );
+				    } ) != SQLITE_OK )
+					return false;
+			}
+
+			Statement orphans{ m_database, "delete from sessions where source = ? and not exists ( select 1 from attempts a where a.session_id = sessions.id )" };
+			orphans.bind( 1, data.m_source );
+			if( orphans.run( ) != SQLITE_OK )
+				return false;
+
+			Statement session{ m_database, "insert into sessions ( started_at, source ) values ( ?, ? )" };
+			Statement insert{ m_database, "insert into attempts ( session_id, map, category, result, ticks, started_at, coop, practice, demo, source ) "
+			                              "values ( ?, ?, ?, ?, ?, ?, ?, 0, '', ? )" };
+			Statement split{ m_database, "insert into attempt_splits ( attempt_id, position, name, ticks ) values ( ?, ?, ?, ? )" };
+
+			// the import's session numbers to the rows made for them, each
+			// made with its first attempt kept (they come oldest first).
+			std::map< std::uint32_t, std::int64_t > sessions;
+			for( const imported_attempt_t& imported : data.m_attempts ) {
+				const attempt_t&  attempt  = imported.m_attempt;
+				const std::string map      = field( attempt.m_map, sizeof( attempt.m_map ) );
+				const std::string category = field( attempt.m_category, sizeof( attempt.m_category ) );
+
+				const std::vector< std::int64_t >& times = own[ { map, category } ];
+				const auto                         near  = std::lower_bound( times.begin( ), times.end( ), attempt.m_started_at - import_overlap_seconds );
+				if( near != times.end( ) && *near <= attempt.m_started_at + import_overlap_seconds )
+					continue;
+
+				auto known = sessions.find( imported.m_session );
+				if( known == sessions.end( ) ) {
+					session.bind( 1, attempt.m_started_at );
+					session.bind( 2, data.m_source );
+					if( session.run( ) != SQLITE_OK )
+						return false;
+					known = sessions.emplace( imported.m_session, sqlite3_last_insert_rowid( m_database ) ).first;
+				}
+
+				insert.bind( 1, known->second );
+				insert.bind( 2, map );
+				insert.bind( 3, category );
+				insert.bind( 4, static_cast< std::int64_t >( attempt.m_result ) );
+				insert.bind( 5, static_cast< std::int64_t >( attempt.m_ticks ) );
+				insert.bind( 6, attempt.m_started_at );
+				insert.bind( 7, static_cast< std::int64_t >( attempt.m_coop ) );
+				insert.bind( 8, data.m_source );
+				if( insert.run( ) != SQLITE_OK )
+					return false;
+
+				const std::int64_t attempt_id = sqlite3_last_insert_rowid( m_database );
+				for( std::uint32_t index = 0; index < imported.m_split_count; ++index ) {
+					const split_t& reached = data.m_splits[ imported.m_first_split + index ];
+					split.bind( 1, attempt_id );
+					split.bind( 2, static_cast< std::int64_t >( index ) );
+					split.bind( 3, field( reached.m_name, sizeof( reached.m_name ) ) );
+					split.bind( 4, static_cast< std::int64_t >( reached.m_ticks ) );
+					if( split.run( ) != SQLITE_OK )
+						return false;
+				}
+			}
+
+			return load_cache( ) == SQLITE_OK;
 		}
 
 		bool write_mod_value( const job_t& job ) {
@@ -1516,6 +1623,34 @@ namespace p2sr {
 
 		m_impl->enqueue( impl_t::job_kind_t::splits_import, [ & ]( impl_t::job_t& job ) {
 			job.m_splits_import = std::move( data );
+		} );
+	}
+
+	void Store::import_attempts( const char* source, const imported_attempt_t* attempts, std::size_t attempt_count, const split_t* splits, std::size_t split_count ) {
+		if( !source || !source[ 0 ] || ( attempt_count && !attempts ) || ( split_count && !splits ) || !opened( ) )
+			return;
+
+		// attempts without a chamber or a time, or whose splits aren't all
+		// there, are left out, and splits past what an attempt keeps.
+		auto data      = std::make_unique< impl_t::attempts_data_t >( );
+		data->m_source = source;
+		data->m_attempts.reserve( attempt_count );
+		data->m_splits.reserve( split_count );
+		for( std::size_t index = 0; index < attempt_count; ++index ) {
+			imported_attempt_t attempt = attempts[ index ];
+			if( !attempt.m_attempt.m_map[ 0 ] || !attempt.m_attempt.m_category[ 0 ] || attempt.m_attempt.m_ticks < 0 ||
+			    static_cast< std::size_t >( attempt.m_first_split ) + attempt.m_split_count > split_count )
+				continue;
+
+			const std::uint32_t first = attempt.m_first_split;
+			attempt.m_first_split     = static_cast< std::uint32_t >( data->m_splits.size( ) );
+			attempt.m_split_count     = std::min< std::uint32_t >( attempt.m_split_count, static_cast< std::uint32_t >( max_store_splits ) );
+			data->m_splits.insert( data->m_splits.end( ), splits + first, splits + first + attempt.m_split_count );
+			data->m_attempts.push_back( attempt );
+		}
+
+		m_impl->enqueue( impl_t::job_kind_t::attempts_import, [ & ]( impl_t::job_t& job ) {
+			job.m_attempts_import = std::move( data );
 		} );
 	}
 

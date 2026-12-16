@@ -53,6 +53,12 @@ namespace p2sr {
 		    "create table split_import_rows ( source text not null, map text not null, category text not null, kind integer not null,"
 		    " position integer not null, name text not null, ticks integer not null, previous_ticks integer not null, set_at integer not null,"
 		    " primary key ( source, map, category, kind, position ) ) without rowid;",
+		    // 5: attempts imported from another timer (#1255): source names the
+		    // timer on an attempt and on the sessions made for its attempts;
+		    // '' for the player's own.
+		    "alter table attempts add column source text not null default '';"
+		    "alter table sessions add column source text not null default '';"
+		    "create index attempts_by_source on attempts( source, category ) where source <> '';",
 		};
 		static_assert( sizeof( migrations ) / sizeof( migrations[ 0 ] ) == store_schema_version, "one migration per schema version" );
 

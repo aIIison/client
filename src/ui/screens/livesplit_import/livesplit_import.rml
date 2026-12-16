@@ -4,15 +4,24 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<!--
-		The LiveSplit import's review (#1244), over Settings, bound to the
-		'livesplit_import' data model from features/livesplit_import. file is
-		the splits file's name and source what it says about itself; the
-		category's dropdown is the one row of category_rows, and chapters
-		whether its splits are per chapter (toggle_chapters()). segments lists
-		the file's segments (section, name without LiveSplit's subsplit marks), each with its PB split, its best segment and the
+		The LiveSplit import's review (#1244, #1255), over Settings, bound to
+		the 'livesplit_import' data model from features/livesplit_import.
+		empty is true before a file is in it: then choose() opens the file
+		picker (several files at once) and find() reads LiveSplit's recent
+		splits (asking once for its settings.cfg); empty_note says why the last
+		find brought nothing. busy is true while a pick, a read or the import
+		runs. pages are the files' tabs when there are several (page(index)
+		shows one, remove_page() takes the shown one out).
+		For the shown file: file is its name and source what it says about
+		itself; the category's dropdown is the one row of category_rows, and
+		chapters whether its splits are per chapter (toggle_chapters()).
+		segments lists its segments (section, name without LiveSplit's
+		subsplit marks), each with its PB split, its best segment and the
 		split it goes to in a dropdown (Skip leaves it out). warning says what
-		to check before importing, summary what the import brings. import()
-		writes it, close() goes back; Enter and Escape do the same (key()).
+		to check, history what its attempts bring, skipped_note what stays
+		behind, summary the PB and golds. import() builds every file's import
+		(applying, with progress in percent and progress_text) and closes
+		when it is done; close() goes back. Enter and Escape do the same (key()).
 	-->
 	<style>
 		/* Settings stays in view behind it, darkened. */
@@ -32,6 +41,21 @@
 			max-width: 94%;
 			max-height: 92%;
 			gap: 16dp;
+		}
+
+		.head-actions {
+			gap: 8dp;
+			flex-shrink: 0;
+		}
+
+		.file-tabs {
+			flex-shrink: 0;
+		}
+
+		.file-tabs .segment {
+			padding: 0dp 12dp;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.choices {
@@ -61,6 +85,10 @@
 			background-color: #FFFFFF0A;
 		}
 
+		.choices .leave-out {
+			margin-left: auto;
+		}
+
 		.notice {
 			align-items: center;
 			gap: 10dp;
@@ -71,6 +99,23 @@
 			width: 16dp;
 			height: 16dp;
 			flex-shrink: 0;
+		}
+
+		/* what the file's attempts bring, and what stays behind. */
+		.history {
+			gap: 4dp;
+			padding: 12dp 16dp;
+			border-radius: 6dp;
+			background-color: #FFFFFF08;
+			flex-shrink: 0;
+		}
+
+		.history .eyebrow {
+			padding-bottom: 2dp;
+		}
+
+		.history .text-5 {
+			color: #9BA1AB;
 		}
 
 		.segments {
@@ -116,40 +161,91 @@
 			width: 100%;
 		}
 
+		/* no file yet: the two ways to bring some. */
+		.start {
+			align-items: center;
+			gap: 16dp;
+			padding: 48dp 24dp;
+		}
+
+		.start .text-5 {
+			max-width: 520dp;
+			text-align: center;
+		}
+
+		.start .row {
+			gap: 12dp;
+		}
+
 		.review-footer {
 			padding-top: 16dp;
 			border-top: 1dp #FFFFFF12;
 			gap: 16dp;
 			flex-shrink: 0;
+			align-items: center;
+		}
+
+		.progress {
+			flex: 1;
+			gap: 6dp;
+			max-width: 420dp;
 		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="livesplit_import" data-event-keydown="key(ev.key_identifier)">
 	<div class="card review">
-		<div class="card-head">
-			<span class="card-title">Import LiveSplit splits</span>
-			<span class="card-subtitle">{{ file }} · {{ source }}</span>
+		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
+			<div class="card-head">
+				<span class="card-title">Import LiveSplit splits</span>
+				<span class="card-subtitle swap" data-class-hidden="empty">{{ file }} · {{ source }}</span>
+				<span class="card-subtitle swap" data-class-hidden="!empty">Your PB, golds and every attempt with its resets. Nothing changes until you import.</span>
+			</div>
+			<div class="row head-actions swap" data-class-hidden="empty">
+				<div class="button small" data-class-disabled="busy" data-event-click="choose()">Add files…</div>
+				<div class="button small" data-class-disabled="busy" data-event-click="find()">Find LiveSplit's files</div>
+			</div>
 		</div>
 
-		<div class="row choices">
+		<div class="column start swap" data-class-hidden="!empty">
+			<span class="text-5">Choose your splits files, one or several at once, or let the client find the Portal 2 splits LiveSplit opened lately. Each file gets a page here before anything is imported.</span>
+			<div class="row">
+				<div class="button primary" data-class-disabled="busy" data-event-click="choose()">Choose files…</div>
+				<div class="button" data-class-disabled="busy" data-event-click="find()">Find LiveSplit's files</div>
+			</div>
+			<span class="status swap" data-class-hidden="!busy">{{ progress_text }}…</span>
+			<span class="status swap" data-class-hidden="busy || empty_note == ''">{{ empty_note }}</span>
+		</div>
+
+		<div class="segmented tabs file-tabs swap" data-class-hidden="pages.size == 0">
+			<div class="segment" data-for="tab : pages" data-class-selected="tab.selected" data-event-click="page(tab.index)">{{ tab.name }}</div>
+		</div>
+
+		<div class="row choices swap" data-class-hidden="empty">
 			<div class="category-choice" data-for="row : category_rows"><template src="p2sr-dropdown"/></div>
 			<div class="chapter-toggle" data-event-click="toggle_chapters()">
 				<div class="toggle" data-class-on="chapters"><div class="toggle-knob"/></div><span>Splits per chapter</span>
 			</div>
+			<div class="button small leave-out swap" data-class-hidden="pages.size == 0" data-class-disabled="applying" data-event-click="remove_page()">Leave this file out</div>
 		</div>
 
-		<div class="row notice swap" data-class-hidden="warning == ''">
+		<div class="row notice swap" data-class-hidden="empty || warning == ''">
 			<img src="../../theme/icons/warning.tga"/>
 			<span class="text-5">{{ warning }}</span>
 		</div>
 
-		<div class="table-head">
+		<div class="column history swap" data-class-hidden="empty">
+			<span class="eyebrow">History</span>
+			<span>{{ history }}</span>
+			<span class="text-5 swap" data-class-hidden="skipped_note == ''">{{ skipped_note }}</span>
+		</div>
+
+		<div class="table-head swap" data-class-hidden="empty">
 			<span class="col-name">Segment</span>
 			<span class="col-time">PB split</span>
 			<span class="col-time">Best segment</span>
 			<span class="col-split" style="padding-left: 24dp;">Split here</span>
 		</div>
-		<div class="table segments">
+		<div class="table segments swap" data-class-hidden="empty">
 			<div class="table-row appear" data-for="row : segments" data-class-opens="row.section != ''">
 				<span class="section-label">{{ row.section }}</span>
 				<span class="col-name">{{ row.name }}</span>
@@ -160,10 +256,14 @@
 		</div>
 
 		<div class="row spread review-footer">
-			<span class="status text-5">{{ summary }}</span>
-			<div class="row" style="gap: 8dp;">
-				<div class="button small" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary" data-class-disabled="!can_import" data-event-click="import()">Import<span class="kbd">Enter</span></div>
+			<span class="status text-5 swap" data-class-hidden="applying || empty">{{ summary }}</span>
+			<div class="column progress swap" data-class-hidden="!applying">
+				<span class="status">{{ progress_text }}</span>
+				<div class="meter"><div class="meter-fill" data-style-width="progress + '%'"/></div>
+			</div>
+			<div class="row" style="gap: 8dp; margin-left: auto;">
+				<div class="button small" data-class-disabled="applying" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button small primary" data-class-disabled="!can_import || busy" data-event-click="import()">{{ import_label }}<span class="kbd">Enter</span></div>
 			</div>
 		</div>
 	</div>

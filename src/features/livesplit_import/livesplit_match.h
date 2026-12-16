@@ -68,9 +68,16 @@ namespace p2sr::livesplit_import {
 
 	// the category the file is most likely for and whether its segments are
 	// chapters: from the category name first ("Single Player", "Coop AMC",
-	// "Chapter 3", "Solo Course 2", "SLA"), else the route its segment names
-	// match best. null when neither says.
+	// "Chapter 3", "Solo Course 2", "SLA"), then the name with its
+	// speedrun.com variables ("Chapter" = "Chapter 3"), else the route its
+	// segment names match best. null when none says.
 	const fullgame::category_t* guess_category( const lss_run_t& run, bool& chapters );
+
+	// the chapter setup (fullgame::chapter_setup_t) the file's category
+	// name and variables ask for: a word for betsrighter ("Betsrighter",
+	// "Bets") or the fly ("Fly", "Crouch fly") turns it on, with "No" in
+	// front off; each stays as given when the file doesn't say.
+	void guess_setup( const lss_run_t& run, bool& betsrighter, bool& fly );
 
 	// how many segments match counts the route by name (the guess's score).
 	std::size_t name_score( const lss_run_t& run, const route_t& route ) noexcept;
@@ -86,8 +93,47 @@ namespace p2sr::livesplit_import {
 	// the import of the file into the category under the store key (a
 	// fullgame::store_category). A gold is kept only where a segment is the
 	// whole of its split: the segment before it went to the split before.
+	// The attempt counts leave out the attempts build_attempts brings as
+	// attempts of their own, so the two together count each once.
 	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
 	                   import_plan_t& plan );
+
+	// ---- every attempt (#1255) ----------------------------------------------------
+
+	// attempts further apart than this (from one's end to the next one's
+	// start) are in different sessions: the client starts one per game
+	// start, and LiveSplit keeps none, so a long break stands for one.
+	inline constexpr std::int64_t session_gap_seconds{ 60 * 60 };
+
+	// whether an attempt of the file becomes one of the client's: it has a
+	// start or an end time to place it. the rest count only in the totals.
+	bool dated( const lss_attempt_t& attempt ) noexcept;
+
+	// what the file's history brings, for the review.
+	struct history_summary_t {
+		std::uint32_t m_attempts{ };  // dated attempts
+		std::uint32_t m_finished{ };
+		std::uint32_t m_resets{ };
+		std::uint32_t m_sessions{ };
+		std::int64_t  m_first_at{ };  // the first attempt's start, the last one's; 0 without attempts
+		std::int64_t  m_last_at{ };
+	};
+
+	history_summary_t summarize_history( const lss_run_t& run );
+
+	// the file's dated attempts as the client's, oldest first, appended to
+	// attempts and splits: each with its result, its final time (a reset's:
+	// the time it ran for, at least its last split's), its start and the
+	// cumulative time at each route split it reached by the match (no_time
+	// for one it skipped). a reset attempt reached the segments it has a
+	// time for, so where it ended counts in reset_segments. sessions are
+	// left for group_sessions.
+	void build_attempts( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
+	                     std::vector< imported_attempt_t >& attempts, std::vector< split_t >& splits );
+
+	// sorts attempts by their start and numbers their sessions from 0, a new
+	// one after a break of more than session_gap_seconds; how many there are.
+	std::uint32_t group_sessions( std::vector< imported_attempt_t >& attempts );
 
 	// the file starts its timer at another time than the category's runs
 	// start here (a Vault save start against a new game): more than a second apart.
