@@ -122,7 +122,7 @@ if (-not $BuildDirectory) {
         Join-Path $repo "build/$preset/$Configuration"
     }
 }
-foreach ($name in $boot, $core, 'ui', 'triggers', 'mods') {
+foreach ($name in $boot, $core, 'ui', 'triggers', 'mods', 'srconfigs') {
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDirectory $name))) {
         throw "$name was not found in $BuildDirectory; run scripts/build.ps1 first, or run this from the extracted package."
     }
@@ -144,7 +144,7 @@ if ($source -ne $target) {
     # one an older install left. On Linux mods/ and triggers/ may hold the
     # player's own files (the client folder is the data folder there), so only
     # what the package has is replaced in them, as install.sh does.
-    foreach ($name in 'ui', 'triggers', 'mods', 'dxvk', 'saves') {
+    foreach ($name in 'ui', 'triggers', 'mods', 'srconfigs', 'dxvk', 'saves') {
         $from = Join-Path $source $name
         if (-not (Test-Path -LiteralPath $from)) { continue }
         $to = Join-Path $target $name
