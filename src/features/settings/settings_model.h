@@ -136,7 +136,7 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_sections{ 32 };
 		static constexpr std::size_t max_heading_buttons{ 10 };
 		static constexpr std::size_t max_heading_images{ 2 };
-		static constexpr std::size_t max_row_tools{ 10 };
+		static constexpr std::size_t max_row_tools{ 16 };
 
 		// game_pages: the model of the game's own pages' client rows
 		// (layout_page_t::m_game, #1064), which shows one of them by id

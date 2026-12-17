@@ -212,7 +212,7 @@ namespace p2sr::sandbox {
 					++index;
 				}
 				const std::string place = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( place == "cm" || place == "partner" || place == "host" || place == "fullgame" )
+				if( place == "cm" || place == "partner" || place == "host" || place == "fullgame" || place == "viewsnaps" )
 					options.m_session_place = arguments[ ++index ];
 			} else if( argument == "--pause" ) {
 				options.m_pause = true;
@@ -457,6 +457,9 @@ namespace p2sr::sandbox {
 			const bool no_savestates = m_options.m_badge == "no-instant" || m_options.m_badge == "instant-practice";
 			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates, m_options.m_session_place != "fullgame" );
 			add_sample_settings( m_config );
+			// --session viewsnaps: Viewsnaps on, their binds' rows under it (#1309).
+			if( m_options.m_session_place == "viewsnaps" )
+				m_config.set_toggle( m_config.find( "feature_viewsnaps" ), true );
 			m_feature_settings.rows_added( );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );

@@ -77,6 +77,7 @@ namespace p2sr::settings {
 		bool          m_shared{ };   // kept, and still in the Settings list
 		std::uint32_t m_when{ };     // where the row shows, past its section's (session_when)
 		const char*   m_follows{ };  // a toggle the row shows under only while it is on; null for none
+		bool          m_off{ };      // the row shows while that toggle is off instead
 	};
 
 	// every row of the panel, section by section. a row that isn't kept is a
@@ -89,9 +90,15 @@ namespace p2sr::settings {
 	    { "auto_restart_margin", run_section, true, true, session_when::always, "feature_auto_restart" },  // restart::margin_setting
 	    { "feature_auto_demos", run_section, true, true },
 	    { "feature_viewsnaps", run_section, true },
+	    // the viewsnap binds under their switch (#1309): Set key takes the key as Controls does.
+	    { "viewsnap_bind_next", run_section, true, false, session_when::always, "feature_viewsnaps" },
+	    { "viewsnap_bind_prev", run_section, true, false, session_when::always, "feature_viewsnaps" },
+	    { "viewsnap_bind_reset", run_section, true, false, session_when::always, "feature_viewsnaps" },
+	    { "viewsnap_bind_record", run_section, true, false, session_when::always, "feature_viewsnaps" },
 	    { "viewsnap_on_load", run_section, true },
-	    { "viewsnap_divider", run_section, true },
 	    { "viewsnap_auto_divider", run_section, true },
+	    // the fixed divider only while Auto count divider is off (#1309).
+	    { "viewsnap_divider", run_section, true, false, session_when::always, "viewsnap_auto_divider", true },
 	    { "viewsnap_hint", run_section, true },
 	    // a challenge mode run may switch it too (#1212).
 	    { "feature_funnel_into_portals", run_section, false },

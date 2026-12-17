@@ -396,6 +396,15 @@ namespace p2sr {
 			game_y = y;
 			return mouse.installed( );
 		};
+		snap_sources.m_progress = []( void* client, viewsnaps::divider_state_t& state ) {
+			const RawMouse&     mouse   = static_cast< const Client* >( client )->m_fixes.raw_mouse( );
+			const CountDivider& divider = mouse.count_divider( );
+			state                       = { divider.divider_x( ), divider.divider_y( ), divider.given_x( ), divider.given_y( ), divider.carry_x( ), divider.carry_y( ) };
+			return mouse.installed( );
+		};
+		snap_sources.m_meter = []( void* client, const viewsnaps::snap_meter_t& meter ) {
+			static_cast< Client* >( client )->m_viewsnap_hud.meter( meter );
+		};
 		snap_sources.m_view = []( void* client, float& pitch, float& yaw ) {
 			const game_state_t& state = static_cast< const Client* >( client )->m_game_state;
 			pitch                     = state.m_player.m_angles.m_x;

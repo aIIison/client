@@ -153,6 +153,11 @@ struct snap_route_t {
 - **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the
   movement; it fades in when armed and out at reset, and costs nothing while hidden. Times and
   angles go through the shared formatters.
+  Since #1309: "Snap 1 of 2 · 1 up 1 right", a thin bar per axis that fills as the raw counts near
+  the snap, one short note line (mouse smoothing, zoom) and a moment's "Snap 1 landed", after
+  which the next snap arms. A frame listener runs only while a snap is armed. Turning the feature
+  on with `m_rawinput 0` sets it to 1 with a toast; the Session rows show the binds under the
+  switch and the Count divider only while Auto count divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
   page): opened from Edit viewsnaps on Session settings' Run heading and on a chamber in Practice and the
   Route editor bind, in Run mode as in Practice. Routes for the current map first, built-in

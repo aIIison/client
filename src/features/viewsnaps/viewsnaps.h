@@ -6,6 +6,7 @@
 #include "feature_table.h"
 #include "routes.h"
 #include "snap_math.h"
+#include "snap_progress.h"
 #include "settings/row_places.h"
 #include "viewsnap_logic.h"
 
@@ -30,11 +31,14 @@
 // arm before a built-in one for the same place; each edit writes their map's
 // file. A mini-snap always divides each axis so the hand turns at the
 // player's own speed.
-// Arming refuses with m_rawinput 0 (the divider acts on the raw read only)
-// and warns about mouse filtering and zoom, never changing them. A load arms
-// the route's first step only with its row on, and in Run mode only in
-// challenge mode. Every action runs on the game thread when the player
-// acts; nothing runs per frame.
+// Turning the feature on (or arming) with m_rawinput 0 sets it to 1 and
+// says so (the divider acts on the raw read only); mouse filtering and zoom
+// are named on the hint, never changed. While a snap is armed, once a frame,
+// the hint's bars follow the divider's counts toward the snap; when it lands
+// the hint says so and the next snap arms (after the last, the mouse comes
+// back). Nothing runs per frame while nothing is armed. A load arms the
+// route's first step only with its row on, and in Run mode only in challenge
+// mode.
 namespace p2sr::viewsnaps {
 	inline constexpr const char* on_load_setting{ "viewsnap_on_load" };
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
@@ -44,6 +48,12 @@ namespace p2sr::viewsnaps {
 	// the route a map arms until the player picks one in the route editor.
 	inline constexpr const char* crazy_box_setting{ "viewsnap_crazy_box" };
 	inline constexpr const char* secret_panel_setting{ "viewsnap_secret_panel" };
+	// the binds' rows under the Viewsnaps switch in Session settings (#1309):
+	// buttons only, never read; Set key takes the key as Controls does.
+	inline constexpr const char* bind_next_setting{ "viewsnap_bind_next" };
+	inline constexpr const char* bind_prev_setting{ "viewsnap_bind_prev" };
+	inline constexpr const char* bind_reset_setting{ "viewsnap_bind_reset" };
+	inline constexpr const char* bind_record_setting{ "viewsnap_bind_record" };
 	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
 	// where the player's routes were kept before their files (routes_text):
@@ -57,7 +67,7 @@ namespace p2sr::viewsnaps {
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 9 };
+	inline constexpr std::size_t row_count{ 13 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows; m_shown false holds it hidden.
@@ -66,6 +76,10 @@ namespace p2sr::viewsnaps {
 		std::string m_route;
 		std::string m_step;  // "Snap 2 of 3"; empty before the first
 		std::string m_hint;
+		std::string m_note;    // one short line: mouse smoothing or zoom; empty for none
+		std::string m_landed;  // "Snap 1 landed", shown a moment after a snap lands; empty for none
+		std::string m_axis_x;  // the bars' labels ("Right", "Up"): empty for an axis the snap doesn't turn
+		std::string m_axis_y;
 	};
 
 	struct sources_t {
@@ -94,6 +108,11 @@ namespace p2sr::viewsnaps {
 		bool ( *m_divide )( void* context, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ){ };
 		// the hint changed; may be null.
 		void ( *m_hint )( void* context, const hint_view_t& view ){ };
+		// the count divider's counts since the snap was armed; null: no
+		// progress bars and no landing.
+		bool ( *m_progress )( void* context, divider_state_t& state ){ };
+		// the armed snap's progress changed (the hint's bars); may be null.
+		void ( *m_meter )( void* context, const snap_meter_t& meter ){ };
 		// the player's view, pitch and yaw in degrees: false at the menu.
 		// null: Record snap from this view can't record.
 		bool ( *m_view )( void* context, float& pitch, float& yaw ){ };
@@ -224,6 +243,12 @@ namespace p2sr::viewsnaps {
 		void          save_routes( );
 		std::string   pick_of( const std::string& map ) const;
 		void          move_config_routes( );
+		void          raw_input_on( );
+		const char*   note( ) const;
+		void          tick( bool on );
+		void          landed( );
+
+		static void on_frame( void* context, const frame_event_t& event );
 
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -241,6 +266,11 @@ namespace p2sr::viewsnaps {
 		bool                        m_installed{ };
 		bool                        m_ready{ };  // the first frame came: the console takes commands
 		bool                        m_saved_on{ };
+		bool                        m_ticking{ };      // the frame listener is on: armed, or the landing still shows
+		snap_meter_t                m_meter{ };        // the bars as the hint shows them
+		std::string                 m_landed;          // "Snap 1 landed" while it shows
+		float                       m_landed_left{ };  // seconds it still shows
+		std::int32_t                m_advance{ -1 };   // frames until the landed snap's next one arms; -1 for none
 		saved_mouse_t               m_saved{ };
 		bool                        m_applying{ };  // our own setting writes, which the listener ignores
 		hint_view_t                 m_view;
