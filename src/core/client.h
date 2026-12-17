@@ -92,7 +92,7 @@
 #include "modpacks/modpacks_page.h"
 #include "viewsnaps/viewsnap_hud.h"
 #include "viewsnaps/viewsnaps.h"
-#include "viewsnaps/viewsnaps_page.h"
+#include "viewsnaps/viewsnaps_panel.h"
 
 #include <memory>
 #include <string>
@@ -483,6 +483,8 @@ namespace p2sr {
 		// can walk to where a zone goes. false when the editor refused (Run
 		// mode, no map, switched off; a toast says why), and the menus stay.
 		bool open_trigger_editor( );
+		// the viewsnap route editor panel, over the running game, in Run mode as in Practice.
+		bool open_viewsnap_editor( );
 
 		std::string  m_user_data;
 		bool         m_safe_mode{ };
@@ -586,8 +588,9 @@ namespace p2sr {
 		attempts::SessionStats m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                   m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool                   m_start_challenge{ };             // and whether it is in challenge mode
-		// Practice's Edit triggers: the trigger editor opens once this map starts (#877).
+		// Practice's Edit triggers and Edit viewsnaps: that editor opens once this map starts (#877).
 		char m_edit_triggers_map[ max_store_map ]{ };
+		bool m_edit_viewsnaps{ };  // the map above opens the viewsnap route editor, not the trigger editor
 
 		// mods from <user data>/mods and their page in Settings.
 		mods::ModLoader  m_mods;
@@ -627,10 +630,10 @@ namespace p2sr {
 		fullgame::FullgameHud m_fullgame_hud;
 
 		// viewsnaps (docs/viewsnaps-plan.md) and their HUD hint.
-		viewsnaps::Viewsnaps     m_viewsnaps;
-		viewsnaps::ViewsnapHud   m_viewsnap_hud;
-		viewsnaps::ViewsnapsPage m_viewsnaps_page;
-		bool                     m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
+		viewsnaps::Viewsnaps      m_viewsnaps;
+		viewsnaps::ViewsnapHud    m_viewsnap_hud;
+		viewsnaps::ViewsnapsPanel m_viewsnaps_panel;
+		bool                      m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 
 		// the update check (#385) runs on the leaderboard's worker, so it is
 		// declared first: the worker stops before it goes.

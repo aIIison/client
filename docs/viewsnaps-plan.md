@@ -140,9 +140,12 @@ struct snap_route_t {
 - **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the
   movement; it fades in when armed and out at reset, and costs nothing while hidden. Times and
   angles go through the shared formatters.
-- **Viewsnaps page** (Settings, next to Load rules): routes for the current map first, built-in
+- **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
+  page): opened from the Viewsnaps heading's Edit routes, Practice's Edit viewsnaps and the
+  Route editor bind, in Run mode as in Practice. Routes for the current map first, built-in
   ones read-only with "Copy to edit"; a route's steps as rows (from, to, kind, divider, hint).
-- **Record snap from this view** (practice only): a button on the page and a bind. First press
+- **Record snap from this view** (Run mode and Practice: it only reads the view): a button on
+  the panel and a bind. First press
   stores the current view as "from", second as "to", and the step is added to the route being
   edited. Angles come from the engine's game state (`engine/game_state.h` already has `m_angles`).
 - `p2sr_viewsnap` commands exist only for the game test.

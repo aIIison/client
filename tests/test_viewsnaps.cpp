@@ -350,7 +350,7 @@ namespace p2sr::tests {
 			       direction_hint( step_of( -89.0f, 0.0f, -89.0f, -10.0f, snap_kind_t::yaw_only ) ) == "1 right" && std::string{ kind_label( snap_kind_t::pitch_only ) } == "Pitch only";
 		}
 
-		// Record snap from this view: Practice mode only; two presses add a
+		// Record snap from this view: in Run mode as in Practice; two presses add a
 		// step from the first view to the second to the player's route for
 		// the map, which then arms before srconfigs' own.
 		struct recorder_rig_t {
@@ -390,11 +390,8 @@ namespace p2sr::tests {
 			const snap_route_t* builtin = rig.m_snaps.route( );
 			ok                          = ok && builtin && builtin->m_builtin;
 
-			// Run mode refuses and keeps nothing.
-			ok = ok && !rig.m_snaps.record( ) && !rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).empty( ) && !rig.m_toasts.empty( );
-
-			rig.m_mode               = run_mode_t::practice;
-			ok                       = ok && rig.m_snaps.action( "record" ) && rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).empty( );
+			// Run mode records too: it only reads the view (the rig starts in Run mode).
+			ok                       = ok && rig.m_snaps.may_record( ) && rig.m_snaps.action( "record" ) && rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).empty( );
 			rig.m_pitch              = -20.0f;
 			rig.m_yaw                = 200.0f;
 			ok                       = ok && rig.m_snaps.record( ) && !rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).size( ) == 1;

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "settings/settings_screen.h"
 #include "ui.h"
 #include "viewsnaps.h"
 
@@ -8,16 +7,20 @@
 #include <cstdint>
 #include <vector>
 
-// the Viewsnaps page in Settings (docs/viewsnaps-plan.md, V7): the routes
-// that hold on the map loaded first, then every other one. srconfigs'
-// routes are read-only, with Copy to edit; the player's own open under their
-// row with their name and steps, each step a row (from, to, kind, divider,
-// hint) with its fields, Up, Down and Remove. Record snap from this view
-// (Practice mode) adds a step to the open route: the first press keeps the
-// view as the start, the second adds the step to the view now. The
-// "viewsnaps" data model and screen (screens/settings/viewsnaps.rml). All
-// calls on the game thread, when the page opens or the player acts there;
-// never per frame.
+// the viewsnap route editor (docs/viewsnaps-plan.md, V7): an in-game panel
+// like the trigger editor's (screens/viewsnaps/editor.rml), over the running
+// game, in Run mode as in Practice: editing and recording only read the view
+// and change no gameplay. It lists the routes that hold on the map loaded
+// first, then every other one. srconfigs' routes are read-only, with Copy to
+// edit; the player's own open under their row with their name and steps,
+// each step a row (from, to, kind, divider, hint) with its fields, Up, Down
+// and Remove. Record snap from this view adds a step to the open route: the
+// first press keeps the view as the start, the second adds the step to the
+// view now. The panel moves to either side and folds to its title bar. It
+// opens from the Viewsnaps heading's Edit routes, Practice's Edit viewsnaps
+// and the key bound to p2sr_viewsnap edit (Client::open_viewsnap_editor).
+// The "viewsnap_editor" data model. All calls on the game thread, when the
+// panel opens or the player acts there; never per frame.
 namespace p2sr::viewsnaps {
 	// one route as RML binds it.
 	struct route_row_t {
@@ -50,22 +53,23 @@ namespace p2sr::viewsnaps {
 		char         m_hint_text[ 96 ];
 	};
 
-	struct page_sources_t {
-		Ui*                       m_ui;
-		settings::SettingsScreen* m_settings;  // the page joins its navigation and search; may be null
-		Viewsnaps*                m_viewsnaps;
+	struct panel_sources_t {
+		Ui*        m_ui;
+		Viewsnaps* m_viewsnaps;
+		// the command the game binds to an engine key code, so the keys bound
+		// to p2sr_viewsnap edit and record work in the open panel; null: Escape only.
+		const char* ( *m_binding )( void* context, std::int32_t code );
+		void* m_context;
 	};
 
-	class ViewsnapsPage {
+	class ViewsnapsPanel {
 	public:
-		static constexpr const char* page_id    = "viewsnaps";
-		static constexpr const char* screen_id  = "viewsnaps";
-		static constexpr const char* model_name = "viewsnaps";
-		static constexpr const char* document   = "screens/settings/viewsnaps.rml";
-		static constexpr const char* title      = "Viewsnaps";
-		// the sub-sections: this map (0), every other route (1), how they work (2).
-		static constexpr std::int32_t section_count{ 3 };
-		static constexpr std::size_t  max_rows{ 160 };
+		static constexpr const char* screen_id  = "viewsnap_editor";
+		static constexpr const char* model_name = "viewsnap_editor";
+		static constexpr const char* document   = "screens/viewsnaps/editor.rml";
+		// the section whose heading has Edit routes.
+		static constexpr const char* section = "Viewsnaps";
+		static constexpr std::size_t max_rows{ 160 };
 
 		// a step's fields, as field( step, which, text ) names them.
 		enum class field_t : std::int32_t {
@@ -77,14 +81,13 @@ namespace p2sr::viewsnaps {
 			hint
 		};
 
-		ViewsnapsPage( ) = default;
-		~ViewsnapsPage( );
-		ViewsnapsPage( const ViewsnapsPage& )            = delete;
-		ViewsnapsPage& operator=( const ViewsnapsPage& ) = delete;
+		ViewsnapsPanel( ) = default;
+		~ViewsnapsPanel( );
+		ViewsnapsPanel( const ViewsnapsPanel& )            = delete;
+		ViewsnapsPanel& operator=( const ViewsnapsPanel& ) = delete;
 
-		// registers the screen and its model and adds the page to Settings;
-		// false when the UI or Settings refused any of it.
-		bool install( const page_sources_t& sources );
+		// registers the screen and its model; false when the UI refused any of it.
+		bool install( const panel_sources_t& sources );
 		void remove( );
 
 		// the routes and where the player is, read again.
@@ -105,12 +108,21 @@ namespace p2sr::viewsnaps {
 		bool remove_step( std::size_t step );
 		bool record( );
 
+		// the panel, unfolded, on the routes as they are now.
 		bool open( );
 		void close( );
+		bool showing( ) const noexcept {
+			return m_showing;
+		}
 
-		// a key on the page (ui_key): Escape closes a confirm, then the open
-		// route, then the page; Page Up and Page Down go to the other
-		// sub-section, then the pages around.
+		// the panel on the screen's left instead of its right, and folded to
+		// its title bar; both slide or fade.
+		void set_panel_left( bool left );
+		void set_collapsed( bool collapsed );
+
+		// a key on the panel (ui_key): Escape closes a confirm, then the
+		// open route, then the panel; a key bound to p2sr_viewsnap edit
+		// closes it, and one bound to p2sr_viewsnap record records.
 		void key( std::int32_t key );
 
 		const route_row_t* rows( ) const noexcept {
@@ -142,13 +154,11 @@ namespace p2sr::viewsnaps {
 		void                publish_steps( const snap_route_t& route, bool editable );
 		const snap_route_t* open_route_of( ) const noexcept;
 		bool                edit( const snap_route_t& route );  // the open player route replaced
-		std::int32_t        page_index( ) const noexcept;
-		void                turn( std::int32_t direction );
 
-		page_sources_t m_sources{ };
-		ui_model_t     m_model{ invalid_model };
-		bool           m_open_builtin{ };
-		std::int32_t   m_open_index{ -1 };  // the open route; -1 for none
+		panel_sources_t m_sources{ };
+		ui_model_t      m_model{ invalid_model };
+		bool            m_open_builtin{ };
+		std::int32_t    m_open_index{ -1 };  // the open route; -1 for none
 
 		// fixed tables, made at install and never resized, so the UI's
 		// pointers to them stay valid.
@@ -166,6 +176,9 @@ namespace p2sr::viewsnaps {
 		bool         m_may_record{ };
 		bool         m_recording{ };  // a start is kept
 		bool         m_in_map{ };
+		bool         m_panel_left{ };
+		bool         m_collapsed{ };
+		bool         m_showing{ };
 		char         m_name[ 48 ]{ };
 		char         m_status[ 64 ]{ };
 		char         m_map[ 160 ]{ };     // what This map says with no route there

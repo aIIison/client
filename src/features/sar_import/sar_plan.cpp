@@ -1099,7 +1099,7 @@ namespace p2sr::sar_import {
 					}
 					const std::string from = origin_text( load.m_origin );
 					if( load.m_command.find( "__viewsnap_" ) != std::string::npos ) {
-						skip( "sar_on_load " + load.m_command.substr( 0, 60 ), "A viewsnap route of your own: the client keeps srconfigs' routes built in, and a route you wrote has to be added on the Viewsnaps page.", from );
+						skip( "sar_on_load " + load.m_command.substr( 0, 60 ), "A viewsnap route of your own: the client keeps srconfigs' routes built in, and a route you wrote has to be added in the viewsnap route editor.", from );
 						continue;
 					}
 					for( const cfg_command_t& command : split_cfg( load.m_command ) ) {

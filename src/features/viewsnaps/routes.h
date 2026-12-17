@@ -74,6 +74,6 @@ namespace p2sr::viewsnaps {
 	// sensitivity step, whose way the route's hint says.
 	std::string direction_hint( const snap_step_t& step );
 
-	// a kind as the Viewsnaps page names it: "Full", "Pitch only"...
+	// a kind as the route editor names it: "Full", "Pitch only"...
 	const char* kind_label( snap_kind_t kind ) noexcept;
 }

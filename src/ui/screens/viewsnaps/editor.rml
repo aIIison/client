@@ -1,0 +1,284 @@
+<rml>
+<head>
+	<title>Viewsnap routes</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="route.rml"/>
+	<!--
+		The viewsnap route editor's panel (docs/viewsnaps-plan.md, V7), bound
+		to the 'viewsnap_editor' data model from
+		features/viewsnaps/viewsnaps_panel, laid out as the trigger editor's
+		(screens/triggers/editor.rml) over the running game. Record snap from
+		this view (Run mode and Practice) keeps the view as a start
+		(recording), then adds the step to the open route. The list holds the
+		routes for this map (route.here) first, then every other route, in one
+		scrolling column; each route is the viewsnaps-route template
+		(route.rml). New route makes one for the map loaded. The panel moves
+		to the screen's other side (panel_left) and folds to its title bar
+		(collapsed), sliding and fading.
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		/* a track places the panel on the screen's right or, with .left, its
+		   left. left and margin-left move together, so the panel slides
+		   across instead of jumping. it lets the clicks through around it. */
+		.track {
+			position: absolute;
+			top: 24dp;
+			bottom: 24dp;
+			left: 100%;
+			width: 480dp;
+			margin-left: -504dp;
+			pointer-events: none;
+			transition: left margin-left 0.2s quadratic-out;
+		}
+
+		.track.left {
+			left: 0%;
+			margin-left: 24dp;
+		}
+
+		.panel {
+			display: flex;
+			flex-direction: column;
+			width: 100%;
+			height: 100%;
+			padding: 20dp;
+			gap: 14dp;
+			pointer-events: auto;
+		}
+
+		/* folded: the title bar alone, where the panel's top was. */
+		.panel-bar {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
+			padding: 12dp 12dp 12dp 20dp;
+			pointer-events: auto;
+		}
+
+		.panel-head {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 10dp;
+		}
+
+		.panel-title {
+			font-size: 18dp;
+			font-weight: 600;
+			color: #FFFFFF;
+		}
+
+		.head-tools {
+			display: flex;
+			flex-direction: row;
+			gap: 6dp;
+			margin-left: auto;
+		}
+
+		/* Record snap from this view, as the trigger editor's selected block. */
+		.record-block {
+			display: flex;
+			flex-direction: column;
+			gap: 10dp;
+			padding: 12dp;
+			background-color: #15171B;
+			border-top: 1dp #FFFFFF1F;
+		}
+
+		.controls {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 8dp;
+		}
+
+		/* the routes take what the rest of the panel leaves, and scroll. */
+		.routes {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			min-height: 80dp;
+			overflow-y: auto;
+		}
+
+		/* no gap: the routes of the other group are empty items in the list. */
+		.routes .eyebrow {
+			padding: 12dp 0dp 6dp 0dp;
+		}
+
+		.route {
+			display: flex;
+			flex-direction: row;
+			flex: 0 0 auto;
+			align-items: center;
+			gap: 10dp;
+			margin-bottom: 2dp;
+			padding: 8dp 8dp 8dp 10dp;
+			border-left: 3dp transparent;
+			transition: background-color border-color 0.12s quadratic-out;
+		}
+
+		.route:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.route.open {
+			background-color: #FFE14D1A;
+			border-left-color: #FFE14D;
+		}
+
+		.route-text {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 auto;
+			gap: 2dp;
+		}
+
+		.route-name {
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.route-tools {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 6dp;
+		}
+
+		/* the open route's name and snaps, under its row. */
+		.route-editor {
+			display: flex;
+			flex-direction: column;
+			flex: 0 0 auto;
+			gap: 8dp;
+			padding: 4dp 0dp 10dp 13dp;
+			border-left: 3dp #FFE14D;
+		}
+
+		.snap {
+			display: flex;
+			flex-direction: column;
+			gap: 6dp;
+			padding: 8dp 0dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.snap-head {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+		}
+
+		.snap-head .text-strong {
+			flex: 1 1 auto;
+		}
+
+		.snap-fields {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6dp 14dp;
+		}
+
+		.snap-field {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 6dp;
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.snap-field .text-field {
+			width: 80dp;
+		}
+
+		/* the hint takes what the divider leaves on their line. */
+		.snap-field.hint {
+			flex: 1 1 220dp;
+		}
+
+		.snap-field.hint .text-field {
+			flex: 1 1 auto;
+		}
+
+		.name-line .text-field {
+			flex: 1 1 auto;
+		}
+
+		.message {
+			min-height: 18dp;
+			font-size: 13dp;
+			color: #FF9A4D;
+		}
+
+		/* small screens (#872): the small text stays readable. */
+		@media (max-height: 860px) {
+			.snap-field {
+				font-size: 15dp;
+			}
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="viewsnap_editor" data-event-keydown="key(ev.key_identifier)">
+	<div class="track" data-class-left="panel_left">
+		<div class="panel tool-panel reveal" data-class-hidden="collapsed">
+			<div class="panel-head">
+				<span class="panel-title">Viewsnap routes</span>
+				<div class="head-tools">
+					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
+					<div class="button compact" data-event-click="collapse()">Collapse</div>
+				</div>
+			</div>
+			<span class="caption text-3">{{ status }}</span>
+
+			<div class="record-block">
+				<div class="controls">
+					<div class="button small primary" data-class-disabled="!may_record || !in_map" data-event-click="record()">Record snap from this view</div>
+					<span class="badge accent reveal" data-class-hidden="!recording">Start kept</span>
+				</div>
+				<span class="caption text-3">{{ record_note }}</span>
+			</div>
+
+			<div class="routes">
+				<span class="eyebrow">This map</span>
+				<div class="empty-state swap" data-class-hidden="here_count != 0">{{ map }}</div>
+				<div data-for="route : routes">
+					<div data-if="route.here"><template src="viewsnaps-route"/></div>
+				</div>
+				<span class="eyebrow swap" data-class-hidden="other_count == 0">Every other route</span>
+				<div data-for="route : routes">
+					<div data-if="!route.here"><template src="viewsnaps-route"/></div>
+				</div>
+			</div>
+
+			<span class="message">{{ note }}</span>
+			<div class="controls">
+				<div class="button small" data-class-disabled="!in_map" data-event-click="add()">New route</div>
+				<div class="button small" data-event-click="close()">Hide</div>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+
+		<div class="panel-bar tool-panel reveal" data-class-hidden="!collapsed">
+			<div class="panel-head">
+				<span class="panel-title">Viewsnap routes</span>
+				<span class="badge accent swap" data-class-hidden="!recording">Start kept</span>
+				<div class="head-tools">
+					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
+					<div class="button compact" data-event-click="collapse()">Expand</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

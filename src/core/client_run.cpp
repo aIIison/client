@@ -691,6 +691,19 @@ namespace p2sr {
 		return true;
 	}
 
+	bool Client::open_viewsnap_editor( ) {
+		if( !m_viewsnaps_panel.open( ) )
+			return false;
+
+		m_session_panel.close( );
+		if( m_pause.showing( ) )
+			m_pause.close( );
+		if( m_ui.showing( settings::SettingsScreen::screen_id ) )
+			m_settings.close( );
+		resume_game( );
+		return true;
+	}
+
 	// the custom crosshair and portal indicator (#774): screen rects in the
 	// overlay, the held portal gun from the bridge, crosshair_scale's
 	// window height, and a live preview on the Crosshair section's heading.
@@ -915,12 +928,12 @@ namespace p2sr {
 			if( moved > 0 )
 				console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Controls page lists them)\n", static_cast< unsigned >( moved ) );
 		}
-		// Practice's Edit triggers started this map: its editor opens now (#877).
+		// Practice's Edit triggers or Edit viewsnaps started this map: that editor opens now (#877).
 		if( m_edit_triggers_map[ 0 ] ) {
 			const bool edit          = map && std::strcmp( map, m_edit_triggers_map ) == 0;
 			m_edit_triggers_map[ 0 ] = '\0';
 			if( edit )
-				open_trigger_editor( );
+				m_edit_viewsnaps ? open_viewsnap_editor( ) : open_trigger_editor( );
 		}
 		if( !m_start_map[ 0 ] )
 			return;

@@ -435,11 +435,7 @@ namespace p2sr::viewsnaps {
 	bool Viewsnaps::record( ) {
 		if( !m_installed )
 			return false;
-		// a route-building tool: it reads the view and changes nothing, but runs keep it out.
-		if( m_sources.m_mode( m_sources.m_context ) == run_mode_t::run ) {
-			toast( "Record snap from this view works in Practice mode.", false );
-			return false;
-		}
+		// a route-building tool: it reads the view and changes nothing, so it works in Run mode too.
 		float pitch{ };
 		float yaw{ };
 		if( !m_sources.m_view || !m_sources.m_view( m_sources.m_context, pitch, yaw ) || !std::isfinite( pitch ) || !std::isfinite( yaw ) ) {
