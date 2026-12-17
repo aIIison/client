@@ -648,7 +648,9 @@ namespace p2sr::tests {
 			config.set_text( config.find( practice::PracticeScreen::last_map_setting ), "sp_a1_intro3" );
 			const bool at = screen.open_at( "sp_a2_bts6" ) && screen.chapter( ) == 4 && screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
 			screen.close( );
-			const bool unknown = screen.open_at( "my_workshop_map" ) && screen.chapter( ) == 0 && screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a1_intro3" ) );
+			// closing remembered the map it showed, so an unknown map opens there.
+			const bool unknown = screen.open_at( "my_workshop_map" ) && screen.chapter( ) == 4 && screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) ) &&
+			                     std::strcmp( config.text( config.find( practice::PracticeScreen::last_map_setting ) ), "sp_a2_bts6" ) == 0;
 			screen.close( );
 
 			game_state_t state{ };
@@ -770,15 +772,20 @@ namespace p2sr::tests {
 			screen.retry_partner( );
 			const bool retried = card.m_retries == 1 && screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading && screen.set_start_partner( true );
 
+			// the start choice is remembered: a new screen starts with the partner too.
+			screen.remove( );
+			practice::PracticeScreen again;
+			const bool               kept = again.install( sources ) && again.open_at( "mp_coop_doors" ) && again.start_with_partner( );
+			again.remove( );
+
 			// the demo's states as the card words them.
 			using recorded_partner::demo_state_t;
 			const bool words = text_is( practice::demo_text( demo_state_t::no_demo, robot_t::blue ), "No demo of the blue robot" ) &&
 			                   text_is( practice::demo_text( demo_state_t::failed, robot_t::orange ), "Couldn't be downloaded" ) &&
 			                   text_is( practice::demo_text( demo_state_t::unknown, robot_t::orange ), "Waiting for the board" );
-			screen.remove( );
-			std::printf( "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d failed %d retried %d words %d\n", single, doors, orange, idle, ready,
-			             with_partner, failed, retried, words );
-			return single && doors && orange && idle && ready && with_partner && failed && retried && words;
+			std::printf( "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d failed %d retried %d kept %d words %d\n", single, doors, orange, idle,
+			             ready, with_partner, failed, retried, kept, words );
+			return single && doors && orange && idle && ready && with_partner && failed && retried && kept && words;
 		}
 
 		constexpr test_t tests[]{

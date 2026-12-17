@@ -28,6 +28,10 @@ namespace p2sr::cm {
 	public:
 		static constexpr const char* screen_id = "challenge_mode";
 		static constexpr const char* document  = "screens/challenge_mode/challenge_mode.rml";
+		// the config setting that remembers the chamber the browser showed
+		// last, so it opens there again; state, kept off the Settings screen
+		// by its '.' (#424). Continue's chamber is the one last played.
+		static constexpr const char* browsed_setting = "cm.browsed_chamber";
 
 		struct sources_t {
 			Ui*                           m_ui;
@@ -147,6 +151,7 @@ namespace p2sr::cm {
 		void notice( const char* text );
 		void move_selection( std::int32_t step );
 		void remember( const char* map );
+		void remember_browsed( );
 		bool partner_missing( const cm_map_t& map ) const;
 		bool open_lobby( const cm_map_t& map, bool practice );
 
@@ -163,6 +168,7 @@ namespace p2sr::cm {
 		sources_t     m_sources{ };
 		ui_model_t    m_model{ invalid_model };
 		bool          m_open{ };
+		setting_id_t  m_browsed{ invalid_setting };  // browsed_setting
 		bool          m_installed{ };
 		bool          m_searching{ };  // the search field has focus
 		bool          m_built{ };

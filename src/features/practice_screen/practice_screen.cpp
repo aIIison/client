@@ -98,7 +98,13 @@ namespace p2sr::practice {
 				m_challenge_setting = config->add( { challenge_setting, "client", "Menu", "Practice in challenge mode",
 				                                     "The Practice screen's Challenge mode switch: maps start in challenge mode while it is on.", setting_type_t::toggle, 0.0,
 				                                     0.0, 0.0, nullptr } );
-			m_challenge = m_challenge_setting != invalid_setting && config->toggle( m_challenge_setting );
+			m_challenge            = m_challenge_setting != invalid_setting && config->toggle( m_challenge_setting );
+			m_with_partner_setting = config->find( with_partner_setting );
+			if( m_with_partner_setting == invalid_setting )
+				m_with_partner_setting = config->add( { with_partner_setting, "client", "Menu", "Practice with a recorded partner",
+				                                        "The Practice screen's start choice: coop maps start with a recorded partner while on.", setting_type_t::toggle, 0.0, 0.0,
+				                                        1.0, nullptr } );
+			m_prefer_partner = m_with_partner_setting != invalid_setting && config->toggle( m_with_partner_setting );
 		}
 
 		Ui& ui  = *m_sources.m_ui;
@@ -241,7 +247,25 @@ namespace p2sr::practice {
 		return true;
 	}
 
+	// the selected map, so the screen opens there again; saved as it
+	// closes or starts a map, not on every key.
+	void PracticeScreen::remember_map( ) {
+		Config* config = m_sources.m_config;
+		if( !config || m_last_map == invalid_setting || m_selected < 0 )
+			return;
+
+		const char* map  = game_maps( )[ m_selected ].m_file;
+		const char* kept = config->text( m_last_map );
+		if( kept && std::strcmp( kept, map ) == 0 )
+			return;
+
+		config->set_text( m_last_map, map );
+		config->save( );
+	}
+
 	void PracticeScreen::close( ) {
+		if( m_open )
+			remember_map( );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
@@ -305,12 +329,11 @@ namespace p2sr::practice {
 			copy_text( m_partner_run.m_runners, display::missing_text );
 		display::format_time( m_partner_run.m_ticks, m_partner_time, sizeof( m_partner_time ) );
 		copy_text( m_partner_demo, demo_text( m_partner_run.m_demo, m_partner_run.m_player == robot_t::orange ? robot_t::blue : robot_t::orange ) );
-		m_player_orange  = m_partner_run.m_player == robot_t::orange;
-		m_partner_timed  = m_partner_run.m_ticks != no_time;
-		m_partner_state  = static_cast< std::int32_t >( m_partner_run.m_demo );
-		m_partner_usable = m_partner_run.m_demo != recorded_partner::demo_state_t::no_demo && m_partner_run.m_demo != recorded_partner::demo_state_t::failed;
-		if( !m_partner_usable )
-			m_with_partner = 0;
+		m_player_orange         = m_partner_run.m_player == robot_t::orange;
+		m_partner_timed         = m_partner_run.m_ticks != no_time;
+		m_partner_state         = static_cast< std::int32_t >( m_partner_run.m_demo );
+		m_partner_usable        = m_partner_run.m_demo != recorded_partner::demo_state_t::no_demo && m_partner_run.m_demo != recorded_partner::demo_state_t::failed;
+		m_with_partner          = m_partner_usable && m_prefer_partner ? 1 : 0;
 		const setting_id_t wait = m_sources.m_config ? m_sources.m_config->find( recorded_partner::wait_setting ) : invalid_setting;
 		const setting_id_t skip = m_sources.m_config ? m_sources.m_config->find( recorded_partner::skip_setting ) : invalid_setting;
 		m_wait_offered          = wait != invalid_setting;
@@ -356,10 +379,7 @@ namespace p2sr::practice {
 			return false;
 		}
 
-		if( m_sources.m_config && m_last_map != invalid_setting ) {
-			m_sources.m_config->set_text( m_last_map, map );
-			m_sources.m_config->save( );
-		}
+		remember_map( );
 
 		return true;
 	}
@@ -397,10 +417,7 @@ namespace p2sr::practice {
 			return false;
 		}
 
-		if( m_sources.m_config && m_last_map != invalid_setting ) {
-			m_sources.m_config->set_text( m_last_map, map );
-			m_sources.m_config->save( );
-		}
+		remember_map( );
 		return true;
 	}
 
@@ -424,7 +441,12 @@ namespace p2sr::practice {
 			return false;
 		}
 
-		m_with_partner = partner ? 1 : 0;
+		m_with_partner   = partner ? 1 : 0;
+		m_prefer_partner = partner;
+		if( m_sources.m_config && m_with_partner_setting != invalid_setting ) {
+			m_sources.m_config->set_toggle( m_with_partner_setting, partner );
+			m_sources.m_config->save( );
+		}
 		publish( );
 		return true;
 	}

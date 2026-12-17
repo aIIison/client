@@ -24,6 +24,12 @@ namespace p2sr::cm {
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
 		m_coop_count = chapter_count - m_single_player_count;
 		m_can_watch  = m_sources.m_actions.m_watch != nullptr;
+		if( Config* config = m_sources.m_config ) {
+			m_browsed = config->find( browsed_setting );
+			if( m_browsed == invalid_setting )
+				m_browsed = config->add( { browsed_setting, "client", "Menu", "Last browsed chamber", "The chamber the challenge mode browser showed last; it opens there.",
+				                           setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+		}
 
 		// the mode picks which session the panel shows; the frame listener
 		// is added only while the browser is open.
@@ -127,12 +133,16 @@ namespace p2sr::cm {
 			return true;
 		}
 
-		// the chamber Continue offers, so the browser opens where the player was.
-		const Config*      config = m_sources.m_config;
-		const setting_id_t last   = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
-		if( last != invalid_setting && find_cm_map( config->text( last ) ) && !m_search[ 0 ] ) {
-			m_chapter  = chapter_of( config->text( last ) );
-			m_selected = map_index( config->text( last ) );
+		// the chamber it showed last, else the one Continue offers, so the
+		// browser opens where the player was.
+		const Config*      config  = m_sources.m_config;
+		const setting_id_t last    = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
+		const char*        browsed = config && m_browsed != invalid_setting ? config->text( m_browsed ) : nullptr;
+		const char*        chamber = browsed && find_cm_map( browsed ) ? browsed : last != invalid_setting ? config->text( last )
+		                                                                                                   : nullptr;
+		if( chamber && find_cm_map( chamber ) && !m_search[ 0 ] ) {
+			m_chapter  = chapter_of( chamber );
+			m_selected = map_index( chamber );
 		}
 
 		m_waiting = true;
@@ -144,6 +154,8 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::close( ) {
+		if( m_open )
+			remember_browsed( );
 		m_panel.close( );
 		hold( false );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
@@ -380,6 +392,22 @@ namespace p2sr::cm {
 			return;
 
 		config->set_text( last, map );
+		if( m_browsed != invalid_setting )
+			config->set_text( m_browsed, map );
+		config->save( );
+	}
+
+	// the selected chamber, as the browser closes: saved only when it changed.
+	void CmScreen::remember_browsed( ) {
+		Config* config = m_sources.m_config;
+		if( !config || m_browsed == invalid_setting || m_selected < 0 )
+			return;
+
+		const char* kept = config->text( m_browsed );
+		if( kept && std::strcmp( kept, cm_maps[ m_selected ].m_file ) == 0 )
+			return;
+
+		config->set_text( m_browsed, cm_maps[ m_selected ].m_file );
 		config->save( );
 	}
 

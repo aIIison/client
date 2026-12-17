@@ -2346,9 +2346,11 @@ namespace p2sr::tests {
 				return static_cast< log_t* >( context )->m_offered;
 			};
 
+			Config                  config;
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
 			sources.m_ui      = &ui;
+			sources.m_config  = &config;
 			sources.m_store   = &store;
 			sources.m_events  = &events;
 			sources.m_actions = actions;
@@ -2434,10 +2436,19 @@ namespace p2sr::tests {
 			screen.panel( ).show_board( false );
 			const bool runs = !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
 
+			// the open tab is remembered: the browser opens on the board again.
+			screen.panel( ).show_board( true );
+			screen.remove( );
+			const bool remembered = screen.install( sources ) && screen.open( ) && screen.panel( ).board_shown( );
+			// and so is the chamber it showed, played or not.
+			screen.select_chamber( 2 );
+			screen.close( );
+			const bool browsed = screen.open( ) && screen.selected( ) == 2;
+
 			screen.remove( );
 			boards.remove( );
 			store.close( );
-			return table && shown && actions_ran && not_offered && row_keys && rebuilt && back && history && swapped && runs;
+			return table && shown && actions_ran && not_offered && row_keys && rebuilt && back && history && swapped && runs && remembered && browsed;
 		}
 
 		// --- the first start's import (#523) ---
