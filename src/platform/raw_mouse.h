@@ -80,6 +80,8 @@ namespace p2sr {
 			m_ny     = y ? y : 1;
 			m_x      = 0;
 			m_y      = 0;
+			m_out_x  = 0;
+			m_out_y  = 0;
 			m_active = m_nx != 1 || m_ny != 1;
 		}
 
@@ -89,6 +91,8 @@ namespace p2sr {
 
 			x = divide( m_x, x, m_nx );
 			y = divide( m_y, y, m_ny );
+			m_out_x += x;
+			m_out_y += y;
 		}
 
 		std::uint32_t divider_x( ) const noexcept {
@@ -108,6 +112,16 @@ namespace p2sr {
 			return m_y;
 		}
 
+		// the game counts handed out since set( ), each way summed (the
+		// viewsnap hint's progress); 0 while the divider is off.
+		std::int64_t given_x( ) const noexcept {
+			return m_out_x;
+		}
+
+		std::int64_t given_y( ) const noexcept {
+			return m_out_y;
+		}
+
 	private:
 		// the carry stays under n, so at n == 1 the out is the int read and
 		// at n >= 2 it is at most half an int past it: it always fits.
@@ -122,6 +136,8 @@ namespace p2sr {
 		std::uint32_t m_ny{ 1 };
 		std::int64_t  m_x{ };
 		std::int64_t  m_y{ };
+		std::int64_t  m_out_x{ };
+		std::int64_t  m_out_y{ };
 		bool          m_active{ };
 	};
 

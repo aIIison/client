@@ -24,6 +24,22 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap hint progress and Session rows (#1309)
+
+- **Decision:** Auto count divider is on by default, and the fixed Count divider row shows only
+  while it is off. The viewsnap binds (Arm next snap, Previous snap, Reset mouse, Record snap) get
+  rows under the Viewsnaps switch in Session settings while it is on, and stay on Controls. Turning
+  Viewsnaps on with raw input off turns raw input on and says so in a toast, instead of arming
+  refusing later. Mouse smoothing and zoom are named in one short line on the HUD hint, not in
+  toasts. The hint reads "Snap 1 of 2 · 1 up 1 right" with a thin bar per axis that fills as the
+  mouse nears the snap; when the snap lands the hint says so for a moment and the next snap arms
+  (after the last, the mouse comes back).
+- **Means:** `viewsnaps.cpp` (rows, raw input, notes, the armed-only frame listener and landing),
+  `snap_progress.h`, `viewsnap_hud.*`, `hud/viewsnap.rml`, `session_rows.h` (`m_off` for a row
+  shown while its switch is off), the bind rows' Set key going to the Controls key row
+  (`GameOptionsScreen::capture_setting_bind`), `CountDivider::given_x/y`. The wiki's Viewsnaps
+  and Settings pages say so.
+
 ### 2026-12-18 · maintainer · Viewsnap routes stored like trigger sets; mini-snaps (#1306)
 
 - **Decision:** viewsnap routes use the trigger sets' storage: a shipped base set of

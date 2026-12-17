@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # viewsnaps (#1286) in two hidden starts that share one user data folder:
-# tests/game/viewsnaps.cfg arms, divides, resets, checks the auto count
+# tests/game/viewsnaps.cfg turns raw input on with the feature (#1309), arms, divides, resets, checks the auto count
 # divider (aiming 1:1, an armed snap divided per axis), and ends with a snap armed; this
 # script then ends that game by force (Stop-BackgroundGame, only the process it
 # started), never a normal quit; tests/game/viewsnaps_restore.cfg then finds the player's values
@@ -67,6 +67,7 @@ function Get-After([string]$Check, [string]$Pattern) {
 }
 
 $checks = [ordered]@{
+    'turning on sets raw input'     = Get-After 'rawinput' '"m_rawinput" = "1"'
     'CM load arms Crazy Box'        = Get-After 'cm_armed' 'armed 1 of 1, needs 1 -1 counts, sensitivity [0-9.]+ m_yaw [0-9.]+, saved 2 0.0219999+ 0'
     '499 raw counts give none'      = Get-After 'cm_armed' 'divide raw 499 -499 game 0 0'
     '500 raw counts give one'       = Get-After 'cm_armed' 'divide raw 500 -500 game 1 -1'

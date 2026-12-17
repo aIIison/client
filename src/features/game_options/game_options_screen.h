@@ -62,7 +62,7 @@ namespace p2sr::game_options {
 		void close( );
 
 		// a Settings row's bind picked from its menu (#609), or a custom
-		// action's Set key (#1061): Controls opens, or stays, and scrolls
+		// action's Set key (#1061), or a key of Controls' own (#1309): Controls opens, or stays, and scrolls
 		// smoothly to Your keys (#1270), where the bind's entry waits for a
 		// key at the top. false for a command that is neither, or no page.
 		bool capture_setting_bind( const char* command );
@@ -209,6 +209,8 @@ namespace p2sr::game_options {
 		// capture_setting_bind's bind: its row on Controls, scrolled to and
 		// waiting for a key.
 		void take_pending_bind( );
+		// a key option's sub-section on Controls; -1 for any other option.
+		std::int32_t key_section( std::size_t option ) const;
 
 		// a page's rows for Settings' search, read as opening it does when
 		// no page was open yet.

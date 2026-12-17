@@ -381,9 +381,9 @@ namespace p2sr::settings {
 		if( !info || !listed( *info ) || !session_shows( row.m_when, m_where ) )
 			return false;
 
-		// a row under a switch shows while the switch is on (#1212).
+		// a row under a switch shows while the switch is on (#1212), or off (m_off).
 		const setting_id_t parent = row.m_follows ? m_config.find( row.m_follows ) : invalid_setting;
-		return !row.m_follows || ( parent != invalid_setting && on( parent ) );
+		return !row.m_follows || ( parent != invalid_setting && on( parent ) != row.m_off );
 	}
 
 	void SettingsModel::add_settings( const section_key_t& key ) {

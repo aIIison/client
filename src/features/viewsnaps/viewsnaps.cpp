@@ -32,12 +32,17 @@ namespace p2sr::viewsnaps {
 		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
 		    { auto_divider_setting, "client", section, "Auto count divider",
 		      "Picks the count divider for each snap, so it fires after the same mouse movement your own sensitivity needs to turn that far. Aiming between snaps is never divided. Off uses the Count divider.",
-		      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { crazy_box_setting, "client", section, "Crazy Box route", "Which of the Crazy Box snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "easy", crazy_box_choices,
 		      std::size( crazy_box_choices ) },
 		    { secret_panel_setting, "client", section, "Secret Panel route", "Which of the Secret Panel snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "waffle",
 		      secret_panel_choices, std::size( secret_panel_choices ) },
+		    { bind_next_setting, "client", section, "Arm next snap", "The key that arms the map's next snap. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+		    { bind_prev_setting, "client", section, "Previous snap", "The key that arms the snap before. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+		    { bind_reset_setting, "client", section, "Reset mouse", "The key that puts your mouse back. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+		    { bind_record_setting, "client", section, "Record snap", "The key that records a snap from your view. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0,
+		      nullptr },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0 },
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
@@ -66,15 +71,16 @@ namespace p2sr::viewsnaps {
 		if( sources.m_user_folder )
 			m_player = read_route_folder( sources.m_user_folder, false );
 
-		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_routes_setting, &m_picks_setting };
+		setting_id_t        binds[ 4 ]{ };
+		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &binds[ 0 ], &binds[ 1 ], &binds[ 2 ], &binds[ 3 ], &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
 			*ids[ index ] = find_or_add( infos[ index ] );
 
 		bool ok = true;
-		for( const setting_id_t setting : { m_on_load, m_divider, m_auto_divider, m_show_hint, m_crazy_box, m_secret_panel, m_saved_setting, m_routes_setting, m_picks_setting } )
-			ok = ok && setting != invalid_setting;
+		for( setting_id_t* const setting : ids )
+			ok = ok && *setting != invalid_setting;
 		m_installed = true;
 		move_config_routes( );
 		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
@@ -89,7 +95,11 @@ namespace p2sr::viewsnaps {
 		m_sources.m_config->remove_listener( &on_setting, this );
 		m_sources.m_events->remove_listeners( this );
 		m_installed = false;
-		m_ready     = false;
+		m_ticking   = false;
+		m_advance   = -1;
+		m_landed.clear( );
+		m_landed_left = 0.0f;
+		m_ready       = false;
 		m_routes.clear( );
 		m_player.clear( );
 		m_route    = nullptr;
@@ -194,7 +204,26 @@ namespace p2sr::viewsnaps {
 		m_enabled = enabled;
 		if( m_ready && !enabled )
 			restore( );
+		if( m_ready && enabled )
+			raw_input_on( );
 		show( );
+	}
+
+	void Viewsnaps::raw_input_on( ) {
+		// the divider acts on the raw mouse read, which the game uses only with raw input.
+		if( cvar( "m_rawinput", 1.0f ) != 0.0f )
+			return;
+
+		run( "m_rawinput 1" );
+		toast( "Raw input is on now: viewsnaps need it.", false );
+	}
+
+	const char* Viewsnaps::note( ) const {
+		if( m_sources.m_zoomed && m_sources.m_zoomed( m_sources.m_context ) )
+			return "Zoomed in: the snap lands off until you zoom out";
+		if( cvar( "m_filter", 0.0f ) != 0.0f )
+			return "Mouse smoothing is on: the snap may land a little off";
+		return "";
 	}
 
 	bool Viewsnaps::arm( std::size_t index, bool quiet ) {
@@ -209,11 +238,7 @@ namespace p2sr::viewsnaps {
 			toast( "Viewsnaps need the client's raw mouse read, which this system doesn't have yet.", true );
 			return false;
 		}
-		// the divider acts on the raw mouse read, which the game uses only with raw input.
-		if( cvar( "m_rawinput", 1.0f ) == 0.0f ) {
-			toast( "Viewsnaps need Raw input: turn it on in Settings, Controls, Mouse.", true );
-			return false;
-		}
+		raw_input_on( );
 
 		if( !m_saved_on ) {
 			m_saved    = { cvar( "sensitivity", 3.0f ), cvar( "m_yaw", default_turn ), static_cast< std::int32_t >( cvar( "m_customaccel", 0.0f ) ) };
@@ -246,12 +271,74 @@ namespace p2sr::viewsnaps {
 		m_step       = step;
 		m_values     = values;
 		m_pitch_turn = turn;
-		if( cvar( "m_filter", 0.0f ) != 0.0f )
-			toast( "Mouse smoothing (m_filter) is on, so the snap may land a little off.", true );
-		if( m_sources.m_zoomed && m_sources.m_zoomed( m_sources.m_context ) )
-			toast( "You're zoomed in, which turns the view less: the snap lands off until you zoom out.", true );
+		m_advance    = -1;
+		m_meter      = { };
+		if( m_sources.m_meter )
+			m_sources.m_meter( m_sources.m_context, m_meter );
+		tick( true );
 		show( );
 		return true;
+	}
+
+	void Viewsnaps::tick( bool on ) {
+		if( on == m_ticking )
+			return;
+
+		// the frame listener runs only while a snap is armed or its landing shows.
+		m_ticking = on;
+		if( on )
+			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		else
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+	}
+
+	void Viewsnaps::landed( ) {
+		// the hint says so a moment; the next snap arms once the game took the counts.
+		m_landed      = "Snap " + std::to_string( m_armed + 1 ) + " landed";
+		m_landed_left = 1.2f;
+		m_advance     = 2;
+		show( );
+	}
+
+	void Viewsnaps::on_frame( void* context, const frame_event_t& event ) {
+		auto& self = *static_cast< Viewsnaps* >( context );
+		if( self.m_landed_left > 0.0f ) {
+			self.m_landed_left -= event.m_frame_time;
+			if( self.m_landed_left <= 0.0f ) {
+				self.m_landed.clear( );
+				self.show( );
+			}
+		}
+
+		if( self.m_advance > 0 && --self.m_advance == 0 ) {
+			self.m_advance         = -1;
+			const std::size_t next = static_cast< std::size_t >( self.m_armed ) + 1;
+			if( self.m_route && next < self.m_route->m_steps.size( ) )
+				self.arm( next, true );
+			else
+				self.restore( );
+		}
+
+		if( self.m_armed >= 0 && self.m_advance < 0 ) {
+			divider_state_t state;
+			if( self.m_sources.m_progress && self.m_sources.m_progress( self.m_sources.m_context, state ) ) {
+				const snap_meter_t meter = snap_meter( self.m_values.m_counts_x, self.m_values.m_counts_y, state );
+				// the bars move in steps of half a percent, so a still mouse changes nothing.
+				const auto step  = []( float fill ) { return static_cast< std::int32_t >( fill * 200.0f ); };
+				const bool moved = step( meter.m_x ) != step( self.m_meter.m_x ) || step( meter.m_y ) != step( self.m_meter.m_y ) || meter.m_landed != self.m_meter.m_landed;
+				self.m_meter     = meter;
+				if( moved && self.m_sources.m_meter )
+					self.m_sources.m_meter( self.m_sources.m_context, meter );
+				if( meter.m_landed )
+					self.landed( );
+			}
+			// zoom comes and goes while armed; the note follows.
+			if( self.m_view.m_note != self.note( ) )
+				self.show( );
+		}
+
+		if( self.m_armed < 0 && self.m_landed_left <= 0.0f )
+			self.tick( false );
 	}
 
 	void Viewsnaps::restore( ) {
@@ -268,8 +355,12 @@ namespace p2sr::viewsnaps {
 			m_applying = false;
 		}
 		m_dividers = { };
+		m_advance  = -1;
 		if( was_armed && m_sources.m_set_divider )
 			m_sources.m_set_divider( m_sources.m_context, 1, 1 );
+		// a landing still shows for its moment; the listener stops after it.
+		if( m_landed_left <= 0.0f )
+			tick( false );
 		show( );
 	}
 
@@ -316,11 +407,17 @@ namespace p2sr::viewsnaps {
 	void Viewsnaps::show( ) {
 		hint_view_t view;
 		const bool  intro = m_route && !m_route->m_intro.empty( );
-		view.m_shown      = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint ) && ( m_armed >= 0 || intro );
+		view.m_shown      = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint ) && ( m_armed >= 0 || intro || !m_landed.empty( ) );
+		view.m_landed     = m_landed;
 		view.m_route      = m_route && !m_route->m_name.empty( ) ? m_route->m_name : "Viewsnap";
 		if( m_armed >= 0 && m_route && static_cast< std::size_t >( m_armed ) < m_route->m_steps.size( ) ) {
-			view.m_step = step_label( static_cast< std::size_t >( m_armed ), m_route->m_steps.size( ) );
-			view.m_hint = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
+			view.m_step   = step_label( static_cast< std::size_t >( m_armed ), m_route->m_steps.size( ) );
+			view.m_hint   = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
+			view.m_note   = note( );
+			view.m_axis_x = m_values.m_counts_x > 0 ? "Right" : m_values.m_counts_x < 0 ? "Left"
+			                                                                            : "";
+			view.m_axis_y = m_values.m_counts_y > 0 ? "Down" : m_values.m_counts_y < 0 ? "Up"
+			                                                                           : "";
 			// a mini-snap says how it's done whatever its own hint.
 			if( m_step.m_kind == snap_kind_t::mini && !m_step.m_hint.empty( ) )
 				view.m_hint += " \xC2\xB7 " + mini_hint( m_step );
@@ -331,8 +428,9 @@ namespace p2sr::viewsnaps {
 			view.m_hint = player_hint( m_route->m_intro );
 		}
 
-		const bool changed = view.m_shown != m_view.m_shown || view.m_route != m_view.m_route || view.m_step != m_view.m_step || view.m_hint != m_view.m_hint;
-		m_view             = std::move( view );
+		const bool changed = view.m_shown != m_view.m_shown || view.m_route != m_view.m_route || view.m_step != m_view.m_step || view.m_hint != m_view.m_hint ||
+		                     view.m_note != m_view.m_note || view.m_landed != m_view.m_landed || view.m_axis_x != m_view.m_axis_x || view.m_axis_y != m_view.m_axis_y;
+		m_view = std::move( view );
 		if( changed && m_sources.m_hint )
 			m_sources.m_hint( m_sources.m_context, m_view );
 	}
@@ -402,6 +500,8 @@ namespace p2sr::viewsnaps {
 			self.restore( );
 			self.toast( "Your mouse values are back from before the game closed with a snap armed.", false );
 		}
+		if( self.m_enabled )
+			self.raw_input_on( );
 		self.show( );
 	}
 

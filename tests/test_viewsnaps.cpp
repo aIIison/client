@@ -555,6 +555,117 @@ namespace p2sr::tests {
 			return ok && files == made && files >= 15 && read_route_folder( base_folder( ), true ).size( ) == srconfigs_routes( ).size( );
 		}
 
+		// the hint's bars (#1309): raw counts toward each axis's game counts,
+		// in the step's direction, and the landing once every axis has them.
+		bool test_meter( ) {
+			divider_state_t state{ 500, 200, 0, 0, 250, -100 };
+			snap_meter_t    meter = snap_meter( 1, -1, state );
+			bool            ok    = close( meter.m_x, 0.5f ) && close( meter.m_y, 0.5f ) && !meter.m_landed;
+			// the wrong way stays empty; an axis the step doesn't turn stays 0.
+			meter = snap_meter( -1, 0, state );
+			ok    = ok && meter.m_x == 0.0f && meter.m_y == 0.0f && !meter.m_landed;
+			// a minisnap's three counts: one given and half the next is half way.
+			state = { 10, 1, 1, 0, 5, 0 };
+			meter = snap_meter( 3, 0, state );
+			ok    = ok && close( meter.m_x, 0.5f ) && !meter.m_landed;
+			state = { 10, 10, 1, -1, 0, 0 };
+			meter = snap_meter( 1, -1, state );
+			ok    = ok && meter.m_x == 1.0f && meter.m_y == 1.0f && meter.m_landed;
+			// a step with no counts (fixed sensitivity) never lands.
+			return ok && !snap_meter( 0, 0, state ).m_landed;
+		}
+
+		// turning the feature on with m_rawinput 0 sets it to 1 and says so;
+		// an armed snap's bars follow the divider, and a landing says so and
+		// arms the next snap two frames later (#1309).
+		struct flow_rig_t {
+			Events                     m_events;
+			Config                     m_config;
+			viewsnaps::Viewsnaps       m_snaps;
+			float                      m_rawinput{ 0.0f };
+			divider_state_t            m_state{ };
+			snap_meter_t               m_meter{ };
+			std::vector< std::string > m_toasts;
+			std::vector< std::string > m_commands;
+		};
+
+		bool test_arm_flow( ) {
+			flow_rig_t           rig;
+			const std::string    routes = base_folder( );
+			viewsnaps::sources_t sources{ };
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_base_folder = routes.c_str( );
+			sources.m_run         = []( void* context, const char* command ) {
+                auto& self = *static_cast< flow_rig_t* >( context );
+                self.m_commands.emplace_back( command );
+                if( std::string( command ) == "m_rawinput 1" )
+                    self.m_rawinput = 1.0f;
+                return true;
+			};
+			sources.m_cvar = []( void* context, const char* name, float& value ) {
+				const std::string cvar = name;
+				value                  = cvar == "m_rawinput" ? static_cast< flow_rig_t* >( context )->m_rawinput : cvar == "sensitivity" ? 3.0f
+				                                                                                                : cvar == "m_filter"      ? 0.0f
+				                                                                                                                          : 0.022f;
+				return true;
+			};
+			sources.m_toast = []( void* context, const char* text, bool ) { static_cast< flow_rig_t* >( context )->m_toasts.emplace_back( text ); };
+			sources.m_mode  = []( void* ) { return run_mode_t::practice; };
+			sources.m_where = []( void*, settings::here_t& here, bool& challenge, std::string& category ) {
+				here      = { single_player, "sp_a2_bts4" };
+				challenge = false;
+				category  = "fullgame";
+			};
+			sources.m_set_divider = []( void* context, std::uint32_t x, std::uint32_t y ) {
+				static_cast< flow_rig_t* >( context )->m_state = { x, y, 0, 0, 0, 0 };
+			};
+			sources.m_progress = []( void* context, divider_state_t& state ) {
+				state = static_cast< flow_rig_t* >( context )->m_state;
+				return true;
+			};
+			sources.m_meter = []( void* context, const snap_meter_t& meter ) { static_cast< flow_rig_t* >( context )->m_meter = meter; };
+
+			bool ok = rig.m_snaps.install( sources );
+			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
+			rig.m_snaps.set_enabled( true );
+			ok = ok && rig.m_rawinput == 1.0f && rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "Raw input" ) != std::string::npos;
+			ok = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( );
+			if( !ok )
+				return false;
+
+			// the first step's counts, as arming worked them out.
+			snap_values_t values;
+			ok = snap_values( rig.m_snaps.route( )->m_steps[ 0 ], 3.0f, 500, values ) && ( values.m_counts_x != 0 || values.m_counts_y != 0 );
+			ok = ok && rig.m_snaps.hint( ).m_step == "Snap 1 of 2" && rig.m_snaps.hint( ).m_note.empty( ) && rig.m_snaps.hint( ).m_landed.empty( );
+			ok = ok && ( values.m_counts_y < 0 ? rig.m_snaps.hint( ).m_axis_y == "Up" : values.m_counts_y > 0 ? rig.m_snaps.hint( ).m_axis_y == "Down"
+			                                                                                                  : rig.m_snaps.hint( ).m_axis_y.empty( ) );
+
+			// half way on each axis it turns.
+			const auto half       = []( std::int32_t counts, std::uint32_t divider ) { return counts == 0 ? 0 : ( counts > 0 ? 1 : -1 ) * static_cast< std::int64_t >( divider ) / 2; };
+			rig.m_state.m_carry_x = half( values.m_counts_x, rig.m_state.m_divider_x );
+			rig.m_state.m_carry_y = half( values.m_counts_y, rig.m_state.m_divider_y );
+			rig.m_events.dispatch( frame_event_t{ 2, 0.016f, nullptr } );
+			ok = ok && !rig.m_meter.m_landed && ( values.m_counts_x == 0 || close( rig.m_meter.m_x, 0.5f ) ) && ( values.m_counts_y == 0 || close( rig.m_meter.m_y, 0.5f ) );
+
+			// it lands: the hint says so, and two frames later the second snap is armed.
+			rig.m_state = { rig.m_state.m_divider_x, rig.m_state.m_divider_y, values.m_counts_x, values.m_counts_y, 0, 0 };
+			rig.m_events.dispatch( frame_event_t{ 3, 0.016f, nullptr } );
+			ok = ok && rig.m_meter.m_landed && rig.m_snaps.hint( ).m_landed == "Snap 1 landed" && rig.m_snaps.hint( ).m_step == "Snap 1 of 2";
+			rig.m_events.dispatch( frame_event_t{ 4, 0.016f, nullptr } );
+			rig.m_events.dispatch( frame_event_t{ 5, 0.016f, nullptr } );
+			ok = ok && rig.m_snaps.armed( ) && rig.m_snaps.hint( ).m_step == "Snap 2 of 2" && rig.m_snaps.hint( ).m_landed == "Snap 1 landed" && rig.m_meter.m_x == 0.0f;
+
+			// the landing fades after its moment; the hint stays for the armed snap.
+			for( std::uint64_t frame = 6; frame < 100; ++frame )
+				rig.m_events.dispatch( frame_event_t{ frame, 0.016f, nullptr } );
+			ok = ok && rig.m_snaps.hint( ).m_landed.empty( ) && rig.m_snaps.hint( ).m_shown;
+			rig.m_snaps.remove( );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "viewsnaps srconfigs routes", test_parser },
 		    { "viewsnaps every base set snap lands", test_every_route_lands },
@@ -570,6 +681,8 @@ namespace p2sr::tests {
 		    { "viewsnaps route picked per map", test_picks },
 		    { "viewsnaps route files", test_route_files },
 		    { "viewsnaps base set matches srconfigs", test_base_set },
+		    { "viewsnaps hint bars", test_meter },
+		    { "viewsnaps raw input, bars and landing", test_arm_flow },
 		};
 	}
 
