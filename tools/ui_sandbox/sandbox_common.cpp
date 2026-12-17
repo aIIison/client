@@ -239,7 +239,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--coop-lobby" ) {
 				options.m_coop_lobby     = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( screen == "host" || screen == "guest" )
+				if( screen == "host" || screen == "guest" || screen == "stars" )
 					options.m_coop_lobby_screen = arguments[ ++index ];
 			} else if( argument == "--mid" && index + 1 < count ) {
 				options.m_mid = arguments[ ++index ];

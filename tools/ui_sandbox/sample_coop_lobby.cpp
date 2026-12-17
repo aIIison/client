@@ -1,5 +1,6 @@
 #include "sample_coop_lobby.h"
 
+#include "screen_input.h"
 #include "text.h"
 
 #include <algorithm>
@@ -196,7 +197,7 @@ namespace p2sr::sandbox {
 		actions.m_reset_confirmed = []( void*, std::uint32_t ) {
 			return true;
 		};
-		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions } ) )
+		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_config } ) )
 			return false;
 
 		if( screen == "guest" ) {
@@ -206,7 +207,17 @@ namespace p2sr::sandbox {
 		// the Fullgame screen's New game on a coop category.
 		if( screen == "campaign" )
 			return m_screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
-		return m_screen.open( "mp_coop_doors" );
+		if( !m_screen.open( "mp_coop_doors" ) )
+			return false;
+		// Chell and Turret are starred, so they head the list (#1278);
+		// stars (--coop-lobby stars) also gives the list the keys.
+		m_screen.toggle_star( 6 );
+		m_screen.toggle_star( 11 );
+		if( screen == "stars" ) {
+			m_screen.key( ui_key::f );
+			m_screen.key( ui_key::down );
+		}
+		return true;
 	}
 
 	void SampleCoopLobby::frame( ) {

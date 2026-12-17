@@ -23,7 +23,7 @@ Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` full
 practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
 choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
 host swap, `warning` something that keeps an attempt from counting, `info` something that only
-keeps it from showing as verified, `reset` a setting back to its default, `friend` a Steam friend,
+keeps it from showing as verified, `reset` a setting back to its default, `friend` a Steam friend, `star` a starred (favourite) friend,
 `edit`, `duplicate`, `delete` (also Remove), `clear` (a key's binding), `export`, `folder`,
 `reload` (read files again: Modpacks' Reload) and `chevron-up` / `chevron-down` (move) a row's
 action; `sliders` beside a row opens that row's settings (a mod's, on Mods). A new meaning gets a new icon.

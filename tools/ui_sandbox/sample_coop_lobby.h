@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config.h"
 #include "coop_lobby/coop_lobby_screen.h"
 #include "events.h"
 #include "game_state.h"
@@ -9,13 +10,14 @@
 #include <array>
 #include <string>
 
-// ui_sandbox --coop-lobby [host|guest|campaign]: the coop lobby over a
+// ui_sandbox --coop-lobby [host|guest|campaign|stars]: the coop lobby over a
 // made-up Steam session. host (the default) creates the lobby on Doors: a
 // friend joins after a moment and gets ready, then Start says what the game
 // would do. campaign does the same for a coop fullgame run, as the Fullgame
 // screen's New game opens it; its Reset progress runs a pretend pass. guest shows a friend's lobby joined from the
 // Steam overlay. A friend's
-// invite waits in the card either way; Leave starts over.
+// invite waits in the card either way; Leave starts over. Two friends are
+// starred (#1278); stars also gives the friends list the keys.
 namespace p2sr::sandbox {
 	void draw_avatar( std::uint64_t id, avatar_t& out );
 
@@ -38,6 +40,7 @@ namespace p2sr::sandbox {
 
 		Ui&                         m_ui;
 		Events                      m_events;
+		Config                      m_config;  // the stars, for this run only
 		game_state_t                m_state{ };
 		lobby_state_t               m_lobby{ };
 		coop_lobby::CoopLobbyScreen m_screen;

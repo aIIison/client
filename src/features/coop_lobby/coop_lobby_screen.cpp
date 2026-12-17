@@ -8,8 +8,11 @@
 #include "text.h"
 #include "ui_fonts.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace p2sr::coop_lobby {
 	namespace {
@@ -29,7 +32,9 @@ namespace p2sr::coop_lobby {
 		    { "detail", ui_value_t::text, offsetof( friend_row_t, m_detail ), sizeof( friend_row_t::m_detail ) },
 		    { "avatar", ui_value_t::text, offsetof( friend_row_t, m_avatar ), sizeof( friend_row_t::m_avatar ) },
 		    { "index", ui_value_t::integer, offsetof( friend_row_t, m_index ), 0 },
+		    { "place", ui_value_t::integer, offsetof( friend_row_t, m_place ), 0 },
 		    { "in_game", ui_value_t::toggle, offsetof( friend_row_t, m_in_game ), 0 },
+		    { "starred", ui_value_t::toggle, offsetof( friend_row_t, m_starred ), 0 },
 		};
 
 		const ui_field_t invite_fields[]{
@@ -124,6 +129,24 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
+	void order_friends( const lobby_friend_t* friends, const bool* starred, std::size_t count, std::int32_t* places ) noexcept {
+		std::array< std::size_t, CoopLobbyScreen::friend_capacity > rows{ };
+		count = std::min( count, rows.size( ) );
+		for( std::size_t row = 0; row < count; ++row )
+			rows[ row ] = row;
+		std::stable_sort( rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( count ), [ & ]( std::size_t left, std::size_t right ) {
+			if( starred[ left ] != starred[ right ] )
+				return starred[ left ];
+			if( !starred[ left ] )
+				return false;  // the others keep Steam's order
+			if( friends[ left ].m_in_game != friends[ right ].m_in_game )
+				return friends[ left ].m_in_game;
+			return compare_without_case( friends[ left ].m_name, friends[ right ].m_name ) < 0;
+		} );
+		for( std::size_t place = 0; place < count; ++place )
+			places[ rows[ place ] ] = static_cast< std::int32_t >( place );
+	}
+
 	CoopLobbyScreen::~CoopLobbyScreen( ) {
 		remove( );
 	}
@@ -134,6 +157,7 @@ namespace p2sr::coop_lobby {
 
 		remove( );
 		m_sources = sources;
+		load_stars( );
 		m_card.set_sources( { sources.m_actions.m_invites, sources.m_actions.m_join, sources.m_actions.m_context } );
 		m_course_count = 0;
 		for( std::int32_t course = 0; const cm_chapter_t* chapter = coop_course( course ); ++course ) {
@@ -181,6 +205,7 @@ namespace p2sr::coop_lobby {
 		             m_backdrop.bind( ui, m_model ) &&
 		             ui.bind_list( m_model, "courses", course_fields, field_count( course_fields ), m_courses.data( ), sizeof( course_row_t ), &m_course_count ) &&
 		             ui.bind_list( m_model, "chambers", chamber_fields, field_count( chamber_fields ), m_chambers.data( ), sizeof( chamber_row_t ), &m_chamber_count ) &&
+		             ui.bind_integer( m_model, "friend_focus", &m_friend_focus ) &&
 		             ui.bind_list( m_model, "friends", friend_fields, field_count( friend_fields ), m_friends.data( ), sizeof( friend_row_t ), &m_friend_count ) &&
 		             ui.bind_list( m_model, "invites", invite_fields, field_count( invite_fields ), m_invites.data( ), sizeof( invite_row_t ), &m_invite_count );
 
@@ -216,6 +241,11 @@ namespace p2sr::coop_lobby {
 			std::int32_t row{ };
 			if( argument_number( arguments, count, row ) && row >= 0 )
 				static_cast< CoopLobbyScreen* >( context )->invite( static_cast< std::size_t >( row ) );
+		} );
+		event( "star", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) && row >= 0 )
+				static_cast< CoopLobbyScreen* >( context )->toggle_star( static_cast< std::size_t >( row ) );
 		} );
 		event( "accept", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
@@ -254,6 +284,9 @@ namespace p2sr::coop_lobby {
 		m_card.set_sources( { } );
 		m_card.refresh( );
 		m_friend_count = 0;
+		m_friend_focus = -1;
+		m_stars.clear( );
+		m_star_setting = invalid_setting;
 		m_model        = invalid_model;
 		m_open         = false;
 		m_installed    = false;
@@ -273,6 +306,7 @@ namespace p2sr::coop_lobby {
 		const lobby_state_t* lobby = state( );
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || !lobby )
 			return false;
+		m_friend_focus = -1;
 
 		// a coop map to play: hosted on it, unless a friend's lobby runs. a
 		// map without challenge mode can only be a campaign run.
@@ -421,6 +455,9 @@ namespace p2sr::coop_lobby {
 			m_friends[ row ].m_in_game = m_friend_ids[ row ].m_in_game;
 			scripts |= missing_font_scripts( m_friend_ids[ row ].m_name );
 		}
+		order( );
+		if( m_friend_focus >= static_cast< std::int32_t >( m_friend_count ) )
+			m_friend_focus = m_friend_count > 0 ? static_cast< std::int32_t >( m_friend_count ) - 1 : -1;
 		// a name in a script the theme's fonts lack gets an OS font first.
 		load_fallback_fonts( scripts );
 
@@ -430,6 +467,86 @@ namespace p2sr::coop_lobby {
 			ids[ row ] = m_friend_ids[ row ].m_id;
 		m_avatars.request( ids.data( ), m_friend_count );
 		show_avatars( );
+		publish( );
+	}
+
+	// the rows' stars and places; rebuilt only when the list or a star changes.
+	void CoopLobbyScreen::order( ) {
+		std::array< bool, friend_capacity >         starred{ };
+		std::array< std::int32_t, friend_capacity > places{ };
+		for( std::size_t row = 0; row < m_friend_count; ++row )
+			starred[ row ] = is_starred( m_friend_ids[ row ].m_id );
+		order_friends( m_friend_ids.data( ), starred.data( ), m_friend_count, places.data( ) );
+		for( std::size_t row = 0; row < m_friend_count; ++row ) {
+			m_friends[ row ].m_starred = starred[ row ];
+			m_friends[ row ].m_place   = places[ row ];
+		}
+	}
+
+	bool CoopLobbyScreen::is_starred( std::uint64_t id ) const noexcept {
+		return std::find( m_stars.begin( ), m_stars.end( ), id ) != m_stars.end( );
+	}
+
+	void CoopLobbyScreen::load_stars( ) {
+		m_stars.clear( );
+		Config* config = m_sources.m_config;
+		if( !config )
+			return;
+		m_star_setting = config->find( starred_setting );
+		if( m_star_setting == invalid_setting )
+			m_star_setting = config->add( { starred_setting, "client", "Menu", "Starred friends", "The Steam friends starred in the coop lobby's invite list; they're listed first.",
+			                                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+		const char* text = m_star_setting != invalid_setting ? config->text( m_star_setting ) : nullptr;
+		while( text && *text ) {
+			char*               end = nullptr;
+			const std::uint64_t id  = std::strtoull( text, &end, 10 );
+			if( end == text )
+				break;
+			if( id != 0 )
+				m_stars.push_back( id );
+			text = *end == ',' ? end + 1 : end;
+		}
+	}
+
+	void CoopLobbyScreen::save_stars( ) {
+		Config* config = m_sources.m_config;
+		if( !config || m_star_setting == invalid_setting )
+			return;
+		std::string text;
+		for( const std::uint64_t id : m_stars ) {
+			if( !text.empty( ) )
+				text += ',';
+			text += std::to_string( id );
+		}
+		config->set_text( m_star_setting, text.c_str( ) );
+		config->save( );
+	}
+
+	bool CoopLobbyScreen::toggle_star( std::size_t row ) {
+		if( row >= m_friend_count )
+			return false;
+
+		const std::uint64_t id    = m_friend_ids[ row ].m_id;
+		const auto          found = std::find( m_stars.begin( ), m_stars.end( ), id );
+		if( found != m_stars.end( ) )
+			m_stars.erase( found );
+		else
+			m_stars.push_back( id );
+		save_stars( );
+
+		const bool focused = m_friend_focus >= 0 && m_friend_focus == m_friends[ row ].m_place;
+		order( );
+		if( focused )
+			m_friend_focus = m_friends[ row ].m_place;
+		publish( );
+		return true;
+	}
+
+	void CoopLobbyScreen::move_friend_focus( std::int32_t step ) {
+		const auto count = static_cast< std::int32_t >( m_friend_count );
+		if( count == 0 )
+			return;
+		m_friend_focus = std::clamp( m_friend_focus + step, 0, count - 1 );
 		publish( );
 	}
 
@@ -721,7 +838,42 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::key( std::int32_t key ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		// the friends list has the keys (#1278): it shows only while inviting.
+		if( m_friend_focus >= 0 && ( !m_view.m_can_invite || m_friend_count == 0 ) )
+			m_friend_focus = -1;
+		if( m_friend_focus >= 0 ) {
+			std::size_t row = 0;
+			while( row < m_friend_count && m_friends[ row ].m_place != m_friend_focus )
+				++row;
+			switch( key ) {
+			case ui_key::up:
+			case ui_key::down:
+				move_friend_focus( key == ui_key::up ? -1 : 1 );
+				return;
+			case ui_key::enter:
+			case ui_key::numpad_enter:
+				invite( row );
+				return;
+			case ui_key::s:
+				toggle_star( row );
+				return;
+			case ui_key::f:
+			case ui_key::escape:
+				m_friend_focus = -1;
+				publish( );
+				return;
+			default:
+				break;
+			}
+		}
+
 		switch( key ) {
+		case ui_key::f:
+			if( m_view.m_can_invite && m_friend_count > 0 ) {
+				m_friend_focus = 0;
+				publish( );
+			}
+			break;
 		case ui_key::up:
 		case ui_key::down: {
 			// the next chamber of the course, from the selected one; a

@@ -693,7 +693,7 @@ namespace p2sr {
 				actions.m_reset_confirmed = member_callback< &Client::m_coop_link, &coop::Link::reset_confirmed >;
 				client.m_coop_link.set_reset_listener( member_callback< &Client::m_coop_lobby, &coop_lobby::CoopLobbyScreen::reset_by_host >, &client );
 			}
-			if( !client.m_coop_lobby.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+			if( !client.m_coop_lobby.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions, &client.m_config } ) )
 				return false;
 
 			MatchLobby::sources_t sources{ };
