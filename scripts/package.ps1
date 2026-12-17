@@ -47,8 +47,9 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 foreach ($name in $boot, $core, 'version.txt') {
     Copy-Item -LiteralPath (Join-Path $BuildDirectory $name) -Destination $stage -Force
 }
-# the UI, the base trigger sets and the first-party mods (#174) sit next to the core.
-foreach ($folder in 'ui', 'triggers', 'mods') {
+# the UI, the base trigger sets, the first-party mods (#174) and srconfigs'
+# default viewsnap routes sit next to the core.
+foreach ($folder in 'ui', 'triggers', 'mods', 'srconfigs') {
     $source = Join-Path $BuildDirectory $folder
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
