@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-17 · maintainer · Viewsnaps feature details (#1286)
+
+- **Decision:** arming a viewsnap refuses, with the reason, when raw input is off, instead of
+  switching it on; mouse filtering and zoom only get a warning. A map load arms the first snap in
+  Run mode only in challenge mode. The viewsnaps row is `pending_approval`. A development command,
+  `p2sr_viewsnap`, lets a hidden game test check the divider.
+- **Means:** `m_rawinput` is no longer one of the values arming saves and sets (the plan's step 1
+  listed it); the Controls page's Raw input row is where a player turns it on.
+
 ### 2026-12-17 · maintainer · Viewsnaps on their own branch, with an auto count divider
 
 - **Decision:** viewsnaps (see `docs/viewsnaps-plan.md`) are built now, on a `viewsnaps` feature

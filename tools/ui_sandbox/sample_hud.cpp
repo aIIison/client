@@ -22,6 +22,7 @@ namespace p2sr::sandbox {
 		m_playback.remove( );
 		m_editor.remove( );
 		m_fullgame_hud.remove( );
+		m_viewsnap_hud.remove( );
 		m_hud.remove( );
 		m_fullgame.remove( );
 		m_link.remove( );
@@ -209,8 +210,11 @@ namespace p2sr::sandbox {
 		// the fullgame timer's element joins the HUD as in the client; the
 		// layouts decide where it shows.
 		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||
-		    !m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) )
+		    !m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) || !m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) )
 			return false;
+		// --hud viewsnap: Crazy Box's hard route, its first snap armed (#1286).
+		if( layout == "viewsnap" )
+			m_viewsnap_hud.show( { true, "Crazy Box", "Snap 1 of 2", "1 up 1 right" } );
 
 		// --hud practice: practice mode, which the badge says too.
 		const std::string       badge_state = badge.empty( ) && layout == "practice" ? "practice" : badge;

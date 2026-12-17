@@ -1,0 +1,33 @@
+<rml>
+<head>
+	<title>Viewsnap hint</title>
+	<link type="text/template" href="../../theme/hud.rml"/>
+	<!-- the armed viewsnap (docs/viewsnaps-plan.md): the route, which snap of
+	     how many, and which way to move the mouse; the 'viewsnap' data model
+	     is features/viewsnaps. The HUD holds it hidden, faded, while no snap
+	     is armed. -->
+	<style>
+		#hud-content {
+			flex-direction: column;
+			min-width: 240dp;
+			max-width: 420dp;
+			gap: 6dp;
+		}
+
+		.viewsnap-step {
+			font-family: "JetBrains Mono";
+			font-size: 14dp;
+			color: #C9CDD3;
+		}
+
+		.viewsnap-hint {
+			font-size: 20dp;
+			font-weight: 600;
+		}
+	</style>
+</head>
+<body template="p2sr-hud" data-model="viewsnap">
+	<div class="row spread" style="gap: 16dp;"><span class="hud-title">{{ route }}</span><span class="viewsnap-step swap" data-class-hidden="step == ''">{{ step }}</span></div>
+	<div class="viewsnap-hint">{{ hint }}</div>
+</body>
+</rml>

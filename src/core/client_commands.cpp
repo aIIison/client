@@ -681,6 +681,13 @@ namespace p2sr {
 			                             if( !g_client.m_practice_tools.action( command.Arg( 1 ) ) )
 				                             console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );
 		                             } );
+		// p2sr_viewsnap: the viewsnap binds (next, prev, reset), and for the
+		// game test status, arm <step> and divide <raw x> <raw y>.
+		client.m_engine.add_command( "p2sr_viewsnap", "Viewsnaps: a bindable action: p2sr_viewsnap next|prev|reset; for tests: status, arm <step>, divide <raw x> <raw y>.",
+		                             []( const sdk::CCommand& command ) {
+			                             if( !g_client.m_viewsnaps.action( command.Arg( 1 ) ) )
+				                             g_client.m_viewsnaps.command( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
+		                             } );
 		// p2sr_compare: what the timer's splits compare against
 		// (timer_compare); run <row> picks that row of the loaded chamber's
 		// Board tab, as its Compare button does (#304).
