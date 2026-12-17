@@ -38,6 +38,9 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   base set ships as `viewsnaps/base/`. Routes in the config move into
   `<user data>/viewsnaps/user/` at the next start. The SAR import may still read a player's own
   srconfigs. docs/viewsnaps-plan.md, THIRD_PARTY_NOTICES.md and the wiki's Viewsnaps page say so.
+- **Also decided:** pull requests into the `viewsnaps` branch merge once the local Windows build,
+  tests and format check pass, without waiting for CI; CI runs once on the final `viewsnaps` to
+  `main` pull request.
 
 ### 2026-12-18 · maintainer · Viewsnap route editor: route choice, Try snap, recorded snap shown (#1310)
 
