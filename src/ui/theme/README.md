@@ -91,9 +91,9 @@ Fluent, launcher and Big Picture menus, and how runners use LiveSplit between at
   widest button in their place, always at the same spot (the panel's foot, the card's top right),
   with their key on them. Navigation rows are large; tools and secondary actions are small.
 - **Few choices per view** (Hick): a screen shows one list and one panel; more lives behind tabs
-  (Your runs, PB history, Stats, Board) and keys, and the footer names every key of the view.
+  (Your runs, Board) and keys, and the footer names every key of the view.
 - **At a glance vs on demand.** The PB, WR, gap and rank are on the list and the panel's head; the
-  history, stats and board are one key away. Empty, loading and error states say what is going on
+  runs page (last attempts, stats, PB history) and the board are one key apart. Empty, loading and error states say what is going on
   in one or two short sentences, in the space the content would take.
 - **One component per job.** The CM browser and the pause menu's Select chamber are the same table
   and the same chamber panel; the panel's board and the finish screen's board are the same rows

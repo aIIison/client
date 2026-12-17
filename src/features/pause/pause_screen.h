@@ -171,7 +171,7 @@ namespace p2sr::pause {
 		// resumes (or drops a question), Tab switches the mode, C opens the
 		// pre-run check, F1 opens the settings. in the
 		// chamber list Up/Down pick a chamber, Left/Right the chapter, Enter
-		// loads it, the panel takes its keys as in the CM browser (1 to 4, B,
+		// loads it, the panel takes its keys as in the CM browser (1 and 2, B,
 		// G, C, Tab and, with the focus in it, the arrows, Enter and Escape;
 		// #893), and Escape otherwise goes back to the entries.
 		void key( std::int32_t key, bool shift = false );

@@ -577,7 +577,7 @@ namespace p2sr::tests {
 			return hidden && shown && listed && picked && stepped && back && reopened;
 		}
 
-		// every action has a key (#876): P practises, 1 to 4 open the tabs, C
+		// every action has a key (#876): P practises, 1 and 2 open the tabs, C
 		// switches between vs PB and vs WR, and Tab walks the focus through
 		// the run settings that can change (auto_restart can't: skipped),
 		// where the arrows, Enter and Escape are the panel's.
@@ -607,12 +607,11 @@ namespace p2sr::tests {
 			screen.key( ui_key::p );
 			screen.key( ui_key::w );
 			const bool practised = log.m_log == "practice:sp_a1_intro1 ";
-			screen.key( ui_key::digit_0 + 3 );
-			const bool stats = panel.stats_shown( );
+			// no board action: 2 keeps the runs, 3 is no tab.
 			screen.key( ui_key::digit_0 + 2 );
-			const bool history = panel.history_shown( );
+			const bool kept = !panel.board_shown( );
 			screen.key( ui_key::digit_0 + 1 );
-			const bool tabs = stats && history && !panel.history_shown( ) && !panel.stats_shown( );
+			const bool tabs = kept && !panel.key( ui_key::digit_0 + 3 ) && !panel.board_shown( );
 
 			screen.key( ui_key::c );
 			const bool versus_wr = timer.comparison( ) == timer::comparison_t::world_record;
@@ -1660,13 +1659,12 @@ namespace p2sr::tests {
 			// no board action: B keeps the runs; no download: Escape isn't the panel's.
 			const bool keys = panel.key( ui_key::b ) && !panel.board_shown( ) && !panel.key( ui_key::escape ) && !panel.key( ui_key::enter ) && panel.key( ui_key::g ) &&
 			                  panel.toggle_value( cm::toggle_t::pb_ghost ) && log.m_log == "set:pb_ghost=1 ";
-			panel.show_history( true );
-			const bool history = panel.history_shown( );
+			const bool history = !panel.board_shown( );
 
 			panel.select( static_cast< std::int32_t >( cm_map_count ) );
 			const bool unknown = panel.selected( ) < 0;
 			panel.unbind( );
-			const bool unbound = panel.selected( ) < 0 && !panel.history_shown( ) && panel.detail( ).m_name[ 0 ] == '\0';
+			const bool unbound = panel.selected( ) < 0 && !panel.board_shown( ) && panel.detail( ).m_name[ 0 ] == '\0';
 
 			ui.destroy_model( model );
 			return refused && empty && shown && keys && history && unknown && unbound;
@@ -1694,20 +1692,14 @@ namespace p2sr::tests {
 
 			// the chamber has no splits: one segment, so no reset map (#876).
 			screen.select_chamber( 1 );
-			cm::ChamberPanel& panel  = screen.panel( );
-			const bool        closed = !panel.stats_shown( ) && panel.stats( ).m_attempts[ 0 ] == '\0';
-			panel.show_stats( true );
-			const bool shown = panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) &&
-			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && !panel.stats( ).m_has_reset_map;
+			cm::ChamberPanel& panel = screen.panel( );
+			// the stats sit on the runs, so they show with the chamber.
+			const bool shown = !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) && text_is( panel.stats( ).m_finished, "2 / 3" ) &&
+			                   !panel.stats( ).m_has_reset_map;
 			screen.select_chamber( 0 );
 			const bool follows = text_is( panel.stats( ).m_attempts, "1" ) && text_is( panel.stats( ).m_rate, "100%" );
-			panel.show_history( true );
-			panel.show_stats( false );
-			const bool other = panel.history_shown( ) && !panel.stats_shown( );
-			panel.show_stats( true );
-			panel.show_stats( false );
 
-			return closed && shown && follows && other && !panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( );
+			return shown && follows;
 		}
 
 		constexpr test_t tests[]{

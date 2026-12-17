@@ -243,8 +243,6 @@ namespace p2sr::sandbox {
 
 		if( board )
 			m_screen.panel( ).show_board( true );
-		else if( !stats.empty( ) )
-			m_screen.panel( ).show_stats( true );
 		if( press_play ) {
 			m_cheats   = true;
 			m_modpacks = true;

@@ -19,8 +19,8 @@
 // the chamber panel beside a chamber list: the challenge mode browser's
 // sidebar, which the pause menu's Select chamber shows too (#491). For the
 // chamber a screen highlights it shows its PB and where it comes from, the
-// boards' numbers, four tabs (the last finished attempts, the PB history,
-// the attempt stats (#614) and the chamber's board with Watch, Video and
+// boards' numbers, two tabs (the runs: the last finished attempts, the
+// attempt stats (#614) and the PB history on one page; and the chamber's board with Watch, Video and
 // Compare on its rows, and Practice with this partner for each player of a
 // coop run, #1100), and
 // under them the run settings, always in view (#876): Compare against (one
@@ -120,8 +120,6 @@ namespace p2sr::cm {
 	// the panel's tabs, bound as one number (panel_tab) to spare the model's variables.
 	enum class panel_tab_t : std::int32_t {
 		runs,
-		history,
-		stats,
 		board,
 	};
 
@@ -207,7 +205,7 @@ namespace p2sr::cm {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
 		}
 
-		// the panel's keys (#876); true when the key was the panel's. 1 to 4
+		// the panel's keys (#876); true when the key was the panel's. 1 and 2
 		// open the tabs, B switches between the runs and the board, G
 		// toggles the ghost, C switches between vs PB and vs WR, and Tab
 		// (Shift for back) walks the focus through the board's places and the
@@ -221,11 +219,9 @@ namespace p2sr::cm {
 
 		void toggle( toggle_t which );
 
-		// the tabs: the chamber's own runs, its PB history, its stats or its
-		// board. showing one hides the others; false for all is the runs.
+		// the tabs: the chamber's own runs (its last attempts, stats and PB
+		// history on one page) or its board; false is the runs.
 		void show_board( bool board );
-		void show_history( bool history );
-		void show_stats( bool stats );
 		// a row's buttons, on a place of the board (a row's m_entry).
 		bool watch_run( std::int32_t row, std::int32_t runner );
 		bool watch_video( std::int32_t row, std::int32_t runner );
@@ -275,14 +271,6 @@ namespace p2sr::cm {
 
 		bool board_shown( ) const noexcept {
 			return m_tab == static_cast< std::int32_t >( panel_tab_t::board );
-		}
-
-		bool history_shown( ) const noexcept {
-			return m_tab == static_cast< std::int32_t >( panel_tab_t::history );
-		}
-
-		bool stats_shown( ) const noexcept {
-			return m_tab == static_cast< std::int32_t >( panel_tab_t::stats );
 		}
 
 		const attempts::stats_view_t& stats( ) const noexcept {

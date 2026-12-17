@@ -13,7 +13,7 @@
 // times, and the reset map, where its reset attempts ended by split. All
 // from the store's history. Its markup is the p2sr-attempt-stats template
 // (ui/screens/attempt_stats/attempt_stats.rml); StatsView binds it into a
-// screen's model, as the CM chamber panel's Stats tab and the Fullgame
+// screen's model, as the CM chamber panel's runs tab and the Fullgame
 // screen's stats card do. It is built when a screen shows it or the store
 // changes, never per frame. Everything on the game thread.
 namespace p2sr::attempts {

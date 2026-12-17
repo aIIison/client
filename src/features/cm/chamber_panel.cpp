@@ -210,16 +210,6 @@ namespace p2sr::cm {
 			if( argument_number( arguments, count, board ) )
 				static_cast< ChamberPanel* >( context )->show_board( board != 0 );
 		} );
-		event( "history_tab", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t history{ };
-			if( argument_number( arguments, count, history ) )
-				static_cast< ChamberPanel* >( context )->show_history( history != 0 );
-		} );
-		event( "stats_tab", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t stats{ };
-			if( argument_number( arguments, count, stats ) )
-				static_cast< ChamberPanel* >( context )->show_stats( stats != 0 );
-		} );
 		event( "watch_run", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
 			std::int32_t runner{ };
@@ -410,9 +400,9 @@ namespace p2sr::cm {
 		return at >= 0 && static_cast< std::size_t >( at ) < m_panel.m_count ? &m_panel.m_rows[ row_window_slot( place, static_cast< std::int32_t >( boards::max_window_rows ) ) ] : nullptr;
 	}
 
-	// the stats are read only while their tab shows.
+	// the stats are read only while the runs show.
 	void ChamberPanel::build_stats( ) {
-		if( stats_shown( ) )
+		if( !board_shown( ) )
 			m_stats.show( m_index >= 0 ? cm_maps[ m_index ].m_file : nullptr, timer::cm_category );
 	}
 
@@ -592,9 +582,9 @@ namespace p2sr::cm {
 			break;
 		}
 
-		// 1 to 4: the tabs, in their order.
+		// 1 and 2: the tabs, in their order.
 		const char digit = ui_key::character( key );
-		if( digit >= '1' && digit <= '4' ) {
+		if( digit >= '1' && digit <= '2' ) {
 			show_tab( static_cast< panel_tab_t >( digit - '1' ) );
 			return true;
 		}
@@ -808,7 +798,7 @@ namespace p2sr::cm {
 		m_avatars.release( );
 	}
 
-	// the tabs are one choice; leaving one goes back to the runs.
+	// the tabs are one choice; leaving the board goes back to the runs.
 	void ChamberPanel::show_tab( panel_tab_t tab ) {
 		const auto value = static_cast< std::int32_t >( tab );
 		if( value == m_tab || ( tab == panel_tab_t::board && !m_has_board ) )
@@ -822,16 +812,6 @@ namespace p2sr::cm {
 
 	void ChamberPanel::show_board( bool board ) {
 		show_tab( board ? panel_tab_t::board : panel_tab_t::runs );
-	}
-
-	void ChamberPanel::show_history( bool history ) {
-		if( history || history_shown( ) )
-			show_tab( history ? panel_tab_t::history : panel_tab_t::runs );
-	}
-
-	void ChamberPanel::show_stats( bool stats ) {
-		if( stats || stats_shown( ) )
-			show_tab( stats ? panel_tab_t::stats : panel_tab_t::runs );
 	}
 
 	bool ChamberPanel::watch_run( std::int32_t row, std::int32_t runner ) {
