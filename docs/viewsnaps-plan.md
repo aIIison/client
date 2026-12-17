@@ -31,8 +31,13 @@ own mouse moves the view:
    - `m_rawinput 1` and `m_customaccel 0`, so counts reach the game unchanged;
    - the **count divider** to a large number (srconfigs' default is 500), so the game sees one
      count only after the mouse moved that many raw counts. The player has time to stop.
-   - A pitch-only or yaw-only step (srconfigs' `sens_horiz_only`, `minisnap`) leaves the other
-     axis's setting alone.
+   - A pitch-only or yaw-only step (srconfigs' `sens_horiz_only`) leaves the other axis's
+     setting alone.
+   - A **mini-snap** (srconfigs' `minisnap`, kind `mini`) splits each axis's change into as many
+     counts as keep one count at most sensitivity 20 (0.44 degrees at `m_pitch` 0.022), and
+     always divides each axis as the auto count divider does, so the hand turns at the player's
+     own speed: they keep moving and bhopping and aim by eye, and the view lands on the target
+     exactly. Its hint reads "Mini-snap · about 20° up 95° right · keep moving".
 2. **Snap.** The player looks up or down to the clamp (or the known yaw), then moves the mouse
    until one count on each axis lands.
 3. **Next / reset.** Next arms the following step of the route; reset restores every saved value.
@@ -100,7 +105,7 @@ to be finite; arming never makes them otherwise (tests check zero changes and 18
 
 ```cpp
 // features/viewsnaps/routes.h
-enum class snap_kind_t : std::uint8_t { full, pitch_only, yaw_only };
+enum class snap_kind_t : std::uint8_t { full, pitch_only, yaw_only, turn, fixed, mini };
 struct snap_step_t {
 	float       m_from_pitch, m_from_yaw;  // the reproducible view
 	float       m_to_pitch, m_to_yaw;
@@ -113,14 +118,22 @@ struct snap_route_t {
 	place_filter_t           m_places;    // CM, not CM, a fullgame category (Load rules' filter)
 	std::string              m_name;
 	std::vector< snap_step_t > m_steps;
-	bool                     m_builtin;   // from srconfigs; the player's copies are editable
+	bool                     m_builtin;   // from the base set; the player's copies are editable
 };
 ```
 
-- **Built-in routes** come from srconfigs' `viewsnap.cfg` (Unlicense). It is vendored through its
-  own issue into `third_party/srconfigs/` with a `THIRD_PARTY_NOTICES.md` line, shipped next to the
-  client, and parsed once at start by the same parser the SAR import uses. No per-frame work.
-- **Player routes** live in the user data folder (config), one list, editable on the page.
+- **Routes are stored as the trigger sets are** (#1306): one `<map>.viewsnaps.json` per map
+  (`{ "version", "credit", "routes" }`), read once at start, never per frame.
+  - **Base set:** `src/features/viewsnaps/base/`, shipped as `<core folder>/viewsnaps/base/` and
+    read where it ships (there is no online update, so nothing is installed into user data).
+    It was converted once from srconfigs' `viewsnap.cfg` (Unlicense) by `tools/viewsnaps_import`
+    and credits srconfigs in each file; srconfigs itself is neither shipped nor read at runtime.
+    Regenerate with `viewsnaps_import tests/fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg
+    src/features/viewsnaps/base`; a test fails when the shipped files differ from that.
+  - **Player routes:** `<user data>/viewsnaps/user/<map>.viewsnaps.json`, written on each edit
+    in the route editor panel; they arm before a base route for the same place. Sharing a route
+    is sharing its map's file: drop it into that folder. Routes an older version kept in the
+    config (`viewsnaps.routes`) move into these files at the next start, silently.
 - The place filter reuses Load rules' place and category (`sar_import/load_rule.h` and
   `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one.
 - **SAR import:** `sar_dpi_scale` becomes the divider row; `viewsnap`, `viewsnap_delta`,

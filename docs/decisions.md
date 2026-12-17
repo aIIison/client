@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap routes stored like trigger sets; mini-snaps (#1306)
+
+- **Decision:** viewsnap routes use the trigger sets' storage: a shipped base set of
+  `<map>.viewsnaps.json` files and the player's own per-map files in user data, which are also
+  how a route is shared. srconfigs isn't shipped for this: its routes were converted once into
+  our format with credit (it is Unlicense), and a converter stays so the base set can be
+  regenerated. A mini-snap kind joins the snap kinds, like srconfigs' minisnap: at most
+  sensitivity 20 per count with the hand at the player's own speed, so they keep moving while
+  it brings them to the angle for the next snap. Routes should just work out of the box,
+  saved routes migrate silently, and the mini-snap hint says plainly what to do.
+- **Means:** `third_party/srconfigs/` and the install and package steps for it are gone; the
+  base set ships as `viewsnaps/base/`. Routes in the config move into
+  `<user data>/viewsnaps/user/` at the next start. The SAR import may still read a player's own
+  srconfigs. docs/viewsnaps-plan.md, THIRD_PARTY_NOTICES.md and the wiki's Viewsnaps page say so.
+
 ### 2026-12-18 · maintainer · Viewsnap route editor: route choice, Try snap, recorded snap shown (#1310)
 
 - **Decision:** on a map with several routes, the route editor panel shows them as a segmented
