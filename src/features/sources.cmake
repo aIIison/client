@@ -65,6 +65,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/sar_import/sar_script.cpp
   src/features/sar_import/sar_tables.cpp
   src/features/share/share_code.cpp
+  src/features/viewsnaps/routes.cpp
+  src/features/viewsnaps/srconfigs_routes.cpp
   src/features/share/share_panel.cpp
   src/features/settings/about_page.cpp
   src/features/settings/feature_settings.cpp

@@ -1,0 +1,135 @@
+#pragma once
+
+#include "routes.h"
+
+#include <cmath>
+#include <cstdint>
+
+// a step's settings (docs/viewsnaps-plan.md, "How a snap works"): the
+// sensitivity, m_yaw and count divider that make one count on each axis
+// (or a minisnap's few) take the step's view to its target, worked out as
+// srconfigs' viewsnap.cfg does (its sar_function viewsnap and friends; only
+// the meaning is srconfigs', the code is our own). sensitivity and m_yaw are
+// always positive: the hint says which way to move. Every value is finite
+// for any finite step, so arming never breaks the finite rule. Pure and
+// header-only; worked out once per arm, never per frame.
+namespace p2sr::viewsnaps {
+	inline constexpr float default_turn{ 0.022f };       // m_pitch's and m_yaw's default: degrees per count at sensitivity 1
+	inline constexpr float held_sensitivity{ 0.0001f };  // srconfigs' sensitivity for an axis that mustn't turn
+	inline constexpr float pitch_clamp{ 89.0f };         // cl_pitchup and cl_pitchdown
+
+	struct snap_values_t {
+		float         m_sensitivity{ };
+		float         m_yaw{ };
+		std::uint32_t m_divider{ 1 };
+		std::int32_t  m_counts_x{ };  // game counts to move right; negative: left
+		std::int32_t  m_counts_y{ };  // game counts to move down; negative: up
+	};
+
+	struct view_t {
+		float m_pitch{ };
+		float m_yaw{ };
+	};
+
+	// a yaw in [-180, 180).
+	inline float wrap_yaw( double yaw ) noexcept {
+		double wrapped = std::fmod( yaw + 180.0, 360.0 );
+		if( wrapped < 0.0 )
+			wrapped += 360.0;
+
+		return static_cast< float >( wrapped - 180.0 );
+	}
+
+	inline float clamp_pitch( float pitch ) noexcept {
+		return pitch < -pitch_clamp ? -pitch_clamp : pitch > pitch_clamp ? pitch_clamp
+		                                                                 : pitch;
+	}
+
+	// the yaw change the shorter way round, in [-180, 180).
+	inline double yaw_change( double from, double to ) noexcept {
+		return wrap_yaw( to - from );
+	}
+
+	// a step's settings for a player whose own sensitivity is
+	// player_sensitivity, with the Settings row's count divider. false, and
+	// nothing to set, for a sensitivity or step that isn't finite and positive.
+	inline bool snap_values( const snap_step_t& step, float player_sensitivity, std::uint32_t row_divider, snap_values_t& out, float m_pitch = default_turn ) noexcept {
+		out               = { };
+		const bool finite = std::isfinite( step.m_from_pitch ) && std::isfinite( step.m_from_yaw ) && std::isfinite( step.m_to_pitch ) && std::isfinite( step.m_to_yaw ) &&
+		                    std::isfinite( step.m_mini ) && std::isfinite( step.m_turn );
+		if( !finite || !std::isfinite( player_sensitivity ) || player_sensitivity <= 0.0f || !std::isfinite( m_pitch ) || m_pitch <= 0.0f )
+			return false;
+
+		const std::uint32_t divider = row_divider ? row_divider : 1;
+		const auto          rounded = []( double value ) {
+            return value < 1.5 ? std::uint32_t{ 1 } : static_cast< std::uint32_t >( value > 1e9 ? 1e9 : std::round( value ) );
+		};
+
+		switch( step.m_kind ) {
+		case snap_kind_t::fixed:
+			if( step.m_to_pitch < 0.0f || step.m_to_yaw < 0.0f )
+				return false;
+			out.m_sensitivity = step.m_to_pitch;
+			out.m_yaw         = step.m_to_yaw;
+			out.m_divider     = step.m_divider ? step.m_divider : divider;
+			return true;
+
+		case snap_kind_t::turn: {
+			// sens_horiz_only_snap: pitch held, a set yaw per count, the
+			// divider so a count takes the hand as far as the player's own
+			// turn of that size would.
+			const double own  = static_cast< double >( default_turn ) * player_sensitivity;
+			const double turn = step.m_turn > 0.0f ? step.m_turn : own;
+			out.m_sensitivity = held_sensitivity;
+			out.m_yaw         = static_cast< float >( turn / held_sensitivity );
+			out.m_divider     = rounded( turn / own );
+			return true;
+		}
+
+		default:
+			break;
+		}
+
+		const double from_pitch = clamp_pitch( step.m_from_pitch );
+		const double pitch      = step.m_kind == snap_kind_t::yaw_only ? 0.0 : clamp_pitch( step.m_to_pitch ) - from_pitch;
+		const double yaw        = step.m_kind == snap_kind_t::pitch_only ? 0.0 : yaw_change( step.m_from_yaw, step.m_to_yaw );
+
+		// a minisnap takes several counts of at most m_mini degrees, the
+		// same number on each axis as far as the angles allow; with no pitch
+		// change its size comes from the yaw.
+		double vertical   = 1.0;
+		double horizontal = 1.0;
+		double turn       = pitch;
+		if( step.m_mini > 0.0f ) {
+			if( turn == 0.0 )
+				turn = yaw;
+			if( turn != 0.0 ) {
+				vertical   = std::ceil( std::fabs( turn ) / step.m_mini );
+				horizontal = std::round( std::fabs( yaw * vertical / turn ) );
+				if( horizontal < 1.0 )
+					horizontal = 1.0;
+			}
+		}
+
+		const double sensitivity = turn != 0.0 ? std::fabs( turn ) / vertical / m_pitch : held_sensitivity;
+		out.m_sensitivity        = static_cast< float >( sensitivity );
+		out.m_yaw                = static_cast< float >( std::fabs( yaw ) / horizontal / sensitivity );
+		out.m_divider            = step.m_mini > 0.0f ? rounded( sensitivity / player_sensitivity ) : divider;
+		out.m_counts_y           = static_cast< std::int32_t >( pitch > 0.0 ? vertical : pitch < 0.0 ? -vertical
+		                                                                                             : 0.0 );
+		out.m_counts_x           = static_cast< std::int32_t >( yaw > 0.0 ? -horizontal : yaw < 0.0 ? horizontal
+		                                                                                            : 0.0 );
+
+		return std::isfinite( out.m_sensitivity ) && std::isfinite( out.m_yaw );
+	}
+
+	// the view after the game takes counts with these settings, in float as
+	// the game does: pitch += m_pitch * sensitivity * down, yaw -= m_yaw *
+	// sensitivity * right, the pitch clamped.
+	inline view_t apply_counts( const view_t& from, const snap_values_t& values, std::int32_t right, std::int32_t down, float m_pitch = default_turn ) noexcept {
+		const float x = static_cast< float >( right ) * values.m_sensitivity;
+		const float y = static_cast< float >( down ) * values.m_sensitivity;
+
+		return { clamp_pitch( from.m_pitch + m_pitch * y ), wrap_yaw( from.m_yaw - values.m_yaw * x ) };
+	}
+}

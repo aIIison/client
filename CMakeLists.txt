@@ -242,6 +242,7 @@ add_executable(p2sr_tests
   tests/test_custom_actions.cpp
   tests/test_sar_import.cpp
   tests/test_livesplit_import.cpp
+  tests/test_viewsnaps.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
