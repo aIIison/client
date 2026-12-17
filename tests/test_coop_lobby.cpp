@@ -501,7 +501,7 @@ namespace p2sr::tests {
 			game_state_t                game{ };
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
-			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
 			const std::size_t images = ui_image_count( );
@@ -571,7 +571,7 @@ namespace p2sr::tests {
 			game_state_t                game{ };
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
-			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
 			log.m_state.m_role          = lobby_role_t::guest;
@@ -616,7 +616,7 @@ namespace p2sr::tests {
 			game_state_t                game{ };
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
-			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
 			const bool opened = screen.open( "mp_coop_start", "Cooperative: All Main Courses" ) && screen.showing( ) && log.m_log == "host:mp_coop_start:campaign " &&
@@ -794,7 +794,7 @@ namespace p2sr::tests {
 			game_state_t                game{ };
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
-			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
 			// a chamber has no reset step.
