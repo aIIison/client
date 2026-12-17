@@ -177,6 +177,15 @@ namespace p2sr {
 			return m_coop_spawn;
 		}
 
+		// the raw mouse read, whose count divider viewsnaps set (docs/viewsnaps-plan.md).
+		RawMouse& raw_mouse( ) noexcept {
+			return m_raw_mouse;
+		}
+
+		const RawMouse& raw_mouse( ) const noexcept {
+			return m_raw_mouse;
+		}
+
 		// the stock crosshair's parts a custom one (#774) draws in place of:
 		// its dots while a custom crosshair is on, its portal brackets while
 		// a custom quickhud is.

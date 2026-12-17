@@ -63,6 +63,82 @@ namespace p2sr {
 		std::int32_t m_y{ };
 	};
 
+	// the viewsnaps' count divider (docs/viewsnaps-plan.md): the game gets
+	// one count for every n raw ones. each read adds the sums to a carry,
+	// hands out carry / n (toward zero, so either direction needs n counts)
+	// and keeps the rest. at n == 1 with nothing carried a read is one
+	// compare and the sums pass untouched, wrap and all. game thread only.
+	class CountDivider {
+	public:
+		// n raw counts per game count from now on, starting afresh: what was
+		// carried is dropped, so a snap armed now needs exactly n counts.
+		// 0 counts as 1.
+		void set( std::uint32_t n ) noexcept {
+			m_n      = n ? n : 1;
+			m_x      = 0;
+			m_y      = 0;
+			m_active = m_n != 1;
+		}
+
+		// a standing scale (the auto count divider): n from now on, keeping
+		// the raw counts carried so far, so none are lost or made up when the
+		// scale is applied or changes. back at 1, the next read hands out the
+		// rest.
+		void rescale( std::uint32_t n ) noexcept {
+			m_n      = n ? n : 1;
+			m_active = m_n != 1 || m_x != 0 || m_y != 0;
+		}
+
+		void apply( int& x, int& y ) noexcept {
+			if( !m_active )
+				return;
+
+			x        = divide( m_x, x );
+			y        = divide( m_y, y );
+			m_active = m_n != 1 || m_x != 0 || m_y != 0;
+		}
+
+		std::uint32_t divider( ) const noexcept {
+			return m_n;
+		}
+
+		// the raw counts not handed out yet; less than n either way.
+		std::int64_t carry_x( ) const noexcept {
+			return m_x;
+		}
+
+		std::int64_t carry_y( ) const noexcept {
+			return m_y;
+		}
+
+	private:
+		int divide( std::int64_t& carry, int counts ) const noexcept {
+			carry += counts;
+			std::int64_t out = carry / m_n;
+			// only a rescale to a small n with a big carry gets here; the rest
+			// waits for the next read.
+			if( out > INT32_MAX )
+				out = INT32_MAX;
+			else if( out < INT32_MIN )
+				out = INT32_MIN;
+			carry -= out * m_n;
+			return static_cast< int >( out );
+		}
+
+		std::uint32_t m_n{ 1 };
+		std::int64_t  m_x{ };
+		std::int64_t  m_y{ };
+		bool          m_active{ };
+	};
+
+	// the factor the auto count divider multiplies the player's sensitivity
+	// to angle by (sensitivity and m_yaw together) when the standing scale
+	// goes from one divider to another, so a physical count turns the view
+	// as far as before.
+	constexpr double count_divider_compensation( std::uint32_t from, std::uint32_t to ) noexcept {
+		return static_cast< double >( to ? to : 1 ) / static_cast< double >( from ? from : 1 );
+	}
+
 	// raw_mouse_thread (#1162): a 4000 to 8000 Hz mouse costs the game a
 	// third of its frame rate on Windows, because the input system reads
 	// each report on the game thread (one WM_INPUT, one GetRawInputData) and
@@ -109,6 +185,23 @@ namespace p2sr {
 			return m_reads;
 		}
 
+		// the count divider on every read of the raw mouse sums, with or
+		// without the thread (CountDivider; 1 = off). it acts only while the
+		// game reads the mouse raw (m_rawinput 1) and installed( ). game
+		// thread.
+		void set_count_divider( std::uint32_t n ) noexcept {
+			m_divider.set( n );
+		}
+
+		// the auto count divider's standing scale: keeps the carry.
+		void set_standing_scale( std::uint32_t n ) noexcept {
+			m_divider.rescale( n );
+		}
+
+		const CountDivider& count_divider( ) const noexcept {
+			return m_divider;
+		}
+
 	private:
 		using poll_fn_t         = void( P2SR_THISCALL* )( void* );
 		using accumulators_fn_t = void( P2SR_THISCALL* )( void*, int*, int* );
@@ -130,6 +223,7 @@ namespace p2sr {
 		os::RawInputThread     m_thread;
 		os::RawMouseDeltas     m_pending;  // the thread adds, PollInputState takes
 		RawMouseLatch          m_latch;
+		CountDivider           m_divider;
 		bool                   m_wanted{ };   // the row is on
 		bool                   m_running{ };  // the thread holds the mouse
 		bool                   m_start_failed{ };
