@@ -187,19 +187,16 @@ namespace p2sr::tests {
 		}
 
 		// "Unverified fixes on" splits into each pending row with its own
-		// switch, and a line for something it can't name. with every row on
-		// the pending rows are viewsnaps and the angle decay fixes (#1285;
-		// the modpacks row has its own reason), one line each; with none on
-		// it is the line it can't name.
+		// switch, and a line for something it can't name. no row but the
+		// modpacks (which have their own reason) is pending now, so even
+		// with every row on it is the line it can't name.
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 3 && text_is( lines[ 0 ].m_title, "viewsnaps" ) && lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == static_cast< std::int32_t >( feature_t::viewsnaps ) &&
-			          text_is( lines[ 1 ].m_title, "no_minor_angle_decay" ) && lines[ 1 ].m_feature == static_cast< std::int32_t >( feature_t::no_minor_angle_decay ) &&
-			          text_is( lines[ 2 ].m_title, "no_small_angle_decay" ) && lines[ 2 ].m_feature == static_cast< std::int32_t >( feature_t::no_small_angle_decay );
+			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && lines[ 0 ].m_feature == -1;
 
 			setup = stock_setup( bit( reason_t::fixes ) );
 			count = lines_for( setup, lines );

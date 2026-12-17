@@ -1282,7 +1282,6 @@ namespace p2sr::tests {
 			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
 			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
 			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
-			                           "Practice: Viewsnaps|"
 			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Frame rate & latency Rendering Input Loading Fixes|"
@@ -1390,11 +1389,11 @@ namespace p2sr::tests {
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) ) {
 					const char* name = config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name;
 					run.emplace_back( name );
-					ok = ok && session.kept( static_cast< setting_id_t >( shown.m_id ) ) == find_session_row( name )->m_shared;
+					ok = ok && session.kept( static_cast< setting_id_t >( shown.m_id ) ) == find_session_row( name )->m_kept;
 				}
 			}
 			// Funnel into portals is a run option too (#1212), the panel's own and not saved.
-			ok = ok && run == std::vector< std::string >{ timer::compare_setting, "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos", "feature_funnel_into_portals" };
+			ok = ok && run == std::vector< std::string >{ timer::compare_setting, "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos", "feature_viewsnaps", "feature_funnel_into_portals" };
 
 			// one setting, two places, each with its Settings label: the Settings list keeps the row.
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );

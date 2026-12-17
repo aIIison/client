@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-17 · maintainer · Viewsnap options live in Session settings (#1303)
+
+- **Decision:** the viewsnap rows (Viewsnaps on, Arm at load, Count divider, Auto count divider,
+  Show the snap hint and the two route choices) sit in the Run section of the Session settings
+  panel, saved like its other kept rows, and are no longer a section of the Practice page in
+  Settings. Their keys stay on Controls. Viewsnaps are not a practice thing: the feature row goes
+  from `pending_approval` to `allowed` (replacing the earlier pending_approval line), while arming
+  automatically at a map load stays limited by the rules to challenge mode in Run mode. The angle
+  decay rows (`no_minor_angle_decay`, `no_small_angle_decay`, SAR's minor and small patches, listed as allowed Functional commands on rules.portal2.sr) also go from `pending_approval` to `allowed`; the major patch stays unbuilt. The viewsnap HUD hint's default place is the bottom left of the
+  screen, above the Inputs element's place; a player who moved it keeps their place.
+- **Means:** `session_rows.h` lists the rows; the layout drops the Settings section; the feature
+  table and preflight tests follow. The wiki's Settings and Viewsnaps pages say so.
+
 ### 2026-12-17 · maintainer · Auto count divider: per axis, only while armed (#1296)
 
 - **Decision:** the Auto count divider no longer keeps a standing divider with a raised
@@ -41,7 +54,7 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 - **Decision:** arming a viewsnap refuses, with the reason, when raw input is off, instead of
   switching it on; mouse filtering and zoom only get a warning. A map load arms the first snap in
-  Run mode only in challenge mode. The viewsnaps row is `pending_approval`. A development command,
+  Run mode only in challenge mode. The viewsnaps row is `allowed` (#1303). A development command,
   `p2sr_viewsnap`, lets a hidden game test check the divider.
 - **Means:** `m_rawinput` is no longer one of the values arming saves and sets (the plan's step 1
   listed it); the Controls page's Raw input row is where a player turns it on.
