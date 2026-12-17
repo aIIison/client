@@ -31,7 +31,7 @@
 	padding-right: 18dp;
 }
 
-/* the PB and the board's numbers on the runs and the PB history; the note
+/* the PB and the board's numbers on the runs; the note
    on where the PB comes from has a line of its own, so the numbers sit the
    same way for every chamber (#876). */
 .pb-summary {
@@ -62,7 +62,7 @@
 	text-overflow: ellipsis;
 }
 
-/* on the stats and the board the same numbers fold into one line with
+/* on the board the same numbers fold into one line with
    short labels, so more of the tab fits (#876). */
 .pb-compact {
 	display: flex;
@@ -242,23 +242,28 @@
 	flex: 1 0 auto;
 }
 
-/* the runs fill the tab (#1087): the bars take the height the panel has,
-   from 96dp up to 200dp, so the tab isn't half empty on a tall screen. */
-.history {
+/* the runs are one page: the last attempts, the stats and the PB history,
+   each under a line, and the body scrolls when they don't all fit. */
+.history,
+.panel-stats,
+.pb-history {
 	display: flex;
 	flex-direction: column;
-	flex: 1 0 auto;
-	gap: 10dp;
+	flex-shrink: 0;
 	padding-top: 18dp;
 	border-top: 1dp #FFFFFF12;
+}
+
+.history {
+	gap: 10dp;
 }
 
 .bars {
 	display: flex;
 	flex-direction: row;
 	align-items: flex-end;
-	flex: 1 0 96dp;
-	max-height: 200dp;
+	height: 96dp;
+	flex-shrink: 0;
 	gap: 6dp;
 }
 
@@ -301,11 +306,7 @@
 }
 
 .pb-history {
-	display: flex;
-	flex-direction: column;
 	gap: 4dp;
-	padding-top: 18dp;
-	border-top: 1dp #FFFFFF12;
 }
 
 .pb-row {
@@ -417,8 +418,7 @@
 	background-color: #5B9DFF;
 }
 
-/* the Stats tab (#614): the attempt stats view, below a line like the other tabs. */
+/* the attempt stats (#614), under their own heading. */
 .panel-stats {
-	padding-top: 18dp;
-	border-top: 1dp #FFFFFF12;
+	gap: 10dp;
 }

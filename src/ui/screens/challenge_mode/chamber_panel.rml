@@ -8,9 +8,10 @@
 	and the theme's dropdown.rml as templates and chamber_panel.rcss as a
 	style sheet, and binds a ChamberPanel (features/cm/chamber_panel.h) into
 	its model. panel_tab is the open tab (cm::panel_tab_t: 0 the runs, 1 the
-	PB history, 2 the stats, 3 the board). The PB, WR, gap and rank head the
-	runs and the PB history; on the stats and the board they fold into one
-	compact line, so more rows fit (#876). The board is the chamber's (task
+	board). The runs are one page: the last finished attempts, the attempt
+	stats and the PB history, one under the other. The PB, WR, gap and rank
+	head the runs; on the board they fold into one compact line, so more
+	rows fit (#876). The board is the chamber's (task
 	3.11), all of it in one scrolling list (#1097): a row-window element
 	(ui/row_window.h) binds board_rows, the places from the window's first
 	on, each placed at its own place in a box as tall as the board; its jump and serial
@@ -58,13 +59,11 @@
 	</div>
 	<div class="segmented tabs panel-tabs">
 		<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>
-		<div class="segment" data-class-selected="panel_tab == 1" data-event-click="history_tab(1)">PB history</div>
-		<div class="segment" data-class-selected="panel_tab == 2" data-event-click="stats_tab(1)">Stats</div>
-		<div class="segment swap" data-class-hidden="!has_board" data-class-selected="panel_tab == 3" data-event-click="board_tab(1)">Board</div>
+		<div class="segment swap" data-class-hidden="!has_board" data-class-selected="panel_tab == 1" data-event-click="board_tab(1)">Board</div>
 	</div>
 
 	<div class="detail-body">
-		<div class="pb-summary swap" data-class-hidden="panel_tab &gt;= 2" data-class-waiting="panel_waiting == 2">
+		<div class="pb-summary swap" data-class-hidden="panel_tab != 0" data-class-waiting="panel_waiting == 2">
 			<div class="pb-numbers">
 				<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text loading">Loading the board…</span></div></div>
 				<div class="row pb-board">
@@ -76,7 +75,7 @@
 			<span class="caption text-5 pb-note late">{{ pb_note }}</span>
 		</div>
 
-		<div class="pb-compact swap" data-class-hidden="panel_tab &lt; 2" data-class-waiting="panel_waiting == 2">
+		<div class="pb-compact swap" data-class-hidden="panel_tab != 1" data-class-waiting="panel_waiting == 2">
 			<span class="compact-stat"><span class="compact-label">PB</span><span class="mono compact-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text">—</span></span></span>
 			<span class="compact-stat"><span class="compact-label">WR</span><span class="mono compact-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></span></span>
 			<span class="compact-stat"><span class="compact-label">Gap</span><span class="mono compact-value pending" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap"><span class="late">{{ gap }}</span><span class="pending-text">—</span></span></span>
@@ -90,7 +89,7 @@
 		</div>
 		<span class="board-line swap" data-class-hidden="downloading || download == ''">{{ download }}</span>
 
-		<div class="board swap" data-class-hidden="panel_tab != 3">
+		<div class="board swap" data-class-hidden="panel_tab != 1">
 			<div class="row spread board-head">
 				<span class="session-line">{{ board_rank }}</span>
 				<span class="caption text-5">{{ board_note }}</span>
@@ -159,7 +158,12 @@
 			</div>
 		</div>
 
-		<div class="pb-history swap" data-class-waiting="panel_waiting != 0" data-class-hidden="panel_tab != 1">
+		<div class="panel-stats swap" data-class-hidden="panel_tab != 0">
+			<span class="session-line">All attempts</span>
+			<template src="p2sr-attempt-stats"/>
+		</div>
+
+		<div class="pb-history swap" data-class-waiting="panel_waiting != 0" data-class-hidden="panel_tab != 0">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="session-line">Your PBs, newest first</span>
 				<span class="caption text-5">From the boards and this client</span>
@@ -170,10 +174,6 @@
 				<span class="pb-source">{{ entry.source }}</span>
 			</div>
 			<div class="no-history pending swap" data-class-hidden="pb_history.size != 0"><span class="late">No PB yet.</span><span class="pending-text loading">Loading the board…</span></div>
-		</div>
-
-		<div class="panel-stats swap" data-class-hidden="panel_tab != 2">
-			<template src="p2sr-attempt-stats"/>
 		</div>
 	</div>
 

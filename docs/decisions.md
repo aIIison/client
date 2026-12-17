@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-17 · maintainer · One Your runs page in the chamber panel
+
+- **Decision:** the chamber panel's Your runs, PB history and Stats tabs had room to spare each,
+  so they become one Your runs page: the PB head, the last finished attempts, the attempt stats
+  and the PB history, one under the other, and the panel body scrolls when they don't fit.
+  Board stays its own tab.
+- **Means:** `cm::panel_tab_t` is runs and board; keys 1 and 2 pick them (B still toggles the
+  board), so the footer's "Panel tabs" hint goes. Applies to the CM browser and the pause menu's
+  Select chamber.
+
 ### 2026-12-16 · maintainer · Values by place replace Only in and Load rules
 
 - **Decision:** a Settings row's "Only in" and the Load rules page become one thing. Each row

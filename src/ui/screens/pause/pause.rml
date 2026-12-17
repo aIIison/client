@@ -191,7 +191,6 @@
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
 			<span class="hint"><span class="kbd">Enter</span>Load</span>
-			<span class="hint"><span class="kbd">1–4</span>Panel tabs</span>
 			<span class="hint swap" data-class-hidden="!has_board"><span class="kbd">B</span>Board</span>
 			<span class="hint"><span class="kbd">Tab</span>Run settings and board</span>
 			<span class="hint"><span class="kbd">G</span>Ghost</span>

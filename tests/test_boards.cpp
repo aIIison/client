@@ -2427,14 +2427,12 @@ namespace p2sr::tests {
 			screen.key( ui_key::b );
 			const bool back = !screen.panel( ).board_shown( );
 
-			// the PB history tab and the board tab take turns.
-			screen.panel( ).show_history( true );
-			const bool history = screen.panel( ).history_shown( ) && !screen.panel( ).board_shown( );
+			// the runs and the board take turns.
+			const bool history = !screen.panel( ).board_shown( );
 			screen.panel( ).show_board( true );
-			const bool swapped = screen.panel( ).board_shown( ) && !screen.panel( ).history_shown( ) && screen.panel( ).board_panel( ).m_count > 0;
-			screen.panel( ).show_history( true );
+			const bool swapped = screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count > 0;
 			screen.panel( ).show_board( false );
-			const bool runs = !screen.panel( ).board_shown( ) && !screen.panel( ).history_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
+			const bool runs = !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
 
 			screen.remove( );
 			boards.remove( );

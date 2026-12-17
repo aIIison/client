@@ -623,14 +623,10 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
 
-			screen.key( ui_key::digit_0 + 4 );
-			const bool board = panel.board_shown( );
-			screen.key( ui_key::digit_0 + 3 );
-			const bool stats = panel.stats_shown( ) && !panel.board_shown( );
 			screen.key( ui_key::digit_0 + 2 );
-			const bool history = panel.history_shown( ) && !panel.stats_shown( );
+			const bool board = panel.board_shown( );
 			screen.key( ui_key::digit_0 + 1 );
-			const bool runs = !panel.history_shown( ) && !panel.board_shown( ) && !panel.stats_shown( );
+			const bool runs = !panel.board_shown( );
 
 			// Tab: the ghost is the one run setting here; the list's arrows stay off it.
 			screen.key( ui_key::tab );
@@ -649,7 +645,7 @@ namespace p2sr::tests {
 			const bool back = !screen.picking( ) && screen.showing( );
 
 			screen.remove( );
-			return board && stats && history && runs && focused && held && toggled && out && kept && back;
+			return board && runs && focused && held && toggled && out && kept && back;
 		}
 
 		// the host swap's entry (#431): hidden and skipped while the swap
