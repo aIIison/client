@@ -1068,7 +1068,7 @@ namespace p2sr::sar_import {
 						continue;
 					std::string text;
 					if( known.m_choice ) {
-						const std::string lower = lowercase( given );
+						const std::string lower  = lowercase( given );
 						const auto        choice = std::find_if( found->m_choices.begin( ), found->m_choices.end( ), [ & ]( const custom_actions::row_choice_t& item ) { return item.m_id == lower; } );
 						if( choice == found->m_choices.end( ) )
 							continue;
