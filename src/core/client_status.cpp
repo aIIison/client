@@ -265,11 +265,11 @@ namespace p2sr {
 			const CountDivider& divider = mouse.count_divider( );
 			if( !mouse.installed( ) )
 				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: unavailable, the raw mouse read isn't hooked on this build" );
-			else if( divider.divider( ) == 1 && !divider.carry_x( ) && !divider.carry_y( ) )
+			else if( divider.divider_x( ) == 1 && divider.divider_y( ) == 1 )
 				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: 1 (off)" );
 			else
-				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: %u, carry %lld %lld", static_cast< unsigned >( divider.divider( ) ),
-				               static_cast< long long >( divider.carry_x( ) ), static_cast< long long >( divider.carry_y( ) ) );
+				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: %u %u, carry %lld %lld", static_cast< unsigned >( divider.divider_x( ) ),
+				               static_cast< unsigned >( divider.divider_y( ) ), static_cast< long long >( divider.carry_x( ) ), static_cast< long long >( divider.carry_y( ) ) );
 			print( context, line );
 		}
 

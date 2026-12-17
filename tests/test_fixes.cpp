@@ -25,6 +25,7 @@
 #include "latency_vendor.h"
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
+#include "x86.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
 #include "load_uncap.h"
@@ -1736,12 +1737,12 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the count divider (viewsnaps, #1283): at 1 the sums pass untouched;
-		// at n one game count needs n raw ones either way, the rest carried;
-		// set( ) starts afresh, rescale( ) keeps the exact carry.
+		// the count divider (viewsnaps, #1283, #1296): at 1 1 the sums pass
+		// untouched; at n one game count needs n raw ones either way, each
+		// axis with its own n, the rest carried; set( ) starts afresh.
 		bool test_count_divider( ) {
 			CountDivider divider;
-			// n == 1: untouched, wrapped sums too.
+			// 1 1: untouched, wrapped sums too.
 			for( const int counts : { 0, 1, -1, 12345, INT32_MAX, INT32_MIN } ) {
 				int x = counts;
 				int y = counts;
@@ -1755,63 +1756,62 @@ namespace p2sr::tests {
 				return x == want_x && y == want_y;
 			};
 			// 500: one game count after 500 raw ones, toward zero, both ways.
-			divider.set( 500 );
+			divider.set( 500, 500 );
 			if( !reads_as( 499, -499, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) || divider.carry_y( ) || !reads_as( 300, 0, 0, 0 ) || !reads_as( -600, 0, 0, 0 ) ||
 			    divider.carry_x( ) != -300 || !reads_as( -200, 0, -1, 0 ) || divider.carry_x( ) || !reads_as( 1250, 0, 2, 0 ) || divider.carry_x( ) != 250 )
 				return false;
 
 			// set( ) drops the carry, even at the same n.
-			divider.set( 500 );
+			divider.set( 500, 500 );
 			if( divider.carry_x( ) || !reads_as( 499, 0, 0, 0 ) )
 				return false;
 
-			// a standing scale keeps it: 499 carried at 500 is 4 counts at 100,
-			// 99 left; back at 1 the next read hands out the 99, then 1 is off.
-			divider.rescale( 100 );
-			if( divider.divider( ) != 100 || !reads_as( 0, 0, 4, 0 ) || divider.carry_x( ) != 99 )
+			// per axis: 2045 on x, 1328 on y; an axis at 1 passes its counts
+			// (wrap and all) while the other divides.
+			divider.set( 2045, 1328 );
+			if( divider.divider_x( ) != 2045 || divider.divider_y( ) != 1328 || !reads_as( 2044, -1327, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) ||
+			    divider.carry_y( ) )
 				return false;
-			divider.rescale( 1 );
-			if( !reads_as( 5, 0, 104, 0 ) || divider.carry_x( ) || !reads_as( INT32_MIN, 7, INT32_MIN, 7 ) )
+			divider.set( 1, 7 );
+			if( !reads_as( INT32_MIN, 6, INT32_MIN, 0 ) || !reads_as( INT32_MAX, 1, INT32_MAX, 1 ) || divider.carry_y( ) )
+				return false;
+			divider.set( 0, 0 );
+			if( divider.divider_x( ) != 1 || !reads_as( 5, -3, 5, -3 ) )
 				return false;
 
-			// a random stream: every raw count is handed out or carried, and
-			// the carry stays below n, across sums that wrap and scale changes.
+			// a random stream: every raw count is handed out or carried on
+			// each axis, and the carry stays below n, across sums that wrap.
 			for( std::uint32_t seed = 1; seed <= 32; ++seed ) {
 				mouse_random_t random{ seed };
 				CountDivider   stream;
-				std::int64_t   left{ };  // raw counts not handed out as n each
+				std::int64_t   left_x{ };  // raw counts not handed out as n each
+				std::int64_t   left_y{ };
+				const auto     sum = [ &random ]( ) {
+                    return random.next( 16 ) == 0 ? static_cast< int >( random.next( 0x7fffffff ) ) * ( random.next( 2 ) ? 1 : -1 ) : static_cast< int >( random.next( 2000 ) ) - 1000;
+				};
 				for( int step = 0; step < 4000; ++step ) {
-					const std::uint32_t what = random.next( 20 );
-					if( what == 0 ) {
-						left = 0;
-						stream.set( random.next( 1000 ) );
-					} else if( what == 1 ) {
-						stream.rescale( random.next( 3 ) == 0 ? 1 : random.next( 1000 ) );
+					if( random.next( 20 ) == 0 ) {
+						left_x = 0;
+						left_y = 0;
+						stream.set( random.next( 3 ) == 0 ? 1 : random.next( 3000 ), random.next( 3 ) == 0 ? 1 : random.next( 3000 ) );
 					} else {
-						const int x = random.next( 16 ) == 0 ? static_cast< int >( random.next( 0x7fffffff ) ) * ( random.next( 2 ) ? 1 : -1 ) : static_cast< int >( random.next( 2000 ) ) - 1000;
+						const int x = sum( );
+						const int y = sum( );
 						int       read_x{ x };
-						int       read_y{ };
+						int       read_y{ y };
 						stream.apply( read_x, read_y );
-						const std::int64_t n = stream.divider( );
-						left += x - static_cast< std::int64_t >( read_x ) * n;
-						if( read_y || ( n > 1 && ( stream.carry_x( ) >= n || stream.carry_x( ) <= -n ) ) )
+						const std::int64_t nx = stream.divider_x( );
+						const std::int64_t ny = stream.divider_y( );
+						left_x += x - static_cast< std::int64_t >( read_x ) * nx;
+						left_y += y - static_cast< std::int64_t >( read_y ) * ny;
+						if( stream.carry_x( ) >= nx || stream.carry_x( ) <= -nx || stream.carry_y( ) >= ny || stream.carry_y( ) <= -ny )
 							return false;
 					}
-					if( left != stream.carry_x( ) )
+					if( left_x != stream.carry_x( ) || left_y != stream.carry_y( ) )
 						return false;
 				}
 			}
 			return true;
-		}
-
-		// the auto count divider scales sensitivity to angle by the change in
-		// its standing scale, so a physical count turns the view as far.
-		bool test_count_divider_compensation( ) {
-			const double angle  = 3.0 * 0.022;  // sensitivity * m_yaw per count
-			const double at_500 = angle * count_divider_compensation( 1, 500 );
-			const double at_200 = at_500 * count_divider_compensation( 500, 200 );
-			return count_divider_compensation( 1, 1 ) == 1.0 && count_divider_compensation( 0, 0 ) == 1.0 && std::fabs( at_500 / 500.0 - angle ) < 1e-12 &&
-			       std::fabs( at_200 / 200.0 - angle ) < 1e-12 && std::fabs( at_200 * count_divider_compensation( 200, 1 ) - angle ) < 1e-12;
 		}
 
 		// the thread takes Windows' legacy mouse messages away only while the
@@ -1884,6 +1884,55 @@ namespace p2sr::tests {
 
 			rows.remove( );
 			return ok;
+		}
+
+		// #1285: the small fix's rule, the rows, and the Windows signatures
+		// against client.dll's bytes (docs/re/angle_decay.md).
+		bool test_angle_decay( ) {
+			// the mouse still: yaw kept; pitch kept upright past 15, or tilted
+			// under 45; a moved axis or the minimum keeps the game's angle.
+			float still[ 3 ]{ 89.0f - 0.0002f, 10.0001f, 0.0f };
+			hold_unmoved_angles( { 89.0f, 10.0f, 0.0f }, still, 0.0f, 0.0f, true, 15.0f );
+			float moved[ 3 ]{ 88.5f, 12.0f, 0.0f };
+			hold_unmoved_angles( { 89.0f, 10.0f, 0.0f }, moved, 1.0f, 1.0f, true, 15.0f );
+			float tilted[ 3 ]{ 60.5f, 10.0f, 0.0f };
+			hold_unmoved_angles( { 60.0f, 10.0f, 0.0f }, tilted, 0.0f, 0.0f, false, 15.0f );
+			float low[ 3 ]{ 10.5f, 10.0f, 0.0f };
+			hold_unmoved_angles( { 10.0f, 10.0f, 0.0f }, low, 0.0f, 0.0f, true, 15.0f );
+			float low_linux[ 3 ]{ 10.5f, 10.0f, 0.0f };
+			hold_unmoved_angles( { 10.0f, 10.0f, 0.0f }, low_linux, 0.0f, 0.0f, true, 0.0f );
+			if( still[ 0 ] != 89.0f || still[ 1 ] != 10.0f || moved[ 0 ] != 88.5f || moved[ 1 ] != 12.0f || tilted[ 0 ] != 60.5f || low[ 0 ] != 10.5f || low_linux[ 0 ] != 10.0f )
+				return false;
+
+			for( const feature_t which : { feature_t::no_minor_angle_decay, feature_t::no_small_angle_decay } ) {
+				const auto& row = feature_info( which );
+				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::pending_approval || !fixes_row( static_cast< std::size_t >( which ) ) ||
+				    !settings::FeatureSettings::listed( which ) )
+					return false;
+			}
+
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			if( !game.apply_mouse )
+				return !game.apply_mouse_acos;  // Linux: #1289
+
+			// C_Paint_Input::ApplyMouse, 0x10389100, through its up vector read,
+			// and its arc cosine call's surroundings from 0x103894d9.
+			static constexpr std::uint8_t apply[]{ 0x55, 0x8b, 0xec, 0x81, 0xec, 0x98, 0x00, 0x00, 0x00, 0x56, 0x6a, 0xff, 0x89, 0x4d, 0xfc, 0xe8, 0xec, 0x4b, 0xd0,
+			                                       0xff, 0x8b, 0xf0, 0x83, 0xc4, 0x04, 0x85, 0xf6, 0x0f, 0x84, 0xa7, 0x05, 0x00, 0x00, 0x53, 0x8b, 0xce, 0xe8, 0x47,
+			                                       0xf3, 0xf1, 0xff, 0xf3, 0x0f, 0x7e, 0x80, 0xc4, 0x00, 0x00, 0x00, 0x66, 0x0f, 0xd6, 0x45, 0xe4 };
+			static constexpr std::uint8_t acos_site[]{ 0xf3, 0x0f, 0x11, 0x45, 0x0c, 0xd9, 0x45, 0x0c, 0xe8, 0x9a, 0xd1, 0x32, 0x00, 0xd8, 0x0d, 0xf0, 0xfd, 0x73, 0x10, 0x8b, 0x0d, 0x24,
+			                                           0xe8, 0x92, 0x10, 0x8b, 0x11, 0xd8, 0x2d, 0x00, 0xfe, 0x73, 0x10, 0x8b, 0x42, 0x4c, 0xd9, 0x5d, 0x0c, 0xff, 0xd0, 0xd8, 0x4d, 0x18 };
+			// CHLClient's forwarders to IInput slots 26 to 28, 0x100d12f0,
+			// reading the IInput* at 0x1093e7ec.
+			static constexpr std::uint8_t forwarders[]{ 0x8b, 0x0d, 0xec, 0xe7, 0x93, 0x10, 0x8b, 0x01, 0x8b, 0x50, 0x68, 0xff, 0xe2, 0xcc, 0xcc, 0xcc, 0x8b, 0x0d, 0xec, 0xe7, 0x93, 0x10, 0x8b,
+			                                            0x01, 0x8b, 0x50, 0x6c, 0xff, 0xe2, 0xcc, 0xcc, 0xcc, 0x8b, 0x0d, 0xec, 0xe7, 0x93, 0x10, 0x8b, 0x01, 0x8b, 0x50, 0x70, 0xff, 0xe2 };
+			// the call at 0x103894e1 goes to _CIacos at 0x106b6680.
+			return matches_recorded( game.apply_mouse, apply, sizeof( apply ) ) && matches_recorded( game.apply_mouse_acos, acos_site, sizeof( acos_site ) ) &&
+			       x86::movable_prologue( apply, Detour::min_prologue, Detour::max_prologue ) == game.apply_mouse_prologue && apply[ game.apply_mouse_local_player_call ] == 0xe8 &&
+			       apply[ game.apply_mouse_portal_local_call ] == 0xe8 && Address( apply ).at< std::int32_t >( game.apply_mouse_portal_local_call + 9 ) == game.portal_local_up &&
+			       Address( acos_site ).add( game.xref_apply_mouse_acos ).call_target( ) == Address( acos_site ).add( 0x106b6680 - 0x103894d9 ) &&
+			       matches_recorded( game.client_input, forwarders, sizeof( forwarders ) ) && Address( forwarders ).at< std::uint32_t >( game.xref_client_input ) == 0x1093e7ecu &&
+			       game.apply_mouse_slot == 56;
 		}
 
 		bool test_dialogue_mute_row( ) {
@@ -2909,10 +2958,10 @@ namespace p2sr::tests {
 		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
 		    { "fixes_viewmodel_options", test_viewmodel_options },
 		    { "fixes_dialogue_mute_row", test_dialogue_mute_row },
+		    { "fixes_angle_decay", test_angle_decay },
 		    { "fixes_raw_mouse_equality", test_raw_mouse_equality },
 		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
 		    { "fixes_count_divider", test_count_divider },
-		    { "fixes_count_divider_compensation", test_count_divider_compensation },
 		    { "fixes_raw_mouse_row", test_raw_mouse_row },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },
 		    { "fixes_heavy_entities", test_heavy_entities },

@@ -258,20 +258,38 @@ namespace p2sr::tests {
 		bool test_saved_values( ) {
 			const saved_mouse_t saved{ 1.23456789f, 0.0219999999f, 1 };
 			saved_mouse_t       back{ };
-			auto_divider_t      state{ };
 			bool                ok = parse_saved( saved_text( saved ).c_str( ), back ) && back.m_sensitivity == saved.m_sensitivity && back.m_yaw == saved.m_yaw && back.m_customaccel == 1 &&
-			          !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) && !parse_saved( "nan 0.022 0", back ) &&
-			          parse_auto( auto_text( { 2.5f, 400 } ).c_str( ), state ) && state.m_sensitivity == 2.5f && state.m_divider == 400 && !parse_auto( "2.5 0", state );
+			          !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) && !parse_saved( "nan 0.022 0", back );
 			ok = ok && value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.23456789" && value_command( "m_yaw", 0.022 ) == "m_yaw 0.022";
 			return ok;
 		}
 
-		// the auto count divider: the row's, smaller only as far as the
-		// compensated sensitivity must stay at or under the cap; a physical
-		// count turns as far on average (sensitivity * divider / divider).
+		// the auto count divider (#1296): per axis, the raw counts the
+		// player's own sensitivity needs to turn the step's angle, rounded, at
+		// least 1; an axis the step doesn't turn stays 1:1.
 		bool test_auto_divider( ) {
-			return auto_divider( 1.0f, 500 ) == 500 && auto_divider( 3.0f, 500 ) == 333 && auto_divider( 2000.0f, 500 ) == 1 && auto_divider( 1.0f, 0 ) == 1 &&
-			       auto_divider( 0.0f, 500 ) == 1 && auto_divider( 0.05f, 50000 ) == max_divider && auto_divider( 0.5f, 50000 ) == 2000 && auto_divider( 2.0f, 500 ) * 2.0f <= max_auto_sensitivity;
+			const auto dividers = []( float from_pitch, float from_yaw, float to_pitch, float to_yaw, snap_kind_t kind, float own, float yaw, float pitch ) {
+				snap_step_t step{ };
+				step.m_from_pitch = from_pitch;
+				step.m_from_yaw   = from_yaw;
+				step.m_to_pitch   = to_pitch;
+				step.m_to_yaw     = to_yaw;
+				step.m_kind       = kind;
+				snap_values_t values;
+				return snap_values( step, own, 500, values, pitch ) ? auto_dividers( values, own, yaw, pitch ) : axis_dividers_t{ 0, 0 };
+			};
+			// 90 degrees of yaw at sensitivity 2, m_yaw 0.022: 90 / 0.044 = 2045.45.
+			const axis_dividers_t yaw = dividers( 0.0f, 0.0f, 0.0f, 90.0f, snap_kind_t::yaw_only, 2.0f, 0.022f, 0.022f );
+			// Crazy Box: 58.448 up (1328.36 counts), 90 right; m_yaw doubled halves x.
+			const axis_dividers_t box  = dividers( 0.0f, -90.0f, -58.448f, -180.0f, snap_kind_t::full, 2.0f, 0.022f, 0.022f );
+			const axis_dividers_t fast = dividers( 0.0f, -90.0f, -58.448f, -180.0f, snap_kind_t::full, 2.0f, 0.044f, 0.022f );
+			// a tiny turn still needs one count; a pitch-only step leaves x 1:1.
+			const axis_dividers_t tiny  = dividers( 0.0f, 0.0f, -0.01f, 0.01f, snap_kind_t::full, 2.0f, 0.022f, 0.022f );
+			const axis_dividers_t pitch = dividers( 0.0f, 0.0f, -45.0f, 0.0f, snap_kind_t::pitch_only, 1.0f, 0.022f, 0.022f );
+			snap_values_t         held{ 1.0f, 1.0f, 1, 0, 0 };
+			const axis_dividers_t none = auto_dividers( held, 0.0f, 0.022f );
+			return yaw.m_x == 2045 && yaw.m_y == 1 && box.m_x == 2045 && box.m_y == 1328 && fast.m_x == 1023 && fast.m_y == 1328 && tiny.m_x == 1 && tiny.m_y == 1 &&
+			       pitch.m_x == 1 && pitch.m_y == 2045 && none.m_x == 1 && none.m_y == 1;
 		}
 
 		// the route for where the player is: the picked variant, the category.

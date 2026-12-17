@@ -264,6 +264,27 @@ namespace p2sr::game {
 			signatures.server_plugin_load_call      = "6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 E8";
 			signatures.xref_server_plugin_load_call = 39;
 			signatures.server_plugin_load           = "55 8B EC 53 56 57 68 90 00 00 00 8B F1 E8 ? ? ? ? 33 FF 83 C4 04 3B C7 74 1A 89 B8 84 00 00 00 89 B8 8C 00 00 00 C6 80 80 00 00 00 00 C6 00";
+
+			// the angle decay fixes (#1285): ApplyMouse (C_Paint_Input's
+			// vtable slot 56) from push ebp; mov ebp, esp; sub esp, 0x98
+			// (9 bytes moved) through GetLocalPlayer( -1 ) (cdecl, +0xf),
+			// the portal-local data's call (thiscall, +0x24) and its up
+			// vector's read (+0xc4). Then the pitch's fld; call _CIacos;
+			// fmul 57.29578, the call 8 bytes in.
+			signatures.apply_mouse                   = "55 8B EC 81 EC 98 00 00 00 56 6A FF 89 4D FC E8 ? ? ? ? 8B F0 83 C4 04 85 F6 0F 84 ? ? ? ? 53 8B CE E8 ? ? ? ? F3 0F 7E 80 C4 00 00 00 66 0F D6 45 E4";
+			signatures.apply_mouse_prologue          = 9;
+			signatures.apply_mouse_local_player_call = 0xf;
+			signatures.apply_mouse_portal_local_call = 0x24;
+			signatures.portal_local_up               = 0xc4;
+			signatures.apply_mouse_acos              = "F3 0F 11 45 0C D9 45 0C E8 ? ? ? ? D8 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11 D8 2D ? ? ? ? 8B 42 4C D9 5D 0C FF D0 D8 4D 18";
+			signatures.xref_apply_mouse_acos         = 8;
+			signatures.small_angle_decay_min_pitch   = 15.0f;
+			// the test's input object: CHLClient's three forwarders to IInput
+			// slots 26, 27 and 28 (mov ecx, [input]; mov eax, [ecx]; mov edx,
+			// [eax+slot*4]; jmp edx), the global 2 bytes in.
+			signatures.client_input      = "8B 0D ? ? ? ? 8B 01 8B 50 68 FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 6C FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 70 FF E2";
+			signatures.xref_client_input = 2;
+			signatures.apply_mouse_slot  = 56;
 			return signatures;
 		}
 

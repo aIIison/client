@@ -92,7 +92,7 @@ namespace p2sr::sar_import {
 	    { "sar_con_filter*", nullptr, value_map_t::skip, "The client's console has its own filter (General > Console).", "SAR's console filter." },
 	    { "sar_toast_*", nullptr, value_map_t::skip, "Toasts are SAR's; the client shows its own notices.", "SAR's toasts." },
 	    { "sar_ghost_*", nullptr, value_map_t::skip, "Ghost servers are SAR's; the client races your own runs instead.", "SAR's ghost servers." },
-	    { "sar_dpi_scale", nullptr, value_map_t::skip, "Viewsnaps are SAR's.", "Fraction to scale mouse DPI down by." },
+	    { "sar_dpi_scale", "viewsnap_divider", value_map_t::positive_number, nullptr, "Fraction to scale mouse DPI down by." },
 
 	    // ---- the crosshair: the client's own, set in its section ---------------
 	    { "sar_crosshair_mode", nullptr, value_map_t::skip, "Set your own crosshair in HUD & crosshair > Crosshair.", "Set the crosshair mode: 0 default, 1 customizable, 2 from a .png." },
@@ -226,6 +226,9 @@ namespace p2sr::sar_import {
 		non_cm_only,        // non_cm_only <command>
 		cat_only,           // cat_only <category> <command>
 		non_cat_only,       // non_cat_only <category> <command>
+		viewsnap_next,      // viewsnap_next: arm the route's next snap
+		viewsnap_prev,      // viewsnap_prev
+		viewsnap_reset,     // reset_sens: put the mouse back
 		unsupported,        // a word srconfigs has that the client can't do: m_note
 	};
 
@@ -234,6 +237,9 @@ namespace p2sr::sar_import {
 		srconfigs_word_t m_kind;
 		const char*      m_note;  // for unsupported: why
 	};
+
+	// a snap typed into a bind: the client arms a map's route, one snap at a time.
+	inline constexpr const char* bare_snap{ "A bind that sets one snap by itself has no client row; the route for the map arms its snaps with Arm next snap." };
 
 	inline constexpr srconfigs_alias_t srconfigs_aliases[]{
 	    { "+scrollup", srconfigs_word_t::scroll_up, nullptr },
@@ -273,8 +279,16 @@ namespace p2sr::sar_import {
 	    { "non_cat_only", srconfigs_word_t::non_cat_only, nullptr },
 	    { "+non_cat_only", srconfigs_word_t::non_cat_only, nullptr },
 	    { "togglesprint", srconfigs_word_t::unsupported, "Sprinting is INFRA's; Portal 2 has none." },
-	    { "viewsnap_next", srconfigs_word_t::unsupported, "Viewsnaps are SAR's." },
-	    { "reset_sens", srconfigs_word_t::unsupported, "Viewsnaps are SAR's." },
+	    { "viewsnap_next", srconfigs_word_t::viewsnap_next, nullptr },
+	    { "viewsnap_prev", srconfigs_word_t::viewsnap_prev, nullptr },
+	    { "reset_sens", srconfigs_word_t::viewsnap_reset, nullptr },
+	    { "viewsnap_reset", srconfigs_word_t::viewsnap_reset, nullptr },
+	    { "viewsnap", srconfigs_word_t::unsupported, bare_snap },
+	    { "viewsnap_delta", srconfigs_word_t::unsupported, bare_snap },
+	    { "minisnap", srconfigs_word_t::unsupported, bare_snap },
+	    { "sens_horiz_only", srconfigs_word_t::unsupported, bare_snap },
+	    { "sens_horiz_only_snap", srconfigs_word_t::unsupported, bare_snap },
+	    { "set_sens", srconfigs_word_t::unsupported, bare_snap },
 	    { "auto", srconfigs_word_t::unsupported, "The client picks the category itself." },
 	    { "run_chapter", srconfigs_word_t::unsupported, "Start chapter runs from the Fullgame screen." },
 	    { "run_cur_chapter", srconfigs_word_t::unsupported, "Start chapter runs from the Fullgame screen." },
@@ -287,6 +301,21 @@ namespace p2sr::sar_import {
 	// srconfigs' svars a player sets and their defaults (its README).
 	inline constexpr const char* fullbright_amount_svar{ "fullbright_amount" };
 	inline constexpr const char* solocoop_fullscreen_svar{ "solocoop_fullscreen" };
+
+	// srconfigs' viewsnap svars and the viewsnaps rows they set (features/viewsnaps/viewsnaps.h).
+	struct viewsnap_svar_t {
+		const char* m_svar;
+		const char* m_row;
+		bool        m_number;  // a number, kept in the row's range; else a switch (0 or 1) or a choice
+		bool        m_choice;
+	};
+	inline constexpr viewsnap_svar_t viewsnap_svars[]{
+	    { "viewsnap_dpi_scale", "viewsnap_divider", true, false },
+	    { "viewsnap_enable_on_load", "viewsnap_on_load", false, false },
+	    { "viewsnap_show_info", "viewsnap_hint", false, false },
+	    { "viewsnap_crazy_box", "viewsnap_crazy_box", false, true },
+	    { "viewsnap_secret_panel", "viewsnap_secret_panel", false, true },
+	};
 
 	// srconfigs' slow walk speed when none is given, and the client's row's
 	// nearest whole number.

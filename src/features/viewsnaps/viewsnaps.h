@@ -22,11 +22,10 @@
 // divider, so the game sees one count only after the mouse moved that many.
 // Previous snap arms the step before, Reset mouse puts everything back. The
 // client never moves the view: the player's own mouse does.
-// The Auto count divider row keeps a standing divider instead, with the
-// player's sensitivity multiplied by it so a physical count turns the view
-// as far as before on average; it applies when the row is turned on or the
-// sensitivity changes on the Controls page, never at a map load, and off
-// puts the player's sensitivity back. Snaps then keep that divider.
+// With the Auto count divider row on, the divider is picked per axis for
+// each snap instead, so it fires after the same hand movement the player's
+// own sensitivity needs to turn that far; aiming between snaps is never
+// divided.
 // The player's own routes (the Viewsnaps page, Record snap from this view)
 // arm before a built-in one for the same place.
 // Arming refuses with m_rawinput 0 (the divider acts on the raw read only)
@@ -41,10 +40,8 @@ namespace p2sr::viewsnaps {
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
 	inline constexpr const char* crazy_box_setting{ "viewsnap_crazy_box" };
 	inline constexpr const char* secret_panel_setting{ "viewsnap_secret_panel" };
-	// kept, never listed (a '.' in the name): the saved values while armed,
-	// and the auto divider's state while it stands.
+	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
-	inline constexpr const char* auto_state_setting{ "viewsnaps.auto" };
 	// the player's routes (routes_text), which the Viewsnaps page edits.
 	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
 
@@ -53,7 +50,7 @@ namespace p2sr::viewsnaps {
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 9 };
+	inline constexpr std::size_t row_count{ 8 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows; m_shown false holds it hidden.
@@ -79,10 +76,9 @@ namespace p2sr::viewsnaps {
 		void ( *m_where )( void* context, settings::here_t& here, bool& challenge_mode, std::string& category ){ };
 		// the player holds zoom (+zoom).
 		bool ( *m_zoomed )( void* context ){ };
-		// the raw mouse read's count divider: a snap's (the carry dropped)
-		// and the standing one (the carry kept). null: no divider here.
-		void ( *m_set_divider )( void* context, std::uint32_t n ){ };
-		void ( *m_set_standing )( void* context, std::uint32_t n ){ };
+		// the raw mouse read's count divider on each axis, the carry
+		// dropped. null: no divider here.
+		void ( *m_set_divider )( void* context, std::uint32_t x, std::uint32_t y ){ };
 		// raw counts through a copy of the live divider, carry and all: the
 		// game counts it would hand out. null: none (p2sr_viewsnap divide).
 		bool ( *m_divide )( void* context, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ){ };
@@ -111,10 +107,6 @@ namespace p2sr::viewsnaps {
 
 		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
-
-		// the player set the sensitivity on the Controls page: the auto
-		// count divider compensates the new value.
-		void sensitivity_changed( float value );
 
 		// p2sr_viewsnap: status, arm <step>, divide <raw x> <raw y> (the
 		// live divider's answer to raw counts, and the view after them from
@@ -202,7 +194,6 @@ namespace p2sr::viewsnaps {
 		void          find_route( );
 		bool          arm( std::size_t step, bool quiet );
 		void          restore( );
-		void          apply_auto( bool on );
 		std::uint32_t row_divider( ) const;
 		void          show( );
 		const char*   picked( const std::string& choice ) const;
@@ -218,14 +209,13 @@ namespace p2sr::viewsnaps {
 		std::int32_t                m_armed{ -1 };  // the step armed; -1 for none
 		snap_step_t                 m_step{ };      // the armed step, and the values it set
 		snap_values_t               m_values{ };
+		axis_dividers_t             m_dividers{ };  // the divider the armed step set
 		float                       m_pitch_turn{ default_turn };
 		bool                        m_enabled{ };
 		bool                        m_installed{ };
 		bool                        m_ready{ };  // the first frame came: the console takes commands
 		bool                        m_saved_on{ };
 		saved_mouse_t               m_saved{ };
-		bool                        m_auto_on{ };  // the standing divider is applied
-		auto_divider_t              m_auto{ };
 		bool                        m_applying{ };  // our own setting writes, which the listener ignores
 		hint_view_t                 m_view;
 		std::vector< snap_route_t > m_player;  // the player's routes, before the built-in ones
@@ -241,7 +231,6 @@ namespace p2sr::viewsnaps {
 		setting_id_t m_crazy_box{ invalid_setting };
 		setting_id_t m_secret_panel{ invalid_setting };
 		setting_id_t m_saved_setting{ invalid_setting };
-		setting_id_t m_auto_setting{ invalid_setting };
 		setting_id_t m_routes_setting{ invalid_setting };
 	};
 }

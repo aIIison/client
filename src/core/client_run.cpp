@@ -381,11 +381,8 @@ namespace p2sr {
 		};
 		// the fixes install at the first frame (fixes_installed): until the
 		// read is hooked the row is unavailable, so these aren't called.
-		snap_sources.m_set_divider = []( void* client, std::uint32_t n ) {
-			static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_count_divider( n );
-		};
-		snap_sources.m_set_standing = []( void* client, std::uint32_t n ) {
-			static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_standing_scale( n );
+		snap_sources.m_set_divider = []( void* client, std::uint32_t x, std::uint32_t y ) {
+			static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_count_divider( x, y );
 		};
 		snap_sources.m_divide = []( void* client, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ) {
 			const RawMouse& mouse = static_cast< const Client* >( client )->m_fixes.raw_mouse( );
@@ -969,9 +966,6 @@ namespace p2sr {
 	}
 
 	void Client::option_changed( const char* variable, float value ) {
-		// the auto count divider compensates a sensitivity set on the Controls page.
-		if( variable && std::strcmp( variable, "sensitivity" ) == 0 )
-			m_viewsnaps.sensitivity_changed( value );
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			game_options::RememberedCvar& option = m_remembered[ index ];
 			if( keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable && std::strcmp( option.cvar( ), variable ) == 0 )

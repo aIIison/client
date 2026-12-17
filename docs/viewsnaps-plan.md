@@ -46,10 +46,11 @@ Features don't hook. The game's raw mouse read already goes through the platform
 start by `fixes/fixes.cpp` whether or not the "Mouse on its own thread" row is on. The divider
 belongs there, after `RawMouseLatch::read`:
 
-- `RawMouse::set_count_divider( std::uint32_t n )` (1 = off) and `count_divider( )`. Each read
-  adds the sums to a carry, hands the game `carry / n` (toward zero) and keeps the rest, as SAR's
-  `sar_dpi_scale` behaves (reference only, written fresh). Changing `n` clears the carry.
-- `n == 1` is one compare per read; nothing allocates. The game calls slot 50 only with
+- `RawMouse::set_count_divider( std::uint32_t x, std::uint32_t y )` (1 1 = off) and
+  `count_divider( )`. Each read adds each axis's sum to its carry, hands the game `carry / n`
+  (toward zero, that axis's `n`) and keeps the rest, as SAR's `sar_dpi_scale` behaves (reference
+  only, written fresh). Setting it clears the carry.
+- 1 on both axes is one compare per read; nothing allocates. The game calls slot 50 only with
   `m_rawinput 1`, which arming sets; with `m_rawinput 0` the divider can't act, so arming refuses
   and says why.
 - The pure arithmetic is a small class next to `RawMouseLatch` so its tests run on both OSes.
@@ -61,14 +62,16 @@ path first. Until then the feature is unavailable on Linux and says so in `p2sr_
 
 ### Auto count divider
 
-A Settings row, "Auto count divider" (the feature's section). When on, the client picks the
-count divider for the player and multiplies their sensitivity-to-angle (sensitivity and `m_yaw`
-scaled together) so mouse look feels 1:1: the effective turn per physical mouse count is the
-same as with their own values. Snaps then use that standing divider without changing it
-(arming sets sensitivity and `m_yaw` for the step, taking the scale into account). It is applied
-when the player turns the row on or changes sensitivity, never automatically at a map load;
-turning it off restores the player's own values. The divider supports a standing scale and keeps
-the exact remainder in its carry, so no counts are lost when the scale changes or is applied.
+A Settings row, "Auto count divider" (the feature's section; decision of 2026-12-17, #1296).
+Normal mouse look is never divided: the divider is 1 and the player's own sensitivity and `m_yaw`
+stand, exactly 1:1. Only while a snap is armed, the client picks the divider per axis so the snap
+fires after exactly the physical mouse distance the player would move to turn that angle at their
+own settings: raw counts = `|angle per game count| / (own sensitivity × m_yaw)` for x and
+`/ (own sensitivity × m_pitch)` for y, rounded, at least 1 (`auto_dividers` in `snap_math.h`). An
+axis the step doesn't turn stays at 1. Example: 90° of yaw at sensitivity 2, `m_yaw 0.022` needs
+2045 counts. With the row off, the fixed Count divider row applies to both axes as before.
+Changing either row while armed arms the step again with the new divider; reset, disarm and a
+crash restore as for any snap.
 
 ### Angle decay
 
@@ -181,7 +184,7 @@ one before merged.
 - Acceptance: unit tests for the carry pass; with the divider at 1 the game's counts are
   unchanged (same frames, with and without the thread row); at 500 one game count needs 500
   raw counts; `p2sr_status` shows the divider.
-- Also: the divider supports a standing scale (the auto divider) with exact remainder carry.
+- Also: the divider has its own n per axis (the auto divider, #1296) with exact carry.
 - Notes: lands for Windows now, separately from Linux port #1165; coordinate on the shared files.
 - Depends on: none.
 
@@ -206,15 +209,15 @@ one before merged.
 ### Wave B
 
 **V5. Viewsnaps feature** · `needs-game` `os:windows` `area:features`
-- Goal: the "Auto count divider" row and its sensitivity compensation (see "Auto count
-  divider"; applied on turn-on and sensitivity change, never at a load; off restores), plus arm, next, prev, reset, saved values with crash restore, auto-arm at load with the Run
+- Goal: the "Auto count divider" row (see "Auto count divider"; reworked to a per-axis divider
+  while armed by #1296), plus arm, next, prev, reset, saved values with crash restore, auto-arm at load with the Run
   mode rule, the binds, the Settings rows, the HUD hint, the feature table row
   (`pending_approval`), the `docs/verification.md` entry, the wiki pages, `p2sr_viewsnap` for
   the test.
 - Scope: `src/features/viewsnaps/`, `src/core/feature_table.h` and `client*.cpp` (append),
   `src/features/settings/feature_settings.cpp` (rows), `src/features/hud/` (one element),
   `docs/verification.md`, `tests/game/viewsnaps.*`.
-- Acceptance: the hidden game run above; auto divider keeps turn per physical count unchanged and off restores the player's values; arming in Run mode outside CM at load does nothing; in
+- Acceptance: the hidden game run above; auto divider leaves aiming 1:1 and divides an armed snap per axis; arming in Run mode outside CM at load does nothing; in
   CM it arms; reset and a killed game both restore the values; ui_sandbox captures.
 - Depends on: V1, V2, V3.
 
@@ -240,9 +243,8 @@ one before merged.
 ## Open questions
 
 1. **Moderators / verifiers:** does a client count divider count as `sar_dpi_scale` (Functional,
-   any value), so viewsnaps can be `allowed`? Until then they stay `pending_approval`. Also: is
-   a standing divider with compensated sensitivity the same as srconfigs' `sar_dpi_scale` plus a
-   scaled `sens`?
+   any value), so viewsnaps can be `allowed`? Until then they stay `pending_approval`. Also: is a
+   per-axis divider (the auto divider) the same as `sar_dpi_scale` with a value for each axis?
 2. **Moderators:** is arming at a load in a CM run fine when the same values could be set by hand
    before the run? And is pressing Arm next mid-run one key press with only Functional commands,
    so legal in every category?
