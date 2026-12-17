@@ -108,6 +108,14 @@ namespace p2sr::cm {
 		m_sources   = sources;
 		m_model     = model;
 		m_has_board = m_sources.m_actions.m_board_panel != nullptr;
+		if( Config* config = m_sources.m_config ) {
+			m_tab_setting = config->find( board_tab_setting );
+			if( m_tab_setting == invalid_setting )
+				m_tab_setting = config->add( { board_tab_setting, "client", "Menu", "Chamber panel on the board",
+				                               "The chamber panel opens on its Board tab while on, else on Your runs.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			if( m_has_board && m_tab_setting != invalid_setting && config->toggle( m_tab_setting ) )
+				m_tab = static_cast< std::int32_t >( panel_tab_t::board );
+		}
 		m_avatars.set_source( m_sources.m_actions.m_avatar, m_sources.m_actions.m_context );
 		m_can_compare = m_sources.m_actions.m_compare_run != nullptr;
 
@@ -259,6 +267,7 @@ namespace p2sr::cm {
 		m_model         = invalid_model;
 		m_index         = -1;
 		m_tab           = static_cast< std::int32_t >( panel_tab_t::runs );
+		m_tab_setting   = invalid_setting;
 		m_focus         = static_cast< std::int32_t >( panel_focus_t::none );
 		m_detail        = { };
 		m_panel         = { };
@@ -805,6 +814,10 @@ namespace p2sr::cm {
 			return;
 
 		m_tab = value;
+		if( m_sources.m_config && m_tab_setting != invalid_setting ) {
+			m_sources.m_config->set_toggle( m_tab_setting, tab == panel_tab_t::board );
+			m_sources.m_config->save( );
+		}
 		build_board( );
 		build_stats( );
 		publish( );

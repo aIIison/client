@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-17 · maintainer · Menus remember the player's choices
+
+- **Decision:** the menus keep what the player last picked between visits and restarts, so they
+  open where the player left them.
+- **Means:** the chamber panel reopens on the tab last shown (Your runs or Board), in the CM
+  browser and the pause menu alike; the CM browser reopens on the chamber it last showed, played
+  or not (Continue still offers the last one played); the Practice screen reopens on the map it
+  last showed and keeps its start choice (alone or with a recorded partner) along with the
+  Challenge mode switch and robot it already kept. Each is a hidden `client` setting saved when
+  it changes or the screen closes, never per frame. New menus follow the same rule.
+
 ### 2026-12-17 · maintainer · One Your runs page in the chamber panel
 
 - **Decision:** the chamber panel's Your runs, PB history and Stats tabs had room to spare each,

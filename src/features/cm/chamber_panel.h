@@ -162,6 +162,11 @@ namespace p2sr::cm {
 
 	class ChamberPanel {
 	public:
+		// the config setting that remembers the open tab (on: the board), so
+		// the panel opens on it again. state, not a choice: the '.' keeps it
+		// off the Settings screen (#424).
+		static constexpr const char* board_tab_setting = "cm.board_tab";
+
 		struct sources_t {
 			Ui*                           m_ui;
 			const Store*                  m_store;     // may be null: an empty panel
@@ -344,15 +349,16 @@ namespace p2sr::cm {
 		detail_t                                                          m_detail{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
-		bool                                                              m_has_board{ };     // the Board tab shows
-		bool                                                              m_can_compare{ };   // its rows have Compare
-		bool                                                              m_can_practice{ };  // its coop rows have Practice with this partner
-		std::int32_t                                                      m_tab{ };           // a panel_tab_t
-		std::int32_t                                                      m_focus{ -1 };      // a panel_focus_t
-		std::int32_t                                                      m_board_button{ };  // a board_button_t, on a focused row
-		bool                                                              m_board_coop{ };    // the board's runs are coop: its robots' key shows
-		std::int32_t                                                      m_waiting{ };       // for the boards: 1 the PB history, 2 the numbers too
-		attempts::StatsView                                               m_stats;            // built only while its tab shows
+		bool                                                              m_has_board{ };                    // the Board tab shows
+		bool                                                              m_can_compare{ };                  // its rows have Compare
+		bool                                                              m_can_practice{ };                 // its coop rows have Practice with this partner
+		std::int32_t                                                      m_tab{ };                          // a panel_tab_t
+		setting_id_t                                                      m_tab_setting{ invalid_setting };  // board_tab_setting
+		std::int32_t                                                      m_focus{ -1 };                     // a panel_focus_t
+		std::int32_t                                                      m_board_button{ };                 // a board_button_t, on a focused row
+		bool                                                              m_board_coop{ };                   // the board's runs are coop: its robots' key shows
+		std::int32_t                                                      m_waiting{ };                      // for the boards: 1 the PB history, 2 the numbers too
+		attempts::StatsView                                               m_stats;                           // built only while its tab shows
 		boards::board_panel_t                                             m_panel{ };
 		board_window_t                                                    m_window{ };
 		std::size_t                                                       m_window_count{ 1 };

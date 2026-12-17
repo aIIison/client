@@ -18,7 +18,7 @@
 // the Practice screen the main menu opens: every official single player
 // map and coop course map by chapter (data/game_maps.h), started in
 // practice mode, in challenge mode or not as its switch says (#833). It
-// remembers the last map it started and the switch. What it does to the
+// remembers the map last selected, the switch and the start choice. What it does to the
 // game goes through practice_actions_t, which the client provides. Built
 // when it opens or the chapter changes; while it is closed no frame reaches
 // it. Everything on the game thread.
@@ -88,6 +88,8 @@ namespace p2sr::practice {
 		static constexpr const char* last_map_setting = "practice.last_map";
 		// the Challenge mode switch, kept the same way (#833).
 		static constexpr const char* challenge_setting = "practice.challenge_mode";
+		// the start choice: with a recorded partner while on.
+		static constexpr const char* with_partner_setting = "practice.with_partner";
 
 		struct sources_t {
 			Ui*                m_ui;
@@ -191,6 +193,7 @@ namespace p2sr::practice {
 		void build( );
 		void build_partner( );
 		void publish( );
+		void remember_map( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_returning( void* context, const frame_event_t& event );
@@ -201,6 +204,8 @@ namespace p2sr::practice {
 		ui_model_t   m_model{ invalid_model };
 		setting_id_t m_last_map{ invalid_setting };
 		setting_id_t m_challenge_setting{ invalid_setting };
+		setting_id_t m_with_partner_setting{ invalid_setting };
+		bool         m_prefer_partner{ };  // the start choice the player made, kept while the partner can't be chosen
 		bool         m_open{ };
 		bool         m_installed{ };
 
