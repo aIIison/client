@@ -84,6 +84,11 @@ namespace p2sr::sandbox {
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" || state == "keys" || state == "keys_end" )
 					options.m_custom_actions_state = arguments[ ++index ];
+			} else if( argument == "--viewsnaps" ) {
+				options.m_viewsnaps     = true;
+				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( state == "builtin" || state == "edit" || state == "record" || state == "run" || state == "menu" )
+					options.m_viewsnaps_state = arguments[ ++index ];
 			} else if( argument == "--by-place" ) {
 				options.m_settings         = true;
 				options.m_settings_section = "Console";
@@ -334,7 +339,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -435,6 +440,10 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( m_options.m_custom_actions_state ) )
 				std::printf( "the Custom actions page couldn't start\n" );
+		} else if( m_options.m_viewsnaps ) {
+			add_sample_settings( m_config );
+			if( !m_settings.install( ) || !m_viewsnaps.start( m_options.m_viewsnaps_state ) )
+				std::printf( "the Viewsnaps page couldn't start\n" );
 		} else if( m_options.m_triggers ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )

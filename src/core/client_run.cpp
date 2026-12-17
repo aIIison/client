@@ -397,6 +397,12 @@ namespace p2sr {
 			game_y = y;
 			return mouse.installed( );
 		};
+		snap_sources.m_view = []( void* client, float& pitch, float& yaw ) {
+			const game_state_t& state = static_cast< const Client* >( client )->m_game_state;
+			pitch                     = state.m_player.m_angles.m_x;
+			yaw                       = state.m_player.m_angles.m_y;
+			return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
+		};
 		snap_sources.m_hint = []( void* client, const viewsnaps::hint_view_t& view ) {
 			static_cast< Client* >( client )->m_viewsnap_hud.show( view );
 		};

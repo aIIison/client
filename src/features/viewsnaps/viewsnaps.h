@@ -27,6 +27,8 @@
 // as far as before on average; it applies when the row is turned on or the
 // sensitivity changes on the Controls page, never at a map load, and off
 // puts the player's sensitivity back. Snaps then keep that divider.
+// The player's own routes (the Viewsnaps page, Record snap from this view)
+// arm before a built-in one for the same place.
 // Arming refuses with m_rawinput 0 (the divider acts on the raw read only)
 // and warns about mouse filtering and zoom, never changing them. A load arms
 // the route's first step only with its row on, and in Run mode only in
@@ -43,13 +45,15 @@ namespace p2sr::viewsnaps {
 	// and the auto divider's state while it stands.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
 	inline constexpr const char* auto_state_setting{ "viewsnaps.auto" };
+	// the player's routes (routes_text), which the Viewsnaps page edits.
+	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
 
 	inline constexpr std::uint32_t default_divider{ 500 };
 
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 8 };
+	inline constexpr std::size_t row_count{ 9 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows; m_shown false holds it hidden.
@@ -84,6 +88,9 @@ namespace p2sr::viewsnaps {
 		bool ( *m_divide )( void* context, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ){ };
 		// the hint changed; may be null.
 		void ( *m_hint )( void* context, const hint_view_t& view ){ };
+		// the player's view, pitch and yaw in degrees: false at the menu.
+		// null: Record snap from this view can't record.
+		bool ( *m_view )( void* context, float& pitch, float& yaw ){ };
 	};
 
 	class Viewsnaps {
@@ -102,7 +109,7 @@ namespace p2sr::viewsnaps {
 		// the row is active. off puts the player's values back.
 		void set_enabled( bool enabled );
 
-		// the binds: next, prev or reset. false for an unknown action.
+		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
 
 		// the player set the sensitivity on the Controls page: the auto
@@ -119,6 +126,66 @@ namespace p2sr::viewsnaps {
 
 		std::size_t route_count( ) const noexcept {
 			return m_routes.size( );
+		}
+
+		// the routes the Viewsnaps page lists: srconfigs' (read-only) and
+		// the player's, which arm before a built-in one for the same place.
+		const std::vector< snap_route_t >& builtin_routes( ) const noexcept {
+			return m_routes;
+		}
+		const std::vector< snap_route_t >& player_routes( ) const noexcept {
+			return m_player;
+		}
+		// the route that arms where the player is; null for none.
+		const snap_route_t* route( ) const noexcept {
+			return m_route;
+		}
+		// where the player is, and srconfigs' category there when asked.
+		settings::here_t here( std::string* category = nullptr ) const;
+		// a route holds where the player is (its choice aside).
+		bool holds_here( const snap_route_t& route ) const;
+
+		// the page's edits to the player's routes, each saved at once: a
+		// copy of a built-in route, a new one for the map loaded (-1 at the
+		// menu or with max_player_routes), one replaced (a name, its steps:
+		// false for no name or past max_steps) or deleted.
+		std::int32_t copy_route( std::size_t builtin );
+		std::int32_t new_route( );
+		bool         set_route( std::size_t index, const snap_route_t& route );
+		bool         delete_route( std::size_t index );
+
+		// the route Record snap from this view adds to: the page's open one
+		// while it holds here, else the first of the player's that does,
+		// else a new one. -1 for none.
+		void set_editing( std::int32_t index ) noexcept {
+			m_editing = index;
+		}
+		std::int32_t editing( ) const noexcept {
+			return m_editing;
+		}
+
+		// Record snap from this view (practice only): the first press keeps
+		// the view as the snap's start, the second adds the step from it to
+		// the view now. false when it refused (Run mode, the menu), saying
+		// why.
+		bool record( );
+		// Record snap from this view may record: Practice mode.
+		bool may_record( ) const {
+			return m_installed && m_sources.m_mode( m_sources.m_context ) == run_mode_t::practice;
+		}
+		// a start is kept, waiting for the second press.
+		bool recording( ) const noexcept {
+			return m_from_on;
+		}
+		const view_t& recorded_from( ) const noexcept {
+			return m_from;
+		}
+
+		// called after the player's routes or the recorder changed (the
+		// page shows them again); one listener, null for none.
+		void set_changed( void ( *changed )( void* context ), void* context ) noexcept {
+			m_changed         = changed;
+			m_changed_context = context;
 		}
 		bool armed( ) const noexcept {
 			return m_armed >= 0;
@@ -139,6 +206,7 @@ namespace p2sr::viewsnaps {
 		std::uint32_t row_divider( ) const;
 		void          show( );
 		const char*   picked( const std::string& choice ) const;
+		void          save_routes( );
 
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -160,13 +228,20 @@ namespace p2sr::viewsnaps {
 		auto_divider_t              m_auto{ };
 		bool                        m_applying{ };  // our own setting writes, which the listener ignores
 		hint_view_t                 m_view;
-		setting_id_t                m_on_load{ invalid_setting };
-		setting_id_t                m_divider{ invalid_setting };
-		setting_id_t                m_auto_divider{ invalid_setting };
-		setting_id_t                m_show_hint{ invalid_setting };
-		setting_id_t                m_crazy_box{ invalid_setting };
-		setting_id_t                m_secret_panel{ invalid_setting };
-		setting_id_t                m_saved_setting{ invalid_setting };
-		setting_id_t                m_auto_setting{ invalid_setting };
+		std::vector< snap_route_t > m_player;  // the player's routes, before the built-in ones
+		std::int32_t                m_editing{ -1 };
+		bool                        m_from_on{ };
+		view_t                      m_from{ };
+		void ( *m_changed )( void* context ){ };
+		void*        m_changed_context{ };
+		setting_id_t m_on_load{ invalid_setting };
+		setting_id_t m_divider{ invalid_setting };
+		setting_id_t m_auto_divider{ invalid_setting };
+		setting_id_t m_show_hint{ invalid_setting };
+		setting_id_t m_crazy_box{ invalid_setting };
+		setting_id_t m_secret_panel{ invalid_setting };
+		setting_id_t m_saved_setting{ invalid_setting };
+		setting_id_t m_auto_setting{ invalid_setting };
+		setting_id_t m_routes_setting{ invalid_setting };
 	};
 }

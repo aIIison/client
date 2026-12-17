@@ -1,0 +1,178 @@
+<rml>
+<head>
+	<title>Viewsnaps</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="viewsnaps_route.rml"/>
+	<link type="text/rcss" href="settings.rcss"/>
+	<!--
+		The Viewsnaps page in Settings (docs/viewsnaps-plan.md, V7). Every row
+		comes from the 'viewsnaps' data model (features/viewsnaps/viewsnaps_page):
+		the routes that hold on the map loaded (route.here, sub-section 0),
+		then every other route (1), then how they work (2), one under the
+		other in one scrolling list, as on the settings list (#902).
+		srconfigs' routes (route.builtin) are read-only: Copy to edit makes
+		the player's own copy, which opens. The player's routes have Edit and
+		Delete (confirm is the row asking, -1 for none). The open route's
+		steps show under it (steps); for the player's own (editable) with its
+		name and each step's fields (field( step, which, value ): 0 from pitch,
+		1 from yaw, 2 to pitch, 3 to yaw, 4 divider, 5 hint), its kind (kind(),
+		full, pitch only, yaw only; route.kind 3 and 4, srconfigs' turn and set
+		sensitivity, stay as they are), Up, Down and Remove. Record snap from
+		this view (may_record: Practice mode) keeps the view as a start
+		(recording), then adds the step to the open route. The navigation is
+		Settings' own (SettingsScreen::bind_navigation), and the bar has its
+		search (bind_search), bound into this model.
+	-->
+	<style>
+		.route-title .badge {
+			margin-left: 8dp;
+		}
+
+		.snap-fields {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8dp 16dp;
+			padding: 0dp 0dp 10dp 0dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.snap-field {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 6dp;
+			font-size: 14dp;
+			color: #9BA1AB;
+		}
+
+		.snap-field .text-field.number {
+			width: 84dp;
+		}
+
+		.snap-field .text-field.hint {
+			width: 280dp;
+		}
+
+		.step-row.editable {
+			border-bottom-width: 0dp;
+		}
+
+		.record-line {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 16dp;
+		}
+
+		.record-line .setting-description {
+			flex: 1 1 auto;
+		}
+
+		/* small screens (#872): the small text stays readable. */
+		@media (max-height: 860px) {
+			.snap-field {
+				font-size: 16.5dp;
+			}
+		}
+	</style>
+</head>
+<body template="p2sr-screen" screen-group="settings" data-model="viewsnaps" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="settings-nav-list">
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.id == 'viewsnaps'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'viewsnaps'">
+						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">This map</div>
+						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Every route</div>
+						<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">How they work</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<div class="button small primary" data-class-disabled="!in_map" data-event-click="add()">New route</div>
+				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+			</div>
+			<div class="settings-notice"><span><span class="status">{{ status }}</span>A viewsnap turns one mouse count up and one right into an exact view change. Your routes arm before srconfigs' for the same map.</span></div>
+
+			<div class="settings-list page-turn" data-class-turned="turned">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+				<template src="p2sr-settings-search"/>
+				<div class="swap" spy-section="0" data-class-hidden="searching">
+					<div class="owner-heading">This map</div>
+					<div class="setting">
+						<div class="setting-text record-line">
+							<div>
+								<div class="setting-label">Record snap from this view</div>
+								<div class="setting-description">{{ record_note }}</div>
+							</div>
+						</div>
+						<div class="setting-controls">
+							<span class="badge accent reveal" data-class-hidden="!recording">Start kept</span>
+							<div class="button small" data-class-disabled="!may_record || !in_map" data-event-click="record()">Record snap</div>
+						</div>
+					</div>
+					<div class="editor-note reveal" data-class-hidden="note == ''">{{ note }}</div>
+					<div class="empty-state swap" data-class-hidden="here_count != 0">{{ map }}</div>
+					<div data-for="route : routes">
+						<div data-if="route.here">
+							<template src="viewsnaps-route"/>
+						</div>
+					</div>
+				</div>
+
+				<div class="swap" spy-section="1" data-class-hidden="searching">
+					<div class="owner-heading">Every route</div>
+					<div class="empty-state swap" data-class-hidden="other_count != 0">Every route is for this map.</div>
+					<div data-for="route : routes">
+						<div data-if="!route.here">
+							<template src="viewsnaps-route"/>
+						</div>
+					</div>
+				</div>
+
+				<div class="swap" spy-section="2" data-class-hidden="searching">
+					<div class="owner-heading">How they work</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">A snap</div>
+							<div class="setting-description">Look where the snap starts, usually straight up or down, press Arm next snap, then move the mouse up and right until the view jumps: it lands on the snap's end. The client sets your sensitivity, m_yaw and the count divider for it and never moves the view itself.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Routes</div>
+							<div class="setting-description">A route is a map's snaps in order. srconfigs' routes come with the client and can't change: Copy to edit makes your own copy, which arms in their place. Where a map has several of srconfigs' routes, the Viewsnaps rows pick one.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Record snap from this view</div>
+							<div class="setting-description">In Practice mode, press Record snap (or its key on Controls, under Viewsnaps) where a snap starts, then again where it lands: the snap is added to the route you have open, else to your route for this map. A pitch is held between -89 and 89 degrees.</div>
+						</div>
+					</div>
+					<div class="setting">
+						<div class="setting-text">
+							<div class="setting-label">Count divider</div>
+							<div class="setting-description">A snap with no divider of its own uses the Count divider row's. A higher one gives you more time to stop moving the mouse.</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="hints settings-hints">
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

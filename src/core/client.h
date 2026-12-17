@@ -92,6 +92,7 @@
 #include "modpacks/modpacks_page.h"
 #include "viewsnaps/viewsnap_hud.h"
 #include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_page.h"
 
 #include <memory>
 #include <string>
@@ -626,9 +627,10 @@ namespace p2sr {
 		fullgame::FullgameHud m_fullgame_hud;
 
 		// viewsnaps (docs/viewsnaps-plan.md) and their HUD hint.
-		viewsnaps::Viewsnaps   m_viewsnaps;
-		viewsnaps::ViewsnapHud m_viewsnap_hud;
-		bool                   m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
+		viewsnaps::Viewsnaps     m_viewsnaps;
+		viewsnaps::ViewsnapHud   m_viewsnap_hud;
+		viewsnaps::ViewsnapsPage m_viewsnaps_page;
+		bool                     m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 
 		// the update check (#385) runs on the leaderboard's worker, so it is
 		// declared first: the worker stops before it goes.

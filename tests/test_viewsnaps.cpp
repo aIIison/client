@@ -1,9 +1,12 @@
+#include "config.h"
+#include "events.h"
 #include "test_support.h"
 #include "tests.h"
 #include "viewsnaps/routes.h"
 #include "viewsnaps/snap_math.h"
 #include "viewsnaps/srconfigs_routes.h"
 #include "viewsnaps/viewsnap_logic.h"
+#include "viewsnaps/viewsnaps.h"
 
 #include <cmath>
 #include <cstdio>
@@ -298,6 +301,101 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the player's routes keep every field through the config, floats exactly.
+		bool test_player_routes_text( ) {
+			std::vector< snap_route_t > routes = srconfigs_routes( );
+			routes.resize( 3 );
+			routes[ 1 ].m_name                  = "My \"route\" | one";
+			routes[ 1 ].m_steps[ 0 ].m_hint     = "1 up, 1 right; then jump";
+			routes[ 1 ].m_steps[ 0 ].m_from_yaw = 0.1f;
+			routes[ 1 ].m_steps[ 0 ].m_divider  = 750;
+			routes[ 2 ].m_places.m_maps.clear( );  // names no map: dropped
+			const std::vector< snap_route_t > back = parse_routes( routes_text( routes ).c_str( ) );
+			bool                              ok   = back.size( ) == 2 && parse_routes( "" ).empty( ) && parse_routes( "{ }" ).empty( ) && parse_routes( "[ { \"name\": \"x\" } ]" ).empty( );
+			for( std::size_t index = 0; ok && index < back.size( ); ++index ) {
+				const snap_route_t& from = routes[ index ];
+				const snap_route_t& to   = back[ index ];
+				ok                       = !to.m_builtin && to.m_name == from.m_name && to.m_places.m_where == from.m_places.m_where && to.m_places.m_maps == from.m_places.m_maps && to.m_choice == from.m_choice &&
+				     to.m_variant == from.m_variant && to.m_intro == from.m_intro && to.m_auto_arm == from.m_auto_arm && to.m_category == from.m_category &&
+				     to.m_not_category == from.m_not_category && to.m_steps.size( ) == from.m_steps.size( );
+				for( std::size_t step = 0; ok && step < to.m_steps.size( ); ++step ) {
+					const snap_step_t& a = from.m_steps[ step ];
+					const snap_step_t& b = to.m_steps[ step ];
+					ok                   = a.m_kind == b.m_kind && a.m_from_pitch == b.m_from_pitch && a.m_from_yaw == b.m_from_yaw && a.m_to_pitch == b.m_to_pitch && a.m_to_yaw == b.m_to_yaw &&
+					     a.m_mini == b.m_mini && a.m_turn == b.m_turn && a.m_divider == b.m_divider && a.m_hint == b.m_hint;
+				}
+			}
+
+			const snap_step_t step = recorded_step( -95.0f, 270.0f, 12.5f, -190.0f );
+			return ok && step.m_kind == snap_kind_t::full && step.m_from_pitch == -89.0f && close( step.m_from_yaw, -90.0f ) && step.m_to_pitch == 12.5f && close( step.m_to_yaw, 170.0f ) &&
+			       step.m_hint == "1 down 1 right" && direction_hint( step_of( 89.0f, 45.0f, -20.0f, -160.0f ) ) == "1 up 1 left" &&
+			       direction_hint( step_of( -89.0f, 0.0f, -89.0f, -10.0f, snap_kind_t::yaw_only ) ) == "1 right" && std::string{ kind_label( snap_kind_t::pitch_only ) } == "Pitch only";
+		}
+
+		// Record snap from this view: Practice mode only; two presses add a
+		// step from the first view to the second to the player's route for
+		// the map, which then arms before srconfigs' own.
+		struct recorder_rig_t {
+			Events                     m_events;
+			Config                     m_config;
+			viewsnaps::Viewsnaps       m_snaps;
+			run_mode_t                 m_mode{ run_mode_t::run };
+			float                      m_pitch{ 89.0f };
+			float                      m_yaw{ 45.0f };
+			std::vector< std::string > m_toasts;
+		};
+
+		bool test_recorder( ) {
+			recorder_rig_t       rig;
+			const std::string    routes = fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" );
+			viewsnaps::sources_t sources{ };
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_routes_file = routes.c_str( );
+			sources.m_run         = []( void*, const char* ) { return true; };
+			sources.m_cvar        = []( void*, const char*, float& ) { return false; };
+			sources.m_toast       = []( void* context, const char* text, bool ) { static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text ); };
+			sources.m_mode        = []( void* context ) { return static_cast< recorder_rig_t* >( context )->m_mode; };
+			sources.m_where       = []( void*, settings::here_t& here, bool& challenge, std::string& category ) {
+                here      = { single_player | challenge_mode, "sp_a2_bts3" };
+                challenge = true;
+                category  = "sp_cm";
+			};
+			sources.m_view = []( void* context, float& pitch, float& yaw ) {
+				pitch = static_cast< recorder_rig_t* >( context )->m_pitch;
+				yaw   = static_cast< recorder_rig_t* >( context )->m_yaw;
+				return true;
+			};
+			bool ok = rig.m_snaps.install( sources );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts3", 1 } );
+			const snap_route_t* builtin = rig.m_snaps.route( );
+			ok                          = ok && builtin && builtin->m_builtin;
+
+			// Run mode refuses and keeps nothing.
+			ok = ok && !rig.m_snaps.record( ) && !rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).empty( ) && !rig.m_toasts.empty( );
+
+			rig.m_mode               = run_mode_t::practice;
+			ok                       = ok && rig.m_snaps.action( "record" ) && rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).empty( );
+			rig.m_pitch              = -20.0f;
+			rig.m_yaw                = 200.0f;
+			ok                       = ok && rig.m_snaps.record( ) && !rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).size( ) == 1;
+			const snap_route_t& mine = rig.m_snaps.player_routes( )[ 0 ];
+			ok                       = ok && mine.m_places.m_maps.size( ) == 1 && mine.m_places.m_maps[ 0 ] == "sp_a2_bts3" && mine.m_steps.size( ) == 1 && mine.m_steps[ 0 ].m_from_pitch == 89.0f &&
+			     mine.m_steps[ 0 ].m_from_yaw == 45.0f && mine.m_steps[ 0 ].m_to_pitch == -20.0f && close( mine.m_steps[ 0 ].m_to_yaw, -160.0f ) && rig.m_snaps.route( ) == &mine &&
+			     rig.m_snaps.editing( ) == 0;
+
+			// a second snap goes to the same route; the config keeps both.
+			ok = ok && rig.m_snaps.record( ) && rig.m_snaps.record( ) && rig.m_snaps.player_routes( )[ 0 ].m_steps.size( ) == 2;
+			ok = ok && parse_routes( rig.m_config.text( rig.m_config.find( routes_setting ) ) ).size( ) == 1;
+
+			// a copy of a built-in route is the player's, and deleting goes back to srconfigs'.
+			ok = ok && rig.m_snaps.delete_route( 0 ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_builtin && rig.m_snaps.copy_route( 0 ) == 0 &&
+			     !rig.m_snaps.player_routes( )[ 0 ].m_builtin;
+			rig.m_snaps.remove( );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "viewsnaps srconfigs routes", test_parser },
 		    { "viewsnaps every srconfigs snap lands", test_every_route_lands },
@@ -308,6 +406,8 @@ namespace p2sr::tests {
 		    { "viewsnaps auto count divider", test_auto_divider },
 		    { "viewsnaps route for here", test_route_for },
 		    { "viewsnaps load arming and hints", test_load_and_hints },
+		    { "viewsnaps player routes in the config", test_player_routes_text },
+		    { "viewsnaps record snap from this view", test_recorder },
 		};
 	}
 
