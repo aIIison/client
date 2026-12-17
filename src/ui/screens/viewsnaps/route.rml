@@ -7,7 +7,9 @@
 	5 hint), its kind (the trigger editor's segmented choice over kinds, the
 	pickable kinds from routes.h's kind_infos: kind( step, kind ); a step
 	whose kind isn't pickable, srconfigs' turn and set sensitivity, shows its
-	kind as a badge and keeps it), Up, Down and Remove. confirm is the row asking to delete, -1 for none. Inject it with
+	kind as a badge and keeps it), Up, Down and Remove. Try snap (open_here:
+	the route holds on this map) arms the snap at once and hides the panel;
+	the snap Record snap just added (step.fresh) is marked and scrolled to. confirm is the row asking to delete, -1 for none. Inject it with
 	an inline template element whose src is viewsnaps-route, inside a
 	data-for over routes named route, in an element bound to the
 	viewsnap_editor model (features/viewsnaps/viewsnaps_panel.h). Keep markup
@@ -41,9 +43,11 @@
 			<input type="text" class="text-field" maxlength="47" data-attr-value="name" data-event-commit="rename(ev.value)"/>
 		</div>
 		<div class="empty-state swap" data-class-hidden="steps.size != 0">No snaps yet. Press Record snap where one starts, then where it lands.</div>
-		<div class="snap appear" data-for="step : steps">
+		<div class="snap appear" data-for="step : steps" data-class-fresh="step.fresh">
+			<keep-in-view data-attrif-on="step.fresh"/>
 			<div class="snap-head">
 				<span class="text-strong">{{ step.label }}</span>
+				<div class="button small" data-if="open_here" data-event-click="try(step.index)">Try snap</div>
 				<span class="badge accent" data-if="!step.pickable">{{ step.kind_label }}</span>
 				<div class="route-tools" data-if="editable">
 					<icon-button class="button small icon-button ghost" data-class-disabled="step.first" data-event-click="up(step.index)" tip="Move up"><img src="../../theme/icons/chevron-up.tga"/></icon-button>

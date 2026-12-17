@@ -24,6 +24,8 @@ namespace p2sr::sandbox {
 		m_routes_file = ( std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" / "fixtures" / "sar_import" / "srconfigs" / "srconfigs" / "viewsnap.cfg" ).u8string( );
 		if( state == "menu" )
 			m_map.clear( );
+		if( state == "empty" )
+			m_map = "sp_a1_intro1";
 		if( state == "run" )
 			m_mode = run_mode_t::run;
 

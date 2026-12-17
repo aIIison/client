@@ -138,6 +138,43 @@ namespace p2sr::viewsnaps {
 		return hint.empty( ) ? "Hold still" : hint;
 	}
 
+	std::string pick_key( const snap_route_t& route ) {
+		if( !route.m_builtin )
+			return "yours:" + route.m_name;
+		return "srconfigs:" + ( route.m_choice.empty( ) ? route.m_name : route.m_choice + "=" + route.m_variant );
+	}
+
+	std::string picks_set( const std::string& text, const std::string& map, const std::string& key ) {
+		std::string result;
+		std::size_t at = 0;
+		while( at < text.size( ) ) {
+			std::size_t end = text.find( '\n', at );
+			if( end == std::string::npos )
+				end = text.size( );
+			const std::string line = text.substr( at, end - at );
+			if( !line.empty( ) && line.compare( 0, map.size( ) + 1, map + " " ) != 0 )
+				result += line + "\n";
+			at = end + 1;
+		}
+		if( !map.empty( ) && !key.empty( ) )
+			result += map + " " + key + "\n";
+		return result;
+	}
+
+	std::string picks_get( const std::string& text, const std::string& map ) {
+		std::size_t at = 0;
+		while( !map.empty( ) && at < text.size( ) ) {
+			std::size_t end = text.find( '\n', at );
+			if( end == std::string::npos )
+				end = text.size( );
+			if( text.compare( at, map.size( ) + 1, map + " " ) == 0 )
+				return text.substr( at + map.size( ) + 1, end - at - map.size( ) - 1 );
+			at = end + 1;
+		}
+
+		return { };
+	}
+
 	const char* kind_label( snap_kind_t kind ) noexcept {
 		for( const kind_info_t& info : kind_infos ) {
 			if( info.m_kind == kind )

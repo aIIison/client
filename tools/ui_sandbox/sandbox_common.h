@@ -99,7 +99,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
 		bool                                                 m_viewsnaps{ };
-		std::string                                          m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed]
+		std::string                                          m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
 		std::string                                          m_by_place;         // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };

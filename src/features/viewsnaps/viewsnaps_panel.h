@@ -42,6 +42,7 @@ namespace p2sr::viewsnaps {
 		bool         m_angles;    // a pickable kind: the angle fields show
 		bool         m_first;
 		bool         m_last;
+		bool         m_fresh;        // Record snap just added it: marked and scrolled to
 		char         m_label[ 24 ];  // "Snap 1"
 		char         m_kind_label[ 24 ];
 		char         m_move[ 96 ];    // "From 89°, 45° to -12.5°, 90°"
@@ -53,6 +54,13 @@ namespace p2sr::viewsnaps {
 		char         m_to_yaw[ 16 ];
 		char         m_divider[ 12 ];  // empty: the Count divider row's
 		char         m_hint_text[ 96 ];
+	};
+
+	// one route in the map's route choice: the routes that hold here.
+	struct pick_row_t {
+		std::int32_t m_row;          // its route row, for pick( row )
+		bool         m_arms;         // the route the map arms
+		char         m_label[ 48 ];  // "Easy", or the route's name
 	};
 
 	// one kind in a snap's kind choice: the pickable kinds of kind_infos.
@@ -113,6 +121,12 @@ namespace p2sr::viewsnaps {
 		bool move_step( std::size_t step, int places );
 		bool remove_step( std::size_t step );
 		bool record( );
+
+		// the map's route choice: the route at that row arms here, kept for the map.
+		bool choose( std::size_t row );
+		// Try snap: arms a step of the open route at once and hides the
+		// panel, so the mouse is the player's to test it.
+		bool try_snap( std::size_t step );
 
 		// the panel, unfolded, on the routes as they are now.
 		bool open( );
@@ -175,12 +189,15 @@ namespace p2sr::viewsnaps {
 		std::size_t                m_step_count{ };
 		std::vector< kind_row_t >  m_kinds;
 		std::size_t                m_kind_count{ };
+		std::vector< pick_row_t >  m_picks;
+		std::size_t                m_pick_count{ };
 
 		// bound scalars.
 		std::int32_t m_confirm{ -1 };  // the row asking to delete
 		std::int32_t m_here_count{ };
 		std::int32_t m_other_count{ };
-		bool         m_editable{ };  // the open route is the player's
+		bool         m_editable{ };   // the open route is the player's
+		bool         m_open_here{ };  // the open route holds here: its snaps have Try snap
 		bool         m_may_record{ };
 		bool         m_recording{ };  // a start is kept
 		bool         m_in_map{ };
@@ -189,7 +206,7 @@ namespace p2sr::viewsnaps {
 		bool         m_showing{ };
 		char         m_name[ 48 ]{ };
 		char         m_status[ 64 ]{ };
-		char         m_map[ 160 ]{ };     // what This map says with no route there
+		char         m_map[ 160 ]{ };     // the one line a map with no route shows
 		char         m_record[ 160 ]{ };  // what Record snap from this view does next
 		char         m_note[ 160 ]{ };    // why an edit was refused
 	};

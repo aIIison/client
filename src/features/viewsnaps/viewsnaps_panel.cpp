@@ -34,6 +34,7 @@ namespace p2sr::viewsnaps {
 		    { "angles", ui_value_t::toggle, offsetof( step_row_t, m_angles ), 0 },
 		    { "first", ui_value_t::toggle, offsetof( step_row_t, m_first ), 0 },
 		    { "last", ui_value_t::toggle, offsetof( step_row_t, m_last ), 0 },
+		    { "fresh", ui_value_t::toggle, offsetof( step_row_t, m_fresh ), 0 },
 		    { "label", ui_value_t::text, offsetof( step_row_t, m_label ), sizeof( step_row_t::m_label ) },
 		    { "kind_label", ui_value_t::text, offsetof( step_row_t, m_kind_label ), sizeof( step_row_t::m_kind_label ) },
 		    { "move", ui_value_t::text, offsetof( step_row_t, m_move ), sizeof( step_row_t::m_move ) },
@@ -45,6 +46,12 @@ namespace p2sr::viewsnaps {
 		    { "to_yaw", ui_value_t::text, offsetof( step_row_t, m_to_yaw ), sizeof( step_row_t::m_to_yaw ) },
 		    { "divider", ui_value_t::text, offsetof( step_row_t, m_divider ), sizeof( step_row_t::m_divider ) },
 		    { "hint_text", ui_value_t::text, offsetof( step_row_t, m_hint_text ), sizeof( step_row_t::m_hint_text ) },
+		};
+
+		const ui_field_t pick_fields[]{
+		    { "row", ui_value_t::integer, offsetof( pick_row_t, m_row ), 0 },
+		    { "arms", ui_value_t::toggle, offsetof( pick_row_t, m_arms ), 0 },
+		    { "label", ui_value_t::text, offsetof( pick_row_t, m_label ), sizeof( pick_row_t::m_label ) },
 		};
 
 		const ui_field_t kind_fields[]{
@@ -130,6 +137,7 @@ namespace p2sr::viewsnaps {
 		m_rows.assign( max_rows, route_row_t{ } );
 		m_where.assign( max_rows, where_t{ } );
 		m_steps.assign( max_steps, step_row_t{ } );
+		m_picks.assign( max_rows, pick_row_t{ } );
 		// the kind choice: the pickable kinds, in the enum's order, made once.
 		m_kinds.assign( std::size( kind_infos ), kind_row_t{ } );
 		m_kind_count = 0;
@@ -147,6 +155,8 @@ namespace p2sr::viewsnaps {
 
 		bool bound = ui.bind_list( m_model, "routes", route_fields, std::size( route_fields ), m_rows.data( ), sizeof( route_row_t ), &m_count ) &&
 		             ui.bind_list( m_model, "steps", step_fields, std::size( step_fields ), m_steps.data( ), sizeof( step_row_t ), &m_step_count ) &&
+		             ui.bind_list( m_model, "picks", pick_fields, std::size( pick_fields ), m_picks.data( ), sizeof( pick_row_t ), &m_pick_count ) &&
+		             ui.bind_toggle( m_model, "open_here", &m_open_here ) &&
 		             ui.bind_list( m_model, "kinds", kind_fields, std::size( kind_fields ), m_kinds.data( ), sizeof( kind_row_t ), &m_kind_count ) &&
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_integer( m_model, "here_count", &m_here_count ) &&
 		             ui.bind_integer( m_model, "other_count", &m_other_count ) && ui.bind_toggle( m_model, "editable", &m_editable ) &&
@@ -212,6 +222,16 @@ namespace p2sr::viewsnaps {
 		} );
 		event( "record", []( void* context, const char* const*, std::size_t ) {
 			panel_of( context ).record( );
+		} );
+		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::size_t row{ };
+			if( row_event( arguments, count, row ) )
+				panel_of( context ).choose( row );
+		} );
+		event( "try", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::size_t step{ };
+			if( row_event( arguments, count, step ) )
+				panel_of( context ).try_snap( step );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -281,6 +301,7 @@ namespace p2sr::viewsnaps {
 		m_count       = 0;
 		m_here_count  = 0;
 		m_other_count = 0;
+		m_pick_count  = 0;
 		for( const bool want_here : { true, false } ) {
 			for( const bool builtin : { false, true } ) {
 				const std::vector< snap_route_t >& routes = builtin ? snaps.builtin_routes( ) : snaps.player_routes( );
@@ -303,6 +324,15 @@ namespace p2sr::viewsnaps {
 					summary += builtin ? dot + std::string{ "From srconfigs" } : dot + std::string{ "Yours" };
 					copy_text( row.m_summary, summary );
 					m_where[ m_count ] = { builtin, index };
+					// the map's route choice: srconfigs' by their variant ("Easy") or name, the player's as theirs.
+					if( want_here ) {
+						pick_row_t& pick = m_picks[ m_pick_count++ ];
+						pick.m_row       = row.m_index;
+						pick.m_arms      = &route == arms;
+						copy_text( pick.m_label, !builtin                   ? "Yours: " + std::string{ row.m_name }
+						                         : !route.m_choice.empty( ) ? variant_label( route )
+						                                                    : std::string{ row.m_name } );
+					}
 					++( want_here ? m_here_count : m_other_count );
 					++m_count;
 				}
@@ -314,8 +344,7 @@ namespace p2sr::viewsnaps {
 		const std::size_t yours = snaps.player_routes( ).size( );
 		std::snprintf( m_status, sizeof( m_status ), "%zu built in \xC2\xB7 %zu yours", snaps.builtin_routes( ).size( ), yours );
 		m_in_map = !here.m_map.empty( );
-		copy_text( m_map, m_in_map ? "No routes for " + settings::map_label( here.m_map ) + " yet. Press New route, or Record snap to start one."
-		                           : std::string{ "Load a map to see its routes here." } );
+		copy_text( m_map, m_in_map ? "No viewsnap route for " + settings::map_label( here.m_map ) + " yet." : std::string{ "Load a map to see its routes here." } );
 
 		// what Record snap from this view does next.
 		m_may_record = snaps.may_record( );
@@ -330,6 +359,7 @@ namespace p2sr::viewsnaps {
 
 		const snap_route_t* route = open_route_of( );
 		m_editable                = route && !m_open_builtin;
+		m_open_here               = route && snaps.holds_here( *route );
 		copy_text( m_name, route ? route->m_name : std::string{ } );
 		if( route )
 			publish_steps( *route, m_editable );
@@ -350,6 +380,7 @@ namespace p2sr::viewsnaps {
 			row.m_angles            = row.m_pickable;
 			row.m_first             = index == 0;
 			row.m_last              = index + 1 == route.m_steps.size( );
+			row.m_fresh             = editable && static_cast< std::int32_t >( index ) == m_sources.m_viewsnaps->recorded_index( ) && m_open_index == m_sources.m_viewsnaps->editing( );
 			copy_text( row.m_label, "Snap " + std::to_string( index + 1 ) );
 			copy_text( row.m_kind_label, kind_label( step.m_kind ) );
 
@@ -567,6 +598,29 @@ namespace p2sr::viewsnaps {
 		const bool done = m_sources.m_viewsnaps->record( );
 		publish( );
 		return done;
+	}
+
+	bool ViewsnapsPanel::choose( std::size_t row ) {
+		if( row >= m_count || !m_rows[ row ].m_here )
+			return false;
+
+		const where_t&      where = m_where[ row ];
+		const Viewsnaps&    snaps = *m_sources.m_viewsnaps;
+		const snap_route_t& route = ( where.m_builtin ? snaps.builtin_routes( ) : snaps.player_routes( ) )[ where.m_index ];
+		const bool          done  = m_sources.m_viewsnaps->pick( route );
+		publish( );
+		return done;
+	}
+
+	bool ViewsnapsPanel::try_snap( std::size_t step ) {
+		const snap_route_t* open = open_route_of( );
+		if( !open || step >= open->m_steps.size( ) || !m_sources.m_viewsnaps->try_step( *open, step ) ) {
+			publish( );
+			return false;
+		}
+
+		close( );
+		return true;
 	}
 
 	void ViewsnapsPanel::set_open( bool builtin, std::int32_t index ) {

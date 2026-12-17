@@ -90,6 +90,35 @@
 			border-top: 1dp #FFFFFF1F;
 		}
 
+		/* the panel's buttons stay at its foot, with or without the list. */
+		.panel-foot {
+			margin-top: auto;
+		}
+
+		/* the first route on a map: the panel's whole content until there is one. */
+		.first-route {
+			display: flex;
+			flex-direction: column;
+			gap: 12dp;
+			padding: 12dp;
+			background-color: #15171B;
+			border-top: 1dp #FFFFFF1F;
+		}
+
+		/* the map's route choice wraps where its labels are long. */
+		.route-pick {
+			align-self: flex-start;
+			flex-wrap: wrap;
+			flex-shrink: 1;
+			margin-bottom: 6dp;
+		}
+
+		/* a snap Record snap just added: marked until the next edit. */
+		.snap.fresh {
+			background-color: #5B9DFF14;
+			border-left-color: #5B9DFF;
+		}
+
 		.controls {
 			display: flex;
 			flex-direction: row;
@@ -166,8 +195,10 @@
 			display: flex;
 			flex-direction: column;
 			gap: 6dp;
-			padding: 8dp 0dp;
+			padding: 8dp 0dp 8dp 8dp;
 			border-bottom: 1dp #FFFFFF0F;
+			border-left: 2dp transparent;
+			transition: background-color border-color 0.2s quadratic-out;
 		}
 
 		/* the kind choice keeps its own width, as in the trigger editor. */
@@ -246,17 +277,31 @@
 			</div>
 			<span class="caption text-3">{{ status }}</span>
 
-			<div class="record-block">
+			<!-- a map with no route: one line, New route and Record snap, nothing else. -->
+			<div class="first-route swap" data-class-hidden="!in_map || here_count != 0">
+				<span class="body-s text">{{ recording ? record_note : map }}</span>
 				<div class="controls">
-					<div class="button small primary" data-class-disabled="!may_record || !in_map" data-event-click="record()">Record snap from this view</div>
+					<div class="button small" data-event-click="add()">New route</div>
+					<div class="button small primary" data-class-disabled="!may_record" data-event-click="record()">Record snap from this view</div>
+					<span class="badge accent reveal" data-class-hidden="!recording">Start kept</span>
+				</div>
+			</div>
+
+			<div class="record-block swap" data-class-hidden="!in_map || here_count == 0">
+				<div class="controls">
+					<div class="button small primary" data-class-disabled="!may_record" data-event-click="record()">Record snap from this view</div>
 					<span class="badge accent reveal" data-class-hidden="!recording">Start kept</span>
 				</div>
 				<span class="caption text-3">{{ record_note }}</span>
 			</div>
 
-			<div class="routes">
+			<div class="routes swap" data-class-hidden="in_map &amp;&amp; here_count == 0">
 				<span class="eyebrow">This map</span>
-				<div class="empty-state swap" data-class-hidden="here_count != 0">{{ map }}</div>
+				<div class="empty-state swap" data-class-hidden="in_map">{{ map }}</div>
+				<!-- the route the map arms, kept per map, where it has several. -->
+				<div class="segmented route-pick swap" data-class-hidden="here_count &lt; 2">
+					<div class="segment" data-for="pick : picks" data-class-selected="pick.arms" data-event-click="pick(pick.row)">{{ pick.label }}</div>
+				</div>
 				<div data-for="route : routes">
 					<div data-if="route.here"><template src="viewsnaps-route"/></div>
 				</div>
@@ -267,8 +312,8 @@
 			</div>
 
 			<span class="message">{{ note }}</span>
-			<div class="controls">
-				<div class="button small" data-class-disabled="!in_map" data-event-click="add()">New route</div>
+			<div class="controls panel-foot">
+				<div class="button small swap" data-class-hidden="!in_map || here_count == 0" data-event-click="add()">New route</div>
 				<div class="button small" data-event-click="close()">Hide</div>
 				<span class="hint"><span class="kbd">Esc</span>Back</span>
 			</div>

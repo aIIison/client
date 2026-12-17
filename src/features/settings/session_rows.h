@@ -93,8 +93,6 @@ namespace p2sr::settings {
 	    { "viewsnap_divider", run_section, true },
 	    { "viewsnap_auto_divider", run_section, true },
 	    { "viewsnap_hint", run_section, true },
-	    { "viewsnap_crazy_box", run_section, true },
-	    { "viewsnap_secret_panel", run_section, true },
 	    // a challenge mode run may switch it too (#1212).
 	    { "feature_funnel_into_portals", run_section, false },
 	    // the tools that act when used (#1102): rows that do what their bind
