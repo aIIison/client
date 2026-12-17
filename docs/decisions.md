@@ -24,6 +24,22 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-17 · maintainer · Viewsnaps on their own branch, with an auto count divider
+
+- **Decision:** viewsnaps (see `docs/viewsnaps-plan.md`) are built now, on a `viewsnaps` feature
+  branch that all their PRs target; it merges into main only after the maintainer has tested it.
+  A new Settings row, "Auto count divider", lets the client pick the count divider and scale the
+  player's sensitivity-to-angle so mouse look feels the same per physical count as their own
+  settings. It applies when the player turns it on or changes sensitivity, never at a map load,
+  and turning it off restores their values; snaps use that divider without changing it. Defaults
+  for the open questions: srconfigs' routes ship built in (vendored, Unlicense); the divider
+  lands for Windows now, separately from Linux port #1165; arming only warns about `m_filter`
+  and zoom and never forces them; the Linux part is filed `os:linux` and left to the Linux port
+  owners.
+- **Means:** issues V1-V8 target `viewsnaps`; the plan and the verifier questions (including
+  whether a standing divider with compensated sensitivity equals `sar_dpi_scale` plus scaled
+  sens) are updated.
+
 ### 2026-12-17 · maintainer · Menus remember the player's choices
 
 - **Decision:** the menus keep what the player last picked between visits and restarts, so they

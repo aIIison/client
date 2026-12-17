@@ -1,0 +1,259 @@
+# Viewsnaps: plan
+
+Status: approved 2026-12-17 (see `docs/decisions.md`). Implemented now on the `viewsnaps`
+branch; all viewsnap PRs target it, and it merges to main only after the maintainer tests it
+(same pattern as `perf-latency`). The tasks below are issues V1-V8; delete this file when done.
+
+**Notes.** `docs/decisions.md` still lists `raw_mouse_thread` as `pending_approval`, while
+`src/core/feature_table.h` marks it allowed; the entry is stale (not changed here).
+
+## Goal
+
+A viewsnap turns one small mouse movement into an exact view change: from a view the player can
+reach the same way every time (looking straight up or down, or along a known yaw), one mouse
+count up and one count right lands the view on a chosen pitch and yaw. Runners use them for
+precise portal shots in about fifteen maps. Today they need SAR and srconfigs' `viewsnap.cfg`;
+the client's SAR import skips them ("Viewsnaps are SAR's."). The client should do the same thing
+natively: routes per map, a key to arm the next snap, a hint on the HUD, and no console.
+
+## How a snap works
+
+A snap never sets the view. The client changes only settings the rules allow, and the player's
+own mouse moves the view:
+
+1. **Arm.** The client saves `sensitivity`, `m_yaw`, `m_rawinput`, `m_customaccel` and the
+   count divider, then sets them for the step:
+   - `sensitivity` so one vertical count turns the pitch by the step's pitch change
+     (`|to_pitch - from_pitch| / m_pitch`);
+   - `m_yaw` so one horizontal count turns the yaw by the yaw change (shortest way round,
+     `|delta_yaw| / sensitivity`), with the signs chosen as srconfigs chooses them, so the
+     movement is always the one the hint shows;
+   - `m_rawinput 1` and `m_customaccel 0`, so counts reach the game unchanged;
+   - the **count divider** to a large number (srconfigs' default is 500), so the game sees one
+     count only after the mouse moved that many raw counts. The player has time to stop.
+   - A pitch-only or yaw-only step (srconfigs' `sens_horiz_only`, `minisnap`) leaves the other
+     axis's setting alone.
+2. **Snap.** The player looks up or down to the clamp (or the known yaw), then moves the mouse
+   until one count on each axis lands.
+3. **Next / reset.** Next arms the following step of the route; reset restores every saved value.
+   The saved values are kept in the config like Load rules keep theirs, so a crash while armed
+   restores them at the next start.
+
+### Where the divider lives
+
+Features don't hook. The game's raw mouse read already goes through the platform layer:
+`platform/raw_mouse.*` hooks `CInputSystem::GetRawMouseAccumulators` (slot 50), installed at every
+start by `fixes/fixes.cpp` whether or not the "Mouse on its own thread" row is on. The divider
+belongs there, after `RawMouseLatch::read`:
+
+- `RawMouse::set_count_divider( std::uint32_t n )` (1 = off) and `count_divider( )`. Each read
+  adds the sums to a carry, hands the game `carry / n` (toward zero) and keeps the rest, as SAR's
+  `sar_dpi_scale` behaves (reference only, written fresh). Changing `n` clears the carry.
+- `n == 1` is one compare per read; nothing allocates. The game calls slot 50 only with
+  `m_rawinput 1`, which arming sets; with `m_rawinput 0` the divider can't act, so arming refuses
+  and says why.
+- The pure arithmetic is a small class next to `RawMouseLatch` so its tests run on both OSes.
+- The feature reaches it through `Fixes` (an accessor, no contract change).
+
+**Linux.** The game reads the mouse through SDL there; slot 50 isn't hooked and
+`os/raw_input_linux.cpp` is a stub (#1165, open). A Linux divider needs REA on the Linux input
+path first. Until then the feature is unavailable on Linux and says so in `p2sr_status`.
+
+### Auto count divider
+
+A Settings row, "Auto count divider" (the feature's section). When on, the client picks the
+count divider for the player and multiplies their sensitivity-to-angle (sensitivity and `m_yaw`
+scaled together) so mouse look feels 1:1: the effective turn per physical mouse count is the
+same as with their own values. Snaps then use that standing divider without changing it
+(arming sets sensitivity and `m_yaw` for the step, taking the scale into account). It is applied
+when the player turns the row on or changes sensitivity, never automatically at a map load;
+turning it off restores the player's own values. The divider supports a standing scale and keeps
+the exact remainder in its carry, so no counts are lost when the scale changes or is applied.
+
+### Angle decay
+
+srconfigs turns on `sar_patch_minor_angle_decay` on Windows, because the view drifts slightly
+from the clamp and the snap then lands a little off. The client has no such fix (`src/fixes/`
+has none; no RE note mentions it). A separate `needs-re` task finds what SAR's minor and small
+angle decay patches change (REA on our binaries, SAR's behaviour only as a guide) and adds a
+fix row for them. The major one (`sar_patch_major_angle_decay`) is banned and is never built.
+
+## Run mode
+
+| Piece | Status | Why |
+|---|---|---|
+| Viewsnaps (arm, next, prev, reset, divider) | `pending_approval` | Every value it sets is Functional and legal (sensitivity and m_yaw non-NaN, m_rawinput any, sar_dpi_scale any), but the client's divider is not SAR's cvar until verifiers say it counts as one. |
+| Arming at a load (auto-arm) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
+| Angle decay fix (minor, small) | `pending_approval` | Both patches are Functional; ours must be shown to do the same. |
+| "Record snap from this view" | `practice_only` | A route-building tool; reads the view, changes nothing. |
+
+The scripting rule holds by design: each bind (arm, next, prev, reset) sets only Functional values
+at once, with no delay and no Action command. The client never moves the view, never calls
+`setang` and never presses `+left`/`+right`. `run_mode/rules.h` already requires the mouse values
+to be finite; arming never makes them otherwise (tests check zero changes and 180-degree wraps).
+`docs/verification.md` gets an entry describing the divider for the verifiers.
+
+## Data model
+
+```cpp
+// features/viewsnaps/routes.h
+enum class snap_kind_t : std::uint8_t { full, pitch_only, yaw_only };
+struct snap_step_t {
+	float       m_from_pitch, m_from_yaw;  // the reproducible view
+	float       m_to_pitch, m_to_yaw;
+	snap_kind_t m_kind;
+	std::uint32_t m_divider;  // 0 = the Settings row's value
+	std::string m_hint;       // shown while armed, e.g. "Look up, 1 up 1 right"
+};
+struct snap_route_t {
+	std::string              m_map;       // e.g. "sp_a2_column_blocker"
+	place_filter_t           m_places;    // CM, not CM, a fullgame category (Load rules' filter)
+	std::string              m_name;
+	std::vector< snap_step_t > m_steps;
+	bool                     m_builtin;   // from srconfigs; the player's copies are editable
+};
+```
+
+- **Built-in routes** come from srconfigs' `viewsnap.cfg` (Unlicense). It is vendored through its
+  own issue into `third_party/srconfigs/` with a `THIRD_PARTY_NOTICES.md` line, shipped next to the
+  client, and parsed once at start by the same parser the SAR import uses. No per-frame work.
+- **Player routes** live in the user data folder (config), one list, editable on the page.
+- The place filter reuses Load rules' place and category (`sar_import/load_rule.h` and
+  `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one.
+- **SAR import:** `sar_dpi_scale` becomes the divider row; `viewsnap`, `viewsnap_delta`,
+  `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
+  that step; `viewsnap_next`/`viewsnap_prev`/`reset_sens` become the feature's binds; per-map
+  routes in `sar_on_load` become player routes (or match a built-in one and are dropped);
+  `viewsnap_dpi_scale`, `viewsnap_enable_on_load`, `viewsnap_show_info` map to the rows below.
+  The "Viewsnaps are SAR's." skips in `sar_tables.h` go.
+
+## UI (no console)
+
+- **Settings > Practice (or a new "Viewsnaps" section):** Viewsnaps on this map (auto-arm the
+  route's first step at load; in Run mode CM only, the row says so), Count divider (number,
+  default 500, `scaled_steps`), Show the snap hint (switch).
+- **Binds (Controls):** Arm next snap, Previous snap, Reset mouse. They show in the one key list
+  with every other job. With no route for the map, Arm says "No viewsnaps for this map" as a toast.
+- **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the
+  movement; it fades in when armed and out at reset, and costs nothing while hidden. Times and
+  angles go through the shared formatters.
+- **Viewsnaps page** (Settings, next to Load rules): routes for the current map first, built-in
+  ones read-only with "Copy to edit"; a route's steps as rows (from, to, kind, divider, hint).
+- **Record snap from this view** (practice only): a button on the page and a bind. First press
+  stores the current view as "from", second as "to", and the step is added to the route being
+  edited. Angles come from the engine's game state (`engine/game_state.h` already has `m_angles`).
+- `p2sr_viewsnap` commands exist only for the game test.
+- The wiki gets a "Viewsnaps" page and the Controls, Settings and Moving-from-SAR pages change.
+
+## Tests
+
+- **Unit (headless, both OSes):** the divider's carry (positive and negative counts, a scale
+  change clears it, `n == 1` passes through, wrap); the snap math for every srconfigs route
+  (the angle after one count is within 0.0001 degrees of the target in float, pitch clamp at
+  ±89, yaw wrap across 180, pitch-only and yaw-only steps); the srconfigs parser on the vendored
+  file (every route found, filters right); the SAR import mapping (`test_sar_import`).
+- **ui_sandbox:** the page, the rows and the HUD hint in each state, captured and self-reviewed
+  against the other screens.
+- **One hidden game run** (`tests/game/viewsnaps.ps1`, Windows): load a map with a route, arm,
+  send counts through the platform's test hook (never real input), check the logged view is the
+  target, reset, check the saved values are back.
+
+## Tasks
+
+Two open tasks never share a scope folder. Wave A runs in parallel; each later wave needs the
+one before merged.
+
+### Wave A
+
+**V1. Vendor srconfigs' viewsnap routes** · `headless` `os:both` `area:docs`
+- Goal: bring srconfigs' `viewsnap.cfg` (Unlicense) into the repo as data, unchanged.
+- Scope: `third_party/srconfigs/`, `THIRD_PARTY_NOTICES.md`, `third_party/CMakeLists.txt` (copy
+  to the output).
+- Consumes / provides: nothing / the file in the build output.
+- Acceptance: the file and its licence are in the build output; notices list it.
+- Depends on: none.
+
+**V2. Count divider on the raw mouse read (Windows)** · `os:windows` `needs-game` `area:platform`
+- Goal: a count divider with carry in `RawMouse`'s slot 50 hook, off by default.
+- Scope: `src/platform/raw_mouse.*`, `docs/re/raw_mouse.md`, `tests/test_fixes.cpp`;
+  one accessor line in `src/fixes/fixes.h`.
+- Consumes / provides: `RawMouseLatch` / `RawMouse::set_count_divider`, `count_divider`.
+- Acceptance: unit tests for the carry pass; with the divider at 1 the game's counts are
+  unchanged (same frames, with and without the thread row); at 500 one game count needs 500
+  raw counts; `p2sr_status` shows the divider.
+- Also: the divider supports a standing scale (the auto divider) with exact remainder carry.
+- Notes: lands for Windows now, separately from Linux port #1165; coordinate on the shared files.
+- Depends on: none.
+
+**V3. Snap math, routes and the srconfigs parser** · `headless` `os:both` `area:features`
+- Goal: the pure code: step to settings values, `snap_route_t`, a parser for srconfigs'
+  `viewsnap` aliases and `sar_on_load` route blocks.
+- Scope: `src/features/viewsnaps/` (new; `snap_math.h`, `routes.*`, `srconfigs_routes.*`),
+  `tests/test_viewsnaps.cpp`.
+- Acceptance: the unit tests in "Tests" for math and parser pass on both OSes.
+- Depends on: none (reads a test fixture copy until V1 lands).
+
+**V4. Angle decay fixes (minor, small)** · `needs-re` `needs-game` `os:windows` `area:fixes`
+- Goal: find with REA what makes the view drift at the pitch clamp and after small turns, and add
+  `pending_approval` fix rows that stop it the way SAR's two Functional patches do. Never the
+  major patch.
+- Scope: `src/fixes/angle_decay.*`, `src/fixes/signatures_*.cpp`, `src/fixes/fixes_signatures.h`,
+  `docs/re/angle_decay.md`, the feature table row (append).
+- Acceptance: a hidden run holding the clamp for 60 s logs no pitch drift with the row on and the
+  stock drift with it off; Linux port issue linked.
+- Depends on: V2 merged (both touch `src/fixes/fixes.h`).
+
+### Wave B
+
+**V5. Viewsnaps feature** · `needs-game` `os:windows` `area:features`
+- Goal: the "Auto count divider" row and its sensitivity compensation (see "Auto count
+  divider"; applied on turn-on and sensitivity change, never at a load; off restores), plus arm, next, prev, reset, saved values with crash restore, auto-arm at load with the Run
+  mode rule, the binds, the Settings rows, the HUD hint, the feature table row
+  (`pending_approval`), the `docs/verification.md` entry, the wiki pages, `p2sr_viewsnap` for
+  the test.
+- Scope: `src/features/viewsnaps/`, `src/core/feature_table.h` and `client*.cpp` (append),
+  `src/features/settings/feature_settings.cpp` (rows), `src/features/hud/` (one element),
+  `docs/verification.md`, `tests/game/viewsnaps.*`.
+- Acceptance: the hidden game run above; auto divider keeps turn per physical count unchanged and off restores the player's values; arming in Run mode outside CM at load does nothing; in
+  CM it arms; reset and a killed game both restore the values; ui_sandbox captures.
+- Depends on: V1, V2, V3.
+
+### Wave C
+
+**V6. SAR import: viewsnaps** · `headless` `os:both` `area:features`
+- Goal: the mapping in "Data model", replacing the skips.
+- Scope: `src/features/sar_import/`, `tests/test_sar_import.cpp`.
+- Acceptance: srconfigs' own setup imports with routes, binds and rows, no viewsnap skips left;
+  Undo removes them.
+- Depends on: V5.
+
+**V7. Viewsnaps page and "Record snap from this view"** · `headless` (ui_sandbox) + one game check
+- Goal: the route page and the practice-only recorder.
+- Scope: `src/features/viewsnaps/` (page files), `tests/test_viewsnaps.cpp`.
+- Depends on: V5. Must not be open together with another task in `features/viewsnaps/`.
+
+**V8. Linux: divider and decay** · `needs-re` `os:linux` `area:platform`
+- Goal: the divider on Linux's SDL mouse path and V4's fixes for Linux.
+- Scope: `src/platform/` (Linux files), `src/fixes/signatures_linux.cpp`, the RE notes.
+- Depends on: #1165, V4, V5.
+
+## Open questions
+
+1. **Moderators / verifiers:** does a client count divider count as `sar_dpi_scale` (Functional,
+   any value), so viewsnaps can be `allowed`? Until then they stay `pending_approval`. Also: is
+   a standing divider with compensated sensitivity the same as srconfigs' `sar_dpi_scale` plus a
+   scaled `sens`?
+2. **Moderators:** is arming at a load in a CM run fine when the same values could be set by hand
+   before the run? And is pressing Arm next mid-run one key press with only Functional commands,
+   so legal in every category?
+3. **Moderators:** must runs show anything (a demo marker or the status line) when a snap was
+   armed, or is the settings change in the demo enough?
+4. **Verifiers:** the client's angle decay fixes must match SAR's minor and small patches. Who
+   checks them, and against which test?
+Maintainer questions, answered 2026-12-17 (defaults chosen):
+
+5. srconfigs' routes ship built in (V1 vendors them; srconfigs is Unlicense).
+6. Sign convention: srconfigs' "always one up, one right" kept.
+7. V2 lands for Windows now, separately from Linux port #1165.
+8. Arming only warns about `m_filter` and zoom, never forces. V8 (Linux) is filed `os:linux` and
+   left for the Linux port owners (PortalRex), not us.
