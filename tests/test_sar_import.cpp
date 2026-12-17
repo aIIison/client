@@ -38,6 +38,8 @@ namespace p2sr::tests {
 		// the choices of the Demos row the import sets.
 		constexpr setting_choice_t demo_blocks[]{ { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
 
+		constexpr setting_choice_t crazy_boxes[]{ { "easy", "Easy" }, { "hard", "Hard" } };
+
 		// a client in miniature, as the custom actions' tests make it: the
 		// config with the feature rows and the cvar rows the import sets,
 		// Settings' model, a made-up game's options and binds, and the
@@ -324,6 +326,9 @@ namespace p2sr::tests {
 			bench->binds[ settings::key_named( "Z" ) ] = "+slowwalk 50";
 			bench->binds[ settings::key_named( "X" ) ] = "toggleduck";
 			bench->binds[ settings::key_named( "W" ) ] = "+forward";
+			bench->binds[ settings::key_named( "V" ) ] = "viewsnap_next";
+			bench->binds[ settings::key_named( "N" ) ] = "viewsnap_prev";
+			bench->binds[ settings::key_named( "M" ) ] = "reset_sens";
 			const plan_t plan                          = bench->plan( "srconfigs" );
 
 			// the scroll wheel jumps; use-swap's toggle sends both wheel keys to Use.
@@ -340,7 +345,9 @@ namespace p2sr::tests {
 			// srconfigs' defaults for its svars change nothing; the rows the
 			// client has on already (Keep partners, Auto demos) stay as they are.
 			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "slow_walk_speed", "50" ) &&
-			                      plan.m_settings.size( ) == 3 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
+			                      changed( plan, "viewsnap_divider", "400" ) && changed( plan, "viewsnap_on_load", "1" ) && changed( plan, "viewsnap_crazy_box", "hard" ) &&
+			                      bound( plan, "V", "p2sr_viewsnap next" ) && bound( plan, "N", "p2sr_viewsnap prev" ) && bound( plan, "M", "p2sr_viewsnap reset" ) && !skipped( plan, "viewsnap" ) &&
+			                      plan.m_settings.size( ) == 6 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
 			if( !( binds && settings ) )
 				dump( plan );
 			return binds && settings;

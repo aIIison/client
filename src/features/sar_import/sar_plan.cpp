@@ -705,6 +705,13 @@ namespace p2sr::sar_import {
 					return part;
 				}
 
+				case srconfigs_word_t::viewsnap_next:
+					return replaced( "p2sr_viewsnap next", "Arm next snap" );
+				case srconfigs_word_t::viewsnap_prev:
+					return replaced( "p2sr_viewsnap prev", "Previous snap" );
+				case srconfigs_word_t::viewsnap_reset:
+					return replaced( "p2sr_viewsnap reset", "Reset mouse" );
+
 				case srconfigs_word_t::do_reset:
 					return replaced( "p2sr_restart", "Restart" );
 				case srconfigs_word_t::chat:
@@ -1046,11 +1053,33 @@ namespace p2sr::sar_import {
 				setting_change_t  change;
 				const std::string amount = player_svar( fullbright_amount_svar );
 				double            value{ };
+				double            number{ };
 				if( parse_decimal( amount, value ) && value >= 0.0 && value <= 1.0 && make_change( { step_kind_t::setting, brightness_row, number_text( value ) }, "srconfigs' fullbright_amount", change ) )
 					add_change( change );
 				const std::string fullscreen = player_svar( solocoop_fullscreen_svar );
 				if( !fullscreen.empty( ) && make_change( { step_kind_t::setting, split_screen_row, fullscreen == "1" ? "1" : "0" }, "srconfigs' solocoop_fullscreen", change ) )
 					add_change( change );
+
+				// the viewsnaps: the player's own values for srconfigs' svars.
+				for( const viewsnap_svar_t& known : viewsnap_svars ) {
+					const std::string value = player_svar( known.m_svar );
+					const step_row_t* found = any_row( known.m_row );
+					if( value.empty( ) || !found )
+						continue;
+					std::string text;
+					if( known.m_choice ) {
+						const std::string lower = lowercase( value );
+						const auto        choice = std::find_if( found->m_choices.begin( ), found->m_choices.end( ), [ & ]( const row_choice_t& item ) { return item.m_id == lower; } );
+						if( choice == found->m_choices.end( ) )
+							continue;
+						text = lower;
+					} else if( !parse_decimal( value, number ) || ( known.m_number && number <= 0.0 ) )
+						continue;
+					else
+						text = known.m_number ? number_text( std::clamp( std::round( number ), found->m_minimum, found->m_maximum ) ) : ( number != 0.0 ? "1" : "0" );
+					if( make_change( { step_kind_t::setting, known.m_row, text }, std::string{ "srconfigs' " } + known.m_svar, change ) )
+						add_change( change );
+				}
 			}
 
 			// ---- values by place ----------------------------------------------
@@ -1069,6 +1098,10 @@ namespace p2sr::sar_import {
 						continue;
 					}
 					const std::string from = origin_text( load.m_origin );
+					if( load.m_command.find( "__viewsnap_" ) != std::string::npos ) {
+						skip( "sar_on_load " + load.m_command.substr( 0, 60 ), "A viewsnap route of your own: the client keeps srconfigs' routes built in, and a route you wrote has to be added on the Viewsnaps page.", from );
+						continue;
+					}
 					for( const cfg_command_t& command : split_cfg( load.m_command ) ) {
 						std::vector< branch_t > branches;
 						if( !load_branches( command.m_words, branches ) ) {
@@ -1212,7 +1245,7 @@ namespace p2sr::sar_import {
 						skip( note.m_what, note.m_reason, origin_text( note.m_origin ) );
 				}
 				if( m_srconfigs_skipped )
-					skip( "srconfigs' own setup (" + std::to_string( m_srconfigs_skipped ) + " lines)", "Category detection, toasts, ghost servers and demo names: the client does what runs need of these itself.", "srconfigs/" );
+					skip( "srconfigs' own setup (" + std::to_string( m_srconfigs_skipped ) + " lines)", "Category detection, toasts, ghost servers and demo names: the client does what runs need of these itself. Its viewsnap routes are built into the client.", "srconfigs/" );
 				// srconfigs' mtriggers/ is a separate download the client ships already.
 				for( const file_read_t& file : m_script.m_files ) {
 					if( !file.m_found && !starts_without_case( file.m_name.c_str( ), "mtriggers/" ) )
