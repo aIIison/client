@@ -6,7 +6,7 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
-## Unreleased
+## 0.1.0-beta.6
 
 **New**
 - Import LiveSplit splits (Settings > General > Import): pick one or more `.lss` files, or let
@@ -16,8 +16,11 @@ with it, and a tag without a section fails the release.
 - Import your SAR setup (Settings > General > Import): your binds, settings and split triggers
   from SAR or srconfigs, reviewed before anything changes; your cfg files are only read, and Undo
   puts everything back.
-- On the first start, after your times come in from the boards, the main menu offers both imports
-  once: the SAR setup when one is found in your cfg folder, and LiveSplit splits.
+- On the first start the main menu offers both imports once: the SAR setup when one is found in
+  your cfg folder, and LiveSplit splits.
+- Your keys (Settings > Controls): every bound key in one list, with what it does and where it was
+  set up (Controls, a setting or a custom action), conflicts marked, and Change key, Clear and Go
+  to on each.
 - Values by place: right-click a setting (or Shift+Enter) and Add a place to give it another
   value in coop, as orange, in challenge mode, in a full game, in Practice mode or on maps you
   pick; it goes back to its own value when you leave. The list opens under the setting, with its
@@ -27,6 +30,13 @@ with it, and a tag without a section fails the release.
   `sar_on_load` rules for maps, modes and fullgame categories come over as values by place.
 
 **Changed**
+- Slow walk is a key you hold (Settings > Controls > Movement), next to its speed; a key you had
+  bound to it moves to the new row. A SAR setup's `+slowwalk` keys come over the same way.
+- Your keys replaces the Setting binds and Custom actions sections on Controls.
+- A SAR alias that rebinds a key while held or switched on (`+jumpscript` binding the wheel to
+  jump) comes over as a custom action.
+- The SAR setup import starts with only autoexec.cfg and what it runs chosen; other cfg files are
+  listed for you to pick.
 - A setting's "Only in" is now one of its values by place: the setting is off elsewhere and on
   (or its old value) in that place, as before.
 - The SAR setup import's review is quicker with a big setup: search it, fold sections and the
@@ -35,6 +45,9 @@ with it, and a tag without a section fails the release.
   (`sar_force_fov`), the portal gun's, real frame time above 1000 fps and blocking demo commands.
   HUD and crosshair settings don't come over; each skipped line says where to set it in the
   client.
+
+**Fixed**
+- Slow walk works in challenge mode; the game no longer refuses its speeds as cheats.
 
 ## 0.1.0-beta.5
 
