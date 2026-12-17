@@ -50,6 +50,12 @@ namespace p2sr::viewsnaps {
 		return wrap_yaw( to - from );
 	}
 
+	// a count divider from a ratio of raw counts to game counts: rounded,
+	// at least 1, at most a billion.
+	inline std::uint32_t divider_for( double ratio ) noexcept {
+		return ratio < 1.5 ? std::uint32_t{ 1 } : static_cast< std::uint32_t >( ratio > 1e9 ? 1e9 : std::round( ratio ) );
+	}
+
 	// a step's settings for a player whose own sensitivity is
 	// player_sensitivity, with the Settings row's count divider. false, and
 	// nothing to set, for a sensitivity or step that isn't finite and positive.
@@ -61,9 +67,6 @@ namespace p2sr::viewsnaps {
 			return false;
 
 		const std::uint32_t divider = row_divider ? row_divider : 1;
-		const auto          rounded = []( double value ) {
-            return value < 1.5 ? std::uint32_t{ 1 } : static_cast< std::uint32_t >( value > 1e9 ? 1e9 : std::round( value ) );
-		};
 
 		switch( step.m_kind ) {
 		case snap_kind_t::fixed:
@@ -82,7 +85,7 @@ namespace p2sr::viewsnaps {
 			const double turn = step.m_turn > 0.0f ? step.m_turn : own;
 			out.m_sensitivity = held_sensitivity;
 			out.m_yaw         = static_cast< float >( turn / held_sensitivity );
-			out.m_divider     = rounded( turn / own );
+			out.m_divider     = divider_for( turn / own );
 			return true;
 		}
 
@@ -114,13 +117,31 @@ namespace p2sr::viewsnaps {
 		const double sensitivity = turn != 0.0 ? std::fabs( turn ) / vertical / m_pitch : held_sensitivity;
 		out.m_sensitivity        = static_cast< float >( sensitivity );
 		out.m_yaw                = static_cast< float >( std::fabs( yaw ) / horizontal / sensitivity );
-		out.m_divider            = step.m_mini > 0.0f ? rounded( sensitivity / player_sensitivity ) : divider;
+		out.m_divider            = step.m_mini > 0.0f ? divider_for( sensitivity / player_sensitivity ) : divider;
 		out.m_counts_y           = static_cast< std::int32_t >( pitch > 0.0 ? vertical : pitch < 0.0 ? -vertical
 		                                                                                             : 0.0 );
 		out.m_counts_x           = static_cast< std::int32_t >( yaw > 0.0 ? -horizontal : yaw < 0.0 ? horizontal
 		                                                                                            : 0.0 );
 
 		return std::isfinite( out.m_sensitivity ) && std::isfinite( out.m_yaw );
+	}
+
+	// the auto count divider's (docs/viewsnaps-plan.md): for each axis, the
+	// raw counts the player's own sensitivity and m_yaw (x) or m_pitch (y)
+	// need to turn as far as one of the step's game counts does, so the snap
+	// fires after the same hand movement as an ordinary turn of that size.
+	// an axis the step doesn't turn gets 1, the player's own 1:1.
+	struct axis_dividers_t {
+		std::uint32_t m_x{ 1 };
+		std::uint32_t m_y{ 1 };
+	};
+
+	inline axis_dividers_t auto_dividers( const snap_values_t& values, float own_sensitivity, float own_yaw, float m_pitch = default_turn ) noexcept {
+		const double own_x = std::fabs( static_cast< double >( own_sensitivity ) * own_yaw );
+		const double own_y = std::fabs( static_cast< double >( own_sensitivity ) * m_pitch );
+		const double x     = std::fabs( static_cast< double >( values.m_sensitivity ) * values.m_yaw );
+		const double y     = std::fabs( static_cast< double >( values.m_sensitivity ) * m_pitch );
+		return { own_x > 0.0 && std::isfinite( x / own_x ) ? divider_for( x / own_x ) : 1u, own_y > 0.0 && std::isfinite( y / own_y ) ? divider_for( y / own_y ) : 1u };
 	}
 
 	// the view after the game takes counts with these settings, in float as

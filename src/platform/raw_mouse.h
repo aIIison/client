@@ -64,42 +64,39 @@ namespace p2sr {
 	};
 
 	// the viewsnaps' count divider (docs/viewsnaps-plan.md): the game gets
-	// one count for every n raw ones. each read adds the sums to a carry,
-	// hands out carry / n (toward zero, so either direction needs n counts)
-	// and keeps the rest. at n == 1 with nothing carried a read is one
-	// compare and the sums pass untouched, wrap and all. game thread only.
+	// one count for every n raw ones, with its own n on each axis (the auto
+	// count divider needs a different one for x and y). each read adds the
+	// sums to the axis's carry, hands out carry / n (toward zero, so either
+	// direction needs n counts) and keeps the rest. at 1 on both axes a read
+	// is one compare and the sums pass untouched, wrap and all. game thread
+	// only.
 	class CountDivider {
 	public:
-		// n raw counts per game count from now on, starting afresh: what was
-		// carried is dropped, so a snap armed now needs exactly n counts.
-		// 0 counts as 1.
-		void set( std::uint32_t n ) noexcept {
-			m_n      = n ? n : 1;
+		// x and y raw counts per game count from now on, starting afresh:
+		// what was carried is dropped, so a snap armed now needs exactly that
+		// many counts. 0 counts as 1.
+		void set( std::uint32_t x, std::uint32_t y ) noexcept {
+			m_nx     = x ? x : 1;
+			m_ny     = y ? y : 1;
 			m_x      = 0;
 			m_y      = 0;
-			m_active = m_n != 1;
-		}
-
-		// a standing scale (the auto count divider): n from now on, keeping
-		// the raw counts carried so far, so none are lost or made up when the
-		// scale is applied or changes. back at 1, the next read hands out the
-		// rest.
-		void rescale( std::uint32_t n ) noexcept {
-			m_n      = n ? n : 1;
-			m_active = m_n != 1 || m_x != 0 || m_y != 0;
+			m_active = m_nx != 1 || m_ny != 1;
 		}
 
 		void apply( int& x, int& y ) noexcept {
 			if( !m_active )
 				return;
 
-			x        = divide( m_x, x );
-			y        = divide( m_y, y );
-			m_active = m_n != 1 || m_x != 0 || m_y != 0;
+			x = divide( m_x, x, m_nx );
+			y = divide( m_y, y, m_ny );
 		}
 
-		std::uint32_t divider( ) const noexcept {
-			return m_n;
+		std::uint32_t divider_x( ) const noexcept {
+			return m_nx;
+		}
+
+		std::uint32_t divider_y( ) const noexcept {
+			return m_ny;
 		}
 
 		// the raw counts not handed out yet; less than n either way.
@@ -112,32 +109,21 @@ namespace p2sr {
 		}
 
 	private:
-		int divide( std::int64_t& carry, int counts ) const noexcept {
+		// the carry stays under n, so at n == 1 the out is the int read and
+		// at n >= 2 it is at most half an int past it: it always fits.
+		static int divide( std::int64_t& carry, int counts, std::uint32_t n ) noexcept {
 			carry += counts;
-			std::int64_t out = carry / m_n;
-			// only a rescale to a small n with a big carry gets here; the rest
-			// waits for the next read.
-			if( out > INT32_MAX )
-				out = INT32_MAX;
-			else if( out < INT32_MIN )
-				out = INT32_MIN;
-			carry -= out * m_n;
+			const std::int64_t out = carry / n;
+			carry -= out * n;
 			return static_cast< int >( out );
 		}
 
-		std::uint32_t m_n{ 1 };
+		std::uint32_t m_nx{ 1 };
+		std::uint32_t m_ny{ 1 };
 		std::int64_t  m_x{ };
 		std::int64_t  m_y{ };
 		bool          m_active{ };
 	};
-
-	// the factor the auto count divider multiplies the player's sensitivity
-	// to angle by (sensitivity and m_yaw together) when the standing scale
-	// goes from one divider to another, so a physical count turns the view
-	// as far as before.
-	constexpr double count_divider_compensation( std::uint32_t from, std::uint32_t to ) noexcept {
-		return static_cast< double >( to ? to : 1 ) / static_cast< double >( from ? from : 1 );
-	}
 
 	// raw_mouse_thread (#1162): a 4000 to 8000 Hz mouse costs the game a
 	// third of its frame rate on Windows, because the input system reads
@@ -186,16 +172,11 @@ namespace p2sr {
 		}
 
 		// the count divider on every read of the raw mouse sums, with or
-		// without the thread (CountDivider; 1 = off). it acts only while the
+		// without the thread (CountDivider; 1 1 = off). it acts only while the
 		// game reads the mouse raw (m_rawinput 1) and installed( ). game
 		// thread.
-		void set_count_divider( std::uint32_t n ) noexcept {
-			m_divider.set( n );
-		}
-
-		// the auto count divider's standing scale: keeps the carry.
-		void set_standing_scale( std::uint32_t n ) noexcept {
-			m_divider.rescale( n );
+		void set_count_divider( std::uint32_t x, std::uint32_t y ) noexcept {
+			m_divider.set( x, y );
 		}
 
 		const CountDivider& count_divider( ) const noexcept {

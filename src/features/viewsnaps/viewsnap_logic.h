@@ -9,14 +9,10 @@
 #include <vector>
 
 // the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the player's
-// mouse values kept while a snap is armed (and across a crash), the auto
-// count divider's choice, which route is for where the player is, when a
+// mouse values kept while a snap is armed (and across a crash), which route is for where the player is, when a
 // load may arm, and the hints in the client's words. Portable and UI-free;
 // used when the player arms, resets or changes a row, never per frame.
 namespace p2sr::viewsnaps {
-	// the most a compensated sensitivity goes to: the auto count divider
-	// picks a smaller divider before the sensitivity would pass it.
-	inline constexpr float         max_auto_sensitivity{ 1000.0f };
 	inline constexpr std::uint32_t max_divider{ 10000 };
 
 	// the player's own mouse values, put back by Reset mouse (and at the
@@ -27,30 +23,14 @@ namespace p2sr::viewsnaps {
 		std::int32_t m_customaccel{ };
 	};
 
-	// the auto count divider's state: the player's own sensitivity and the
-	// standing divider it was compensated for.
-	struct auto_divider_t {
-		float         m_sensitivity{ };
-		std::uint32_t m_divider{ 1 };
-	};
-
-	// as the config keeps them: "<sensitivity> <m_yaw> <m_customaccel>" and
-	// "<sensitivity> <divider>", the numbers with 9 significant digits so a
-	// float comes back exactly. parse is false for text that isn't one
-	// (empty: nothing saved).
+	// as the config keeps them: "<sensitivity> <m_yaw> <m_customaccel>", the
+	// numbers with 9 significant digits so a float comes back exactly. parse
+	// is false for text that isn't one (empty: nothing saved).
 	std::string saved_text( const saved_mouse_t& saved );
 	bool        parse_saved( const char* text, saved_mouse_t& out );
-	std::string auto_text( const auto_divider_t& state );
-	bool        parse_auto( const char* text, auto_divider_t& out );
 
 	// "<cvar> <value>" for the console, the value with 9 significant digits.
 	std::string value_command( const char* cvar, double value );
-
-	// the standing divider for a player's own sensitivity: the Count divider
-	// row's, made smaller only as far as the compensated sensitivity
-	// (sensitivity * divider) must stay at or under max_auto_sensitivity.
-	// 1 for a sensitivity that isn't finite and positive.
-	std::uint32_t auto_divider( float sensitivity, std::uint32_t row ) noexcept;
 
 	// srconfigs' category for where the player is (its "category" svar,
 	// which cat_only and non_cat_only test): sp_cm, coop_cm, solocoop (a
