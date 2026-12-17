@@ -18,8 +18,8 @@ namespace p2sr::viewsnaps {
 		copy_text( m_hint, "1 up 1 right" );
 		const bool bound = ui.bind_text( m_model, "route", m_route, sizeof( m_route ) ) && ui.bind_text( m_model, "step", m_step, sizeof( m_step ) ) &&
 		                   ui.bind_text( m_model, "hint", m_hint, sizeof( m_hint ) );
-		// under the crosshair, where the eye is while lining up the snap.
-		const hud::hud_element_t element{ element_id, document, "Viewsnap hint", 0.0f, 0.12f, true, hud::anchor_t::center };
+		// the bottom left, above the Inputs element's place; a player who moved it keeps their place.
+		const hud::hud_element_t element{ element_id, document, "Viewsnap hint", 0.025f, -0.24f, true, hud::anchor_t::bottom_left };
 		if( !bound || !registry.add( element ) ) {
 			remove( );
 			return false;
