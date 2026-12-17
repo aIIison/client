@@ -136,6 +136,9 @@ namespace p2sr {
 		raw_mouse_thread,
 		// frame starts paced to the GPU and display, raised thread priorities (#1168, appended row)
 		low_latency,
+		// the view's drift while the mouse is still, SAR's minor and small angle decay patches (#1285, appended rows)
+		no_minor_angle_decay,
+		no_small_angle_decay,
 
 		count
 	};
@@ -224,6 +227,8 @@ namespace p2sr {
 	    { "dialogue_mute", 0, 1, "silence the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato) and keep other sounds from ducking under them; the lines play on in silence, so scenes, captions and their timing are unchanged and switching it off mid-line brings the rest of the line back", run_status_t::allowed, feature_group_t::client },
 	    { "raw_mouse_thread", 1, 1, "read the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer costs frame rate; the game gets the same mouse movement on the same frames, and menus, clicks and the wheel work as before (Windows, with m_rawinput 1)", run_status_t::allowed, feature_group_t::performance },
 	    { "low_latency", 1, 1, "start each frame just in time when frames would queue behind the GPU or the display, so less time passes between reading your input and showing the frame, and raise the game's and the renderer's thread priority; only when frames start changes, never game time; steps aside while NVIDIA Reflex or AMD Anti-Lag 2 (Video) runs", run_status_t::allowed, feature_group_t::performance },
+	    { "no_minor_angle_decay", 0, 1, "stop the view drifting from the pitch clamp: the game's pitch arc cosine is computed precisely in float, as SAR's sar_patch_minor_angle_decay does (Windows)", run_status_t::pending_approval, feature_group_t::client },
+	    { "no_small_angle_decay", 0, 1, "stop the view drifting after small turns: an axis the mouse didn't move this frame keeps its angle, as SAR's sar_patch_small_angle_decay does", run_status_t::pending_approval, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

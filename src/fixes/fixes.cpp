@@ -120,6 +120,8 @@ namespace p2sr {
 			m_commands.add( "p2sr_loads", "Print the last loads' phases: p2sr_loads [last|mark|clear]; mark starts the next load's clock now.", &LoadsCommand );
 			m_commands.add( "p2sr_coop_spawn_test", "Development: treat a split-screen partner as a remote one that follows coop_spawn_fix's schedules: p2sr_coop_spawn_test 0|1.",
 			                &CoopSpawnTestCommand );
+			m_commands.add( "p2sr_angle_decay_test", "Development: run the game's ApplyMouse this many times with the mouse still on a view at the pitch clamp, as the angle decay rows have it, and print where the view ends: p2sr_angle_decay_test <passes>.",
+			                &AngleDecayTestCommand );
 			m_commands.add( "p2sr_pacing_test", "Development: Low latency paces every frame start this many milliseconds apart, whatever the Presents say; 0 gives the pacing back: p2sr_pacing_test <ms>.",
 			                &PacingTestCommand );
 			m_commands.add( "p2sr_latency_timings", "Development: collect NVIDIA's own times of each frame (1), stop (0) or print their medians: p2sr_latency_timings [0|1].",
@@ -176,6 +178,9 @@ namespace p2sr {
 		require( m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ), game::portal2_platform_signatures( ).raw_mouse_accumulators_code
 		                                                                     ? "raw_mouse_thread: the input system's mouse code wasn't found on this build; the game reads the mouse itself"
 		                                                                     : "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" );
+		// the view's drift while the mouse is still (#1285, Linux #1289).
+		require( m_angle_decay.install( m_modules ), ported.apply_mouse ? "no_minor_angle_decay, no_small_angle_decay: the client's ApplyMouse or its arc cosine call wasn't found on this build; the view drifts as the game has it"
+		                                                                : "no_minor_angle_decay, no_small_angle_decay: not ported to this OS yet; the view drifts as the game has it" );
 		// the voice lines' mix groups at the mixer (#1060).
 		m_dialogue_mute.set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
 		require( m_dialogue_mute.install( m_modules.m_engine, game::portal2_engine_signatures( ) ),
@@ -330,6 +335,7 @@ namespace p2sr {
 		m_viewmodel_restore.remove( );
 		m_no_focus_sleep.remove( );
 		m_raw_mouse.remove( );
+		m_angle_decay.remove( );
 		m_dialogue_mute.remove( );
 		m_frametime_uncap.remove( );
 		m_ugc_download_guard.remove( );
@@ -418,6 +424,9 @@ namespace p2sr {
 			return m_no_focus_sleep.installed( );
 		case feature_t::raw_mouse_thread:
 			return m_raw_mouse.installed( );
+		case feature_t::no_minor_angle_decay:
+		case feature_t::no_small_angle_decay:
+			return m_angle_decay.installed( );
 		case feature_t::dialogue_mute:
 			return m_dialogue_mute.installed( );
 		case feature_t::frametime_uncap:
@@ -470,6 +479,8 @@ namespace p2sr {
 		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
 		m_no_focus_sleep.set_enabled( on( feature_t::no_focus_sleep ) );
 		m_raw_mouse.set_enabled( on( feature_t::raw_mouse_thread ) );
+		m_angle_decay.set_minor_enabled( on( feature_t::no_minor_angle_decay ) );
+		m_angle_decay.set_small_enabled( on( feature_t::no_small_angle_decay ) );
 		const bool dialogue_muted = m_dialogue_mute.enabled( );
 		m_dialogue_mute.set_enabled( on( feature_t::dialogue_mute ) );
 		if( m_dialogue_mute.enabled( ) != dialogue_muted )
@@ -898,6 +909,28 @@ namespace p2sr {
 		if( parse_toggle( command, on ) && ( !on || !fixes->m_host.m_development || fixes->m_host.m_development( *fixes->m_host.m_client, "p2sr_coop_spawn_test" ) ) )
 			fixes->m_coop_spawn.set_test( on );
 		console_print( "[p2sr] coop_spawn_fix test %s (p2sr_coop_spawn_test 0|1)\n", fixes->m_coop_spawn.test( ) ? "on" : "off" );
+	}
+
+	void P2SR_CDECL Fixes::AngleDecayTestCommand( const sdk::CCommand& command ) {
+		Fixes* fixes = m_instance;
+		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
+			return;
+
+		// development, refused in Run mode (#978). it changes no game state:
+		// the angles are the command's own, never the view's.
+		if( fixes->m_host.m_development && !fixes->m_host.m_development( *fixes->m_host.m_client, "p2sr_angle_decay_test" ) )
+			return;
+
+		const int   passes  = command.ArgC( ) > 1 ? std::atoi( command.Arg( 1 ) ) : 0;
+		const float pitch   = command.ArgC( ) > 2 ? static_cast< float >( std::atof( command.Arg( 2 ) ) ) : angle_decay_test_pitch;
+		const float mouse_y = command.ArgC( ) > 3 ? static_cast< float >( std::atof( command.Arg( 3 ) ) ) : 0.0f;
+		float       angles[ 3 ]{ pitch, angle_decay_test_yaw, 0.0f };
+		if( passes <= 0 || !fixes->m_angle_decay.hold_still( passes, mouse_y, angles ) ) {
+			console_print( "[p2sr] angle_decay test: needs a level, a positive pass count and the fixes' signatures (p2sr_angle_decay_test <passes> [pitch] [mouse y])\n" );
+			return;
+		}
+		console_print( "[p2sr] angle_decay test: %d passes, mouse y %g, from %.6f %.6f to %.6f %.6f (minor %s, small %s)\n", passes, mouse_y, pitch, angle_decay_test_yaw, angles[ 0 ], angles[ 1 ],
+		               fixes->m_angle_decay.minor_enabled( ) ? "on" : "off", fixes->m_angle_decay.small_enabled( ) ? "on" : "off" );
 	}
 
 }

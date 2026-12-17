@@ -64,6 +64,8 @@ namespace p2sr::settings {
 		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused", "Keeps the game at full speed while another window has the focus, instead of slowing it down to save power." },
 		    { feature_t::keep_steam_logon, "Fixes", "Keep partners when Steam logon fails", "Keeps a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon." },
 		    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps", "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run ahead of real time." },
+		    { feature_t::no_minor_angle_decay, "Fixes", "No minor angle decay", "Keeps the view from slowly drifting off the pitch limit while you look straight up or down, as SAR's minor angle decay patch does. Not yet approved for runs." },
+		    { feature_t::no_small_angle_decay, "Fixes", "No small angle decay", "Keeps the view from drifting while the mouse is still, as SAR's small angle decay patch does. Not yet approved for runs." },
 
 		    { feature_t::frame_limiter, "Frame rate & latency", "Steadier frame limiter", "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
 		    { feature_t::low_latency, "Frame rate & latency", "Low latency", "Starts each frame just in time when it would wait for the graphics card or display (no cap, or vsync), so input shows sooner. Game time is unchanged. Steps aside for Reflex or Anti-Lag 2." },
