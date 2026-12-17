@@ -1282,6 +1282,7 @@ namespace p2sr::tests {
 			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
 			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
 			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
+			                           "Practice: Viewsnaps|"
 			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Frame rate & latency Rendering Input Loading Fixes|"

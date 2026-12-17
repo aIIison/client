@@ -58,6 +58,9 @@ namespace p2sr::settings {
 		    { feature_t::dialogue_mute, "Volume", "Mute dialogue", "Silences GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato, and keeps other sounds from ducking under them. Their lines still play on in silence: switching it off mid-line brings back the rest of the line." },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
+		    { feature_t::viewsnaps, "Viewsnaps", "Viewsnaps",
+		      "Arms a map's viewsnaps with the Arm next snap key: one count up and one right lands the view on the shot. Reset mouse puts your sensitivity back. Waits for the "
+		      "verifiers' approval." },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },
 		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
 		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM", "Makes entity handle misinterpretation (EHM) impossible, so it can't happen by accident." },

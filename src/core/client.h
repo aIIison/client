@@ -90,6 +90,8 @@
 #include "coop/robot_switch.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
+#include "viewsnaps/viewsnap_hud.h"
+#include "viewsnaps/viewsnaps.h"
 
 #include <memory>
 #include <string>
@@ -622,6 +624,10 @@ namespace p2sr {
 		// the fullgame run (the autosplitter and load_removal rows) and its HUD element.
 		fullgame::Timer       m_fullgame;
 		fullgame::FullgameHud m_fullgame_hud;
+
+		// viewsnaps (docs/viewsnaps-plan.md) and their HUD hint.
+		viewsnaps::Viewsnaps   m_viewsnaps;
+		viewsnaps::ViewsnapHud m_viewsnap_hud;
 
 		// the update check (#385) runs on the leaderboard's worker, so it is
 		// declared first: the worker stops before it goes.

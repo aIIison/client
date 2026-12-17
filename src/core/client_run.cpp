@@ -346,6 +346,66 @@ namespace p2sr {
 		// it, saying what they need (savestates_need).
 		install_instant_savestates( );
 
+		// viewsnaps (docs/viewsnaps-plan.md): the count divider is the raw
+		// mouse read's, which only Windows hooks so far (#1165).
+		viewsnaps::sources_t snap_sources{ };
+		const std::string    routes_file = core_folder( ) + "/srconfigs/viewsnap.cfg";
+		snap_sources.m_events            = &m_events;
+		snap_sources.m_config            = &m_config;
+		snap_sources.m_context           = this;
+		snap_sources.m_routes_file       = routes_file.c_str( );
+		snap_sources.m_run               = member_callback< &Client::run_command >;
+		snap_sources.m_cvar              = member_callback< &Client::variable_value >;
+		snap_sources.m_toast             = []( void* client, const char* text, bool warning ) {
+            static_cast< Client* >( client )->m_ui.toast( text, warning ? toast_t::warning : toast_t::info );
+		};
+		snap_sources.m_mode  = member_callback< &Client::mode >;
+		snap_sources.m_where = []( void* client, settings::here_t& here, bool& challenge, std::string& category ) {
+			const Client&       self  = *static_cast< const Client* >( client );
+			const game_state_t& state = self.m_game_state;
+			settings::play_t    play{ };
+			play.m_in_level       = state.m_map[ 0 ] != '\0';
+			play.m_coop           = play.m_in_level && ( cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none );
+			play.m_blue           = state.m_coop_role != coop_role_t::guest;
+			play.m_orange         = state.m_coop_role == coop_role_t::guest || state.m_splitscreen;
+			play.m_challenge_mode = state.m_challenge_mode;
+			play.m_practice       = self.m_mode == run_mode_t::practice;
+			here.m_possible       = settings::possible_conditions( play );
+			here.m_map            = state.m_map;
+			challenge             = state.m_challenge_mode;
+			category              = viewsnaps::srconfigs_category( state.m_challenge_mode, play.m_coop, self.solo_coop_run( ) );
+		};
+		// +zoom (IN_ZOOM, 1 << 19 in the public SDK's in_buttons.h).
+		snap_sources.m_zoomed = []( void* client ) {
+			return ( static_cast< const Client* >( client )->m_game_state.m_player.m_buttons & ( 1u << 19 ) ) != 0;
+		};
+		if( m_fixes.raw_mouse( ).installed( ) ) {
+			snap_sources.m_set_divider = []( void* client, std::uint32_t n ) {
+				static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_count_divider( n );
+			};
+			snap_sources.m_set_standing = []( void* client, std::uint32_t n ) {
+				static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_standing_scale( n );
+			};
+			snap_sources.m_divide = []( void* client, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ) {
+				CountDivider probe = static_cast< const Client* >( client )->m_fixes.raw_mouse( ).count_divider( );
+				int          x     = raw_x;
+				int          y     = raw_y;
+				probe.apply( x, y );
+				game_x = x;
+				game_y = y;
+				return true;
+			};
+		}
+		snap_sources.m_hint = []( void* client, const viewsnaps::hint_view_t& view ) {
+			static_cast< Client* >( client )->m_viewsnap_hud.show( view );
+		};
+		const bool snaps_ready = m_viewsnaps.install( snap_sources );
+		// without the game (tests) there is no mouse read to miss.
+		if( m_fixes.raw_mouse( ).installed( ) )
+			require( feature_t::viewsnaps, snaps_ready, "viewsnaps couldn't start: their settings or listeners couldn't be added" );
+		else if( m_fixes.installed( ) )
+			require( feature_t::viewsnaps, false, "viewsnaps unavailable: they need the client's raw mouse read, not ported to this OS yet (#1165)" );
+
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
 		const bool timer_ready = feature_available( feature_t::cm_timer );
@@ -906,6 +966,9 @@ namespace p2sr {
 	}
 
 	void Client::option_changed( const char* variable, float value ) {
+		// the auto count divider compensates a sensitivity set on the Controls page.
+		if( variable && std::strcmp( variable, "sensitivity" ) == 0 )
+			m_viewsnaps.sensitivity_changed( value );
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			game_options::RememberedCvar& option = m_remembered[ index ];
 			if( keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable && std::strcmp( option.cvar( ), variable ) == 0 )

@@ -371,6 +371,7 @@ namespace p2sr {
 		                 []( void* context, const client_shutdown_event_t& ) {
 			                 // the player's own cvar values go back while the game still writes its config.
 			                 static_cast< Client* >( context )->m_cvar_rows.restore( );
+			                 static_cast< Client* >( context )->m_viewsnaps.shutdown( );
 		                 },
 		                 this ) &&
 		             m_events.add_listener< mode_changed_event_t >(
@@ -635,6 +636,8 @@ namespace p2sr {
 		// the fullgame element sits in the HUD's registry and reads the
 		// fullgame timer, so it goes before both.
 		m_fullgame_hud.remove( );
+		m_viewsnaps.remove( );
+		m_viewsnap_hud.remove( );
 		m_hud.remove( );
 		m_triggers.remove( );
 		m_base_triggers.stop( );
@@ -788,6 +791,7 @@ namespace p2sr {
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ), feature_active( feature_t::custom_quickhud ) );
 		m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
+		m_viewsnaps.set_enabled( feature_active( feature_t::viewsnaps ) );
 		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );

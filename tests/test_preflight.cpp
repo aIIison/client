@@ -187,16 +187,16 @@ namespace p2sr::tests {
 		}
 
 		// "Unverified fixes on" splits into each pending row with its own
-		// switch, and a line for something it can't name. no row is pending
-		// any more (dialogue_mute was allowed in #1131; the modpacks row has
-		// its own reason), so with every row on it is the line it can't name.
+		// switch, and a line for something it can't name. with every row on
+		// only viewsnaps is pending (dialogue_mute was allowed in #1131; the
+		// modpacks row has its own reason).
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == -1;
+			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "viewsnaps" ) && lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == static_cast< std::int32_t >( feature_t::viewsnaps );
 
 			setup = stock_setup( bit( reason_t::fixes ) );
 			count = lines_for( setup, lines );
