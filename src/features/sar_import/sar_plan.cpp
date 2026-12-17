@@ -1062,18 +1062,18 @@ namespace p2sr::sar_import {
 
 				// the viewsnaps: the player's own values for srconfigs' svars.
 				for( const viewsnap_svar_t& known : viewsnap_svars ) {
-					const std::string value = player_svar( known.m_svar );
+					const std::string given = player_svar( known.m_svar );
 					const step_row_t* found = any_row( known.m_row );
-					if( value.empty( ) || !found )
+					if( given.empty( ) || !found )
 						continue;
 					std::string text;
 					if( known.m_choice ) {
-						const std::string lower = lowercase( value );
-						const auto        choice = std::find_if( found->m_choices.begin( ), found->m_choices.end( ), [ & ]( const row_choice_t& item ) { return item.m_id == lower; } );
+						const std::string lower = lowercase( given );
+						const auto        choice = std::find_if( found->m_choices.begin( ), found->m_choices.end( ), [ & ]( const custom_actions::row_choice_t& item ) { return item.m_id == lower; } );
 						if( choice == found->m_choices.end( ) )
 							continue;
 						text = lower;
-					} else if( !parse_decimal( value, number ) || ( known.m_number && number <= 0.0 ) )
+					} else if( !parse_decimal( given, number ) || ( known.m_number && number <= 0.0 ) )
 						continue;
 					else
 						text = known.m_number ? number_text( std::clamp( std::round( number ), found->m_minimum, found->m_maximum ) ) : ( number != 0.0 ? "1" : "0" );
