@@ -1,8 +1,9 @@
 #!/usr/bin/env pwsh
 # viewsnaps (#1286) in two hidden starts that share one user data folder:
 # tests/game/viewsnaps.cfg arms, divides, resets, checks the auto count
-# divider (aiming 1:1, an armed snap divided per axis), and ends with a snap armed when the game is closed by
-# force; tests/game/viewsnaps_restore.cfg then finds the player's values
+# divider (aiming 1:1, an armed snap divided per axis), and ends with a snap armed; this
+# script then ends that game by force (Stop-BackgroundGame, only the process it
+# started), never a normal quit; tests/game/viewsnaps_restore.cfg then finds the player's values
 # back. Checks the console's lines after each "viewsnaps check" echo.
 # Windows only (the count divider is, #1165). Exit code 0 when every check
 # holds.
@@ -24,10 +25,38 @@ if ($Game) { $common.Game = $Game }
 # each start's game console log (-condebug), which -KeepData copies into the folder.
 $console = Join-Path $data 'logs/console.log'
 $log = ''
-foreach ($script in 'viewsnaps.cfg', 'viewsnaps_restore.cfg') {
-    & $runner -Script (Join-Path $PSScriptRoot $script) -KeepData @common | Out-Null
-    if (Test-Path -LiteralPath $console) { $log += [IO.File]::ReadAllText($console); Remove-Item -LiteralPath $console }
+. (Join-Path $repo 'scripts/lib/game_process.ps1')
+$onWindows = $true
+if (-not $Build) { $Build = Join-Path $repo 'build/vs2022-x86/Release' }
+if (-not $Game) { $Game = Find-GameRoot }
+
+# start 1: runs viewsnaps.cfg until its last status line is in the game's console log,
+# then ends the game by force with the snap still armed.
+New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
+Initialize-TestConfig -UserData $data -FpsMax 60
+$job = 'viewsnaps-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build 'p2sr.exe') -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
+    -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
+try {
+    $deadline = (Get-Date).AddSeconds(300)
+    $text = ''
+    while ((Get-Date) -lt $deadline) {
+        $file = Join-Path $started.Profile 'console.log'
+        if (Test-Path -LiteralPath $file) {
+            $text = (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
+            if ($text -match 'viewsnaps check armed_at_close[\s\S]*divider 500 500, auto off') { break }
+        }
+        if (-not (Test-BackgroundGameRunning $started)) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    $log = $text
+} finally {
+    Stop-BackgroundGame $started
 }
+
+# start 2: the client restores the saved values on its first frame.
+& $runner -Script (Join-Path $PSScriptRoot 'viewsnaps_restore.cfg') -KeepData @common | Out-Null
+if (Test-Path -LiteralPath $console) { $log += [IO.File]::ReadAllText($console); Remove-Item -LiteralPath $console }
 
 # the line a check's echo is followed by: the client's status or divide lines.
 function Get-After([string]$Check, [string]$Pattern) {
