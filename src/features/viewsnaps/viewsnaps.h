@@ -26,7 +26,7 @@
 // each snap instead, so it fires after the same hand movement the player's
 // own sensitivity needs to turn that far; aiming between snaps is never
 // divided.
-// The player's own routes (the Viewsnaps page, Record snap from this view)
+// The player's own routes (the route editor panel, Record snap from this view)
 // arm before a built-in one for the same place.
 // Arming refuses with m_rawinput 0 (the divider acts on the raw read only)
 // and warns about mouse filtering and zoom, never changing them. A load arms
@@ -42,7 +42,7 @@ namespace p2sr::viewsnaps {
 	inline constexpr const char* secret_panel_setting{ "viewsnap_secret_panel" };
 	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
-	// the player's routes (routes_text), which the Viewsnaps page edits.
+	// the player's routes (routes_text), which the route editor panel edits.
 	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
 
 	inline constexpr std::uint32_t default_divider{ 500 };
@@ -120,7 +120,7 @@ namespace p2sr::viewsnaps {
 			return m_routes.size( );
 		}
 
-		// the routes the Viewsnaps page lists: srconfigs' (read-only) and
+		// the routes the route editor panel lists: srconfigs' (read-only) and
 		// the player's, which arm before a built-in one for the same place.
 		const std::vector< snap_route_t >& builtin_routes( ) const noexcept {
 			return m_routes;
@@ -137,7 +137,7 @@ namespace p2sr::viewsnaps {
 		// a route holds where the player is (its choice aside).
 		bool holds_here( const snap_route_t& route ) const;
 
-		// the page's edits to the player's routes, each saved at once: a
+		// the editor panel's edits to the player's routes, each saved at once: a
 		// copy of a built-in route, a new one for the map loaded (-1 at the
 		// menu or with max_player_routes), one replaced (a name, its steps:
 		// false for no name or past max_steps) or deleted.
@@ -146,7 +146,7 @@ namespace p2sr::viewsnaps {
 		bool         set_route( std::size_t index, const snap_route_t& route );
 		bool         delete_route( std::size_t index );
 
-		// the route Record snap from this view adds to: the page's open one
+		// the route Record snap from this view adds to: the panel's open one
 		// while it holds here, else the first of the player's that does,
 		// else a new one. -1 for none.
 		void set_editing( std::int32_t index ) noexcept {
@@ -156,14 +156,13 @@ namespace p2sr::viewsnaps {
 			return m_editing;
 		}
 
-		// Record snap from this view (practice only): the first press keeps
-		// the view as the snap's start, the second adds the step from it to
-		// the view now. false when it refused (Run mode, the menu), saying
-		// why.
+		// Record snap from this view, in Run mode as in Practice (it only
+		// reads the view): the first press keeps the view as the snap's
+		// start, the second adds the step from it to the view now. false
+		// when it refused (the menu), saying why.
 		bool record( );
-		// Record snap from this view may record: Practice mode.
-		bool may_record( ) const {
-			return m_installed && m_sources.m_mode( m_sources.m_context ) == run_mode_t::practice;
+		bool may_record( ) const noexcept {
+			return m_installed;
 		}
 		// a start is kept, waiting for the second press.
 		bool recording( ) const noexcept {
@@ -174,7 +173,7 @@ namespace p2sr::viewsnaps {
 		}
 
 		// called after the player's routes or the recorder changed (the
-		// page shows them again); one listener, null for none.
+		// panel shows them again); one listener, null for none.
 		void set_changed( void ( *changed )( void* context ), void* context ) noexcept {
 			m_changed         = changed;
 			m_changed_context = context;

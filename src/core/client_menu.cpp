@@ -460,14 +460,22 @@ namespace p2sr {
 		};
 		practice_sources.m_actions = { start_practice, this };
 		// Edit triggers starts the map the same way, then opens its trigger editor (#877).
-		practice_sources.m_actions.m_edit_triggers = []( void* context, const char* map, bool challenge ) {
+		static constexpr auto start_editing = []( void* context, const char* map, bool challenge, bool viewsnaps ) {
 			auto& client = *static_cast< Client* >( context );
 			copy_text( client.m_edit_triggers_map, map );
+			client.m_edit_viewsnaps = viewsnaps;
 			if( start_practice( context, map, challenge ) )
 				return true;
 
 			client.m_edit_triggers_map[ 0 ] = '\0';
 			return false;
+		};
+		practice_sources.m_actions.m_edit_triggers = []( void* context, const char* map, bool challenge ) {
+			return start_editing( context, map, challenge, false );
+		};
+		// Edit viewsnaps the same way, then its route editor.
+		practice_sources.m_actions.m_edit_viewsnaps = []( void* context, const char* map, bool challenge ) {
+			return start_editing( context, map, challenge, true );
 		};
 		// with a recorded partner, a session that follows its chamber changes (#854).
 		practice_sources.m_actions.m_start_partner = []( void* context, const char* map ) {

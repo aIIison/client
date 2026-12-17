@@ -311,8 +311,11 @@ namespace p2sr {
 		actions.m_capture = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
 		actions.m_unbind  = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
 		require( m_custom_actions_page.install( actions ), "the Custom actions page couldn't start: the UI refused its document or data" );
-		// the Viewsnaps page (docs/viewsnaps-plan.md): the routes and Record snap from this view.
-		require( m_viewsnaps_page.install( { &m_ui, &m_settings, &m_viewsnaps } ), "the Viewsnaps page couldn't start: the UI refused its document or data" );
+		// the viewsnap route editor panel (docs/viewsnaps-plan.md): the routes and Record
+		// snap from this view; Edit viewsnaps on Session settings' Run heading, by the viewsnap rows, opens it.
+		require( m_viewsnaps_panel.install( { &m_ui, &m_viewsnaps, member_callback< &Client::m_engine, &EngineBridge::key_binding >, this } ) &&
+		             m_settings.set_heading_button( settings::run_section, "Edit viewsnaps", member_callback< &Client::open_viewsnap_editor >, this ),
+		         "the viewsnap route editor couldn't start: the UI refused its document or data" );
 		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ), "a key with several actions keeps some of them held: no room for its frame listener" );
 
 		// the Mods page joins the settings screen's navigation.

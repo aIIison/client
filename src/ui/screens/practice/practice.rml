@@ -189,6 +189,7 @@
 			</div>
 			<div class="row actions">
 				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>
+				<div class="button" data-event-click="edit_viewsnaps()"><img src="../../theme/icons/target.tga"/>Edit viewsnaps</div>
 				<div class="button primary" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice<span class="kbd on-accent">Enter</span></div>
 			</div>
 		</div>

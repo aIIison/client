@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-17 · maintainer · Viewsnap route editor is an in-game panel, in Run mode too (#1300)
+
+- **Decision:** the viewsnap route editor is an in-game panel laid out like the trigger
+  editor's, not a Settings page. Viewsnaps are a Run mode feature, so the panel and Record snap
+  from this view work in Run mode as well as Practice: they only read the view and change no
+  gameplay. A part that would change gameplay stays practice only.
+- **Means:** the Settings page from #1298 is gone. The panel opens from Edit viewsnaps on
+  Session settings' Run heading (by the viewsnap rows), Edit viewsnaps next to Edit triggers in
+  Practice, and a Route editor bind
+  on Controls (`p2sr_viewsnap edit`). Record's Run mode refusal is gone. The wiki's Viewsnaps page
+  says so.
+
 ### 2026-12-17 · maintainer · Viewsnap options live in Session settings (#1303)
 
 - **Decision:** the viewsnap rows (Viewsnaps on, Arm at load, Count divider, Auto count divider,

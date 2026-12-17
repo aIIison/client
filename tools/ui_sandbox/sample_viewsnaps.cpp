@@ -6,8 +6,8 @@
 #include <filesystem>
 
 namespace p2sr::sandbox {
-	SampleViewsnaps::SampleViewsnaps( Ui& ui, Config& config, settings::SettingsScreen& settings )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	SampleViewsnaps::SampleViewsnaps( Ui& ui, Config& config )
+	    : m_ui( ui ), m_config( config ) {
 	}
 
 	bool SampleViewsnaps::open_named( const char* name, bool builtin ) {
@@ -53,7 +53,7 @@ namespace p2sr::sandbox {
 			yaw              = self.m_yaw;
 			return !self.m_map.empty( );
 		};
-		if( !m_viewsnaps.install( sources ) || !m_page.install( { &m_ui, &m_settings, &m_viewsnaps } ) )
+		if( !m_viewsnaps.install( sources ) || !m_page.install( { &m_ui, &m_viewsnaps, nullptr, nullptr } ) )
 			return false;
 		// the map's load finds the route that arms there.
 		if( !m_map.empty( ) )
@@ -79,7 +79,11 @@ namespace p2sr::sandbox {
 			m_page.record( );
 		}
 
-		const std::int32_t page = static_cast< std::int32_t >( m_settings.page_count( ) ) - 1;
-		return m_settings.show( page );
+		if( state == "left" )
+			m_page.set_panel_left( true );
+		const bool shown = m_page.open( );
+		if( state == "collapsed" )
+			m_page.set_collapsed( true );
+		return shown;
 	}
 }
