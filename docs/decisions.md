@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap route editor: route choice, Try snap, recorded snap shown (#1310)
+
+- **Decision:** on a map with several routes, the route editor panel shows them as a segmented
+  choice, like the trigger editor's, and remembers the pick per map. The Crazy Box and Secret
+  Panel route rows leave Session settings. Each snap has Try snap, which arms it at once to test
+  it. A snap that Record snap adds is marked and scrolled into view, and the toast names its
+  route. A map with no route shows one line with New route and Record snap, nothing else. The
+  editor stays mouse-driven like the trigger editor, with no extra keyboard paths.
+- **Means:** the picks are kept in the hidden `viewsnaps.picks` setting. srconfigs' choice
+  settings stay hidden, as the default until a pick (the SAR import still sets them).
+  `session_rows.h` loses the two rows. The wiki's Viewsnaps page says so.
+
 ### 2026-12-17 · maintainer · Viewsnap route editor is an in-game panel, in Run mode too (#1300)
 
 - **Decision:** the viewsnap route editor is an in-game panel laid out like the trigger

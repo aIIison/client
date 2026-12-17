@@ -42,6 +42,7 @@ namespace p2sr::viewsnaps {
 		      secret_panel_choices, std::size( secret_panel_choices ) },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0 },
+		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
 		};
 		return infos;
 	}
@@ -66,14 +67,14 @@ namespace p2sr::viewsnaps {
 		if( sources.m_routes_file && read_file( sources.m_routes_file, text ) )
 			m_routes = parse_srconfigs_routes( text );
 
-		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_routes_setting };
+		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
 			*ids[ index ] = find_or_add( infos[ index ] );
 
 		bool ok = true;
-		for( const setting_id_t setting : { m_on_load, m_divider, m_auto_divider, m_show_hint, m_crazy_box, m_secret_panel, m_saved_setting, m_routes_setting } )
+		for( const setting_id_t setting : { m_on_load, m_divider, m_auto_divider, m_show_hint, m_crazy_box, m_secret_panel, m_saved_setting, m_routes_setting, m_picks_setting } )
 			ok = ok && setting != invalid_setting;
 		if( m_routes_setting != invalid_setting )
 			m_player = parse_routes( m_sources.m_config->text( m_routes_setting ) );
@@ -93,10 +94,11 @@ namespace p2sr::viewsnaps {
 		m_ready     = false;
 		m_routes.clear( );
 		m_player.clear( );
-		m_route   = nullptr;
-		m_armed   = -1;
-		m_editing = -1;
-		m_from_on = false;
+		m_route    = nullptr;
+		m_armed    = -1;
+		m_editing  = -1;
+		m_recorded = -1;
+		m_from_on  = false;
 	}
 
 	bool Viewsnaps::run( const std::string& command ) const {
@@ -134,9 +136,57 @@ namespace p2sr::viewsnaps {
 		const pick_fn_t pick = []( void* context, const std::string& choice ) {
 			return static_cast< const Viewsnaps* >( context )->picked( choice );
 		};
-		m_route = route_for( m_player, here, category, pick, this );
+		m_route = nullptr;
+		// the route picked for this map in the route editor, while it holds here.
+		const std::string key = pick_of( here.m_map );
+		for( const std::vector< snap_route_t >* routes : { &m_player, &m_routes } ) {
+			for( const snap_route_t& route : *routes ) {
+				if( !m_route && !key.empty( ) && pick_key( route ) == key && route_holds( route, here, category ) )
+					m_route = &route;
+			}
+		}
+		if( !m_route )
+			m_route = route_for( m_player, here, category, pick, this );
 		if( !m_route )
 			m_route = route_for( m_routes, here, category, pick, this );
+	}
+
+	std::string Viewsnaps::pick_of( const std::string& map ) const {
+		return m_picks_setting != invalid_setting ? picks_get( m_sources.m_config->text( m_picks_setting ), map ) : std::string{ };
+	}
+
+	bool Viewsnaps::pick( const snap_route_t& route ) {
+		const settings::here_t place = here( );
+		if( !m_installed || place.m_map.empty( ) || !holds_here( route ) )
+			return false;
+		if( &route == m_route )
+			return true;
+
+		// a snap armed from the route before is put back.
+		if( m_armed >= 0 )
+			restore( );
+		m_applying = true;
+		m_sources.m_config->set_text( m_picks_setting, picks_set( m_sources.m_config->text( m_picks_setting ), place.m_map, pick_key( route ) ).c_str( ) );
+		m_sources.m_config->save( );
+		m_applying = false;
+		find_route( );
+		show( );
+		if( m_changed )
+			m_changed( m_changed_context );
+		return true;
+	}
+
+	bool Viewsnaps::try_step( const snap_route_t& route, std::size_t step ) {
+		if( !m_enabled ) {
+			toast( "Viewsnaps are off: turn them on in Session settings, under Run.", false );
+			return false;
+		}
+		if( !pick( route ) ) {
+			toast( "This route isn't for the map you're on.", false );
+			return false;
+		}
+
+		return arm( step, false );
 	}
 
 	void Viewsnaps::set_enabled( bool enabled ) {
@@ -238,7 +288,7 @@ namespace p2sr::viewsnaps {
 		if( !next && !prev && !reset )
 			return false;
 		if( !m_enabled ) {
-			toast( "Viewsnaps are off: turn them on in Settings, Practice, Viewsnaps.", false );
+			toast( "Viewsnaps are off: turn them on in Session settings, under Run.", false );
 			return true;
 		}
 
@@ -294,7 +344,7 @@ namespace p2sr::viewsnaps {
 			// a snap armed for the old divider arms again with the new one.
 			if( self.m_ready && self.m_armed >= 0 )
 				self.arm( static_cast< std::size_t >( self.m_armed ), true );
-		} else if( setting == self.m_crazy_box || setting == self.m_secret_panel ) {
+		} else if( setting == self.m_crazy_box || setting == self.m_secret_panel || setting == self.m_picks_setting ) {
 			self.find_route( );
 			self.show( );
 		} else if( setting == self.m_show_hint ) {
@@ -375,6 +425,8 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::save_routes( ) {
+		// Record sets m_recorded after this; every other edit makes it stale.
+		m_recorded = -1;
 		m_applying = true;
 		m_sources.m_config->set_text( m_routes_setting, routes_text( m_player ).c_str( ) );
 		m_sources.m_config->save( );
@@ -469,10 +521,15 @@ namespace p2sr::viewsnaps {
 
 		snap_route_t& route = m_player[ static_cast< std::size_t >( target ) ];
 		route.m_steps.push_back( recorded_step( m_from.m_pitch, m_from.m_yaw, pitch, yaw ) );
-		m_from_on              = false;
-		m_editing              = target;
-		const std::string text = "Snap " + std::to_string( route.m_steps.size( ) ) + " added to " + route.m_name + ".";
+		m_from_on               = false;
+		m_editing               = target;
+		const std::string text  = "Snap " + std::to_string( route.m_steps.size( ) ) + " added to " + route.m_name + ".";
+		const auto        added = static_cast< std::int32_t >( route.m_steps.size( ) - 1 );
 		save_routes( );
+		// the panel shows the new snap: it shows again with it marked.
+		m_recorded = added;
+		if( m_changed )
+			m_changed( m_changed_context );
 		toast( text.c_str( ), false );
 		return true;
 	}

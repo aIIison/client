@@ -38,19 +38,23 @@ namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
+	// srconfigs' route choices (SAR's svars, which the SAR import sets):
+	// the route a map arms until the player picks one in the route editor.
 	inline constexpr const char* crazy_box_setting{ "viewsnap_crazy_box" };
 	inline constexpr const char* secret_panel_setting{ "viewsnap_secret_panel" };
 	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
 	// the player's routes (routes_text), which the route editor panel edits.
 	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
+	// the route picked for each map in the route editor (picks_text).
+	inline constexpr const char* picks_setting{ "viewsnaps.picks" };
 
 	inline constexpr std::uint32_t default_divider{ 500 };
 
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 8 };
+	inline constexpr std::size_t row_count{ 9 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows; m_shown false holds it hidden.
@@ -137,6 +141,16 @@ namespace p2sr::viewsnaps {
 		// a route holds where the player is (its choice aside).
 		bool holds_here( const snap_route_t& route ) const;
 
+		// the route the map loaded arms, picked in the route editor and
+		// kept per map (the player's routes and srconfigs' that hold here).
+		// false when it doesn't hold here.
+		bool pick( const snap_route_t& route );
+
+		// Try snap: arms a step of a route that holds here at once (the
+		// route is picked for the map too), to test it. false, saying why,
+		// when viewsnaps are off or it couldn't arm.
+		bool try_step( const snap_route_t& route, std::size_t step );
+
 		// the editor panel's edits to the player's routes, each saved at once: a
 		// copy of a built-in route, a new one for the map loaded (-1 at the
 		// menu or with max_player_routes), one replaced (a name, its steps:
@@ -171,6 +185,11 @@ namespace p2sr::viewsnaps {
 		const view_t& recorded_from( ) const noexcept {
 			return m_from;
 		}
+		// the step the last Record snap added to the route being edited
+		// (editing( )); -1 once any other edit came after it.
+		std::int32_t recorded_index( ) const noexcept {
+			return m_recorded;
+		}
 
 		// called after the player's routes or the recorder changed (the
 		// panel shows them again); one listener, null for none.
@@ -197,6 +216,7 @@ namespace p2sr::viewsnaps {
 		void          show( );
 		const char*   picked( const std::string& choice ) const;
 		void          save_routes( );
+		std::string   pick_of( const std::string& map ) const;
 
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -219,6 +239,7 @@ namespace p2sr::viewsnaps {
 		hint_view_t                 m_view;
 		std::vector< snap_route_t > m_player;  // the player's routes, before the built-in ones
 		std::int32_t                m_editing{ -1 };
+		std::int32_t                m_recorded{ -1 };
 		bool                        m_from_on{ };
 		view_t                      m_from{ };
 		void ( *m_changed )( void* context ){ };
@@ -231,5 +252,6 @@ namespace p2sr::viewsnaps {
 		setting_id_t m_secret_panel{ invalid_setting };
 		setting_id_t m_saved_setting{ invalid_setting };
 		setting_id_t m_routes_setting{ invalid_setting };
+		setting_id_t m_picks_setting{ invalid_setting };
 	};
 }

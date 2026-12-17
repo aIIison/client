@@ -64,6 +64,15 @@ namespace p2sr::viewsnaps {
 	std::string                 routes_text( const std::vector< snap_route_t >& routes );
 	std::vector< snap_route_t > parse_routes( const char* text );
 
+	// a route's name in the picks a map keeps (picks_setting): "yours:" and
+	// its name for the player's, "srconfigs:" and its choice and variant
+	// ("viewsnap_crazy_box=easy"), or its name, for srconfigs'.
+	std::string pick_key( const snap_route_t& route );
+	// the picks as the config keeps them: one "map key" a line. parse
+	// returns the key for a map; empty for none.
+	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
+	std::string picks_get( const std::string& text, const std::string& map );
+
 	// Record snap from this view: the step from the first view to the
 	// second, pitch held to the clamp and yaw wrapped, a full snap, its hint
 	// the movement it takes.

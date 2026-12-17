@@ -373,6 +373,7 @@ namespace p2sr::tests {
 			run_mode_t                 m_mode{ run_mode_t::run };
 			float                      m_pitch{ 89.0f };
 			float                      m_yaw{ 45.0f };
+			std::string                m_map{ "sp_a2_bts3" };
 			std::vector< std::string > m_toasts;
 		};
 
@@ -388,8 +389,8 @@ namespace p2sr::tests {
 			sources.m_cvar        = []( void*, const char*, float& ) { return false; };
 			sources.m_toast       = []( void* context, const char* text, bool ) { static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text ); };
 			sources.m_mode        = []( void* context ) { return static_cast< recorder_rig_t* >( context )->m_mode; };
-			sources.m_where       = []( void*, settings::here_t& here, bool& challenge, std::string& category ) {
-                here      = { single_player | challenge_mode, "sp_a2_bts3" };
+			sources.m_where       = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+                here      = { single_player | challenge_mode, static_cast< recorder_rig_t* >( context )->m_map };
                 challenge = true;
                 category  = "sp_cm";
 			};
@@ -413,13 +414,60 @@ namespace p2sr::tests {
 			     mine.m_steps[ 0 ].m_from_yaw == 45.0f && mine.m_steps[ 0 ].m_to_pitch == -20.0f && close( mine.m_steps[ 0 ].m_to_yaw, -160.0f ) && rig.m_snaps.route( ) == &mine &&
 			     rig.m_snaps.editing( ) == 0;
 
-			// a second snap goes to the same route; the config keeps both.
-			ok = ok && rig.m_snaps.record( ) && rig.m_snaps.record( ) && rig.m_snaps.player_routes( )[ 0 ].m_steps.size( ) == 2;
+			// a second snap goes to the same route, marked for the panel; the config keeps both.
+			ok = ok && rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) && rig.m_snaps.player_routes( )[ 0 ].m_steps.size( ) == 2 &&
+			     rig.m_snaps.recorded_index( ) == 1;
 			ok = ok && parse_routes( rig.m_config.text( rig.m_config.find( routes_setting ) ) ).size( ) == 1;
 
 			// a copy of a built-in route is the player's, and deleting goes back to srconfigs'.
 			ok = ok && rig.m_snaps.delete_route( 0 ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_builtin && rig.m_snaps.copy_route( 0 ) == 0 &&
 			     !rig.m_snaps.player_routes( )[ 0 ].m_builtin;
+			rig.m_snaps.remove( );
+			return ok;
+		}
+
+		// the route a map arms is picked per map and kept (viewsnaps.picks);
+		// Try snap picks the route and arms, and says why when it can't.
+		bool test_picks( ) {
+			bool ok = picks_get( picks_set( picks_set( "", "a", "srconfigs:x=1" ), "b", "yours:B" ), "a" ) == "srconfigs:x=1" &&
+			          picks_get( picks_set( "a srconfigs:x=1\n", "a", "yours:A" ), "a" ) == "yours:A" && picks_get( "a k\n", "b" ).empty( );
+
+			recorder_rig_t       rig;
+			const std::string    routes = fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" );
+			viewsnaps::sources_t sources{ };
+			rig.m_map             = "sp_a3_crazy_box";
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_routes_file = routes.c_str( );
+			sources.m_run         = []( void*, const char* ) { return true; };
+			sources.m_cvar        = []( void*, const char*, float& ) { return false; };
+			sources.m_toast       = []( void* context, const char* text, bool ) { static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text ); };
+			sources.m_mode        = []( void* context ) { return static_cast< recorder_rig_t* >( context )->m_mode; };
+			sources.m_where       = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+                here      = { single_player | challenge_mode, static_cast< recorder_rig_t* >( context )->m_map };
+                challenge = true;
+                category  = "sp_cm";
+			};
+			ok = ok && rig.m_snaps.install( sources );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			// srconfigs' choice picks first: Easy, one snap.
+			const snap_route_t* easy = rig.m_snaps.route( );
+			const snap_route_t* hard = find_route( rig.m_snaps.builtin_routes( ), "sp_a3_crazy_box", "hard" );
+			ok                       = ok && easy && easy->m_variant == "easy" && hard && rig.m_snaps.holds_here( *hard );
+
+			// picking Hard arms it here, and the pick is kept across a load.
+			ok = ok && rig.m_snaps.pick( *hard ) && rig.m_snaps.route( ) == hard;
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			ok = ok && rig.m_snaps.route( ) == hard && picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) == "srconfigs:viewsnap_crazy_box=hard";
+
+			// Try snap with viewsnaps off says so and arms nothing.
+			const std::size_t toasts = rig.m_toasts.size( );
+			ok                       = ok && !rig.m_snaps.try_step( *easy, 0 ) && rig.m_toasts.size( ) == toasts + 1 && !rig.m_snaps.armed( ) && rig.m_snaps.route( ) == hard;
+
+			// a route for another map isn't picked.
+			const snap_route_t* other = find_route( rig.m_snaps.builtin_routes( ), "sp_a2_bts3", "" );
+			ok                        = ok && other && !rig.m_snaps.pick( *other ) && rig.m_snaps.route( ) == hard;
 			rig.m_snaps.remove( );
 			return ok;
 		}
@@ -436,6 +484,7 @@ namespace p2sr::tests {
 		    { "viewsnaps load arming and hints", test_load_and_hints },
 		    { "viewsnaps player routes in the config", test_player_routes_text },
 		    { "viewsnaps record snap from this view", test_recorder },
+		    { "viewsnaps route picked per map", test_picks },
 		};
 	}
 

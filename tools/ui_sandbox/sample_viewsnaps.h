@@ -9,12 +9,12 @@
 #include <string>
 
 // ui_sandbox --viewsnaps [builtin | edit | record | run | menu | left |
-// collapsed] (docs/viewsnaps-plan.md, V7): the viewsnap route editor's panel
+// collapsed | empty] (docs/viewsnaps-plan.md, V7): the viewsnap route editor's panel
 // over srconfigs' routes as the tests have them, in Crazy Box in challenge
 // mode: the list; Crazy Box's built-in route open, read-only; the player's
 // copy open with a recorded snap; a snap's start kept by Record snap; Run
 // mode, where Record snap works too; at the menu, with no map loaded; and
-// the panel on the left, and folded. Nothing arms here.
+// the panel on the left, and folded; and a map with no route. Nothing arms here.
 namespace p2sr::sandbox {
 	class SampleViewsnaps {
 	public:
