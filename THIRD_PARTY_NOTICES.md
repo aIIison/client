@@ -22,6 +22,7 @@ in the files named in each section.
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
+| srconfigs viewsnap.cfg (data) | commit `e27e63b` | `third_party/srconfigs/` | Unlicense (public domain) |
 | Chamber pictures (images) | supplied 2026-11 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
 

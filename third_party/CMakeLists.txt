@@ -391,3 +391,11 @@ int main( int argc, char** argv ) {
 add_executable(third_party_check "${P2SR_THIRD_PARTY_CHECK_SOURCE}")
 p2sr_configure_target(third_party_check)
 target_link_libraries(third_party_check PRIVATE rmlui_debugger rmlui freetype sqlite3 dxvk_native_headers)
+
+# srconfigs' viewsnap routes (Unlicense), data only: copied unchanged next to
+# the core with its licence, where the viewsnaps feature reads them.
+add_custom_target(srconfigs_data ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/srconfigs" "$<TARGET_FILE_DIR:p2sr_core>/srconfigs"
+  VERBATIM
+)
+add_dependencies(srconfigs_data p2sr_core)
