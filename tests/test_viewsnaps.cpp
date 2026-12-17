@@ -320,6 +320,17 @@ namespace p2sr::tests {
 		}
 
 		// the player's routes keep every field through the config, floats exactly.
+		// kind_infos has one row per kind, in the enum's order, so the
+		// editor's kind choice and kind_label follow a new kind.
+		bool kinds_in_order( ) {
+			for( std::size_t index = 0; index < std::size( kind_infos ); ++index ) {
+				if( static_cast< std::size_t >( kind_infos[ index ].m_kind ) != index )
+					return false;
+			}
+
+			return true;
+		}
+
 		bool test_player_routes_text( ) {
 			std::vector< snap_route_t > routes = srconfigs_routes( );
 			routes.resize( 3 );
@@ -347,7 +358,9 @@ namespace p2sr::tests {
 			const snap_step_t step = recorded_step( -95.0f, 270.0f, 12.5f, -190.0f );
 			return ok && step.m_kind == snap_kind_t::full && step.m_from_pitch == -89.0f && close( step.m_from_yaw, -90.0f ) && step.m_to_pitch == 12.5f && close( step.m_to_yaw, 170.0f ) &&
 			       step.m_hint == "1 down 1 right" && direction_hint( step_of( 89.0f, 45.0f, -20.0f, -160.0f ) ) == "1 up 1 left" &&
-			       direction_hint( step_of( -89.0f, 0.0f, -89.0f, -10.0f, snap_kind_t::yaw_only ) ) == "1 right" && std::string{ kind_label( snap_kind_t::pitch_only ) } == "Pitch only";
+			       direction_hint( step_of( -89.0f, 0.0f, -89.0f, -10.0f, snap_kind_t::yaw_only ) ) == "1 right" && std::string{ kind_label( snap_kind_t::pitch_only ) } == "Pitch only" &&
+			       kinds_in_order( ) && kind_pickable( snap_kind_t::yaw_only ) && !kind_pickable( snap_kind_t::turn ) && !kind_pickable( snap_kind_t::fixed ) &&
+			       std::string{ kind_label( snap_kind_t::fixed ) } == "Set sensitivity";
 		}
 
 		// Record snap from this view: in Run mode as in Practice; two presses add a
