@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-17 · maintainer · Auto count divider: per axis, only while armed (#1296)
+
+- **Decision:** the Auto count divider no longer keeps a standing divider with a raised
+  sensitivity. Ordinary mouse look is never divided and keeps the player's own sensitivity and
+  `m_yaw`. Only while a snap is armed does it pick the divider, separately for x and y, so the
+  snap fires after the same hand movement the player's own settings need to turn that angle
+  (counts = angle / (own sensitivity × `m_yaw` or `m_pitch`), rounded, at least 1; an axis with no
+  change stays 1:1). With the row off, the fixed Count divider works as before.
+- **Means:** replaces the auto divider part of the "Viewsnaps on their own branch" entry below.
+  The raw mouse read's divider takes a value per axis; the sensitivity compensation and its saved
+  state are gone. `docs/viewsnaps-plan.md`, `docs/verification.md` and the wiki's Viewsnaps and
+  Settings pages say so.
+
 ### 2026-12-17 · maintainer · Viewsnaps feature details (#1286)
 
 - **Decision:** arming a viewsnap refuses, with the reason, when raw input is off, instead of

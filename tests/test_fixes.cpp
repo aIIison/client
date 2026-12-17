@@ -1737,12 +1737,12 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the count divider (viewsnaps, #1283): at 1 the sums pass untouched;
-		// at n one game count needs n raw ones either way, the rest carried;
-		// set( ) starts afresh, rescale( ) keeps the exact carry.
+		// the count divider (viewsnaps, #1283, #1296): at 1 1 the sums pass
+		// untouched; at n one game count needs n raw ones either way, each
+		// axis with its own n, the rest carried; set( ) starts afresh.
 		bool test_count_divider( ) {
 			CountDivider divider;
-			// n == 1: untouched, wrapped sums too.
+			// 1 1: untouched, wrapped sums too.
 			for( const int counts : { 0, 1, -1, 12345, INT32_MAX, INT32_MIN } ) {
 				int x = counts;
 				int y = counts;
@@ -1756,63 +1756,62 @@ namespace p2sr::tests {
 				return x == want_x && y == want_y;
 			};
 			// 500: one game count after 500 raw ones, toward zero, both ways.
-			divider.set( 500 );
+			divider.set( 500, 500 );
 			if( !reads_as( 499, -499, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) || divider.carry_y( ) || !reads_as( 300, 0, 0, 0 ) || !reads_as( -600, 0, 0, 0 ) ||
 			    divider.carry_x( ) != -300 || !reads_as( -200, 0, -1, 0 ) || divider.carry_x( ) || !reads_as( 1250, 0, 2, 0 ) || divider.carry_x( ) != 250 )
 				return false;
 
 			// set( ) drops the carry, even at the same n.
-			divider.set( 500 );
+			divider.set( 500, 500 );
 			if( divider.carry_x( ) || !reads_as( 499, 0, 0, 0 ) )
 				return false;
 
-			// a standing scale keeps it: 499 carried at 500 is 4 counts at 100,
-			// 99 left; back at 1 the next read hands out the 99, then 1 is off.
-			divider.rescale( 100 );
-			if( divider.divider( ) != 100 || !reads_as( 0, 0, 4, 0 ) || divider.carry_x( ) != 99 )
+			// per axis: 2045 on x, 1328 on y; an axis at 1 passes its counts
+			// (wrap and all) while the other divides.
+			divider.set( 2045, 1328 );
+			if( divider.divider_x( ) != 2045 || divider.divider_y( ) != 1328 || !reads_as( 2044, -1327, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) ||
+			    divider.carry_y( ) )
 				return false;
-			divider.rescale( 1 );
-			if( !reads_as( 5, 0, 104, 0 ) || divider.carry_x( ) || !reads_as( INT32_MIN, 7, INT32_MIN, 7 ) )
+			divider.set( 1, 7 );
+			if( !reads_as( INT32_MIN, 6, INT32_MIN, 0 ) || !reads_as( INT32_MAX, 1, INT32_MAX, 1 ) || divider.carry_y( ) )
+				return false;
+			divider.set( 0, 0 );
+			if( divider.divider_x( ) != 1 || !reads_as( 5, -3, 5, -3 ) )
 				return false;
 
-			// a random stream: every raw count is handed out or carried, and
-			// the carry stays below n, across sums that wrap and scale changes.
+			// a random stream: every raw count is handed out or carried on
+			// each axis, and the carry stays below n, across sums that wrap.
 			for( std::uint32_t seed = 1; seed <= 32; ++seed ) {
 				mouse_random_t random{ seed };
 				CountDivider   stream;
-				std::int64_t   left{ };  // raw counts not handed out as n each
+				std::int64_t   left_x{ };  // raw counts not handed out as n each
+				std::int64_t   left_y{ };
+				const auto     sum = [ &random ]( ) {
+                    return random.next( 16 ) == 0 ? static_cast< int >( random.next( 0x7fffffff ) ) * ( random.next( 2 ) ? 1 : -1 ) : static_cast< int >( random.next( 2000 ) ) - 1000;
+				};
 				for( int step = 0; step < 4000; ++step ) {
-					const std::uint32_t what = random.next( 20 );
-					if( what == 0 ) {
-						left = 0;
-						stream.set( random.next( 1000 ) );
-					} else if( what == 1 ) {
-						stream.rescale( random.next( 3 ) == 0 ? 1 : random.next( 1000 ) );
+					if( random.next( 20 ) == 0 ) {
+						left_x = 0;
+						left_y = 0;
+						stream.set( random.next( 3 ) == 0 ? 1 : random.next( 3000 ), random.next( 3 ) == 0 ? 1 : random.next( 3000 ) );
 					} else {
-						const int x = random.next( 16 ) == 0 ? static_cast< int >( random.next( 0x7fffffff ) ) * ( random.next( 2 ) ? 1 : -1 ) : static_cast< int >( random.next( 2000 ) ) - 1000;
+						const int x = sum( );
+						const int y = sum( );
 						int       read_x{ x };
-						int       read_y{ };
+						int       read_y{ y };
 						stream.apply( read_x, read_y );
-						const std::int64_t n = stream.divider( );
-						left += x - static_cast< std::int64_t >( read_x ) * n;
-						if( read_y || ( n > 1 && ( stream.carry_x( ) >= n || stream.carry_x( ) <= -n ) ) )
+						const std::int64_t nx = stream.divider_x( );
+						const std::int64_t ny = stream.divider_y( );
+						left_x += x - static_cast< std::int64_t >( read_x ) * nx;
+						left_y += y - static_cast< std::int64_t >( read_y ) * ny;
+						if( stream.carry_x( ) >= nx || stream.carry_x( ) <= -nx || stream.carry_y( ) >= ny || stream.carry_y( ) <= -ny )
 							return false;
 					}
-					if( left != stream.carry_x( ) )
+					if( left_x != stream.carry_x( ) || left_y != stream.carry_y( ) )
 						return false;
 				}
 			}
 			return true;
-		}
-
-		// the auto count divider scales sensitivity to angle by the change in
-		// its standing scale, so a physical count turns the view as far.
-		bool test_count_divider_compensation( ) {
-			const double angle  = 3.0 * 0.022;  // sensitivity * m_yaw per count
-			const double at_500 = angle * count_divider_compensation( 1, 500 );
-			const double at_200 = at_500 * count_divider_compensation( 500, 200 );
-			return count_divider_compensation( 1, 1 ) == 1.0 && count_divider_compensation( 0, 0 ) == 1.0 && std::fabs( at_500 / 500.0 - angle ) < 1e-12 &&
-			       std::fabs( at_200 / 200.0 - angle ) < 1e-12 && std::fabs( at_200 * count_divider_compensation( 200, 1 ) - angle ) < 1e-12;
 		}
 
 		// the thread takes Windows' legacy mouse messages away only while the
@@ -2963,7 +2962,6 @@ namespace p2sr::tests {
 		    { "fixes_raw_mouse_equality", test_raw_mouse_equality },
 		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
 		    { "fixes_count_divider", test_count_divider },
-		    { "fixes_count_divider_compensation", test_count_divider_compensation },
 		    { "fixes_raw_mouse_row", test_raw_mouse_row },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },
 		    { "fixes_heavy_entities", test_heavy_entities },

@@ -51,34 +51,8 @@ namespace p2sr::viewsnaps {
 		return true;
 	}
 
-	std::string auto_text( const auto_divider_t& state ) {
-		return number_text( state.m_sensitivity ) + " " + std::to_string( state.m_divider );
-	}
-
-	bool parse_auto( const char* text, auto_divider_t& out ) {
-		double sensitivity{ };
-		double divider{ };
-		if( !text || !next_number( text, sensitivity ) || !next_number( text, divider ) || !rest_empty( text ) || sensitivity <= 0.0 || divider < 1.0 || divider > max_divider )
-			return false;
-
-		out = { static_cast< float >( sensitivity ), static_cast< std::uint32_t >( divider ) };
-		return true;
-	}
-
 	std::string value_command( const char* cvar, double value ) {
 		return std::string{ cvar } + " " + number_text( value );
-	}
-
-	std::uint32_t auto_divider( float sensitivity, std::uint32_t row ) noexcept {
-		if( !std::isfinite( sensitivity ) || sensitivity <= 0.0f )
-			return 1;
-
-		const double  most    = std::floor( static_cast< double >( max_auto_sensitivity ) / sensitivity );
-		std::uint32_t divider = row < 1 ? 1 : row > max_divider ? max_divider
-		                                                        : row;
-		if( most < divider )
-			divider = most < 1.0 ? 1 : static_cast< std::uint32_t >( most );
-		return divider;
 	}
 
 	const char* srconfigs_category( bool challenge_mode, bool coop, bool solo_coop ) noexcept {

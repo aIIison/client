@@ -22,10 +22,6 @@ namespace p2sr::viewsnaps {
 		    { "pancake", "Pancake" },
 		    { "syrup", "Syrup" },
 		};
-
-		bool same_float( float left, float right ) noexcept {
-			return std::fabs( left - right ) <= 1e-6f * std::fmax( 1.0f, std::fabs( right ) );
-		}
 	}
 
 	const setting_info_t* rows( ) noexcept {
@@ -37,7 +33,7 @@ namespace p2sr::viewsnaps {
 		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
 		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
 		    { auto_divider_setting, "client", section, "Auto count divider",
-		      "Keeps the count divider on all the time and raises your sensitivity to match, so aiming feels the same and snaps never change the divider. Off puts your sensitivity back.",
+		      "Picks the count divider for each snap, so it fires after the same mouse movement your own sensitivity needs to turn that far. Aiming between snaps is never divided. Off uses the Count divider.",
 		      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
 		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { crazy_box_setting, "client", section, "Crazy Box route", "Which of the Crazy Box snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "easy", crazy_box_choices,
@@ -45,7 +41,6 @@ namespace p2sr::viewsnaps {
 		    { secret_panel_setting, "client", section, "Secret Panel route", "Which of the Secret Panel snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "waffle",
 		      secret_panel_choices, std::size( secret_panel_choices ) },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
-		    { auto_state_setting, "client", section, "Auto count divider state", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
 		};
 		return infos;
 	}
@@ -70,14 +65,14 @@ namespace p2sr::viewsnaps {
 		if( sources.m_routes_file && read_file( sources.m_routes_file, text ) )
 			m_routes = parse_srconfigs_routes( text );
 
-		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_auto_setting };
+		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
 			*ids[ index ] = find_or_add( infos[ index ] );
 
 		bool ok = true;
-		for( const setting_id_t setting : { m_on_load, m_divider, m_auto_divider, m_show_hint, m_crazy_box, m_secret_panel, m_saved_setting, m_auto_setting } )
+		for( const setting_id_t setting : { m_on_load, m_divider, m_auto_divider, m_show_hint, m_crazy_box, m_secret_panel, m_saved_setting } )
 			ok = ok && setting != invalid_setting;
 		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
 		     m_sources.m_events->add_listener< frame_event_t >( &on_first_frame, this );
@@ -139,11 +134,8 @@ namespace p2sr::viewsnaps {
 			return;
 
 		m_enabled = enabled;
-		if( m_ready ) {
-			if( !enabled )
-				restore( );
-			apply_auto( enabled && m_sources.m_config->toggle( m_auto_divider ) );
-		}
+		if( m_ready && !enabled )
+			restore( );
 		show( );
 	}
 
@@ -175,10 +167,10 @@ namespace p2sr::viewsnaps {
 		}
 
 		const snap_step_t& step  = m_route->m_steps[ index ];
-		const float        own   = m_auto_on ? m_auto.m_sensitivity : m_saved.m_sensitivity;
 		const float        pitch = std::fabs( cvar( "m_pitch", default_turn ) );
+		const float        turn  = pitch > 0.0f ? pitch : default_turn;
 		snap_values_t      values;
-		if( !snap_values( step, own, m_auto_on ? m_auto.m_divider : row_divider( ), values, pitch > 0.0f ? pitch : default_turn ) ) {
+		if( !snap_values( step, m_saved.m_sensitivity, row_divider( ), values, turn ) ) {
 			toast( "This snap can't be armed with your sensitivity.", true );
 			return false;
 		}
@@ -186,14 +178,15 @@ namespace p2sr::viewsnaps {
 		run( value_command( "sensitivity", values.m_sensitivity ) );
 		run( value_command( "m_yaw", values.m_yaw ) );
 		run( "m_customaccel 0" );
-		// the auto count divider stands: snaps keep it.
-		if( !m_auto_on )
-			m_sources.m_set_divider( m_sources.m_context, values.m_divider );
+		// the auto count divider: per axis, the player's own turn of that size.
+		m_dividers = m_sources.m_config->toggle( m_auto_divider ) ? auto_dividers( values, m_saved.m_sensitivity, m_saved.m_yaw, turn )
+		                                                          : axis_dividers_t{ values.m_divider, values.m_divider };
+		m_sources.m_set_divider( m_sources.m_context, m_dividers.m_x, m_dividers.m_y );
 
 		m_armed      = static_cast< std::int32_t >( index );
 		m_step       = step;
 		m_values     = values;
-		m_pitch_turn = pitch > 0.0f ? pitch : default_turn;
+		m_pitch_turn = turn;
 		if( cvar( "m_filter", 0.0f ) != 0.0f )
 			toast( "Mouse smoothing (m_filter) is on, so the snap may land a little off.", true );
 		if( m_sources.m_zoomed && m_sources.m_zoomed( m_sources.m_context ) )
@@ -215,39 +208,10 @@ namespace p2sr::viewsnaps {
 			m_sources.m_config->save( );
 			m_applying = false;
 		}
-		if( was_armed && !m_auto_on && m_sources.m_set_divider )
-			m_sources.m_set_divider( m_sources.m_context, 1 );
+		m_dividers = { };
+		if( was_armed && m_sources.m_set_divider )
+			m_sources.m_set_divider( m_sources.m_context, 1, 1 );
 		show( );
-	}
-
-	void Viewsnaps::apply_auto( bool on ) {
-		if( !m_sources.m_set_standing || ( !on && !m_auto_on ) )
-			return;
-
-		if( on ) {
-			const float own = m_auto_on ? m_auto.m_sensitivity : cvar( "sensitivity", 3.0f );
-			m_auto          = { own, auto_divider( own, row_divider( ) ) };
-			m_auto_on       = true;
-			m_sources.m_set_standing( m_sources.m_context, m_auto.m_divider );
-			run( value_command( "sensitivity", static_cast< double >( own ) * m_auto.m_divider ) );
-		} else {
-			m_auto_on = false;
-			m_sources.m_set_standing( m_sources.m_context, 1 );
-			run( value_command( "sensitivity", m_auto.m_sensitivity ) );
-		}
-		m_applying = true;
-		m_sources.m_config->set_text( m_auto_setting, m_auto_on ? auto_text( m_auto ).c_str( ) : "" );
-		m_sources.m_config->save( );
-		m_applying = false;
-	}
-
-	void Viewsnaps::sensitivity_changed( float value ) {
-		// while armed the snap's sensitivity stands; Reset mouse puts back the saved one.
-		if( !m_auto_on || m_armed >= 0 || !std::isfinite( value ) || value <= 0.0f || same_float( value, m_auto.m_sensitivity * static_cast< float >( m_auto.m_divider ) ) )
-			return;
-
-		m_auto.m_sensitivity = value;
-		apply_auto( true );
 	}
 
 	bool Viewsnaps::action( const char* name ) {
@@ -284,10 +248,6 @@ namespace p2sr::viewsnaps {
 
 		// the game's own config keeps the player's values, not a snap's.
 		restore( );
-		if( m_auto_on ) {
-			m_sources.m_set_standing( m_sources.m_context, 1 );
-			run( value_command( "sensitivity", m_auto.m_sensitivity ) );
-		}
 	}
 
 	void Viewsnaps::show( ) {
@@ -316,13 +276,10 @@ namespace p2sr::viewsnaps {
 		if( self.m_applying || !self.m_installed )
 			return;
 
-		Config& config = *self.m_sources.m_config;
-		if( setting == self.m_auto_divider || ( setting == self.m_divider && self.m_auto_on ) ) {
-			if( !self.m_ready )
-				return;
-			// a snap armed for the old divider is put back first.
-			self.restore( );
-			self.apply_auto( self.m_enabled && config.toggle( self.m_auto_divider ) );
+		if( setting == self.m_auto_divider || setting == self.m_divider ) {
+			// a snap armed for the old divider arms again with the new one.
+			if( self.m_ready && self.m_armed >= 0 )
+				self.arm( static_cast< std::size_t >( self.m_armed ), true );
 		} else if( setting == self.m_crazy_box || setting == self.m_secret_panel ) {
 			self.find_route( );
 			self.show( );
@@ -370,20 +327,6 @@ namespace p2sr::viewsnaps {
 			self.restore( );
 			self.toast( "Your mouse values are back from before the game closed with a snap armed.", false );
 		}
-		// the standing divider lives in memory: it comes back at each start.
-		auto_divider_t state;
-		if( parse_auto( config.text( self.m_auto_setting ), state ) ) {
-			self.m_auto    = state;
-			self.m_auto_on = true;
-			if( self.m_enabled && config.toggle( self.m_auto_divider ) && self.m_sources.m_set_standing ) {
-				self.m_sources.m_set_standing( self.m_sources.m_context, state.m_divider );
-				self.run( value_command( "sensitivity", static_cast< double >( state.m_sensitivity ) * state.m_divider ) );
-			} else {
-				self.apply_auto( false );
-			}
-		} else {
-			self.apply_auto( self.m_enabled && config.toggle( self.m_auto_divider ) );
-		}
 		self.show( );
 	}
 
@@ -415,10 +358,11 @@ namespace p2sr::viewsnaps {
 				print( context, line );
 			}
 		} else {
-			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: %s, %zu routes, route %s, armed %d of %zu, needs %d %d counts, sensitivity %.9g m_yaw %.9g, saved %s, auto %s",
+			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: %s, %zu routes, route %s, armed %d of %zu, needs %d %d counts, sensitivity %.9g m_yaw %.9g, saved %s, divider %u %u, auto %s",
 			               m_enabled ? "on" : "off", m_routes.size( ), m_route ? m_route->m_name.c_str( ) : "none", m_armed + 1, m_route ? m_route->m_steps.size( ) : 0,
 			               m_armed >= 0 ? m_values.m_counts_x : 0, m_armed >= 0 ? m_values.m_counts_y : 0, cvar( "sensitivity", 0.0f ), cvar( "m_yaw", 0.0f ),
-			               m_saved_on ? saved_text( m_saved ).c_str( ) : "none", m_auto_on ? auto_text( m_auto ).c_str( ) : "off" );
+			               m_saved_on ? saved_text( m_saved ).c_str( ) : "none", static_cast< unsigned >( m_dividers.m_x ), static_cast< unsigned >( m_dividers.m_y ),
+			               m_sources.m_config->toggle( m_auto_divider ) ? "on" : "off" );
 			print( context, line );
 		}
 	}
