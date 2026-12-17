@@ -30,6 +30,7 @@ namespace p2sr::viewsnaps {
 		const ui_field_t step_fields[]{
 		    { "index", ui_value_t::integer, offsetof( step_row_t, m_index ), 0 },
 		    { "kind", ui_value_t::integer, offsetof( step_row_t, m_kind ), 0 },
+		    { "pickable", ui_value_t::toggle, offsetof( step_row_t, m_pickable ), 0 },
 		    { "angles", ui_value_t::toggle, offsetof( step_row_t, m_angles ), 0 },
 		    { "first", ui_value_t::toggle, offsetof( step_row_t, m_first ), 0 },
 		    { "last", ui_value_t::toggle, offsetof( step_row_t, m_last ), 0 },
@@ -44,6 +45,11 @@ namespace p2sr::viewsnaps {
 		    { "to_yaw", ui_value_t::text, offsetof( step_row_t, m_to_yaw ), sizeof( step_row_t::m_to_yaw ) },
 		    { "divider", ui_value_t::text, offsetof( step_row_t, m_divider ), sizeof( step_row_t::m_divider ) },
 		    { "hint_text", ui_value_t::text, offsetof( step_row_t, m_hint_text ), sizeof( step_row_t::m_hint_text ) },
+		};
+
+		const ui_field_t kind_fields[]{
+		    { "kind", ui_value_t::integer, offsetof( kind_row_t, m_kind ), 0 },
+		    { "label", ui_value_t::text, offsetof( kind_row_t, m_label ), sizeof( kind_row_t::m_label ) },
 		};
 
 		bool row_event( const char* const* arguments, std::size_t count, std::size_t& index, std::size_t at = 0 ) noexcept {
@@ -124,6 +130,16 @@ namespace p2sr::viewsnaps {
 		m_rows.assign( max_rows, route_row_t{ } );
 		m_where.assign( max_rows, where_t{ } );
 		m_steps.assign( max_steps, step_row_t{ } );
+		// the kind choice: the pickable kinds, in the enum's order, made once.
+		m_kinds.assign( std::size( kind_infos ), kind_row_t{ } );
+		m_kind_count = 0;
+		for( const kind_info_t& info : kind_infos ) {
+			if( !info.m_pickable )
+				continue;
+			m_kinds[ m_kind_count ].m_kind = static_cast< std::int32_t >( info.m_kind );
+			copy_text( m_kinds[ m_kind_count ].m_label, info.m_label );
+			++m_kind_count;
+		}
 		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
@@ -131,6 +147,7 @@ namespace p2sr::viewsnaps {
 
 		bool bound = ui.bind_list( m_model, "routes", route_fields, std::size( route_fields ), m_rows.data( ), sizeof( route_row_t ), &m_count ) &&
 		             ui.bind_list( m_model, "steps", step_fields, std::size( step_fields ), m_steps.data( ), sizeof( step_row_t ), &m_step_count ) &&
+		             ui.bind_list( m_model, "kinds", kind_fields, std::size( kind_fields ), m_kinds.data( ), sizeof( kind_row_t ), &m_kind_count ) &&
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_integer( m_model, "here_count", &m_here_count ) &&
 		             ui.bind_integer( m_model, "other_count", &m_other_count ) && ui.bind_toggle( m_model, "editable", &m_editable ) &&
 		             ui.bind_toggle( m_model, "may_record", &m_may_record ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
@@ -173,9 +190,10 @@ namespace p2sr::viewsnaps {
 				panel_of( context ).field( step, static_cast< field_t >( which ), text_argument( arguments, count, 2 ) );
 		} );
 		event( "kind", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t step{ };
-			if( row_event( arguments, count, step ) )
-				panel_of( context ).cycle_kind( step );
+			std::size_t  step{ };
+			std::int32_t kind{ };
+			if( row_event( arguments, count, step ) && argument_number( arguments, count, kind, 1 ) && kind >= 0 && kind < static_cast< std::int32_t >( std::size( kind_infos ) ) )
+				panel_of( context ).set_kind( step, static_cast< snap_kind_t >( kind ) );
 		} );
 		event( "up", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t step{ };
@@ -328,7 +346,8 @@ namespace p2sr::viewsnaps {
 			row                     = { };
 			row.m_index             = static_cast< std::int32_t >( index );
 			row.m_kind              = static_cast< std::int32_t >( step.m_kind );
-			row.m_angles            = editable && step.m_kind != snap_kind_t::turn && step.m_kind != snap_kind_t::fixed;
+			row.m_pickable          = editable && kind_pickable( step.m_kind );
+			row.m_angles            = row.m_pickable;
 			row.m_first             = index == 0;
 			row.m_last              = index + 1 == route.m_steps.size( );
 			copy_text( row.m_label, "Snap " + std::to_string( index + 1 ) );
@@ -503,18 +522,19 @@ namespace p2sr::viewsnaps {
 		return edit( route );
 	}
 
-	bool ViewsnapsPanel::cycle_kind( std::size_t step ) {
+	bool ViewsnapsPanel::set_kind( std::size_t step, snap_kind_t kind ) {
 		const snap_route_t* open = open_route_of( );
-		if( !open || !m_editable || step >= open->m_steps.size( ) )
+		if( !open || !m_editable || step >= open->m_steps.size( ) || !kind_pickable( kind ) )
 			return false;
 
-		// full, pitch only and yaw only take turns; srconfigs' turn and set sensitivity steps stay as they are.
+		// srconfigs' turn and set sensitivity steps keep their values: they stay as they are.
 		snap_route_t route = *open;
-		snap_kind_t& kind  = route.m_steps[ step ].m_kind;
-		if( kind == snap_kind_t::turn || kind == snap_kind_t::fixed )
+		snap_kind_t& now   = route.m_steps[ step ].m_kind;
+		if( !kind_pickable( now ) )
 			return false;
-		kind = kind == snap_kind_t::full ? snap_kind_t::pitch_only : kind == snap_kind_t::pitch_only ? snap_kind_t::yaw_only
-		                                                                                             : snap_kind_t::full;
+		if( now == kind )
+			return true;
+		now = kind;
 		return edit( route );
 	}
 

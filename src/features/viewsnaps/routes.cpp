@@ -139,8 +139,20 @@ namespace p2sr::viewsnaps {
 	}
 
 	const char* kind_label( snap_kind_t kind ) noexcept {
-		constexpr const char* labels[]{ "Full", "Pitch only", "Yaw only", "Turn", "Set sensitivity" };
-		const auto            index = static_cast< std::size_t >( kind );
-		return index < std::size( labels ) ? labels[ index ] : "Full";
+		for( const kind_info_t& info : kind_infos ) {
+			if( info.m_kind == kind )
+				return info.m_label;
+		}
+
+		return "Full";
+	}
+
+	bool kind_pickable( snap_kind_t kind ) noexcept {
+		for( const kind_info_t& info : kind_infos ) {
+			if( info.m_kind == kind )
+				return info.m_pickable;
+		}
+
+		return false;
 	}
 }

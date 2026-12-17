@@ -74,6 +74,26 @@ namespace p2sr::viewsnaps {
 	// sensitivity step, whose way the route's hint says.
 	std::string direction_hint( const snap_step_t& step );
 
-	// a kind as the route editor names it: "Full", "Pitch only"...
+	// every kind as the route editor names it, in the enum's order, and
+	// whether the player picks it for a snap (the editor's kind choice
+	// lists those). turn and set sensitivity steps come from srconfigs with
+	// values of their own, so they are shown, never picked. A new kind
+	// gets its row here.
+	struct kind_info_t {
+		snap_kind_t m_kind;
+		const char* m_label;
+		bool        m_pickable;
+	};
+	inline constexpr kind_info_t kind_infos[]{
+	    { snap_kind_t::full, "Full", true },
+	    { snap_kind_t::pitch_only, "Pitch only", true },
+	    { snap_kind_t::yaw_only, "Yaw only", true },
+	    { snap_kind_t::turn, "Turn", false },
+	    { snap_kind_t::fixed, "Set sensitivity", false },
+	};
+
+	// a kind's label: "Full", "Pitch only"...
 	const char* kind_label( snap_kind_t kind ) noexcept;
+	// whether the player may pick it for a snap (kind_infos).
+	bool kind_pickable( snap_kind_t kind ) noexcept;
 }

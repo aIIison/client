@@ -170,6 +170,11 @@
 			border-bottom: 1dp #FFFFFF0F;
 		}
 
+		/* the kind choice keeps its own width, as in the trigger editor. */
+		.snap .segmented {
+			align-self: flex-start;
+		}
+
 		.snap-head {
 			display: flex;
 			flex-direction: row;

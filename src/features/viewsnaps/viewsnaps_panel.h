@@ -37,8 +37,9 @@ namespace p2sr::viewsnaps {
 	// one step of the open route.
 	struct step_row_t {
 		std::int32_t m_index;
-		std::int32_t m_kind;    // snap_kind_t
-		bool         m_angles;  // full, pitch only or yaw only: the angle fields show
+		std::int32_t m_kind;      // snap_kind_t
+		bool         m_pickable;  // editable, and its kind one the choice lists (kind_infos)
+		bool         m_angles;    // a pickable kind: the angle fields show
 		bool         m_first;
 		bool         m_last;
 		char         m_label[ 24 ];  // "Snap 1"
@@ -52,6 +53,12 @@ namespace p2sr::viewsnaps {
 		char         m_to_yaw[ 16 ];
 		char         m_divider[ 12 ];  // empty: the Count divider row's
 		char         m_hint_text[ 96 ];
+	};
+
+	// one kind in a snap's kind choice: the pickable kinds of kind_infos.
+	struct kind_row_t {
+		std::int32_t m_kind;  // snap_kind_t
+		char         m_label[ 24 ];
 	};
 
 	struct panel_sources_t {
@@ -102,7 +109,7 @@ namespace p2sr::viewsnaps {
 		// the open route's editor (the player's own).
 		bool rename( const char* name );
 		bool field( std::size_t step, field_t which, const char* text );
-		bool cycle_kind( std::size_t step );
+		bool set_kind( std::size_t step, snap_kind_t kind );  // a pickable kind only
 		bool move_step( std::size_t step, int places );
 		bool remove_step( std::size_t step );
 		bool record( );
@@ -166,6 +173,8 @@ namespace p2sr::viewsnaps {
 		std::size_t                m_count{ };
 		std::vector< step_row_t >  m_steps;
 		std::size_t                m_step_count{ };
+		std::vector< kind_row_t >  m_kinds;
+		std::size_t                m_kind_count{ };
 
 		// bound scalars.
 		std::int32_t m_confirm{ -1 };  // the row asking to delete

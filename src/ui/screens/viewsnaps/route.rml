@@ -4,9 +4,10 @@
 	Edit and Delete (the player's), and, while it is open, its snaps under it,
 	editable for the player's own: the name, each snap's fields (field( step,
 	which, value ): 0 from pitch, 1 from yaw, 2 to pitch, 3 to yaw, 4 divider,
-	5 hint), its kind (kind(): full, pitch only, yaw only; step.kind 3 and 4,
-	srconfigs' turn and set sensitivity, stay as they are), Up, Down and
-	Remove. confirm is the row asking to delete, -1 for none. Inject it with
+	5 hint), its kind (the trigger editor's segmented choice over kinds, the
+	pickable kinds from routes.h's kind_infos: kind( step, kind ); a step
+	whose kind isn't pickable, srconfigs' turn and set sensitivity, shows its
+	kind as a badge and keeps it), Up, Down and Remove. confirm is the row asking to delete, -1 for none. Inject it with
 	an inline template element whose src is viewsnaps-route, inside a
 	data-for over routes named route, in an element bound to the
 	viewsnap_editor model (features/viewsnaps/viewsnaps_panel.h). Keep markup
@@ -43,13 +44,15 @@
 		<div class="snap appear" data-for="step : steps">
 			<div class="snap-head">
 				<span class="text-strong">{{ step.label }}</span>
-				<span class="badge accent">{{ step.kind_label }}</span>
+				<span class="badge accent" data-if="!step.pickable">{{ step.kind_label }}</span>
 				<div class="route-tools" data-if="editable">
-					<div class="button small" data-class-disabled="step.kind &gt; 2" data-event-click="kind(step.index)">Kind</div>
 					<icon-button class="button small icon-button ghost" data-class-disabled="step.first" data-event-click="up(step.index)" tip="Move up"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
 					<icon-button class="button small icon-button ghost" data-class-disabled="step.last" data-event-click="down(step.index)" tip="Move down"><img src="../../theme/icons/chevron-down.tga"/></icon-button>
 					<icon-button class="button small icon-button ghost danger" data-event-click="remove(step.index)" tip="Remove snap"><img src="../../theme/icons/remove.tga"/></icon-button>
 				</div>
+			</div>
+			<div class="segmented" data-if="step.pickable">
+				<div class="segment" data-for="choice : kinds" data-class-selected="step.kind == choice.kind" data-event-click="kind(step.index, choice.kind)">{{ choice.label }}</div>
 			</div>
 			<span class="body-s text">{{ step.move }}</span>
 			<span class="caption text-3">{{ step.hint }} &#183; {{ step.detail }}</span>
