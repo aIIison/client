@@ -117,16 +117,44 @@
 		}
 
 		.friends {
-			display: flex;
-			flex-direction: column;
-			gap: 2dp;
 			flex: 1 1 0dp;
 			min-height: 0dp;
 			overflow-y: auto;
 		}
 
+		/* each friend sits at its place (36dp apart), so a star's new order
+		   glides instead of jumping (#1278). */
+		.friend-list {
+			position: relative;
+		}
+
+		.friend-list .friend-row {
+			position: absolute;
+			left: 0dp;
+			right: 0dp;
+			transition: top background-color border-color 0.2s quadratic-out;
+		}
+
+		.friend-row.focused {
+			border-color: #5B9DFF;
+			background-color: #5B9DFF0F;
+		}
+
+		/* a starred friend's star always shows; the others' only on the
+		   row under the mouse or the keys. */
+		.friend-row .star-slot .button.icon-button {
+			opacity: 0;
+			transition: opacity background-color 0.12s quadratic-out;
+		}
+
+		.friend-row:hover .star-slot .button.icon-button,
+		.friend-row.focused .star-slot .button.icon-button,
+		.friend-row .star-slot .button.icon-button.on {
+			opacity: 1;
+		}
+
 		/* one compact line per friend (#1087): picture, name, what they're
-		   doing, and the Invite icon button at the right. */
+		   doing, and the Star and Invite icon buttons at the right. */
 		.friend-row {
 			display: flex;
 			flex-direction: row;
@@ -136,6 +164,7 @@
 			padding: 0dp 4dp 0dp 6dp;
 			gap: 10dp;
 			border-radius: 4dp;
+			border: 1dp #FFFFFF00;
 			transition: background-color 0.12s quadratic-out;
 		}
 
@@ -301,13 +330,19 @@
 					</div>
 				</div>
 				<div class="friends swap" data-class-hidden="friends.size == 0">
-					<div class="friend-row" data-for="entry : friends">
+					<div class="friend-list" data-style-height="(friends.size * 36) + 'dp'">
+					<div class="friend-row" data-for="entry : friends" data-style-top="(entry.place * 36) + 'dp'" data-class-focused="friend_focus == entry.place">
+						<keep-in-view data-attrif-on="friend_focus == entry.place"/>
 						<div class="friend-avatar"><img data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div>
 						<div class="friend-text">
 							<span class="friend-name">{{ entry.name }}</span>
 							<span class="friend-detail" data-class-in-game="entry.in_game">{{ entry.detail }}</span>
 						</div>
-						<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/chevron-right.tga"/></icon-button></div>
+						<div class="icon-slots">
+							<div class="icon-slot star-slot"><icon-button class="button small icon-button ghost" data-class-on="entry.starred" data-class-is-hover="friend_focus == entry.place" data-event-click="star(entry.index)" data-attr-tip="entry.starred ? 'Unstar (S)' : 'Star (S)'"><img src="../../theme/icons/star.tga"/></icon-button></div>
+							<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/chevron-right.tga"/></icon-button></div>
+						</div>
+					</div>
 					</div>
 				</div>
 				<span class="caption text-5 swap" data-class-hidden="friends.size != 0">No friend online: invite through the Steam overlay</span>
@@ -324,12 +359,16 @@
 
 	<div class="row spread footer screen-footer">
 		<div class="hints">
-			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">↑↓</span>Chamber</span>
+			<span class="hint swap" data-class-hidden="!can_pick || friend_focus &gt;= 0"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">←→</span>Course</span>
-			<span class="hint swap" data-class-hidden="role == 2"><span class="kbd">Enter</span>{{ role == 1 &amp;&amp; phase != 4 ? 'Start' : 'Create lobby' }}</span>
-			<span class="hint swap" data-class-hidden="!can_invite"><span class="kbd">I</span>Invite</span>
+			<span class="hint swap" data-class-hidden="role == 2 || friend_focus &gt;= 0"><span class="kbd">Enter</span>{{ role == 1 &amp;&amp; phase != 4 ? 'Start' : 'Create lobby' }}</span>
+			<span class="hint swap" data-class-hidden="!can_invite || friends.size == 0 || friend_focus &gt;= 0"><span class="kbd">F</span>Friends</span>
+			<span class="hint swap" data-class-hidden="friend_focus &lt; 0"><span class="kbd">↑↓</span>Friend</span>
+			<span class="hint swap" data-class-hidden="friend_focus &lt; 0"><span class="kbd">Enter</span>Invite</span>
+			<span class="hint swap" data-class-hidden="friend_focus &lt; 0"><span class="kbd">S</span>Star</span>
+			<span class="hint swap" data-class-hidden="!can_invite || friend_focus &gt;= 0"><span class="kbd">I</span>Invite</span>
 			<span class="hint swap" data-class-hidden="role == 2"><span class="kbd">Tab</span>Mode</span>
-			<span class="hint"><span class="kbd">Esc</span>{{ in_session ? 'Leave lobby' : 'Back' }}</span>
+			<span class="hint"><span class="kbd">Esc</span>{{ friend_focus &gt;= 0 ? 'Chambers' : in_session ? 'Leave lobby' : 'Back' }}</span>
 		</div>
 	</div>
 </body>

@@ -2,6 +2,7 @@
 
 #include "avatar_cache.h"
 #include "chamber_backdrop.h"
+#include "config.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -14,6 +15,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // the coop lobby (#143): host a coop session, invite a Steam friend or
 // accept a friend's invite, see the partner and both players' readiness,
@@ -95,9 +97,16 @@ namespace p2sr::coop_lobby {
 		char         m_name[ 64 ];
 		char         m_detail[ 24 ];  // "In Portal 2", "Online"
 		char         m_avatar[ 48 ];  // the picture's image path; empty: the placeholder
-		std::int32_t m_index;
+		std::int32_t m_index;         // in Steam's order, as the events name a friend
+		std::int32_t m_place;         // where the list shows it (order_friends)
 		bool         m_in_game;
+		bool         m_starred;
 	};
+
+	// the invite list's order (#1278): starred friends first, those in
+	// Portal 2 before the rest, then by name; then the others in Steam's
+	// order. places[ row ] is where friends[ row ] shows.
+	void order_friends( const lobby_friend_t* friends, const bool* starred, std::size_t count, std::int32_t* places ) noexcept;
 
 	struct invite_row_t {
 		char         m_name[ 64 ];
@@ -115,11 +124,17 @@ namespace p2sr::coop_lobby {
 		static constexpr std::size_t friend_capacity{ 24 };
 		static constexpr std::size_t invite_capacity{ 8 };
 
+		// the config setting that keeps the starred friends (#1278): their
+		// Steam IDs, comma separated. state, not a choice: the '.' keeps it
+		// off the Settings screen (#424); the IDs are never shown or logged.
+		static constexpr const char* starred_setting = "coop.starred_friends";
+
 		struct sources_t {
 			Ui*                  m_ui;
 			Events*              m_events;  // may be null: no mode changes, and it never closes by itself
 			const game_state_t*  m_state;   // may be null: a joined session never opens it by itself
 			coop_lobby_actions_t m_actions;
+			Config*              m_config;  // may be null: stars last until the game closes
 		};
 
 		CoopLobbyScreen( ) = default;
@@ -157,6 +172,9 @@ namespace p2sr::coop_lobby {
 		// Steam overlay, R lists the friends again, Tab switches the mode,
 		// Escape takes back the Reset progress question, or else leaves the
 		// lobby and closes it. A guest's Tab says the host picks the mode.
+		// F moves the keys to the friends list (#1278) and back: there
+		// Up/Down pick a friend, Enter invites them, S stars or unstars
+		// them and Escape goes back to the chambers.
 		void key( std::int32_t key );
 
 		// Tab and the header's switch: Challenge mode or Practice, through the
@@ -205,6 +223,9 @@ namespace p2sr::coop_lobby {
 		bool select_course( std::int32_t course );
 		bool accept( std::size_t invite );
 		bool invite( std::size_t friend_row );
+		// stars or unstars a friend (a row in Steam's order), kept in the
+		// config; the list orders again and the focus follows the friend.
+		bool toggle_star( std::size_t friend_row );
 
 		const lobby_view_t& view( ) const noexcept {
 			return m_view;
@@ -232,6 +253,15 @@ namespace p2sr::coop_lobby {
 			return m_friend_count;
 		}
 
+		const friend_row_t* friends( ) const noexcept {
+			return m_friends.data( );
+		}
+
+		// the friends list's keyboard focus: the place of the focused row; -1 none.
+		std::int32_t friend_focus( ) const noexcept {
+			return m_friend_focus;
+		}
+
 		// what a friend row's picture shows; empty: the placeholder.
 		const char* friend_avatar( std::size_t row ) const noexcept {
 			return row < m_friend_count ? m_friends[ row ].m_avatar : "";
@@ -249,6 +279,11 @@ namespace p2sr::coop_lobby {
 	private:
 		void                 refresh( );
 		void                 refresh_friends( );
+		void                 order( );
+		void                 load_stars( );
+		void                 save_stars( );
+		bool                 is_starred( std::uint64_t id ) const noexcept;
+		void                 move_friend_focus( std::int32_t step );
 		void                 show_avatars( );
 		void                 build_chambers( );
 		void                 select_map( const char* map );
@@ -312,6 +347,9 @@ namespace p2sr::coop_lobby {
 		std::array< lobby_friend_t, friend_capacity > m_friend_ids{ };
 		std::array< friend_row_t, friend_capacity >   m_friends{ };
 		std::size_t                                   m_friend_count{ };
+		std::int32_t                                  m_friend_focus{ -1 };
+		std::vector< std::uint64_t >                  m_stars;  // the starred friends' IDs, read once at install
+		setting_id_t                                  m_star_setting{ invalid_setting };
 		std::array< lobby_invite_t, invite_capacity > m_invite_ids{ };
 		std::array< invite_row_t, invite_capacity >   m_invites{ };
 		std::size_t                                   m_invite_count{ };

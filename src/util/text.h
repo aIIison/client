@@ -140,6 +140,13 @@ namespace p2sr {
 		return *left == *right;
 	}
 
+	// <0, 0 or >0 as strcmp, ASCII letters folded; for sorting names.
+	inline int compare_without_case( const char* left, const char* right ) noexcept {
+		for( ; *left && lowercase( *left ) == lowercase( *right ); ++left, ++right ) {
+		}
+		return static_cast< unsigned char >( lowercase( *left ) ) - static_cast< unsigned char >( lowercase( *right ) );
+	}
+
 	inline bool equal_without_case( const std::string& left, const char* right ) noexcept {
 		return right && left.size( ) == std::strlen( right ) && equal_without_case( left.c_str( ), right );
 	}

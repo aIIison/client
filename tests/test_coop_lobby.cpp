@@ -1,5 +1,6 @@
 #include "cm/cm_screen.h"
 #include "avatar_cache.h"
+#include "config.h"
 #include "coop_lobby/coop_lobby_screen.h"
 #include "coop_lobby/invite_card.h"
 #include "events.h"
@@ -438,6 +439,58 @@ namespace p2sr::tests {
 				return out;
 			}
 		};
+
+		// #1278: starred friends first (in Portal 2, then by name), the
+		// rest in Steam's order.
+		bool test_friend_order( ) {
+			const lobby_friend_t friends[]{ { 1, "zed", false }, { 2, "bob", false }, { 3, "Amy", false }, { 4, "cat", true }, { 5, "dan", false } };
+			const bool           starred[]{ true, false, true, true, false };
+			std::int32_t         places[ 5 ]{ };
+			coop_lobby::order_friends( friends, starred, 5, places );
+			// cat (starred, in game), Amy, zed, then bob and dan as Steam has them.
+			const bool sorted = places[ 3 ] == 0 && places[ 2 ] == 1 && places[ 0 ] == 2 && places[ 1 ] == 3 && places[ 4 ] == 4;
+			const bool none[]{ false, false, false, false, false };
+			coop_lobby::order_friends( friends, none, 5, places );
+			const bool steam = places[ 0 ] == 0 && places[ 1 ] == 1 && places[ 2 ] == 2 && places[ 3 ] == 3 && places[ 4 ] == 4;
+			return sorted && steam;
+		}
+
+		// F gives the friends list the keys; S stars the focused friend,
+		// who moves to the top with the focus; the star outlives the screen.
+		bool test_screen_stars( ) {
+			Ui                          ui;
+			Events                      events;
+			Config                      config;
+			game_state_t                game{ };
+			lobby_log_t                 log;
+			coop_lobby::CoopLobbyScreen screen;
+			if( !screen.install( { &ui, &events, &game, log.actions( ), &config } ) || !screen.open( "mp_coop_fling_1" ) )
+				return false;
+
+			const auto* rows  = screen.friends( );
+			const bool  plain = rows[ 0 ].m_place == 0 && rows[ 1 ].m_place == 1 && !rows[ 1 ].m_starred && screen.friend_focus( ) < 0;
+			screen.key( ui_key::f );
+			screen.key( ui_key::down );
+			screen.key( ui_key::s );
+			const bool starred = rows[ 1 ].m_starred && rows[ 1 ].m_place == 0 && rows[ 0 ].m_place == 1 && screen.friend_focus( ) == 0;
+			screen.key( ui_key::enter );
+			const bool  invited = log.m_log.find( "invite:8 " ) != std::string::npos;
+			const char* kept    = config.text( config.find( coop_lobby::CoopLobbyScreen::starred_setting ) );
+			const bool  saved   = kept && std::strcmp( kept, "8" ) == 0;
+			screen.key( ui_key::escape );
+			const bool back = screen.friend_focus( ) < 0 && screen.showing( );
+
+			// a new screen reads the star back; unstarring puts Steam's order back.
+			screen.remove( );
+			coop_lobby::CoopLobbyScreen again;
+			const bool                  restored = again.install( { &ui, &events, &game, log.actions( ), &config } ) && again.open( "mp_coop_fling_1" ) && again.friends( )[ 1 ].m_starred &&
+			                      again.friends( )[ 1 ].m_place == 0;
+			again.toggle_star( 1 );
+			const bool unstarred = !again.friends( )[ 1 ].m_starred && again.friends( )[ 1 ].m_place == 1 &&
+			                       std::strcmp( config.text( config.find( coop_lobby::CoopLobbyScreen::starred_setting ) ), "" ) == 0;
+			again.remove( );
+			return plain && starred && invited && saved && back && restored && unstarred;
+		}
 
 		// opening on a coop chamber hosts it and selects its course; the
 		// host's picks move the session; Start waits for a ready partner;
@@ -1157,6 +1210,8 @@ namespace p2sr::tests {
 		    { "match lobby calls the game's slots", &test_match_slots },
 		    { "coop lobby view", &test_view },
 		    { "coop lobby screen hosts", &test_screen_host },
+		    { "coop lobby friend order", &test_friend_order },
+		    { "coop lobby friend stars", &test_screen_stars },
 		    { "coop lobby screen as a guest", &test_screen_guest },
 		    { "coop lobby screen for a campaign run", &test_screen_campaign },
 		    { "coop progress reset", &test_progress_reset },
