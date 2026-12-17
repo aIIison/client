@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <limits>
 #include <string>
 #include <vector>
@@ -21,6 +22,11 @@ namespace p2sr::tests {
 
 		std::vector< snap_route_t > srconfigs_routes( ) {
 			return parse_srconfigs_routes( read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) ) );
+		}
+
+		// the base set the client ships (tools/viewsnaps_import writes it).
+		std::string base_folder( ) {
+			return fixture_path( "../src/features/viewsnaps/base" );
 		}
 
 		const snap_route_t* find_route( const std::vector< snap_route_t >& routes, const char* map, const char* variant = "" ) {
@@ -89,7 +95,7 @@ namespace p2sr::tests {
 			const snap_route_t* intro = find_route( routes, "sp_a2_intro" );
 			ok                        = ok && intro && intro->m_steps[ 0 ].m_kind == snap_kind_t::turn && close( intro->m_steps[ 0 ].m_turn, 0.439453f, 0.00001f );
 			const snap_route_t* jump  = find_route( routes, "sp_a3_jump_intro" );
-			ok                        = ok && jump && jump->m_places.m_where == fullgame && jump->m_steps[ 0 ].m_mini == 2.0f && jump->m_steps[ 0 ].m_hint == "minisnap seamshot";
+			ok                        = ok && jump && jump->m_places.m_where == fullgame && jump->m_steps[ 0 ].m_kind == snap_kind_t::mini && jump->m_steps[ 0 ].m_hint == "minisnap seamshot";
 
 			// choices: cond on srconfigs' svars, with cm_only and non_cm_only.
 			const snap_route_t* easy   = find_route( routes, "sp_a3_crazy_box", "easy" );
@@ -105,7 +111,7 @@ namespace p2sr::tests {
 				}
 			}
 			ok = ok && easy && hard && cm && easy->m_choice == "viewsnap_crazy_box" && easy->m_steps.size( ) == 1 && hard->m_steps.size( ) == 2 && cm->m_steps.size( ) == 3;
-			ok = ok && waffles == 2 && waffle && waffle->m_steps.size( ) == 4 && waffle->m_steps[ 0 ].m_mini == 2.0f && waffle->m_steps[ 1 ].m_mini == 0.0f;
+			ok = ok && waffles == 2 && waffle && waffle->m_steps.size( ) == 4 && waffle->m_steps[ 0 ].m_kind == snap_kind_t::mini && waffle->m_steps[ 1 ].m_kind == snap_kind_t::full;
 
 			// cat_only and non_cat_only, and the colours.
 			std::size_t fans{ };
@@ -128,12 +134,12 @@ namespace p2sr::tests {
 		}
 
 		bool test_every_route_lands( ) {
-			const std::vector< snap_route_t > routes = srconfigs_routes( );
+			const std::vector< snap_route_t > routes = read_route_folder( base_folder( ), true );
 			std::size_t                       snaps{ };
 			bool                              ok = !routes.empty( );
 			for( const snap_route_t& route : routes ) {
 				for( const snap_step_t& step : route.m_steps ) {
-					if( step.m_kind != snap_kind_t::full )
+					if( step.m_kind != snap_kind_t::full && step.m_kind != snap_kind_t::mini )
 						continue;
 					++snaps;
 					for( const float sensitivity : { 0.5f, 1.0f, 2.37f, 6.0f } )
@@ -186,10 +192,20 @@ namespace p2sr::tests {
 			step.m_divider = 3;
 			ok             = ok && snap_values( step, 1.0f, 500, values ) && values.m_divider == 3;
 
-			// a minisnap: several counts of at most m_mini degrees.
-			step        = step_of( 0.0f, -90.0f, -19.9065f, 174.831f );
-			step.m_mini = 2.0f;
-			ok          = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == -10 && values.m_counts_x == 48;
+			// a mini-snap (Repulsion Intro's seamshot): counts of at most
+			// sensitivity 20 on each axis, 46 up and 217 right, and the
+			// divider per axis puts the hand at the player's own speed.
+			step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
+			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -46 && values.m_counts_x == 217 && values.m_sensitivity <= 20.0f &&
+			     values.m_sensitivity * values.m_yaw <= 20.0f * default_turn && values.m_divider == 10;
+			const axis_dividers_t own = auto_dividers( values, 2.0f, 0.022f );
+			ok                        = ok && own.m_x == 10 && own.m_y == 10;
+			// with no pitch change it turns at sensitivity 20.
+			step = step_of( 10.0f, 0.0f, 10.0f, 90.0f, snap_kind_t::mini );
+			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 20.0f && values.m_counts_y == 0 && values.m_counts_x == -205;
+			// the hint says how far, and that the player can keep moving.
+			const std::string hint = direction_hint( step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini ) );
+			ok                     = ok && hint == "Mini-snap \xC2\xB7 about 20\xC2\xB0 up 95\xC2\xB0 right \xC2\xB7 keep moving";
 
 			return ok;
 		}
@@ -214,17 +230,14 @@ namespace p2sr::tests {
 			// every pair of views, zero changes and half turns among them, in every kind.
 			constexpr float pitches[]{ -89.0f, -45.0f, 0.0f, 0.0001f, 60.0f, 89.0f };
 			constexpr float yaws[]{ -180.0f, -90.0f, 0.0f, 0.0001f, 90.0f, 179.999f, 180.0f };
-			for( const snap_kind_t kind : { snap_kind_t::full, snap_kind_t::pitch_only, snap_kind_t::yaw_only } ) {
-				for( const float mini : { 0.0f, 2.0f } ) {
-					for( const float from_pitch : pitches ) {
-						for( const float from_yaw : yaws ) {
-							for( const float to_pitch : pitches ) {
-								for( const float to_yaw : yaws ) {
-									snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, kind );
-									step.m_mini      = mini;
-									ok               = ok && snap_values( step, 1.0f, 500, values ) && std::isfinite( values.m_sensitivity ) && std::isfinite( values.m_yaw ) &&
-									     values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f && values.m_divider >= 1;
-								}
+			for( const snap_kind_t kind : { snap_kind_t::full, snap_kind_t::pitch_only, snap_kind_t::yaw_only, snap_kind_t::mini } ) {
+				for( const float from_pitch : pitches ) {
+					for( const float from_yaw : yaws ) {
+						for( const float to_pitch : pitches ) {
+							for( const float to_yaw : yaws ) {
+								const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, kind );
+								ok                     = ok && snap_values( step, 1.0f, 500, values ) && std::isfinite( values.m_sensitivity ) && std::isfinite( values.m_yaw ) &&
+								     values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f && values.m_divider >= 1 && ( kind != snap_kind_t::mini || values.m_sensitivity <= 20.0f );
 							}
 						}
 					}
@@ -351,7 +364,7 @@ namespace p2sr::tests {
 					const snap_step_t& a = from.m_steps[ step ];
 					const snap_step_t& b = to.m_steps[ step ];
 					ok                   = a.m_kind == b.m_kind && a.m_from_pitch == b.m_from_pitch && a.m_from_yaw == b.m_from_yaw && a.m_to_pitch == b.m_to_pitch && a.m_to_yaw == b.m_to_yaw &&
-					     a.m_mini == b.m_mini && a.m_turn == b.m_turn && a.m_divider == b.m_divider && a.m_hint == b.m_hint;
+					     a.m_turn == b.m_turn && a.m_divider == b.m_divider && a.m_hint == b.m_hint;
 				}
 			}
 
@@ -379,12 +392,15 @@ namespace p2sr::tests {
 
 		bool test_recorder( ) {
 			recorder_rig_t       rig;
-			const std::string    routes = fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" );
+			TempFolder           data{ "viewsnaps_recorder" };
+			const std::string    base = base_folder( );
+			const std::string    user = data.file( "viewsnaps/user" );
 			viewsnaps::sources_t sources{ };
 			sources.m_events      = &rig.m_events;
 			sources.m_config      = &rig.m_config;
 			sources.m_context     = &rig;
-			sources.m_routes_file = routes.c_str( );
+			sources.m_base_folder = base.c_str( );
+			sources.m_user_folder = user.c_str( );
 			sources.m_run         = []( void*, const char* ) { return true; };
 			sources.m_cvar        = []( void*, const char*, float& ) { return false; };
 			sources.m_toast       = []( void* context, const char* text, bool ) { static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text ); };
@@ -414,14 +430,28 @@ namespace p2sr::tests {
 			     mine.m_steps[ 0 ].m_from_yaw == 45.0f && mine.m_steps[ 0 ].m_to_pitch == -20.0f && close( mine.m_steps[ 0 ].m_to_yaw, -160.0f ) && rig.m_snaps.route( ) == &mine &&
 			     rig.m_snaps.editing( ) == 0;
 
-			// a second snap goes to the same route, marked for the panel; the config keeps both.
+			// a second snap goes to the same route, marked for the panel; the map's file keeps both.
 			ok = ok && rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) && rig.m_snaps.player_routes( )[ 0 ].m_steps.size( ) == 2 &&
 			     rig.m_snaps.recorded_index( ) == 1;
-			ok = ok && parse_routes( rig.m_config.text( rig.m_config.find( routes_setting ) ) ).size( ) == 1;
+			const std::vector< snap_route_t > saved = read_route_folder( user, false );
+			ok                                      = ok && saved.size( ) == 1 && saved[ 0 ].m_steps.size( ) == 2 && std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
 
-			// a copy of a built-in route is the player's, and deleting goes back to srconfigs'.
-			ok = ok && rig.m_snaps.delete_route( 0 ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_builtin && rig.m_snaps.copy_route( 0 ) == 0 &&
-			     !rig.m_snaps.player_routes( )[ 0 ].m_builtin;
+			// deleting goes back to the base set's route, and its map's file goes.
+			ok = ok && rig.m_snaps.delete_route( 0 ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_builtin && read_route_folder( user, false ).empty( ) &&
+			     !std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
+			// a copy of a built-in route is the player's.
+			ok = ok && rig.m_snaps.copy_route( 0 ) == 0 && !rig.m_snaps.player_routes( )[ 0 ].m_builtin && read_route_folder( user, false ).size( ) == 1;
+			rig.m_snaps.remove( );
+
+			// routes an older version kept in the config move into the files
+			// at the next start, and the setting empties.
+			std::vector< snap_route_t > old = srconfigs_routes( );
+			old.resize( 2 );
+			const setting_id_t setting = rig.m_config.find( routes_setting );
+			ok                         = ok && setting != invalid_setting && rig.m_config.set_text( setting, routes_text( old ).c_str( ) ) && rig.m_snaps.install( sources );
+			ok                         = ok && rig.m_snaps.player_routes( ).size( ) == 3 && read_route_folder( user, false ).size( ) == 3 && std::string{ rig.m_config.text( setting ) } == "[]";
+			rig.m_snaps.remove( );
+			ok = ok && rig.m_snaps.install( sources ) && rig.m_snaps.player_routes( ).size( ) == 3;
 			rig.m_snaps.remove( );
 			return ok;
 		}
@@ -433,13 +463,13 @@ namespace p2sr::tests {
 			          picks_get( picks_set( "a srconfigs:x=1\n", "a", "yours:A" ), "a" ) == "yours:A" && picks_get( "a k\n", "b" ).empty( );
 
 			recorder_rig_t       rig;
-			const std::string    routes = fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" );
+			const std::string    routes = base_folder( );
 			viewsnaps::sources_t sources{ };
 			rig.m_map             = "sp_a3_crazy_box";
 			sources.m_events      = &rig.m_events;
 			sources.m_config      = &rig.m_config;
 			sources.m_context     = &rig;
-			sources.m_routes_file = routes.c_str( );
+			sources.m_base_folder = routes.c_str( );
 			sources.m_run         = []( void*, const char* ) { return true; };
 			sources.m_cvar        = []( void*, const char*, float& ) { return false; };
 			sources.m_toast       = []( void* context, const char* text, bool ) { static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text ); };
@@ -472,9 +502,62 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a <map>.viewsnaps.json file and a folder of them, as the trigger sets keep theirs.
+		bool test_route_files( ) {
+			std::vector< snap_route_t > routes = srconfigs_routes( );
+			std::vector< snap_route_t > back;
+			bool                        ok = parse_route_file( route_file_text( routes, "credit" ), back ) && back.size( ) == routes.size( ) && back[ 4 ].m_name == routes[ 4 ].m_name &&
+			          back[ 4 ].m_steps.size( ) == routes[ 4 ].m_steps.size( );
+			ok = ok && !parse_route_file( "{ \"version\": 2, \"routes\": [ ] }", back ) && !parse_route_file( "not json", back );
+
+			// a minisnap kept before the mini kind ("mini" set on a full step) reads as one.
+			ok = ok && parse_route_file( "{ \"version\": 1, \"routes\": [ { \"name\": \"Old\", \"maps\": [ \"sp_a3_jump_intro\" ], \"steps\": [ { \"kind\": \"full\", \"mini\": 2 } ] } ] }", back ) &&
+			     back.size( ) == 1 && back[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::mini;
+
+			// one file per map; a map with no routes left loses its file.
+			TempFolder        root{ "viewsnaps_files" };
+			const std::string folder = root.file( "user" );
+			routes                   = { *find_route( routes, "sp_a1_intro4" ), *find_route( routes, "sp_a3_crazy_box", "easy" ), *find_route( routes, "sp_a3_crazy_box", "hard" ) };
+			ok                       = ok && write_route_folder( folder, routes ) && read_route_folder( folder, false ).size( ) == 3;
+			routes.erase( routes.begin( ) );
+			ok = ok && write_route_folder( folder, routes ) && read_route_folder( folder, false ).size( ) == 2;
+			std::size_t files{ };
+			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ) ) )
+				files += entry.path( ).filename( ).u8string( ).find( ".viewsnaps.json" ) != std::string::npos ? 1 : 0;
+			ok = ok && files == 1;
+
+			// a map name that isn't a plain file name is never a path.
+			routes[ 0 ].m_places.m_maps = { "../escape" };
+			ok                          = ok && write_route_folder( folder, routes ) && !std::filesystem::exists( std::filesystem::u8path( root.file( "escape.viewsnaps.json" ) ) );
+			return ok;
+		}
+
+		// the shipped base set is exactly what tools/viewsnaps_import makes of
+		// srconfigs' viewsnap.cfg; run it to regenerate src/features/viewsnaps/base.
+		bool test_base_set( ) {
+			TempFolder        root{ "viewsnaps_base" };
+			const std::string folder = root.file( "base" );
+			bool              ok     = write_route_folder( folder, srconfigs_routes( ), srconfigs_credit );
+			std::size_t       files{ };
+			std::error_code   error;
+			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( base_folder( ) ), error ) ) {
+				const std::string name = entry.path( ).filename( ).u8string( );
+				++files;
+				if( read_text( entry.path( ).u8string( ) ) != read_text( folder + "/" + name ) ) {
+					std::printf( "    %s differs from what viewsnaps_import makes\n", name.c_str( ) );
+					ok = false;
+				}
+			}
+			std::size_t made{ };
+			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ), error ) )
+				made += entry.is_regular_file( ) ? 1 : 0;
+
+			return ok && files == made && files >= 15 && read_route_folder( base_folder( ), true ).size( ) == srconfigs_routes( ).size( );
+		}
+
 		constexpr test_t tests[]{
 		    { "viewsnaps srconfigs routes", test_parser },
-		    { "viewsnaps every srconfigs snap lands", test_every_route_lands },
+		    { "viewsnaps every base set snap lands", test_every_route_lands },
 		    { "viewsnaps clamp, wrap and one axis", test_axes },
 		    { "viewsnaps values stay finite", test_finite },
 		    { "viewsnaps route places", test_route_holds },
@@ -485,6 +568,8 @@ namespace p2sr::tests {
 		    { "viewsnaps player routes in the config", test_player_routes_text },
 		    { "viewsnaps record snap from this view", test_recorder },
 		    { "viewsnaps route picked per map", test_picks },
+		    { "viewsnaps route files", test_route_files },
+		    { "viewsnaps base set matches srconfigs", test_base_set },
 		};
 	}
 

@@ -11,8 +11,10 @@
 // one after another. A step says where the view starts (a view the player
 // can reach the same way every time, like the pitch clamp) and where one
 // count on each axis takes it; snap_math.h turns a step into the settings
-// that do it. Built-in routes come from srconfigs (srconfigs_routes.h), the
-// player's own from the config. Plain data, portable; never per frame.
+// that do it. Routes live as the trigger sets do: one <map>.viewsnaps.json
+// per map, the shipped base set (converted once from srconfigs,
+// tools/viewsnaps_import) and the player's own files, which are also what a
+// player shares. Plain data, portable; never per frame.
 namespace p2sr::viewsnaps {
 	enum class snap_kind_t : std::uint8_t {
 		full,        // from (pitch, yaw) to (pitch, yaw): srconfigs' viewsnap
@@ -20,6 +22,8 @@ namespace p2sr::viewsnaps {
 		yaw_only,    // from and to yaw; vertical counts barely turn
 		turn,        // m_turn degrees of yaw per count, pitch held: sens_horiz_only(_snap)
 		fixed,       // sensitivity m_to_pitch, m_yaw m_to_yaw as given: srconfigs' set_sens
+		mini,        // from and to (pitch, yaw) in many small counts at most sensitivity 20, the hand
+		             // at the player's own speed, so they keep moving: srconfigs' minisnap
 	};
 
 	struct snap_step_t {
@@ -28,7 +32,6 @@ namespace p2sr::viewsnaps {
 		float         m_to_pitch{ };  // fixed: the sensitivity
 		float         m_to_yaw{ };    // fixed: m_yaw
 		snap_kind_t   m_kind{ snap_kind_t::full };
-		float         m_mini{ };     // a minisnap: at most this many degrees of pitch per count; 0 for none
 		float         m_turn{ };     // turn: yaw per count; 0 for the player's own
 		std::uint32_t m_divider{ };  // fixed: the count divider; 0 = the Settings row's value
 		std::string   m_hint;        // shown while armed, e.g. "1 up 1 right"
@@ -44,7 +47,7 @@ namespace p2sr::viewsnaps {
 		std::string                m_intro;             // shown at the load before the first step, e.g. "do start, viewsnap_next"
 		bool                       m_auto_arm{ true };  // srconfigs arms the first step at a CM load; false where it shows m_intro instead
 		std::vector< snap_step_t > m_steps;
-		bool                       m_builtin{ };  // from srconfigs; the player's copies are editable
+		bool                       m_builtin{ };  // from the base set; the player's copies are editable
 	};
 
 	// whether a route is for where the player is: its place holds there
@@ -57,10 +60,11 @@ namespace p2sr::viewsnaps {
 	inline constexpr std::size_t max_player_routes{ 64 };
 	inline constexpr std::size_t max_steps{ 16 };
 
-	// the player's routes as the config keeps them: a JSON array, numbers
-	// with 9 significant digits so a float comes back exactly. parse skips
-	// what it can't read and keeps at most the maxima above; m_builtin is
-	// false for each.
+	// routes as a JSON array, numbers with 9 significant digits so a float
+	// comes back exactly, one route per line. parse skips what it can't read
+	// and keeps at most the maxima above; m_builtin is false for each. The
+	// config kept the player's routes this way before their files (read now
+	// only to move them there).
 	std::string                 routes_text( const std::vector< snap_route_t >& routes );
 	std::vector< snap_route_t > parse_routes( const char* text );
 
@@ -73,6 +77,28 @@ namespace p2sr::viewsnaps {
 	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
 	std::string picks_get( const std::string& text, const std::string& map );
 
+	// ---- where routes live: as the trigger sets (triggers.h) ----------------
+
+	// the format version this build reads and writes.
+	inline constexpr int         file_version{ 1 };
+	inline constexpr const char* route_extension{ ".viewsnaps.json" };
+
+	// a <map>.viewsnaps.json file: { "version", "credit" (the base set's
+	// source; empty for the player's), "routes" }. false for bad JSON or a
+	// newer version.
+	std::string route_file_text( const std::vector< snap_route_t >& routes, const std::string& credit );
+	bool        parse_route_file( const std::string& text, std::vector< snap_route_t >& routes );
+
+	// every *.viewsnaps.json in folder, by file name, m_builtin set as given.
+	// a missing folder or an unreadable file gives nothing for it.
+	std::vector< snap_route_t > read_route_folder( const std::string& folder, bool builtin );
+
+	// routes into folder (created when missing): one file per route's first
+	// map, each with credit, and the files of maps with none left removed.
+	// false when a file couldn't be written or removed. The player's routes
+	// on each edit, and tools/viewsnaps_import's base set.
+	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes, const std::string& credit = { } );
+
 	// Record snap from this view: the step from the first view to the
 	// second, pitch held to the clamp and yaw wrapped, a full snap, its hint
 	// the movement it takes.
@@ -80,8 +106,15 @@ namespace p2sr::viewsnaps {
 
 	// the mouse movement a step takes, as srconfigs' hints say it: "1 up 1
 	// left", "3 down 2 right", "1 right"; "Move the mouse" for a turn or set
-	// sensitivity step, whose way the route's hint says.
+	// sensitivity step, whose way the route's hint says; a mini-snap's
+	// mini_hint.
 	std::string direction_hint( const snap_step_t& step );
+
+	// a mini-snap's hint, its turn rounded to whole degrees: "Mini-snap,
+	// about 20 deg up 95 deg right, keep moving" with middle dots and degree
+	// signs. The hand turns at the player's own speed and the view lands on
+	// the target exactly.
+	std::string mini_hint( const snap_step_t& step );
 
 	// every kind as the route editor names it, in the enum's order, and
 	// whether the player picks it for a snap (the editor's kind choice
@@ -99,6 +132,7 @@ namespace p2sr::viewsnaps {
 	    { snap_kind_t::yaw_only, "Yaw only", true },
 	    { snap_kind_t::turn, "Turn", false },
 	    { snap_kind_t::fixed, "Set sensitivity", false },
+	    { snap_kind_t::mini, "Mini-snap", true },
 	};
 
 	// a kind's label: "Full", "Pitch only"...

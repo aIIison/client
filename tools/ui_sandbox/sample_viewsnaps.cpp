@@ -20,8 +20,8 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleViewsnaps::start( const std::string& state ) {
-		// srconfigs' routes as the tests have them (tests/fixtures/sar_import/srconfigs).
-		m_routes_file = ( std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" / "fixtures" / "sar_import" / "srconfigs" / "srconfigs" / "viewsnap.cfg" ).u8string( );
+		// the shipped base set; the sandbox's own routes stay in memory.
+		m_base_folder = ( std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "src" / "features" / "viewsnaps" / "base" ).u8string( );
 		if( state == "menu" )
 			m_map.clear( );
 		if( state == "empty" )
@@ -33,7 +33,7 @@ namespace p2sr::sandbox {
 		sources.m_events      = &m_events;
 		sources.m_config      = &m_config;
 		sources.m_context     = this;
-		sources.m_routes_file = m_routes_file.c_str( );
+		sources.m_base_folder = m_base_folder.c_str( );
 		sources.m_run         = []( void*, const char* ) { return true; };
 		sources.m_cvar        = []( void*, const char*, float& ) { return false; };
 		sources.m_toast       = []( void* context, const char* text, bool warning ) {

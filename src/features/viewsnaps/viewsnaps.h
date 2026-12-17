@@ -27,7 +27,9 @@
 // own sensitivity needs to turn that far; aiming between snaps is never
 // divided.
 // The player's own routes (the route editor panel, Record snap from this view)
-// arm before a built-in one for the same place.
+// arm before a built-in one for the same place; each edit writes their map's
+// file. A mini-snap always divides each axis so the hand turns at the
+// player's own speed.
 // Arming refuses with m_rawinput 0 (the divider acts on the raw read only)
 // and warns about mouse filtering and zoom, never changing them. A load arms
 // the route's first step only with its row on, and in Run mode only in
@@ -44,7 +46,8 @@ namespace p2sr::viewsnaps {
 	inline constexpr const char* secret_panel_setting{ "viewsnap_secret_panel" };
 	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
-	// the player's routes (routes_text), which the route editor panel edits.
+	// where the player's routes were kept before their files (routes_text):
+	// a value there moves into the files and the setting empties.
 	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
 	// the route picked for each map in the route editor (picks_text).
 	inline constexpr const char* picks_setting{ "viewsnaps.picks" };
@@ -69,8 +72,11 @@ namespace p2sr::viewsnaps {
 		Events* m_events{ };
 		Config* m_config{ };
 		void*   m_context{ };
-		// the routes file (srconfigs' viewsnap.cfg); null or unreadable: no built-in routes.
-		const char* m_routes_file{ };
+		// the shipped base set (<core folder>/viewsnaps/base) and the
+		// player's own files (<user data>/viewsnaps/user), as routes.h reads
+		// them; null or missing: none.
+		const char* m_base_folder{ };
+		const char* m_user_folder{ };
 
 		bool ( *m_run )( void* context, const char* command ){ };
 		bool ( *m_cvar )( void* context, const char* name, float& value ){ };
@@ -124,7 +130,7 @@ namespace p2sr::viewsnaps {
 			return m_routes.size( );
 		}
 
-		// the routes the route editor panel lists: srconfigs' (read-only) and
+		// the routes the route editor panel lists: the base set's (read-only) and
 		// the player's, which arm before a built-in one for the same place.
 		const std::vector< snap_route_t >& builtin_routes( ) const noexcept {
 			return m_routes;
@@ -217,6 +223,7 @@ namespace p2sr::viewsnaps {
 		const char*   picked( const std::string& choice ) const;
 		void          save_routes( );
 		std::string   pick_of( const std::string& map ) const;
+		void          move_config_routes( );
 
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_level_start( void* context, const level_start_event_t& event );

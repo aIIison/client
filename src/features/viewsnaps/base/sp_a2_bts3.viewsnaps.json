@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
+  "routes": [
+    { "name": "Turret Factory", "only_in": "cm", "maps": ["sp_a2_bts3"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "fixed", "from_pitch": 0, "from_yaw": 0, "to_pitch": 1844, "to_yaw": 0.0219999999, "turn": 0, "divider": 0, "hint": "2 left 1 up, 1 left 1 down, 1 left" }] }
+  ]
+}

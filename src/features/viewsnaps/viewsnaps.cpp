@@ -1,7 +1,5 @@
 #include "viewsnaps.h"
 
-#include "files.h"
-#include "srconfigs_routes.h"
 #include "text.h"
 
 #include <cmath>
@@ -63,9 +61,10 @@ namespace p2sr::viewsnaps {
 			return false;
 
 		m_sources = sources;
-		std::string text;
-		if( sources.m_routes_file && read_file( sources.m_routes_file, text ) )
-			m_routes = parse_srconfigs_routes( text );
+		if( sources.m_base_folder )
+			m_routes = read_route_folder( sources.m_base_folder, true );
+		if( sources.m_user_folder )
+			m_player = read_route_folder( sources.m_user_folder, false );
 
 		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
@@ -76,11 +75,10 @@ namespace p2sr::viewsnaps {
 		bool ok = true;
 		for( const setting_id_t setting : { m_on_load, m_divider, m_auto_divider, m_show_hint, m_crazy_box, m_secret_panel, m_saved_setting, m_routes_setting, m_picks_setting } )
 			ok = ok && setting != invalid_setting;
-		if( m_routes_setting != invalid_setting )
-			m_player = parse_routes( m_sources.m_config->text( m_routes_setting ) );
+		m_installed = true;
+		move_config_routes( );
 		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
 		     m_sources.m_events->add_listener< frame_event_t >( &on_first_frame, this );
-		m_installed = true;
 		return ok;
 	}
 
@@ -239,8 +237,9 @@ namespace p2sr::viewsnaps {
 		run( value_command( "m_yaw", values.m_yaw ) );
 		run( "m_customaccel 0" );
 		// the auto count divider: per axis, the player's own turn of that size.
-		m_dividers = m_sources.m_config->toggle( m_auto_divider ) ? auto_dividers( values, m_saved.m_sensitivity, m_saved.m_yaw, turn )
-		                                                          : axis_dividers_t{ values.m_divider, values.m_divider };
+		// a mini-snap always: the player keeps moving at their own speed.
+		m_dividers = m_sources.m_config->toggle( m_auto_divider ) || step.m_kind == snap_kind_t::mini ? auto_dividers( values, m_saved.m_sensitivity, m_saved.m_yaw, turn )
+		                                                                                              : axis_dividers_t{ values.m_divider, values.m_divider };
 		m_sources.m_set_divider( m_sources.m_context, m_dividers.m_x, m_dividers.m_y );
 
 		m_armed      = static_cast< std::int32_t >( index );
@@ -322,6 +321,9 @@ namespace p2sr::viewsnaps {
 		if( m_armed >= 0 && m_route && static_cast< std::size_t >( m_armed ) < m_route->m_steps.size( ) ) {
 			view.m_step = step_label( static_cast< std::size_t >( m_armed ), m_route->m_steps.size( ) );
 			view.m_hint = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
+			// a mini-snap says how it's done whatever its own hint.
+			if( m_step.m_kind == snap_kind_t::mini && !m_step.m_hint.empty( ) )
+				view.m_hint += " \xC2\xB7 " + mini_hint( m_step );
 		} else if( m_armed >= 0 ) {
 			view.m_step = "Armed";
 			view.m_hint = "Reset mouse puts your mouse back";
@@ -350,12 +352,8 @@ namespace p2sr::viewsnaps {
 		} else if( setting == self.m_show_hint ) {
 			self.show( );
 		} else if( setting == self.m_routes_setting ) {
-			// a reset or an import: the list as the config has it now.
-			self.m_player = parse_routes( self.m_sources.m_config->text( self.m_routes_setting ) );
-			self.find_route( );
-			self.show( );
-			if( self.m_changed )
-				self.m_changed( self.m_changed_context );
+			// an older config brought back: its routes join the files.
+			self.move_config_routes( );
 		}
 	}
 
@@ -427,8 +425,32 @@ namespace p2sr::viewsnaps {
 	void Viewsnaps::save_routes( ) {
 		// Record sets m_recorded after this; every other edit makes it stale.
 		m_recorded = -1;
+		if( m_sources.m_user_folder && !write_route_folder( m_sources.m_user_folder, m_player ) )
+			toast( "Your viewsnap routes couldn't be saved.", true );
+		find_route( );
+		show( );
+		if( m_changed )
+			m_changed( m_changed_context );
+	}
+
+	void Viewsnaps::move_config_routes( ) {
+		if( m_routes_setting == invalid_setting || !m_sources.m_user_folder )
+			return;
+
+		std::vector< snap_route_t > moved = parse_routes( m_sources.m_config->text( m_routes_setting ) );
+		if( moved.empty( ) )
+			return;
+
+		for( snap_route_t& route : moved ) {
+			if( m_player.size( ) < max_player_routes )
+				m_player.push_back( std::move( route ) );
+		}
+		// the setting empties only once the files hold them.
+		if( !write_route_folder( m_sources.m_user_folder, m_player ) )
+			return;
+
 		m_applying = true;
-		m_sources.m_config->set_text( m_routes_setting, routes_text( m_player ).c_str( ) );
+		m_sources.m_config->set_text( m_routes_setting, "[]" );
 		m_sources.m_config->save( );
 		m_applying = false;
 		find_route( );
@@ -558,7 +580,7 @@ namespace p2sr::viewsnaps {
 				const view_t after = apply_counts( from, m_values, game_x, game_y, m_pitch_turn );
 				const bool   lands = std::fabs( after.m_pitch - clamp_pitch( m_step.m_to_pitch ) ) < 0.001f && std::fabs( wrap_yaw( after.m_yaw - m_step.m_to_yaw ) ) < 0.001f;
 				std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: view %.4f %.4f target %.4f %.4f %s", after.m_pitch, after.m_yaw, clamp_pitch( m_step.m_to_pitch ),
-				               wrap_yaw( m_step.m_to_yaw ), lands || m_step.m_kind != snap_kind_t::full ? "lands" : "misses" );
+				               wrap_yaw( m_step.m_to_yaw ), lands || ( m_step.m_kind != snap_kind_t::full && m_step.m_kind != snap_kind_t::mini ) ? "lands" : "misses" );
 				print( context, line );
 			}
 		} else {

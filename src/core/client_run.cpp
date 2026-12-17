@@ -349,11 +349,13 @@ namespace p2sr {
 		// viewsnaps (docs/viewsnaps-plan.md): the count divider is the raw
 		// mouse read's, which only Windows hooks so far (#1165).
 		viewsnaps::sources_t snap_sources{ };
-		const std::string    routes_file = core_folder( ) + "/srconfigs/viewsnap.cfg";
+		const std::string    base_routes = core_folder( ) + "/viewsnaps/base";
+		const std::string    user_routes = m_user_data + "/viewsnaps/user";
 		snap_sources.m_events            = &m_events;
 		snap_sources.m_config            = &m_config;
 		snap_sources.m_context           = this;
-		snap_sources.m_routes_file       = routes_file.c_str( );
+		snap_sources.m_base_folder       = base_routes.c_str( );
+		snap_sources.m_user_folder       = user_routes.c_str( );
 		snap_sources.m_run               = member_callback< &Client::run_command >;
 		snap_sources.m_cvar              = member_callback< &Client::variable_value >;
 		snap_sources.m_toast             = []( void* client, const char* text, bool warning ) {
