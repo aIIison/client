@@ -14,7 +14,13 @@
 // srconfigs' choice svars (?viewsnap_crazy_box=easy) names the route's
 // variant. The section's title comment names it. Lines with no map, and
 // steps that only reset_sens, are left out. Only the meaning is srconfigs';
-// the reading is our own. Portable; read once at start, never per frame.
+// the reading is our own. tools/viewsnaps_import converts it once into the
+// shipped base set; the client never reads srconfigs at runtime.
 namespace p2sr::viewsnaps {
+	// the base set's credit, in each of its files (THIRD_PARTY_NOTICES.md).
+	inline constexpr const char* srconfigs_credit{
+	    "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the "
+	    "Unlicense; thanks to its authors and the runners who found these snaps." };
+
 	std::vector< snap_route_t > parse_srconfigs_routes( const std::string& text );
 }

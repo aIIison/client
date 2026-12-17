@@ -401,12 +401,16 @@ namespace p2sr::viewsnaps {
 			case snap_kind_t::fixed:
 				move = "Sensitivity " + format_decimal( step.m_to_pitch ) + ", m_yaw " + format_decimal( step.m_to_yaw );
 				break;
+			case snap_kind_t::mini:
+				move = "From " + angle( step.m_from_pitch ) + ", " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_pitch ) + ", " + angle( step.m_to_yaw ) +
+				       " in small steps at your own speed";
+				break;
 			}
 			copy_text( row.m_move, move );
 
-			std::string detail = step.m_divider ? "Count divider " + std::to_string( step.m_divider ) : std::string{ "The Count divider row's" };
-			if( step.m_mini > 0.0f )
-				detail += dot + std::string{ "at most " } + angle( step.m_mini ) + " of pitch per count";
+			const std::string detail = step.m_kind == snap_kind_t::mini ? std::string{ "Count divider: your own speed" }
+			                           : step.m_divider                 ? "Count divider " + std::to_string( step.m_divider )
+			                                                            : std::string{ "The Count divider row's" };
 			copy_text( row.m_detail, detail );
 			copy_text( row.m_hint, player_hint( step.m_hint.empty( ) ? direction_hint( step ) : step.m_hint ) );
 

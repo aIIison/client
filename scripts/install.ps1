@@ -122,7 +122,7 @@ if (-not $BuildDirectory) {
         Join-Path $repo "build/$preset/$Configuration"
     }
 }
-foreach ($name in $boot, $core, 'ui', 'triggers', 'mods', 'srconfigs') {
+foreach ($name in $boot, $core, 'ui', 'triggers', 'mods', 'viewsnaps') {
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDirectory $name))) {
         throw "$name was not found in $BuildDirectory; run scripts/build.ps1 first, or run this from the extracted package."
     }
@@ -138,17 +138,18 @@ if ($source -ne $target) {
         $file = Join-Path $source $name
         if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $target $name) -Force }
     }
-    # the UI documents, styles and fonts, the base trigger sets, the
-    # first-party mods (the LiveSplit bridge, #174), the newer DXVK (#383) and
-    # the approved run saves (#398) sit next to the core; each replaces the
-    # one an older install left. On Linux mods/ and triggers/ may hold the
-    # player's own files (the client folder is the data folder there), so only
-    # what the package has is replaced in them, as install.sh does.
-    foreach ($name in 'ui', 'triggers', 'mods', 'srconfigs', 'dxvk', 'saves') {
+    # the UI documents, styles and fonts, the base trigger sets and viewsnap
+    # routes, the first-party mods (the LiveSplit bridge, #174), the newer
+    # DXVK (#383) and the approved run saves (#398) sit next to the core; each
+    # replaces the one an older install left. On Linux mods/, triggers/ and
+    # viewsnaps/ may hold the player's own files (the client folder is the
+    # data folder there), so only what the package has is replaced in them,
+    # as install.sh does.
+    foreach ($name in 'ui', 'triggers', 'mods', 'viewsnaps', 'dxvk', 'saves') {
         $from = Join-Path $source $name
         if (-not (Test-Path -LiteralPath $from)) { continue }
         $to = Join-Path $target $name
-        if (($IsLinux -or $KeepPlayerFiles) -and ($name -eq 'mods' -or $name -eq 'triggers')) {
+        if (($IsLinux -or $KeepPlayerFiles) -and ($name -eq 'mods' -or $name -eq 'triggers' -or $name -eq 'viewsnaps')) {
             New-Item -ItemType Directory -Force $to | Out-Null
             foreach ($item in Get-ChildItem -LiteralPath $from -Force) {
                 $old = Join-Path $to $item.Name

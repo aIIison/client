@@ -40,7 +40,7 @@ if [ "$uninstall" = 1 ]; then
 		cd /
 		if [ "$target" = "$(cd "$user_data" 2>/dev/null && pwd)" ]; then
 			# the client's own files; the player's settings, runs, mods and triggers stay.
-			for name in p2sr p2sr_core.so version.txt README.md LICENSE.txt THIRD_PARTY_NOTICES.md p2sr.png install.sh ui srconfigs dxvk saves; do
+			for name in p2sr p2sr_core.so version.txt README.md LICENSE.txt THIRD_PARTY_NOTICES.md p2sr.png install.sh ui viewsnaps/base dxvk saves; do
 				rm -rf "${target:?}/$name"
 			done
 			echo "Removed P2SR Client and its menu entries. Your settings, runs, mods and triggers stay in $target; delete that folder to remove them too."
@@ -70,11 +70,12 @@ done
 
 if [ "$source" != "$target" ]; then
 	# the package's folders replace the ones an older install left; in mods/
-	# and triggers/, which may be the player's too, only what the package has.
-	for name in ui srconfigs dxvk saves; do
+	# triggers/ and viewsnaps/, which may be the player's too, only what the
+	# package has.
+	for name in ui dxvk saves; do
 		rm -rf "${target:?}/$name"
 	done
-	for name in mods triggers; do
+	for name in mods triggers viewsnaps; do
 		for item in "$source/$name"/*; do
 			if [ -e "$item" ]; then
 				rm -rf "${target:?}/$name/$(basename "$item")"

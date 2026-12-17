@@ -22,7 +22,7 @@ in the files named in each section.
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
-| srconfigs viewsnap.cfg (data) | commit `e27e63b` | `third_party/srconfigs/` | Unlicense (public domain) |
+| srconfigs viewsnap routes (data) | commit `e27e63b` | `src/features/viewsnaps/base/` | Unlicense (public domain) |
 | Chamber pictures (images) | supplied 2026-11 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
 
@@ -254,6 +254,19 @@ because the client installs them at runtime into the user data folder (`docs/tri
   source file in its `source`. The full-set test checks that the conversion loses nothing.
 - **License:** the Unlicense, a public-domain dedication with no conditions; the text is the
   `UNLICENSE` file at that commit and https://unlicense.org/.
+
+## srconfigs viewsnap routes (data)
+
+The built-in viewsnap routes, shipped converted rather than vendored: srconfigs itself isn't
+shipped or read at runtime (docs/viewsnaps-plan.md).
+
+- **Source:** https://github.com/p2sr/srconfigs at commit `e27e63b`, file `viewsnap.cfg`
+  (the copy in `tests/fixtures/sar_import/srconfigs/srconfigs/`).
+- **Bundled:** its routes, converted once by the client's own reader (`tools/viewsnaps_import/`)
+  into one `<map>.viewsnaps.json` per map, each crediting srconfigs in its `credit`. A test
+  checks the shipped files are exactly what the converter makes of that file.
+- **License:** the Unlicense, a public-domain dedication with no conditions;
+  https://unlicense.org/.
 
 ## Chamber pictures (images)
 

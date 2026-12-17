@@ -10,13 +10,16 @@
 // (or a minisnap's few) take the step's view to its target, worked out as
 // srconfigs' viewsnap.cfg does (its sar_function viewsnap and friends; only
 // the meaning is srconfigs', the code is our own). sensitivity and m_yaw are
-// always positive: the hint says which way to move. Every value is finite
+// always positive: the hint says which way to move. A mini-snap takes many
+// counts of at most mini_sensitivity each, so the hand turns at the player's
+// own speed (the divider per axis, auto_dividers) and lands exactly. Every value is finite
 // for any finite step, so arming never breaks the finite rule. Pure and
 // header-only; worked out once per arm, never per frame.
 namespace p2sr::viewsnaps {
 	inline constexpr float default_turn{ 0.022f };       // m_pitch's and m_yaw's default: degrees per count at sensitivity 1
 	inline constexpr float held_sensitivity{ 0.0001f };  // srconfigs' sensitivity for an axis that mustn't turn
 	inline constexpr float pitch_clamp{ 89.0f };         // cl_pitchup and cl_pitchdown
+	inline constexpr float mini_sensitivity{ 20.0f };    // a mini-snap's most per count
 
 	struct snap_values_t {
 		float         m_sensitivity{ };
@@ -62,7 +65,7 @@ namespace p2sr::viewsnaps {
 	inline bool snap_values( const snap_step_t& step, float player_sensitivity, std::uint32_t row_divider, snap_values_t& out, float m_pitch = default_turn ) noexcept {
 		out               = { };
 		const bool finite = std::isfinite( step.m_from_pitch ) && std::isfinite( step.m_from_yaw ) && std::isfinite( step.m_to_pitch ) && std::isfinite( step.m_to_yaw ) &&
-		                    std::isfinite( step.m_mini ) && std::isfinite( step.m_turn );
+		                    std::isfinite( step.m_turn );
 		if( !finite || !std::isfinite( player_sensitivity ) || player_sensitivity <= 0.0f || !std::isfinite( m_pitch ) || m_pitch <= 0.0f )
 			return false;
 
@@ -97,27 +100,18 @@ namespace p2sr::viewsnaps {
 		const double pitch      = step.m_kind == snap_kind_t::yaw_only ? 0.0 : clamp_pitch( step.m_to_pitch ) - from_pitch;
 		const double yaw        = step.m_kind == snap_kind_t::pitch_only ? 0.0 : yaw_change( step.m_from_yaw, step.m_to_yaw );
 
-		// a minisnap takes several counts of at most m_mini degrees, the
-		// same number on each axis as far as the angles allow; with no pitch
-		// change its size comes from the yaw.
-		double vertical   = 1.0;
-		double horizontal = 1.0;
-		double turn       = pitch;
-		if( step.m_mini > 0.0f ) {
-			if( turn == 0.0 )
-				turn = yaw;
-			if( turn != 0.0 ) {
-				vertical   = std::ceil( std::fabs( turn ) / step.m_mini );
-				horizontal = std::round( std::fabs( yaw * vertical / turn ) );
-				if( horizontal < 1.0 )
-					horizontal = 1.0;
-			}
-		}
-
-		const double sensitivity = turn != 0.0 ? std::fabs( turn ) / vertical / m_pitch : held_sensitivity;
+		// one count each way, or for a mini-snap as many as keep each count
+		// at most mini_sensitivity's turn: the sensitivity from the pitch's
+		// counts (the most with no pitch change), m_yaw from the yaw's.
+		const bool   mini        = step.m_kind == snap_kind_t::mini;
+		const double most        = static_cast< double >( mini_sensitivity ) * m_pitch;
+		const double vertical    = mini && pitch != 0.0 ? std::ceil( std::fabs( pitch ) / most ) : 1.0;
+		const double horizontal  = mini && yaw != 0.0 ? std::ceil( std::fabs( yaw ) / most ) : 1.0;
+		const double sensitivity = pitch != 0.0 ? std::fabs( pitch ) / vertical / m_pitch : mini ? static_cast< double >( mini_sensitivity )
+		                                                                                         : held_sensitivity;
 		out.m_sensitivity        = static_cast< float >( sensitivity );
 		out.m_yaw                = static_cast< float >( std::fabs( yaw ) / horizontal / sensitivity );
-		out.m_divider            = step.m_mini > 0.0f ? divider_for( sensitivity / player_sensitivity ) : divider;
+		out.m_divider            = mini ? divider_for( sensitivity / player_sensitivity ) : divider;
 		out.m_counts_y           = static_cast< std::int32_t >( pitch > 0.0 ? vertical : pitch < 0.0 ? -vertical
 		                                                                                             : 0.0 );
 		out.m_counts_x           = static_cast< std::int32_t >( yaw > 0.0 ? -horizontal : yaw < 0.0 ? horizontal

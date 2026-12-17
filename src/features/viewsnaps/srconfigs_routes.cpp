@@ -66,13 +66,11 @@ namespace p2sr::viewsnaps {
 					step.m_kind = snap_kind_t::full;
 					if( !number( words[ 1 ], step.m_from_pitch ) || !number( words[ 2 ], step.m_from_yaw ) || !number( words[ 3 ], step.m_to_pitch ) || !number( words[ 4 ], step.m_to_yaw ) )
 						return false;
-					// viewsnap ... [minisnap=0] [minisnap_size=2]
+					// viewsnap ... [minisnap=0] [minisnap_size=2]: our mini-snap, which
+					// keeps each count at most sensitivity 20 whatever the size.
 					float mini{ };
-					if( words.size( ) >= 6 && number( words[ 5 ], mini ) && mini == 1.0f ) {
-						step.m_mini = 2.0f;
-						if( words.size( ) >= 7 && ( !number( words[ 6 ], step.m_mini ) || step.m_mini <= 0.0f ) )
-							return false;
-					}
+					if( words.size( ) >= 6 && number( words[ 5 ], mini ) && mini == 1.0f )
+						step.m_kind = snap_kind_t::mini;
 					found = true;
 				} else if( word == "sens_horiz_only_snap" || word == "sens_horiz_only" ) {
 					// sens_horiz_only_snap [degrees=2]; sens_horiz_only turns as the player's own sensitivity.

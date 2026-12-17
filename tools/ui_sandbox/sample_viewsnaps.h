@@ -31,7 +31,7 @@ namespace p2sr::sandbox {
 		Ui&                       m_ui;
 		Config&                   m_config;
 		Events                    m_events;
-		std::string               m_routes_file;
+		std::string               m_base_folder;
 		std::string               m_map{ "sp_a3_crazy_box" };
 		run_mode_t                m_mode{ run_mode_t::practice };
 		float                     m_pitch{ -89.0f };
