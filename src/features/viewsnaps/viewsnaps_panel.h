@@ -17,7 +17,8 @@
 // and Remove. Record snap from this view adds a step to the open route: the
 // first press keeps the view as the start, the second adds the step to the
 // view now. The panel moves to either side and folds to its title bar. It
-// opens from the Viewsnaps heading's Edit routes, Practice's Edit viewsnaps
+// opens from Edit viewsnaps on Session settings' Run heading (where the
+// viewsnap rows are) and on a chamber in Practice,
 // and the key bound to p2sr_viewsnap edit (Client::open_viewsnap_editor).
 // The "viewsnap_editor" data model. All calls on the game thread, when the
 // panel opens or the player acts there; never per frame.
@@ -67,8 +68,6 @@ namespace p2sr::viewsnaps {
 		static constexpr const char* screen_id  = "viewsnap_editor";
 		static constexpr const char* model_name = "viewsnap_editor";
 		static constexpr const char* document   = "screens/viewsnaps/editor.rml";
-		// the section whose heading has Edit routes.
-		static constexpr const char* section = "Viewsnaps";
 		static constexpr std::size_t max_rows{ 160 };
 
 		// a step's fields, as field( step, which, text ) names them.

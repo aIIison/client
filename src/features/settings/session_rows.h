@@ -88,6 +88,13 @@ namespace p2sr::settings {
 	    { "feature_auto_restart", run_section, true, true },
 	    { "auto_restart_margin", run_section, true, true, session_when::always, "feature_auto_restart" },  // restart::margin_setting
 	    { "feature_auto_demos", run_section, true, true },
+	    { "feature_viewsnaps", run_section, true },
+	    { "viewsnap_on_load", run_section, true },
+	    { "viewsnap_divider", run_section, true },
+	    { "viewsnap_auto_divider", run_section, true },
+	    { "viewsnap_hint", run_section, true },
+	    { "viewsnap_crazy_box", run_section, true },
+	    { "viewsnap_secret_panel", run_section, true },
 	    // a challenge mode run may switch it too (#1212).
 	    { "feature_funnel_into_portals", run_section, false },
 	    // the tools that act when used (#1102): rows that do what their bind

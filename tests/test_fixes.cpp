@@ -1906,7 +1906,7 @@ namespace p2sr::tests {
 
 			for( const feature_t which : { feature_t::no_minor_angle_decay, feature_t::no_small_angle_decay } ) {
 				const auto& row = feature_info( which );
-				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::pending_approval || !fixes_row( static_cast< std::size_t >( which ) ) ||
+				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || !fixes_row( static_cast< std::size_t >( which ) ) ||
 				    !settings::FeatureSettings::listed( which ) )
 					return false;
 			}
@@ -1943,7 +1943,7 @@ namespace p2sr::tests {
 		}
 
 		// #546: the entry patch's edges, the shadow and restore decisions, and
-		// the rows: the two options off by default, pending approval and in
+		// the rows: the two options off by default, allowed and in
 		// the Portal gun section of the settings; the fix on, allowed and not
 		// listed. All three are served by Fixes.
 		bool test_viewmodel_options( ) {

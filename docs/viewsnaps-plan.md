@@ -85,9 +85,9 @@ fix row for them. The major one (`sar_patch_major_angle_decay`) is banned and is
 
 | Piece | Status | Why |
 |---|---|---|
-| Viewsnaps (arm, next, prev, reset, divider) | `pending_approval` | Every value it sets is Functional and legal (sensitivity and m_yaw non-NaN, m_rawinput any, sar_dpi_scale any), but the client's divider is not SAR's cvar until verifiers say it counts as one. |
+| Viewsnaps (arm, next, prev, reset, divider) | `allowed` | Every value it sets is Functional and legal (sensitivity and m_yaw non-NaN, m_rawinput any, sar_dpi_scale any). |
 | Arming at a load (auto-arm) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
-| Angle decay fix (minor, small) | `pending_approval` | Both patches are Functional; ours must be shown to do the same. |
+| Angle decay fix (minor, small) | `allowed` | SAR's minor and small patches are allowed Functional commands on rules.portal2.sr. The major patch stays unbuilt. |
 | "Record snap from this view" | `practice_only` | A route-building tool; reads the view, changes nothing. |
 
 The scripting rule holds by design: each bind (arm, next, prev, reset) sets only Functional values
@@ -132,7 +132,7 @@ struct snap_route_t {
 
 ## UI (no console)
 
-- **Settings > Practice (or a new "Viewsnaps" section):** Viewsnaps on this map (auto-arm the
+- **Session settings > Run:** Viewsnaps on this map (auto-arm the
   route's first step at load; in Run mode CM only, the row says so), Count divider (number,
   default 500, `scaled_steps`), Show the snap hint (switch).
 - **Binds (Controls):** Arm next snap, Previous snap, Reset mouse. They show in the one key list
@@ -141,7 +141,7 @@ struct snap_route_t {
   movement; it fades in when armed and out at reset, and costs nothing while hidden. Times and
   angles go through the shared formatters.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
-  page): opened from the Viewsnaps heading's Edit routes, Practice's Edit viewsnaps and the
+  page): opened from Edit viewsnaps on Session settings' Run heading and on a chamber in Practice and the
   Route editor bind, in Run mode as in Practice. Routes for the current map first, built-in
   ones read-only with "Copy to edit"; a route's steps as rows (from, to, kind, divider, hint).
 - **Record snap from this view** (Run mode and Practice: it only reads the view): a button on
