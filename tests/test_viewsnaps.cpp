@@ -3,6 +3,7 @@
 #include "viewsnaps/routes.h"
 #include "viewsnaps/snap_math.h"
 #include "viewsnaps/srconfigs_routes.h"
+#include "viewsnaps/viewsnap_logic.h"
 
 #include <cmath>
 #include <cstdio>
@@ -250,12 +251,63 @@ namespace p2sr::tests {
 			return ok && in_solo == 1 && in_coop == 1;
 		}
 
+		// the values kept while armed come back exactly, with 9 digits.
+		bool test_saved_values( ) {
+			const saved_mouse_t saved{ 1.23456789f, 0.0219999999f, 1 };
+			saved_mouse_t       back{ };
+			auto_divider_t      state{ };
+			bool                ok = parse_saved( saved_text( saved ).c_str( ), back ) && back.m_sensitivity == saved.m_sensitivity && back.m_yaw == saved.m_yaw && back.m_customaccel == 1 &&
+			          !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) && !parse_saved( "nan 0.022 0", back ) &&
+			          parse_auto( auto_text( { 2.5f, 400 } ).c_str( ), state ) && state.m_sensitivity == 2.5f && state.m_divider == 400 && !parse_auto( "2.5 0", state );
+			ok = ok && value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.23456789" && value_command( "m_yaw", 0.022 ) == "m_yaw 0.022";
+			return ok;
+		}
+
+		// the auto count divider: the row's, smaller only as far as the
+		// compensated sensitivity must stay at or under the cap; a physical
+		// count turns as far on average (sensitivity * divider / divider).
+		bool test_auto_divider( ) {
+			return auto_divider( 1.0f, 500 ) == 500 && auto_divider( 3.0f, 500 ) == 333 && auto_divider( 2000.0f, 500 ) == 1 && auto_divider( 1.0f, 0 ) == 1 &&
+			       auto_divider( 0.0f, 500 ) == 1 && auto_divider( 0.05f, 50000 ) == max_divider && auto_divider( 0.5f, 50000 ) == 2000 && auto_divider( 2.0f, 500 ) * 2.0f <= max_auto_sensitivity;
+		}
+
+		// the route for where the player is: the picked variant, the category.
+		bool test_route_for( ) {
+			const std::vector< snap_route_t > routes = srconfigs_routes( );
+			const settings::here_t            box{ single_player | challenge_mode, "sp_a3_crazy_box" };
+			const auto                        pick = []( void* context, const std::string& ) -> const char* { return static_cast< const char* >( context ); };
+			const snap_route_t*               easy = route_for( routes, box, "sp_cm", pick, const_cast< char* >( "easy" ) );
+			const snap_route_t*               cm   = route_for( routes, box, "sp_cm", pick, const_cast< char* >( "cm" ) );
+			return easy && easy->m_variant == "easy" && easy->m_steps.size( ) == 1 && cm && cm->m_steps.size( ) == 3 && !route_for( routes, box, "sp_cm", nullptr, nullptr ) &&
+			       std::string{ srconfigs_category( true, false, false ) } == "sp_cm" && std::string{ srconfigs_category( true, true, false ) } == "coop_cm" &&
+			       std::string{ srconfigs_category( false, true, true ) } == "solocoop" && std::string{ srconfigs_category( false, true, false ) } == "amc" &&
+			       std::string{ srconfigs_category( false, false, false ) } == "fullgame";
+		}
+
+		// a load arms only in Practice mode and challenge mode; the hints
+		// name the binds, never SAR's aliases.
+		bool test_load_and_hints( ) {
+			bool ok = load_may_arm( run_mode_t::practice, false ) && load_may_arm( run_mode_t::run, true ) && !load_may_arm( run_mode_t::run, false ) &&
+			          player_hint( "1 down, viewsnap_next" ) == "1 down, then Arm next snap" && player_hint( "0.000 yaw viewsnap_next" ) == "0.000 yaw, then Arm next snap" &&
+			          step_label( 1, 3 ) == "Snap 2 of 3";
+			for( const snap_route_t& route : srconfigs_routes( ) ) {
+				ok = ok && player_hint( route.m_intro ).find( "viewsnap" ) == std::string::npos;
+				for( const snap_step_t& step : route.m_steps )
+					ok = ok && player_hint( step.m_hint ).find( "viewsnap" ) == std::string::npos;
+			}
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "viewsnaps srconfigs routes", test_parser },
 		    { "viewsnaps every srconfigs snap lands", test_every_route_lands },
 		    { "viewsnaps clamp, wrap and one axis", test_axes },
 		    { "viewsnaps values stay finite", test_finite },
 		    { "viewsnaps route places", test_route_holds },
+		    { "viewsnaps saved values", test_saved_values },
+		    { "viewsnaps auto count divider", test_auto_divider },
+		    { "viewsnaps route for here", test_route_for },
+		    { "viewsnaps load arming and hints", test_load_and_hints },
 		};
 	}
 

@@ -173,6 +173,10 @@ namespace p2sr {
 		if( feature_available( feature_t::hud ) && feature_available( feature_t::autosplitter ) )
 			require( m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
 
+		// the viewsnap hint joins the HUD's registry.
+		if( feature_available( feature_t::hud ) )
+			require( m_viewsnap_hud.install( m_ui, m_hud.registry( ) ), "the viewsnap hint couldn't start: the UI refused its document or data" );
+
 		// the settings screen lists every setting the features above added;
 		// each edit saves config.ini.
 		require_ui( feature_t::settings_screen, settings::SettingsScreen::document, []( Client& client ) {

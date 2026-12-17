@@ -20,6 +20,7 @@ namespace p2sr::settings {
 		    { "Fullgame", 0 },
 		    { "Coop", 0 },
 		    { "Practice tools", 1 },
+		    { "Viewsnaps", 1 },
 		    { "HUD", 2 },
 		    { "Crosshair", 2 },
 		    { "Demos", 3 },
