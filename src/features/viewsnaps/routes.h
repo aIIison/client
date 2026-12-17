@@ -2,6 +2,7 @@
 
 #include "settings/row_places.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -51,4 +52,28 @@ namespace p2sr::viewsnaps {
 	// category (sp_cm, fullgame, solocoop...) is or isn't that one. the
 	// choice is the caller's.
 	bool route_holds( const snap_route_t& route, const settings::here_t& here, const std::string& category ) noexcept;
+
+	// the most routes a player keeps, and steps in one.
+	inline constexpr std::size_t max_player_routes{ 64 };
+	inline constexpr std::size_t max_steps{ 16 };
+
+	// the player's routes as the config keeps them: a JSON array, numbers
+	// with 9 significant digits so a float comes back exactly. parse skips
+	// what it can't read and keeps at most the maxima above; m_builtin is
+	// false for each.
+	std::string                 routes_text( const std::vector< snap_route_t >& routes );
+	std::vector< snap_route_t > parse_routes( const char* text );
+
+	// Record snap from this view: the step from the first view to the
+	// second, pitch held to the clamp and yaw wrapped, a full snap, its hint
+	// the movement it takes.
+	snap_step_t recorded_step( float from_pitch, float from_yaw, float to_pitch, float to_yaw ) noexcept;
+
+	// the mouse movement a step takes, as srconfigs' hints say it: "1 up 1
+	// left", "3 down 2 right", "1 right"; "Move the mouse" for a turn or set
+	// sensitivity step, whose way the route's hint says.
+	std::string direction_hint( const snap_step_t& step );
+
+	// a kind as the Viewsnaps page names it: "Full", "Pitch only"...
+	const char* kind_label( snap_kind_t kind ) noexcept;
 }
