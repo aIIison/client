@@ -348,9 +348,16 @@ namespace p2sr::tests {
 			                      changed( plan, "viewsnap_divider", "400" ) && changed( plan, "viewsnap_on_load", "1" ) && changed( plan, "viewsnap_crazy_box", "hard" ) &&
 			                      bound( plan, "V", "p2sr_viewsnap next" ) && bound( plan, "N", "p2sr_viewsnap prev" ) && bound( plan, "M", "p2sr_viewsnap reset" ) && !skipped( plan, "viewsnap" ) &&
 			                      plan.m_settings.size( ) == 6 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
-			if( !( binds && settings ) )
+			// applied, the rows and binds are there; Undo puts them back.
+			apply_result_t result;
+			std::string    error;
+			bool           undo = ok && apply_plan( plan, bench->targets( ), result, error ) && bench->binds[ settings::key_named( "V" ) ] == "p2sr_viewsnap next" &&
+			             bench->config.find( "viewsnap_divider" ) != invalid_setting && std::fabs( bench->config.get< double >( bench->config.find( "viewsnap_divider" ) ) - 400.0 ) < 1e-6 &&
+			             undo_import( bench->targets( ), error ) && bench->binds[ settings::key_named( "V" ) ] == "viewsnap_next" &&
+			             std::fabs( bench->config.get< double >( bench->config.find( "viewsnap_divider" ) ) - 500.0 ) < 1e-6;
+			if( !( binds && settings && undo ) )
 				dump( plan );
-			return binds && settings;
+			return binds && settings && undo;
 		}
 
 		// an alias that rebinds a key while held or switched on is a custom
