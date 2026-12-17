@@ -628,6 +628,7 @@ namespace p2sr {
 		// viewsnaps (docs/viewsnaps-plan.md) and their HUD hint.
 		viewsnaps::Viewsnaps   m_viewsnaps;
 		viewsnaps::ViewsnapHud m_viewsnap_hud;
+		bool                   m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 
 		// the update check (#385) runs on the leaderboard's worker, so it is
 		// declared first: the worker stops before it goes.

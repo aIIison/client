@@ -379,32 +379,29 @@ namespace p2sr {
 		snap_sources.m_zoomed = []( void* client ) {
 			return ( static_cast< const Client* >( client )->m_game_state.m_player.m_buttons & ( 1u << 19 ) ) != 0;
 		};
-		if( m_fixes.raw_mouse( ).installed( ) ) {
-			snap_sources.m_set_divider = []( void* client, std::uint32_t n ) {
-				static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_count_divider( n );
-			};
-			snap_sources.m_set_standing = []( void* client, std::uint32_t n ) {
-				static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_standing_scale( n );
-			};
-			snap_sources.m_divide = []( void* client, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ) {
-				CountDivider probe = static_cast< const Client* >( client )->m_fixes.raw_mouse( ).count_divider( );
-				int          x     = raw_x;
-				int          y     = raw_y;
-				probe.apply( x, y );
-				game_x = x;
-				game_y = y;
-				return true;
-			};
-		}
+		// the fixes install at the first frame (fixes_installed): until the
+		// read is hooked the row is unavailable, so these aren't called.
+		snap_sources.m_set_divider = []( void* client, std::uint32_t n ) {
+			static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_count_divider( n );
+		};
+		snap_sources.m_set_standing = []( void* client, std::uint32_t n ) {
+			static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_standing_scale( n );
+		};
+		snap_sources.m_divide = []( void* client, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ) {
+			const RawMouse& mouse = static_cast< const Client* >( client )->m_fixes.raw_mouse( );
+			CountDivider    probe = mouse.count_divider( );
+			int             x     = raw_x;
+			int             y     = raw_y;
+			probe.apply( x, y );
+			game_x = x;
+			game_y = y;
+			return mouse.installed( );
+		};
 		snap_sources.m_hint = []( void* client, const viewsnaps::hint_view_t& view ) {
 			static_cast< Client* >( client )->m_viewsnap_hud.show( view );
 		};
-		const bool snaps_ready = m_viewsnaps.install( snap_sources );
-		// without the game (tests) there is no mouse read to miss.
-		if( m_fixes.raw_mouse( ).installed( ) )
-			require( feature_t::viewsnaps, snaps_ready, "viewsnaps couldn't start: their settings or listeners couldn't be added" );
-		else if( m_fixes.installed( ) )
-			require( feature_t::viewsnaps, false, "viewsnaps unavailable: they need the client's raw mouse read, not ported to this OS yet (#1165)" );
+		m_viewsnaps_ready = m_viewsnaps.install( snap_sources );
+		require( m_viewsnaps_ready, "viewsnaps couldn't start: their settings or listeners couldn't be added" );
 
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).

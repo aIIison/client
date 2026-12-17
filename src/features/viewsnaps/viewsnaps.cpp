@@ -28,6 +28,28 @@ namespace p2sr::viewsnaps {
 		}
 	}
 
+	const setting_info_t* rows( ) noexcept {
+		static const setting_info_t infos[ row_count ]{
+		    { on_load_setting, "client", section, "Arm the first snap at a load",
+		      "Arms a map's first snap as it loads, in Practice mode and in challenge mode. A fullgame run never arms on its own: press Arm next snap.", setting_type_t::toggle, 1.0, 0.0,
+		      1.0, nullptr },
+		    { divider_setting, "client", section, "Count divider",
+		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
+		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
+		    { auto_divider_setting, "client", section, "Auto count divider",
+		      "Keeps the count divider on all the time and raises your sensitivity to match, so aiming feels the same and snaps never change the divider. Off puts your sensitivity back.",
+		      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		    { crazy_box_setting, "client", section, "Crazy Box route", "Which of the Crazy Box snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "easy", crazy_box_choices,
+		      std::size( crazy_box_choices ) },
+		    { secret_panel_setting, "client", section, "Secret Panel route", "Which of the Secret Panel snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "waffle",
+		      secret_panel_choices, std::size( secret_panel_choices ) },
+		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
+		    { auto_state_setting, "client", section, "Auto count divider state", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
+		};
+		return infos;
+	}
+
 	Viewsnaps::~Viewsnaps( ) {
 		remove( );
 	}
@@ -48,29 +70,11 @@ namespace p2sr::viewsnaps {
 		if( sources.m_routes_file && read_file( sources.m_routes_file, text ) )
 			m_routes = parse_srconfigs_routes( text );
 
-		const char* section = "Viewsnaps";
-		m_on_load           = find_or_add( { on_load_setting, "client", section, "Arm the first snap at a load",
-		                                     "Arms a map's first snap as it loads, in Practice mode and in challenge mode. A fullgame run never arms on its own: press Arm next snap.",
-		                                     setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-		m_divider           = find_or_add( { divider_setting, "client", section, "Count divider",
-		                                     "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.",
-		                                     setting_type_t::integer, static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr } );
-		m_auto_divider      = find_or_add( { auto_divider_setting, "client", section, "Auto count divider",
-		                                     "Keeps the count divider on all the time, with your sensitivity raised to match, so aiming turns as far per hand movement as before and snaps never change "
-		                                          "the divider. Off puts your sensitivity back.",
-		                                     setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		m_show_hint         = find_or_add( { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.",
-		                                     setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-		setting_info_t choice{ crazy_box_setting, "client", section, "Crazy Box route", "Which of the Crazy Box snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "easy" };
-		choice.m_choices      = crazy_box_choices;
-		choice.m_choice_count = std::size( crazy_box_choices );
-		m_crazy_box           = find_or_add( choice );
-		choice                = { secret_panel_setting, "client", section, "Secret Panel route", "Which of the Secret Panel snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "waffle" };
-		choice.m_choices      = secret_panel_choices;
-		choice.m_choice_count = std::size( secret_panel_choices );
-		m_secret_panel        = find_or_add( choice );
-		m_saved_setting       = find_or_add( { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-		m_auto_setting        = find_or_add( { auto_state_setting, "client", section, "Auto count divider state", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_auto_setting };
+		static_assert( std::size( ids ) == row_count, "one id for each row" );
+		const setting_info_t* infos = rows( );
+		for( std::size_t index = 0; index < row_count; ++index )
+			*ids[ index ] = find_or_add( infos[ index ] );
 
 		bool ok = true;
 		for( const setting_id_t setting : { m_on_load, m_divider, m_auto_divider, m_show_hint, m_crazy_box, m_secret_panel, m_saved_setting, m_auto_setting } )

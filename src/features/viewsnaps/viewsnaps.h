@@ -46,6 +46,12 @@ namespace p2sr::viewsnaps {
 
 	inline constexpr std::uint32_t default_divider{ 500 };
 
+	// the feature's settings, in the Viewsnaps section, as install adds
+	// them (ui_sandbox shows the same).
+	inline constexpr const char* section{ "Viewsnaps" };
+	inline constexpr std::size_t row_count{ 8 };
+	const setting_info_t*        rows( ) noexcept;
+
 	// what the HUD hint shows; m_shown false holds it hidden.
 	struct hint_view_t {
 		bool        m_shown{ };

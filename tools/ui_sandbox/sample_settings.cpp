@@ -5,6 +5,7 @@
 #include "game_options/cvar_rows.h"
 #include "latency_rows.h"
 #include "recorded_partner/recorded_partner.h"
+#include "viewsnaps/viewsnaps.h"
 
 #include <iterator>
 
@@ -120,6 +121,9 @@ namespace p2sr::sandbox {
 
 		for( const setting_info_t& sample : samples )
 			config.add( sample );
+		// the viewsnaps' rows, as the feature adds them (#1286).
+		for( std::size_t index = 0; index < viewsnaps::row_count; ++index )
+			config.add( viewsnaps::rows( )[ index ] );
 	}
 
 	void add_sample_latency_rows( Config& config, const std::string& gpu, const std::string& value ) {
