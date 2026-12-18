@@ -42,6 +42,16 @@ own count, beside how long the pause lasted, so the records add up to the run's 
 `wakeup_paused_ticks` across the pause; a reader still takes the old layout) and its timed byte
 is set from it; `p2sr_demo_verify` sums them. docs/verification.md.
 
+### 2026-12-18 · maintainer · A key's Action commands count through aliases (#1360)
+
+- **Decision:** the maintainer approved #1360: a Run mode demo's key record counts the Action
+  commands a bound alias runs, read from the game's alias list. Chosen here: aliases inside
+  aliases are followed 8 deep (the game has no limit; a self-calling alias would never end), names
+  match ignoring case, and where the list isn't found (Linux until #1365) the record stays as
+  before and `p2sr_status` says why.
+- **Means:** `src/engine/aliases.cpp`, `EngineBridge::alias_value`, `p2sr_debug_alias`,
+  docs/re/console.md "Aliases".
+
 ### 2026-12-18 · maintainer · Demos record the values by place the client sets by itself (#1339)
 
 - **Decision:** at the speedrun moderators' request, which the maintainer approved, every demo
@@ -72,7 +82,7 @@ row ("N without a hash") show it. docs/verification.md.
   that ran more than one; a flag is for the verifier and doesn't fail the format. The Action
   commands are the command list's Action rows plus the other movement and view buttons the rules'
   definition covers (`+jump`, `+moveup`, `+speed`, `+walk`); Remote View, zoom and the gesture
-  menu's press aren't. No warning in Settings yet; an alias's commands wait for #1360.
+  menu's press aren't. No warning in Settings yet; an alias's commands count since #1360.
 - **Means:** #1342: client message `0x30` (docs/verification.md), `run_mode::action_commands`,
   `game_options::key_commands`, `KeyReleases` passes presses too, `stamp::input_flags` in
   `p2sr_demo_verify` and `demo_validator`.

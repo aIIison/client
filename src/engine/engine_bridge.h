@@ -16,6 +16,7 @@
 #include "game_state.h"
 #include "robot.h"
 #include "held_buttons.h"
+#include "aliases.h"
 #include "key_releases.h"
 #include "map_entities.h"
 #include "mod_console.h"
@@ -311,6 +312,11 @@ namespace p2sr {
 		// of range, or before the engine is there. game thread only; for
 		// screens that read the binds when they open, and for a key that went up.
 		const char* key_binding( std::int32_t code ) const noexcept;
+
+		// what the console alias named name runs (#1360), the engine's own
+		// string: null for no such alias, or when the alias list wasn't found
+		// (p2sr_status says why). game thread only.
+		const char* alias_value( std::string_view name ) const noexcept;
 
 		// the keys that went up since the last frame.
 		KeyReleases& key_releases( ) noexcept {
@@ -699,6 +705,7 @@ namespace p2sr {
 		static void            pause_trace_frame( void* context, const frame_event_t& event );
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
@@ -877,6 +884,7 @@ namespace p2sr {
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
+		Aliases                             m_aliases;
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;
 		sdk::IFileSystem*                   m_file_system{ };

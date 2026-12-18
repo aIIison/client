@@ -8,6 +8,7 @@
 #include <iterator>
 
 #include "abi.h"
+#include "aliases.h"
 #include "bridge_logic.h"
 #include "console_commands.h"
 #include "coop_logic.h"
@@ -1919,6 +1920,42 @@ namespace p2sr::tests {
 		// volumes back after it; others, free ones and ones out of range are
 		// left alone, and a channel freed during the call keeps what the
 		// engine left in it.
+		// #1360: the game's alias list, and a bind's commands through the
+		// aliases they run.
+		bool test_aliases( ) {
+			char         both_text[]  = "+jump; +use\n";
+			char         loop_text[]  = "loop; +duck\n";
+			char         quote_text[] = "say \"a;b\"; outer\n";
+			char         outer_text[] = "+both\n";
+			cmd_alias_t  both{ nullptr, "+both", both_text };
+			cmd_alias_t  loop{ &both, "loop", loop_text };
+			cmd_alias_t  quote{ &loop, "Quote", quote_text };
+			cmd_alias_t  outer{ &quote, "outer", outer_text };
+			cmd_alias_t* head{ &outer };
+			Aliases      aliases;
+			const bool   none = !aliases.value( "outer" );
+			aliases.attach( &head );
+			const bool found = aliases.value( "OUTER" ) == outer_text && aliases.value( "+both" ) == both_text && !aliases.value( "-both" ) && !aliases.value( "" ) &&
+			                   !aliases.value( "a_name_far_longer_than_any_alias_name" );
+
+			const auto ran = [ &aliases ]( std::string_view command ) {
+				std::string text;
+				expand_aliases(
+				    command, []( void* context, std::string_view name ) { return static_cast< const Aliases* >( context )->value( name ); }, &aliases,
+				    []( void* context, std::string_view part ) {
+					    auto& text = *static_cast< std::string* >( context );
+					    text += ( text.empty( ) ? "" : "|" ) + std::string{ part };
+				    },
+				    &text );
+				return text;
+			};
+			const std::string looped   = ran( "loop" );
+			const bool        expanded = ran( "+both 57" ) == "+jump|+use" && ran( "quote" ) == "say \"a;b\"|+jump|+use" && ran( " +forward " ) == "+forward" &&
+			                      looped.size( ) == std::string{ "|+duck" }.size( ) * max_alias_depth + std::string{ "loop" }.size( ) && looped.rfind( "loop|+duck", 0 ) == 0;
+			aliases.remove( );
+			return none && found && expanded && !aliases.value( "outer" );
+		}
+
 		bool test_silenced_channels( ) {
 			constexpr std::size_t channel_size{ 0x40 };
 			constexpr std::size_t channel_count{ 4 };
@@ -2034,6 +2071,7 @@ namespace p2sr::tests {
 		    { "mixgroup_mute_signatures", test_mixgroup_mute_signatures },
 		    { "mixgroup_set", test_mixgroup_set },
 		    { "silenced_channels", test_silenced_channels },
+		    { "aliases", test_aliases },
 		};
 	}
 

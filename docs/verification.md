@@ -372,8 +372,9 @@ movement and view buttons the rules' definition covers (`run_mode/rules.h`, `act
 `+remote_view` is Non-functional, so `+forward; +remote_view` and its release stay one each. A bind
 that is never used writes nothing. The verifier report (`p2sr_demo_verify`, `demo_validator`)
 prints every one that ran more than one as a `flag:` line with the tick, the press or release and
-the commands; a flag doesn't fail the format. An alias's commands aren't looked into: the client
-can't read the game's aliases yet (#1360).
+the commands; a flag doesn't fail the format. A bound alias counts as the commands it runs, read
+from the game's alias list, aliases inside it 8 deep (#1360); where that list isn't found (Linux
+until #1365) only the bind's own commands count.
 
 *Values by place* (#1339). A Settings row's value by place changes the row without the player
 touching it, so each demo file lists, at its start, every value by place holding then, set
