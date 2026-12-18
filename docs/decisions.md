@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · A library the client can't hash stays in the demo, marked
+**Decision:** The maintainer approved the speedrun moderators' round 3 request: a library the
+client can't hash is still listed in the signed demo data by its file, with its hash marked
+unavailable and the reason, and the validator reports the library check as incomplete with each
+such file, apart from the signature. That alone doesn't fail a demo; the verifier decides.
+**Means:** #1340: a zero BLAKE3 in a record or summary entry means unavailable, and a new
+`0x2B` client message (format version 1, as other added types) gives its reason;
+`stamp::missing_hashes`, `demo_validator`, `p2sr_demo_verify` and the Demos screen's Plugins
+row ("N without a hash") show it. docs/verification.md.
+
 ### 2026-12-18 · maintainer · A Run mode demo records which key ran which Action commands (#1342)
 
 - **Decision:** at the speedrun moderators' request, which the maintainer approved, a Run mode

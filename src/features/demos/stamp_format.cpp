@@ -228,6 +228,8 @@ namespace p2sr::demos::stamp {
 					entry.m_value = "none";
 				return true;
 			}
+			case message_hash_missing:
+				return reader.text( entry.m_name ) && reader.text( entry.m_value );
 			case message_mode:
 			case message_run_status:
 			case message_timer:
@@ -472,6 +474,13 @@ namespace p2sr::demos::stamp {
 		MessageWriter out = message( message_pause );
 		out.u32( ticks );
 		out.byte( timed ? 1 : 0 );
+		return out;
+	}
+
+	MessageWriter hash_missing( const char* file, const char* reason ) noexcept {
+		MessageWriter out = message( message_hash_missing );
+		out.text( file );
+		out.text( reason );
 		return out;
 	}
 
@@ -722,6 +731,22 @@ namespace p2sr::demos::stamp {
 		}
 
 		return read( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), report );
+	}
+
+	bool hash_available( const plugin_entry_t& entry ) noexcept {
+		return entry.m_hash != blake3_digest_t{ };
+	}
+
+	std::vector< missing_hash_t > missing_hashes( const report_t& report ) {
+		std::vector< missing_hash_t > missing;
+		for( const plugin_entry_t& entry : report.m_summary ) {
+			if( hash_available( entry ) )
+				continue;
+			const entry_t* reason = find( report, message_hash_missing, entry.m_file.c_str( ) );
+			missing.push_back( { entry, reason ? reason->m_value : "no reason recorded" } );
+		}
+
+		return missing;
 	}
 
 	const entry_t* find( const report_t& report, message_t type, const char* name ) noexcept {

@@ -260,17 +260,18 @@ namespace p2sr::demos {
 		void speedrun( bool finished, std::int32_t ticks );
 		void hash_files( );
 		// the loaded libraries the record lists now, each hashed (from the
-		// cache, or now for one the worker hasn't seen); each also joins
-		// m_seen.
+		// cache, or now for one the worker hasn't seen; zeros and a reason in
+		// m_missing for one that can't be read); each also joins m_seen.
 		std::vector< stamp::plugin_entry_t > scan( );
 		// the record again when it changed (or always).
 		void write_record( bool always );
 		// the libraries the worker hashes ahead of the next file.
 		void prefetch( );
-		bool hash( const std::string& path, blake3_digest_t& digest );
-		void file_ready( );
-		void file_closed( const char* path, bool continues );
-		void seal( std::string path );
+		// null when hashed, or why it couldn't be.
+		const char* hash( const std::string& path, blake3_digest_t& digest );
+		void        file_ready( );
+		void        file_closed( const char* path, bool continues );
+		void        seal( std::string path );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
@@ -323,6 +324,8 @@ namespace p2sr::demos {
 		// file has seen (the signature's summary).
 		std::vector< stamp::plugin_entry_t > m_record;
 		std::vector< stamp::plugin_entry_t > m_seen;
+		// the last scan's libraries without a hash: file, reason.
+		std::vector< std::pair< std::string, const char* > > m_missing;
 
 		// native mods' names (PluginDataHost): library (folded) -> binding.
 		std::map< std::string, binding_t > m_bindings;

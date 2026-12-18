@@ -2200,6 +2200,64 @@ namespace p2sr::tests {
 			return entries && dev && passed == 0 && breaks && file && shown;
 		}
 
+		// #1340: a library the client couldn't hash stays in the record and the
+		// summary with a zero hash, its reason beside it; the signature holds
+		// and the demo follows the format, and every report lists each one.
+		bool test_stamp_missing_hashes( ) {
+			namespace stamp                             = demos::stamp;
+			std::vector< stamp::plugin_entry_t > record = test_record( );
+			record[ 2 ].m_hash                          = { };
+			record.push_back( test_entry( stamp::kind_registered, "", "dxvk/dxvk_d3d9.dll", 0 ) );
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 20 );
+			add_packet( bytes, 2, 1, { }, 4 );
+			for( const stamp::MessageWriter& message : stamp::record( record ) )
+				add_message( bytes, 5, message );
+			add_message( bytes, 5, stamp::hash_missing( "bin/engine.dll", "the file couldn't be read" ) );
+			add_frame( bytes, 7, 20 );
+			const std::vector< std::uint8_t > demo = sealed( bytes, record, test_release_key( ) );
+
+			stamp::report_t report;
+			stamp::read( demo.data( ), demo.size( ), report, test_keys( ) );
+			const std::vector< stamp::missing_hash_t > missing = stamp::missing_hashes( report );
+			const bool                                 read    = stamp::valid( report ) && report.m_signed == stamp::signed_t::release && missing.size( ) == 2 &&
+			                  missing[ 0 ].m_entry.m_file == "bin/engine.dll" && missing[ 0 ].m_reason == "the file couldn't be read" &&
+			                  missing[ 1 ].m_entry.m_file == "dxvk/dxvk_d3d9.dll" && missing[ 1 ].m_reason == "no reason recorded" && stamp::hash_available( record[ 0 ] );
+
+			demos::stamp_summary_t summary{ };
+			demos::summarize( report, summary, 1.0f / 60.0f );
+			std::vector< std::string > lines;
+			demos::print_report(
+			    report,
+			    []( void* context, const char* line ) {
+				    static_cast< std::vector< std::string >* >( context )->push_back( line );
+			    },
+			    &lines );
+			const auto has = [ & ]( const char* line ) {
+				return std::find( lines.begin( ), lines.end( ), line ) != lines.end( );
+			};
+			const bool shown = text_is( summary.m_plugins, "4 recorded \xC2\xB7 2 without a hash" ) && has( "library verification: INCOMPLETE" ) &&
+			                   has( "signed library: first-party bin/engine.dll hash unavailable" ) && has( "hash unavailable: first-party bin/engine.dll: the file couldn't be read" ) &&
+			                   has( "hash unavailable: registered dxvk/dxvk_d3d9.dll: no reason recorded" );
+
+			// every hash there: complete.
+			stamp::report_t whole;
+			const auto      release = sealed( plugin_demo( ), test_record( ), test_release_key( ) );
+			stamp::read( release.data( ), release.size( ), whole, test_keys( ) );
+			lines.clear( );
+			demos::print_report(
+			    whole,
+			    []( void* context, const char* line ) {
+				    static_cast< std::vector< std::string >* >( context )->push_back( line );
+			    },
+			    &lines );
+			const bool complete = stamp::missing_hashes( whole ).empty( ) && has( "library verification: complete" );
+
+			if( !( read && shown && complete ) )
+				std::printf( "  read=%d (%u missing, %u problems) shown=%d (%s) complete=%d\n", read, static_cast< unsigned >( missing.size( ) ),
+				             static_cast< unsigned >( report.m_problems.size( ) ), shown, summary.m_plugins, complete );
+			return read && shown && complete;
+		}
+
 		bool test_stamp_signature_keys( ) {
 			namespace signature = demos::signature;
 
@@ -2955,6 +3013,7 @@ namespace p2sr::tests {
 		    { "demos command settings", test_command_settings },
 		    { "demos stamp messages", test_stamp_messages },
 		    { "demos stamp reading", test_stamp_reading },
+		    { "demos stamp missing hashes", test_stamp_missing_hashes },
 		    { "demos stamp signature keys", test_stamp_signature_keys },
 		    { "demos stamp files", test_stamp_files },
 		    { "demos stamps", test_stamps },
