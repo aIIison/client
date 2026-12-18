@@ -240,6 +240,30 @@ namespace p2sr::tests {
 			return found && found_0 && unmarked && shape;
 		}
 
+		// Steam hands the game every lobby invite (#1385): only a friend's
+		// Portal 2 invite to a lobby is listed. each case is LobbyInvite_t's
+		// bytes as the callback gets them.
+		bool test_invite_filter( ) {
+			const auto refusal = []( std::uint64_t from, std::uint64_t lobby, std::uint64_t game, int relationship ) {
+				const std::uint64_t        raw[ 3 ]{ from, lobby, game };
+				MatchLobby::steam_invite_t invite{ };
+				std::memcpy( &invite, raw, sizeof( invite ) );
+				return MatchLobby::invite_refusal( invite, relationship );
+			};
+			constexpr std::uint64_t user{ 0x0110000100000001ull };   // an individual's Steam ID
+			constexpr std::uint64_t lobby{ 0x0186000000000001ull };  // a lobby's (account type chat)
+			constexpr int           friends{ MatchLobby::friend_relationship };
+			constexpr int           none{ 0 };  // k_EFriendRelationshipNone
+			constexpr int           unknown{ -1 };
+
+			const bool valid      = refusal( user, lobby, MatchLobby::portal2_app_id, friends ) == nullptr;
+			const bool other_game = refusal( user, lobby, 730, friends ) != nullptr && refusal( user, lobby, 0, friends ) != nullptr;
+			const bool stranger   = refusal( user, lobby, MatchLobby::portal2_app_id, none ) != nullptr && refusal( user, lobby, MatchLobby::portal2_app_id, unknown ) != nullptr;
+			const bool not_lobby  = refusal( user, user, MatchLobby::portal2_app_id, friends ) != nullptr && refusal( user, 0, MatchLobby::portal2_app_id, friends ) != nullptr;
+			const bool both       = refusal( user, lobby, 730, none ) != nullptr;
+			return valid && other_game && stranger && not_lobby && both;
+		}
+
 		// without the game's matchmaking module (never loaded in a test) the
 		// lobby waits, does nothing and leaves the game's auto start alone.
 		bool test_match_lobby_waits( ) {
@@ -1249,6 +1273,7 @@ namespace p2sr::tests {
 		    { "match lobby hosts a campaign or a chamber", &test_session_text },
 		    { "match lobby clears the cheat mark", &test_cheat_mark },
 		    { "match lobby waits for the game", &test_match_lobby_waits },
+		    { "match lobby lists only friends' Portal 2 invites", &test_invite_filter },
 		    { "match lobby calls the game's slots", &test_match_slots },
 		    { "coop lobby view", &test_view },
 		    { "coop lobby screen hosts", &test_screen_host },
