@@ -688,8 +688,11 @@ namespace p2sr::tests {
 			return prune == std::vector< std::string >{ "b.dem" } && demos::to_prune( index, 5, 0 ).empty( ) && demos::to_prune( index, 5, 10 ).empty( );
 		}
 
-		// the game's side: "records" by writing a demo file into a fake game
-		// folder when the recording stops.
+		// the game's side, as the engine's recorder does it: a recording is
+		// one file per level, "<name>.dem", then "<name>_2.dem" and so on.
+		// a level's sign-on closes the open file and the recording goes on;
+		// the next level's full update opens the next. a file is written into
+		// a fake game folder as it closes.
 		class FakeRecorder final : public demos::DemoRecorder {
 		public:
 			explicit FakeRecorder( fs::path folder )
@@ -699,16 +702,40 @@ namespace p2sr::tests {
 			bool start( const char* name ) override {
 				m_name = name;
 				m_names.push_back( name );
+				m_file      = 1;
+				m_recording = true;
+				m_open      = true;  // the full update it asks for comes in a few ticks
 				++m_starts;
 				return true;
 			}
 			void stop( ) override {
-				const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
-				write_file( ( m_folder / ( m_name + ".dem" ) ).u8string( ), std::string( bytes.begin( ), bytes.end( ) ) );
 				++m_stops;
+				if( m_open )
+					close( false );
+				m_recording = false;
 			}
-			std::string finished_path( const char* name ) override {
-				return ( m_folder / ( std::string( name ) + ".dem" ) ).u8string( );
+			void set_closed_listener( closed_fn_t closed, void* context ) override {
+				m_closed  = closed;
+				m_context = context;
+			}
+
+			// SIGNONSTATE_NEW of the next level: the open file closes.
+			void sign_on_new( ) {
+				if( !m_open )
+					return;
+				close( true );
+				++m_file;
+				++m_continued;
+			}
+			// SIGNONSTATE_FULL: a recording going on opens its next file.
+			void full_update( ) {
+				m_open = m_recording;
+			}
+			// the engine stops the recording itself: a disconnect, `stop`.
+			void engine_stop( ) {
+				if( m_open )
+					close( false );
+				m_recording = false;
 			}
 
 			fs::path                   m_folder;
@@ -716,6 +743,24 @@ namespace p2sr::tests {
 			std::vector< std::string > m_names;  // every recording's name, in order
 			int                        m_starts{ };
 			int                        m_stops{ };
+			int                        m_continued{ };  // files closed with the recording going on
+			bool                       m_recording{ };
+
+		private:
+			void close( bool continues ) {
+				m_open                                  = false;
+				const std::string                 file  = m_name + ( m_file > 1 ? "_" + std::to_string( m_file ) : "" ) + ".dem";
+				const std::string                 path  = ( m_folder / file ).u8string( );
+				const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
+				write_file( path, std::string( bytes.begin( ), bytes.end( ) ) );
+				if( m_closed )
+					m_closed( m_context, path.c_str( ), continues );
+			}
+
+			int         m_file{ };
+			bool        m_open{ };
+			closed_fn_t m_closed{ };
+			void*       m_context{ };
 		};
 
 		std::int64_t g_clock{ 1700000000 };
@@ -881,11 +926,15 @@ namespace p2sr::tests {
 
 		std::int64_t g_run_clock{ };
 
-		// one level of a run: it loads, plays and ends.
-		void play_level( Events& events, const char* map, std::int32_t tick ) {
+		// one level: its full update (a recording going on opens its file
+		// for it), it starts, plays and ends, and the next level's sign-on
+		// closes the file.
+		void play_level( Events& events, FakeRecorder& recorder, const char* map, std::int32_t tick ) {
 			++g_run_clock;
+			recorder.full_update( );
 			events.dispatch( level_start_event_t{ map, tick } );
 			events.dispatch( level_end_event_t{ map, tick + 500 } );
+			recorder.sign_on_new( );
 		}
 
 		// the run's folder holds exactly these demos, in this order.
@@ -909,7 +958,9 @@ namespace p2sr::tests {
 		// rule, is the run's first demo; the last stops at the finish, and
 		// the folder takes the time. A reset run's folder says reset. Each
 		// run is one attempt in the index, the PB kept, the oldest reset
-		// pruned whole.
+		// pruned whole. #1380: the run is one recording through its loads:
+		// each level change only rolls it over into the next map's file, and
+		// only the finish stops it.
 		bool test_run_recording( ) {
 			const TempFolder folder{ "demos_run" };
 			const fs::path   root = fs::u8path( folder.path( ) );
@@ -931,15 +982,18 @@ namespace p2sr::tests {
 			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
 			ok = ok && demos.recording( ) && demos.in_run( );
 			events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
-			play_level( events, "sp_a1_intro2", 700 );
+			recorder.sign_on_new( );
+			play_level( events, recorder, "sp_a1_intro2", 700 );
+			const bool rolled = demos.recording( ) && recorder.m_recording && recorder.m_starts == 1 && recorder.m_stops == 0 && recorder.m_continued == 2;
 			++g_run_clock;
+			recorder.full_update( );
 			events.dispatch( level_start_event_t{ "sp_a1_intro3", 1300 } );
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1565, 1.0f / 60.0f, 1565.0 / 60.0 } );
-			const bool stopped = !demos.recording( ) && !demos.in_run( ) && recorder.m_stops == 3;
+			const bool stopped = !demos.recording( ) && !demos.in_run( ) && recorder.m_starts == 1 && recorder.m_stops == 1 && recorder.m_continued == 2;
 			events.dispatch( level_end_event_t{ "sp_a1_intro3", 1800 } );
 			demos.flush( );
 			const fs::path finished = root / "demos" / "fullgame" / "sp" / "20231114-221320_26-08";
-			ok                      = ok && stopped && recorder.m_stops == 3 && run_holds( finished, { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem", "03_sp_a1_intro3.dem" } ) &&
+			ok                      = ok && rolled && stopped && recorder.m_stops == 1 && run_holds( finished, { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem", "03_sp_a1_intro3.dem" } ) &&
 			     !fs::exists( root / "demos" / "fullgame" / "sp" / "20231114-221320_reset" );
 			store.close( );
 			store.open( user.c_str( ) );
@@ -951,7 +1005,8 @@ namespace p2sr::tests {
 				events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 				events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
 				events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
-				play_level( events, "sp_a1_intro2", 700 );
+				recorder.sign_on_new( );
+				play_level( events, recorder, "sp_a1_intro2", 700 );
 				events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 1040 } );
 				demos.flush( );
 				store.close( );
@@ -980,6 +1035,55 @@ namespace p2sr::tests {
 			return ok && reset && indexed && chamber;
 		}
 
+		// #1380: a run's recording goes on through a reload of its level
+		// too, the file rolling over like at a level change; one the engine
+		// stops itself (a disconnect) is filed, and the run's next level
+		// records again. A reset ends the chain.
+		bool test_run_through_loads( ) {
+			const TempFolder folder{ "demos_run_loads" };
+			const fs::path   root = fs::u8path( folder.path( ) );
+			std::error_code  error;
+			fs::create_directories( root / "game", error );
+			const std::string user = root.u8string( );
+
+			Events       events;
+			FakeRecorder recorder( root / "game" );
+			demos::Demos demos;
+			g_run_clock = 1700000000;
+			bool ok     = demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) {
+                                          return g_run_clock;
+                                      } } );
+
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+			// a reload: the level ends, the file rolls over, the level restarts.
+			events.dispatch( level_end_event_t{ "sp_a1_intro1", 400 } );
+			recorder.sign_on_new( );
+			recorder.full_update( );
+			events.dispatch( restart_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			ok = ok && demos.recording( ) && recorder.m_starts == 1 && recorder.m_stops == 0 && recorder.m_continued == 1;
+
+			// a disconnect: the engine stops the recording; the next level records again, in the run.
+			recorder.engine_stop( );
+			events.dispatch( level_end_event_t{ "sp_a1_intro1", 300 } );
+			ok = ok && !demos.recording( ) && demos.in_run( ) && recorder.m_stops == 0;
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			ok = ok && demos.recording( ) && recorder.m_starts == 2;
+
+			// the reset ends the chain.
+			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 900 } );
+			ok = ok && !demos.in_run( ) && recorder.m_stops == 1;
+			demos.flush( );
+			const fs::path run = root / "demos" / "fullgame" / "sp" / "20231114-221320_reset";
+			ok                 = ok && run_holds( run, { "01_sp_a1_intro1.dem", "02_sp_a1_intro1.dem", "03_sp_a1_intro2.dem" } );
+
+			demos.remove( );
+			if( !ok )
+				std::printf( "  starts=%d stops=%d continued=%d\n", recorder.m_starts, recorder.m_stops, recorder.m_continued );
+			return ok;
+		}
+
 		// #394: a chapter run's folder holds the chapter's maps only: the
 		// last map before it, which ended before its start on its first
 		// map's load, stays a demo of its own. A run in practice mode is
@@ -1002,18 +1106,19 @@ namespace p2sr::tests {
 
 			// the chapter before, then chapter 2 from its first map's load to
 			// its last map's end, which the timer sees when the next map loads.
-			play_level( events, "sp_a2_intro", 100 );
+			play_level( events, recorder, "sp_a2_intro", 100 );
 			++g_run_clock;
 			events.dispatch( level_start_event_t{ "sp_a2_laser_intro", 100 } );
 			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "fullgame:sp_ch2", 100 } );
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			events.dispatch( level_end_event_t{ "sp_a2_laser_intro", 600 } );
-			play_level( events, "sp_a2_laser_stairs", 100 );
+			recorder.sign_on_new( );
+			play_level( events, recorder, "sp_a2_laser_stairs", 100 );
 			events.dispatch( map_loaded_event_t{ "sp_a2_dual_lasers" } );
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1000, 1.0f / 60.0f, 1000.0 / 60.0 } );
 			// the next map is no part of it.
-			play_level( events, "sp_a2_dual_lasers", 100 );
+			play_level( events, recorder, "sp_a2_dual_lasers", 100 );
 			demos.flush( );
 
 			const fs::path chapter = root / "demos" / "fullgame" / "sp_ch2" / "20231114-221322_16-66";
@@ -3206,6 +3311,7 @@ namespace p2sr::tests {
 		    { "demos run prune", test_run_prune },
 		    { "demos run recording", test_run_recording },
 		    { "demos chapter run", test_chapter_run },
+		    { "demos run through loads", test_run_through_loads },
 		    { "demos keep setting", test_keep_setting },
 		    { "demos watched run", test_watched_run },
 		    { "demos watched run's recorded splits", test_watched_recorded_splits },

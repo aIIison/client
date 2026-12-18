@@ -83,14 +83,21 @@ namespace p2sr::demos {
 	// ---- recording ----------------------------------------------------------------
 
 	// what the engine bridge provides: start and stop the game's demo
-	// recording under a name, and say where the finished file is.
+	// recording under a name, and say when the engine closed one of its
+	// files. A recording goes on through a level change by itself, one file
+	// per level (engine/demo_recorder_data.h): the engine closes a level's
+	// file at the next level's sign-on, with continues true, and the last
+	// one at the stop, synchronously inside stop( ), with continues false.
 	class DemoRecorder {
 	public:
+		// path borrowed for the call.
+		using closed_fn_t = void ( * )( void* context, const char* path, bool continues );
+
 		virtual ~DemoRecorder( ) = default;
 
-		virtual bool        start( const char* name )         = 0;
-		virtual void        stop( )                           = 0;
-		virtual std::string finished_path( const char* name ) = 0;
+		virtual bool start( const char* name )                                = 0;
+		virtual void stop( )                                                  = 0;
+		virtual void set_closed_listener( closed_fn_t closed, void* context ) = 0;
 	};
 
 	// how many demos that aren't personal bests are kept: the "demos_keep"
@@ -166,13 +173,14 @@ namespace p2sr::demos {
 		}
 
 	private:
-		// the demo's final path.
-		std::string finish( std::int32_t ticks );
-		void        begin_recording( );
-		void        stop_recording( );
-		void        file_run_demo( );
-		void        end_run( std::int32_t ticks, bool finished );
-		void        index_and_prune( const demo_t* fresh, std::size_t count );
+		void begin_recording( );
+		void stop_recording( std::int32_t ticks = -1 );
+		void file_attempt( const std::string& source, std::int32_t ticks );
+		void file_run_demo( const std::string& source );
+		void end_run( std::int32_t ticks, bool finished );
+		void index_and_prune( const demo_t* fresh, std::size_t count );
+
+		static void on_closed( void* context, const char* path, bool continues );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -190,6 +198,7 @@ namespace p2sr::demos {
 		bool            m_other_recording{ };  // another tool (SAR) records already
 		bool            m_in_level{ };         // between level_start and level_end
 		std::string     m_name;                // what the recorder records under
+		std::int32_t    m_end_ticks{ -1 };     // the attempt's time while stop_recording stops it; -1: a reset
 		std::uint32_t   m_take{ };             // attempts recorded, for m_name
 		std::string     m_map;
 		std::int64_t    m_started_at{ };
@@ -200,9 +209,10 @@ namespace p2sr::demos {
 
 		// the fullgame or chapter run going (#394): the recording that runs
 		// when it starts, and every one after it until it ends, is its own.
-		// each moves into the run's folder as it ends, under the folder's
-		// working name (its start stamp alone); the run's end renames the
-		// folder with the time and indexes its demos.
+		// it goes on through the run's loads (#1380), and each of its files
+		// (one per level) moves into the run's folder as the engine closes
+		// it, under the folder's working name (its start stamp alone); the
+		// run's end renames the folder with the time and indexes its demos.
 		bool                  m_run{ };
 		bool                  m_run_recording{ };  // the current recording is the run's
 		std::string           m_run_category;      // the store key, "fullgame:<id>"

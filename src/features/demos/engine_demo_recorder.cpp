@@ -20,8 +20,10 @@ namespace p2sr::demos {
 			m_engine->stop_recording( );
 	}
 
-	std::string EngineDemoRecorder::finished_path( const char* name ) {
-		return m_folder + "/" + ( name ? name : "" ) + ".dem";
+	void EngineDemoRecorder::set_closed_listener( closed_fn_t closed, void* context ) {
+		m_closed         = closed;
+		m_closed_context = context;
+		listen( );
 	}
 
 	bool EngineDemoRecorder::ready( ) {
@@ -44,9 +46,30 @@ namespace p2sr::demos {
 			recorder->set_variable_listener( listener, context );
 	}
 
-	// the bridge keeps it from before its recorder is hooked.
 	void EngineDemoRecorder::set_file_listener( const file_listener_t& listener ) {
-		if( m_engine )
-			m_engine->set_demo_file_listener( { listener.m_ready, listener.m_closed, listener.m_context } );
+		m_stamps = listener;
+		listen( );
+	}
+
+	// the bridge keeps it from before its recorder is hooked.
+	void EngineDemoRecorder::listen( ) {
+		if( !m_engine )
+			return;
+
+		DemoRecorderData::file_listener_t listener{ };
+		listener.m_context = this;
+		listener.m_ready   = []( void* context ) {
+            const auto* recorder = static_cast< EngineDemoRecorder* >( context );
+            if( recorder->m_stamps.m_ready )
+                recorder->m_stamps.m_ready( recorder->m_stamps.m_context );
+		};
+		listener.m_closed = []( void* context, const char* path, bool continues ) {
+			const auto* recorder = static_cast< EngineDemoRecorder* >( context );
+			if( recorder->m_stamps.m_closed )
+				recorder->m_stamps.m_closed( recorder->m_stamps.m_context, path, continues );
+			if( recorder->m_closed )
+				recorder->m_closed( recorder->m_closed_context, path, continues );
+		};
+		m_engine->set_demo_file_listener( listener );
 	}
 }

@@ -19,9 +19,9 @@ namespace p2sr::demos {
 			m_folder = folder;
 		}
 
-		bool        start( const char* name ) override;
-		void        stop( ) override;
-		std::string finished_path( const char* name ) override;
+		bool start( const char* name ) override;
+		void stop( ) override;
+		void set_closed_listener( closed_fn_t closed, void* context ) override;
 
 		bool ready( ) override;
 		bool write( const void* data, std::size_t size ) override;
@@ -34,7 +34,14 @@ namespace p2sr::demos {
 			return m_engine ? m_engine->demo_recorder_data( ) : nullptr;
 		}
 
-		EngineBridge* m_engine{ };
-		std::string   m_folder;
+		// the bridge has one file listener: the stamps' and Demos' in turn,
+		// so a closed file's signature is queued before Demos moves it.
+		void listen( );
+
+		EngineBridge*   m_engine{ };
+		std::string     m_folder;
+		file_listener_t m_stamps{ };
+		closed_fn_t     m_closed{ };
+		void*           m_closed_context{ };
 	};
 }

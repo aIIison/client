@@ -202,6 +202,8 @@ namespace p2sr::demos {
 		fs::create_directories( fs::u8path( m_sources.m_folder ), error );
 
 		m_files.start( );
+		if( m_sources.m_recorder )
+			m_sources.m_recorder->set_closed_listener( &on_closed, this );
 
 		Events& events = *sources.m_events;
 		events.add_listener< frame_event_t >( &on_frame, this );
@@ -223,6 +225,8 @@ namespace p2sr::demos {
 			stop_recording( );
 			if( m_run )
 				end_run( -1, false );
+			if( m_sources.m_recorder )
+				m_sources.m_recorder->set_closed_listener( nullptr, nullptr );
 		}
 		m_files.stop( );
 		m_sources  = { };
@@ -243,35 +247,53 @@ namespace p2sr::demos {
 		m_run_recording = m_recording && m_run;
 	}
 
-	// the recording that runs ends: into its run's folder, or filed as a
-	// reset attempt of its own.
-	void Demos::stop_recording( ) {
+	// the recording that runs ends, as a reset attempt unless ticks says
+	// it finished. the engine closes its file inside the stop, and
+	// on_closed files it: into its run's folder, or as an attempt of its own.
+	void Demos::stop_recording( std::int32_t ticks ) {
 		if( !m_recording )
 			return;
 
-		if( m_run_recording )
-			file_run_demo( );
-		else
-			finish( -1 );
+		m_end_ticks = ticks;
+		m_sources.m_recorder->stop( );
+		m_end_ticks = -1;
+		// stopped between two levels' files: nothing was open to close.
+		m_recording     = false;
+		m_run_recording = false;
 	}
 
-	// the attempt ended: stop, move the file into the demos folder under its
-	// final name on the worker, index it and prune.
-	std::string Demos::finish( std::int32_t ticks ) {
-		m_recording = false;
-		m_sources.m_recorder->stop( );
+	// the engine closed one of our recording's files: the level's file of a
+	// recording that goes on into the next level, or its last one.
+	void Demos::on_closed( void* context, const char* path, bool continues ) {
+		auto* demos = static_cast< Demos* >( context );
+		if( !demos->m_recording || !path || !path[ 0 ] )
+			return;
 
+		if( demos->m_run_recording )
+			demos->file_run_demo( path );
+		else
+			demos->file_attempt( path, demos->m_end_ticks );
+		if( !continues ) {
+			demos->m_recording     = false;
+			demos->m_run_recording = false;
+		}
+	}
+
+	// an attempt's file moves into the demos folder under its final name on
+	// the worker, and goes into the index; a finished one is finished_demo( ).
+	void Demos::file_attempt( const std::string& source, std::int32_t ticks ) {
 		// only an attempt that counts can be a PB demo.
-		const std::string source = m_sources.m_recorder->finished_path( m_name.c_str( ) );
 		const std::string name   = file_name( m_map.c_str( ), m_started_at, ticks, m_interval );
 		const std::string target = m_sources.m_folder + "/" + name;
 		const bool        counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
 		const bool        pb     = ticks >= 0 && counts && ( m_previous_pb == no_time || ticks < m_previous_pb );
-		// the stamps queued the recording's signature on the same worker as
-		// it stopped (#1018): it is appended before the file moves.
+		// the stamps queued the file's signature on the same worker as the
+		// engine closed it (#1018): it is appended before the file moves.
 		m_files.post( [ source, target ] {
 			move_file( source, target );
 		} );
+		if( ticks >= 0 )
+			m_finished = target;
 
 		demo_t demo{ };
 		copy_text( demo.m_file, name );
@@ -280,29 +302,22 @@ namespace p2sr::demos {
 		demo.m_recorded_at = m_started_at;
 		demo.m_pb          = pb;
 		index_and_prune( &demo, 1 );
-
-		return target;
 	}
 
-	// one of the run's demos ends: numbered in play order, it moves into the
+	// one of the run's files: numbered in play order, it moves into the
 	// run's folder, which is named as a reset until the run finishes, so a
 	// run the game quit in the middle of is one already. it is indexed with
 	// the others when the run ends.
-	void Demos::file_run_demo( ) {
-		m_recording     = false;
-		m_run_recording = false;
-		m_sources.m_recorder->stop( );
-
+	void Demos::file_run_demo( const std::string& source ) {
 		demo_t demo{ };
 		copy_text( demo.m_file, run_demo_name( static_cast< std::uint32_t >( m_run_demos.size( ) + 1 ), m_map.c_str( ) ) );
 		copy_text( demo.m_map, m_map );
 		demo.m_recorded_at = m_started_at;
 		m_run_demos.push_back( demo );
 
-		const std::string source = m_sources.m_recorder->finished_path( m_name.c_str( ) );
 		const std::string target = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 ) + "/" + demo.m_file;
-		// the stamps queued the recording's signature on the same worker as
-		// it stopped (#1018): it is appended before the file moves.
+		// the stamps queued the file's signature on the same worker as the
+		// engine closed it (#1018): it is appended before the file moves.
 		m_files.post( [ source, target ] {
 			move_file( source, target );
 		} );
@@ -396,10 +411,16 @@ namespace p2sr::demos {
 		auto* demos = static_cast< Demos* >( context );
 		demos->m_finished.clear( );
 		demos->m_in_level = true;
-		if( demos->m_recording || !event.m_map || !event.m_map[ 0 ] )
+		if( !event.m_map || !event.m_map[ 0 ] )
 			return;
 
 		demos->m_map = event.m_map;
+		// a recording that went on through the load (a run's): its file for
+		// this level opened in the load and holds this map from its start.
+		if( demos->m_recording ) {
+			demos->m_started_at = demos->m_sources.m_unix_time( );
+			return;
+		}
 
 		// the PB before this attempt decides whether it becomes one.
 		demos->m_previous_pb = no_time;
@@ -418,21 +439,29 @@ namespace p2sr::demos {
 	void Demos::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
 		if( demos->m_recording && !demos->m_run_recording && event.m_finished )
-			demos->m_finished = demos->finish( event.m_ticks );
+			demos->stop_recording( event.m_ticks );
 	}
 
+	// a run's recording goes on through a reload like through any load.
 	void Demos::on_restart( void* context, const restart_event_t& ) {
 		auto* demos = static_cast< Demos* >( context );
 		demos->m_finished.clear( );
-		demos->stop_recording( );
+		if( !demos->m_run_recording )
+			demos->stop_recording( );
 	}
 
-	// the finished demo stays: Watch demo plays it once the panel left the
-	// map (#426); the next attempt's start clears it.
+	// an attempt's recording ends with its level. a run's goes on through
+	// the load (#1380): the engine closes this level's file at the next
+	// level's sign-on (on_closed) and records the next one from its full
+	// update, so no tick between the two maps is missing, as with
+	// SourceAutoRecord's sar_autorecord 1. the finished demo stays: Watch
+	// demo plays it once the panel left the map (#426); the next attempt's
+	// start clears it.
 	void Demos::on_level_end( void* context, const level_end_event_t& ) {
 		auto* demos       = static_cast< Demos* >( context );
 		demos->m_in_level = false;
-		demos->stop_recording( );
+		if( !demos->m_run_recording )
+			demos->stop_recording( );
 	}
 
 	void Demos::on_mode( void* context, const mode_changed_event_t& event ) {
@@ -477,7 +506,7 @@ namespace p2sr::demos {
 			return;
 
 		if( demos->m_run_recording )
-			demos->file_run_demo( );
+			demos->stop_recording( );
 		demos->end_run( event.m_ticks, true );
 	}
 
@@ -491,7 +520,7 @@ namespace p2sr::demos {
 
 		const bool had = demos->m_run_recording;
 		if( had )
-			demos->file_run_demo( );
+			demos->stop_recording( );
 		demos->end_run( -1, false );
 		if( had && demos->m_in_level )
 			demos->begin_recording( );
