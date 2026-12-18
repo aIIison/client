@@ -44,12 +44,6 @@ namespace p2sr::hud {
 				size.m_to = measured;
 		}
 
-		// a text setting's value; empty for none.
-		std::string name_text( const Config* config, setting_id_t setting ) {
-			const char* text = config && setting != invalid_setting ? config->text( setting ) : nullptr;
-			return text ? text : "";
-		}
-
 		// a modifier flag from the event's arguments ("1" or "0").
 		bool flag( const char* const* arguments, std::size_t count, std::size_t index ) noexcept {
 			std::int32_t value{ };
@@ -292,18 +286,6 @@ namespace p2sr::hud {
 		share::SharePanel::sources_t share_sources{ &ui, m_model, share::kind_t::hud_layout, share_version, sources.m_user_data, nullptr, nullptr, nullptr, { share_name, share_export, share_preview, share_keep, share_drop, share_opening, this } };
 		bound = bound && m_share.bind( share_sources );
 
-		// each layout's name, hidden from Settings like the layouts' places.
-		for( std::size_t index = 0; sources.m_config && index < layout_count; ++index ) {
-			const auto        layout = static_cast< layout_id_t >( index );
-			const std::string name   = std::string{ "hud_name." } + layout_name( layout );
-			m_name_settings[ index ] = sources.m_config->find( name.c_str( ) );
-			if( m_name_settings[ index ] == invalid_setting ) {
-				const std::string label  = std::string{ "Layout name (" } + layout_label( layout ) + ")";
-				m_name_settings[ index ] = sources.m_config->add( { keep_text( name ), "client", "HUD", keep_text( label ), "The name this HUD layout is shared under. Set in the HUD layout editor.",
-				                                                    setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-			}
-		}
-
 		bound       = bound && ui.add_screen( screen_id, document );
 		m_installed = bound;
 
@@ -316,8 +298,6 @@ namespace p2sr::hud {
 		if( m_open )
 			close( false );
 		m_share.unbind( );
-		for( setting_id_t& setting : m_name_settings )
-			setting = invalid_setting;
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->destroy_model( m_model );
 		m_model     = invalid_model;
@@ -341,7 +321,7 @@ namespace p2sr::hud {
 		m_undo.clear( );
 		m_can_undo = false;
 		for( std::size_t layout = 0; layout < layout_count; ++layout )
-			m_saved_names[ layout ] = name_text( m_sources.m_config, m_name_settings[ layout ] );
+			m_saved_names[ layout ] = elements.name( static_cast< layout_id_t >( layout ) );
 
 		m_closed         = closed;
 		m_closed_context = context;
@@ -385,8 +365,7 @@ namespace p2sr::hud {
 
 		// an import not kept isn't saved.
 		m_share.close( );
-		if( m_sources.m_config )
-			m_sources.m_config->save( );
+		registry( ).save_file( );
 		close( true );
 	}
 
@@ -395,13 +374,11 @@ namespace p2sr::hud {
 			return;
 
 		m_share.close( );
-		for( std::size_t layout = 0; m_sources.m_config && layout < layout_count; ++layout ) {
-			if( m_name_settings[ layout ] != invalid_setting )
-				m_sources.m_config->set_text( m_name_settings[ layout ], m_saved_names[ layout ].c_str( ) );
-		}
+		HudRegistry& elements = registry( );
+		for( std::size_t layout = 0; layout < layout_count; ++layout )
+			elements.set_name( static_cast< layout_id_t >( layout ), m_saved_names[ layout ] );
 		restore( m_saved );
-		if( m_sources.m_config )
-			m_sources.m_config->save( );
+		elements.save_file( );
 		close( false );
 	}
 
@@ -1320,7 +1297,7 @@ namespace p2sr::hud {
 
 	std::string HudEditor::layout_name_text( layout_id_t layout ) const {
 		const auto        index = static_cast< std::size_t >( layout );
-		const std::string name  = index < layout_count ? name_text( m_sources.m_config, m_name_settings[ index ] ) : std::string{ };
+		const std::string name  = index < layout_count ? registry( ).name( layout ) : std::string{ };
 		if( !name.empty( ) || index >= layout_count )
 			return name;
 
@@ -1370,15 +1347,9 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	bool HudEditor::share_keep( void* context, const std::string& name, std::string& error ) {
-		auto*              editor  = static_cast< HudEditor* >( context );
-		const auto         index   = static_cast< std::size_t >( editor->layout( ) );
-		Config*            config  = editor->m_sources.m_config;
-		const setting_id_t setting = index < layout_count ? editor->m_name_settings[ index ] : invalid_setting;
-		if( config && setting != invalid_setting && !config->set_text( setting, name.c_str( ) ) ) {
-			error = "The name couldn't be kept.";
-			return false;
-		}
+	bool HudEditor::share_keep( void* context, const std::string& name, std::string& ) {
+		auto* editor = static_cast< HudEditor* >( context );
+		editor->registry( ).set_name( editor->layout( ), name );
 
 		// Done saves it, Cancel puts back the layout from when the editor opened.
 		editor->m_before.clear( );

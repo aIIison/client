@@ -1,4 +1,4 @@
-#include "tests.h"
+﻿#include "tests.h"
 
 #include "config.h"
 #include "config_file.h"
@@ -37,6 +37,18 @@
 
 namespace p2sr::tests {
 	namespace {
+		// an element's placement and options in one layout as hud_options.h
+		// writes them ("1 top_left 0.1 0.1 opacity=60"); "" for an unknown id.
+		std::string stored_text( const hud::HudRegistry& registry, const char* layout_name, const char* id ) {
+			hud::layout_id_t layout{ };
+			hud::layout_named( layout_name, layout );
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_id == id )
+					return hud::format_setting( registry.placement( index, layout ), registry.options( index ), registry.values( index, layout ) );
+			}
+			return { };
+		}
+
 		// a press lit for at least the hold, a long one exactly as long as
 		// held, and hold 0 exactly as the commands say.
 		bool test_hold_key( ) {
@@ -65,6 +77,7 @@ namespace p2sr::tests {
 			Ui           m_ui;
 			hud::Hud     m_hud;
 			game_state_t m_state{ };
+			const char*  m_user_data{ };
 
 			~inputs_rig_t( ) {
 				m_hud.remove( );
@@ -72,9 +85,10 @@ namespace p2sr::tests {
 
 			bool start( ) {
 				hud::hud_sources_t sources{ };
-				sources.m_ui     = &m_ui;
-				sources.m_config = &m_config;
-				sources.m_events = &m_events;
+				sources.m_ui        = &m_ui;
+				sources.m_config    = &m_config;
+				sources.m_events    = &m_events;
+				sources.m_user_data = m_user_data;
 				if( !m_hud.install( sources ) )
 					return false;
 
@@ -177,8 +191,10 @@ namespace p2sr::tests {
 		// setting goes back to its default; a layout already changed keeps
 		// its value.
 		bool test_inputs_hold_moved( ) {
-			inputs_rig_t       rig;
-			const setting_id_t old = rig.m_config.add( { hud::old_inputs_hold_setting, "client", "HUD", "Inputs: shortest press shown", "Old.", setting_type_t::integer,
+			TempFolder   folder{ "hud_inputs_hold" };
+			inputs_rig_t rig;
+			rig.m_user_data        = folder.path( );
+			const setting_id_t old = rig.m_config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Old.", setting_type_t::integer,
 			                                             100.0, 0.0, 1000.0, nullptr } );
 			if( old == invalid_setting || !rig.m_config.set_integer( old, 250 ) || !rig.start( ) )
 				return false;
@@ -197,8 +213,8 @@ namespace p2sr::tests {
 			ok = ok && lit_frames( rig ) >= 15 && lit_frames( rig ) <= 16;
 			rig.m_hud.remove( );
 
-			// a second start moves nothing more: the old setting is at its default.
-			ok = ok && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250;
+			// a second start reads it from hud_layouts.json and moves nothing more.
+			ok = ok && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250 && rig.m_config.integer( old ) == hud::default_input_hold_ms;
 			return ok;
 		}
 
@@ -330,8 +346,7 @@ namespace p2sr::tests {
 
 			const bool anchored = at( "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) && at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
 			                      at( "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
-			                      at( "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f ) &&
-			                      std::strcmp( config.text( config.find( "hud.cm.status" ) ), "1 top_right -0.025 0.044" ) == 0;
+			                      at( "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f );
 			hud.remove( );
 
 			return anchored;
@@ -441,8 +456,7 @@ namespace p2sr::tests {
 				for( const char* id : { "inputs", "speed", "velocity", "attempt" } )
 					light = light && !shows( id, static_cast< layout_id_t >( index ) );
 			}
-			const bool corner = std::strcmp( config.text( config.find( "hud.fullgame.fullgame" ) ), "1 top_left 0.025 0.044" ) == 0 &&
-			                    std::strcmp( config.text( config.find( "hud.cm.fullgame" ) ), "0 top_left 0.025 0.044" ) == 0;
+			const bool corner = stored_text( registry, "fullgame", "fullgame" ) == "1 top_left 0.025 0.044" && stored_text( registry, "cm", "fullgame" ) == "0 top_left 0.025 0.044";
 			fullgame_hud.remove( );
 			timer.remove( );
 			hud.remove( );
@@ -453,7 +467,8 @@ namespace p2sr::tests {
 		// a config from when the HUD had one layout: what the player changed
 		// moves into every layout, except an element stays hidden in a layout
 		// it is wrong for; an old default (#261) is no change; the old settings
-		// go back to their defaults, so it moves once, and the layouts are saved.
+		// go back to their defaults and the layouts are written to
+		// hud_layouts.json, so it moves once.
 		bool test_single_layout_migration( ) {
 			using hud::layout_id_t;
 			TempFolder folder{ "hud_single_layout" };
@@ -466,9 +481,10 @@ namespace p2sr::tests {
 				hud::Hud           hud;
 				fullgame::Timer    timer;
 				hud::hud_sources_t sources{ };
-				sources.m_ui     = &ui;
-				sources.m_config = &config;
-				sources.m_events = &events;
+				sources.m_ui        = &ui;
+				sources.m_config    = &config;
+				sources.m_events    = &events;
+				sources.m_user_data = folder.path( );
 				fullgame::FullgameHud fullgame_hud;
 				if( !config.load( folder.path( ) ) || !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) ||
 				    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
@@ -492,8 +508,10 @@ namespace p2sr::tests {
 					     at( "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
 					     at( "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) && at( "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
 				}
-				const bool reset = near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) && !config.toggle( config.find( "hud_inputs_visible" ) ) &&
-				                   std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ), "bottom_right" ) == 0;
+				// the first start reset them; the second doesn't register them.
+				const bool reset = first ? near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) && !config.toggle( config.find( "hud_inputs_visible" ) ) &&
+				                               std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ), "bottom_right" ) == 0
+				                         : config.find( "hud_timer_x" ) == invalid_setting && config.find( "hud.cm.timer" ) == invalid_setting;
 				if( first && !config.save( ) )
 					return false;
 
@@ -555,26 +573,23 @@ namespace p2sr::tests {
 			return edge && centre && safety && element && stays && free && clamped && hits;
 		}
 
-		// the registry's settings: one per layout and element, holding the
+		// the registry's placements: one per layout and element, holding the
 		// anchor and offsets; set_layout, set_visible and reset change the
 		// selected layout only; a mod's element (added the way the mod loader
 		// does) gets the same.
 		bool test_registry_layout( ) {
 			using hud::layout_id_t;
-			Config           config;
 			Ui               ui;
 			hud::HudRegistry registry;
-			registry.install( ui, &config );
+			registry.install( ui, nullptr );
 			const bool added = registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } ) &&
 			                   registry.add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.2f, true } );
 
-			const setting_id_t cm    = config.find( "hud.cm.timer" );
-			const bool         fresh = added && cm != invalid_setting && std::strcmp( config.text( cm ), "1 top_left 0.025 0.044" ) == 0 &&
-			                   registry.selected( ) == layout_id_t::challenge_mode && registry.layout( 0 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 0 ).m_x, 0.025f );
+			const bool fresh = added && stored_text( registry, "cm", "timer" ) == "1 top_left 0.025 0.044" && registry.selected( ) == layout_id_t::challenge_mode &&
+			                   registry.layout( 0 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 0 ).m_x, 0.025f );
 
 			// a layout anchored to the bottom right, in this layout alone.
-			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) &&
-			                 std::strcmp( config.text( config.find( "hud.cm.hud_value_chip" ) ), "1 bottom_right -0.02 -0.05" ) == 0 &&
+			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) && stored_text( registry, "cm", "hud_value_chip" ) == "1 bottom_right -0.02 -0.05" &&
 			                 registry.layout( 1 ).m_anchor == hud::anchor_t::bottom_right && registry.placement( 1, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left;
 			const bool refuse = !registry.set_layout( 1, { hud::anchor_t::top_left, 1.5f, 0.0f } ) && !registry.set_layout( 7, { } ) &&
 			                    !registry.set_placement( 0, layout_id_t::count, { } );
@@ -677,7 +692,7 @@ namespace p2sr::tests {
                     return 1;
 				};
 				sources.m_latency_context = this;
-				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud, nullptr } ) )
+				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
 					return false;
 
 				// a mod's element joins like the mod loader adds it, in a
@@ -800,7 +815,7 @@ namespace p2sr::tests {
 			editor.release( 2400.0f, -300.0f, true );
 			const hud::layout_t saved   = rig.m_hud.registry( ).layout( chip );
 			const bool          dropped = !editor.dragging( ) && editor.guide_count( ) == 0 && saved.m_anchor == hud::anchor_t::top_right && near( saved.m_x, 0.0f, 0.0001f ) &&
-			                     near( saved.m_y, 0.0f, 0.0001f ) && std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.hud_value_chip" ) ), "1 top_right ", 12 ) == 0;
+			                     near( saved.m_y, 0.0f, 0.0001f ) && std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "hud_value_chip" ).c_str( ), "1 top_right ", 12 ) == 0;
 
 			// arrows: 1 px, 10 with Shift; clamped at the edge.
 			editor.key( ui_key::left, false );
@@ -915,7 +930,7 @@ namespace p2sr::tests {
 			const hud::placement_t full   = registry.placement( timer, layout_id_t::fullgame );
 			const hud::placement_t cm     = registry.placement( timer, layout_id_t::challenge_mode );
 			const bool             edited = hidden_there && added && full.m_visible && !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible && near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
-			                    std::strncmp( rig.m_config.text( rig.m_config.find( "hud.fullgame.timer" ) ), "1 top_left ", 11 ) == 0;
+			                    std::strncmp( stored_text( rig.m_hud.registry( ), "fullgame", "timer" ).c_str( ), "1 top_left ", 11 ) == 0;
 
 			// Reset layout: the fullgame one only.
 			editor.reset_all( );
@@ -1157,7 +1172,7 @@ namespace p2sr::tests {
 			const auto               fake  = static_cast< std::size_t >( rows[ 1 ].m_element );
 			const bool               added = editor.set_shown( fake, true ) && rows[ 1 ].m_on && registry.visible( fake ) && editor.selected( ) == static_cast< std::int32_t >( fake ) &&
 			                   editor.item( fake ) && editor.item( fake )->m_shown && !registry.placement( fake, layout_id_t::fullgame ).m_visible &&
-			                   std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.fake_50" ) ), "1 ", 2 ) == 0 && editor.options_shown( );
+			                   std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "1 ", 2 ) == 0 && editor.options_shown( );
 			rig.frame( );
 			const bool measured = editor.item( fake )->m_measured;
 
@@ -1188,7 +1203,7 @@ namespace p2sr::tests {
 			editor.open_picker( );
 			editor.search( "fake 50" );
 			const bool removed = !registry.visible( fake ) && editor.selected( ) == -1 && !editor.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
-			                     std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.fake_50" ) ), "0 ", 2 ) == 0;
+			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "0 ", 2 ) == 0;
 
 			// another layout: the picker shows its elements.
 			editor.pick_layout( layout_id_t::fullgame );
@@ -2052,17 +2067,133 @@ namespace p2sr::tests {
 			return trimmed && window && fill;
 		}
 
-		// each layout keeps its own options in its setting, read back by a
+		// hud_layouts.json (#1330): a layout's name and its elements that
+		// differ from their defaults, with only the fields that differ;
+		// elements at their defaults and empty layouts are left out; it reads
+		// back the same, a mod's element not loaded is kept as it is, and a
+		// file of another version or a broken one doesn't read.
+		bool test_layouts_file( ) {
+			using hud::layout_id_t;
+			TempFolder         folder{ "hud_layouts_file" };
+			Ui                 ui;
+			bool               written{ }, back{ }, kept{ };
+			hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
+			element.m_options      = sample_options;
+			element.m_option_count = 4;
+			{
+				hud::HudRegistry registry;
+				registry.install( ui, nullptr, folder.path( ) );
+				registry.add( element );
+				registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
+				registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
+				registry.select( layout_id_t::fullgame, 0.0, false );
+				registry.set_placement( 0, layout_id_t::fullgame, { { hud::anchor_t::bottom_right, -0.025f, 0.1f }, true } );
+				registry.set_value( 0, registry.options( 0 ).find( "count" ), 8 );
+				registry.set_value( 0, hud::option_opacity, 60 );
+				registry.set_visible( 2, false );
+				registry.set_name( layout_id_t::fullgame, "Mine" );
+
+				std::string text;
+				written = registry.save_file( ) && read_file( folder.file( hud::layouts_file_name ), text ) &&
+				          text == "{\n  \"version\": 1,\n  \"layouts\": {\n    \"fullgame\": {\n      \"name\": \"Mine\",\n      \"elements\": {\n        \"chip\": {\n"
+				                  "          \"anchor\": \"bottom_right\",\n          \"x\": -0.025,\n          \"options\": {\n            \"opacity\": 60,\n            \"count\": 8\n"
+				                  "          }\n        },\n        \"mod_chip\": {\n          \"shown\": false\n        }\n      }\n    }\n  }\n}\n";
+				if( !written )
+					std::printf( "  written:\n%s\n", text.c_str( ) );
+			}
+			{
+				// read back; the mod's element is not loaded this time.
+				hud::HudRegistry registry;
+				registry.install( ui, nullptr, folder.path( ) );
+				registry.add( element );
+				back = stored_text( registry, "fullgame", "chip" ) == "1 bottom_right -0.025 0.1 opacity=60 count=8" && stored_text( registry, "cm", "chip" ) == "1 top_left 0.1 0.1" &&
+				       registry.name( layout_id_t::fullgame ) == "Mine" && registry.name( layout_id_t::practice ).empty( );
+				registry.set_name( layout_id_t::practice, "Practice one" );
+				std::string text;
+				kept = registry.save_file( ) && read_file( folder.file( hud::layouts_file_name ), text ) && text.find( "\"mod_chip\": {\n          \"shown\": false" ) != std::string::npos &&
+				       text.find( "\"Practice one\"" ) != std::string::npos;
+			}
+
+			hud::stored_layouts_t layouts;
+			const bool            refused = !hud::read_layouts( "{ \"version\": 2, \"layouts\": { } }", layouts ) && !hud::read_layouts( "{ \"version\": 1, ", layouts ) &&
+			                     hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"nowhere\": { \"name\": \"x\" }, \"cm\": { \"elements\": { \"a\": 1, \"b\": { } } } } }", layouts ) &&
+			                     layouts[ 0 ].m_ids.size( ) == 1 && layouts[ 0 ].m_ids[ 0 ] == "b";
+
+			// fields of the wrong type or out of range leave the defaults.
+			hud::placement_t      place{ { hud::anchor_t::top_left, 0.1f, 0.1f }, true };
+			hud::option_values_t  values = hud::default_values( { sample_options, 4 } );
+			hud::stored_layouts_t odd;
+			hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"cm\": { \"elements\": { \"a\": { \"shown\": 0, \"anchor\": \"nowhere\", \"x\": 3, \"y\": \"0.5\", "
+			                   "\"options\": { \"count\": 7, \"size\": true } } } } } }",
+			                   odd );
+			hud::read_fields( odd[ 0 ].m_fields[ 0 ], { sample_options, 4 }, place, values );
+			const bool loose = place.m_visible && place.m_layout.m_anchor == hud::anchor_t::top_left && near( place.m_layout.m_x, 0.1f ) && values == hud::default_values( { sample_options, 4 } );
+
+			if( !( written && back && kept && refused && loose ) )
+				std::printf( "  written=%d back=%d kept=%d refused=%d loose=%d\n", written, back, kept, refused, loose );
+			return written && back && kept && refused && loose;
+		}
+
+		// the per-mode values from before hud_layouts.json (#1330), in a
+		// config fixture: hud.<layout>.<id> and hud_name.<layout> move into
+		// the file at the first start and go back to their defaults, so they
+		// leave the config; a second start reads the file, registers none of
+		// them and changes nothing.
+		bool test_layouts_migration( ) {
+			using hud::layout_id_t;
+			TempFolder folder{ "hud_layouts_migration" };
+			write_file( folder.file( config_file_name ), "version = 2\nhud.cm.timer = \"1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0\"\nhud.cm.status = \"1 top_right -0.025 0.044\"\n"
+			                                             "hud.practice.speed = \"1 bottom 0 -0.044\"\nhud_name.cm = \"Bottom timer\"\nhud_inputs_hold = 250\n" );
+			std::string first_text;
+			const auto  check = [ & ]( bool first ) {
+                Config             config;
+                Events             events;
+                Ui                 ui;
+                hud::Hud           hud;
+                hud::hud_sources_t sources{ };
+                sources.m_ui        = &ui;
+                sources.m_config    = &config;
+                sources.m_events    = &events;
+                sources.m_user_data = folder.path( );
+                if( !config.load( folder.path( ) ) || !hud.install( sources ) )
+                    return false;
+
+                const hud::HudRegistry& registry = hud.registry( );
+                bool                    ok       = stored_text( registry, "cm", "timer" ) == "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
+                          stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" && stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
+                          stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" && stored_text( registry, "cm", "inputs" ).find( "hold=250" ) != std::string::npos &&
+                          registry.name( layout_id_t::challenge_mode ) == "Bottom timer";
+                if( first ) {
+                    ok = ok && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 && std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
+                         config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms && config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
+                    ok = ok && config.save( );
+                } else
+                    ok = ok && config.find( "hud.cm.timer" ) == invalid_setting && config.find( "hud_name.cm" ) == invalid_setting && config.find( "hud_inputs_hold" ) == invalid_setting &&
+                         config.find( "hud_timer_x" ) == invalid_setting;
+                hud.remove( );
+
+                // the file, and the second start leaves it as it was.
+                std::string text;
+                ok = ok && read_file( folder.file( hud::layouts_file_name ), text ) && text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
+                     text.find( "\"status\"" ) == std::string::npos && ( first || text == first_text );
+                first_text = text;
+                return ok;
+			};
+
+			return check( true ) && check( false );
+		}
+
+		// each layout keeps its own options, read back by a
 		// later install; Reset puts the defaults back; a mod's element (no
 		// m_apply) takes the common options, and no others (#512).
 		bool test_option_layouts( ) {
 			using hud::layout_id_t;
-			Config config;
-			Ui     ui;
-			bool   saved{ }, back{ }, reset{ }, refused{ };
+			TempFolder folder{ "hud_options" };
+			Ui         ui;
+			bool       saved{ }, back{ }, reset{ }, refused{ };
 			{
 				hud::HudRegistry registry;
-				registry.install( ui, &config );
+				registry.install( ui, nullptr, folder.path( ) );
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
@@ -2072,15 +2203,14 @@ namespace p2sr::tests {
 				const std::size_t count = registry.options( 0 ).find( "count" );
 				registry.select( layout_id_t::practice, 0.0, false );
 				saved = added && registry.set_value( 0, count, 8 ) && registry.set_value( 0, hud::option_opacity, 60 ) && !registry.set_value( 0, count, 7 ) &&
-				        std::strcmp( config.text( config.find( "hud.practice.chip" ) ), "1 top_left 0.1 0.1 opacity=60 count=8" ) == 0 &&
-				        registry.values( 0, layout_id_t::challenge_mode ) == hud::default_values( registry.options( 0 ) ) &&
-				        std::strcmp( config.text( config.find( "hud.cm.chip" ) ), "1 top_left 0.1 0.1" ) == 0;
+				        stored_text( registry, "practice", "chip" ) == "1 top_left 0.1 0.1 opacity=60 count=8" &&
+				        registry.values( 0, layout_id_t::challenge_mode ) == hud::default_values( registry.options( 0 ) ) && stored_text( registry, "cm", "chip" ) == "1 top_left 0.1 0.1";
 				refused = registry.set_value( 1, hud::option_size, 120 ) && registry.applied( 1 )[ hud::option_size ] == 120 && !registry.set_value( 1, hud::common_option_count, 1 ) &&
 				          registry.options( 1 ).count( ) == hud::common_option_count;
 			}
 			{
 				hud::HudRegistry registry;
-				registry.install( ui, &config );
+				registry.install( ui, nullptr, folder.path( ) );
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
@@ -2096,7 +2226,7 @@ namespace p2sr::tests {
 			}
 
 			if( !( saved && back && reset && refused ) )
-				std::printf( "saved=%d (%s) back=%d reset=%d refused=%d\n", saved, config.text( config.find( "hud.practice.chip" ) ), back, reset, refused );
+				std::printf( "saved=%d back=%d reset=%d refused=%d\n", saved, back, reset, refused );
 			return saved && back && reset && refused;
 		}
 
@@ -2446,7 +2576,7 @@ namespace p2sr::tests {
 			const std::size_t position = rig.find( "position" );
 			const std::size_t decimals = registry.options( position ).find( "decimals" );
 			const bool        saved    = registry.set_value( position, decimals, 0 ) && !registry.set_value( position, decimals, 4 ) &&
-			                   std::strstr( rig.m_config.text( rig.m_config.find( "hud.cm.position" ) ), "decimals=0" ) != nullptr;
+			                   std::strstr( stored_text( rig.m_hud.registry( ), "cm", "position" ).c_str( ), "decimals=0" ) != nullptr;
 
 			if( !( ok && saved ) )
 				std::printf( "ok=%d saved=%d\n", ok, saved );
@@ -2719,7 +2849,7 @@ namespace p2sr::tests {
 			// the length takes 2 to 10 s; a change is saved with the layout.
 			const std::size_t length = table.find( "graph_length" );
 			const bool        saved  = registry.set_value( index, length, 10 ) && !registry.set_value( index, length, 11 ) && !registry.set_value( index, length, 1 ) &&
-			                   std::strstr( rig.m_config.text( rig.m_config.find( "hud.cm.performance" ) ), "graph_length=10" ) != nullptr;
+			                   std::strstr( stored_text( rig.m_hud.registry( ), "cm", "performance" ).c_str( ), "graph_length=10" ) != nullptr;
 
 			if( !( hidden && defaults && saved ) )
 				std::printf( "hidden=%d defaults=%d saved=%d\n", hidden, defaults, saved );
@@ -3466,12 +3596,11 @@ namespace p2sr::tests {
 			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
 			panel.act( "paste" );
 			panel.set_name( "Mine now" );
-			const setting_id_t name_setting = rig.m_config.find( "hud_name.cm" );
-			const bool         kept         = panel.act( "keep" ) && !panel.showing( ) && registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
-			                  name_setting != invalid_setting && std::strcmp( rig.m_config.text( name_setting ), "Mine now" ) == 0 &&
+			const bool kept = panel.act( "keep" ) && !panel.showing( ) && registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
+			                  registry.name( layout_id_t::challenge_mode ) == "Mine now" &&
 			                  rig.m_editor.layout_name_text( layout_id_t::challenge_mode ) == "Mine now";
 			rig.m_editor.cancel( );
-			const bool cancelled = hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before ) && std::strcmp( rig.m_config.text( name_setting ), "" ) == 0;
+			const bool cancelled = hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before ) && registry.name( layout_id_t::challenge_mode ).empty( );
 			if( !( exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled ) )
 				std::printf( "exported=%d unnamed=%d previewed=%d dropped=%d newer=%d broken=%d keep_none=%d kept=%d cancelled=%d note=%s\n", exported, unnamed, previewed, dropped, newer,
 				             broken, keep_none, kept, cancelled, panel.note( ) );
@@ -3611,6 +3740,8 @@ namespace p2sr::tests {
 		    { "layout_choice", test_layout_choice },
 		    { "layout_defaults", test_layout_defaults },
 		    { "single_layout_migration", test_single_layout_migration },
+		    { "layouts_file", test_layouts_file },
+		    { "layouts_migration", test_layouts_migration },
 		    { "snap", test_snap },
 		    { "registry_layout", test_registry_layout },
 		    { "editor_closed_cost", test_editor_closed_cost },

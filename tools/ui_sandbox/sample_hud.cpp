@@ -545,7 +545,7 @@ namespace p2sr::sandbox {
 
 	bool SampleHud::edit( const std::string& state ) {
 		m_edit_state = state;
-		if( !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud, nullptr } ) )
+		if( !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
 			return false;
 		m_state.m_demo_recording = true;
 		if( state == "hidden" ) {

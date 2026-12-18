@@ -45,17 +45,6 @@ namespace p2sr::hud {
 	// every anchor as a choice setting's list, anchor_count entries in anchor_t's order.
 	const setting_choice_t* anchor_choices( ) noexcept;
 
-	// an element's settings from when the HUD had one layout for every
-	// mode, hud_<id>_visible, _anchor, _x and _y (HudRegistry::add): kept
-	// only to move what they hold into the layouts (#336), so the Settings
-	// list leaves them out.
-	bool single_layout_setting( const char* name ) noexcept;
-
-	// the inputs element's shortest press from before it was the element's
-	// option (#787): kept only to move a player's value into the layouts,
-	// so the Settings list leaves it out too.
-	inline constexpr const char* old_inputs_hold_setting{ "hud_inputs_hold" };
-
 	// an element's place: the anchor and the offset, fractions of the screen.
 	struct layout_t {
 		anchor_t m_anchor{ anchor_t::top_left };
