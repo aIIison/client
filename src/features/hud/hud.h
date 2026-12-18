@@ -41,6 +41,13 @@ namespace p2sr::coop {
 }
 
 namespace p2sr::hud {
+	// how far the client's elements sit in from the screen's edges: 2.5% of
+	// the width and 40 of 900 pixels (safe_margin_share), each anchored to
+	// the corner or edge it sits at. A feature's own element in a corner uses
+	// them too, so it lines up with the built-in ones.
+	inline constexpr float margin_x{ 0.025f };
+	inline constexpr float margin_y{ 0.044f };
+
 	// shows an element's own options: its values in the layout shown (the
 	// common ones first, hud_options.h, which the registry applies through
 	// the UI). the id is the element's.

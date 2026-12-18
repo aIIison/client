@@ -1,7 +1,5 @@
 #include "viewsnaps_page.h"
 
-#include "cm_maps.h"
-#include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -34,6 +32,21 @@ namespace p2sr::viewsnaps {
 			return std::any_of( files.begin( ), files.end( ), [ & ]( const route_file_t& file ) { return file.m_map == map; } );
 		}
 
+		// a route's own name beside its map's: route_label, but nothing for a
+		// route without a variant that the base set names after its map (its
+		// own, or the player's copy of one).
+		std::string own_name( const snap_route_t& route, const std::string& map, const std::vector< route_file_t >& base_files ) {
+			if( !route.m_variant.empty( ) )
+				return route_label( route );
+			if( route.m_builtin )
+				return { };
+			for( const route_file_t& file : base_files ) {
+				if( file.m_map == map && std::any_of( file.m_routes.begin( ), file.m_routes.end( ), [ & ]( const snap_route_t& base ) { return base.m_name == route.m_name; } ) )
+					return { };
+			}
+			return route_label( route );
+		}
+
 		// a whole non-negative number from an event's first argument.
 		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index ) noexcept {
 			std::int32_t value{ -1 };
@@ -47,31 +60,32 @@ namespace p2sr::viewsnaps {
 		void add_rows( const std::vector< route_file_t >& files, bool yours, const std::vector< route_file_t >& yours_files, const std::vector< route_file_t >& base_files, const std::string& picks,
 		               const char* current_map, std::vector< page_row_t >& rows ) {
 			for( const route_file_t& file : files ) {
-				const std::string key      = picks_get( picks, file.m_map );
+				const std::string used     = used_pick( file.m_routes, picks_get( picks, file.m_map ) );
 				const bool        replaced = !yours && has_map( yours_files, file.m_map );
 				const bool        has_base = has_map( base_files, file.m_map );
+				const std::string title    = settings::map_label( file.m_map );
 				for( std::size_t at = 0; at < file.m_routes.size( ) && rows.size( ) < ViewsnapsPage::max_rows; ++at ) {
 					const snap_route_t& route = file.m_routes[ at ];
 					page_row_t          row{ };
+					row.m_route    = static_cast< std::int32_t >( at );
 					row.m_yours    = yours;
 					row.m_replaced = replaced;
 					row.m_first    = at == 0;
 					row.m_current  = current_map && current_map[ 0 ] && file.m_map == current_map;
-					row.m_used     = !replaced && ( file.m_routes.size( ) == 1 || ( !key.empty( ) && pick_matches( route, key ) ) );
+					row.m_used     = !replaced && pick_matches( route, used );
 					row.m_can_use  = !replaced && !row.m_used;
 					copy_text( row.m_map, file.m_map.c_str( ) );
-
-					const cm_map_t*         chamber    = find_cm_map( row.m_map );
-					const transition_map_t* transition = chamber ? nullptr : find_transition_map( row.m_map );
-					copy_text( row.m_title, chamber ? chamber->m_name : transition ? transition->m_name
-					                                                               : row.m_map );
-					copy_text( row.m_name, route.m_name.c_str( ) );
+					copy_text( row.m_title, title.c_str( ) );
+					copy_text( row.m_name, own_name( route, file.m_map, base_files ).c_str( ) );
 					copy_text( row.m_state, yours ? "Your route" : "Base route" );
 					copy_text( row.m_revert, has_base ? "Revert to base" : "Delete" );
 					copy_text( row.m_confirm, has_base ? "Go back to the base routes? Your file for this map is deleted." : "Delete your routes? This map has no base routes to go back to." );
-					// the variant tells routes of one name apart ("easy", "hard").
-					std::snprintf( row.m_detail, sizeof( row.m_detail ), "%s%s%zu %s%s", route.m_variant.c_str( ), route.m_variant.empty( ) ? "" : ", ", route.m_steps.size( ), route.m_steps.size( ) == 1 ? "snap" : "snaps",
-					               replaced ? ", replaced by your routes for this map" : "" );
+					// the place tells routes of one name apart ("Orange", "Challenge mode").
+					settings::place_t place = route.m_places;
+					place.m_maps.clear( );
+					const std::string where = place.empty( ) ? std::string{ } : settings::place_label( place ) + " \xC2\xB7 ";
+					std::snprintf( row.m_detail, sizeof( row.m_detail ), "%s%zu %s%s", where.c_str( ), route.m_steps.size( ), route.m_steps.size( ) == 1 ? "snap" : "snaps",
+					               replaced ? " \xC2\xB7 replaced by your routes for this map" : "" );
 					rows.push_back( row );
 				}
 			}
@@ -250,22 +264,22 @@ namespace p2sr::viewsnaps {
 		if( index >= m_count || !m_rows[ index ].m_can_use )
 			return false;
 
-		// the route's place in its map's set picks it; its key is the same one the editor writes.
+		// the route at the row's place in its map's set is picked (routes of one map
+		// often share a name); its key is the same one the editor writes.
 		const page_row_t& row   = m_rows[ index ];
 		const std::string map   = row.m_map;
 		const auto        files = read_route_files( row.m_yours ? m_user_folder : m_base_folder, !row.m_yours );
-		for( const route_file_t& file : files ) {
-			if( file.m_map != map )
-				continue;
-			for( const snap_route_t& route : file.m_routes ) {
-				if( route.m_name == row.m_name && m_sources.m_viewsnaps->pick_map( map, route ) ) {
-					std::snprintf( m_notice, sizeof( m_notice ), "%s arms %s now.", row.m_title, row.m_name );
-					refresh( );
-					return true;
-				}
-			}
-		}
-		return false;
+		const auto        file  = std::find_if( files.begin( ), files.end( ), [ & ]( const route_file_t& each ) { return each.m_map == map; } );
+		if( file == files.end( ) || row.m_route < 0 || static_cast< std::size_t >( row.m_route ) >= file->m_routes.size( ) ||
+		    !m_sources.m_viewsnaps->pick_map( map, file->m_routes[ static_cast< std::size_t >( row.m_route ) ] ) )
+			return false;
+
+		if( row.m_name[ 0 ] )
+			std::snprintf( m_notice, sizeof( m_notice ), "%s arms %s now.", row.m_title, row.m_name );
+		else
+			std::snprintf( m_notice, sizeof( m_notice ), "%s arms this route now.", row.m_title );
+		refresh( );
+		return true;
 	}
 
 	bool ViewsnapsPage::ask_revert( std::size_t index ) {

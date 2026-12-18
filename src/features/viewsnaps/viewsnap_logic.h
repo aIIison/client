@@ -51,7 +51,4 @@ namespace p2sr::viewsnaps {
 	// srconfigs' hint text in the client's words: its console aliases become
 	// the binds a player presses ("viewsnap_next" is "Arm next snap").
 	std::string player_hint( const std::string& hint );
-
-	// "Snap 2 of 3".
-	std::string step_label( std::size_t step, std::size_t count );
 }

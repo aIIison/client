@@ -180,8 +180,9 @@ struct snap_route_t {
 - **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the
   movement; it fades in when armed and out at reset, and costs nothing while hidden. Times and
   angles go through the shared formatters.
-  Since #1309 and #1314: "Snap 1 of 2 · 1 up 1 right" and one short note line (mouse smoothing,
-  zoom), as srconfigs shows. Like srconfigs the client never detects that a snap landed: no
+  Since #1368 a card like the attempt element's, in the bottom left corner by default (the status
+  chips' margins): the snap's kind and "1 / 2" on the title row, then a row each for Move, a
+  mini-snap's Aim and the Lock, and one short warning line (mouse smoothing, zoom). Like srconfigs the client never detects that a snap landed: no
   "landed" message, no automatic next snap and no bar toward the target (that would be an aim
   assist); the player presses Arm next snap, Previous snap or Reset mouse. A restarted map or a
   reset run (restart, auto restart, loading the run's start) disarms the snap and puts the

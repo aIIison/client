@@ -126,7 +126,7 @@ namespace p2sr::sandbox {
 			config.add( viewsnaps::rows( )[ index ] );
 		// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
 		static constexpr setting_choice_t crazy_box_routes[]{
-		    { "viewsnap_crazy_box=easy", "Crazy Box Easy" }, { "viewsnap_crazy_box=hard", "Crazy Box Hard" }, { "viewsnap_crazy_box=cm", "Crazy Box Cm" } };
+		    { "viewsnap_crazy_box=easy", "Easy" }, { "viewsnap_crazy_box=hard", "Hard" }, { "viewsnap_crazy_box=cm", "CM" } };
 		config.add( { "viewsnap_route_sp_a3_crazy_box", "client", viewsnaps::section, "Crazy Box", "Which of this map's viewsnap routes arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "viewsnap_crazy_box=easy",
 		              crazy_box_routes, std::size( crazy_box_routes ) } );
 	}

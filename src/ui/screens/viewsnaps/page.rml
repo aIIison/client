@@ -139,7 +139,7 @@
 					<div class="route-set">
 						<div class="route-text">
 							<div class="route-title">
-								<span class="setting-label">{{ route.title }}</span><span class="route-map" data-if="route.name != route.title">{{ route.name }}</span>
+								<span class="setting-label">{{ route.title }}</span><span class="route-map" data-if="route.name != ''">{{ route.name }}</span>
 								<span class="badge accent" data-if="route.yours">{{ route.state }}</span><span class="badge" data-if="!route.yours">{{ route.state }}</span>
 								<span class="badge accent" data-if="route.used">In use</span>
 								<span class="badge behind" data-if="route.current &amp;&amp; route.first">Loaded now</span>

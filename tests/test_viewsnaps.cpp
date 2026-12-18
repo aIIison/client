@@ -339,8 +339,7 @@ namespace p2sr::tests {
 		// name the binds, never SAR's aliases.
 		bool test_load_and_hints( ) {
 			bool ok = load_may_arm( true ) && !load_may_arm( false ) &&
-			          player_hint( "1 down, viewsnap_next" ) == "1 down, then Arm next snap" && player_hint( "0.000 yaw viewsnap_next" ) == "0.000 yaw, then Arm next snap" &&
-			          step_label( 1, 3 ) == "Snap 2 of 3";
+			          player_hint( "1 down, viewsnap_next" ) == "1 down, then Arm next snap" && player_hint( "0.000 yaw viewsnap_next" ) == "0.000 yaw, then Arm next snap";
 			for( const snap_route_t& route : srconfigs_routes( ) ) {
 				ok = ok && player_hint( route.m_intro ).find( "viewsnap" ) == std::string::npos;
 				for( const snap_step_t& step : route.m_steps )
@@ -528,7 +527,8 @@ namespace p2sr::tests {
 		// the route a map arms is picked per map and kept (viewsnaps.picks);
 		// Try snap picks the route and arms, and says why when it can't.
 		// the Settings page's rows: the player's routes first, a base route its
-		// map's own file replaces can't be used, and the pick marks the one in use.
+		// map's own file replaces can't be used, and the pick marks the one in
+		// use; without one, the map's first route is (it arms there).
 		bool test_page_rows( ) {
 			const auto route = []( const char* name, std::size_t steps, bool builtin ) {
 				snap_route_t made;
@@ -543,9 +543,66 @@ namespace p2sr::tests {
 			std::vector< page_row_t > rows = list_rows( yours, base, picks_set( "", "sp_a2_bts3", pick_key( yours[ 0 ].m_routes[ 1 ] ) ), "sp_a2_bts3" );
 			bool                      ok   = rows.size( ) == 5 && rows[ 0 ].m_yours && rows[ 0 ].m_first && rows[ 0 ].m_can_use && !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 1 ].m_first && rows[ 0 ].m_current;
 			ok                             = ok && !rows[ 2 ].m_yours && rows[ 2 ].m_first_base && rows[ 2 ].m_replaced && !rows[ 2 ].m_can_use && !rows[ 2 ].m_used;
-			ok                             = ok && !rows[ 3 ].m_current && rows[ 3 ].m_can_use && !rows[ 3 ].m_used && rows[ 4 ].m_index == 4 && !rows[ 3 ].m_first_base;
-			rows                           = list_rows( { }, base, "", "" );
-			ok                             = ok && rows.size( ) == 3 && rows[ 0 ].m_first_base && !rows[ 0 ].m_replaced && rows[ 0 ].m_used;
+			ok                             = ok && !rows[ 3 ].m_current && !rows[ 3 ].m_can_use && rows[ 3 ].m_used && rows[ 4 ].m_can_use && !rows[ 4 ].m_used && rows[ 4 ].m_index == 4 &&
+			     !rows[ 3 ].m_first_base && rows[ 4 ].m_route == 1;
+			rows = list_rows( { }, base, "", "" );
+			ok   = ok && rows.size( ) == 3 && rows[ 0 ].m_first_base && !rows[ 0 ].m_replaced && rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 2 ].m_used;
+			// a pick of a route the map no longer has falls back to its first.
+			rows = list_rows( { }, base, picks_set( "", "sp_a3_jump_intro", "srconfigs:Gone" ), "" );
+			ok   = ok && rows[ 1 ].m_used && !rows[ 2 ].m_used;
+			return ok;
+		}
+
+		// routes of one map that share a name (#1368): each is told apart by
+		// its variant or place, Use's pick marks only its own choice, and a
+		// map's name shows once.
+		bool test_page_choices( ) {
+			const auto route = []( const char* variant, settings::condition_t where, bool builtin, const char* name = "Secret Panel" ) {
+				snap_route_t made;
+				made.m_name           = name;
+				made.m_choice         = *variant ? "viewsnap_secret_panel" : "";
+				made.m_variant        = variant;
+				made.m_places.m_where = where;
+				made.m_places.m_maps  = { "sp_a1_intro7" };
+				made.m_builtin        = builtin;
+				made.m_steps.resize( 2 );
+				return made;
+			};
+			const std::vector< route_file_t > base{ { "sp_a1_intro7",
+			                                          2,
+			                                          { route( "pancake", anywhere, true ), route( "syrup", anywhere, true ), route( "waffle", fullgame, true ),
+			                                            route( "waffle", challenge_mode, true ) } },
+			                                        { "mp_coop_tbeam_polarity", 2, { route( "", orange, true, "Coop Polarity" ), route( "", blue, true, "Coop Polarity" ) } } };
+
+			// no pick: the first route's choice is in use, the others can be used.
+			std::vector< page_row_t > rows = list_rows( { }, base, "", "" );
+			bool                      ok   = rows.size( ) == 6 && rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use && !rows[ 2 ].m_used && !rows[ 3 ].m_used;
+			ok                             = ok && std::string{ rows[ 0 ].m_name } == "Pancake" && std::string{ rows[ 2 ].m_name } == "Waffle" && std::string{ rows[ 0 ].m_title } == settings::map_label( "sp_a1_intro7" );
+			// the polarity routes share their key: both in use in their colour, neither repeats the map's name.
+			ok = ok && rows[ 4 ].m_used && rows[ 5 ].m_used && !rows[ 4 ].m_can_use && !rows[ 5 ].m_can_use && !rows[ 4 ].m_name[ 0 ] &&
+			     std::string{ rows[ 4 ].m_title } == settings::map_label( "mp_coop_tbeam_polarity" ) &&
+			     std::string{ rows[ 4 ].m_detail }.find( settings::place_label( { orange, {} } ) ) == 0 && std::string{ rows[ 5 ].m_detail }.find( settings::place_label( { blue, {} } ) ) == 0;
+
+			// the pick of the second route marks it alone; a waffle pick marks both of its places.
+			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 1 ] ) ), "" );
+			ok   = ok && !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 2 ].m_used && rows[ 1 ].m_route == 1;
+			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 3 ] ) ), "" );
+			ok   = ok && !rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 2 ].m_used && rows[ 3 ].m_used;
+
+			// the player's copy of a base route keeps its pick, and its name stays
+			// unrepeated; a route of their own shows its name.
+			std::vector< route_file_t > yours{ { "mp_coop_tbeam_polarity", 2, { route( "", orange, false, "Coop Polarity" ), route( "", blue, false, "Mine" ) } } };
+			rows = list_rows( yours, base, picks_set( "", "mp_coop_tbeam_polarity", "srconfigs:Coop Polarity" ), "" );
+			ok   = ok && rows[ 0 ].m_used && !rows[ 1 ].m_used && rows[ 1 ].m_can_use && !rows[ 0 ].m_name[ 0 ] && std::string{ rows[ 1 ].m_name } == "Mine";
+			ok   = ok && rows[ 6 ].m_replaced && !rows[ 6 ].m_used && !rows[ 7 ].m_used;
+
+			// a route's own name: its variant, short ones in capitals, else its name.
+			snap_route_t named = route( "cm", anywhere, true );
+			ok                 = ok && route_label( named ) == "CM" && route_label( route( "pancake", anywhere, true ) ) == "Pancake";
+			named.m_variant.clear( );
+			ok = ok && route_label( named ) == "Secret Panel";
+			named.m_name.clear( );
+			ok = ok && route_label( named ) == "Route" && used_pick( { }, "srconfigs:x" ).empty( );
 			return ok;
 		}
 
@@ -584,6 +641,8 @@ namespace p2sr::tests {
 			// the map's route row (it has three routes) follows the pick and sets it; a map with one route has no row.
 			const setting_id_t row = rig.m_config.find( "viewsnap_route_sp_a3_crazy_box" );
 			ok                     = ok && row != invalid_setting && rig.m_config.info( row )->m_choice_count == 3 && std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard" &&
+			     // the row is labelled with the map, each choice with the route's own name (#1368).
+			     std::string{ rig.m_config.info( row )->m_label } == settings::map_label( "sp_a3_crazy_box" ) && std::string{ rig.m_config.info( row )->m_choices[ 2 ].m_label } == "CM" &&
 			     rig.m_config.find( "viewsnap_route_sp_a2_bts3" ) == invalid_setting && rig.m_config.set_text( row, "viewsnap_crazy_box=cm" ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_variant == "cm" &&
 			     picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) == "srconfigs:viewsnap_crazy_box=cm" && rig.m_snaps.pick( *hard ) &&
 			     std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard";
@@ -726,16 +785,17 @@ namespace p2sr::tests {
 				return false;
 
 			// the first step's hint, and a divider armed for it.
-			ok = ok && rig.m_snaps.hint( ).m_step == "Snap 1 of 2" && rig.m_snaps.hint( ).m_note.empty( ) && rig.m_snaps.hint( ).m_shown;
+			ok = ok && rig.m_snaps.hint( ).m_title == "Snap" && rig.m_snaps.hint( ).m_step == 1 && rig.m_snaps.hint( ).m_steps == 2 && rig.m_snaps.hint( ).m_label == "Move" &&
+			     !rig.m_snaps.hint( ).m_move.empty( ) && rig.m_snaps.hint( ).m_note.empty( ) && rig.m_snaps.hint( ).m_shown;
 			ok = ok && ( rig.m_divider_x > 1 || rig.m_divider_y > 1 );
 
 			// frames pass and the player moves: nothing advances, the same snap stays armed.
 			for( std::uint64_t frame = 2; frame < 100; ++frame )
 				rig.m_events.dispatch( frame_event_t{ frame, 0.016f, nullptr } );
-			ok = ok && rig.m_snaps.armed( ) && rig.m_snaps.hint( ).m_step == "Snap 1 of 2";
+			ok = ok && rig.m_snaps.armed( ) && rig.m_snaps.hint( ).m_step == 1;
 
 			// the player arms the next snap, then resets: the mouse comes back.
-			ok = ok && rig.m_snaps.action( "next" ) && rig.m_snaps.hint( ).m_step == "Snap 2 of 2";
+			ok = ok && rig.m_snaps.action( "next" ) && rig.m_snaps.hint( ).m_step == 2 && rig.m_snaps.hint( ).m_steps == 2;
 			ok = ok && rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1;
 
 			// a restarted map and a reset run disarm and put the mouse values back at once.
@@ -768,6 +828,7 @@ namespace p2sr::tests {
 		    { "viewsnaps route picked per map", test_picks },
 		    { "viewsnaps route files", test_route_files },
 		    { "viewsnaps page rows", test_page_rows },
+		    { "viewsnaps page route choices", test_page_choices },
 		    { "viewsnaps base set matches srconfigs", test_base_set },
 		    { "viewsnaps raw input and arming by hand", test_arm_flow },
 		};

@@ -1,6 +1,5 @@
 #include "viewsnaps.h"
 
-#include "cm_maps.h"
 #include "text.h"
 
 #include <algorithm>
@@ -204,15 +203,14 @@ namespace p2sr::viewsnaps {
 			return texts;
 		}
 
+		bool same_hint( const hint_view_t& left, const hint_view_t& right ) {
+			return left.m_shown == right.m_shown && left.m_title == right.m_title && left.m_step == right.m_step && left.m_steps == right.m_steps && left.m_label == right.m_label &&
+			       left.m_move == right.m_move && left.m_aim == right.m_aim && left.m_lock == right.m_lock && left.m_note == right.m_note;
+		}
+
 		// two pick keys name the same route, "yours:" and "srconfigs:" aside (pick_matches).
 		bool same_pick( const std::string& left, const std::string& right ) {
 			return route_choice_id( left ) == route_choice_id( right );
-		}
-
-		std::string capitalized( std::string text ) {
-			if( !text.empty( ) && text[ 0 ] >= 'a' && text[ 0 ] <= 'z' )
-				text[ 0 ] = static_cast< char >( text[ 0 ] - 'a' + 'A' );
-			return text;
 		}
 	}
 
@@ -240,8 +238,8 @@ namespace p2sr::viewsnaps {
 						continue;
 					row.m_keys.push_back( key );
 					text.m_ids.push_back( route_choice_id( key ) );
-					text.m_labels.push_back( route.m_name.empty( ) ? "Route" : route.m_variant.empty( ) ? route.m_name
-					                                                                                    : route.m_name + " " + capitalized( route.m_variant ) );
+					// the row is labelled with the map, so each choice is the route's own name.
+					text.m_labels.push_back( route_label( route ) );
 				}
 			}
 			if( row.m_keys.size( ) < 2 ) {
@@ -249,9 +247,8 @@ namespace p2sr::viewsnaps {
 				continue;
 			}
 
-			const cm_map_t* known = find_cm_map( map.c_str( ) );
-			text.m_name           = route_row_prefix + map;
-			text.m_label          = known ? known->m_name : map;
+			text.m_name  = route_row_prefix + map;
+			text.m_label = settings::map_label( map );
 			for( std::size_t index = 0; index < text.m_ids.size( ); ++index )
 				text.m_choices.push_back( { text.m_ids[ index ].c_str( ), text.m_labels[ index ].c_str( ) } );
 			const setting_info_t info{ text.m_name.c_str( ), "client", section, text.m_label.c_str( ), "Which of this map's viewsnap routes arms.", setting_type_t::choice, 0.0, 0.0, 0.0,
@@ -438,27 +435,34 @@ namespace p2sr::viewsnaps {
 		hint_view_t view;
 		const bool  intro = m_route && !m_route->m_intro.empty( );
 		view.m_shown      = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint ) && ( m_armed >= 0 || intro );
-		view.m_route      = m_route && !m_route->m_name.empty( ) ? m_route->m_name : "Viewsnap";
 		if( m_armed >= 0 && m_route && static_cast< std::size_t >( m_armed ) < m_route->m_steps.size( ) ) {
-			view.m_step = step_label( static_cast< std::size_t >( m_armed ), m_route->m_steps.size( ) );
-			view.m_hint = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
+			view.m_title = kind_label( m_step.m_kind );
+			view.m_step  = static_cast< std::size_t >( m_armed ) + 1;
+			view.m_steps = m_route->m_steps.size( );
+			view.m_label = "Move";
+			// a mini-snap is aimed by eye: its rough turn has a row of its own.
+			if( m_step.m_kind == snap_kind_t::mini ) {
+				view.m_move = player_hint( m_step.m_hint );
+				view.m_aim  = mini_aim( m_step );
+			} else {
+				view.m_move = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
+			}
+			view.m_lock = lock_hint( m_step );
 			view.m_note = note( );
-			// a mini-snap says how it's done whatever its own hint, and a lock which axis holds.
-			if( m_step.m_kind == snap_kind_t::mini && !m_step.m_hint.empty( ) )
-				view.m_hint += " \xC2\xB7 " + mini_hint( m_step );
-			if( *lock_hint( m_step ) )
-				view.m_hint += std::string{ " \xC2\xB7 " } + lock_hint( m_step );
 		} else if( m_armed >= 0 ) {
-			view.m_step = "Armed";
-			view.m_hint = "Reset mouse puts your mouse back";
+			view.m_title = "Armed";
+			view.m_label = "Reset";
+			view.m_move  = "Reset mouse puts your mouse back";
 		} else if( intro ) {
-			view.m_hint = player_hint( m_route->m_intro );
+			view.m_title = m_route->m_name.empty( ) ? "Viewsnap" : m_route->m_name;
+			view.m_label = "Setup";
+			view.m_move  = player_hint( m_route->m_intro );
 		}
 
-		const bool changed = view.m_shown != m_view.m_shown || view.m_route != m_view.m_route || view.m_step != m_view.m_step || view.m_hint != m_view.m_hint ||
-		                     view.m_note != m_view.m_note;
+		if( same_hint( view, m_view ) )
+			return;
 		m_view = std::move( view );
-		if( changed && m_sources.m_hint )
+		if( m_sources.m_hint )
 			m_sources.m_hint( m_sources.m_context, m_view );
 	}
 

@@ -1,35 +1,42 @@
 <rml>
 <head>
 	<title>Viewsnap hint</title>
-	<link type="text/template" href="../../theme/hud.rml"/>
-	<!-- the armed viewsnap (docs/viewsnaps-plan.md, #1309): the route, which
-	     snap of how many and which way to move the mouse, a thin bar per axis
-	     the snap turns that fills as the mouse nears it, a short note (mouse
-	     smoothing, zoom) and a moment's "Snap 1 landed" when it lands; the
-	     'viewsnap' data model is features/viewsnaps. The HUD holds it hidden,
-	     faded, while no snap is armed. -->
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<!-- the armed viewsnap (docs/viewsnaps-plan.md, #1309, #1368), a card like
+	     the attempt element's: the snap's kind and which of how many on the
+	     title row, then a row per instruction (which way to move, a
+	     mini-snap's aim, the locked axis) and a short warning (mouse
+	     smoothing, zoom). Each row shows while it has a text; the
+	     'viewsnap' data model is features/viewsnaps. The HUD holds it
+	     hidden, faded, while no snap is armed. -->
 	<style>
 		#hud-content {
-			flex-direction: column;
-			min-width: 240dp;
-			max-width: 420dp;
-			gap: 6dp;
+			min-width: 220dp;
+			font-size: 14dp;
 		}
 
-		.viewsnap-hint {
-			font-size: 20dp;
-			font-weight: 600;
+		.viewsnap-value {
+			max-width: 300dp;
+			text-align: right;
 		}
 
 		.viewsnap-note {
+			max-width: 380dp;
+			line-height: 1.4;
 			font-size: 13dp;
 			color: #FF9A4D;
 		}
 	</style>
 </head>
-<body template="p2sr-hud" data-model="viewsnap">
-	<span class="hud-title">{{ route }}</span>
-	<div class="viewsnap-hint">{{ hint }}</div>
-	<div class="viewsnap-note reveal" data-class-hidden="!has_note">{{ note }}</div>
+<body data-model="viewsnap">
+	<div id="hud-content" class="hud-panel compact">
+		<div class="row spread" style="gap: 24dp;"><span class="strong text-strong">{{ title }}</span><span class="mono strong swap" data-class-hidden="!has_count">{{ count }}</span></div>
+		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!has_move"><span class="text-3">{{ label }}</span><span class="strong viewsnap-value">{{ move }}</span></div>
+		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!has_aim"><span class="text-3">Aim</span><span class="strong viewsnap-value">{{ aim }}</span></div>
+		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!has_lock"><span class="text-3">Lock</span><span class="strong viewsnap-value">{{ lock }}</span></div>
+		<div class="viewsnap-note swap" data-class-hidden="!has_note">{{ note }}</div>
+	</div>
 </body>
 </rml>

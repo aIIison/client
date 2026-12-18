@@ -4,13 +4,16 @@
 #include "ui.h"
 #include "viewsnaps.h"
 
-// the viewsnap hint on the HUD (docs/viewsnaps-plan.md, "UI"): the route,
-// "Snap 2 of 3 · 1 up 1 right" and a short note (mouse smoothing, zoom), in
-// its own document (ui/screens/hud/viewsnap.rml) and data
-// model ("viewsnap"), registered with the HUD so the layouts show and place
-// it like the others. The registry holds it hidden (it fades) while no snap
-// is armed or the Show the snap hint row is off. Changes only when the
-// feature says the hint changed, into fixed buffers.
+// the viewsnap hint on the HUD (docs/viewsnaps-plan.md, "UI"): a card like
+// the attempt element's, the armed snap's kind and "2 / 3" on its title row,
+// then a row per instruction (which way to move, a mini-snap's aim, the
+// locked axis, a warning such as mouse smoothing), in its own document
+// (ui/screens/hud/viewsnap.rml) and data model ("viewsnap"), registered with
+// the HUD so the layouts show and place it like the others: by default in
+// the bottom left corner, as far in from the edges as the status chips. The
+// registry holds it hidden (it fades) while no snap is armed or the Show the
+// snap hint row is off. Changes only when the feature says the hint changed,
+// into fixed buffers.
 namespace p2sr::viewsnaps {
 	class ViewsnapHud {
 	public:
@@ -37,9 +40,18 @@ namespace p2sr::viewsnaps {
 		Ui*               m_ui{ };
 		hud::HudRegistry* m_registry{ };
 		ui_model_t        m_model{ invalid_model };
-		char              m_route[ 64 ]{ };
-		char              m_hint[ 200 ]{ };  // "Snap 1 of 2 · 1 up 1 right"
+		char              m_title[ 64 ]{ };
+		char              m_count[ 16 ]{ };  // "2 / 3"
+		char              m_label[ 16 ]{ };
+		char              m_move[ 200 ]{ };
+		char              m_aim[ 96 ]{ };
+		char              m_lock[ 32 ]{ };
 		char              m_note[ 96 ]{ };
-		bool              m_has_note{ };  // the texts stay while their line fades out
+		// each row shows while it has a text; the texts stay while their row fades out.
+		bool m_has_count{ };
+		bool m_has_move{ };
+		bool m_has_aim{ };
+		bool m_has_lock{ };
+		bool m_has_note{ };
 	};
 }
