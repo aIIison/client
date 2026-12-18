@@ -45,6 +45,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   `Initialize-TestConfig` and the `tests/game` scripts; a `config.ini` newer than
   `settings.ini` is still taken once and then deleted.
 
+### 2026-12-18 · maintainer · The old key settings leave the files
+
+- **Decision:** the 13 old `*_key` settings are read only for their one move to game binds;
+  afterwards they are reset to their defaults and later starts no longer register them.
+- **Means:** plan task 4d (#1331): a state value `game_options.old_keys_moved` in `state.ini`
+  records that the move is done (a first start still binds R, F7 and F8 as before); the old
+  values never reach `settings.ini` or `state.ini`.
+
 ### 2026-12-18 · maintainer · The update check's files live in cache/
 
 - **Decision:** `update_check.json` and `update_releases.json` are a cache and move from the
