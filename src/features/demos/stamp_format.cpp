@@ -238,6 +238,15 @@ namespace p2sr::demos::stamp {
 			}
 			case message_hash_missing:
 				return reader.text( entry.m_name ) && reader.text( entry.m_value );
+			case message_dropped: {
+				std::uint32_t count{ };
+				std::string   from, to;
+				if( !reader.u32( count ) || !reader.text( from ) || !reader.text( to ) )
+					return false;
+				entry.m_name  = "dropped";
+				entry.m_value = std::to_string( count ) + " messages, " + ( from.empty( ) ? std::string{ "?" } : from ) + " to " + ( to.empty( ) ? std::string{ "?" } : to );
+				return true;
+			}
 			case message_run_save: {
 				// "<start>, <ticks> ticks, <file> <BLAKE3 or unreadable>"
 				std::string     start, file;
@@ -517,6 +526,14 @@ namespace p2sr::demos::stamp {
 		MessageWriter out = message( message_hash_missing );
 		out.text( file );
 		out.text( reason );
+		return out;
+	}
+
+	MessageWriter dropped( std::uint32_t count, const char* from, const char* to ) noexcept {
+		MessageWriter out = message( message_dropped );
+		out.u32( count );
+		out.text( from );
+		out.text( to );
 		return out;
 	}
 

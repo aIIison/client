@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Dropped demo messages at a level change are flagged
+**Decision:** The maintainer approved the moderators' optional round 3 recommendation: when the
+client's 32-message wait across a level change overflows, the next demo file records that it
+did, how many messages were dropped and between which maps, as soon as it takes data. The
+verifier decides what it means for the run.
+**Means:** #1345: client message `0x2D` dropped; `demo_validator` prints the transition and
+count with a note that the event history there may be incomplete, and `--report` /
+`p2sr_demo_verify` show it. docs/verification.md.
+
 ### 2026-12-18 · maintainer · A save start's save goes into the demo
 **Decision:** The maintainer approved the moderators' optional round 3 recommendation: a fullgame
 run started from the Vault or Container Ride save records which start it was, the ticks it gives

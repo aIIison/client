@@ -304,7 +304,9 @@ signature are `src/features/demos/stamp_format.*`; what goes in when is `demo_st
 cursor the menu wrote (8 bytes, zeros until it writes one), then `0x15` PLUGIN_DATA, the plugin's
 name (a length byte, then 1 to 16 printable ASCII bytes, case-sensitive) and its format version
 byte, then its data. Nothing is written while the demo doesn't take data (between a level's
-`SIGNONSTATE_NEW` and `SIGNONSTATE_FULL`, or before its first tick): it waits and goes in then.
+`SIGNONSTATE_NEW` and `SIGNONSTATE_FULL`, or before its first tick): it waits and goes in then. The wait keeps the
+newest 32 messages; when it drops older ones, the next file says how many and across which level
+change (`0x2D`), and `demo_validator` says the event history there may be incomplete (#1345).
 
 *The client's namespace* is `P2SR`, format version 1. Its data starts with a type byte; text is
 zero-terminated UTF-8, numbers little-endian:
@@ -331,6 +333,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | when a fullgame run starts from a save, and at the start of each later file of that run (#1344) |
+| `0x2D` dropped | u32 count, the map before, the map after (empty: not known) | when a file takes data again after a level change whose wait had no room for that many of the client's messages (#1345) |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
 | `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
 

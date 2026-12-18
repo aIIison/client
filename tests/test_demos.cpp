@@ -2744,6 +2744,61 @@ namespace p2sr::tests {
             return ok;
 		}
 
+		// #1345: messages a level change holds past the 32 the wait keeps are
+		// counted, and the next file says how many and across which maps as
+		// soon as it takes data; a change with room drops nothing.
+		bool test_dropped_stamps( ) {
+			namespace stamp = demos::stamp;
+			const TempFolder        folder{ "dropped_stamps" };
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources{ };
+			sources.m_events         = &events;
+			sources.m_sink           = &sink;
+			sources.m_version        = "test";
+			sources.m_client_library = os::executable_path( );
+			sources.m_state          = []( void*, demos::stamp_state_t& state ) {
+                state.m_mode = run_mode_t::run;
+			};
+			const bool installed = stamps.install( sources );
+
+			const std::string first = folder.file( "01.dem" ), second = folder.file( "02.dem" ), third = folder.file( "03.dem" );
+			const auto        level = [ & ]( const char* map, int changes, const std::string& closing ) {
+                sink.m_tick  = 40;
+                sink.m_takes = false;
+                sink.close( closing, true );
+                for( int index = 0; index < changes; ++index )
+                    sink.m_listener( sink.m_context, "sv_cheats", std::to_string( index ).c_str( ) );
+                events.dispatch( map_loaded_event_t{ map } );
+                sink.m_tick  = 2;
+                sink.m_takes = true;
+                sink.open( );
+			};
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			sink.m_tick = 2;
+			sink.open( );
+			level( "sp_a1_intro2", 40, first );
+			level( "sp_a1_intro3", 10, second );
+			sink.m_tick = 20;
+			sink.close( third, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			const auto dropped = [ & ]( const std::string& path ) {
+				stamp::report_t report;
+				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
+					return std::string{ "unreadable" };
+				const stamp::entry_t* entry = stamp::find( report, stamp::message_dropped );
+				return entry ? std::to_string( entry->m_tick ) + " " + entry->m_value : std::string{ "none" };
+			};
+			const std::string in_first = dropped( first ), in_second = dropped( second ), in_third = dropped( third );
+			const bool        ok = installed && in_first == "none" && in_second == "2 8 messages, sp_a1_intro1 to sp_a1_intro2" && in_third == "none";
+			if( !ok )
+				std::printf( "  installed=%d first=%s second=%s third=%s\n", installed, in_first.c_str( ), in_second.c_str( ), in_third.c_str( ) );
+			return ok;
+		}
+
 		bool test_modpack_stamps( ) {
 			namespace stamp = demos::stamp;
 			const TempFolder folder{ "modpack_stamps" };
@@ -3173,6 +3228,7 @@ namespace p2sr::tests {
 		    { "demos stamp files", test_stamp_files },
 		    { "demos stamps", test_stamps },
 		    { "demos run save stamps", test_run_save_stamps },
+		    { "demos dropped stamps", test_dropped_stamps },
 		    { "demos setting stamps", test_setting_stamps },
 		    { "demos modpack stamps", test_modpack_stamps },
 		    { "demos input stamps", test_input_stamps },

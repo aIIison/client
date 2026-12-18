@@ -69,6 +69,7 @@ namespace p2sr::demos::stamp {
 		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
 		message_hash_missing  = 0x2b,  // file (as its record entry names it), reason: a listed library whose hash couldn't be read
 		message_run_save      = 0x2c,  // start, u32 ticks, file, BLAKE3 (32 bytes, zeros: unreadable): the save a fullgame run started from
+		message_dropped       = 0x2d,  // u32 count, from map, to map: messages the wait across a level change had no room for
 		message_input         = 0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one (#1342)
 		message_place         = 0x31,  // setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the start, or set or taken back by the client (#1339)
 	};
@@ -168,6 +169,9 @@ namespace p2sr::demos::stamp {
 	// and the Action commands its bind ran, "; " between them.
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
 	MessageWriter hash_missing( const char* file, const char* reason ) noexcept;
+	// how many of the client's messages were dropped while a level change
+	// held them (#1345), and between which maps (empty: not known).
+	MessageWriter dropped( std::uint32_t count, const char* from, const char* to ) noexcept;
 	// a fullgame run's save start (#1344): the start's id ("vault",
 	// "container_ride"), the time it gives the run in ticks, the save's file
 	// name and its BLAKE3 (zeros when it couldn't be read).

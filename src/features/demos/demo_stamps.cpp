@@ -246,6 +246,7 @@ namespace p2sr::demos {
 		m_pending_count  = 0;
 		m_queued_count   = 0;
 		m_has_run_save   = false;
+		m_dropped        = 0;
 		m_start_listener = nullptr;
 		m_start_context  = nullptr;
 		m_bindings.clear( );
@@ -415,6 +416,8 @@ namespace p2sr::demos {
 		if( m_queued_count == max_queued ) {
 			std::move( m_queued.begin( ) + 1, m_queued.end( ), m_queued.begin( ) );
 			--m_queued_count;
+			if( m_dropped++ == 0 )
+				copy_text( m_dropped_from, m_file_map );
 		}
 		m_queued[ m_queued_count++ ] = message;
 	}
@@ -533,6 +536,11 @@ namespace p2sr::demos {
 		for( std::size_t index = 0; index < m_queued_count; ++index )
 			write_now( m_queued[ index ] );
 		m_queued_count = 0;
+		copy_text( m_file_map, m_map );
+		if( m_dropped > 0 ) {
+			write( stamp::dropped( m_dropped, m_dropped_from, m_file_map ) );
+			m_dropped = 0;
+		}
 		if( !continued )
 			sink.set_variable_listener( &on_variable, this );
 		if( m_start_listener )
@@ -555,6 +563,7 @@ namespace p2sr::demos {
 		m_recording    = false;
 		m_paused       = false;
 		m_queued_count = 0;
+		m_dropped      = 0;
 	}
 
 	void DemoStamps::seal( std::string path ) {
@@ -565,8 +574,10 @@ namespace p2sr::demos {
 			m_hashing.post( std::move( job ) );
 	}
 
-	void DemoStamps::on_map_loaded( void* context, const map_loaded_event_t& ) {
-		static_cast< DemoStamps* >( context )->prefetch( );
+	void DemoStamps::on_map_loaded( void* context, const map_loaded_event_t& event ) {
+		auto* stamps = static_cast< DemoStamps* >( context );
+		copy_text( stamps->m_map, event.m_map ? event.m_map : "" );
+		stamps->prefetch( );
 	}
 
 	// while stamping: pauses, the game files once the worker has them, and
