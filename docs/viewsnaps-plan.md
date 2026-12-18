@@ -190,7 +190,10 @@ struct snap_route_t {
   Viewsnaps, Auto count divider, Count divider (number, default 500, shown only while Auto is
   off), Show the snap hint (off by default), and one route choice row per map with several routes (Session shows
   only the map loaded). A challenge mode load always arms the route's first snap; nothing else
-  arms at a load (#1314).
+  arms at a load (#1314). It arms at the map load itself (the client's level init), before any
+  frame of the map reads the mouse, so the player's first input, and anything the mouse moved
+  during the load, is already divided; the restart told at the level start after it leaves the
+  snap armed (#1378).
 - **Binds (Controls):** Arm next snap, Previous snap, Reset mouse. They show in the one key list
   with every other job. With no route for the map, Arm says "No viewsnaps for this map" as a toast.
 - **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the

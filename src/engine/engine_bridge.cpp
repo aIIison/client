@@ -1494,6 +1494,9 @@ namespace p2sr {
 			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
 			bridge->reset_guest( );
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
+			// the frames refresh it only once the load is done: map_loaded's
+			// listeners (a challenge mode snap arming) see this load's.
+			bridge->m_game_state->m_challenge_mode = bridge->challenge_mode( );
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
 		// a reload of the same map (a death, a restart) keeps its savestates.

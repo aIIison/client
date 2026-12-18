@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <limits>
 #include <string>
@@ -1040,6 +1041,106 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a challenge mode load arms Crazy Box's first snap at its map load,
+		// before any frame of the map reads the mouse (#1378); the restart and
+		// the timer reset told at the level start that follows, and the start
+		// itself, leave it armed and set the divider no second time. a level
+		// end's timer reset puts the mouse back, and a fullgame load arms
+		// nothing at either event.
+		struct cm_rig_t : flow_rig_t {
+			bool         m_challenge{ true };
+			std::int32_t m_divider_sets{ };
+			float        m_sensitivity{ 3.0f };
+			float        m_yaw{ 0.022f };
+
+			// the console runs the queued commands, as the game does later in its frame.
+			void run_console( ) {
+				for( const std::string& command : m_commands ) {
+					const std::size_t space = command.find( ' ' );
+					const std::string name  = command.substr( 0, space );
+					const float       value = space == std::string::npos ? 0.0f : std::strtof( command.c_str( ) + space + 1, nullptr );
+					if( name == "sensitivity" )
+						m_sensitivity = value;
+					else if( name == "m_yaw" )
+						m_yaw = value;
+				}
+				m_commands.clear( );
+			}
+		};
+
+		bool test_cm_load_arms_first( ) {
+			cm_rig_t             rig;
+			const std::string    routes = base_folder( );
+			viewsnaps::sources_t sources{ };
+			rig.m_rawinput        = 1.0f;
+			sources.m_events      = &rig.m_events;
+			sources.m_config      = &rig.m_config;
+			sources.m_context     = &rig;
+			sources.m_base_folder = routes.c_str( );
+			sources.m_run         = []( void* context, const char* command ) {
+                static_cast< cm_rig_t* >( context )->m_commands.emplace_back( command );
+                return true;
+			};
+			sources.m_cvar = []( void* context, const char* name, float& value ) {
+				const auto&       self = *static_cast< const cm_rig_t* >( context );
+				const std::string cvar = name;
+				value                  = cvar == "sensitivity" ? self.m_sensitivity : cvar == "m_yaw"    ? self.m_yaw
+				                                                                  : cvar == "m_rawinput" ? 1.0f
+				                                                                                         : 0.022f;
+				return cvar != "m_filter" && cvar != "m_customaccel";
+			};
+			sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+				challenge = static_cast< cm_rig_t* >( context )->m_challenge;
+				here      = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
+				category  = challenge ? "sp_cm" : "fullgame";
+			};
+			sources.m_set_divider = []( void* context, std::uint32_t x, std::uint32_t y ) {
+				auto& self       = *static_cast< cm_rig_t* >( context );
+				self.m_divider_x = x;
+				self.m_divider_y = y;
+				++self.m_divider_sets;
+			};
+
+			bool ok = rig.m_snaps.install( sources );
+			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			rig.m_snaps.set_enabled( true );
+
+			// the map load arms: the divider is set before the level's first frame.
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 1 &&
+			     std::find( rig.m_commands.begin( ), rig.m_commands.end( ), std::string{ "m_customaccel 0" } ) != rig.m_commands.end( );
+
+			// a CM restart's level start: the restart and its timer reset come first; nothing changes.
+			rig.m_events.dispatch( restart_event_t{ "sp_a3_crazy_box", 2 } );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 2 } );
+			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 1;
+
+			rig.run_console( );
+			ok = ok && rig.m_sensitivity != 3.0f;
+
+			// the level end's timer reset disarms; its commands still wait in the
+			// console when the next map load arms, which keeps the player's values.
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
+			ok = ok && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1 && rig.m_divider_sets == 3;
+			rig.run_console( );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 3 } );
+			ok = ok && rig.m_snaps.armed( ) && rig.m_divider_sets == 3;
+			ok = ok && rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( );
+			rig.run_console( );
+			ok = ok && rig.m_sensitivity == 3.0f && rig.m_yaw == 0.022f;
+
+			// outside challenge mode neither event arms.
+			rig.m_challenge = false;
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 4 } );
+			ok = ok && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+			rig.m_snaps.remove( );
+			return ok;
+		}
+
 		// opt-in, like the triggers' live test: an empty file named
 		// p2sr_live_tests in the working directory asks the real GitHub once.
 		// a base set marked as older than any commit makes the update due.
@@ -1073,6 +1174,7 @@ namespace p2sr::tests {
 		    { "viewsnaps auto count divider", test_auto_divider },
 		    { "viewsnaps route for here", test_route_for },
 		    { "viewsnaps load arming and hints", test_load_and_hints },
+		    { "viewsnaps a CM load arms before the first input", test_cm_load_arms_first },
 		    { "viewsnaps player routes in the config", test_player_routes_text },
 		    { "viewsnaps record snap from this view", test_recorder },
 		    { "viewsnaps route picked per map", test_picks },

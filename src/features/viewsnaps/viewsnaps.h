@@ -267,8 +267,10 @@ namespace p2sr::viewsnaps {
 		void                        migrate( std::vector< route_file_t >& files );
 		void                        raw_input_on( );
 		const char*                 note( ) const;
+		bool                        load_arms( ) const;
 
 		static void on_setting( void* context, setting_id_t setting );
+		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
 		template < typename event_type >
 		static void on_reset( void* context, const event_type& event );
@@ -284,10 +286,14 @@ namespace p2sr::viewsnaps {
 		float                       m_pitch_turn{ default_turn };
 		bool                        m_enabled{ };
 		bool                        m_installed{ };
-		bool                        m_ready{ };  // the first frame came: the console takes commands
+		bool                        m_ready{ };       // the first frame came: the console takes commands
+		bool                        m_load_armed{ };  // this load's map_loaded armed the snap; its level start hasn't come
+		bool                        m_from_load{ };   // the step armed was armed by a map load (p2sr_viewsnap status)
 		bool                        m_saved_on{ };
 		saved_mouse_t               m_saved{ };
-		bool                        m_applying{ };  // our own setting writes, which the listener ignores
+		saved_mouse_t               m_put_back{ };     // the values the last restore queued
+		bool                        m_put_back_on{ };  // no arm read the values since
+		bool                        m_applying{ };     // our own setting writes, which the listener ignores
 		hint_view_t                 m_view;
 		std::vector< snap_route_t > m_base;       // the base set, every map
 		std::vector< snap_route_t > m_user;       // the player's sets, every map
