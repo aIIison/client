@@ -150,22 +150,26 @@ struct snap_route_t {
   `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
   that step; `viewsnap_next`/`viewsnap_prev`/`reset_sens` become the feature's binds; per-map
   routes in `sar_on_load` become player routes (or match a built-in one and are dropped);
-  `viewsnap_dpi_scale`, `viewsnap_enable_on_load`, `viewsnap_show_info` map to the rows below.
+  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` maps to nothing (skipped with a reason).
   The "Viewsnaps are SAR's." skips in `sar_tables.h` go.
 
 ## UI (no console)
 
-- **Session settings > Run:** Viewsnaps on this map (auto-arm the
-  route's first step at load; in Run mode CM only, the row says so), Count divider (number,
-  default 500, `scaled_steps`), Show the snap hint (switch).
+- **Session settings > Run and Settings > Timer & splits > Viewsnaps** (the same settings):
+  Viewsnaps, Auto count divider, Count divider (number, default 500, shown only while Auto is
+  off), Show the snap hint, and one route choice row per map with several routes (Session shows
+  only the map loaded). A challenge mode load always arms the route's first snap; nothing else
+  arms at a load (#1314).
 - **Binds (Controls):** Arm next snap, Previous snap, Reset mouse. They show in the one key list
   with every other job. With no route for the map, Arm says "No viewsnaps for this map" as a toast.
 - **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the
   movement; it fades in when armed and out at reset, and costs nothing while hidden. Times and
   angles go through the shared formatters.
-  Since #1309: "Snap 1 of 2 · 1 up 1 right", a thin bar per axis that fills as the raw counts near
-  the snap, one short note line (mouse smoothing, zoom) and a moment's "Snap 1 landed", after
-  which the next snap arms. A frame listener runs only while a snap is armed. Turning the feature
+  Since #1309 and #1314: "Snap 1 of 2 · 1 up 1 right" and one short note line (mouse smoothing,
+  zoom), as srconfigs shows. Like srconfigs the client never detects that a snap landed: no
+  "landed" message, no automatic next snap and no bar toward the target (that would be an aim
+  assist); the player presses Arm next snap, Previous snap or Reset mouse. Nothing runs per frame
+  while a snap is armed. Turning the feature
   on with `m_rawinput 0` sets it to 1 with a toast; the Session rows show the binds under the
   switch and the Count divider only while Auto count divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings

@@ -634,13 +634,6 @@ namespace p2sr {
 		viewsnaps::ViewsnapHud    m_viewsnap_hud;
 		viewsnaps::ViewsnapsPanel m_viewsnaps_panel;
 		bool                      m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
-		// the viewsnap binds' rows on Session settings (#1309): the command each sets a key for, and its note.
-		struct snap_bind_row_t {
-			Client*     m_client{ };
-			const char* m_command{ };
-			char        m_note[ 96 ]{ };
-		};
-		snap_bind_row_t m_snap_binds[ 4 ]{ };
 
 		// the update check (#385) runs on the leaderboard's worker, so it is
 		// declared first: the worker stops before it goes.

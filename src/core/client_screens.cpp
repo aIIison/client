@@ -1,4 +1,4 @@
-﻿#include "client.h"
+#include "client.h"
 
 #include "callback.h"
 #include "clock.h"
@@ -15,8 +15,6 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <iterator>
-#include <type_traits>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -318,29 +316,6 @@ namespace p2sr {
 		require( m_viewsnaps_panel.install( { &m_ui, &m_viewsnaps, member_callback< &Client::m_engine, &EngineBridge::key_binding >, this, m_user_data.c_str( ) } ) &&
 		             m_settings.set_heading_button( settings::run_section, "Edit viewsnaps", member_callback< &Client::open_viewsnap_editor >, this ),
 		         "the viewsnap route editor couldn't start: the UI refused its document or data" );
-		// the viewsnap binds' rows under the Viewsnaps switch on Session settings
-		// (#1309): Set key takes the key on Controls, as a row's bind does; the
-		// note names the keys it has.
-		const char* const snap_commands[]{ "p2sr_viewsnap next", "p2sr_viewsnap prev", "p2sr_viewsnap reset", "p2sr_viewsnap record" };
-		const char* const snap_settings[]{ viewsnaps::bind_next_setting, viewsnaps::bind_prev_setting, viewsnaps::bind_reset_setting, viewsnaps::bind_record_setting };
-		bool              snap_rows = true;
-		static_assert( std::size( snap_commands ) == std::extent_v< decltype( m_snap_binds ) > && std::size( snap_settings ) == std::size( snap_commands ), "one row for each bind" );
-		for( std::size_t index = 0; index < std::size( snap_commands ); ++index ) {
-			m_snap_binds[ index ] = { this, snap_commands[ index ], {} };
-			settings::row_tool_t tool{ snap_settings[ index ], nullptr, nullptr, &m_snap_binds[ index ], { }, { "Set its key on Controls" }, { "Set key" } };
-			tool.m_act = []( void* context, std::int32_t ) {
-				const auto& bind = *static_cast< snap_bind_row_t* >( context );
-				bind.m_client->m_game_options.capture_setting_bind( bind.m_command );
-			};
-			tool.m_note = []( void* context ) -> const char* {
-				auto&             bind = *static_cast< snap_bind_row_t* >( context );
-				const std::string keys = bind.m_client->m_game_options.model( ).key_labels_of( bind.m_command );
-				copy_text( bind.m_note, keys.empty( ) ? "Not bound" : keys.c_str( ) );
-				return bind.m_note;
-			};
-			snap_rows = snap_rows && m_settings.set_row_tool( tool );
-		}
-		require( snap_rows, "the viewsnap binds' rows couldn't start: the settings refused them" );
 		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ), "a key with several actions keeps some of them held: no room for its frame listener" );
 
 		// the Mods page joins the settings screen's navigation.
@@ -536,6 +511,7 @@ namespace p2sr {
 					where.m_coop              = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
 					where.m_coop_chamber      = map && map->m_mode == cm_mode_t::coop;
 					where.m_hosting           = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+					copy_text( where.m_map, state.m_map );
 				};
 				if( !client.m_session_panel.install( panel ) || !client.add_tool_rows( ) )
 					return false;

@@ -4,13 +4,22 @@
 #include <cstring>
 
 namespace p2sr::settings {
+	bool route_row( const char* name ) noexcept {
+		return name && std::strncmp( name, route_rows_name, std::strlen( route_rows_name ) ) == 0;
+	}
+
+	bool hidden_row( const char* name ) noexcept {
+		return name && ( std::strcmp( name, "viewsnap_crazy_box" ) == 0 || std::strcmp( name, "viewsnap_secret_panel" ) == 0 );
+	}
+
 	const session_row_t* find_session_row( const char* name ) noexcept {
 		for( const session_row_t& row : session_rows ) {
 			if( name && std::strcmp( row.m_name, name ) == 0 )
 				return &row;
 		}
 
-		return nullptr;
+		// a map's route row stands on the table's one entry.
+		return route_row( name ) ? find_session_row( route_rows_name ) : nullptr;
 	}
 
 	bool panel_only( const char* name ) noexcept {

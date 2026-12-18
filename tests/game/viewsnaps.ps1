@@ -69,6 +69,7 @@ function Get-After([string]$Check, [string]$Pattern) {
 $checks = [ordered]@{
     'turning on sets raw input'     = Get-After 'rawinput' '"m_rawinput" = "1"'
     'CM load arms Crazy Box'        = Get-After 'cm_armed' 'armed 1 of 1, needs 1 -1 counts, sensitivity [0-9.]+ m_yaw [0-9.]+, saved 2 0.0219999+ 0'
+    'no landing detection: stays armed' = Get-After 'stays_armed' 'armed 1 of 1, needs 1 -1 counts'
     '499 raw counts give none'      = Get-After 'cm_armed' 'divide raw 499 -499 game 0 0'
     '500 raw counts give one'       = Get-After 'cm_armed' 'divide raw 500 -500 game 1 -1'
     'one up one right lands'        = Get-After 'cm_armed' 'view -58\.4480 -180\.0000 target -58\.4480 -180\.0000 lands'

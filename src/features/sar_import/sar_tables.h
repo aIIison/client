@@ -311,7 +311,8 @@ namespace p2sr::sar_import {
 	};
 	inline constexpr viewsnap_svar_t viewsnap_svars[]{
 	    { "viewsnap_dpi_scale", "viewsnap_divider", true, false },
-	    { "viewsnap_enable_on_load", "viewsnap_on_load", false, false },
+	    // a null row: nothing to set; the plan says why (a challenge mode load always arms the first snap).
+	    { "viewsnap_enable_on_load", nullptr, false, false },
 	    { "viewsnap_show_info", "viewsnap_hint", false, false },
 	    { "viewsnap_crazy_box", "viewsnap_crazy_box", false, true },
 	    { "viewsnap_secret_panel", "viewsnap_secret_panel", false, true },

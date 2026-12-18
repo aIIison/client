@@ -810,8 +810,7 @@ namespace p2sr::game_options {
 		if( m_pending_bind[ 0 ] && m_page == static_cast< std::int32_t >( page_t::controls ) ) {
 			const std::size_t  bind    = m_model.add_setting_bind( m_pending_bind );
 			const std::size_t  option  = bind != GameOptionsModel::no_option ? bind : m_model.find( m_pending_bind );
-			const std::int32_t own     = key_section( option );
-			const std::int32_t section = own >= 0 ? own : m_model.find_section( page_t::controls, GameOptionsModel::keys_section );
+			const std::int32_t section = m_model.find_section( page_t::controls, GameOptionsModel::keys_section );
 			if( option != GameOptionsModel::no_option && section >= 0 ) {
 				m_highlight = -1;
 				m_focus     = static_cast< std::int32_t >( option );
@@ -836,17 +835,6 @@ namespace p2sr::game_options {
 		return done;
 	}
 
-	std::int32_t GameOptionsScreen::key_section( std::size_t option ) const {
-		// a key of Controls' own (a viewsnap bind's row on Session settings, #1309): its row's sub-section.
-		for( std::size_t index = 0; index < *m_model.row_count( ); ++index ) {
-			const option_row_t& row = m_model.rows( )[ index ];
-			if( !row.m_heading && row.m_page == static_cast< std::int32_t >( page_t::controls ) && row.m_id == static_cast< std::int32_t >( option ) &&
-			    row.m_kind == static_cast< std::int32_t >( option_kind_t::key ) )
-				return row.m_section;
-		}
-		return -1;
-	}
-
 	bool GameOptionsScreen::capture_setting_bind( const char* command ) {
 		// a Settings row's bind, or a custom action's row (#1061), which may
 		// be new since the rows were made.
@@ -854,8 +842,7 @@ namespace p2sr::game_options {
 		std::string           setting;
 		if( !settings::parse_setting_bind( command, kind, setting ) ) {
 			m_model.refresh( );
-			const std::size_t option = m_model.find( command );
-			if( option < GameOptionsModel::custom_action_base && key_section( option ) < 0 )
+			if( m_model.find( command ) < GameOptionsModel::custom_action_base )
 				return false;
 		}
 

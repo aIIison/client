@@ -124,6 +124,10 @@ namespace p2sr::sandbox {
 		// the viewsnaps' rows, as the feature adds them (#1286).
 		for( std::size_t index = 0; index < viewsnaps::row_count; ++index )
 			config.add( viewsnaps::rows( )[ index ] );
+		// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
+		static constexpr setting_choice_t crazy_box_routes[]{ { "r0", "Crazy Box Easy" }, { "r1", "Crazy Box Hard" }, { "r2", "Crazy Box Challenge mode" } };
+		config.add( { "viewsnap_route_sp_a3_crazy_box", "client", viewsnaps::section, "Crazy Box", "Which of this map's viewsnap routes arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "r0",
+		              crazy_box_routes, std::size( crazy_box_routes ) } );
 	}
 
 	void add_sample_latency_rows( Config& config, const std::string& gpu, const std::string& value ) {
@@ -175,14 +179,6 @@ namespace p2sr::sandbox {
 		screen.set_heading_button( settings::segment_section, "Restart segment", []( void* ) { return true; }, nullptr );
 		screen.set_row_tool( { "bookmark_slot", nullptr, none, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } } );
 		screen.set_row_tool( { "ehm_serial", nullptr, none, nullptr, { "check" }, { "Set slot serial" } } );
-		// the viewsnap binds' rows (#1309): Set key, and the keys they have.
-		const char* const snap_binds[ 4 ][ 2 ]{
-		    { viewsnaps::bind_next_setting, "F5" }, { viewsnaps::bind_prev_setting, "F6" }, { viewsnaps::bind_reset_setting, "F7" }, { viewsnaps::bind_record_setting, "Not bound" } };
-		for( const auto& bind : snap_binds ) {
-			settings::row_tool_t tool{ bind[ 0 ], nullptr, none, const_cast< char* >( bind[ 1 ] ), { }, { "Set its key on Controls" }, { "Set key" } };
-			tool.m_note = []( void* context ) -> const char* { return static_cast< const char* >( context ); };
-			screen.set_row_tool( tool );
-		}
 	}
 
 	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice, bool all_available, bool no_savestates, bool challenge_mode ) {

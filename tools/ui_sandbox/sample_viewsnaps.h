@@ -34,7 +34,6 @@ namespace p2sr::sandbox {
 		Events                    m_events;
 		std::string               m_base_folder;
 		std::string               m_map{ "sp_a3_crazy_box" };
-		run_mode_t                m_mode{ run_mode_t::practice };
 		float                     m_pitch{ -89.0f };
 		float                     m_yaw{ 90.0f };
 		viewsnaps::Viewsnaps      m_viewsnaps;

@@ -361,7 +361,6 @@ namespace p2sr {
 		snap_sources.m_toast             = []( void* client, const char* text, bool warning ) {
             static_cast< Client* >( client )->m_ui.toast( text, warning ? toast_t::warning : toast_t::info );
 		};
-		snap_sources.m_mode  = member_callback< &Client::mode >;
 		snap_sources.m_where = []( void* client, settings::here_t& here, bool& challenge, std::string& category ) {
 			const Client&       self  = *static_cast< const Client* >( client );
 			const game_state_t& state = self.m_game_state;
@@ -395,15 +394,6 @@ namespace p2sr {
 			game_x = x;
 			game_y = y;
 			return mouse.installed( );
-		};
-		snap_sources.m_progress = []( void* client, viewsnaps::divider_state_t& state ) {
-			const RawMouse&     mouse   = static_cast< const Client* >( client )->m_fixes.raw_mouse( );
-			const CountDivider& divider = mouse.count_divider( );
-			state                       = { divider.divider_x( ), divider.divider_y( ), divider.given_x( ), divider.given_y( ), divider.carry_x( ), divider.carry_y( ) };
-			return mouse.installed( );
-		};
-		snap_sources.m_meter = []( void* client, const viewsnaps::snap_meter_t& meter ) {
-			static_cast< Client* >( client )->m_viewsnap_hud.meter( meter );
 		};
 		snap_sources.m_view = []( void* client, float& pitch, float& yaw ) {
 			const game_state_t& state = static_cast< const Client* >( client )->m_game_state;

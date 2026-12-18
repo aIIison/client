@@ -6,7 +6,6 @@
 #include "feature_table.h"
 #include "routes.h"
 #include "snap_math.h"
-#include "snap_progress.h"
 #include "settings/row_places.h"
 #include "viewsnap_logic.h"
 
@@ -34,14 +33,12 @@
 // player's own speed.
 // Turning the feature on (or arming) with m_rawinput 0 sets it to 1 and
 // says so (the divider acts on the raw read only); mouse filtering and zoom
-// are named on the hint, never changed. While a snap is armed, once a frame,
-// the hint's bars follow the divider's counts toward the snap; when it lands
-// the hint says so and the next snap arms (after the last, the mouse comes
-// back). Nothing runs per frame while nothing is armed. A load arms the
-// route's first step only with its row on, and in Run mode only in challenge
-// mode.
+// are named on the hint, never changed. Like srconfigs the client never
+// notices a snap landing (#1314): nothing runs per frame, the hint shows
+// only text and the player arms the next snap themselves. A challenge mode
+// load arms the route's first step on its own (the rules allow automatic
+// changes at a load there); nowhere else does a load arm anything.
 namespace p2sr::viewsnaps {
-	inline constexpr const char* on_load_setting{ "viewsnap_on_load" };
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
@@ -49,18 +46,16 @@ namespace p2sr::viewsnaps {
 	// the route a map arms until the player picks one in the route editor.
 	inline constexpr const char* crazy_box_setting{ "viewsnap_crazy_box" };
 	inline constexpr const char* secret_panel_setting{ "viewsnap_secret_panel" };
-	// the binds' rows under the Viewsnaps switch in Session settings (#1309):
-	// buttons only, never read; Set key takes the key as Controls does.
-	inline constexpr const char* bind_next_setting{ "viewsnap_bind_next" };
-	inline constexpr const char* bind_prev_setting{ "viewsnap_bind_prev" };
-	inline constexpr const char* bind_reset_setting{ "viewsnap_bind_reset" };
-	inline constexpr const char* bind_record_setting{ "viewsnap_bind_record" };
+	// the route choice for each map that has more than one: a choice row
+	// "viewsnap_route_<map>" (route_row_prefix) in Settings and, for the map
+	// loaded, Session settings. Each reads and writes picks_setting.
+	inline constexpr const char* route_row_prefix{ "viewsnap_route_" };
 	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
 	// where the player's routes were kept before their files (routes_text):
 	// a value there moves into the files and the setting empties.
 	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
-	// the route picked for each map in the route editor (picks_text).
+	// the route picked for each map (picks_text), through the map's route row.
 	inline constexpr const char* picks_setting{ "viewsnaps.picks" };
 
 	inline constexpr std::uint32_t default_divider{ 500 };
@@ -68,7 +63,7 @@ namespace p2sr::viewsnaps {
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 13 };
+	inline constexpr std::size_t row_count{ 8 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows; m_shown false holds it hidden.
@@ -77,10 +72,7 @@ namespace p2sr::viewsnaps {
 		std::string m_route;
 		std::string m_step;  // "Snap 2 of 3"; empty before the first
 		std::string m_hint;
-		std::string m_note;    // one short line: mouse smoothing or zoom; empty for none
-		std::string m_landed;  // "Snap 1 landed", shown a moment after a snap lands; empty for none
-		std::string m_axis_x;  // the bars' labels ("Right", "Up"): empty for an axis the snap doesn't turn
-		std::string m_axis_y;
+		std::string m_note;  // one short line: mouse smoothing or zoom; empty for none
 	};
 
 	struct sources_t {
@@ -96,7 +88,6 @@ namespace p2sr::viewsnaps {
 		bool ( *m_run )( void* context, const char* command ){ };
 		bool ( *m_cvar )( void* context, const char* name, float& value ){ };
 		void ( *m_toast )( void* context, const char* text, bool warning ){ };
-		run_mode_t ( *m_mode )( void* context ){ };
 		// where the player is: the place and srconfigs' category for it.
 		void ( *m_where )( void* context, settings::here_t& here, bool& challenge_mode, std::string& category ){ };
 		// the player holds zoom (+zoom).
@@ -109,11 +100,6 @@ namespace p2sr::viewsnaps {
 		bool ( *m_divide )( void* context, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ){ };
 		// the hint changed; may be null.
 		void ( *m_hint )( void* context, const hint_view_t& view ){ };
-		// the count divider's counts since the snap was armed; null: no
-		// progress bars and no landing.
-		bool ( *m_progress )( void* context, divider_state_t& state ){ };
-		// the armed snap's progress changed (the hint's bars); may be null.
-		void ( *m_meter )( void* context, const snap_meter_t& meter ){ };
 		// the player's view, pitch and yaw in degrees: false at the menu.
 		// null: Record snap from this view can't record.
 		bool ( *m_view )( void* context, float& pitch, float& yaw ){ };
@@ -252,6 +238,9 @@ namespace p2sr::viewsnaps {
 		std::uint32_t               row_divider( ) const;
 		void                        show( );
 		const char*                 picked( const std::string& choice ) const;
+		void                        add_route_rows( );
+		void                        set_pick( const std::string& map, const std::string& key );
+		void                        sync_route_rows( );
 		void                        changed_routes( );
 		void                        rebuild( );
 		bool                        user_map( const std::string& map ) const;
@@ -261,10 +250,6 @@ namespace p2sr::viewsnaps {
 		void                        migrate( std::vector< route_file_t >& files );
 		void                        raw_input_on( );
 		const char*                 note( ) const;
-		void                        tick( bool on );
-		void                        landed( );
-
-		static void on_frame( void* context, const frame_event_t& event );
 
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -282,11 +267,6 @@ namespace p2sr::viewsnaps {
 		bool                        m_installed{ };
 		bool                        m_ready{ };  // the first frame came: the console takes commands
 		bool                        m_saved_on{ };
-		bool                        m_ticking{ };      // the frame listener is on: armed, or the landing still shows
-		snap_meter_t                m_meter{ };        // the bars as the hint shows them
-		std::string                 m_landed;          // "Snap 1 landed" while it shows
-		float                       m_landed_left{ };  // seconds it still shows
-		std::int32_t                m_advance{ -1 };   // frames until the landed snap's next one arms; -1 for none
 		saved_mouse_t               m_saved{ };
 		bool                        m_applying{ };  // our own setting writes, which the listener ignores
 		hint_view_t                 m_view;
@@ -295,11 +275,16 @@ namespace p2sr::viewsnaps {
 		std::vector< std::string >  m_user_maps;  // the maps with a file of the player's (an empty set too)
 		std::int32_t                m_editing{ -1 };
 		std::int32_t                m_recorded{ -1 };
-		bool                        m_from_on{ };
-		view_t                      m_from{ };
+		struct route_row_t {
+			setting_id_t               m_setting;
+			std::string                m_map;
+			std::vector< std::string > m_keys;  // each choice's pick key (pick_key)
+		};
+		std::vector< route_row_t > m_route_rows;
+		bool                       m_from_on{ };
+		view_t                     m_from{ };
 		void ( *m_changed )( void* context ){ };
 		void*        m_changed_context{ };
-		setting_id_t m_on_load{ invalid_setting };
 		setting_id_t m_divider{ invalid_setting };
 		setting_id_t m_auto_divider{ invalid_setting };
 		setting_id_t m_show_hint{ invalid_setting };

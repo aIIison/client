@@ -4,6 +4,7 @@
 #include "screen_shared.h"
 
 #include <array>
+#include <cstring>
 
 namespace p2sr::settings {
 	namespace {
@@ -119,7 +120,7 @@ namespace p2sr::settings {
 	// fades in. Compared field by field, so nothing changes while still.
 	void SessionPanel::refresh_where( ) {
 		const session_where_t where = where_now( );
-		if( where.m_practice == m_where.m_practice && where.m_coop == m_where.m_coop && where.m_coop_chamber == m_where.m_coop_chamber && where.m_hosting == m_where.m_hosting )
+		if( where.m_practice == m_where.m_practice && where.m_coop == m_where.m_coop && where.m_coop_chamber == m_where.m_coop_chamber && where.m_hosting == m_where.m_hosting && std::strcmp( where.m_map, m_where.m_map ) == 0 )
 			return;
 
 		// the first section (Run) stays as it is; every row after it waits
