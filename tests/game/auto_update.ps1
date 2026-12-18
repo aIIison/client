@@ -9,7 +9,7 @@
 #   1. the installed client (-Build) downloads, checks and stages the update and says so;
 #   2. its boot binary swaps the update in at the next start and starts the new one, which says
 #      it was updated.
-# On Windows the runs use a desktop of their own (-OwnDesktop), which the new p2sr.exe the boot
+# On Windows the runs use a desktop of their own (game_test.ps1's default), which the new p2sr.exe the boot
 # starts stays on; on Linux the boot execs the new p2sr in the same process. Linux also checks
 # that the boot binary and install.sh keep their execute bit, and that the player's own files
 # in the client folder (there also the user data folder) stay. Needs two release builds, the
@@ -147,7 +147,7 @@ try {
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     # console_details: the update check's lines (its toasts) are client details (#1051).
     Write-TestSettings $data "console_details = 1`nupdate_check.test_url = `"$origin/releases`"`nupdate_check.test_key = `"$publicKey`"`n"
-    $arguments = @{ Script = (Join-Path $PSScriptRoot 'auto_update.cfg'); DataFolder = $run; Installed = $true; OwnDesktop = $onWindows; Build = $Build }
+    $arguments = @{ Script = (Join-Path $PSScriptRoot 'auto_update.cfg'); DataFolder = $run; Installed = $true; Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $logs = Join-Path $data 'logs'
 

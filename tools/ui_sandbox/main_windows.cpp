@@ -5,7 +5,7 @@
 //
 //   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | present] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
 //
-// --hidden never shows the window (--screenshot implies it); --screenshot saves the back buffer, as a
+// --hidden never shows the window (--screenshot and --record imply it); --screenshot saves the back buffer, as a
 // PNG for a name ending in .png and a BMP otherwise, after half a second, or
 // --wait seconds, and exits. Without a document
 // it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
@@ -78,9 +78,15 @@ int main( int count, char** arguments ) {
 	window_class.lpszClassName = L"p2sr_ui_sandbox";
 	RegisterClassW( &window_class );
 
-	RECT frame{ 0, 0, options.m_width, options.m_height };
-	AdjustWindowRect( &frame, WS_OVERLAPPEDWINDOW, FALSE );
-	const HWND window = CreateWindowExW( 0, L"p2sr_ui_sandbox", L"P2SR UI sandbox", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, window_class.hInstance, nullptr );
+	// --hidden (every capture): a frameless tool window far off every screen
+	// that can't be activated and is never shown, so a capture never appears
+	// on the user's desktop or takes their focus, mouse or keys (#1387).
+	const DWORD style    = options.m_hidden ? WS_POPUP : WS_OVERLAPPEDWINDOW;
+	const DWORD extended = options.m_hidden ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0;
+	const int   position = options.m_hidden ? -32000 : CW_USEDEFAULT;
+	RECT        frame{ 0, 0, options.m_width, options.m_height };
+	AdjustWindowRectEx( &frame, style, FALSE, extended );
+	const HWND window = CreateWindowExW( extended, L"p2sr_ui_sandbox", L"P2SR UI sandbox", style, position, position, frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, window_class.hInstance, nullptr );
 	if( !window )
 		return 1;
 

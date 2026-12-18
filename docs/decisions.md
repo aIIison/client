@@ -61,6 +61,20 @@ counts only the reads that didn't say P2SR since the last that did toward #1035'
 P2SR guest whose setting fails to read once is read again instead of staying stock for the
 level. The wiki's Coop page says so.
 
+### 2026-12-18 · maintainer · Automated tests never interrupt the user
+**Decision:** Test games, benchmarks and `ui_sandbox` captures must never show a window on the
+user's desktop, take the focus, or read or move their mouse or keyboard, so the user can keep
+working while agents test. This is a hard rule, enforced by the tools rather than left to care,
+and the client itself never reads or acts on input while its window isn't in the foreground,
+in tests or in normal play.
+**Means:** #1387: on Windows every test game now runs on a desktop of its own that is never
+switched to (it was an opt-in `-OwnDesktop`); `-SameDesktop` keeps the old hidden, focus-blocked
+start for exclusive fullscreen and unfocused-game checks, and that start fails closed when the
+focus block can't be applied. The launcher ends any test game that shows a window on the user's
+desktop or takes their foreground, and the run fails with the reason. The raw mouse thread drops
+reports while the game isn't in front. A hidden `ui_sandbox` window is a frameless, off-screen
+tool window that can't be activated. AGENTS.md (Testing in the game) and docs/testing.md say so.
+
 ### 2026-12-18 · maintainer · In challenge mode a snap is fully active from the first input
 **Decision:** When a challenge mode load arms its first viewsnap, the snap (its count divider and
 its mouse values) is in place before the game uses any mouse input on the new map. No counts,
