@@ -26,7 +26,7 @@ param(
     [string]$Game = '',
     [string]$Folder = '',
     [string]$Script = '',
-    # config.ini lines the run's user data folder starts with, for settings
+    # settings.ini lines the run's user data folder starts with, for settings
     # read at the start (the Video page's NVIDIA Reflex, #1180)
     [string[]]$Config = @(),
     [double]$Tolerance = 0.002
@@ -34,6 +34,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 if (-not $Folder) {
     $arguments = @{ Script = $(if ($Script) { $Script } else { Join-Path $PSScriptRoot 'timescale.cfg' }); KeepData = $true; TimeoutSeconds = 400 }
@@ -42,7 +43,7 @@ if (-not $Folder) {
     if ($Config) {
         $arguments.DataFolder = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path $arguments.DataFolder | Out-Null
-        [IO.File]::WriteAllText((Join-Path $arguments.DataFolder 'config.ini'), "version = 2`n" + (($Config | ForEach-Object { "$_`n" }) -join ''))
+        Write-TestSettings $arguments.DataFolder $Config
     }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
     $output | ForEach-Object { Write-Host $_ }
