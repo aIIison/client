@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · HUD layouts move to hud_layouts.json
+
+- **Decision:** the per-mode HUD layouts and their names are kept in their own JSON file in the
+  user data folder instead of in the settings, holding only what differs from the defaults (plan
+  task 4c, #1330).
+- **Means:** `<user data>/hud_layouts.json` (version 1) lists per mode its name and the elements
+  that differ from their defaults, with only the fields that differ. It is written by the HUD
+  editor's Done and Cancel and when older values move in. At the first start without the file,
+  `hud.<mode>.<element>`, `hud_name.<mode>`, `hud_inputs_hold` and the single-layout
+  `hud_<id>_*` values move into it once and go back to their defaults; after that none of them
+  is registered, so they leave the settings files. `docs/plan.md` section 2 lists the file.
+
 ### 2026-12-18 · maintainer · Game tests write settings.ini and state.ini
 
 - **Decision:** the hidden game-test setup writes a run's settings in the current format

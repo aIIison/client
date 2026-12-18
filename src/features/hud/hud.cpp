@@ -4,6 +4,7 @@
 #include "cm_maps.h"
 #include "coop/coop_link.h"
 #include "display_format.h"
+#include "files.h"
 #include "text.h"
 
 #include <algorithm>
@@ -14,6 +15,18 @@
 
 namespace p2sr::hud {
 	namespace {
+		// an older setting, registered only to read the file's value for it,
+		// as state so Settings leaves it out; it goes back to its default
+		// once moved, so it leaves the files.
+		setting_id_t old_setting( Config& config, setting_info_t info ) {
+			const setting_id_t existing = config.find( info.m_name );
+			if( existing != invalid_setting )
+				return existing;
+
+			info.m_store = setting_store_t::state;
+			return config.add( info );
+		}
+
 		// one of the client's elements, and the top-left corner it had by
 		// default before elements were anchored (#261): a config still holding
 		// that corner gets the new default.
@@ -318,31 +331,49 @@ namespace p2sr::hud {
 
 	// ---- registry -----------------------------------------------------------------
 
-	static_assert( layout_count == 3, "entry_t::m_settings starts with one invalid id per layout" );
-
 	HudRegistry::~HudRegistry( ) {
 		remove( );
 	}
 
-	void HudRegistry::install( Ui& ui, Config* config ) {
+	void HudRegistry::install( Ui& ui, Config* config, const char* folder ) {
 		remove( );
-		m_ui        = &ui;
-		m_config    = config;
-		m_listening = config && config->add_listener( &on_setting, this );
+		m_ui     = &ui;
+		m_config = config;
+		m_folder = folder ? folder : "";
+
+		// without the file, the config's older values move in, once: the
+		// first write makes the file.
+		std::string text;
+		m_file      = !m_folder.empty( ) && read_file( m_folder + "/" + layouts_file_name, text );
+		m_migrating = config && !m_file;
+		if( m_file && read_layouts( text, m_stored ) ) {
+			for( std::size_t index = 0; index < layout_count; ++index )
+				m_names[ index ] = m_stored[ index ].m_name;
+		}
+		if( m_migrating )
+			migrate_names( );
 	}
 
 	void HudRegistry::remove( ) {
+		if( m_dirty )
+			save_file( );
 		if( m_ui ) {
 			for( const entry_t& entry : m_elements )
 				m_ui->remove_hud_element( entry.m_element.m_id.c_str( ) );
 		}
-		if( m_listening && m_config )
-			m_config->remove_listener( &on_setting, this );
 		m_elements.clear( );
-		m_listening = false;
 		m_switching = false;
 		m_ui        = nullptr;
 		m_config    = nullptr;
+		m_folder.clear( );
+		m_stored = { };
+		for( std::string& name : m_names )
+			name.clear( );
+		m_moved.clear( );
+		m_dirty     = false;
+		m_file      = false;
+		m_migrating = false;
+		m_holding   = false;
 	}
 
 	bool HudRegistry::add( const hud_element_t& element, const layout_t* old_default ) {
@@ -358,50 +389,56 @@ namespace p2sr::hud {
 		entry_t entry;
 		entry.m_element = element;
 		for( std::size_t index = 0; index < layout_count; ++index ) {
-			const auto layout       = static_cast< layout_id_t >( index );
-			entry.m_places[ index ] = default_placement( element, layout );
-			entry.m_values[ index ] = default_values( table( entry ) );
-			if( !m_config )
-				continue;
-
-			// the config may have it from an earlier install.
-			const std::string name    = std::string{ "hud." } + layout_name( layout ) + "." + element.m_id;
-			setting_id_t      setting = m_config->find( name.c_str( ) );
-			if( setting == invalid_setting ) {
-				const std::string label = element.m_label + " (" + layout_label( layout ) + ")";
-				setting                 = m_config->add( { keep_text( name ), "client", "HUD", keep_text( label ), "Whether this element shows in this layout, where, and its options. Set in the HUD layout editor.",
-				                                           setting_type_t::text, 0.0, 0.0, 0.0, keep_text( format_placement( entry.m_places[ index ] ) ) } );
+			entry.m_places[ index ]       = default_placement( element, static_cast< layout_id_t >( index ) );
+			entry.m_values[ index ]       = default_values( table( entry ) );
+			const stored_layout_t& stored = m_stored[ index ];
+			for( std::size_t at = 0; at < stored.m_ids.size( ); ++at ) {
+				if( stored.m_ids[ at ] == element.m_id )
+					read_fields( stored.m_fields[ at ], table( entry ), entry.m_places[ index ], entry.m_values[ index ] );
 			}
-			entry.m_settings[ index ] = setting;
-			if( setting != invalid_setting )
-				read( entry, index );
 		}
-		migrate( entry, old_default );
+		const bool moved = m_migrating && migrate( entry, old_default );
 		m_elements.push_back( entry );
 		apply( m_elements.back( ) );
+		if( moved && !m_holding )
+			save_file( );
 		return true;
 	}
 
-	// the single layout's settings are registered so the file's values for
-	// them are read; once moved into the layouts they go back to their
-	// defaults, so they move only once.
-	void HudRegistry::migrate( entry_t& entry, const layout_t* old_default ) {
-		if( !m_config )
-			return;
+	// each layout's hud.<layout>.<id>, the per-mode values before
+	// hud_layouts.json (#1330); an element without them may still have the
+	// single layout's.
+	bool HudRegistry::migrate( entry_t& entry, const layout_t* old_default ) {
+		const hud_element_t& element = entry.m_element;
+		bool                 moved{ };
+		for( std::size_t index = 0; index < layout_count; ++index ) {
+			const std::string  name    = std::string{ "hud." } + layout_name( static_cast< layout_id_t >( index ) ) + "." + element.m_id;
+			const setting_id_t setting = old_setting( *m_config, { keep_text( name ), "client", "HUD", keep_text( name ), "An element's place in one layout, before hud_layouts.json.",
+			                                                       setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			if( setting == invalid_setting || !m_config->text( setting )[ 0 ] )
+				continue;
 
+			placement_t     place  = entry.m_places[ index ];
+			option_values_t values = entry.m_values[ index ];
+			if( parse_setting( m_config->text( setting ), table( entry ), place, values ) )
+				moved = save( entry, static_cast< layout_id_t >( index ), place, values ) || moved;
+			m_moved.push_back( setting );
+		}
+
+		return migrate_single( entry, old_default ) || moved;
+	}
+
+	// the single layout's settings (#336), from before the layouts.
+	bool HudRegistry::migrate_single( entry_t& entry, const layout_t* old_default ) {
 		const hud_element_t& element = entry.m_element;
 		const auto           setting = [ & ]( const char* suffix, setting_type_t type, double value, double minimum, double maximum, const char* text ) {
-            const std::string name     = "hud_" + element.m_id + suffix;
-            setting_id_t      existing = m_config->find( name.c_str( ) );
-            if( existing != invalid_setting )
-                return existing;
-
-            setting_info_t info{ keep_text( name ), "client", "HUD", keep_text( element.m_label + suffix ), "Where this element was before the HUD had a layout per mode.", type, value, minimum, maximum, text };
+            const std::string name = "hud_" + element.m_id + suffix;
+            setting_info_t    info{ keep_text( name ), "client", "HUD", keep_text( element.m_label + suffix ), "Where this element was before the HUD had a layout per mode.", type, value, minimum, maximum, text };
             if( type == setting_type_t::choice ) {
                 info.m_choices      = anchor_choices( );
                 info.m_choice_count = anchor_count;
             }
-            return m_config->add( info );
+            return old_setting( *m_config, info );
 		};
 		const setting_id_t single_settings[]{
 		    setting( "_visible", setting_type_t::toggle, element.m_visible ? 1.0 : 0.0, 0.0, 0.0, nullptr ),
@@ -411,7 +448,7 @@ namespace p2sr::hud {
 		};
 		for( const setting_id_t id : single_settings ) {
 			if( id == invalid_setting )
-				return;
+				return false;
 		}
 
 		placement_t single{ { anchor_t::top_left, m_config->decimal( single_settings[ 2 ] ), m_config->decimal( single_settings[ 3 ] ) }, m_config->toggle( single_settings[ 0 ] ) };
@@ -421,7 +458,7 @@ namespace p2sr::hud {
 		const bool moved = !same_placement( { single.m_layout, true }, { default_layout( element ), true } ) &&
 		                   !( old_default && single.m_layout.m_anchor != element.m_anchor && same_placement( { single.m_layout, true }, { *old_default, true } ) );
 		if( !moved && single.m_visible == element.m_visible )
-			return;
+			return false;
 
 		for( std::size_t index = 0; index < layout_count; ++index ) {
 			const auto  layout = static_cast< layout_id_t >( index );
@@ -429,12 +466,117 @@ namespace p2sr::hud {
 			save( entry, layout, placement, entry.m_values[ index ] );
 		}
 		for( const setting_id_t id : single_settings )
-			m_config->reset( id );
+			m_moved.push_back( id );
+
+		return true;
+	}
+
+	// each layout's hud_name.<layout>, its name before hud_layouts.json.
+	void HudRegistry::migrate_names( ) {
+		for( std::size_t index = 0; index < layout_count; ++index ) {
+			const std::string  name    = std::string{ "hud_name." } + layout_name( static_cast< layout_id_t >( index ) );
+			const setting_id_t setting = old_setting( *m_config, { keep_text( name ), "client", "HUD", keep_text( name ), "A HUD layout's name, before hud_layouts.json.", setting_type_t::text,
+			                                                       0.0, 0.0, 0.0, "" } );
+			if( setting == invalid_setting || !m_config->text( setting )[ 0 ] )
+				continue;
+
+			set_name( static_cast< layout_id_t >( index ), m_config->text( setting ) );
+			m_moved.push_back( setting );
+		}
+	}
+
+	const std::string& HudRegistry::name( layout_id_t layout ) const noexcept {
+		static const std::string none;
+		return static_cast< std::size_t >( layout ) < layout_count ? m_names[ static_cast< std::size_t >( layout ) ] : none;
+	}
+
+	void HudRegistry::set_name( layout_id_t layout, const std::string& name ) {
+		const auto index = static_cast< std::size_t >( layout );
+		if( index >= layout_count || m_names[ index ] == name )
+			return;
+
+		m_names[ index ] = name;
+		m_dirty          = true;
+	}
+
+	void HudRegistry::hold_writes( bool held ) {
+		m_holding = held;
+		if( !held && m_migrating )
+			save_file( );
+	}
+
+	void HudRegistry::moved( setting_id_t setting ) {
+		if( setting != invalid_setting )
+			m_moved.push_back( setting );
+	}
+
+	// an element's fields into what the file keeps for it, so a write after
+	// it goes (a mod unloaded) still has them.
+	void HudRegistry::store( const entry_t& entry ) {
+		for( std::size_t index = 0; index < layout_count; ++index ) {
+			stored_layout_t&    stored = m_stored[ index ];
+			const json::value_t fields = element_fields( entry.m_places[ index ], default_placement( entry.m_element, static_cast< layout_id_t >( index ) ), table( entry ),
+			                                             entry.m_values[ index ] );
+			std::size_t         at     = 0;
+			while( at < stored.m_ids.size( ) && stored.m_ids[ at ] != entry.m_element.m_id )
+				++at;
+			if( at == stored.m_ids.size( ) ) {
+				if( fields.m_items.empty( ) )
+					continue;
+				stored.m_ids.push_back( entry.m_element.m_id );
+				stored.m_fields.emplace_back( );
+			}
+			stored.m_fields[ at ] = fields;
+		}
+	}
+
+	bool HudRegistry::save_file( ) {
+		// the elements here in the order added, then the ones kept for
+		// elements not added; an element at its defaults is left out.
+		stored_layouts_t layouts{ };
+		for( std::size_t index = 0; index < layout_count; ++index ) {
+			stored_layout_t& layout = layouts[ index ];
+			layout.m_name           = m_names[ index ];
+			for( const entry_t& entry : m_elements ) {
+				json::value_t fields = element_fields( entry.m_places[ index ], default_placement( entry.m_element, static_cast< layout_id_t >( index ) ), table( entry ),
+				                                       entry.m_values[ index ] );
+				if( fields.m_items.empty( ) )
+					continue;
+				layout.m_ids.push_back( entry.m_element.m_id );
+				layout.m_fields.push_back( std::move( fields ) );
+			}
+			const stored_layout_t& stored = m_stored[ index ];
+			for( std::size_t at = 0; at < stored.m_ids.size( ); ++at ) {
+				const bool added = std::any_of( m_elements.begin( ), m_elements.end( ), [ & ]( const entry_t& entry ) {
+					return entry.m_element.m_id == stored.m_ids[ at ];
+				} );
+				if( added || stored.m_fields[ at ].m_items.empty( ) )
+					continue;
+				layout.m_ids.push_back( stored.m_ids[ at ] );
+				layout.m_fields.push_back( stored.m_fields[ at ] );
+			}
+		}
+
+		if( !m_folder.empty( ) ) {
+			if( m_file && !m_dirty && m_moved.empty( ) )
+				return true;
+			if( !write_file_durable( m_folder + "/" + layouts_file_name, write_layouts( layouts ) ) )
+				return false;
+			m_file = true;
+		}
+		m_dirty = false;
+
+		// what moved in is in the file now.
+		for( const setting_id_t setting : m_moved )
+			m_config->reset( setting );
+		m_moved.clear( );
+		return true;
 	}
 
 	bool HudRegistry::remove_element( const char* id ) {
 		for( auto it = m_elements.begin( ); it != m_elements.end( ); ++it ) {
 			if( id && it->m_element.m_id == id ) {
+				store( *it );
 				m_ui->remove_hud_element( id );
 				m_elements.erase( it );
 				return true;
@@ -579,31 +721,16 @@ namespace p2sr::hud {
 		return index < m_elements.size( ) && shown( m_elements[ index ], m_layout );
 	}
 
-	// into the layout's setting, which applies it through on_setting; without
-	// a config (or before the element is listed), kept here.
+	// kept here for save_file( ), and shown when it is the layout shown.
 	bool HudRegistry::save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values ) {
-		const auto index = static_cast< std::size_t >( layout );
-		if( m_config && entry.m_settings[ index ] != invalid_setting ) {
-			if( !m_config->set_text( entry.m_settings[ index ], format_setting( placement, table( entry ), values ).c_str( ) ) )
-				return false;
-
-			entry.m_places[ index ] = placement;
-			entry.m_values[ index ] = values;
-			return true;
-		}
-
+		const auto index        = static_cast< std::size_t >( layout );
+		m_dirty                 = m_dirty || !same_placement( entry.m_places[ index ], placement ) || entry.m_values[ index ] != values;
 		entry.m_places[ index ] = placement;
 		entry.m_values[ index ] = values;
 		const bool listed       = !m_elements.empty( ) && &entry >= m_elements.data( ) && &entry < m_elements.data( ) + m_elements.size( );
 		if( listed && layout == m_layout && !m_switching )
 			apply( entry );
 		return true;
-	}
-
-	// a layout's setting into the entry; a value no placement reads (typed
-	// in the console) keeps the last one.
-	void HudRegistry::read( entry_t& entry, std::size_t layout ) {
-		parse_setting( m_config->text( entry.m_settings[ layout ] ), table( entry ), entry.m_places[ layout ], entry.m_values[ layout ] );
 	}
 
 	bool HudRegistry::set_placement( std::size_t index, layout_id_t layout, const placement_t& placement ) {
@@ -705,20 +832,6 @@ namespace p2sr::hud {
 			entry.m_held = held;
 			if( !m_switching )
 				apply( entry );
-		}
-	}
-
-	void HudRegistry::on_setting( void* context, setting_id_t setting ) {
-		auto* registry = static_cast< HudRegistry* >( context );
-		for( entry_t& entry : registry->m_elements ) {
-			for( std::size_t index = 0; index < layout_count; ++index ) {
-				if( setting != entry.m_settings[ index ] )
-					continue;
-
-				registry->read( entry, index );
-				if( static_cast< layout_id_t >( index ) == registry->m_layout && !registry->m_switching )
-					registry->apply( entry );
-			}
 		}
 	}
 
@@ -983,7 +1096,9 @@ namespace p2sr::hud {
 		bound = bound && ui.bind_list( m_model, "connection", connection_fields, sizeof( connection_fields ) / sizeof( connection_fields[ 0 ] ), &m_connection.view( ), sizeof( connection_view_t ),
 		                               &m_connection_rows );
 
-		m_registry.install( ui, sources.m_config );
+		// the built-in elements' older values move in with one write.
+		m_registry.install( ui, sources.m_config, sources.m_user_data );
+		m_registry.hold_writes( true );
 		m_readout_index.fill( static_cast< std::size_t >( -1 ) );
 		m_performance_index = static_cast< std::size_t >( -1 );
 		m_jump_index        = static_cast< std::size_t >( -1 );
@@ -1024,11 +1139,12 @@ namespace p2sr::hud {
 		m_registry.select( m_layout, m_clock, false );
 
 		// the inputs element's shortest press is its own option now (#787);
-		// a value from the old setting moves into every layout that has the
-		// option's default, once.
+		// while the older values move in, a value from the old setting moves
+		// into every layout that has the option's default.
 		m_holds = { };
-		if( Config* config = sources.m_config )
-			move_inputs_hold( *config );
+		if( m_registry.migrating( ) )
+			move_inputs_hold( *sources.m_config );
+		m_registry.hold_writes( false );
 
 		if( Events* events = sources.m_events ) {
 			events->add_listener< frame_event_t >( &on_frame, this );
@@ -1056,10 +1172,8 @@ namespace p2sr::hud {
 	}
 
 	void Hud::move_inputs_hold( Config& config ) {
-		setting_id_t old = config.find( old_inputs_hold_setting );
-		if( old == invalid_setting )
-			old = config.add( { old_inputs_hold_setting, "client", "HUD", "Inputs: shortest press shown", "Moved to the Inputs element's options in the HUD editor.",
-			                    setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
+		const setting_id_t old = old_setting( config, { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Moved to the Inputs element's options in the HUD editor.",
+		                                                setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
 		if( old == invalid_setting || config.integer( old ) == default_input_hold_ms || m_inputs_index >= m_registry.count( ) )
 			return;
 
@@ -1075,7 +1189,7 @@ namespace p2sr::hud {
 			values[ inputs_hold ] = value;
 			m_registry.set_values( m_inputs_index, static_cast< layout_id_t >( layout ), values );
 		}
-		config.reset( old );
+		m_registry.moved( old );
 	}
 
 	void Hud::refresh_attempts( ) {
