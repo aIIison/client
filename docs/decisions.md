@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · The crosshair stays fixed for a whole Run mode attempt
+**Decision:** The speedrun moderators found that a By place value could still change the
+crosshair between the maps of one full-game attempt, because #1012's lock ended at every level
+end. The maintainer asked for the crosshair and portal indicator settings to stay as they were
+for the whole Run mode attempt, map changes included: no By place value comes in and none is
+taken back, and players can change them again once the attempt is over.
+**Means:** #1375: while the Run mode timer runs, a level end keeps the Crosshair section locked
+(note "Locked for the Run mode attempt: change it once the attempt ends") and its rows keep the
+place they had (`FeatureSettings::hold_section_places`), so the next map's values by place don't
+apply and the demos record what is held. The timer's reset or finish lets go at the menu at once,
+or at the next map change when it ends in a map (#1012's map lock still holds there). Outside an
+attempt and in Practice mode nothing changed. Wiki: Settings.
+
 ### 2026-12-18 · maintainer · A run's demos are recorded through its loads
 **Decision:** For approval of fullgame and chapter runs (moderator feedback, #1380), a run's
 recording must go on through every ordinary load in single player and coop, as with

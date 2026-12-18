@@ -1,4 +1,4 @@
-#include "boot_launch.h"
+﻿#include "boot_launch.h"
 #include "bundled_dxvk.h"
 #include "callback.h"
 #include "client.h"
@@ -747,6 +747,75 @@ namespace p2sr::tests {
 			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
 		}
 
+		// a Run mode attempt keeps the Crosshair section across its maps
+		// (#1375): Wakeup's value by place doesn't come in and the rows stay
+		// locked at the menu between maps; the attempt's end at the menu
+		// frees them, and outside an attempt the next map's value comes.
+		bool test_client_crosshair_attempt( ) {
+			const TempFolder temp{ "client_crosshair_attempt" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( settings_file_name ), "version = 3\nfeature_crosshair_scale = 720\nfeature_crosshair_scale @ sp_a1_wakeup = 1080\n" );
+			Client client;
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			Config&            config = client.config( );
+			const setting_id_t scale  = config.find( "feature_crosshair_scale" );
+			bool               ok     = config.integer( scale ) == 720 && config.variant_count( scale ) == 1 && client.feature( feature_t::crosshair_scale ) == 720;
+
+			Events&      events = client.events( );
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			std::uint64_t frame{ };
+			const auto    at = [ & ]( std::int32_t tick ) {
+                state.m_tick = tick;
+                events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
+			};
+			const auto load = [ & ]( const char* map, std::int32_t tick ) {
+				copy_text( state.m_map, map );
+				events.dispatch( map_loaded_event_t{ map } );
+				events.dispatch( level_start_event_t{ map, tick } );
+				at( tick );
+			};
+			const auto running = [ & ] {
+				std::string status;
+				client.print_status( &collect_line, &status );
+				return status.find( "fullgame: " ) != std::string::npos && status.find( ", running, " ) != std::string::npos;
+			};
+			const auto end = [ & ]( std::int32_t tick ) {
+				at( tick );
+				events.dispatch( level_end_event_t{ state.m_map, tick } );
+				state.m_map[ 0 ] = '\0';
+			};
+
+			// the attempt starts on its first map and changes to Wakeup.
+			load( "sp_a1_intro1", 100 );
+			events.dispatch( entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 200 } );
+			at( 260 );
+			ok = ok && running( ) && client.feature( feature_t::crosshair_scale ) == 720;
+			end( 300 );
+			ok = ok && !client.set_feature( feature_t::crosshair_scale, 0 );
+			load( "sp_a1_wakeup", 400 );
+			ok = ok && running( ) && client.feature( feature_t::crosshair_scale ) == 720 && !client.set_feature( feature_t::crosshair_scale, 0 );
+
+			// left to the menu, still in the attempt; coming back to its first
+			// map ends it as a reset, and the rows are free after that map.
+			end( 500 );
+			ok = ok && running( ) && client.feature( feature_t::crosshair_scale ) == 720 && !client.set_feature( feature_t::crosshair_scale, 0 );
+			load( "sp_a1_intro1", 600 );
+			ok = ok && !running( );
+			end( 700 );
+			ok = ok && client.set_feature( feature_t::crosshair_scale, 0 ) && config.set_integer( scale, 720 );
+
+			// outside an attempt Wakeup's value comes in.
+			load( "sp_a1_wakeup", 800 );
+			ok = ok && client.feature( feature_t::crosshair_scale ) == 1080;
+			end( 900 );
+			ok = ok && client.feature( feature_t::crosshair_scale ) == 720;
+			client.shutdown( );
+			return ok;
+		}
+
 		bool same_values( const std::vector< boot::argument_t >& arguments, const std::vector< std::string >& expected ) {
 			if( arguments.size( ) != expected.size( ) )
 				return false;
@@ -1138,7 +1207,7 @@ namespace p2sr::tests {
 			if( std::strcmp( cut, "abc" ) != 0 )
 				return false;
 
-			// "aé" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
+			// "aÃ©" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
 			char tight[ 3 ];
 			copy_text( tight, std::string{ "a\xC3\xA9" } );
 			if( std::strcmp( tight, "a" ) != 0 )
@@ -1555,6 +1624,7 @@ namespace p2sr::tests {
 		    { "client_skipped_setting_line", test_client_skipped_setting_line },
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
+		    { "client_crosshair_attempt", test_client_crosshair_attempt },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },
 		    { "boot_launch_options", test_boot_launch_options },

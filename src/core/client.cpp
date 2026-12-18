@@ -45,11 +45,16 @@ namespace p2sr {
 		// place act (#1059).
 		// A demo records each value by place that starts or stops holding,
 		// with what made it (#1339): trigger.
+		void stamp_places( const settings::FeatureSettings& rows, const Config& config, const std::vector< settings::FeatureSettings::place_change_t >& changes,
+		                   demos::DemoStamps& stamps, const std::string& trigger ) {
+			for( const auto& change : changes )
+				stamps.place_changed( Client::place_stamp( config, rows, change.m_setting, change.m_place, trigger ) );
+		}
+
 		void follow_play( settings::FeatureSettings& rows, const Config& config, const game_state_t& state, const char* map, bool started, run_mode_t mode,
 		                  demos::DemoStamps& stamps, const std::string& trigger ) {
 			const settings::play_t play = play_of( state, map, started, mode );
-			for( const auto& change : rows.set_context( settings::possible_conditions( play ), map, settings::gameplay_conditions_free( play ) ) )
-				stamps.place_changed( Client::place_stamp( config, rows, change.m_setting, change.m_place, trigger ) );
+			stamp_places( rows, config, rows.set_context( settings::possible_conditions( play ), map, settings::gameplay_conditions_free( play ) ), stamps, trigger );
 		}
 
 		// the commands of one kind a setting has on keys now: one at most,
@@ -369,9 +374,9 @@ namespace p2sr {
 			                          std::string{ "map " } + event.m_map + " loaded" );
 			             client.follow_funnel( );
 			             // the crosshair and portal indicator keep what they have
-			             // until the map unloads, in every mode (#1012).
-			             if( client.m_crosshair_lock )
-				             client.m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );
+			             // until the map unloads, in every mode (#1012), and for a
+			             // whole Run mode attempt (#1375).
+			             client.follow_crosshair_lock( true, true );
 		             },
 		             this ) &&
 		             m_events.add_listener< level_start_event_t >(
@@ -387,8 +392,13 @@ namespace p2sr {
 			                 // a hold whose key comes up after the level is let go of here.
 			                 auto& client = *static_cast< Client* >( context );
 			                 client.m_feature_settings.release_holds( );
-			                 client.m_feature_settings.lock_section( nullptr, nullptr );
+			                 // a Run mode attempt keeps its crosshair through the
+			                 // transition (#1375): the section stays locked and its
+			                 // rows keep the place they had.
+			                 if( client.crosshair_attempt( ) )
+				                 client.m_feature_settings.hold_section_places( );
 			                 follow_play( client.m_feature_settings, client.m_config, client.m_game_state, "", false, client.m_mode, client.m_demo_stamps, "level ended" );
+			                 client.follow_crosshair_lock( false, true );
 		                 },
 		                 this ) &&
 		             m_events.add_listener< client_shutdown_event_t >(
@@ -405,6 +415,18 @@ namespace p2sr {
 			                 follow_play( client.m_feature_settings, client.m_config, client.m_game_state, map, map[ 0 ] != '\0', client.m_mode, client.m_demo_stamps,
 			                              std::string{ "mode changed to " } + run_mode_name( client.m_mode ) );
 			                 client.practice_headings( );
+			                 client.follow_crosshair_lock( );
+		                 },
+		                 this ) &&
+		             // the attempt that held the crosshair ended (#1375).
+		             m_events.add_listener< timer_reset_event_t >(
+		                 []( void* context, const timer_reset_event_t& ) {
+			                 static_cast< Client* >( context )->follow_crosshair_lock( );
+		                 },
+		                 this ) &&
+		             m_events.add_listener< timer_finish_event_t >(
+		                 []( void* context, const timer_finish_event_t& ) {
+			                 static_cast< Client* >( context )->follow_crosshair_lock( );
 		                 },
 		                 this ),
 		         "settings rows: no room for the listeners their places follow" );
@@ -903,6 +925,36 @@ namespace p2sr {
 		}
 
 		apply_enabled_state( );
+	}
+
+	bool Client::crosshair_attempt( ) const noexcept {
+		return m_crosshair_lock && m_mode == run_mode_t::run && timer_running( );
+	}
+
+	void Client::follow_crosshair_lock( bool in_map, bool map_change ) {
+		if( !m_crosshair_lock ) {
+			stamp_places( m_feature_settings, m_config, m_feature_settings.release_section_places( ), m_demo_stamps, "crosshair lock off" );
+			m_feature_settings.lock_section( nullptr, nullptr );
+			return;
+		}
+
+		// a map keeps what it loaded with until it unloads (#1012), so an
+		// attempt that ends in a map lets go at the next map change; one that
+		// ends at the menu lets go at once.
+		settings::FeatureSettings& rows    = m_feature_settings;
+		const bool                 attempt = crosshair_attempt( );
+		if( rows.section_places_held( ) && !attempt && ( map_change || !in_map ) )
+			stamp_places( rows, m_config, rows.release_section_places( ), m_demo_stamps, "attempt ended" );
+		if( rows.section_places_held( ) )
+			rows.lock_section( crosshair::section, attempt ? crosshair::attempt_lock_note : crosshair::map_lock_note );
+		else if( in_map )
+			rows.lock_section( crosshair::section, crosshair::map_lock_note );
+		else
+			rows.lock_section( nullptr, nullptr );
+	}
+
+	void Client::follow_crosshair_lock( ) {
+		follow_crosshair_lock( m_game_state.m_map[ 0 ] || m_game_state.m_loading, false );
 	}
 
 	demos::stamp::place_t Client::place_stamp( const Config& config, const settings::FeatureSettings& rows, setting_id_t setting, const settings::exception_t* place,

@@ -677,6 +677,45 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a locked section's rows keep their place while held (#1375): the
+		// next map's value by place doesn't come and the last one's doesn't
+		// go, the other rows follow, and letting go applies where the player
+		// is then and reports the rows that changed.
+		bool test_section_places_held( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok    = rows.install( config, client.sources( ) );
+			const auto      size  = config.add( { "test_size", "client", "Crosshair", "Size", "", setting_type_t::integer, 6.0, 0.0, 64.0, nullptr } );
+			const auto      scale = config.find( "feature_crosshair_scale" );
+			const auto      ghost = config.find( "feature_pb_ghost" );
+			rows.rows_added( );
+			ok = ok && rows.set_places( size, one_place( only_in::anywhere, 18.0, { "sp_a1_wakeup" } ) ) &&
+			     rows.set_places( scale, one_place( only_in::anywhere, 1080.0, { "sp_a1_intro1" } ) ) && rows.set_places( ghost, one_place( only_in::anywhere, 1.0, { "sp_a1_wakeup" } ) );
+
+			// holding needs a locked section.
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro1" );
+			rows.hold_section_places( );
+			ok = ok && !rows.section_places_held( ) && config.integer( size ) == 6 && client.value( feature_t::crosshair_scale ) == 1080;
+
+			// the attempt's transition: the Crosshair rows keep the first map's.
+			rows.lock_section( "Crosshair", "locked" );
+			rows.hold_section_places( );
+			const auto menu   = rows.set_context( possible_conditions( { } ), "" );
+			const auto wakeup = rows.set_context( in_level( false, false, false, false, false ), "sp_a1_wakeup" );
+			ok                = ok && rows.section_places_held( ) && menu.empty( ) && wakeup.size( ) == 1 && wakeup[ 0 ].m_setting == ghost && client.value( feature_t::pb_ghost ) == 1 &&
+			     config.integer( size ) == 6 && rows.acting( size ) == 6.0 && !rows.holding_here( size ) && client.value( feature_t::crosshair_scale ) == 1080 && rows.acting( scale ) == 1080.0 &&
+			     rows.holding_here( scale ) && rows.holding_here( scale )->m_value == 1080.0;
+
+			// let go: Wakeup's size comes and the first map's scale goes.
+			const auto released = rows.release_section_places( );
+			ok                  = ok && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 && client.value( feature_t::crosshair_scale ) == 0 &&
+			     rows.release_section_places( ).empty( );
+			rows.lock_section( nullptr, nullptr );
+			rows.remove( );
+			return ok;
+		}
+
 		// exceptions are saved with the settings and come back at the next start.
 		bool test_places_saved( ) {
 			TempFolder folder{ "row_places" };
@@ -1809,6 +1848,7 @@ namespace p2sr::tests {
 		    { "settings practice-only rows", test_practice_only_rows },
 		    { "settings window height steps", test_window_height_steps },
 		    { "settings row plain rows", test_plain_rows },
+		    { "settings section places held", test_section_places_held },
 		    { "settings row places saved", test_places_saved },
 		    { "settings row menu", test_row_menu },
 		    { "settings row menu lists places", test_place_menu },

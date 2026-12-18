@@ -184,6 +184,18 @@ namespace p2sr::settings {
 			m_locked_section = section;
 			m_locked_note    = note;
 		}
+		// the locked section's rows keep the place they see now, their values
+		// by place included, until let go (#1375: the Crosshair section for a
+		// whole Run mode attempt, across its maps); set_context moves the
+		// other rows only. Holding needs a locked section and keeps it while
+		// held. Letting go applies where the player is now and returns the
+		// rows whose value by place started or stopped holding, as
+		// set_context does; empty when nothing was held.
+		void                          hold_section_places( );
+		std::vector< place_change_t > release_section_places( );
+		bool                          section_places_held( ) const noexcept {
+            return m_section_held;
+		}
 		// the note when a row is locked that way, else null.
 		const char* section_lock( setting_id_t setting ) const noexcept;
 		const char* section_lock( feature_t which ) const noexcept;
@@ -253,24 +265,27 @@ namespace p2sr::settings {
 			hold_t       m_hold;
 		};
 
-		static void        on_change( void* context, setting_id_t setting );
-		feature_t          feature_of( setting_id_t setting ) const noexcept;
-		int                value( std::size_t index ) const noexcept;
-		int                effective( std::size_t index ) const noexcept;
-		void               apply( std::size_t index, bool chosen );        // the effective value to the client
-		void               reapply( std::size_t index );                   // the same, only when it changed
-		void               read_places( setting_id_t setting );            // one setting's values by place into m_places
-		void               migrate_places( );                              // an older file's text settings, for the rows there are now
-		bool               plain_row( setting_id_t setting ) const;        // a row that isn't a feature's and can have exceptions
-		const here_t&      here_of( const char* setting ) const noexcept;  // where a row's exceptions look: frozen for a gameplay row in a run
-		const exception_t* holding_of( const char* setting ) const;        // the exception of a row that holds now
-		hold_t             plain_hold( setting_id_t setting ) const noexcept;
-		void               apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
-		void               apply_plain_rows( );
-		void               apply_session( setting_id_t setting );               // a session row's value changed
-		bool               follow_performance( );                               // the switch for all of them follows the rows; true when it changed
-		bool               follow_groups( );                                    // each group's row follows its members; true when one changed
-		std::size_t        group_index( setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
+		static void                   on_change( void* context, setting_id_t setting );
+		feature_t                     feature_of( setting_id_t setting ) const noexcept;
+		int                           value( std::size_t index ) const noexcept;
+		int                           effective( std::size_t index ) const noexcept;
+		void                          apply( std::size_t index, bool chosen );                         // the effective value to the client
+		void                          reapply( std::size_t index );                                    // the same, only when it changed
+		void                          read_places( setting_id_t setting );                             // one setting's values by place into m_places
+		void                          migrate_places( );                                               // an older file's text settings, for the rows there are now
+		bool                          plain_row( setting_id_t setting ) const;                         // a row that isn't a feature's and can have exceptions
+		const here_t&                 here_of( const char* setting ) const noexcept;                   // where a row's exceptions look: frozen for a gameplay row in a run
+		const exception_t*            holding_of( const char* setting ) const;                         // the exception of a row that holds now
+		std::vector< place_change_t > places_now( ) const;                                             // every row with exceptions and the one holding now
+		void                          changed_places( std::vector< place_change_t >& changes ) const;  // keeps the rows whose holding one changed since places_now
+		void                          reapply_rows( );                                                 // every row's value where it is now
+		hold_t                        plain_hold( setting_id_t setting ) const noexcept;
+		void                          apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
+		void                          apply_plain_rows( );
+		void                          apply_session( setting_id_t setting );               // a session row's value changed
+		bool                          follow_performance( );                               // the switch for all of them follows the rows; true when it changed
+		bool                          follow_groups( );                                    // each group's row follows its members; true when one changed
+		std::size_t                   group_index( setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
 
 		Config*                                   m_config{ };
 		SessionRows*                              m_session{ };
@@ -282,6 +297,8 @@ namespace p2sr::settings {
 		std::vector< row_places_t >               m_places;         // every row's exceptions, as the Config's values by place have them
 		here_t                                    m_here;           // where the player is
 		here_t                                    m_gameplay_here;  // what the gameplay rows' exceptions see
+		here_t                                    m_section_here;   // what the locked section's rows see while held (#1375)
+		bool                                      m_section_held{ };
 		setting_id_t                              m_performance{ invalid_setting };
 		std::array< setting_id_t, max_groups >    m_groups{ };
 		setting_id_t                              m_old_places{ invalid_setting };      // an older file's exceptions left to move

@@ -551,6 +551,12 @@ namespace p2sr::settings {
 	}
 
 	const here_t& FeatureSettings::here_of( const char* setting ) const noexcept {
+		if( m_section_held && m_locked_section ) {
+			const setting_info_t* info = m_config->info( m_config->find( setting ) );
+			if( info && info->m_section && std::strcmp( info->m_section, m_locked_section ) == 0 )
+				return m_section_here;
+		}
+
 		return gameplay_row( setting ) ? m_gameplay_here : m_here;
 	}
 
@@ -590,6 +596,37 @@ namespace p2sr::settings {
 		migrate_places( );
 	}
 
+	std::vector< FeatureSettings::place_change_t > FeatureSettings::places_now( ) const {
+		// the rows with exceptions only; m_places doesn't change while the
+		// caller moves the place, so the pointers stay valid.
+		std::vector< place_change_t > places;
+		for( const row_places_t& row : m_places ) {
+			const setting_id_t setting = m_config->find( row.m_setting.c_str( ) );
+			if( placeable( setting ) )
+				places.push_back( { setting, holding_here( setting ) } );
+		}
+
+		return places;
+	}
+
+	void FeatureSettings::changed_places( std::vector< place_change_t >& changes ) const {
+		changes.erase( std::remove_if( changes.begin( ), changes.end( ),
+		                               [ this ]( place_change_t& change ) {
+			                               const exception_t* before = change.m_place;
+			                               change.m_place            = holding_here( change.m_setting );
+			                               return change.m_place == before;
+		                               } ),
+		               changes.end( ) );
+	}
+
+	void FeatureSettings::reapply_rows( ) {
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			if( m_ids[ index ] != invalid_setting )
+				reapply( index );
+		}
+		apply_plain_rows( );
+	}
+
 	std::vector< FeatureSettings::place_change_t > FeatureSettings::set_context( condition_t possible, const char* map, bool gameplay_free ) {
 		std::vector< place_change_t > changes;
 		if( !m_installed )
@@ -603,30 +640,32 @@ namespace p2sr::settings {
 		if( same( m_here ) && !gameplay )
 			return changes;
 
-		// what holds before: the rows with exceptions only, and m_places
-		// doesn't change here, so the pointers stay valid.
-		for( const row_places_t& row : m_places ) {
-			const setting_id_t setting = m_config->find( row.m_setting.c_str( ) );
-			if( placeable( setting ) )
-				changes.push_back( { setting, holding_here( setting ) } );
-		}
-
-		m_here = { possible, loaded };
+		changes = places_now( );
+		m_here  = { possible, loaded };
 		if( gameplay )
 			m_gameplay_here = m_here;
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( m_ids[ index ] != invalid_setting )
-				reapply( index );
-		}
-		apply_plain_rows( );
+		reapply_rows( );
+		changed_places( changes );
+		return changes;
+	}
 
-		changes.erase( std::remove_if( changes.begin( ), changes.end( ),
-		                               [ this ]( place_change_t& change ) {
-			                               const exception_t* before = change.m_place;
-			                               change.m_place            = holding_here( change.m_setting );
-			                               return change.m_place == before;
-		                               } ),
-		               changes.end( ) );
+	void FeatureSettings::hold_section_places( ) {
+		if( !m_installed || !m_locked_section || m_section_held )
+			return;
+
+		m_section_here = m_here;
+		m_section_held = true;
+	}
+
+	std::vector< FeatureSettings::place_change_t > FeatureSettings::release_section_places( ) {
+		std::vector< place_change_t > changes;
+		if( !m_section_held )
+			return changes;
+
+		changes        = places_now( );
+		m_section_held = false;
+		reapply_rows( );
+		changed_places( changes );
 		return changes;
 	}
 
