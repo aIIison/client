@@ -29,17 +29,37 @@ namespace p2sr::update_check {
 			std::string  m_page;
 			std::string  m_problem;
 			std::string  m_notified;  // the version the toast was shown for
-			std::string  m_etag;      // the releases answer's ETag, kept in releases_path
+			std::string  m_etag;      // the releases answer's ETag, kept in releases_name
 		};
 
-		std::string cache_path( const char* user_data ) {
-			return ( fs::u8path( user_data ? user_data : "" ) / "update_check.json" ).u8string( );
-		}
+		constexpr const char* cache_name{ "update_check.json" };
 
 		// the last releases answer, asked for again with its ETag: GitHub's
 		// "not modified" doesn't count against its 60 requests an hour.
-		std::string releases_path( const char* user_data ) {
-			return ( fs::u8path( user_data ? user_data : "" ) / "update_releases.json" ).u8string( );
+		constexpr const char* releases_name{ "update_releases.json" };
+
+		// <user data>/cache/<name>; the folder is made on the way.
+		std::string cache_file( const char* user_data, const char* name ) {
+			const fs::path  folder = fs::u8path( user_data ? user_data : "" ) / "cache";
+			std::error_code error;
+			fs::create_directories( folder, error );
+			return ( folder / name ).u8string( );
+		}
+
+		// once: the files the folder's root held before cache/ move there; a
+		// copy left beside a newer one in cache/ goes.
+		void move_old_files( const char* user_data ) {
+			for( const char* name : { cache_name, releases_name } ) {
+				const fs::path  old_file = fs::u8path( user_data ? user_data : "" ) / name;
+				const fs::path  new_file = fs::u8path( cache_file( user_data, name ) );
+				std::error_code error;
+				if( !fs::exists( old_file, error ) )
+					continue;
+				if( fs::exists( new_file, error ) )
+					fs::remove( old_file, error );
+				else
+					fs::rename( old_file, new_file, error );
+			}
 		}
 
 		void read_cache( const std::string& path, cache_t& cache ) {
@@ -57,23 +77,18 @@ namespace p2sr::update_check {
 			cache.m_etag       = json::text( root, "etag" );
 		}
 
-		// a JSON string; the values are versions, URLs and short reasons.
-		std::string quoted( const std::string& text ) {
-			std::string out{ "\"" };
-			for( const char character : text ) {
-				if( character == '"' || character == '\\' )
-					out += '\\';
-				if( static_cast< unsigned char >( character ) >= ' ' )
-					out += character;
-			}
-
-			return out + "\"";
-		}
-
 		bool write_cache( const std::string& path, const cache_t& cache ) {
-			return write_file( path, "{\n  \"checked_at\": " + std::to_string( cache.m_checked_at ) + ",\n  \"reached\": " + ( cache.m_reached ? "true" : "false" ) +
-			                             ",\n  \"latest\": " + quoted( cache.m_latest ) + ",\n  \"page\": " + quoted( cache.m_page ) +
-			                             ",\n  \"problem\": " + quoted( cache.m_problem ) + ",\n  \"notified\": " + quoted( cache.m_notified ) + ",\n  \"etag\": " + quoted( cache.m_etag ) + "\n}\n" );
+			json::writer_t out;
+			out.begin_object( );
+			out.member( "checked_at", cache.m_checked_at );
+			out.member( "reached", cache.m_reached );
+			out.member( "latest", cache.m_latest );
+			out.member( "page", cache.m_page );
+			out.member( "problem", cache.m_problem );
+			out.member( "notified", cache.m_notified );
+			out.member( "etag", cache.m_etag );
+			out.end_object( );
+			return write_file( path, out.str( ) + "\n" );
 		}
 
 		// what a conditional GET sends and gets back.
@@ -339,7 +354,8 @@ namespace p2sr::update_check {
 		if( is_dev_build( options.m_current ) || !parse_version( options.m_current, current ) )
 			return true;
 
-		const std::string path = cache_path( user_data );
+		move_old_files( user_data );
+		const std::string path = cache_file( user_data, cache_name );
 		cache_t           cache;
 		read_cache( path, cache );
 
@@ -349,7 +365,7 @@ namespace p2sr::update_check {
 		release_t          release;
 		bool               fetched = false;
 		if( !( options.m_cancel && options.m_cancel->load( std::memory_order_relaxed ) ) ) {
-			fetched            = fetch_releases( releases_path( user_data ), options, cache, release );
+			fetched            = fetch_releases( cache_file( user_data, releases_name ), options, cache, release );
 			cache.m_reached    = fetched;
 			cache.m_checked_at = options.m_now;
 			result.m_checked   = true;

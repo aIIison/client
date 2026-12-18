@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · The update check's files live in cache/
+
+- **Decision:** `update_check.json` and `update_releases.json` are a cache and move from the
+  user data folder's root into `<user data>/cache/`. Files found in the old place are moved
+  there once, at the next check; a stale copy left in the root later is deleted.
+- **Means:** plan task 4e (#1332); `docs/plan.md` section 2 and `docs/releasing.md` name the
+  new place.
+
 ### 2026-12-18 · maintainer · Custom actions live in custom_actions.json
 
 - **Decision:** the player's custom actions are kept in `<user data>/custom_actions.json`

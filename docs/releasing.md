@@ -48,8 +48,8 @@ leaderboard's network worker, it reads `update_check::releases_url` (GitHub's li
 repository's releases), sending only the `P2SR-Client/<version>` User-Agent, and takes the newest
 release by semver precedence that isn't a draft. Pre-releases count while *Settings > General >
 Updates > Include pre-releases* is on, which it is by default until there is a full release. The
-answer is kept in `<user data>/update_check.json`, so the About line still shows offline, and
-the list itself in `update_releases.json`: the next start asks with its ETag, and GitHub's
+answer is kept in `<user data>/cache/update_check.json`, so the About line still shows offline, and
+the list itself in `cache/update_releases.json`: the next start asks with its ETag, and GitHub's
 "not modified" doesn't count against the 60 unauthenticated requests an hour a network gets (a
 403 or 429 once they are used up says so in *Settings > About* and `p2sr_status`). A
 request that fails (offline, or the 404 GitHub answers while the repository is private) keeps the

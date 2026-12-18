@@ -279,7 +279,7 @@ namespace p2sr::update_check {
 		if( self.m_job == job_t::check ) {
 			check_result_t result;
 			if( !check( self.m_user_data.c_str( ), options, result ) && result.m_problem.empty( ) )
-				result.m_problem = "update_check.json can't be written";
+				result.m_problem = "cache/update_check.json can't be written";
 			const std::lock_guard lock{ self.m_mutex };
 			self.m_result = std::move( result );
 		} else {
