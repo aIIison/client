@@ -49,6 +49,15 @@ namespace p2sr {
 		return std::strcmp( state.m_mode, "coop" ) == 0;
 	}
 
+	// why the engine dropped this game from a map (#1383): the reason its
+	// OnEngineDisconnectReason event carries (docs/re/coop_lobby.md).
+	enum class disconnect_reason_t : std::uint8_t {
+		other,            // any other reason: a kick, a map that differs, ...
+		partner_left,     // the host's server: "Partner disconnected"
+		connection_lost,  // a guest's server stopped answering
+		server_shutdown,  // a guest's host closed its server: the host quit
+	};
+
 	// a Steam friend who could be invited: online, playing Portal 2 or not.
 	struct lobby_friend_t {
 		std::uint64_t m_id;

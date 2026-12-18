@@ -167,6 +167,49 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **Status:** verified (Windows, static).
 - **Risks:** an unknown state is ignored.
 
+### OnEngineDisconnectReason: why the engine left a map (#1383)
+
+- **Module:** `engine.dll` (Windows), copied to `research/rea/bin/partner-left-1383/` (SHA-256
+  `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f`); `server.dll` alongside
+  (`012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad`).
+- **Function:** `0x10166d30` (the engine's "disconnect with a reason") formats the reason,
+  prints it when asked, drops a leading `Disconnect: ` and posts the match event
+  `OnEngineDisconnectReason { reason "<text>" }` through the match framework's events (framework
+  slot 10, `GetEventsSubscription`, then its slot 2, the broadcast), the same subscription
+  `MatchLobby` already listens to. Its callers include:
+  - `CL_ReadPackets` (`0x10097520`, string `cl_main.cpp`): a guest whose server stops answering
+    gets `Connection to server timed out.`; a server that closed the connection gets
+    `Server shutting down`.
+  - the server's disconnect message (`0x101e6df0`, `0x101e6ed0`): `Disconnect: %s.` with the
+    server's text, so the event reads e.g. `Server shutting down.` (a host that quit).
+  - the `disconnect` console command (`0x1019a800`): only with an argument, the argument
+    itself; a plain `disconnect` (the pause menu's exit, `CloseSession`'s own) posts nothing.
+- **And the server:** `CPortalMPGameRules` (`server.dll`, string `disconnect "Partner
+  disconnected"` at `0x1066c8e4`, referenced from `0x10350e55` and `0x1035b029`, the function at
+  `0x10350a70` noted in [coop.md](coop.md) for #800) sends the remaining player that command when
+  its partner drops, so the host's event reads `Partner disconnected`.
+- **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::on_event` and
+  `MatchLobby::disconnect_reason` (prefix match without case), then
+  `src/features/coop_lobby/partner_return.cpp: route_after_disconnect`.
+- **Signature (Windows / Linux):** n/a: an event name and key on an interface already in use,
+  no byte signature or slot. **Linux:** not checked in `engine.so` / `server_srv.so` (no Linux
+  binaries here); port issue #1388 checks that the same event and texts are there. Until then
+  Linux runs the same code: with no event, nothing changes and the main menu shows as before.
+- **Matches:** one string each (`OnEngineDisconnectReason` in `engine.dll` at `0x10380230`, one
+  reference).
+- **How found:** the string in `engine.dll`, its one reference, its callers; the timeout and
+  shutdown strings' references; the server's string and its references.
+- **Evidence:** `research/rea/partner-left-1383-engine.evidence.json` (`ev_0788aa06f7b3`,
+  callers `ev_514d2e04080e`, `CL_ReadPackets` `ev_d40c954e6c89`, the command and server message
+  `ev_44ef20002eb8`), `research/rea/partner-left-1383-server.evidence.json` (`ev_ccf97ede5e8e`,
+  `ev_be99f4bf67c6`).
+- **Confidence:** observed (static, Windows). **Status:** verified (Windows, static); the
+  command path is checked in game by `tests/game/coop_partner_left.cfg`; a real partner leaving
+  needs two accounts.
+- **Risks:** a reason the game words differently is `other`: the main menu, as before. The
+  `client.dll` handling of the event (the stock message box) wasn't analysed: Ghidra times out
+  on that file (engine_events.md).
+
 ### The campaign session (coop)
 
 - **Module:** `matchmaking.dll` (Windows, the same file as above, copied again for #390 to

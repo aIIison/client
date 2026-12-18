@@ -306,7 +306,28 @@ namespace p2sr {
 			m_dirty         = true;
 		} else if( std::strcmp( name, "OnPlayerMachinesConnected" ) == 0 || std::strcmp( name, "OnPlayerUpdated" ) == 0 ) {
 			m_dirty = true;
+		} else if( std::strcmp( name, "OnEngineDisconnectReason" ) == 0 ) {
+			// the engine left a map with a reason: the server's, a timeout,
+			// or a disconnect command's argument. m_state is still the
+			// session as it was in the map.
+			if( m_sources.m_disconnected )
+				m_sources.m_disconnected( m_sources.m_context, disconnect_reason( sdk::key_text( m_symbols, event, "reason" ) ), m_state );
+			m_dirty = true;
 		}
+	}
+
+	// the texts the engine and the server put in the event (docs/re/coop_lobby.md,
+	// "OnEngineDisconnectReason"); a message from the server ends in ".\n".
+	disconnect_reason_t MatchLobby::disconnect_reason( const char* text ) noexcept {
+		if( !text )
+			return disconnect_reason_t::other;
+		if( starts_without_case( text, "Partner disconnected" ) )
+			return disconnect_reason_t::partner_left;
+		if( starts_without_case( text, "Connection to server timed out" ) )
+			return disconnect_reason_t::connection_lost;
+		if( starts_without_case( text, "Server shutting down" ) )
+			return disconnect_reason_t::server_shutdown;
+		return disconnect_reason_t::other;
 	}
 
 	bool MatchLobby::portal2_game( std::uint64_t game ) noexcept {
