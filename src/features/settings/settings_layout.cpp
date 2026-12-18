@@ -2,6 +2,7 @@
 
 #include "session_rows.h"
 
+#include <algorithm>
 #include <cstring>
 #include <iterator>
 
@@ -119,5 +120,16 @@ namespace p2sr::settings {
 
 	std::size_t shown_page( const setting_info_t& info ) noexcept {
 		return panel_only( info.m_name ) ? session_page : section_page( shown_section( info ) );
+	}
+
+	bool file_place( void*, const setting_info_t& info, setting_file_place_t& place ) noexcept {
+		if( !info.m_owner || std::strcmp( info.m_owner, "client" ) != 0 )
+			return false;
+
+		const std::size_t page    = shown_page( info );
+		const char*       section = shown_section( info );
+		const std::size_t rank    = std::min< std::size_t >( section_rank( section ), 0xFFFF );
+		place                     = { layout_pages[ page ].m_id, section, static_cast< std::uint32_t >( nav_rank( layout_pages[ page ].m_id ) << 16 | rank ) };
+		return true;
 	}
 }

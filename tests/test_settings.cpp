@@ -1664,6 +1664,40 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// settings.ini follows the Settings screen (#1323): a page per
+		// [section] in the navigation's order, the shown sections as
+		// comments, a mod's settings after; a remembered value has no row
+		// and goes to state.ini.
+		bool test_settings_file_order( ) {
+			TempFolder folder{ "settings_file_order" };
+			{
+				Config config;
+				if( !config.load( folder.path( ) ) )
+					return false;
+				config.set_file_order( &file_place, nullptr );
+
+				setting_info_t remembered{ "menu.last_chamber", "client", "Menu", "Last chamber", "The chamber the menu opened last.", setting_type_t::text, 0.0, 0.0, 0.0, "" };
+				remembered.m_store        = setting_store_t::state;
+				const setting_id_t timer  = config.add( { "timer_shown", "client", "Timer", "Timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+				const setting_id_t cross  = config.add( { "crosshair_size", "client", "Crosshair", "Size", "The crosshair's size.", setting_type_t::integer, 4.0, 1.0, 9.0, nullptr } );
+				const setting_id_t fov    = config.add( { "game_options.fov", "client", "Display", "Field of view", "The game's field of view.", setting_type_t::integer, 90.0, 75.0, 120.0, nullptr } );
+				const setting_id_t mod    = config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big it is.", setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
+				const setting_id_t memory = config.add( remembered );
+				if( SettingsModel::listed( *config.info( memory ) ) || !SettingsModel::listed( *config.info( timer ) ) || !config.set_toggle( timer, false ) ||
+				    !config.set_integer( cross, 6 ) || !config.set_integer( fov, 100 ) || !config.set_integer( mod, 3 ) || !config.set_text( memory, "sp_a2_bts1" ) || !config.save( ) )
+					return false;
+			}
+
+			const std::string text   = read_text( folder.file( "settings.ini" ) );
+			const std::size_t video  = text.find( "\n[video]\n# --- Display ---\n" );
+			const std::size_t hud    = text.find( "\n[hud]\n# --- Crosshair ---\n" );
+			const std::size_t timers = text.find( "\n[timer]\n# --- Timer ---\n" );
+			const std::size_t mods   = text.find( "\n[mod.speedometer]\n# --- HUD ---\n" );
+			return video != std::string::npos && hud != std::string::npos && timers != std::string::npos && mods != std::string::npos && video < hud && hud < timers &&
+			       timers < mods && text.find( "last_chamber" ) == std::string::npos &&
+			       read_text( folder.file( "state.ini" ) ).find( "[menu]\nlast_chamber = \"sp_a2_bts1\"\n" ) != std::string::npos;
+		}
+
 		constexpr test_t tests[]{
 		    { "settings latency rows per GPU", test_latency_rows },
 		    { "settings row condition kinds", test_condition_kinds },
@@ -1689,6 +1723,7 @@ namespace p2sr::tests {
 		    { "settings number row keys", test_number_row_keys },
 		    { "settings row right click", test_row_right_click },
 		    { "settings keyboard rows", test_keyboard_rows },
+		    { "settings file order", test_settings_file_order },
 		    { "settings listed rows", test_listed_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
 		    { "settings trigger section label", test_trigger_section_label },

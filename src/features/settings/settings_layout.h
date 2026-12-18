@@ -97,4 +97,9 @@ namespace p2sr::settings {
 	// a shown section's place among the layout's sections; past them all for
 	// one it doesn't name.
 	std::size_t section_rank( const char* section ) noexcept;
+
+	// settings.ini's order (Config::set_file_order): a client setting under
+	// its page's id, after a comment with its shown section, pages in the
+	// navigation's order and sections in the layout's. false for a mod's.
+	bool file_place( void* context, const setting_info_t& info, setting_file_place_t& place ) noexcept;
 }

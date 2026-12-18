@@ -28,7 +28,7 @@ namespace p2sr::cm {
 			m_browsed = config->find( browsed_setting );
 			if( m_browsed == invalid_setting )
 				m_browsed = config->add( { browsed_setting, "client", "Menu", "Last browsed chamber", "The chamber the challenge mode browser showed last; it opens there.",
-				                           setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+				                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		}
 
 		// the mode picks which session the panel shows; the frame listener

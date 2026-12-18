@@ -495,7 +495,7 @@ namespace p2sr::coop_lobby {
 		m_star_setting = config->find( starred_setting );
 		if( m_star_setting == invalid_setting )
 			m_star_setting = config->add( { starred_setting, "client", "Menu", "Starred friends", "The Steam friends starred in the coop lobby's invite list; they're listed first.",
-			                                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		const char* text = m_star_setting != invalid_setting ? config->text( m_star_setting ) : nullptr;
 		while( text && *text ) {
 			char*               end = nullptr;
