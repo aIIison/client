@@ -6,6 +6,39 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.7
+
+**New**
+- Viewsnaps, with no SAR and no console: one small mouse movement turns the view onto an exact
+  angle for portal shots in about fifteen maps. Routes per map come from srconfigs' community set,
+  or your own; pick them in Session settings or Settings > Timer & splits > Viewsnaps, with binds
+  to arm, step back and reset the mouse, a hint card and an in-game route editor. Only the mouse
+  values the rules allow are changed, and they come back after a restart, a run reset or a crash.
+  Windows only for now.
+- The community viewsnap routes update online once a day, like the trigger base sets (Settings >
+  Viewsnaps, Update the community viewsnap routes).
+- A SAR setup's viewsnap commands, binds and route choices now come over in the import.
+- Coop lobby: star friends in the invite list so they're listed first (S, or the star button).
+- Run mode loads a modpack without approval when every file in it is a custom texture on the
+  rules' allowed list.
+
+**Changed**
+- Your settings are saved as readable `settings.ini` and `state.ini` files, with only the values
+  you changed; your old `config.ini` moves over by itself.
+- The chamber panel shows Your runs, PB history and Stats on one Your runs page, next to Board.
+- Menus open where you left them: the chamber panel's tab, the chamber you browsed and Practice's
+  map and start choice.
+- Run mode demos record more for verifiers: which key ran which Action commands (through
+  aliases), the save a fullgame run started from, the ticks each pause added to the timer, values
+  by place the client changed by itself, libraries it couldn't hash and messages dropped at a
+  level change.
+
+**Fixed**
+- A coop reset or Restart also clears GLaDOS's dialogue and the DLC reveal, so lines from an
+  earlier attempt play again.
+- Viewsnaps: In use and Loaded now mark the route that actually arms, map names aren't doubled and
+  the snap hint is off by default.
+
 ## 0.1.0-beta.6
 
 **New**
