@@ -92,6 +92,7 @@
 #include "modpacks/modpacks_page.h"
 #include "viewsnaps/viewsnap_hud.h"
 #include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_base.h"
 #include "viewsnaps/viewsnaps_page.h"
 #include "viewsnaps/viewsnaps_panel.h"
 
@@ -274,6 +275,10 @@ namespace p2sr {
 		static std::string run_saves_folder( ) {
 			return core_folder( ) + "/saves";
 		}
+
+		// client_run.cpp: the viewsnap base routes read this start
+		// (viewsnaps::base_to_read), chosen once so the feature and its page agree.
+		const std::string& viewsnap_base( );
 
 		// client.cpp: the mods, started last so they see every client setting
 		// and HUD element.
@@ -559,8 +564,10 @@ namespace p2sr {
 		demos::CommandBlock      m_demo_commands;  // what a playing demo's commands may change (#548)
 		restart::Restart         m_restart;        // p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
-		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
-		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer
+		triggers::BaseInstaller  m_base_triggers;   // the shipped sets into user data
+		viewsnaps::BaseInstaller m_base_viewsnaps;  // the shipped viewsnap routes into user data
+		std::string              m_viewsnap_base;   // viewsnap_base( ), once chosen
+		ghost::Ghost             m_ghost;           // the ghost of the compared run; reads the timer
 		hud::Hud                 m_hud;
 		settings::SessionRows    m_session_rows{ m_config };  // the Session settings panel's values (#1079)
 		settings::SettingsScreen m_settings{ m_config, m_ui };

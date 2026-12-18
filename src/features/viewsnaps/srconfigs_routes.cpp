@@ -241,4 +241,9 @@ namespace p2sr::viewsnaps {
 
 		return out;
 	}
+
+	std::string srconfigs_credit( const std::string& commit ) {
+		return "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit " + commit.substr( 0, 7 ) +
+		       ") by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.";
+	}
 }

@@ -180,29 +180,33 @@ namespace p2sr {
 			std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: %s", m_load_hooks.hooked( ) ? "hooked" : LoadHooks::supported( ) ? "waiting for the engine"
 			                                                                                                                            : "unavailable on this OS" );
 		print( context, line );
-		// the base sets: a folder that can't be written leaves the user/ sets working.
-		const triggers::base_install_t& base = m_base_triggers.result( );
-		if( !m_base_triggers.done( ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s", m_started ? "installing" : "not installed" );
-		else if( !base.m_problem.empty( ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s; your own sets in triggers/user still load", base.m_problem.c_str( ) );
-		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s%s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
-			               base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
-		print( context, line );
-		// the online update of those sets; a failure leaves them as they were.
-		const triggers::base_update_t& update = m_base_triggers.update_result( );
-		if( !m_base_triggers.update_asked( ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: off" );
-		else if( !m_base_triggers.done( ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: checking" );
-		else if( !update.m_problem.empty( ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: failed, the installed sets stay: %s", update.m_problem.c_str( ) );
-		else if( update.m_updated )
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: updated to %.7s", update.m_commit.c_str( ) );
-		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: %s", update.m_checked ? "up to date" : "checked within the last day" );
-		print( context, line );
+		// the base sets: a folder that can't be written leaves the user/ sets working;
+		// a failed online update leaves them as they were.
+		const auto print_base = [ & ]( const char* name, const upstream::Installer& installer, const char* sets, const char* own ) {
+			const upstream::install_t& base = installer.result( );
+			if( !installer.done( ) )
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s base: %s", name, m_started ? "installing" : "not installed" );
+			else if( !base.m_problem.empty( ) )
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s base: %s; %s still load", name, base.m_problem.c_str( ), own );
+			else
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s base: %u %s at %.7s%s, %u updated this start", name, static_cast< unsigned >( base.m_sets ), sets, base.m_commit.c_str( ),
+				               base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
+			print( context, line );
+			const upstream::result_t& update = installer.update_result( );
+			if( !installer.update_asked( ) )
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s update: off", name );
+			else if( !installer.done( ) )
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s update: checking", name );
+			else if( !update.m_problem.empty( ) )
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s update: failed, the installed %s stay: %s", name, sets, update.m_problem.c_str( ) );
+			else if( update.m_updated )
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s update: updated to %.7s", name, update.m_commit.c_str( ) );
+			else
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s update: %s", name, update.m_checked ? "up to date" : "checked within the last day" );
+			print( context, line );
+		};
+		print_base( "triggers", m_base_triggers, "sets", "your own sets in triggers/user" );
+		print_base( "viewsnaps", m_base_viewsnaps, "route files", "your own routes in viewsnaps/user" );
 		// whether a newer release is out (#385); a release that can't be read is only noted.
 		const update_check::check_result_t& release = m_update_check.result( );
 		std::snprintf( line, sizeof( line ), "[p2sr]   update check: %s%s%s%s", m_update_check.enabled( ) && !m_update_check.done( ) ? "checking" : update_check::UpdateCheck::about_line( release, m_update_check.enabled( ) ).c_str( ),

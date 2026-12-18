@@ -1,0 +1,150 @@
+#pragma once
+
+#include "http.h"
+
+#include <atomic>
+#include <cstdint>
+#include <string>
+#include <thread>
+
+// a community data set kept in user data and updated from its GitHub
+// upstream (the trigger sets from portal2-mtriggers, the viewsnap routes
+// from srconfigs). <folder>/base/ holds the converted set and its
+// manifest_file; <folder>/update.json keeps the last check. Each feature
+// installs its shipped set and converts the upstream files its own way;
+// asking GitHub, the daily interval, the download and replacing base/ as a
+// whole live here.
+namespace p2sr::upstream {
+	// an upstream commit. commits are ordered by m_committed_at (the
+	// committer date, unix seconds), so an older shipped set never replaces
+	// a newer download.
+	struct commit_t {
+		std::string  m_commit;  // 40 hex digits
+		std::int64_t m_committed_at{ };
+	};
+
+	// the commit a base folder holds, kept next to its files.
+	inline constexpr const char* manifest_file{ "upstream.json" };
+
+	// 40 lowercase hex digits, as git names a commit.
+	bool is_commit( const std::string& text ) noexcept;
+
+	// <folder>/manifest_file for repo; false, with out empty, when it is
+	// missing, damaged or names another repo.
+	bool        read_manifest( const std::string& folder, const char* repo, commit_t& out );
+	std::string write_manifest( const char* repo, const commit_t& commit );
+
+	// one GET; the same shape as os::http_get, so tests can answer instead.
+	using fetch_fn_t = os::http_response_t ( * )( void* context, const os::http_request_t& request );
+
+	// how often update goes online at most.
+	inline constexpr std::int64_t update_interval{ 24 * 60 * 60 };
+
+	struct options_t {
+		fetch_fn_t              m_fetch;  // null: os::http_get
+		void*                   m_fetch_context;
+		const char*             m_user_agent;
+		std::int64_t            m_now;     // unix seconds
+		const std::atomic_bool* m_cancel;  // optional; set to give up between and during requests
+	};
+
+	bool cancelled( const options_t& options ) noexcept;
+
+	// one GET into body; false with the reason when it didn't end in a 2xx
+	// or the answer is larger than any upstream file should be.
+	bool fetch( const options_t& options, const std::string& url, std::string& body, std::string& problem );
+
+	// https://api.github.com/repos/<repo>/<path> and
+	// https://raw.githubusercontent.com/<repo>/<commit>/<path>.
+	std::string api_url( const char* repo, const std::string& path );
+	std::string raw_url( const char* repo, const std::string& commit, const std::string& path );
+
+	// a path from upstream the client will write under a folder of its own:
+	// plain names only, so nothing lands outside it.
+	bool safe_path( const std::string& path );
+
+	// fresh becomes target, the old target moved aside to old first and
+	// put back if that fails; false with the reason.
+	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old, std::string& problem );
+
+	// what install did.
+	struct install_t {
+		std::size_t m_sets{ };        // shipped map files found
+		std::size_t m_updated{ };     // written into user data this time
+		std::size_t m_failed{ };      // shipped files that couldn't be read or written
+		std::string m_commit;         // the installed set's upstream commit
+		bool        m_kept_newer{ };  // a newer online update is installed, so the shipped set was left out
+		std::string m_problem;        // the first failure; empty when every set is current
+	};
+
+	// what update did.
+	struct result_t {
+		bool        m_checked{ };  // went online this time; false when it did within update_interval
+		bool        m_updated{ };  // a newer commit was installed
+		std::string m_commit;      // the upstream commit installed after the check
+		std::string m_problem;     // why the check or the update failed; the installed set is then as it was
+	};
+
+	// a feature's half of update: latest's files fetched (staging is an
+	// empty folder for them) and converted into fresh, a folder that
+	// doesn't exist yet, manifest included. false with the reason.
+	using convert_fn_t = bool ( * )( const options_t& options, const commit_t& latest, const std::string& staging, const std::string& fresh, std::string& problem );
+
+	// at most once per update_interval (<folder>/update.json keeps the last
+	// check, failed ones too), asks GitHub for repo's latest commit; when it
+	// is later than the one <folder>/base holds, convert makes the new set
+	// beside it and it replaces <folder>/base as a whole. any failure leaves
+	// the installed set as it was. nothing else in folder is read or
+	// written. blocking: call it on a worker.
+	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options, result_t& result );
+
+	// runs a feature's install once on a worker, then its update when given
+	// options, so startup never waits on disk or the network.
+	class Installer {
+	public:
+		using install_fn_t = bool ( * )( const char* shipped, const char* user_data, install_t& result );
+		using update_fn_t  = bool ( * )( const char* user_data, const options_t& options, result_t& result );
+
+		Installer( ) = default;
+		~Installer( );
+		Installer( const Installer& )            = delete;
+		Installer& operator=( const Installer& ) = delete;
+
+		// false when the worker couldn't start (result( ) says why) or one
+		// still runs. update is copied; null makes no network request.
+		bool start( install_fn_t install, update_fn_t update_fn, const char* shipped, const char* user_data, const options_t* update );
+
+		// cancels a download and waits for the worker; the results stay. safe to call twice.
+		void stop( );
+
+		bool done( ) const noexcept {
+			return m_done.load( std::memory_order_acquire );
+		}
+
+		// valid once done( ).
+		const install_t& result( ) const noexcept {
+			return m_result;
+		}
+
+		// valid once done( ); empty when no update was asked for.
+		const result_t& update_result( ) const noexcept {
+			return m_update_result;
+		}
+
+		bool update_asked( ) const noexcept {
+			return m_update_asked;
+		}
+
+	private:
+		std::thread      m_thread;
+		std::atomic_bool m_done{ };
+		std::atomic_bool m_cancel{ };
+		install_t        m_result;
+		result_t         m_update_result;
+		options_t        m_update{ };
+		bool             m_update_asked{ };
+		std::string      m_user_agent;
+		std::string      m_shipped;
+		std::string      m_user_data;
+	};
+}

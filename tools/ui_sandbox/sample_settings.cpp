@@ -6,6 +6,7 @@
 #include "latency_rows.h"
 #include "recorded_partner/recorded_partner.h"
 #include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_base.h"
 
 #include <iterator>
 
@@ -124,6 +125,7 @@ namespace p2sr::sandbox {
 		// the viewsnaps' rows, as the feature adds them (#1286).
 		for( std::size_t index = 0; index < viewsnaps::row_count; ++index )
 			config.add( viewsnaps::rows( )[ index ] );
+		viewsnaps::base_updates_enabled( config );
 		// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
 		static constexpr setting_choice_t crazy_box_routes[]{
 		    { "viewsnap_crazy_box=easy", "Easy" }, { "viewsnap_crazy_box=hard", "Hard" }, { "viewsnap_crazy_box=cm", "CM" } };

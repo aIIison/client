@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap base sets update online like the trigger base sets
+**Decision:** The viewsnap base routes get the same handling as the trigger base sets: they are
+installed into user data and, once a day unless the player turns it off, replaced by a newer
+srconfigs commit converted by the client's own importer. Only the converted routes are kept,
+never srconfigs itself, and the player's own routes are never touched. The online update code
+is shared by both features rather than copied.
+**Means:** #1369: `util/upstream.h` holds the GitHub latest-commit request, download, daily
+interval, `update.json`, `upstream.json`, worker and folder swap, used by `triggers` (behaviour
+unchanged) and the new `viewsnaps_base`. The client reads `<user data>/viewsnaps/base/`; the
+shipped base set gains `upstream.json`; Settings › Viewsnaps gains **Update the community
+viewsnap routes** (`viewsnaps_base_updates`, on by default). docs/viewsnaps-plan.md,
+docs/triggers.md, THIRD_PARTY_NOTICES.md and the wiki's Viewsnaps page say so.
+
 ### 2026-12-18 · maintainer · Viewsnap route lists and the snap hint card
 **Decision:** After testing viewsnaps, the maintainer asked for four fixes: the In use marker on
 the Viewsnaps page has to mark the route a map really arms (and Use must pick the route pressed,

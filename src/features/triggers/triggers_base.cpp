@@ -1,6 +1,5 @@
 #include "config.h"
 #include "files.h"
-#include "json.h"
 #include "triggers.h"
 
 #include <algorithm>
@@ -46,32 +45,12 @@ namespace p2sr::triggers {
 		}
 	}
 
-	bool is_commit( const std::string& text ) noexcept {
-		return text.size( ) == 40 && std::all_of( text.begin( ), text.end( ), []( char character ) {
-			       return ( character >= '0' && character <= '9' ) || ( character >= 'a' && character <= 'f' );
-		       } );
-	}
-
 	bool read_upstream( const std::string& folder, upstream_commit_t& out ) {
-		out = { };
-		std::string   text;
-		json::value_t root;
-		if( !read_file( ( fs::u8path( folder ) / upstream_file ).u8string( ), text ) || !json::parse( text.data( ), text.size( ), root ) ||
-		    json::text( root, "upstream" ) != base_upstream )
-			return false;
-
-		upstream_commit_t read{ json::text( root, "commit" ), json::integer( root, "committed_at" ) };
-		if( !is_commit( read.m_commit ) || read.m_committed_at <= 0 )
-			return false;
-
-		out = std::move( read );
-		return true;
+		return upstream::read_manifest( folder, base_upstream, out );
 	}
 
 	std::string write_upstream( const upstream_commit_t& commit ) {
-		// a commit is 40 hex digits, so nothing here needs escaping.
-		return std::string{ "{\n  \"version\": 1,\n  \"upstream\": \"" } + base_upstream + "\",\n  \"commit\": \"" + commit.m_commit + "\",\n  \"committed_at\": " +
-		       std::to_string( commit.m_committed_at ) + "\n}\n";
+		return upstream::write_manifest( base_upstream, commit );
 	}
 
 	bool write_base( const std::vector< trigger_set_t >& sets, const upstream_commit_t& commit, const std::string& folder, std::string& error ) {
@@ -230,48 +209,5 @@ namespace p2sr::triggers {
 			fail( result, "can't write " + ( to / upstream_file ).u8string( ) );
 
 		return result.m_failed == 0;
-	}
-
-	BaseInstaller::~BaseInstaller( ) {
-		stop( );
-	}
-
-	bool BaseInstaller::start( const char* shipped, const char* user_data, const base_update_options_t* update ) {
-		if( m_thread.joinable( ) )
-			return false;
-
-		m_done.store( false, std::memory_order_relaxed );
-		m_cancel.store( false, std::memory_order_relaxed );
-		m_shipped       = shipped ? shipped : "";
-		m_user_data     = user_data ? user_data : "";
-		m_update_result = { };
-		m_update_asked  = update != nullptr;
-		if( update ) {
-			m_update              = *update;
-			m_user_agent          = update->m_user_agent ? update->m_user_agent : "";
-			m_update.m_user_agent = m_user_agent.c_str( );
-			m_update.m_cancel     = &m_cancel;
-		}
-		try {
-			m_thread = std::thread( [ this ] {
-				install_base( m_shipped.c_str( ), m_user_data.c_str( ), m_result );
-				if( m_update_asked )
-					update_base( m_user_data.c_str( ), m_update, m_update_result );
-				m_done.store( true, std::memory_order_release );
-			} );
-		} catch( const std::system_error& ) {
-			m_result           = { };
-			m_result.m_problem = "the base set couldn't be installed: no worker thread";
-			m_done.store( true, std::memory_order_release );
-			return false;
-		}
-
-		return true;
-	}
-
-	void BaseInstaller::stop( ) {
-		m_cancel.store( true, std::memory_order_relaxed );
-		if( m_thread.joinable( ) )
-			m_thread.join( );
 	}
 }
