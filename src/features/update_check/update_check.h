@@ -31,7 +31,7 @@ namespace p2sr {
 // it into <client>/update/staged; the boot binary swaps it in at the next
 // start (boot/boot_update.h). Otherwise it says a newer one exists: one quiet
 // toast per version, and a line with a button to the release page in
-// Settings > About. The answer is kept in <user data>/update_check.json, so
+// Settings > About. The answer is kept in <user data>/cache/update_check.json, so
 // it also shows offline. A development build never checks or installs on its
 // own; it reads the releases once and offers the newest on the Updates
 // heading, which the player can pick to go back to a real build (#1054).
@@ -122,7 +122,7 @@ namespace p2sr::update_check {
 	// asks m_url for the releases, picks the newest and compares it with
 	// m_current. a failed request (offline, a 404 while the repo is private)
 	// keeps the last answer known. when the newest is newer, m_install is set
-	// and the release is signed, it is downloaded and staged (stage_release). reads and writes <user data>/update_check.json,
+	// and the release is signed, it is downloaded and staged (stage_release). reads and writes <user data>/cache/update_check.json,
 	// which also remembers the version the toast was shown for, and takes
 	// the boot's word on the last update (boot/boot_update.h). blocking: call
 	// it on a worker. false only when the cache can't be written.

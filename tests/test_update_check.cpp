@@ -685,6 +685,30 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the files the user data folder's root held move to cache/ once, the
+		// toast's version with them; a stale copy left there later goes.
+		bool test_old_place( ) {
+			TempFolder      folder{ "update_check_old_place" };
+			fake_releases_t releases;
+			releases.m_body = release_body( "v0.2.0" );
+			check_result_t result;
+			const auto     exists = [ & ]( const char* name ) {
+                std::error_code error;
+                return std::filesystem::exists( std::filesystem::u8path( folder.file( name ) ), error );
+			};
+
+			bool ok = write_file( folder.file( "update_check.json" ), R"({ "checked_at": 10, "reached": true, "latest": "0.2.0", "notified": "0.2.0" })" ) &&
+			          write_file( folder.file( "update_releases.json" ), "[]" );
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_state == update_state_t::newer && !result.m_notify &&
+			     !exists( "update_check.json" ) && !exists( "update_releases.json" ) && exists( "cache/update_check.json" ) && exists( "cache/update_releases.json" );
+			// the next start finds nothing to move.
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && !result.m_notify && !exists( "update_check.json" );
+			// a copy an older client wrote beside the cache is dropped, the cache kept.
+			ok = ok && write_file( folder.file( "update_check.json" ), R"({ "notified": "" })" ) && check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) &&
+			     !result.m_notify && !exists( "update_check.json" );
+			return ok;
+		}
+
 		// every start asks, whatever the clock says; the toast's version is
 		// remembered so it shows once.
 		bool test_every_start( ) {
@@ -733,7 +757,7 @@ namespace p2sr::tests {
 			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) && result.m_latest == "0.3.0" && result.m_notify && releases.m_not_modified == 1;
 
 			// the kept answer gone: asked without the ETag.
-			std::filesystem::remove( std::filesystem::u8path( folder.file( "update_releases.json" ) ) );
+			std::filesystem::remove( std::filesystem::u8path( folder.file( "cache/update_releases.json" ) ) );
 			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1003 ), result ) && result.m_latest == "0.3.0" && releases.m_not_modified == 1 && releases.m_requests == 4;
 
 			// GitHub's request limit: the last answer stays, the reason says why.
@@ -772,7 +796,7 @@ namespace p2sr::tests {
 			     releases.m_requests == asked;
 
 			// a damaged cache is a first check.
-			write_file( folder.file( "update_check.json" ), "{ broken" );
+			write_file( folder.file( "cache/update_check.json" ), "{ broken" );
 			releases.m_offline = false;
 			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 6000 ), result ) && result.m_checked && result.m_notify;
 
@@ -1032,6 +1056,7 @@ namespace p2sr::tests {
 		    { "update check every start", &test_every_start },
 		    { "update check etag", &test_etag },
 		    { "update check offline cache", &test_offline_cache },
+		    { "update check old place", &test_old_place },
 		    { "update check client side", &test_client_side },
 		    { "update packages", &test_packages },
 		    { "update signatures and hosts", &test_signatures },

@@ -64,7 +64,7 @@ try {
     $heads = if (Test-Path -LiteralPath $requests) { Get-Content -LiteralPath $requests -Raw } else { '' }
     $count = ([regex]::Matches($heads, '(?m)^GET ')).Count
     $agent = [regex]::Match($heads, '(?mi)^User-Agent: (.*)$').Groups[1].Value
-    $cache = Join-Path $data 'update_check.json'
+    $cache = Join-Path $data 'cache/update_check.json'
     Write-Host "update_check: game test $(if ($passed) { 'passed' } else { 'failed' }); $count request(s), User-Agent '$agent'"
     $lines | ForEach-Object { Write-Host "  $_" }
     if (Test-Path -LiteralPath $cache) { Write-Host "  cache: $((Get-Content -LiteralPath $cache -Raw) -replace '\s+', ' ')" }
