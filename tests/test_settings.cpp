@@ -1233,7 +1233,9 @@ namespace p2sr::tests {
 			// before: the rows the old page listed, every listed setting.
 			std::vector< std::string > before;
 			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
-				if( SettingsModel::listed( *config.info( setting ) ) && !hidden_row( config.info( setting )->m_name ) )
+				// a row under a switch shows only while the switch is as it wants, which the defaults don't give.
+				const session_row_t* under = find_session_row( config.info( setting )->m_name );
+				if( SettingsModel::listed( *config.info( setting ) ) && !hidden_row( config.info( setting )->m_name ) && !( under && under->m_follows ) )
 					before.emplace_back( config.info( setting )->m_name );
 			}
 
@@ -1281,11 +1283,12 @@ namespace p2sr::tests {
 			std::sort( after.begin( ), after.end( ) );
 			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
 			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
-			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame Viewsnaps|"
+			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
 			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Frame rate & latency Rendering Input Loading Fixes|"
 			                           "General: Menu Console Chat Updates Something new|"
+			                           "Viewsnaps: Viewsnaps|"
 			                           "Mods: zeta|"
 			                           "Video: Portal gun|"
 			                           "Audio: Volume|"
@@ -1435,6 +1438,14 @@ namespace p2sr::tests {
 					if( list.rows( )[ row ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
 						listed.emplace_back( config.info( static_cast< setting_id_t >( list.rows( )[ row ].m_id ) )->m_name );
 				}
+			}
+
+			// the Viewsnaps page shows its rows itself, as a page of the game's does.
+			SettingsModel viewsnaps( config, true );
+			ok = ok && viewsnaps.show_page( "viewsnaps" );
+			for( std::size_t row = 0; row < *viewsnaps.row_count( ); ++row ) {
+				if( viewsnaps.rows( )[ row ].m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
+					listed.emplace_back( config.info( static_cast< setting_id_t >( viewsnaps.rows( )[ row ].m_id ) )->m_name );
 			}
 
 			SettingsModel panel( config, true );

@@ -9,7 +9,7 @@ namespace p2sr::settings {
 	}
 
 	bool hidden_row( const char* name ) noexcept {
-		return name && ( std::strcmp( name, "viewsnap_crazy_box" ) == 0 || std::strcmp( name, "viewsnap_secret_panel" ) == 0 );
+		return name && ( std::strcmp( name, "viewsnap_crazy_box" ) == 0 || std::strcmp( name, "viewsnap_secret_panel" ) == 0 || route_row( name ) );
 	}
 
 	const session_row_t* find_session_row( const char* name ) noexcept {

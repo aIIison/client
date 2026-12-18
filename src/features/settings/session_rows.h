@@ -56,12 +56,14 @@ namespace p2sr::settings {
 	inline constexpr const char* savestate_section{ "Savestates & bookmarks" };
 	inline constexpr const char* segment_section{ "Segment loops" };
 	inline constexpr const char* trigger_section{ "Trigger tools" };
+	// the section whose heading has Edit viewsnaps.
+	inline constexpr const char* practice_tools_section{ "Practice tools" };
 
 	// the panel's sections, in its order: the run options, the practice
 	// tools, coop, then the trigger tools and EHM, last.
 	inline constexpr session_section_t session_sections[]{
 	    { run_section, session_when::always, "Funnel into portals resets when the game restarts." },
-	    { "Practice tools", session_when::practice, "Noclip and Timescale reset when the game restarts." },
+	    { practice_tools_section, session_when::practice, "Noclip and Timescale reset when the game restarts." },
 	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
 	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
 	    { "Recorded partner", session_when::practice | session_when::coop_chamber, "The partner stops when the game restarts." },

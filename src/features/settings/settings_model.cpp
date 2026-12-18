@@ -370,7 +370,7 @@ namespace p2sr::settings {
 			return row && key.m_section == row->m_section;
 		}
 		if( key.m_owner == client_owner )
-			return !panel_only( info.m_name ) && !hidden_row( info.m_name ) && key.m_section == shown_section( info );
+			return !panel_only( info.m_name ) && !hidden_row( info.m_name ) && key.m_section == shown_section( info ) && follows_shown( find_session_row( info.m_name ) );
 
 		return key.m_section.empty( ) || key.m_section == section_of( info );
 	}
@@ -386,8 +386,12 @@ namespace p2sr::settings {
 			return false;
 
 		// a row under a switch shows while the switch is on (#1212), or off (m_off).
-		const setting_id_t parent = row.m_follows ? m_config.find( row.m_follows ) : invalid_setting;
-		return !row.m_follows || ( parent != invalid_setting && on( parent ) != row.m_off );
+		return follows_shown( &row );
+	}
+
+	bool SettingsModel::follows_shown( const session_row_t* row ) const {
+		const setting_id_t parent = row && row->m_follows ? m_config.find( row->m_follows ) : invalid_setting;
+		return !row || !row->m_follows || ( parent != invalid_setting && on( parent ) != row->m_off );
 	}
 
 	void SettingsModel::add_settings( const section_key_t& key ) {

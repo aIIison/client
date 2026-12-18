@@ -14,12 +14,12 @@
 namespace p2sr::viewsnaps {
 	const setting_info_t* rows( ) noexcept {
 		static const setting_info_t infos[ row_count ]{
-		    { divider_setting, "client", section, "Count divider",
-		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
-		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
 		    { auto_divider_setting, "client", section, "Auto count divider",
 		      "Picks the count divider for each snap, so it fires after the same mouse movement your own sensitivity needs to turn that far. Aiming between snaps is never divided. Off uses the Count divider.",
 		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		    { divider_setting, "client", section, "Count divider",
+		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
+		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
 		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0 },
@@ -57,7 +57,7 @@ namespace p2sr::viewsnaps {
 		}
 		rebuild( );
 
-		setting_id_t* const ids[]{ &m_divider, &m_auto_divider, &m_show_hint, &m_saved_setting, &m_routes_setting, &m_picks_setting };
+		setting_id_t* const ids[]{ &m_auto_divider, &m_divider, &m_show_hint, &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
@@ -164,6 +164,14 @@ namespace p2sr::viewsnaps {
 			return true;
 
 		set_pick( place.m_map, pick_key( route ) );
+		return true;
+	}
+
+	bool Viewsnaps::pick_map( const std::string& map, const snap_route_t& route ) {
+		if( !m_installed || map.empty( ) )
+			return false;
+
+		set_pick( map, pick_key( route ) );
 		return true;
 	}
 
@@ -627,7 +635,10 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool Viewsnaps::reset_to_base( ) {
-		const std::string map = here( ).m_map;
+		return reset_to_base( here( ).m_map );
+	}
+
+	bool Viewsnaps::reset_to_base( const std::string& map ) {
 		if( !m_installed || !user_map( map ) )
 			return false;
 		if( m_sources.m_user_folder && !remove_route_file( m_sources.m_user_folder, map ) ) {

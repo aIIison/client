@@ -159,6 +159,13 @@ namespace p2sr::viewsnaps {
 		// false when it doesn't hold here.
 		bool pick( const snap_route_t& route );
 
+		// the Settings page's picks, for any map (not only the one loaded): the
+		// route picked there, and the setting that keeps every map's pick.
+		bool         pick_map( const std::string& map, const snap_route_t& route );
+		setting_id_t picks_id( ) const noexcept {
+			return m_picks_setting;
+		}
+
 		// Try snap: arms a step of a route that holds here at once (the
 		// route is picked for the map too), to test it. false, saying why,
 		// when viewsnaps are off or it couldn't arm.
@@ -186,6 +193,7 @@ namespace p2sr::viewsnaps {
 		// deletes the player's file for the map: the base set is used again
 		// (or none, without one). false when there was none or it stayed.
 		bool reset_to_base( );
+		bool reset_to_base( const std::string& map );  // any map's, for the Settings page
 
 		// the route Record snap from this view adds to, by its place in
 		// map_set( ): the panel's open one while it holds here, else the

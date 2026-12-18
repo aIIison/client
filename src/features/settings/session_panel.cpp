@@ -56,6 +56,13 @@ namespace p2sr::settings {
 				                                                      return panel.m_sources.m_edit_triggers( panel.m_sources.m_context ); }, this );
 		}
 
+		if( m_sources.m_edit_viewsnaps ) {
+			bound = bound && m_sources.m_settings->set_heading_button( practice_tools_section, "Edit viewsnaps", []( void* context ) {
+				                                                      auto& panel = panel_of( context );
+				                                                      panel.close( );
+				                                                      return panel.m_sources.m_edit_viewsnaps( panel.m_sources.m_context ); }, this );
+		}
+
 		bound = bound && ui.add_screen( screen_id, document );
 		return bound;
 	}
@@ -67,6 +74,8 @@ namespace p2sr::settings {
 		}
 		if( m_sources.m_settings && m_sources.m_edit_triggers )
 			m_sources.m_settings->set_heading_button( trigger_section, "", nullptr, nullptr );
+		if( m_sources.m_settings && m_sources.m_edit_viewsnaps )
+			m_sources.m_settings->set_heading_button( practice_tools_section, "", nullptr, nullptr );
 		m_model      = invalid_model;
 		m_run_locked = false;
 		m_where      = { };

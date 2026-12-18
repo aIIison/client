@@ -42,6 +42,26 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   old settings kept move into `viewsnaps.picks` once. With no pick, the first route in a map's
   file arms (Secret Panel: pancake, as srconfigs' own default).
 
+
+### 2026-12-18 · maintainer · Viewsnap route editor opens from Practice tools; own Viewsnaps page in Settings (#1325)
+
+- **Decision:** the viewsnap route editor is offered the way the trigger editor is: an Edit
+  viewsnaps button on a Session settings heading in Practice, and a bind on Controls. The other
+  entry points from #1300 go (the button on the Run heading and the one next to Edit triggers in
+  Practice). Viewsnaps get a Settings page of their own, laid out like the Triggers page: the
+  viewsnap rows first (Viewsnaps on, Auto count divider, Count divider, Show the snap hint), then
+  every map's routes in two sub-sections, the player's own and the base routes. Use picks the
+  route a map arms (the same per-map picks the editor writes); Edit opens the editor on the map
+  loaded now; Revert to base deletes only the player's file, after a second press. The
+  per-map route choice rows leave Settings and stay on Session settings for the map loaded.
+  Count divider sits right under Auto count divider and shows only while that is off, in
+  Settings as in Session settings.
+- **Means:** `viewsnaps::ViewsnapsPage` (`screens/viewsnaps/page.rml`) joins Settings' navigation
+  and search; a "Viewsnaps" layout page replaces the Viewsnaps section under Timer & splits;
+  `Viewsnaps` gained `pick_map` and `reset_to_base( map )` for the page. Settings rows under a
+  switch (`m_follows`) now hide with it on the list pages too (Auto-restart margin as well).
+  The Practice screen's Edit viewsnaps button and its start-then-open plumbing are gone. The
+  wiki's Viewsnaps, Settings and Practice-mode pages match.
 ### 2026-12-18 · maintainer · Viewsnap routes are per-map sets like trigger sets (#1315)
 
 - **Decision:** the viewsnap route editor works on the map loaded now only, with no list of other
