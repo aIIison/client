@@ -87,7 +87,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--viewsnaps" ) {
 				options.m_viewsnaps     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "builtin" || state == "edit" || state == "record" || state == "run" || state == "menu" || state == "left" || state == "collapsed" || state == "empty" )
+				if( state == "builtin" || state == "edit" || state == "reset" || state == "share" || state == "record" || state == "run" || state == "menu" || state == "left" || state == "collapsed" || state == "empty" )
 					options.m_viewsnaps_state = arguments[ ++index ];
 			} else if( argument == "--by-place" ) {
 				options.m_settings         = true;

@@ -18,6 +18,7 @@ namespace p2sr::share {
 	enum class kind_t : std::int32_t {
 		hud_layout,
 		trigger_set,
+		viewsnap_routes,
 		count
 	};
 

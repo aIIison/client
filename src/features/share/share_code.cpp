@@ -26,6 +26,7 @@ namespace p2sr::share {
 		constexpr kind_info_t kinds[]{
 		    { "hud", "HUD layout", "the HUD layout editor", ".p2sr-hud.txt" },
 		    { "triggers", "trigger set", "the trigger editor", ".p2sr-triggers.txt" },
+		    { "viewsnaps", "viewsnap routes", "the viewsnap route editor", ".p2sr-viewsnaps.txt" },
 		};
 		static_assert( sizeof( kinds ) / sizeof( kinds[ 0 ] ) == static_cast< std::size_t >( kind_t::count ), "one entry per kind" );
 

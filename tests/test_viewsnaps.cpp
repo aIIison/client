@@ -1,5 +1,6 @@
 #include "config.h"
 #include "events.h"
+#include "files.h"
 #include "test_support.h"
 #include "tests.h"
 #include "viewsnaps/routes.h"
@@ -420,38 +421,66 @@ namespace p2sr::tests {
 			const snap_route_t* builtin = rig.m_snaps.route( );
 			ok                          = ok && builtin && builtin->m_builtin;
 
-			// Run mode records too: it only reads the view (the rig starts in Run mode).
-			ok                       = ok && rig.m_snaps.may_record( ) && rig.m_snaps.action( "record" ) && rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).empty( );
-			rig.m_pitch              = -20.0f;
-			rig.m_yaw                = 200.0f;
-			ok                       = ok && rig.m_snaps.record( ) && !rig.m_snaps.recording( ) && rig.m_snaps.player_routes( ).size( ) == 1;
-			const snap_route_t& mine = rig.m_snaps.player_routes( )[ 0 ];
-			ok                       = ok && mine.m_places.m_maps.size( ) == 1 && mine.m_places.m_maps[ 0 ] == "sp_a2_bts3" && mine.m_steps.size( ) == 1 && mine.m_steps[ 0 ].m_from_pitch == 89.0f &&
-			     mine.m_steps[ 0 ].m_from_yaw == 45.0f && mine.m_steps[ 0 ].m_to_pitch == -20.0f && close( mine.m_steps[ 0 ].m_to_yaw, -160.0f ) && rig.m_snaps.route( ) == &mine &&
-			     rig.m_snaps.editing( ) == 0;
+			ok                           = ok && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.has_base( );
+			const std::size_t base_count = rig.m_snaps.map_set( ).size( );
 
-			// a second snap goes to the same route, marked for the panel; the map's file keeps both.
-			ok = ok && rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) && rig.m_snaps.player_routes( )[ 0 ].m_steps.size( ) == 2 &&
+			// Run mode records too: it only reads the view (the rig starts in Run mode).
+			// on the base set the snap starts a route of the player's, and the
+			// whole set becomes their own file: base routes and theirs.
+			ok          = ok && base_count > 0 && rig.m_snaps.may_record( ) && rig.m_snaps.action( "record" ) && rig.m_snaps.recording( );
+			rig.m_pitch = -20.0f;
+			rig.m_yaw   = 200.0f;
+			ok          = ok && rig.m_snaps.record( ) && !rig.m_snaps.recording( ) && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
+			     rig.m_snaps.map_set( ).size( ) == base_count + 1;
+			const snap_route_t& mine = *rig.m_snaps.map_set( ).back( );
+			ok                       = ok && mine.m_places.m_maps.size( ) == 1 && mine.m_places.m_maps[ 0 ] == "sp_a2_bts3" && mine.m_steps.size( ) == 1 && mine.m_steps[ 0 ].m_from_pitch == 89.0f &&
+			     mine.m_steps[ 0 ].m_from_yaw == 45.0f && mine.m_steps[ 0 ].m_to_pitch == -20.0f && close( mine.m_steps[ 0 ].m_to_yaw, -160.0f ) && !mine.m_builtin &&
+			     rig.m_snaps.editing( ) == static_cast< std::int32_t >( base_count );
+
+			// a second snap goes to the same route, marked for the panel; the map's file keeps the set.
+			ok = ok && rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) && rig.m_snaps.map_set( ).back( )->m_steps.size( ) == 2 &&
 			     rig.m_snaps.recorded_index( ) == 1;
 			const std::vector< snap_route_t > saved = read_route_folder( user, false );
-			ok                                      = ok && saved.size( ) == 1 && saved[ 0 ].m_steps.size( ) == 2 && std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
+			ok                                      = ok && saved.size( ) == base_count + 1 && saved.back( ).m_steps.size( ) == 2 && std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
 
-			// deleting goes back to the base set's route, and its map's file goes.
-			ok = ok && rig.m_snaps.delete_route( 0 ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_builtin && read_route_folder( user, false ).empty( ) &&
-			     !std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
-			// a copy of a built-in route is the player's.
-			ok = ok && rig.m_snaps.copy_route( 0 ) == 0 && !rig.m_snaps.player_routes( )[ 0 ].m_builtin && read_route_folder( user, false ).size( ) == 1;
+			// the player's set replaces the base set as a whole: an empty one is still theirs.
+			ok = ok && rig.m_snaps.save_set( { } ) && rig.m_snaps.map_set( ).empty( ) && !rig.m_snaps.route( ) && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
+			     std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) );
+			// Reset to base deletes their file only: the base set is back.
+			ok = ok && rig.m_snaps.reset_to_base( ) && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base && rig.m_snaps.map_set( ).size( ) == base_count && rig.m_snaps.route( ) &&
+			     rig.m_snaps.route( )->m_builtin && !std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) && !rig.m_snaps.reset_to_base( );
 			rig.m_snaps.remove( );
 
+			// a file from before sets sat beside the base routes: the base routes
+			// it didn't replace join it once, after its own, and it is rewritten.
+			std::vector< snap_route_t > old{ *find_route( srconfigs_routes( ), "sp_a3_crazy_box", "hard" ) };
+			old[ 0 ].m_steps.resize( 1 );
+			old[ 0 ].m_builtin = false;
+			snap_route_t extra = old[ 0 ];
+			extra.m_name       = "Mine";
+			extra.m_choice.clear( );
+			old.push_back( extra );
+			std::string text = route_file_text( old, { } );
+			text.replace( text.find( "\"version\": 2" ), 12, "\"version\": 1" );
+			ok               = ok && write_file( user + "/sp_a3_crazy_box.viewsnaps.json", text ) && rig.m_snaps.install( sources );
+			rig.m_map        = "sp_a3_crazy_box";
+			const auto crazy = rig.m_snaps.map_set( );
+			ok               = ok && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user && crazy.size( ) == 4 && crazy[ 0 ]->m_variant == "hard" && crazy[ 0 ]->m_steps.size( ) == 1 &&
+			     crazy[ 1 ]->m_name == "Mine" && crazy[ 2 ]->m_variant == "easy" && crazy[ 3 ]->m_variant == "cm";
+			std::string again;
+			ok = ok && read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) && again.find( "\"version\": 2" ) != std::string::npos;
+			rig.m_snaps.remove( );
+			ok = ok && rig.m_snaps.install( sources ) && rig.m_snaps.map_set( ).size( ) == 4;
+			rig.m_snaps.remove( );
+			rig.m_map = "sp_a2_bts3";
+
 			// routes an older version kept in the config move into the files
-			// at the next start, and the setting empties.
-			std::vector< snap_route_t > old = srconfigs_routes( );
+			// at the next start, each map's joining its set, and the setting empties.
+			old = srconfigs_routes( );
 			old.resize( 2 );
 			const setting_id_t setting = rig.m_config.find( routes_setting );
 			ok                         = ok && setting != invalid_setting && rig.m_config.set_text( setting, routes_text( old ).c_str( ) ) && rig.m_snaps.install( sources );
-			ok                         = ok && rig.m_snaps.player_routes( ).size( ) == 3 && read_route_folder( user, false ).size( ) == 3 && std::string{ rig.m_config.text( setting ) } == "[]";
-			rig.m_snaps.remove( );
-			ok = ok && rig.m_snaps.install( sources ) && rig.m_snaps.player_routes( ).size( ) == 3;
+			ok                         = ok && std::string{ rig.m_config.text( setting ) } == "[]" && std::filesystem::exists( std::filesystem::u8path( user + "/" + old[ 0 ].m_places.m_maps[ 0 ] + ".viewsnaps.json" ) );
 			rig.m_snaps.remove( );
 			return ok;
 		}
@@ -483,7 +512,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
 			// srconfigs' choice picks first: Easy, one snap.
 			const snap_route_t* easy = rig.m_snaps.route( );
-			const snap_route_t* hard = find_route( rig.m_snaps.builtin_routes( ), "sp_a3_crazy_box", "hard" );
+			const snap_route_t* hard = find_route( rig.m_snaps.routes( ), "sp_a3_crazy_box", "hard" );
 			ok                       = ok && easy && easy->m_variant == "easy" && hard && rig.m_snaps.holds_here( *hard );
 
 			// picking Hard arms it here, and the pick is kept across a load.
@@ -496,7 +525,7 @@ namespace p2sr::tests {
 			ok                       = ok && !rig.m_snaps.try_step( *easy, 0 ) && rig.m_toasts.size( ) == toasts + 1 && !rig.m_snaps.armed( ) && rig.m_snaps.route( ) == hard;
 
 			// a route for another map isn't picked.
-			const snap_route_t* other = find_route( rig.m_snaps.builtin_routes( ), "sp_a2_bts3", "" );
+			const snap_route_t* other = find_route( rig.m_snaps.routes( ), "sp_a2_bts3", "" );
 			ok                        = ok && other && !rig.m_snaps.pick( *other ) && rig.m_snaps.route( ) == hard;
 			rig.m_snaps.remove( );
 			return ok;
@@ -508,7 +537,7 @@ namespace p2sr::tests {
 			std::vector< snap_route_t > back;
 			bool                        ok = parse_route_file( route_file_text( routes, "credit" ), back ) && back.size( ) == routes.size( ) && back[ 4 ].m_name == routes[ 4 ].m_name &&
 			          back[ 4 ].m_steps.size( ) == routes[ 4 ].m_steps.size( );
-			ok = ok && !parse_route_file( "{ \"version\": 2, \"routes\": [ ] }", back ) && !parse_route_file( "not json", back );
+			ok = ok && !parse_route_file( "{ \"version\": 3, \"routes\": [ ] }", back ) && !parse_route_file( "not json", back );
 
 			// a minisnap kept before the mini kind ("mini" set on a full step) reads as one.
 			ok = ok && parse_route_file( "{ \"version\": 1, \"routes\": [ { \"name\": \"Old\", \"maps\": [ \"sp_a3_jump_intro\" ], \"steps\": [ { \"kind\": \"full\", \"mini\": 2 } ] } ] }", back ) &&

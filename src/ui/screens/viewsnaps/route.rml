@@ -1,8 +1,8 @@
 <!--
 	Template for one route in the viewsnap route editor's panel
-	(viewsnaps-route, editor.rml): its row with Copy to edit (srconfigs') or
-	Edit and Delete (the player's), and, while it is open, its snaps under it,
-	editable for the player's own: the name, each snap's fields (field( step,
+	(viewsnaps-route, editor.rml): its row with Edit and Delete, and, while
+	it is open, its snaps under it, editable unless an import is previewed
+	(editable): the name, each snap's fields (field( step,
 	which, value ): 0 from pitch, 1 from yaw, 2 to pitch, 3 to yaw, 4 divider,
 	5 hint), its kind (the trigger editor's segmented choice over kinds, the
 	pickable kinds from routes.h's kind_infos: kind( step, kind ); a step
@@ -24,13 +24,12 @@
 		<keep-in-view data-attrif-on="route.open"/>
 		<div class="route-text">
 			<span class="route-name">{{ route.name }}</span>
-			<span class="caption text-3">{{ route.where }}</span>
+			<span class="caption text-3" data-if="route.where != ''">{{ route.where }}</span>
 			<span class="caption text-3">{{ route.summary }}</span>
 		</div>
 		<div class="route-tools swap" data-class-hidden="confirm == route.index">
-			<icon-button class="button small icon-button ghost" data-class-on="route.open" data-event-click="open(route.index)" data-attr-tip="route.open ? 'Close' : route.builtin ? 'Show its snaps' : 'Edit'"><img data-attr-src="route.builtin ? '../../theme/icons/chevron-down.tga' : '../../theme/icons/edit.tga'"/></icon-button>
-			<div class="button small" data-if="route.builtin" data-event-click="copy(route.index)">Copy to edit</div>
-			<icon-button class="button small icon-button ghost danger" data-if="!route.builtin" data-event-click="delete(route.index)" tip="Delete"><img src="../../theme/icons/delete.tga"/></icon-button>
+			<icon-button class="button small icon-button ghost" data-class-on="route.open" data-event-click="open(route.index)" data-attr-tip="route.open ? 'Close' : editable ? 'Edit' : 'Show its snaps'"><img data-attr-src="editable ? '../../theme/icons/edit.tga' : '../../theme/icons/chevron-down.tga'"/></icon-button>
+			<icon-button class="button small icon-button ghost danger" data-if="editable" data-event-click="delete(route.index)" tip="Delete"><img src="../../theme/icons/delete.tga"/></icon-button>
 		</div>
 		<div class="route-tools swap" data-class-hidden="confirm != route.index">
 			<div class="button small primary" data-event-click="delete(route.index)">Delete</div>
@@ -67,7 +66,6 @@
 				<span class="snap-field hint"><span>Hint</span><input type="text" class="text-field" maxlength="90" placeholder="As it moves" data-attr-value="step.hint_text" data-event-commit="field(step.index, 5, ev.value)"/></span>
 			</div>
 		</div>
-		<span class="caption text-3" data-if="!editable">srconfigs' routes can't change: Copy to edit makes your own.</span>
 	</div>
 </body>
 </template>

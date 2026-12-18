@@ -27,9 +27,10 @@
 // each snap instead, so it fires after the same hand movement the player's
 // own sensitivity needs to turn that far; aiming between snaps is never
 // divided.
-// The player's own routes (the route editor panel, Record snap from this view)
-// arm before a built-in one for the same place; each edit writes their map's
-// file. A mini-snap always divides each axis so the hand turns at the
+// A map's routes are its set, as a trigger set is (triggers.h): the
+// player's own file for the map when there is one, else the base file; never
+// both. An edit in the route editor panel or Record snap from this view
+// writes the whole set as the player's file; resetting to base deletes it. A mini-snap always divides each axis so the hand turns at the
 // player's own speed.
 // Turning the feature on (or arming) with m_rawinput 0 sets it to 1 and
 // says so (the divider acts on the raw read only); mouse filtering and zoom
@@ -149,13 +150,10 @@ namespace p2sr::viewsnaps {
 			return m_routes.size( );
 		}
 
-		// the routes the route editor panel lists: the base set's (read-only) and
-		// the player's, which arm before a built-in one for the same place.
-		const std::vector< snap_route_t >& builtin_routes( ) const noexcept {
+		// every map's routes in use: the player's set for a map that has
+		// one, else the base set's.
+		const std::vector< snap_route_t >& routes( ) const noexcept {
 			return m_routes;
-		}
-		const std::vector< snap_route_t >& player_routes( ) const noexcept {
-			return m_player;
 		}
 		// the route that arms where the player is; null for none.
 		const snap_route_t* route( ) const noexcept {
@@ -176,18 +174,32 @@ namespace p2sr::viewsnaps {
 		// when viewsnaps are off or it couldn't arm.
 		bool try_step( const snap_route_t& route, std::size_t step );
 
-		// the editor panel's edits to the player's routes, each saved at once: a
-		// copy of a built-in route, a new one for the map loaded (-1 at the
-		// menu or with max_player_routes), one replaced (a name, its steps:
-		// false for no name or past max_steps) or deleted.
-		std::int32_t copy_route( std::size_t builtin );
-		std::int32_t new_route( );
-		bool         set_route( std::size_t index, const snap_route_t& route );
-		bool         delete_route( std::size_t index );
+		// ---- the map loaded now's set, as the route editor edits it ----
 
-		// the route Record snap from this view adds to: the panel's open one
-		// while it holds here, else the first of the player's that does,
-		// else a new one. -1 for none.
+		// where the map's set is read from, as the trigger editor's set_origin_t.
+		enum class set_origin_t : std::uint8_t {
+			none,  // no routes for the map: a new set
+			base,  // the base set; an edit makes it the player's own
+			user,  // the player's own file
+		};
+		set_origin_t origin( ) const;
+		// the map has a base set to reset to.
+		bool has_base( ) const;
+		// the map's routes in the set's order (pointers into routes( ), valid
+		// until the next change); empty at the menu.
+		std::vector< const snap_route_t* > map_set( ) const;
+		// the map's whole set replaced and saved as the player's own file
+		// (the base set is never written): false at the menu, for a route
+		// with no name or past max_steps, or past max_player_routes routes.
+		// each route's first map becomes the map's.
+		bool save_set( std::vector< snap_route_t > routes );
+		// deletes the player's file for the map: the base set is used again
+		// (or none, without one). false when there was none or it stayed.
+		bool reset_to_base( );
+
+		// the route Record snap from this view adds to, by its place in
+		// map_set( ): the panel's open one while it holds here, else the
+		// first of the player's own set that does, else a new one. -1 for none.
 		void set_editing( std::int32_t index ) noexcept {
 			m_editing = index;
 		}
@@ -230,23 +242,27 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
-		setting_id_t  find_or_add( const setting_info_t& info );
-		bool          run( const std::string& command ) const;
-		float         cvar( const char* name, float fallback ) const;
-		void          toast( const char* text, bool warning ) const;
-		void          find_route( );
-		bool          arm( std::size_t step, bool quiet );
-		void          restore( );
-		std::uint32_t row_divider( ) const;
-		void          show( );
-		const char*   picked( const std::string& choice ) const;
-		void          save_routes( );
-		std::string   pick_of( const std::string& map ) const;
-		void          move_config_routes( );
-		void          raw_input_on( );
-		const char*   note( ) const;
-		void          tick( bool on );
-		void          landed( );
+		setting_id_t                find_or_add( const setting_info_t& info );
+		bool                        run( const std::string& command ) const;
+		float                       cvar( const char* name, float fallback ) const;
+		void                        toast( const char* text, bool warning ) const;
+		void                        find_route( );
+		bool                        arm( std::size_t step, bool quiet );
+		void                        restore( );
+		std::uint32_t               row_divider( ) const;
+		void                        show( );
+		const char*                 picked( const std::string& choice ) const;
+		void                        changed_routes( );
+		void                        rebuild( );
+		bool                        user_map( const std::string& map ) const;
+		std::vector< snap_route_t > set_of( const std::string& map ) const;
+		std::string                 pick_of( const std::string& map ) const;
+		void                        move_config_routes( );
+		void                        migrate( std::vector< route_file_t >& files );
+		void                        raw_input_on( );
+		const char*                 note( ) const;
+		void                        tick( bool on );
+		void                        landed( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -255,7 +271,7 @@ namespace p2sr::viewsnaps {
 		static void on_first_frame( void* context, const frame_event_t& event );
 
 		sources_t                   m_sources{ };
-		std::vector< snap_route_t > m_routes;
+		std::vector< snap_route_t > m_routes;  // in use: m_user, then m_base's for the maps without a set of the player's
 		const snap_route_t*         m_route{ };
 		std::int32_t                m_armed{ -1 };  // the step armed; -1 for none
 		snap_step_t                 m_step{ };      // the armed step, and the values it set
@@ -274,7 +290,9 @@ namespace p2sr::viewsnaps {
 		saved_mouse_t               m_saved{ };
 		bool                        m_applying{ };  // our own setting writes, which the listener ignores
 		hint_view_t                 m_view;
-		std::vector< snap_route_t > m_player;  // the player's routes, before the built-in ones
+		std::vector< snap_route_t > m_base;       // the base set, every map
+		std::vector< snap_route_t > m_user;       // the player's sets, every map
+		std::vector< std::string >  m_user_maps;  // the maps with a file of the player's (an empty set too)
 		std::int32_t                m_editing{ -1 };
 		std::int32_t                m_recorded{ -1 };
 		bool                        m_from_on{ };

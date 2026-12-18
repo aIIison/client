@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap routes are per-map sets like trigger sets (#1315)
+
+- **Decision:** the viewsnap route editor works on the map loaded now only, with no list of other
+  maps' routes. A map's routes follow the trigger editor's model: the base file is used until the
+  player has their own file for the map, which then replaces it entirely; editing makes the
+  player's own copy (no separate Copy to edit), Reset to base deletes their file, and Share
+  exports and imports a map's routes. Picking which route a map arms is not editing, so that
+  choice leaves the panel and lives on Settings, reading the same per-map store. The panel's
+  layout must keep every element inside its box.
+- **Means:** `Viewsnaps` keeps base and player sets per map (`map_set`, `save_set`,
+  `reset_to_base`, `origin`), route files move to version 2 with a one-time fold-in of the base
+  routes for older player files, the panel lost its route choice and Copy to edit and gained
+  Reset to base and Share (`share::kind_t::viewsnap_routes`). docs/viewsnaps-plan.md and the
+  wiki's Viewsnaps page match.
+
 ### 2026-12-18 · maintainer · Viewsnap hint progress and Session rows (#1309)
 
 - **Decision:** Auto count divider is on by default, and the fixed Count divider row shows only

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
   "routes": [
     { "name": "Crazy Box", "only_in": "", "maps": ["sp_a3_crazy_box"], "category": "", "not_category": false, "choice": "viewsnap_crazy_box", "variant": "easy", "intro": "", "auto_arm": true, "steps": [{ "kind": "full", "from_pitch": 0, "from_yaw": -90, "to_pitch": -58.4480019, "to_yaw": -180, "turn": 0, "divider": 0, "hint": "1 up 1 right" }] },

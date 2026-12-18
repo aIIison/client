@@ -2,6 +2,7 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -67,9 +68,17 @@ namespace p2sr::viewsnaps {
 
 		m_sources = sources;
 		if( sources.m_base_folder )
-			m_routes = read_route_folder( sources.m_base_folder, true );
-		if( sources.m_user_folder )
-			m_player = read_route_folder( sources.m_user_folder, false );
+			m_base = read_route_folder( sources.m_base_folder, true );
+		if( sources.m_user_folder ) {
+			std::vector< route_file_t > files = read_route_files( sources.m_user_folder, false );
+			migrate( files );
+			for( route_file_t& file : files ) {
+				m_user_maps.push_back( file.m_map );
+				for( snap_route_t& route : file.m_routes )
+					m_user.push_back( std::move( route ) );
+			}
+		}
+		rebuild( );
 
 		setting_id_t        binds[ 4 ]{ };
 		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &binds[ 0 ], &binds[ 1 ], &binds[ 2 ], &binds[ 3 ], &m_saved_setting, &m_routes_setting, &m_picks_setting };
@@ -101,7 +110,9 @@ namespace p2sr::viewsnaps {
 		m_landed_left = 0.0f;
 		m_ready       = false;
 		m_routes.clear( );
-		m_player.clear( );
+		m_base.clear( );
+		m_user.clear( );
+		m_user_maps.clear( );
 		m_route    = nullptr;
 		m_armed    = -1;
 		m_editing  = -1;
@@ -147,14 +158,10 @@ namespace p2sr::viewsnaps {
 		m_route = nullptr;
 		// the route picked for this map in the route editor, while it holds here.
 		const std::string key = pick_of( here.m_map );
-		for( const std::vector< snap_route_t >* routes : { &m_player, &m_routes } ) {
-			for( const snap_route_t& route : *routes ) {
-				if( !m_route && !key.empty( ) && pick_key( route ) == key && route_holds( route, here, category ) )
-					m_route = &route;
-			}
+		for( const snap_route_t& route : m_routes ) {
+			if( !m_route && !key.empty( ) && pick_matches( route, key ) && route_holds( route, here, category ) )
+				m_route = &route;
 		}
-		if( !m_route )
-			m_route = route_for( m_player, here, category, pick, this );
 		if( !m_route )
 			m_route = route_for( m_routes, here, category, pick, this );
 	}
@@ -522,15 +529,116 @@ namespace p2sr::viewsnaps {
 		return route_holds( route, place, category );
 	}
 
-	void Viewsnaps::save_routes( ) {
+	bool Viewsnaps::user_map( const std::string& map ) const {
+		return std::find( m_user_maps.begin( ), m_user_maps.end( ), map ) != m_user_maps.end( );
+	}
+
+	void Viewsnaps::rebuild( ) {
+		m_route  = nullptr;
+		m_routes = m_user;
+		for( const snap_route_t& route : m_base ) {
+			if( !user_map( file_map( route ) ) )
+				m_routes.push_back( route );
+		}
+	}
+
+	std::vector< snap_route_t > Viewsnaps::set_of( const std::string& map ) const {
+		std::vector< snap_route_t > set;
+		for( const snap_route_t& route : m_routes ) {
+			if( file_map( route ) == map )
+				set.push_back( route );
+		}
+		return set;
+	}
+
+	void Viewsnaps::changed_routes( ) {
 		// Record sets m_recorded after this; every other edit makes it stale.
 		m_recorded = -1;
-		if( m_sources.m_user_folder && !write_route_folder( m_sources.m_user_folder, m_player ) )
-			toast( "Your viewsnap routes couldn't be saved.", true );
+		rebuild( );
 		find_route( );
 		show( );
 		if( m_changed )
 			m_changed( m_changed_context );
+	}
+
+	Viewsnaps::set_origin_t Viewsnaps::origin( ) const {
+		const std::string map = here( ).m_map;
+		if( user_map( map ) )
+			return set_origin_t::user;
+		return set_of( map ).empty( ) ? set_origin_t::none : set_origin_t::base;
+	}
+
+	bool Viewsnaps::has_base( ) const {
+		const std::string map = here( ).m_map;
+		return std::any_of( m_base.begin( ), m_base.end( ), [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } );
+	}
+
+	std::vector< const snap_route_t* > Viewsnaps::map_set( ) const {
+		std::vector< const snap_route_t* > set;
+		const std::string                  map = here( ).m_map;
+		for( const snap_route_t& route : m_routes ) {
+			if( !map.empty( ) && file_map( route ) == map )
+				set.push_back( &route );
+		}
+		return set;
+	}
+
+	bool Viewsnaps::save_set( std::vector< snap_route_t > routes ) {
+		const std::string map = here( ).m_map;
+		if( !m_installed || map.empty( ) || routes.size( ) > max_player_routes )
+			return false;
+		for( snap_route_t& route : routes ) {
+			if( route.m_name.empty( ) || route.m_steps.size( ) > max_steps )
+				return false;
+			route.m_builtin = false;
+			if( file_map( route ) != map )
+				route.m_places.m_maps.insert( route.m_places.m_maps.begin( ), map );
+		}
+
+		if( m_sources.m_user_folder && !write_route_file( m_sources.m_user_folder, map, routes ) )
+			toast( "Your viewsnap routes couldn't be saved.", true );
+		m_user.erase( std::remove_if( m_user.begin( ), m_user.end( ), [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } ), m_user.end( ) );
+		m_user.insert( m_user.end( ), routes.begin( ), routes.end( ) );
+		if( !user_map( map ) )
+			m_user_maps.push_back( map );
+		changed_routes( );
+		return true;
+	}
+
+	bool Viewsnaps::reset_to_base( ) {
+		const std::string map = here( ).m_map;
+		if( !m_installed || !user_map( map ) )
+			return false;
+		if( m_sources.m_user_folder && !remove_route_file( m_sources.m_user_folder, map ) ) {
+			toast( "Your viewsnap routes for this map couldn't be deleted.", true );
+			return false;
+		}
+
+		m_user.erase( std::remove_if( m_user.begin( ), m_user.end( ), [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } ), m_user.end( ) );
+		m_user_maps.erase( std::find( m_user_maps.begin( ), m_user_maps.end( ), map ) );
+		m_editing = -1;
+		changed_routes( );
+		return true;
+	}
+
+	void Viewsnaps::migrate( std::vector< route_file_t >& files ) {
+		// a file from before sets (version 1) sat beside the base routes, its
+		// own arming first: the base routes it didn't replace join it once,
+		// after its own, so the map keeps every route it had.
+		for( route_file_t& file : files ) {
+			if( file.m_version >= file_version )
+				continue;
+			for( const snap_route_t& base : m_base ) {
+				const bool replaced = std::any_of( file.m_routes.begin( ), file.m_routes.end( ), [ & ]( const snap_route_t& mine ) {
+					return mine.m_name == base.m_name && mine.m_choice == base.m_choice && mine.m_variant == base.m_variant;
+				} );
+				if( file_map( base ) == file.m_map && !replaced && file.m_routes.size( ) < max_player_routes ) {
+					file.m_routes.push_back( base );
+					file.m_routes.back( ).m_builtin = false;
+				}
+			}
+			write_route_file( m_sources.m_user_folder, file.m_map, file.m_routes );
+		}
 	}
 
 	void Viewsnaps::move_config_routes( ) {
@@ -541,69 +649,43 @@ namespace p2sr::viewsnaps {
 		if( moved.empty( ) )
 			return;
 
-		for( snap_route_t& route : moved ) {
-			if( m_player.size( ) < max_player_routes )
-				m_player.push_back( std::move( route ) );
+		// each map's moved routes join its set (the base set's, the first time), before them.
+		std::vector< std::string > maps;
+		for( const snap_route_t& route : moved ) {
+			if( std::find( maps.begin( ), maps.end( ), file_map( route ) ) == maps.end( ) )
+				maps.push_back( file_map( route ) );
+		}
+		bool ok = true;
+		for( const std::string& map : maps ) {
+			std::vector< snap_route_t > set;
+			for( const snap_route_t& route : moved ) {
+				if( file_map( route ) == map )
+					set.push_back( route );
+			}
+			for( snap_route_t& route : set_of( map ) ) {
+				if( set.size( ) < max_player_routes )
+					set.push_back( std::move( route ) );
+			}
+			for( snap_route_t& route : set )
+				route.m_builtin = false;
+			if( !write_route_file( m_sources.m_user_folder, map, set ) ) {
+				ok = false;
+				continue;
+			}
+			m_user.erase( std::remove_if( m_user.begin( ), m_user.end( ), [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } ), m_user.end( ) );
+			m_user.insert( m_user.end( ), set.begin( ), set.end( ) );
+			if( !user_map( map ) )
+				m_user_maps.push_back( map );
 		}
 		// the setting empties only once the files hold them.
-		if( !write_route_folder( m_sources.m_user_folder, m_player ) )
+		if( !ok )
 			return;
 
 		m_applying = true;
 		m_sources.m_config->set_text( m_routes_setting, "[]" );
 		m_sources.m_config->save( );
 		m_applying = false;
-		find_route( );
-		show( );
-		if( m_changed )
-			m_changed( m_changed_context );
-	}
-
-	std::int32_t Viewsnaps::copy_route( std::size_t builtin ) {
-		if( !m_installed || builtin >= m_routes.size( ) || m_player.size( ) >= max_player_routes )
-			return -1;
-
-		snap_route_t copy = m_routes[ builtin ];
-		copy.m_builtin    = false;
-		m_player.push_back( std::move( copy ) );
-		save_routes( );
-		return static_cast< std::int32_t >( m_player.size( ) - 1 );
-	}
-
-	std::int32_t Viewsnaps::new_route( ) {
-		const settings::here_t place = here( );
-		if( !m_installed || place.m_map.empty( ) || m_player.size( ) >= max_player_routes )
-			return -1;
-
-		snap_route_t route;
-		route.m_name = "My route";
-		route.m_places.m_maps.push_back( place.m_map );
-		m_player.push_back( std::move( route ) );
-		save_routes( );
-		return static_cast< std::int32_t >( m_player.size( ) - 1 );
-	}
-
-	bool Viewsnaps::set_route( std::size_t index, const snap_route_t& route ) {
-		if( !m_installed || index >= m_player.size( ) || route.m_name.empty( ) || route.m_places.m_maps.empty( ) || route.m_steps.size( ) > max_steps )
-			return false;
-
-		m_player[ index ]           = route;
-		m_player[ index ].m_builtin = false;
-		save_routes( );
-		return true;
-	}
-
-	bool Viewsnaps::delete_route( std::size_t index ) {
-		if( !m_installed || index >= m_player.size( ) )
-			return false;
-
-		m_player.erase( m_player.begin( ) + static_cast< std::ptrdiff_t >( index ) );
-		if( m_editing == static_cast< std::int32_t >( index ) )
-			m_editing = -1;
-		else if( m_editing > static_cast< std::int32_t >( index ) )
-			--m_editing;
-		save_routes( );
-		return true;
+		changed_routes( );
 	}
 
 	bool Viewsnaps::record( ) {
@@ -628,26 +710,33 @@ namespace p2sr::viewsnaps {
 			return true;
 		}
 
-		// the route being edited while it is for here, else the first of the player's that is.
-		std::int32_t target = m_editing >= 0 && static_cast< std::size_t >( m_editing ) < m_player.size( ) && holds_here( m_player[ static_cast< std::size_t >( m_editing ) ] ) ? m_editing : -1;
-		for( std::size_t index = 0; target < 0 && index < m_player.size( ); ++index ) {
-			if( holds_here( m_player[ index ] ) )
+		// the route being edited while it is for here, else the first of the player's set that is, else a new one.
+		std::vector< snap_route_t > set    = set_of( here( ).m_map );
+		std::int32_t                target = m_editing >= 0 && static_cast< std::size_t >( m_editing ) < set.size( ) && holds_here( set[ static_cast< std::size_t >( m_editing ) ] ) ? m_editing : -1;
+		// on the base set a snap with no route open starts a route of the player's own.
+		for( std::size_t index = 0; target < 0 && origin( ) == set_origin_t::user && index < set.size( ); ++index ) {
+			if( holds_here( set[ index ] ) )
 				target = static_cast< std::int32_t >( index );
 		}
-		if( target < 0 )
-			target = new_route( );
-		if( target < 0 || m_player[ static_cast< std::size_t >( target ) ].m_steps.size( ) >= max_steps ) {
+		if( target < 0 && set.size( ) < max_player_routes ) {
+			snap_route_t route;
+			route.m_name = "My route";
+			route.m_places.m_maps.push_back( here( ).m_map );
+			set.push_back( std::move( route ) );
+			target = static_cast< std::int32_t >( set.size( ) - 1 );
+		}
+		if( target < 0 || set[ static_cast< std::size_t >( target ) ].m_steps.size( ) >= max_steps ) {
 			toast( target < 0 ? "No room for another route." : "That route has as many snaps as it can take.", true );
 			return false;
 		}
 
-		snap_route_t& route = m_player[ static_cast< std::size_t >( target ) ];
+		snap_route_t& route = set[ static_cast< std::size_t >( target ) ];
 		route.m_steps.push_back( recorded_step( m_from.m_pitch, m_from.m_yaw, pitch, yaw ) );
 		m_from_on               = false;
 		m_editing               = target;
 		const std::string text  = "Snap " + std::to_string( route.m_steps.size( ) ) + " added to " + route.m_name + ".";
 		const auto        added = static_cast< std::int32_t >( route.m_steps.size( ) - 1 );
-		save_routes( );
+		save_set( std::move( set ) );
 		// the panel shows the new snap: it shows again with it marked.
 		m_recorded = added;
 		if( m_changed )

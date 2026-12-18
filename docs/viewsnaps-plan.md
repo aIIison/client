@@ -118,7 +118,7 @@ struct snap_route_t {
 	place_filter_t           m_places;    // CM, not CM, a fullgame category (Load rules' filter)
 	std::string              m_name;
 	std::vector< snap_step_t > m_steps;
-	bool                     m_builtin;   // from the base set; the player's copies are editable
+	bool                     m_builtin;   // from the base set, not the player's own file
 };
 ```
 
@@ -130,10 +130,20 @@ struct snap_route_t {
     and credits srconfigs in each file; srconfigs itself is neither shipped nor read at runtime.
     Regenerate with `viewsnaps_import tests/fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg
     src/features/viewsnaps/base`; a test fails when the shipped files differ from that.
-  - **Player routes:** `<user data>/viewsnaps/user/<map>.viewsnaps.json`, written on each edit
-    in the route editor panel; they arm before a base route for the same place. Sharing a route
-    is sharing its map's file: drop it into that folder. Routes an older version kept in the
-    config (`viewsnaps.routes`) move into these files at the next start, silently.
+  - **Player routes:** `<user data>/viewsnaps/user/<map>.viewsnaps.json`. A map's routes are a
+    set, as a trigger set is (#1315): the player's file for the map replaces its base file as a
+    whole (an empty file too), else the base file is used; never both. An edit in the route
+    editor panel or Record snap writes the whole set as the player's file, so the first edit of
+    a base set makes it their own; Reset to base deletes only their file. The base files change
+    only with a client update, and a player's file is never touched by one. Share (the shared
+    Share panel, kind `viewsnaps`) exports a map's set as a code or file and imports one for the
+    map loaded, saving it as the player's own. Format version 2; a version 1 file (from when the
+    player's routes sat beside the base ones) gets the base routes it didn't replace appended
+    once at start and is rewritten as version 2. Routes an older version kept in the config
+    (`viewsnaps.routes`) join their map's set at the next start, silently.
+  - **Which route a map arms** is kept per map in `viewsnaps.picks` (`picks_setting`; one
+    `<map> <key>` line each, the key from `pick_key`, matched by `pick_matches`) and set with
+    `Viewsnaps::pick`; it is chosen on Settings, not in the route editor.
 - The place filter reuses Load rules' place and category (`sar_import/load_rule.h` and
   `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one.
 - **SAR import:** `sar_dpi_scale` becomes the divider row; `viewsnap`, `viewsnap_delta`,
@@ -160,8 +170,10 @@ struct snap_route_t {
   switch and the Count divider only while Auto count divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
   page): opened from Edit viewsnaps on Session settings' Run heading and on a chamber in Practice and the
-  Route editor bind, in Run mode as in Practice. Routes for the current map first, built-in
-  ones read-only with "Copy to edit"; a route's steps as rows (from, to, kind, divider, hint).
+  Route editor bind, in Run mode as in Practice. It shows the map loaded now only: where its
+  set comes from ("Your own routes for this map", "The base routes: an edit makes them your
+  own"), Reset to base (Delete all without a base set; a second press confirms), every route of
+  the set editable, a route's steps as rows (from, to, kind, divider, hint), New route, Share.
 - **Record snap from this view** (Run mode and Practice: it only reads the view): a button on
   the panel and a bind. First press
   stores the current view as "from", second as "to", and the step is added to the route being

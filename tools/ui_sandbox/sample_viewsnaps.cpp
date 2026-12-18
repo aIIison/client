@@ -10,9 +10,9 @@ namespace p2sr::sandbox {
 	    : m_ui( ui ), m_config( config ) {
 	}
 
-	bool SampleViewsnaps::open_named( const char* name, bool builtin ) {
+	bool SampleViewsnaps::open_named( const char* name ) {
 		for( std::size_t row = 0; row < m_page.row_count( ); ++row ) {
-			if( std::strcmp( m_page.rows( )[ row ].m_name, name ) == 0 && m_page.rows( )[ row ].m_builtin == builtin )
+			if( std::strcmp( m_page.rows( )[ row ].m_name, name ) == 0 )
 				return m_page.open_route( row );
 		}
 
@@ -55,27 +55,27 @@ namespace p2sr::sandbox {
 			yaw              = self.m_yaw;
 			return !self.m_map.empty( );
 		};
-		if( !m_viewsnaps.install( sources ) || !m_page.install( { &m_ui, &m_viewsnaps, nullptr, nullptr } ) )
+		if( !m_viewsnaps.install( sources ) || !m_page.install( { &m_ui, &m_viewsnaps, nullptr, nullptr, nullptr } ) )
 			return false;
 		// the map's load finds the route that arms there.
 		if( !m_map.empty( ) )
 			m_events.dispatch( level_start_event_t{ m_map.c_str( ), 1 } );
 
 		if( state == "builtin" )
-			open_named( "Crazy Box", true );
-		if( state == "edit" ) {
-			// a copy of Crazy Box's route, then a snap recorded from straight down to the shot.
-			for( std::size_t row = 0; row < m_page.row_count( ); ++row ) {
-				if( std::strcmp( m_page.rows( )[ row ].m_name, "Crazy Box" ) == 0 ) {
-					m_page.copy( row );
-					break;
-				}
-			}
+			open_named( "Crazy Box" );
+		if( state == "edit" || state == "reset" ) {
+			// Crazy Box's first route, then a snap recorded from straight down
+			// to the shot: the edit makes the base routes the player's own.
+			open_named( "Crazy Box" );
 			m_page.record( );
 			m_pitch = -12.375f;
 			m_yaw   = 134.25f;
 			m_page.record( );
 		}
+		if( state == "reset" )
+			m_page.ask_reset( );
+		if( state == "share" )
+			m_page.share_panel( ).open( share::panel_mode_t::exporting );
 		if( state == "record" ) {
 			m_page.add( );
 			m_page.record( );

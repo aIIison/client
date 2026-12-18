@@ -315,7 +315,7 @@ namespace p2sr {
 		require( m_custom_actions_page.install( actions ), "the Custom actions page couldn't start: the UI refused its document or data" );
 		// the viewsnap route editor panel (docs/viewsnaps-plan.md): the routes and Record
 		// snap from this view; Edit viewsnaps on Session settings' Run heading, by the viewsnap rows, opens it.
-		require( m_viewsnaps_panel.install( { &m_ui, &m_viewsnaps, member_callback< &Client::m_engine, &EngineBridge::key_binding >, this } ) &&
+		require( m_viewsnaps_panel.install( { &m_ui, &m_viewsnaps, member_callback< &Client::m_engine, &EngineBridge::key_binding >, this, m_user_data.c_str( ) } ) &&
 		             m_settings.set_heading_button( settings::run_section, "Edit viewsnaps", member_callback< &Client::open_viewsnap_editor >, this ),
 		         "the viewsnap route editor couldn't start: the UI refused its document or data" );
 		// the viewsnap binds' rows under the Viewsnaps switch on Session settings

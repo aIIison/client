@@ -161,32 +161,73 @@ namespace p2sr::viewsnaps {
 		return "{\n  \"version\": " + std::to_string( file_version ) + ",\n  \"credit\": " + json::quoted( credit ) + ",\n  \"routes\": " + route_lines( routes, "    " ) + "\n}\n";
 	}
 
-	bool parse_route_file( const std::string& text, std::vector< snap_route_t >& routes ) {
-		routes.clear( );
-		json::value_t root;
-		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object || json::integer( root, "version" ) > file_version )
-			return false;
+	namespace {
+		bool parse_file( const std::string& text, std::vector< snap_route_t >& routes, std::int64_t& version ) {
+			routes.clear( );
+			json::value_t root;
+			if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object )
+				return false;
+			version = json::integer( root, "version" );
+			if( version > file_version )
+				return false;
 
-		const json::value_t* items = json::member( root, "routes" );
-		if( items && items->m_type == json::type_t::array )
-			routes = parse_route_items( *items, max_player_routes );
-		return true;
+			const json::value_t* items = json::member( root, "routes" );
+			if( items && items->m_type == json::type_t::array )
+				routes = parse_route_items( *items, max_player_routes );
+			return true;
+		}
+	}
+
+	bool parse_route_file( const std::string& text, std::vector< snap_route_t >& routes ) {
+		std::int64_t version{ };
+		return parse_file( text, routes, version );
+	}
+
+	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin ) {
+		std::vector< route_file_t > files;
+		for( const fs::path& path : route_files( fs::u8path( folder ) ) ) {
+			std::string  text;
+			route_file_t file;
+			file.m_map = map_of( path );
+			if( !read_file( path.u8string( ), text ) || !parse_file( text, file.m_routes, file.m_version ) )
+				continue;
+			for( snap_route_t& route : file.m_routes )
+				route.m_builtin = builtin;
+			files.push_back( std::move( file ) );
+		}
+
+		return files;
 	}
 
 	std::vector< snap_route_t > read_route_folder( const std::string& folder, bool builtin ) {
 		std::vector< snap_route_t > routes;
-		for( const fs::path& path : route_files( fs::u8path( folder ) ) ) {
-			std::string                 text;
-			std::vector< snap_route_t > read;
-			if( !read_file( path.u8string( ), text ) || !parse_route_file( text, read ) )
-				continue;
-			for( snap_route_t& route : read ) {
-				route.m_builtin = builtin;
+		for( route_file_t& file : read_route_files( folder, builtin ) ) {
+			for( snap_route_t& route : file.m_routes )
 				routes.push_back( std::move( route ) );
-			}
 		}
 
 		return routes;
+	}
+
+	const std::string& file_map( const snap_route_t& route ) noexcept {
+		static const std::string none;
+		return route.m_places.m_maps.empty( ) ? none : route.m_places.m_maps.front( );
+	}
+
+	bool write_route_file( const std::string& folder, const std::string& map, const std::vector< snap_route_t >& routes ) {
+		if( !file_name_safe( map ) )
+			return false;
+		std::error_code error_code;
+		fs::create_directories( fs::u8path( folder ), error_code );
+		return write_file( ( fs::u8path( folder ) / fs::u8path( map + route_extension ) ).u8string( ), route_file_text( routes, { } ) );
+	}
+
+	bool remove_route_file( const std::string& folder, const std::string& map ) {
+		if( !file_name_safe( map ) )
+			return false;
+		std::error_code error_code;
+		fs::remove( fs::u8path( folder ) / fs::u8path( map + route_extension ), error_code );
+		return !error_code;
 	}
 
 	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes, const std::string& credit ) {
@@ -247,9 +288,16 @@ namespace p2sr::viewsnaps {
 	}
 
 	std::string pick_key( const snap_route_t& route ) {
-		if( !route.m_builtin )
-			return "yours:" + route.m_name;
-		return "srconfigs:" + ( route.m_choice.empty( ) ? route.m_name : route.m_choice + "=" + route.m_variant );
+		if( !route.m_choice.empty( ) )
+			return "srconfigs:" + route.m_choice + "=" + route.m_variant;
+		return ( route.m_builtin ? "srconfigs:" : "yours:" ) + route.m_name;
+	}
+
+	bool pick_matches( const snap_route_t& route, const std::string& key ) {
+		const std::string mine  = pick_key( route );
+		const std::size_t at    = key.find( ':' );
+		const std::size_t at_me = mine.find( ':' );
+		return at != std::string::npos && key.compare( at, std::string::npos, mine, at_me, std::string::npos ) == 0;
 	}
 
 	std::string picks_set( const std::string& text, const std::string& map, const std::string& key ) {
