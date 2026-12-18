@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -740,6 +741,14 @@ namespace p2sr::tests {
 			std::vector< std::string > m_agents;
 		};
 
+		fake_srconfigs_t make_srconfigs( const char* commit, const char* date, std::string cfg ) {
+			fake_srconfigs_t github;
+			github.m_commit = commit;
+			github.m_date   = date;
+			github.m_cfg    = std::move( cfg );
+			return github;
+		}
+
 		os::http_response_t fake_fetch( void* context, const os::http_request_t& request ) {
 			auto*             github = static_cast< fake_srconfigs_t* >( context );
 			const std::string url    = request.m_url;
@@ -819,7 +828,7 @@ namespace p2sr::tests {
 				if( line.find( "sar_on_load" ) == std::string::npos || line.find( "sp_a2_column_blocker" ) != std::string::npos )
 					column += line + "\n";
 			}
-			fake_srconfigs_t   github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", column };
+			fake_srconfigs_t   github = make_srconfigs( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", column );
 			upstream::result_t result;
 			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked && result.m_updated && result.m_problem.empty( ) &&
 			     result.m_commit == github.m_commit && github.m_requests == 2 && github.m_agents[ 0 ] == "P2SR-Client/test";
@@ -861,7 +870,7 @@ namespace p2sr::tests {
 			bool                ok   = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) && install_base( shipped.c_str( ), user_data.c_str( ), installed );
 			const std::string   bts3 = read_text( base + "/sp_a2_bts3.viewsnaps.json" );
 
-			fake_srconfigs_t github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", "" };
+			fake_srconfigs_t github    = make_srconfigs( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", "" );
 			const auto       unchanged = [ & ]( const upstream::result_t& result, const char* problem ) {
                 upstream::commit_t manifest;
                 return !result.m_updated && result.m_problem.find( problem ) != std::string::npos && upstream::read_manifest( base, base_upstream, manifest ) &&
@@ -910,7 +919,7 @@ namespace p2sr::tests {
 			const std::string user_data = root.file( "user data" );
 			const std::string shipped   = root.file( "shipped" );
 			bool              ok        = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 );
-			fake_srconfigs_t  github{ "1111111111111111111111111111111111111111", "1970-01-01T00:16:40Z", "" };
+			fake_srconfigs_t  github    = make_srconfigs( "1111111111111111111111111111111111111111", "1970-01-01T00:16:40Z", "" );
 
 			BaseInstaller off;
 			ok = ok && off.start( shipped.c_str( ), user_data.c_str( ) );
