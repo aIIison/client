@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · The settings file plan is approved, contract change included
+
+- **Decision:** the settings file plan is accepted as written and building starts, including
+  the `core/config.h` additions it lists (a store mark per setting, values by place, the file
+  order hook).
+- **Means:** issues for plan tasks 1, 2a, 2b and 3 are opened against the `settings-format`
+  branch (#1318 is the contract change); feature PRs into `settings-format` merge on passing
+  local Windows checks, and CI runs on the final `settings-format` to `main` PR.
+
 ### 2026-12-18 · maintainer · Settings files get a clean, readable format
 
 - **Decision:** the way settings are saved is to be reworked so the files a player might open

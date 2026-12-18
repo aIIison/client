@@ -186,8 +186,14 @@ them without hand-written rows.
 - `setting_info_t`: name, owner (`"client"` or a mod id), section, label, one-sentence
   description, `setting_type_t` (`toggle`, `integer`, `decimal`, `text`, `key`, `choice`),
   default, minimum, maximum, default text, and a choice setting's list.
-- `Config`: `load( folder )` (a missing or corrupt file keeps the defaults; values for settings
-  not added yet are applied when they are), `save( )` (written on a worker), `add( info )`,
+- `setting_info_t::m_store` (appended, `setting_store_t::settings` by default): `settings` for a
+  player's choice, `state` for what the client remembers. It picks the file the value goes to,
+  and the Settings list shows only `settings` values.
+- `Config`: `load( folder )` (reads `settings.ini` and `state.ini`, or once an older `config.ini`,
+  which the first save converts and moves to `backups/`; a bad line is skipped and the rest
+  load; a missing or unusable file keeps the defaults; values for settings not added yet are
+  applied when they are), `save( )` (writes only the values that differ from their defaults, only
+  when something changed, on a worker; the Client's to call), `add( info )`,
   `find( name )`, `count( )`, `info( id )`, typed getters `toggle` / `integer` / `decimal` /
   `key` / `text`, typed setters that reject a wrong type or an out-of-range value instead of
   clamping, `reset( id )`, and `add_listener` / `remove_listener` (function pointer plus
@@ -196,6 +202,12 @@ them without hand-written rows.
   read as another value until `clear_override( id )`, without changing the saved one, which
   `saved( id )` reads and the setters, `reset` and `save` keep working on. `overridden( id )` says
   whether there is one. Listeners are called when the value read changes.
+- Values by place: `variant_count( id )`, `variant( id, index, setting_variant_t& )` and
+  `set_variants( id, list, count )` keep a setting's values for places (opaque words to `Config`,
+  interpreted by `features/settings/row_places`), written beside the setting as
+  `name @ place = value` lines.
+- File order: `set_file_order( fn, context )` lets `features/settings` give each setting its page,
+  section and rank in `settings.ini`, so `data/` never learns the Settings pages.
 
 Every setting has one value, the same in every game mode; there are no setting profiles (#337).
 What differs by mode is the HUD, through per-mode HUD layouts (#336). A config file written
