@@ -24,6 +24,29 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnaps put back the exact sensitivity and land the same way every time
+**Decision:** A snap must hand back the player's sensitivity exactly as they had it (0.76 stays
+0.76, never a float printed with 9 digits), on every path that disarms. And a snap of a given
+angle needs a fixed physical mouse distance at the player's sensitivity, as in srconfigs'
+model: the same hand movement must give the same angle however the mouse's counts arrive, with
+exact arithmetic where it matters and remainders carried.
+**Means:** #1396: the saved values are the cvars' own text, set back verbatim (Reset mouse, a
+restart or reset run, the CM restart, quitting, a crash while armed). The count divider hands
+out the net raw total over n since it was set instead of carrying per read; a locked axis takes
+no counts; the held sensitivity for pitch is 2^-13 instead of 0.0001, so a turn step's float
+math is exact. Detecting a landed snap stays out. docs/viewsnaps-plan.md says so.
+
+### 2026-12-18 · maintainer · The angle decay rows are allowed in runs and on by default
+**Decision:** The minor and small angle decay rows are allowed in runs, as SAR's patches are, and
+their help must not say otherwise. Both are on by default. A player who never changed them gets
+them on; a player who turned one off keeps it off.
+**Means:** #1396: `no_minor_angle_decay` and `no_small_angle_decay` default to 1 in the feature
+table (still `allowed`); their help text drops "Not yet approved for runs". The settings file
+keeps only values that differ from the default, so an "off" chosen before this change, which
+was the default then, was never written and can't be told apart from untouched: those rows come
+on too, and turning one off from now on is kept. tests/game/angle_decay.cfg turns both off for
+its baseline. docs/viewsnaps-plan.md and the wiki's settings page say so.
+
 ### 2026-12-18 · maintainer · A carried frame waits for 1 ms of new time
 **Decision:** The speedrun moderators found that at `fps_max 999` in Run mode, with the frame
 limiter on and frametime_uncap off, game time ran about a quarter of a second a minute ahead:

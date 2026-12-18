@@ -5,29 +5,14 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace p2sr::viewsnaps {
 	namespace {
-		std::string number_text( double value ) {
+		std::string formatted( double value ) {
 			char text[ 32 ];
 			std::snprintf( text, sizeof( text ), "%.9g", value );
 			return text;
-		}
-
-		// the next number in text, from at; false at the end or for one that isn't finite.
-		bool next_number( const char*& at, double& out ) {
-			char* end{ };
-			out = std::strtod( at, &end );
-			if( end == at || !std::isfinite( out ) )
-				return false;
-			at = end;
-			return true;
-		}
-
-		bool rest_empty( const char* at ) {
-			while( *at == ' ' )
-				++at;
-			return *at == '\0';
 		}
 
 		void replace_all( std::string& text, const std::string& from, const std::string& to ) {
@@ -36,23 +21,55 @@ namespace p2sr::viewsnaps {
 		}
 	}
 
+	bool number_text( const char* text ) {
+		if( !text || !*text || std::strlen( text ) > 64 )
+			return false;
+		char*        end{ };
+		const double value = std::strtod( text, &end );
+		return end != text && *end == '\0' && std::isfinite( value ) && std::strchr( "+-.0123456789", text[ 0 ] );
+	}
+
+	std::string kept_text( const char* text, double value ) {
+		return number_text( text ) ? std::string{ text } : formatted( value );
+	}
+
+	float kept_value( const std::string& text ) {
+		return static_cast< float >( std::strtod( text.c_str( ), nullptr ) );
+	}
+
 	std::string saved_text( const saved_mouse_t& saved ) {
-		return number_text( saved.m_sensitivity ) + " " + number_text( saved.m_yaw ) + " " + std::to_string( saved.m_customaccel );
+		return saved.m_sensitivity + " " + saved.m_yaw + " " + saved.m_customaccel;
 	}
 
 	bool parse_saved( const char* text, saved_mouse_t& out ) {
-		double sensitivity{ };
-		double yaw{ };
-		double accel{ };
-		if( !text || !next_number( text, sensitivity ) || !next_number( text, yaw ) || !next_number( text, accel ) || !rest_empty( text ) || sensitivity <= 0.0 )
+		if( !text )
 			return false;
 
-		out = { static_cast< float >( sensitivity ), static_cast< float >( yaw ), static_cast< std::int32_t >( accel ) };
+		std::vector< std::string > words;
+		for( const char* at = text; *at; ) {
+			while( *at == ' ' )
+				++at;
+			const char* start = at;
+			while( *at && *at != ' ' )
+				++at;
+			if( at != start )
+				words.emplace_back( start, at );
+		}
+		if( words.size( ) != 3 )
+			return false;
+		for( const std::string& word : words ) {
+			if( !number_text( word.c_str( ) ) )
+				return false;
+		}
+		if( !( kept_value( words[ 0 ] ) > 0.0f ) )
+			return false;
+
+		out = { words[ 0 ], words[ 1 ], words[ 2 ] };
 		return true;
 	}
 
 	std::string value_command( const char* cvar, double value ) {
-		return std::string{ cvar } + " " + number_text( value );
+		return std::string{ cvar } + " " + formatted( value );
 	}
 
 	const char* srconfigs_category( bool challenge_mode, bool coop, bool solo_coop ) noexcept {

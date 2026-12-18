@@ -1830,9 +1830,11 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the count divider (viewsnaps, #1283, #1296): at 1 1 the sums pass
-		// untouched; at n one game count needs n raw ones either way, each
-		// axis with its own n, the rest carried; set( ) starts afresh.
+		// the count divider (viewsnaps, #1283, #1296, #1396): at 1 1 the sums
+		// pass untouched; at n the game counts since set( ) are the net raw
+		// counts over n toward zero, each axis with its own n, the rest
+		// carried, so how the reads split them never matters; hold takes
+		// none; set( ) starts afresh.
 		bool test_count_divider( ) {
 			CountDivider divider;
 			// 1 1: untouched, wrapped sums too.
@@ -1848,10 +1850,25 @@ namespace p2sr::tests {
 				divider.apply( x, y );
 				return x == want_x && y == want_y;
 			};
-			// 500: one game count after 500 raw ones, toward zero, both ways.
+			// 500: one game count after 500 raw ones, toward zero, both ways; a
+			// hand that comes back gives its count back.
 			divider.set( 500, 500 );
-			if( !reads_as( 499, -499, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) || divider.carry_y( ) || !reads_as( 300, 0, 0, 0 ) || !reads_as( -600, 0, 0, 0 ) ||
-			    divider.carry_x( ) != -300 || !reads_as( -200, 0, -1, 0 ) || divider.carry_x( ) || !reads_as( 1250, 0, 2, 0 ) || divider.carry_x( ) != 250 )
+			if( !reads_as( 499, -499, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) || divider.carry_y( ) || !reads_as( 300, 0, 0, 0 ) || divider.carry_x( ) != 300 ||
+			    !reads_as( -600, 0, -1, 0 ) || divider.carry_x( ) != 200 || !reads_as( -200, 0, 0, 0 ) || divider.carry_x( ) || !reads_as( -500, 0, -1, 0 ) ||
+			    !reads_as( 1250, 0, 2, 0 ) || divider.carry_x( ) != 250 )
+				return false;
+
+			// a reversal inside one read counts as across two: 600 then -200 is 400.
+			divider.set( 500, 500 );
+			if( !reads_as( 600, 0, 1, 0 ) || !reads_as( -200, 0, -1, 0 ) )
+				return false;
+			divider.set( 500, 500 );
+			if( !reads_as( 400, 0, 0, 0 ) )
+				return false;
+
+			// hold: an axis takes no counts at all, the other divides.
+			divider.set( CountDivider::hold, 3 );
+			if( !reads_as( 2000000000, 3, 0, 1 ) || !reads_as( 2000000000, -3, 0, -1 ) || divider.carry_x( ) != 4000000000LL || divider.carry_y( ) )
 				return false;
 
 			// set( ) drops the carry, even at the same n.
@@ -1879,13 +1896,21 @@ namespace p2sr::tests {
 				CountDivider   stream;
 				std::int64_t   left_x{ };  // raw counts not handed out as n each
 				std::int64_t   left_y{ };
+				std::int64_t   total_x{ };  // net raw counts since set( )
+				std::int64_t   total_y{ };
+				std::int64_t   given_x{ };  // net game counts since set( )
+				std::int64_t   given_y{ };
 				const auto     sum = [ &random ]( ) {
                     return random.next( 16 ) == 0 ? static_cast< int >( random.next( 0x7fffffff ) ) * ( random.next( 2 ) ? 1 : -1 ) : static_cast< int >( random.next( 2000 ) ) - 1000;
 				};
 				for( int step = 0; step < 4000; ++step ) {
 					if( random.next( 20 ) == 0 ) {
-						left_x = 0;
-						left_y = 0;
+						left_x  = 0;
+						left_y  = 0;
+						total_x = 0;
+						total_y = 0;
+						given_x = 0;
+						given_y = 0;
 						stream.set( random.next( 3 ) == 0 ? 1 : random.next( 3000 ), random.next( 3 ) == 0 ? 1 : random.next( 3000 ) );
 					} else {
 						const int x = sum( );
@@ -1897,6 +1922,13 @@ namespace p2sr::tests {
 						const std::int64_t ny = stream.divider_y( );
 						left_x += x - static_cast< std::int64_t >( read_x ) * nx;
 						left_y += y - static_cast< std::int64_t >( read_y ) * ny;
+						total_x += x;
+						total_y += y;
+						given_x += read_x;
+						given_y += read_y;
+						// the counts so far are the net total over n, however it came.
+						if( ( nx != 1 && given_x != total_x / nx ) || ( ny != 1 && given_y != total_y / ny ) )
+							return false;
 						if( stream.carry_x( ) >= nx || stream.carry_x( ) <= -nx || stream.carry_y( ) >= ny || stream.carry_y( ) <= -ny )
 							return false;
 					}
@@ -1999,7 +2031,8 @@ namespace p2sr::tests {
 
 			for( const feature_t which : { feature_t::no_minor_angle_decay, feature_t::no_small_angle_decay } ) {
 				const auto& row = feature_info( which );
-				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || !fixes_row( static_cast< std::size_t >( which ) ) ||
+				// on by default (#1396), allowed in runs as SAR's patches are.
+				if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || !fixes_row( static_cast< std::size_t >( which ) ) ||
 				    !settings::FeatureSettings::listed( which ) )
 					return false;
 			}

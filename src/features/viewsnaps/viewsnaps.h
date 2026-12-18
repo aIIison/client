@@ -17,7 +17,8 @@
 // viewsnaps (docs/viewsnaps-plan.md, V5): per map, a route of steps that
 // each turn one mouse count up and one right into an exact view change.
 // Arm next snap saves the player's sensitivity, m_yaw and m_customaccel
-// (into the config too, so a crash while armed puts them back at the next
+// as the engine's own text, which every restore sets back verbatim (into
+// the config too, so a crash while armed puts them back at the next
 // start), sets them for the step and sets the raw mouse read's count
 // divider, so the game sees one count only after the mouse moved that many.
 // Previous snap arms the step before, Reset mouse puts everything back. The
@@ -96,6 +97,10 @@ namespace p2sr::viewsnaps {
 
 		bool ( *m_run )( void* context, const char* command ){ };
 		bool ( *m_cvar )( void* context, const char* name, float& value ){ };
+		// a cvar's text as the engine keeps it ("0.76"): what Arm next snap
+		// saves and Reset mouse sets back verbatim. null or false: the float's
+		// value, with 9 significant digits.
+		bool ( *m_cvar_text )( void* context, const char* name, std::string& text ){ };
 		void ( *m_toast )( void* context, const char* text, bool warning ){ };
 		// where the player is: the place and srconfigs' category for it.
 		void ( *m_where )( void* context, settings::here_t& here, bool& challenge_mode, std::string& category ){ };
@@ -104,9 +109,10 @@ namespace p2sr::viewsnaps {
 		// the raw mouse read's count divider on each axis, the carry
 		// dropped. null: no divider here.
 		void ( *m_set_divider )( void* context, std::uint32_t x, std::uint32_t y ){ };
-		// raw counts through a copy of the live divider, carry and all: the
-		// game counts it would hand out. null: none (p2sr_viewsnap divide).
-		bool ( *m_divide )( void* context, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ){ };
+		// reads of raw counts (x and y each) through one copy of the live
+		// divider, carry and all, in order: the game counts it would hand out
+		// at each. null: none (p2sr_viewsnap divide).
+		bool ( *m_divide )( void* context, const std::int32_t* raw, std::size_t reads, std::int32_t* game ){ };
 		// the hint changed; may be null.
 		void ( *m_hint )( void* context, const hint_view_t& view ){ };
 		// the player's view, pitch and yaw in degrees: false at the menu.
@@ -133,9 +139,10 @@ namespace p2sr::viewsnaps {
 		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
 
-		// p2sr_viewsnap: status, arm <step>, divide <raw x> <raw y> (the
-		// live divider's answer to raw counts, and the view after them from
-		// the armed step's start). for the game test.
+		// p2sr_viewsnap: status, arm <step>, divide <raw x> <raw y> [...]
+		// (the live divider's answer to reads of raw counts, and the view the
+		// game's float math gives after them, read by read, from the armed
+		// step's start). for the game test.
 		void command( int count, const char* const* arguments, print_fn_t print, void* context );
 
 		// puts every value back before the game closes.
@@ -248,6 +255,7 @@ namespace p2sr::viewsnaps {
 		setting_id_t                find_or_add( const setting_info_t& info );
 		bool                        run( const std::string& command ) const;
 		float                       cvar( const char* name, float fallback ) const;
+		std::string                 cvar_text( const char* name, float fallback ) const;
 		void                        toast( const char* text, bool warning ) const;
 		void                        find_route( );
 		bool                        arm( std::size_t step, bool quiet );

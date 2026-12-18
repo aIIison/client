@@ -361,6 +361,7 @@ namespace p2sr {
 		snap_sources.m_user_folder       = user_routes.c_str( );
 		snap_sources.m_run               = member_callback< &Client::run_command >;
 		snap_sources.m_cvar              = member_callback< &Client::variable_value >;
+		snap_sources.m_cvar_text         = member_callback< &Client::variable_text >;
 		snap_sources.m_toast             = []( void* client, const char* text, bool warning ) {
             static_cast< Client* >( client )->m_ui.toast( text, warning ? toast_t::warning : toast_t::info );
 		};
@@ -388,14 +389,16 @@ namespace p2sr {
 		snap_sources.m_set_divider = []( void* client, std::uint32_t x, std::uint32_t y ) {
 			static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_count_divider( x, y );
 		};
-		snap_sources.m_divide = []( void* client, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ) {
+		snap_sources.m_divide = []( void* client, const std::int32_t* raw, std::size_t reads, std::int32_t* game ) {
 			const RawMouse& mouse = static_cast< const Client* >( client )->m_fixes.raw_mouse( );
 			CountDivider    probe = mouse.count_divider( );
-			int             x     = raw_x;
-			int             y     = raw_y;
-			probe.apply( x, y );
-			game_x = x;
-			game_y = y;
+			for( std::size_t read = 0; read < reads; ++read ) {
+				int x = raw[ read * 2 ];
+				int y = raw[ read * 2 + 1 ];
+				probe.apply( x, y );
+				game[ read * 2 ]     = x;
+				game[ read * 2 + 1 ] = y;
+			}
 			return mouse.installed( );
 		};
 		snap_sources.m_view = []( void* client, float& pitch, float& yaw ) {

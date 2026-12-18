@@ -34,10 +34,13 @@ own mouse moves the view:
      snap never has a divider of its own (#1326): it is always the Auto count divider's or the
      Count divider row's.
    - An **axis lock** (#1326), on a snap or a mini-snap: *Both axes*, *Yaw only* (pitch locked:
-     sensitivity 0.0001 and `m_yaw` carries the yaw turn, srconfigs' `sens_horiz_only`) or
+     a held sensitivity and `m_yaw` carries the yaw turn, srconfigs' `sens_horiz_only`) or
      *Pitch only* (yaw locked: `m_yaw 0`, srconfigs' `sens_vert_only`). While armed the locked
-     axis doesn't turn, and the hint says "Pitch locked" or "Yaw locked". A srconfigs turn step
-     is pitch locked too.
+     axis's count divider takes no counts at all (#1396), so it stays exactly where it was, and
+     the hint says "Pitch locked" or "Yaw locked". A srconfigs turn step is pitch locked too.
+     The held sensitivity is 2^-13 (srconfigs uses 0.0001): a power of two, so `m_yaw` is the
+     turn times 8192 exactly and the game's float math turns each count exactly the turn, in
+     any number of counts a frame (Crazy Box's 2 degrees out to 98 and back lands on -90 exactly).
    - A **mini-snap** (srconfigs' `minisnap`, kind `mini`) splits each axis's change into as many
      counts as keep one count at most sensitivity 20 (0.44 degrees at `m_pitch` 0.022), and
      always divides each axis as the auto count divider does, so the hand turns at the player's
@@ -57,9 +60,13 @@ start by `fixes/fixes.cpp` whether or not the "Mouse on its own thread" row is o
 belongs there, after `RawMouseLatch::read`:
 
 - `RawMouse::set_count_divider( std::uint32_t x, std::uint32_t y )` (1 1 = off) and
-  `count_divider( )`. Each read adds each axis's sum to its carry, hands the game `carry / n`
-  (toward zero, that axis's `n`) and keeps the rest, as SAR's `sar_dpi_scale` behaves (reference
-  only, written fresh). Setting it clears the carry.
+  `count_divider( )`. The game counts handed out since the divider was set are always the net
+  raw counts since then over that axis's `n`, toward zero (#1396): each read hands out what its
+  sum adds to that and the remainder is carried. So the same hand movement gives the same counts
+  however the reads split it, and a hand back where it started gives every count back (SAR's
+  `sar_dpi_scale`, the reference, carries per read, so a reversal inside a read changes its
+  result). An axis at `CountDivider::hold` takes no counts (a locked axis). Setting it starts
+  the total afresh.
 - 1 on both axes is one compare per read; nothing allocates. The game calls slot 50 only with
   `m_rawinput 1`, which arming sets; with `m_rawinput 0` the divider can't act, so arming refuses
   and says why.
@@ -86,10 +93,12 @@ crash restore as for any snap.
 ### Angle decay
 
 srconfigs turns on `sar_patch_minor_angle_decay` on Windows, because the view drifts slightly
-from the clamp and the snap then lands a little off. The client has no such fix (`src/fixes/`
-has none; no RE note mentions it). A separate `needs-re` task finds what SAR's minor and small
-angle decay patches change (REA on our binaries, SAR's behaviour only as a guide) and adds a
-fix row for them. The major one (`sar_patch_major_angle_decay`) is banned and is never built.
+from the clamp and the snap then lands a little off. The client's rows `no_minor_angle_decay`
+and `no_small_angle_decay` (#1285, docs/re/angle_decay.md) do what SAR's minor and small
+patches do, are allowed in runs and are on by default (#1396). The major one
+(`sar_patch_major_angle_decay`) is banned and is never built. The game's own ApplyMouse still
+turns the view through a rotation matrix each frame the mouse moves, so the last float bits of
+a landed angle are the game's.
 
 ## Run mode
 

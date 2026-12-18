@@ -2,6 +2,7 @@
 #include "config.h"
 #include "events.h"
 #include "files.h"
+#include "raw_mouse.h"
 #include "test_support.h"
 #include "tests.h"
 #include "viewsnaps/routes.h"
@@ -18,6 +19,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <limits>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -295,13 +297,286 @@ namespace p2sr::tests {
 			return ok && in_solo == 1 && in_coop == 1;
 		}
 
-		// the values kept while armed come back exactly, with 9 digits.
+		// the values kept while armed are the cvars' own texts and come back
+		// verbatim (#1396): 0.76 stays 0.76, never 0.759999990.
 		bool test_saved_values( ) {
-			const saved_mouse_t saved{ 1.23456789f, 0.0219999999f, 1 };
-			saved_mouse_t       back{ };
-			bool                ok = parse_saved( saved_text( saved ).c_str( ), back ) && back.m_sensitivity == saved.m_sensitivity && back.m_yaw == saved.m_yaw && back.m_customaccel == 1 &&
-			          !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) && !parse_saved( "nan 0.022 0", back );
+			bool ok = true;
+			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
+				const saved_mouse_t saved{ kept_text( sensitivity, 9.0 ), kept_text( "0.022", 9.0 ), kept_text( "1", 9.0 ) };
+				saved_mouse_t       back{ };
+				ok = ok && saved.m_sensitivity == sensitivity && saved_text( saved ) == std::string{ sensitivity } + " 0.022 1" && parse_saved( saved_text( saved ).c_str( ), back ) &&
+				     back.m_sensitivity == sensitivity && back.m_yaw == "0.022" && back.m_customaccel == "1" && kept_value( back.m_sensitivity ) == static_cast< float >( std::atof( sensitivity ) );
+			}
+			// an older config's 9 digits still read; text that isn't one number
+			// is never kept or sent to the console.
+			saved_mouse_t back{ };
+			ok = ok && parse_saved( "0.759999990 0.0219999999 0", back ) && back.m_sensitivity == "0.759999990" && kept_value( back.m_sensitivity ) == 0.76f;
+			ok = ok && kept_text( "1; quit", 0.5 ) == "0.5" && kept_text( " 2", 2.0 ) == "2" && kept_text( "", 3.0 ) == "3" && kept_text( "nan", 1.0 ) == "1" && kept_text( nullptr, 0.76f ) == "0.75999999" &&
+			     number_text( "1e3" ) && !number_text( "1 2" ) && !number_text( "inf" );
+			ok = ok && !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) && !parse_saved( "nan 0.022 0", back ) && !parse_saved( "1 2 3 4", back ) &&
+			     !parse_saved( "1 0.022 x", back ) && !parse_saved( "1;quit 0.022 0", back );
 			ok = ok && value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.23456789" && value_command( "m_yaw", 0.022 ) == "m_yaw 0.022";
+			return ok;
+		}
+
+		// an engine for the restore paths: the console sets a cvar's text
+		// verbatim, as the game does, and the float is read from it.
+		struct engine_rig_t {
+			Events                               m_events;
+			Config                               m_config;
+			viewsnaps::Viewsnaps                 m_snaps;
+			std::map< std::string, std::string > m_cvars{ { "sensitivity", "3" }, { "m_yaw", "0.022" }, { "m_customaccel", "0" }, { "m_rawinput", "1" }, { "m_pitch", "0.022" } };
+			std::vector< std::string >           m_commands;
+			bool                                 m_challenge{ true };
+			std::uint32_t                        m_divider_x{ 1 };
+			std::uint32_t                        m_divider_y{ 1 };
+
+			void run_console( ) {
+				for( const std::string& command : m_commands ) {
+					const std::size_t space = command.find( ' ' );
+					if( space != std::string::npos )
+						m_cvars[ command.substr( 0, space ) ] = command.substr( space + 1 );
+				}
+				m_commands.clear( );
+			}
+
+			bool install( ) {
+				static const std::string routes = base_folder( );
+				viewsnaps::sources_t     sources{ };
+				sources.m_events      = &m_events;
+				sources.m_config      = &m_config;
+				sources.m_context     = this;
+				sources.m_base_folder = routes.c_str( );
+				sources.m_run         = []( void* context, const char* command ) {
+                    static_cast< engine_rig_t* >( context )->m_commands.emplace_back( command );
+                    return true;
+				};
+				sources.m_cvar = []( void* context, const char* name, float& value ) {
+					const auto& self  = *static_cast< const engine_rig_t* >( context );
+					const auto  found = self.m_cvars.find( name );
+					if( found == self.m_cvars.end( ) )
+						return false;
+					value = static_cast< float >( std::atof( found->second.c_str( ) ) );
+					return true;
+				};
+				sources.m_cvar_text = []( void* context, const char* name, std::string& text ) {
+					const auto& self  = *static_cast< const engine_rig_t* >( context );
+					const auto  found = self.m_cvars.find( name );
+					if( found == self.m_cvars.end( ) )
+						return false;
+					text = found->second;
+					return true;
+				};
+				sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+					challenge = static_cast< engine_rig_t* >( context )->m_challenge;
+					here      = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
+					category  = challenge ? "sp_cm" : "fullgame";
+				};
+				sources.m_set_divider = []( void* context, std::uint32_t x, std::uint32_t y ) {
+					auto& self       = *static_cast< engine_rig_t* >( context );
+					self.m_divider_x = x;
+					self.m_divider_y = y;
+				};
+				return m_snaps.install( sources );
+			}
+
+			// the player's own values, exactly as they set them.
+			bool own( const char* sensitivity ) const {
+				return m_cvars.at( "sensitivity" ) == sensitivity && m_cvars.at( "m_yaw" ) == "0.022" && m_cvars.at( "m_customaccel" ) == "1";
+			}
+		};
+
+		// every path that disarms puts the player's sensitivity back as the
+		// very text they had (#1396): Reset mouse, a restart, a run's timer
+		// reset, the CM restart's load, quitting and a crash while armed.
+		bool test_restore_verbatim( ) {
+			bool ok = true;
+			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
+				engine_rig_t rig;
+				rig.m_cvars[ "sensitivity" ]   = sensitivity;
+				rig.m_cvars[ "m_customaccel" ] = "1";
+				ok                             = rig.install( ) && ok;
+				rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+				rig.m_snaps.set_enabled( true );
+
+				// a key press arms, Reset mouse puts it back.
+				const auto armed = [ & ]( ) {
+					rig.run_console( );
+					return rig.m_snaps.armed( ) && rig.m_cvars[ "sensitivity" ] != sensitivity && rig.m_cvars[ "m_customaccel" ] == "0";
+				};
+				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+				ok = ok && armed( ) && rig.m_snaps.action( "reset" );
+				rig.run_console( );
+				ok = ok && rig.own( sensitivity );
+
+				// a restart and a run's timer reset.
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_events.dispatch( restart_event_t{ "sp_a3_crazy_box", 2 } );
+				rig.run_console( );
+				ok = ok && !rig.m_snaps.armed( ) && rig.own( sensitivity );
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+				rig.run_console( );
+				ok = ok && !rig.m_snaps.armed( ) && rig.own( sensitivity );
+
+				// the CM restart: the load puts the values back and arms again;
+				// the level end's reset whose commands still wait in the console
+				// when the next load arms keeps the player's own.
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+				ok = ok && std::find( rig.m_commands.begin( ), rig.m_commands.end( ), std::string{ "sensitivity " } + sensitivity ) != rig.m_commands.end( ) && armed( );
+				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 3 } );
+				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
+				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+				ok = ok && armed( ) && rig.m_snaps.action( "reset" );
+				rig.run_console( );
+				ok = ok && rig.own( sensitivity );
+
+				// quitting while armed.
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_snaps.shutdown( );
+				rig.run_console( );
+				ok = ok && rig.own( sensitivity );
+
+				// a crash while armed: the next start's first frame.
+				engine_rig_t next;
+				ok = next.install( ) && ok;
+				ok = ok && next.m_config.set_text( next.m_config.find( saved_setting ), ( std::string{ sensitivity } + " 0.022 1" ).c_str( ) );
+				next.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+				next.run_console( );
+				ok = ok && next.own( sensitivity );
+				rig.m_snaps.remove( );
+				next.m_snaps.remove( );
+			}
+			return ok;
+		}
+
+		struct chunk_random_t {
+			std::uint32_t m_state;
+
+			std::int32_t next( std::int32_t below ) noexcept {
+				m_state = m_state * 1664525u + 1013904223u;
+				return static_cast< std::int32_t >( ( m_state >> 8 ) % static_cast< std::uint32_t >( below ) );
+			}
+		};
+
+		// a hand movement through points as raw reads, split at random: each
+		// read some of the way toward the next point, y wobbling as a real
+		// hand does.
+		std::vector< std::pair< int, int > > hand_reads( const std::vector< std::int32_t >& points, std::uint32_t seed ) {
+			chunk_random_t                       random{ seed };
+			std::vector< std::pair< int, int > > reads;
+			std::int32_t                         at{ };
+			for( const std::int32_t point : points ) {
+				while( at != point ) {
+					std::int32_t step = point - at;
+					const auto   most = 1 + random.next( 60 );
+					step              = step > most ? most : step < -most ? -most
+					                                                      : step;
+					// now and then a read a little past where the hand was headed.
+					if( random.next( 8 ) == 0 && point - at - step != 0 )
+						step += ( step > 0 ? 1 : -1 ) * random.next( 3 );
+					reads.emplace_back( step, random.next( 41 ) - 20 );
+					at += step;
+				}
+			}
+			return reads;
+		}
+
+		// Crazy Box's turn (srconfigs' cm route: 2 degrees a count, pitch
+		// locked): out to 98 degrees and back, however the reads split the
+		// hand, lands back on exactly -90 with pitch exactly where it was, and
+		// on exactly -98 out there (#1396). The game's float math, read by read.
+		bool test_turn_round_trip( ) {
+			const std::vector< snap_route_t > routes = read_route_folder( base_folder( ), true );
+			const snap_route_t*               box    = find_route( routes, "sp_a3_crazy_box", "cm" );
+			if( !box || box->m_steps.size( ) != 3 || box->m_steps[ 1 ].m_kind != snap_kind_t::turn )
+				return false;
+
+			const snap_step_t& step = box->m_steps[ 1 ];
+			snap_values_t      values;
+			if( !snap_values( step, 0.76f, 500, values ) )
+				return false;
+			const axis_dividers_t dividers = locked_dividers( step, auto_dividers( values, 0.76f, 0.022f ) );
+			// 2 / ( 0.76 * 0.022 ) = 119.6 raw counts a turn count; pitch takes none.
+			bool ok = dividers.m_x == 120 && dividers.m_y == held_divider && values.m_yaw * values.m_sensitivity == 2.0f;
+
+			const view_t start{ 24.2f, -90.0f };
+			for( std::uint32_t seed = 1; seed <= 200 && ok; ++seed ) {
+				CountDivider divider;
+				divider.set( dividers.m_x, dividers.m_y );
+				// out past four counts' worth, then back home to within a count.
+				const std::int32_t out  = 480 + static_cast< std::int32_t >( seed * 7 % 119 );
+				const std::int32_t home = static_cast< std::int32_t >( seed * 13 % 239 ) - 119;
+				view_t             view = start;
+				std::int64_t       raw{ };
+				for( const auto& [ x, y ] : hand_reads( { out, home }, seed ) ) {
+					int game_x = x;
+					int game_y = y;
+					divider.apply( game_x, game_y );
+					view = apply_counts( view, values, game_x, game_y );
+					raw += x;
+					ok = ok && view.m_pitch == start.m_pitch && view.m_yaw == start.m_yaw - 2.0f * static_cast< float >( raw / 120 );
+				}
+				ok = ok && raw == home && view.m_yaw == -90.0f && view.m_pitch == 24.2f;
+			}
+
+			// its first snap (1 down, yaw locked) never turns yaw, whatever x does.
+			const snap_step_t& down     = box->m_steps[ 0 ];
+			ok                          = ok && snap_values( down, 0.76f, 500, values );
+			const axis_dividers_t first = locked_dividers( down, auto_dividers( values, 0.76f, 0.022f ) );
+			CountDivider          divider;
+			divider.set( first.m_x, first.m_y );
+			view_t view{ 0.0f, -90.0f };
+			for( const auto& [ x, y ] : hand_reads( { 900, -700, 40 }, 99 ) ) {
+				int game_x = x;
+				int game_y = y;
+				divider.apply( game_x, game_y );
+				view = apply_counts( view, values, game_x, game_y );
+				ok   = ok && game_x == 0 && view.m_yaw == -90.0f;
+			}
+			return ok && first.m_x == held_divider;
+		}
+
+		// a mini-snap's counts come from the net hand movement: fed in any
+		// chunking, with overshoots and reversals, the same movement always
+		// gives the same game counts and the same angle, on the target.
+		bool test_mini_chunkings( ) {
+			const snap_step_t step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
+			snap_values_t     values;
+			if( !snap_values( step, 2.0f, 500, values ) )
+				return false;
+			const axis_dividers_t dividers = locked_dividers( step, auto_dividers( values, 2.0f, 0.022f ) );
+			bool                  ok       = dividers.m_x == 10 && dividers.m_y == 10 && values.m_counts_x == 217 && values.m_counts_y == -46;
+
+			const view_t from{ 0.0f, -90.0f };
+			const view_t landed = apply_counts( from, values, values.m_counts_x, values.m_counts_y );
+			ok                  = ok && lands( step, 2.0f );
+			for( std::uint32_t seed = 1; seed <= 200 && ok; ++seed ) {
+				CountDivider divider;
+				divider.set( dividers.m_x, dividers.m_y );
+				// x out past the snap and back to it; y on its own path, up past and back.
+				const auto        x_reads = hand_reads( { 2300 + static_cast< std::int32_t >( seed % 50 ), 2170 + static_cast< std::int32_t >( seed % 10 ) }, seed );
+				const auto        y_reads = hand_reads( { -500 - static_cast< std::int32_t >( seed % 30 ), -460 - static_cast< std::int32_t >( seed % 10 ) }, seed + 1000 );
+				std::int64_t      game_x{ };
+				std::int64_t      game_y{ };
+				view_t            view  = from;
+				const std::size_t reads = std::max( x_reads.size( ), y_reads.size( ) );
+				for( std::size_t read = 0; read < reads; ++read ) {
+					int x = read < x_reads.size( ) ? x_reads[ read ].first : 0;
+					int y = read < y_reads.size( ) ? y_reads[ read ].first : 0;
+					divider.apply( x, y );
+					game_x += x;
+					game_y += y;
+					view = apply_counts( view, values, x, y );
+				}
+				// the same counts every time; the angle they make is the one,
+				// and the game's float, read by read, stays on it.
+				ok = ok && game_x == 217 && game_y == -46 && apply_counts( from, values, static_cast< std::int32_t >( game_x ), static_cast< std::int32_t >( game_y ) ).m_yaw == landed.m_yaw &&
+				     close( view.m_pitch, landed.m_pitch, 0.0005f ) && close( wrap_yaw( view.m_yaw - landed.m_yaw ), 0.0f, 0.0005f );
+			}
 			return ok;
 		}
 
@@ -1171,6 +1446,9 @@ namespace p2sr::tests {
 		    { "viewsnaps values stay finite", test_finite },
 		    { "viewsnaps route places", test_route_holds },
 		    { "viewsnaps saved values", test_saved_values },
+		    { "viewsnaps restore the exact sensitivity", test_restore_verbatim },
+		    { "viewsnaps turn round trip lands exactly", test_turn_round_trip },
+		    { "viewsnaps mini-snap chunkings", test_mini_chunkings },
 		    { "viewsnaps auto count divider", test_auto_divider },
 		    { "viewsnaps route for here", test_route_for },
 		    { "viewsnaps load arming and hints", test_load_and_hints },

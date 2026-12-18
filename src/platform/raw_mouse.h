@@ -65,21 +65,27 @@ namespace p2sr {
 
 	// the viewsnaps' count divider (docs/viewsnaps-plan.md): the game gets
 	// one count for every n raw ones, with its own n on each axis (the auto
-	// count divider needs a different one for x and y). each read adds the
-	// sums to the axis's carry, hands out carry / n (toward zero, so either
-	// direction needs n counts) and keeps the rest. at 1 on both axes a read
-	// is one compare and the sums pass untouched, wrap and all. game thread
-	// only.
+	// count divider needs a different one for x and y). the game counts
+	// handed out since set( ) are always the net raw counts since then over
+	// n, toward zero (so either direction needs n counts): each read hands
+	// out what that total adds, and the remainder is carried. so the same
+	// hand movement gives the same counts however the reads split it, a hand
+	// back where it started gives back every count, and a reversal inside one
+	// read counts as it would across two. n = hold takes no counts at all on
+	// that axis (a viewsnap's locked axis). at 1 on both axes a read is one
+	// compare and the sums pass untouched, wrap and all. game thread only.
 	class CountDivider {
 	public:
+		static constexpr std::uint32_t hold{ 0xffffffffu };
+
 		// x and y raw counts per game count from now on, starting afresh:
-		// what was carried is dropped, so a snap armed now needs exactly that
-		// many counts. 0 counts as 1.
+		// the total is dropped, so a snap armed now needs exactly that many
+		// counts. 0 counts as 1.
 		void set( std::uint32_t x, std::uint32_t y ) noexcept {
 			m_nx     = x ? x : 1;
 			m_ny     = y ? y : 1;
-			m_x      = 0;
-			m_y      = 0;
+			m_x      = { };
+			m_y      = { };
 			m_active = m_nx != 1 || m_ny != 1;
 		}
 
@@ -87,8 +93,8 @@ namespace p2sr {
 			if( !m_active )
 				return;
 
-			x = divide( m_x, x, m_nx );
-			y = divide( m_y, y, m_ny );
+			x = m_x.add( x, m_nx );
+			y = m_y.add( y, m_ny );
 		}
 
 		std::uint32_t divider_x( ) const noexcept {
@@ -99,29 +105,43 @@ namespace p2sr {
 			return m_ny;
 		}
 
-		// the raw counts not handed out yet; less than n either way.
+		// the raw counts not handed out yet; less than n either way (all of
+		// them on a held axis).
 		std::int64_t carry_x( ) const noexcept {
-			return m_x;
+			return m_x.carry( m_nx );
 		}
 
 		std::int64_t carry_y( ) const noexcept {
-			return m_y;
+			return m_y.carry( m_ny );
 		}
 
 	private:
-		// the carry stays under n, so at n == 1 the out is the int read and
-		// at n >= 2 it is at most half an int past it: it always fits.
-		static int divide( std::int64_t& carry, int counts, std::uint32_t n ) noexcept {
-			carry += counts;
-			const std::int64_t out = carry / n;
-			carry -= out * n;
-			return static_cast< int >( out );
-		}
+		struct axis_t {
+			std::int64_t m_total{ };  // raw counts since set( ), net
+			std::int64_t m_given{ };  // game counts handed out since, net: m_total / n
+
+			// at n == 1 the read passes untouched (wrapped sums too). at n >= 2
+			// the out is at most half an int past the read plus one: it fits.
+			int add( int counts, std::uint32_t n ) noexcept {
+				if( n == 1 )
+					return counts;
+
+				m_total += counts;
+				const std::int64_t want = n == hold ? 0 : m_total / static_cast< std::int64_t >( n );
+				const std::int64_t out  = want - m_given;
+				m_given                 = want;
+				return static_cast< int >( out );
+			}
+
+			std::int64_t carry( std::uint32_t n ) const noexcept {
+				return n == 1 ? 0 : m_total - m_given * static_cast< std::int64_t >( n );
+			}
+		};
 
 		std::uint32_t m_nx{ 1 };
 		std::uint32_t m_ny{ 1 };
-		std::int64_t  m_x{ };
-		std::int64_t  m_y{ };
+		axis_t        m_x;
+		axis_t        m_y;
 		bool          m_active{ };
 	};
 

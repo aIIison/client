@@ -683,7 +683,7 @@ namespace p2sr {
 		                             } );
 		// p2sr_viewsnap: the viewsnap binds (next, prev, reset, record, edit), and for the
 		// game test status, arm <step> and divide <raw x> <raw y>.
-		client.m_engine.add_command( "p2sr_viewsnap", "Viewsnaps: a bindable action: p2sr_viewsnap next|prev|reset|record|edit; for tests: status, arm <step>, divide <raw x> <raw y>.",
+		client.m_engine.add_command( "p2sr_viewsnap", "Viewsnaps: a bindable action: p2sr_viewsnap next|prev|reset|record|edit; for tests: status, arm <step>, divide <raw x> <raw y> [<raw x> <raw y> ...].",
 		                             []( const sdk::CCommand& command ) {
 			                             if( std::strcmp( command.Arg( 1 ), "edit" ) == 0 )
 				                             g_client.open_viewsnap_editor( );

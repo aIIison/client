@@ -98,10 +98,12 @@ namespace p2sr::viewsnaps {
 					found = true;
 				} else if( word == "sar_expand" && words.size( ) >= 4 && equal_without_case( words[ 1 ], "set_sens" ) ) {
 					// sar_expand set_sens 0.0001 <m_yaw> $$__tmp, the divider worked
-					// out from the player's sensitivity: sens_horiz_only_snap by hand.
-					float sensitivity{ };
-					float yaw{ };
-					if( !number( words[ 2 ], sensitivity ) || !number( words[ 3 ], yaw ) || sensitivity != held_sensitivity || yaw <= 0.0f )
+					// out from the player's sensitivity: sens_horiz_only_snap by hand
+					// (srconfigs holds pitch at 0.0001; the client's own is held_sensitivity).
+					constexpr float srconfigs_held{ 0.0001f };
+					float           sensitivity{ };
+					float           yaw{ };
+					if( !number( words[ 2 ], sensitivity ) || !number( words[ 3 ], yaw ) || sensitivity != srconfigs_held || yaw <= 0.0f )
 						return false;
 					step.m_kind = snap_kind_t::turn;
 					step.m_turn = sensitivity * yaw;
