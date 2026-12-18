@@ -522,6 +522,7 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+		m_viewsnaps_page.remove( );
 		m_viewsnaps_panel.remove( );
 		m_custom_actions_page.remove( );
 		m_custom_actions.remove( );

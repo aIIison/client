@@ -1,13 +1,24 @@
 #include "sample_viewsnaps.h"
 
 #include "settings/row_conditions.h"
+#include "text.h"
 
 #include <cstring>
+#include <chrono>
 #include <filesystem>
+#include <system_error>
 
 namespace p2sr::sandbox {
-	SampleViewsnaps::SampleViewsnaps( Ui& ui, Config& config )
-	    : m_ui( ui ), m_config( config ) {
+	SampleViewsnaps::SampleViewsnaps( Ui& ui, Config& config, settings::SettingsScreen& settings )
+	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	}
+
+	SampleViewsnaps::~SampleViewsnaps( ) {
+		m_settings_page.remove( );
+		if( !m_user_folder.empty( ) ) {
+			std::error_code error;
+			std::filesystem::remove_all( std::filesystem::u8path( m_user_folder ), error );
+		}
 	}
 
 	bool SampleViewsnaps::open_named( const char* name ) {
@@ -27,7 +38,26 @@ namespace p2sr::sandbox {
 		if( state == "empty" )
 			m_map = "sp_a1_intro1";
 
+		// the page: a file of the player's own for Crazy Box, made from its base routes.
+		const bool page = state.rfind( "page", 0 ) == 0;
+		if( page ) {
+			std::error_code error;
+			const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+			m_user_folder         = ( std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_viewsnaps_" + std::to_string( stamp ) ) ).u8string( );
+			for( const viewsnaps::route_file_t& file : viewsnaps::read_route_files( m_base_folder, true ) ) {
+				if( file.m_map != "sp_a3_crazy_box" )
+					continue;
+				std::vector< viewsnaps::snap_route_t > mine = file.m_routes;
+				for( viewsnaps::snap_route_t& route : mine ) {
+					route.m_name += " (mine)";
+					route.m_builtin = false;
+				}
+				viewsnaps::write_route_file( m_user_folder, file.m_map, mine );
+			}
+		}
+
 		viewsnaps::sources_t sources{ };
+		sources.m_user_folder = m_user_folder.empty( ) ? nullptr : m_user_folder.c_str( );
 		sources.m_events      = &m_events;
 		sources.m_config      = &m_config;
 		sources.m_context     = this;
@@ -52,6 +82,29 @@ namespace p2sr::sandbox {
 		};
 		if( !m_viewsnaps.install( sources ) || !m_page.install( { &m_ui, &m_viewsnaps, nullptr, nullptr, nullptr } ) )
 			return false;
+		if( page ) {
+			viewsnaps::page_sources_t page_sources{ };
+			page_sources.m_ui          = &m_ui;
+			page_sources.m_events      = &m_events;
+			page_sources.m_settings    = &m_settings;
+			page_sources.m_config      = &m_config;
+			page_sources.m_viewsnaps   = &m_viewsnaps;
+			page_sources.m_base_folder = m_base_folder.c_str( );
+			page_sources.m_user_folder = m_user_folder.c_str( );
+			page_sources.m_state       = &m_state;
+			copy_text( m_state.m_map, m_map.c_str( ) );
+			m_events.dispatch( level_start_event_t{ m_map.c_str( ), 1 } );
+			if( !m_settings_page.install( page_sources ) || !m_settings_page.open( ) )
+				return false;
+			m_settings_page.refresh( );
+			if( state == "page-revert" ) {
+				for( std::size_t index = 0; index < m_settings_page.row_count( ); ++index ) {
+					if( m_settings_page.rows( )[ index ].m_yours && m_settings_page.rows( )[ index ].m_first )
+						return m_settings_page.ask_revert( index );
+				}
+			}
+			return true;
+		}
 		// the map's load finds the route that arms there.
 		if( !m_map.empty( ) )
 			m_events.dispatch( level_start_event_t{ m_map.c_str( ), 1 } );

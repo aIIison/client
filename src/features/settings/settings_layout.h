@@ -30,6 +30,7 @@ namespace p2sr::settings {
 	    { "hud", "HUD & crosshair", false },
 	    { "demos", "Demos & boards", false },
 	    { "performance", "Performance", false },
+	    { "viewsnaps", "Viewsnaps", true },
 	    { "general", "General", false },
 	    { "mods", "Mods", true },
 	    { "video", "Video", true },
@@ -38,16 +39,16 @@ namespace p2sr::settings {
 	    { "session", "Session settings", true },
 	};
 	inline constexpr std::size_t layout_page_count{ sizeof( layout_pages ) / sizeof( layout_pages[ 0 ] ) };
-	inline constexpr std::size_t general_page{ 5 };
-	inline constexpr std::size_t mods_page{ 6 };
-	inline constexpr std::size_t video_page{ 7 };
-	inline constexpr std::size_t audio_page{ 8 };
-	inline constexpr std::size_t controls_page{ 9 };
+	inline constexpr std::size_t general_page{ 6 };
+	inline constexpr std::size_t mods_page{ 7 };
+	inline constexpr std::size_t video_page{ 8 };
+	inline constexpr std::size_t audio_page{ 9 };
+	inline constexpr std::size_t controls_page{ 10 };
 
 	// the Session settings panel's rows (#1079, session_rows.h): a page in the
 	// game pages' style that the pause menu opens, in no navigation; the list
 	// leaves it out.
-	inline constexpr std::size_t session_page{ 10 };
+	inline constexpr std::size_t session_page{ 11 };
 	inline constexpr const char* session_page_id{ "session" };
 
 	// the navigation's order, by page id: the game's own settings first
@@ -67,6 +68,7 @@ namespace p2sr::settings {
 	    "triggers",
 	    "custom_actions",
 	    "performance",
+	    "viewsnaps",
 	    "mods",
 	    "modpacks",
 	    "general",

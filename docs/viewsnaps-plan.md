@@ -188,8 +188,8 @@ struct snap_route_t {
   on with `m_rawinput 0` sets it to 1 with a toast; the Session rows show the binds under the
   switch and the Count divider only while Auto count divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
-  page): opened from Edit viewsnaps on Session settings' Run heading and on a chamber in Practice and the
-  Route editor bind, in Run mode as in Practice. It shows the map loaded now only: where its
+  page): opened from Edit viewsnaps on Session settings' Practice tools heading and the
+  Route editor bind (#1325), in Run mode as in Practice. It shows the map loaded now only: where its
   set comes from ("Your own routes for this map", "The base routes: an edit makes them your
   own"), Reset to base (Delete all without a base set; a second press confirms), every route of
   the set editable, a route's steps as rows (from, to, kind, axis lock, hint), New route, Share.

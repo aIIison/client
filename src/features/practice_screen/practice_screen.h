@@ -75,8 +75,6 @@ namespace p2sr::practice {
 		void ( *m_retry_partner )( void* context ){ };
 		// start the map as m_start does, then open its trigger editor (#877); null: no button.
 		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
-		// the same, then open the viewsnap route editor; null: no button.
-		bool ( *m_edit_viewsnaps )( void* context, const char* map, bool challenge ){ };
 	};
 
 	class PracticeScreen {

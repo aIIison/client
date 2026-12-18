@@ -154,13 +154,6 @@ namespace p2sr::practice {
 			    screen->m_sources.m_ui )
 				screen->m_sources.m_ui->toast( "The chamber couldn't start", toast_t::info );
 		} );
-		event( "edit_viewsnaps", []( void* context, const char* const*, std::size_t ) {
-			auto*                     screen  = static_cast< PracticeScreen* >( context );
-			const practice_actions_t& actions = screen->m_sources.m_actions;
-			if( screen->m_selected >= 0 && actions.m_edit_viewsnaps && !actions.m_edit_viewsnaps( actions.m_context, game_maps( )[ screen->m_selected ].m_file, screen->m_challenge ) &&
-			    screen->m_sources.m_ui )
-				screen->m_sources.m_ui->toast( "The chamber couldn't start", toast_t::info );
-		} );
 		event( "start_with", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t partner{ };
 			if( argument_number( arguments, count, partner ) )

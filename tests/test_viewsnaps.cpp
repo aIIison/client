@@ -8,6 +8,7 @@
 #include "viewsnaps/srconfigs_routes.h"
 #include "viewsnaps/viewsnap_logic.h"
 #include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_page.h"
 
 #include <cmath>
 #include <cstdio>
@@ -525,6 +526,28 @@ namespace p2sr::tests {
 
 		// the route a map arms is picked per map and kept (viewsnaps.picks);
 		// Try snap picks the route and arms, and says why when it can't.
+		// the Settings page's rows: the player's routes first, a base route its
+		// map's own file replaces can't be used, and the pick marks the one in use.
+		bool test_page_rows( ) {
+			const auto route = []( const char* name, std::size_t steps, bool builtin ) {
+				snap_route_t made;
+				made.m_name = name;
+				made.m_steps.resize( steps );
+				made.m_builtin = builtin;
+				return made;
+			};
+			std::vector< route_file_t > yours{ { "sp_a2_bts3", 2, { route( "Mine", 1, false ), route( "Other", 2, false ) } } };
+			std::vector< route_file_t > base{ { "sp_a2_bts3", 2, { route( "Base", 1, true ) } }, { "sp_a3_jump_intro", 2, { route( "Jump", 3, true ), route( "Jump 2", 1, true ) } } };
+
+			std::vector< page_row_t > rows = list_rows( yours, base, picks_set( "", "sp_a2_bts3", pick_key( yours[ 0 ].m_routes[ 1 ] ) ), "sp_a2_bts3" );
+			bool                      ok   = rows.size( ) == 5 && rows[ 0 ].m_yours && rows[ 0 ].m_first && rows[ 0 ].m_can_use && !rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 1 ].m_first && rows[ 0 ].m_current;
+			ok                             = ok && !rows[ 2 ].m_yours && rows[ 2 ].m_first_base && rows[ 2 ].m_replaced && !rows[ 2 ].m_can_use && !rows[ 2 ].m_used;
+			ok                             = ok && !rows[ 3 ].m_current && rows[ 3 ].m_can_use && !rows[ 3 ].m_used && rows[ 4 ].m_index == 4 && !rows[ 3 ].m_first_base;
+			rows                           = list_rows( { }, base, "", "" );
+			ok                             = ok && rows.size( ) == 3 && rows[ 0 ].m_first_base && !rows[ 0 ].m_replaced && rows[ 0 ].m_used;
+			return ok;
+		}
+
 		bool test_picks( ) {
 			bool ok = picks_get( picks_set( picks_set( "", "a", "srconfigs:x=1" ), "b", "yours:B" ), "a" ) == "srconfigs:x=1" &&
 			          picks_get( picks_set( "a srconfigs:x=1\n", "a", "yours:A" ), "a" ) == "yours:A" && picks_get( "a k\n", "b" ).empty( );
@@ -728,6 +751,7 @@ namespace p2sr::tests {
 		    { "viewsnaps record snap from this view", test_recorder },
 		    { "viewsnaps route picked per map", test_picks },
 		    { "viewsnaps route files", test_route_files },
+		    { "viewsnaps page rows", test_page_rows },
 		    { "viewsnaps base set matches srconfigs", test_base_set },
 		    { "viewsnaps raw input and arming by hand", test_arm_flow },
 		};
