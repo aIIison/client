@@ -21,45 +21,15 @@
 			font-weight: 600;
 		}
 
-		.viewsnap-bar {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 8dp;
-		}
-
-		.viewsnap-axis {
-			width: 44dp;
-			font-size: 13dp;
-			color: #C9CDD3;
-		}
-
-		.viewsnap-bar .meter {
-			flex: 1 1 0;
-		}
-
-		.viewsnap-bar .meter-fill {
-			transition: width 0.08s linear-out;
-		}
-
 		.viewsnap-note {
 			font-size: 13dp;
 			color: #FF9A4D;
-		}
-
-		.viewsnap-landed {
-			font-size: 14dp;
-			font-weight: 600;
-			color: #7FD1B9;
 		}
 	</style>
 </head>
 <body template="p2sr-hud" data-model="viewsnap">
 	<span class="hud-title">{{ route }}</span>
 	<div class="viewsnap-hint">{{ hint }}</div>
-	<div class="viewsnap-bar reveal" data-class-hidden="!bar_y"><span class="viewsnap-axis">{{ axis_y }}</span><div class="meter"><div class="meter-fill" data-style-width="fill_y + '%'"/></div></div>
-	<div class="viewsnap-bar reveal" data-class-hidden="!bar_x"><span class="viewsnap-axis">{{ axis_x }}</span><div class="meter"><div class="meter-fill" data-style-width="fill_x + '%'"/></div></div>
 	<div class="viewsnap-note reveal" data-class-hidden="!has_note">{{ note }}</div>
-	<div class="viewsnap-landed reveal" data-class-hidden="!has_landed">{{ landed }}</div>
 </body>
 </rml>

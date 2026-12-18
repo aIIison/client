@@ -31,6 +31,7 @@ namespace p2sr::settings {
 		bool m_coop;
 		bool m_coop_chamber;
 		bool m_hosting;
+		char m_map[ 64 ]{ };  // the map loaded; empty at the menu
 	};
 
 	// whether every bit of when holds here.
@@ -80,6 +81,9 @@ namespace p2sr::settings {
 		bool          m_off{ };      // the row shows while that toggle is off instead
 	};
 
+	// the table's stand-in for the per-map route rows of the viewsnaps.
+	inline constexpr const char* route_rows_name{ "viewsnap_route_" };
+
 	// every row of the panel, section by section. a row that isn't kept is a
 	// stand-in, which can't hold a choice or text; a kept row is the
 	// config's own, so it can.
@@ -89,17 +93,14 @@ namespace p2sr::settings {
 	    { "feature_auto_restart", run_section, true, true },
 	    { "auto_restart_margin", run_section, true, true, session_when::always, "feature_auto_restart" },  // restart::margin_setting
 	    { "feature_auto_demos", run_section, true, true },
-	    { "feature_viewsnaps", run_section, true },
-	    // the viewsnap binds under their switch (#1309): Set key takes the key as Controls does.
-	    { "viewsnap_bind_next", run_section, true, false, session_when::always, "feature_viewsnaps" },
-	    { "viewsnap_bind_prev", run_section, true, false, session_when::always, "feature_viewsnaps" },
-	    { "viewsnap_bind_reset", run_section, true, false, session_when::always, "feature_viewsnaps" },
-	    { "viewsnap_bind_record", run_section, true, false, session_when::always, "feature_viewsnaps" },
-	    { "viewsnap_on_load", run_section, true },
-	    { "viewsnap_auto_divider", run_section, true },
-	    // the fixed divider only while Auto count divider is off (#1309).
-	    { "viewsnap_divider", run_section, true, false, session_when::always, "viewsnap_auto_divider", true },
-	    { "viewsnap_hint", run_section, true },
+	    // the viewsnap rows are in Settings too (#1314); the fixed divider shows only while Auto count divider is off.
+	    { "feature_viewsnaps", run_section, true, true },
+	    { "viewsnap_auto_divider", run_section, true, true },
+	    { "viewsnap_divider", run_section, true, true, session_when::always, "viewsnap_auto_divider", true },
+	    { "viewsnap_hint", run_section, true, true },
+	    // the route choice of each map that has several: a row "viewsnap_route_<map>"
+	    // (viewsnaps::route_row_prefix) each, only the map loaded in the panel.
+	    { route_rows_name, run_section, true, true },
 	    // a challenge mode run may switch it too (#1212).
 	    { "feature_funnel_into_portals", run_section, false },
 	    // the tools that act when used (#1102): rows that do what their bind
@@ -129,6 +130,13 @@ namespace p2sr::settings {
 
 	// the panel's row for a setting's name; null for one that isn't on it.
 	const session_row_t* find_session_row( const char* name ) noexcept;
+
+	// whether a setting is one of the per-map route rows (a name that starts with route_rows_name).
+	bool route_row( const char* name ) noexcept;
+
+	// a row the lists leave out: srconfigs' route choices, which SAR import sets and
+	// the maps' route rows read as defaults.
+	bool hidden_row( const char* name ) noexcept;
 
 	// a row only the panel shows: on it, and not shared with the Settings list.
 	bool panel_only( const char* name ) noexcept;

@@ -212,11 +212,10 @@ namespace p2sr::sandbox {
 		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||
 		    !m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) || !m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) )
 			return false;
-		// --hud viewsnap: Crazy Box's hard route, its first snap armed (#1286),
-		// the mouse part way there and mouse smoothing on (#1309).
+		// --hud viewsnap: Crazy Box's hard route, its first snap armed (#1286)
+		// and mouse smoothing on (#1309).
 		if( layout == "viewsnap" ) {
-			m_viewsnap_hud.show( { true, "Crazy Box", "Snap 1 of 2", "1 up 1 right", "Mouse smoothing is on: the snap may land a little off", "", "Right", "Up" } );
-			m_viewsnap_hud.meter( { 0.62f, 0.35f, false } );
+			m_viewsnap_hud.show( { true, "Crazy Box", "Snap 1 of 2", "1 up 1 right", "Mouse smoothing is on: the snap may land a little off" } );
 		}
 
 		// --hud practice: practice mode, which the badge says too.

@@ -175,14 +175,6 @@ namespace p2sr::sandbox {
 		screen.set_heading_button( settings::segment_section, "Restart segment", []( void* ) { return true; }, nullptr );
 		screen.set_row_tool( { "bookmark_slot", nullptr, none, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } } );
 		screen.set_row_tool( { "ehm_serial", nullptr, none, nullptr, { "check" }, { "Set slot serial" } } );
-		// the viewsnap binds' rows (#1309): Set key, and the keys they have.
-		const char* const snap_binds[ 4 ][ 2 ]{
-		    { viewsnaps::bind_next_setting, "F5" }, { viewsnaps::bind_prev_setting, "F6" }, { viewsnaps::bind_reset_setting, "F7" }, { viewsnaps::bind_record_setting, "Not bound" } };
-		for( const auto& bind : snap_binds ) {
-			settings::row_tool_t tool{ bind[ 0 ], nullptr, none, const_cast< char* >( bind[ 1 ] ), { }, { "Set its key on Controls" }, { "Set key" } };
-			tool.m_note = []( void* context ) -> const char* { return static_cast< const char* >( context ); };
-			screen.set_row_tool( tool );
-		}
 	}
 
 	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice, bool all_available, bool no_savestates, bool challenge_mode ) {

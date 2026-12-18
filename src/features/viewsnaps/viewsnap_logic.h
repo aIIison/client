@@ -44,12 +44,11 @@ namespace p2sr::viewsnaps {
 	const snap_route_t* route_for( const std::vector< snap_route_t >& routes, const settings::here_t& here, const std::string& category, pick_fn_t pick,
 	                               void* context );
 
-	// whether a map load may arm a route's first step on its own: in
-	// Practice mode, and in challenge mode, whose attempt starts after the
-	// load; never in a fullgame run (the rules let automation change
-	// functional values only there).
-	constexpr bool load_may_arm( run_mode_t mode, bool challenge_mode ) noexcept {
-		return mode == run_mode_t::practice || challenge_mode;
+	// whether a map load may arm a route's first step on its own: only in
+	// challenge mode, whose attempt starts after the load (the rules allow
+	// automatic changes at a load there and nowhere else).
+	constexpr bool load_may_arm( bool challenge_mode ) noexcept {
+		return challenge_mode;
 	}
 
 	// srconfigs' hint text in the client's words: its console aliases become

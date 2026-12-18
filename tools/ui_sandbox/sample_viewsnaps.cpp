@@ -26,8 +26,6 @@ namespace p2sr::sandbox {
 			m_map.clear( );
 		if( state == "empty" )
 			m_map = "sp_a1_intro1";
-		if( state == "run" )
-			m_mode = run_mode_t::run;
 
 		viewsnaps::sources_t sources{ };
 		sources.m_events      = &m_events;
@@ -38,9 +36,6 @@ namespace p2sr::sandbox {
 		sources.m_cvar        = []( void*, const char*, float& ) { return false; };
 		sources.m_toast       = []( void* context, const char* text, bool warning ) {
             static_cast< SampleViewsnaps* >( context )->m_ui.toast( text, warning ? toast_t::warning : toast_t::info );
-		};
-		sources.m_mode = []( void* context ) {
-			return static_cast< SampleViewsnaps* >( context )->m_mode;
 		};
 		sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
 			const auto& self = *static_cast< SampleViewsnaps* >( context );

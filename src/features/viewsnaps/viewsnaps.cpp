@@ -1,5 +1,6 @@
 #include "viewsnaps.h"
 
+#include "cm_maps.h"
 #include "text.h"
 
 #include <algorithm>
@@ -7,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <iterator>
 
 namespace p2sr::viewsnaps {
@@ -25,9 +27,6 @@ namespace p2sr::viewsnaps {
 
 	const setting_info_t* rows( ) noexcept {
 		static const setting_info_t infos[ row_count ]{
-		    { on_load_setting, "client", section, "Arm the first snap at a load",
-		      "Arms a map's first snap as it loads, in Practice mode and in challenge mode. A fullgame run never arms on its own: press Arm next snap.", setting_type_t::toggle, 1.0, 0.0,
-		      1.0, nullptr },
 		    { divider_setting, "client", section, "Count divider",
 		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
 		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
@@ -39,11 +38,6 @@ namespace p2sr::viewsnaps {
 		      std::size( crazy_box_choices ) },
 		    { secret_panel_setting, "client", section, "Secret Panel route", "Which of the Secret Panel snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "waffle",
 		      secret_panel_choices, std::size( secret_panel_choices ) },
-		    { bind_next_setting, "client", section, "Arm next snap", "The key that arms the map's next snap. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
-		    { bind_prev_setting, "client", section, "Previous snap", "The key that arms the snap before. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
-		    { bind_reset_setting, "client", section, "Reset mouse", "The key that puts your mouse back. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
-		    { bind_record_setting, "client", section, "Record snap", "The key that records a snap from your view. The same key as on Controls.", setting_type_t::toggle, 0.0, 0.0, 1.0,
-		      nullptr },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0 },
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
@@ -63,7 +57,7 @@ namespace p2sr::viewsnaps {
 
 	bool Viewsnaps::install( const sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_cvar || !sources.m_mode || !sources.m_where )
+		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_cvar || !sources.m_where )
 			return false;
 
 		m_sources = sources;
@@ -80,8 +74,7 @@ namespace p2sr::viewsnaps {
 		}
 		rebuild( );
 
-		setting_id_t        binds[ 4 ]{ };
-		setting_id_t* const ids[]{ &m_on_load, &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &binds[ 0 ], &binds[ 1 ], &binds[ 2 ], &binds[ 3 ], &m_saved_setting, &m_routes_setting, &m_picks_setting };
+		setting_id_t* const ids[]{ &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
@@ -92,6 +85,7 @@ namespace p2sr::viewsnaps {
 			ok = ok && *setting != invalid_setting;
 		m_installed = true;
 		move_config_routes( );
+		add_route_rows( );
 		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
 		     m_sources.m_events->add_listener< frame_event_t >( &on_first_frame, this );
 		return ok;
@@ -104,15 +98,12 @@ namespace p2sr::viewsnaps {
 		m_sources.m_config->remove_listener( &on_setting, this );
 		m_sources.m_events->remove_listeners( this );
 		m_installed = false;
-		m_ticking   = false;
-		m_advance   = -1;
-		m_landed.clear( );
-		m_landed_left = 0.0f;
-		m_ready       = false;
+		m_ready     = false;
 		m_routes.clear( );
 		m_base.clear( );
 		m_user.clear( );
 		m_user_maps.clear( );
+		m_route_rows.clear( );
 		m_route    = nullptr;
 		m_armed    = -1;
 		m_editing  = -1;
@@ -156,7 +147,7 @@ namespace p2sr::viewsnaps {
 			return static_cast< const Viewsnaps* >( context )->picked( choice );
 		};
 		m_route = nullptr;
-		// the route picked for this map in the route editor, while it holds here.
+		// the route picked for this map in its route row, while it holds here.
 		const std::string key = pick_of( here.m_map );
 		for( const snap_route_t& route : m_routes ) {
 			if( !m_route && !key.empty( ) && pick_matches( route, key ) && route_holds( route, here, category ) )
@@ -164,6 +155,7 @@ namespace p2sr::viewsnaps {
 		}
 		if( !m_route )
 			m_route = route_for( m_routes, here, category, pick, this );
+		sync_route_rows( );
 	}
 
 	std::string Viewsnaps::pick_of( const std::string& map ) const {
@@ -177,18 +169,121 @@ namespace p2sr::viewsnaps {
 		if( &route == m_route )
 			return true;
 
+		set_pick( place.m_map, pick_key( route ) );
+		return true;
+	}
+
+	void Viewsnaps::set_pick( const std::string& map, const std::string& key ) {
 		// a snap armed from the route before is put back.
 		if( m_armed >= 0 )
 			restore( );
 		m_applying = true;
-		m_sources.m_config->set_text( m_picks_setting, picks_set( m_sources.m_config->text( m_picks_setting ), place.m_map, pick_key( route ) ).c_str( ) );
+		m_sources.m_config->set_text( m_picks_setting, picks_set( m_sources.m_config->text( m_picks_setting ), map, key ).c_str( ) );
 		m_sources.m_config->save( );
 		m_applying = false;
 		find_route( );
 		show( );
 		if( m_changed )
 			m_changed( m_changed_context );
-		return true;
+	}
+
+	namespace {
+		// the strings a map's route row shows: Config keeps pointers to them for good.
+		struct route_row_text_t {
+			std::string                     m_name;
+			std::string                     m_label;
+			std::vector< std::string >      m_ids;
+			std::vector< std::string >      m_labels;
+			std::vector< setting_choice_t > m_choices;
+		};
+
+		std::deque< route_row_text_t >& route_row_texts( ) {
+			static std::deque< route_row_text_t > texts;
+			return texts;
+		}
+
+		// two pick keys name the same route, "yours:" and "srconfigs:" aside (pick_matches).
+		bool same_pick( const std::string& left, const std::string& right ) {
+			const std::size_t at_left  = left.find( ':' );
+			const std::size_t at_right = right.find( ':' );
+			return at_left != std::string::npos && at_right != std::string::npos && left.compare( at_left, std::string::npos, right, at_right, std::string::npos ) == 0;
+		}
+
+		std::string capitalized( std::string text ) {
+			if( !text.empty( ) && text[ 0 ] >= 'a' && text[ 0 ] <= 'z' )
+				text[ 0 ] = static_cast< char >( text[ 0 ] - 'a' + 'A' );
+			return text;
+		}
+	}
+
+	// a choice row for each map that has more than one route, the player's
+	// and the base set's: its value is the map's entry in the picks.
+	void Viewsnaps::add_route_rows( ) {
+		std::vector< std::string > maps;
+		for( const std::vector< snap_route_t >* routes : { &m_routes } ) {
+			for( const snap_route_t& route : *routes ) {
+				for( const std::string& map : route.m_places.m_maps ) {
+					if( std::find( maps.begin( ), maps.end( ), map ) == maps.end( ) )
+						maps.push_back( map );
+				}
+			}
+		}
+
+		for( const std::string& map : maps ) {
+			route_row_text_t& text = route_row_texts( ).emplace_back( );
+			route_row_t       row{ invalid_setting, map, {} };
+			for( const std::vector< snap_route_t >* routes : { &m_routes } ) {
+				for( const snap_route_t& route : *routes ) {
+					const std::string key = pick_key( route );
+					if( std::find( route.m_places.m_maps.begin( ), route.m_places.m_maps.end( ), map ) == route.m_places.m_maps.end( ) ||
+					    std::any_of( row.m_keys.begin( ), row.m_keys.end( ), [ & ]( const std::string& known ) { return same_pick( known, key ); } ) )
+						continue;
+					row.m_keys.push_back( key );
+					text.m_ids.push_back( "r" + std::to_string( text.m_ids.size( ) ) );
+					text.m_labels.push_back( route.m_name.empty( ) ? "Route" : route.m_variant.empty( ) ? route.m_name
+					                                                                                    : route.m_name + " " + capitalized( route.m_variant ) );
+				}
+			}
+			if( row.m_keys.size( ) < 2 ) {
+				route_row_texts( ).pop_back( );
+				continue;
+			}
+
+			const cm_map_t* known = find_cm_map( map.c_str( ) );
+			text.m_name           = route_row_prefix + map;
+			text.m_label          = known ? known->m_name : map;
+			for( std::size_t index = 0; index < text.m_ids.size( ); ++index )
+				text.m_choices.push_back( { text.m_ids[ index ].c_str( ), text.m_labels[ index ].c_str( ) } );
+			const setting_info_t info{ text.m_name.c_str( ), "client", section, text.m_label.c_str( ), "Which of this map's viewsnap routes arms.", setting_type_t::choice, 0.0, 0.0, 0.0,
+			                           text.m_ids[ 0 ].c_str( ), text.m_choices.data( ), text.m_choices.size( ) };
+			row.m_setting = find_or_add( info );
+			if( row.m_setting == invalid_setting ) {
+				route_row_texts( ).pop_back( );
+				continue;
+			}
+			m_route_rows.push_back( std::move( row ) );
+		}
+		sync_route_rows( );
+	}
+
+	// each row shows its map's pick, and for the map loaded the route that
+	// arms there while the pick is empty.
+	void Viewsnaps::sync_route_rows( ) {
+		if( m_route_rows.empty( ) || m_picks_setting == invalid_setting )
+			return;
+
+		const bool previous = m_applying;
+		m_applying          = true;
+		for( const route_row_t& row : m_route_rows ) {
+			std::string key = pick_of( row.m_map );
+			if( key.empty( ) && m_route && !m_route->m_places.m_maps.empty( ) && m_route->m_places.m_maps.front( ) == row.m_map )
+				key = pick_key( *m_route );
+			const auto        found = std::find( row.m_keys.begin( ), row.m_keys.end( ), key );
+			const std::string id    = "r" + std::to_string( found == row.m_keys.end( ) ? 0 : found - row.m_keys.begin( ) );
+			if( id != m_sources.m_config->text( row.m_setting ) )
+				m_sources.m_config->set_text( row.m_setting, id.c_str( ) );
+		}
+		m_applying = previous;
 	}
 
 	bool Viewsnaps::try_step( const snap_route_t& route, std::size_t step ) {
@@ -278,74 +373,8 @@ namespace p2sr::viewsnaps {
 		m_step       = step;
 		m_values     = values;
 		m_pitch_turn = turn;
-		m_advance    = -1;
-		m_meter      = { };
-		if( m_sources.m_meter )
-			m_sources.m_meter( m_sources.m_context, m_meter );
-		tick( true );
 		show( );
 		return true;
-	}
-
-	void Viewsnaps::tick( bool on ) {
-		if( on == m_ticking )
-			return;
-
-		// the frame listener runs only while a snap is armed or its landing shows.
-		m_ticking = on;
-		if( on )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-		else
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-	}
-
-	void Viewsnaps::landed( ) {
-		// the hint says so a moment; the next snap arms once the game took the counts.
-		m_landed      = "Snap " + std::to_string( m_armed + 1 ) + " landed";
-		m_landed_left = 1.2f;
-		m_advance     = 2;
-		show( );
-	}
-
-	void Viewsnaps::on_frame( void* context, const frame_event_t& event ) {
-		auto& self = *static_cast< Viewsnaps* >( context );
-		if( self.m_landed_left > 0.0f ) {
-			self.m_landed_left -= event.m_frame_time;
-			if( self.m_landed_left <= 0.0f ) {
-				self.m_landed.clear( );
-				self.show( );
-			}
-		}
-
-		if( self.m_advance > 0 && --self.m_advance == 0 ) {
-			self.m_advance         = -1;
-			const std::size_t next = static_cast< std::size_t >( self.m_armed ) + 1;
-			if( self.m_route && next < self.m_route->m_steps.size( ) )
-				self.arm( next, true );
-			else
-				self.restore( );
-		}
-
-		if( self.m_armed >= 0 && self.m_advance < 0 ) {
-			divider_state_t state;
-			if( self.m_sources.m_progress && self.m_sources.m_progress( self.m_sources.m_context, state ) ) {
-				const snap_meter_t meter = snap_meter( self.m_values.m_counts_x, self.m_values.m_counts_y, state );
-				// the bars move in steps of half a percent, so a still mouse changes nothing.
-				const auto step  = []( float fill ) { return static_cast< std::int32_t >( fill * 200.0f ); };
-				const bool moved = step( meter.m_x ) != step( self.m_meter.m_x ) || step( meter.m_y ) != step( self.m_meter.m_y ) || meter.m_landed != self.m_meter.m_landed;
-				self.m_meter     = meter;
-				if( moved && self.m_sources.m_meter )
-					self.m_sources.m_meter( self.m_sources.m_context, meter );
-				if( meter.m_landed )
-					self.landed( );
-			}
-			// zoom comes and goes while armed; the note follows.
-			if( self.m_view.m_note != self.note( ) )
-				self.show( );
-		}
-
-		if( self.m_armed < 0 && self.m_landed_left <= 0.0f )
-			self.tick( false );
 	}
 
 	void Viewsnaps::restore( ) {
@@ -362,12 +391,8 @@ namespace p2sr::viewsnaps {
 			m_applying = false;
 		}
 		m_dividers = { };
-		m_advance  = -1;
 		if( was_armed && m_sources.m_set_divider )
 			m_sources.m_set_divider( m_sources.m_context, 1, 1 );
-		// a landing still shows for its moment; the listener stops after it.
-		if( m_landed_left <= 0.0f )
-			tick( false );
 		show( );
 	}
 
@@ -414,17 +439,12 @@ namespace p2sr::viewsnaps {
 	void Viewsnaps::show( ) {
 		hint_view_t view;
 		const bool  intro = m_route && !m_route->m_intro.empty( );
-		view.m_shown      = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint ) && ( m_armed >= 0 || intro || !m_landed.empty( ) );
-		view.m_landed     = m_landed;
+		view.m_shown      = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint ) && ( m_armed >= 0 || intro );
 		view.m_route      = m_route && !m_route->m_name.empty( ) ? m_route->m_name : "Viewsnap";
 		if( m_armed >= 0 && m_route && static_cast< std::size_t >( m_armed ) < m_route->m_steps.size( ) ) {
-			view.m_step   = step_label( static_cast< std::size_t >( m_armed ), m_route->m_steps.size( ) );
-			view.m_hint   = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
-			view.m_note   = note( );
-			view.m_axis_x = m_values.m_counts_x > 0 ? "Right" : m_values.m_counts_x < 0 ? "Left"
-			                                                                            : "";
-			view.m_axis_y = m_values.m_counts_y > 0 ? "Down" : m_values.m_counts_y < 0 ? "Up"
-			                                                                           : "";
+			view.m_step = step_label( static_cast< std::size_t >( m_armed ), m_route->m_steps.size( ) );
+			view.m_hint = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
+			view.m_note = note( );
 			// a mini-snap says how it's done whatever its own hint.
 			if( m_step.m_kind == snap_kind_t::mini && !m_step.m_hint.empty( ) )
 				view.m_hint += " \xC2\xB7 " + mini_hint( m_step );
@@ -436,7 +456,7 @@ namespace p2sr::viewsnaps {
 		}
 
 		const bool changed = view.m_shown != m_view.m_shown || view.m_route != m_view.m_route || view.m_step != m_view.m_step || view.m_hint != m_view.m_hint ||
-		                     view.m_note != m_view.m_note || view.m_landed != m_view.m_landed || view.m_axis_x != m_view.m_axis_x || view.m_axis_y != m_view.m_axis_y;
+		                     view.m_note != m_view.m_note;
 		m_view = std::move( view );
 		if( changed && m_sources.m_hint )
 			m_sources.m_hint( m_sources.m_context, m_view );
@@ -456,6 +476,13 @@ namespace p2sr::viewsnaps {
 			self.show( );
 		} else if( setting == self.m_show_hint ) {
 			self.show( );
+		} else if( const auto row = std::find_if( self.m_route_rows.begin( ), self.m_route_rows.end( ), [ setting ]( const route_row_t& each ) { return each.m_setting == setting; } );
+		           row != self.m_route_rows.end( ) ) {
+			// the row's pick; the id is "r" and the choice's place.
+			const std::string id    = self.m_sources.m_config->text( setting );
+			const std::size_t index = id.size( ) > 1 ? static_cast< std::size_t >( std::atoi( id.c_str( ) + 1 ) ) : 0;
+			if( index < row->m_keys.size( ) )
+				self.set_pick( row->m_map, row->m_keys[ index ] );
 		} else if( setting == self.m_routes_setting ) {
 			// an older config brought back: its routes join the files.
 			self.move_config_routes( );
@@ -480,16 +507,16 @@ namespace p2sr::viewsnaps {
 		bool             challenge{ };
 		std::string      category;
 		self.m_sources.m_where( self.m_sources.m_context, here, challenge, category );
-		// a fullgame run changes nothing on its own: a snap still armed stays
+		// only a challenge mode load arms on its own: a snap still armed stays
 		// until the player resets it.
-		if( !load_may_arm( self.m_sources.m_mode( self.m_sources.m_context ), challenge ) ) {
+		if( !load_may_arm( challenge ) ) {
 			self.show( );
 			return;
 		}
 
 		if( self.m_armed >= 0 )
 			self.restore( );
-		if( self.m_route && self.m_route->m_auto_arm && self.m_sources.m_config->toggle( self.m_on_load ) )
+		if( self.m_route && self.m_route->m_auto_arm )
 			self.arm( 0, true );
 		self.show( );
 	}

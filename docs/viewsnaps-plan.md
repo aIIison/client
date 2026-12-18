@@ -163,9 +163,11 @@ struct snap_route_t {
 - **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the
   movement; it fades in when armed and out at reset, and costs nothing while hidden. Times and
   angles go through the shared formatters.
-  Since #1309: "Snap 1 of 2 · 1 up 1 right", a thin bar per axis that fills as the raw counts near
-  the snap, one short note line (mouse smoothing, zoom) and a moment's "Snap 1 landed", after
-  which the next snap arms. A frame listener runs only while a snap is armed. Turning the feature
+  Since #1309 and #1314: "Snap 1 of 2 · 1 up 1 right" and one short note line (mouse smoothing,
+  zoom), as srconfigs shows. Like srconfigs the client never detects that a snap landed: no
+  "landed" message, no automatic next snap and no bar toward the target (that would be an aim
+  assist); the player presses Arm next snap, Previous snap or Reset mouse. Nothing runs per frame
+  while a snap is armed. Turning the feature
   on with `m_rawinput 0` sets it to 1 with a toast; the Session rows show the binds under the
   switch and the Count divider only while Auto count divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings

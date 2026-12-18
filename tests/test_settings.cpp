@@ -1233,7 +1233,7 @@ namespace p2sr::tests {
 			// before: the rows the old page listed, every listed setting.
 			std::vector< std::string > before;
 			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
-				if( SettingsModel::listed( *config.info( setting ) ) )
+				if( SettingsModel::listed( *config.info( setting ) ) && !hidden_row( config.info( setting )->m_name ) )
 					before.emplace_back( config.info( setting )->m_name );
 			}
 
@@ -1276,12 +1276,12 @@ namespace p2sr::tests {
 				tree += "|";
 			}
 			// the shared rows, in the panel's order: Auto-restart margin only while auto-restart is on.
-			ok = ok && shortcuts == std::vector< std::string >{ "timer_compare", "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos" };
+			ok = ok && shortcuts == std::vector< std::string >{ "timer_compare", "feature_pb_ghost", "feature_auto_restart", "feature_auto_demos", "feature_viewsnaps" };
 			std::sort( before.begin( ), before.end( ) );
 			std::sort( after.begin( ), after.end( ) );
 			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
 			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
-			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
+			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame Viewsnaps|"
 			                           "HUD & crosshair: HUD Crosshair|"
 			                           "Demos & boards: Demos Leaderboards|"
 			                           "Performance: Frame rate & latency Rendering Input Loading Fixes|"

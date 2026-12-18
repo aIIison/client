@@ -1063,6 +1063,11 @@ namespace p2sr::sar_import {
 				// the viewsnaps: the player's own values for srconfigs' svars.
 				for( const viewsnap_svar_t& known : viewsnap_svars ) {
 					const std::string given = player_svar( known.m_svar );
+					if( !known.m_row ) {
+						if( !given.empty( ) )
+							skip( std::string{ "srconfigs' " } + known.m_svar, "Nothing to set: with Viewsnaps on, a challenge mode load always arms the first snap, and nothing else arms at a load.", "" );
+						continue;
+					}
 					const step_row_t* found = any_row( known.m_row );
 					if( given.empty( ) || !found )
 						continue;
