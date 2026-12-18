@@ -30,7 +30,7 @@ namespace p2sr::viewsnaps {
 	bool number_text( const char* text );
 
 	// a cvar's text to keep: the engine's own when it is a number, else the
-	// value with 9 significant digits (a float comes back exactly).
+	// shortest text that gives the same float back.
 	std::string kept_text( const char* text, double value );
 
 	// the float the engine reads from a kept text, as it does: atof, then float.

@@ -103,7 +103,7 @@ namespace p2sr::viewsnaps {
 		bool ( *m_cvar )( void* context, const char* name, float& value ){ };
 		// a cvar's text as the engine keeps it ("0.76"): what Arm next snap
 		// saves and Reset mouse sets back verbatim. null or false: the float's
-		// value, with 9 significant digits.
+		// value, as the shortest text that gives it back.
 		bool ( *m_cvar_text )( void* context, const char* name, std::string& text ){ };
 		void ( *m_toast )( void* context, const char* text, bool warning ){ };
 		// where the player is: the place and srconfigs' category for it.
