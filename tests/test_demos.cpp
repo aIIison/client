@@ -1741,7 +1741,7 @@ namespace p2sr::tests {
 			add_message( bytes, 5, stamp::variable( "sv_cheats", "0" ) );
 			add_message( bytes, 5, stamp::file_checksum( 0x1234abcdu, "portal2/scripts/vscripts/a.nut" ) );
 			add_message( bytes, 40, stamp::variable( "sv_cheats", "1" ) );
-			add_message( bytes, 40, stamp::pause( 30, false ) );
+			add_message( bytes, 40, stamp::pause( 30, 0 ) );
 			add_custom( bytes, 45, nullptr, 0 );
 			add_message( bytes, 50, stamp::text_message( stamp::message_timer, "finish 2023-11-14 22:13:20.000 UTC cm 50" ) );
 			add_message( bytes, 50, stamp::speedrun( true, segs, 2 ) );
@@ -2373,7 +2373,8 @@ namespace p2sr::tests {
 
 		std::int64_t g_stamp_clock{ 1700000000000 };
 		bool         g_stamp_test_mode{ };
-		std::string  g_stamp_mod_library;  // a library loaded in the test, as a native mod's
+		std::int32_t g_stamp_timed_pauses{ };  // the timer's paused ticks on Wakeup
+		std::string  g_stamp_mod_library;      // a library loaded in the test, as a native mod's
 
 		bool test_stamps( ) {
 			namespace stamp = demos::stamp;
@@ -2415,7 +2416,11 @@ namespace p2sr::tests {
 			sources.m_test_mode = []( void* ) {
 				return g_stamp_test_mode;
 			};
+			sources.m_timed_pause_ticks = []( void* ) {
+				return g_stamp_timed_pauses;
+			};
 			g_stamp_test_mode    = true;
+			g_stamp_timed_pauses = 100;
 			const bool installed = stamps.install( sources ) && sink.m_files.m_ready && !g_stamp_mod_library.empty( );
 			stamps.flush_hashes( );
 
@@ -2455,12 +2460,22 @@ namespace p2sr::tests {
 			mode = run_mode_t::practice;
 			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
 			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 0, 30, 30, true } );
-			sink.m_tick    = 30;
+			// #1341: an ordinary pause the timer adds nothing for is untimed;
+			// one on Wakeup for which it adds 45 ticks says so, apart from
+			// how long it lasted.
+			sink.m_tick    = 25;
 			state.m_paused = true;
 			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
-			g_stamp_clock += 1000;
+			g_stamp_clock += 500;
 			state.m_paused = false;
 			events.dispatch( frame_event_t{ 4, 0.016f, &state } );
+			sink.m_tick    = 30;
+			state.m_paused = true;
+			events.dispatch( frame_event_t{ 5, 0.016f, &state } );
+			g_stamp_clock += 1000;
+			g_stamp_timed_pauses += 45;
+			state.m_paused = false;
+			events.dispatch( frame_event_t{ 6, 0.016f, &state } );
 
 			// a level change: the old file stops taking data (its tick below
 			// 0), the engine closes it and it is signed; what comes before
@@ -2503,6 +2518,20 @@ namespace p2sr::tests {
 				}
 				return entries[ 0 ].m_name == stamp::client_name && entries[ 0 ].m_hash == exe_hash && entries[ 1 ].m_name == "Ghost" && report.m_summary == entries;
 			};
+			std::vector< std::string > paused;
+			for( const stamp::entry_t& entry : first_report.m_entries ) {
+				if( entry.m_type == stamp::message_pause )
+					paused.push_back( entry.m_value );
+			}
+			std::vector< std::string > lines;
+			demos::print_report(
+			    first_report,
+			    []( void* context, const char* line ) {
+				    static_cast< std::vector< std::string >* >( context )->push_back( line );
+			    },
+			    &lines );
+			const bool timed = paused.size( ) == 2 && paused[ 0 ] == "30 ticks paused, untimed" && paused[ 1 ] == "60 ticks paused, timed: 45 ticks counted" &&
+			                   std::find( lines.begin( ), lines.end( ), "pauses: 2, 1 timed, 45 ticks the timer counted for them" ) != lines.end( );
 			std::size_t timers{ }, pauses{ }, results{ };
 			for( const stamp::entry_t& entry : second_report.m_entries ) {
 				timers += entry.m_type == stamp::message_timer ? 1 : 0;
@@ -2514,8 +2543,7 @@ namespace p2sr::tests {
 			const auto* mode_now  = stamp::find( second_report, stamp::message_mode );
 			const bool  entries   = read && listed( first_report ) && listed( second_report ) && first_report.m_plugin_data.size( ) == 1 && second_report.m_plugin_data.size( ) == 2 &&
 			                     second_report.m_plugin_data[ 0 ].m_version == 2 && test_mode && test_mode->m_value == "on" && resume &&
-			                     resume->m_value == "resume 2023-11-14 22:13:21.000 UTC 60" && timers == 2 && pauses == 0 && results == 1 &&
-			                     stamp::find( first_report, stamp::message_pause ) && mode_now && mode_now->m_value == "practice";
+			                     resume->m_value == "resume 2023-11-14 22:13:21.500 UTC 60" && timers == 2 && pauses == 0 && results == 1 && timed && mode_now && mode_now->m_value == "practice";
 
 			demos::stamp_summary_t summary{ };
 			demos::summarize( first_report, summary, 1.0f / 60.0f );

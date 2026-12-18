@@ -127,6 +127,11 @@ namespace p2sr::demos {
 		// the Settings rows' values by place holding now, with m_context
 		// (#1339): written at each file's start. null: none.
 		void ( *m_places )( void* context, std::vector< stamp::place_t >& places ){ };
+
+		// the paused ticks the fullgame timer has counted in its running (or
+		// last) run, with m_context: a pause's record carries what it added
+		// (#1341). null: no pause is timed.
+		std::int32_t ( *m_timed_pause_ticks )( void* context ){ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
@@ -313,6 +318,7 @@ namespace p2sr::demos {
 		// a pause going: when it started.
 		bool         m_paused{ };
 		std::int64_t m_paused_at{ };
+		std::int32_t m_paused_counted{ };  // the timer's paused ticks then
 		float        m_interval{ 1.0f / 60.0f };
 
 		// the timer run going, for the result message.

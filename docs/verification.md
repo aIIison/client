@@ -314,7 +314,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x00` record | u8 count, then entries: the loaded-plugin record from here on | at each file's start and when a library loads, unloads or registers a name |
 | `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
 | `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
-| `0x08` pause | u32 ticks, u8 timed (SAR's 0x08) | when a pause ends |
+| `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends |
 | `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment | at a finished run |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
 | `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
@@ -568,8 +568,12 @@ behave the same. The parity script compares the two per frame. For verifiers: in
 single player run, time spent paused on `sp_a1_wakeup` counts in the timer, as the rules count
 it, and nowhere else (`test_fullgame.cpp`, "fullgame wakeup pause"). The client's log prints
 "N paused ticks on sp_a1_wakeup are timed" when Wakeup ends, and `p2sr_status` shows the
-run's paused ticks on Wakeup; the demo itself holds no ticks for the pause, so compare the
-timer's time with the demo time plus those ticks.
+run's paused ticks on Wakeup. Each pause's `0x08` record says how long it lasted and, from the
+timer's own count, whether the timer counted it and how many ticks it added (#1341): one pause
+on Wakeup is timed with its ticks, a pause anywhere else is untimed with none. The counted ticks
+of every record add up to the run's paused ticks on Wakeup, each pause once, and
+`p2sr_demo_verify` / `demo_validator --report` print that sum, so the timer's time is the demo
+time plus it (`tests/game/demo_pause_records.ps1`).
 
 ## Open questions for the maintainer and verifiers
 

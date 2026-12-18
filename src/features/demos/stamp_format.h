@@ -51,7 +51,7 @@ namespace p2sr::demos::stamp {
 		message_record        = 0x00,  // u8 count, then entries: the loaded-plugin record from here on
 		message_record_more   = 0x01,  // u8 count, then entries: more of the record just before
 		message_variable      = 0x02,  // name, value: a console variable at the start, then each change (SAR's 0x02)
-		message_pause         = 0x08,  // u32 ticks paused, u8 timed (SAR's 0x08)
+		message_pause         = 0x08,  // u32 ticks paused, u8 timed (SAR's 0x08), u32 ticks the timer counted (#1341)
 		message_speedrun      = 0x0a,  // a finished run's splits (SAR's 0x0a)
 		message_timestamp     = 0x0b,  // u16 year, u8 month (0-11), day, hour, minute, second; UTC (SAR's 0x0b)
 		message_file          = 0x0c,  // u32 CRC-32, path: a game file runs depend on (SAR's 0x0c)
@@ -160,7 +160,9 @@ namespace p2sr::demos::stamp {
 	MessageWriter client( std::uint32_t binaries_crc, const char* build, const char* version ) noexcept;
 	MessageWriter timestamp( std::int64_t unix_time ) noexcept;
 	MessageWriter file_checksum( std::uint32_t crc, const char* path ) noexcept;
-	MessageWriter pause( std::uint32_t ticks, bool timed ) noexcept;
+	// a pause: how long it lasted, and the ticks the fullgame timer added for
+	// it by its own count (#1341); timed when it added any.
+	MessageWriter pause( std::uint32_t ticks, std::uint32_t counted ) noexcept;
 	// a key's press or release in Run mode (#1342): its engine name ("SPACE")
 	// and the Action commands its bind ran, "; " between them.
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
