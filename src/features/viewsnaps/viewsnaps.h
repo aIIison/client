@@ -265,6 +265,8 @@ namespace p2sr::viewsnaps {
 
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_level_start( void* context, const level_start_event_t& event );
+		template < typename event_type >
+		static void on_reset( void* context, const event_type& event );
 		static void on_first_frame( void* context, const frame_event_t& event );
 
 		sources_t                   m_sources{ };

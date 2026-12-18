@@ -20,7 +20,7 @@ namespace p2sr::viewsnaps {
 		    { divider_setting, "client", section, "Count divider",
 		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
 		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
-		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0, setting_store_t::state },
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state },
@@ -71,6 +71,8 @@ namespace p2sr::viewsnaps {
 		migrate_choices( );
 		add_route_rows( );
 		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
+		     m_sources.m_events->add_listener< restart_event_t >( &on_reset< restart_event_t >, this ) &&
+		     m_sources.m_events->add_listener< timer_reset_event_t >( &on_reset< timer_reset_event_t >, this ) &&
 		     m_sources.m_events->add_listener< frame_event_t >( &on_first_frame, this );
 		return ok;
 	}
@@ -517,6 +519,18 @@ namespace p2sr::viewsnaps {
 		if( self.m_route && self.m_route->m_auto_arm )
 			self.arm( 0, true );
 		self.show( );
+	}
+
+	// a reset run or a restarted map (restart_level, the CM restart, the
+	// instant and auto restart, a fullgame run reset by loading its start)
+	// disarms the snap and puts the player's mouse values back at once, as
+	// Reset mouse does. a challenge mode restart then arms its first snap
+	// again at the level start that follows.
+	template < typename event_type >
+	void Viewsnaps::on_reset( void* context, const event_type& ) {
+		auto& self = *static_cast< Viewsnaps* >( context );
+		if( self.m_armed >= 0 )
+			self.restore( );
 	}
 
 	void Viewsnaps::on_first_frame( void* context, const frame_event_t& ) {

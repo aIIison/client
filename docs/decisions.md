@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Snap hint off by default; a reset puts the mouse back
+
+- **Decision:** the "Show the snap hint" row is off by default; a player who changed it keeps
+  their value. When the player restarts the map or the run is reset (the level restart, auto
+  restart, the CM restart, loading the run's start), an armed snap is disarmed and the player's
+  own sensitivity, `m_yaw`, `m_customaccel` and count divider come back right away, as Reset
+  mouse does.
+- **Means:** `viewsnap_hint` defaults to 0; viewsnaps listen to the `restart` and `timer_reset`
+  events (no new hook). A challenge mode restart still arms its first snap at the level start
+  that follows.
+
 ### 2026-12-18 · maintainer · Viewsnaps and the settings files rework merge to main
 
 - **Decision:** both feature branches go to main, `viewsnaps` first, then `settings-format`,

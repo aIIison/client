@@ -98,6 +98,8 @@ $checks = [ordered]@{
     'auto: one raw count short'     = Get-After 'auto_armed' 'divide raw 2044 -1327 game 0 0'
     'auto: the snap fires'          = Get-After 'auto_armed' 'divide raw 2045 -1328 game 1 -1'
     'auto off: fixed divider back'  = Get-After 'auto_off' 'sensitivity 2 m_yaw [0-9.]+, saved none, divider 1 1, auto off'
+    'armed before the restart'      = Get-After 'restart_armed' 'armed 1 of 1, .*saved 2 0.0219999+ 0, divider 500 500'
+    'a restart puts the values back'= Get-After 'restarted' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0.0219999999, saved none, divider 1 1'
     'a key press arms in a run'     = Get-After 'armed_at_close' 'armed 1 of 1, .*divider 500 500, auto off'
     'a killed game gets them back'  = Get-After 'restored' 'armed 0 of 0, needs 0 0 counts, sensitivity 2 m_yaw 0.0219999999, saved none'
 }

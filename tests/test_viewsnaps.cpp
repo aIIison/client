@@ -10,6 +10,7 @@
 #include "viewsnaps/viewsnaps.h"
 #include "viewsnaps/viewsnaps_page.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -716,8 +717,11 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
 			rig.m_snaps.set_enabled( true );
-			ok = ok && rig.m_rawinput == 1.0f && rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "Raw input" ) != std::string::npos;
-			ok = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( );
+			// the hint is off until the player turns it on.
+			const setting_id_t hint = rig.m_config.find( hint_setting );
+			ok                      = ok && hint != invalid_setting && !rig.m_config.toggle( hint ) && rig.m_config.set_toggle( hint, true );
+			ok                      = ok && rig.m_rawinput == 1.0f && rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "Raw input" ) != std::string::npos;
+			ok                      = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( );
 			if( !ok )
 				return false;
 
@@ -733,6 +737,18 @@ namespace p2sr::tests {
 			// the player arms the next snap, then resets: the mouse comes back.
 			ok = ok && rig.m_snaps.action( "next" ) && rig.m_snaps.hint( ).m_step == "Snap 2 of 2";
 			ok = ok && rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+
+			// a restarted map and a reset run disarm and put the mouse values back at once.
+			for( int reset = 0; reset < 2; ++reset ) {
+				ok = ok && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) && rig.m_divider_x * rig.m_divider_y > 1;
+				rig.m_commands.clear( );
+				if( reset == 0 )
+					rig.m_events.dispatch( restart_event_t{ "sp_a2_bts4", 2 } );
+				else
+					rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 100 } );
+				const bool sensitivity = std::find( rig.m_commands.begin( ), rig.m_commands.end( ), std::string{ "sensitivity 3" } ) != rig.m_commands.end( );
+				ok                     = ok && !rig.m_snaps.armed( ) && sensitivity && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+			}
 			rig.m_snaps.remove( );
 			return ok;
 		}
