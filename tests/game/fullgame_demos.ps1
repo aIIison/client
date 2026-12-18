@@ -108,7 +108,7 @@ $validatorFolder = if ($Build) { $Build } elseif ($PSVersionTable.PSEdition -eq 
 $validator = @(Get-ChildItem -LiteralPath $validatorFolder -Filter 'demo_validator*' -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '', '.exe' }) | Select-Object -First 1
 if ($validator -and $demos.Count -gt 0) {
     $report = & $validator.FullName --allow-development @($demos | ForEach-Object FullName) 2>&1 | ForEach-Object { "$_" }
-    Test-Check 'the run''s demos pass demo_validator' ($LASTEXITCODE -eq 0) (($report | Select-Object -Last 2) -join ' / ')
+    Test-Check 'the run''s demos pass demo_validator' ($LASTEXITCODE -eq 0) (($report | Where-Object { $_ -match '\.dem: ' } | ForEach-Object { Split-Path -Leaf $_ }) -join ', ')
 } else {
     Test-Check 'demo_validator is built' $false "nothing in $validatorFolder"
 }
