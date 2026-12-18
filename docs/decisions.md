@@ -36,6 +36,7 @@ splitscreen and with a stock partner, where a swap never can be. The host's part
 counts only the reads that didn't say P2SR since the last that did toward #1035's cap, so a
 P2SR guest whose setting fails to read once is read again instead of staying stock for the
 level. The wiki's Coop page says so.
+
 ### 2026-12-18 · maintainer · In challenge mode a snap is fully active from the first input
 **Decision:** When a challenge mode load arms its first viewsnap, the snap (its count divider and
 its mouse values) is in place before the game uses any mouse input on the new map. No counts,
