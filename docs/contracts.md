@@ -206,7 +206,8 @@ them without hand-written rows.
   `set_variants( id, list, count )` keep a setting's values for places (opaque words to `Config`,
   interpreted by `features/settings/row_places`), written beside the setting as
   `name @ place = value` lines.
-- Skipped lines (appended): `skipped_count( )` and `skipped( index )` give one text per line the
+- Skipped lines (appended in #1352, read-only, under the approved settings file contract change
+  #1318): `skipped_count( )` and `skipped( index )` give one text per line the
   last `load` skipped (file, line, why, and the `.bad-` copy kept), for the log and `p2sr_status`.
 - File order: `set_file_order( fn, context )` lets `features/settings` give each setting its page,
   section and rank in `settings.ini`, so `data/` never learns the Settings pages.

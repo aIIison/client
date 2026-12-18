@@ -51,7 +51,10 @@ try {
         $file = Join-Path $started.Profile 'console.log'
         if (Test-Path -LiteralPath $file) {
             $text = (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
-            if ($text -match 'viewsnaps check armed_at_close[\s\S]*divider 500 500, auto off') { break }
+            # the Client saves within a second (#1351): kill only once state.ini holds the saved values.
+            $state = Join-Path $data 'state.ini'
+            if ($text -match 'viewsnaps check armed_at_close[\s\S]*divider 500 500, auto off' -and
+                (Test-Path -LiteralPath $state) -and ((Get-Content -LiteralPath $state -Raw) -match '(?m)^saved = "?2 ')) { break }
         }
         if (-not (Test-BackgroundGameRunning $started)) { break }
         Start-Sleep -Milliseconds 500

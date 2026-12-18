@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnaps and the settings files rework merge to main
+
+- **Decision:** both feature branches go to main, `viewsnaps` first, then `settings-format`,
+  each after a full Windows and Linux CI run.
+- **Means:** viewsnaps follow the Client's saving (its own `save()` calls are gone) and keep
+  `viewsnaps.saved`, `viewsnaps.picks`, the old `viewsnaps.routes` and the retired route choice
+  values in `state.ini` (settings plan task 6). The `viewsnaps` and `settings-format` branches
+  are deleted after the merges.
+
 ### 2026-12-18 · maintainer · The Client owns saving the settings
 
 - **Decision:** features no longer save the settings themselves; a change only marks the

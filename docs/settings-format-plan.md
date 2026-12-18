@@ -1,7 +1,6 @@
 # Settings on disk: plan
 
-Status: tasks 1-5 done on the `settings-format` branch (2026-12-18); task 6 waits for the
-viewsnaps branch.
+Status: tasks 1-6 done (2026-12-18); merged to main with the `settings-format` branch.
 
 ## 1. What we have today (origin/main, bc835f27)
 
