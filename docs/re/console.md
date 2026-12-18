@@ -374,3 +374,32 @@ moving.
 - **Risks:** none from the engine: a release for a key it never saw pressed is dropped by the
   bit-3 check. Windows' own `WM_KEYUP` / `WM_SYSKEYUP` handling sees releases it may not
   have seen pressed, which it ignores.
+
+### Aliases (#1360)
+
+- **Module:** `engine.dll` (Windows), installed build SHA-256 `a9c3aa414a063df5…` (the same
+  file as #1016's notes); `engine.so` (Linux) not done: #1365.
+- **Function:** the `alias` command's callback (`Cmd_Alias_f`, `0x101585f0`, cdecl, takes the
+  `CCommand`). With no argument it prints "Current alias commands:" (`0x1037eab0`, its only
+  xref), then walks the list from the global at `0x10674524`, printing each entry's name
+  (`+0x4`) and value (`+0x24`) and following `+0x0`. Defining an alias walks the same list to
+  replace a value of the same name, else allocates `0x28` bytes, links the entry in at the head,
+  copies at most 32 bytes of name and stores a copy of the value, which ends in a newline.
+  So `cmd_alias_t` is `{ next; char name[32]; char* value; }` and the list is newest first.
+- **Used by:** `src/engine/aliases.cpp`: `Aliases::value` walks the list for a name (ignoring
+  case); `expand_aliases` splits a value at `;` and newlines outside quotes, at most
+  `max_alias_depth` (8) aliases deep. `Client::stamp_key` counts a bind's commands through it.
+- **Signature (Windows):** `alias_command`
+  `55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35`,
+  one match (`0x101585f0`); `xref_alias_list` 37, the operand of `mov esi, [0x10674524]`.
+- **Signature (Linux):** none yet (#1365); the bridge reports it in `p2sr_status` and a key bound
+  to an alias records only what its bind names, as before.
+- **How found:** REA (Ghidra 12.2): `search_strings` for "Current alias commands", `xrefs`,
+  `procedure_assembly` of the function, `search_bytes` for the signature (unique). Evidence:
+  `research/rea/alias-1360.evidence.json`.
+- **Seen in game:** `tests/game/aliases.cfg` (Windows): `p2sr_debug_alias +p2sr_test_both`
+  printed the value the script defined, `"+jump; +use"` with its newline; an unknown name
+  printed none.
+- **Confidence:** observed. **Status:** verified (Windows, static and in game).
+- **Risks:** the walk reads only the head global and each entry's three fields; a name of 32
+  bytes or more is never matched, as the game cuts names there.

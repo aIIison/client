@@ -337,6 +337,8 @@ namespace p2sr {
 				add_problem( "engine bridge: the game's input can't be followed; a key with several actions may keep some of them held" );
 			if( !m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem ) && problem )
 				add_problem( problem );
+			if( !m_aliases.install( m_modules, *m_signatures, problem ) && problem )
+				add_problem( problem );
 		}
 		install_server( );
 		install_coop( );
@@ -1844,6 +1846,10 @@ namespace p2sr {
 		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::IVEngineClient::button_code_count )
 			return nullptr;
 		return m_engine_client->Key_BindingForKey( code );
+	}
+
+	const char* EngineBridge::alias_value( std::string_view name ) const noexcept {
+		return m_hooks_removed ? nullptr : m_aliases.value( name );
 	}
 
 	bool EngineBridge::video_mode( std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) const noexcept {

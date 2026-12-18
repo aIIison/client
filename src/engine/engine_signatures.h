@@ -104,6 +104,13 @@ namespace p2sr::game {
 		const char*    demo_console_command{ };
 		std::ptrdiff_t xref_demo_console_command{ };
 
+		// the console's alias list (#1360, docs/re/console.md, "Aliases"):
+		// the alias command's callback; the operand at xref_alias_list is
+		// the address of the list's head. null: not known on this OS, and a
+		// key bound to an alias records only the alias's name.
+		const char*    alias_command{ };
+		std::ptrdiff_t xref_alias_list{ };
+
 		// the client's HudUpdate, which reads the client's global variables;
 		// the operand at xref_client_hud_update_globals is the address of
 		// the pointer to them.

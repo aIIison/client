@@ -44,6 +44,10 @@ namespace p2sr::game {
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D";
 			signatures.xref_demo_console_command                = 21;
 
+			// docs/re/console.md, "Aliases" (#1360).
+			signatures.alias_command   = "55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35";
+			signatures.xref_alias_list = 37;
+
 			signatures.client_hud_update              = "55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56";
 			signatures.xref_client_hud_update_globals = 7;
 

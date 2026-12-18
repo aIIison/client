@@ -975,8 +975,8 @@ namespace p2sr {
 
 	// the Action commands a key's press or release ran through its bind, the
 	// client's releases of a bind's other '+' commands among them, and a
-	// custom action's one game action for its bind (#1061): with any, the demo
-	// records the key and them.
+	// custom action's one game action for its bind (#1061), through the
+	// aliases they run (#1360): with any, the demo records the key and them.
 	void Client::stamp_key( std::int32_t code, bool pressed ) {
 		const char* key = settings::engine_key_name( code );
 		if( !key )
@@ -987,8 +987,8 @@ namespace p2sr {
 			char        m_text[ 256 ];
 			std::size_t m_length;
 		};
-		actions_t actions{ this, { }, 0 };
-		game_options::key_commands( m_engine.key_binding( code ), pressed, []( void* context, std::string_view command ) {
+		actions_t              actions{ this, { }, 0 };
+		const alias_visit_fn_t record = []( void* context, std::string_view command ) {
 			auto&       actions = *static_cast< actions_t* >( context );
 			std::string game_action;
 			// "+p2sr_action <id>", or the game's "-p2sr_action <id>" for it.
@@ -1008,11 +1008,25 @@ namespace p2sr {
 			}
 			if( command.empty( ) || !run_mode::action_command( command ) )
 				return;
-			const std::string_view name = command.substr( 0, command.find( ' ' ) );
+			const std::string_view name    = command.substr( 0, command.find( ' ' ) );
 			const int              written = std::snprintf( actions.m_text + actions.m_length, sizeof( actions.m_text ) - actions.m_length, "%s%.*s", actions.m_length ? "; " : "",
 			                                                static_cast< int >( name.size( ) ), name.data( ) );
 			if( written > 0 && static_cast< std::size_t >( written ) < sizeof( actions.m_text ) - actions.m_length )
-				actions.m_length += static_cast< std::size_t >( written ); }, &actions );
+				actions.m_length += static_cast< std::size_t >( written );
+		};
+
+		// a command that runs an alias counts as the commands the alias runs (#1360).
+		struct bound_t {
+			EngineBridge*    m_engine;
+			alias_visit_fn_t m_record;
+			actions_t*       m_actions;
+		};
+		bound_t bound{ &m_engine, record, &actions };
+		game_options::key_commands( m_engine.key_binding( code ), pressed, []( void* context, std::string_view command ) {
+			const auto& bound = *static_cast< const bound_t* >( context );
+			expand_aliases(
+			    command, []( void* engine, std::string_view name ) { return static_cast< const EngineBridge* >( engine )->alias_value( name ); },
+			    bound.m_engine, bound.m_record, bound.m_actions ); }, &bound );
 		if( actions.m_length > 0 )
 			m_demo_stamps.input( pressed, key, actions.m_text );
 	}

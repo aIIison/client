@@ -249,6 +249,17 @@ namespace p2sr {
 		console_print( "[p2sr] p2sr_debug_binds: %d keys bound\n", bound );
 	}
 
+	// an alias's text as the client reads it from the game's list (#1360,
+	// tests/game/aliases.cfg).
+	void P2SR_CDECL EngineBridge::DebugAliasCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		const char*   value  = bridge && command.ArgC( ) == 2 ? bridge->alias_value( command.Arg( 1 ) ) : nullptr;
+		if( value )
+			console_print( "[p2sr] alias %s \"%s\"\n", command.Arg( 1 ), value );
+		else
+			console_print( "[p2sr] p2sr_debug_alias: no such alias, or the alias list wasn't found (p2sr_status)\n" );
+	}
+
 	void P2SR_CDECL EngineBridge::DebugVideoModeCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
 		std::int32_t  width{ };
@@ -355,6 +366,7 @@ namespace p2sr {
 		m_commands.add( "p2sr_debug_draw", "Draw a box around the player, a line along the view and a label, following the player (again: off). Checks world drawing.", &DebugDrawCommand );
 		m_commands.add( "p2sr_debug_project", "Project a point in front of the player to the screen and cast the screen centre back (world drawing check).", &DebugProjectCommand );
 		m_commands.add( "p2sr_debug_binds", "Print every key binding the engine holds, by key code (checks the game options' binds).", &DebugBindsCommand );
+		m_commands.add( "p2sr_debug_alias", "Print what an alias runs, as the client reads the game's alias list: p2sr_debug_alias <name>.", &DebugAliasCommand );
 		m_commands.add( "p2sr_debug_video_mode", "Print the video mode the material system holds (checks the game options' display mode).", &DebugVideoModeCommand );
 		m_commands.add( "p2sr_debug_drive", "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk forward. Needs sv_cheats 1.",
 		                &DebugDriveCommand );
