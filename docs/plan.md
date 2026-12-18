@@ -162,7 +162,7 @@ install, and never touches any other existing file there.
 | What | Where |
 |---|---|
 | Binaries (`p2sr`, `p2sr_core`) | The client folder, wherever the user puts it. `scripts/install.ps1` defaults to `%LOCALAPPDATA%\Programs\P2SR Client` / `~/.local/share/p2sr-client` |
-| User data: `settings.ini` (player choices), `state.ini` (what menus remember), SQLite store, logs; an older `config.ini` is converted once and kept in `backups/` | `%APPDATA%\P2SR Client` / `$XDG_DATA_HOME/p2sr-client` (`-p2sr_data <path>` overrides, for a portable setup) |
+| User data: `settings.ini` (player choices), `state.ini` (what menus remember), `custom_actions.json` (the player's custom actions), SQLite store, logs; an older `config.ini` is converted once and kept in `backups/` | `%APPDATA%\P2SR Client` / `$XDG_DATA_HOME/p2sr-client` (`-p2sr_data <path>` overrides, for a portable setup) |
 | Mods | `<user data>/mods/<mod id>/` |
 | Recorded demos, downloaded demos, board cache | `<user data>/demos/`, `<user data>/cache/` |
 | Our UI, fonts, client config | The client folder or user data, mounted into the game at runtime as a search path |

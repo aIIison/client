@@ -7,6 +7,7 @@
 #include "settings/row_steps.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
+#include "test_support.h"
 #include "tests.h"
 
 #include <cstdio>
@@ -26,6 +27,7 @@ namespace p2sr::tests {
 		// rows, Settings' model behind them, a made-up game's options and
 		// binds, and the actions, each step going in as the client's do.
 		struct bench_t {
+			TempFolder                            folder{ "custom_actions" };
 			Config                                config;
 			settings::FeatureSettings             rows;
 			settings::SettingsModel               model{ config };
@@ -121,7 +123,7 @@ namespace p2sr::tests {
 					return static_cast< bench_t* >( context )->possible;
 				};
 				actions.set_targets( targets );
-				return ok && actions.install( config );
+				return ok && actions.install( config, folder.path( ) );
 			}
 
 			bool on( const char* setting ) const {
@@ -152,7 +154,7 @@ namespace p2sr::tests {
 			       !parse_action_bind( "+p2sr_action", id ) && !parse_action_bind( "-p2sr_action 3", id ) && !parse_action_bind( nullptr, id );
 		}
 
-		// the list round-trips through the config, and a rename or a
+		// the list round-trips through custom_actions.json, and a rename or a
 		// restart keeps an action's id, which its binds name.
 		bool test_storage( ) {
 			bool       ok    = false;
@@ -174,7 +176,7 @@ namespace p2sr::tests {
 
 			// a restart reads the same list from the config.
 			CustomActions again;
-			ok                    = ok && again.install( bench->config );
+			ok                    = ok && again.install( bench->config, bench->folder.path( ) );
 			const action_t* found = again.find( zoom );
 			ok                    = ok && again.actions( ).size( ) == 2 && found && found->m_name == "Zoom" && found->m_mode == mode_t::hold &&
 			     found->m_condition == ( settings::only_in::coop | settings::only_in::orange ) && found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
@@ -193,6 +195,31 @@ namespace p2sr::tests {
 
 		// press sets the steps once; toggle sets them and puts them back at
 		// the next press; hold while the key is down. A game action follows.
+		// a list the old setting held moves to the file once, and the setting
+		// goes; the next start reads the file and changes nothing.
+		bool test_migration( ) {
+			TempFolder        folder{ "custom_actions_migration" };
+			const std::string file = folder.file( CustomActions::file_name );
+			std::string       old_text, before, after;
+			Config            config;
+			CustomActions     actions;
+			bool              ok = read_file( fixture_path( "fixtures/custom_actions/list_setting.txt" ), old_text ) && actions.install( config, folder.path( ) ) &&
+			          config.set_text( config.find( CustomActions::list_setting ), old_text.c_str( ) );
+			actions.remove( );
+			ok = ok && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 && actions.find( 3 ) && actions.find( 3 )->m_steps.size( ) == 2 &&
+			     config.text( config.find( CustomActions::list_setting ) )[ 0 ] == '\0' && read_file( file, before ) &&
+			     before.find( "\"version\": 1" ) != std::string::npos && before.find( "\n    {\n" ) != std::string::npos;
+			actions.remove( );
+			ok = ok && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 && read_file( file, after ) && after == before;
+			actions.remove( );
+
+			// a file from a newer client is read but never written.
+			ok = ok && write_file( file, R"({ "version": 2, "actions": [ { "id": 1, "name": "x", "mode": "press" } ] })" ) && actions.install( config, folder.path( ) ) &&
+			     actions.actions( ).size( ) == 1 && actions.add( "y" ) == 2 && read_file( file, after ) && after.find( "\"y\"" ) == std::string::npos;
+			actions.remove( );
+			return ok;
+		}
+
 		bool test_modes( ) {
 			bool       ok    = false;
 			const auto bench = make_bench( ok );
@@ -505,7 +532,7 @@ namespace p2sr::tests {
 
 			// the steps are kept with the list; a step with a key the game doesn't name isn't.
 			CustomActions again;
-			expect( again.install( bench->config ) );
+			expect( again.install( bench->config, bench->folder.path( ) ) );
 			const action_t* found = again.find( id );
 			expect( found && found->m_steps.size( ) == 3 );
 			expect( found && found->m_steps[ 0 ].m_kind == step_kind_t::key_remap && found->m_steps[ 0 ].m_row == "MWHEELUP" && found->m_steps[ 0 ].m_value == "+jump" );
@@ -529,6 +556,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },
+		    { "custom actions migration", &test_migration },
 		    { "custom actions press toggle hold", &test_modes },
 		    { "custom actions one game action", &test_one_game_action },
 		    { "custom actions rows rules", &test_rows_rules },
