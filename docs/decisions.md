@@ -329,7 +329,6 @@ row ("N without a hash") show it. docs/verification.md.
   `state.ini` for what menus remember, JSON files for custom actions and HUD layouts, a one-time
   automatic migration from `config.ini` with a backup, and the task breakdown. No issues are
   opened until the maintainer agrees with the plan.
-
 ### 2026-12-18 · maintainer · Viewsnap axis lock, no per-snap divider, route choices from data (#1326)
 
 - **Decision:** mini-snaps need srconfigs' one-axis lock (only one axis turns while armed), and
@@ -347,6 +346,7 @@ row ("N without a hash") show it. docs/verification.md.
   SAR import maps `viewsnap_crazy_box` and `viewsnap_secret_panel` onto those rows, and values the
   old settings kept move into `viewsnaps.picks` once. With no pick, the first route in a map's
   file arms (Secret Panel: pancake, as srconfigs' own default).
+
 
 ### 2026-12-18 · maintainer · Viewsnap route editor opens from Practice tools; own Viewsnaps page in Settings (#1325)
 
@@ -367,7 +367,6 @@ row ("N without a hash") show it. docs/verification.md.
   switch (`m_follows`) now hide with it on the list pages too (Auto-restart margin as well).
   The Practice screen's Edit viewsnaps button and its start-then-open plumbing are gone. The
   wiki's Viewsnaps, Settings and Practice-mode pages match.
-
 ### 2026-12-18 · maintainer · Viewsnap routes are per-map sets like trigger sets (#1315)
 
 - **Decision:** the viewsnap route editor works on the map loaded now only, with no list of other
@@ -659,6 +658,7 @@ What-counts-as-a-legal-run.
   compares with the PB and golds only and has no place for another comparison, so the review
   names them as not imported.
 
+
 ### 2026-12-16 · maintainer · The SAR import's review stays quick with a big setup
 
 - **Decision:** the SAR import's review is made for large setups with many files, binds and
@@ -670,7 +670,6 @@ What-counts-as-a-legal-run.
 - **Means:** #1254. `sar_import/sar_import_screen.*` and `ui/screens/sar_import/`; the per-line
   choices are `chosen_plan` in `sar_apply.*`, applied before Apply so Undo restores exactly what
   went in. A key whose custom action is left out goes with it.
-
 ### 2026-12-16 · maintainer · The SAR import matches every SAR setting the client has, but no HUD or crosshair
 
 - **Decision:** the SAR setup import goes through SAR's whole list of settings and commands and
