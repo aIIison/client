@@ -2374,7 +2374,7 @@ namespace p2sr::tests {
 		std::int64_t g_stamp_clock{ 1700000000000 };
 		bool         g_stamp_test_mode{ };
 		std::int32_t g_stamp_timed_pauses{ };  // the timer's paused ticks on Wakeup
-		std::string  g_stamp_mod_library;  // a library loaded in the test, as a native mod's
+		std::string  g_stamp_mod_library;      // a library loaded in the test, as a native mod's
 
 		bool test_stamps( ) {
 			namespace stamp = demos::stamp;
@@ -2523,7 +2523,15 @@ namespace p2sr::tests {
 				if( entry.m_type == stamp::message_pause )
 					paused.push_back( entry.m_value );
 			}
-			const bool timed = paused.size( ) == 2 && paused[ 0 ] == "30 ticks paused, untimed" && paused[ 1 ] == "60 ticks paused, timed: 45 ticks counted";
+			std::vector< std::string > lines;
+			demos::print_report(
+			    first_report,
+			    []( void* context, const char* line ) {
+				    static_cast< std::vector< std::string >* >( context )->push_back( line );
+			    },
+			    &lines );
+			const bool timed = paused.size( ) == 2 && paused[ 0 ] == "30 ticks paused, untimed" && paused[ 1 ] == "60 ticks paused, timed: 45 ticks counted" &&
+			                   std::find( lines.begin( ), lines.end( ), "pauses: 2, 1 timed, 45 ticks the timer counted for them" ) != lines.end( );
 			std::size_t timers{ }, pauses{ }, results{ };
 			for( const stamp::entry_t& entry : second_report.m_entries ) {
 				timers += entry.m_type == stamp::message_timer ? 1 : 0;

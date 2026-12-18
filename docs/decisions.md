@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Pause records say what the fullgame timer counted
+**Decision:** The maintainer approved the moderators' round 3 request: each pause in the signed
+demo data says whether the fullgame timer counted it and how many ticks it added, by the timer's
+own count, beside how long the pause lasted, so the records add up to the run's total.
+**Means:** #1341: `0x08` pause gets a trailing u32 of counted ticks (the change in the timer's
+`wakeup_paused_ticks` across the pause; a reader still takes the old layout) and its timed byte
+is set from it; `p2sr_demo_verify` sums them. docs/verification.md.
+
 ### 2026-12-18 · maintainer · Demos record the values by place the client sets by itself (#1339)
 
 - **Decision:** at the speedrun moderators' request, which the maintainer approved, every demo

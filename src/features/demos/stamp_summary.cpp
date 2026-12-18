@@ -233,6 +233,24 @@ namespace p2sr::demos {
 		}
 		for( const std::string& flag : stamp::input_flags( report ) )
 			print_line( print, context, "flag: %s%s", flag.c_str( ), "" );
+		// the pauses the timer counted add up to what it added for them, each
+		// once (#1341).
+		std::size_t pauses{ }, timed{ };
+		long        counted{ };
+		for( const stamp::entry_t& entry : report.m_entries ) {
+			if( entry.m_type != stamp::message_pause )
+				continue;
+			++pauses;
+			const std::size_t at = entry.m_value.find( "timed: " );
+			if( at != std::string::npos ) {
+				++timed;
+				counted += std::strtol( entry.m_value.c_str( ) + at + 7, nullptr, 10 );
+			}
+		}
+		if( pauses > 0 ) {
+			std::snprintf( line, sizeof( line ), "pauses: %u, %u timed, %ld ticks the timer counted for them", static_cast< unsigned >( pauses ), static_cast< unsigned >( timed ), counted );
+			print( context, line );
+		}
 		for( const stamp::plugin_message_t& message : report.m_plugin_data ) {
 			std::snprintf( line, sizeof( line ), "tick %d: %s data, format %u, %u bytes", static_cast< int >( message.m_tick ), message.m_name.c_str( ), static_cast< unsigned >( message.m_version ),
 			               static_cast< unsigned >( message.m_data.size( ) ) );
