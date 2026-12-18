@@ -1,0 +1,1 @@
+[{ "id": 1, "name": "Zoom", "mode": "hold", "only_in": "", "steps": [ { "kind": "option", "row": "cl_fov", "value": "45" } ] }, { "id": 3, "name": "Duck toggle", "mode": "toggle", "only_in": "coop", "steps": [ { "kind": "game_action", "row": "+duck", "value": "" }, { "kind": "option", "row": "sensitivity", "value": "0.38" } ] }]

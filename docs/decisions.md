@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Custom actions live in custom_actions.json
+
+- **Decision:** the player's custom actions are kept in `<user data>/custom_actions.json`
+  (version 1, pretty-printed) instead of the hidden `custom_actions.list` setting. A list the
+  setting still holds moves to the file once, on install, and the setting is reset.
+- **Means:** plan task 4b (#1329); `docs/plan.md` section 2 lists the file.
+
 ### 2026-12-18 · maintainer · The settings file plan is approved, contract change included
 
 - **Decision:** the settings file plan is accepted as written and building starts, including

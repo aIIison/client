@@ -334,7 +334,7 @@ namespace p2sr {
 			return static_cast< const Client* >( context )->m_feature_settings.context( );
 		};
 		m_custom_actions.set_targets( targets );
-		require( m_custom_actions.install( m_config ), "custom actions: the config refused their setting" );
+		require( m_custom_actions.install( m_config, m_user_data ), "custom actions: the config refused their setting" );
 		m_settings.set_value_capture( member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >, this );
 		// the rows' values by place follow where the player is, at the events that
 		// change it, never per frame; their listeners come first, so every

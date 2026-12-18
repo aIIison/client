@@ -69,9 +69,10 @@ namespace p2sr::custom_actions {
 	// one ';' part of a bind: whether it is an action's bind, and whose.
 	bool parse_action_bind( const char* part, std::uint32_t& id ) noexcept;
 
-	// the actions as the config keeps them (a JSON array), and back. parse
-	// skips an entry it can't read and is false only for text that is no
-	// JSON array; empty text is no actions.
+	// the actions as custom_actions.json holds them ({ "version", "actions" }),
+	// and back. parse also reads the bare array custom_actions.list held; it
+	// skips an entry it can't read and is false only for text that is neither;
+	// empty text is no actions.
 	std::string actions_text( const std::vector< action_t >& actions );
 	bool        parse_actions( const char* text, std::vector< action_t >& actions );
 
@@ -119,11 +120,14 @@ namespace p2sr::custom_actions {
 
 	class CustomActions {
 	public:
-		// every action, in one hidden text setting.
-		static constexpr const char* list_setting{ "custom_actions.list" };
-		static constexpr std::size_t max_actions{ 32 };
-		static constexpr std::size_t max_steps{ 12 };
-		static constexpr std::size_t max_name{ 47 };  // bytes
+		// every action, in <user data>/custom_actions.json. The hidden text
+		// setting held them before; install moves its list to the file once.
+		static constexpr const char*  file_name{ "custom_actions.json" };
+		static constexpr std::int64_t file_version{ 1 };
+		static constexpr const char*  list_setting{ "custom_actions.list" };
+		static constexpr std::size_t  max_actions{ 32 };
+		static constexpr std::size_t  max_steps{ 12 };
+		static constexpr std::size_t  max_name{ 47 };  // bytes
 
 		// why a step can't be added.
 		static constexpr const char* one_game_action{ "One game action per custom action: the rules allow one action command per key press." };
@@ -137,9 +141,11 @@ namespace p2sr::custom_actions {
 		CustomActions( const CustomActions& )            = delete;
 		CustomActions& operator=( const CustomActions& ) = delete;
 
-		// adds the hidden setting and reads the saved actions; false when
-		// the config refused the setting.
-		bool install( Config& config );
+		// reads the actions from folder's file, or moves the old setting's
+		// list there when the file is missing; false when the config refused
+		// the old setting. Without a folder the list lives in memory only.
+		// A file from a newer client is read but never written.
+		bool install( Config& config, const std::string& folder = { } );
 		void remove( );
 
 		void set_targets( const targets_t& targets ) noexcept;
@@ -161,7 +167,7 @@ namespace p2sr::custom_actions {
 			return m_serial;
 		}
 
-		// edits; each saves the config. An edit to an action that is on
+		// edits; each writes the file. An edit to an action that is on
 		// (a toggle or hold) puts its values back first. add and duplicate
 		// give the new action's id, 0 when the list is full; an empty name
 		// is refused, a long one cut.
@@ -205,22 +211,19 @@ namespace p2sr::custom_actions {
 			bool                   m_remapped{ };  // its key remaps are on
 		};
 
-		static void on_change( void* context, setting_id_t setting );
-
 		action_t* action_of( std::uint32_t id ) noexcept;
 		active_t* find_active( std::uint32_t id ) noexcept;
 		bool      holds( const action_t& action ) const;
 		active_t  apply( const action_t& action, bool keep );
 		void      restore( std::uint32_t id );  // and forgets it
-		bool      changed( );                   // saves; always true
+		bool      changed( );                   // writes the file; always true
 
-		Config*                 m_config{ };
-		setting_id_t            m_setting{ invalid_setting };
+		std::string             m_path;  // the file; empty: in memory only
 		targets_t               m_targets{ };
 		KeyRemaps               m_remaps;
 		std::vector< action_t > m_actions;
 		std::vector< active_t > m_active;
 		std::uint32_t           m_serial{ };
-		bool                    m_writing{ };  // changed( ) writes the setting; the listener stays out
+		bool                    m_newer{ };  // the file is from a newer client: never written
 	};
 }
