@@ -72,7 +72,8 @@ namespace p2sr::viewsnaps {
 		move_config_routes( );
 		migrate_choices( );
 		add_route_rows( );
-		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
+		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+		     m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
 		     m_sources.m_events->add_listener< restart_event_t >( &on_reset< restart_event_t >, this ) &&
 		     m_sources.m_events->add_listener< timer_reset_event_t >( &on_reset< timer_reset_event_t >, this ) &&
 		     m_sources.m_events->add_listener< frame_event_t >( &on_first_frame, this );
@@ -85,8 +86,10 @@ namespace p2sr::viewsnaps {
 
 		m_sources.m_config->remove_listener( &on_setting, this );
 		m_sources.m_events->remove_listeners( this );
-		m_installed = false;
-		m_ready     = false;
+		m_installed   = false;
+		m_ready       = false;
+		m_load_armed  = false;
+		m_put_back_on = false;
 		m_routes.clear( );
 		m_base.clear( );
 		m_user.clear( );
@@ -343,9 +346,15 @@ namespace p2sr::viewsnaps {
 		raw_input_on( );
 
 		if( !m_saved_on ) {
-			m_saved    = { cvar( "sensitivity", 3.0f ), cvar( "m_yaw", default_turn ), static_cast< std::int32_t >( cvar( "m_customaccel", 0.0f ) ) };
-			m_saved_on = true;
-			m_applying = true;
+			// the console runs a restore's commands later: a load that reset
+			// the run at its level end and arms at its map load still reads
+			// the snap's values, which are then the player's put back.
+			const saved_mouse_t live{ cvar( "sensitivity", 3.0f ), cvar( "m_yaw", default_turn ), static_cast< std::int32_t >( cvar( "m_customaccel", 0.0f ) ) };
+			const bool          queued = m_put_back_on && live.m_sensitivity == m_values.m_sensitivity && live.m_yaw == m_values.m_yaw;
+			m_saved                    = queued ? m_put_back : live;
+			m_put_back_on              = false;
+			m_saved_on                 = true;
+			m_applying                 = true;
 			m_sources.m_config->set_text( m_saved_setting, saved_text( m_saved ).c_str( ) );
 			m_applying = false;
 		}
@@ -369,6 +378,7 @@ namespace p2sr::viewsnaps {
 		m_sources.m_set_divider( m_sources.m_context, m_dividers.m_x, m_dividers.m_y );
 
 		m_armed      = static_cast< std::int32_t >( index );
+		m_from_load  = false;
 		m_step       = step;
 		m_values     = values;
 		m_pitch_turn = turn;
@@ -380,6 +390,8 @@ namespace p2sr::viewsnaps {
 		const bool was_armed = m_armed >= 0;
 		m_armed              = -1;
 		if( m_saved_on ) {
+			m_put_back    = m_saved;
+			m_put_back_on = true;
 			run( value_command( "sensitivity", m_saved.m_sensitivity ) );
 			run( value_command( "m_yaw", m_saved.m_yaw ) );
 			run( "m_customaccel " + std::to_string( m_saved.m_customaccel ) );
@@ -496,6 +508,25 @@ namespace p2sr::viewsnaps {
 		}
 	}
 
+	// a challenge mode load arms its first snap here, while the game still
+	// loads: the engine's level init, before any frame of the new map reads
+	// the mouse, so the very first counts the player gives are divided, and
+	// so are any the mouse made during the load, still summed in the input
+	// system. the routes were read at install, so nothing waits on a file.
+	// the level start's frame may come after the game's first reads.
+	void Viewsnaps::on_map_loaded( void* context, const map_loaded_event_t& ) {
+		auto& self        = *static_cast< Viewsnaps* >( context );
+		self.m_load_armed = false;
+		if( !self.m_enabled || !self.m_ready || !self.load_arms( ) )
+			return;
+
+		self.find_route( );
+		if( self.m_armed >= 0 )
+			self.restore( );
+		self.m_load_armed = self.m_route && self.m_route->m_auto_arm && self.arm( 0, true );
+		self.m_from_load  = self.m_load_armed;
+	}
+
 	void Viewsnaps::on_level_start( void* context, const level_start_event_t& ) {
 		auto& self = *static_cast< Viewsnaps* >( context );
 		// a start kept on the map before is no start here.
@@ -505,22 +536,17 @@ namespace p2sr::viewsnaps {
 				self.m_changed( self.m_changed_context );
 		}
 		self.find_route( );
-		if( !self.m_enabled || !self.m_ready ) {
+		// the map load armed already; the restart before this start left it alone.
+		const bool armed_at_load = self.m_load_armed;
+		self.m_load_armed        = false;
+		if( armed_at_load || !self.m_enabled || !self.m_ready || !self.load_arms( ) ) {
 			self.show( );
 			return;
 		}
 
-		settings::here_t here;
-		bool             challenge{ };
-		std::string      category;
-		self.m_sources.m_where( self.m_sources.m_context, here, challenge, category );
-		// only a challenge mode load arms on its own: a snap still armed stays
-		// until the player resets it.
-		if( !load_may_arm( challenge ) ) {
-			self.show( );
-			return;
-		}
-
+		// the map load couldn't arm (viewsnaps came on with this level's
+		// rows): the start arms. a snap still armed outside challenge mode
+		// stays until the player resets it.
 		if( self.m_armed >= 0 )
 			self.restore( );
 		if( self.m_route && self.m_route->m_auto_arm )
@@ -528,15 +554,24 @@ namespace p2sr::viewsnaps {
 		self.show( );
 	}
 
+	bool Viewsnaps::load_arms( ) const {
+		settings::here_t here;
+		bool             challenge{ };
+		std::string      category;
+		m_sources.m_where( m_sources.m_context, here, challenge, category );
+		return load_may_arm( challenge );
+	}
+
 	// a reset run or a restarted map (restart_level, the CM restart, the
 	// instant and auto restart, a fullgame run reset by loading its start)
 	// disarms the snap and puts the player's mouse values back at once, as
-	// Reset mouse does. a challenge mode restart then arms its first snap
-	// again at the level start that follows.
+	// Reset mouse does. a challenge mode restart arms its first snap again
+	// at its map load, and the restart (with the timer reset it brings),
+	// told at the level start that follows, leaves that snap armed.
 	template < typename event_type >
 	void Viewsnaps::on_reset( void* context, const event_type& ) {
 		auto& self = *static_cast< Viewsnaps* >( context );
-		if( self.m_armed >= 0 )
+		if( self.m_armed >= 0 && !self.m_load_armed )
 			self.restore( );
 	}
 
@@ -828,11 +863,11 @@ namespace p2sr::viewsnaps {
 				print( context, line );
 			}
 		} else {
-			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: %s, %zu routes, route %s, armed %d of %zu, needs %d %d counts, sensitivity %.9g m_yaw %.9g, saved %s, divider %u %u, auto %s",
+			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: %s, %zu routes, route %s, armed %d of %zu, needs %d %d counts, sensitivity %.9g m_yaw %.9g, saved %s, divider %u %u, auto %s%s",
 			               m_enabled ? "on" : "off", m_routes.size( ), m_route ? m_route->m_name.c_str( ) : "none", m_armed + 1, m_route ? m_route->m_steps.size( ) : 0,
 			               m_armed >= 0 ? m_values.m_counts_x : 0, m_armed >= 0 ? m_values.m_counts_y : 0, cvar( "sensitivity", 0.0f ), cvar( "m_yaw", 0.0f ),
 			               m_saved_on ? saved_text( m_saved ).c_str( ) : "none", static_cast< unsigned >( m_dividers.m_x ), static_cast< unsigned >( m_dividers.m_y ),
-			               m_sources.m_config->toggle( m_auto_divider ) ? "on" : "off" );
+			               m_sources.m_config->toggle( m_auto_divider ) ? "on" : "off", m_armed >= 0 && m_from_load ? ", armed at the map load" : "" );
 			print( context, line );
 		}
 	}

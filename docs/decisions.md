@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · In challenge mode a snap is fully active from the first input
+**Decision:** When a challenge mode load arms its first viewsnap, the snap (its count divider and
+its mouse values) is in place before the game uses any mouse input on the new map. No counts,
+including those made during the load, reach the view undivided. Run mode and fail-closed rules
+stay as they are, and the client still never detects a landed snap.
+**Means:** #1378: viewsnaps arm at `map_loaded` (the client's level init) instead of the level
+start, the bridge refreshes the challenge mode flag before that event, and the restart told at
+the level start that follows leaves the snap armed. `p2sr_status` says at which raw mouse read
+the divider was set; `tests/game/viewsnaps_first_input.ps1` checks it. docs/viewsnaps-plan.md
+updated.
+
 ### 2026-12-18 · maintainer · Viewsnap base sets update online like the trigger base sets
 **Decision:** The viewsnap base routes get the same handling as the trigger base sets: they are
 installed into user data and, once a day unless the player turns it off, replaced by a newer

@@ -177,6 +177,12 @@ namespace p2sr {
 		// thread.
 		void set_count_divider( std::uint32_t x, std::uint32_t y ) noexcept {
 			m_divider.set( x, y );
+			m_divider_read = m_reads;
+		}
+
+		// reads( ) when the divider was last set: the next read is its first.
+		std::uint64_t divider_read( ) const noexcept {
+			return m_divider_read;
 		}
 
 		const CountDivider& count_divider( ) const noexcept {
@@ -210,6 +216,7 @@ namespace p2sr {
 		bool                   m_start_failed{ };
 		bool                   m_capture{ };  // what the thread was last told
 		std::uint64_t          m_reads{ };
+		std::uint64_t          m_divider_read{ };
 		std::uint64_t          m_reclaim_read{ };  // the read that last asked for a reclaim
 	};
 
