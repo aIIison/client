@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
   "routes": [
     { "name": "Funnel Maze", "only_in": "", "maps": ["mp_coop_tbeam_maze"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "mini", "from_pitch": 0, "from_yaw": -90, "to_pitch": -32.979599, "to_yaw": 29.7728004, "turn": 0, "divider": 0, "hint": "glass gap" }] }

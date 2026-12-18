@@ -47,7 +47,7 @@ namespace p2sr::viewsnaps {
 		std::string                m_intro;             // shown at the load before the first step, e.g. "do start, viewsnap_next"
 		bool                       m_auto_arm{ true };  // srconfigs arms the first step at a CM load; false where it shows m_intro instead
 		std::vector< snap_step_t > m_steps;
-		bool                       m_builtin{ };  // from the base set; the player's copies are editable
+		bool                       m_builtin{ };  // from the base set, not the player's own file
 	};
 
 	// whether a route is for where the player is: its place holds there
@@ -68,10 +68,14 @@ namespace p2sr::viewsnaps {
 	std::string                 routes_text( const std::vector< snap_route_t >& routes );
 	std::vector< snap_route_t > parse_routes( const char* text );
 
-	// a route's name in the picks a map keeps (picks_setting): "yours:" and
-	// its name for the player's, "srconfigs:" and its choice and variant
-	// ("viewsnap_crazy_box=easy"), or its name, for srconfigs'.
+	// a route's name in the picks a map keeps (picks_setting): "srconfigs:"
+	// and its choice and variant ("viewsnap_crazy_box=easy") for a route
+	// with a choice, else "yours:" (the player's file) or "srconfigs:" (the
+	// base set's) and its name. pick_matches compares what follows the
+	// prefix, so a pick holds when the player's own set takes over the
+	// base set's route it was made from.
 	std::string pick_key( const snap_route_t& route );
+	bool        pick_matches( const snap_route_t& route, const std::string& key );
 	// the picks as the config keeps them: one "map key" a line. parse
 	// returns the key for a map; empty for none.
 	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
@@ -79,8 +83,10 @@ namespace p2sr::viewsnaps {
 
 	// ---- where routes live: as the trigger sets (triggers.h) ----------------
 
-	// the format version this build reads and writes.
-	inline constexpr int         file_version{ 1 };
+	// the format version this build reads and writes. 2: a player's file
+	// replaces the base file for its map as a whole (version 1 files sat
+	// beside the base routes, which Viewsnaps folds in once).
+	inline constexpr int         file_version{ 2 };
 	inline constexpr const char* route_extension{ ".viewsnaps.json" };
 
 	// a <map>.viewsnaps.json file: { "version", "credit" (the base set's
@@ -89,9 +95,25 @@ namespace p2sr::viewsnaps {
 	std::string route_file_text( const std::vector< snap_route_t >& routes, const std::string& credit );
 	bool        parse_route_file( const std::string& text, std::vector< snap_route_t >& routes );
 
+	// one <map>.viewsnaps.json as read: its map (the file name), version and routes.
+	struct route_file_t {
+		std::string                 m_map;
+		std::int64_t                m_version{ };
+		std::vector< snap_route_t > m_routes;
+	};
+
 	// every *.viewsnaps.json in folder, by file name, m_builtin set as given.
 	// a missing folder or an unreadable file gives nothing for it.
+	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin );
 	std::vector< snap_route_t > read_route_folder( const std::string& folder, bool builtin );
+
+	// the map a route's file is named after: its first map.
+	const std::string& file_map( const snap_route_t& route ) noexcept;
+	// a map's own file in folder, with routes (none is a set too: the
+	// player's empty set still replaces the base one); false when it
+	// couldn't be written. remove_route_file deletes it (true when gone).
+	bool write_route_file( const std::string& folder, const std::string& map, const std::vector< snap_route_t >& routes );
+	bool remove_route_file( const std::string& folder, const std::string& map );
 
 	// routes into folder (created when missing): one file per route's first
 	// map, each with credit, and the files of maps with none left removed.

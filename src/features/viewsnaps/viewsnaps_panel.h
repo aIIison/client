@@ -1,5 +1,6 @@
 #pragma once
 
+#include "share/share_panel.h"
 #include "ui.h"
 #include "viewsnaps.h"
 
@@ -10,11 +11,13 @@
 // the viewsnap route editor (docs/viewsnaps-plan.md, V7): an in-game panel
 // like the trigger editor's (screens/viewsnaps/editor.rml), over the running
 // game, in Run mode as in Practice: editing and recording only read the view
-// and change no gameplay. It lists the routes that hold on the map loaded
-// first, then every other one. srconfigs' routes are read-only, with Copy to
-// edit; the player's own open under their row with their name and steps,
-// each step a row (from, to, kind, divider, hint) with its fields, Up, Down
-// and Remove. Record snap from this view adds a step to the open route: the
+// and change no gameplay. It edits the map loaded now's set only, as the
+// trigger editor does (Viewsnaps::map_set): the base set until the first
+// edit makes it the player's own file, which Reset to base deletes (a
+// second press confirms). Each route opens under its row with its name and
+// steps, each step a row (from, to, kind, divider, hint) with its fields, Up,
+// Down and Remove. Share exports the set, or imports one for this map
+// (share/share_panel.h). Which route a map arms isn't chosen here. Record snap from this view adds a step to the open route: the
 // first press keeps the view as the start, the second adds the step to the
 // view now. The panel moves to either side and folds to its title bar. It
 // opens from Edit viewsnaps on Session settings' Run heading (where the
@@ -23,14 +26,12 @@
 // The "viewsnap_editor" data model. All calls on the game thread, when the
 // panel opens or the player acts there; never per frame.
 namespace p2sr::viewsnaps {
-	// one route as RML binds it.
+	// one route of the map's set as RML binds it.
 	struct route_row_t {
-		std::int32_t m_index;    // for the row's events
-		bool         m_builtin;  // srconfigs': read-only
-		bool         m_here;     // holds on the map loaded
-		bool         m_open;     // its steps show under it
+		std::int32_t m_index;  // its place in the set, for the row's events
+		bool         m_open;   // its steps show under it
 		char         m_name[ 64 ];
-		char         m_where[ 96 ];    // "Challenge mode · Column Blocker · Hard"
+		char         m_where[ 96 ];    // "Challenge mode · Hard"
 		char         m_summary[ 96 ];  // "6 snaps · Arms here"
 	};
 
@@ -56,13 +57,6 @@ namespace p2sr::viewsnaps {
 		char         m_hint_text[ 96 ];
 	};
 
-	// one route in the map's route choice: the routes that hold here.
-	struct pick_row_t {
-		std::int32_t m_row;          // its route row, for pick( row )
-		bool         m_arms;         // the route the map arms
-		char         m_label[ 48 ];  // "Easy", or the route's name
-	};
-
 	// one kind in a snap's kind choice: the pickable kinds of kind_infos.
 	struct kind_row_t {
 		std::int32_t m_kind;  // snap_kind_t
@@ -75,7 +69,8 @@ namespace p2sr::viewsnaps {
 		// the command the game binds to an engine key code, so the keys bound
 		// to p2sr_viewsnap edit and record work in the open panel; null: Escape only.
 		const char* ( *m_binding )( void* context, std::int32_t code );
-		void* m_context;
+		void*       m_context;
+		const char* m_user_data;  // the Share panel's files; null: none
 	};
 
 	class ViewsnapsPanel {
@@ -83,7 +78,7 @@ namespace p2sr::viewsnaps {
 		static constexpr const char* screen_id  = "viewsnap_editor";
 		static constexpr const char* model_name = "viewsnap_editor";
 		static constexpr const char* document   = "screens/viewsnaps/editor.rml";
-		static constexpr std::size_t max_rows{ 160 };
+		static constexpr std::size_t max_rows{ max_player_routes };
 
 		// a step's fields, as field( step, which, text ) names them.
 		enum class field_t : std::int32_t {
@@ -107,14 +102,16 @@ namespace p2sr::viewsnaps {
 		// the routes and where the player is, read again.
 		void refresh( );
 
-		// the list's buttons, by row.
+		// the list's buttons, by row (the route's place in the set).
 		bool open_route( std::size_t row );  // again: closes it
-		bool copy( std::size_t row );
 		bool ask_delete( std::size_t row );  // a second press deletes
 		void cancel_delete( );
 		bool add( );  // a new route for the map loaded
+		// Reset to base (Delete all, with no base set): a second press
+		// deletes the player's file for the map.
+		bool ask_reset( );
 
-		// the open route's editor (the player's own).
+		// the open route's editor.
 		bool rename( const char* name );
 		bool field( std::size_t step, field_t which, const char* text );
 		bool set_kind( std::size_t step, snap_kind_t kind );  // a pickable kind only
@@ -122,8 +119,6 @@ namespace p2sr::viewsnaps {
 		bool remove_step( std::size_t step );
 		bool record( );
 
-		// the map's route choice: the route at that row arms here, kept for the map.
-		bool choose( std::size_t row );
 		// Try snap: arms a step of the open route at once and hides the
 		// panel, so the mouse is the player's to test it.
 		bool try_snap( std::size_t step );
@@ -160,44 +155,54 @@ namespace p2sr::viewsnaps {
 		const char* note( ) const noexcept {
 			return m_note;
 		}
+		const char* origin( ) const noexcept {
+			return m_origin;
+		}
+		share::SharePanel& share_panel( ) noexcept {
+			return m_share;
+		}
 
 	private:
-		// where a row's route is: the player's (index into player_routes)
-		// or srconfigs'.
-		struct where_t {
-			bool        m_builtin;
-			std::size_t m_index;
-		};
+		void                        publish( );
+		void                        set_open( std::int32_t index );  // the open route, which Record adds to
+		void                        publish_steps( const snap_route_t& route );
+		std::vector< snap_route_t > set( ) const;  // the set shown: an import's preview, else the map's
+		const snap_route_t*         open_route_of( ) const noexcept;
+		bool                        save( std::vector< snap_route_t > routes );
+		bool                        edit( const snap_route_t& route );  // the open route replaced
 
-		void                publish( );
-		void                set_open( bool builtin, std::int32_t index );  // the open route, which Record adds to
-		void                publish_steps( const snap_route_t& route, bool editable );
-		const snap_route_t* open_route_of( ) const noexcept;
-		bool                edit( const snap_route_t& route );  // the open player route replaced
+		// the Share panel's actions (share::panel_actions_t).
+		static void share_name( void* context, std::string& name );
+		static bool share_export( void* context, const std::string& name, std::string& payload, std::string& error );
+		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		static bool share_keep( void* context, const std::string& name, std::string& error );
+		static void share_drop( void* context );
 
-		panel_sources_t m_sources{ };
-		ui_model_t      m_model{ invalid_model };
-		bool            m_open_builtin{ };
-		std::int32_t    m_open_index{ -1 };  // the open route; -1 for none
+		panel_sources_t   m_sources{ };
+		ui_model_t        m_model{ invalid_model };
+		std::int32_t      m_open_index{ -1 };  // the open route's place in the set; -1 for none
+		share::SharePanel m_share;
+		// an import previewed in the list until Import keeps it or Cancel drops it.
+		std::vector< snap_route_t > m_preview;
+		bool                        m_previewing{ };
 
 		// fixed tables, made at install and never resized, so the UI's
 		// pointers to them stay valid.
 		std::vector< route_row_t > m_rows;
-		std::vector< where_t >     m_where;
 		std::size_t                m_count{ };
 		std::vector< step_row_t >  m_steps;
 		std::size_t                m_step_count{ };
 		std::vector< kind_row_t >  m_kinds;
 		std::size_t                m_kind_count{ };
-		std::vector< pick_row_t >  m_picks;
-		std::size_t                m_pick_count{ };
 
 		// bound scalars.
 		std::int32_t m_confirm{ -1 };  // the row asking to delete
-		std::int32_t m_here_count{ };
-		std::int32_t m_other_count{ };
-		bool         m_editable{ };   // the open route is the player's
-		bool         m_open_here{ };  // the open route holds here: its snaps have Try snap
+		bool         m_confirm_reset{ };
+		bool         m_user_set{ };      // the map's set is the player's file: Reset to base shows
+		char         m_reset[ 24 ]{ };   // "Reset to base", or "Delete all" with no base set
+		char         m_origin[ 96 ]{ };  // "Your own routes", "The base routes: an edit makes them your own"
+		bool         m_editable{ };      // no import is previewed
+		bool         m_open_here{ };     // the open route holds here: its snaps have Try snap
 		bool         m_may_record{ };
 		bool         m_recording{ };  // a start is kept
 		bool         m_in_map{ };
@@ -205,7 +210,6 @@ namespace p2sr::viewsnaps {
 		bool         m_collapsed{ };
 		bool         m_showing{ };
 		char         m_name[ 48 ]{ };
-		char         m_status[ 64 ]{ };
 		char         m_map[ 160 ]{ };     // the one line a map with no route shows
 		char         m_record[ 160 ]{ };  // what Record snap from this view does next
 		char         m_note[ 160 ]{ };    // why an edit was refused

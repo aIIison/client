@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
   "routes": [
     { "name": "Secret Panel", "only_in": "", "maps": ["sp_a1_intro7"], "category": "", "not_category": false, "choice": "viewsnap_secret_panel", "variant": "pancake", "intro": "", "auto_arm": true, "steps": [{ "kind": "full", "from_pitch": 0, "from_yaw": -180, "to_pitch": 5.00299978, "to_yaw": -180, "turn": 0, "divider": 0, "hint": "1 down, viewsnap_next" }, { "kind": "mini", "from_pitch": 5.00299978, "from_yaw": -180, "to_pitch": 0.00300000003, "to_yaw": -169.220001, "turn": 0, "divider": 0, "hint": "Minisnap pancake shot" }] },
