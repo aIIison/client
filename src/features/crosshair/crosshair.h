@@ -29,7 +29,8 @@
 // pressed and, while a row is on and Settings is open, once a second; a
 // picture is loaded only when its choice changes. While a map is loaded
 // (#1012) what is in force stays: the client locks the Settings rows
-// (FeatureSettings::lock_section) and the folder isn't listed again.
+// (FeatureSettings::lock_section) and the folder isn't listed again; a Run
+// mode attempt keeps them, values by place included, across its maps (#1375).
 // Shapes are built only when an option, the scale or the portals change:
 // per frame it reads the scale and, with the quickhud on, the portal gun,
 // and while both rows are off it does nothing but one branch. The portal
@@ -65,6 +66,9 @@ namespace p2sr::crosshair {
 	// its rows' note while a map is loaded (#1012): they are locked then, in
 	// every mode, and change only from the main menu.
 	inline constexpr const char* map_lock_note{ "Locked while a map is loaded: change it from the main menu" };
+	// and for a whole Run mode attempt, its maps and the menu between them
+	// (#1375): what the first map had stays until the attempt ends.
+	inline constexpr const char* attempt_lock_note{ "Locked for the Run mode attempt: change it once the attempt ends" };
 
 	// the preview: side by side pixels, drawn at preview_scale.
 	inline constexpr std::int32_t preview_side{ 128 };

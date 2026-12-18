@@ -107,7 +107,7 @@ namespace p2sr {
 			client.m_engine.add_command( "p2sr_test_crosshair_lock", "Lock the Crosshair section while a map is loaded, or not (test mode only): p2sr_test_crosshair_lock <0|1>.", []( const sdk::CCommand& command ) {
 				g_client.m_crosshair_lock = std::strcmp( command.Arg( 1 ), "0" ) != 0;
 				if( !g_client.m_crosshair_lock )
-					g_client.m_feature_settings.lock_section( nullptr, nullptr );
+					g_client.follow_crosshair_lock( );
 				console_print( "[p2sr] test: the Crosshair section %s while a map is loaded\n", g_client.m_crosshair_lock ? "locks" : "stays free" );
 			} );
 		// p2sr_partner_gates: the recorded partner's run's gates (#962), as

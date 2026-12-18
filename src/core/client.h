@@ -488,6 +488,14 @@ namespace p2sr {
 		// a run's timer goes: a challenge mode attempt or a fullgame run, in
 		// either mode.
 		bool timer_running( ) const noexcept;
+		// the Crosshair section's lock (#1012, #1375): locked while a map is
+		// loaded, and for a whole Run mode attempt, whose rows keep the place
+		// they had (crosshair_attempt) across its maps until it ends. Called
+		// at the map events (in_map, map_change: a map loaded or a level
+		// ended), the timer's reset and finish and mode changes (the state's).
+		bool crosshair_attempt( ) const noexcept;
+		void follow_crosshair_lock( bool in_map, bool map_change );
+		void follow_crosshair_lock( );
 
 		// client_screens.cpp: the HUD layout editor, from Settings, the pause
 		// menu or p2sr_hud_edit. the screens that would cover the HUD close
@@ -506,7 +514,7 @@ namespace p2sr {
 		std::string  m_user_data;
 		bool         m_safe_mode{ };
 		bool         m_test_mode{ };
-		bool         m_crosshair_lock{ true };  // the Crosshair section locks while a map is loaded (#1012); off only for game tests
+		bool         m_crosshair_lock{ true };  // the Crosshair section locks while a map is loaded (#1012) and for a Run mode attempt (#1375); off only for game tests
 		bool         m_old_keys_moved{ };       // the old key settings became game binds this session (#424)
 		Events       m_events;
 		Config       m_config;
