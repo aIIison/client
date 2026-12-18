@@ -172,7 +172,7 @@ struct snap_route_t {
 
 - **Session settings > Run and Settings > Timer & splits > Viewsnaps** (the same settings):
   Viewsnaps, Auto count divider, Count divider (number, default 500, shown only while Auto is
-  off), Show the snap hint, and one route choice row per map with several routes (Session shows
+  off), Show the snap hint (off by default), and one route choice row per map with several routes (Session shows
   only the map loaded). A challenge mode load always arms the route's first snap; nothing else
   arms at a load (#1314).
 - **Binds (Controls):** Arm next snap, Previous snap, Reset mouse. They show in the one key list
@@ -183,7 +183,9 @@ struct snap_route_t {
   Since #1309 and #1314: "Snap 1 of 2 · 1 up 1 right" and one short note line (mouse smoothing,
   zoom), as srconfigs shows. Like srconfigs the client never detects that a snap landed: no
   "landed" message, no automatic next snap and no bar toward the target (that would be an aim
-  assist); the player presses Arm next snap, Previous snap or Reset mouse. Nothing runs per frame
+  assist); the player presses Arm next snap, Previous snap or Reset mouse. A restarted map or a
+  reset run (restart, auto restart, loading the run's start) disarms the snap and puts the
+  player's mouse values back at once, as Reset mouse does. Nothing runs per frame
   while a snap is armed. Turning the feature
   on with `m_rawinput 0` sets it to 1 with a toast; the Session rows show the binds under the
   switch and the Count divider only while Auto count divider (on by default) is off.
