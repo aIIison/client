@@ -20,6 +20,8 @@ namespace p2sr::viewsnaps {
 		    { divider_setting, "client", section, "Count divider",
 		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
 		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
+		    { auto_arm_setting, "client", section, "Arm at a challenge mode load",
+		      "Arms the map's first snap as a challenge mode map loads, before your first input. Off, press Arm next snap yourself.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0, setting_store_t::state },
@@ -57,7 +59,7 @@ namespace p2sr::viewsnaps {
 		}
 		rebuild( );
 
-		setting_id_t* const ids[]{ &m_auto_divider, &m_divider, &m_show_hint, &m_saved_setting, &m_routes_setting, &m_picks_setting };
+		setting_id_t* const ids[]{ &m_auto_divider, &m_divider, &m_auto_arm, &m_show_hint, &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
@@ -316,18 +318,7 @@ namespace p2sr::viewsnaps {
 		m_enabled = enabled;
 		if( m_ready && !enabled )
 			restore( );
-		if( m_ready && enabled )
-			raw_input_on( );
 		show( );
-	}
-
-	void Viewsnaps::raw_input_on( ) {
-		// the divider acts on the raw mouse read, which the game uses only with raw input.
-		if( cvar( "m_rawinput", 1.0f ) != 0.0f )
-			return;
-
-		run( "m_rawinput 1" );
-		toast( "Raw input is on now: viewsnaps need it.", false );
 	}
 
 	const char* Viewsnaps::note( ) const {
@@ -350,13 +341,12 @@ namespace p2sr::viewsnaps {
 			toast( "Viewsnaps need the client's raw mouse read, which this system doesn't have yet.", true );
 			return false;
 		}
-		raw_input_on( );
 
 		if( !m_saved_on ) {
 			// the console runs a restore's commands later: a load that reset
 			// the run at its level end and arms at its map load still reads
 			// the snap's values, which are then the player's put back.
-			const saved_mouse_t live{ cvar_text( "sensitivity", 3.0f ), cvar_text( "m_yaw", default_turn ), cvar_text( "m_customaccel", 0.0f ) };
+			const saved_mouse_t live{ cvar_text( "sensitivity", 3.0f ), cvar_text( "m_yaw", default_turn ), cvar_text( "m_customaccel", 0.0f ), cvar_text( "m_rawinput", 1.0f ) };
 			const bool          queued = m_put_back_on && kept_value( live.m_sensitivity ) == m_values.m_sensitivity && kept_value( live.m_yaw ) == m_values.m_yaw;
 			m_saved                    = queued ? m_put_back : live;
 			m_put_back_on              = false;
@@ -366,12 +356,10 @@ namespace p2sr::viewsnaps {
 			m_applying = false;
 		}
 
-		const snap_step_t& step  = m_route->m_steps[ index ];
-		const float        pitch = std::fabs( cvar( "m_pitch", default_turn ) );
-		const float        turn  = pitch > 0.0f ? pitch : default_turn;
+		const snap_step_t& step = m_route->m_steps[ index ];
 		snap_values_t      values;
 		const float        own = kept_value( m_saved.m_sensitivity );
-		if( !snap_values( step, own, row_divider( ), values, turn ) ) {
+		if( !snap_values( step, own, row_divider( ), values ) ) {
 			toast( "This snap can't be armed with your sensitivity.", true );
 			return false;
 		}
@@ -379,19 +367,16 @@ namespace p2sr::viewsnaps {
 		run( value_command( "sensitivity", values.m_sensitivity ) );
 		run( value_command( "m_yaw", values.m_yaw ) );
 		run( "m_customaccel 0" );
-		// the auto count divider: per axis, the player's own turn of that size.
-		// a mini-snap always: the player keeps moving at their own speed. a
-		// locked axis takes no counts.
-		m_dividers = locked_dividers( step, m_sources.m_config->toggle( m_auto_divider ) || step.m_kind == snap_kind_t::mini
-		                                        ? auto_dividers( values, own, kept_value( m_saved.m_yaw ), turn )
-		                                        : axis_dividers_t{ values.m_divider, values.m_divider } );
+		// the divider acts on the raw mouse read, which the game uses only
+		// with raw input; Reset mouse puts the player's own back.
+		run( "m_rawinput 1" );
+		m_dividers = snap_dividers( step, values, own, kept_value( m_saved.m_yaw ), m_sources.m_config->toggle( m_auto_divider ) );
 		m_sources.m_set_divider( m_sources.m_context, m_dividers.m_x, m_dividers.m_y );
 
-		m_armed      = static_cast< std::int32_t >( index );
-		m_from_load  = false;
-		m_step       = step;
-		m_values     = values;
-		m_pitch_turn = turn;
+		m_armed     = static_cast< std::int32_t >( index );
+		m_from_load = false;
+		m_step      = step;
+		m_values    = values;
 		show( );
 		return true;
 	}
@@ -406,6 +391,8 @@ namespace p2sr::viewsnaps {
 			run( "sensitivity " + m_saved.m_sensitivity );
 			run( "m_yaw " + m_saved.m_yaw );
 			run( "m_customaccel " + m_saved.m_customaccel );
+			if( !m_saved.m_rawinput.empty( ) )
+				run( "m_rawinput " + m_saved.m_rawinput );
 			m_saved_on = false;
 			m_applying = true;
 			m_sources.m_config->set_text( m_saved_setting, "" );
@@ -570,7 +557,7 @@ namespace p2sr::viewsnaps {
 		bool             challenge{ };
 		std::string      category;
 		m_sources.m_where( m_sources.m_context, here, challenge, category );
-		return load_may_arm( challenge );
+		return load_may_arm( challenge ) && m_sources.m_config->toggle( m_auto_arm );
 	}
 
 	// a reset run or a restarted map (restart_level, the CM restart, the
@@ -599,8 +586,6 @@ namespace p2sr::viewsnaps {
 			self.restore( );
 			self.toast( "Your mouse values are back from before the game closed with a snap armed.", false );
 		}
-		if( self.m_enabled )
-			self.raw_input_on( );
 		self.show( );
 	}
 
@@ -879,7 +864,7 @@ namespace p2sr::viewsnaps {
 				const view_t target{ clamp_pitch( from.m_pitch + turn.m_pitch ), wrap_yaw( from.m_yaw + turn.m_yaw ) };
 				view_t       after = from;
 				for( std::size_t read = 0; read < reads; ++read )
-					after = apply_counts( after, m_values, game[ read * 2 ], game[ read * 2 + 1 ], m_pitch_turn );
+					after = apply_counts( after, m_values, game[ read * 2 ], game[ read * 2 + 1 ] );
 				const bool lands = std::fabs( after.m_pitch - target.m_pitch ) < 0.001f && std::fabs( wrap_yaw( after.m_yaw - target.m_yaw ) ) < 0.001f;
 				std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: view %.4f %.4f target %.4f %.4f %s (%.9g %.9g)", after.m_pitch, after.m_yaw, target.m_pitch, target.m_yaw,
 				               lands || !kind_locks( m_step.m_kind ) ? "lands" : "misses", after.m_pitch, after.m_yaw );

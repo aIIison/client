@@ -9,9 +9,15 @@
 
 namespace p2sr::viewsnaps {
 	namespace {
+		// the shortest text the game reads back as the same float (it keeps
+		// a cvar's value as one): 0.0001, not 0.000100000005.
 		std::string formatted( double value ) {
 			char text[ 32 ];
-			std::snprintf( text, sizeof( text ), "%.9g", value );
+			for( int digits = 6; digits <= 9; ++digits ) {
+				std::snprintf( text, sizeof( text ), "%.*g", digits, value );
+				if( static_cast< float >( std::strtod( text, nullptr ) ) == static_cast< float >( value ) )
+					break;
+			}
 			return text;
 		}
 
@@ -38,7 +44,10 @@ namespace p2sr::viewsnaps {
 	}
 
 	std::string saved_text( const saved_mouse_t& saved ) {
-		return saved.m_sensitivity + " " + saved.m_yaw + " " + saved.m_customaccel;
+		std::string text = saved.m_sensitivity + " " + saved.m_yaw + " " + saved.m_customaccel;
+		if( !saved.m_rawinput.empty( ) )
+			text += " " + saved.m_rawinput;
+		return text;
 	}
 
 	bool parse_saved( const char* text, saved_mouse_t& out ) {
@@ -55,7 +64,7 @@ namespace p2sr::viewsnaps {
 			if( at != start )
 				words.emplace_back( start, at );
 		}
-		if( words.size( ) != 3 )
+		if( words.size( ) != 3 && words.size( ) != 4 )
 			return false;
 		for( const std::string& word : words ) {
 			if( !number_text( word.c_str( ) ) )
@@ -64,7 +73,7 @@ namespace p2sr::viewsnaps {
 		if( !( kept_value( words[ 0 ] ) > 0.0f ) )
 			return false;
 
-		out = { words[ 0 ], words[ 1 ], words[ 2 ] };
+		out = { words[ 0 ], words[ 1 ], words[ 2 ], words.size( ) == 4 ? words[ 3 ] : std::string{} };
 		return true;
 	}
 

@@ -179,8 +179,8 @@ namespace p2sr {
 		                                                                     ? "raw_mouse_thread: the input system's mouse code wasn't found on this build; the game reads the mouse itself"
 		                                                                     : "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" );
 		// the view's drift while the mouse is still (#1285, Linux #1289).
-		require( m_angle_decay.install( m_modules ), ported.apply_mouse ? "no_minor_angle_decay, no_small_angle_decay: the client's ApplyMouse or its arc cosine call wasn't found on this build; the view drifts as the game has it"
-		                                                                : "no_minor_angle_decay, no_small_angle_decay: not ported to this OS yet; the view drifts as the game has it" );
+		require( m_angle_decay.install( m_modules, m_interfaces.entity_list( ) ), ported.apply_mouse ? "no_minor_angle_decay, no_small_angle_decay: the client's ApplyMouse or its arc cosine call wasn't found on this build; the view drifts as the game has it"
+		                                                                                             : "no_minor_angle_decay, no_small_angle_decay: not ported to this OS yet; the view drifts as the game has it" );
 		// the voice lines' mix groups at the mixer (#1060).
 		m_dialogue_mute.set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
 		require( m_dialogue_mute.install( m_modules.m_engine, game::portal2_engine_signatures( ) ),

@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "fixes_signatures.h"
+#include "interfaces/client.h"
 #include "os.h"
 #include "x86.h"
 
@@ -21,7 +22,7 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool AngleDecay::install( const portal2_modules_t& modules ) {
+	bool AngleDecay::install( const portal2_modules_t& modules, sdk::IClientEntityList* entities ) {
 		remove( );
 		const game::fixes_signatures_t* game = game::fixes( );
 		if( m_instance || !game || !modules.m_client || !game->apply_mouse || !game->apply_mouse_acos )
@@ -66,6 +67,7 @@ namespace p2sr {
 		m_thunk_size   = size;
 		m_local_player = local_player.as< local_player_fn_t >( );
 		m_portal_local = portal_local.as< portal_local_fn_t >( );
+		m_entities     = entities;
 		m_up_offset    = game->portal_local_up;
 		m_prologue     = game->apply_mouse_prologue;
 		m_min_pitch    = game->small_angle_decay_min_pitch;
@@ -125,8 +127,8 @@ namespace p2sr {
 		}
 	}
 
-	bool AngleDecay::upright( ) const noexcept {
-		void* const player = m_local_player( -1 );
+	bool AngleDecay::upright( int slot ) const noexcept {
+		void* const player = m_entities && slot >= 0 ? m_entities->GetClientEntity( slot + 1 ) : nullptr;
 		if( !player )
 			return false;
 
@@ -168,7 +170,7 @@ namespace p2sr {
 		original( input, slot, angles, command, mouse_x, mouse_y );
 
 		float after[ 3 ]{ angles[ 0 ], angles[ 1 ], angles[ 2 ] };
-		hold_unmoved_angles( before, after, mouse_x, mouse_y, self->upright( ), self->m_min_pitch );
+		hold_unmoved_angles( before, after, mouse_x, mouse_y, self->upright( slot ), self->m_min_pitch );
 		angles[ 0 ] = after[ 0 ];
 		angles[ 1 ] = after[ 1 ];
 	}

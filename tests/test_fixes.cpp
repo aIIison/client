@@ -1831,10 +1831,10 @@ namespace p2sr::tests {
 		}
 
 		// the count divider (viewsnaps, #1283, #1296, #1396): at 1 1 the sums
-		// pass untouched; at n the game counts since set( ) are the net raw
-		// counts over n toward zero, each axis with its own n, the rest
-		// carried, so how the reads split them never matters; hold takes
-		// none; set( ) starts afresh.
+		// pass untouched; at n it is a coarser sensor: bins n raw counts wide
+		// with the hand in the middle of one at set( ), so the game counts
+		// since then are floor( ( total + n / 2 ) / n ) of the net raw
+		// counts, each axis with its own n, however the reads split them.
 		bool test_count_divider( ) {
 			CountDivider divider;
 			// 1 1: untouched, wrapped sums too.
@@ -1850,40 +1850,32 @@ namespace p2sr::tests {
 				divider.apply( x, y );
 				return x == want_x && y == want_y;
 			};
-			// 500: one game count after 500 raw ones, toward zero, both ways; a
-			// hand that comes back gives its count back.
+			// 500: half a bin, 250 raw counts, either way to the first count;
+			// each next one 500 further.
 			divider.set( 500, 500 );
-			if( !reads_as( 499, -499, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) || divider.carry_y( ) || !reads_as( 300, 0, 0, 0 ) || divider.carry_x( ) != 300 ||
-			    !reads_as( -600, 0, -1, 0 ) || divider.carry_x( ) != 200 || !reads_as( -200, 0, 0, 0 ) || divider.carry_x( ) || !reads_as( -500, 0, -1, 0 ) ||
-			    !reads_as( 1250, 0, 2, 0 ) || divider.carry_x( ) != 250 )
+			if( !reads_as( 249, -250, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) != -250 || divider.carry_y( ) != 249 || !reads_as( 499, 0, 0, 0 ) ||
+			    !reads_as( 1, 0, 1, 0 ) )
 				return false;
 
-			// a reversal inside one read counts as across two: 600 then -200 is 400.
+			// a reversal inside one read counts as across two: 800 then -300 is 500.
 			divider.set( 500, 500 );
-			if( !reads_as( 600, 0, 1, 0 ) || !reads_as( -200, 0, -1, 0 ) )
+			if( !reads_as( 800, 0, 2, 0 ) || !reads_as( -300, 0, -1, 0 ) )
 				return false;
 			divider.set( 500, 500 );
-			if( !reads_as( 400, 0, 0, 0 ) )
+			if( !reads_as( 500, 0, 1, 0 ) )
 				return false;
-
-			// hold: an axis takes no counts at all, the other divides.
-			divider.set( CountDivider::hold, 3 );
-			if( !reads_as( 2000000000, 3, 0, 1 ) || !reads_as( 2000000000, -3, 0, -1 ) || divider.carry_x( ) != 4000000000LL || divider.carry_y( ) )
-				return false;
-
-			// set( ) drops the carry, even at the same n.
+			// back where it started: every count back.
 			divider.set( 500, 500 );
-			if( divider.carry_x( ) || !reads_as( 499, 0, 0, 0 ) )
+			if( !reads_as( 1000, 7, 2, 0 ) || !reads_as( -1000, -7, -2, 0 ) || divider.carry_x( ) )
 				return false;
 
 			// per axis: 2045 on x, 1328 on y; an axis at 1 passes its counts
 			// (wrap and all) while the other divides.
 			divider.set( 2045, 1328 );
-			if( divider.divider_x( ) != 2045 || divider.divider_y( ) != 1328 || !reads_as( 2044, -1327, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) || divider.carry_x( ) ||
-			    divider.carry_y( ) )
+			if( divider.divider_x( ) != 2045 || divider.divider_y( ) != 1328 || !reads_as( 1022, -664, 0, 0 ) || !reads_as( 1, -1, 1, -1 ) )
 				return false;
 			divider.set( 1, 7 );
-			if( !reads_as( INT32_MIN, 6, INT32_MIN, 0 ) || !reads_as( INT32_MAX, 1, INT32_MAX, 1 ) || divider.carry_y( ) )
+			if( !reads_as( INT32_MIN, 3, INT32_MIN, 0 ) || !reads_as( INT32_MAX, 1, INT32_MAX, 1 ) || divider.carry_y( ) != -3 )
 				return false;
 			divider.set( 0, 0 );
 			if( divider.divider_x( ) != 1 || !reads_as( 5, -3, 5, -3 ) )
@@ -1926,8 +1918,12 @@ namespace p2sr::tests {
 						total_y += y;
 						given_x += read_x;
 						given_y += read_y;
-						// the counts so far are the net total over n, however it came.
-						if( ( nx != 1 && given_x != total_x / nx ) || ( ny != 1 && given_y != total_y / ny ) )
+						// the counts so far are the bin the net total is in, however it came.
+						const auto bin = []( std::int64_t total, std::int64_t n ) {
+							const std::int64_t shifted = total + n / 2;
+							return shifted >= 0 ? shifted / n : -( ( -shifted + n - 1 ) / n );
+						};
+						if( ( nx != 1 && given_x != bin( total_x, nx ) ) || ( ny != 1 && given_y != bin( total_y, ny ) ) )
 							return false;
 						if( stream.carry_x( ) >= nx || stream.carry_x( ) <= -nx || stream.carry_y( ) >= ny || stream.carry_y( ) <= -ny )
 							return false;

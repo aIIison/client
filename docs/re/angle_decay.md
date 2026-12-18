@@ -67,8 +67,10 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   (`hold_unmoved_angles`): with `mouse_x` 0 a changed yaw goes back; with `mouse_y` 0 a changed
   pitch goes back while the player is upright (their up's z is exactly 1) or the pitch is under 45
   degrees either way, and only past `small_angle_decay_min_pitch` (15 on Windows, as SAR does
-  there). Roll is never touched. The player is the one ApplyMouse itself reads
-  (`GetLocalPlayer( -1 )`); with none, it counts as not upright.
+  there). Roll is never touched. The player is entity `slot + 1` from the client's entity list
+  (`IClientEntityList::GetClientEntity`), ApplyMouse's split-screen slot, as SAR's small patch
+  takes it (#1396); with none, it counts as not upright. ApplyMouse itself turns about the
+  active player's up (`GetLocalPlayer( -1 )`), which differs only in split screen.
 
 ## `client_input`, `xref_client_input`, `apply_mouse_slot` (`p2sr_angle_decay_test` only)
 

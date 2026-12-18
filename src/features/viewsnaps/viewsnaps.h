@@ -16,33 +16,35 @@
 
 // viewsnaps (docs/viewsnaps-plan.md, V5): per map, a route of steps that
 // each turn one mouse count up and one right into an exact view change.
-// Arm next snap saves the player's sensitivity, m_yaw and m_customaccel
-// as the engine's own text, which every restore sets back verbatim (into
-// the config too, so a crash while armed puts them back at the next
-// start), sets them for the step and sets the raw mouse read's count
-// divider, so the game sees one count only after the mouse moved that many.
-// Previous snap arms the step before, Reset mouse puts everything back. The
-// client never moves the view: the player's own mouse does.
-// With the Auto count divider row on, the divider is picked per axis for
-// each snap instead, so it fires after the same hand movement the player's
-// own sensitivity needs to turn that far; aiming between snaps is never
-// divided.
+// Arm next snap saves the player's sensitivity, m_yaw, m_customaccel and
+// m_rawinput as the engine's own text, which every restore sets back
+// verbatim (into the config too, so a crash while armed puts them back at
+// the next start), sets them for the step (m_rawinput 1: the divider acts
+// on the raw read only) and sets the raw mouse read's count divider, so the
+// game sees one count only after the mouse moved that many: what a lower
+// mouse DPI does. Previous snap arms the step before, Reset mouse puts
+// everything back. The client never moves the view: the player's own mouse
+// does. With the Auto count divider row on, the divider is picked per axis
+// for each snap instead, so it fires after the same hand movement the
+// player's own sensitivity needs to turn that far; off, it is srconfigs'
+// one value on both axes. Aiming between snaps is never divided.
 // A map's routes are its set, as a trigger set is (triggers.h): the
-// player's own file for the map when there is one, else the base file; never
-// both. An edit in the route editor panel or Record snap from this view
-// writes the whole set as the player's file; resetting to base deletes it. A mini-snap always divides each axis so the hand turns at the
-// player's own speed.
-// Turning the feature on (or arming) with m_rawinput 0 sets it to 1 and
-// says so (the divider acts on the raw read only); mouse filtering and zoom
-// are named on the hint, never changed. Like srconfigs the client never
-// notices a snap landing (#1314): nothing runs per frame, the hint shows
-// only text and the player arms the next snap themselves. A challenge mode
-// load arms the route's first step on its own (the rules allow automatic
-// changes at a load there); nowhere else does a load arm anything.
+// player's own file for the map when there is one, else the base file;
+// never both. An edit in the route editor panel or Record snap from this
+// view writes the whole set as the player's file; resetting to base
+// deletes it. Mouse filtering and zoom are named on the hint, never
+// changed. Like srconfigs the client never notices a snap landing (#1314):
+// nothing runs per frame, the hint shows only text and the player arms the
+// next snap themselves. With the Arm at a challenge mode load row on (the
+// default), a challenge mode load arms the route's first step on its own
+// (the rules allow automatic changes at a load there); nowhere else does a
+// load arm anything. A restart or a reset run puts the mouse back (#1358).
 namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
+	// a challenge mode load arms the route's first snap (on by default, #1396).
+	inline constexpr const char* auto_arm_setting{ "viewsnap_auto_arm" };
 	// the settings that kept srconfigs' route choices before the picks
 	// (their svars, viewsnap_crazy_box=hard): kept, never listed
 	// (settings::hidden_row), only so install moves a value there into the
@@ -70,7 +72,7 @@ namespace p2sr::viewsnaps {
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 6 };
+	inline constexpr std::size_t row_count{ 7 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows, a card of rows: the title, then one row per
@@ -275,7 +277,6 @@ namespace p2sr::viewsnaps {
 		std::string                 pick_of( const std::string& map ) const;
 		void                        move_config_routes( );
 		void                        migrate( std::vector< route_file_t >& files );
-		void                        raw_input_on( );
 		const char*                 note( ) const;
 		bool                        load_arms( ) const;
 
@@ -293,7 +294,6 @@ namespace p2sr::viewsnaps {
 		snap_step_t                 m_step{ };      // the armed step, and the values it set
 		snap_values_t               m_values{ };
 		axis_dividers_t             m_dividers{ };  // the divider the armed step set
-		float                       m_pitch_turn{ default_turn };
 		bool                        m_enabled{ };
 		bool                        m_installed{ };
 		bool                        m_ready{ };       // the first frame came: the console takes commands
@@ -322,6 +322,7 @@ namespace p2sr::viewsnaps {
 		void*        m_changed_context{ };
 		setting_id_t m_divider{ invalid_setting };
 		setting_id_t m_auto_divider{ invalid_setting };
+		setting_id_t m_auto_arm{ invalid_setting };
 		setting_id_t m_show_hint{ invalid_setting };
 		setting_id_t m_saved_setting{ invalid_setting };
 		setting_id_t m_routes_setting{ invalid_setting };

@@ -21,31 +21,37 @@ natively: routes per map, a key to arm the next snap, a hint on the HUD, and no 
 A snap never sets the view. The client changes only settings the rules allow, and the player's
 own mouse moves the view:
 
-1. **Arm.** The client saves `sensitivity`, `m_yaw`, `m_rawinput`, `m_customaccel` and the
-   count divider, then sets them for the step:
+1. **Arm.** The client saves `sensitivity`, `m_yaw`, `m_customaccel` and `m_rawinput` (each as
+   the engine's own text, so a restore gives back exactly what the player had, #1396), then sets
+   them for the step as srconfigs' `viewsnap.cfg` does:
    - `sensitivity` so one vertical count turns the pitch by the step's pitch change
-     (`|to_pitch - from_pitch| / m_pitch`);
+     (`|to_pitch - from_pitch| / 0.022`). Pitch always uses 0.022: the game bounds `m_pitch` to
+     ±0.022 without `sv_cheats` (docs/viewsnaps-audit.md), and srconfigs divides by 0.022 too;
    - `m_yaw` so one horizontal count turns the yaw by the yaw change (shortest way round,
-     `|delta_yaw| / sensitivity`), with the signs chosen as srconfigs chooses them, so the
-     movement is always the one the hint shows;
-   - `m_rawinput 1` and `m_customaccel 0`, so counts reach the game unchanged;
+     `|delta_yaw| / sensitivity`, against the sensitivity as the game keeps it), with the signs
+     chosen as srconfigs chooses them, so the movement is always the one the hint shows;
+   - `m_customaccel 0`, and `m_rawinput 1` because the divider acts on the raw read only. Reset
+     mouse puts both back as the player had them;
    - the **count divider** to a large number (srconfigs' default is 500), so the game sees one
      count only after the mouse moved that many raw counts. The player has time to stop. A
      snap never has a divider of its own (#1326): it is always the Auto count divider's or the
      Count divider row's.
    - An **axis lock** (#1326), on a snap or a mini-snap: *Both axes*, *Yaw only* (pitch locked:
-     a held sensitivity and `m_yaw` carries the yaw turn, srconfigs' `sens_horiz_only`) or
-     *Pitch only* (yaw locked: `m_yaw 0`, srconfigs' `sens_vert_only`). While armed the locked
-     axis's count divider takes no counts at all (#1396), so it stays exactly where it was, and
-     the hint says "Pitch locked" or "Yaw locked". A srconfigs turn step is pitch locked too.
-     The held sensitivity is 2^-13 (srconfigs uses 0.0001): a power of two, so `m_yaw` is the
-     turn times 8192 exactly and the game's float math turns each count exactly the turn, in
-     any number of counts a frame (Crazy Box's 2 degrees out to 98 and back lands on -90 exactly).
-   - A **mini-snap** (srconfigs' `minisnap`, kind `mini`) splits each axis's change into as many
-     counts as keep one count at most sensitivity 20 (0.44 degrees at `m_pitch` 0.022), and
-     always divides each axis as the auto count divider does, so the hand turns at the player's
-     own speed: they keep moving and bhopping and aim by eye, and the view lands on the target
-     exactly. Its hint reads "Mini-snap · about 20° up 95° right · keep moving".
+     sensitivity 0.0001, the game's least, and `m_yaw` carries the yaw turn, srconfigs'
+     `sens_horiz_only`) or *Pitch only* (yaw locked: `m_yaw 0`, srconfigs' `sens_vert_only`).
+     The hint says "Pitch locked" or "Yaw locked". A srconfigs turn step is pitch locked too.
+     Pitch held at 0.0001 still turns 0.0000022 degrees a game count; with Auto count divider on
+     its divider is the larger of the yaw axis's and the Count divider row's, so stray vertical
+     hand movement barely reaches it, as srconfigs' one divider on both axes does. Nothing takes
+     counts away: every lock is a setting or a DPI (#1396).
+   - A **mini-snap** (srconfigs' `minisnap`, kind `mini`) is srconfigs' algorithm exactly: with
+     the size (srconfigs' sixth argument, 2 by default; kept in the step's `turn`), pitch takes
+     `ceil(|dP| / size)` counts and yaw `round(|dY × pitch counts / dP|)`, at least 1, so a count
+     turns at most `size` degrees of pitch. A mini-snap with no pitch change takes its counts
+     from the yaw and leaves pitch free, turning as much a count, as srconfigs does. Its divider
+     with Auto count divider on is per axis at the player's own speed; off, srconfigs' one
+     `round(sensitivity / own)` on both axes. They keep moving and bhopping and aim by eye. Its
+     hint reads "Mini-snap · about 20° up 95° right · keep moving".
 2. **Snap.** The player looks up or down to the clamp (or the known yaw), then moves the mouse
    until one count on each axis lands.
 3. **Next / reset.** Next arms the following step of the route; reset restores every saved value.
@@ -60,16 +66,17 @@ start by `fixes/fixes.cpp` whether or not the "Mouse on its own thread" row is o
 belongs there, after `RawMouseLatch::read`:
 
 - `RawMouse::set_count_divider( std::uint32_t x, std::uint32_t y )` (1 1 = off) and
-  `count_divider( )`. The game counts handed out since the divider was set are always the net
-  raw counts since then over that axis's `n`, toward zero (#1396): each read hands out what its
-  sum adds to that and the remainder is carried. So the same hand movement gives the same counts
-  however the reads split it, and a hand back where it started gives every count back (SAR's
-  `sar_dpi_scale`, the reference, carries per read, so a reversal inside a read changes its
-  result). An axis at `CountDivider::hold` takes no counts (a locked axis). Setting it starts
-  the total afresh.
+  `count_divider( )`. The divider is a mouse at a lower DPI, X and Y apart as some mice allow
+  (#1396): its bins are `n` raw counts wide on each axis, with the hand in the middle of one when
+  the divider is set, and the game counts since then are the bins the hand moved across,
+  `floor((total + n/2) / n)` of the net raw counts. Each read hands out what its sum changes that
+  by. So the same hand movement gives the same counts however the reads split it, a hand back
+  where it started gives every count back, and k counts need the hand k bins out, half a bin
+  either way. SAR's `sar_dpi_scale` instead carries a remainder per read toward zero, so a
+  reversal inside a read changes its result and the first count needs a whole `n`. Setting the
+  divider starts afresh.
 - 1 on both axes is one compare per read; nothing allocates. The game calls slot 50 only with
-  `m_rawinput 1`, which arming sets; with `m_rawinput 0` the divider can't act, so arming refuses
-  and says why.
+  `m_rawinput 1`, which arming sets (and Reset mouse puts back as it was).
 - The pure arithmetic is a small class next to `RawMouseLatch` so its tests run on both OSes.
 - The feature reaches it through `Fixes` (an accessor, no contract change).
 
@@ -84,9 +91,12 @@ Normal mouse look is never divided: the divider is 1 and the player's own sensit
 stand, exactly 1:1. Only while a snap is armed, the client picks the divider per axis so the snap
 fires after exactly the physical mouse distance the player would move to turn that angle at their
 own settings: raw counts = `|angle per game count| / (own sensitivity × m_yaw)` for x and
-`/ (own sensitivity × m_pitch)` for y, rounded, at least 1 (`auto_dividers` in `snap_math.h`). An
-axis the step doesn't turn stays at 1. Example: 90° of yaw at sensitivity 2, `m_yaw 0.022` needs
-2045 counts. With the row off, the fixed Count divider row applies to both axes as before.
+`/ (own sensitivity × 0.022)` for y, rounded, at least 1 (`auto_dividers` in `snap_math.h`). An
+axis the step doesn't turn stays at 1; pitch held at 0.0001 takes the larger of the yaw's and the
+row's (`snap_dividers`). Each axis's value is a whole number of raw counts a game count: a mouse
+with its own X and Y DPI does the same, so it is on by default (decision of 2026-12-18). Example: 90° of yaw at sensitivity 2, `m_yaw 0.022` needs
+2045 counts. With the row off, srconfigs' one value applies to both axes: the Count divider row for a snap,
+`round(turn / (0.022 × own))` for a turn and `round(sensitivity / own)` for a mini-snap.
 Changing either row while armed arms the step again with the new divider; reset, disarm and a
 crash restore as for any snap.
 
@@ -105,7 +115,7 @@ a landed angle are the game's.
 | Piece | Status | Why |
 |---|---|---|
 | Viewsnaps (arm, next, prev, reset, divider) | `allowed` | Every value it sets is Functional and legal (sensitivity and m_yaw non-NaN, m_rawinput any, sar_dpi_scale any). |
-| Arming at a load (auto-arm) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
+| Arming at a load (Arm at a challenge mode load, on by default) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
 | Angle decay fix (minor, small) | `allowed` | SAR's minor and small patches are allowed Functional commands on rules.portal2.sr. The major patch stays unbuilt. |
 | "Record snap from this view" | `practice_only` | A route-building tool; reads the view, changes nothing. |
 
@@ -197,9 +207,10 @@ struct snap_route_t {
 
 - **Session settings > Run and Settings > Timer & splits > Viewsnaps** (the same settings):
   Viewsnaps (on by default since #1396), Auto count divider, Count divider (number, default
-  500, shown only while Auto is off), Show the snap hint (on by default since #1396), and one route choice row per map with several routes (Session shows
-  only the map loaded). A challenge mode load always arms the route's first snap; nothing else
-  arms at a load (#1314). It arms at the map load itself (the client's level init), before any
+  500, shown only while Auto is off), Arm at a challenge mode load (on by default, #1396), Show
+  the snap hint (on by default since #1396), and one route choice row per map with several
+  routes (Session shows only the map loaded). With Arm at a challenge mode load on, a challenge
+  mode load arms the route's first snap; nothing else arms at a load (#1314). It arms at the map load itself (the client's level init), before any
   frame of the map reads the mouse, so the player's first input, and anything the mouse moved
   during the load, is already divided; the restart told at the level start after it leaves the
   snap armed (#1378).
@@ -215,8 +226,8 @@ struct snap_route_t {
   assist); the player presses Arm next snap, Previous snap or Reset mouse. A restarted map or a
   reset run (restart, auto restart, loading the run's start) disarms the snap and puts the
   player's mouse values back at once, as Reset mouse does. Nothing runs per frame
-  while a snap is armed. Turning the feature
-  on with `m_rawinput 0` sets it to 1 with a toast; the Session rows show the binds under the
+  while a snap is armed. Turning the feature on changes nothing until a snap
+  arms; the Session rows show the binds under the
   switch and the Count divider only while Auto count divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
   page): opened from Edit viewsnaps on Session settings' Practice tools heading and the
@@ -281,7 +292,8 @@ one before merged.
 
 **V4. Angle decay fixes (minor, small)** · `needs-re` `needs-game` `os:windows` `area:fixes`
 - Goal: find with REA what makes the view drift at the pitch clamp and after small turns, and add
-  `pending_approval` fix rows that stop it the way SAR's two Functional patches do. Never the
+  fix rows that stop it the way SAR's two Functional patches do (`allowed`, on by default since
+  #1396). Never the
   major patch.
 - Scope: `src/fixes/angle_decay.*`, `src/fixes/signatures_*.cpp`, `src/fixes/fixes_signatures.h`,
   `docs/re/angle_decay.md`, the feature table row (append).
@@ -295,7 +307,7 @@ one before merged.
 - Goal: the "Auto count divider" row (see "Auto count divider"; reworked to a per-axis divider
   while armed by #1296), plus arm, next, prev, reset, saved values with crash restore, auto-arm at load with the Run
   mode rule, the binds, the Settings rows, the HUD hint, the feature table row
-  (`pending_approval`), the `docs/verification.md` entry, the wiki pages, `p2sr_viewsnap` for
+  (`allowed`), the `docs/verification.md` entry, the wiki pages, `p2sr_viewsnap` for
   the test.
 - Scope: `src/features/viewsnaps/`, `src/core/feature_table.h` and `client*.cpp` (append),
   `src/features/settings/feature_settings.cpp` (rows), `src/features/hud/` (one element),
@@ -326,8 +338,9 @@ one before merged.
 ## Open questions
 
 1. **Moderators / verifiers:** does a client count divider count as `sar_dpi_scale` (Functional,
-   any value), so viewsnaps can be `allowed`? Until then they stay `pending_approval`. Also: is a
-   per-axis divider (the auto divider) the same as `sar_dpi_scale` with a value for each axis?
+   any value)? Viewsnaps are `allowed` in the feature table: the divider is held to what a mouse
+   DPI change does (decision of 2026-12-18). Still open: is a per-axis divider (the auto divider)
+   the same as a mouse with its own X and Y DPI to the verifiers?
 2. **Moderators:** is arming at a load in a CM run fine when the same values could be set by hand
    before the run? And is pressing Arm next mid-run one key press with only Functional commands,
    so legal in every category?

@@ -23,8 +23,9 @@ namespace p2sr::viewsnaps {
 		snap,   // from (pitch, yaw) to (pitch, yaw) in one count each way: srconfigs' viewsnap
 		turn,   // m_turn degrees of yaw per count, pitch held: sens_horiz_only(_snap)
 		fixed,  // sensitivity m_to_pitch, m_yaw m_to_yaw as given: srconfigs' set_sens
-		mini,   // from and to in many small counts at most sensitivity 20, the hand
-		        // at the player's own speed, so they keep moving: srconfigs' minisnap
+		mini,   // from and to in many small counts (srconfigs' minisnap: m_turn degrees
+		        // of pitch a count at most, 2 for 0, yaw counts in proportion), the
+		        // hand at the player's own speed, so they keep moving
 	};
 
 	// which axes a snap or mini-snap turns while armed: a locked axis doesn't
@@ -43,7 +44,7 @@ namespace p2sr::viewsnaps {
 		float       m_to_yaw{ };    // fixed: m_yaw
 		snap_kind_t m_kind{ snap_kind_t::snap };
 		axis_lock_t m_lock{ axis_lock_t::both };  // snap and mini only
-		float       m_turn{ };                    // turn: yaw per count; 0 for the player's own
+		float       m_turn{ };                    // turn: yaw per count, 0 for the player's own; mini: srconfigs' size, 0 for 2
 		std::string m_hint;                       // shown while armed, e.g. "1 up 1 right"
 	};
 

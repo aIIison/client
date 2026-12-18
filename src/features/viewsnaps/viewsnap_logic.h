@@ -22,6 +22,7 @@ namespace p2sr::viewsnaps {
 		std::string m_sensitivity;
 		std::string m_yaw;
 		std::string m_customaccel;
+		std::string m_rawinput;  // empty: not kept (a config from before it was)
 	};
 
 	// text that is one finite number and nothing else (no spaces, no
@@ -35,9 +36,9 @@ namespace p2sr::viewsnaps {
 	// the float the engine reads from a kept text, as it does: atof, then float.
 	float kept_value( const std::string& text );
 
-	// as the config keeps them: "<sensitivity> <m_yaw> <m_customaccel>",
-	// each text verbatim. parse is false for text that isn't three numbers
-	// with a positive sensitivity (empty: nothing saved).
+	// as the config keeps them: "<sensitivity> <m_yaw> <m_customaccel>
+	// <m_rawinput>", each text verbatim. parse is false for text that isn't
+	// three or four numbers with a positive sensitivity (empty: nothing saved).
 	std::string saved_text( const saved_mouse_t& saved );
 	bool        parse_saved( const char* text, saved_mouse_t& out );
 

@@ -99,6 +99,7 @@ namespace p2sr::settings {
 	    { "feature_viewsnaps", run_section, true, true },
 	    { "viewsnap_auto_divider", run_section, true, true },
 	    { "viewsnap_divider", run_section, true, true, session_when::always, "viewsnap_auto_divider", true },
+	    { "viewsnap_auto_arm", run_section, true, true },
 	    { "viewsnap_hint", run_section, true, true },
 	    // the route choice of each map that has several: a row "viewsnap_route_<map>"
 	    // (viewsnaps::route_row_prefix) each, only the map loaded in the panel.
