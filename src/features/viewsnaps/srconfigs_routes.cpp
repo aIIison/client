@@ -63,9 +63,16 @@ namespace p2sr::viewsnaps {
 				const std::vector< std::string >& words = command.m_words;
 				const std::string                 word  = lowercase( words[ 0 ] );
 				if( word == "viewsnap" && words.size( ) >= 5 ) {
-					step.m_kind = snap_kind_t::full;
+					step.m_kind = snap_kind_t::snap;
 					if( !number( words[ 1 ], step.m_from_pitch ) || !number( words[ 2 ], step.m_from_yaw ) || !number( words[ 3 ], step.m_to_pitch ) || !number( words[ 4 ], step.m_to_yaw ) )
 						return false;
+					// an axis the snap doesn't turn is locked: srconfigs holds it
+					// (sensitivity 0 or m_yaw 0), and its mini-snap turned pitch
+					// with nothing to turn, which the lock stops.
+					const bool same_pitch = clamp_pitch( step.m_from_pitch ) == clamp_pitch( step.m_to_pitch );
+					const bool same_yaw   = yaw_change( step.m_from_yaw, step.m_to_yaw ) == 0.0;
+					step.m_lock           = same_pitch && !same_yaw ? axis_lock_t::yaw_only : same_yaw && !same_pitch ? axis_lock_t::pitch_only
+					                                                                                                  : axis_lock_t::both;
 					// viewsnap ... [minisnap=0] [minisnap_size=2]: our mini-snap, which
 					// keeps each count at most sensitivity 20 whatever the size.
 					float mini{ };
@@ -80,15 +87,15 @@ namespace p2sr::viewsnaps {
 						return false;
 					found = true;
 				} else if( word == "set_sens" && words.size( ) >= 3 ) {
-					// set_sens <sensitivity> <m_yaw> [divider]
+					// set_sens <sensitivity> <m_yaw> [divider]: the divider is the
+					// Settings rows', as for every snap.
 					float divider{ };
 					step.m_kind = snap_kind_t::fixed;
 					if( !number( words[ 1 ], step.m_to_pitch ) || !number( words[ 2 ], step.m_to_yaw ) || step.m_to_pitch < 0.0f || step.m_to_yaw < 0.0f )
 						return false;
 					if( words.size( ) >= 4 && ( !number( words[ 3 ], divider ) || divider < 1.0f || divider > 1e9f ) )
 						return false;
-					step.m_divider = static_cast< std::uint32_t >( std::round( divider ) );
-					found          = true;
+					found = true;
 				} else if( word == "sar_expand" && words.size( ) >= 4 && equal_without_case( words[ 1 ], "set_sens" ) ) {
 					// sar_expand set_sens 0.0001 <m_yaw> $$__tmp, the divider worked
 					// out from the player's sensitivity: sens_horiz_only_snap by hand.

@@ -30,9 +30,14 @@ own mouse moves the view:
      movement is always the one the hint shows;
    - `m_rawinput 1` and `m_customaccel 0`, so counts reach the game unchanged;
    - the **count divider** to a large number (srconfigs' default is 500), so the game sees one
-     count only after the mouse moved that many raw counts. The player has time to stop.
-   - A pitch-only or yaw-only step (srconfigs' `sens_horiz_only`) leaves the other axis's
-     setting alone.
+     count only after the mouse moved that many raw counts. The player has time to stop. A
+     snap never has a divider of its own (#1326): it is always the Auto count divider's or the
+     Count divider row's.
+   - An **axis lock** (#1326), on a snap or a mini-snap: *Both axes*, *Yaw only* (pitch locked:
+     sensitivity 0.0001 and `m_yaw` carries the yaw turn, srconfigs' `sens_horiz_only`) or
+     *Pitch only* (yaw locked: `m_yaw 0`, srconfigs' `sens_vert_only`). While armed the locked
+     axis doesn't turn, and the hint says "Pitch locked" or "Yaw locked". A srconfigs turn step
+     is pitch locked too.
    - A **mini-snap** (srconfigs' `minisnap`, kind `mini`) splits each axis's change into as many
      counts as keep one count at most sensitivity 20 (0.44 degrees at `m_pitch` 0.022), and
      always divides each axis as the auto count divider does, so the hand turns at the player's
@@ -105,12 +110,13 @@ to be finite; arming never makes them otherwise (tests check zero changes and 18
 
 ```cpp
 // features/viewsnaps/routes.h
-enum class snap_kind_t : std::uint8_t { full, pitch_only, yaw_only, turn, fixed, mini };
+enum class snap_kind_t : std::uint8_t { snap, turn, fixed, mini };
+enum class axis_lock_t : std::uint8_t { both, yaw_only, pitch_only };  // snap and mini only
 struct snap_step_t {
 	float       m_from_pitch, m_from_yaw;  // the reproducible view
 	float       m_to_pitch, m_to_yaw;
 	snap_kind_t m_kind;
-	std::uint32_t m_divider;  // 0 = the Settings row's value
+	axis_lock_t m_lock;
 	std::string m_hint;       // shown while armed, e.g. "Look up, 1 up 1 right"
 };
 struct snap_route_t {
@@ -137,20 +143,29 @@ struct snap_route_t {
     a base set makes it their own; Reset to base deletes only their file. The base files change
     only with a client update, and a player's file is never touched by one. Share (the shared
     Share panel, kind `viewsnaps`) exports a map's set as a code or file and imports one for the
-    map loaded, saving it as the player's own. Format version 2; a version 1 file (from when the
-    player's routes sat beside the base ones) gets the base routes it didn't replace appended
-    once at start and is rewritten as version 2. Routes an older version kept in the config
+    map loaded, saving it as the player's own. Format version 3 (#1326): a step's `kind` is
+    `snap`, `turn`, `fixed` or `mini` and its `lock` `both`, `yaw` or `pitch`; a version 2
+    file's `full`, `pitch_only` and `yaw_only` kinds read as a snap with that lock and its
+    `divider` is dropped, and the file is rewritten once at start. A version 1 file (from when
+    the player's routes sat beside the base ones) also gets the base routes it didn't replace
+    appended. The converter locks an axis a srconfigs snap doesn't turn. Routes an older version kept in the config
     (`viewsnaps.routes`) join their map's set at the next start, silently.
   - **Which route a map arms** is kept per map in `viewsnaps.picks` (`picks_setting`; one
     `<map> <key>` line each, the key from `pick_key`, matched by `pick_matches`) and set with
-    `Viewsnaps::pick`; it is chosen on Settings, not in the route editor.
+    `Viewsnaps::pick`; it is chosen on Settings, not in the route editor. Route choices come only
+    from the route data (#1326): a map's route row offers its routes, each choice's id the pick
+    key after its prefix (`viewsnap_crazy_box=hard` for a srconfigs choice route). With no pick
+    the first route in the file that holds arms. The old `viewsnap_crazy_box` and
+    `viewsnap_secret_panel` settings are gone; a value they kept moves into the picks once.
 - The place filter reuses Load rules' place and category (`sar_import/load_rule.h` and
   `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one.
 - **SAR import:** `sar_dpi_scale` becomes the divider row; `viewsnap`, `viewsnap_delta`,
   `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
   that step; `viewsnap_next`/`viewsnap_prev`/`reset_sens` become the feature's binds; per-map
   routes in `sar_on_load` become player routes (or match a built-in one and are dropped);
-  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` maps to nothing (skipped with a reason).
+  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` maps to nothing (skipped with a reason); `viewsnap_crazy_box` and
+  `viewsnap_secret_panel` set the route row that offers `<svar>=<value>`, so the pick lands in
+  `viewsnaps.picks`.
   The "Viewsnaps are SAR's." skips in `sar_tables.h` go.
 
 ## UI (no console)
@@ -177,7 +192,7 @@ struct snap_route_t {
   Route editor bind, in Run mode as in Practice. It shows the map loaded now only: where its
   set comes from ("Your own routes for this map", "The base routes: an edit makes them your
   own"), Reset to base (Delete all without a base set; a second press confirms), every route of
-  the set editable, a route's steps as rows (from, to, kind, divider, hint), New route, Share.
+  the set editable, a route's steps as rows (from, to, kind, axis lock, hint), New route, Share.
 - **Record snap from this view** (Run mode and Practice: it only reads the view): a button on
   the panel and a bind. First press
   stores the current view as "from", second as "to", and the step is added to the route being

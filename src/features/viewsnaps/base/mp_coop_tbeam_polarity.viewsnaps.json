@@ -1,8 +1,8 @@
 {
-  "version": 2,
+  "version": 3,
   "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
   "routes": [
-    { "name": "Coop Polarity", "only_in": "orange", "maps": ["mp_coop_tbeam_polarity"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "full", "from_pitch": 0, "from_yaw": -180, "to_pitch": 2.75500011, "to_yaw": -102.10675, "turn": 0, "divider": 0, "hint": "1 left 1 down" }] },
-    { "name": "Coop Polarity", "only_in": "blue", "maps": ["mp_coop_tbeam_polarity"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "full", "from_pitch": 0, "from_yaw": -180, "to_pitch": 2.42090011, "to_yaw": -100.627991, "turn": 0, "divider": 0, "hint": "1 left 1 down" }] }
+    { "name": "Coop Polarity", "only_in": "orange", "maps": ["mp_coop_tbeam_polarity"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "snap", "lock": "both", "from_pitch": 0, "from_yaw": -180, "to_pitch": 2.75500011, "to_yaw": -102.10675, "turn": 0, "hint": "1 left 1 down" }] },
+    { "name": "Coop Polarity", "only_in": "blue", "maps": ["mp_coop_tbeam_polarity"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "snap", "lock": "both", "from_pitch": 0, "from_yaw": -180, "to_pitch": 2.42090011, "to_yaw": -100.627991, "turn": 0, "hint": "1 left 1 down" }] }
   ]
 }

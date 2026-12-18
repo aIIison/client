@@ -16,7 +16,8 @@ namespace p2sr::viewsnaps {
 	namespace {
 		namespace fs = std::filesystem;
 
-		constexpr const char* kind_words[]{ "full", "pitch_only", "yaw_only", "turn", "fixed", "mini" };
+		constexpr const char* kind_words[]{ "snap", "turn", "fixed", "mini" };
+		constexpr const char* lock_words[]{ "both", "yaw", "pitch" };
 
 		std::string number_text( double value ) {
 			char text[ 32 ];
@@ -24,15 +25,27 @@ namespace p2sr::viewsnaps {
 			return text;
 		}
 
-		bool parse_kind( const std::string& word, snap_kind_t& out ) noexcept {
+		// a step's kind and lock; version 2's full, pitch_only and yaw_only
+		// kinds are a snap with that lock.
+		bool parse_kind( const std::string& word, const std::string& lock, snap_step_t& out ) noexcept {
+			out.m_lock = axis_lock_t::both;
+			for( std::size_t index = 0; index < std::size( lock_words ); ++index ) {
+				if( lock == lock_words[ index ] )
+					out.m_lock = static_cast< axis_lock_t >( index );
+			}
 			for( std::size_t index = 0; index < std::size( kind_words ); ++index ) {
 				if( word == kind_words[ index ] ) {
-					out = static_cast< snap_kind_t >( index );
+					out.m_kind = static_cast< snap_kind_t >( index );
+					if( !kind_locks( out.m_kind ) )
+						out.m_lock = axis_lock_t::both;
 					return true;
 				}
 			}
 
-			return false;
+			out.m_kind = snap_kind_t::snap;
+			if( word == "pitch_only" || word == "yaw_only" )
+				out.m_lock = word == "pitch_only" ? axis_lock_t::pitch_only : axis_lock_t::yaw_only;
+			return word == "full" || word == "pitch_only" || word == "yaw_only";
 		}
 
 		float finite_number( const json::value_t& object, const char* key ) noexcept {
@@ -59,9 +72,8 @@ namespace p2sr::viewsnaps {
 			for( std::size_t index = 0; index < route.m_steps.size( ); ++index ) {
 				const snap_step_t& step = route.m_steps[ index ];
 				out += std::string{ index ? ", " : "" } + "{ \"kind\": " + json::quoted( kind_words[ static_cast< std::size_t >( step.m_kind ) ] ) +
-				       ", \"from_pitch\": " + number_text( step.m_from_pitch ) + ", \"from_yaw\": " + number_text( step.m_from_yaw ) + ", \"to_pitch\": " + number_text( step.m_to_pitch ) +
-				       ", \"to_yaw\": " + number_text( step.m_to_yaw ) + ", \"turn\": " + number_text( step.m_turn ) + ", \"divider\": " + std::to_string( step.m_divider ) +
-				       ", \"hint\": " + json::quoted( step.m_hint ) + " }";
+				       ", \"lock\": " + json::quoted( lock_words[ static_cast< std::size_t >( step.m_lock ) ] ) + ", \"from_pitch\": " + number_text( step.m_from_pitch ) + ", \"from_yaw\": " + number_text( step.m_from_yaw ) + ", \"to_pitch\": " + number_text( step.m_to_pitch ) +
+				       ", \"to_yaw\": " + number_text( step.m_to_yaw ) + ", \"turn\": " + number_text( step.m_turn ) + ", \"hint\": " + json::quoted( step.m_hint ) + " }";
 			}
 			return out + "] }";
 		}
@@ -98,19 +110,17 @@ namespace p2sr::viewsnaps {
 				for( std::size_t index = 0; steps && steps->m_type == json::type_t::array && index < steps->m_items.size( ) && route.m_steps.size( ) < max_steps; ++index ) {
 					const json::value_t& each = steps->m_items[ index ];
 					snap_step_t          step;
-					if( !parse_kind( json::text( each, "kind" ), step.m_kind ) )
+					if( !parse_kind( json::text( each, "kind" ), json::text( each, "lock" ), step ) )
 						continue;
 					step.m_from_pitch = finite_number( each, "from_pitch" );
 					step.m_from_yaw   = finite_number( each, "from_yaw" );
 					step.m_to_pitch   = finite_number( each, "to_pitch" );
 					step.m_to_yaw     = finite_number( each, "to_yaw" );
 					// before the mini kind, a full step with "mini" set was a minisnap.
-					if( step.m_kind == snap_kind_t::full && finite_number( each, "mini" ) > 0.0f )
+					if( step.m_kind == snap_kind_t::snap && finite_number( each, "mini" ) > 0.0f )
 						step.m_kind = snap_kind_t::mini;
-					step.m_turn            = finite_number( each, "turn" );
-					const std::int64_t div = json::integer( each, "divider" );
-					step.m_divider         = div > 0 && div <= 0xFFFFFFFF ? static_cast< std::uint32_t >( div ) : 0;
-					step.m_hint            = json::text( each, "hint" );
+					step.m_turn = finite_number( each, "turn" );
+					step.m_hint = json::text( each, "hint" );
 					route.m_steps.push_back( std::move( step ) );
 				}
 				// a route names a map: one for no map would hold nowhere.
@@ -266,7 +276,7 @@ namespace p2sr::viewsnaps {
 		step.m_from_yaw   = wrap_yaw( from_yaw );
 		step.m_to_pitch   = clamp_pitch( to_pitch );
 		step.m_to_yaw     = wrap_yaw( to_yaw );
-		step.m_kind       = snap_kind_t::full;
+		step.m_kind       = snap_kind_t::snap;
 		step.m_hint       = direction_hint( step );
 		return step;
 	}
@@ -294,10 +304,12 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool pick_matches( const snap_route_t& route, const std::string& key ) {
-		const std::string mine  = pick_key( route );
-		const std::size_t at    = key.find( ':' );
-		const std::size_t at_me = mine.find( ':' );
-		return at != std::string::npos && key.compare( at, std::string::npos, mine, at_me, std::string::npos ) == 0;
+		return key.find( ':' ) != std::string::npos && route_choice_id( key ) == route_choice_id( pick_key( route ) );
+	}
+
+	std::string route_choice_id( const std::string& key ) {
+		const std::size_t at = key.find( ':' );
+		return at == std::string::npos ? key : key.substr( at + 1 );
 	}
 
 	std::string picks_set( const std::string& text, const std::string& map, const std::string& key ) {
@@ -331,9 +343,16 @@ namespace p2sr::viewsnaps {
 		return { };
 	}
 
+	const char* lock_hint( const snap_step_t& step ) noexcept {
+		if( step.m_kind == snap_kind_t::turn || ( kind_locks( step.m_kind ) && step.m_lock == axis_lock_t::yaw_only ) )
+			return "Pitch locked";
+		return kind_locks( step.m_kind ) && step.m_lock == axis_lock_t::pitch_only ? "Yaw locked" : "";
+	}
+
 	std::string mini_hint( const snap_step_t& step ) {
-		const double pitch = clamp_pitch( step.m_to_pitch ) - static_cast< double >( clamp_pitch( step.m_from_pitch ) );
-		const double yaw   = yaw_change( step.m_from_yaw, step.m_to_yaw );
+		const view_t turn  = step_turn( step );
+		const double pitch = turn.m_pitch;
+		const double yaw   = turn.m_yaw;
 		std::string  aim;
 		if( std::lround( std::fabs( pitch ) ) > 0 )
 			aim = std::to_string( std::lround( std::fabs( pitch ) ) ) + "\xC2\xB0" + ( pitch < 0.0 ? " up" : " down" );
@@ -348,7 +367,7 @@ namespace p2sr::viewsnaps {
 				return info.m_label;
 		}
 
-		return "Full";
+		return "Snap";
 	}
 
 	bool kind_pickable( snap_kind_t kind ) noexcept {

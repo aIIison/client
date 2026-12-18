@@ -5,6 +5,7 @@
 #include "sar_condition.h"
 #include "sar_tables.h"
 #include "settings/setting_binds.h"
+#include "settings/session_rows.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -1063,6 +1064,10 @@ namespace p2sr::sar_import {
 				// the viewsnaps: the player's own values for srconfigs' svars.
 				for( const viewsnap_svar_t& known : viewsnap_svars ) {
 					const std::string given = player_svar( known.m_svar );
+					if( known.m_choice ) {
+						plan_route_pick( known.m_svar, given );
+						continue;
+					}
 					if( !known.m_row ) {
 						if( !given.empty( ) )
 							skip( std::string{ "srconfigs' " } + known.m_svar, "Nothing to set: with Viewsnaps on, a challenge mode load always arms the first snap, and nothing else arms at a load.", "" );
@@ -1071,18 +1076,24 @@ namespace p2sr::sar_import {
 					const step_row_t* found = any_row( known.m_row );
 					if( given.empty( ) || !found )
 						continue;
-					std::string text;
-					if( known.m_choice ) {
-						const std::string lower  = lowercase( given );
-						const auto        choice = std::find_if( found->m_choices.begin( ), found->m_choices.end( ), [ & ]( const custom_actions::row_choice_t& item ) { return item.m_id == lower; } );
-						if( choice == found->m_choices.end( ) )
-							continue;
-						text = lower;
-					} else if( !parse_decimal( given, number ) || ( known.m_number && number <= 0.0 ) )
+					if( !parse_decimal( given, number ) || ( known.m_number && number <= 0.0 ) )
 						continue;
-					else
-						text = known.m_number ? number_text( std::clamp( std::round( number ), found->m_minimum, found->m_maximum ) ) : ( number != 0.0 ? "1" : "0" );
+					const std::string text = known.m_number ? number_text( std::clamp( std::round( number ), found->m_minimum, found->m_maximum ) ) : ( number != 0.0 ? "1" : "0" );
 					if( make_change( { step_kind_t::setting, known.m_row, text }, std::string{ "srconfigs' " } + known.m_svar, change ) )
+						add_change( change );
+				}
+			}
+
+			// a route choice svar's value: the route row offering "<svar>=<value>".
+			void plan_route_pick( const char* svar, const std::string& given ) {
+				if( given.empty( ) || !m_sources.m_rows )
+					return;
+				const std::string id = std::string{ svar } + "=" + lowercase( given );
+				for( const step_row_t& found : *m_sources.m_rows ) {
+					const bool offers = found.m_kind == step_kind_t::setting && settings::route_row( found.m_row.c_str( ) ) &&
+					                    std::any_of( found.m_choices.begin( ), found.m_choices.end( ), [ & ]( const custom_actions::row_choice_t& item ) { return item.m_id == id; } );
+					setting_change_t change;
+					if( offers && make_change( { step_kind_t::setting, found.m_row, id }, std::string{ "srconfigs' " } + svar, change ) )
 						add_change( change );
 				}
 			}

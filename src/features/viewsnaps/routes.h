@@ -16,33 +16,43 @@
 // tools/viewsnaps_import) and the player's own files, which are also what a
 // player shares. Plain data, portable; never per frame.
 namespace p2sr::viewsnaps {
+	// what a step does. A snap and a mini-snap go from a view to a view and
+	// take an axis lock; turn and set sensitivity steps come from srconfigs
+	// with values of their own.
 	enum class snap_kind_t : std::uint8_t {
-		full,        // from (pitch, yaw) to (pitch, yaw): srconfigs' viewsnap
-		pitch_only,  // from and to pitch; horizontal counts don't turn
-		yaw_only,    // from and to yaw; vertical counts barely turn
-		turn,        // m_turn degrees of yaw per count, pitch held: sens_horiz_only(_snap)
-		fixed,       // sensitivity m_to_pitch, m_yaw m_to_yaw as given: srconfigs' set_sens
-		mini,        // from and to (pitch, yaw) in many small counts at most sensitivity 20, the hand
-		             // at the player's own speed, so they keep moving: srconfigs' minisnap
+		snap,   // from (pitch, yaw) to (pitch, yaw) in one count each way: srconfigs' viewsnap
+		turn,   // m_turn degrees of yaw per count, pitch held: sens_horiz_only(_snap)
+		fixed,  // sensitivity m_to_pitch, m_yaw m_to_yaw as given: srconfigs' set_sens
+		mini,   // from and to in many small counts at most sensitivity 20, the hand
+		        // at the player's own speed, so they keep moving: srconfigs' minisnap
+	};
+
+	// which axes a snap or mini-snap turns while armed: a locked axis doesn't
+	// turn at all, as srconfigs' sens_horiz_only (pitch held) and
+	// sens_vert_only (m_yaw 0) do, and its from and to are left out.
+	enum class axis_lock_t : std::uint8_t {
+		both,
+		yaw_only,    // pitch locked
+		pitch_only,  // yaw locked
 	};
 
 	struct snap_step_t {
-		float         m_from_pitch{ };
-		float         m_from_yaw{ };
-		float         m_to_pitch{ };  // fixed: the sensitivity
-		float         m_to_yaw{ };    // fixed: m_yaw
-		snap_kind_t   m_kind{ snap_kind_t::full };
-		float         m_turn{ };     // turn: yaw per count; 0 for the player's own
-		std::uint32_t m_divider{ };  // fixed: the count divider; 0 = the Settings row's value
-		std::string   m_hint;        // shown while armed, e.g. "1 up 1 right"
+		float       m_from_pitch{ };
+		float       m_from_yaw{ };
+		float       m_to_pitch{ };  // fixed: the sensitivity
+		float       m_to_yaw{ };    // fixed: m_yaw
+		snap_kind_t m_kind{ snap_kind_t::snap };
+		axis_lock_t m_lock{ axis_lock_t::both };  // snap and mini only
+		float       m_turn{ };                    // turn: yaw per count; 0 for the player's own
+		std::string m_hint;                       // shown while armed, e.g. "1 up 1 right"
 	};
 
 	struct snap_route_t {
 		settings::place_t          m_places;    // the map, and CM, not CM, a colour...
 		std::string                m_category;  // a srconfigs category the route needs ("solocoop"); empty for any
 		bool                       m_not_category{ };
-		std::string                m_choice;            // the srconfigs svar a player picks the route with ("viewsnap_crazy_box"); empty for none
-		std::string                m_variant;           // the choice's value for this route ("easy")
+		std::string                m_choice;            // the srconfigs svar that picked the route ("viewsnap_crazy_box"), in its pick key; empty for none
+		std::string                m_variant;           // the svar's value for this route ("easy")
 		std::string                m_name;              // "Crazy Box"
 		std::string                m_intro;             // shown at the load before the first step, e.g. "do start, viewsnap_next"
 		bool                       m_auto_arm{ true };  // srconfigs arms the first step at a CM load; false where it shows m_intro instead
@@ -76,6 +86,10 @@ namespace p2sr::viewsnaps {
 	// base set's route it was made from.
 	std::string pick_key( const snap_route_t& route );
 	bool        pick_matches( const snap_route_t& route, const std::string& key );
+	// what follows a pick key's prefix: the id of its route's choice in the
+	// map's route row ("viewsnap_crazy_box=hard"), which the SAR import
+	// sets from srconfigs' svar and value.
+	std::string route_choice_id( const std::string& key );
 	// the picks as the config keeps them: one "map key" a line. parse
 	// returns the key for a map; empty for none.
 	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
@@ -85,8 +99,12 @@ namespace p2sr::viewsnaps {
 
 	// the format version this build reads and writes. 2: a player's file
 	// replaces the base file for its map as a whole (version 1 files sat
-	// beside the base routes, which Viewsnaps folds in once).
-	inline constexpr int         file_version{ 2 };
+	// beside the base routes, which Viewsnaps folds in once). 3: a step's
+	// kind is snap, turn, fixed or mini with a "lock" (both, yaw, pitch);
+	// version 2's pitch_only and yaw_only kinds read as a locked snap, and a
+	// step's own "divider" is left out (snaps use the Settings rows').
+	// Viewsnaps writes an older player file again once.
+	inline constexpr int         file_version{ 3 };
 	inline constexpr const char* route_extension{ ".viewsnaps.json" };
 
 	// a <map>.viewsnaps.json file: { "version", "credit" (the base set's
@@ -122,8 +140,8 @@ namespace p2sr::viewsnaps {
 	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes, const std::string& credit = { } );
 
 	// Record snap from this view: the step from the first view to the
-	// second, pitch held to the clamp and yaw wrapped, a full snap, its hint
-	// the movement it takes.
+	// second, pitch held to the clamp and yaw wrapped, a snap, its hint the
+	// movement it takes.
 	snap_step_t recorded_step( float from_pitch, float from_yaw, float to_pitch, float to_yaw ) noexcept;
 
 	// the mouse movement a step takes, as srconfigs' hints say it: "1 up 1
@@ -131,6 +149,10 @@ namespace p2sr::viewsnaps {
 	// sensitivity step, whose way the route's hint says; a mini-snap's
 	// mini_hint.
 	std::string direction_hint( const snap_step_t& step );
+
+	// the axis a step holds still while armed, for its hint: "Pitch locked"
+	// (a yaw-only lock, or a turn step), "Yaw locked"; empty for none.
+	const char* lock_hint( const snap_step_t& step ) noexcept;
 
 	// a mini-snap's hint, its turn rounded to whole degrees: "Mini-snap,
 	// about 20 deg up 95 deg right, keep moving" with middle dots and degree
@@ -149,16 +171,29 @@ namespace p2sr::viewsnaps {
 		bool        m_pickable;
 	};
 	inline constexpr kind_info_t kind_infos[]{
-	    { snap_kind_t::full, "Full", true },
-	    { snap_kind_t::pitch_only, "Pitch only", true },
-	    { snap_kind_t::yaw_only, "Yaw only", true },
+	    { snap_kind_t::snap, "Snap", true },
 	    { snap_kind_t::turn, "Turn", false },
 	    { snap_kind_t::fixed, "Set sensitivity", false },
 	    { snap_kind_t::mini, "Mini-snap", true },
 	};
 
-	// a kind's label: "Full", "Pitch only"...
+	// every lock as the route editor's lock choice names it, in the enum's order.
+	struct lock_info_t {
+		axis_lock_t m_lock;
+		const char* m_label;
+	};
+	inline constexpr lock_info_t lock_infos[]{
+	    { axis_lock_t::both, "Both axes" },
+	    { axis_lock_t::yaw_only, "Yaw only" },
+	    { axis_lock_t::pitch_only, "Pitch only" },
+	};
+
+	// a kind's label: "Snap", "Mini-snap"...
 	const char* kind_label( snap_kind_t kind ) noexcept;
 	// whether the player may pick it for a snap (kind_infos).
 	bool kind_pickable( snap_kind_t kind ) noexcept;
+	// whether a kind takes an axis lock: snap and mini.
+	constexpr bool kind_locks( snap_kind_t kind ) noexcept {
+		return kind == snap_kind_t::snap || kind == snap_kind_t::mini;
+	}
 }

@@ -12,7 +12,10 @@
 // the meaning is srconfigs', the code is our own). sensitivity and m_yaw are
 // always positive: the hint says which way to move. A mini-snap takes many
 // counts of at most mini_sensitivity each, so the hand turns at the player's
-// own speed (the divider per axis, auto_dividers) and lands exactly. Every value is finite
+// own speed (the divider per axis, auto_dividers) and lands exactly. An
+// axis lock holds the other axis still: sensitivity 0.0001 with m_yaw
+// carrying the turn for pitch locked (srconfigs' sens_horiz_only), m_yaw 0
+// for yaw locked (sens_vert_only). Every value is finite
 // for any finite step, so arming never breaks the finite rule. Pure and
 // header-only; worked out once per arm, never per frame.
 namespace p2sr::viewsnaps {
@@ -59,6 +62,17 @@ namespace p2sr::viewsnaps {
 		return ratio < 1.5 ? std::uint32_t{ 1 } : static_cast< std::uint32_t >( ratio > 1e9 ? 1e9 : std::round( ratio ) );
 	}
 
+	// the turn a snap or mini-snap takes on each axis, its lock's axis 0:
+	// pitch down, yaw the shorter way round.
+	inline view_t step_turn( const snap_step_t& step ) noexcept {
+		view_t turn;
+		if( step.m_lock != axis_lock_t::yaw_only )
+			turn.m_pitch = static_cast< float >( static_cast< double >( clamp_pitch( step.m_to_pitch ) ) - clamp_pitch( step.m_from_pitch ) );
+		if( step.m_lock != axis_lock_t::pitch_only )
+			turn.m_yaw = static_cast< float >( yaw_change( step.m_from_yaw, step.m_to_yaw ) );
+		return turn;
+	}
+
 	// a step's settings for a player whose own sensitivity is
 	// player_sensitivity, with the Settings row's count divider. false, and
 	// nothing to set, for a sensitivity or step that isn't finite and positive.
@@ -77,18 +91,18 @@ namespace p2sr::viewsnaps {
 				return false;
 			out.m_sensitivity = step.m_to_pitch;
 			out.m_yaw         = step.m_to_yaw;
-			out.m_divider     = step.m_divider ? step.m_divider : divider;
+			out.m_divider     = divider;
 			return true;
 
 		case snap_kind_t::turn: {
-			// sens_horiz_only_snap: pitch held, a set yaw per count, the
-			// divider so a count takes the hand as far as the player's own
-			// turn of that size would.
+			// sens_horiz_only_snap: pitch held, a set yaw per count; the
+			// auto count divider makes a count take the hand as far as the
+			// player's own turn of that size would.
 			const double own  = static_cast< double >( default_turn ) * player_sensitivity;
 			const double turn = step.m_turn > 0.0f ? step.m_turn : own;
 			out.m_sensitivity = held_sensitivity;
 			out.m_yaw         = static_cast< float >( turn / held_sensitivity );
-			out.m_divider     = divider_for( turn / own );
+			out.m_divider     = divider;
 			return true;
 		}
 
@@ -96,22 +110,25 @@ namespace p2sr::viewsnaps {
 			break;
 		}
 
-		const double from_pitch = clamp_pitch( step.m_from_pitch );
-		const double pitch      = step.m_kind == snap_kind_t::yaw_only ? 0.0 : clamp_pitch( step.m_to_pitch ) - from_pitch;
-		const double yaw        = step.m_kind == snap_kind_t::pitch_only ? 0.0 : yaw_change( step.m_from_yaw, step.m_to_yaw );
+		const view_t turn  = step_turn( step );
+		const double pitch = turn.m_pitch;
+		const double yaw   = turn.m_yaw;
 
 		// one count each way, or for a mini-snap as many as keep each count
 		// at most mini_sensitivity's turn: the sensitivity from the pitch's
-		// counts (the most with no pitch change), m_yaw from the yaw's.
+		// counts, m_yaw from the yaw's. With no pitch turn the sensitivity is
+		// held (pitch barely turns) unless an unlocked mini-snap turns pitch
+		// at its most, as srconfigs' does.
 		const bool   mini        = step.m_kind == snap_kind_t::mini;
+		const bool   held        = pitch == 0.0 && ( !mini || step.m_lock == axis_lock_t::yaw_only );
 		const double most        = static_cast< double >( mini_sensitivity ) * m_pitch;
 		const double vertical    = mini && pitch != 0.0 ? std::ceil( std::fabs( pitch ) / most ) : 1.0;
 		const double horizontal  = mini && yaw != 0.0 ? std::ceil( std::fabs( yaw ) / most ) : 1.0;
-		const double sensitivity = pitch != 0.0 ? std::fabs( pitch ) / vertical / m_pitch : mini ? static_cast< double >( mini_sensitivity )
-		                                                                                         : held_sensitivity;
+		const double sensitivity = pitch != 0.0 ? std::fabs( pitch ) / vertical / m_pitch : held ? held_sensitivity
+		                                                                                         : static_cast< double >( mini_sensitivity );
 		out.m_sensitivity        = static_cast< float >( sensitivity );
 		out.m_yaw                = static_cast< float >( std::fabs( yaw ) / horizontal / sensitivity );
-		out.m_divider            = mini ? divider_for( sensitivity / player_sensitivity ) : divider;
+		out.m_divider            = divider;
 		out.m_counts_y           = static_cast< std::int32_t >( pitch > 0.0 ? vertical : pitch < 0.0 ? -vertical
 		                                                                                             : 0.0 );
 		out.m_counts_x           = static_cast< std::int32_t >( yaw > 0.0 ? -horizontal : yaw < 0.0 ? horizontal

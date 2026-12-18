@@ -1,7 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
   "routes": [
-    { "name": "Incinerator", "only_in": "cm", "maps": ["sp_a2_intro"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "turn", "from_pitch": 0, "from_yaw": 0, "to_pitch": 0, "to_yaw": 0, "turn": 0.439452916, "divider": 0, "hint": "do start, 0.000 yaw viewsnap_next" }, { "kind": "full", "from_pitch": 7.15199995, "from_yaw": 0, "to_pitch": -26.6841602, "to_yaw": 36.996891, "turn": 0, "divider": 0, "hint": "grab gun, 1 up 1 left" }] }
+    { "name": "Incinerator", "only_in": "cm", "maps": ["sp_a2_intro"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "turn", "lock": "both", "from_pitch": 0, "from_yaw": 0, "to_pitch": 0, "to_yaw": 0, "turn": 0.439452916, "hint": "do start, 0.000 yaw viewsnap_next" }, { "kind": "snap", "lock": "both", "from_pitch": 7.15199995, "from_yaw": 0, "to_pitch": -26.6841602, "to_yaw": 36.996891, "turn": 0, "hint": "grab gun, 1 up 1 left" }] }
   ]
 }

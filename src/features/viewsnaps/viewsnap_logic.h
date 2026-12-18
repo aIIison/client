@@ -37,12 +37,9 @@ namespace p2sr::viewsnaps {
 	// Solo Co-op run), amc (other coop) or fullgame.
 	const char* srconfigs_category( bool challenge_mode, bool coop, bool solo_coop ) noexcept;
 
-	// the route for where the player is: the first that holds there and,
-	// when it belongs to a choice, is the variant the player picked
-	// (pick( choice ) gives the picked value). null for none.
-	using pick_fn_t = const char* (*)( void* context, const std::string& choice );
-	const snap_route_t* route_for( const std::vector< snap_route_t >& routes, const settings::here_t& here, const std::string& category, pick_fn_t pick,
-	                               void* context );
+	// the route for where the player is when the map has no pick: the
+	// first that holds there. null for none.
+	const snap_route_t* route_for( const std::vector< snap_route_t >& routes, const settings::here_t& here, const std::string& category );
 
 	// whether a map load may arm a route's first step on its own: only in
 	// challenge mode, whose attempt starts after the load (the rules allow
