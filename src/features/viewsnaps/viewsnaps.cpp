@@ -852,10 +852,9 @@ namespace p2sr::viewsnaps {
 			print( context, line );
 		} else if( std::strcmp( what, "divide" ) == 0 && count > 3 ) {
 			// pairs of raw x and y, one read each.
-			constexpr std::size_t most_reads{ 16 };
-			std::int32_t          raw[ most_reads * 2 ]{ };
-			std::int32_t          game[ most_reads * 2 ]{ };
-			const std::size_t     reads = std::min( static_cast< std::size_t >( count - 2 ) / 2, most_reads );
+			std::int32_t      raw[ most_divide_reads * 2 ]{ };
+			std::int32_t      game[ most_divide_reads * 2 ]{ };
+			const std::size_t reads = std::min( static_cast< std::size_t >( count - 2 ) / 2, most_divide_reads );
 			for( std::size_t index = 0; index < reads * 2; ++index )
 				raw[ index ] = static_cast< std::int32_t >( std::strtol( arguments[ 2 + index ], nullptr, 10 ) );
 			if( !m_sources.m_divide || !m_sources.m_divide( m_sources.m_context, raw, reads, game ) ) {

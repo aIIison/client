@@ -9,6 +9,7 @@
 #include "text.h"
 #include "ui_backend.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cctype>
@@ -682,13 +683,14 @@ namespace p2sr {
 				                             console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );
 		                             } );
 		// p2sr_viewsnap: the viewsnap binds (next, prev, reset, record, edit), and for the
-		// game test status, arm <step> and divide <raw x> <raw y>.
+		// game test status, arm <step> and divide <raw x> <raw y> [...].
 		client.m_engine.add_command( "p2sr_viewsnap", "Viewsnaps: a bindable action: p2sr_viewsnap next|prev|reset|record|edit; for tests: status, arm <step>, divide <raw x> <raw y> [<raw x> <raw y> ...].",
 		                             []( const sdk::CCommand& command ) {
 			                             if( std::strcmp( command.Arg( 1 ), "edit" ) == 0 )
 				                             g_client.open_viewsnap_editor( );
 			                             else if( !g_client.m_viewsnaps.action( command.Arg( 1 ) ) )
-				                             g_client.m_viewsnaps.command( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
+				                             g_client.m_viewsnaps.command( std::min( command.ArgC( ), 2 + 2 * static_cast< int >( viewsnaps::most_divide_reads ) ),
+				                                                           arguments_of< 2 + 2 * viewsnaps::most_divide_reads >( command ).data( ), &console_print_line, nullptr );
 		                             } );
 		// p2sr_compare: what the timer's splits compare against
 		// (timer_compare); run <row> picks that row of the loaded chamber's

@@ -64,6 +64,8 @@ namespace p2sr::viewsnaps {
 	inline constexpr const char* picks_setting{ "viewsnaps.picks" };
 
 	inline constexpr std::uint32_t default_divider{ 500 };
+	// p2sr_viewsnap divide's most reads (pairs of raw counts) in one command.
+	inline constexpr std::size_t most_divide_reads{ 16 };
 
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
