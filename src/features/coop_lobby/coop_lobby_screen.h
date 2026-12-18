@@ -55,6 +55,8 @@ namespace p2sr::coop_lobby {
 		// without m_command or m_leave_map there is no reset step.
 		bool ( *m_command )( void* context, const char* line );
 		bool ( *m_leave_map )( void* context );
+		// the server's dialogue flags (#1343); null keeps them.
+		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
 		coop_partner_t ( *m_partner )( void* context );
 		bool ( *m_send_reset )( void* context, std::uint32_t request );
 		bool ( *m_reset_confirmed )( void* context, std::uint32_t request );

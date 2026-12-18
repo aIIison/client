@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "coop/coop_link.h"
+#include "coop_lobby/progress_reset.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "game_state.h"
@@ -82,6 +83,9 @@ namespace p2sr::restart {
 		bool ( *m_load )( void* context, const char* save );  // false when the save isn't there
 		bool ( *m_start )( void* context, const char* map );
 		void* m_context;
+		// a coop run's progress reset on the host's server, as the coop
+		// lobby's (#399, #1343); without m_command a coop run doesn't restart.
+		coop_lobby::reset_calls_t m_coop{ };
 	};
 
 	struct restart_sources_t {

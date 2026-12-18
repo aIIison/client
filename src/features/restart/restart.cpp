@@ -1,7 +1,5 @@
 #include "restart/restart.h"
 
-#include "coop_lobby/progress_reset.h"
-
 #include <cmath>
 #include <cstdio>
 
@@ -207,15 +205,19 @@ namespace p2sr::restart {
 			return false;
 		}
 
-		// the host's server resets every player in it, as the coop lobby's
-		// reset does in a map (#399), then the course starts for both.
+		// the host's server resets every player in it and clears its
+		// dialogue flags, as the coop lobby's reset does (#399, #1343), then
+		// the course starts for both. no new session: the session's own copy
+		// of the calibration progress only picks the map a menu start loads,
+		// and this start names its map (docs/re/coop.md).
 		if( plan.m_kind == reset_kind_t::coop_map ) {
-			for( const char* command : coop_lobby::reset_progress_commands ) {
-				if( !m_sources.m_run( m_sources.m_run_context, command ) ) {
-					say_once( "[p2sr] restart: the game refused the progress reset" );
-					return false;
-				}
+			const coop_lobby::reset_result_t result = coop_lobby::reset_progress( actions.m_coop );
+			if( result == coop_lobby::reset_result_t::refused ) {
+				say_once( "[p2sr] restart: the game refused the progress reset" );
+				return false;
 			}
+			if( result == coop_lobby::reset_result_t::dialogue_kept )
+				say_once( "[p2sr] restart: GLaDOS's dialogue flags couldn't be cleared (p2sr_status says why)" );
 		}
 		if( actions.m_start && actions.m_start( actions.m_context, plan.m_target ) )
 			return true;

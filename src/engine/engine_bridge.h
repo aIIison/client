@@ -369,6 +369,13 @@ namespace p2sr {
 		// Refused where teleport is, or when either function wasn't found.
 		bool place_player( std::int32_t player, const vector_t& position, const vector_t& velocity );
 
+		// sets the counter of one of the server's global states, which a
+		// changelevel keeps (#1343: the coop dialogue flags the progress
+		// reset clears). false when the server doesn't run in this process
+		// (a coop guest), the state doesn't exist, or the functions weren't
+		// found. game thread only.
+		bool set_server_global( const char* name, std::int32_t counter );
+
 		// one of the server's entities by its index (its edict), as a
 		// teleport of it needs to find it (#914): false for none, or when the
 		// server doesn't run in this process (a coop guest). a portal's
@@ -928,6 +935,10 @@ namespace p2sr {
 		using set_vector_fn_t = void( P2SR_THISCALL* )( void* self, const vector_t& value );
 		set_vector_fn_t m_set_abs_origin{ };    // CBaseEntity::SetAbsOrigin; null when not found
 		set_vector_fn_t m_set_abs_velocity{ };  // CBaseEntity::SetAbsVelocity; null when not found
+		using global_index_fn_t   = std::int32_t( P2SR_CDECL* )( const char* name );
+		using global_counter_fn_t = void( P2SR_CDECL* )( std::int32_t index, std::int32_t counter );
+		global_index_fn_t   m_global_index{ };    // GlobalEntity_GetIndex; null when not found
+		global_counter_fn_t m_global_counter{ };  // GlobalEntity_SetCounter; null when not found
 
 		// server_entity's portal and portal gun fields (#1026), looked for in
 		// the first one's data map.

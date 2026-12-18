@@ -12,7 +12,9 @@
 // that game keeps in its own Steam stats; the taunts lock the same way.
 // a guest's own server isn't running, so only the host resets, and the
 // match session keeps the progress it was created with, so the rules'
-// "back to the main menu, invite the partner again" follows.
+// "back to the main menu, invite the partner again" follows. the server
+// also keeps GLaDOS's dialogue flags and the DLC reveal in global states
+// that a changelevel carries over (#1343): the reset clears them too.
 //
 // ProgressReset runs that pass: once this game hosts a coop map with its
 // partner in it, it runs the two commands, asks a partner on the client to
@@ -24,6 +26,28 @@ namespace p2sr::coop_lobby {
 
 	// the game's own reset, in order: every map incomplete, every taunt locked.
 	inline constexpr const char* reset_progress_commands[]{ "mp_mark_all_maps_incomplete", "mp_lock_all_taunts" };
+
+	// the server's global states the game's commands leave (#1343): which
+	// lines GLaDOS has said, and the DLC course's reveal; 0 is never.
+	inline constexpr const char* reset_progress_globals[]{ "glados_spoken_flags0", "glados_spoken_flags1", "glados_spoken_flags2", "glados_spoken_flags3", "have_seen_dlc_tubes_reveal" };
+
+	// how the host's server resets: a console line as the console runs it,
+	// and a global state's counter set (null: not known on this build).
+	struct reset_calls_t {
+		bool ( *m_command )( void* context, const char* line );
+		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
+		void* m_context;
+	};
+
+	enum class reset_result_t : std::uint8_t {
+		done,
+		dialogue_kept,  // progress reset, but the dialogue flags couldn't be cleared
+		refused,        // the game refused a command: nothing to count on
+	};
+
+	// the whole reset on this game's server, the lobby's and Restart's
+	// alike: the two commands, then every global state back to 0.
+	reset_result_t reset_progress( const reset_calls_t& calls );
 
 	enum class reset_phase_t : std::uint8_t {
 		idle,
@@ -59,6 +83,8 @@ namespace p2sr::coop_lobby {
 	struct reset_actions_t {
 		bool ( *m_command )( void* context, const char* line );  // a console line, as the console runs it
 		bool ( *m_leave_map )( void* context );                  // back to the main menu
+		// a server global state's counter set; null keeps the dialogue flags.
+		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
 		// the coop link: ask a partner on the client to confirm, then read its answer. may be null.
 		bool ( *m_send )( void* context, std::uint32_t request );
 		bool ( *m_confirmed )( void* context, std::uint32_t request );
@@ -120,6 +146,11 @@ namespace p2sr::coop_lobby {
 			return m_failure;
 		}
 
+		// the last pass reset progress but kept the dialogue flags.
+		bool dialogue_kept( ) const noexcept {
+			return m_dialogue_kept;
+		}
+
 	private:
 		void run( );
 		void settle( const reset_frame_t& frame );
@@ -132,6 +163,7 @@ namespace p2sr::coop_lobby {
 		std::uint32_t   m_request{ };
 		float           m_elapsed{ };
 		bool            m_sent{ };
+		bool            m_dialogue_kept{ };
 		const char*     m_failure{ "" };
 	};
 

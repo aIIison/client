@@ -173,7 +173,7 @@ namespace p2sr::coop_lobby {
 		build_chambers( );
 		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
 		const coop_lobby_actions_t& actions = sources.m_actions;
-		m_reset.set_actions( { actions.m_command, actions.m_leave_map, actions.m_send_reset, actions.m_reset_confirmed, actions.m_context } );
+		m_reset.set_actions( { actions.m_command, actions.m_leave_map, actions.m_set_global, actions.m_send_reset, actions.m_reset_confirmed, actions.m_context } );
 
 		// a map loading outside a reset pass starts play: progress moves on.
 		if( Events* events = m_sources.m_events ) {
@@ -745,7 +745,7 @@ namespace p2sr::coop_lobby {
 			return;
 		}
 
-		notice( reset_notice( m_reset.partner( ), m_reset_partner[ 0 ] != '\0' ) );
+		notice( m_reset.dialogue_kept( ) ? "Coop progress reset, except GLaDOS's dialogue: the client can't clear it on this system yet" : reset_notice( m_reset.partner( ), m_reset_partner[ 0 ] != '\0' ) );
 
 		// back at the menu: the lobby hosts the run again, from the reset
 		// progress, and the partner is invited again.

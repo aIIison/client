@@ -261,6 +261,13 @@ namespace p2sr::game {
 		const char* base_entity_set_abs_origin{ };
 		const char* base_entity_set_abs_velocity{ };
 
+		// the server's global states (#1343, docs/re/coop.md, "Coop dialogue
+		// flags"): GlobalEntity_GetIndex( name ) and GlobalEntity_SetCounter(
+		// index, counter ), both cdecl. null: the coop reset keeps the
+		// dialogue flags on this OS.
+		const char* global_entity_get_index{ };
+		const char* global_entity_set_counter{ };
+
 		// the console (#276, docs/re/console.md): the offset in vstdlib's
 		// CCvar of the head of its list of every registered command and
 		// variable, linked through ConCommandBase::m_pNext. 0: unknown, and

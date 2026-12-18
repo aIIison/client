@@ -133,7 +133,9 @@ namespace p2sr {
 		      []( void* context, const char* map ) {
 			      return static_cast< Client* >( context )->start_map( map, false );
 		      },
-		      this },
+		      this,
+		      // a coop run's progress reset (#1343), as the coop lobby's.
+		      { member_callback< &Client::run_command >, member_callback< &Client::m_engine, &EngineBridge::set_server_global >, this } },
 		};
 		restart_sources.m_mode         = member_callback< &Client::mode >;
 		restart_sources.m_mode_context = this;

@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Coop resets clear the dialogue flags too
+
+- **Decision:** the maintainer approved working on the speedrun moderators' request (#1343) that
+  a coop run's progress reset be complete in both places it happens, the lobby's Reset progress
+  and a coop run's Restart, including GLaDOS's dialogue flags and the DLC reveal, and left the
+  details to the agent.
+- **Means:** both paths run one reset on the host's server: the two game commands, then the five
+  server global states set to 0 through a new engine call (`EngineBridge::set_server_global`,
+  Windows signatures in `docs/re/coop.md`, "Coop dialogue flags"; Linux in #1356). Restart
+  keeps its session: the research shows the session's calibration copy only picks the map a
+  menu start loads, and Restart names its map; the lobby keeps its fresh session. Wiki: Coop.
+
 ### 2026-12-18 · maintainer · Snap hint off by default; a reset puts the mouse back
 
 - **Decision:** the "Show the snap hint" row is off by default; a player who changed it keeps
