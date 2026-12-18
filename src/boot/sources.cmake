@@ -13,6 +13,8 @@ list(APPEND P2SR_BOOT_SOURCES
   src/features/update_check/semver.cpp
   src/os/os_windows.cpp
   src/os/os_linux.cpp
+  src/os/file_sync_windows.cpp
+  src/os/file_sync_linux.cpp
   src/os/text_windows.cpp
   src/os/user_data_windows.cpp
   src/os/user_data_linux.cpp

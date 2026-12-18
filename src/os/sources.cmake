@@ -3,6 +3,8 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/os/os_windows.cpp
   src/os/os_linux.cpp
+  src/os/file_sync_windows.cpp
+  src/os/file_sync_linux.cpp
   src/os/http_windows.cpp
   src/os/http_linux.cpp
   src/os/text_windows.cpp

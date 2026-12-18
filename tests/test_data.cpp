@@ -1,4 +1,6 @@
 #include "cm_maps.h"
+#include "files.h"
+#include "json.h"
 #include "store.h"
 #include "store_schema.h"
 #include "test_support.h"
@@ -795,6 +797,46 @@ namespace p2sr::tests {
 			       store.gold_splits( "sp_a2_column_blocker", "cm", golds, 8 ) == 4 && golds[ 3 ].m_ticks == 50;
 		}
 
+		// the writer's output is pretty, ordered, escaped, and parses back.
+		bool test_json_writer( ) {
+			json::writer_t writer;
+			writer.begin_object( );
+			writer.member( "name", "a \"b\"\n" );
+			writer.member( "count", std::int64_t{ -7 } );
+			writer.member( "on", true );
+			writer.key( "list" );
+			writer.begin_array( );
+			writer.integer( 1 );
+			writer.number( 0.1 );
+			writer.begin_object( );
+			writer.end_object( );
+			writer.end_array( );
+			writer.key( "empty" );
+			writer.begin_array( );
+			writer.end_array( );
+			writer.key( "nothing" );
+			writer.null( );
+			writer.end_object( );
+
+			const std::string expected =
+			    "{\n  \"name\": \"a \\\"b\\\"\\u000a\",\n  \"count\": -7,\n  \"on\": true,\n  \"list\": [\n    1,\n    0.1,\n    {}\n  ],\n  \"empty\": [],\n  \"nothing\": null\n}";
+			json::value_t parsed;
+			return writer.str( ) == expected && json::parse( writer.str( ).data( ), writer.str( ).size( ), parsed ) && json::text( parsed, "name" ) == "a \"b\"\n" &&
+			       json::integer( parsed, "count" ) == -7 && json::member( parsed, "list" )->m_items.size( ) == 3 && json::member( parsed, "list" )->m_items[ 1 ].m_number == 0.1;
+		}
+
+		// the durable write replaces the file, leaves no temporary and
+		// refuses a folder that isn't there.
+		bool test_write_file_durable( ) {
+			TempFolder        folder{ "durable" };
+			const std::string path = folder.file( "state.ini" );
+			std::string       back;
+			if( !write_file_durable( path, "one" ) || !write_file_durable( path, "two" ) || !read_file( path, back ) || back != "two" || folder.count( "state.ini.tmp" ) != 0 )
+				return false;
+
+			return !write_file_durable( folder.file( "missing/state.ini" ), "x" );
+		}
+
 		constexpr test_t tests[]{
 		    { "store_closed", test_store_closed },
 		    { "store_history", test_store_history },
@@ -813,6 +855,8 @@ namespace p2sr::tests {
 		    { "store_board_pbs", test_store_board_pbs },
 		    { "store_board_import", test_store_board_import },
 		    { "cm_maps", test_cm_maps },
+		    { "json_writer", test_json_writer },
+		    { "write_file_durable", test_write_file_durable },
 		};
 	}
 

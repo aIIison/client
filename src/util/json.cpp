@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -464,5 +465,114 @@ namespace p2sr::json {
 		}
 
 		return out + "\"";
+	}
+
+	void writer_t::value_prefix( ) {
+		if( m_after_key ) {
+			m_after_key = false;
+			return;
+		}
+		if( m_levels.empty( ) )
+			return;
+
+		if( m_levels.back( ).m_filled )
+			m_text += ',';
+		m_levels.back( ).m_filled = true;
+		m_text += '\n';
+		m_text.append( m_levels.size( ) * 2, ' ' );
+	}
+
+	void writer_t::open( char bracket ) {
+		value_prefix( );
+		m_text += bracket;
+		m_levels.push_back( { false } );
+	}
+
+	void writer_t::close( char bracket ) {
+		const bool filled = !m_levels.empty( ) && m_levels.back( ).m_filled;
+		if( !m_levels.empty( ) )
+			m_levels.pop_back( );
+		if( filled ) {
+			m_text += '\n';
+			m_text.append( m_levels.size( ) * 2, ' ' );
+		}
+		m_text += bracket;
+	}
+
+	void writer_t::begin_object( ) {
+		open( '{' );
+	}
+
+	void writer_t::end_object( ) {
+		close( '}' );
+	}
+
+	void writer_t::begin_array( ) {
+		open( '[' );
+	}
+
+	void writer_t::end_array( ) {
+		close( ']' );
+	}
+
+	void writer_t::key( const std::string& name ) {
+		value_prefix( );
+		m_text += quoted( name ) + ": ";
+		m_after_key = true;
+	}
+
+	void writer_t::string( const std::string& text ) {
+		value_prefix( );
+		m_text += quoted( text );
+	}
+
+	void writer_t::integer( std::int64_t value ) {
+		value_prefix( );
+		m_text += std::to_string( value );
+	}
+
+	void writer_t::number( double value ) {
+		value_prefix( );
+		if( !std::isfinite( value ) ) {
+			m_text += "null";
+			return;
+		}
+
+		// the shortest of 15 and 17 digits that reads back the same
+		char text[ 32 ];
+		std::snprintf( text, sizeof( text ), "%.15g", value );
+		if( std::strtod( text, nullptr ) != value )
+			std::snprintf( text, sizeof( text ), "%.17g", value );
+		m_text += text;
+	}
+
+	void writer_t::boolean( bool flag ) {
+		value_prefix( );
+		m_text += flag ? "true" : "false";
+	}
+
+	void writer_t::null( ) {
+		value_prefix( );
+		m_text += "null";
+	}
+
+	void writer_t::member( const std::string& name, const std::string& text ) {
+		key( name );
+		string( text );
+	}
+
+	void writer_t::member( const std::string& name, const char* text ) {
+		key( name );
+		string( text );
+	}
+
+	void writer_t::member( const std::string& name, std::int64_t value ) {
+		key( name );
+		integer( value );
+	}
+
+	void writer_t::member( const std::string& name, bool flag ) {
+		key( name );
+		boolean( flag );
 	}
 }

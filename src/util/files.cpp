@@ -1,6 +1,7 @@
 #include "files.h"
 
 #include "clock.h"
+#include "file_sync.h"
 
 #include <array>
 #include <filesystem>
@@ -76,28 +77,47 @@ namespace p2sr {
 		return true;
 	}
 
-	bool write_file( const std::string& path, const std::string& text ) {
-		const fs::path target    = fs::u8path( path );
-		fs::path       temporary = target;
-		temporary += ".tmp";
-		{
-			std::ofstream file{ temporary, std::ios::binary | std::ios::trunc };
-			if( !file )
-				return false;
+	namespace {
+		bool write_replacing( const std::string& path, const std::string& text, bool durable ) {
+			const fs::path target    = fs::u8path( path );
+			fs::path       temporary = target;
+			temporary += ".tmp";
+			{
+				std::ofstream file{ temporary, std::ios::binary | std::ios::trunc };
+				if( !file )
+					return false;
 
-			file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
-			file.flush( );
-			if( !file )
+				file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
+				file.flush( );
+				if( !file )
+					return false;
+			}
+
+			if( durable && !os::sync_file( temporary.u8string( ) ) ) {
+				std::error_code ignored;
+				fs::remove( temporary, ignored );
 				return false;
+			}
+
+			std::error_code error;
+			fs::rename( temporary, target, error );
+			if( !error ) {
+				if( durable )
+					os::sync_file( target.parent_path( ).empty( ) ? "." : target.parent_path( ).u8string( ) );
+				return true;
+			}
+
+			fs::remove( temporary, error );
+			return false;
 		}
+	}
 
-		std::error_code error;
-		fs::rename( temporary, target, error );
-		if( !error )
-			return true;
+	bool write_file( const std::string& path, const std::string& text ) {
+		return write_replacing( path, text, false );
+	}
 
-		fs::remove( temporary, error );
-		return false;
+	bool write_file_durable( const std::string& path, const std::string& text ) {
+		return write_replacing( path, text, true );
 	}
 
 	std::string move_aside( const std::string& path ) {
