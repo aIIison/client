@@ -58,6 +58,7 @@ namespace p2sr::boards {
 				info.m_description  = "The account whose rank and place the boards show; filled in when a map loads.";
 				info.m_type         = setting_type_t::text;
 				info.m_default_text = "";
+				info.m_store        = setting_store_t::state;
 				m_steam_id_setting  = config->add( info );
 			}
 			if( m_steam_id_setting != invalid_setting && profile_text( config->text( m_steam_id_setting ) ) )
@@ -73,6 +74,7 @@ namespace p2sr::boards {
 				info.m_description  = "The account whose times, golds and PB history were imported from the boards.";
 				info.m_type         = setting_type_t::text;
 				info.m_default_text = "";
+				info.m_store        = setting_store_t::state;
 				m_imported_setting  = config->add( info );
 			}
 		}
@@ -160,8 +162,8 @@ namespace p2sr::boards {
 			ask_scores( );
 			++m_revision;
 			if( Config* config = m_sources.m_config ) {
-				if( m_steam_id_setting != invalid_setting && config->set_text( m_steam_id_setting, text ) )
-					config->save( );
+				if( m_steam_id_setting != invalid_setting )
+					config->set_text( m_steam_id_setting, text );
 			}
 		}
 
@@ -230,8 +232,8 @@ namespace p2sr::boards {
 		}
 
 		Config* config = m_sources.m_config;
-		if( config && m_imported_setting != invalid_setting && config->set_text( m_imported_setting, m_import.profile( ) ) )
-			config->save( );
+		if( config && m_imported_setting != invalid_setting )
+			config->set_text( m_imported_setting, m_import.profile( ) );
 
 		char text[ 128 ];
 		format_import_summary( m_import.pb_count( ), m_import.gold_count( ), m_import.history_count( ), text, sizeof( text ) );

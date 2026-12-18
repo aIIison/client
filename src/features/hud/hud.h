@@ -6,6 +6,7 @@
 #include "game_state.h"
 #include "hud_connection.h"
 #include "hud_layout.h"
+#include "hud_layouts_file.h"
 #include "hud_movement.h"
 #include "hud_options.h"
 #include "hud_performance.h"
@@ -26,7 +27,7 @@
 #include <vector>
 
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
-// visibility, position and options (#500) live in the config, one layout
+// visibility, position and options (#500) live in hud_layouts.json, one layout
 // per mode picked automatically (#336), and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips, the
 // position, angles and velocity readouts, the performance overlay, the
@@ -48,7 +49,7 @@ namespace p2sr::hud {
 	// one element: an RML document drawn over gameplay. Its values come from
 	// whatever data models it binds (the client's "hud" model, or a mod's own).
 	struct hud_element_t {
-		std::string m_id;        // snake_case; each layout's setting is hud.<layout>.<id> (HudRegistry)
+		std::string m_id;        // snake_case; its key in each layout of hud_layouts.json (HudRegistry)
 		std::string m_document;  // RML path, relative to the UI folder or absolute
 		std::string m_label;     // shown in the HUD editor
 		float       m_x{ };      // default offset from the anchor, fractions of the screen
@@ -98,12 +99,13 @@ namespace p2sr::hud {
 		return { default_layout( element ), element.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
 	}
 
-	// elements with a placement in each layout (#336), kept in the config
-	// (one text setting per layout and element, hud.<layout>.<id>, which
-	// Settings leaves to the editor) and applied when the selected layout
-	// or a setting changes. Mods add elements the same way as the client
-	// does (an RML document and bound values). Nothing here runs per frame
-	// but tick( ), and that only during a switch or while the lift moves.
+	// elements with a placement in each layout (#336), kept in
+	// <user data>/hud_layouts.json (hud_layouts_file.h) with each layout's
+	// name, and applied when the selected layout or a placement changes.
+	// The file is read at install and written by save_file( ), which the
+	// editor's Done and Cancel call. Mods add elements the same way as the
+	// client does (an RML document and bound values). Nothing here runs per
+	// frame but tick( ), and that only during a switch or while the lift moves.
 	class HudRegistry {
 	public:
 		HudRegistry( ) = default;
@@ -111,15 +113,23 @@ namespace p2sr::hud {
 		HudRegistry( const HudRegistry& )            = delete;
 		HudRegistry& operator=( const HudRegistry& ) = delete;
 
-		// config may be null: elements then keep their defaults.
-		void install( Ui& ui, Config* config );
+		// reads the layouts from folder's hud_layouts.json; folder may be
+		// null or empty: the layouts are kept here and never written. Without
+		// the file the config's older values move in once (migrating( )):
+		// hud.<layout>.<id> and hud_name.<layout> (#1330), and from before
+		// those the single layout's hud_<id>_visible, _anchor, _x and _y
+		// (#336). config may be null: nothing moves.
+		void install( Ui& ui, Config* config, const char* folder = nullptr );
+
+		// writes what changed first.
 		void remove( );
 
 		// false for a bad id, an id already taken, or a document the UI refused.
-		// the element's settings from the single layout (hud_<id>_visible,
-		// _anchor, _x and _y) move into every layout if they hold anything
-		// but its default, or old_default (an older default place, not the
-		// player's), except that it stays hidden in a layout it is wrong for.
+		// while migrating( ), the element's values from the config move in:
+		// each layout's hud.<layout>.<id>, else the single layout's if they
+		// hold anything but its default or old_default (an older default
+		// place, not the player's), except that it stays hidden in a layout
+		// it is wrong for. the file is written then, unless writes are held.
 		bool add( const hud_element_t& element, const layout_t* old_default = nullptr );
 		bool remove_element( const char* id );
 
@@ -227,13 +237,32 @@ namespace p2sr::hud {
 		// has nothing to show (the fullgame timer while it is off).
 		void hold( const char* id, bool held );
 
+		// a layout's name, the one it is shared under (#616); "" for none.
+		const std::string& name( layout_id_t layout ) const noexcept;
+		void               set_name( layout_id_t layout, const std::string& name );
+
+		// writes hud_layouts.json when something changed since the last write
+		// or the file is missing; false when the write failed. the config's
+		// old values that moved in go back to their defaults once written.
+		bool save_file( );
+
+		// the config's older values move in during this run (install).
+		bool migrating( ) const noexcept {
+			return m_migrating;
+		}
+
+		// while held, add( ) leaves the write to save_file( ) (the HUD's
+		// install, which adds its elements at once); release writes.
+		void hold_writes( bool held );
+
+		// an old setting whose value moved in, reset once the file is written.
+		void moved( setting_id_t setting );
+
 	private:
 		struct entry_t {
 			hud_element_t m_element;
-			setting_id_t  m_settings[ layout_count ]{ invalid_setting, invalid_setting, invalid_setting };
 
-			// each layout's placement and options: the settings' values, read
-			// when they change, or without a config what was set.
+			// each layout's placement and options.
 			placement_t     m_places[ layout_count ]{ };
 			option_values_t m_values[ layout_count ]{ };
 			bool            m_held{ };
@@ -253,14 +282,27 @@ namespace p2sr::hud {
 		void        style( entry_t& entry );
 		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
 		static bool allowed( const entry_t& entry, layout_id_t layout ) noexcept;
-		void        migrate( entry_t& entry, const layout_t* old_default );
+		bool        migrate( entry_t& entry, const layout_t* old_default );
+		bool        migrate_single( entry_t& entry, const layout_t* old_default );
+		void        migrate_names( );
 		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
-		void        read( entry_t& entry, std::size_t layout );
-		static void on_setting( void* context, setting_id_t setting );
+		void        store( const entry_t& entry );
 
-		Ui*                    m_ui{ };
-		Config*                m_config{ };
-		bool                   m_listening{ };
+		Ui*     m_ui{ };
+		Config* m_config{ };
+
+		// the file's folder ("" for none), what it holds for elements not
+		// added (a mod's not loaded), each layout's name, and the config's
+		// old values to reset once written.
+		std::string                 m_folder;
+		stored_layouts_t            m_stored{ };
+		std::string                 m_names[ layout_count ];
+		std::vector< setting_id_t > m_moved;
+		bool                        m_dirty{ };
+		bool                        m_file{ };
+		bool                        m_migrating{ };
+		bool                        m_holding{ };
+
 		layout_id_t            m_layout{ layout_id_t::challenge_mode };
 		bool                   m_switching{ };
 		bool                   m_away{ };
@@ -381,7 +423,7 @@ namespace p2sr::hud {
 
 	struct hud_sources_t {
 		Ui*                           m_ui;
-		Config*                       m_config;    // may be null
+		Config*                       m_config;    // may be null: no older values move into the layouts
 		Events*                       m_events;    // may be null: call update( ) yourself
 		Store*                        m_store;     // may be null: no attempt number
 		timer::Timer*                 m_timer;     // may be null: the timer element shows nothing
@@ -400,6 +442,9 @@ namespace p2sr::hud {
 		// may be null: the performance overlay's latencies stay unknown.
 		latency_fn_t m_latency{ };
 		void*        m_latency_context{ };
+		// the user data folder, where hud_layouts.json is; null: the layouts
+		// are never written.
+		const char* m_user_data{ };
 	};
 
 	class Hud {

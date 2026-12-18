@@ -40,7 +40,7 @@ $bytes[$bytes.Length - 1] = $bytes[$bytes.Length - 1] -bxor 1
 [IO.File]::WriteAllBytes($library.FullName, $bytes)
 
 # test runs switch the bridge off unless the config names it; this one needs it on.
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nmods.livesplit = 1`n")
+Write-TestSettings $data "mods.livesplit = 1`n"
 
 & (Join-Path $repo 'scripts/game_test.ps1') -Script (Join-Path $PSScriptRoot 'mod_hash.cfg') -Build $client -Game $Game -DataFolder $data | Out-Null
 $passed = $LASTEXITCODE -eq 0

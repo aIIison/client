@@ -421,7 +421,7 @@ namespace p2sr::tests {
 				files = files && config.load( temp.path( ) ) && config.find( "instant_savestates" ) == invalid_setting && config.save( );
 			}
 			std::string text;
-			files = files && read_file( folder + "/" + config_file_name, text ) && text.find( "instant_savestates" ) == std::string::npos && text.find( "mod.speedometer.size = 2" ) != std::string::npos;
+			files = files && read_file( folder + "/" + settings_file_name, text ) && text.find( "instant_savestates" ) == std::string::npos && text.find( "mod.speedometer.size = 2" ) != std::string::npos;
 
 			static int                    asked;
 			static game_restart::answer_t answer;

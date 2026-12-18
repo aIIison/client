@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # Chapter setups (#402): runs tests/game/chapter_betsrighter.cfg twice through
 # scripts/game_test.ps1, each with a user data folder of its own whose
-# config.ini picks Chapter 3, once with "Chapter runs start with betsrighter"
+# settings.ini picks Chapter 3, once with "Chapter runs start with betsrighter"
 # on and once off, and checks console.log:
 # - on: the fullgame line shows the run with its setup, and after the killing
 #   hit no map_loaded comes (the player lived);
@@ -16,12 +16,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
-# one run: its own user data with config.ini, the console log's lines back.
+# one run: its own user data with settings.ini, the console log's lines back.
 function Invoke-SetupRun([string]$Config) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-bets-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    Set-Content -LiteralPath (Join-Path $data 'config.ini') -Encoding ascii -Value "version = 2`n$Config"
+    Write-TestSettings $data $Config
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'chapter_betsrighter.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }

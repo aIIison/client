@@ -137,14 +137,15 @@ namespace p2sr {
 		// the HUD draws the timer, speed, inputs and run status over gameplay.
 		require_ui( feature_t::hud, hud_document, []( Client& client ) {
 			hud::hud_sources_t sources{ };
-			sources.m_ui       = &client.m_ui;
-			sources.m_config   = &client.m_config;
-			sources.m_events   = &client.m_events;
-			sources.m_store    = &client.m_store;
-			sources.m_timer    = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
-			sources.m_attempts = &client.m_attempts;
-			sources.m_link     = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
-			sources.m_triggers = &client.m_triggers;
+			sources.m_ui        = &client.m_ui;
+			sources.m_config    = &client.m_config;
+			sources.m_events    = &client.m_events;
+			sources.m_store     = &client.m_store;
+			sources.m_timer     = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
+			sources.m_attempts  = &client.m_attempts;
+			sources.m_link      = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
+			sources.m_triggers  = &client.m_triggers;
+			sources.m_user_data = client.m_user_data.c_str( );
 			// the coop connection element reads the engine's net channel (#612).
 			sources.m_connection         = member_callback< &Client::m_engine, &EngineBridge::coop_connection >;
 			sources.m_connection_context = &client;
@@ -186,7 +187,7 @@ namespace p2sr {
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
 		if( feature_available( feature_t::hud ) ) {
-			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud, m_user_data.c_str( ) } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
+			require( m_hud_editor.install( { &m_ui, &m_events, &m_hud, m_user_data.c_str( ) } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
 			m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Client::open_hud_editor >, this );
 		}
 
@@ -637,8 +638,6 @@ namespace p2sr {
 					if( mod.m_loaded && mod.m_native && !mod.m_first_party && mod.m_switch != invalid_setting )
 						off = client.m_config.set_toggle( mod.m_switch, false ) || off;
 				}
-				if( off )
-					client.m_config.save( );
 				return off;
 			}
 			case preflight::fix_t::modpacks_off: {
@@ -941,6 +940,8 @@ namespace p2sr {
 	}
 
 	bool Client::quit_game( ) {
+		// the settings go first, should the game end before the shutdown runs.
+		m_config.save( );
 		return run_command( "quit" );
 	}
 

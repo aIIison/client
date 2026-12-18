@@ -1,5 +1,6 @@
 #include "custom_actions.h"
 
+#include "files.h"
 #include "json.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -113,22 +114,32 @@ namespace p2sr::custom_actions {
 	}
 
 	std::string actions_text( const std::vector< action_t >& actions ) {
-		std::string out = "[";
-		for( std::size_t index = 0; index < actions.size( ); ++index ) {
-			const action_t& action = actions[ index ];
-			out += index ? ", " : "";
-			out += "{ \"id\": " + std::to_string( action.m_id ) + ", \"name\": " + json::quoted( action.m_name ) + ", \"mode\": " + json::quoted( mode_word( action.m_mode ) ) +
-			       ", \"only_in\": " + json::quoted( settings::condition_words( action.m_condition ) ) + ", \"steps\": [";
-			for( std::size_t step = 0; step < action.m_steps.size( ); ++step ) {
-				const step_t& each = action.m_steps[ step ];
-				out += step ? ", " : " ";
-				out += "{ \"kind\": " + json::quoted( kind_words[ static_cast< std::size_t >( each.m_kind ) ] ) + ", \"row\": " + json::quoted( each.m_row ) +
-				       ", \"value\": " + json::quoted( each.m_value ) + " }";
+		json::writer_t out;
+		out.begin_object( );
+		out.member( "version", static_cast< std::int64_t >( CustomActions::file_version ) );
+		out.key( "actions" );
+		out.begin_array( );
+		for( const action_t& action : actions ) {
+			out.begin_object( );
+			out.member( "id", static_cast< std::int64_t >( action.m_id ) );
+			out.member( "name", action.m_name );
+			out.member( "mode", mode_word( action.m_mode ) );
+			out.member( "only_in", settings::condition_words( action.m_condition ) );
+			out.key( "steps" );
+			out.begin_array( );
+			for( const step_t& step : action.m_steps ) {
+				out.begin_object( );
+				out.member( "kind", kind_words[ static_cast< std::size_t >( step.m_kind ) ] );
+				out.member( "row", step.m_row );
+				out.member( "value", step.m_value );
+				out.end_object( );
 			}
-			out += action.m_steps.empty( ) ? "] }" : " ] }";
+			out.end_array( );
+			out.end_object( );
 		}
-
-		return out + "]";
+		out.end_array( );
+		out.end_object( );
+		return out.str( ) + "\n";
 	}
 
 	bool parse_actions( const char* text, std::vector< action_t >& actions ) {
@@ -137,10 +148,15 @@ namespace p2sr::custom_actions {
 			return true;
 
 		json::value_t root;
-		if( !json::parse( text, std::strlen( text ), root ) || root.m_type != json::type_t::array )
+		if( !json::parse( text, std::strlen( text ), root ) )
 			return false;
 
-		for( const json::value_t& item : root.m_items ) {
+		// the file's { "version", "actions" }, or the bare array the setting held.
+		const json::value_t* list = root.m_type == json::type_t::object ? json::member( root, "actions" ) : &root;
+		if( !list || list->m_type != json::type_t::array )
+			return false;
+
+		for( const json::value_t& item : list->m_items ) {
 			action_t           action;
 			const std::int64_t id = json::integer( item, "id" );
 			action.m_name         = kept_name( json::text( item, "name" ).c_str( ) );
@@ -188,49 +204,44 @@ namespace p2sr::custom_actions {
 		remove( );
 	}
 
-	bool CustomActions::install( Config& config ) {
+	bool CustomActions::install( Config& config, const std::string& folder ) {
 		remove( );
-		m_config  = &config;
-		m_setting = config.find( list_setting );
-		if( m_setting == invalid_setting )
-			m_setting = config.add( { list_setting, "client", "Custom actions", "Custom actions", "The player's own actions, from the Custom actions page.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr } );
-		if( m_setting == invalid_setting || !config.add_listener( &on_change, this ) )
+		setting_id_t setting = config.find( list_setting );
+		if( setting == invalid_setting )
+			setting = config.add( { list_setting, "client", "Custom actions", "Custom actions", "Where the actions were kept before custom_actions.json.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr } );
+		if( setting == invalid_setting )
 			return false;
 
-		parse_actions( config.text( m_setting ), m_actions );
+		m_path = folder.empty( ) ? std::string{ } : folder + "/" + file_name;
+		std::string text;
+		if( !m_path.empty( ) && read_file( m_path, text ) ) {
+			json::value_t root;
+			m_newer = json::parse( text.data( ), text.size( ), root ) && json::integer( root, "version" ) > file_version;
+			if( !parse_actions( text.c_str( ), m_actions ) )
+				move_aside( m_path );  // kept for the player; the next edit starts a new one
+		} else if( parse_actions( config.text( setting ), m_actions ) && !m_actions.empty( ) && !m_path.empty( ) ) {
+			// once: the list the setting held moves to the file, then the setting goes.
+			if( !write_file_durable( m_path, actions_text( m_actions ) ) )
+				return true;
+		}
+		if( !m_path.empty( ) && config.text( setting )[ 0 ] )
+			config.reset( setting );
 		++m_serial;
 		return true;
 	}
 
 	void CustomActions::remove( ) {
-		if( m_config )
-			m_config->remove_listener( &on_change, this );
-		m_config  = nullptr;
-		m_setting = invalid_setting;
+		m_path.clear( );
+		m_newer = false;
 		m_actions.clear( );
 		m_remaps.clear( );
 		m_active.clear( );
 	}
 
-	// the saved list changed under it (a config read after install).
-	void CustomActions::on_change( void* context, setting_id_t setting ) {
-		auto& self = *static_cast< CustomActions* >( context );
-		if( self.m_writing || setting != self.m_setting )
-			return;
-
-		parse_actions( self.m_config->text( setting ), self.m_actions );
-		++self.m_serial;
-	}
-
 	bool CustomActions::changed( ) {
 		++m_serial;
-		if( !m_config )
-			return true;
-
-		m_writing = true;
-		m_config->set_text( m_setting, actions_text( m_actions ).c_str( ) );
-		m_writing = false;
-		m_config->save( );
+		if( !m_path.empty( ) && !m_newer )
+			write_file_durable( m_path, actions_text( m_actions ) );
 		return true;
 	}
 

@@ -57,4 +57,49 @@ namespace p2sr::json {
 	// text as a JSON string, quotes included: '"' and '\' escaped, control
 	// characters as \u00XX; other UTF-8 as it is.
 	std::string quoted( const std::string& text );
+
+	// builds a pretty document, members in the order they are added: two
+	// spaces per level, each member or element on its own line, empty
+	// containers as {} and []. the caller keeps the calls balanced and gives
+	// every object member a key() first; str() is the text once the root
+	// value is closed.
+	class writer_t {
+	public:
+		void begin_object( );
+		void end_object( );
+		void begin_array( );
+		void end_array( );
+
+		// the name of the next object member.
+		void key( const std::string& name );
+
+		void string( const std::string& text );
+		void integer( std::int64_t value );
+		void number( double value );  // finite values only; others become null
+		void boolean( bool flag );
+		void null( );
+
+		// key plus value, for the common member.
+		void member( const std::string& name, const std::string& text );
+		void member( const std::string& name, const char* text );
+		void member( const std::string& name, std::int64_t value );
+		void member( const std::string& name, bool flag );
+
+		const std::string& str( ) const noexcept {
+			return m_text;
+		}
+
+	private:
+		struct level_t {
+			bool m_filled;
+		};
+
+		void value_prefix( );
+		void open( char bracket );
+		void close( char bracket );
+
+		std::string            m_text;
+		std::vector< level_t > m_levels;
+		bool                   m_after_key{ };
+	};
 }

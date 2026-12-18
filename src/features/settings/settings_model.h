@@ -396,6 +396,7 @@ namespace p2sr::settings {
 		static double      stepped( const setting_info_t& info, double value, double steps ) noexcept;
 		static bool        typed( const setting_info_t& info, const char* text, double& value );
 
+		// a value the client remembers (setting_store_t::state) has no row.
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
 		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
 		// layout editor (hud.<layout>.<id>); the list leaves it out, and a

@@ -16,7 +16,6 @@ namespace p2sr::recorded_partner {
 			return;
 
 		m_sources.m_config->set_text( m_robot_setting, robot == robot_t::blue ? "orange" : "blue" );
-		m_sources.m_config->save( );
 	}
 
 	// the boards keep one partner download at a time: asking for another

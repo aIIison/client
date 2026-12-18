@@ -173,6 +173,12 @@ namespace p2sr::tests {
 				many += std::string{ index ? "|" : "" } + "cm:" + std::to_string( index );
 			ok = ok && parse_places( many.c_str( ) ).front( ).m_exceptions.size( ) == max_exceptions;
 
+			// a place as the settings file writes it beside the value, and back.
+			ok = ok && text_is( place_text( both ).c_str( ), "practice sp_a1_intro3" ) && text_is( place_text( { only_in::coop | only_in::orange, {} } ).c_str( ), "coop orange" ) &&
+			     text_is( place_text( intro ).c_str( ), "sp_a1_intro3 SP_A1_INTRO4" );
+			const place_t parsed = parse_place( " coop  mp_coop_doors orange " );
+			ok                   = ok && parsed.m_where == ( only_in::coop | only_in::orange ) && parsed.m_maps.size( ) == 1 && parsed.m_maps[ 0 ] == "mp_coop_doors" && parse_place( "" ).empty( );
+
 			// the names a row's menu and tag show.
 			ok = ok && text_is( place_label( cm ).c_str( ), "Challenge mode" ) && text_is( place_label( cm, true ).c_str( ), "CM" ) &&
 			     text_is( place_label( { only_in::coop | only_in::orange, {} } ).c_str( ), "Coop \xC2\xB7 Orange" ) && text_is( place_label( intro ).c_str( ), "2 maps" ) &&
@@ -233,8 +239,9 @@ namespace p2sr::tests {
 			ok                    = ok && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 0;
 
 			// on in coop: off in single player, on in coop, and back.
-			ok = ok && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) ) && rows.places( ghost ).size( ) == 1 &&
-			     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_pb_ghost=coop:1" );
+			setting_variant_t variant{ };
+			ok = ok && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) ) && rows.places( ghost ).size( ) == 1 && config.variant_count( ghost ) == 1 &&
+			     config.variant( ghost, 0, variant ) && text_is( variant.m_place, "coop" ) && variant.m_value == 1.0;
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 			char note[ 160 ]{ };
 			ok = ok && client.value( feature_t::pb_ghost ) == 0 && stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) && !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) &&
@@ -255,8 +262,8 @@ namespace p2sr::tests {
 			ok = ok && rows.set( feature_t::pb_ghost, 0 ) && client.value( feature_t::pb_ghost ) == 1 && config.saved( ghost ) == 0.0;
 
 			// none again: the entry goes and the row is its own.
-			ok = ok && rows.set_places( ghost, { } ) && client.value( feature_t::pb_ghost ) == 0 &&
-			     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_partner_view_fps=@mp_coop_doors:250" );
+			ok = ok && rows.set_places( ghost, { } ) && client.value( feature_t::pb_ghost ) == 0 && config.variant_count( ghost ) == 0 && config.variant( rate, 0, variant ) &&
+			     text_is( variant.m_place, "mp_coop_doors" ) && variant.m_value == 250.0;
 
 			// values are kept as the row keeps them: a switch's 0 or 1, a number in its range.
 			ok = ok && rows.set_places( rate, one_place( only_in::coop, 1e9 ) ) && rows.places( rate )[ 0 ].m_value == feature_info( feature_t::partner_view_fps ).m_maximum &&
@@ -276,14 +283,15 @@ namespace p2sr::tests {
 			write_file( folder.file( "config.ini" ),
 			            "version = 2\nsettings.only_in = \"feature_pb_ghost=coop+orange;feature_partner_view_fps=cm;feature_hud=practice;late_row=coop\"\n"
 			            "feature_pb_ghost = 1\nfeature_partner_view_fps = 500\nfeature_hud = 0\nlate_row = 1\n" );
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            ok   = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
-			const auto      rate = config.find( "feature_partner_view_fps" );
-			const auto      only = config.find( FeatureSettings::conditions_setting );
-			ok                   = ok && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "feature_pb_ghost=coop+orange:1;feature_partner_view_fps=cm:500" ) &&
-			     config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 && config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
+			fake_client_t     client;
+			Config            config;
+			FeatureSettings   rows;
+			bool              ok   = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto        rate = config.find( "feature_partner_view_fps" );
+			const auto        only = config.find( FeatureSettings::conditions_setting );
+			setting_variant_t variant{ };
+			ok = ok && config.variant( config.find( "feature_pb_ghost" ), 0, variant ) && text_is( variant.m_place, "coop orange" ) && variant.m_value == 1.0 &&
+			     config.variant( rate, 0, variant ) && text_is( variant.m_place, "cm" ) && variant.m_value == 500.0 && config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 && config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
 			     rows.places( config.find( "feature_hud" ) ).empty( );
 			// a row added later converts when it comes; then nothing is left.
 			ok              = ok && text_is( config.text( only ), "late_row=coop" );
@@ -292,6 +300,75 @@ namespace p2sr::tests {
 			ok = ok && text_is( config.text( only ), "" ) && !config.saved( late ) && rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_doors" );
 			ok = ok && client.value( feature_t::pb_ghost ) == 1 && client.value( feature_t::partner_view_fps ) == 500 && config.toggle( late );
+			rows.remove( );
+			return ok;
+		}
+
+		// #1328: an older file's settings.by_place moves once into each row's
+		// values by place, written as "@" lines; the next start reads those,
+		// and the emptied old settings are in no file.
+		bool test_by_place_migration( ) {
+			TempFolder folder{ "by_place_migration" };
+			write_file( folder.file( "config.ini" ), "version = 2\nsettings.by_place = \"feature_pb_ghost=coop+orange:1|@mp_coop_doors:0;feature_partner_view_fps=cm:250;mod_row=coop:1\"\n" );
+			fake_client_t client;
+			bool          ok{ };
+			{
+				Config          config;
+				FeatureSettings rows;
+				ok               = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+				const auto ghost = config.find( "feature_pb_ghost" );
+				ok               = ok && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 && rows.places( config.find( "feature_partner_view_fps" ) ).size( ) == 1 &&
+				     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" );
+				// the mod's row converts when it comes, and nothing is left.
+				config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+				rows.rows_added( );
+				ok = ok && rows.places( config.find( "mod_row" ) ).size( ) == 1 && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
+				rows.remove( );
+				config.save( );
+			}
+			const std::string written = read_text( folder.file( "settings.ini" ) );
+			ok                        = ok && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos && written.find( "feature_pb_ghost @ mp_coop_doors = off" ) != std::string::npos &&
+			     written.find( "feature_partner_view_fps @ cm = 250" ) != std::string::npos && written.find( "settings." ) == std::string::npos;
+
+			// a second start reads the "@" lines and changes nothing.
+			Config          config;
+			FeatureSettings rows;
+			ok = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" ) &&
+			     text_is( config.text( config.find( FeatureSettings::conditions_setting ) ), "" ) && rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
+			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_race_2" );
+			ok = ok && client.value( feature_t::partner_view_fps ) == 250;
+			rows.remove( );
+			return ok;
+		}
+
+		// a mod's row that isn't loaded at the migration keeps its old value
+		// by place across starts, and gets it once the mod is back.
+		bool test_by_place_waits_for_mod( ) {
+			TempFolder folder{ "by_place_waits_for_mod" };
+			write_file( folder.file( "config.ini" ), "version = 2\nsettings.by_place = \"feature_pb_ghost=coop:1;mod_row=coop:1\"\n" );
+			fake_client_t client;
+			bool          ok{ };
+			{
+				Config          config;
+				FeatureSettings rows;
+				ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.save( );
+				rows.remove( );
+			}
+			{
+				// a start without the mod: the line stays.
+				Config          config;
+				FeatureSettings rows;
+				ok = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" ) &&
+				     !config.save( );
+				rows.remove( );
+			}
+			// the mod is back: its row gets the value, and nothing is left.
+			Config          config;
+			FeatureSettings rows;
+			ok             = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto mod = config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			rows.rows_added( );
+			ok = ok && rows.places( mod ).size( ) == 1 && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
 			rows.remove( );
 			return ok;
 		}
@@ -605,9 +682,11 @@ namespace p2sr::tests {
 				Config          config;
 				FeatureSettings rows;
 				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) ||
-				    !rows.set_places( config.find( "feature_pb_ghost" ), one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) || !config.save( ) )
+				    !rows.set_places( config.find( "feature_pb_ghost" ), one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) )
 					return false;
 				rows.remove( );
+				// the Client's save, at its next save point.
+				config.save( );
 			}
 
 			// the next start: at the menu no map is loaded, so the row is its own.
@@ -1349,10 +1428,11 @@ namespace p2sr::tests {
 				// a kept row is saved.
 				ok = ok && model.set_value( timescale, "2" ) && config.saved( timescale ) == 2.0 && model.stored( timescale ) == 2.0;
 				rows.remove( );
+				config.save( );
 			}
 
 			// the next start: the session rows are at their defaults, the kept one is as left.
-			const std::string text = read_text( folder.file( "config.ini" ) );
+			const std::string text = read_text( folder.file( "settings.ini" ) );
 			ok                     = ok && text.find( "feature_trigger_view = 1" ) == std::string::npos && text.find( "bookmark_slot = 4" ) == std::string::npos && text.find( "bookmark_slot = 3" ) == std::string::npos &&
 			     text.find( "trigger_view_every_trigger = 1" ) == std::string::npos && text.find( "practice_timescale = 2" ) != std::string::npos;
 			Config config;
@@ -1675,6 +1755,40 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// settings.ini follows the Settings screen (#1323): a page per
+		// [section] in the navigation's order, the shown sections as
+		// comments, a mod's settings after; a remembered value has no row
+		// and goes to state.ini.
+		bool test_settings_file_order( ) {
+			TempFolder folder{ "settings_file_order" };
+			{
+				Config config;
+				if( !config.load( folder.path( ) ) )
+					return false;
+				config.set_file_order( &file_place, nullptr );
+
+				setting_info_t remembered{ "menu.last_chamber", "client", "Menu", "Last chamber", "The chamber the menu opened last.", setting_type_t::text, 0.0, 0.0, 0.0, "" };
+				remembered.m_store        = setting_store_t::state;
+				const setting_id_t timer  = config.add( { "timer_shown", "client", "Timer", "Timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+				const setting_id_t cross  = config.add( { "crosshair_size", "client", "Crosshair", "Size", "The crosshair's size.", setting_type_t::integer, 4.0, 1.0, 9.0, nullptr } );
+				const setting_id_t fov    = config.add( { "game_options.fov", "client", "Display", "Field of view", "The game's field of view.", setting_type_t::integer, 90.0, 75.0, 120.0, nullptr } );
+				const setting_id_t mod    = config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big it is.", setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
+				const setting_id_t memory = config.add( remembered );
+				if( SettingsModel::listed( *config.info( memory ) ) || !SettingsModel::listed( *config.info( timer ) ) || !config.set_toggle( timer, false ) ||
+				    !config.set_integer( cross, 6 ) || !config.set_integer( fov, 100 ) || !config.set_integer( mod, 3 ) || !config.set_text( memory, "sp_a2_bts1" ) || !config.save( ) )
+					return false;
+			}
+
+			const std::string text   = read_text( folder.file( "settings.ini" ) );
+			const std::size_t video  = text.find( "\n[video]\n# --- Display ---\n" );
+			const std::size_t hud    = text.find( "\n[hud]\n# --- Crosshair ---\n" );
+			const std::size_t timers = text.find( "\n[timer]\n# --- Timer ---\n" );
+			const std::size_t mods   = text.find( "\n[mod.speedometer]\n# --- HUD ---\n" );
+			return video != std::string::npos && hud != std::string::npos && timers != std::string::npos && mods != std::string::npos && video < hud && hud < timers &&
+			       timers < mods && text.find( "last_chamber" ) == std::string::npos &&
+			       read_text( folder.file( "state.ini" ) ).find( "[menu]\nlast_chamber = \"sp_a2_bts1\"\n" ) != std::string::npos;
+		}
+
 		constexpr test_t tests[]{
 		    { "settings latency rows per GPU", test_latency_rows },
 		    { "settings row condition kinds", test_condition_kinds },
@@ -1683,6 +1797,8 @@ namespace p2sr::tests {
 		    { "settings row places resolve", test_place_resolution },
 		    { "settings row places follow the context", test_row_places },
 		    { "settings row only in converts to places", test_only_in_conversion },
+		    { "settings by place moves into values by place once", test_by_place_migration },
+		    { "a missing mod's old value by place waits for the mod", test_by_place_waits_for_mod },
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row toggle bind", test_toggle_bind },
@@ -1700,6 +1816,7 @@ namespace p2sr::tests {
 		    { "settings number row keys", test_number_row_keys },
 		    { "settings row right click", test_row_right_click },
 		    { "settings keyboard rows", test_keyboard_rows },
+		    { "settings file order", test_settings_file_order },
 		    { "settings listed rows", test_listed_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
 		    { "settings trigger section label", test_trigger_section_label },

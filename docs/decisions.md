@@ -24,6 +24,100 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnaps and the settings files rework merge to main
+
+- **Decision:** both feature branches go to main, `viewsnaps` first, then `settings-format`,
+  each after a full Windows and Linux CI run.
+- **Means:** viewsnaps follow the Client's saving (its own `save()` calls are gone) and keep
+  `viewsnaps.saved`, `viewsnaps.picks`, the old `viewsnaps.routes` and the retired route choice
+  values in `state.ini` (settings plan task 6). The `viewsnaps` and `settings-format` branches
+  are deleted after the merges.
+
+### 2026-12-18 · maintainer · The Client owns saving the settings
+
+- **Decision:** features no longer save the settings themselves; a change only marks the
+  settings as changed and the Client writes them at fixed points. Lines a settings file couldn't
+  read are reported, not just skipped. A mod's old value by place survives until the mod is back,
+  and the game-test scripts keep no list of state values.
+- **Means:** plan task 5 (#1351): the Client calls `Config::save` from a once-a-second frame
+  tick (only when something changed), at each map load, before it quits the game and at shutdown;
+  the ~40 feature calls are gone. A screen closing is covered by the tick instead of its own save
+  point. `Config` gains `skipped_count` / `skipped` (appended, `docs/contracts.md`); each skipped
+  line (file, line, why, the `.bad-` copy) goes to the log and `p2sr_status`. `settings.by_place`
+  and `settings.only_in` stay registered as state, so a mod row's leftover waits across starts;
+  empty, they're in no file. `Write-TestSettings` writes every line to `settings.ini` and lets
+  the client move state values to `state.ini` itself.
+
+### 2026-12-18 · maintainer · HUD layouts move to hud_layouts.json
+
+- **Decision:** the per-mode HUD layouts and their names are kept in their own JSON file in the
+  user data folder instead of in the settings, holding only what differs from the defaults (plan
+  task 4c, #1330).
+- **Means:** `<user data>/hud_layouts.json` (version 1) lists per mode its name and the elements
+  that differ from their defaults, with only the fields that differ. It is written by the HUD
+  editor's Done and Cancel and when older values move in. At the first start without the file,
+  `hud.<mode>.<element>`, `hud_name.<mode>`, `hud_inputs_hold` and the single-layout
+  `hud_<id>_*` values move into it once and go back to their defaults; after that none of them
+  is registered, so they leave the settings files. `docs/plan.md` section 2 lists the file.
+
+### 2026-12-18 · maintainer · Game tests write settings.ini and state.ini
+
+- **Decision:** the hidden game-test setup writes a run's settings in the current format
+  (`settings.ini` version 3, state-marked values in `state.ini`) instead of `config.ini`, and
+  replaces what a reused test folder held, so the run's settings always take effect.
+- **Means:** #1333: `scripts/lib/test_settings.ps1` (`Write-TestSettings`), used by
+  `Initialize-TestConfig` and the `tests/game` scripts; a `config.ini` newer than
+  `settings.ini` is still taken once and then deleted.
+
+### 2026-12-18 · maintainer · The old key settings leave the files
+
+- **Decision:** the 13 old `*_key` settings are read only for their one move to game binds;
+  afterwards they are reset to their defaults and later starts no longer register them.
+- **Means:** plan task 4d (#1331): a state value `game_options.old_keys_moved` in `state.ini`
+  records that the move is done (a first start still binds R, F7 and F8 as before); the old
+  values never reach `settings.ini` or `state.ini`.
+
+### 2026-12-18 · maintainer · The update check's files live in cache/
+
+- **Decision:** `update_check.json` and `update_releases.json` are a cache and move from the
+  user data folder's root into `<user data>/cache/`. Files found in the old place are moved
+  there once, at the next check; a stale copy left in the root later is deleted.
+- **Means:** plan task 4e (#1332); `docs/plan.md` section 2 and `docs/releasing.md` name the
+  new place.
+
+### 2026-12-18 · maintainer · Custom actions live in custom_actions.json
+
+- **Decision:** the player's custom actions are kept in `<user data>/custom_actions.json`
+  (version 1, pretty-printed) instead of the hidden `custom_actions.list` setting. A list the
+  setting still holds moves to the file once, on install, and the setting is reset.
+- **Means:** plan task 4b (#1329); `docs/plan.md` section 2 lists the file.
+
+### 2026-12-18 · maintainer · Values by place live beside the setting
+
+- **Decision:** a Settings row's values by place are stored as the setting's own variants and
+  written as `name @ <place> = value` lines under it, instead of one packed text setting.
+- **Means:** `settings.by_place` and `settings.only_in` from an older file move once into the
+  rows' variants as the rows are added, then are no longer registered (#1328); `Config`
+  listeners hear about a changed list of values by place.
+
+### 2026-12-18 · maintainer · The settings file plan is approved, contract change included
+
+- **Decision:** the settings file plan is accepted as written and building starts, including
+  the `core/config.h` additions it lists (a store mark per setting, values by place, the file
+  order hook).
+- **Means:** issues for plan tasks 1, 2a, 2b and 3 are opened against the `settings-format`
+  branch (#1318 is the contract change); feature PRs into `settings-format` merge on passing
+  local Windows checks, and CI runs on the final `settings-format` to `main` PR.
+
+### 2026-12-18 · maintainer · Settings files get a clean, readable format
+
+- **Decision:** the way settings are saved is to be reworked so the files a player might open
+  are tidy and easy to read; it is planned first, on its own branch, before any code changes.
+- **Means:** `docs/settings-format-plan.md` on the `settings-format` branch: `settings.ini`
+  grouped by Settings page with only changed values and a comment per line, a separate
+  `state.ini` for what menus remember, JSON files for custom actions and HUD layouts, a one-time
+  automatic migration from `config.ini` with a backup, and the task breakdown. No issues are
+  opened until the maintainer agrees with the plan.
 ### 2026-12-18 · maintainer · Viewsnap axis lock, no per-snap divider, route choices from data (#1326)
 
 - **Decision:** mini-snaps need srconfigs' one-axis lock (only one axis turns while armed), and

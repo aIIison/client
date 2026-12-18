@@ -1,7 +1,6 @@
 #include "settings_model.h"
 
 #include "feature_settings.h"
-#include "hud/hud_layout.h"
 #include "number_steps.h"
 #include "row_steps.h"
 #include "settings_keys.h"
@@ -76,6 +75,9 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::listed( const setting_info_t& info ) noexcept {
+		if( info.m_store == setting_store_t::state )
+			return false;
+
 		// the client's keys are game binds on the Controls page (#424); its
 		// old key settings stay only to move a player's keys there.
 		if( info.m_type == setting_type_t::key && info.m_owner && std::strcmp( info.m_owner, client_owner ) == 0 )
@@ -88,8 +90,7 @@ namespace p2sr::settings {
 
 		// a row a group's row stands for shows through that row (#1169), a
 		// held row as a key row on Controls (#1268).
-		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::single_layout_setting( info.m_name ) &&
-		       std::strcmp( info.m_name, hud::old_inputs_hold_setting ) != 0 && !FeatureSettings::grouped( info.m_name ) && !FeatureSettings::held_row( info.m_name );
+		return info.m_name && !std::strchr( info.m_name, '.' ) && !FeatureSettings::grouped( info.m_name ) && !FeatureSettings::held_row( info.m_name );
 	}
 
 	// a mod's name from its manifest: the label of its switch on the Mods
@@ -690,8 +691,6 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::changed( bool result ) {
-		if( result )
-			m_config.save( );
 		rebuild( );
 
 		return result;

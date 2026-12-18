@@ -336,7 +336,7 @@ namespace p2sr::console {
 
 	void Console::remove( ) {
 		close( );
-		keep_filter( );
+		store_filter( );
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_config && m_listening_config )
@@ -398,7 +398,7 @@ namespace p2sr::console {
 			m_sources.m_resume( m_sources.m_context );
 		m_paused = false;
 		save_history( );
-		keep_filter( );
+		store_filter( );
 		// the next open lists what the game has registered by then.
 		m_completions.clear( );
 	}
@@ -895,8 +895,6 @@ namespace p2sr::console {
 				config->set_integer( m_height_setting, default_height );
 			else if( save )
 				config->set_integer( m_height_setting, static_cast< std::int32_t >( std::lround( live ) ) );
-			if( reset || save )
-				config->save( );
 			const std::int32_t stored = config->integer( m_height_setting );
 			// the drag's own height stays shown, not the whole percent saved.
 			if( save && !reset )
@@ -1075,16 +1073,7 @@ namespace p2sr::console {
 				return;
 			copy_text( text, m_filter.text( ) );
 		}
-		m_filter_unsaved = m_sources.m_config->set_text( m_filter_setting, text ) || m_filter_unsaved;
-	}
-
-	// the filter stored and, when the box changed it, saved: as the console
-	// closes and goes away.
-	void Console::keep_filter( ) {
-		store_filter( );
-		if( m_filter_unsaved && m_sources.m_config )
-			m_sources.m_config->save( );
-		m_filter_unsaved = false;
+		m_sources.m_config->set_text( m_filter_setting, text );
 	}
 
 	std::string Console::filter( ) const {

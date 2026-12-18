@@ -828,6 +828,8 @@ namespace p2sr::tests {
 					std::printf( "  empty=%d ranged=%d kept=%d cramped=%d hidden=%d twice=%d gun=%d cap=%d unheld=%d\n", empty, ranged, kept, cramped, hidden, twice, gun, cap, unheld );
 					return false;
 				}
+				// the Client's save, at its next save point.
+				config.save( );
 			}
 
 			Config         config;
@@ -858,6 +860,7 @@ namespace p2sr::tests {
 				                  shot.remember( 1.0f ) && shot.remember( 0.0f ) && shot.restore_command( line, sizeof( line ) ) && std::strcmp( line, "save_screenshot 0" ) == 0;
 				if( !fresh || !kept )
 					return false;
+				config.save( );
 			}
 
 			Config         config;
@@ -1162,8 +1165,8 @@ namespace p2sr::tests {
 
 		// #424: an old key setting becomes a game bind once, over what the
 		// game bound to the key (the old listener took it first), unless it
-		// runs the command already; every old setting is cleared, so the
-		// next start does nothing.
+		// runs the command already; every old setting goes back to its
+		// default and the mark is set, so the next start does nothing.
 		bool test_old_keys( ) {
 			fake_game_t game                            = sample_game( );
 			game.m_binds[ settings::key_named( "g" ) ]  = "+mouse_menu";
@@ -1183,7 +1186,8 @@ namespace p2sr::tests {
 			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_practice timescale";
 			bool cleared = true;
 			for( const old_key_t& old : old_keys )
-				cleared = cleared && config.find( old.m_setting ) != invalid_setting && config.key( config.find( old.m_setting ) ) == settings::key_none;
+				cleared = cleared && config.find( old.m_setting ) != invalid_setting && config.key( config.find( old.m_setting ) ) == config.info( config.find( old.m_setting ) )->m_default;
+			cleared = cleared && config.toggle( config.find( old_keys_moved_setting ) );
 
 			// the player moved R to something else since: nothing comes back.
 			game.m_binds[ settings::key_named( "r" ) ] = "";
@@ -1194,6 +1198,34 @@ namespace p2sr::tests {
 			for( const old_key_t& old : old_keys )
 				hidden = hidden && !settings::SettingsModel::listed( *config.info( config.find( old.m_setting ) ) );
 			return bound && cleared && once && hidden;
+		}
+
+		// #1331: an older file's key settings move once; then they leave the
+		// files, only the mark stays, and the next start doesn't add them.
+		bool test_old_keys_retired( ) {
+			TempFolder folder{ "old_keys_retired" };
+			write_file( folder.file( config_file_name ),
+			            "version = 2\nrestart_key = 0\nnoclip_key = " + std::to_string( settings::key_named( "v" ) ) + "\ntrigger_editor_key = 98\ntrigger_zone_key = 0\n" );
+			fake_game_t game                           = sample_game( );
+			game.m_binds[ settings::key_named( "r" ) ] = "";
+			const sources_t sources                    = game.sources( );
+			std::size_t     made{ };
+			{
+				Config config;
+				made = config.load( folder.path( ) ) ? move_old_keys( config, sources ) : 99;
+				config.save( );
+			}
+			const std::string written = read_text( folder.file( "settings.ini" ) ) + read_text( folder.file( "state.ini" ) );
+			const bool        moved   = made == 2 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" && game.m_binds[ settings::key_named( "r" ) ].empty( ) &&
+			                   written.find( "_key =" ) == std::string::npos && written.find( "old_keys_moved = on" ) != std::string::npos;
+
+			// a second start: nothing moves, nothing old is added, nothing to save.
+			Config     config;
+			const bool again = config.load( folder.path( ) ) && move_old_keys( config, sources ) == 0 && game.m_binds[ settings::key_named( "r" ) ].empty( ) && !config.save( );
+			bool       gone  = true;
+			for( const old_key_t& old : old_keys )
+				gone = gone && config.find( old.m_setting ) == invalid_setting;
+			return moved && again && gone;
 		}
 
 		// #712: the Controls page's old quick save and load become the game's own
@@ -1953,6 +1985,7 @@ namespace p2sr::tests {
 		    { "game options your keys actions", test_key_job_actions },
 		    { "game options your keys section", test_keys_section },
 		    { "game options old keys to game binds", test_old_keys },
+		    { "game options old keys leave the files", test_old_keys_retired },
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },
 		    { "game options typed numbers clamped", test_typed_clamped },

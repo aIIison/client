@@ -56,7 +56,7 @@ namespace p2sr::menu {
 			m_last_chamber = config->find( last_chamber_setting );
 			if( m_last_chamber == invalid_setting )
 				m_last_chamber = config->add( { last_chamber_setting, "client", "Menu", "Last chamber", "The challenge mode chamber the main menu's Continue resumes.",
-				                                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+				                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			m_cycle_pictures = config->find( cycle_pictures_setting );
 			if( m_cycle_pictures == invalid_setting )
 				m_cycle_pictures = config->add( { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
@@ -65,7 +65,7 @@ namespace p2sr::menu {
 			m_import_offered = config->find( import_offered_setting );
 			if( m_import_offered == invalid_setting )
 				m_import_offered = config->add( { import_offered_setting, "client", "Menu", "Import offered", "The main menu showed the first start's import offer.", setting_type_t::toggle,
-				                                  0.0, 0.0, 1.0, nullptr } );
+				                                  0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 		}
 
 		if( Events* events = m_sources.m_events ) {
@@ -358,8 +358,8 @@ namespace p2sr::menu {
 
 		// shown once: remembered now, so a game closed before an answer
 		// doesn't ask again.
-		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting && config->set_toggle( m_import_offered, true ) )
-			config->save( );
+		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting )
+			config->set_toggle( m_import_offered, true );
 		m_offer           = offer;
 		m_offer_sar       = sar;
 		m_offer_livesplit = livesplit;
@@ -387,10 +387,8 @@ namespace p2sr::menu {
 
 	void MenuScreen::on_map_loaded( void* context, const map_loaded_event_t& event ) {
 		auto* screen = static_cast< MenuScreen* >( context );
-		if( screen->m_sources.m_config && screen->m_last_chamber != invalid_setting && event.m_map && find_cm_map( event.m_map ) ) {
+		if( screen->m_sources.m_config && screen->m_last_chamber != invalid_setting && event.m_map && find_cm_map( event.m_map ) )
 			screen->m_sources.m_config->set_text( screen->m_last_chamber, event.m_map );
-			screen->m_sources.m_config->save( );
-		}
 	}
 
 	void MenuScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {

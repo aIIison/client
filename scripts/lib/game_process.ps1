@@ -9,6 +9,8 @@
 # (gamescope, else xvfb-run), so nothing reaches the user's display.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
+. (Join-Path $PSScriptRoot 'test_settings.ps1')
+
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 
@@ -139,11 +141,14 @@ function Wait-SteamReady([int]$TimeoutSeconds = 180) {
     Start-Sleep -Seconds 10
 }
 
-# the settings a background game's own config.ini starts with, where the file
-# doesn't name them already. -FpsMax caps the frame rate (the test scripts'
-# waits are frames). The bundled LiveSplit mod is off: it would connect to a
-# LiveSplit the player has open on this computer and start, split and reset
-# their timer with the test run's (#817).
+# the settings a background game's user data folder starts with, where they
+# don't name them already, written as settings.ini and state.ini
+# (scripts/lib/test_settings.ps1). A config.ini newer than settings.ini (from
+# a script or a note that still writes one) gives the lines instead, so a
+# reused folder takes what the run asked for. -FpsMax caps the frame rate
+# (the test scripts' waits are frames). The bundled LiveSplit mod is off: it
+# would connect to a LiveSplit the player has open on this computer and
+# start, split and reset their timer with the test run's (#817).
 # -InstantSavestates leaves the mark of a last game with them in the user
 # data folder, so the boot step asks this start about them (#1218): the
 # only savestates there are, never in a default start (#1019). The caller
@@ -151,11 +156,12 @@ function Wait-SteamReady([int]$TimeoutSeconds = 180) {
 function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0, [switch]$InstantSavestates) {
     New-Item -ItemType Directory -Force -Path $UserData | Out-Null
     $config = Join-Path $UserData 'config.ini'
-    $settings = if (Test-Path -LiteralPath $config) { [IO.File]::ReadAllText($config).TrimEnd() } else { 'version = 2' }
-    $lines = @($settings)
-    if ($FpsMax -gt 0 -and $settings -notmatch '(?m)^game_options\.fps_max') { $lines += "game_options.fps_max = $FpsMax" }
-    if ($settings -notmatch '(?m)^mods\.livesplit') { $lines += 'mods.livesplit = 0' }
-    [IO.File]::WriteAllText($config, ($lines -join "`n") + "`n")
+    $settings = Join-Path $UserData 'settings.ini'
+    $fromConfig = (Test-Path -LiteralPath $config) -and (-not (Test-Path -LiteralPath $settings) -or (Get-Item -LiteralPath $config).LastWriteTimeUtc -ge (Get-Item -LiteralPath $settings).LastWriteTimeUtc)
+    $lines = @(if ($fromConfig) { Get-TestSettingLines ([IO.File]::ReadAllText($config)) } else { Read-TestSettings $UserData })
+    if ($FpsMax -gt 0 -and -not ($lines -match '^game_options\.fps_max\s*=')) { $lines += "game_options.fps_max = $FpsMax" }
+    if (-not ($lines -match '^mods\.livesplit\s*=')) { $lines += 'mods.livesplit = 0' }
+    Write-TestSettings $UserData $lines
     if ($InstantSavestates) { [IO.File]::WriteAllText((Join-Path $UserData 'instant_savestates_ran'), "a test start with instant savestates`n") }
 }
 

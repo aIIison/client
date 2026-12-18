@@ -14,12 +14,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 # the run's own user data, never the player's: the split set goes in first.
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
 $userSets = Join-Path $data 'triggers/user'
 New-Item -ItemType Directory -Force -Path $userSets | Out-Null
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`n")
+Write-TestSettings $data @()
 $set = @'
 {
   "version": 1,

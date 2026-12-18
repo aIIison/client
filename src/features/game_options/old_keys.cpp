@@ -40,16 +40,25 @@ namespace p2sr::game_options {
 		if( !sources.m_binding || !sources.m_command )
 			return 0;
 
+		// added (never listed) so the values a file kept are read; state, so
+		// the mark and the old values are written together.
+		const auto add = [ &config ]( setting_info_t info ) {
+			const setting_id_t found = config.find( info.m_name );
+			info.m_store             = setting_store_t::state;
+			return found != invalid_setting ? found : config.add( info );
+		};
+		const setting_id_t moved = add( { old_keys_moved_setting, "client", "Binds", "Old keys moved", "Whether the client's old key settings became game binds.", setting_type_t::toggle,
+		                                  0.0, 0.0, 0.0, nullptr } );
+		if( moved == invalid_setting || config.toggle( moved ) )
+			return 0;
+
 		std::size_t bound{ };
-		bool        cleared{ };
 		for( const old_key_t& old : old_keys ) {
-			setting_id_t setting = config.find( old.m_setting );
-			if( setting == invalid_setting ) {
-				// added (never listed) so a value config.ini kept for it is read.
-				setting = config.add( { old.m_setting, "client", "Binds", old.m_command, "A key from before every key became a game bind, moved there once.", setting_type_t::key,
-				                        static_cast< double >( old.m_default ), 0.0, 0.0, nullptr } );
-			}
-			const std::int32_t code = setting != invalid_setting ? config.key( setting ) : settings::key_none;
+			const setting_id_t setting = add( { old.m_setting, "client", "Binds", old.m_command, "A key from before every key became a game bind, moved there once.", setting_type_t::key,
+			                                    static_cast< double >( old.m_default ), 0.0, 0.0, nullptr } );
+			const std::int32_t code    = setting != invalid_setting ? config.key( setting ) : settings::key_none;
+			// back to its default, which the file leaves out.
+			config.reset( setting );
 			if( code == settings::key_none )
 				continue;
 
@@ -58,10 +67,8 @@ namespace p2sr::game_options {
 			char        line[ 96 ];
 			if( name && !settings::bind_has( held, old.m_command ) && std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, old.m_command ) > 0 && sources.m_command( sources.m_context, line ) )
 				++bound;
-			cleared = config.set_key( setting, settings::key_none ) || cleared;
 		}
-		if( cleared )
-			config.save( );
+		config.set_toggle( moved, true );
 		return bound;
 	}
 }

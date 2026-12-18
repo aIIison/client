@@ -605,7 +605,7 @@ namespace p2sr::tests {
 				console.text( " gun" );
 				ok = ok && console.filter( ) == "portal gun" && std::string{ config.text( filter ) } == "portal";
 				console.remove( );
-				ok = ok && std::string{ config.text( filter ) } == "portal gun";
+				ok = ok && std::string{ config.text( filter ) } == "portal gun" && config.save( );
 				if( !ok )
 					return false;
 			}
@@ -733,6 +733,8 @@ namespace p2sr::tests {
 				next( );
 				ok = ok && near( console.height( ), 50.0f ) && config.integer( height ) == 50;
 				console.remove( );
+				// the Client saves; the console only set the value.
+				ok = ok && config.save( );
 				if( !ok )
 					return false;
 			}

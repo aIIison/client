@@ -92,18 +92,18 @@ namespace p2sr::practice {
 			m_last_map = config->find( last_map_setting );
 			if( m_last_map == invalid_setting )
 				m_last_map = config->add( { last_map_setting, "client", "Menu", "Last practice map", "The map the Practice screen started last; it opens there.",
-				                            setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+				                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			m_challenge_setting = config->find( challenge_setting );
 			if( m_challenge_setting == invalid_setting )
 				m_challenge_setting = config->add( { challenge_setting, "client", "Menu", "Practice in challenge mode",
 				                                     "The Practice screen's Challenge mode switch: maps start in challenge mode while it is on.", setting_type_t::toggle, 0.0,
-				                                     0.0, 0.0, nullptr } );
+				                                     0.0, 0.0, nullptr, nullptr, 0, setting_store_t::state } );
 			m_challenge            = m_challenge_setting != invalid_setting && config->toggle( m_challenge_setting );
 			m_with_partner_setting = config->find( with_partner_setting );
 			if( m_with_partner_setting == invalid_setting )
 				m_with_partner_setting = config->add( { with_partner_setting, "client", "Menu", "Practice with a recorded partner",
 				                                        "The Practice screen's start choice: coop maps start with a recorded partner while on.", setting_type_t::toggle, 0.0, 0.0,
-				                                        1.0, nullptr } );
+				                                        1.0, nullptr, nullptr, 0, setting_store_t::state } );
 			m_prefer_partner = m_with_partner_setting != invalid_setting && config->toggle( m_with_partner_setting );
 		}
 
@@ -260,7 +260,6 @@ namespace p2sr::practice {
 			return;
 
 		config->set_text( m_last_map, map );
-		config->save( );
 	}
 
 	void PracticeScreen::close( ) {
@@ -388,10 +387,8 @@ namespace p2sr::practice {
 		if( challenge == m_challenge )
 			return;
 		m_challenge = challenge;
-		if( m_sources.m_config && m_challenge_setting != invalid_setting ) {
+		if( m_sources.m_config && m_challenge_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_challenge_setting, challenge );
-			m_sources.m_config->save( );
-		}
 		publish( );
 	}
 
@@ -443,10 +440,8 @@ namespace p2sr::practice {
 
 		m_with_partner   = partner ? 1 : 0;
 		m_prefer_partner = partner;
-		if( m_sources.m_config && m_with_partner_setting != invalid_setting ) {
+		if( m_sources.m_config && m_with_partner_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_with_partner_setting, partner );
-			m_sources.m_config->save( );
-		}
 		publish( );
 		return true;
 	}
@@ -459,7 +454,6 @@ namespace p2sr::practice {
 		if( setting == invalid_setting )
 			return;
 		config->set_toggle( setting, on );
-		config->save( );
 		build_partner( );
 		publish( );
 	}

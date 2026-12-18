@@ -36,12 +36,12 @@
 // saves the element's anchor and offset (hud_layout.h) in the edited
 // layout. The options panel (#500) beside the selected element sets its
 // size, opacity and background and its own options, saved in the edited
-// layout as they change. Done saves the config, Cancel puts back every
+// layout as they change. Done saves the layouts, Cancel puts back every
 // layout as it was when the editor opened. Share on the bar (#616,
 // share/share_panel.h) exports the edited layout as a code or a file under
 // a name, and imports one into it: the HUD previews it at once, and Cancel
-// in the panel puts back what was there. Each layout's name is kept in the
-// hidden hud_name.<layout> setting, which the next export starts from. While
+// in the panel puts back what was there. Each layout's name is kept with
+// the layouts (HudRegistry::name), which the next export starts from. While
 // it is closed nothing of it runs: it listens to frames only while open.
 // Edit all layouts on the bar (#803) makes every edit land in all the layouts at
 // once: adding, removing, moving, restyling and resetting an element; and
@@ -143,7 +143,6 @@ namespace p2sr::hud {
 
 		struct sources_t {
 			Ui*         m_ui;
-			Config*     m_config;  // may be null: Done saves nothing, and layouts have no names
 			Events*     m_events;  // may be null: call refresh( ) every frame yourself
 			Hud*        m_hud;
 			const char* m_user_data;  // where shared files go; null: none
@@ -162,7 +161,7 @@ namespace p2sr::hud {
 		// the UI refused the screen.
 		bool open( closed_fn_t closed = nullptr, void* context = nullptr );
 
-		// keep the layout and save the config; or put back the one from when it opened.
+		// keep the layouts and write them; or put back the ones from when it opened.
 		void done( );
 		void cancel( );
 
@@ -311,7 +310,7 @@ namespace p2sr::hud {
 			return m_share;
 		}
 
-		// a layout's name, as hud_name.<layout> keeps it; the layout's label
+		// a layout's name, as the registry keeps it; the layout's label
 		// and " layout" when it has none.
 		std::string layout_name_text( layout_id_t layout ) const;
 
@@ -472,11 +471,9 @@ namespace p2sr::hud {
 		};
 		std::vector< undo_t > m_undo;
 
-		// the Share panel, the edited layout before its preview, and each
-		// layout's name setting (invalid_setting without a config).
+		// the Share panel and the edited layout before its preview.
 		share::SharePanel       m_share;
 		std::vector< before_t > m_before;
-		setting_id_t            m_name_settings[ layout_count ]{ invalid_setting, invalid_setting, invalid_setting };
 
 		// the screen in pixels, from the last measure.
 		float m_screen_width{ };

@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "clock.h"
 #include "console.h"
+#include "core_start.h"
 #include "store_schema.h"
 #include "text.h"
 #include "ui_backend.h"
@@ -138,9 +139,8 @@ namespace p2sr {
 			// player's, to come back to.
 			const game_options::remembered_cvar_t& range = *game_options::kept_options[ index ].m_option;
 			float                                  live{ };
-			if( placed && !self.m_placed_options[ index ] && self.m_config.saved( setting ) == 0.0 && self.variable_value( range.m_cvar, live ) && live >= range.m_minimum && live <= range.m_maximum &&
-			    self.m_config.set_decimal( setting, live ) )
-				self.m_config.save( );
+			if( placed && !self.m_placed_options[ index ] && self.m_config.saved( setting ) == 0.0 && self.variable_value( range.m_cvar, live ) && live >= range.m_minimum && live <= range.m_maximum )
+				self.m_config.set_decimal( setting, live );
 
 			// the place's value while it holds, the player's once it doesn't,
 			// once a load is over.
@@ -151,6 +151,16 @@ namespace p2sr {
 			self.m_events.add_listener< frame_event_t >( &placed_options_frame, &self );
 			return;
 		}
+	}
+
+	void Client::save_settings_frame( void* client, const frame_event_t& event ) {
+		auto& self = *static_cast< Client* >( client );
+		self.m_save_wait += event.m_frame_time;
+		if( self.m_save_wait < save_interval )
+			return;
+
+		self.m_save_wait = 0.0f;
+		self.m_config.save( );
 	}
 
 	void Client::placed_options_frame( void* client, const frame_event_t& event ) {
@@ -186,6 +196,13 @@ namespace p2sr {
 		// settings and history come first: features read their settings and
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
+		// a line the files couldn't read was skipped; the others loaded.
+		for( std::size_t index = 0; index < m_config.skipped_count( ); ++index ) {
+			early_log( "[p2sr] settings: skipped %s", m_config.skipped( index ) );
+			m_errors.emplace_back( std::string{ "settings: skipped " } + m_config.skipped( index ) );
+		}
+		m_save_wait = 0.0f;
+		require( m_events.add_listener< frame_event_t >( &save_settings_frame, this ), "settings are saved only at map loads and shutdown: no room for their frame listener" );
 		// the client's own detail lines in the console (#1036), before any
 		// feature prints one.
 		m_console_details = m_config.add( console::details_setting_info( ) );
@@ -334,7 +351,7 @@ namespace p2sr {
 			return static_cast< const Client* >( context )->m_feature_settings.context( );
 		};
 		m_custom_actions.set_targets( targets );
-		require( m_custom_actions.install( m_config ), "custom actions: the config refused their setting" );
+		require( m_custom_actions.install( m_config, m_user_data ), "custom actions: the config refused their setting" );
 		m_settings.set_value_capture( member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >, this );
 		// the rows' values by place follow where the player is, at the events that
 		// change it, never per frame; their listeners come first, so every
@@ -343,6 +360,7 @@ namespace p2sr {
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* context, const map_loaded_event_t& event ) {
 			             auto& client = *static_cast< Client* >( context );
+			             client.m_config.save( );
 			             follow_play( client.m_feature_settings, client.m_game_state, event.m_map, false, client.m_mode );
 			             client.follow_funnel( );
 			             // the crosshair and portal indicator keep what they have
@@ -669,6 +687,9 @@ namespace p2sr {
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
+		// what the session changed, the removed features' last values
+		// included; the Config's end waits for the write.
+		m_config.save( );
 
 		// the display adjustments' passes run from the render hook, so they
 		// leave it first (already out when the game's client shutdown ran).

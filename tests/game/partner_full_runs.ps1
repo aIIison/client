@@ -41,6 +41,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) { Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2 }
 if (-not $Out) { $Out = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-partner-runs-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
@@ -80,7 +81,7 @@ foreach ($run in $runs) {
         $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
         foreach ($id in @($run.Blue, $run.Orange)) { Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache') }
-        [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nrecorded_partner_robot = `"$side`"`n")
+        Write-TestSettings $data "recorded_partner_robot = `"$side`"`n"
         # the driven player is the other robot, from its own half of the run.
         $driven = if ($side -eq 'orange') { "0 demo_cache/board_$($run.Blue).dem" } else { "1 demo_cache/board_$($run.Orange).dem" }
         $script = Join-Path $data 'partner_full_run.cfg'

@@ -30,7 +30,7 @@ foreach ($case in @(@{ Name = 'on'; Value = 1 }, @{ Name = 'off'; Value = 0 })) 
     $folder = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-dxvk-$($case.Name)-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $data = Join-Path $folder 'P2SR Client'
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    Set-Content -LiteralPath (Join-Path $data 'config.ini') -Value "version = 2`nfeature_newer_dxvk = $($case.Value)`n" -Encoding ascii -NoNewline
+    Write-TestSettings $data "feature_newer_dxvk = $($case.Value)`n"
 
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'newer_dxvk.cfg'); Installed = $true; DataFolder = $folder }
     if ($Build) { $arguments.Build = $Build }

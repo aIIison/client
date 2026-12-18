@@ -1711,29 +1711,24 @@ namespace p2sr::tests {
 			return moving && total == 900 && horizontal == 0 && vertical == -900 && fill == 100;
 		}
 
-		// elements get a placement per layout in the config (#336); any RML document can be one.
+		// elements get a placement per layout (#336); any RML document can be one.
 		bool test_hud_registry( ) {
 			Ui               ui;
-			Config           config;
 			hud::HudRegistry registry;
-			registry.install( ui, &config );
+			registry.install( ui, nullptr );
 
 			const bool added = registry.add( { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.8f, true } ) && registry.add( { "mod_chip", "C:/mods/x/chip.rml", "Chip", 0.1f, 0.1f, false } ) &&
 			                   !registry.add( { "speed", "other.rml", "Again", 0.0f, 0.0f, true } ) && !registry.add( { "Bad Id", "x.rml", "Bad", 0.0f, 0.0f, true } );
 
-			const setting_id_t speed    = config.find( "hud.cm.speed" );
-			const setting_id_t hidden   = config.find( "hud.practice.mod_chip" );
-			const bool         settings = speed != invalid_setting && std::strcmp( config.text( speed ), "1 top_left 0.4 0.8" ) == 0 && hidden != invalid_setting &&
-			                      std::strcmp( config.text( hidden ), "0 top_left 0.1 0.1" ) == 0 && std::strcmp( config.info( speed )->m_section, "HUD" ) == 0 &&
-			                      config.find( "hud.fullgame.speed" ) != invalid_setting;
+			const bool placed = registry.visible( 0 ) && std::fabs( registry.layout( 0 ).m_x - 0.4f ) < 1e-6f && !registry.placement( 1, hud::layout_id_t::practice ).m_visible;
 
-			// changing a setting reapplies; text no placement reads keeps the last one.
-			const bool changed = config.set_text( speed, "0 top_left 0.5 0.8" ) && !registry.visible( 0 ) && std::fabs( registry.layout( 0 ).m_x - 0.5f ) < 1e-6f &&
-			                     config.set_text( speed, "1 nowhere 2 x" ) && !registry.visible( 0 ) && std::fabs( registry.layout( 0 ).m_x - 0.5f ) < 1e-6f;
+			// a placement set shows at once.
+			const bool changed = registry.set_placement( 0, hud::layout_id_t::challenge_mode, { { hud::anchor_t::top_left, 0.5f, 0.8f }, false } ) && !registry.visible( 0 ) &&
+			                     std::fabs( registry.layout( 0 ).m_x - 0.5f ) < 1e-6f;
 			const bool removed = registry.remove_element( "mod_chip" ) && !registry.remove_element( "mod_chip" ) && registry.count( ) == 1;
 			registry.remove( );
 
-			return added && settings && changed && removed;
+			return added && placed && changed && removed;
 		}
 
 		// a store with a PB of 9.41 split at Entry 1.96 and Button 5.01, a
@@ -3113,35 +3108,29 @@ namespace p2sr::tests {
 		}
 
 		// what an element shows and where belongs to the HUD layout editor
-		// (#310, #336, #787): its layouts' settings and the ones from before
-		// the layouts stay in the config, but no row lists them, in its section
-		// or in a search; the HUD's other settings stay.
+		// (#310, #336, #1330): the older settings registered while they move
+		// into hud_layouts.json are state, so no row lists them, in its
+		// section or in a search; the HUD's other settings stay.
 		bool test_settings_placement_rows( ) {
-			const bool names = hud::single_layout_setting( "hud_timer_x" ) && hud::single_layout_setting( "hud_timer_y" ) && hud::single_layout_setting( "hud_value_chip_anchor" ) &&
-			                   hud::single_layout_setting( "hud_timer_visible" ) && !hud::single_layout_setting( "hud_inputs_hold" ) && !hud::single_layout_setting( "timer_x" ) &&
-			                   !hud::single_layout_setting( "hud_x" ) && !hud::single_layout_setting( nullptr );
-
 			Config           config;
 			Ui               ui;
 			hud::HudRegistry registry;
 			registry.install( ui, &config );
 			registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
-			config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Keeps presses lit.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
 			config.add( { "hud_example", "client", "HUD", "Example HUD row", "Another HUD setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 			std::size_t hud = 0;
 			while( hud < *model.section_count( ) && std::strcmp( model.sections( )[ hud ].m_label, "HUD" ) != 0 )
 				++hud;
-			// the inputs' old shortest press (#787) is left out too.
-			const bool shown = model.select( hud ) && settings_row( model, "Example HUD row" ) && !settings_row( model, "Inputs: shortest press shown" ) && !settings_row( model, "Timer" ) &&
+			const bool shown = model.select( hud ) && settings_row( model, "Example HUD row" ) && !settings_row( model, "Timer" ) &&
 			                   !settings_row( model, "Timer (Challenge mode)" ) && !settings_row( model, "Timer_anchor" ) && !settings_row( model, "Timer_x" );
 			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
 			settings::SettingsSearch      search;
 			search.run( "timer", pages, 1 );
 			const bool searched = *search.result_count( ) == 0 && config.find( "hud.cm.timer" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
 
-			return names && shown && searched;
+			return shown && searched;
 		}
 
 		// a mod's entry and heading show its manifest name, from its switch

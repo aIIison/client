@@ -21,9 +21,9 @@ namespace p2sr::viewsnaps {
 		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
 		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
 		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
-		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
-		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0 },
-		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
+		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state },
+		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0, setting_store_t::state },
+		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state },
 		};
 		return infos;
 	}
@@ -118,7 +118,7 @@ namespace p2sr::viewsnaps {
 		// a value the retired choice settings kept becomes the pick of each
 		// map with a route of that choice and variant, unless the map has one.
 		for( const char* name : retired_choice_settings ) {
-			const setting_id_t setting = find_or_add( { name, "client", section, "Retired viewsnap route choice", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 } );
+			const setting_id_t setting = find_or_add( { name, "client", section, "Retired viewsnap route choice", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			const std::string  value   = setting != invalid_setting ? m_sources.m_config->text( setting ) : "";
 			if( value.empty( ) )
 				continue;
@@ -130,7 +130,6 @@ namespace p2sr::viewsnaps {
 			m_applying = true;
 			m_sources.m_config->set_text( m_picks_setting, picks.c_str( ) );
 			m_sources.m_config->set_text( setting, "" );
-			m_sources.m_config->save( );
 			m_applying = false;
 		}
 	}
@@ -181,7 +180,6 @@ namespace p2sr::viewsnaps {
 			restore( );
 		m_applying = true;
 		m_sources.m_config->set_text( m_picks_setting, picks_set( m_sources.m_config->text( m_picks_setting ), map, key ).c_str( ) );
-		m_sources.m_config->save( );
 		m_applying = false;
 		find_route( );
 		show( );
@@ -347,7 +345,6 @@ namespace p2sr::viewsnaps {
 			m_saved_on = true;
 			m_applying = true;
 			m_sources.m_config->set_text( m_saved_setting, saved_text( m_saved ).c_str( ) );
-			m_sources.m_config->save( );
 			m_applying = false;
 		}
 
@@ -387,7 +384,6 @@ namespace p2sr::viewsnaps {
 			m_saved_on = false;
 			m_applying = true;
 			m_sources.m_config->set_text( m_saved_setting, "" );
-			m_sources.m_config->save( );
 			m_applying = false;
 		}
 		m_dividers = { };
@@ -719,7 +715,6 @@ namespace p2sr::viewsnaps {
 
 		m_applying = true;
 		m_sources.m_config->set_text( m_routes_setting, "[]" );
-		m_sources.m_config->save( );
 		m_applying = false;
 		changed_routes( );
 	}

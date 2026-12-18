@@ -410,8 +410,7 @@ namespace p2sr::fullgame {
 		if( index < 0 || static_cast< std::size_t >( index ) >= category_count || setting == invalid_setting )
 			return;
 
-		if( config->set_text( setting, categories[ index ].m_id ) )
-			config->save( );
+		config->set_text( setting, categories[ index ].m_id );
 		refresh( );
 	}
 
@@ -426,8 +425,7 @@ namespace p2sr::fullgame {
 			return false;
 		}
 
-		if( config->set_text( setting, start_choices[ index ].m_id ) )
-			config->save( );
+		config->set_text( setting, start_choices[ index ].m_id );
 		refresh( );
 
 		return true;

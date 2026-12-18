@@ -28,7 +28,7 @@ namespace p2sr::cm {
 			m_browsed = config->find( browsed_setting );
 			if( m_browsed == invalid_setting )
 				m_browsed = config->add( { browsed_setting, "client", "Menu", "Last browsed chamber", "The chamber the challenge mode browser showed last; it opens there.",
-				                           setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+				                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		}
 
 		// the mode picks which session the panel shows; the frame listener
@@ -394,7 +394,6 @@ namespace p2sr::cm {
 		config->set_text( last, map );
 		if( m_browsed != invalid_setting )
 			config->set_text( m_browsed, map );
-		config->save( );
 	}
 
 	// the selected chamber, as the browser closes: saved only when it changed.
@@ -408,7 +407,6 @@ namespace p2sr::cm {
 			return;
 
 		config->set_text( m_browsed, cm_maps[ m_selected ].m_file );
-		config->save( );
 	}
 
 	bool CmScreen::play( ) {

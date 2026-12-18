@@ -16,6 +16,14 @@ namespace p2sr {
 		choice,   // one of m_choices, stored as its id (text)
 	};
 
+	// which file a setting's value is written to: settings.ini holds what a
+	// player chooses in a menu, state.ini what the client remembers for the
+	// player (a last tab, starred friends, an import done).
+	enum class setting_store_t : std::uint8_t {
+		settings,
+		state,
+	};
+
 	// one entry of a choice setting.
 	struct setting_choice_t {
 		const char* m_id;     // stored value, snake_case
@@ -43,6 +51,29 @@ namespace p2sr {
 		// default, so initializers that stop before them stay warning-free.
 		const setting_choice_t* m_choices{ };
 		std::size_t             m_choice_count{ };
+
+		// appended with a default, so initializers that stop before it
+		// compile unchanged.
+		setting_store_t m_store{ setting_store_t::settings };
+	};
+
+	// one value a setting takes in a place (row_places.h): the place is
+	// opaque to the Config, space-separated words of [A-Za-z0-9_./-]. the
+	// value is m_value for toggle, integer, decimal and key settings and
+	// m_text for text and choice ones.
+	struct setting_variant_t {
+		const char* m_place;
+		double      m_value;
+		const char* m_text;
+	};
+
+	// where the file writes a setting: under [m_page], after the
+	// "--- m_section ---" comment (none when null), by m_rank within the
+	// page. the strings outlive the Config.
+	struct setting_file_place_t {
+		const char*   m_page;
+		const char*   m_section;
+		std::uint32_t m_rank;
 	};
 
 	using setting_id_t = std::uint32_t;
@@ -55,6 +86,10 @@ namespace p2sr {
 	public:
 		using listener_fn_t = void ( * )( void* context, setting_id_t setting );
 
+		// a setting's place in settings.ini; false for one the order doesn't
+		// place, which goes under [general] or a mod's [mod.<id>].
+		using file_order_fn_t = bool ( * )( void* context, const setting_info_t& info, setting_file_place_t& place );
+
 		static constexpr std::size_t max_listeners{ 32 };
 
 		~Config( );
@@ -62,15 +97,20 @@ namespace p2sr {
 		Config( const Config& )            = delete;
 		Config& operator=( const Config& ) = delete;
 
-		// read the config from the user data folder (the implementation picks
-		// the file name in it). values for settings not added yet are kept and
-		// applied when they are added. a missing or corrupt file leaves the
-		// defaults in place; returns false only when a file existed but could
-		// not be used.
+		// read the settings from the user data folder: settings.ini and
+		// state.ini, or once, an older config.ini, which the first save turns
+		// into the two and moves to backups/. values for settings not added
+		// yet are kept and applied when they are added. a line that doesn't
+		// read is skipped and the others load; a missing or unusable file
+		// leaves the defaults in place. returns false only when a file
+		// existed but could not be used.
 		bool load( const char* folder );
 
-		// write the current values; the write itself runs on a worker thread.
-		// false when nothing was queued.
+		// write the values that differ from their defaults, when something
+		// changed since the last save; the write itself runs on a worker
+		// thread. setters only mark the files changed: the Client alone calls
+		// it, at fixed points (a once-a-second housekeeping tick, a map load,
+		// shutdown), never a feature. false when nothing was queued.
 		bool save( );
 
 		// register a setting; returns invalid_setting when the name is taken or
@@ -119,6 +159,27 @@ namespace p2sr {
 		bool   clear_override( setting_id_t setting );
 		bool   overridden( setting_id_t setting ) const noexcept;
 		double saved( setting_id_t setting ) const noexcept;
+
+		// a setting's values by place, kept beside its value in the file and
+		// saved with it; the Config stores them, row_places applies them.
+		// variant( ) fills a list entry, whose strings are valid until the
+		// list changes. set_variants replaces the list; false for an unknown
+		// id, a bad place, or a value the setting can't take (nothing is set
+		// then).
+		std::size_t variant_count( setting_id_t setting ) const noexcept;
+		bool        variant( setting_id_t setting, std::size_t index, setting_variant_t& variant ) const noexcept;
+		bool        set_variants( setting_id_t setting, const setting_variant_t* list, std::size_t count );
+
+		// how settings.ini groups and orders the settings (the Settings
+		// screen's pages, installed by features/settings); without one, by
+		// owner in the order added.
+		void set_file_order( file_order_fn_t order, void* context ) noexcept;
+
+		// the lines the last load skipped, one text each ("settings.ini line
+		// 12: no '='; the file as it was is kept as settings.ini.bad-<time>"),
+		// for the log and p2sr_status. null past the last.
+		std::size_t skipped_count( ) const noexcept;
+		const char* skipped( std::size_t index ) const noexcept;
 
 	private:
 		// data/config.cpp: the implementing task owns this type, so storage and
