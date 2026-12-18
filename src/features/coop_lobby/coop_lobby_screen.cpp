@@ -519,7 +519,6 @@ namespace p2sr::coop_lobby {
 			text += std::to_string( id );
 		}
 		config->set_text( m_star_setting, text.c_str( ) );
-		config->save( );
 	}
 
 	bool CoopLobbyScreen::toggle_star( std::size_t row ) {

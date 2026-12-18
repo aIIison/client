@@ -414,19 +414,19 @@ namespace p2sr::settings {
 			apply( index, true );
 		}
 
-		// the other rows' exceptions; an older file's, while no row has any.
+		// the other rows' exceptions, then an older file's left to move.
 		for( setting_id_t setting = 0; setting < config.count( ); ++setting )
 			read_places( setting );
-		if( m_places.empty( ) ) {
-			const auto old = [ &config ]( const char* name, const char* label ) {
-				const setting_id_t found = config.find( name );
-				setting_info_t     info{ name, "client", "Settings", label, "Moved into each row's values by place.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr };
-				info.m_store = setting_store_t::state;
-				return found != invalid_setting ? found : config.add( info );
-			};
-			m_old_places     = old( places_setting, "By place" );
-			m_old_conditions = old( conditions_setting, "Only in" );
-		}
+		// always registered: what a mod that isn't loaded had there waits,
+		// across starts, until the mod is back. empty, they're in no file.
+		const auto old = [ &config ]( const char* name, const char* label ) {
+			const setting_id_t found = config.find( name );
+			setting_info_t     info{ name, "client", "Settings", label, "Moved into each row's values by place.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr };
+			info.m_store = setting_store_t::state;
+			return found != invalid_setting ? found : config.add( info );
+		};
+		m_old_places     = old( places_setting, "By place" );
+		m_old_conditions = old( conditions_setting, "Only in" );
 
 		ok          = config.add_listener( &on_change, this ) && ok;
 		m_installed = true;
@@ -523,7 +523,6 @@ namespace p2sr::settings {
 
 		if( m_old_conditions != invalid_setting )
 			m_config->set_text( m_old_conditions, left.c_str( ) );
-		m_config->save( );
 	}
 
 	bool FeatureSettings::plain_row( setting_id_t setting ) const {
@@ -667,7 +666,6 @@ namespace p2sr::settings {
 			reapply( static_cast< std::size_t >( which ) );
 		else
 			apply_plain( setting );
-		m_config->save( );
 		return true;
 	}
 
@@ -897,8 +895,6 @@ namespace p2sr::settings {
 		m_writing          = false;
 		follow_performance( );
 		follow_groups( );
-		if( ok && !session )
-			m_config->save( );
 		// the client took the value as it is; where the row's exception or a
 		// hold says otherwise, it gets the effective one.
 		m_applied[ index ] = value;
@@ -916,8 +912,7 @@ namespace p2sr::settings {
 		// switch goes back to what the rows say.
 		if( setting == self.m_performance ) {
 			self.m_sources.m_set_performance( self.m_sources.m_context, self.m_config->toggle( setting ) );
-			if( self.follow_performance( ) )
-				self.m_config->save( );
+			self.follow_performance( );
 			return;
 		}
 
@@ -937,7 +932,6 @@ namespace p2sr::settings {
 			}
 			self.follow_performance( );
 			self.follow_groups( );
-			self.m_config->save( );
 			return;
 		}
 

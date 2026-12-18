@@ -115,13 +115,10 @@ namespace p2sr::settings {
 	}
 
 	void SessionRows::start( ) {
-		bool reset = false;
 		for( const session_row_t& row : session_rows ) {
 			const setting_id_t setting = row.m_kept ? invalid_setting : m_config.find( row.m_name );
 			if( setting != invalid_setting && session( setting ) && m_config.saved( setting ) != m_config.info( setting )->m_default )
-				reset = m_config.reset( setting ) || reset;
+				m_config.reset( setting );
 		}
-		if( reset )
-			m_config.save( );
 	}
 }

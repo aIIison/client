@@ -266,7 +266,6 @@ namespace p2sr::console {
 		void        refresh_height( );
 		void        apply_engine_settings( );
 		void        store_filter( );
-		void        keep_filter( );
 		static void on_setting( void* context, setting_id_t setting );
 		void        build_fields( );
 		void        build_rows( ConsoleLog& log );
@@ -356,7 +355,6 @@ namespace p2sr::console {
 		std::uint32_t                m_engine_pending{ };  // bits of m_engine_settings to send at the next frame
 		bool                         m_start_pending{ };   // start_lines go to the game at the next frame
 		setting_id_t                 m_filter_setting{ invalid_setting };
-		bool                         m_filter_unsaved{ };  // the box changed the setting; saved when the console closes
 
 		// bound values. each field shows as the text before its selection (or
 		// its caret), the selection and the rest; the caret sits at the

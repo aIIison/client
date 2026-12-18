@@ -740,8 +740,7 @@ namespace p2sr::timer {
 			return;
 
 		if( m_sources.m_config && m_compare_setting != invalid_setting ) {
-			if( m_sources.m_config->set_text( m_compare_setting, comparison_id( comparison ) ) )
-				m_sources.m_config->save( );
+			m_sources.m_config->set_text( m_compare_setting, comparison_id( comparison ) );
 			return;
 		}
 

@@ -611,8 +611,6 @@ namespace p2sr {
 					if( mod.m_loaded && mod.m_native && !mod.m_first_party && mod.m_switch != invalid_setting )
 						off = client.m_config.set_toggle( mod.m_switch, false ) || off;
 				}
-				if( off )
-					client.m_config.save( );
 				return off;
 			}
 			case preflight::fix_t::modpacks_off: {
@@ -915,6 +913,8 @@ namespace p2sr {
 	}
 
 	bool Client::quit_game( ) {
+		// the settings go first, should the game end before the shutdown runs.
+		m_config.save( );
 		return run_command( "quit" );
 	}
 

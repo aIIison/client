@@ -224,8 +224,8 @@ namespace p2sr::custom_actions {
 			if( !write_file_durable( m_path, actions_text( m_actions ) ) )
 				return true;
 		}
-		if( !m_path.empty( ) && config.text( setting )[ 0 ] && config.reset( setting ) )
-			config.save( );
+		if( !m_path.empty( ) && config.text( setting )[ 0 ] )
+			config.reset( setting );
 		++m_serial;
 		return true;
 	}

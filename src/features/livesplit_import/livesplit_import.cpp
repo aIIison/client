@@ -669,15 +669,14 @@ namespace p2sr::livesplit_import {
 		char text[ 24 ]{ };
 		if( m_imported_at )
 			std::snprintf( text, sizeof( text ), "%lld", static_cast< long long >( m_imported_at ) );
-		if( std::strcmp( config->text( m_imported_setting ), text ) != 0 && config->set_text( m_imported_setting, text ) )
-			config->save( );
+		config->set_text( m_imported_setting, text );
 	}
 
 	void LivesplitImport::set_folder( const std::string& folder ) {
 		m_folder       = folder;
 		Config* config = m_sources.m_config;
-		if( config && m_folder_setting != invalid_setting && folder != config->text( m_folder_setting ) && config->set_text( m_folder_setting, folder.c_str( ) ) )
-			config->save( );
+		if( config && m_folder_setting != invalid_setting )
+			config->set_text( m_folder_setting, folder.c_str( ) );
 	}
 
 	void LivesplitImport::close( ) {

@@ -828,6 +828,8 @@ namespace p2sr::tests {
 					std::printf( "  empty=%d ranged=%d kept=%d cramped=%d hidden=%d twice=%d gun=%d cap=%d unheld=%d\n", empty, ranged, kept, cramped, hidden, twice, gun, cap, unheld );
 					return false;
 				}
+				// the Client's save, at its next save point.
+				config.save( );
 			}
 
 			Config         config;
@@ -858,6 +860,7 @@ namespace p2sr::tests {
 				                  shot.remember( 1.0f ) && shot.remember( 0.0f ) && shot.restore_command( line, sizeof( line ) ) && std::strcmp( line, "save_screenshot 0" ) == 0;
 				if( !fresh || !kept )
 					return false;
+				config.save( );
 			}
 
 			Config         config;
@@ -1210,6 +1213,7 @@ namespace p2sr::tests {
 			{
 				Config config;
 				made = config.load( folder.path( ) ) ? move_old_keys( config, sources ) : 99;
+				config.save( );
 			}
 			const std::string written = read_text( folder.file( "settings.ini" ) ) + read_text( folder.file( "state.ini" ) );
 			const bool        moved   = made == 2 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" && game.m_binds[ settings::key_named( "r" ) ].empty( ) &&

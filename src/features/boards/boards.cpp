@@ -162,8 +162,8 @@ namespace p2sr::boards {
 			ask_scores( );
 			++m_revision;
 			if( Config* config = m_sources.m_config ) {
-				if( m_steam_id_setting != invalid_setting && config->set_text( m_steam_id_setting, text ) )
-					config->save( );
+				if( m_steam_id_setting != invalid_setting )
+					config->set_text( m_steam_id_setting, text );
 			}
 		}
 
@@ -232,8 +232,8 @@ namespace p2sr::boards {
 		}
 
 		Config* config = m_sources.m_config;
-		if( config && m_imported_setting != invalid_setting && config->set_text( m_imported_setting, m_import.profile( ) ) )
-			config->save( );
+		if( config && m_imported_setting != invalid_setting )
+			config->set_text( m_imported_setting, m_import.profile( ) );
 
 		char text[ 128 ];
 		format_import_summary( m_import.pb_count( ), m_import.gold_count( ), m_import.history_count( ), text, sizeof( text ) );

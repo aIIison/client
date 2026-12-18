@@ -108,9 +108,9 @@ namespace p2sr {
 
 		// write the values that differ from their defaults, when something
 		// changed since the last save; the write itself runs on a worker
-		// thread. the Client calls it at fixed points (a housekeeping tick, a
-		// screen closing, a map load, shutdown). false when nothing was
-		// queued.
+		// thread. setters only mark the files changed: the Client alone calls
+		// it, at fixed points (a once-a-second housekeeping tick, a map load,
+		// shutdown), never a feature. false when nothing was queued.
 		bool save( );
 
 		// register a setting; returns invalid_setting when the name is taken or
@@ -174,6 +174,12 @@ namespace p2sr {
 		// screen's pages, installed by features/settings); without one, by
 		// owner in the order added.
 		void set_file_order( file_order_fn_t order, void* context ) noexcept;
+
+		// the lines the last load skipped, one text each ("settings.ini line
+		// 12: no '='; the file as it was is kept as settings.ini.bad-<time>"),
+		// for the log and p2sr_status. null past the last.
+		std::size_t skipped_count( ) const noexcept;
+		const char* skipped( std::size_t index ) const noexcept;
 
 	private:
 		// data/config.cpp: the implementing task owns this type, so storage and

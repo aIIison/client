@@ -69,7 +69,6 @@ namespace p2sr::game_options {
 				++bound;
 		}
 		config.set_toggle( moved, true );
-		config.save( );
 		return bound;
 	}
 }

@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · The Client owns saving the settings
+
+- **Decision:** features no longer save the settings themselves; a change only marks the
+  settings as changed and the Client writes them at fixed points. Lines a settings file couldn't
+  read are reported, not just skipped. A mod's old value by place survives until the mod is back,
+  and the game-test scripts keep no list of state values.
+- **Means:** plan task 5 (#1351): the Client calls `Config::save` from a once-a-second frame
+  tick (only when something changed), at each map load, before it quits the game and at shutdown;
+  the ~40 feature calls are gone. A screen closing is covered by the tick instead of its own save
+  point. `Config` gains `skipped_count` / `skipped` (appended, `docs/contracts.md`); each skipped
+  line (file, line, why, the `.bad-` copy) goes to the log and `p2sr_status`. `settings.by_place`
+  and `settings.only_in` stay registered as state, so a mod row's leftover waits across starts;
+  empty, they're in no file. `Write-TestSettings` writes every line to `settings.ini` and lets
+  the client move state values to `state.ini` itself.
+
 ### 2026-12-18 · maintainer · HUD layouts move to hud_layouts.json
 
 - **Decision:** the per-mode HUD layouts and their names are kept in their own JSON file in the

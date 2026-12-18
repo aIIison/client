@@ -453,6 +453,9 @@ namespace p2sr {
 		// a key that runs several commands lets go of all of them (#710).
 		static void held_keys_frame( void* client, const frame_event_t& event );
 		static void preload_frame( void* client, const frame_event_t& event );
+		// the settings files are the Client's to save (docs/settings-format-plan.md):
+		// once a second when something changed, at a map load and at shutdown.
+		static void save_settings_frame( void* client, const frame_event_t& event );
 
 		// Settings > About, after every other page, and the update check that
 		// fills its line (#385).
@@ -605,6 +608,8 @@ namespace p2sr {
 		std::uint32_t                                       m_placed_frames{ };
 		static constexpr std::uint32_t                      placed_wait_frames{ 600 };
 		std::uint32_t                                       m_placed_waited{ };
+		static constexpr float                              save_interval{ 1.0f };  // seconds
+		float                                               m_save_wait{ };
 		// slow walk, fullbright and the funnel: the game's cvars the rows set while they differ
 		// from the default, and give back (#1059).
 		game_options::CvarRows m_cvar_rows;

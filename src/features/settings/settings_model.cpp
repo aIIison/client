@@ -683,8 +683,6 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::changed( bool result ) {
-		if( result )
-			m_config.save( );
 		rebuild( );
 
 		return result;

@@ -679,10 +679,7 @@ namespace p2sr::modpacks {
 	}
 
 	void Modpacks::save_order( ) {
-		Config&           config = *m_sources.m_config;
-		const std::string text   = format_order( m_order );
-		if( text != config.text( m_order_setting ) && config.set_text( m_order_setting, text.c_str( ) ) )
-			config.save( );
+		m_sources.m_config->set_text( m_order_setting, format_order( m_order ).c_str( ) );
 	}
 
 	void Modpacks::listen( ) {
@@ -700,9 +697,8 @@ namespace p2sr::modpacks {
 	}
 
 	void Modpacks::set_watch_enabled( bool on ) {
-		Config& config = *m_sources.m_config;
-		if( m_installed && config.toggle( m_watch_setting ) != on && config.set_toggle( m_watch_setting, on ) )
-			config.save( );
+		if( m_installed )
+			m_sources.m_config->set_toggle( m_watch_setting, on );
 	}
 
 	void Modpacks::on_setting( void* context, setting_id_t setting ) {

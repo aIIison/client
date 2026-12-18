@@ -193,7 +193,7 @@ them without hand-written rows.
   which the first save converts and moves to `backups/`; a bad line is skipped and the rest
   load; a missing or unusable file keeps the defaults; values for settings not added yet are
   applied when they are), `save( )` (writes only the values that differ from their defaults, only
-  when something changed, on a worker; the Client's to call), `add( info )`,
+  when something changed, on a worker; the Client's alone to call, never a feature's), `add( info )`,
   `find( name )`, `count( )`, `info( id )`, typed getters `toggle` / `integer` / `decimal` /
   `key` / `text`, typed setters that reject a wrong type or an out-of-range value instead of
   clamping, `reset( id )`, and `add_listener` / `remove_listener` (function pointer plus
@@ -206,6 +206,8 @@ them without hand-written rows.
   `set_variants( id, list, count )` keep a setting's values for places (opaque words to `Config`,
   interpreted by `features/settings/row_places`), written beside the setting as
   `name @ place = value` lines.
+- Skipped lines (appended): `skipped_count( )` and `skipped( index )` give one text per line the
+  last `load` skipped (file, line, why, and the `.bad-` copy kept), for the log and `p2sr_status`.
 - File order: `set_file_order( fn, context )` lets `features/settings` give each setting its page,
   section and rank in `settings.ini`, so `data/` never learns the Settings pages.
 

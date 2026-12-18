@@ -358,8 +358,8 @@ namespace p2sr::menu {
 
 		// shown once: remembered now, so a game closed before an answer
 		// doesn't ask again.
-		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting && config->set_toggle( m_import_offered, true ) )
-			config->save( );
+		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting )
+			config->set_toggle( m_import_offered, true );
 		m_offer           = offer;
 		m_offer_sar       = sar;
 		m_offer_livesplit = livesplit;
@@ -387,10 +387,8 @@ namespace p2sr::menu {
 
 	void MenuScreen::on_map_loaded( void* context, const map_loaded_event_t& event ) {
 		auto* screen = static_cast< MenuScreen* >( context );
-		if( screen->m_sources.m_config && screen->m_last_chamber != invalid_setting && event.m_map && find_cm_map( event.m_map ) ) {
+		if( screen->m_sources.m_config && screen->m_last_chamber != invalid_setting && event.m_map && find_cm_map( event.m_map ) )
 			screen->m_sources.m_config->set_text( screen->m_last_chamber, event.m_map );
-			screen->m_sources.m_config->save( );
-		}
 	}
 
 	void MenuScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {

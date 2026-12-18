@@ -79,9 +79,6 @@ namespace p2sr::settings {
 		else if( std::strcmp( name, volume_command ) == 0 )
 			changed = m_config->set_decimal( m_volume, static_cast< float >( number < 0.0 ? 0.0 : number > 1.0 ? 1.0
 			                                                                                                   : number ) );
-		if( changed )
-			m_config->save( );
-
 		return changed;
 	}
 
