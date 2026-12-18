@@ -12,8 +12,8 @@ namespace p2sr {
 
 	class FrameMetrics;
 
-	// the keys that went up, for what the game leaves out of their binds
-	// (#710). The game reads its input more often than it draws, and each read
+	// the keys that went down and up, for what the game leaves out of their
+	// binds (#710) and which key ran which game actions in a run (#1342). The game reads its input more often than it draws, and each read
 	// forgets the last one's events, so this listens to every read
 	// (docs/re/frontend.md, "Keys let go"). The frame trace times each read
 	// there too (#1161). Game thread only.
@@ -45,12 +45,13 @@ namespace p2sr {
 			m_metrics = metrics;
 		}
 
-		// calls let_go( code ) for every key that went up since the last call,
-		// by its engine code; the game has run its own releases by then.
+		// calls key( code, pressed ) for every key that went down or up since
+		// the last call, in order, by its engine code; the game has run its
+		// binds by then. A taken key (the filter's) comes as code 0.
 		template < typename function_t >
-		void take( const function_t& let_go ) {
+		void take( const function_t& key ) {
 			for( std::size_t index = 0; index < m_count; ++index )
-				let_go( m_codes[ index ] );
+				key( m_keys[ index ].m_code, m_keys[ index ].m_pressed );
 			m_count = 0;
 		}
 
@@ -61,12 +62,17 @@ namespace p2sr {
 
 		static KeyReleases* m_instance;
 
-		VmtHook                        m_poll;
-		std::array< std::int32_t, 32 > m_codes{ };  // more than that between two frames are dropped
-		std::size_t                    m_count{ };
-		filter_fn_t                    m_filter{ };
-		void*                          m_filter_context{ };
-		FrameMetrics*                  m_metrics{ };
+		struct key_t {
+			std::int32_t m_code;
+			bool         m_pressed;
+		};
+
+		VmtHook                 m_poll;
+		std::array< key_t, 32 > m_keys{ };  // more than that between two frames are dropped
+		std::size_t             m_count{ };
+		filter_fn_t             m_filter{ };
+		void*                   m_filter_context{ };
+		FrameMetrics*           m_metrics{ };
 	};
 
 }

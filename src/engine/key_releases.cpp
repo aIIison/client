@@ -62,8 +62,9 @@ namespace p2sr {
 			if( releases->m_filter && ( type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released ) &&
 			    releases->m_filter( releases->m_filter_context, events[ index ].m_nData, type != sdk::InputEvent::button_released ) )
 				events[ index ].m_nData = 0;
-			if( events[ index ].m_nType == sdk::InputEvent::button_released && releases->m_count < releases->m_codes.size( ) )
-				releases->m_codes[ releases->m_count++ ] = events[ index ].m_nData;
+			const bool key = type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released;
+			if( key && releases->m_count < releases->m_keys.size( ) )
+				releases->m_keys[ releases->m_count++ ] = { events[ index ].m_nData, type != sdk::InputEvent::button_released };
 		}
 	}
 

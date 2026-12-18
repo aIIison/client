@@ -329,6 +329,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: unreadable) | for a picture the setting draws: at the start; each change of the setting |
 | `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte SHA-256 | at the start; each change of what is mounted |
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
+| `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -354,6 +355,21 @@ are feature rows (`0x23`). The rules' other limits on settings fall on console v
 or feature rows, and the HUD's decimals are capped by Run mode itself (#596), so nothing else
 the rules cover is kept outside the console. `p2sr_demo_settings` prints what a demo starting
 now would record, with each picture's hash (`demos/setting_stamps.*`).
+
+*Key presses and releases* (#1342). The scripting rules allow one Action command per key press
+and one per release. In Run mode, while the game takes keys (a level is in, not paused, no demo
+playing), each press or release whose bind ran an Action command is written at its tick with the
+key and those commands, so two keys on one tick stay apart. What a key ran is what the game sends
+for its bind: on a press its commands; on a release, for a bind starting with `+`, `-` of the
+first and the bind's other commands again (so `+jump; +use` presses use again), then the
+releases the client adds for the bind's other `+` commands (#710). A custom action's bind counts
+as its one game action. The Action commands are the command list's Action rows and the other
+movement and view buttons the rules' definition covers (`run_mode/rules.h`, `action_commands`);
+`+remote_view` is Non-functional, so `+forward; +remote_view` and its release stay one each. A bind
+that is never used writes nothing. The verifier report (`p2sr_demo_verify`, `demo_validator`)
+prints every one that ran more than one as a `flag:` line with the tick, the press or release and
+the commands; a flag doesn't fail the format. An alias's commands aren't looked into: the client
+can't read the game's aliases yet (#1360).
 
 *Modpacks* (#1013). Every file lists the modpacks mounted at its start and the whole list again
 at the tick what is mounted changes (a modpack switched on or off, reloaded with other files,

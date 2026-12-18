@@ -199,6 +199,7 @@ namespace p2sr::demos::stamp {
 			case message_feature:
 			case message_badge:
 			case message_setting:
+			case message_input:
 				return reader.text( entry.m_name ) && reader.text( entry.m_value );
 			case message_picture: {
 				std::string     file;
@@ -414,6 +415,12 @@ namespace p2sr::demos::stamp {
 
 	MessageWriter variable( const char* name, const char* value ) noexcept {
 		return pair_message( message_variable, name, value );
+	}
+
+	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept {
+		char event[ 48 ]{ };
+		std::snprintf( event, sizeof( event ), "%s %s", pressed ? "press" : "release", key );
+		return pair_message( message_input, event, actions );
 	}
 
 	MessageWriter setting( const char* name, const char* value ) noexcept {
@@ -724,5 +731,20 @@ namespace p2sr::demos::stamp {
 		}
 
 		return nullptr;
+	}
+
+	std::vector< std::string > input_flags( const report_t& report ) {
+		std::vector< std::string > flags;
+		for( const entry_t& entry : report.m_entries ) {
+			if( entry.m_type != message_input )
+				continue;
+			std::size_t actions = 1;
+			for( std::size_t at = entry.m_value.find( "; " ); at != std::string::npos; at = entry.m_value.find( "; ", at + 2 ) )
+				++actions;
+			if( actions > 1 )
+				flags.push_back( "tick " + std::to_string( entry.m_tick ) + ": " + entry.m_name + " ran " + std::to_string( actions ) + " Action commands: " + entry.m_value );
+		}
+
+		return flags;
 	}
 }

@@ -381,7 +381,8 @@ test run; hiding its parent covers it whenever it opens.
   wheel notch, never shows as down, and the read copies only the first key's ticks: a game run saw
   K's released tick stay 0.
 - **Used by:** `src/engine/key_releases.cpp` (`KeyReleases`), which replaces slot 12 and reads the events
-  after each call, for `game_options::release_key` (#710). Reading them once a frame isn't enough: the
+  after each call, for `game_options::release_key` (#710) and, presses (types 0 and 2) too, for the
+  Run mode demo's record of which key ran which Action commands (#1342). Reading them once a frame isn't enough: the
   game polls more often than it draws, and a game run missed every other tap.
 - **Why:** `engine.so` `0x49ba80` runs a key's bind (its release format `-%s %i\n` is `0x7a12b0`,
   one reference; `engine.dll` has the same two formats side by side). A bind that starts with `+`

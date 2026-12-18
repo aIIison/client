@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · A Run mode demo records which key ran which Action commands (#1342)
+
+- **Decision:** at the speedrun moderators' request, which the maintainer approved, a Run mode
+  demo records every key press and release whose bind ran an Action command, at its tick, with
+  the key and the commands, counting what the game really sends (a `+` bind's release runs its
+  other commands again) and the client's own extra releases. The verifier report flags each one
+  that ran more than one; a flag is for the verifier and doesn't fail the format. The Action
+  commands are the command list's Action rows plus the other movement and view buttons the rules'
+  definition covers (`+jump`, `+moveup`, `+speed`, `+walk`); Remote View, zoom and the gesture
+  menu's press aren't. No warning in Settings yet; an alias's commands wait for #1360.
+- **Means:** #1342: client message `0x30` (docs/verification.md), `run_mode::action_commands`,
+  `game_options::key_commands`, `KeyReleases` passes presses too, `stamp::input_flags` in
+  `p2sr_demo_verify` and `demo_validator`.
 ### 2026-12-18 · maintainer · Coop resets clear the dialogue flags too
 
 - **Decision:** the maintainer approved working on the speedrun moderators' request (#1343) that

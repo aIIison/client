@@ -67,6 +67,7 @@ namespace p2sr::demos::stamp {
 		message_picture       = 0x28,  // setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
 		message_modpacks      = 0x29,  // u8 count, then modpacks (name, its manifest's SHA-256): every one mounted from here on, first wins
 		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
+		message_input         = 0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one (#1342)
 	};
 
 	// what a loaded-plugin entry is.
@@ -154,6 +155,9 @@ namespace p2sr::demos::stamp {
 	MessageWriter timestamp( std::int64_t unix_time ) noexcept;
 	MessageWriter file_checksum( std::uint32_t crc, const char* path ) noexcept;
 	MessageWriter pause( std::uint32_t ticks, bool timed ) noexcept;
+	// a key's press or release in Run mode (#1342): its engine name ("SPACE")
+	// and the Action commands its bind ran, "; " between them.
+	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
 
 	// a mounted modpack (#1013): its name and the SHA-256 of its manifest
 	// (modpacks/modpack_approval.h, manifest_hash), the value the approved
@@ -258,6 +262,11 @@ namespace p2sr::demos::stamp {
 	// the last of the client's messages of a type (and name, for variables
 	// and features), or null.
 	const entry_t* find( const report_t& report, message_t type, const char* name = nullptr ) noexcept;
+
+	// the presses and releases that ran more than one Action command, which
+	// the scripting rules don't allow (#1342): one line each, "tick <n>:
+	// press SPACE ran 2 Action commands: +jump; +use".
+	std::vector< std::string > input_flags( const report_t& report );
 
 	// "server plugin", "registered" or "first-party".
 	const char* kind_name( kind_t kind ) noexcept;

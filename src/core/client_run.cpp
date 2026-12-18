@@ -7,7 +7,10 @@
 #include "core_start.h"
 #include "game_maps.h"
 #include "game_restart/instant_launch.h"
+#include "game_options/held_keys.h"
 #include "game_options/old_keys.h"
+#include "run_mode/rules.h"
+#include "settings/settings_keys.h"
 #include "shell.h"
 #include "text.h"
 #include "update_check/semver.h"
@@ -951,15 +954,67 @@ namespace p2sr {
 		}
 	}
 
-	void Client::held_keys_frame( void* context, const frame_event_t& ) {
+	void Client::held_keys_frame( void* context, const frame_event_t& event ) {
 		auto&                        client = *static_cast< Client* >( context );
 		game_options::held_sources_t sources{ };
 		sources.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		sources.m_command = member_callback< &Client::run_command >;
 		sources.m_context = &client;
-		client.m_engine.key_releases( ).take( [ &sources ]( std::int32_t code ) {
-			game_options::release_key( sources, code );
+		// keys run their binds only while the game, not a menu or the
+		// console, takes them: it isn't paused then.
+		const game_state_t& state  = *event.m_state;
+		const bool          stamps = client.m_mode == run_mode_t::run && client.m_demo_stamps.stamping( ) && state.m_map[ 0 ] != '\0' && !state.m_loading && !state.m_paused &&
+		                    !state.m_demo_playback;
+		client.m_engine.key_releases( ).take( [ &client, &sources, stamps ]( std::int32_t code, bool pressed ) {
+			if( stamps )
+				client.stamp_key( code, pressed );
+			if( !pressed )
+				game_options::release_key( sources, code );
 		} );
+	}
+
+	// the Action commands a key's press or release ran through its bind, the
+	// client's releases of a bind's other '+' commands among them, and a
+	// custom action's one game action for its bind (#1061): with any, the demo
+	// records the key and them.
+	void Client::stamp_key( std::int32_t code, bool pressed ) {
+		const char* key = settings::engine_key_name( code );
+		if( !key )
+			return;
+
+		struct actions_t {
+			Client*     m_client;
+			char        m_text[ 256 ];
+			std::size_t m_length;
+		};
+		actions_t actions{ this, { }, 0 };
+		game_options::key_commands( m_engine.key_binding( code ), pressed, []( void* context, std::string_view command ) {
+			auto&       actions = *static_cast< actions_t* >( context );
+			std::string game_action;
+			// "+p2sr_action <id>", or the game's "-p2sr_action <id>" for it.
+			char part[ 64 ]{ };
+			std::snprintf( part, sizeof( part ), "+%.*s", static_cast< int >( command.size( ) > 0 ? command.size( ) - 1 : 0 ), command.data( ) + ( command.empty( ) ? 0 : 1 ) );
+			std::uint32_t id{ };
+			if( !command.empty( ) && custom_actions::parse_action_bind( part, id ) ) {
+				// a toggle's release does nothing.
+				const custom_actions::action_t* action = actions.m_client->m_custom_actions.find( id );
+				if( action && ( command.front( ) == '+' || action->m_mode != custom_actions::mode_t::toggle ) ) {
+					for( const custom_actions::step_t& step : action->m_steps ) {
+						if( step.m_kind == custom_actions::step_kind_t::game_action && !step.m_row.empty( ) )
+							game_action = command.front( ) == '+' ? step.m_row : "-" + step.m_row.substr( 1 );
+					}
+				}
+				command = game_action;
+			}
+			if( command.empty( ) || !run_mode::action_command( command ) )
+				return;
+			const std::string_view name = command.substr( 0, command.find( ' ' ) );
+			const int              written = std::snprintf( actions.m_text + actions.m_length, sizeof( actions.m_text ) - actions.m_length, "%s%.*s", actions.m_length ? "; " : "",
+			                                                static_cast< int >( name.size( ) ), name.data( ) );
+			if( written > 0 && static_cast< std::size_t >( written ) < sizeof( actions.m_text ) - actions.m_length )
+				actions.m_length += static_cast< std::size_t >( written ); }, &actions );
+		if( actions.m_length > 0 )
+			m_demo_stamps.input( pressed, key, actions.m_text );
 	}
 
 	// an option held through loads (hold_fov, hold_viewmodel_fov) is kept

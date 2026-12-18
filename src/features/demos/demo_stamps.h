@@ -205,6 +205,11 @@ namespace p2sr::demos {
 		// changes, never per frame.
 		void modpacks_changed( );
 
+		// a key's press or release in Run mode that ran Action commands
+		// (#1342, stamp::input): at the recording's tick, only while a demo
+		// file takes data. Called on key events, never per frame.
+		void input( bool pressed, const char* key, const char* actions );
+
 		// the checksum of the client's binaries; 0 until the worker has it.
 		std::uint32_t binaries_checksum( ) const noexcept {
 			return m_binaries_crc.load( std::memory_order_acquire );
