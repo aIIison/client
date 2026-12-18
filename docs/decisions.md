@@ -210,6 +210,7 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** issues V1-V8 target `viewsnaps`; the plan and the verifier questions (including
   whether a standing divider with compensated sensitivity equals `sar_dpi_scale` plus scaled
   sens) are updated.
+
 ### 2026-12-18 · maintainer · Run mode allows listed custom textures without modpack approval
 **Decision:** The maintainer approved the speedrun moderators' follow-up to #1013 and #1110. In
 Run mode a modpack loads when it is on the approved list (by file paths and hashes) or when every
