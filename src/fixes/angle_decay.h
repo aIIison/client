@@ -55,7 +55,9 @@ namespace p2sr {
 		// finds ApplyMouse and its arc cosine call and builds the thunk;
 		// patches nothing until a set_*_enabled. false when the signatures aren't on
 		// this OS or don't match.
-		bool install( const portal2_modules_t& modules );
+		// entities: the client's entity list, where the small rule finds the
+		// player of ApplyMouse's split-screen slot.
+		bool install( const portal2_modules_t& modules, sdk::IClientEntityList* entities );
 		void remove( );
 
 		void set_minor_enabled( bool enabled );
@@ -95,23 +97,25 @@ namespace p2sr {
 		static std::atomic< apply_mouse_fn_t > m_original;
 
 		// the player stands upright: the up vector ApplyMouse turns about is
-		// the world's.
-		bool upright( ) const noexcept;
+		// the world's. As SAR's small patch does, the player is entity slot + 1
+		// (ApplyMouse's split-screen slot), not the active one.
+		bool upright( int slot ) const noexcept;
 
-		void*             m_function{ };
-		std::uint8_t*     m_acos_call{ };
-		std::uint8_t      m_acos_original[ 5 ]{ };
-		std::uint8_t*     m_thunk{ };
-		std::size_t       m_thunk_size{ };
-		local_player_fn_t m_local_player{ };
-		portal_local_fn_t m_portal_local{ };
-		std::ptrdiff_t    m_up_offset{ };
-		std::size_t       m_prologue{ };
-		float             m_min_pitch{ };
-		void**            m_input{ };
-		std::size_t       m_apply_mouse_slot{ };
-		CallSitePatch     m_acos_patch;
-		Detour            m_apply_mouse;
+		void*                   m_function{ };
+		std::uint8_t*           m_acos_call{ };
+		std::uint8_t            m_acos_original[ 5 ]{ };
+		std::uint8_t*           m_thunk{ };
+		std::size_t             m_thunk_size{ };
+		local_player_fn_t       m_local_player{ };
+		portal_local_fn_t       m_portal_local{ };
+		sdk::IClientEntityList* m_entities{ };
+		std::ptrdiff_t          m_up_offset{ };
+		std::size_t             m_prologue{ };
+		float                   m_min_pitch{ };
+		void**                  m_input{ };
+		std::size_t             m_apply_mouse_slot{ };
+		CallSitePatch           m_acos_patch;
+		Detour                  m_apply_mouse;
 	};
 
 }

@@ -66,19 +66,24 @@ namespace p2sr::viewsnaps {
 					step.m_kind = snap_kind_t::snap;
 					if( !number( words[ 1 ], step.m_from_pitch ) || !number( words[ 2 ], step.m_from_yaw ) || !number( words[ 3 ], step.m_to_pitch ) || !number( words[ 4 ], step.m_to_yaw ) )
 						return false;
-					// an axis the snap doesn't turn is locked: srconfigs holds it
-					// (sensitivity 0 or m_yaw 0), and its mini-snap turned pitch
-					// with nothing to turn, which the lock stops.
-					const bool same_pitch = clamp_pitch( step.m_from_pitch ) == clamp_pitch( step.m_to_pitch );
-					const bool same_yaw   = yaw_change( step.m_from_yaw, step.m_to_yaw ) == 0.0;
-					step.m_lock           = same_pitch && !same_yaw ? axis_lock_t::yaw_only : same_yaw && !same_pitch ? axis_lock_t::pitch_only
-					                                                                                                  : axis_lock_t::both;
-					// viewsnap ... [minisnap=0] [minisnap_size=2]: our mini-snap, which
-					// keeps each count at most sensitivity 20 whatever the size.
+					// viewsnap ... [minisnap=0] [minisnap_size=2]: a mini-snap, its
+					// size the most pitch a count turns.
 					float mini{ };
 					if( words.size( ) >= 6 && number( words[ 5 ], mini ) && mini == 1.0f )
 						step.m_kind = snap_kind_t::mini;
-					found = true;
+					if( step.m_kind == snap_kind_t::mini && words.size( ) >= 7 && ( !number( words[ 6 ], step.m_turn ) || step.m_turn <= 0.0f ) )
+						return false;
+					// an axis the snap doesn't turn is locked, as srconfigs holds it
+					// (sensitivity 0, which the game makes 0.0001, or m_yaw 0). Its
+					// mini-snap with no pitch turn leaves pitch free (it takes the
+					// counts from the yaw), so only yaw is ever locked there.
+					const bool same_pitch = clamp_pitch( step.m_from_pitch ) == clamp_pitch( step.m_to_pitch );
+					const bool same_yaw   = yaw_change( step.m_from_yaw, step.m_to_yaw ) == 0.0;
+					const bool mini_step  = step.m_kind == snap_kind_t::mini;
+					step.m_lock           = same_pitch && !same_yaw && !mini_step ? axis_lock_t::yaw_only
+					                        : same_yaw && !same_pitch             ? axis_lock_t::pitch_only
+					                                                              : axis_lock_t::both;
+					found                 = true;
 				} else if( word == "sens_horiz_only_snap" || word == "sens_horiz_only" ) {
 					// sens_horiz_only_snap [degrees=2]; sens_horiz_only turns as the player's own sensitivity.
 					step.m_kind = snap_kind_t::turn;

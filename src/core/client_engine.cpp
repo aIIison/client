@@ -633,6 +633,15 @@ namespace p2sr {
 		return true;
 	}
 
+	bool Client::variable_text( const char* name, std::string& text ) const {
+		const con_var_t* variable = m_engine.find_variable( name );
+		if( !variable )
+			return false;
+
+		text = variable->value_text( );
+		return true;
+	}
+
 	// p2boost's p2boost_trace: the buffer keeps earlier traces, and stopping
 	// writes all of it to the user data folder, never next to the game.
 	void Client::trace( bool enabled ) {

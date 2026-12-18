@@ -2,6 +2,7 @@
 #include "config.h"
 #include "events.h"
 #include "files.h"
+#include "raw_mouse.h"
 #include "test_support.h"
 #include "tests.h"
 #include "viewsnaps/routes.h"
@@ -18,6 +19,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <limits>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -121,11 +123,16 @@ namespace p2sr::tests {
 			}
 			ok = ok && easy && hard && cm && easy->m_choice == "viewsnap_crazy_box" && easy->m_steps.size( ) == 1 && hard->m_steps.size( ) == 2 && cm->m_steps.size( ) == 3;
 			ok = ok && waffles == 2 && waffle && waffle->m_steps.size( ) == 4 && waffle->m_steps[ 0 ].m_kind == snap_kind_t::mini && waffle->m_steps[ 1 ].m_kind == snap_kind_t::snap;
-			// an axis a snap doesn't turn is locked: the waffle's level mini-snap
-			// holds pitch, Hard's second snap too, a snap with one yaw holds yaw.
+			// an axis a snap doesn't turn is locked: Hard's second snap holds
+			// pitch, a snap with one yaw holds yaw; the waffle's level mini-snap
+			// leaves pitch free, as srconfigs' minisnap does (#1396).
 			const snap_route_t* pancake = find_route( routes, "sp_a1_intro7", "pancake" );
-			ok                          = ok && waffle->m_steps[ 0 ].m_lock == axis_lock_t::yaw_only && waffle->m_steps[ 2 ].m_lock == axis_lock_t::both && hard->m_steps[ 1 ].m_lock == axis_lock_t::yaw_only &&
+			ok                          = ok && waffle->m_steps[ 0 ].m_lock == axis_lock_t::both && waffle->m_steps[ 2 ].m_lock == axis_lock_t::both && hard->m_steps[ 1 ].m_lock == axis_lock_t::yaw_only &&
 			     pancake && pancake->m_steps[ 0 ].m_lock == axis_lock_t::pitch_only && column->m_steps[ 1 ].m_lock == axis_lock_t::both;
+			// a mini-snap's sixth argument is its size, kept in m_turn.
+			const std::vector< snap_route_t > sized =
+			    parse_srconfigs_routes( "sar_on_load cond \"map=sp_a1_intro1\" sar_function __viewsnap_1 \"viewsnap 0 0 -10 30 1 1.5; __viewsnap_setnext 0 last x\"\n" );
+			ok = ok && sized.size( ) == 1 && sized[ 0 ].m_steps.size( ) == 1 && sized[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::mini && sized[ 0 ].m_steps[ 0 ].m_turn == 1.5f;
 
 			// cat_only and non_cat_only, and the colours.
 			std::size_t fans{ };
@@ -196,8 +203,10 @@ namespace p2sr::tests {
 			step        = { };
 			step.m_kind = snap_kind_t::turn;
 			step.m_turn = 2.0f;
-			ok          = ok && snap_values( step, 2.5f, 500, values ) && values.m_sensitivity == held_sensitivity && values.m_divider == 500 &&
-			     auto_dividers( values, 2.5f, 0.022f ).m_x == 36 && close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -2.0f );
+			ok          = ok && snap_values( step, 2.5f, 500, values ) && values.m_sensitivity == held_sensitivity && values.m_yaw == 20000.0f && values.m_divider == 500 &&
+			     auto_dividers( values, 2.5f, 0.022f ).m_x == 36 && apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw == -2.0f;
+			// with the auto divider off, srconfigs' one value: round( 2 * 45.4545 / 2.5 ) = 36 on both axes.
+			ok          = ok && snap_dividers( step, values, 2.5f, 0.022f, false ).m_x == 36 && snap_dividers( step, values, 2.5f, 0.022f, false ).m_y == 36;
 			step.m_turn = 0.0f;
 			ok          = ok && snap_values( step, 2.5f, 500, values ) && auto_dividers( values, 2.5f, 0.022f ).m_x == 1 && close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -0.055f );
 
@@ -205,26 +214,36 @@ namespace p2sr::tests {
 			step = step_of( 0.0f, 0.0f, 1844.0f, 0.022f, snap_kind_t::fixed );
 			ok   = ok && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 1844.0f && values.m_yaw == 0.022f && values.m_divider == 500;
 
-			// a mini-snap (Repulsion Intro's seamshot): counts of at most
-			// sensitivity 20 on each axis, 46 up and 217 right, and the
-			// divider per axis puts the hand at the player's own speed.
+			// a mini-snap (Repulsion Intro's seamshot), as srconfigs works it
+			// out: ceil( 19.9065 / 2 ) = 10 pitch counts, round( 95.169 * 10 /
+			// 19.9065 ) = 48 yaw counts; the divider per axis puts the hand at
+			// the player's own speed, srconfigs' one round( sensitivity / own ) with Auto off.
 			step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
-			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -46 && values.m_counts_x == 217 && values.m_sensitivity <= 20.0f &&
-			     values.m_sensitivity * values.m_yaw <= 20.0f * default_turn;
+			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -10 && values.m_counts_x == 48 &&
+			     values.m_sensitivity * default_turn <= default_mini_size;
 			const axis_dividers_t own = auto_dividers( values, 2.0f, 0.022f );
-			ok                        = ok && own.m_x == 10 && own.m_y == 10;
-			// with no pitch change it turns at sensitivity 20.
+			ok                        = ok && own.m_x == 45 && own.m_y == 45 && snap_dividers( step, values, 2.0f, 0.022f, false ).m_x == 45 && snap_dividers( step, values, 2.0f, 0.022f, false ).m_y == 45;
+			// its size: srconfigs' sixth argument, the most pitch a count turns.
+			step.m_turn = 1.0f;
+			ok          = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -20 && values.m_counts_x == 96;
+			// with no pitch change srconfigs takes the counts from the yaw
+			// (45 of 2 degrees) and leaves pitch free, turning as much.
 			step = step_of( 10.0f, 0.0f, 10.0f, 90.0f, snap_kind_t::mini );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 20.0f && values.m_counts_y == 0 && values.m_counts_x == -205;
-			// pitch locked (sens_horiz_only): the same yaw counts, the pitch held,
-			// and the auto divider at the player's own yaw speed.
+			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && close( values.m_sensitivity * default_turn, 2.0f ) && values.m_counts_y == 0 &&
+			     values.m_counts_x == -45 && close( apply_counts( { 10.0f, 0.0f }, values, 0, 1 ).m_pitch, 12.0f );
+			// pitch locked (sens_horiz_only), by the player's choice: sensitivity
+			// 0.0001, 2 degree yaw counts, and the auto divider at the player's
+			// own yaw speed on x and a large one on y.
 			step = step_of( 10.0f, 0.0f, 30.0f, 90.0f, snap_kind_t::mini, axis_lock_t::yaw_only );
 			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == held_sensitivity && values.m_counts_y == 0 &&
-			     values.m_counts_x == -205 && close( apply_counts( { 10.0f, 0.0f }, values, 0, 50 ).m_pitch, 10.0f, 0.001f ) && auto_dividers( values, 1.0f, 0.022f ).m_x == 20 &&
-			     auto_dividers( values, 1.0f, 0.022f ).m_y == 1;
+			     values.m_counts_x == -45 && close( apply_counts( { 10.0f, 0.0f }, values, 0, 50 ).m_pitch, 10.0f, 0.001f ) &&
+			     snap_dividers( step, values, 1.0f, 0.022f, true ).m_x == 91 && snap_dividers( step, values, 1.0f, 0.022f, true ).m_y == 500;
+			// a float's last bit adds no count: -95.169 - 174.831 is 90.0000076 in float, still 45.
+			step = step_of( -19.9065f, 174.831f, 30.0f, -95.169f, snap_kind_t::mini, axis_lock_t::yaw_only );
+			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_x == -45 && snap_dividers( step, values, 2.0f, 0.022f, false ).m_x == 45;
 			// yaw locked (sens_vert_only): m_yaw 0, so horizontal counts don't turn.
 			step = step_of( 10.0f, 0.0f, 60.0f, 90.0f, snap_kind_t::mini, axis_lock_t::pitch_only );
-			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f && values.m_counts_x == 0 && values.m_counts_y == 114 &&
+			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f && values.m_counts_x == 0 && values.m_counts_y == 25 &&
 			     apply_counts( { 10.0f, 0.0f }, values, 40, 0 ).m_yaw == 0.0f;
 			// the hint names the locked axis.
 			ok = ok && std::string{ lock_hint( step ) } == "Yaw locked" && std::string{ lock_hint( step_of( 0.0f, 0.0f, 0.0f, 90.0f, snap_kind_t::snap, axis_lock_t::yaw_only ) ) } == "Pitch locked" &&
@@ -264,7 +283,8 @@ namespace p2sr::tests {
 								for( const float to_yaw : yaws ) {
 									const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, kind, lock.m_lock );
 									ok                     = ok && snap_values( step, 1.0f, 500, values ) && std::isfinite( values.m_sensitivity ) && std::isfinite( values.m_yaw ) &&
-									     values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f && values.m_divider >= 1 && ( kind != snap_kind_t::mini || values.m_sensitivity <= 20.0f );
+									     values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f && values.m_divider >= 1 &&
+									     ( kind != snap_kind_t::mini || values.m_sensitivity * default_turn <= default_mini_size * 1.0001f );
 								}
 							}
 						}
@@ -295,13 +315,308 @@ namespace p2sr::tests {
 			return ok && in_solo == 1 && in_coop == 1;
 		}
 
-		// the values kept while armed come back exactly, with 9 digits.
+		// the values kept while armed are the cvars' own texts and come back
+		// verbatim (#1396): 0.76 stays 0.76, never 0.759999990.
 		bool test_saved_values( ) {
-			const saved_mouse_t saved{ 1.23456789f, 0.0219999999f, 1 };
+			bool ok = true;
+			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
+				const saved_mouse_t saved{ kept_text( sensitivity, 9.0 ), kept_text( "0.022", 9.0 ), kept_text( "1", 9.0 ), std::string{} };
+				saved_mouse_t       back{ };
+				ok = ok && saved.m_sensitivity == sensitivity && saved_text( saved ) == std::string{ sensitivity } + " 0.022 1" && parse_saved( saved_text( saved ).c_str( ), back ) &&
+				     back.m_sensitivity == sensitivity && back.m_yaw == "0.022" && back.m_customaccel == "1" && kept_value( back.m_sensitivity ) == static_cast< float >( std::atof( sensitivity ) );
+			}
+			// m_rawinput is kept as a fourth value.
 			saved_mouse_t       back{ };
-			bool                ok = parse_saved( saved_text( saved ).c_str( ), back ) && back.m_sensitivity == saved.m_sensitivity && back.m_yaw == saved.m_yaw && back.m_customaccel == 1 &&
-			          !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) && !parse_saved( "nan 0.022 0", back );
-			ok = ok && value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.23456789" && value_command( "m_yaw", 0.022 ) == "m_yaw 0.022";
+			const saved_mouse_t raw{ "0.76", "0.022", "0", "0" };
+			ok = ok && saved_text( raw ) == "0.76 0.022 0 0" && parse_saved( "0.76 0.022 0 0", back ) && back.m_rawinput == "0";
+			// an older config's 9 digits (and no m_rawinput) still read; text
+			// that isn't one number is never kept or sent to the console.
+			ok = ok && parse_saved( "0.759999990 0.0219999999 0", back ) && back.m_sensitivity == "0.759999990" && back.m_rawinput.empty( ) && kept_value( back.m_sensitivity ) == 0.76f;
+			ok = ok && kept_text( "1; quit", 0.5 ) == "0.5" && kept_text( " 2", 2.0 ) == "2" && kept_text( "", 3.0 ) == "3" && kept_text( "nan", 1.0 ) == "1" && kept_text( nullptr, 0.76f ) == "0.76" &&
+			     number_text( "1e3" ) && !number_text( "1 2" ) && !number_text( "inf" );
+			ok = ok && !parse_saved( "", back ) && !parse_saved( "1 2", back ) && !parse_saved( "0 0.022 0", back ) && !parse_saved( "nan 0.022 0", back ) && !parse_saved( "1 2 3 4 5", back ) &&
+			     !parse_saved( "1 0.022 x", back ) && !parse_saved( "1;quit 0.022 0", back );
+			ok = ok && value_command( "sensitivity", 1.23456789 ) == "sensitivity 1.2345679" && value_command( "m_yaw", 0.022 ) == "m_yaw 0.022" &&
+			     value_command( "sensitivity", 0.0001f ) == "sensitivity 0.0001";
+			return ok;
+		}
+
+		// an engine for the restore paths: the console sets a cvar's text
+		// verbatim, as the game does, and the float is read from it.
+		struct engine_rig_t {
+			Events                               m_events;
+			Config                               m_config;
+			viewsnaps::Viewsnaps                 m_snaps;
+			std::map< std::string, std::string > m_cvars{ { "sensitivity", "3" }, { "m_yaw", "0.022" }, { "m_customaccel", "0" }, { "m_rawinput", "1" }, { "m_pitch", "0.022" } };
+			std::vector< std::string >           m_commands;
+			bool                                 m_challenge{ true };
+			std::uint32_t                        m_divider_x{ 1 };
+			std::uint32_t                        m_divider_y{ 1 };
+
+			void run_console( ) {
+				for( const std::string& command : m_commands ) {
+					const std::size_t space = command.find( ' ' );
+					if( space != std::string::npos )
+						m_cvars[ command.substr( 0, space ) ] = command.substr( space + 1 );
+				}
+				m_commands.clear( );
+			}
+
+			bool install( ) {
+				static const std::string routes = base_folder( );
+				viewsnaps::sources_t     sources{ };
+				sources.m_events      = &m_events;
+				sources.m_config      = &m_config;
+				sources.m_context     = this;
+				sources.m_base_folder = routes.c_str( );
+				sources.m_run         = []( void* context, const char* command ) {
+                    static_cast< engine_rig_t* >( context )->m_commands.emplace_back( command );
+                    return true;
+				};
+				sources.m_cvar = []( void* context, const char* name, float& value ) {
+					const auto& self  = *static_cast< const engine_rig_t* >( context );
+					const auto  found = self.m_cvars.find( name );
+					if( found == self.m_cvars.end( ) )
+						return false;
+					value = static_cast< float >( std::atof( found->second.c_str( ) ) );
+					return true;
+				};
+				sources.m_cvar_text = []( void* context, const char* name, std::string& text ) {
+					const auto& self  = *static_cast< const engine_rig_t* >( context );
+					const auto  found = self.m_cvars.find( name );
+					if( found == self.m_cvars.end( ) )
+						return false;
+					text = found->second;
+					return true;
+				};
+				sources.m_where = []( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
+					challenge = static_cast< engine_rig_t* >( context )->m_challenge;
+					here      = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
+					category  = challenge ? "sp_cm" : "fullgame";
+				};
+				sources.m_set_divider = []( void* context, std::uint32_t x, std::uint32_t y ) {
+					auto& self       = *static_cast< engine_rig_t* >( context );
+					self.m_divider_x = x;
+					self.m_divider_y = y;
+				};
+				return m_snaps.install( sources );
+			}
+
+			// the player's own values, exactly as they set them (raw input off too).
+			bool own( const char* sensitivity ) const {
+				return m_cvars.at( "sensitivity" ) == sensitivity && m_cvars.at( "m_yaw" ) == "0.022" && m_cvars.at( "m_customaccel" ) == "1" && m_cvars.at( "m_rawinput" ) == "0";
+			}
+		};
+
+		// every path that disarms puts the player's sensitivity back as the
+		// very text they had (#1396): Reset mouse, a restart, a run's timer
+		// reset, the CM restart's load, quitting and a crash while armed.
+		bool test_restore_verbatim( ) {
+			bool ok = true;
+			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
+				engine_rig_t rig;
+				rig.m_cvars[ "sensitivity" ]   = sensitivity;
+				rig.m_cvars[ "m_customaccel" ] = "1";
+				rig.m_cvars[ "m_rawinput" ]    = "0";
+				ok                             = rig.install( ) && ok;
+				rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+				rig.m_snaps.set_enabled( true );
+
+				// a key press arms, Reset mouse puts it back.
+				const auto armed = [ & ]( ) {
+					rig.run_console( );
+					return rig.m_snaps.armed( ) && rig.m_cvars[ "sensitivity" ] != sensitivity && rig.m_cvars[ "m_customaccel" ] == "0" && rig.m_cvars[ "m_rawinput" ] == "1";
+				};
+				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+				ok = ok && armed( ) && rig.m_snaps.action( "reset" );
+				rig.run_console( );
+				ok = ok && rig.own( sensitivity );
+
+				// a restart and a run's timer reset.
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_events.dispatch( restart_event_t{ "sp_a3_crazy_box", 2 } );
+				rig.run_console( );
+				ok = ok && !rig.m_snaps.armed( ) && rig.own( sensitivity );
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+				rig.run_console( );
+				ok = ok && !rig.m_snaps.armed( ) && rig.own( sensitivity );
+
+				// the CM restart: the load puts the values back and arms again;
+				// the level end's reset whose commands still wait in the console
+				// when the next load arms keeps the player's own.
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+				ok = ok && std::find( rig.m_commands.begin( ), rig.m_commands.end( ), std::string{ "sensitivity " } + sensitivity ) != rig.m_commands.end( ) && armed( );
+				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 3 } );
+				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 200 } );
+				rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+				rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+				ok = ok && armed( ) && rig.m_snaps.action( "reset" );
+				rig.run_console( );
+				ok = ok && rig.own( sensitivity );
+
+				// quitting while armed.
+				ok = ok && rig.m_snaps.action( "next" ) && armed( );
+				rig.m_snaps.shutdown( );
+				rig.run_console( );
+				ok = ok && rig.own( sensitivity );
+
+				// a crash while armed: the next start's first frame.
+				engine_rig_t next;
+				ok = next.install( ) && ok;
+				ok = ok && next.m_config.set_text( next.m_config.find( saved_setting ), ( std::string{ sensitivity } + " 0.022 1 0" ).c_str( ) );
+				next.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+				next.run_console( );
+				ok = ok && next.own( sensitivity );
+				rig.m_snaps.remove( );
+				next.m_snaps.remove( );
+			}
+
+			// Arm at a challenge mode load off: the load arms nothing, and a key press still does.
+			engine_rig_t rig;
+			ok = rig.install( ) && ok;
+			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
+			rig.m_snaps.set_enabled( true );
+			const setting_id_t auto_arm = rig.m_config.find( auto_arm_setting );
+			ok                          = ok && auto_arm != invalid_setting && rig.m_config.toggle( auto_arm ) && rig.m_config.set_toggle( auto_arm, false );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a3_crazy_box" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			ok = ok && !rig.m_snaps.armed( ) && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( );
+			rig.m_snaps.remove( );
+			return ok;
+		}
+
+		struct chunk_random_t {
+			std::uint32_t m_state;
+
+			std::int32_t next( std::int32_t below ) noexcept {
+				m_state = m_state * 1664525u + 1013904223u;
+				return static_cast< std::int32_t >( ( m_state >> 8 ) % static_cast< std::uint32_t >( below ) );
+			}
+		};
+
+		// a hand movement through points as raw reads, split at random: each
+		// read some of the way toward the next point, y wobbling as a real
+		// hand does.
+		std::vector< std::pair< int, int > > hand_reads( const std::vector< std::int32_t >& points, std::uint32_t seed ) {
+			chunk_random_t                       random{ seed };
+			std::vector< std::pair< int, int > > reads;
+			std::int32_t                         at{ };
+			for( const std::int32_t point : points ) {
+				while( at != point ) {
+					std::int32_t step = point - at;
+					const auto   most = 1 + random.next( 60 );
+					step              = step > most ? most : step < -most ? -most
+					                                                      : step;
+					// now and then a read a little past where the hand was headed.
+					if( random.next( 8 ) == 0 && point - at - step != 0 )
+						step += ( step > 0 ? 1 : -1 ) * random.next( 3 );
+					reads.emplace_back( step, random.next( 41 ) - 20 );
+					at += step;
+				}
+			}
+			return reads;
+		}
+
+		// Crazy Box's turn (srconfigs' cm route: 2 degrees a count, pitch held
+		// at sensitivity 0.0001): out past 98 degrees and back, however the
+		// reads split the hand, gives the counts of where the hand is (a
+		// sensor of 120 raw counts a count, the hand at -90 in the middle of
+		// one) and lands back on -90, pitch where it was (#1396). The game's
+		// float math, read by read.
+		bool test_turn_round_trip( ) {
+			const std::vector< snap_route_t > routes = read_route_folder( base_folder( ), true );
+			const snap_route_t*               box    = find_route( routes, "sp_a3_crazy_box", "cm" );
+			if( !box || box->m_steps.size( ) != 3 || box->m_steps[ 1 ].m_kind != snap_kind_t::turn )
+				return false;
+
+			const snap_step_t& step = box->m_steps[ 1 ];
+			snap_values_t      values;
+			if( !snap_values( step, 0.76f, 500, values ) )
+				return false;
+			const axis_dividers_t dividers = snap_dividers( step, values, 0.76f, 0.022f, true );
+			// 2 / ( 0.76 * 0.022 ) = 119.6 raw counts a turn count; pitch the row's 500.
+			bool ok = dividers.m_x == 120 && dividers.m_y == 500 && values.m_sensitivity == 0.0001f && values.m_yaw == 20000.0f;
+
+			const view_t start{ 24.2f, -90.0f };
+			for( std::uint32_t seed = 1; seed <= 200 && ok; ++seed ) {
+				CountDivider divider;
+				divider.set( dividers.m_x, dividers.m_y );
+				// out past four counts' worth, then back home to within a count.
+				const std::int32_t out  = 480 + static_cast< std::int32_t >( seed * 7 % 119 );
+				const std::int32_t home = static_cast< std::int32_t >( seed * 13 % 239 ) - 119;
+				view_t             view = start;
+				std::int64_t       raw{ };
+				std::int64_t       given{ };
+				for( const auto& [ x, y ] : hand_reads( { out, home }, seed ) ) {
+					int game_x = x;
+					int game_y = y;
+					divider.apply( game_x, game_y );
+					view = apply_counts( view, values, game_x, game_y );
+					raw += x;
+					given += game_x;
+					const std::int64_t bin = raw + 60 >= 0 ? ( raw + 60 ) / 120 : -( ( 59 - raw ) / 120 );
+					ok                     = ok && given == bin && close( view.m_pitch, start.m_pitch, 0.001f ) && close( wrap_yaw( view.m_yaw - ( start.m_yaw - 2.0f * static_cast< float >( bin ) ) ), 0.0f, 0.0001f );
+				}
+				ok = ok && raw == home && ( home < -60 || home >= 60 || ( given == 0 && close( view.m_yaw, -90.0f, 0.0001f ) ) );
+			}
+
+			// its first snap (1 down, yaw locked) never turns yaw, whatever x does.
+			const snap_step_t& down     = box->m_steps[ 0 ];
+			ok                          = ok && snap_values( down, 0.76f, 500, values );
+			const axis_dividers_t first = snap_dividers( down, values, 0.76f, 0.022f, true );
+			CountDivider          divider;
+			divider.set( first.m_x, first.m_y );
+			view_t view{ 0.0f, -90.0f };
+			for( const auto& [ x, y ] : hand_reads( { 900, -700, 40 }, 99 ) ) {
+				int game_x = x;
+				int game_y = y;
+				divider.apply( game_x, game_y );
+				view = apply_counts( view, values, game_x, game_y );
+				ok   = ok && view.m_yaw == -90.0f;
+			}
+			return ok && values.m_yaw == 0.0f;
+		}
+
+		// a mini-snap's counts come from the net hand movement: fed in any
+		// chunking, with overshoots and reversals, the same movement always
+		// gives the same game counts and the same angle, on the target.
+		bool test_mini_chunkings( ) {
+			const snap_step_t step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
+			snap_values_t     values;
+			if( !snap_values( step, 2.0f, 500, values ) )
+				return false;
+			const axis_dividers_t dividers = snap_dividers( step, values, 2.0f, 0.022f, true );
+			bool                  ok       = dividers.m_x == 45 && dividers.m_y == 45 && values.m_counts_x == 48 && values.m_counts_y == -10;
+
+			const view_t from{ 0.0f, -90.0f };
+			const view_t landed = apply_counts( from, values, values.m_counts_x, values.m_counts_y );
+			ok                  = ok && lands( step, 2.0f );
+			for( std::uint32_t seed = 1; seed <= 200 && ok; ++seed ) {
+				CountDivider divider;
+				divider.set( dividers.m_x, dividers.m_y );
+				// x out past the snap and back to it; y on its own path, up past and back.
+				const auto        x_reads = hand_reads( { 2400 + static_cast< std::int32_t >( seed % 50 ), 2155 + static_cast< std::int32_t >( seed % 10 ) }, seed );
+				const auto        y_reads = hand_reads( { -540 - static_cast< std::int32_t >( seed % 30 ), -445 - static_cast< std::int32_t >( seed % 10 ) }, seed + 1000 );
+				std::int64_t      game_x{ };
+				std::int64_t      game_y{ };
+				view_t            view  = from;
+				const std::size_t reads = std::max( x_reads.size( ), y_reads.size( ) );
+				for( std::size_t read = 0; read < reads; ++read ) {
+					int x = read < x_reads.size( ) ? x_reads[ read ].first : 0;
+					int y = read < y_reads.size( ) ? y_reads[ read ].first : 0;
+					divider.apply( x, y );
+					game_x += x;
+					game_y += y;
+					view = apply_counts( view, values, x, y );
+				}
+				// the same counts every time; the angle they make is the one,
+				// and the game's float, read by read, stays on it.
+				ok = ok && game_x == 48 && game_y == -10 && apply_counts( from, values, static_cast< std::int32_t >( game_x ), static_cast< std::int32_t >( game_y ) ).m_yaw == landed.m_yaw &&
+				     close( view.m_pitch, landed.m_pitch, 0.0005f ) && close( wrap_yaw( view.m_yaw - landed.m_yaw ), 0.0f, 0.0005f );
+			}
 			return ok;
 		}
 
@@ -309,19 +624,19 @@ namespace p2sr::tests {
 		// player's own sensitivity needs to turn the step's angle, rounded, at
 		// least 1; an axis the step doesn't turn stays 1:1.
 		bool test_auto_divider( ) {
-			const auto dividers = []( float from_pitch, float from_yaw, float to_pitch, float to_yaw, axis_lock_t lock, float own, float yaw, float pitch ) {
+			const auto dividers = []( float from_pitch, float from_yaw, float to_pitch, float to_yaw, axis_lock_t lock, float own, float yaw ) {
 				const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, snap_kind_t::snap, lock );
 				snap_values_t     values;
-				return snap_values( step, own, 500, values, pitch ) ? auto_dividers( values, own, yaw, pitch ) : axis_dividers_t{ 0, 0 };
+				return snap_values( step, own, 500, values ) ? auto_dividers( values, own, yaw ) : axis_dividers_t{ 0, 0 };
 			};
 			// 90 degrees of yaw at sensitivity 2, m_yaw 0.022: 90 / 0.044 = 2045.45.
-			const axis_dividers_t yaw = dividers( 0.0f, 0.0f, 0.0f, 90.0f, axis_lock_t::yaw_only, 2.0f, 0.022f, 0.022f );
+			const axis_dividers_t yaw = dividers( 0.0f, 0.0f, 0.0f, 90.0f, axis_lock_t::yaw_only, 2.0f, 0.022f );
 			// Crazy Box: 58.448 up (1328.36 counts), 90 right; m_yaw doubled halves x.
-			const axis_dividers_t box  = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f, 0.022f );
-			const axis_dividers_t fast = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.044f, 0.022f );
+			const axis_dividers_t box  = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f );
+			const axis_dividers_t fast = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.044f );
 			// a tiny turn still needs one count; a pitch-only step leaves x 1:1.
-			const axis_dividers_t tiny  = dividers( 0.0f, 0.0f, -0.01f, 0.01f, axis_lock_t::both, 2.0f, 0.022f, 0.022f );
-			const axis_dividers_t pitch = dividers( 0.0f, 0.0f, -45.0f, 0.0f, axis_lock_t::pitch_only, 1.0f, 0.022f, 0.022f );
+			const axis_dividers_t tiny  = dividers( 0.0f, 0.0f, -0.01f, 0.01f, axis_lock_t::both, 2.0f, 0.022f );
+			const axis_dividers_t pitch = dividers( 0.0f, 0.0f, -45.0f, 0.0f, axis_lock_t::pitch_only, 1.0f, 0.022f );
 			snap_values_t         held{ 1.0f, 1.0f, 1, 0, 0 };
 			const axis_dividers_t none = auto_dividers( held, 0.0f, 0.022f );
 			return yaw.m_x == 2045 && yaw.m_y == 1 && box.m_x == 2045 && box.m_y == 1328 && fast.m_x == 1023 && fast.m_y == 1328 && tiny.m_x == 1 && tiny.m_y == 1 &&
@@ -952,9 +1267,10 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// turning the feature on with m_rawinput 0 sets it to 1 and says so;
-		// like srconfigs, an armed snap never notices the mouse: nothing says it
-		// landed and the next snap arms only when the player asks (#1314).
+		// turning the feature on leaves m_rawinput alone; arming sets it to 1
+		// and Reset mouse puts the player's 0 back. like srconfigs, an armed
+		// snap never notices the mouse: nothing says it landed and the next
+		// snap arms only when the player asks (#1314).
 		struct flow_rig_t {
 			Events                     m_events;
 			Config                     m_config;
@@ -977,8 +1293,8 @@ namespace p2sr::tests {
 			sources.m_run         = []( void* context, const char* command ) {
                 auto& self = *static_cast< flow_rig_t* >( context );
                 self.m_commands.emplace_back( command );
-                if( std::string( command ) == "m_rawinput 1" )
-                    self.m_rawinput = 1.0f;
+                if( std::string( command ).rfind( "m_rawinput ", 0 ) == 0 )
+                    self.m_rawinput = std::strtof( command + 11, nullptr );
                 return true;
 			};
 			sources.m_cvar = []( void* context, const char* name, float& value ) {
@@ -1004,11 +1320,11 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
 			rig.m_snaps.set_enabled( true );
-			// the hint is off until the player turns it on.
+			// the hint, like viewsnaps, is on by default (#1396).
 			const setting_id_t hint = rig.m_config.find( hint_setting );
-			ok                      = ok && hint != invalid_setting && !rig.m_config.toggle( hint ) && rig.m_config.set_toggle( hint, true );
-			ok                      = ok && rig.m_rawinput == 1.0f && rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "Raw input" ) != std::string::npos;
-			ok                      = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( );
+			ok                      = ok && hint != invalid_setting && rig.m_config.toggle( hint ) && feature_info( feature_t::viewsnaps ).m_default == 1;
+			ok                      = ok && rig.m_rawinput == 0.0f && rig.m_toasts.empty( );
+			ok                      = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( ) && rig.m_rawinput == 1.0f;
 			if( !ok )
 				return false;
 
@@ -1024,7 +1340,7 @@ namespace p2sr::tests {
 
 			// the player arms the next snap, then resets: the mouse comes back.
 			ok = ok && rig.m_snaps.action( "next" ) && rig.m_snaps.hint( ).m_step == 2 && rig.m_snaps.hint( ).m_steps == 2;
-			ok = ok && rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1;
+			ok = ok && rig.m_snaps.action( "reset" ) && !rig.m_snaps.armed( ) && rig.m_divider_x == 1 && rig.m_divider_y == 1 && rig.m_rawinput == 0.0f;
 
 			// a restarted map and a reset run disarm and put the mouse values back at once.
 			for( int reset = 0; reset < 2; ++reset ) {
@@ -1171,6 +1487,9 @@ namespace p2sr::tests {
 		    { "viewsnaps values stay finite", test_finite },
 		    { "viewsnaps route places", test_route_holds },
 		    { "viewsnaps saved values", test_saved_values },
+		    { "viewsnaps restore the exact sensitivity", test_restore_verbatim },
+		    { "viewsnaps turn round trip lands exactly", test_turn_round_trip },
+		    { "viewsnaps mini-snap chunkings", test_mini_chunkings },
 		    { "viewsnaps auto count divider", test_auto_divider },
 		    { "viewsnaps route for here", test_route_for },
 		    { "viewsnaps load arming and hints", test_load_and_hints },

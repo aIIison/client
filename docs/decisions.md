@@ -24,6 +24,61 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnaps: what a client may do with the mouse
+**Decision:** Anything the client does to raw mouse counts must behave exactly like a change of
+the mouse's DPI, where a different DPI on X and on Y counts too, since some mice offer it.
+Everything else a feature does to the mouse must be something the stock game and a cfg could do.
+**Means:** #1396 measured viewsnaps against this (docs/viewsnaps-audit.md) and reworked them: the
+count divider is a coarser sensor per axis (whole raw counts a game count, bins with the hand in
+the middle of one at arming, so the same hand movement gives the same counts however the reads
+split it); nothing takes counts away any more (the zero-count lock is gone); pitch uses 0.022,
+which the game holds `m_pitch` to without `sv_cheats`; pitch held is sensitivity 0.0001;
+mini-snaps follow srconfigs' algorithm with its size; `m_rawinput` is saved and put back like
+the other values instead of being forced on; the small angle decay patch checks the player SAR
+checks. docs/viewsnaps-plan.md and docs/verification.md say so.
+
+### 2026-12-18 · maintainer · Viewsnaps: arming at a challenge mode load is a row, on by default
+**Decision:** Arming the first snap at a challenge mode load stays, at the map load itself as
+#1382 made it, but the player can switch it off.
+**Means:** #1396 adds Arm at a challenge mode load to Settings › Viewsnaps (and the Session
+rows), on by default. Off, no load arms anything and the player arms with the bind.
+
+### 2026-12-18 · maintainer · Viewsnaps: a restart or reset puts the mouse back in every mode
+**Decision:** The restore at a restart or a timer reset (#1358) stays as it is, in every mode.
+**Means:** No change in #1396.
+
+### 2026-12-18 · maintainer · Viewsnaps: the per-axis auto divider stays on by default
+**Decision:** The Auto count divider, a divider of its own on each axis, stays and stays on by
+default: a mouse with its own X and Y DPI does the same.
+**Means:** No change in #1396 beyond holding it to the DPI rule above.
+
+### 2026-12-18 · maintainer · Viewsnaps put back the exact sensitivity and land the same way every time
+**Decision:** A snap must hand back the player's sensitivity exactly as they had it (0.76 stays
+0.76, never a float printed with 9 digits), on every path that disarms. And a snap of a given
+angle needs a fixed physical mouse distance at the player's sensitivity, as in srconfigs'
+model: the same hand movement must give the same angle however the mouse's counts arrive.
+**Means:** #1396: the saved values are the cvars' own text, set back verbatim (Reset mouse, a
+restart or reset run, the CM restart, quitting, a crash while armed). The count divider counts
+from the hand's position since it was set (see "what a client may do with the mouse" above)
+instead of carrying a remainder per read. Detecting a landed snap stays out.
+docs/viewsnaps-plan.md says so.
+
+### 2026-12-18 · maintainer · Angle decay rows, viewsnaps and the snap hint on by default
+**Decision:** The minor and small angle decay rows are allowed in runs, as SAR's patches are, and
+their help must not say otherwise. The angle decay rows, Viewsnaps and Show the snap hint are all
+on by default. A player who never changed them gets them on; a player who turned one off keeps
+it off. This replaces the hint's default in "Snap hint off by default; a reset puts the mouse
+back" (#1358).
+**Means:** #1396: `no_minor_angle_decay`, `no_small_angle_decay` and `viewsnaps` default to 1 in
+the feature table (all still `allowed`) and `viewsnap_hint` to 1; the angle decay help drops "Not
+yet approved for runs". The settings files keep only values that differ from the default, so an
+"off" chosen before this change, which was the default then, was never written and can't be told
+apart from untouched: those rows come on too, and turning one off from now on is kept. With
+Viewsnaps on, a challenge mode load arms a route's first snap (Crazy Box's included) for every
+player who hasn't turned Viewsnaps or Arm at a challenge mode load off.
+tests/game/angle_decay.cfg turns both rows off for its baseline. docs/viewsnaps-plan.md and the
+wiki's Viewsnaps and Settings pages say so.
+
 ### 2026-12-18 · maintainer · A carried frame waits for 1 ms of new time
 **Decision:** The speedrun moderators found that at `fps_max 999` in Run mode, with the frame
 limiter on and frametime_uncap off, game time ran about a quarter of a second a minute ahead:
@@ -251,6 +306,9 @@ row ("N without a hash") show it. docs/verification.md.
   menu start loads, and Restart names its map; the lobby keeps its fresh session. Wiki: Coop.
 
 ### 2026-12-18 · maintainer · Snap hint off by default; a reset puts the mouse back
+
+**Replaced in part:** the hint's default is on again since "Angle decay rows, viewsnaps and the
+snap hint on by default" (#1396); the reset part still holds.
 
 - **Decision:** the "Show the snap hint" row is off by default; a player who changed it keeps
   their value. When the player restarts the map or the run is reset (the level restart, auto

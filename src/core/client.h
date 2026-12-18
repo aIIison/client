@@ -348,6 +348,8 @@ namespace p2sr {
 
 		// client_engine.cpp: a game cvar's value; false when it isn't found.
 		bool variable_value( const char* name, float& value ) const;
+		// a cvar's text as the engine keeps it; false for none.
+		bool variable_text( const char* name, std::string& text ) const;
 
 		// client_commands.cpp: the first frame, when the engine bridge has
 		// reached the console: the client's own commands go into its registry.

@@ -64,22 +64,27 @@ namespace p2sr {
 	};
 
 	// the viewsnaps' count divider (docs/viewsnaps-plan.md): the game gets
-	// one count for every n raw ones, with its own n on each axis (the auto
-	// count divider needs a different one for x and y). each read adds the
-	// sums to the axis's carry, hands out carry / n (toward zero, so either
-	// direction needs n counts) and keeps the rest. at 1 on both axes a read
-	// is one compare and the sums pass untouched, wrap and all. game thread
+	// one count for every n raw ones, with its own n on each axis, as a
+	// mouse set to a lower DPI (X and Y apart, as some mice allow) does. It
+	// quantizes the hand's position as a coarser sensor would: its bins are
+	// n raw counts wide, the hand at set( ) in the middle of one, and the
+	// game counts since set( ) are the bins the hand moved across:
+	// floor( ( total + n / 2 ) / n ), the total the net raw counts since
+	// then. Each read hands out what its sum changes that by. So the same
+	// hand movement gives the same counts however the reads split it, a hand
+	// back where it started gives every count back, and k counts need the
+	// hand k bins out, give or take half a bin. at 1 on both axes a read is
+	// one compare and the sums pass untouched, wrap and all. game thread
 	// only.
 	class CountDivider {
 	public:
 		// x and y raw counts per game count from now on, starting afresh:
-		// what was carried is dropped, so a snap armed now needs exactly that
-		// many counts. 0 counts as 1.
+		// the hand is in the middle of a bin now. 0 counts as 1.
 		void set( std::uint32_t x, std::uint32_t y ) noexcept {
 			m_nx     = x ? x : 1;
 			m_ny     = y ? y : 1;
-			m_x      = 0;
-			m_y      = 0;
+			m_x      = { };
+			m_y      = { };
 			m_active = m_nx != 1 || m_ny != 1;
 		}
 
@@ -87,8 +92,8 @@ namespace p2sr {
 			if( !m_active )
 				return;
 
-			x = divide( m_x, x, m_nx );
-			y = divide( m_y, y, m_ny );
+			x = m_x.add( x, m_nx );
+			y = m_y.add( y, m_ny );
 		}
 
 		std::uint32_t divider_x( ) const noexcept {
@@ -99,29 +104,48 @@ namespace p2sr {
 			return m_ny;
 		}
 
-		// the raw counts not handed out yet; less than n either way.
+		// how far the hand is from the middle of its bin, in raw counts:
+		// within half a bin either way.
 		std::int64_t carry_x( ) const noexcept {
-			return m_x;
+			return m_x.carry( m_nx );
 		}
 
 		std::int64_t carry_y( ) const noexcept {
-			return m_y;
+			return m_y.carry( m_ny );
 		}
 
 	private:
-		// the carry stays under n, so at n == 1 the out is the int read and
-		// at n >= 2 it is at most half an int past it: it always fits.
-		static int divide( std::int64_t& carry, int counts, std::uint32_t n ) noexcept {
-			carry += counts;
-			const std::int64_t out = carry / n;
-			carry -= out * n;
-			return static_cast< int >( out );
-		}
+		struct axis_t {
+			std::int64_t m_total{ };  // raw counts since set( ), net
+			std::int64_t m_given{ };  // game counts handed out since, net: the bin the hand is in
+
+			static std::int64_t bin( std::int64_t total, std::int64_t n ) noexcept {
+				const std::int64_t shifted = total + n / 2;
+				return shifted >= 0 ? shifted / n : -( ( -shifted + n - 1 ) / n );
+			}
+
+			// at n == 1 the read passes untouched (wrapped sums too). at n >= 2
+			// the out is at most half an int past the read plus one: it fits.
+			int add( int counts, std::uint32_t n ) noexcept {
+				if( n == 1 )
+					return counts;
+
+				m_total += counts;
+				const std::int64_t want = bin( m_total, n );
+				const std::int64_t out  = want - m_given;
+				m_given                 = want;
+				return static_cast< int >( out );
+			}
+
+			std::int64_t carry( std::uint32_t n ) const noexcept {
+				return n == 1 ? 0 : m_total - m_given * static_cast< std::int64_t >( n );
+			}
+		};
 
 		std::uint32_t m_nx{ 1 };
 		std::uint32_t m_ny{ 1 };
-		std::int64_t  m_x{ };
-		std::int64_t  m_y{ };
+		axis_t        m_x;
+		axis_t        m_y;
 		bool          m_active{ };
 	};
 

@@ -16,16 +16,29 @@ namespace p2sr::viewsnaps {
 	inline constexpr std::uint32_t max_divider{ 10000 };
 
 	// the player's own mouse values, put back by Reset mouse (and at the
-	// next start after a crash while armed).
+	// next start after a crash while armed): each the cvar's text as the
+	// engine keeps it ("0.76"), set back verbatim, never through a float.
 	struct saved_mouse_t {
-		float        m_sensitivity{ };
-		float        m_yaw{ };
-		std::int32_t m_customaccel{ };
+		std::string m_sensitivity;
+		std::string m_yaw;
+		std::string m_customaccel;
+		std::string m_rawinput;  // empty: not kept (a config from before it was)
 	};
 
-	// as the config keeps them: "<sensitivity> <m_yaw> <m_customaccel>", the
-	// numbers with 9 significant digits so a float comes back exactly. parse
-	// is false for text that isn't one (empty: nothing saved).
+	// text that is one finite number and nothing else (no spaces, no
+	// second command), as the saved values must be to go to the console.
+	bool number_text( const char* text );
+
+	// a cvar's text to keep: the engine's own when it is a number, else the
+	// shortest text that gives the same float back.
+	std::string kept_text( const char* text, double value );
+
+	// the float the engine reads from a kept text, as it does: atof, then float.
+	float kept_value( const std::string& text );
+
+	// as the config keeps them: "<sensitivity> <m_yaw> <m_customaccel>
+	// <m_rawinput>", each text verbatim. parse is false for text that isn't
+	// three or four numbers with a positive sensitivity (empty: nothing saved).
 	std::string saved_text( const saved_mouse_t& saved );
 	bool        parse_saved( const char* text, saved_mouse_t& out );
 
