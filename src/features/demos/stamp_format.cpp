@@ -238,6 +238,18 @@ namespace p2sr::demos::stamp {
 			}
 			case message_hash_missing:
 				return reader.text( entry.m_name ) && reader.text( entry.m_value );
+			case message_run_save: {
+				// "<start>, <ticks> ticks, <file> <BLAKE3 or unreadable>"
+				std::string     start, file;
+				std::uint32_t   ticks{ };
+				blake3_digest_t digest{ };
+				if( !reader.text( start ) || !reader.u32( ticks ) || !reader.text( file ) || !reader.bytes( digest.data( ), digest.size( ) ) )
+					return false;
+				entry.m_name  = "run save";
+				entry.m_value = start + ", " + std::to_string( static_cast< std::int32_t >( ticks ) ) + " ticks, " + file + " " +
+				                ( digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest ) );
+				return true;
+			}
 			case message_mode:
 			case message_run_status:
 			case message_timer:
@@ -505,6 +517,15 @@ namespace p2sr::demos::stamp {
 		MessageWriter out = message( message_hash_missing );
 		out.text( file );
 		out.text( reason );
+		return out;
+	}
+
+	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file, const blake3_digest_t& digest ) noexcept {
+		MessageWriter out = message( message_run_save );
+		out.text( start );
+		out.u32( static_cast< std::uint32_t >( ticks ) );
+		out.text( file );
+		out.bytes( digest.data( ), digest.size( ) );
 		return out;
 	}
 

@@ -80,6 +80,14 @@ namespace p2sr::demos {
 		run_mode::badge_t                            m_badge;  // the run badge now
 	};
 
+	// the single player start chosen now when it loads a save (#1344): the
+	// start's id, the time it gives a run and the save file's path.
+	struct stamp_run_save_t {
+		const char*  m_start{ };
+		std::int32_t m_ticks{ };
+		std::string  m_path;
+	};
+
 	// a loaded native mod: its id and its library's path.
 	struct stamp_mod_t {
 		std::string m_id;
@@ -132,6 +140,12 @@ namespace p2sr::demos {
 		// last) run, with m_context: a pause's record carries what it added
 		// (#1341). null: no pause is timed.
 		std::int32_t ( *m_timed_pause_ticks )( void* context ){ };
+
+		// the save start chosen for fullgame runs, with m_context: true and
+		// save filled when the chosen start loads a save. a run that starts
+		// with it records the start, its ticks and the save's hash in every
+		// file (#1344). null: none.
+		bool ( *m_run_save )( void* context, stamp_run_save_t& save ){ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
@@ -323,6 +337,8 @@ namespace p2sr::demos {
 
 		// the timer run going, for the result message.
 		bool                                  m_running{ };
+		stamp::MessageWriter                  m_run_save{ };  // the running run's save start (#1344)
+		bool                                  m_has_run_save{ };
 		timer_kind_t                          m_timer{ };
 		std::array< segment_t, max_segments > m_segments{ };
 		std::size_t                           m_segment_count{ };

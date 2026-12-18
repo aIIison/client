@@ -303,6 +303,17 @@ namespace p2sr {
 		stamp_sources.m_timed_pause_ticks = []( void* context ) {
 			return static_cast< const Client* >( context )->m_fullgame.wakeup_paused_ticks( );
 		};
+		// the fullgame save start chosen now (#1344).
+		stamp_sources.m_run_save = []( void* context, demos::stamp_run_save_t& save ) {
+			const fullgame::Timer&          timer  = static_cast< const Client* >( context )->m_fullgame;
+			const fullgame::start_choice_t& choice = timer.start_choice( );
+			if( !timer.category( ).m_start_choice || !choice.m_save )
+				return false;
+			save.m_start = choice.m_id;
+			save.m_ticks = fullgame::start_ticks( timer.category( ), choice );
+			save.m_path  = run_saves_folder( ) + "/" + choice.m_save + ".sav";
+			return true;
+		};
 		stamp_sources.m_modpacks = []( void* context, std::vector< demos::stamp::modpack_t >& packs ) {
 			static_cast< const Client* >( context )->m_modpacks.visit_mounted(
 			    []( void* out, const std::string& name, const std::string& manifest_hash ) {
