@@ -238,6 +238,9 @@ namespace p2sr::tests {
 			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == held_sensitivity && values.m_counts_y == 0 &&
 			     values.m_counts_x == -45 && close( apply_counts( { 10.0f, 0.0f }, values, 0, 50 ).m_pitch, 10.0f, 0.001f ) &&
 			     snap_dividers( step, values, 1.0f, 0.022f, true ).m_x == 91 && snap_dividers( step, values, 1.0f, 0.022f, true ).m_y == 500;
+			// a float's last bit adds no count: -95.169 - 174.831 is 90.0000076 in float, still 45.
+			step = step_of( -19.9065f, 174.831f, 30.0f, -95.169f, snap_kind_t::mini, axis_lock_t::yaw_only );
+			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_x == -45 && snap_dividers( step, values, 2.0f, 0.022f, false ).m_x == 45;
 			// yaw locked (sens_vert_only): m_yaw 0, so horizontal counts don't turn.
 			step = step_of( 10.0f, 0.0f, 60.0f, 90.0f, snap_kind_t::mini, axis_lock_t::pitch_only );
 			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f && values.m_counts_x == 0 && values.m_counts_y == 25 &&

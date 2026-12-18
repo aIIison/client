@@ -132,12 +132,15 @@ namespace p2sr::viewsnaps {
 		const bool   pitch_held = step.m_lock == axis_lock_t::yaw_only;
 		const double size       = step.m_turn > 0.0f ? step.m_turn : default_mini_size;
 		const double steps_from = mini && pitch == 0.0 && !pitch_held ? yaw : pitch;
-		double       vertical   = 1.0;
-		double       horizontal = 1.0;
+		// srconfigs' angles are decimal text; ours are floats, whose last bit
+		// mustn't add a count: 90.0000076 / 2 is 45 counts, as 90 / 2 is.
+		const auto counts_for = [ size ]( double turn ) { return std::fmax( 1.0, std::ceil( std::fabs( turn ) / size - 1e-4 ) ); };
+		double     vertical   = 1.0;
+		double     horizontal = 1.0;
 		if( mini && pitch_held ) {
-			horizontal = std::fmax( 1.0, std::ceil( std::fabs( yaw ) / size ) );
+			horizontal = counts_for( yaw );
 		} else if( mini && steps_from != 0.0 ) {
-			vertical   = std::ceil( std::fabs( steps_from ) / size );
+			vertical   = counts_for( steps_from );
 			horizontal = std::fmax( 1.0, std::round( std::fabs( yaw * vertical / steps_from ) ) );
 		}
 
