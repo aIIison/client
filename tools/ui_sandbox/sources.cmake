@@ -8,6 +8,7 @@ list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/sample_mods.cpp
   tools/ui_sandbox/sample_modpacks.cpp
   tools/ui_sandbox/sample_custom_actions.cpp
+  tools/ui_sandbox/sample_viewsnaps.cpp
   tools/ui_sandbox/sample_sar_import.cpp
   tools/ui_sandbox/sample_settings.cpp
   tools/ui_sandbox/sandbox_common.cpp

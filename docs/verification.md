@@ -236,6 +236,22 @@ other four. Unit tests: `present path` (the `presented in` text), `fixes_present
 The DXVK options measured with it in #1176 (`d3d9.maxFrameLatency`, `dxvk.latencySleep`) are not
 set (`docs/performance.md`).
 
+**Viewsnaps** (#1286, `docs/viewsnaps-plan.md`). The count divider sits on the input system's
+raw mouse getter (`platform/raw_mouse.h`, `CountDivider`): each read adds each axis's raw sum to
+its carry and hands the game `carry / n` (toward zero), keeping the rest, as `sar_dpi_scale` does,
+with its own `n` per axis. A snap sets `n` (500 by default on both) and drops the carry, so the
+game sees one count only after the mouse moved 500; Reset mouse sets it back to 1, where a read
+passes the sums untouched. Aiming is never divided. With Auto count divider on, a snap sets `n`
+per axis to the raw counts the player's own sensitivity needs to turn the snap's angle
+(`|angle| / (sensitivity × m_yaw)` for x, `× m_pitch` for y, rounded, at least 1), so it fires
+after the same hand movement as an ordinary turn. The divider acts only with `m_rawinput 1`, so
+arming refuses without it. A hidden run (`tests/game/viewsnaps.ps1`) checks the live divider with
+counts given to a copy of it (499 raw counts give no game count, 500 give one, 1 passes counts
+unchanged; with Auto on, aiming 1:1 and Crazy Box's snap at 2045 × 1328 at sensitivity 2), the view one
+count up and one right puts Crazy Box's snap on its target, a fullgame Run mode load arming
+nothing, and a game closed by force getting the player's values back at the next start. A hidden
+game has no mouse, so no real counts pass the read in that run.
+
 **Mouse thread** (#1162, #1169). `raw_mouse_thread` moves where the mouse's raw input is read
 (a client thread instead of the game thread's message pump), not what the game gets or when it
 reads it: the input system's raw mouse getter returns the sums the stock pump would have summed
@@ -448,6 +464,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `crosshair_scale` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_scale.cfg` (#773) | the crosshair as big, next to the window, as on a window of the chosen height | allowed |
 | `custom_crosshair`, `custom_quickhud` | R-hud | none; draws the crosshair and portal indicator only, from the game's own state | `test_crosshair.cpp`, `test_fixes.cpp`, `tests/game/custom_crosshair.cfg`, `tests/game/custom_quickhud.cfg` (#774), `tests/game/crosshair_pictures.cfg` (#781) | the crosshair and portal indicator in the player's style | allowed |
 | `dialogue_mute` | R-cmd (srconfigs' `snd_setmixer <group>VO vol 0.01` and `snd_disable_mixer_duck 1`) | a scene or trigger that waits on a voice line changes | `test_engine.cpp`, `test_fixes.cpp`, `tests/game/dialogue_mute.cfg` (#1060): sp_a1_intro1's two announcer scenes start and end at the same times with the row off and on | the lines play on at volume 0 and only voice ducking stops; srconfigs' route plays them at 1% and stops every duck and layer, so the effect isn't the same | allowed (maintainer, 2026-12-14) |
+| `viewsnaps` | R-cmd (`sensitivity` and `m_yaw` non-NaN, `m_customaccel` and `m_rawinput` any, `sar_dpi_scale` any: all Functional), R-misc (scripting: one key press, Functional values only, no delay, no Action command) | a snap that moves the view by itself; a load that arms in a fullgame run; values left changed | `test_viewsnaps.cpp` (every srconfigs snap lands within 0.0001°, values finite, kept values exact, the auto divider per axis), `tests/game/viewsnaps.ps1` (#1286) | a key sets sensitivity, `m_yaw`, `m_customaccel 0` and the raw mouse read's count divider (see "Viewsnaps" below); the client never sets the view, `setang` or `+left`/`+right`; a load arms only in Practice mode and challenge mode; Reset mouse and a crash put the values back | pending (asks whether the client's divider counts as `sar_dpi_scale`, and a per-axis divider as two `sar_dpi_scale` values) |
 | `ss_fullscreen_active` | R-hud | none; shows less (only the controlled robot), the other still plays | `test_fixes.cpp`, `tests/game/splitscreen_fullscreen.cfg` (#772) | split screen shows the controlled robot full screen | allowed |
 
 `coop_spawn_fix` and run status. Stock, orange's respawn follows orange's own clock, 0 to 8

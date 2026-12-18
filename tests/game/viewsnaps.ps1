@@ -1,0 +1,107 @@
+#!/usr/bin/env pwsh
+# viewsnaps (#1286) in two hidden starts that share one user data folder:
+# tests/game/viewsnaps.cfg turns raw input on with the feature (#1309), arms, divides, resets, checks the auto count
+# divider (aiming 1:1, an armed snap divided per axis), and ends with a snap armed; this
+# script then ends that game by force (Stop-BackgroundGame, only the process it
+# started), never a normal quit; tests/game/viewsnaps_restore.cfg then finds the player's values
+# back. Checks the console's lines after each "viewsnaps check" echo.
+# Windows only (the count divider is, #1165). Exit code 0 when every check
+# holds.
+#
+#   powershell -File tests/game/viewsnaps.ps1
+param(
+    [string]$Build = '',
+    [string]$Game = ''
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$runner = Join-Path $repo 'scripts/game_test.ps1'
+$data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-viewsnaps-' + [guid]::NewGuid().ToString('N'))
+$common = @{ DataFolder = $data }
+if ($Build) { $common.Build = $Build }
+if ($Game) { $common.Game = $Game }
+
+# each start's game console log (-condebug), which -KeepData copies into the folder.
+$console = Join-Path $data 'logs/console.log'
+$log = ''
+. (Join-Path $repo 'scripts/lib/game_process.ps1')
+$onWindows = $true
+if (-not $Build) { $Build = Join-Path $repo 'build/vs2022-x86/Release' }
+if (-not $Game) { $Game = Find-GameRoot }
+
+# start 1: runs viewsnaps.cfg until its last status line is in the game's console log,
+# then ends the game by force with the snap still armed.
+New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
+Initialize-TestConfig -UserData $data -FpsMax 60
+# the player's own Repulsion Intro set: the seamshot, then a mini-snap with pitch locked (#1326).
+$routes = Join-Path $data 'viewsnaps/user'
+New-Item -ItemType Directory -Force -Path $routes | Out-Null
+$seam = '{ "kind": "mini", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": -19.9065, "to_yaw": 174.831, "turn": 0, "hint": "minisnap seamshot" }'
+$locked = '{ "kind": "mini", "lock": "yaw", "from_pitch": -19.9065, "from_yaw": 174.831, "to_pitch": 30, "to_yaw": -95.169, "turn": 0, "hint": "" }'
+[IO.File]::WriteAllText((Join-Path $routes 'sp_a3_jump_intro.viewsnaps.json'),
+    "{ ""version"": 3, ""routes"": [ { ""name"": ""Repulsion Intro"", ""only_in"": ""fullgame"", ""maps"": [ ""sp_a3_jump_intro"" ], ""steps"": [ $seam, $locked ] } ] }")
+$job = 'viewsnaps-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build 'p2sr.exe') -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
+    -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
+try {
+    $deadline = (Get-Date).AddSeconds(300)
+    $text = ''
+    while ((Get-Date) -lt $deadline) {
+        $file = Join-Path $started.Profile 'console.log'
+        if (Test-Path -LiteralPath $file) {
+            $text = (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
+            if ($text -match 'viewsnaps check armed_at_close[\s\S]*divider 500 500, auto off') { break }
+        }
+        if (-not (Test-BackgroundGameRunning $started)) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    $log = $text
+} finally {
+    Stop-BackgroundGame $started
+}
+
+# start 2: the client restores the saved values on its first frame.
+& $runner -Script (Join-Path $PSScriptRoot 'viewsnaps_restore.cfg') -KeepData @common | Out-Null
+if (Test-Path -LiteralPath $console) { $log += [IO.File]::ReadAllText($console); Remove-Item -LiteralPath $console }
+
+# the line a check's echo is followed by: the client's status or divide lines.
+function Get-After([string]$Check, [string]$Pattern) {
+    $at = $log.IndexOf("viewsnaps check $Check")
+    if ($at -lt 0) { return $null }
+    $match = [regex]::Match($log.Substring($at), $Pattern)
+    if ($match.Success) { $match.Value } else { $null }
+}
+
+$checks = [ordered]@{
+    'turning on sets raw input'     = Get-After 'rawinput' '"m_rawinput" = "1"'
+    'CM load arms Crazy Box'        = Get-After 'cm_armed' 'armed 1 of 1, needs 1 -1 counts, sensitivity [0-9.]+ m_yaw [0-9.]+, saved 2 0.0219999+ 0'
+    'no landing detection: stays armed' = Get-After 'stays_armed' 'armed 1 of 1, needs 1 -1 counts'
+    '499 raw counts give none'      = Get-After 'cm_armed' 'divide raw 499 -499 game 0 0'
+    '500 raw counts give one'       = Get-After 'cm_armed' 'divide raw 500 -500 game 1 -1'
+    'one up one right lands'        = Get-After 'cm_armed' 'view -58\.4480 -180\.0000 target -58\.4480 -180\.0000 lands'
+    'reset puts the values back'    = Get-After 'reset' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0.0219999999, saved none'
+    'divider 1 passes counts'       = Get-After 'reset' 'divide raw 7 -3 game 7 -3'
+    'mini-snap arms at sensitivity <= 20' = Get-After 'mini_armed' 'route Repulsion Intro, armed 1 of 2, needs 217 -46 counts, sensitivity 19\.[0-9]+ m_yaw [0-9.]+, saved 2 0.0219999+ 0, divider 10 10'
+    'mini-snap: 9 raw counts give none' = Get-After 'mini_armed' 'divide raw 9 -9 game 0 0'
+    'mini-snap: 217 right 46 up lands' = Get-After 'mini_armed' 'view -19\.906[0-9] 174\.83[0-9]+ target -19\.9065 174\.8310 lands'
+    'pitch-locked mini-snap arms'   = Get-After 'locked_armed' 'armed 2 of 2, needs -205 0 counts, sensitivity 9\.99999975e-05 m_yaw [0-9.]+, saved 2 0.0219999+ 0, divider 10 1'
+    'locked: 205 left lands'        = Get-After 'locked_armed' 'divide raw -2050 0 game -205 0[\s\S]*?view -19\.9065 -95\.169[0-9] target -19\.9065 -95\.1690 lands'
+    'locked: pitch holds'           = Get-After 'locked_armed' 'divide raw -2050 -40 game -205 -40[\s\S]*?view -19\.906[0-9] -95\.169[0-9] target -19\.9065 -95\.1690 lands'
+    'fullgame run load arms nothing'= Get-After 'fullgame_load' 'armed 0 of 1'
+    'auto leaves aiming 1:1'        = Get-After 'auto_on' 'sensitivity 2 m_yaw 0.0219999999, saved none, divider 1 1, auto on'
+    'auto aiming is undivided'      = Get-After 'auto_on' 'divide raw 500 0 game 500 0'
+    'auto divides an armed snap'    = Get-After 'auto_armed' 'armed 1 of 1, .*saved 2 0.0219999+ 0, divider 2045 1328, auto on'
+    'auto: one raw count short'     = Get-After 'auto_armed' 'divide raw 2044 -1327 game 0 0'
+    'auto: the snap fires'          = Get-After 'auto_armed' 'divide raw 2045 -1328 game 1 -1'
+    'auto off: fixed divider back'  = Get-After 'auto_off' 'sensitivity 2 m_yaw [0-9.]+, saved none, divider 1 1, auto off'
+    'a key press arms in a run'     = Get-After 'armed_at_close' 'armed 1 of 1, .*divider 500 500, auto off'
+    'a killed game gets them back'  = Get-After 'restored' 'armed 0 of 0, needs 0 0 counts, sensitivity 2 m_yaw 0.0219999999, saved none'
+}
+$failed = 0
+foreach ($check in $checks.GetEnumerator()) {
+    if ($check.Value) { Write-Host "ok    $($check.Key): $($check.Value)" } else { Write-Host "FAIL  $($check.Key)"; $failed++ }
+}
+Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+if ($failed) { Write-Host $log; exit 1 }
+exit 0

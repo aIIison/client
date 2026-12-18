@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "display.h"
 #include "key_overview.h"
@@ -181,13 +181,13 @@ namespace p2sr::game_options {
 	inline constexpr std::int32_t focus_last{ 2 };
 	std::int32_t                  next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section, std::int32_t focus, std::int32_t move ) noexcept;
 
-	// a resolution as the list shows it: "1920 × 1080 (16:9)"; an unusual
-	// ratio shows reduced when its terms are small ("1280 × 768 (5:3)").
+	// a resolution as the list shows it: "1920 Ã— 1080 (16:9)"; an unusual
+	// ratio shows reduced when its terms are small ("1280 Ã— 768 (5:3)").
 	void resolution_label( char* buffer, std::size_t size, std::int32_t width, std::int32_t height ) noexcept;
 
 	class GameOptionsModel {
 	public:
-		static constexpr std::size_t max_options{ 64 };
+		static constexpr std::size_t max_options{ 80 };
 		static constexpr std::size_t max_rows{ 360 };
 		static constexpr std::size_t max_sections{ 32 };
 		// the Settings rows' binds (#609) and the custom actions' (#1061):

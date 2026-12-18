@@ -11,6 +11,7 @@
 #include "sample_menu.h"
 #include "sample_modpacks.h"
 #include "sample_custom_actions.h"
+#include "sample_viewsnaps.h"
 #include "sample_sar_import.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
@@ -97,7 +98,9 @@ namespace p2sr::sandbox {
 		std::string                                          m_sar_import_query;
 		bool                                                 m_custom_actions{ };
 		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
-		std::string                                          m_by_place;              // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
+		bool                                                 m_viewsnaps{ };
+		std::string                                          m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
+		std::string                                          m_by_place;         // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
 		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
@@ -290,6 +293,7 @@ namespace p2sr::sandbox {
 		// --options: the game options pages in Settings over a made-up game.
 		SampleGameOptions   m_game_options;
 		SampleCustomActions m_custom_actions;
+		SampleViewsnaps     m_viewsnaps;
 		SampleSarImport     m_sar_import;
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;

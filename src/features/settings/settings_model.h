@@ -418,6 +418,7 @@ namespace p2sr::settings {
 		void                         add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor );
 		void                         add_setting( setting_id_t setting, const setting_info_t& info );
 		void                         add_settings( const section_key_t& key );
+		bool                         follows_shown( const session_row_t* row ) const;      // null: no switch above it
 		bool                         session_row_shown( const session_row_t& row ) const;  // where the player is, and under a switch that is on
 		std::vector< std::string >   sections_of( const std::string& owner ) const;        // a mod's
 		const char*                  owner_label( const std::string& owner ) const;

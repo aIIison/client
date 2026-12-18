@@ -31,6 +31,7 @@ namespace p2sr::settings {
 		bool m_coop;
 		bool m_coop_chamber;
 		bool m_hosting;
+		char m_map[ 64 ]{ };  // the map loaded; empty at the menu
 	};
 
 	// whether every bit of when holds here.
@@ -55,12 +56,14 @@ namespace p2sr::settings {
 	inline constexpr const char* savestate_section{ "Savestates & bookmarks" };
 	inline constexpr const char* segment_section{ "Segment loops" };
 	inline constexpr const char* trigger_section{ "Trigger tools" };
+	// the section whose heading has Edit viewsnaps.
+	inline constexpr const char* practice_tools_section{ "Practice tools" };
 
 	// the panel's sections, in its order: the run options, the practice
 	// tools, coop, then the trigger tools and EHM, last.
 	inline constexpr session_section_t session_sections[]{
 	    { run_section, session_when::always, "Funnel into portals resets when the game restarts." },
-	    { "Practice tools", session_when::practice, "Noclip and Timescale reset when the game restarts." },
+	    { practice_tools_section, session_when::practice, "Noclip and Timescale reset when the game restarts." },
 	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
 	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
 	    { "Recorded partner", session_when::practice | session_when::coop_chamber, "The partner stops when the game restarts." },
@@ -77,7 +80,11 @@ namespace p2sr::settings {
 		bool          m_shared{ };   // kept, and still in the Settings list
 		std::uint32_t m_when{ };     // where the row shows, past its section's (session_when)
 		const char*   m_follows{ };  // a toggle the row shows under only while it is on; null for none
+		bool          m_off{ };      // the row shows while that toggle is off instead
 	};
+
+	// the table's stand-in for the per-map route rows of the viewsnaps.
+	inline constexpr const char* route_rows_name{ "viewsnap_route_" };
 
 	// every row of the panel, section by section. a row that isn't kept is a
 	// stand-in, which can't hold a choice or text; a kept row is the
@@ -88,6 +95,14 @@ namespace p2sr::settings {
 	    { "feature_auto_restart", run_section, true, true },
 	    { "auto_restart_margin", run_section, true, true, session_when::always, "feature_auto_restart" },  // restart::margin_setting
 	    { "feature_auto_demos", run_section, true, true },
+	    // the viewsnap rows are in Settings too (#1314); the fixed divider shows only while Auto count divider is off.
+	    { "feature_viewsnaps", run_section, true, true },
+	    { "viewsnap_auto_divider", run_section, true, true },
+	    { "viewsnap_divider", run_section, true, true, session_when::always, "viewsnap_auto_divider", true },
+	    { "viewsnap_hint", run_section, true, true },
+	    // the route choice of each map that has several: a row "viewsnap_route_<map>"
+	    // (viewsnaps::route_row_prefix) each, only the map loaded in the panel.
+	    { route_rows_name, run_section, true, true },
 	    // a challenge mode run may switch it too (#1212).
 	    { "feature_funnel_into_portals", run_section, false },
 	    // the tools that act when used (#1102): rows that do what their bind
@@ -117,6 +132,13 @@ namespace p2sr::settings {
 
 	// the panel's row for a setting's name; null for one that isn't on it.
 	const session_row_t* find_session_row( const char* name ) noexcept;
+
+	// whether a setting is one of the per-map route rows (a name that starts with route_rows_name).
+	bool route_row( const char* name ) noexcept;
+
+	// a row the lists leave out: the retired settings that kept srconfigs' route
+	// choices, which Viewsnaps reads once into its picks (viewsnaps.h).
+	bool hidden_row( const char* name ) noexcept;
 
 	// a row only the panel shows: on it, and not shared with the Settings list.
 	bool panel_only( const char* name ) noexcept;

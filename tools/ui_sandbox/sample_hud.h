@@ -13,6 +13,7 @@
 #include "timer/timer.h"
 #include "triggers/triggers.h"
 #include "ui.h"
+#include "viewsnaps/viewsnap_hud.h"
 
 #include <cstdint>
 #include <string>
@@ -105,6 +106,7 @@ namespace p2sr::sandbox {
 		boards::PlaybackControls m_playback;
 		fullgame::Timer          m_fullgame;
 		fullgame::FullgameHud    m_fullgame_hud;
+		viewsnaps::ViewsnapHud   m_viewsnap_hud;
 		bool                     m_edit{ };
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean

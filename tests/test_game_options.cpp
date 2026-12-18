@@ -291,7 +291,7 @@ namespace p2sr::tests {
 				return text;
 			};
 			const bool navigation = names( page_t::video ) == "Display, Quality, Portal gun" && names( page_t::audio ) == "Volume, Voice, Menus" &&
-			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Your keys" && count == 17;
+			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Viewsnaps, Demos, Triggers, Coop, Game, Your keys" && count == 18;
 
 			// each option's row once, in a listed sub-section, after its heading.
 			bool        every   = true;

@@ -5,6 +5,7 @@
 #include "game_options/cvar_rows.h"
 #include "latency_rows.h"
 #include "recorded_partner/recorded_partner.h"
+#include "viewsnaps/viewsnaps.h"
 
 #include <iterator>
 
@@ -120,6 +121,14 @@ namespace p2sr::sandbox {
 
 		for( const setting_info_t& sample : samples )
 			config.add( sample );
+		// the viewsnaps' rows, as the feature adds them (#1286).
+		for( std::size_t index = 0; index < viewsnaps::row_count; ++index )
+			config.add( viewsnaps::rows( )[ index ] );
+		// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
+		static constexpr setting_choice_t crazy_box_routes[]{
+		    { "viewsnap_crazy_box=easy", "Crazy Box Easy" }, { "viewsnap_crazy_box=hard", "Crazy Box Hard" }, { "viewsnap_crazy_box=cm", "Crazy Box Cm" } };
+		config.add( { "viewsnap_route_sp_a3_crazy_box", "client", viewsnaps::section, "Crazy Box", "Which of this map's viewsnap routes arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "viewsnap_crazy_box=easy",
+		              crazy_box_routes, std::size( crazy_box_routes ) } );
 	}
 
 	void add_sample_latency_rows( Config& config, const std::string& gpu, const std::string& value ) {

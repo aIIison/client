@@ -41,7 +41,7 @@ namespace p2sr::sandbox {
 				options.m_hud_coop        = variant == "coop";
 				options.m_hud_long        = variant == "long";
 				hud::layout_id_t layout{ };
-				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" || variant == "present" || variant == "coop-splits" || variant == "coop-done" || variant == "coop-long" )
+				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" || variant == "present" || variant == "coop-splits" || variant == "coop-done" || variant == "coop-long" || variant == "viewsnap" )
 					options.m_hud_layout = variant;
 				if( options.m_hud_coop || options.m_hud_long || !options.m_hud_layout.empty( ) )
 					++index;
@@ -84,6 +84,11 @@ namespace p2sr::sandbox {
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" || state == "keys" || state == "keys_end" )
 					options.m_custom_actions_state = arguments[ ++index ];
+			} else if( argument == "--viewsnaps" ) {
+				options.m_viewsnaps     = true;
+				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( state == "builtin" || state == "edit" || state == "reset" || state == "share" || state == "record" || state == "run" || state == "menu" || state == "left" || state == "collapsed" || state == "empty" || state == "page" || state == "page-revert" )
+					options.m_viewsnaps_state = arguments[ ++index ];
 			} else if( argument == "--by-place" ) {
 				options.m_settings         = true;
 				options.m_settings_section = "Console";
@@ -207,7 +212,7 @@ namespace p2sr::sandbox {
 					++index;
 				}
 				const std::string place = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( place == "cm" || place == "partner" || place == "host" || place == "fullgame" )
+				if( place == "cm" || place == "partner" || place == "host" || place == "fullgame" || place == "viewsnaps" )
 					options.m_session_place = arguments[ ++index ];
 			} else if( argument == "--pause" ) {
 				options.m_pause = true;
@@ -334,7 +339,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -435,6 +440,12 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( m_options.m_custom_actions_state ) )
 				std::printf( "the Custom actions page couldn't start\n" );
+		} else if( m_options.m_viewsnaps ) {
+			add_sample_settings( m_config );
+			if( m_options.m_viewsnaps_state.rfind( "page", 0 ) == 0 && !m_settings.install( ) )
+				std::printf( "the settings screen couldn't start\n" );
+			if( !m_viewsnaps.start( m_options.m_viewsnaps_state ) )
+				std::printf( "the viewsnap route editor couldn't start\n" );
 		} else if( m_options.m_triggers ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_triggers.start( m_options.m_triggers_screen ) )
@@ -448,6 +459,9 @@ namespace p2sr::sandbox {
 			const bool no_savestates = m_options.m_badge == "no-instant" || m_options.m_badge == "instant-practice";
 			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates, m_options.m_session_place != "fullgame" );
 			add_sample_settings( m_config );
+			// --session viewsnaps: Viewsnaps on, its rows under it.
+			if( m_options.m_session_place == "viewsnaps" )
+				m_config.set_toggle( m_config.find( "feature_viewsnaps" ), true );
 			m_feature_settings.rows_added( );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
@@ -472,6 +486,8 @@ namespace p2sr::sandbox {
 				where.m_coop             = place == "partner" || place == "host";
 				where.m_coop_chamber     = where.m_coop;
 				where.m_hosting          = place == "host";
+				if( place == "viewsnaps" )
+					copy_text( where.m_map, "sp_a3_crazy_box" );
 			};
 			if( !m_pause.start( m_options.m_badge, false, false ) )
 				std::printf( "the pause menu couldn't start\n" );

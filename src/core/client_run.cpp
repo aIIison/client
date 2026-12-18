@@ -346,6 +346,67 @@ namespace p2sr {
 		// it, saying what they need (savestates_need).
 		install_instant_savestates( );
 
+		// viewsnaps (docs/viewsnaps-plan.md): the count divider is the raw
+		// mouse read's, which only Windows hooks so far (#1165).
+		viewsnaps::sources_t snap_sources{ };
+		const std::string    base_routes = core_folder( ) + "/viewsnaps/base";
+		const std::string    user_routes = m_user_data + "/viewsnaps/user";
+		snap_sources.m_events            = &m_events;
+		snap_sources.m_config            = &m_config;
+		snap_sources.m_context           = this;
+		snap_sources.m_base_folder       = base_routes.c_str( );
+		snap_sources.m_user_folder       = user_routes.c_str( );
+		snap_sources.m_run               = member_callback< &Client::run_command >;
+		snap_sources.m_cvar              = member_callback< &Client::variable_value >;
+		snap_sources.m_toast             = []( void* client, const char* text, bool warning ) {
+            static_cast< Client* >( client )->m_ui.toast( text, warning ? toast_t::warning : toast_t::info );
+		};
+		snap_sources.m_where = []( void* client, settings::here_t& here, bool& challenge, std::string& category ) {
+			const Client&       self  = *static_cast< const Client* >( client );
+			const game_state_t& state = self.m_game_state;
+			settings::play_t    play{ };
+			play.m_in_level       = state.m_map[ 0 ] != '\0';
+			play.m_coop           = play.m_in_level && ( cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none );
+			play.m_blue           = state.m_coop_role != coop_role_t::guest;
+			play.m_orange         = state.m_coop_role == coop_role_t::guest || state.m_splitscreen;
+			play.m_challenge_mode = state.m_challenge_mode;
+			play.m_practice       = self.m_mode == run_mode_t::practice;
+			here.m_possible       = settings::possible_conditions( play );
+			here.m_map            = state.m_map;
+			challenge             = state.m_challenge_mode;
+			category              = viewsnaps::srconfigs_category( state.m_challenge_mode, play.m_coop, self.solo_coop_run( ) );
+		};
+		// +zoom (IN_ZOOM, 1 << 19 in the public SDK's in_buttons.h).
+		snap_sources.m_zoomed = []( void* client ) {
+			return ( static_cast< const Client* >( client )->m_game_state.m_player.m_buttons & ( 1u << 19 ) ) != 0;
+		};
+		// the fixes install at the first frame (fixes_installed): until the
+		// read is hooked the row is unavailable, so these aren't called.
+		snap_sources.m_set_divider = []( void* client, std::uint32_t x, std::uint32_t y ) {
+			static_cast< Client* >( client )->m_fixes.raw_mouse( ).set_count_divider( x, y );
+		};
+		snap_sources.m_divide = []( void* client, std::int32_t raw_x, std::int32_t raw_y, std::int32_t& game_x, std::int32_t& game_y ) {
+			const RawMouse& mouse = static_cast< const Client* >( client )->m_fixes.raw_mouse( );
+			CountDivider    probe = mouse.count_divider( );
+			int             x     = raw_x;
+			int             y     = raw_y;
+			probe.apply( x, y );
+			game_x = x;
+			game_y = y;
+			return mouse.installed( );
+		};
+		snap_sources.m_view = []( void* client, float& pitch, float& yaw ) {
+			const game_state_t& state = static_cast< const Client* >( client )->m_game_state;
+			pitch                     = state.m_player.m_angles.m_x;
+			yaw                       = state.m_player.m_angles.m_y;
+			return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
+		};
+		snap_sources.m_hint = []( void* client, const viewsnaps::hint_view_t& view ) {
+			static_cast< Client* >( client )->m_viewsnap_hud.show( view );
+		};
+		m_viewsnaps_ready = m_viewsnaps.install( snap_sources );
+		require( m_viewsnaps_ready, "viewsnaps couldn't start: their settings or listeners couldn't be added" );
+
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
 		const bool timer_ready = feature_available( feature_t::cm_timer );
@@ -631,6 +692,19 @@ namespace p2sr {
 		return true;
 	}
 
+	bool Client::open_viewsnap_editor( ) {
+		if( !m_viewsnaps_panel.open( ) )
+			return false;
+
+		m_session_panel.close( );
+		if( m_pause.showing( ) )
+			m_pause.close( );
+		if( m_ui.showing( settings::SettingsScreen::screen_id ) )
+			m_settings.close( );
+		resume_game( );
+		return true;
+	}
+
 	// the custom crosshair and portal indicator (#774): screen rects in the
 	// overlay, the held portal gun from the bridge, crosshair_scale's
 	// window height, and a live preview on the Crosshair section's heading.
@@ -855,7 +929,7 @@ namespace p2sr {
 			if( moved > 0 )
 				console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Controls page lists them)\n", static_cast< unsigned >( moved ) );
 		}
-		// Practice's Edit triggers started this map: its editor opens now (#877).
+		// Practice's Edit triggers started this map: that editor opens now (#877).
 		if( m_edit_triggers_map[ 0 ] ) {
 			const bool edit          = map && std::strcmp( map, m_edit_triggers_map ) == 0;
 			m_edit_triggers_map[ 0 ] = '\0';
