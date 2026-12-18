@@ -320,7 +320,7 @@ namespace p2sr::tests {
 		bool test_saved_values( ) {
 			bool ok = true;
 			for( const char* sensitivity : { "0.76", "1.2", "3" } ) {
-				const saved_mouse_t saved{ kept_text( sensitivity, 9.0 ), kept_text( "0.022", 9.0 ), kept_text( "1", 9.0 ), std::string{ } };
+				const saved_mouse_t saved{ kept_text( sensitivity, 9.0 ), kept_text( "0.022", 9.0 ), kept_text( "1", 9.0 ), std::string{} };
 				saved_mouse_t       back{ };
 				ok = ok && saved.m_sensitivity == sensitivity && saved_text( saved ) == std::string{ sensitivity } + " 0.022 1" && parse_saved( saved_text( saved ).c_str( ), back ) &&
 				     back.m_sensitivity == sensitivity && back.m_yaw == "0.022" && back.m_customaccel == "1" && kept_value( back.m_sensitivity ) == static_cast< float >( std::atof( sensitivity ) );
