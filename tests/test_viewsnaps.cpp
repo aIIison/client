@@ -1279,9 +1279,9 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts4", 1 } );
 			rig.m_snaps.set_enabled( true );
-			// the hint is off until the player turns it on.
+			// the hint, like viewsnaps, is on by default (#1396).
 			const setting_id_t hint = rig.m_config.find( hint_setting );
-			ok                      = ok && hint != invalid_setting && !rig.m_config.toggle( hint ) && rig.m_config.set_toggle( hint, true );
+			ok                      = ok && hint != invalid_setting && rig.m_config.toggle( hint ) && feature_info( feature_t::viewsnaps ).m_default == 1;
 			ok                      = ok && rig.m_rawinput == 1.0f && rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "Raw input" ) != std::string::npos;
 			ok                      = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_steps.size( ) == 2 && rig.m_snaps.action( "next" ) && rig.m_snaps.armed( );
 			if( !ok )

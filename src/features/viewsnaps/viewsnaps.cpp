@@ -20,7 +20,7 @@ namespace p2sr::viewsnaps {
 		    { divider_setting, "client", section, "Count divider",
 		      "How far the mouse moves before the game sees one count while a snap is armed, in your mouse's counts. Higher gives you more time to stop.", setting_type_t::integer,
 		      static_cast< double >( default_divider ), 1.0, static_cast< double >( max_divider ), nullptr },
-		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0, setting_store_t::state },
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state },

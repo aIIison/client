@@ -196,8 +196,8 @@ struct snap_route_t {
 ## UI (no console)
 
 - **Session settings > Run and Settings > Timer & splits > Viewsnaps** (the same settings):
-  Viewsnaps, Auto count divider, Count divider (number, default 500, shown only while Auto is
-  off), Show the snap hint (off by default), and one route choice row per map with several routes (Session shows
+  Viewsnaps (on by default since #1396), Auto count divider, Count divider (number, default
+  500, shown only while Auto is off), Show the snap hint (on by default since #1396), and one route choice row per map with several routes (Session shows
   only the map loaded). A challenge mode load always arms the route's first snap; nothing else
   arms at a load (#1314). It arms at the map load itself (the client's level init), before any
   frame of the map reads the mouse, so the player's first input, and anything the mouse moved

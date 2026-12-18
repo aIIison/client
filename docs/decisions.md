@@ -36,16 +36,21 @@ out the net raw total over n since it was set instead of carrying per read; a lo
 no counts; the held sensitivity for pitch is 2^-13 instead of 0.0001, so a turn step's float
 math is exact. Detecting a landed snap stays out. docs/viewsnaps-plan.md says so.
 
-### 2026-12-18 · maintainer · The angle decay rows are allowed in runs and on by default
+### 2026-12-18 · maintainer · Angle decay rows, viewsnaps and the snap hint on by default
 **Decision:** The minor and small angle decay rows are allowed in runs, as SAR's patches are, and
-their help must not say otherwise. Both are on by default. A player who never changed them gets
-them on; a player who turned one off keeps it off.
-**Means:** #1396: `no_minor_angle_decay` and `no_small_angle_decay` default to 1 in the feature
-table (still `allowed`); their help text drops "Not yet approved for runs". The settings file
-keeps only values that differ from the default, so an "off" chosen before this change, which
-was the default then, was never written and can't be told apart from untouched: those rows come
-on too, and turning one off from now on is kept. tests/game/angle_decay.cfg turns both off for
-its baseline. docs/viewsnaps-plan.md and the wiki's settings page say so.
+their help must not say otherwise. The angle decay rows, Viewsnaps and Show the snap hint are all
+on by default. A player who never changed them gets them on; a player who turned one off keeps
+it off. This replaces the hint's default in "Snap hint off by default; a reset puts the mouse
+back" (#1358).
+**Means:** #1396: `no_minor_angle_decay`, `no_small_angle_decay` and `viewsnaps` default to 1 in
+the feature table (all still `allowed`) and `viewsnap_hint` to 1; the angle decay help drops "Not
+yet approved for runs". The settings files keep only values that differ from the default, so an
+"off" chosen before this change, which was the default then, was never written and can't be told
+apart from untouched: those rows come on too, and turning one off from now on is kept. With
+Viewsnaps on, a challenge mode load arms a route's first snap (Crazy Box's included) and the
+first frame turns `m_rawinput` on with a toast, for every player who hasn't turned Viewsnaps off.
+tests/game/angle_decay.cfg turns both rows off for its baseline. docs/viewsnaps-plan.md and the
+wiki's Viewsnaps and Settings pages say so.
 
 ### 2026-12-18 · maintainer · A carried frame waits for 1 ms of new time
 **Decision:** The speedrun moderators found that at `fps_max 999` in Run mode, with the frame
@@ -274,6 +279,9 @@ row ("N without a hash") show it. docs/verification.md.
   menu start loads, and Restart names its map; the lobby keeps its fresh session. Wiki: Coop.
 
 ### 2026-12-18 · maintainer · Snap hint off by default; a reset puts the mouse back
+
+**Replaced in part:** the hint's default is on again since "Angle decay rows, viewsnaps and the
+snap hint on by default" (#1396); the reset part still holds.
 
 - **Decision:** the "Show the snap hint" row is off by default; a player who changed it keeps
   their value. When the player restarts the map or the run is reset (the level restart, auto
