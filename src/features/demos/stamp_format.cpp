@@ -209,6 +209,14 @@ namespace p2sr::demos::stamp {
 				entry.m_value = file + " " + ( digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest ) );
 				return true;
 			}
+			case message_place: {
+				// "<value> (<place> holds; <trigger>)", or "(own value; ...)".
+				std::string value, place, trigger;
+				if( !reader.text( entry.m_name ) || !reader.text( value ) || !reader.text( place ) || !reader.text( trigger ) )
+					return false;
+				entry.m_value = value + " (" + ( place.empty( ) ? std::string{ "own value" } : place + " holds" ) + "; " + trigger + ")";
+				return true;
+			}
 			case message_modpacks:
 			case message_modpacks_more: {
 				// "<name> <manifest SHA-256>" each, "; " between them (a
@@ -423,6 +431,15 @@ namespace p2sr::demos::stamp {
 		char event[ 48 ]{ };
 		std::snprintf( event, sizeof( event ), "%s %s", pressed ? "press" : "release", key );
 		return pair_message( message_input, event, actions );
+	}
+
+	MessageWriter place( const place_t& place ) noexcept {
+		MessageWriter out = message( message_place );
+		out.text( place.m_setting.c_str( ) );
+		out.text( place.m_value.c_str( ) );
+		out.text( place.m_place.c_str( ) );
+		out.text( place.m_trigger.c_str( ) );
+		return out;
 	}
 
 	MessageWriter setting( const char* name, const char* value ) noexcept {

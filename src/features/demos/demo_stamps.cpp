@@ -516,6 +516,7 @@ namespace p2sr::demos {
 		    this );
 		write_settings( );
 		write_modpacks( true );
+		write_places( );
 		m_files_written = false;
 		if( m_files_ready.load( std::memory_order_acquire ) )
 			write_files( );
@@ -666,6 +667,22 @@ namespace p2sr::demos {
 		const stamp::MessageWriter message = stamp::input( pressed, key, actions );
 		if( message.ok( ) )
 			write_now( message );
+	}
+
+	// the values by place holding as the file starts, set before it too.
+	void DemoStamps::write_places( ) {
+		std::vector< stamp::place_t > places;
+		if( m_sources.m_places )
+			m_sources.m_places( m_sources.m_context, places );
+		for( stamp::place_t& place : places ) {
+			place.m_trigger = "holding at the start";
+			write( stamp::place( place ) );
+		}
+	}
+
+	void DemoStamps::place_changed( const stamp::place_t& change ) {
+		if( m_recording )
+			write( stamp::place( change ) );
 	}
 
 	void DemoStamps::modpacks_changed( ) {

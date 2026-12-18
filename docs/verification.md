@@ -331,6 +331,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
+| `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -372,6 +373,16 @@ that is never used writes nothing. The verifier report (`p2sr_demo_verify`, `dem
 prints every one that ran more than one as a `flag:` line with the tick, the press or release and
 the commands; a flag doesn't fail the format. An alias's commands aren't looked into: the client
 can't read the game's aliases yet (#1360).
+
+*Values by place* (#1339). A Settings row's value by place changes the row without the player
+touching it, so each demo file lists, at its start, every value by place holding then, set
+before the recording began included, and then each one the client starts or takes back by
+itself: the setting, the value it now acts on, the place (or none, the row's own value back) and
+what made it (`map <map> loaded`, `level <map> started`, `level ended`, `mode changed to run`).
+The report prints them as `by place:` at the start and `automatic by place:` after it, so a
+verifier tells them from the player's own changes (`0x02`, `0x23`, `0x27` at the same tick
+follow from it). A change while the demo doesn't take data (a load) goes in at the next file's
+start. The crosshair and portal indicator stay fixed while a map is loaded (#1012).
 
 *Modpacks* (#1013). Every file lists the modpacks mounted at its start and the whole list again
 at the tick what is mounted changes (a modpack switched on or off, reloaded with other files,

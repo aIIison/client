@@ -123,6 +123,10 @@ namespace p2sr::demos {
 		// the modpacks mounted now, first wins, with m_context (#1013). null:
 		// none.
 		void ( *m_modpacks )( void* context, std::vector< stamp::modpack_t >& packs ){ };
+
+		// the Settings rows' values by place holding now, with m_context
+		// (#1339): written at each file's start. null: none.
+		void ( *m_places )( void* context, std::vector< stamp::place_t >& places ){ };
 	};
 
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
@@ -210,6 +214,11 @@ namespace p2sr::demos {
 		// file takes data. Called on key events, never per frame.
 		void input( bool pressed, const char* key, const char* actions );
 
+		// the client started or stopped a row's value by place by itself
+		// (#1339): written at its tick, or at the next file's start. Called
+		// at map loads, level starts and ends and mode changes, never per frame.
+		void place_changed( const stamp::place_t& change );
+
 		// the checksum of the client's binaries; 0 until the worker has it.
 		std::uint32_t binaries_checksum( ) const noexcept {
 			return m_binaries_crc.load( std::memory_order_acquire );
@@ -256,6 +265,7 @@ namespace p2sr::demos {
 		void write_settings( );
 		// the mounted modpacks, when they changed (or always).
 		void write_modpacks( bool always );
+		void write_places( );
 		void timer_entry( const char* event, const char* fields );
 		void speedrun( bool finished, std::int32_t ticks );
 		void hash_files( );

@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Demos record the values by place the client sets by itself (#1339)
+
+- **Decision:** at the speedrun moderators' request, which the maintainer approved, every demo
+  file lists the values by place holding at its start, set before the recording included, and
+  each one the client starts or takes back by itself, with the setting, its value, the place and
+  what made it; the verifier report names them apart from the player's own changes. The
+  moderators' optional limits on what may change automatically aren't built here.
+- **Means:** #1339: client message `0x31` (docs/verification.md), `FeatureSettings::set_context`
+  returns the rows whose value by place changed and `acting( )` their value, `Client::place_stamp`,
+  `DemoStamps::place_changed` and `stamps_sources_t::m_places`.
+
 ### 2026-12-18 · maintainer · A library the client can't hash stays in the demo, marked
 **Decision:** The maintainer approved the speedrun moderators' round 3 request: a library the
 client can't hash is still listed in the signed demo data by its file, with its hash marked

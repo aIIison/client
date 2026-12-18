@@ -308,6 +308,14 @@ namespace p2sr {
 			    },
 			    &packs );
 		};
+		// the Settings rows' values by place holding now (#1339).
+		stamp_sources.m_places = []( void* context, std::vector< demos::stamp::place_t >& places ) {
+			const auto& client = *static_cast< const Client* >( context );
+			for( setting_id_t setting = 0; setting < client.m_config.count( ); ++setting ) {
+				if( const settings::exception_t* place = client.m_feature_settings.holding_here( setting ) )
+					places.push_back( place_stamp( client.m_config, client.m_feature_settings, setting, place, { } ) );
+			}
+		};
 		// the crosshair's and the portal indicator's options, kept outside
 		// the console, and the pictures they draw (#1020).
 		stamp_sources.m_settings.m_config  = &m_config;

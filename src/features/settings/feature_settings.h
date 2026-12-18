@@ -123,7 +123,17 @@ namespace p2sr::settings {
 		// (gameplay_conditions_free): the rows that affect gameplay
 		// (gameplay_row) follow it too; else they keep what the last free
 		// place gave them, so a load in a run changes none of them (#1059).
-		void set_context( condition_t possible, const char* map = nullptr, bool gameplay_free = true );
+		// Returns the rows whose value by place started or stopped holding
+		// (#1339): what a demo records as changed by the client itself.
+		struct place_change_t {
+			setting_id_t       m_setting;
+			const exception_t* m_place;  // the one holding now; null: none, the row's own value is back
+		};
+		std::vector< place_change_t > set_context( condition_t possible, const char* map = nullptr, bool gameplay_free = true );
+
+		// a row's value as it acts now (#1339): a feature row's effective
+		// value, a plain row's own or what stands in for it. 0 for another.
+		double acting( setting_id_t setting ) const;
 
 		// the plain rows whose exceptions may not act on their own in a run
 		// (#1059): slow walk and its speed.

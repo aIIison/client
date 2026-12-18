@@ -209,6 +209,10 @@ namespace p2sr::demos {
 			case stamp::message_input:
 				print_line( print, context, "tick %s: %s", tick, ( entry.m_name + " ran " + entry.m_value ).c_str( ) );
 				break;
+			// set by the client, not the player (#1339).
+			case stamp::message_place:
+				print_line( print, context, "%s: %s", where.c_str( ), ( ( entry.m_change ? "automatic by place: " : "by place: " ) + entry.m_name + " = " + entry.m_value ).c_str( ) );
+				break;
 			// a line per mounted modpack: "modpack <name> <manifest SHA-256>",
 			// or "modpacks none".
 			case stamp::message_modpacks:
