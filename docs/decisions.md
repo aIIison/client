@@ -37,6 +37,7 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** #1342: client message `0x30` (docs/verification.md), `run_mode::action_commands`,
   `game_options::key_commands`, `KeyReleases` passes presses too, `stamp::input_flags` in
   `p2sr_demo_verify` and `demo_validator`.
+
 ### 2026-12-18 · maintainer · Coop resets clear the dialogue flags too
 
 - **Decision:** the maintainer approved working on the speedrun moderators' request (#1343) that
