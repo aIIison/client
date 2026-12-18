@@ -15,6 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 # the stub: a TCP listener on a free loopback port that answers every request with the
 # release JSON and writes each request's head to a file.
@@ -51,7 +52,7 @@ $failures = 0
 try {
     $data = Join-Path $folder 'data'
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    Set-Content -LiteralPath (Join-Path $data 'config.ini') -Value "version = 2`nupdate_check.test_url = `"http://127.0.0.1:$port/releases/latest`"`n" -Encoding ascii -NoNewline
+    Write-TestSettings $data "update_check.test_url = `"http://127.0.0.1:$port/releases/latest`"`n"
 
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'update_check.cfg'); DataFolder = $data }
     if ($Build) { $arguments.Build = $Build }

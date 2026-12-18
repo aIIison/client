@@ -21,6 +21,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 $failed = $false
 $folders = @()
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
@@ -33,7 +34,7 @@ function Get-Matches([string[]]$lines, [string]$pattern) {
 function Invoke-Run([string]$cfg, [string]$config) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), $config)
+    Write-TestSettings $data $config
     $script:folders += $data
     $arguments = @{ Script = (Join-Path $PSScriptRoot $cfg); DataFolder = $data; TimeoutSeconds = 420 }
     if ($Build) { $arguments.Build = $Build }
@@ -47,7 +48,7 @@ function Invoke-Run([string]$cfg, [string]$config) {
 }
 
 # You play Orange.
-$lines = Invoke-Run 'recorded_partner_orange.cfg' "version = 2`nrecorded_partner_robot = `"blue`"`n"
+$lines = Invoke-Run 'recorded_partner_orange.cfg' "recorded_partner_robot = `"blue`"`n"
 if ($lines) {
     $partners = Get-Matches $lines 'recorded_partner: (mp_coop_\w+ plays \w+) from'
     $forced = Get-Matches $lines '"in_forceuser" = "(\d)"'
@@ -71,7 +72,7 @@ if ($lines) {
 }
 
 # You play Blue: the orange partner's runner on the scoreboard.
-$lines = Invoke-Run 'recorded_partner_name.cfg' "version = 2`n"
+$lines = Invoke-Run 'recorded_partner_name.cfg' ''
 if ($lines) {
     $runner = Get-Matches $lines "recorded_partner: mp_coop_doors plays orange from (.+)'s demo"
     $listed = Get-Matches $lines '#\s+\d+ 2 "(.*)" BOT'

@@ -29,7 +29,7 @@ foreach ($pack in 'mpd_a', 'mpd_b') {
 }
 $data = (Resolve-Path -LiteralPath $data).Path
 $leaf = Split-Path -Leaf $data
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nmodpacks.order = `"mpd_a:1,mpd_b:0`"`n")
+Write-TestSettings $data "modpacks.order = `"mpd_a:1,mpd_b:0`"`n"
 $script = Join-Path $data 'modpacks_demo.cfg'
 [IO.File]::WriteAllText($script, (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'modpacks_demo.cfg') -Raw).Replace('{LEAF}', $leaf))
 

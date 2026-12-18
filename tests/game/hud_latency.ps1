@@ -15,12 +15,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-latency-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $data = Join-Path $folder 'P2SR Client'
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 $options = '"1 top 0 0.05 input_delay=with_high render_time=1 delay_graph=1"'
-$lines = @('version = 2', 'feature_newer_dxvk = 1') + ('cm', 'fullgame', 'practice' | ForEach-Object { "hud.$_.performance = $options" })
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), (($lines | ForEach-Object { "$_`n" }) -join ''))
+$lines = @('feature_newer_dxvk = 1') + ('cm', 'fullgame', 'practice' | ForEach-Object { "hud.$_.performance = $options" })
+Write-TestSettings $data $lines
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'hud_latency.cfg'); Installed = $true; DataFolder = $folder; TimeoutSeconds = 400 }
 if ($Build) { $arguments.Build = $Build }

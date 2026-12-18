@@ -34,7 +34,7 @@ Copy-Item -LiteralPath $library -Destination $mod
 $pictures = Join-Path $data 'crosshairs'
 New-Item -ItemType Directory -Force -Path $pictures | Out-Null
 [IO.File]::WriteAllBytes((Join-Path $pictures 'ring.png'), [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nmods.test_mod = 1`nfeature_custom_crosshair = 1`ncrosshair_picture = `"ring`"`n")
+Write-TestSettings $data "mods.test_mod = 1`nfeature_custom_crosshair = 1`ncrosshair_picture = `"ring`"`n"
 $script = Join-Path $data 'plugin_demo_data.cfg'
 $text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugin_demo_data.cfg') -Raw).Replace('{LEAF}', $leaf)
 [IO.File]::WriteAllText($script, $text)

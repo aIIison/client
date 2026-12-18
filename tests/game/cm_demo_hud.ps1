@@ -17,12 +17,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 # the run's own user data, never the player's. the client's detail lines stay
 # on through every map: a held row lets go when the level ends.
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $data | Out-Null
-[IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nconsole_details = 1`n")
+Write-TestSettings $data "console_details = 1`n"
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'cm_demo_hud.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
 if ($Build) { $arguments.Build = $Build }

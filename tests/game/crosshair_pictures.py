@@ -5,14 +5,14 @@
 
 or, with a colour, for tests/game/crosshair_picture_tint.cfg (#952): the
 folder also gets crosshairs/white.png (the ring in white), and its
-config.ini chooses it in that crosshair colour.
+settings.ini chooses it in that crosshair colour.
 
     python tests/game/crosshair_pictures.py <folder> --tint "#FF40C0"
     pwsh scripts/game_test.ps1 -Script tests/game/crosshair_picture_tint.cfg -DataFolder <folder>
 
 The folder gets crosshairs/ring.png (a green ring, 21 px), a picture set
 crosshairs/pads/ (blue and orange bars, hollow while the portal isn't
-placed), crosshairs/broken.png (not a PNG) and a config.ini that chooses
+placed), crosshairs/broken.png (not a PNG) and a settings.ini that chooses
 ring and pads. Only the standard library: the PNGs are written by hand.
 """
 
@@ -66,7 +66,9 @@ def main():
         (pads / f"{side}_empty.png").write_bytes(png(6, 16, bar(colour, False)))
     (folder / "logs").mkdir(exist_ok=True)
     chosen = f'crosshair_picture = "white"\ncrosshair_colour = "{tint}"\n' if tint else 'crosshair_picture = "ring"\nquickhud_picture = "pads"\n'
-    (folder / "config.ini").write_text("version = 2\ngame_options.fps_max = 60\n" + chosen, encoding="utf-8")
+    # settings.ini wins over a config.ini an earlier run left; state.ini holds nothing here.
+    (folder / "settings.ini").write_text("version = 3\ngame_options.fps_max = 60\n" + chosen, encoding="utf-8")
+    (folder / "state.ini").write_text("version = 1\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

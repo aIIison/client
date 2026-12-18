@@ -2,7 +2,7 @@
 # The Restart key out of challenge mode (#400): runs tests/game/fullgame_reset.cfg
 # (a Chapter 2 run reset on its second map) and tests/game/fullgame_reset_vault.cfg
 # (the full game's Vault save start reloaded) through scripts/game_test.ps1, each
-# with a user data folder of its own whose config.ini picks the category, and
+# with a user data folder of its own whose settings.ini picks the category, and
 # checks console.log:
 # - the chapter run was running before the key with its first split, and a
 #   new run runs on sp_a2_laser_intro after it, with no splits (the old one
@@ -21,14 +21,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 $onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 if (-not $Build) { $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' } }
 
-# one run: its own user data with config.ini, the console log's lines back.
+# one run: its own user data with settings.ini, the console log's lines back.
 function Invoke-ResetRun([string]$Script, [string]$Config) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-reset-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    Set-Content -LiteralPath (Join-Path $data 'config.ini') -Encoding ascii -Value "version = 2`n$Config"
+    Write-TestSettings $data $Config
     $arguments = @{ Script = (Join-Path $PSScriptRoot $Script); DataFolder = $data; TimeoutSeconds = 420; Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }

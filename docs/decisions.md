@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Game tests write settings.ini and state.ini
+
+- **Decision:** the hidden game-test setup writes a run's settings in the current format
+  (`settings.ini` version 3, state-marked values in `state.ini`) instead of `config.ini`, and
+  replaces what a reused test folder held, so the run's settings always take effect.
+- **Means:** #1333: `scripts/lib/test_settings.ps1` (`Write-TestSettings`), used by
+  `Initialize-TestConfig` and the `tests/game` scripts; a `config.ini` newer than
+  `settings.ini` is still taken once and then deleted.
+
 ### 2026-12-18 · maintainer · The update check's files live in cache/
 
 - **Decision:** `update_check.json` and `update_releases.json` are a cache and move from the

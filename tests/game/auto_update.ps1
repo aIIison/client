@@ -30,6 +30,7 @@ $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 if (-not $Build) { $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' }) }
 $boot = if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }
 $core = if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' }
@@ -145,7 +146,7 @@ try {
     $client = Join-Path $run 'client'
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     # console_details: the update check's lines (its toasts) are client details (#1051).
-    [IO.File]::WriteAllText((Join-Path $data 'config.ini'), "version = 2`nconsole_details = 1`nupdate_check.test_url = `"$origin/releases`"`nupdate_check.test_key = `"$publicKey`"`n")
+    Write-TestSettings $data "console_details = 1`nupdate_check.test_url = `"$origin/releases`"`nupdate_check.test_key = `"$publicKey`"`n"
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'auto_update.cfg'); DataFolder = $run; Installed = $true; OwnDesktop = $onWindows; Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $logs = Join-Path $data 'logs'
