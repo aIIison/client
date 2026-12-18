@@ -151,6 +151,9 @@ namespace p2sr::game {
 			signatures.base_entity_set_abs_origin   = "55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06";
 			signatures.base_entity_set_abs_velocity = "57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06";
 
+			// the server's global states (#1343): not found on Linux yet
+			// (#1356), so the coop reset keeps the dialogue flags there.
+
 			// vstdlib's CCvar keeps the command list's head at +0x30 on Linux
 			// too (docs/re/console.md, #287).
 			signatures.cvar_command_list = 0x30;

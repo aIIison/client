@@ -1109,7 +1109,8 @@ own taunts. It doesn't check the game rules, but without a server there is nobod
   are made (`matchmaking.dll` `0x100037fe`, the key `0x1003ffb0`), so a reset inside a session
   doesn't change where that session's campaign starts. The server's global states (the
   `glados_spoken_flags0..3` and `have_seen_dlc_tubes_reveal` dialogue flags SAR also clears,
-  reference only) are untouched by the commands and go with the server. Back at the menu, a new
+  reference only) are untouched by the commands; the reset clears them itself since #1343 ("Coop
+  dialogue flags" below). Back at the menu, a new
   session and a new server start from the reset progress: that is the rules' "back to the main
   menu, invite the partner again".
 - **Cheats and stats:** the session refuses stat writes other than `GI.lesson.`, `CFG.` and
@@ -1139,6 +1140,66 @@ afterwards: the reset is what the rules ask for, and the game keeps no copy to r
   a game: running it resets the coop progress of the account the game runs on
   (`tests/game/coop_progress_reset.cfg` says so). Linux: no address is used, the commands are
   the same names; unverified on Linux.
+
+### Coop dialogue flags (#1343)
+
+The moderators asked that both reset paths (the lobby's Reset progress and a coop run's Restart)
+also clear the server's dialogue flags, as SAR does (reference only), and start a fresh session.
+
+Binaries: `portal2/bin/server.dll` SHA-256
+`012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` and
+`portal2/bin/matchmaking.dll` SHA-256
+`bc73b6e2987a746c3a7aa68d2ac80fc5e66246627b0cc0d1da931b3778752582` (the installed build of
+2026-12-18), copies in `research/rea/bin/coop-reset-1343/`, opened in REA (Ghidra). Evidence
+bundle: `research/rea/coop_full_reset_1343.evidence.json`.
+
+**Where the flags live.** In the server's global states (the public SDK's `globalstate.h`), not
+in the players' stats. The `CPortalMPGameRules` constructor (`0x103535e0`, the one that stores
+`this` in `0x10845108`) runs, for each of `glados_spoken_flags0` .. `3`,
+`have_seen_dlc_tubes_reveal` and four other states: if `GlobalEntity_GetIndex( name )` is
+negative, `GlobalEntity_Add( name, map, 1 )` (`0x10188830`) and `GlobalEntity_SetCounter( index,
+0 )`. A state that exists keeps its counter, and the game rules are made again at every level
+load, so **a changelevel carries the flags over** (which is how GLaDOS remembers lines across a
+course). The script function behind `SetHaveSeenDLCTubesReveal` (`0x1034eba0`) is
+`GlobalEntity_SetCounter( GlobalEntity_GetIndex( "have_seen_dlc_tubes_reveal" ), 1 )` while the
+game rules exist: both are counters, and 0 means never.
+
+- **Module:** `server.dll` (Windows); `server.so` (Linux) not found yet: port issue #1356.
+- **`GlobalEntity_GetIndex( const char* name )`**, cdecl, returns the index or -1: `0x10188350`.
+  It looks the name up in the symbol table (`0x104cb1c0`, `this` `0x107fcaf4`), then walks the
+  12-byte entries of the state list (`0x107fcb30`, count `0x107fcb3c`) from the end. Signature
+  `55 8B EC 51 8B 45 08 50 8D 4D FC 51 B9 ? ? ? ? E8 ? ? ? ? 66 8B 55 FC B8 FF FF 00 00 66 3B D0
+  74 27 A1 ? ? ? ? 48 78 1F 56 8B 35`, one match.
+- **`GlobalEntity_SetCounter( int index, int counter )`**, cdecl: `0x10188280`. Stores the
+  counter at `+8` of the entry when the index is in range and state updates aren't disabled
+  (`0x107fcb2c`). Signature `55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ?
+  7D 10 8B 4D 0C 8B 15 ? ? ? ? 8D 04 40 89 4C 82 08 5D C3`, one match.
+- **How found:** the strings `glados_spoken_flags0` (`0x1066d2c4`) and
+  `have_seen_dlc_tubes_reveal` (`0x1066b968`), their references in the game rules' constructor
+  and the script function, and the calls there; each signature searched over the whole image.
+
+**Is a fresh session needed for Restart:** no. `matchmaking.dll` reads the session's
+`game/mp_coop_start` in three places only (the key `0x1003ffb0`): `0x10003840` sets it from the
+player's title data when the session's settings are made; `0x10003640` turns it into the
+`Near/game:mp_coop_start` term of a quick match search; and `0x10002ec0`, when a coop session in
+the `lobby` state starts on the map `default`, picks `mp_coop_start` (calibration not done) or
+`mp_coop_lobby_3`. Nothing reads it during play. Restart starts the run by `changelevel
+<first map>`, a named map, so the session's copy never matters there; the lobby path, whose
+session start may resolve `default`, keeps its fresh session.
+
+**As built.** `coop_lobby::reset_progress` is the one reset both paths run on the host's server:
+the two commands, then every one of the five states' counters set to 0 through
+`EngineBridge::set_server_global` (host only, server running). The lobby clears them before it
+leaves to the menu, Restart before its `changelevel`. Without the functions (Linux, or a new
+build) progress still resets, `p2sr_status` says the global states weren't found, the lobby's
+notice says the dialogue wasn't cleared and Restart prints it once.
+- **Evidence:** REA `ev_fd413c8db82c` (the strings), `ev_9bab5739655a` and `ev_2dcf70c67732`
+  (their references), `ev_53e0316b5899` (the constructor's assembly), `ev_2ba7c349bfe0` and
+  `ev_35a4f55a7692` (the two functions), `ev_cdd5bd7f2fbe` (the reveal setter),
+  `ev_293bc57d4227` and `ev_6b3a2c5f44e8` (one match each); `matchmaking.dll`: `ev_f90d2df0a2af`
+  (the strings), `ev_805e655dc21c` (the key's references), `ev_73c1e8ebf256`, `ev_99afebb44701`
+  and `ev_e590640dee90` (the three readers).
+- **Confidence:** observed (static). **Status:** verified (static, Windows); Linux in #1356.
 
 ### Coop host swap (#431)
 

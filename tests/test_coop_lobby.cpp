@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace p2sr::tests {
@@ -677,6 +678,47 @@ namespace p2sr::tests {
 				events.dispatch( frame_event_t{ frame + 1, seconds, &game } );
 		}
 
+		// the reset on the host's server (#1343): the two commands, then every
+		// dialogue flag back to 0; a missing or failing setter keeps them but
+		// still resets progress; a refused command stops before the flags.
+		bool test_reset_progress_calls( ) {
+			std::string               log;
+			coop_lobby::reset_calls_t calls{ };
+			calls.m_context = &log;
+			calls.m_command = []( void* context, const char* line ) {
+				*static_cast< std::string* >( context ) += std::string( line ) + " ";
+				return true;
+			};
+			const bool kept_without = coop_lobby::reset_progress( calls ) == coop_lobby::reset_result_t::dialogue_kept &&
+			                          log == "mp_mark_all_maps_incomplete mp_lock_all_taunts ";
+
+			log.clear( );
+			calls.m_set_global = []( void* context, const char* name, std::int32_t counter ) {
+				*static_cast< std::string* >( context ) += std::string( name ) + "=" + std::to_string( counter ) + " ";
+				return true;
+			};
+			const bool done = coop_lobby::reset_progress( calls ) == coop_lobby::reset_result_t::done &&
+			                  log ==
+			                      "mp_mark_all_maps_incomplete mp_lock_all_taunts glados_spoken_flags0=0 glados_spoken_flags1=0 "
+			                      "glados_spoken_flags2=0 glados_spoken_flags3=0 have_seen_dlc_tubes_reveal=0 ";
+
+			// one state missing: the rest still clear.
+			log.clear( );
+			calls.m_set_global = []( void* context, const char* name, std::int32_t ) {
+				*static_cast< std::string* >( context ) += "x";
+				return std::string_view{ name } != "glados_spoken_flags1";
+			};
+			const bool partial = coop_lobby::reset_progress( calls ) == coop_lobby::reset_result_t::dialogue_kept && log == "mp_mark_all_maps_incomplete mp_lock_all_taunts xxxxx";
+
+			log.clear( );
+			calls.m_command = []( void* context, const char* ) {
+				*static_cast< std::string* >( context ) += "refused ";
+				return false;
+			};
+			const bool refused = coop_lobby::reset_progress( calls ) == coop_lobby::reset_result_t::refused && log == "refused ";
+			return kept_without && done && partial && refused;
+		}
+
 		// the reset pass alone: it waits for the map and the partner, runs the
 		// game's two commands, asks a client partner and waits for its answer
 		// (or, without a client, a moment), then goes to the menu; a map that
@@ -1215,6 +1257,7 @@ namespace p2sr::tests {
 		    { "coop lobby screen as a guest", &test_screen_guest },
 		    { "coop lobby screen for a campaign run", &test_screen_campaign },
 		    { "coop progress reset", &test_progress_reset },
+		    { "coop progress reset calls", &test_reset_progress_calls },
 		    { "coop lobby resets progress", &test_screen_reset },
 		    { "cm browser opens the coop lobby", &test_cm_opens_lobby },
 		    { "coop lobby avatar cache", &test_avatar_cache },

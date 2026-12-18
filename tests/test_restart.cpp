@@ -222,6 +222,7 @@ namespace p2sr::tests {
 			std::vector< std::string > m_started;
 			std::vector< std::string > m_loaded;
 			std::vector< std::string > m_toasts;
+			std::vector< std::string > m_globals;  // the server global states set, "name=counter"
 			bool                       m_save_there{ true };
 			bool                       m_p2sr_host{ };  // a guest's host runs the client (#993)
 			std::uint32_t              m_asked{ };
@@ -252,7 +253,16 @@ namespace p2sr::tests {
                                         static_cast< reset_rig_t* >( context )->m_started.emplace_back( map );
                                         return true;
                                     },
-				                       this };
+				                       this,
+				                       { []( void* context, const char* command ) {
+                                         static_cast< reset_rig_t* >( context )->m_commands.emplace_back( command );
+                                         return true;
+                                     },
+				                         []( void* context, const char* name, std::int32_t counter ) {
+                                          static_cast< reset_rig_t* >( context )->m_globals.emplace_back( std::string{ name } + "=" + std::to_string( counter ) );
+                                          return true;
+                                      },
+				                         this } };
 				sources.m_ask_host = []( void* context ) {
 					auto& rig = *static_cast< reset_rig_t* >( context );
 					rig.m_asked += rig.m_p2sr_host ? 1 : 0;
@@ -302,14 +312,18 @@ namespace p2sr::tests {
 			rig.m_save_there   = false;
 			const bool missing = !rig.m_restart.request( ) && rig.m_loaded.size( ) == 1;
 
-			// a coop host: progress resets for both, then the course starts.
+			// a coop host: progress resets for both, the server's dialogue
+			// flags clear (#1343), then the course starts.
 			copy_text( rig.m_state.m_map, "mp_coop_doors" );
 			rig.m_state.m_coop_role = coop_role_t::host;
 			rig.m_fullgame.set_category( "coop_c1", false );
 			std::vector< std::string > reset_commands;
 			for( const char* command : coop_lobby::reset_progress_commands )
 				reset_commands.emplace_back( command );
-			const bool host = rig.m_restart.request( ) && rig.m_commands == reset_commands && rig.m_started.back( ) == "mp_coop_doors";
+			std::vector< std::string > cleared;
+			for( const char* name : coop_lobby::reset_progress_globals )
+				cleared.emplace_back( std::string{ name } + "=0" );
+			const bool host = rig.m_restart.request( ) && rig.m_commands == reset_commands && rig.m_globals == cleared && rig.m_started.back( ) == "mp_coop_doors";
 
 			// a guest (#993) never resets on its own. with a stock host it
 			// is told only the host can; a P2SR host is asked, and the guest
@@ -333,7 +347,7 @@ namespace p2sr::tests {
 			rig.m_restart.host_answered( coop::restart_answer_t::done );
 			const bool done  = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 3;
 			const bool guest = stock && asked && busy && once && silent && done && rig.m_started.size( ) == before && rig.m_commands.size( ) == reset_commands.size( ) &&
-			                   rig.m_fullgame.state( ) == timer::timer_state_t::idle;
+			                   rig.m_globals.size( ) == cleared.size( ) && rig.m_fullgame.state( ) == timer::timer_state_t::idle;
 			return chapter && vault && missing && host && guest;
 		}
 

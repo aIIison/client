@@ -28,14 +28,26 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
+	reset_result_t reset_progress( const reset_calls_t& calls ) {
+		for( const char* command : reset_progress_commands ) {
+			if( !calls.m_command || !calls.m_command( calls.m_context, command ) )
+				return reset_result_t::refused;
+		}
+		bool cleared = calls.m_set_global != nullptr;
+		for( const char* name : reset_progress_globals )
+			cleared = calls.m_set_global && calls.m_set_global( calls.m_context, name, 0 ) && cleared;
+		return cleared ? reset_result_t::done : reset_result_t::dialogue_kept;
+	}
+
 	bool ProgressReset::begin( ) {
 		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
 			return false;
 
-		m_phase   = reset_phase_t::loading;
-		m_failure = "";
-		m_elapsed = 0.0f;
-		m_sent    = false;
+		m_phase         = reset_phase_t::loading;
+		m_failure       = "";
+		m_elapsed       = 0.0f;
+		m_sent          = false;
+		m_dialogue_kept = false;
 		// a new number per pass, never 0, so a late answer to an older pass
 		// never confirms this one.
 		if( ++m_request == 0 )
@@ -74,18 +86,18 @@ namespace p2sr::coop_lobby {
 	}
 
 	// the game's own commands, on this game's server: they reach every
-	// player in it.
+	// player in it; the dialogue flags are the server's own.
 	void ProgressReset::run( ) {
-		for( const char* command : reset_progress_commands ) {
-			if( !m_actions.m_command( m_actions.m_context, command ) ) {
-				fail( "The reset couldn't run: the game refused its command" );
-				return;
-			}
+		const reset_result_t result = reset_progress( { m_actions.m_command, m_actions.m_set_global, m_actions.m_context } );
+		if( result == reset_result_t::refused ) {
+			fail( "The reset couldn't run: the game refused its command" );
+			return;
 		}
-		m_you     = reset_mark_t::reset;
-		m_partner = reset_mark_t::none;
-		m_phase   = reset_phase_t::settling;
-		m_elapsed = 0.0f;
+		m_dialogue_kept = result == reset_result_t::dialogue_kept;
+		m_you           = reset_mark_t::reset;
+		m_partner       = reset_mark_t::none;
+		m_phase         = reset_phase_t::settling;
+		m_elapsed       = 0.0f;
 	}
 
 	// the commands' messages reach the partner's game a moment later, on the

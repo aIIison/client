@@ -647,6 +647,16 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::set_server_global( const char* name, std::int32_t counter ) {
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_global_index || !m_global_counter )
+			return false;
+		const std::int32_t index = m_global_index( name );
+		if( index < 0 )
+			return false;
+		m_global_counter( index, counter );
+		return true;
+	}
+
 	bool EngineBridge::server_entity( std::int32_t index, server_entity_t& entity ) const noexcept {
 		const sdk::server_globals_t* globals = m_server_globals;
 		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest )
@@ -1000,6 +1010,16 @@ namespace p2sr {
 			m_set_abs_velocity = set_velocity.as< set_vector_fn_t >( );
 		} else {
 			add_problem( "engine bridge: the server's SetAbsOrigin or SetAbsVelocity wasn't found; the recorded partner is placed by teleports" );
+		}
+
+		// the coop progress reset's dialogue flags (#1343).
+		const Address global_index   = m_signatures->global_entity_get_index ? server.find( m_signatures->global_entity_get_index ) : Address{ };
+		const Address global_counter = m_signatures->global_entity_set_counter ? server.find( m_signatures->global_entity_set_counter ) : Address{ };
+		if( global_index && global_counter ) {
+			m_global_index   = global_index.as< global_index_fn_t >( );
+			m_global_counter = global_counter.as< global_counter_fn_t >( );
+		} else {
+			add_problem( "engine bridge: the server's global states weren't found; the coop progress reset keeps the dialogue flags" );
 		}
 
 		// the trigger view's map triggers and the crouch fly read entity

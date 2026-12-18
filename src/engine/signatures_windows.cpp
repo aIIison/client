@@ -131,6 +131,10 @@ namespace p2sr::game {
 			signatures.base_entity_set_abs_origin   = "55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B 7D";
 			signatures.base_entity_set_abs_velocity = "55 8B EC 83 EC 18 56 57 8B 7D ? F3 0F 10 07";
 
+			// the server's global states (#1343, docs/re/coop.md).
+			signatures.global_entity_get_index   = "55 8B EC 51 8B 45 08 50 8D 4D FC 51 B9 ? ? ? ? E8 ? ? ? ? 66 8B 55 FC B8 FF FF 00 00 66 3B D0 74 27 A1 ? ? ? ? 48 78 1F 56 8B 35";
+			signatures.global_entity_set_counter = "55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ? 7D 10 8B 4D 0C 8B 15 ? ? ? ? 8D 04 40 89 4C 82 08 5D C3";
+
 			// docs/re/console.md.
 			signatures.cvar_command_list = 0x30;
 
