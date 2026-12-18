@@ -351,6 +351,7 @@ namespace p2sr::settings {
 
 		m_config  = &config;
 		m_sources = sources;
+		config.set_file_order( &file_place, nullptr );
 		m_ids.fill( invalid_setting );
 		m_holds.fill( hold_t::none );
 		m_plain_holds.clear( );
@@ -433,6 +434,7 @@ namespace p2sr::settings {
 			return;
 
 		m_config->remove_listener( &on_change, this );
+		m_config->set_file_order( nullptr, nullptr );
 		if( m_session )
 			m_session->set_arbiter( nullptr, nullptr );
 		m_installed = false;

@@ -112,7 +112,7 @@ namespace p2sr::cm {
 			m_tab_setting = config->find( board_tab_setting );
 			if( m_tab_setting == invalid_setting )
 				m_tab_setting = config->add( { board_tab_setting, "client", "Menu", "Chamber panel on the board",
-				                               "The chamber panel opens on its Board tab while on, else on Your runs.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+				                               "The chamber panel opens on its Board tab while on, else on Your runs.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 			if( m_has_board && m_tab_setting != invalid_setting && config->toggle( m_tab_setting ) )
 				m_tab = static_cast< std::int32_t >( panel_tab_t::board );
 		}

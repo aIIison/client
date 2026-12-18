@@ -56,7 +56,7 @@ namespace p2sr::menu {
 			m_last_chamber = config->find( last_chamber_setting );
 			if( m_last_chamber == invalid_setting )
 				m_last_chamber = config->add( { last_chamber_setting, "client", "Menu", "Last chamber", "The challenge mode chamber the main menu's Continue resumes.",
-				                                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+				                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			m_cycle_pictures = config->find( cycle_pictures_setting );
 			if( m_cycle_pictures == invalid_setting )
 				m_cycle_pictures = config->add( { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
@@ -65,7 +65,7 @@ namespace p2sr::menu {
 			m_import_offered = config->find( import_offered_setting );
 			if( m_import_offered == invalid_setting )
 				m_import_offered = config->add( { import_offered_setting, "client", "Menu", "Import offered", "The main menu showed the first start's import offer.", setting_type_t::toggle,
-				                                  0.0, 0.0, 1.0, nullptr } );
+				                                  0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 		}
 
 		if( Events* events = m_sources.m_events ) {

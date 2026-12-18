@@ -112,10 +112,10 @@ namespace p2sr::livesplit_import {
 				               "Bring over your PB, golds and every attempt with its resets from LiveSplit's splits files (.lss).", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			m_imported_setting = config->find( imported_setting );
 			if( m_imported_setting == invalid_setting )
-				m_imported_setting = config->add( { imported_setting, "client", row_section, "Imported at", "When the last LiveSplit import was made.", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+				m_imported_setting = config->add( { imported_setting, "client", row_section, "Imported at", "When the last LiveSplit import was made.", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			m_folder_setting = config->find( folder_setting );
 			if( m_folder_setting == invalid_setting )
-				m_folder_setting = config->add( { folder_setting, "client", row_section, "LiveSplit folder", "Where LiveSplit's settings.cfg is.", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+				m_folder_setting = config->add( { folder_setting, "client", row_section, "LiveSplit folder", "Where LiveSplit's settings.cfg is.", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			set_imported( m_imported_setting != invalid_setting ? std::strtoll( config->text( m_imported_setting ), nullptr, 10 ) : 0 );
 			m_folder = m_folder_setting != invalid_setting ? config->text( m_folder_setting ) : "";
 		}
