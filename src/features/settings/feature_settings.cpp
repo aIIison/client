@@ -132,7 +132,7 @@ namespace p2sr::settings {
 		}
 
 		// a row's tag: its first exception as "CM: 60", and how many more
-		// (" · +2").
+		// (" Â· +2").
 		std::string places_tag( const std::vector< exception_t >& exceptions, const setting_info_t& info ) {
 			std::string tag = place_label( exceptions.front( ).m_place, true ) + ": " + SettingsModel::value_text( info, exceptions.front( ).m_value );
 			if( exceptions.size( ) > 1 )
@@ -357,18 +357,10 @@ namespace p2sr::settings {
 		m_plain_holds.clear( );
 		m_performance = invalid_setting;
 		m_groups.fill( invalid_setting );
-		bool ok = true;
-
-		// the rows' exceptions, read before each row is added below, and the
-		// old "Only in"s that turn into exceptions once the rows are there.
-		const auto hidden = [ &config ]( const char* name, const char* label, const char* description ) {
-			const setting_id_t found = config.find( name );
-			return found != invalid_setting ? found : config.add( { name, "client", "Settings", label, description, setting_type_t::text, 0.0, 0.0, 0.0, nullptr } );
-		};
-		m_places_id     = hidden( places_setting, "By place", "Each Settings row's values in certain places, from its menu." );
-		m_conditions_id = hidden( conditions_setting, "Only in", "Where each Settings row acted before it had values by place." );
-		ok              = ok && m_places_id != invalid_setting && m_conditions_id != invalid_setting;
-		m_places        = parse_places( config.text( m_places_id ) );
+		m_places.clear( );
+		m_old_places     = invalid_setting;
+		m_old_conditions = invalid_setting;
+		bool ok          = true;
 		for( const row_label_t& label : row_labels ) {
 			const auto            index = static_cast< std::size_t >( label.m_feature );
 			const feature_info_t& row   = feature_table[ index ];
@@ -412,6 +404,7 @@ namespace p2sr::settings {
 				ok = false;
 				continue;
 			}
+			read_places( m_ids[ index ] );
 
 			// the saved value, which the config applied as the setting was
 			// added, or its exception's where the player is.
@@ -421,11 +414,25 @@ namespace p2sr::settings {
 			apply( index, true );
 		}
 
+		// the other rows' exceptions; an older file's, while no row has any.
+		for( setting_id_t setting = 0; setting < config.count( ); ++setting )
+			read_places( setting );
+		if( m_places.empty( ) ) {
+			const auto old = [ &config ]( const char* name, const char* label ) {
+				const setting_id_t found = config.find( name );
+				setting_info_t     info{ name, "client", "Settings", label, "Moved into each row's values by place.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr };
+				info.m_store = setting_store_t::state;
+				return found != invalid_setting ? found : config.add( info );
+			};
+			m_old_places     = old( places_setting, "By place" );
+			m_old_conditions = old( conditions_setting, "Only in" );
+		}
+
 		ok          = config.add_listener( &on_change, this ) && ok;
 		m_installed = true;
 		follow_performance( );
 		follow_groups( );
-		convert_conditions( );
+		migrate_places( );
 		return ok;
 	}
 
@@ -468,22 +475,40 @@ namespace p2sr::settings {
 			apply( index, false );
 	}
 
-	void FeatureSettings::read_places( ) {
-		m_places = parse_places( m_config->text( m_places_id ) );
-		for( std::size_t index = 0; index < feature_count; ++index )
-			reapply( index );
-		apply_plain_rows( );
-	}
-
-	void FeatureSettings::convert_conditions( ) {
-		const char* list = m_conditions_id != invalid_setting ? m_config->text( m_conditions_id ) : nullptr;
-		if( !list || !list[ 0 ] )
+	void FeatureSettings::read_places( setting_id_t setting ) {
+		const setting_info_t* info = m_config->info( setting );
+		if( !info )
 			return;
 
-		// each row there is now leaves the list; a mod's that isn't loaded waits.
-		std::string left = list;
-		bool        changed{ };
-		for( setting_id_t setting = 0; setting < m_config->count( ); ++setting ) {
+		std::vector< exception_t > exceptions;
+		setting_variant_t          variant{ };
+		for( std::size_t index = 0; info->m_type != setting_type_t::text && info->m_type != setting_type_t::choice && m_config->variant( setting, index, variant ); ++index ) {
+			exception_t exception{ parse_place( variant.m_place ), variant.m_value };
+			if( !exception.m_place.empty( ) && exceptions.size( ) < max_exceptions )
+				exceptions.push_back( std::move( exception ) );
+		}
+		if( !exceptions.empty( ) || find_places( m_places, info->m_name ) )
+			m_places = with_places( m_places, info->m_name, exceptions );
+	}
+
+	void FeatureSettings::migrate_places( ) {
+		// each row there is now leaves the old texts; a mod's that isn't
+		// loaded waits. a row that has exceptions already keeps them.
+		bool changed{ };
+		if( m_old_places != invalid_setting && m_config->text( m_old_places )[ 0 ] ) {
+			std::vector< row_places_t > left;
+			for( const row_places_t& row : parse_places( m_config->text( m_old_places ) ) ) {
+				const setting_id_t setting = m_config->find( row.m_setting.c_str( ) );
+				if( setting == invalid_setting )
+					left.push_back( row );
+				else if( places( setting ).empty( ) )
+					set_places( setting, row.m_exceptions );
+			}
+			changed = m_config->set_text( m_old_places, places_text( left ).c_str( ) );
+		}
+
+		std::string left = m_old_conditions != invalid_setting ? m_config->text( m_old_conditions ) : "";
+		for( setting_id_t setting = 0; !left.empty( ) && setting < m_config->count( ); ++setting ) {
 			const setting_info_t* info      = m_config->info( setting );
 			const condition_t     condition = info ? find_condition( left.c_str( ), info->m_name ) : only_in::anywhere;
 			if( condition == only_in::anywhere || !placeable( setting ) )
@@ -493,8 +518,12 @@ namespace p2sr::settings {
 			left    = with_condition( left.c_str( ), info->m_name, only_in::anywhere );
 			changed = true;
 		}
-		if( changed && m_config->set_text( m_conditions_id, left.c_str( ) ) )
-			m_config->save( );
+		if( !changed )
+			return;
+
+		if( m_old_conditions != invalid_setting )
+			m_config->set_text( m_old_conditions, left.c_str( ) );
+		m_config->save( );
 	}
 
 	bool FeatureSettings::plain_row( setting_id_t setting ) const {
@@ -553,8 +582,10 @@ namespace p2sr::settings {
 		if( !m_installed )
 			return;
 
+		for( setting_id_t setting = 0; setting < m_config->count( ); ++setting )
+			read_places( setting );
 		apply_plain_rows( );
-		convert_conditions( );
+		migrate_places( );
 	}
 
 	void FeatureSettings::set_context( condition_t possible, const char* map, bool gameplay_free ) {
@@ -594,7 +625,7 @@ namespace p2sr::settings {
 	}
 
 	bool FeatureSettings::set_places( setting_id_t setting, const std::vector< exception_t >& exceptions ) {
-		if( !placeable( setting ) || m_places_id == invalid_setting || section_lock( setting ) || exceptions.size( ) > max_exceptions )
+		if( !placeable( setting ) || section_lock( setting ) || exceptions.size( ) > max_exceptions )
 			return false;
 
 		// each value as the row keeps it: in its range, whole for a whole
@@ -613,11 +644,29 @@ namespace p2sr::settings {
 			kept.push_back( std::move( exception ) );
 		}
 
-		// the listener reads the list back and applies what changed.
-		const std::string text = places_text( with_places( m_places, info.m_name, kept ) );
-		if( !m_config->set_text( m_places_id, text.c_str( ) ) )
+		// the setting's values by place, then what changed to the client.
+		// the list is in place before the config tells its listeners (the
+		// place editor reads it back); the own listener stays out.
+		std::vector< std::string >       texts;
+		std::vector< setting_variant_t > variants;
+		for( const exception_t& exception : kept )
+			texts.push_back( place_text( exception.m_place ) );
+		for( std::size_t index = 0; index < kept.size( ); ++index )
+			variants.push_back( { texts[ index ].c_str( ), kept[ index ].m_value, nullptr } );
+		m_places          = with_places( m_places, info.m_name, kept );
+		m_writing         = true;
+		const bool stored = m_config->set_variants( setting, variants.data( ), variants.size( ) );
+		m_writing         = false;
+		if( !stored ) {
+			read_places( setting );
 			return false;
+		}
 
+		const feature_t which = feature_of( setting );
+		if( which != feature_t::count )
+			reapply( static_cast< std::size_t >( which ) );
+		else
+			apply_plain( setting );
 		m_config->save( );
 		return true;
 	}
@@ -889,12 +938,6 @@ namespace p2sr::settings {
 			self.follow_performance( );
 			self.follow_groups( );
 			self.m_config->save( );
-			return;
-		}
-
-		// the rows' exceptions changed (a row's editor, or the file again).
-		if( setting == self.m_places_id ) {
-			self.read_places( );
 			return;
 		}
 

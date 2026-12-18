@@ -912,6 +912,7 @@ namespace p2sr {
 		if( !same ) {
 			entry->m_variants = std::move( variants );
 			m_impl->m_dirty   = true;
+			m_impl->notify( setting );
 		}
 		return true;
 	}

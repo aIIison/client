@@ -83,11 +83,13 @@ namespace p2sr::settings {
 		// them is on.
 		static constexpr const char* performance_setting = "performance_fixes";
 
-		// every row's exceptions, in one hidden text setting (row_places.h).
-		static constexpr const char* places_setting = "settings.by_place";
-		// the rows' "Only in" conditions from before #1269, in the same kind
-		// of setting: each becomes an exception as its row is added, and
-		// leaves this list.
+		// a row's exceptions are its setting's values by place in the Config
+		// (row_places.h: place_text). An older file kept them in two text
+		// settings, every row's exceptions and the "Only in"s from before
+		// #1269: while no row has an exception yet those are read once,
+		// each row's entries become its exceptions as the row is added and
+		// leave the text; once rows have exceptions they aren't registered.
+		static constexpr const char* places_setting     = "settings.by_place";
 		static constexpr const char* conditions_setting = "settings.only_in";
 
 		FeatureSettings( ) = default;
@@ -146,7 +148,7 @@ namespace p2sr::settings {
 		bool placeable( setting_id_t setting ) const;
 
 		// a row's exceptions, in their order; empty for none. set_places
-		// replaces them and saves the config; false for a row that can't
+		// replaces them (the setting's values by place) and saves the config; false for a row that can't
 		// have them, or a list longer than max_exceptions. Places that name
 		// nothing are dropped.
 		std::vector< exception_t > places( setting_id_t setting ) const;
@@ -247,8 +249,8 @@ namespace p2sr::settings {
 		int                effective( std::size_t index ) const noexcept;
 		void               apply( std::size_t index, bool chosen );        // the effective value to the client
 		void               reapply( std::size_t index );                   // the same, only when it changed
-		void               read_places( );                                 // from the hidden setting
-		void               convert_conditions( );                          // old "Only in"s of the rows there are now, into exceptions
+		void               read_places( setting_id_t setting );            // one setting's values by place into m_places
+		void               migrate_places( );                              // an older file's text settings, for the rows there are now
 		bool               plain_row( setting_id_t setting ) const;        // a row that isn't a feature's and can have exceptions
 		const here_t&      here_of( const char* setting ) const noexcept;  // where a row's exceptions look: frozen for a gameplay row in a run
 		const exception_t* holding_of( const char* setting ) const;        // the exception of a row that holds now
@@ -267,13 +269,13 @@ namespace p2sr::settings {
 		std::array< hold_t, feature_count >       m_holds{ };
 		std::array< int, feature_count >          m_applied{ };  // what the client was given last
 		std::vector< plain_hold_t >               m_plain_holds;
-		std::vector< row_places_t >               m_places;         // every row's exceptions, as the hidden setting has them
+		std::vector< row_places_t >               m_places;         // every row's exceptions, as the Config's values by place have them
 		here_t                                    m_here;           // where the player is
 		here_t                                    m_gameplay_here;  // what the gameplay rows' exceptions see
 		setting_id_t                              m_performance{ invalid_setting };
 		std::array< setting_id_t, max_groups >    m_groups{ };
-		setting_id_t                              m_places_id{ invalid_setting };
-		setting_id_t                              m_conditions_id{ invalid_setting };  // the old "Only in"s left to turn into exceptions
+		setting_id_t                              m_old_places{ invalid_setting };      // an older file's exceptions left to move
+		setting_id_t                              m_old_conditions{ invalid_setting };  // an older file's "Only in"s left to move
 		bool                                      m_installed{ };
 		bool                                      m_writing{ };  // set( ) is writing; the listener stays out
 		const char*                               m_locked_section{ };
