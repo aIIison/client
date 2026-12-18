@@ -58,7 +58,7 @@ namespace p2sr::modpacks {
 		append_count( detail, pack.m_vpks, "VPK", "VPKs" );
 		append_count( detail, pack.m_unused, "other file not loaded", "other files not loaded" );
 		copy_text( row.m_detail, detail.empty( ) ? "Empty: nothing in the game's layout" : detail.c_str( ) );
-		// one Run mode leaves out (#1110): that is the reason to show.
+		// one Run mode leaves out (#1338): that is the reason to show.
 		copy_text( row.m_error, !pack.m_run_refusal.empty( ) ? pack.m_run_refusal : pack.m_error );
 	}
 

@@ -37,11 +37,10 @@ namespace p2sr::modpacks {
 		// builds from its loose sounds; not the one of its loose materials
 		// and models (read whole, or reloaded in the same frame).
 		bool m_streams{ };
-		// its modpack was on the approved list when the scan that made it
-		// read it (#1013): what Run mode's badge checks of what is mounted.
-		bool m_approved{ };
-		// its modpack holds a .phy (#1110): unapproved, Run mode leaves it out.
-		bool m_physics{ };
+		// its modpack loads in Run mode (run_allowed) by the scan that made
+		// it (#1013, #1338): on the approved list, or only allowed textures.
+		// what Run mode keeps, and what its badge checks of what is mounted.
+		bool m_run_allowed{ };
 		// that scan's manifest_hash of its modpack: what the demos record.
 		std::string                 m_manifest_hash;
 		std::vector< file_state_t > m_files;  // sorted by path
@@ -76,8 +75,8 @@ namespace p2sr::modpacks {
 	// removal_only( ).
 	std::vector< mount_t > removal_now( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
 
-	// what Run mode keeps (#1110): every mount but those of a modpack that
-	// changes collision (mount_t::m_physics) and isn't approved.
+	// what Run mode keeps (#1338): the mounts of the modpacks it allows
+	// (mount_t::m_run_allowed).
 	std::vector< mount_t > run_mounts( const std::vector< mount_t >& mounts );
 
 	// every path whose file the game would read from somewhere else, or
@@ -128,8 +127,7 @@ namespace p2sr::modpacks {
 	                   bool models_reload );
 
 	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
-	// renderer's, e.g. .dx90.vtx), .ani or .phy (collision, which only an
-	// approved modpack changes in Run mode, #1110).
+	// renderer's, e.g. .dx90.vtx), .ani or .phy (collision).
 	bool model_file( const std::string& path ) noexcept;
 
 	// a sound's file under sound/: .wav or .mp3.

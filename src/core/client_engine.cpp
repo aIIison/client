@@ -205,8 +205,8 @@ namespace p2sr {
 		// modpacks mount through the bridge's file system once the engine is
 		// up; whether this OS has the slots for it is known at the first
 		// frame (connect_console). the page refreshes when a scan comes back,
-		// and the run badge follows what is mounted (#464): a modpack that
-		// isn't approved, whatever mounted it (#1013).
+		// and the run badge follows what is mounted (#464): a modpack Run
+		// mode doesn't allow, whatever mounted it (#1013, #1338).
 		modpacks::modpacks_sources_t modpacks{ };
 		modpacks.m_config    = &m_config;
 		modpacks.m_events    = &m_events;

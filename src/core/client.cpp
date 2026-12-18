@@ -758,7 +758,7 @@ namespace p2sr {
 	}
 
 	run_status_t Client::run_status( ) const noexcept {
-		return run_mode::setup_run_status( m_mode, m_features, m_available, !m_run_mode.unapproved_modpack( ).empty( ) );
+		return run_mode::setup_run_status( m_mode, m_features, m_available );
 	}
 
 	// each feature member follows its row: one line per feature,
@@ -804,8 +804,7 @@ namespace p2sr {
 		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
-		// Run mode leaves out modpacks that change collision and aren't
-		// approved (#1110).
+		// Run mode mounts only the modpacks it allows (#1338).
 		m_modpacks.set_approved_only( m_mode == run_mode_t::run );
 		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		m_modpacks_page.refresh( );

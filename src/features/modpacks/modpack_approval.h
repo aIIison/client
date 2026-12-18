@@ -4,8 +4,9 @@
 #include <string>
 #include <vector>
 
-// which modpacks Run mode mounts (#1013): any modpack loads in Practice, only
-// one the speedrun moderators approved loads in Run mode. a modpack is
+// which modpacks Run mode mounts (#1013, #1338): any modpack loads in
+// Practice; in Run mode one the speedrun moderators approved, or one whose
+// every file is a texture on the rules' allowed list. a modpack is
 // approved by its content, never by its name: a manifest of every file in
 // its folder (or of the VPK that is the modpack, with its archives), each
 // file's path and SHA-256, must be exactly one on the approved list. a file
@@ -50,6 +51,12 @@ namespace p2sr::modpacks {
 	// why not (why is left empty when it is): "isn't on the approved list", or
 	// for a modpack of an approved one's name, the first file that differs.
 	bool approved( const approved_pack_t* list, const std::string& name, const manifest_t& manifest, std::string& why );
+
+	// whether a file a modpack supplies, its path in the game's layout as
+	// normalize_path spells it, is a texture on the rules' list of allowed
+	// custom textures (allowed_textures.cpp, #1338): a modpack that supplies
+	// only those loads in Run mode without the moderators' approval.
+	bool allowed_texture( const std::string& path ) noexcept;
 
 	// a manifest as an entry of approved_modpacks.cpp's list, ready to paste
 	// there once the moderators approve the modpack: one line per element.
