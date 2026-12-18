@@ -450,7 +450,8 @@ namespace p2sr::tests {
 
 		// a stock guest's setting is read host_setting_reads times, each a
 		// line the engine prints, then no more until it comes back; a late
-		// setting inside that counts, and a P2SR guest is read on (#1035).
+		// setting inside that counts, and a P2SR guest is read on (#1035),
+		// whatever it said before (#1379).
 		bool test_coop_partner_reads( ) {
 			CoopPartnerTracker coop;
 			coop.frame( coop_role_t::host, false, true, 0.0f );
@@ -463,6 +464,15 @@ namespace p2sr::tests {
 			for( std::uint32_t read = 0; read < CoopPartnerTracker::host_setting_reads; ++read )
 				coop.host_setting( "3" );
 			if( !coop.host_reads_setting( ) )
+				return false;
+
+			// a P2SR guest's reads never spend the cap: one that doesn't parse
+			// for a moment makes it stock, and the next read P2SR again (#1379).
+			coop.host_setting( "" );
+			if( coop.partner( ) != coop_partner_t::stock || !coop.host_reads_setting( ) )
+				return false;
+			coop.host_setting( "3" );
+			if( coop.partner( ) != coop_partner_t::p2sr || coop.protocol( ) != 3 )
 				return false;
 
 			// a guest that comes back silent is stock once the reads are spent.

@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Swap host shows greyed with its reason instead of vanishing
+**Decision:** Players reported the pause menu's Swap host missing. The maintainer asked for every
+player who should see it to see it. Nothing in the swap's conditions changed since #819; the
+entry was hidden outright whenever any of a dozen conditions failed (the partner's client not
+known yet, the partner still loading, the Coop link row off, a session outside the game's own
+lobby, an older partner client), so a player couldn't tell it existed or why it was gone.
+**Means:** #1379: in online coop the entry now always shows, greyed with an **Unavailable** tag
+and its reason as the note while it can't act; it stays hidden only outside online coop, in
+splitscreen and with a stock partner, where a swap never can be. The host's partner detection
+counts only the reads that didn't say P2SR since the last that did toward #1035's cap, so a
+P2SR guest whose setting fails to read once is read again instead of staying stock for the
+level. The wiki's Coop page says so.
+
 ### 2026-12-18 · maintainer · In challenge mode a snap is fully active from the first input
 **Decision:** When a challenge mode load arms its first viewsnap, the snap (its count divider and
 its mouse values) is in place before the game uses any mouse input on the new map. No counts,

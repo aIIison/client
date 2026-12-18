@@ -668,7 +668,7 @@ namespace p2sr::tests {
 
 			// the partner pressed it: the same entry, pressed here too, and
 			// Settings right below it.
-			rig.m_log.m_swap = { true, true, "Swap host", "Ally pressed it: press it too and you host. The run ends" };
+			rig.m_log.m_swap = { true, true, "Swap host", "Ally pressed it: press it too and you host. The run ends", false };
 			rig.frame( );
 			screen.key( ui_key::up );
 			const bool focus_swap = screen.focus( ) == pause::entry_t::swap_host;
@@ -679,7 +679,7 @@ namespace p2sr::tests {
 			const bool acted = screen.showing( ) && rig.m_log.m_log == "swap;";
 
 			// the swap moved on: the entry can't act and gives the focus back.
-			rig.m_log.m_swap = { true, false, "Swapping hosts", "Both of you go to a new session" };
+			rig.m_log.m_swap = { true, false, "Swapping hosts", "Both of you go to a new session", true };
 			rig.frame( );
 			const bool running = screen.focus( ) == pause::entry_t::resume;
 			screen.activate( pause::entry_t::swap_host );

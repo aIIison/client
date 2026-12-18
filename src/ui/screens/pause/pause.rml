@@ -120,7 +120,7 @@
 		<div class="menu-item large swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-disabled="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
 			<div class="menu-icon"><img src="../../theme/icons/swap.tga"/></div>
 			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div></div>
-			<span class="menu-tag swap" data-class-hidden="swap_can_act">Waiting</span>
+			<span class="menu-tag swap" data-class-hidden="swap_can_act">{{ swap_waiting ? 'Waiting' : 'Unavailable' }}</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">

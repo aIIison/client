@@ -193,8 +193,8 @@ namespace p2sr {
 	class CoopPartnerTracker {
 	public:
 		static constexpr float stock_after_seconds{ 10.0f };
-		// the host reads a guest's setting this many times at most, unless
-		// it says P2SR: each read of a setting a stock guest never sent
+		// the host reads a guest's setting until this many reads in a row
+		// didn't say P2SR: each read of a setting a stock guest never sent
 		// prints, so after that the guest stays stock until it comes back.
 		static constexpr std::uint32_t host_setting_reads{ 30 };
 
