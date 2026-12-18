@@ -21,7 +21,8 @@
 // on the list: one "<blake3 hex> <file name>" per line, '#' starts a
 // comment. A development build's signature passes only with
 // --allow-development. --report also prints every client message with its
-// tick (what p2sr_demo_verify prints). Exit 0 when every demo passes, 1 when
+// tick (what p2sr_demo_verify prints). Every key press or release that ran
+// more than one Action command is printed as a flag (#1342). Exit 0 when every demo passes, 1 when
 // one fails, 2 for a usage error.
 namespace {
 	using namespace p2sr;
@@ -107,6 +108,9 @@ namespace {
 		std::printf( "\n" );
 		for( const std::string& problem : problems )
 			std::printf( "  problem: %s\n", problem.c_str( ) );
+		// for the verifier to judge: they don't fail the format.
+		for( const std::string& flag : stamp::input_flags( report ) )
+			std::printf( "  flag: %s\n", flag.c_str( ) );
 		if( report_all )
 			demos::print_report(
 			    report,

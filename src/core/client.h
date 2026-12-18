@@ -454,8 +454,11 @@ namespace p2sr {
 		void        install_host_swap( );
 		static void host_swap_frame( void* client, const frame_event_t& event );
 
-		// a key that runs several commands lets go of all of them (#710).
+		// a key that runs several commands lets go of all of them (#710); in
+		// a Run mode demo each press and release that ran Action commands is
+		// recorded with them (#1342, stamp_key).
 		static void held_keys_frame( void* client, const frame_event_t& event );
+		void        stamp_key( std::int32_t code, bool pressed );
 		static void preload_frame( void* client, const frame_event_t& event );
 		// the settings files are the Client's to save (docs/settings-format-plan.md):
 		// once a second when something changed, at a map load and at shutdown.

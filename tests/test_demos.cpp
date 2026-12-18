@@ -20,6 +20,7 @@
 #include "config.h"
 #include "events.h"
 #include "os.h"
+#include "run_mode/rules.h"
 #include "settings/settings_model.h"
 #include "store.h"
 #include "test_demo_files.h"
@@ -2675,6 +2676,73 @@ namespace p2sr::tests {
 			return installed && recorded && lines && none;
 		}
 
+		// #1342: a key's press or release and the Action commands it ran; a
+		// verifier sees each one that ran more than one flagged.
+		bool test_input_stamps( ) {
+			namespace stamp = demos::stamp;
+			const TempFolder folder{ "input_stamps" };
+
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources{ };
+			sources.m_events         = &events;
+			sources.m_sink           = &sink;
+			sources.m_version        = "test";
+			sources.m_client_library = os::executable_path( );
+			sources.m_state          = []( void*, demos::stamp_state_t& state ) {
+                state.m_mode = run_mode_t::run;
+			};
+			const bool installed = stamps.install( sources );
+
+			stamps.input( true, "SPACE", "+jump; +use" );  // not recording: nothing
+			sink.m_tick = 2;
+			sink.open( );
+			sink.m_tick = 10;
+			stamps.input( true, "SPACE", "+jump; +use" );
+			stamps.input( true, "w", "+forward" );  // another key on the same tick
+			sink.m_tick = 12;
+			stamps.input( false, "SPACE", "-jump; +use; -use" );
+			stamps.input( false, "w", "-forward" );
+			const std::string path = folder.file( "demo.dem" );
+			sink.m_tick            = 20;
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			stamp::report_t                      report;
+			const bool                           read = stamp::read_file( path, report ) && stamp::valid( report );
+			std::vector< const stamp::entry_t* > keys;
+			for( const stamp::entry_t& entry : report.m_entries ) {
+				if( entry.m_type == stamp::message_input )
+					keys.push_back( &entry );
+			}
+			const bool recorded = read && keys.size( ) == 4 && keys[ 0 ]->m_tick == 10 && keys[ 0 ]->m_name == "press SPACE" && keys[ 0 ]->m_value == "+jump; +use" &&
+			                      keys[ 1 ]->m_tick == 10 && keys[ 1 ]->m_name == "press w" && keys[ 2 ]->m_name == "release SPACE" && keys[ 3 ]->m_value == "-forward";
+
+			const std::vector< std::string > flags   = stamp::input_flags( report );
+			const bool                       flagged = flags.size( ) == 2 && flags[ 0 ] == "tick 10: press SPACE ran 2 Action commands: +jump; +use" &&
+			                     flags[ 1 ] == "tick 12: release SPACE ran 3 Action commands: -jump; +use; -use";
+			std::string printed;
+			demos::print_report(
+			    report,
+			    []( void* context, const char* line ) {
+				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			    },
+			    &printed );
+			const bool lines = printed.find( "tick 10: press w ran +forward\n" ) != std::string::npos && printed.find( "flag: tick 10: press SPACE ran 2 Action commands" ) != std::string::npos;
+
+			// the rules' Action commands, without case; Remote View and zoom aren't.
+			const bool actions = run_mode::action_command( "+jump" ) && run_mode::action_command( "-USE 65" ) && run_mode::action_command( "load quick" ) &&
+			                     run_mode::action_command( "-mouse_menu" ) && !run_mode::action_command( "+mouse_menu" ) && !run_mode::action_command( "+remote_view" ) &&
+			                     !run_mode::action_command( "-remote_view" ) && !run_mode::action_command( "+zoom" ) && !run_mode::action_command( "+jumpy" ) && !run_mode::action_command( "" );
+
+			if( !( installed && recorded && flagged && lines && actions ) )
+				std::printf( "  installed=%d read=%d keys=%u flags=%u lines=%d actions=%d\n%s", installed, read, static_cast< unsigned >( keys.size( ) ), static_cast< unsigned >( flags.size( ) ),
+				             lines, actions, printed.c_str( ) );
+			return installed && recorded && flagged && lines && actions;
+		}
+
 		// #717: what the recording player did, from the packets and the user
 		// commands between them.
 		bool test_demo_values( ) {
@@ -2892,6 +2960,7 @@ namespace p2sr::tests {
 		    { "demos stamps", test_stamps },
 		    { "demos setting stamps", test_setting_stamps },
 		    { "demos modpack stamps", test_modpack_stamps },
+		    { "demos input stamps", test_input_stamps },
 		};
 	}
 

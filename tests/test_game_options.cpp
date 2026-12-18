@@ -1294,7 +1294,24 @@ namespace p2sr::tests {
 			sources.m_context = &log;
 			for( std::int32_t code = 19; code < 23; ++code )
 				release_key( sources, code );
-			return lines && log == "-use 20";
+
+			// #1342: what a press and a release run, the client's releases
+			// last; the game's release of "+jump; +use" presses use again.
+			const auto commands = []( const char* bind, bool pressed ) {
+				std::string ran;
+				key_commands(
+				    bind, pressed,
+				    []( void* context, std::string_view command ) {
+					    auto& text = *static_cast< std::string* >( context );
+					    text += ( text.empty( ) ? "" : "|" ) + std::string{ command };
+				    },
+				    &ran );
+				return ran;
+			};
+			const bool ran = commands( "+jump; +use", true ) == "+jump|+use" && commands( "+jump; +use", false ) == "-jump|+use|-use" &&
+			                 commands( "+forward; +remote_view", false ) == "-forward|+remote_view|-remote_view" && commands( "say hi; +jump", true ) == "say hi|+jump" &&
+			                 commands( "say hi; +jump", false ) == "-jump" && commands( "+duck", false ) == "-duck" && commands( nullptr, true ).empty( ) && commands( "", false ).empty( );
+			return lines && log == "-use 20" && ran;
 		}
 
 		// #873: Reset and Restore defaults set the game's values; rows the

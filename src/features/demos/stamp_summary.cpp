@@ -192,6 +192,9 @@ namespace p2sr::demos {
 			case stamp::message_file:
 				print_line( print, context, "%s: file %s", where.c_str( ), ( entry.m_value + " " + entry.m_name ).c_str( ) );
 				break;
+			case stamp::message_input:
+				print_line( print, context, "tick %s: %s", tick, ( entry.m_name + " ran " + entry.m_value ).c_str( ) );
+				break;
 			// a line per mounted modpack: "modpack <name> <manifest SHA-256>",
 			// or "modpacks none".
 			case stamp::message_modpacks:
@@ -210,6 +213,8 @@ namespace p2sr::demos {
 				break;
 			}
 		}
+		for( const std::string& flag : stamp::input_flags( report ) )
+			print_line( print, context, "flag: %s%s", flag.c_str( ), "" );
 		for( const stamp::plugin_message_t& message : report.m_plugin_data ) {
 			std::snprintf( line, sizeof( line ), "tick %d: %s data, format %u, %u bytes", static_cast< int >( message.m_tick ), message.m_name.c_str( ), static_cast< unsigned >( message.m_version ),
 			               static_cast< unsigned >( message.m_data.size( ) ) );

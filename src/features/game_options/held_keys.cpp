@@ -52,6 +52,43 @@ namespace p2sr::game_options {
 		return any;
 	}
 
+	void key_commands( const char* bind, bool pressed, command_visit_fn_t visit, void* context ) noexcept {
+		if( !bind || !bind[ 0 ] )
+			return;
+
+		// the game runs nothing on the release of a bind that doesn't start
+		// with a '+'.
+		std::string_view rest{ pressed || bind[ 0 ] == '+' ? bind : "" };
+		bool             first{ true };
+		while( !rest.empty( ) ) {
+			const std::size_t      end  = rest.find( ';' );
+			const std::string_view part = trimmed( rest.substr( 0, end ) );
+			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
+			if( part.empty( ) )
+				continue;
+			if( !pressed && first ) {
+				// the game's release: the first command with '-' for its '+'.
+				char release[ 64 ]{ };
+				std::snprintf( release, sizeof( release ), "-%.*s", static_cast< int >( part.size( ) - 1 ), part.data( ) + 1 );
+				visit( context, release );
+			} else
+				visit( context, part );
+			first = false;
+		}
+		if( pressed )
+			return;
+
+		char line[ max_bind_length + 32 ];
+		if( !missing_releases( bind, 0, line, sizeof( line ) ) )
+			return;
+		for( std::string_view sent{ line }; !sent.empty( ); ) {
+			const std::size_t      end     = sent.find( ';' );
+			const std::string_view command = trimmed( sent.substr( 0, end ) );
+			visit( context, command.substr( 0, command.find( ' ' ) ) );  // without the code
+			sent = end == std::string_view::npos ? std::string_view{ } : sent.substr( end + 1 );
+		}
+	}
+
 	void release_key( const held_sources_t& sources, std::int32_t code ) noexcept {
 		char line[ max_bind_length + 32 ];
 		if( missing_releases( sources.m_binding( sources.m_context, code ), code, line, sizeof( line ) ) )

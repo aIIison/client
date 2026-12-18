@@ -653,6 +653,14 @@ namespace p2sr::demos {
 			write( message );
 	}
 
+	void DemoStamps::input( bool pressed, const char* key, const char* actions ) {
+		if( !m_recording || !m_stamping || !m_sources.m_sink->ready( ) )
+			return;
+		const stamp::MessageWriter message = stamp::input( pressed, key, actions );
+		if( message.ok( ) )
+			write_now( message );
+	}
+
 	void DemoStamps::modpacks_changed( ) {
 		if( m_recording )
 			write_modpacks( false );

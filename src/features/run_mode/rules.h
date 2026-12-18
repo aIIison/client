@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string_view>
 
 // the rules' limits that the run badge reads (docs/verification.md, R-cmd
 // and R-misc): every row of the command list that names a game setting the
@@ -98,4 +99,71 @@ namespace p2sr::run_mode {
 		return rule_count;
 	}
 	static_assert( tickrate_rule( ) < rule_count, "the rules hold the tickrate" );
+
+	// the Action commands (R-script, #1342): the scripting rules allow at most
+	// one per key press and one per release. The command list's Action rows at
+	// 3cb8816, and the rest of the player's movement and view buttons, which
+	// the rules' definition counts as Action commands ("all player movement
+	// commands") though the list has no row for them (+jump, +moveup, +speed,
+	// +walk). +remote_view (Non-functional), +zoom and +mouse_menu
+	// (Functional) aren't. stopvideos is an Action only in a cutscene video,
+	// and a key's bind can't tell, so it isn't counted.
+	inline constexpr const char* action_commands[]{
+	    "+forward",
+	    "-forward",
+	    "+back",
+	    "-back",
+	    "+moveleft",
+	    "-moveleft",
+	    "+moveright",
+	    "-moveright",
+	    "+left",
+	    "-left",
+	    "+right",
+	    "-right",
+	    "+duck",
+	    "-duck",
+	    "+jump",
+	    "-jump",
+	    "+moveup",
+	    "-moveup",
+	    "+movedown",
+	    "-movedown",
+	    "+speed",
+	    "-speed",
+	    "+walk",
+	    "-walk",
+	    "+use",
+	    "-use",
+	    "+attack",
+	    "-attack",
+	    "+attack2",
+	    "-attack2",
+	    "+lookup",
+	    "-lookup",
+	    "+lookdown",
+	    "-lookdown",
+	    "+quick_ping",
+	    "+coop_ping",
+	    "-mouse_menu",
+	    "load",
+	};
+
+	// whether a command (its name, then its arguments) is an Action command;
+	// names match without case, as the console's do.
+	inline bool action_command( std::string_view command ) noexcept {
+		const std::string_view name = command.substr( 0, command.find_first_of( " \t" ) );
+		for( const char* action : action_commands ) {
+			const std::string_view text{ action };
+			if( text.size( ) != name.size( ) )
+				continue;
+			std::size_t index = 0;
+			while( index < name.size( ) && ( name[ index ] | 0x20 ) == ( text[ index ] | 0x20 ) )
+				++index;
+			if( index == name.size( ) )
+				return true;
+		}
+
+		return false;
+	}
 }
