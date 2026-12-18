@@ -116,6 +116,11 @@ namespace {
 		for( const std::string& name : names )
 			std::printf( ", data from %s", name.c_str( ) );
 		std::printf( "\n" );
+		// a save start's file, for comparing with the approved save (#1344).
+		for( const stamp::entry_t& entry : report.m_entries ) {
+			if( entry.m_type == stamp::message_run_save )
+				std::printf( "  run save at tick %d: %s\n", static_cast< int >( entry.m_tick ), entry.m_value.c_str( ) );
+		}
 		for( const std::string& problem : problems )
 			std::printf( "  problem: %s\n", problem.c_str( ) );
 		// for the verifier to judge: they don't fail the format.

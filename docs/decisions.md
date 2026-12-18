@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · A save start's save goes into the demo
+**Decision:** The maintainer approved the moderators' optional round 3 recommendation: a fullgame
+run started from the Vault or Container Ride save records which start it was, the ticks it gives
+the run and the BLAKE3 of the save file the client loads, so moderators can compare it with the
+approved save.
+**Means:** #1344: client message `0x2C` run save, at the run's start and at the start of each
+later file of the run; the save is hashed on the demo stamps' worker when a map loads (and read
+from that cache at the start); `demo_validator` prints a "run save" line and `--report` /
+`p2sr_demo_verify` show it. docs/verification.md.
+
 ### 2026-12-18 · maintainer · Pause records say what the fullgame timer counted
 **Decision:** The maintainer approved the moderators' round 3 request: each pause in the signed
 demo data says whether the fullgame timer counted it and how many ticks it added, by the timer's

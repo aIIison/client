@@ -330,6 +330,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte SHA-256 | at the start; each change of what is mounted |
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
+| `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | when a fullgame run starts from a save, and at the start of each later file of that run (#1344) |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
 | `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
 

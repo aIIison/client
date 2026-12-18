@@ -2675,6 +2675,75 @@ namespace p2sr::tests {
 		// manifests' hashes: the list at the start, again at a change's tick
 		// and never when nothing changed; a list longer than one message
 		// reads back whole; none reads "none".
+		// #1344: a fullgame run that starts from a save records the start, the
+		// ticks it gives the run and the save's BLAKE3 at its start and in each
+		// later file of the run; a challenge mode run, or a run after it ended,
+		// doesn't.
+		std::string g_run_save_path;
+		bool        test_run_save_stamps( ) {
+            namespace stamp = demos::stamp;
+            const TempFolder folder{ "run_save_stamps" };
+            g_run_save_path = folder.file( "p2sr_vault.sav" );
+            write_file( g_run_save_path, "the vault save" );
+            blake3_digest_t save_hash{ };
+            file_blake3( g_run_save_path, save_hash );
+
+            Events                  events;
+            FakeSink                sink;
+            demos::DemoStamps       stamps;
+            demos::stamps_sources_t sources{ };
+            sources.m_events         = &events;
+            sources.m_sink           = &sink;
+            sources.m_version        = "test";
+            sources.m_client_library = os::executable_path( );
+            sources.m_state          = []( void*, demos::stamp_state_t& state ) {
+                state.m_mode = run_mode_t::run;
+            };
+            sources.m_run_save = []( void*, demos::stamp_run_save_t& save ) {
+                save = { "vault", 18980, g_run_save_path };
+                return true;
+            };
+            const bool installed = stamps.install( sources );
+
+            // a challenge mode run in the first file, then a fullgame run.
+            sink.m_tick = 2;
+            sink.open( );
+            events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 5 } );
+            events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 3 } );
+            sink.m_tick = 10;
+            events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 10 } );
+            const std::string first = folder.file( "01.dem" ), second = folder.file( "02.dem" ), third = folder.file( "03.dem" );
+            sink.m_tick = 30;
+            sink.close( first, true );
+            sink.m_tick = 2;
+            sink.open( );
+            sink.m_tick = 20;
+            events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 500 } );
+            sink.close( second, true );
+            sink.m_tick = 2;
+            sink.open( );
+            sink.m_tick = 20;
+            sink.close( third, false );
+            stamps.flush_hashes( );
+            stamps.remove( );
+
+            const std::string expected = "vault, 18980 ticks, p2sr_vault.sav " + blake3_hex( save_hash );
+            const auto        saves    = [ & ]( const std::string& path, std::int32_t tick ) {
+                stamp::report_t report;
+                if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
+                    return -1;
+                int found{ };
+                for( const stamp::entry_t& entry : report.m_entries )
+                    found += entry.m_type == stamp::message_run_save && entry.m_value == expected && entry.m_tick == tick ? 1 : 0;
+                return found;
+            };
+            const int  in_first = saves( first, 10 ), in_second = saves( second, 2 ), in_third = saves( third, 2 );
+            const bool ok = installed && in_first == 1 && in_second == 1 && in_third == 0;
+            if( !ok )
+                std::printf( "  installed=%d first=%d second=%d third=%d\n", installed, in_first, in_second, in_third );
+            return ok;
+		}
+
 		bool test_modpack_stamps( ) {
 			namespace stamp = demos::stamp;
 			const TempFolder folder{ "modpack_stamps" };
@@ -3103,6 +3172,7 @@ namespace p2sr::tests {
 		    { "demos stamp signature keys", test_stamp_signature_keys },
 		    { "demos stamp files", test_stamp_files },
 		    { "demos stamps", test_stamps },
+		    { "demos run save stamps", test_run_save_stamps },
 		    { "demos setting stamps", test_setting_stamps },
 		    { "demos modpack stamps", test_modpack_stamps },
 		    { "demos input stamps", test_input_stamps },

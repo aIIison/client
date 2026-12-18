@@ -245,6 +245,7 @@ namespace p2sr::demos {
 		m_stamping       = false;
 		m_pending_count  = 0;
 		m_queued_count   = 0;
+		m_has_run_save   = false;
 		m_start_listener = nullptr;
 		m_start_context  = nullptr;
 		m_bindings.clear( );
@@ -382,6 +383,10 @@ namespace p2sr::demos {
 			    return true;
 		    },
 		    &paths );
+		// the chosen run save too: a run's start reads its hash from the cache.
+		stamp_run_save_t save{ };
+		if( m_sources.m_run_save && m_sources.m_run_save( m_sources.m_context, save ) )
+			paths.push_back( std::move( save.m_path ) );
 		m_hashing.post( [ this, paths = std::move( paths ) ] {
 			// only the record's: the classification needs the game thread's
 			// state, so the worker takes what's under the game folder or the
@@ -523,6 +528,8 @@ namespace p2sr::demos {
 		for( std::size_t index = 0; index < m_pending_count; ++index )
 			write( stamp::text_message( stamp::message_timer, m_pending[ index ].m_text ) );
 		m_pending_count = 0;
+		if( m_running && m_has_run_save )
+			write( m_run_save );
 		for( std::size_t index = 0; index < m_queued_count; ++index )
 			write_now( m_queued[ index ] );
 		m_queued_count = 0;
@@ -614,6 +621,17 @@ namespace p2sr::demos {
 		std::snprintf( fields, sizeof( fields ), "%s %d %s %s", timer_name( event.m_timer ), static_cast< int >( event.m_tick ), event.m_category ? event.m_category : "",
 		               event.m_map ? event.m_map : "" );
 		stamps->timer_entry( "start", fields );
+
+		// a save start: which, its ticks and the save's hash, here and in
+		// every later file of the run (#1344).
+		stamp_run_save_t save{ };
+		stamps->m_has_run_save = event.m_timer == timer_kind_t::fullgame && stamps->m_sources.m_run_save && stamps->m_sources.m_run_save( stamps->m_sources.m_context, save );
+		if( !stamps->m_has_run_save )
+			return;
+		blake3_digest_t digest{ };
+		stamps->hash( save.m_path, digest );
+		stamps->m_run_save = stamp::run_save( save.m_start, save.m_ticks, fs::u8path( save.m_path ).filename( ).u8string( ).c_str( ), digest );
+		stamps->write( stamps->m_run_save );
 	}
 
 	void DemoStamps::on_timer_split( void* context, const timer_split_event_t& event ) {

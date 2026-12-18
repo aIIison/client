@@ -68,6 +68,7 @@ namespace p2sr::demos::stamp {
 		message_modpacks      = 0x29,  // u8 count, then modpacks (name, its manifest's SHA-256): every one mounted from here on, first wins
 		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
 		message_hash_missing  = 0x2b,  // file (as its record entry names it), reason: a listed library whose hash couldn't be read
+		message_run_save      = 0x2c,  // start, u32 ticks, file, BLAKE3 (32 bytes, zeros: unreadable): the save a fullgame run started from
 		message_input         = 0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one (#1342)
 		message_place         = 0x31,  // setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the start, or set or taken back by the client (#1339)
 	};
@@ -167,6 +168,10 @@ namespace p2sr::demos::stamp {
 	// and the Action commands its bind ran, "; " between them.
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
 	MessageWriter hash_missing( const char* file, const char* reason ) noexcept;
+	// a fullgame run's save start (#1344): the start's id ("vault",
+	// "container_ride"), the time it gives the run in ticks, the save's file
+	// name and its BLAKE3 (zeros when it couldn't be read).
+	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file, const blake3_digest_t& digest ) noexcept;
 
 	// a Settings row's value by place (#1339): at a file's start each one
 	// holding, and as the client changes the row by itself, each start and
