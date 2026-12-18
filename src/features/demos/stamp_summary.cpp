@@ -76,7 +76,13 @@ namespace p2sr::demos {
 			copy_text( summary.m_plugins, report.m_legacy > 0 ? "SourceAutoRecord's older data" : "No plugin data" );
 		} else if( stamp::valid( report ) ) {
 			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::valid );
-			std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded", static_cast< unsigned >( report.m_summary.size( ) ) );
+			// a library without its hash leaves the check to the verifier (#1340).
+			const std::size_t missing = stamp::missing_hashes( report ).size( );
+			if( missing > 0 )
+				std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded \xC2\xB7 %u without a hash", static_cast< unsigned >( report.m_summary.size( ) ),
+				               static_cast< unsigned >( missing ) );
+			else
+				std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded", static_cast< unsigned >( report.m_summary.size( ) ) );
 		} else {
 			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::modified );
 			copy_text( summary.m_plugins, report.m_signed == stamp::signed_t::missing ? "Not signed" : "Breaks the demo data format" );
@@ -170,7 +176,15 @@ namespace p2sr::demos {
 
 		for( const stamp::plugin_entry_t& entry : report.m_summary )
 			print_line( print, context, "signed library: %s %s", stamp::kind_name( entry.m_kind ),
-			            ( ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " + blake3_hex( entry.m_hash ) ).c_str( ) );
+			            ( ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " + ( stamp::hash_available( entry ) ? blake3_hex( entry.m_hash ) : "hash unavailable" ) ).c_str( ) );
+		// each library the client couldn't hash, and why: the signature
+		// still holds, the verifier decides (#1340).
+		const std::vector< stamp::missing_hash_t > missing = stamp::missing_hashes( report );
+		if( !report.m_summary.empty( ) )
+			print( context, missing.empty( ) ? "library verification: complete" : "library verification: INCOMPLETE" );
+		for( const stamp::missing_hash_t& item : missing )
+			print_line( print, context, "hash unavailable: %s %s", stamp::kind_name( item.m_entry.m_kind ),
+			            ( ( item.m_entry.m_name.empty( ) ? "" : item.m_entry.m_name + " " ) + item.m_entry.m_file + ": " + item.m_reason ).c_str( ) );
 		for( const stamp::record_t& record : report.m_records ) {
 			std::snprintf( line, sizeof( line ), "record at tick %d: %u libraries", static_cast< int >( record.m_tick ), static_cast< unsigned >( record.m_entries.size( ) ) );
 			print( context, line );

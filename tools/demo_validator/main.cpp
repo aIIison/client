@@ -17,9 +17,11 @@
 // client's release key, every loaded-plugin record entry in its summary,
 // every PLUGIN_DATA from a name the record in effect lists, nothing on
 // another callback or at a negative tick, and none of SAR's legacy
-// messages. With --approved, every library the summary lists must also be
-// on the list: one "<blake3 hex> <file name>" per line, '#' starts a
-// comment. A development build's signature passes only with
+// messages. With --approved, every library the summary lists with its
+// hash must also be on the list: one "<blake3 hex> <file name>" per line,
+// '#' starts a comment. A library the client couldn't hash makes the
+// library verification incomplete, listed with its reason, but doesn't fail
+// the demo on its own: the verifier decides (#1340). A development build's signature passes only with
 // --allow-development. --report also prints every client message with its
 // tick (what p2sr_demo_verify prints). Every key press or release that ran
 // more than one Action command is printed as a flag (#1342). Exit 0 when every demo passes, 1 when
@@ -82,6 +84,8 @@ namespace {
 			problems.emplace_back( "signed with the development key, which only development builds have" );
 		if( approved ) {
 			for( const stamp::plugin_entry_t& entry : report.m_summary ) {
+				if( !stamp::hash_available( entry ) )
+					continue;
 				const std::string hash  = blake3_hex( entry.m_hash );
 				const bool        known = std::any_of( approved->begin( ), approved->end( ), [ & ]( const approved_t& item ) {
                     return item.m_hash == hash;
@@ -96,7 +100,13 @@ namespace {
 		std::printf( "%s: %s\n  signature: %s, client binaries %08x\n", path, passed ? "PASS" : "FAIL", signed_text( report.m_signed ), static_cast< unsigned >( report.m_client_crc ) );
 		for( const stamp::plugin_entry_t& entry : report.m_summary )
 			std::printf( "  library: %s %s%s%s %s\n", stamp::kind_name( entry.m_kind ), entry.m_name.c_str( ), entry.m_name.empty( ) ? "" : " ", entry.m_file.c_str( ),
-			             blake3_hex( entry.m_hash ).c_str( ) );
+			             stamp::hash_available( entry ) ? blake3_hex( entry.m_hash ).c_str( ) : "hash unavailable" );
+		const std::vector< stamp::missing_hash_t > missing = stamp::missing_hashes( report );
+		if( !missing.empty( ) )
+			std::printf( "  Library verification incomplete: %u hashes unavailable\n", static_cast< unsigned >( missing.size( ) ) );
+		for( const stamp::missing_hash_t& item : missing )
+			std::printf( "  hash unavailable: %s %s%s%s: %s\n", stamp::kind_name( item.m_entry.m_kind ), item.m_entry.m_name.c_str( ), item.m_entry.m_name.empty( ) ? "" : " ",
+			             item.m_entry.m_file.c_str( ), item.m_reason.c_str( ) );
 		std::vector< std::string > names;
 		for( const stamp::plugin_message_t& message : report.m_plugin_data ) {
 			if( std::find( names.begin( ), names.end( ), message.m_name ) == names.end( ) )

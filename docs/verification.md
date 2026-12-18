@@ -329,12 +329,14 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: unreadable) | for a picture the setting draws: at the start; each change of the setting |
 | `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte SHA-256 | at the start; each change of what is mounted |
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
+| `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
 the file name (for a first-party binary its path in the game folder, with `/`), then the file's
-32-byte BLAKE3. The record lists the client's core library as `P2SR`, each loaded native mod's
+32-byte BLAKE3, all zeros when the client couldn't read the file: the entry stays listed, in the
+record and the summary, and a `0x2B` message names it with the reason (#1340). The record lists the client's core library as `P2SR`, each loaded native mod's
 library (under the name it registered through the mod API, `sdk/p2sr_mod.h` 1.2), every other
 library loaded from the client's folder under no name and by its path there (the bundled DXVK
 `newer_dxvk` loads, `dxvk/dxvk_d3d9.dll`, and any helper library; #1017), every server plugin and
@@ -397,7 +399,9 @@ only into the player's own demo.
 *Checking a demo* (`tools/demo_validator`, the moderators' steps): the frames read to the stop;
 exactly one PLUGIN_SIGNATURE follows and nothing else; its signature holds under the release key
 (`--allow-development` accepts the development key); with `--approved <list>` every summary hash is
-on the list; every record's entries are in the summary; every PLUGIN_DATA comes from a name the
+on the list; a library listed without its hash makes it say **Library verification incomplete** and
+list each such file with its reason, apart from the signature's result: that alone neither fails the
+signature nor the demo, the verifier decides; every record's entries are in the summary; every PLUGIN_DATA comes from a name the
 record in effect lists as registered; nothing on another callback (the engine's own table of
 callback names, on -1, aside), at a negative tick or in SAR's older layout. `--report` also prints every client message with its tick, as `p2sr_demo_verify`
 does. The Demos screen's Signature and Plugins rows and `p2sr_demo_verify` show the same

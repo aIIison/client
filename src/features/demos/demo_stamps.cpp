@@ -250,6 +250,7 @@ namespace p2sr::demos {
 		m_bindings.clear( );
 		m_record.clear( );
 		m_seen.clear( );
+		m_missing.clear( );
 		m_modpacks.clear( );
 		m_files.clear( );
 		m_files_ready = false;
@@ -289,22 +290,24 @@ namespace p2sr::demos {
 		m_files_ready.store( true, std::memory_order_release );
 	}
 
-	bool DemoStamps::hash( const std::string& path, blake3_digest_t& digest ) {
+	const char* DemoStamps::hash( const std::string& path, blake3_digest_t& digest ) {
 		const std::string folded = fold_path( path );
 		{
 			const std::lock_guard lock{ m_hash_mutex };
 			const auto            found = m_hashes.find( folded );
 			if( found != m_hashes.end( ) ) {
 				digest = found->second;
-				return true;
+				return nullptr;
 			}
 		}
 
-		if( !file_blake3( path, digest ) )
-			return false;
+		if( !file_blake3( path, digest ) ) {
+			std::error_code error;
+			return fs::exists( fs::u8path( path ), error ) ? "the file couldn't be read" : "the file isn't on disk";
+		}
 		const std::lock_guard lock{ m_hash_mutex };
 		m_hashes[ folded ] = digest;
-		return true;
+		return nullptr;
 	}
 
 	std::vector< stamp::plugin_entry_t > DemoStamps::scan( ) {
@@ -342,11 +345,13 @@ namespace p2sr::demos {
 		std::stable_partition( context.m_modules.begin( ), context.m_modules.end( ), []( const stamp_module_t& module ) {
 			return module.m_name == stamp::client_name;
 		} );
+		// one that can't be hashed stays listed, its hash zeros (#1340).
 		std::vector< stamp::plugin_entry_t > entries;
+		m_missing.clear( );
 		for( const stamp_module_t& module : context.m_modules ) {
 			stamp::plugin_entry_t entry{ module.m_kind, module.m_name, module.m_file, {} };
-			if( !hash( module.m_path, entry.m_hash ) )
-				continue;
+			if( const char* reason = hash( module.m_path, entry.m_hash ) )
+				m_missing.emplace_back( module.m_file, reason );
 			if( std::find( m_seen.begin( ), m_seen.end( ), entry ) == m_seen.end( ) )
 				m_seen.push_back( entry );
 			entries.push_back( std::move( entry ) );
@@ -363,6 +368,8 @@ namespace p2sr::demos {
 		m_record = std::move( entries );
 		for( const stamp::MessageWriter& message : stamp::record( m_record ) )
 			write( message );
+		for( const auto& [ file, reason ] : m_missing )
+			write( stamp::hash_missing( file.c_str( ), reason ) );
 	}
 
 	// the libraries loaded now, hashed on the worker so the next file's

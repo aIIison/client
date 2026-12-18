@@ -67,6 +67,7 @@ namespace p2sr::demos::stamp {
 		message_picture       = 0x28,  // setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
 		message_modpacks      = 0x29,  // u8 count, then modpacks (name, its manifest's SHA-256): every one mounted from here on, first wins
 		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
+		message_hash_missing  = 0x2b,  // file (as its record entry names it), reason: a listed library whose hash couldn't be read
 		message_input         = 0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one (#1342)
 	};
 
@@ -79,8 +80,9 @@ namespace p2sr::demos::stamp {
 
 	// one loaded library: kind, name (empty for none), file name (a path
 	// relative to the game folder, with '/', for a first-party one) and the
-	// BLAKE3 of the file. on disk: u8 kind, u8 length and the name, u8 length
-	// and the file name, 32 hash bytes.
+	// BLAKE3 of the file, all zeros when it couldn't be read (#1340). on
+	// disk: u8 kind, u8 length and the name, u8 length and the file name, 32
+	// hash bytes.
 	struct plugin_entry_t {
 		kind_t          m_kind{ };
 		std::string     m_name;
@@ -91,6 +93,9 @@ namespace p2sr::demos::stamp {
 			return m_kind == other.m_kind && m_name == other.m_name && m_file == other.m_file && m_hash == other.m_hash;
 		}
 	};
+
+	// false for an entry whose file couldn't be hashed: its hash is zeros.
+	bool hash_available( const plugin_entry_t& entry ) noexcept;
 
 	// the cursor bytes every message leads with.
 	inline constexpr std::size_t cursor_bytes{ 8 };
@@ -158,6 +163,7 @@ namespace p2sr::demos::stamp {
 	// a key's press or release in Run mode (#1342): its engine name ("SPACE")
 	// and the Action commands its bind ran, "; " between them.
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
+	MessageWriter hash_missing( const char* file, const char* reason ) noexcept;
 
 	// a mounted modpack (#1013): its name and the SHA-256 of its manifest
 	// (modpacks/modpack_approval.h, manifest_hash), the value the approved
@@ -262,6 +268,17 @@ namespace p2sr::demos::stamp {
 	// the last of the client's messages of a type (and name, for variables
 	// and features), or null.
 	const entry_t* find( const report_t& report, message_t type, const char* name = nullptr ) noexcept;
+
+	// a library the signature's summary lists without its hash (#1340), and
+	// why, from the client's message about it ("no reason recorded" without one).
+	struct missing_hash_t {
+		plugin_entry_t m_entry;
+		std::string    m_reason;
+	};
+
+	// every one of them, in the summary's order: none means every library
+	// the demo saw was verified by its hash.
+	std::vector< missing_hash_t > missing_hashes( const report_t& report );
 
 	// the presses and releases that ran more than one Action command, which
 	// the scripting rules don't allow (#1342): one line each, "tick <n>:
