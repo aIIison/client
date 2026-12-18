@@ -58,7 +58,8 @@ function Get-Report([string]$name) {
 }
 $first = Get-Report '01_sp_a1_intro1.dem'
 $second = Get-Report '02_sp_a1_wakeup.dem'
-Write-Host "--- 01_sp_a1_intro1.dem`n$($first -join "`n")`n--- 02_sp_a1_wakeup.dem`n$($second -join "`n")"
+$shown = 'PASS|FAIL|crosshair|quickhud|by place'
+Write-Host "--- 01_sp_a1_intro1.dem`n$(($first | Where-Object { $_ -match $shown }) -join "`n")`n--- 02_sp_a1_wakeup.dem`n$(($second | Where-Object { $_ -match $shown }) -join "`n")"
 Test-Check 'both demos pass' ($first[0] -match ': PASS$' -and $second[0] -match ': PASS$') "$($first[0]) | $($second[0])"
 $firstSize = @($first | Where-Object { $_ -match 'crosshair_size' })
 $secondSize = @($second | Where-Object { $_ -match 'crosshair_size' })
