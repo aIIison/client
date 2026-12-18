@@ -34,6 +34,7 @@ namespace p2sr::viewsnaps {
 		bool         m_can_use;     // Use shows: it is in the map's set and not in use
 		bool         m_replaced;    // a base route the player's own set for its map replaces
 		bool         m_current;     // the map loaded now
+		bool         m_loaded;      // Loaded now: of the map loaded now and in use, so it arms there
 		bool         m_first;       // the first route of its map: the map's name and Revert show here
 		bool         m_first_base;  // the first base route, under the base routes' heading
 		char         m_map[ 64 ];

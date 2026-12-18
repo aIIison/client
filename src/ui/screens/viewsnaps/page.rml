@@ -13,7 +13,8 @@
 		(features/viewsnaps/viewsnaps_page) lists the routes of every map:
 		route.yours is the player's own file, which replaces the base routes
 		of its map (route.replaced), route.used the one the map arms and
-		route.can_use offers Use for another of the map's routes. Edit opens
+		route.can_use offers Use for another of the map's routes, route.loaded
+		marks the used ones on the map loaded now (Loaded now). Edit opens
 		the route editor on the map loaded now (route.current); Revert to
 		base deletes only the player's file, after a second press (confirm is
 		the row asking, -1 for none). The viewsnap settings rows come first
@@ -142,7 +143,7 @@
 								<span class="setting-label">{{ route.title }}</span><span class="route-map" data-if="route.name != ''">{{ route.name }}</span>
 								<span class="badge accent" data-if="route.yours">{{ route.state }}</span><span class="badge" data-if="!route.yours">{{ route.state }}</span>
 								<span class="badge accent" data-if="route.used">In use</span>
-								<span class="badge behind" data-if="route.current &amp;&amp; route.first">Loaded now</span>
+								<span class="badge behind" data-if="route.loaded">Loaded now</span>
 							</div>
 							<div class="setting-description">{{ route.detail }}</div>
 						</div>

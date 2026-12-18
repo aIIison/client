@@ -548,6 +548,13 @@ namespace p2sr::tests {
 			ok                             = ok && !rows[ 2 ].m_yours && rows[ 2 ].m_first_base && rows[ 2 ].m_replaced && !rows[ 2 ].m_can_use && !rows[ 2 ].m_used;
 			ok                             = ok && !rows[ 3 ].m_current && !rows[ 3 ].m_can_use && rows[ 3 ].m_used && rows[ 4 ].m_can_use && !rows[ 4 ].m_used && rows[ 4 ].m_index == 4 &&
 			     !rows[ 3 ].m_first_base && rows[ 4 ].m_route == 1;
+			// Loaded now marks what arms on the map loaded now: the picked route
+			// only, never its map's first route or the base route its file replaces.
+			ok   = ok && !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded && !rows[ 3 ].m_loaded && !rows[ 4 ].m_loaded;
+			rows = list_rows( yours, base, "", "sp_a2_bts3" );
+			ok   = ok && rows[ 0 ].m_loaded && !rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded;
+			rows = list_rows( { }, base, "", "sp_a3_jump_intro" );
+			ok   = ok && !rows[ 0 ].m_loaded && rows[ 1 ].m_loaded && !rows[ 2 ].m_loaded;
 			rows = list_rows( { }, base, "", "" );
 			ok   = ok && rows.size( ) == 3 && rows[ 0 ].m_first_base && !rows[ 0 ].m_replaced && rows[ 0 ].m_used && rows[ 1 ].m_used && !rows[ 2 ].m_used;
 			// a pick of a route the map no longer has falls back to its first.
@@ -585,6 +592,9 @@ namespace p2sr::tests {
 			ok = ok && rows[ 4 ].m_used && rows[ 5 ].m_used && !rows[ 4 ].m_can_use && !rows[ 5 ].m_can_use && !rows[ 4 ].m_name[ 0 ] &&
 			     std::string{ rows[ 4 ].m_title } == settings::map_label( "mp_coop_tbeam_polarity" ) &&
 			     std::string{ rows[ 4 ].m_detail }.find( settings::place_label( { orange, {} } ) ) == 0 && std::string{ rows[ 5 ].m_detail }.find( settings::place_label( { blue, {} } ) ) == 0;
+			// both colours arm on the map loaded now, so both are Loaded now.
+			rows = list_rows( { }, base, "", "mp_coop_tbeam_polarity" );
+			ok   = ok && !rows[ 0 ].m_loaded && rows[ 4 ].m_loaded && rows[ 5 ].m_loaded;
 
 			// the pick of the second route marks it alone; a waffle pick marks both of its places.
 			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 1 ] ) ), "" );

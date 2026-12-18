@@ -17,6 +17,7 @@ namespace p2sr::viewsnaps {
 		    { "can_use", ui_value_t::toggle, offsetof( page_row_t, m_can_use ), 0 },
 		    { "replaced", ui_value_t::toggle, offsetof( page_row_t, m_replaced ), 0 },
 		    { "current", ui_value_t::toggle, offsetof( page_row_t, m_current ), 0 },
+		    { "loaded", ui_value_t::toggle, offsetof( page_row_t, m_loaded ), 0 },
 		    { "first", ui_value_t::toggle, offsetof( page_row_t, m_first ), 0 },
 		    { "first_base", ui_value_t::toggle, offsetof( page_row_t, m_first_base ), 0 },
 		    { "map", ui_value_t::text, offsetof( page_row_t, m_map ), sizeof( page_row_t::m_map ) },
@@ -74,6 +75,8 @@ namespace p2sr::viewsnaps {
 					row.m_current  = current_map && current_map[ 0 ] && file.m_map == current_map;
 					row.m_used     = !replaced && pick_matches( route, used );
 					row.m_can_use  = !replaced && !row.m_used;
+					// Loaded now: what In use marks, on the map loaded now.
+					row.m_loaded = row.m_current && row.m_used;
 					copy_text( row.m_map, file.m_map.c_str( ) );
 					copy_text( row.m_title, title.c_str( ) );
 					copy_text( row.m_name, own_name( route, file.m_map, base_files ).c_str( ) );
