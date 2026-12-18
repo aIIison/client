@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
+  "routes": [
+    { "name": "Conversion Intro", "only_in": "", "maps": ["sp_a3_portal_intro"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "stand 944.20 look at seam", "auto_arm": false, "steps": [{ "kind": "snap", "lock": "both", "from_pitch": 60.9000015, "from_yaw": -180, "to_pitch": -52.2299995, "to_yaw": 128.179993, "turn": 0, "hint": "1 up 1 right" }, { "kind": "snap", "lock": "both", "from_pitch": -52.2299995, "from_yaw": 128.179993, "to_pitch": 60.5999985, "to_yaw": 117.029999, "turn": 0, "hint": "1 down 1 right" }, { "kind": "snap", "lock": "both", "from_pitch": 60.5999985, "from_yaw": 117.029999, "to_pitch": 22, "to_yaw": 115.989998, "turn": 0, "hint": "1 up 1 right" }] }
+  ]
+}

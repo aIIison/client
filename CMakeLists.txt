@@ -179,6 +179,8 @@ add_custom_command(TARGET p2sr_core POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens" "$<TARGET_FILE_DIR:p2sr_core>/ui/screens"
   # the shipped base trigger sets, installed into user data at startup.
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/triggers/base" "$<TARGET_FILE_DIR:p2sr_core>/triggers/base"
+  # the shipped base viewsnap routes, read where they ship.
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/viewsnaps/base" "$<TARGET_FILE_DIR:p2sr_core>/viewsnaps/base"
   VERBATIM
 )
 add_custom_command(TARGET p2sr_core POST_BUILD
@@ -190,6 +192,11 @@ add_custom_command(TARGET p2sr_core POST_BUILD
 add_executable(triggers_import tools/triggers_import/main.cpp)
 p2sr_configure_target(triggers_import)
 target_link_libraries(triggers_import PRIVATE p2sr_core_lib)
+
+# converts srconfigs' viewsnap.cfg into the base viewsnap routes (src/features/viewsnaps/base).
+add_executable(viewsnaps_import tools/viewsnaps_import/main.cpp)
+p2sr_configure_target(viewsnaps_import)
+target_link_libraries(viewsnaps_import PRIVATE p2sr_core_lib)
 
 # checks demos against the moderators' Plugin Demo Data format (docs/verification.md).
 add_executable(demo_validator tools/demo_validator/main.cpp)
@@ -242,6 +249,7 @@ add_executable(p2sr_tests
   tests/test_custom_actions.cpp
   tests/test_sar_import.cpp
   tests/test_livesplit_import.cpp
+  tests/test_viewsnaps.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)

@@ -24,6 +24,193 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap axis lock, no per-snap divider, route choices from data (#1326)
+
+- **Decision:** mini-snaps need srconfigs' one-axis lock (only one axis turns while armed), and
+  the snap model is reworked around it: a step is a snap or a mini-snap (srconfigs' turn and set
+  sensitivity steps stay as shown-only kinds) plus an axis lock (both, yaw only, pitch only)
+  that either kind takes. A snap can no longer carry its own count divider; snaps always use the
+  Auto count divider or the Count divider row. The hard-coded Crazy Box and Secret Panel route
+  settings and their fixed choice lists go: which route a map arms comes only from the route
+  data, through the per-map picks.
+- **Means:** `snap_kind_t` is snap, turn, fixed, mini with `axis_lock_t`; route files move to
+  version 3 (older player files rewritten once: pitch_only and yaw_only become a locked snap, the
+  step divider is dropped); the converter locks an axis a srconfigs snap doesn't turn and the base
+  set is regenerated; the HUD hint names the locked axis; the editor's snap row gets a lock
+  segmented choice and loses its Divider field. The route rows' choice ids are the pick keys, the
+  SAR import maps `viewsnap_crazy_box` and `viewsnap_secret_panel` onto those rows, and values the
+  old settings kept move into `viewsnaps.picks` once. With no pick, the first route in a map's
+  file arms (Secret Panel: pancake, as srconfigs' own default).
+
+
+### 2026-12-18 · maintainer · Viewsnap route editor opens from Practice tools; own Viewsnaps page in Settings (#1325)
+
+- **Decision:** the viewsnap route editor is offered the way the trigger editor is: an Edit
+  viewsnaps button on a Session settings heading in Practice, and a bind on Controls. The other
+  entry points from #1300 go (the button on the Run heading and the one next to Edit triggers in
+  Practice). Viewsnaps get a Settings page of their own, laid out like the Triggers page: the
+  viewsnap rows first (Viewsnaps on, Auto count divider, Count divider, Show the snap hint), then
+  every map's routes in two sub-sections, the player's own and the base routes. Use picks the
+  route a map arms (the same per-map picks the editor writes); Edit opens the editor on the map
+  loaded now; Revert to base deletes only the player's file, after a second press. The
+  per-map route choice rows leave Settings and stay on Session settings for the map loaded.
+  Count divider sits right under Auto count divider and shows only while that is off, in
+  Settings as in Session settings.
+- **Means:** `viewsnaps::ViewsnapsPage` (`screens/viewsnaps/page.rml`) joins Settings' navigation
+  and search; a "Viewsnaps" layout page replaces the Viewsnaps section under Timer & splits;
+  `Viewsnaps` gained `pick_map` and `reset_to_base( map )` for the page. Settings rows under a
+  switch (`m_follows`) now hide with it on the list pages too (Auto-restart margin as well).
+  The Practice screen's Edit viewsnaps button and its start-then-open plumbing are gone. The
+  wiki's Viewsnaps, Settings and Practice-mode pages match.
+### 2026-12-18 · maintainer · Viewsnap routes are per-map sets like trigger sets (#1315)
+
+- **Decision:** the viewsnap route editor works on the map loaded now only, with no list of other
+  maps' routes. A map's routes follow the trigger editor's model: the base file is used until the
+  player has their own file for the map, which then replaces it entirely; editing makes the
+  player's own copy (no separate Copy to edit), Reset to base deletes their file, and Share
+  exports and imports a map's routes. Picking which route a map arms is not editing, so that
+  choice leaves the panel and lives on Settings, reading the same per-map store. The panel's
+  layout must keep every element inside its box.
+- **Means:** `Viewsnaps` keeps base and player sets per map (`map_set`, `save_set`,
+  `reset_to_base`, `origin`), route files move to version 2 with a one-time fold-in of the base
+  routes for older player files, the panel lost its route choice and Copy to edit and gained
+  Reset to base and Share (`share::kind_t::viewsnap_routes`). docs/viewsnaps-plan.md and the
+  wiki's Viewsnaps page match.
+
+### 2026-12-18 · maintainer · Viewsnaps work like srconfigs: no landing detection (#1314)
+
+- **Decision:** viewsnaps must work exactly like srconfigs, so the client never detects that a snap
+  landed: that would be an aim assist. There is no "Snap 1 landed" message, no automatic arming of
+  the next snap and no per-axis bar toward the snap (it would reveal the distance to the target).
+  Arming sets the sensitivity, m_yaw and dividers; the player moves and presses Arm next snap,
+  Previous snap or Reset mouse themselves. The hint keeps its static text only: the snap, its
+  direction, a mini-snap's "keep moving" and the mouse smoothing or zoom line. Nothing runs per
+  frame while a snap is armed. This replaces the landing, auto-advance and progress-bar part of the
+  #1309 entry below.
+- **Means:** `viewsnaps.cpp`, `viewsnap_hud.*`, `hud/viewsnap.rml` (the bars, landing line, frame
+  listener and `snap_progress.h` removed), `CountDivider`'s given counts removed, `client_run.cpp`.
+  The wiki's Viewsnaps page and `docs/viewsnaps-plan.md` say so.
+- **Also decided (maintainer, same day):** the "Arm the first snap at a load" row is gone: with
+  Viewsnaps on, a challenge mode load always arms the route's first snap (the rules allow
+  automatic changes at a load there) and no other load arms anything; the old setting is dropped
+  and the SAR import maps `viewsnap_enable_on_load` to nothing, with a skip reason. The viewsnap
+  rows (Viewsnaps, Auto count divider, Count divider, Show the snap hint) are on the main
+  Settings screen's Timer & splits page as well as Session settings: the same settings, never
+  copies. The viewsnap binds live on Controls only, so their Session rows and the raised row
+  button limit are removed. Choosing a map's route is a setting: one choice row per map with
+  more than one route (route names as the choices), in Settings and, for the map loaded only,
+  in Session settings; it reads and writes the per-map pick store. srconfigs' Crazy Box and
+  Secret Panel choices stay as hidden defaults that SAR import sets.
+- **Means (rows):** `viewsnaps.cpp` (`add_route_rows`, `set_pick`), `session_rows.*` (shared
+  viewsnap rows, `route_rows_name`, `hidden_row`, `session_where_t::m_map`), `settings_model.cpp`,
+  `settings_layout.cpp`, `sar_tables.h`, `sar_plan.cpp`.
+
+### 2026-12-18 · maintainer · Viewsnap hint progress and Session rows (#1309)
+
+- **Decision:** Auto count divider is on by default, and the fixed Count divider row shows only
+  while it is off. (The bind rows this entry added to Session settings were dropped by #1314:
+  the binds are on Controls only.) Turning
+  Viewsnaps on with raw input off turns raw input on and says so in a toast, instead of arming
+  refusing later. Mouse smoothing and zoom are named in one short line on the HUD hint, not in
+  toasts. The hint reads "Snap 1 of 2 · 1 up 1 right".
+- **Means:** `viewsnaps.cpp` (rows, raw input, notes),
+  `viewsnap_hud.*`, `hud/viewsnap.rml`, `session_rows.h` (`m_off` for a row
+  shown while its switch is off). The wiki's Viewsnaps
+  and Settings pages say so.
+
+### 2026-12-18 · maintainer · Viewsnap routes stored like trigger sets; mini-snaps (#1306)
+
+- **Decision:** viewsnap routes use the trigger sets' storage: a shipped base set of
+  `<map>.viewsnaps.json` files and the player's own per-map files in user data, which are also
+  how a route is shared. srconfigs isn't shipped for this: its routes were converted once into
+  our format with credit (it is Unlicense), and a converter stays so the base set can be
+  regenerated. A mini-snap kind joins the snap kinds, like srconfigs' minisnap: at most
+  sensitivity 20 per count with the hand at the player's own speed, so they keep moving while
+  it brings them to the angle for the next snap. Routes should just work out of the box,
+  saved routes migrate silently, and the mini-snap hint says plainly what to do.
+- **Means:** `third_party/srconfigs/` and the install and package steps for it are gone; the
+  base set ships as `viewsnaps/base/`. Routes in the config move into
+  `<user data>/viewsnaps/user/` at the next start. The SAR import may still read a player's own
+  srconfigs. docs/viewsnaps-plan.md, THIRD_PARTY_NOTICES.md and the wiki's Viewsnaps page say so.
+- **Also decided:** pull requests into the `viewsnaps` branch merge once the local Windows build,
+  tests and format check pass, without waiting for CI; CI runs once on the final `viewsnaps` to
+  `main` pull request.
+
+### 2026-12-18 · maintainer · Viewsnap route editor: route choice, Try snap, recorded snap shown (#1310)
+
+- **Decision:** on a map with several routes, the route editor panel shows them as a segmented
+  choice, like the trigger editor's, and remembers the pick per map. The Crazy Box and Secret
+  Panel route rows leave Session settings. Each snap has Try snap, which arms it at once to test
+  it. A snap that Record snap adds is marked and scrolled into view, and the toast names its
+  route. A map with no route shows one line with New route and Record snap, nothing else. The
+  editor stays mouse-driven like the trigger editor, with no extra keyboard paths.
+- **Means:** the picks are kept in the hidden `viewsnaps.picks` setting. srconfigs' choice
+  settings stay hidden, as the default until a pick (the SAR import still sets them).
+  `session_rows.h` loses the two rows. The wiki's Viewsnaps page says so.
+
+### 2026-12-17 · maintainer · Viewsnap route editor is an in-game panel, in Run mode too (#1300)
+
+- **Decision:** the viewsnap route editor is an in-game panel laid out like the trigger
+  editor's, not a Settings page. Viewsnaps are a Run mode feature, so the panel and Record snap
+  from this view work in Run mode as well as Practice: they only read the view and change no
+  gameplay. A part that would change gameplay stays practice only.
+- **Means:** the Settings page from #1298 is gone. The panel opens from Edit viewsnaps on
+  Session settings' Run heading (by the viewsnap rows), Edit viewsnaps next to Edit triggers in
+  Practice, and a Route editor bind
+  on Controls (`p2sr_viewsnap edit`). Record's Run mode refusal is gone. The wiki's Viewsnaps page
+  says so.
+
+### 2026-12-17 · maintainer · Viewsnap options live in Session settings (#1303)
+
+- **Decision:** the viewsnap rows (Viewsnaps on, Arm at load, Count divider, Auto count divider,
+  Show the snap hint and the two route choices) sit in the Run section of the Session settings
+  panel, saved like its other kept rows, and are no longer a section of the Practice page in
+  Settings. Their keys stay on Controls. Viewsnaps are not a practice thing: the feature row goes
+  from `pending_approval` to `allowed` (replacing the earlier pending_approval line), while arming
+  automatically at a map load stays limited by the rules to challenge mode in Run mode. The angle
+  decay rows (`no_minor_angle_decay`, `no_small_angle_decay`, SAR's minor and small patches, listed as allowed Functional commands on rules.portal2.sr) also go from `pending_approval` to `allowed`; the major patch stays unbuilt. The viewsnap HUD hint's default place is the bottom left of the
+  screen, above the Inputs element's place; a player who moved it keeps their place.
+- **Means:** `session_rows.h` lists the rows; the layout drops the Settings section; the feature
+  table and preflight tests follow. The wiki's Settings and Viewsnaps pages say so.
+
+### 2026-12-17 · maintainer · Auto count divider: per axis, only while armed (#1296)
+
+- **Decision:** the Auto count divider no longer keeps a standing divider with a raised
+  sensitivity. Ordinary mouse look is never divided and keeps the player's own sensitivity and
+  `m_yaw`. Only while a snap is armed does it pick the divider, separately for x and y, so the
+  snap fires after the same hand movement the player's own settings need to turn that angle
+  (counts = angle / (own sensitivity × `m_yaw` or `m_pitch`), rounded, at least 1; an axis with no
+  change stays 1:1). With the row off, the fixed Count divider works as before.
+- **Means:** replaces the auto divider part of the "Viewsnaps on their own branch" entry below.
+  The raw mouse read's divider takes a value per axis; the sensitivity compensation and its saved
+  state are gone. `docs/viewsnaps-plan.md`, `docs/verification.md` and the wiki's Viewsnaps and
+  Settings pages say so.
+
+### 2026-12-17 · maintainer · Viewsnaps feature details (#1286)
+
+- **Decision:** arming a viewsnap refuses, with the reason, when raw input is off, instead of
+  switching it on; mouse filtering and zoom only get a warning. A map load arms the first snap in
+  Run mode only in challenge mode. The viewsnaps row is `allowed` (#1303). A development command,
+  `p2sr_viewsnap`, lets a hidden game test check the divider.
+- **Means:** `m_rawinput` is no longer one of the values arming saves and sets (the plan's step 1
+  listed it); the Controls page's Raw input row is where a player turns it on.
+
+### 2026-12-17 · maintainer · Viewsnaps on their own branch, with an auto count divider
+
+- **Decision:** viewsnaps (see `docs/viewsnaps-plan.md`) are built now, on a `viewsnaps` feature
+  branch that all their PRs target; it merges into main only after the maintainer has tested it.
+  A new Settings row, "Auto count divider", lets the client pick the count divider and scale the
+  player's sensitivity-to-angle so mouse look feels the same per physical count as their own
+  settings. It applies when the player turns it on or changes sensitivity, never at a map load,
+  and turning it off restores their values; snaps use that divider without changing it. Defaults
+  for the open questions: srconfigs' routes ship built in (vendored, Unlicense); the divider
+  lands for Windows now, separately from Linux port #1165; arming only warns about `m_filter`
+  and zoom and never forces them; the Linux part is filed `os:linux` and left to the Linux port
+  owners.
+- **Means:** issues V1-V8 target `viewsnaps`; the plan and the verifier questions (including
+  whether a standing divider with compensated sensitivity equals `sar_dpi_scale` plus scaled
+  sens) are updated.
+
 ### 2026-12-17 · maintainer · Menus remember the player's choices
 
 - **Decision:** the menus keep what the player last picked between visits and restarts, so they

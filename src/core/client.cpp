@@ -371,6 +371,7 @@ namespace p2sr {
 		                 []( void* context, const client_shutdown_event_t& ) {
 			                 // the player's own cvar values go back while the game still writes its config.
 			                 static_cast< Client* >( context )->m_cvar_rows.restore( );
+			                 static_cast< Client* >( context )->m_viewsnaps.shutdown( );
 		                 },
 		                 this ) &&
 		             m_events.add_listener< mode_changed_event_t >(
@@ -521,6 +522,8 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+		m_viewsnaps_page.remove( );
+		m_viewsnaps_panel.remove( );
 		m_custom_actions_page.remove( );
 		m_custom_actions.remove( );
 		m_feature_settings.remove( );
@@ -635,6 +638,8 @@ namespace p2sr {
 		// the fullgame element sits in the HUD's registry and reads the
 		// fullgame timer, so it goes before both.
 		m_fullgame_hud.remove( );
+		m_viewsnaps.remove( );
+		m_viewsnap_hud.remove( );
 		m_hud.remove( );
 		m_triggers.remove( );
 		m_base_triggers.stop( );
@@ -788,6 +793,7 @@ namespace p2sr {
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ), feature_active( feature_t::custom_quickhud ) );
 		m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
+		m_viewsnaps.set_enabled( feature_active( feature_t::viewsnaps ) );
 		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
@@ -843,6 +849,10 @@ namespace p2sr {
 		}
 		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
 			m_errors.emplace_back( m_fixes.problem( index ) );
+		// viewsnaps need the raw mouse read's count divider (#1286).
+		if( m_viewsnaps_ready && !m_fixes.raw_mouse( ).installed( ) )
+			m_errors.emplace_back( "viewsnaps unavailable: they need the client's raw mouse read, which isn't hooked on this build (Linux: #1165)" );
+		m_available[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = m_viewsnaps_ready && m_fixes.raw_mouse( ).installed( );
 
 		apply_enabled_state( );
 		// the options of the last session come back (#249, #424), now that

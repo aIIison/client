@@ -1,0 +1,178 @@
+<rml>
+<head>
+	<title>Viewsnaps</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/place_editor.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Viewsnaps page in Settings, laid out like the Triggers page
+		(screens/triggers/triggers.rml). The 'viewsnaps' data model
+		(features/viewsnaps/viewsnaps_page) lists the routes of every map:
+		route.yours is the player's own file, which replaces the base routes
+		of its map (route.replaced), route.used the one the map arms and
+		route.can_use offers Use for another of the map's routes. Edit opens
+		the route editor on the map loaded now (route.current); Revert to
+		base deletes only the player's file, after a second press (confirm is
+		the row asking, -1 for none). The viewsnap settings rows come first
+		(sub-section 0), in the settings list's own row markup (page_rows of
+		the 'settings' model, like the Mods page), then the player's routes
+		(1) and the base routes (2, from the row with route.first_base). All
+		show one under the other in one scrolling list, as on the settings
+		list (#902): each heading's block carries spy-section, and the
+		scroll-spy element scrolls to the one picked (jump_*) and reports the
+		one the scroll shows (spied), which the highlight (subsection) follows.
+	-->
+	<style>
+		.viewsnaps-heading {
+			display: flex;
+			flex-direction: row;
+			align-items: baseline;
+			flex: 1 1 auto;
+			gap: 16dp;
+		}
+
+		.route-set {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 24dp;
+			padding: 12dp 4dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.route-text {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 auto;
+			gap: 4dp;
+			min-width: 0dp;
+		}
+
+		.route-map {
+			margin-left: 10dp;
+			font-family: "JetBrains Mono";
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.route-title .badge {
+			margin-left: 8dp;
+		}
+
+		.route-controls {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 4dp;
+			flex-shrink: 0;
+		}
+
+		/* the second press: the row's buttons give way to the question. the
+		   negative margin keeps the row's height, so nothing below moves. */
+		.route-confirm {
+			gap: 16dp;
+			margin: -7dp 0dp;
+			padding: 6dp 6dp 6dp 16dp;
+			border-radius: 6dp;
+			border: 1dp #FF5C5C59;
+			background-color: #FF5C5C14;
+		}
+
+		.bar-actions {
+			gap: 12dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" screen-group="settings" data-model="viewsnaps" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="settings-nav-list">
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.id == 'viewsnaps'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'viewsnaps'">
+						<div class="nav-section" data-class-selected="subsection == 0" data-event-click="subsection(0)">Settings</div>
+						<div class="nav-section" data-class-selected="subsection == 1" data-event-click="subsection(1)">Your routes</div>
+						<div class="nav-section" data-class-selected="subsection == 2" data-event-click="subsection(2)">Base routes</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<div class="viewsnaps-heading"><span class="title-s text-strong">Viewsnaps</span><span class="status">{{ status }}</span></div>
+				<div class="row bar-actions">
+					<div class="button small" data-event-click="make()">Edit routes for this map</div>
+					<div class="button small" data-event-click="close()">Close</div>
+				</div>
+				<div class="bar-layer" data-model="settings">
+					<template src="p2sr-value-bind"/>
+					<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+						<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
+						<div class="button compact" data-event-click="cancel()">Cancel</div>
+					</div>
+				</div>
+			</div>
+			<div class="settings-notice" data-if="notice != ''"><span>{{ notice }}</span></div>
+			<div class="settings-notice" data-if="notice == ''"><span>A map's routes are its own file when you have one, else the base routes. Use picks the route a map arms. Edit opens the route editor on the map you are playing. Reverting deletes only your file.</span></div>
+
+			<div class="settings-list page-turn" data-class-turned="turned">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+				<div spy-section="0">
+					<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind != 1 &amp;&amp; row.kind != 2" data-attr-spy-row="row.index"><template src="p2sr-settings-row"/></div>
+					<div data-model="settings"><template src="p2sr-place-editor"/></div>
+				</div>
+				<div spy-section="1">
+					<div class="owner-heading">Your routes</div>
+					<div class="setting-description">The routes you made or changed in the route editor. A map with a file of yours uses its routes instead of the base routes.</div>
+					<div class="empty-state swap" data-class-hidden="yours != 0">None yet. Load a map, then press Edit routes for this map.</div>
+				</div>
+				<div data-for="route : routes" data-attr-spy-section="route.first_base ? 2 : -1">
+					<div data-if="route.first_base">
+						<div class="owner-heading">Base routes</div>
+						<div class="setting-description">The routes that come with the client, for every map you haven't made your own routes for.</div>
+					</div>
+					<div class="route-set">
+						<div class="route-text">
+							<div class="route-title">
+								<span class="setting-label">{{ route.title }}</span><span class="route-map" data-if="route.name != route.title">{{ route.name }}</span>
+								<span class="badge accent" data-if="route.yours">{{ route.state }}</span><span class="badge" data-if="!route.yours">{{ route.state }}</span>
+								<span class="badge accent" data-if="route.used">In use</span>
+								<span class="badge behind" data-if="route.current &amp;&amp; route.first">Loaded now</span>
+							</div>
+							<div class="setting-description">{{ route.detail }}</div>
+						</div>
+						<div class="route-controls swap" data-class-hidden="confirm == route.index">
+							<div class="button small" data-if="route.can_use" data-event-click="use(route.index)">Use</div>
+							<icon-button class="button small icon-button ghost" data-event-click="edit(route.index)" tip="Edit"><img src="../../theme/icons/edit.tga"/></icon-button>
+							<icon-button class="button small icon-button ghost danger" data-if="route.yours &amp;&amp; route.first" data-event-click="revert(route.index)" data-attr-tip="route.revert"><img data-attr-src="route.revert == 'Delete' ? '../../theme/icons/delete.tga' : '../../theme/icons/reset.tga'"/></icon-button>
+							<div class="icon-slot" data-if="!route.yours || !route.first"></div>
+						</div>
+						<div class="route-controls route-confirm swap" data-class-hidden="confirm != route.index">
+							<span class="body-s text">{{ route.confirm }}</span>
+							<div class="button small primary" data-event-click="revert(route.index)">{{ route.revert }}</div>
+							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+						</div>
+					</div>
+				</div>
+				<div class="swap" data-class-hidden="routes.size != yours" data-attr-spy-section="routes.size == yours ? 2 : -1">
+					<div class="owner-heading">Base routes</div>
+					<div class="setting-description">The routes that come with the client, for every map you haven't made your own routes for.</div>
+					<div class="empty-state">No base routes found.</div>
+				</div>
+			</div>
+
+			<div class="hints settings-hints">
+				<span class="hint"><span class="kbd">&#8593;&#8595;</span>Move</span>
+				<span class="hint"><span class="kbd">&#8592;&#8594;</span>Change</span>
+				<span class="hint"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Section</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

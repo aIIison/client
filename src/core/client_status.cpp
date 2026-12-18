@@ -259,6 +259,20 @@ namespace p2sr {
 			print( context, line );
 		}
 
+		// the viewsnaps' count divider on the raw mouse read (docs/viewsnaps-plan.md).
+		{
+			const RawMouse&     mouse   = m_fixes.raw_mouse( );
+			const CountDivider& divider = mouse.count_divider( );
+			if( !mouse.installed( ) )
+				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: unavailable, the raw mouse read isn't hooked on this build" );
+			else if( divider.divider_x( ) == 1 && divider.divider_y( ) == 1 )
+				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: 1 (off)" );
+			else
+				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: %u %u, carry %lld %lld", static_cast< unsigned >( divider.divider_x( ) ),
+				               static_cast< unsigned >( divider.divider_y( ) ), static_cast< long long >( divider.carry_x( ) ), static_cast< long long >( divider.carry_y( ) ) );
+			print( context, line );
+		}
+
 		// the menus' sounds (#584): off, or on through the engine's sound
 		// system once the bridge found it, in the pause menu too (#600).
 		const UiSounds& sounds = UiBackend::instance( ).sounds( );

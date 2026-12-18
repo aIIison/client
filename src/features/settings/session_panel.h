@@ -29,6 +29,9 @@ namespace p2sr::settings {
 			// open the trigger editor (Client::open_trigger_editor), which
 			// says itself why it can't; null: no button.
 			bool ( *m_edit_triggers )( void* context ){ };
+			// the same for the viewsnap route editor (Client::open_viewsnap_editor),
+			// on the Practice tools heading; null: no button.
+			bool ( *m_edit_viewsnaps )( void* context ){ };
 			// the pause menu is still up under the panel; null: always. The
 			// panel closes with it when the game resumes.
 			bool ( *m_active )( void* context ){ };

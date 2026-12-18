@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
+  "routes": [
+    { "name": "Industrial Fan", "only_in": "blue", "maps": ["mp_coop_fan"], "category": "solocoop", "not_category": true, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "snap", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": -8.06799984, "to_yaw": 48.0019989, "turn": 0, "hint": "1 up 1 left" }] },
+    { "name": "Industrial Fan", "only_in": "orange", "maps": ["mp_coop_fan"], "category": "solocoop", "not_category": true, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "snap", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": 26.3722992, "to_yaw": -97.4710007, "turn": 0, "hint": "1 down 1 right" }] },
+    { "name": "Industrial Fan", "only_in": "coop+fullgame", "maps": ["mp_coop_fan"], "category": "solocoop", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "snap", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": -8.06799984, "to_yaw": 48.0019989, "turn": 0, "hint": "Blue 1 up 1 left" }, { "kind": "snap", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": 26.3722992, "to_yaw": -97.4710007, "turn": 0, "hint": "Orange 1 down 1 right" }] }
+  ]
+}

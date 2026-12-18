@@ -1,0 +1,35 @@
+<rml>
+<head>
+	<title>Viewsnap hint</title>
+	<link type="text/template" href="../../theme/hud.rml"/>
+	<!-- the armed viewsnap (docs/viewsnaps-plan.md, #1309): the route, which
+	     snap of how many and which way to move the mouse, a thin bar per axis
+	     the snap turns that fills as the mouse nears it, a short note (mouse
+	     smoothing, zoom) and a moment's "Snap 1 landed" when it lands; the
+	     'viewsnap' data model is features/viewsnaps. The HUD holds it hidden,
+	     faded, while no snap is armed. -->
+	<style>
+		#hud-content {
+			flex-direction: column;
+			min-width: 240dp;
+			max-width: 420dp;
+			gap: 6dp;
+		}
+
+		.viewsnap-hint {
+			font-size: 20dp;
+			font-weight: 600;
+		}
+
+		.viewsnap-note {
+			font-size: 13dp;
+			color: #FF9A4D;
+		}
+	</style>
+</head>
+<body template="p2sr-hud" data-model="viewsnap">
+	<span class="hud-title">{{ route }}</span>
+	<div class="viewsnap-hint">{{ hint }}</div>
+	<div class="viewsnap-note reveal" data-class-hidden="!has_note">{{ note }}</div>
+</body>
+</rml>

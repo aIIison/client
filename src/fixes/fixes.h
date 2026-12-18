@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "angle_decay.h"
 #include "console_commands.h"
 #include "coop_spawn.h"
 #include "crosshair_scale.h"
@@ -59,7 +60,7 @@ namespace p2sr {
 	// stock_cm_timer (#492), the viewmodel rows (#546) and
 	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563),
 	// frametime_uncap (#579), coop_spawn_fix (#624) and
-	// ss_fullscreen_active (#772), crosshair_scale (#773), dialogue_mute (#1060), fixes
+	// ss_fullscreen_active (#772), crosshair_scale (#773), dialogue_mute (#1060), the angle decay rows (#1285), fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -71,7 +72,8 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
 		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
 		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) || index == static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ||
-		       index == static_cast< std::size_t >( feature_t::crosshair_scale ) || index == static_cast< std::size_t >( feature_t::dialogue_mute );
+		       index == static_cast< std::size_t >( feature_t::crosshair_scale ) || index == static_cast< std::size_t >( feature_t::dialogue_mute ) ||
+		       index == static_cast< std::size_t >( feature_t::no_minor_angle_decay ) || index == static_cast< std::size_t >( feature_t::no_small_angle_decay );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -177,6 +179,15 @@ namespace p2sr {
 			return m_coop_spawn;
 		}
 
+		// the raw mouse read, whose count divider viewsnaps set (docs/viewsnaps-plan.md).
+		RawMouse& raw_mouse( ) noexcept {
+			return m_raw_mouse;
+		}
+
+		const RawMouse& raw_mouse( ) const noexcept {
+			return m_raw_mouse;
+		}
+
 		// the stock crosshair's parts a custom one (#774) draws in place of:
 		// its dots while a custom crosshair is on, its portal brackets while
 		// a custom quickhud is.
@@ -208,6 +219,7 @@ namespace p2sr {
 
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL AngleDecayTestCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL PacingTestCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL LatencyTimingsCommand( const sdk::CCommand& command );
 
@@ -269,6 +281,9 @@ namespace p2sr {
 		// the input system's wait for input while the window isn't focused (#563).
 		NoFocusSleep m_no_focus_sleep;
 		RawMouse     m_raw_mouse;
+
+		// the view's drift while the mouse is still (#1285).
+		AngleDecay m_angle_decay;
 
 		// the voice lines' mix groups, silenced at the mixer (#1060).
 		MixgroupMute m_dialogue_mute;

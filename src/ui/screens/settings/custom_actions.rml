@@ -26,101 +26,11 @@
 			margin-left: 8dp;
 		}
 
-		/* the second press: the row's buttons give way to the question. the
-		   negative margin keeps the row's height, so nothing below moves. */
-		.action-confirm {
-			gap: 16dp;
-			margin: -7dp 0dp;
-			padding: 6dp 6dp 6dp 16dp;
-			border-radius: 6dp;
-			border: 1dp #FF5C5C59;
-			background-color: #FF5C5C14;
-		}
-
-		.action-editor {
-			display: flex;
-			flex-direction: column;
-			gap: 4dp;
-			margin: 4dp 0dp 16dp 0dp;
-			padding: 12dp 20dp 16dp 20dp;
-			border-radius: 6dp;
-			border: 1dp #5B9DFF;
-			background-color: #15171B;
-		}
-
-		.editor-line {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 16dp;
-			min-height: 44dp;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
-		.editor-label {
-			flex: 0 0 200dp;
-			font-size: 15dp;
-			color: #B4B9C1;
-		}
-
-		.editor-value {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			flex: 1 1 auto;
-			gap: 12dp;
-			min-width: 0dp;
-		}
-
-		.editor-value .text-field {
-			width: 320dp;
-		}
-
-		.editor-keys {
-			font-size: 15dp;
-			color: #ECEDEF;
-		}
-
-		.editor-steps {
-			display: block;
-			margin-top: 12dp;
-		}
-
-		.step-row {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 16dp;
-			padding: 8dp 0dp;
-			border-bottom: 1dp #FFFFFF0F;
-		}
-
-		.step-row .setting-text {
-			flex: 1 1 auto;
-		}
-
-		.step-row.missing .setting-label {
-			color: #868C96;
-		}
-
 		.choice-value {
 			min-width: 120dp;
 			text-align: center;
 			font-size: 15dp;
 			color: #ECEDEF;
-		}
-
-		.editor-note {
-			margin-top: 8dp;
-			font-size: 14dp;
-			color: #FF9A4D;
-		}
-
-		.editor-buttons {
-			display: flex;
-			flex-direction: row;
-			gap: 12dp;
-			margin-top: 12dp;
 		}
 
 		.picker {
@@ -213,8 +123,7 @@
 
 		/* small screens (#872): the small text stays readable. */
 		@media (max-height: 860px) {
-			.pick-where,
-			.editor-note {
+			.pick-where {
 				font-size: 16.5dp;
 			}
 		}

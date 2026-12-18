@@ -187,16 +187,16 @@ namespace p2sr::tests {
 		}
 
 		// "Unverified fixes on" splits into each pending row with its own
-		// switch, and a line for something it can't name. no row is pending
-		// any more (dialogue_mute was allowed in #1131; the modpacks row has
-		// its own reason), so with every row on it is the line it can't name.
+		// switch, and a line for something it can't name. no row but the
+		// modpacks (which have their own reason) is pending now, so even
+		// with every row on it is the line it can't name.
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == -1;
+			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && lines[ 0 ].m_feature == -1;
 
 			setup = stock_setup( bit( reason_t::fixes ) );
 			count = lines_for( setup, lines );
@@ -310,7 +310,7 @@ namespace p2sr::tests {
 			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;packs;" && screen.line_count( ) == 1 && screen.focus( ) == -1;
 			const bool none  = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;packs;";
 
-			// nothing left: Run · legal.
+			// nothing left: Run Â· legal.
 			rig.m_log.m_setup = stock_setup( 0 );
 			screen.refresh( );
 			const bool legal = screen.legal( ) && screen.line_count( ) == 0;

@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
+  "routes": [
+    { "name": "Turret Sabotage", "only_in": "", "maps": ["sp_a2_bts4"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "1487.97, -0.79 to 0.91", "auto_arm": false, "steps": [{ "kind": "snap", "lock": "pitch", "from_pitch": 89, "from_yaw": 0, "to_pitch": -74.0500031, "to_yaw": 0, "turn": 0, "hint": "full down, 1 up" }, { "kind": "snap", "lock": "both", "from_pitch": -74.0500031, "from_yaw": 0, "to_pitch": -0.00510000018, "to_yaw": 21, "turn": 0, "hint": "1 down, 1 left" }] }
+  ]
+}

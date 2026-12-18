@@ -168,6 +168,7 @@ namespace p2sr {
 			mouse->m_thread.reclaim( );
 		}
 		mouse->m_latch.read( *x, *y );
+		mouse->m_divider.apply( *x, *y );
 	}
 
 }

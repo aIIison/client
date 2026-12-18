@@ -370,20 +370,28 @@ namespace p2sr::settings {
 			return row && key.m_section == row->m_section;
 		}
 		if( key.m_owner == client_owner )
-			return !panel_only( info.m_name ) && key.m_section == shown_section( info );
+			return !panel_only( info.m_name ) && !hidden_row( info.m_name ) && key.m_section == shown_section( info ) && follows_shown( find_session_row( info.m_name ) );
 
 		return key.m_section.empty( ) || key.m_section == section_of( info );
 	}
 
 	bool SettingsModel::session_row_shown( const session_row_t& row ) const {
+		// the route rows stand in one table entry: the loaded map's, when it has one.
+		if( std::strcmp( row.m_name, route_rows_name ) == 0 )
+			return m_where.m_map[ 0 ] && m_config.find( ( std::string( route_rows_name ) + m_where.m_map ).c_str( ) ) != invalid_setting;
+
 		const setting_id_t    setting = m_config.find( row.m_name );
 		const setting_info_t* info    = m_config.info( setting );
 		if( !info || !listed( *info ) || !session_shows( row.m_when, m_where ) )
 			return false;
 
-		// a row under a switch shows while the switch is on (#1212).
-		const setting_id_t parent = row.m_follows ? m_config.find( row.m_follows ) : invalid_setting;
-		return !row.m_follows || ( parent != invalid_setting && on( parent ) );
+		// a row under a switch shows while the switch is on (#1212), or off (m_off).
+		return follows_shown( &row );
+	}
+
+	bool SettingsModel::follows_shown( const session_row_t* row ) const {
+		const setting_id_t parent = row && row->m_follows ? m_config.find( row->m_follows ) : invalid_setting;
+		return !row || !row->m_follows || ( parent != invalid_setting && on( parent ) != row->m_off );
 	}
 
 	void SettingsModel::add_settings( const section_key_t& key ) {
@@ -392,7 +400,7 @@ namespace p2sr::settings {
 		if( key.m_session ) {
 			for( const session_row_t& row : session_rows ) {
 				if( key.m_section == row.m_section && session_row_shown( row ) ) {
-					const setting_id_t setting = m_config.find( row.m_name );
+					const setting_id_t setting = m_config.find( std::strcmp( row.m_name, route_rows_name ) == 0 ? ( std::string( route_rows_name ) + m_where.m_map ).c_str( ) : row.m_name );
 					add_setting( setting, *m_config.info( setting ) );
 				}
 			}
@@ -443,7 +451,7 @@ namespace p2sr::settings {
 		// doesn't name after them in the order their first setting was added.
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( !info || !listed( *info ) || std::strcmp( info->m_owner, client_owner ) != 0 || panel_only( info->m_name ) )
+			if( !info || !listed( *info ) || std::strcmp( info->m_owner, client_owner ) != 0 || panel_only( info->m_name ) || hidden_row( info->m_name ) )
 				continue;
 
 			const char* section = shown_section( *info );

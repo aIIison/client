@@ -353,6 +353,30 @@ namespace p2sr::game {
 		const char*    server_plugin_load_call{ };
 		std::ptrdiff_t xref_server_plugin_load_call{ };
 		const char*    server_plugin_load{ };
+
+		// no_minor_angle_decay and no_small_angle_decay (#1285,
+		// docs/re/angle_decay.md): the client's C_Paint_Input::ApplyMouse
+		// from its entry, detoured with apply_mouse_prologue bytes moved,
+		// through its two calls that find the player's up vector (the local
+		// player at apply_mouse_local_player_call, its portal-local data at
+		// apply_mouse_portal_local_call, the vector portal_local_up into
+		// it); and in it, the pitch's arc cosine call, xref_apply_mouse_acos
+		// into apply_mouse_acos. small_angle_decay_min_pitch: the pitch the
+		// small fix holds only past (SAR's Windows rule).
+		const char*    apply_mouse{ };
+		std::size_t    apply_mouse_prologue{ };
+		std::ptrdiff_t apply_mouse_local_player_call{ };
+		std::ptrdiff_t apply_mouse_portal_local_call{ };
+		std::ptrdiff_t portal_local_up{ };
+		const char*    apply_mouse_acos{ };
+		std::ptrdiff_t xref_apply_mouse_acos{ };
+		float          small_angle_decay_min_pitch{ };
+		// p2sr_angle_decay_test's input object (C_Paint_Input): the client's
+		// IInput* global, read by CHLClient's input forwarders, xref_client_input
+		// into client_input; ApplyMouse is its vtable's apply_mouse_slot.
+		const char*    client_input{ };
+		std::ptrdiff_t xref_client_input{ };
+		std::size_t    apply_mouse_slot{ };
 	};
 
 	// the client: the name of the prediction interface coop_spawn_fix hooks.

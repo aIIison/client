@@ -173,6 +173,10 @@ namespace p2sr {
 		if( feature_available( feature_t::hud ) && feature_available( feature_t::autosplitter ) )
 			require( m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
 
+		// the viewsnap hint joins the HUD's registry.
+		if( feature_available( feature_t::hud ) )
+			require( m_viewsnap_hud.install( m_ui, m_hud.registry( ) ), "the viewsnap hint couldn't start: the UI refused its document or data" );
+
 		// the settings screen lists every setting the features above added;
 		// each edit saves config.ini.
 		require_ui( feature_t::settings_screen, settings::SettingsScreen::document, []( Client& client ) {
@@ -307,6 +311,27 @@ namespace p2sr {
 		actions.m_capture = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
 		actions.m_unbind  = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
 		require( m_custom_actions_page.install( actions ), "the Custom actions page couldn't start: the UI refused its document or data" );
+		// the viewsnap route editor panel (docs/viewsnaps-plan.md): the routes and Record
+		// snap from this view; Edit viewsnaps on Session settings' Practice tools heading opens it.
+		require( m_viewsnaps_panel.install( { &m_ui, &m_viewsnaps, member_callback< &Client::m_engine, &EngineBridge::key_binding >, this, m_user_data.c_str( ) } ),
+		         "the viewsnap route editor couldn't start: the UI refused its document or data" );
+		// the Viewsnaps page, like the Triggers page: the viewsnap rows, then every map's routes.
+		if( feature_available( feature_t::settings_screen ) ) {
+			const std::string         base_routes = core_folder( ) + "/viewsnaps/base";
+			const std::string         user_routes = m_user_data + "/viewsnaps/user";
+			viewsnaps::page_sources_t page{ };
+			page.m_ui          = &m_ui;
+			page.m_events      = &m_events;
+			page.m_settings    = &m_settings;
+			page.m_config      = &m_config;
+			page.m_viewsnaps   = &m_viewsnaps;
+			page.m_base_folder = base_routes.c_str( );
+			page.m_user_folder = user_routes.c_str( );
+			page.m_state       = &m_game_state;
+			page.m_edit        = member_callback< &Client::open_viewsnap_editor >;
+			page.m_context     = this;
+			require( m_viewsnaps_page.install( page ), "the Viewsnaps page couldn't start: the UI refused its document or data" );
+		}
 		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ), "a key with several actions keeps some of them held: no room for its frame listener" );
 
 		// the Mods page joins the settings screen's navigation.
@@ -484,8 +509,9 @@ namespace p2sr {
 			// trigger editor too.
 			if( client.feature_available( feature_t::settings_screen ) ) {
 				settings::SessionPanel::sources_t panel{ &client.m_ui, &client.m_events, &client.m_settings, &client };
-				panel.m_edit_triggers = member_callback< &Client::open_trigger_editor >;
-				panel.m_active        = []( void* context ) {
+				panel.m_edit_triggers  = member_callback< &Client::open_trigger_editor >;
+				panel.m_edit_viewsnaps = member_callback< &Client::open_viewsnap_editor >;
+				panel.m_active         = []( void* context ) {
                     return static_cast< const Client* >( context )->m_pause.showing( );
 				};
 				panel.m_run_mode = []( void* context ) {
@@ -502,6 +528,7 @@ namespace p2sr {
 					where.m_coop              = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
 					where.m_coop_chamber      = map && map->m_mode == cm_mode_t::coop;
 					where.m_hosting           = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+					copy_text( where.m_map, state.m_map );
 				};
 				if( !client.m_session_panel.install( panel ) || !client.add_tool_rows( ) )
 					return false;
