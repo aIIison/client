@@ -476,29 +476,34 @@ namespace p2sr::tests {
 			if( boot::load_bundled_dxvk( temp.path( ), problem ) || problem.find( boot::bundled_dxvk_file ) == std::string::npos )
 				return false;
 
-			Client client;
-			if( !client.startup( { temp.path( ), false, false } ) || !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
-				return false;
-			// modpacks count only while one is mounted (#464): only newer_dxvk counts here.
-			if( client.feature( feature_t::newer_dxvk ) != 0 || !client.feature_available( feature_t::newer_dxvk ) ||
-			    client.run_status( ) != run_status_t::allowed )
-				return false;
+			// the Client's end finishes the file write.
+			{
+				Client client;
+				if( !client.startup( { temp.path( ), false, false } ) || !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
+					return false;
+				// modpacks count only while one is mounted (#464): only newer_dxvk counts here.
+				if( client.feature( feature_t::newer_dxvk ) != 0 || !client.feature_available( feature_t::newer_dxvk ) ||
+				    client.run_status( ) != run_status_t::allowed )
+					return false;
 
-			std::string status;
-			client.print_status( &collect_line, &status );
-			if( status.find( std::string{ "newer_dxvk: " } + boot::bundled_dxvk_file + " is missing from the client folder" ) == std::string::npos ||
-			    status.find( "the game's own DXVK runs" ) == std::string::npos )
-				return false;
+				std::string status;
+				client.print_status( &collect_line, &status );
+				if( status.find( std::string{ "newer_dxvk: " } + boot::bundled_dxvk_file + " is missing from the client folder" ) == std::string::npos ||
+				    status.find( "the game's own DXVK runs" ) == std::string::npos )
+					return false;
 
-			// the setting follows, the row doesn't.
-			const setting_id_t setting = client.config( ).find( "feature_newer_dxvk" );
-			if( !client.set_feature( feature_t::newer_dxvk, 0 ) || client.config( ).toggle( setting ) || client.feature( feature_t::newer_dxvk ) != 0 )
-				return false;
-			if( !client.config( ).set_toggle( setting, true ) || client.feature( feature_t::newer_dxvk ) != 0 || client.run_status( ) != run_status_t::allowed || !client.config( ).save( ) )
-				return false;
+				// the setting follows, the row doesn't.
+				const setting_id_t setting = client.config( ).find( "feature_newer_dxvk" );
+				if( !client.set_feature( feature_t::newer_dxvk, 0 ) || client.config( ).toggle( setting ) || client.feature( feature_t::newer_dxvk ) != 0 )
+					return false;
+				if( !client.config( ).set_toggle( setting, true ) || client.feature( feature_t::newer_dxvk ) != 0 || client.run_status( ) != run_status_t::allowed || !client.config( ).save( ) )
+					return false;
 
-			client.shutdown( );
-			return read_text( temp.file( config_file_name ) ).find( "feature_newer_dxvk = 1" ) != std::string::npos;
+				client.shutdown( );
+			}
+			// on is the default, so the saved file leaves it out.
+			const std::string text = read_text( temp.file( settings_file_name ) );
+			return text.find( "version = 3\n" ) != std::string::npos && text.find( "feature_newer_dxvk" ) == std::string::npos;
 		}
 
 		// #1068: the client's chat has no row; a saved file that still has the
