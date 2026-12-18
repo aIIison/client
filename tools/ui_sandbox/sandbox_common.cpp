@@ -215,11 +215,13 @@ namespace p2sr::sandbox {
 				if( place == "cm" || place == "partner" || place == "host" || place == "fullgame" || place == "viewsnaps" )
 					options.m_session_place = arguments[ ++index ];
 			} else if( argument == "--pause" ) {
-				options.m_pause = true;
-				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "chambers" ) {
+				options.m_pause         = true;
+				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( state == "chambers" ) {
 					options.m_pause_chambers = true;
 					++index;
-				}
+				} else if( state == "swap" || state == "swap-off" )
+					options.m_pause_swap = arguments[ ++index ];
 			} else if( argument == "--chapter" && index + 1 < count )
 				options.m_chapter = std::atoi( arguments[ ++index ] );
 			else if( argument == "--preflight" ) {
@@ -495,7 +497,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
 				std::printf( "the Session settings panel couldn't start\n" );
 		} else if( m_options.m_pause ) {
-			if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite ) )
+			if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite, m_options.m_pause_swap ) )
 				std::printf( "the pause menu couldn't start\n" );
 			else if( m_options.m_pause_chambers )
 				m_pause.show_chambers( m_options.m_chapter > 0 ? m_options.m_chapter - 1 : 0 );

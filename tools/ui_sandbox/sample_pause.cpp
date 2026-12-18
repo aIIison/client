@@ -38,14 +38,52 @@ namespace p2sr::sandbox {
 		static_cast< SamplePause* >( context )->m_ui.toast( text, toast_t::success );
 	}
 
-	bool SamplePause::start( const std::string& badge, bool preflight, bool invite ) {
+	// the host of a challenge mode session whose partner runs the client:
+	// the swap's own view, with every action there and nothing done.
+	void SamplePause::start_swap( bool partner_in_map ) {
+		coop::swap_actions_t actions{ };
+		actions.m_context  = this;
+		actions.m_send     = []( void*, const char* ) { return true; };
+		actions.m_post     = []( void*, const char* ) { return true; };
+		actions.m_read     = []( void* ) { return "0"; };
+		actions.m_steam_id = []( void* ) { return std::uint64_t{ 76561198000000001ull }; };
+		actions.m_leave    = []( void* ) { return true; };
+		actions.m_host     = []( void*, const char*, lobby_mode_t ) { return true; };
+		actions.m_invite   = []( void*, std::uint64_t ) { return true; };
+		actions.m_join     = []( void*, std::uint64_t ) { return true; };
+		actions.m_invites  = []( void*, lobby_invite_t*, std::size_t ) { return std::size_t{ }; };
+		m_swap.set_actions( actions );
+
+		m_lobby           = { };
+		m_lobby.m_role    = lobby_role_t::host;
+		m_lobby.m_phase   = lobby_phase_t::game;
+		m_lobby.m_lobby   = 9000;
+		m_lobby.m_partner = true;
+		copy_text( m_lobby.m_partner_name, "Partner" );
+		copy_text( m_lobby.m_map, m_state.m_map );
+		copy_text( m_lobby.m_mode, "coop_challenge" );
+
+		coop::swap_frame_t frame{ };
+		frame.m_role            = coop_role_t::host;
+		frame.m_partner         = coop_partner_t::p2sr;
+		frame.m_protocol        = coop::swap_protocol;
+		frame.m_linked          = true;
+		frame.m_partner_present = partner_in_map;
+		frame.m_map             = m_state.m_map;
+		frame.m_lobby           = &m_lobby;
+		m_swap.frame( frame );
+	}
+
+	bool SamplePause::start( const std::string& badge, bool preflight, bool invite, const std::string& swap ) {
 		if( !m_chambers.start( m_events ) )
 			return false;
 
-		copy_text( m_state.m_map, "sp_a1_intro2" );
+		copy_text( m_state.m_map, swap.empty( ) ? "sp_a1_intro2" : "mp_coop_doors" );
 		m_state.m_challenge_mode = true;
-		m_badge                  = badge.empty( ) && preflight ? "all" : badge;
-		m_mode                   = sample_mode( m_badge );
+		if( !swap.empty( ) )
+			m_state.m_coop_role = coop_role_t::host;
+		m_badge = badge.empty( ) && preflight ? "all" : badge;
+		m_mode  = sample_mode( m_badge );
 		// the --badge state is the setup the pre-run check reads and fixes:
 		// "all" has something on every line.
 		const bool all                                                           = m_badge == "all";
@@ -97,6 +135,16 @@ namespace p2sr::sandbox {
 			say( context, text );
 			return true;
 		};
+		if( !swap.empty( ) ) {
+			start_swap( swap == "swap" );
+			actions.m_swap_view = []( void* context, coop::swap_view_t& view ) {
+				static_cast< SamplePause* >( context )->m_swap.view( view );
+			};
+			actions.m_swap = []( void* context ) {
+				say( context, "Your partner would be asked to press Swap host too" );
+				return true;
+			};
+		}
 		pause::PauseScreen::sources_t sources{ };
 		sources.m_ui              = &m_ui;
 		sources.m_events          = &m_events;

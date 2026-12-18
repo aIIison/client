@@ -1,5 +1,6 @@
 #pragma once
 
+#include "coop/host_swap.h"
 #include "events.h"
 #include "game_state.h"
 #include "pause/pause_screen.h"
@@ -17,7 +18,10 @@
 // opens the pre-run check (#611) over a made-up setup with something on
 // every line (--badge all, what --preflight starts with; another --badge
 // state turns on what that badge names), and its fixes clear them;
-// --preflight opens it at the start.
+// --preflight opens it at the start. --pause swap plays an online coop
+// chamber as the host of a partner on the client, with Swap host offered;
+// --pause swap-off the same before the partner is in the map, greyed (#1379).
+// Both drive the client's own HostSwap, so the entry says what the game's would.
 namespace p2sr::sandbox {
 	class SamplePause {
 	public:
@@ -28,7 +32,8 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; preflight: the pre-run
 		// check opens over the menu.
-		bool start( const std::string& badge, bool preflight, bool invite = false );
+		// swap: "swap" or "swap-off", the Swap host entry; "" for none.
+		bool start( const std::string& badge, bool preflight, bool invite = false, const std::string& swap = { } );
 
 		// once per frame: a closed menu opens again after about a second.
 		void frame( );
@@ -43,6 +48,7 @@ namespace p2sr::sandbox {
 	private:
 		static void say( void* context, const char* text );
 		bool        start_preflight( );
+		void        start_swap( bool partner_in_map );
 		void        show_badge( );
 
 		Ui&                    m_ui;
@@ -51,6 +57,8 @@ namespace p2sr::sandbox {
 		SampleChambers         m_chambers;  // the chamber list's PBs and the panel's boards
 		coop_lobby::InviteCard m_invite;
 		pause::PauseScreen     m_screen;
+		coop::HostSwap         m_swap;
+		lobby_state_t          m_lobby{ };
 
 		// the pre-run check's made-up setup: what its fixes change.
 		preflight::PreflightScreen m_preflight;

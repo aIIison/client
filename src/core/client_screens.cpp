@@ -465,8 +465,8 @@ namespace p2sr {
 
 				return client.m_preflight.start( { load, context, map, nullptr } );
 			};
-			// the coop host swap's entry (#431): hidden unless both players
-			// run the client and everything it needs is there.
+			// the coop host swap's entry (#431): in online coop with a partner
+			// who may run the client it shows, greyed with why while it can't act (#1379).
 			actions.m_swap_view = member_callback< &Client::m_host_swap, &coop::HostSwap::view >;
 			actions.m_swap      = member_callback< &Client::m_host_swap, &coop::HostSwap::act >;
 			// leaving a run whose timer goes asks first (#877): in Run mode,

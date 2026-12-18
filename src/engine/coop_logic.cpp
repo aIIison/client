@@ -264,17 +264,20 @@ namespace p2sr {
 		if( m_role != coop_role_t::host || m_splitscreen || !m_present || !host_reads_setting( ) )
 			return false;
 
-		++m_setting_reads;
 		std::int32_t protocol{ };
 		if( !parse_coop_protocol( value, protocol ) ) {
-			// a guest that cleared its setting runs stock from now on.
+			// only reads that didn't say P2SR since the last that did count
+			// toward the cap: a P2SR guest's reads never run it out, so one
+			// that doesn't parse (cleared, or gone for a moment) is read again (#1379).
+			++m_setting_reads;
 			if( m_partner == coop_partner_t::p2sr )
 				m_partner = coop_partner_t::stock;
 			return false;
 		}
 
-		m_partner  = coop_partner_t::p2sr;
-		m_protocol = protocol;
+		m_partner       = coop_partner_t::p2sr;
+		m_protocol      = protocol;
+		m_setting_reads = 0;
 		if( m_hello_sent )
 			return false;
 

@@ -126,34 +126,68 @@ namespace p2sr::coop {
 		return m_partner[ 0 ] ? m_partner : "Your partner";
 	}
 
-	const char* HostSwap::unavailable( ) const noexcept {
+	swap_blocker_t HostSwap::blocker( ) const noexcept {
 		const lobby_state_t* lobby = m_frame.m_lobby;
 		if( !m_enabled )
-			return "the coop lobby or the coop link is off";
+			return swap_blocker_t::off;
 		if( !complete( ) )
-			return "the client's coop lobby isn't connected to the game";
+			return swap_blocker_t::incomplete;
 		if( m_frame.m_role == coop_role_t::none )
-			return "not in online coop";
+			return swap_blocker_t::not_coop;
 		if( m_frame.m_partner == coop_partner_t::splitscreen )
-			return "splitscreen: both players are on this computer";
+			return swap_blocker_t::splitscreen;
 		if( !m_frame.m_linked )
-			return "the coop link is off";
+			return swap_blocker_t::link_off;
 		if( m_frame.m_partner != coop_partner_t::p2sr )
-			return m_frame.m_partner == coop_partner_t::stock ? "the partner doesn't run the client" : "the partner's client isn't known yet";
+			return m_frame.m_partner == coop_partner_t::stock ? swap_blocker_t::stock_partner : swap_blocker_t::unknown;
 		if( m_frame.m_protocol < swap_protocol )
-			return "the partner's client is older and can't swap hosts";
+			return swap_blocker_t::older;
 		if( !m_actions.m_steam_id( m_actions.m_context ) )
-			return "this player's Steam account isn't known";
+			return swap_blocker_t::no_steam_id;
 		const lobby_role_t role = m_frame.m_role == coop_role_t::host ? lobby_role_t::host : lobby_role_t::guest;
 		if( !lobby || lobby->m_role != role )
-			return "the coop session isn't the game's own online session";
+			return swap_blocker_t::no_session;
 		if( std::strcmp( lobby->m_mode, "coop" ) != 0 && std::strcmp( lobby->m_mode, "coop_challenge" ) != 0 )
-			return "only campaign and challenge mode sessions can swap hosts";
+			return swap_blocker_t::wrong_mode;
 		if( m_frame.m_role == coop_role_t::host && !m_frame.m_partner_present )
-			return "the partner isn't in the map";
+			return swap_blocker_t::partner_away;
 		if( m_phase != swap_phase_t::idle )
-			return "a host swap is running";
+			return swap_blocker_t::running;
 
+		return swap_blocker_t::none;
+	}
+
+	const char* HostSwap::unavailable( ) const noexcept {
+		switch( blocker( ) ) {
+		case swap_blocker_t::none:
+			return "";
+		case swap_blocker_t::off:
+			return "the coop lobby or the coop link is off";
+		case swap_blocker_t::incomplete:
+			return "the client's coop lobby isn't connected to the game";
+		case swap_blocker_t::not_coop:
+			return "not in online coop";
+		case swap_blocker_t::splitscreen:
+			return "splitscreen: both players are on this computer";
+		case swap_blocker_t::link_off:
+			return "the coop link is off";
+		case swap_blocker_t::stock_partner:
+			return "the partner doesn't run the client";
+		case swap_blocker_t::unknown:
+			return "the partner's client isn't known yet";
+		case swap_blocker_t::older:
+			return "the partner's client is older and can't swap hosts";
+		case swap_blocker_t::no_steam_id:
+			return "this player's Steam account isn't known";
+		case swap_blocker_t::no_session:
+			return "the coop session isn't the game's own online session";
+		case swap_blocker_t::wrong_mode:
+			return "only campaign and challenge mode sessions can swap hosts";
+		case swap_blocker_t::partner_away:
+			return "the partner isn't in the map";
+		case swap_blocker_t::running:
+			return "a host swap is running";
+		}
 		return "";
 	}
 
@@ -258,7 +292,7 @@ namespace p2sr::coop {
 			m_partner_id = message.m_steam_id;
 			copy_text( m_partner, m_frame.m_lobby ? m_frame.m_lobby->m_partner_name : "" );
 			// this side can't swap: the partner hears no at once.
-			if( unavailable( )[ 0 ] ) {
+			if( blocker( ) != swap_blocker_t::none ) {
 				speak( m_asker, swap_step_t::decline );
 				return;
 			}
@@ -310,7 +344,7 @@ namespace p2sr::coop {
 	}
 
 	bool HostSwap::ask( ) {
-		if( m_phase != swap_phase_t::idle || unavailable( )[ 0 ] )
+		if( m_phase != swap_phase_t::idle || blocker( ) != swap_blocker_t::none )
 			return false;
 
 		if( ++m_next == 0 )
@@ -656,12 +690,49 @@ namespace p2sr::coop {
 		const bool host = m_frame.m_role == coop_role_t::host;
 		switch( m_phase ) {
 		case swap_phase_t::idle:
-			if( unavailable( )[ 0 ] )
-				return;
-			view.m_shown   = true;
-			view.m_can_act = true;
 			copy_text( view.m_title, "Swap host" );
-			std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s hosts instead once you both press it" : "You host instead once you and %s press it", partner_name( ) );
+			switch( blocker( ) ) {
+			case swap_blocker_t::none:
+				view.m_shown   = true;
+				view.m_can_act = true;
+				std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s hosts instead once you both press it" : "You host instead once you and %s press it", partner_name( ) );
+				return;
+			// where a swap never can be, there is no entry.
+			case swap_blocker_t::not_coop:
+			case swap_blocker_t::splitscreen:
+			case swap_blocker_t::stock_partner:
+				return;
+			// everywhere else it shows greyed and says why (#1379): hidden,
+			// a player whose partner runs the client can't tell it exists.
+			case swap_blocker_t::off:
+			case swap_blocker_t::incomplete:
+				copy_text( view.m_note, "Needs the client's coop lobby and Coop link (Settings, Challenge mode) on" );
+				break;
+			case swap_blocker_t::link_off:
+				copy_text( view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
+				break;
+			case swap_blocker_t::unknown:
+				copy_text( view.m_note, "Checking whether your partner runs the client" );
+				break;
+			case swap_blocker_t::older:
+				copy_text( view.m_note, "Your partner's client is too old to swap hosts: they need to update it" );
+				break;
+			case swap_blocker_t::no_steam_id:
+				copy_text( view.m_note, "Your Steam account isn't known yet" );
+				break;
+			case swap_blocker_t::no_session:
+				copy_text( view.m_note, "Only in a session from the coop lobby or Play with a friend" );
+				break;
+			case swap_blocker_t::wrong_mode:
+				copy_text( view.m_note, "Only in campaign and challenge mode sessions" );
+				break;
+			case swap_blocker_t::partner_away:
+				std::snprintf( view.m_note, sizeof( view.m_note ), "Once %s is in the map", partner_name( ) );
+				break;
+			case swap_blocker_t::running:
+				break;
+			}
+			view.m_shown = true;
 			return;
 		case swap_phase_t::asking:
 			view.m_shown   = true;
@@ -677,7 +748,8 @@ namespace p2sr::coop {
 			               partner_name( ) );
 			return;
 		default:
-			view.m_shown = true;
+			view.m_shown   = true;
+			view.m_waiting = true;
 			copy_text( view.m_title, "Swapping hosts" );
 			copy_text( view.m_note, m_phase == swap_phase_t::agreed ? "Waiting for the host to start it" : "Both of you go to a new session" );
 			return;

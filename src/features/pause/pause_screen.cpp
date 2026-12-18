@@ -148,6 +148,7 @@ namespace p2sr::pause {
 		             ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_integer( m_model, "chapter", &m_chapter ) && ui.bind_integer( m_model, "picked", &m_picked ) &&
 		             ui.bind_text( m_model, "chapter_title", m_chapter_title, sizeof( m_chapter_title ) ) &&
 		             ui.bind_toggle( m_model, "swap_shown", &m_swap.m_shown ) && ui.bind_toggle( m_model, "swap_can_act", &m_swap.m_can_act ) &&
+		             ui.bind_toggle( m_model, "swap_waiting", &m_swap.m_waiting ) &&
 		             ui.bind_text( m_model, "swap_title", m_swap.m_title, sizeof( m_swap.m_title ) ) &&
 		             ui.bind_text( m_model, "swap_note", m_swap.m_note, sizeof( m_swap.m_note ) ) &&
 		             ui.bind_list( m_model, "chapters", cm::chapter_tab_fields, cm::field_count( cm::chapter_tab_fields ), m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count ) &&

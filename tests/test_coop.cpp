@@ -1572,45 +1572,74 @@ namespace p2sr::tests {
 		}
 
 		// a stock partner, an older client, splitscreen or the link off: the
-		// swap isn't offered, and an ask is refused.
+		// swap isn't offered, and an ask is refused. With a stock partner or
+		// in splitscreen, where it never can be, there is no entry; anywhere
+		// else in online coop the entry shows greyed with why (#1379).
 		bool test_swap_stock_partner( ) {
-			const auto refused = []( swap_world_t& world ) {
-				coop::swap_view_t view{ };
-				world.m_host.m_swap.view( view );
-				const bool hidden = !view.m_shown && world.m_host.m_swap.unavailable( )[ 0 ] && !world.m_host.m_swap.ask( );
-				world.m_guest.m_swap.view( view );
-				return hidden && !view.m_shown && !world.m_guest.m_swap.ask( ) && world.m_host.m_inbox.empty( ) && world.m_guest.m_inbox.empty( );
+			const auto refused = []( swap_world_t& world, bool shown ) {
+				coop::swap_view_t host{ };
+				coop::swap_view_t guest{ };
+				world.m_host.m_swap.view( host );
+				world.m_guest.m_swap.view( guest );
+				const auto greyed = [ shown ]( const coop::swap_view_t& view ) {
+					return shown ? view.m_shown && !view.m_can_act && !view.m_waiting && text_is( view.m_title, "Swap host" ) && view.m_note[ 0 ] : !view.m_shown;
+				};
+				return greyed( host ) && greyed( guest ) && world.m_host.m_swap.unavailable( )[ 0 ] && !world.m_host.m_swap.ask( ) && !world.m_guest.m_swap.ask( ) &&
+				       world.m_host.m_inbox.empty( ) && world.m_guest.m_inbox.empty( );
 			};
 
 			swap_world_t stock;
 			stock.m_host.m_partner = stock.m_guest.m_partner = coop_partner_t::stock;
 			stock.run( 0.2f );
-			const bool stock_ok = refused( stock );
+			const bool stock_ok = refused( stock, false ) && stock.m_host.m_swap.blocker( ) == coop::swap_blocker_t::stock_partner;
+
+			swap_world_t splitscreen;
+			splitscreen.m_host.m_partner = splitscreen.m_guest.m_partner = coop_partner_t::splitscreen;
+			splitscreen.run( 0.2f );
+			const bool splitscreen_ok = refused( splitscreen, false );
 
 			swap_world_t older;
 			older.m_host.m_protocol = older.m_guest.m_protocol = 1;
 			older.run( 0.2f );
-			const bool older_ok = refused( older ) && text_is( older.m_host.m_swap.unavailable( ), "the partner's client is older and can't swap hosts" );
+			coop::swap_view_t older_view{ };
+			older.m_host.m_swap.view( older_view );
+			const bool older_ok = refused( older, true ) && text_is( older.m_host.m_swap.unavailable( ), "the partner's client is older and can't swap hosts" ) &&
+			                      text_is( older_view.m_note, "Your partner's client is too old to swap hosts: they need to update it" );
 
+			// this player's Coop link row off: the entry says to turn it on.
 			swap_world_t off;
 			off.m_host.m_linked = off.m_guest.m_linked = false;
 			off.run( 0.2f );
-			const bool off_ok = refused( off );
+			coop::swap_view_t off_view{ };
+			off.m_guest.m_swap.view( off_view );
+			const bool off_ok = refused( off, true ) && text_is( off_view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
 
 			swap_world_t disabled;
 			disabled.m_host.m_swap.set_enabled( false );
 			disabled.m_guest.m_swap.set_enabled( false );
 			disabled.run( 0.2f );
-			const bool disabled_ok = refused( disabled );
+			const bool disabled_ok = refused( disabled, true );
 
 			// a session the lobby doesn't know (the game's own console map):
 			// nothing to swap through.
 			swap_world_t unknown;
 			unknown.m_host.m_lobby.m_role = unknown.m_guest.m_lobby.m_role = lobby_role_t::none;
 			unknown.run( 0.2f );
-			const bool unknown_ok = refused( unknown );
+			const bool unknown_ok = refused( unknown, true ) && unknown.m_host.m_swap.blocker( ) == coop::swap_blocker_t::no_session;
 
-			return stock_ok && older_ok && off_ok && disabled_ok && unknown_ok;
+			// a partner whose client isn't known yet: greyed while the
+			// client finds out, offered once it knows.
+			swap_world_t checking;
+			checking.m_host.m_partner = checking.m_guest.m_partner = coop_partner_t::unknown;
+			checking.run( 0.2f );
+			const bool checking_greyed = refused( checking, true ) && checking.m_guest.m_swap.blocker( ) == coop::swap_blocker_t::unknown;
+			checking.m_host.m_partner = checking.m_guest.m_partner = coop_partner_t::p2sr;
+			checking.run( 0.2f );
+			coop::swap_view_t checked{ };
+			checking.m_guest.m_swap.view( checked );
+			const bool checking_ok = checking_greyed && checked.m_shown && checked.m_can_act;
+
+			return stock_ok && splitscreen_ok && older_ok && off_ok && disabled_ok && unknown_ok && checking_ok;
 		}
 
 		// the partner never presses Swap host: its press lapses after

@@ -25,7 +25,9 @@
 // (coop_link.h): the host's lines to its guest ("swap_host ..."), and the
 // guest's swap_setting, which the host reads. a partner whose client is
 // older than swap_protocol, a stock partner, splitscreen, or any piece
-// missing on this side and the action isn't offered at all (fail closed).
+// missing on this side and the action can't be taken (fail closed); the
+// entry still shows greyed with why, except with a stock partner and in
+// splitscreen (swap_view_t).
 // whatever happens half way (no press in time, a session that can't be
 // created, the link dropping), both players end up with a working session:
 // the swap is called off while nobody has left yet; once the guest left,
@@ -131,12 +133,34 @@ namespace p2sr::coop {
 		void* m_context;
 	};
 
-	// the pause menu's Swap host entry.
+	// why the swap can't be asked for now (HostSwap::blocker); none when it can.
+	enum class swap_blocker_t : std::uint8_t {
+		none,
+		off,            // the coop lobby or the coop link row is off
+		incomplete,     // the client's coop lobby isn't connected to the game
+		not_coop,       // not in online coop
+		splitscreen,    // both players on this computer
+		link_off,       // the coop link isn't on
+		stock_partner,  // the partner runs the stock game
+		unknown,        // the partner's client isn't known yet
+		older,          // the partner's client is older than swap_protocol
+		no_steam_id,    // this player's Steam account isn't known
+		no_session,     // not the game's own online session
+		wrong_mode,     // a session that is neither campaign nor challenge mode
+		partner_away,   // a host whose guest isn't in the map
+		running,        // a swap is running
+	};
+
+	// the pause menu's Swap host entry. In online coop with a partner who
+	// may run the client it always shows (#1379): greyed, with the reason
+	// as its note, while the swap can't be asked for. Hidden only outside
+	// online coop, in splitscreen and with a stock partner, where it never can.
 	struct swap_view_t {
-		bool m_shown;    // the entry shows: a swap is possible or running
+		bool m_shown;    // the entry shows
 		bool m_can_act;  // it acts: ask, agree or withdraw
 		char m_title[ 32 ];
 		char m_note[ 96 ];
+		bool m_waiting;  // a swap runs and this player waits: its tag says Waiting, not Unavailable
 	};
 
 	class HostSwap {
@@ -182,7 +206,9 @@ namespace p2sr::coop {
 		// (#800, docs/re/coop.md).
 		bool receive( std::int32_t count, const char* const* arguments );
 
-		// why the swap can't be asked for now; "" when it can. from the last frame.
+		// why the swap can't be asked for now; none when it can. from the last frame.
+		swap_blocker_t blocker( ) const noexcept;
+		// the same for p2sr_status and the console; "" when it can.
 		const char* unavailable( ) const noexcept;
 
 		// this player's choices; false when they don't fit the phase. there
