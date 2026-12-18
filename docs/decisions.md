@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · A reset counts once, when the timer ends the attempt
+**Decision:** Each real reset counts exactly once in single player, coop (host and guest) and
+Solo Co-op. A reset is the end of an unfinished challenge mode attempt: a restart, a death's
+reload in single player, or leaving the chamber. A coop robot's death and respawn, a level
+transition after a finish and the duplicate game events a coop guest sees (its own and the
+host's) are not resets.
+**Means:** #1384: the session attempt stats (attempt HUD, CM browser) count from the timer's
+own `timer_finish` / `timer_reset`, the one place an attempt ends, instead of re-deriving the
+end from the raw `cm_timer_*`, `restart` and `level_end` events. `p2sr_status` prints the
+session counts; `tests/game/coop_reset_count.cfg` checks Solo Co-op.
+
 ### 2026-12-18 · maintainer · Coop invites only from friends, only for Portal 2
 **Decision:** Players saw coop invite cards from strangers. The client must list an invite only
 when it is a Portal 2 invite to a Steam lobby from someone on the player's friends list; Steam

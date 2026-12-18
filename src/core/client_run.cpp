@@ -68,8 +68,7 @@ namespace p2sr {
 		demos::demo_start_sources_t start_sources{ &m_events, &m_demo_start_engine, member_callback< &Client::m_watched_run, &demos::WatchedRun::watch >, this };
 		require( m_demo_start.install( start_sources ), "demos start without alignment: no room for their event listener" );
 
-		// this session's attempt stats count the timer's attempts as they
-		// end; they listen before the timer so they still see each one.
+		// this session's attempt stats count the timer's attempts as it ends them.
 		require( m_attempts.install( { &m_events, &m_timer } ), "session attempt stats unavailable: no room for their event listeners" );
 
 		// the challenge mode timer follows the bridge's cm_timer events and

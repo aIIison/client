@@ -176,6 +176,37 @@ namespace p2sr::tests {
 			void mode( run_mode_t mode, run_mode_t previous ) {
 				m_events.dispatch( mode_changed_event_t{ mode, previous } );
 			}
+
+			void stop( std::int32_t tick, std::int32_t ticks, bool finished ) {
+				m_events.dispatch( cm_timer_stop_event_t{ tick, ticks, finished } );
+			}
+
+			// a level restart as the bridge reports it (restart_level, or
+			// mp_restart_level for both coop players): the game's timer stops
+			// unfinished at the shutdown, the level ends, the same map comes
+			// back and the timer counts from zero again.
+			void restart_level( const char* map, std::int32_t tick, std::int32_t ticks ) {
+				stop( tick, ticks, false );
+				m_events.dispatch( level_end_event_t{ map, tick } );
+				load( map );
+				restart( );
+				m_events.dispatch( level_start_event_t{ map, tick + 30 } );
+			}
+
+			// both robots (re)spawning: each player's own event.
+			void spawn_both( std::int32_t tick ) {
+				m_events.dispatch( player_spawn_event_t{ 0, tick } );
+				m_events.dispatch( player_spawn_event_t{ 1, tick } );
+			}
+
+			std::uint32_t attempts( ) const {
+				return m_stats.session( false ).m_attempts;
+			}
+
+			std::uint32_t resets( ) const {
+				const attempts::attempt_counts_t& counts = m_stats.session( false );
+				return counts.m_attempts - counts.m_finished;
+			}
 		};
 
 		bool test_session( ) {
@@ -234,13 +265,136 @@ namespace p2sr::tests {
 			return counted && practiced && other && off;
 		}
 
+		// single player (#1384): a restart, a death's reload and a chamber
+		// left for another each end the attempt once; the reload's own
+		// restart and the next map's load add nothing.
+		bool test_reset_once_single_player( ) {
+			rig_t rig;
+			if( !rig.install( ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			rig.start( 100 );
+			rig.restart_level( "sp_a1_intro3", 400, 300 );
+			const bool restart = rig.attempts( ) == 1 && rig.resets( ) == 1 && rig.m_stats.revision( ) == 1;
+
+			rig.start( 500 );
+			rig.restart_level( "sp_a1_intro3", 700, 200 );
+			rig.spawn_both( 730 );
+			const bool death = rig.attempts( ) == 2 && rig.resets( ) == 2;
+
+			rig.start( 800 );
+			rig.stop( 900, 100, false );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 900 } );
+			rig.load( "sp_a1_intro4" );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro4", 930 } );
+			const bool left = rig.attempts( ) == 3 && rig.resets( ) == 3 && rig.m_stats.revision( ) == 3;
+
+			// a finish, then the next map: one finished attempt.
+			rig.start( 1000 );
+			rig.stop( 1500, 500, true );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro4", 1600 } );
+			rig.load( "sp_a2_intro" );
+			const bool finished = rig.attempts( ) == 4 && rig.resets( ) == 3 && rig.m_stats.session( false ).m_finished == 1;
+
+			return restart && death && left && finished;
+		}
+
+		// a coop host, and Solo Co-op (one client driving both robots in a
+		// splitscreen game, the host of its own): the game's timer is player
+		// 0's, so a restart of both players is one reset, and a robot's death
+		// and respawn (either one's) or the level's transition is none.
+		bool reset_once_coop( bool splitscreen ) {
+			rig_t rig;
+			if( !rig.install( ) )
+				return false;
+			rig.m_state.m_coop_role   = coop_role_t::host;
+			rig.m_state.m_splitscreen = splitscreen;
+			rig.load( "mp_coop_doors" );
+
+			rig.start( 100 );
+			rig.spawn_both( 150 );
+			rig.m_events.dispatch( player_spawn_event_t{ 1, 300 } );  // the partner died and respawned
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 320 } );  // and the host
+			const bool deaths = rig.attempts( ) == 0;
+
+			// three restarts in a row, each with both robots spawning again.
+			for( std::int32_t attempt = 0; attempt < 3; ++attempt ) {
+				const std::int32_t at = 400 + attempt * 1000;
+				if( attempt > 0 )
+					rig.start( at - 300 );
+				rig.restart_level( "mp_coop_doors", at, 300 );
+				rig.spawn_both( at + 30 );
+			}
+			const bool restarts = rig.attempts( ) == 3 && rig.resets( ) == 3;
+
+			rig.start( 4000 );
+			rig.stop( 4400, 400, true );
+			rig.m_events.dispatch( coop_level_transition_event_t{ "mp_coop_doors", 4450 } );
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 4500 } );
+			rig.load( "mp_coop_race_2" );
+			const bool finish = rig.attempts( ) == 4 && rig.resets( ) == 3 && rig.m_stats.revision( ) == 4;
+
+			return deaths && restarts && finish;
+		}
+
+		bool test_reset_once_coop_host( ) {
+			return reset_once_coop( false );
+		}
+
+		bool test_reset_once_solo_coop( ) {
+			return reset_once_coop( true );
+		}
+
+		// a coop guest whose timer follows the host's attempt over the coop
+		// link: its own game events and the host's both reach it, and each
+		// attempt still counts once.
+		bool test_reset_once_coop_guest( ) {
+			rig_t rig;
+			if( !rig.install( ) )
+				return false;
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.load( "mp_coop_doors" );
+
+			// the host's start comes first; the guest's own start of the same
+			// attempt a snapshot later is no reset. the host's reset ends it,
+			// and the guest's own stop, level end and reload then add nothing.
+			if( !rig.m_timer.follow_start( 100 ) )
+				return false;
+			rig.start( 103 );
+			const bool own_start = rig.attempts( ) == 0 && rig.m_timer.state( ) == timer::timer_state_t::running;
+			rig.m_timer.follow_stop( 300, false );
+			rig.restart_level( "mp_coop_doors", 400, 297 );
+			const bool host_reset = rig.attempts( ) == 1 && rig.resets( ) == 1;
+
+			// the guest's own start first, then the host's: one attempt. the
+			// guest's finish waits for the host's stop; a restart before it
+			// comes ends the attempt finished, once, and the late stop adds nothing.
+			rig.start( 500 );
+			rig.m_timer.follow_start( 498 );
+			rig.stop( 900, 402, true );
+			rig.restart_level( "mp_coop_doors", 950, 402 );
+			const bool late = !rig.m_timer.follow_stop( 400, true );
+			const bool held = rig.attempts( ) == 2 && rig.resets( ) == 1 && rig.m_stats.session( false ).m_finished == 1 && late;
+
+			// the host's next attempt while the last one still runs here ends
+			// that one as a reset, once.
+			rig.start( 1000 );
+			rig.m_timer.follow_start( 1000 );
+			rig.m_timer.follow_start( 1200 );
+			rig.start( 1201 );
+			const bool next = rig.attempts( ) == 3 && rig.resets( ) == 2 && rig.m_timer.state( ) == timer::timer_state_t::running;
+
+			return own_start && host_reset && held && next && rig.m_stats.revision( ) == 3;
+		}
+
 		// no install without its sources, and no counting after remove.
 		bool test_session_lifecycle( ) {
 			Events                 events;
 			timer::Timer           timer;
 			attempts::SessionStats stats;
 			if( stats.install( { nullptr, &timer } ) || stats.install( { &events, nullptr } ) || stats.chamber( "sp_a1_intro3", false ) ||
-			    !stats.install( { &events, &timer } ) || events.listener_count( event_t::restart ) != 1 || !timer.install( { &events, nullptr, nullptr } ) )
+			    !stats.install( { &events, &timer } ) || events.listener_count( event_t::timer_reset ) != 1 || !timer.install( { &events, nullptr, nullptr } ) )
 				return false;
 
 			stats.remove( );
@@ -248,7 +402,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 10 } );
 			events.dispatch( restart_event_t{ "sp_a1_intro3", 20 } );
 
-			return events.listener_count( event_t::restart ) == 1 && stats.revision( ) == 0 && stats.session( false ).m_attempts == 0 && stats.chamber( "sp_a1_intro3", false ) &&
+			return events.listener_count( event_t::timer_reset ) == 0 && stats.revision( ) == 0 && stats.session( false ).m_attempts == 0 && stats.chamber( "sp_a1_intro3", false ) &&
 			       stats.chamber( "sp_a1_intro3", false )->m_counts.m_attempts == 0;
 		}
 
@@ -471,6 +625,10 @@ namespace p2sr::tests {
 		    { "attempts counts", test_counts },
 		    { "attempts session", test_session },
 		    { "attempts session lifecycle", test_session_lifecycle },
+		    { "attempts reset once single player", test_reset_once_single_player },
+		    { "attempts reset once coop host", test_reset_once_coop_host },
+		    { "attempts reset once coop guest", test_reset_once_coop_guest },
+		    { "attempts reset once solo coop", test_reset_once_solo_coop },
 		    { "attempts stats shares", test_stats_shares },
 		    { "attempts stats none", test_stats_none },
 		    { "attempts stats one", test_stats_one },
