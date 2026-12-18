@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
 # Runs one in-game check without getting in the way of whoever uses this
 # computer: starts Portal 2 through the boot binary with -p2sr_test <script>,
-# hidden, muted and unfocused (Windows) or under a headless compositor
-# (Linux), waits for the result the client writes to its log, and closes the
+# on a desktop of its own that is never shown and gets no input (Windows) or
+# under a headless compositor (Linux), muted, waits for the result the client writes to its log, and closes the
 # game it started. Exit code 0 on PASS, 1 on FAIL or timeout, 2 when the run
 # couldn't start. See docs/testing.md.
 #
@@ -38,9 +38,14 @@ param(
     # first search path, before the game starts (a plugin's addons/*.vdf,
     # tests/game/plugin_block.ps1)
     [string]$ProfileFiles = '',
-    # Windows: run on a desktop of its own that is never shown, instead of
-    # with the game's focus calls blocked. Processes the boot binary starts
-    # (an updated p2sr.exe, tests/game/auto_update.ps1) stay on it too.
+    # Windows: run on the user's desktop, never shown and with the game's
+    # focus calls blocked, instead of on a desktop of its own. Only for a
+    # check that needs it (exclusive fullscreen, an unfocused game); the
+    # game is ended if a window of it ever shows there.
+    [switch]$SameDesktop,
+    # the default: a desktop of its own that is never shown. Processes the
+    # boot binary starts (an updated p2sr.exe, tests/game/auto_update.ps1)
+    # stay on it too. Still accepted so older callers keep working.
     [switch]$OwnDesktop
 )
 
@@ -106,12 +111,12 @@ $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment -ProfileFiles $ProfileFiles -OwnDesktop:$OwnDesktop
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop
     } catch {
         Write-Error $_.Exception.Message
         exit 2
     }
-    Write-Host "started Portal 2 (pid $($started.Root)), hidden and muted"
+    Write-Host "started Portal 2 (pid $($started.Root)), $(if ($SameDesktop) { 'hidden on your desktop' } else { 'on a desktop of its own' }) and muted"
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         if (Test-Path -LiteralPath $log) {
@@ -119,6 +124,8 @@ try {
             $final = $lines | Where-Object { $_ -match '\[p2sr\] test (PASS|FAIL)' } | Select-Object -Last 1
             if ($final) { $result = $final; break }
         }
+        $intrusion = Get-BackgroundGameIntrusion $started
+        if ($intrusion) { $result = "ended: $intrusion"; break }
         $running = Test-BackgroundGameRunning $started
         if (-not $running) { Start-Sleep -Milliseconds 500; if (-not $result -and (Test-Path -LiteralPath $log)) { $result = (Get-Content -LiteralPath $log | Select-Object -Last 1) }; break }
         Start-Sleep -Milliseconds 500

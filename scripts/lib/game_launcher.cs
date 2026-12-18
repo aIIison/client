@@ -13,11 +13,19 @@
 //   its config.cfg is read-only, so the player's Steam Cloud config.cfg is never
 //   loaded into it nor written from it (docs/testing.md);
 // - the game is muted in the Windows mixer as soon as its audio session exists;
-// - its window is never shown or activated: SetForegroundWindow,
-//   BringWindowToTop, ShowWindow and the display-mode calls do nothing in the
-//   child before its own code runs (debug API until user32 and win32u load),
-//   and SetWindowPos only moves and sizes, so it never takes focus or hitches
-//   a fullscreen game;
+// - it runs on a desktop of its own that is never switched to (the default):
+//   nothing there is shown on the player's screen, and Windows sends it no
+//   mouse or keyboard input, so it can't take the player's (AGENTS.md,
+//   "Testing in the game");
+// - only with sameDesktop (a check that needs a real fullscreen swapchain or
+//   an unfocused game) it runs on the player's desktop, never shown or
+//   activated: SetForegroundWindow, BringWindowToTop, ShowWindow and the
+//   display-mode calls do nothing in the child before its own code runs
+//   (debug API until user32 and win32u load), and SetWindowPos only moves and
+//   sizes, so it never takes focus or hitches a fullscreen game. A child
+//   whose calls couldn't be blocked is ended before it runs a frame;
+// - either way, a game with a visible window on the player's desktop, or with
+//   the player's foreground window, is ended at once (Intrusion says why);
 // - EnumWindows is blocked too, and the child's hidden 0xFEEDDEAD helper
 //   window is untagged: otherwise each Source game tells the others to
 //   release and reload their GPU resources whenever it creates its device.
@@ -34,6 +42,7 @@ public static class GameLauncher {
 	static readonly string Root = Path.Combine(Path.GetTempPath(), "p2sr-test");
 	static readonly Dictionary<int, string> Jobs = new Dictionary<int, string>();
 	static readonly Dictionary<int, IntPtr> Desktops = new Dictionary<int, IntPtr>();
+	static readonly Dictionary<int, string> Intrusions = new Dictionary<int, string>();
 
 	const string GameInfo =
 		"\"GameInfo\"\r\n{\r\n\tgame \t\t\"PORTAL 2\"\r\n\ttitle \t\t\"PORTAL 2\"\r\n\tGameData\t\"portal2.fgd\"\r\n\tgamelogo \t1\r\n\tSupportsDX8     0\r\n\r\n" +
@@ -42,15 +51,17 @@ public static class GameLauncher {
 
 	// starts <boot> (p2sr.exe) for the game in <game> with its own profile in
 	// %TEMP%\p2sr-test\<job>\portal2 and returns the game's process id; the
-	// game runs hidden, muted and unfocused until Finish.
+	// game runs on a desktop of its own, muted, until Finish.
 	public static int Launch(string game, string boot, string job, string[] gameArgs) {
-		return Launch(game, boot, job, gameArgs, false);
+		return Launch(game, boot, job, gameArgs, true);
 	}
 
 	// ownDesktop: the game runs on a desktop of its own that is never switched
-	// to, instead of with its focus calls blocked. Nothing on it reaches the
-	// player, and there the game is the active window, so it doesn't throttle
-	// itself the way an unfocused Source game does (scripts/bench.ps1).
+	// to (what every run should do). Nothing on it reaches the player and no
+	// input reaches it, and there the game is the active window, so it doesn't
+	// throttle itself the way an unfocused Source game does. false runs it on
+	// the player's desktop with its focus calls blocked, for the few checks
+	// that need that (a fullscreen Reset fails on a desktop of its own).
 	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop) {
 		return Launch(game, boot, job, gameArgs, ownDesktop, null);
 	}
@@ -99,11 +110,27 @@ public static class GameLauncher {
 			throw;
 		}
 		lock (Jobs) { Jobs[proc.Id] = job; Desktops[proc.Id] = desktop; }
+		// fail closed: a game on the player's desktop whose focus calls aren't
+		// blocked would show its window and could take the focus and the mouse.
+		if (!ownDesktop && !focusBlocked) {
+			Finish(proc.Id);
+			throw new InvalidOperationException("the test game's focus calls couldn't be blocked, so it was ended before it could show on your desktop; run again, or without -SameDesktop.");
+		}
 		new Thread(() => Audio.MuteWhenReady(proc)) { IsBackground = true }.Start();
 		Child.LowerMemoryPriority(proc);
 		new Thread(() => Child.LowerGpuPriority(proc)) { IsBackground = true }.Start();
-		new Thread(() => Child.UntagHelperUntilExit(proc)) { IsBackground = true }.Start();
+		new Thread(() => Child.UntagHelperUntilExit(proc, reason => Intrude(proc.Id, reason))) { IsBackground = true }.Start();
 		return proc.Id;
+	}
+
+	// why the game was ended for reaching the player's desktop, or null.
+	public static string Intrusion(int pid) {
+		lock (Intrusions) { string reason; return Intrusions.TryGetValue(pid, out reason) ? reason : null; }
+	}
+
+	static void Intrude(int pid, string reason) {
+		lock (Intrusions) { if (Intrusions.ContainsKey(pid)) return; Intrusions[pid] = reason; }
+		try { Process.GetProcessById(pid).Kill(); } catch (Exception) { }
 	}
 
 	public static bool Running(int pid) {
@@ -341,8 +368,14 @@ static class Child {
 	[DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr hwnd, int index);
 	[DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
 
-	// the player's game finds the test game's helper window when it creates its own device and waits on it: untag it
-	public static void UntagHelperUntilExit(Process game) {
+	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+	// the player's game finds the test game's helper window when it creates its own device and waits on it: untag it.
+	// The same pass watches the player's desktop (this process's): a visible window of the game there, or the
+	// foreground, is an intrusion, and the game is ended (GameLauncher.Intrude). On a desktop of its own the game has
+	// no window here at all.
+	public static void UntagHelperUntilExit(Process game, Action<string> intrusion) {
 		EnumWindowsProc untag = (child, _) => {
 			if (unchecked((uint)GetWindowLong(child, GWL_USERDATA)) == SourceHelperTag) SetWindowLong(child, GWL_USERDATA, 0);
 			return true;
@@ -351,6 +384,7 @@ static class Child {
 			uint pid;
 			GetWindowThreadProcessId(hwnd, out pid);
 			if (pid == game.Id) {
+				if (IsWindowVisible(hwnd)) intrusion("a window of the test game became visible on your desktop");
 				untag(hwnd, IntPtr.Zero);
 				EnumChildWindows(hwnd, untag, IntPtr.Zero);
 			}
@@ -359,6 +393,9 @@ static class Child {
 		try {
 			while (!game.HasExited) {
 				EnumWindows(topLevel, IntPtr.Zero);
+				uint foreground;
+				GetWindowThreadProcessId(GetForegroundWindow(), out foreground);
+				if (foreground == game.Id) intrusion("the test game took the foreground on your desktop");
 				Thread.Sleep(100);
 			}
 		} catch (InvalidOperationException) { }

@@ -11,7 +11,7 @@ The script runs in Windows PowerShell 5.1 and in PowerShell 7 (`pwsh`, the only 
 The game starts through `scripts/lib/game_process.ps1`, the same helper `scripts/game_test.ps1`
 uses (see [testing.md](testing.md)):
 - **Windows:** `scripts/lib/game_launcher.cs` starts it muted, at lower CPU, GPU and memory
-  priority, on a desktop of its own that is never switched to (its `ownDesktop` mode). Nothing
+  priority, on a desktop of its own that is never switched to (the default for every test game). Nothing
   on that desktop can appear, take focus or capture the cursor. There the game is the active
   window, which matters: an unfocused Source game throttles itself to about 18 fps, and Portal 2
   has no cvar to stop that. `game_test.ps1` instead runs the game on your desktop with its focus
@@ -131,7 +131,7 @@ short hidden game run (through `scripts/game_test.ps1`) loads a fixed scene (`-M
 `sp_a1_intro3`) at `-FpsMax` (default 999) and `-Vsync` (`mat_vsync`, default 0; a window follows it through the client's Vulkan layer, #1175), then for each display mode (`-Mode`, default
 windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, traces `-Seconds`
 (default 10) with `p2sr_trace` and keeps the trace's summary. The windowed modes run in one game
-on a desktop of its own (`-OwnDesktop`). A fullscreen Reset fails there and the game quits, so
+on a desktop of its own (every test game's default). A fullscreen Reset fails there and the game quits, so
 fullscreen runs in a second game on your desktop, never shown, with its focus calls blocked, as
 `tests/game/display_fullscreen.cfg` does. `-SameDesktop` runs every mode in that one game on your
 desktop instead; use it to compare fullscreen with the windowed modes. A desktop of its own is

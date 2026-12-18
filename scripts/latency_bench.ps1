@@ -135,7 +135,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $scriptPath = Join-Path $output "$Name.cfg"
     [IO.File]::WriteAllText($scriptPath, ($lines -join "`n") + "`n")
 
-    $arguments = @{ Script = $scriptPath; DataFolder = $data; OwnDesktop = $OwnDesktop; TimeoutSeconds = 120 + $WarmupSeconds + $RunModes.Count * ($Seconds + $SettleSeconds + 10) }
+    $arguments = @{ Script = $scriptPath; DataFolder = $data; SameDesktop = (-not $OwnDesktop); TimeoutSeconds = 120 + $WarmupSeconds + $RunModes.Count * ($Seconds + $SettleSeconds + 10) }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     # the game inherits this process's environment (scripts/lib/game_launcher.cs).

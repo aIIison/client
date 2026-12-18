@@ -3,8 +3,10 @@
 # net console. Dot-source it: . (Join-Path $PSScriptRoot 'lib/game_process.ps1')
 #
 # Windows: scripts/lib/game_launcher.cs (the launcher scripts/game_test.ps1
-# uses): hidden, muted, never focused, with a throwaway profile, so the
-# user's own autoexec, plugins and saves are untouched. Linux: the same kind
+# uses): on a desktop of its own that is never shown, so no window reaches
+# the user's screen and none of their input reaches the game, muted, with a
+# throwaway profile, so the user's own autoexec, plugins and saves are
+# untouched. Linux: the same kind
 # of throwaway profile (New-LinuxTestProfile) under a headless compositor
 # (gamescope, else xvfb-run), so nothing reaches the user's display.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
@@ -177,8 +179,12 @@ function Start-BackgroundGame {
         [string]$Job = 'bench',
         # how long to wait for another game to close before giving up.
         [int]$WaitSeconds = 900,
-        # Windows: run on a desktop of its own instead of the user's, where the
-        # game is the active window and doesn't throttle itself (benchmarks).
+        # Windows: run on the user's desktop, never shown and with its focus
+        # calls blocked, instead of on a desktop of its own (the default).
+        # Only for a check that needs it: a fullscreen swapchain, or a game
+        # that isn't the active window.
+        [switch]$SameDesktop,
+        # the default now; still accepted so older callers keep working.
         [switch]$OwnDesktop,
         # environment variables for the game alone (a test's own APPDATA): set
         # once Steam is up, so a Steam started here never gets them, and put
@@ -196,14 +202,14 @@ function Start-BackgroundGame {
         [Environment]::SetEnvironmentVariable($name, $Environment[$name])
     }
     try {
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -OwnDesktop:$OwnDesktop -ProfileFiles $ProfileFiles
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     }
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$OwnDesktop, [string]$ProfileFiles = '') {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '') {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -232,7 +238,7 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
         # for the stock game is portal2.exe with its own path as one extra,
         # ignored argument.
         $program = if ($Boot) { $Boot } else { Join-Path $GameRoot 'portal2.exe' }
-        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, [bool]$OwnDesktop, $ProfileFiles)
+        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, (-not $SameDesktop), $ProfileFiles)
         return [pscustomobject]@{ Id = $id; Root = $id; Profile = Join-Path (Get-TestProfileRoot $Job) 'portal2' }
     }
 
@@ -347,6 +353,15 @@ function Resolve-BackgroundGameProcess($Game) {
         }
     }
     return $Game.Id
+}
+
+# why the launcher ended the game for reaching the user's desktop (a visible
+# window there, or their foreground), or $null. Windows only.
+function Get-BackgroundGameIntrusion($Game) {
+    if ($onWindows) {
+        return [GameLauncher]::Intrusion($Game.Root)
+    }
+    return $null
 }
 
 function Test-BackgroundGameRunning($Game) {

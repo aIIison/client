@@ -163,9 +163,17 @@ namespace p2sr::os {
 				if( forward && record.m_button_flags )
 					post_legacy( record );
 			} );
-			if( sum_x || sum_y )
+			// the mouse moves the game only while its window is the user's
+			// foreground: reports that arrive while another window has it
+			// (RIDEV_INPUTSINK delivers them too) are read and dropped.
+			if( ( sum_x || sum_y ) && game_in_front( ) )
 				m_deltas->add( static_cast< std::int32_t >( sum_x ), static_cast< std::int32_t >( sum_y ) );
 			m_reports.fetch_add( reports, std::memory_order_relaxed );
+		}
+
+		// the foreground hook's answer, or Windows' own without the hook.
+		bool game_in_front( ) const noexcept {
+			return m_foreground_hook ? m_foreground : GetForegroundWindow( ) == m_game;
 		}
 
 		void post_legacy( const raw_mouse_record_t& record ) noexcept {

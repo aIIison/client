@@ -288,10 +288,12 @@ namespace p2sr::os {
 	// its own message-only window instead of the game's, registered as the
 	// game registers it (usage page 1, usage 2, RIDEV_INPUTSINK). it reads
 	// the reports in batches and adds their deltas to the RawMouseDeltas it
-	// was given. while the game holds the mouse (set_game_capture) and its
-	// window is in the foreground, it adds RIDEV_NOLEGACY, so Windows makes
-	// no WM_MOUSEMOVE or button messages, and posts the button and wheel
-	// messages to the game's window itself (LegacyMouse).
+	// was given, only while the game's window is in the foreground: what
+	// arrives while another window has it is dropped. while the game holds
+	// the mouse (set_game_capture) and its window is in the foreground, it
+	// adds RIDEV_NOLEGACY, so Windows makes no WM_MOUSEMOVE or button
+	// messages, and posts the button and wheel messages to the game's window
+	// itself (LegacyMouse).
 	class RawInputThread {
 	public:
 		RawInputThread( );

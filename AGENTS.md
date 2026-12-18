@@ -130,6 +130,13 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 ## Testing in the game
 The person running you is usually using the same computer. In-game testing must never get in
 their way.
+- **Never interrupt the user (hard rule).** Tests, benchmarks and tools (the game, `ui_sandbox`,
+  any helper) never show a window on the user's desktop, never take the focus, and never read,
+  move or capture their mouse or keyboard. On Windows `game_test.ps1` and `bench.ps1` run the game
+  on a desktop of its own that is never shown, and end it if a window of it ever reaches the
+  user's desktop or foreground; `ui_sandbox` captures use `--hidden` (implied by `--screenshot` and `--record`).
+  `-SameDesktop` is only for a check that truly needs exclusive fullscreen or an unfocused game.
+  Anything new that starts a process or opens a window follows the same rule.
 - **Keep it lean.** Test just enough to show the change works: unit tests, plus one hidden game
   run per acceptance check. Rerun once only when a known flaky crash (#193) killed the run. No
   repeated run series, long benchmarks or investigations beyond the issue.

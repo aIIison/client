@@ -62,8 +62,14 @@ package the way a tester would.
    core's first lines go to that folder too.
 2. Starts the game through the boot binary with `-p2sr_test <script>`.
    - **Windows:** the game runs as a second copy beside any game the player has open, in its own
-     profile under `%TEMP%\p2sr-test`. Its window is never shown or activated, it can't make
-     itself topmost or change the display mode, it runs at below-normal CPU, GPU and memory
+     profile under `%TEMP%\p2sr-test`, on a desktop of its own that is never switched to: none
+     of its windows can appear on the player's screen and none of their mouse or keyboard input
+     reaches it (#1387). `-SameDesktop` runs it on the player's desktop instead, for the few
+     checks that need it (exclusive fullscreen, an unfocused game): there its window is never
+     shown or activated and it can't make itself topmost or change the display mode; a game
+     whose focus calls couldn't be blocked is ended before it runs. Either way the launcher
+     ends the game at once if a window of it ever shows on the player's desktop or takes their
+     foreground, and the run fails with the reason. It runs at below-normal CPU, GPU and memory
      priority, and it is muted in the Windows mixer from its first sound. It also stays out of
      the way of other Source games: they would otherwise make each other reload their GPU
      resources whenever one of them creates its device. See `scripts/lib/game_launcher.cs`.

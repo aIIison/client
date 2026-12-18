@@ -21,7 +21,7 @@
 #                 is that restart's: on the map's start in run mode, without
 #                 instant savestates (the launch that asks isn't run then).
 # Windows only for now (the relaunch is, #1019): the starts stay on a desktop
-# of their own (-OwnDesktop), which the p2sr.exe a restart starts inherits.
+# of their own (the default), which the p2sr.exe a restart starts inherits.
 # Exit code 0 when every check holds, 2 when it can't run.
 #
 #   powershell -File tests/game/game_restart.ps1 [-Splitscreen] [-BackToRuns]
@@ -84,7 +84,7 @@ $result = $null
 $seen = @{}
 $failures = 0
 try {
-    $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @('-p2sr_data', $data, '-p2sr_test', $scripts.default) -Job $job -Environment $answer -OwnDesktop
+    $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @('-p2sr_data', $data, '-p2sr_test', $scripts.default) -Job $job -Environment $answer
     Write-Host "started Portal 2 (pid $($started.Root)), hidden on a desktop of its own"
     # each restart line, timed as it first shows in either log.
     $split = if ($Splitscreen) { ', split screen' } else { '' }
@@ -126,7 +126,7 @@ $askedLog = ''
 if (-not $result -and -not $BackToRuns) {
     $started = $null
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @('-p2sr_data', $data, '-p2sr_test', $scripts.asked) -Job "$job-asked" -Environment $answer -OwnDesktop
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @('-p2sr_data', $data, '-p2sr_test', $scripts.asked) -Job "$job-asked" -Environment $answer
         Write-Host "started Portal 2 again (pid $($started.Root)) for the launch that asks"
         $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
         while ((Get-Date) -lt $deadline -and -not $result) {
