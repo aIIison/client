@@ -281,7 +281,7 @@ namespace p2sr::tests {
 			if( !MatchLobby::supported( ) )
 				return !lobby.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
-			const bool   refused   = !lobby.install( { nullptr, nullptr, nullptr, nullptr, nullptr } );
+			const bool   refused   = !lobby.install( { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = lobby.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 			for( std::uint32_t frame = 0; frame <= MatchLobby::find_interval_frames; ++frame )
