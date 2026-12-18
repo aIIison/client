@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Settings files get a clean, readable format
+
+- **Decision:** the way settings are saved is to be reworked so the files a player might open
+  are tidy and easy to read; it is planned first, on its own branch, before any code changes.
+- **Means:** `docs/settings-format-plan.md` on the `settings-format` branch: `settings.ini`
+  grouped by Settings page with only changed values and a comment per line, a separate
+  `state.ini` for what menus remember, JSON files for custom actions and HUD layouts, a one-time
+  automatic migration from `config.ini` with a backup, and the task breakdown. No issues are
+  opened until the maintainer agrees with the plan.
+
 ### 2026-12-17 · maintainer · Menus remember the player's choices
 
 - **Decision:** the menus keep what the player last picked between visits and restarts, so they
