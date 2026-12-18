@@ -24,6 +24,24 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap axis lock, no per-snap divider, route choices from data (#1326)
+
+- **Decision:** mini-snaps need srconfigs' one-axis lock (only one axis turns while armed), and
+  the snap model is reworked around it: a step is a snap or a mini-snap (srconfigs' turn and set
+  sensitivity steps stay as shown-only kinds) plus an axis lock (both, yaw only, pitch only)
+  that either kind takes. A snap can no longer carry its own count divider; snaps always use the
+  Auto count divider or the Count divider row. The hard-coded Crazy Box and Secret Panel route
+  settings and their fixed choice lists go: which route a map arms comes only from the route
+  data, through the per-map picks.
+- **Means:** `snap_kind_t` is snap, turn, fixed, mini with `axis_lock_t`; route files move to
+  version 3 (older player files rewritten once: pitch_only and yaw_only become a locked snap, the
+  step divider is dropped); the converter locks an axis a srconfigs snap doesn't turn and the base
+  set is regenerated; the HUD hint names the locked axis; the editor's snap row gets a lock
+  segmented choice and loses its Divider field. The route rows' choice ids are the pick keys, the
+  SAR import maps `viewsnap_crazy_box` and `viewsnap_secret_panel` onto those rows, and values the
+  old settings kept move into `viewsnaps.picks` once. With no pick, the first route in a map's
+  file arms (Secret Panel: pancake, as srconfigs' own default).
+
 ### 2026-12-18 · maintainer · Viewsnap routes are per-map sets like trigger sets (#1315)
 
 - **Decision:** the viewsnap route editor works on the map loaded now only, with no list of other

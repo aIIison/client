@@ -56,11 +56,13 @@
 					<icon-button class="button small icon-button ghost danger" data-event-click="remove(step.index)" tip="Remove snap"><img src="../../theme/icons/remove.tga"/></icon-button>
 				</div>
 			</div>
-			<div class="segmented" data-if="step.pickable">
-				<div class="segment" data-for="choice : kinds" data-class-selected="step.kind == choice.kind" data-event-click="kind(step.index, choice.kind)">{{ choice.label }}</div>
-			</div>
-			<div class="segmented" data-if="step.locks">
-				<div class="segment" data-for="choice : locks" data-class-selected="step.lock == choice.kind" data-event-click="lock(step.index, choice.kind)">{{ choice.label }}</div>
+			<div class="snap-choices" data-if="step.pickable">
+				<div class="segmented">
+					<div class="segment" data-for="choice : kinds" data-class-selected="step.kind == choice.kind" data-event-click="kind(step.index, choice.kind)">{{ choice.label }}</div>
+				</div>
+				<div class="segmented" data-if="step.locks">
+					<div class="segment" data-for="choice : locks" data-class-selected="step.lock == choice.kind" data-event-click="lock(step.index, choice.kind)">{{ choice.label }}</div>
+				</div>
 			</div>
 			<span class="body-s text">{{ step.move }}</span>
 			<span class="caption text-3">{{ step.hint }} &#183; {{ step.detail }}</span>

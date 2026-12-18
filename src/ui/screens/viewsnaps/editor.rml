@@ -226,9 +226,13 @@
 			transition: background-color border-color 0.2s quadratic-out;
 		}
 
-		/* the kind and lock choices keep their own width, as in the trigger editor. */
-		.snap .segmented {
-			align-self: flex-start;
+		/* the kind and lock choices keep their own width, as in the trigger editor, side by side. */
+		.snap-choices {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6dp 10dp;
 		}
 
 		.snap-head {
