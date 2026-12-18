@@ -38,7 +38,8 @@ namespace p2sr::tests {
 		// the choices of the Demos row the import sets.
 		constexpr setting_choice_t demo_blocks[]{ { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
 
-		constexpr setting_choice_t crazy_boxes[]{ { "easy", "Easy" }, { "hard", "Hard" } };
+		// Crazy Box's route row, as Viewsnaps makes it from the routes: each choice "<svar>=<value>".
+		constexpr setting_choice_t crazy_boxes[]{ { "viewsnap_crazy_box=easy", "Crazy Box Easy" }, { "viewsnap_crazy_box=hard", "Crazy Box Hard" } };
 
 		// a client in miniature, as the custom actions' tests make it: the
 		// config with the feature rows and the cvar rows the import sets,
@@ -75,7 +76,8 @@ namespace p2sr::tests {
 				               invalid_setting;
 				ok = ok && config.add( { "viewsnap_divider", "client", "Viewsnaps", "Count divider", "How far.", setting_type_t::integer, 500.0, 1.0, 5000.0, nullptr } ) != invalid_setting;
 				ok = ok && config.add( { "viewsnap_hint", "client", "Viewsnaps", "Show the snap hint", "Shows.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "viewsnap_crazy_box", "client", "Viewsnaps", "Crazy Box route", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "easy", crazy_boxes, std::size( crazy_boxes ) } ) != invalid_setting;
+				ok = ok && config.add( { "viewsnap_route_sp_a3_crazy_box", "client", "Viewsnaps", "Crazy Box", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "viewsnap_crazy_box=easy", crazy_boxes,
+				                         std::size( crazy_boxes ) } ) != invalid_setting;
 				ok = ok && fps.install( config, game_options::remembered_fps_max );
 				rows.rows_added( );
 				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
@@ -348,7 +350,7 @@ namespace p2sr::tests {
 			// srconfigs' defaults for its svars change nothing; the rows the
 			// client has on already (Keep partners, Auto demos) stay as they are.
 			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "slow_walk_speed", "50" ) &&
-			                      changed( plan, "viewsnap_divider", "400" ) && changed( plan, "viewsnap_crazy_box", "hard" ) &&
+			                      changed( plan, "viewsnap_divider", "400" ) && changed( plan, "viewsnap_route_sp_a3_crazy_box", "viewsnap_crazy_box=hard" ) &&
 			                      bound( plan, "V", "p2sr_viewsnap next" ) && bound( plan, "N", "p2sr_viewsnap prev" ) && bound( plan, "M", "p2sr_viewsnap reset" ) && skipped( plan, "viewsnap_enable_on_load" ) && !skipped( plan, "viewsnap_next" ) &&
 			                      plan.m_settings.size( ) == 5 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
 			// applied, the rows and binds are there; Undo puts them back.

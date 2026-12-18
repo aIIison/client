@@ -3,11 +3,13 @@
 	(viewsnaps-route, editor.rml): its row with Edit and Delete, and, while
 	it is open, its snaps under it, editable unless an import is previewed
 	(editable): the name, each snap's fields (field( step,
-	which, value ): 0 from pitch, 1 from yaw, 2 to pitch, 3 to yaw, 4 divider,
-	5 hint), its kind (the trigger editor's segmented choice over kinds, the
+	which, value ): 0 from pitch, 1 from yaw, 2 to pitch, 3 to yaw, 4
+	hint), its kind (the trigger editor's segmented choice over kinds, the
 	pickable kinds from routes.h's kind_infos: kind( step, kind ); a step
 	whose kind isn't pickable, srconfigs' turn and set sensitivity, shows its
-	kind as a badge and keeps it), Up, Down and Remove. Try snap (open_here:
+	kind as a badge and keeps it), its axis lock (the same segmented choice
+	over locks, lock_infos: lock( step, lock ), for a snap or mini-snap),
+	Up, Down and Remove. Try snap (open_here:
 	the route holds on this map) arms the snap at once and hides the panel;
 	the snap Record snap just added (step.fresh) is marked and scrolled to. confirm is the row asking to delete, -1 for none. Inject it with
 	an inline template element whose src is viewsnaps-route, inside a
@@ -57,13 +59,15 @@
 			<div class="segmented" data-if="step.pickable">
 				<div class="segment" data-for="choice : kinds" data-class-selected="step.kind == choice.kind" data-event-click="kind(step.index, choice.kind)">{{ choice.label }}</div>
 			</div>
+			<div class="segmented" data-if="step.locks">
+				<div class="segment" data-for="choice : locks" data-class-selected="step.lock == choice.kind" data-event-click="lock(step.index, choice.kind)">{{ choice.label }}</div>
+			</div>
 			<span class="body-s text">{{ step.move }}</span>
 			<span class="caption text-3">{{ step.hint }} &#183; {{ step.detail }}</span>
 			<div class="snap-fields" data-if="editable">
 				<span class="snap-field" data-if="step.angles"><span>From</span><input type="text" class="text-field" data-attr-value="step.from_pitch" data-event-commit="field(step.index, 0, ev.value)"/><input type="text" class="text-field" data-attr-value="step.from_yaw" data-event-commit="field(step.index, 1, ev.value)"/></span>
 				<span class="snap-field" data-if="step.angles"><span>To</span><input type="text" class="text-field" data-attr-value="step.to_pitch" data-event-commit="field(step.index, 2, ev.value)"/><input type="text" class="text-field" data-attr-value="step.to_yaw" data-event-commit="field(step.index, 3, ev.value)"/></span>
-				<span class="snap-field"><span>Divider</span><input type="text" class="text-field" placeholder="Row's" data-attr-value="step.divider" data-event-commit="field(step.index, 4, ev.value)"/></span>
-				<span class="snap-field hint"><span>Hint</span><input type="text" class="text-field" maxlength="90" placeholder="As it moves" data-attr-value="step.hint_text" data-event-commit="field(step.index, 5, ev.value)"/></span>
+				<span class="snap-field hint"><span>Hint</span><input type="text" class="text-field" maxlength="90" placeholder="As it moves" data-attr-value="step.hint_text" data-event-commit="field(step.index, 4, ev.value)"/></span>
 			</div>
 		</div>
 	</div>

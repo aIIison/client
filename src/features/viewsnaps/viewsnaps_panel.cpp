@@ -28,7 +28,9 @@ namespace p2sr::viewsnaps {
 		const ui_field_t step_fields[]{
 		    { "index", ui_value_t::integer, offsetof( step_row_t, m_index ), 0 },
 		    { "kind", ui_value_t::integer, offsetof( step_row_t, m_kind ), 0 },
+		    { "lock", ui_value_t::integer, offsetof( step_row_t, m_lock ), 0 },
 		    { "pickable", ui_value_t::toggle, offsetof( step_row_t, m_pickable ), 0 },
+		    { "locks", ui_value_t::toggle, offsetof( step_row_t, m_locks ), 0 },
 		    { "angles", ui_value_t::toggle, offsetof( step_row_t, m_angles ), 0 },
 		    { "first", ui_value_t::toggle, offsetof( step_row_t, m_first ), 0 },
 		    { "last", ui_value_t::toggle, offsetof( step_row_t, m_last ), 0 },
@@ -42,7 +44,6 @@ namespace p2sr::viewsnaps {
 		    { "from_yaw", ui_value_t::text, offsetof( step_row_t, m_from_yaw ), sizeof( step_row_t::m_from_yaw ) },
 		    { "to_pitch", ui_value_t::text, offsetof( step_row_t, m_to_pitch ), sizeof( step_row_t::m_to_pitch ) },
 		    { "to_yaw", ui_value_t::text, offsetof( step_row_t, m_to_yaw ), sizeof( step_row_t::m_to_yaw ) },
-		    { "divider", ui_value_t::text, offsetof( step_row_t, m_divider ), sizeof( step_row_t::m_divider ) },
 		    { "hint_text", ui_value_t::text, offsetof( step_row_t, m_hint_text ), sizeof( step_row_t::m_hint_text ) },
 		};
 
@@ -140,6 +141,12 @@ namespace p2sr::viewsnaps {
 			copy_text( m_kinds[ m_kind_count ].m_label, info.m_label );
 			++m_kind_count;
 		}
+		m_locks.assign( std::size( lock_infos ), kind_row_t{ } );
+		m_lock_count = std::size( lock_infos );
+		for( std::size_t index = 0; index < m_lock_count; ++index ) {
+			m_locks[ index ].m_kind = static_cast< std::int32_t >( lock_infos[ index ].m_lock );
+			copy_text( m_locks[ index ].m_label, lock_infos[ index ].m_label );
+		}
 		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
@@ -149,6 +156,7 @@ namespace p2sr::viewsnaps {
 		             ui.bind_list( m_model, "steps", step_fields, std::size( step_fields ), m_steps.data( ), sizeof( step_row_t ), &m_step_count ) &&
 		             ui.bind_toggle( m_model, "open_here", &m_open_here ) &&
 		             ui.bind_list( m_model, "kinds", kind_fields, std::size( kind_fields ), m_kinds.data( ), sizeof( kind_row_t ), &m_kind_count ) &&
+		             ui.bind_list( m_model, "locks", kind_fields, std::size( kind_fields ), m_locks.data( ), sizeof( kind_row_t ), &m_lock_count ) &&
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "confirm_reset", &m_confirm_reset ) &&
 		             ui.bind_toggle( m_model, "user_set", &m_user_set ) && ui.bind_text( m_model, "reset_label", m_reset, sizeof( m_reset ) ) &&
 		             ui.bind_text( m_model, "origin", m_origin, sizeof( m_origin ) ) && ui.bind_toggle( m_model, "previewing", &m_previewing ) &&
@@ -195,6 +203,12 @@ namespace p2sr::viewsnaps {
 			std::int32_t kind{ };
 			if( row_event( arguments, count, step ) && argument_number( arguments, count, kind, 1 ) && kind >= 0 && kind < static_cast< std::int32_t >( std::size( kind_infos ) ) )
 				panel_of( context ).set_kind( step, static_cast< snap_kind_t >( kind ) );
+		} );
+		event( "lock", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::size_t  step{ };
+			std::int32_t lock{ };
+			if( row_event( arguments, count, step ) && argument_number( arguments, count, lock, 1 ) && lock >= 0 && lock < static_cast< std::int32_t >( std::size( lock_infos ) ) )
+				panel_of( context ).set_lock( step, static_cast< axis_lock_t >( lock ) );
 		} );
 		event( "up", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t step{ };
@@ -363,7 +377,9 @@ namespace p2sr::viewsnaps {
 			row                     = { };
 			row.m_index             = static_cast< std::int32_t >( index );
 			row.m_kind              = static_cast< std::int32_t >( step.m_kind );
+			row.m_lock              = static_cast< std::int32_t >( step.m_lock );
 			row.m_pickable          = editable && kind_pickable( step.m_kind );
+			row.m_locks             = editable && kind_locks( step.m_kind );
 			row.m_angles            = row.m_pickable;
 			row.m_first             = index == 0;
 			row.m_last              = index + 1 == route.m_steps.size( );
@@ -373,14 +389,13 @@ namespace p2sr::viewsnaps {
 
 			std::string move;
 			switch( step.m_kind ) {
-			case snap_kind_t::full:
-				move = "From " + angle( step.m_from_pitch ) + ", " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_pitch ) + ", " + angle( step.m_to_yaw );
-				break;
-			case snap_kind_t::pitch_only:
-				move = "Pitch from " + angle( step.m_from_pitch ) + " to " + angle( step.m_to_pitch );
-				break;
-			case snap_kind_t::yaw_only:
-				move = "Yaw from " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_yaw );
+			case snap_kind_t::snap:
+			case snap_kind_t::mini:
+				move = step.m_lock == axis_lock_t::pitch_only ? "Pitch from " + angle( step.m_from_pitch ) + " to " + angle( step.m_to_pitch )
+				       : step.m_lock == axis_lock_t::yaw_only ? "Yaw from " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_yaw )
+				                                              : "From " + angle( step.m_from_pitch ) + ", " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_pitch ) + ", " + angle( step.m_to_yaw );
+				if( step.m_kind == snap_kind_t::mini )
+					move += " in small steps at your own speed";
 				break;
 			case snap_kind_t::turn:
 				move = step.m_turn > 0.0f ? "Turns " + angle( step.m_turn ) + " of yaw per count, pitch held" : "Turns at your own yaw per count, pitch held";
@@ -388,16 +403,12 @@ namespace p2sr::viewsnaps {
 			case snap_kind_t::fixed:
 				move = "Sensitivity " + format_decimal( step.m_to_pitch ) + ", m_yaw " + format_decimal( step.m_to_yaw );
 				break;
-			case snap_kind_t::mini:
-				move = "From " + angle( step.m_from_pitch ) + ", " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_pitch ) + ", " + angle( step.m_to_yaw ) +
-				       " in small steps at your own speed";
-				break;
 			}
 			copy_text( row.m_move, move );
 
-			const std::string detail = step.m_kind == snap_kind_t::mini ? std::string{ "Count divider: your own speed" }
-			                           : step.m_divider                 ? "Count divider " + std::to_string( step.m_divider )
-			                                                            : std::string{ "The Count divider row's" };
+			const std::string lock   = lock_hint( step );
+			const std::string detail = ( lock.empty( ) ? "" : lock + " \xC2\xB7 " ) +
+			                           ( step.m_kind == snap_kind_t::mini ? "Count divider: your own speed" : "Count divider: the Settings rows'" );
 			copy_text( row.m_detail, detail );
 			copy_text( row.m_hint, player_hint( step.m_hint.empty( ) ? direction_hint( step ) : step.m_hint ) );
 
@@ -405,7 +416,6 @@ namespace p2sr::viewsnaps {
 			copy_text( row.m_from_yaw, format_decimal( step.m_from_yaw ) );
 			copy_text( row.m_to_pitch, format_decimal( step.m_to_pitch ) );
 			copy_text( row.m_to_yaw, format_decimal( step.m_to_yaw ) );
-			copy_text( row.m_divider, step.m_divider ? std::to_string( step.m_divider ) : std::string{ } );
 			copy_text( row.m_hint_text, step.m_hint );
 			++m_step_count;
 		}
@@ -534,20 +544,6 @@ namespace p2sr::viewsnaps {
 			each.m_hint = text ? text : "";
 			return edit( route );
 		}
-		if( which == field_t::divider ) {
-			std::int32_t divider{ };
-			if( !text || !*text ) {
-				each.m_divider = 0;
-				return edit( route );
-			}
-			if( !parse_whole( text, divider ) || divider < 1 || static_cast< std::uint32_t >( divider ) > max_divider ) {
-				copy_text( m_note, "The count divider is a whole number from 1 to " + std::to_string( max_divider ) + ", or empty for the Count divider row's." );
-				publish( );
-				return false;
-			}
-			each.m_divider = static_cast< std::uint32_t >( divider );
-			return edit( route );
-		}
 
 		double value{ };
 		if( !text || !parse_decimal( text, value ) || !std::isfinite( value ) ) {
@@ -576,6 +572,18 @@ namespace p2sr::viewsnaps {
 		if( now == kind )
 			return true;
 		now = kind;
+		return edit( route );
+	}
+
+	bool ViewsnapsPanel::set_lock( std::size_t step, axis_lock_t lock ) {
+		const snap_route_t* open = open_route_of( );
+		if( !open || m_previewing || step >= open->m_steps.size( ) || !kind_locks( open->m_steps[ step ].m_kind ) )
+			return false;
+		if( open->m_steps[ step ].m_lock == lock )
+			return true;
+
+		snap_route_t route           = *open;
+		route.m_steps[ step ].m_lock = lock;
 		return edit( route );
 	}
 

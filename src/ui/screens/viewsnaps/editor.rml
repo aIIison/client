@@ -226,7 +226,7 @@
 			transition: background-color border-color 0.2s quadratic-out;
 		}
 
-		/* the kind choice keeps its own width, as in the trigger editor. */
+		/* the kind and lock choices keep their own width, as in the trigger editor. */
 		.snap .segmented {
 			align-self: flex-start;
 		}
@@ -263,7 +263,7 @@
 			width: 80dp;
 		}
 
-		/* the hint takes what the divider leaves on their line. */
+		/* the hint takes what the angles leave on their line. */
 		.snap-field.hint {
 			flex: 1 1 220dp;
 		}

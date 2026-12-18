@@ -1,7 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
   "routes": [
-    { "name": "Repulsion Intro", "only_in": "fullgame", "maps": ["sp_a3_jump_intro"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "mini", "from_pitch": 0, "from_yaw": -90, "to_pitch": -19.9064999, "to_yaw": 174.830994, "turn": 0, "divider": 0, "hint": "minisnap seamshot" }] }
+    { "name": "Repulsion Intro", "only_in": "fullgame", "maps": ["sp_a3_jump_intro"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "mini", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": -19.9064999, "to_yaw": 174.830994, "turn": 0, "hint": "minisnap seamshot" }] }
   ]
 }

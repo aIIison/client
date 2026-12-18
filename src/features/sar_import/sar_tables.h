@@ -303,6 +303,8 @@ namespace p2sr::sar_import {
 	inline constexpr const char* solocoop_fullscreen_svar{ "solocoop_fullscreen" };
 
 	// srconfigs' viewsnap svars and the viewsnaps rows they set (features/viewsnaps/viewsnaps.h).
+	// a choice svar picks a route: it sets the map's route row whose choice
+	// is "<svar>=<value>" (viewsnaps::route_choice_id), whichever map that is.
 	struct viewsnap_svar_t {
 		const char* m_svar;
 		const char* m_row;
@@ -314,8 +316,8 @@ namespace p2sr::sar_import {
 	    // a null row: nothing to set; the plan says why (a challenge mode load always arms the first snap).
 	    { "viewsnap_enable_on_load", nullptr, false, false },
 	    { "viewsnap_show_info", "viewsnap_hint", false, false },
-	    { "viewsnap_crazy_box", "viewsnap_crazy_box", false, true },
-	    { "viewsnap_secret_panel", "viewsnap_secret_panel", false, true },
+	    { "viewsnap_crazy_box", nullptr, false, true },
+	    { "viewsnap_secret_panel", nullptr, false, true },
 	};
 
 	// srconfigs' slow walk speed when none is given, and the client's row's

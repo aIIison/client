@@ -15,7 +15,7 @@
 // trigger editor does (Viewsnaps::map_set): the base set until the first
 // edit makes it the player's own file, which Reset to base deletes (a
 // second press confirms). Each route opens under its row with its name and
-// steps, each step a row (from, to, kind, divider, hint) with its fields, Up,
+// steps, each step a row (from, to, kind, lock, hint) with its fields, Up,
 // Down and Remove. Share exports the set, or imports one for this map
 // (share/share_panel.h). Which route a map arms isn't chosen here. Record snap from this view adds a step to the open route: the
 // first press keeps the view as the start, the second adds the step to the
@@ -39,7 +39,9 @@ namespace p2sr::viewsnaps {
 	struct step_row_t {
 		std::int32_t m_index;
 		std::int32_t m_kind;      // snap_kind_t
+		std::int32_t m_lock;      // axis_lock_t
 		bool         m_pickable;  // editable, and its kind one the choice lists (kind_infos)
+		bool         m_locks;     // editable, and its kind takes a lock: the lock choice shows
 		bool         m_angles;    // a pickable kind: the angle fields show
 		bool         m_first;
 		bool         m_last;
@@ -47,19 +49,19 @@ namespace p2sr::viewsnaps {
 		char         m_label[ 24 ];  // "Snap 1"
 		char         m_kind_label[ 24 ];
 		char         m_move[ 96 ];    // "From 89°, 45° to -12.5°, 90°"
-		char         m_detail[ 96 ];  // "Divider 500 · at most 1° of pitch per count"
+		char         m_detail[ 96 ];  // "Pitch locked · Count divider: the Settings rows'"
 		char         m_hint[ 96 ];    // as the HUD shows it
 		char         m_from_pitch[ 16 ];
 		char         m_from_yaw[ 16 ];
 		char         m_to_pitch[ 16 ];
 		char         m_to_yaw[ 16 ];
-		char         m_divider[ 12 ];  // empty: the Count divider row's
 		char         m_hint_text[ 96 ];
 	};
 
-	// one kind in a snap's kind choice: the pickable kinds of kind_infos.
+	// one entry of a snap's kind choice (the pickable kinds of kind_infos)
+	// or lock choice (lock_infos).
 	struct kind_row_t {
-		std::int32_t m_kind;  // snap_kind_t
+		std::int32_t m_kind;  // snap_kind_t, or axis_lock_t in the lock choice
 		char         m_label[ 24 ];
 	};
 
@@ -86,7 +88,6 @@ namespace p2sr::viewsnaps {
 			from_yaw,
 			to_pitch,
 			to_yaw,
-			divider,
 			hint
 		};
 
@@ -115,6 +116,7 @@ namespace p2sr::viewsnaps {
 		bool rename( const char* name );
 		bool field( std::size_t step, field_t which, const char* text );
 		bool set_kind( std::size_t step, snap_kind_t kind );  // a pickable kind only
+		bool set_lock( std::size_t step, axis_lock_t lock );  // a snap or mini-snap only
 		bool move_step( std::size_t step, int places );
 		bool remove_step( std::size_t step );
 		bool record( );
@@ -194,6 +196,8 @@ namespace p2sr::viewsnaps {
 		std::size_t                m_step_count{ };
 		std::vector< kind_row_t >  m_kinds;
 		std::size_t                m_kind_count{ };
+		std::vector< kind_row_t >  m_locks;
+		std::size_t                m_lock_count{ };
 
 		// bound scalars.
 		std::int32_t m_confirm{ -1 };  // the row asking to delete

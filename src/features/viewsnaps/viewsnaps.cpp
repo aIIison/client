@@ -12,19 +12,6 @@
 #include <iterator>
 
 namespace p2sr::viewsnaps {
-	namespace {
-		constexpr setting_choice_t crazy_box_choices[]{
-		    { "easy", "Easy" },
-		    { "hard", "Hard" },
-		    { "cm", "Challenge mode" },
-		};
-		constexpr setting_choice_t secret_panel_choices[]{
-		    { "waffle", "Waffle" },
-		    { "pancake", "Pancake" },
-		    { "syrup", "Syrup" },
-		};
-	}
-
 	const setting_info_t* rows( ) noexcept {
 		static const setting_info_t infos[ row_count ]{
 		    { divider_setting, "client", section, "Count divider",
@@ -34,10 +21,6 @@ namespace p2sr::viewsnaps {
 		      "Picks the count divider for each snap, so it fires after the same mouse movement your own sensitivity needs to turn that far. Aiming between snaps is never divided. Off uses the Count divider.",
 		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { hint_setting, "client", section, "Show the snap hint", "Shows the armed snap and which way to move the mouse on the HUD.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
-		    { crazy_box_setting, "client", section, "Crazy Box route", "Which of the Crazy Box snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "easy", crazy_box_choices,
-		      std::size( crazy_box_choices ) },
-		    { secret_panel_setting, "client", section, "Secret Panel route", "Which of the Secret Panel snap routes the map arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "waffle",
-		      secret_panel_choices, std::size( secret_panel_choices ) },
 		    { saved_setting, "client", section, "Saved mouse values", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
 		    { routes_setting, "client", section, "Your viewsnap routes", "", setting_type_t::text, 0.0, 0.0, 0.0, "[]", nullptr, 0 },
 		    { picks_setting, "client", section, "The viewsnap route picked for each map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 },
@@ -74,7 +57,7 @@ namespace p2sr::viewsnaps {
 		}
 		rebuild( );
 
-		setting_id_t* const ids[]{ &m_divider, &m_auto_divider, &m_show_hint, &m_crazy_box, &m_secret_panel, &m_saved_setting, &m_routes_setting, &m_picks_setting };
+		setting_id_t* const ids[]{ &m_divider, &m_auto_divider, &m_show_hint, &m_saved_setting, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 		const setting_info_t* infos = rows( );
 		for( std::size_t index = 0; index < row_count; ++index )
@@ -85,6 +68,7 @@ namespace p2sr::viewsnaps {
 			ok = ok && *setting != invalid_setting;
 		m_installed = true;
 		move_config_routes( );
+		migrate_choices( );
 		add_route_rows( );
 		ok = ok && m_sources.m_config->add_listener( &on_setting, this ) && m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
 		     m_sources.m_events->add_listener< frame_event_t >( &on_first_frame, this );
@@ -130,12 +114,25 @@ namespace p2sr::viewsnaps {
 		return value < 1 ? 1 : static_cast< std::uint32_t >( value );
 	}
 
-	const char* Viewsnaps::picked( const std::string& choice ) const {
-		if( equal_without_case( choice, crazy_box_setting ) )
-			return m_sources.m_config->text( m_crazy_box );
-		if( equal_without_case( choice, secret_panel_setting ) )
-			return m_sources.m_config->text( m_secret_panel );
-		return nullptr;
+	void Viewsnaps::migrate_choices( ) {
+		// a value the retired choice settings kept becomes the pick of each
+		// map with a route of that choice and variant, unless the map has one.
+		for( const char* name : retired_choice_settings ) {
+			const setting_id_t setting = find_or_add( { name, "client", section, "Retired viewsnap route choice", "", setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0 } );
+			const std::string  value   = setting != invalid_setting ? m_sources.m_config->text( setting ) : "";
+			if( value.empty( ) )
+				continue;
+			std::string picks = m_sources.m_config->text( m_picks_setting );
+			for( const snap_route_t& route : m_routes ) {
+				if( route.m_choice == name && equal_without_case( route.m_variant.c_str( ), value.c_str( ) ) && picks_get( picks, file_map( route ) ).empty( ) )
+					picks = picks_set( picks, file_map( route ), pick_key( route ) );
+			}
+			m_applying = true;
+			m_sources.m_config->set_text( m_picks_setting, picks.c_str( ) );
+			m_sources.m_config->set_text( setting, "" );
+			m_sources.m_config->save( );
+			m_applying = false;
+		}
 	}
 
 	void Viewsnaps::find_route( ) {
@@ -143,9 +140,6 @@ namespace p2sr::viewsnaps {
 		bool             challenge{ };
 		std::string      category;
 		m_sources.m_where( m_sources.m_context, here, challenge, category );
-		const pick_fn_t pick = []( void* context, const std::string& choice ) {
-			return static_cast< const Viewsnaps* >( context )->picked( choice );
-		};
 		m_route = nullptr;
 		// the route picked for this map in its route row, while it holds here.
 		const std::string key = pick_of( here.m_map );
@@ -154,7 +148,7 @@ namespace p2sr::viewsnaps {
 				m_route = &route;
 		}
 		if( !m_route )
-			m_route = route_for( m_routes, here, category, pick, this );
+			m_route = route_for( m_routes, here, category );
 		sync_route_rows( );
 	}
 
@@ -204,9 +198,7 @@ namespace p2sr::viewsnaps {
 
 		// two pick keys name the same route, "yours:" and "srconfigs:" aside (pick_matches).
 		bool same_pick( const std::string& left, const std::string& right ) {
-			const std::size_t at_left  = left.find( ':' );
-			const std::size_t at_right = right.find( ':' );
-			return at_left != std::string::npos && at_right != std::string::npos && left.compare( at_left, std::string::npos, right, at_right, std::string::npos ) == 0;
+			return route_choice_id( left ) == route_choice_id( right );
 		}
 
 		std::string capitalized( std::string text ) {
@@ -239,7 +231,7 @@ namespace p2sr::viewsnaps {
 					    std::any_of( row.m_keys.begin( ), row.m_keys.end( ), [ & ]( const std::string& known ) { return same_pick( known, key ); } ) )
 						continue;
 					row.m_keys.push_back( key );
-					text.m_ids.push_back( "r" + std::to_string( text.m_ids.size( ) ) );
+					text.m_ids.push_back( route_choice_id( key ) );
 					text.m_labels.push_back( route.m_name.empty( ) ? "Route" : route.m_variant.empty( ) ? route.m_name
 					                                                                                    : route.m_name + " " + capitalized( route.m_variant ) );
 				}
@@ -278,8 +270,8 @@ namespace p2sr::viewsnaps {
 			std::string key = pick_of( row.m_map );
 			if( key.empty( ) && m_route && !m_route->m_places.m_maps.empty( ) && m_route->m_places.m_maps.front( ) == row.m_map )
 				key = pick_key( *m_route );
-			const auto        found = std::find( row.m_keys.begin( ), row.m_keys.end( ), key );
-			const std::string id    = "r" + std::to_string( found == row.m_keys.end( ) ? 0 : found - row.m_keys.begin( ) );
+			const auto        found = std::find_if( row.m_keys.begin( ), row.m_keys.end( ), [ & ]( const std::string& each ) { return same_pick( each, key ); } );
+			const std::string id    = route_choice_id( found == row.m_keys.end( ) ? row.m_keys.front( ) : *found );
 			if( id != m_sources.m_config->text( row.m_setting ) )
 				m_sources.m_config->set_text( row.m_setting, id.c_str( ) );
 		}
@@ -445,9 +437,11 @@ namespace p2sr::viewsnaps {
 			view.m_step = step_label( static_cast< std::size_t >( m_armed ), m_route->m_steps.size( ) );
 			view.m_hint = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
 			view.m_note = note( );
-			// a mini-snap says how it's done whatever its own hint.
+			// a mini-snap says how it's done whatever its own hint, and a lock which axis holds.
 			if( m_step.m_kind == snap_kind_t::mini && !m_step.m_hint.empty( ) )
 				view.m_hint += " \xC2\xB7 " + mini_hint( m_step );
+			if( *lock_hint( m_step ) )
+				view.m_hint += std::string{ " \xC2\xB7 " } + lock_hint( m_step );
 		} else if( m_armed >= 0 ) {
 			view.m_step = "Armed";
 			view.m_hint = "Reset mouse puts your mouse back";
@@ -471,18 +465,18 @@ namespace p2sr::viewsnaps {
 			// a snap armed for the old divider arms again with the new one.
 			if( self.m_ready && self.m_armed >= 0 )
 				self.arm( static_cast< std::size_t >( self.m_armed ), true );
-		} else if( setting == self.m_crazy_box || setting == self.m_secret_panel || setting == self.m_picks_setting ) {
+		} else if( setting == self.m_picks_setting ) {
 			self.find_route( );
 			self.show( );
 		} else if( setting == self.m_show_hint ) {
 			self.show( );
 		} else if( const auto row = std::find_if( self.m_route_rows.begin( ), self.m_route_rows.end( ), [ setting ]( const route_row_t& each ) { return each.m_setting == setting; } );
 		           row != self.m_route_rows.end( ) ) {
-			// the row's pick; the id is "r" and the choice's place.
+			// the row's pick: the key its id names.
 			const std::string id    = self.m_sources.m_config->text( setting );
-			const std::size_t index = id.size( ) > 1 ? static_cast< std::size_t >( std::atoi( id.c_str( ) + 1 ) ) : 0;
-			if( index < row->m_keys.size( ) )
-				self.set_pick( row->m_map, row->m_keys[ index ] );
+			const auto        found = std::find_if( row->m_keys.begin( ), row->m_keys.end( ), [ & ]( const std::string& key ) { return route_choice_id( key ) == id; } );
+			if( found != row->m_keys.end( ) )
+				self.set_pick( row->m_map, *found );
 		} else if( setting == self.m_routes_setting ) {
 			// an older config brought back: its routes join the files.
 			self.move_config_routes( );
@@ -649,13 +643,17 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::migrate( std::vector< route_file_t >& files ) {
-		// a file from before sets (version 1) sat beside the base routes, its
-		// own arming first: the base routes it didn't replace join it once,
-		// after its own, so the map keeps every route it had.
+		// an older file is written again in this version's format (version
+		// 2's pitch-only and yaw-only kinds as a locked snap, no divider of
+		// its own). One from before sets (version 1) sat beside the base
+		// routes, its own arming first: the base routes it didn't replace
+		// join it once, after its own, so the map keeps every route it had.
 		for( route_file_t& file : files ) {
 			if( file.m_version >= file_version )
 				continue;
 			for( const snap_route_t& base : m_base ) {
+				if( file.m_version >= 2 )
+					break;
 				const bool replaced = std::any_of( file.m_routes.begin( ), file.m_routes.end( ), [ & ]( const snap_route_t& mine ) {
 					return mine.m_name == base.m_name && mine.m_choice == base.m_choice && mine.m_variant == base.m_variant;
 				} );
@@ -792,11 +790,14 @@ namespace p2sr::viewsnaps {
 			print( context, line );
 			if( m_armed >= 0 ) {
 				// the game turns right for +x and down for +y.
+				// the target: the locked axis stays where it starts.
 				const view_t from{ clamp_pitch( m_step.m_from_pitch ), wrap_yaw( m_step.m_from_yaw ) };
+				const view_t turn = step_turn( m_step );
+				const view_t target{ clamp_pitch( from.m_pitch + turn.m_pitch ), wrap_yaw( from.m_yaw + turn.m_yaw ) };
 				const view_t after = apply_counts( from, m_values, game_x, game_y, m_pitch_turn );
-				const bool   lands = std::fabs( after.m_pitch - clamp_pitch( m_step.m_to_pitch ) ) < 0.001f && std::fabs( wrap_yaw( after.m_yaw - m_step.m_to_yaw ) ) < 0.001f;
-				std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: view %.4f %.4f target %.4f %.4f %s", after.m_pitch, after.m_yaw, clamp_pitch( m_step.m_to_pitch ),
-				               wrap_yaw( m_step.m_to_yaw ), lands || ( m_step.m_kind != snap_kind_t::full && m_step.m_kind != snap_kind_t::mini ) ? "lands" : "misses" );
+				const bool   lands = std::fabs( after.m_pitch - target.m_pitch ) < 0.001f && std::fabs( wrap_yaw( after.m_yaw - target.m_yaw ) ) < 0.001f;
+				std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: view %.4f %.4f target %.4f %.4f %s", after.m_pitch, after.m_yaw, target.m_pitch, target.m_yaw,
+				               lands || !kind_locks( m_step.m_kind ) ? "lands" : "misses" );
 				print( context, line );
 			}
 		} else {

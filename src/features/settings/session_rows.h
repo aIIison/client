@@ -134,8 +134,8 @@ namespace p2sr::settings {
 	// whether a setting is one of the per-map route rows (a name that starts with route_rows_name).
 	bool route_row( const char* name ) noexcept;
 
-	// a row the lists leave out: srconfigs' route choices, which SAR import sets and
-	// the maps' route rows read as defaults.
+	// a row the lists leave out: the retired settings that kept srconfigs' route
+	// choices, which Viewsnaps reads once into its picks (viewsnaps.h).
 	bool hidden_row( const char* name ) noexcept;
 
 	// a row only the panel shows: on it, and not shared with the Settings list.

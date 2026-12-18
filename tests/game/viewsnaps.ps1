@@ -34,6 +34,13 @@ if (-not $Game) { $Game = Find-GameRoot }
 # then ends the game by force with the snap still armed.
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
 Initialize-TestConfig -UserData $data -FpsMax 60
+# the player's own Repulsion Intro set: the seamshot, then a mini-snap with pitch locked (#1326).
+$routes = Join-Path $data 'viewsnaps/user'
+New-Item -ItemType Directory -Force -Path $routes | Out-Null
+$seam = '{ "kind": "mini", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": -19.9065, "to_yaw": 174.831, "turn": 0, "hint": "minisnap seamshot" }'
+$locked = '{ "kind": "mini", "lock": "yaw", "from_pitch": -19.9065, "from_yaw": 174.831, "to_pitch": 30, "to_yaw": -95.169, "turn": 0, "hint": "" }'
+[IO.File]::WriteAllText((Join-Path $routes 'sp_a3_jump_intro.viewsnaps.json'),
+    "{ ""version"": 3, ""routes"": [ { ""name"": ""Repulsion Intro"", ""only_in"": ""fullgame"", ""maps"": [ ""sp_a3_jump_intro"" ], ""steps"": [ $seam, $locked ] } ] }")
 $job = 'viewsnaps-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build 'p2sr.exe') -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
     -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
@@ -75,9 +82,12 @@ $checks = [ordered]@{
     'one up one right lands'        = Get-After 'cm_armed' 'view -58\.4480 -180\.0000 target -58\.4480 -180\.0000 lands'
     'reset puts the values back'    = Get-After 'reset' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0.0219999999, saved none'
     'divider 1 passes counts'       = Get-After 'reset' 'divide raw 7 -3 game 7 -3'
-    'mini-snap arms at sensitivity <= 20' = Get-After 'mini_armed' 'route Repulsion Intro, armed 1 of 1, needs 217 -46 counts, sensitivity 19\.[0-9]+ m_yaw [0-9.]+, saved 2 0.0219999+ 0, divider 10 10'
+    'mini-snap arms at sensitivity <= 20' = Get-After 'mini_armed' 'route Repulsion Intro, armed 1 of 2, needs 217 -46 counts, sensitivity 19\.[0-9]+ m_yaw [0-9.]+, saved 2 0.0219999+ 0, divider 10 10'
     'mini-snap: 9 raw counts give none' = Get-After 'mini_armed' 'divide raw 9 -9 game 0 0'
     'mini-snap: 217 right 46 up lands' = Get-After 'mini_armed' 'view -19\.906[0-9] 174\.83[0-9]+ target -19\.9065 174\.8310 lands'
+    'pitch-locked mini-snap arms'   = Get-After 'locked_armed' 'armed 2 of 2, needs -205 0 counts, sensitivity 9\.99999975e-05 m_yaw [0-9.]+, saved 2 0.0219999+ 0, divider 10 1'
+    'locked: 205 left lands'        = Get-After 'locked_armed' 'divide raw -2050 0 game -205 0[\s\S]*?view -19\.9065 -95\.169[0-9] target -19\.9065 -95\.1690 lands'
+    'locked: pitch holds'           = Get-After 'locked_armed' 'divide raw -2050 -40 game -205 -40[\s\S]*?view -19\.906[0-9] -95\.169[0-9] target -19\.9065 -95\.1690 lands'
     'fullgame run load arms nothing'= Get-After 'fullgame_load' 'armed 0 of 1'
     'auto leaves aiming 1:1'        = Get-After 'auto_on' 'sensitivity 2 m_yaw 0.0219999999, saved none, divider 1 1, auto on'
     'auto aiming is undivided'      = Get-After 'auto_on' 'divide raw 500 0 game 500 0'

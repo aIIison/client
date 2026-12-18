@@ -39,13 +39,14 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
-		snap_step_t step_of( float from_pitch, float from_yaw, float to_pitch, float to_yaw, snap_kind_t kind = snap_kind_t::full ) {
+		snap_step_t step_of( float from_pitch, float from_yaw, float to_pitch, float to_yaw, snap_kind_t kind = snap_kind_t::snap, axis_lock_t lock = axis_lock_t::both ) {
 			snap_step_t step;
 			step.m_from_pitch = from_pitch;
 			step.m_from_yaw   = from_yaw;
 			step.m_to_pitch   = to_pitch;
 			step.m_to_yaw     = to_yaw;
 			step.m_kind       = kind;
+			step.m_lock       = lock;
 
 			return step;
 		}
@@ -60,9 +61,10 @@ namespace p2sr::tests {
 			if( !snap_values( step, player_sensitivity, 500, values ) )
 				return false;
 
+			// a locked axis stays where it starts.
 			const view_t after = apply_counts( { clamp_pitch( step.m_from_pitch ), step.m_from_yaw }, values, values.m_counts_x, values.m_counts_y );
-			const bool   pitch = step.m_kind == snap_kind_t::yaw_only || close( after.m_pitch, clamp_pitch( step.m_to_pitch ) );
-			const bool   yaw   = step.m_kind == snap_kind_t::pitch_only || close( wrap_yaw( after.m_yaw - step.m_to_yaw ), 0.0f );
+			const bool   pitch = close( after.m_pitch, step.m_lock == axis_lock_t::yaw_only ? clamp_pitch( step.m_from_pitch ) : clamp_pitch( step.m_to_pitch ), 0.0002f );
+			const bool   yaw   = close( wrap_yaw( after.m_yaw - ( step.m_lock == axis_lock_t::pitch_only ? step.m_from_yaw : step.m_to_yaw ) ), 0.0f );
 			if( !pitch || !yaw )
 				std::printf( "    %g %g -> %g %g landed %.6f %.6f\n", step.m_from_pitch, step.m_from_yaw, step.m_to_pitch, step.m_to_yaw, after.m_pitch, after.m_yaw );
 			return pitch && yaw;
@@ -85,7 +87,7 @@ namespace p2sr::tests {
 			ok                       = ok && bts2 && bts2->m_places.m_where == fullgame && bts2->m_steps.size( ) == 2;
 			const snap_route_t* bts3 = find_route( routes, "sp_a2_bts3" );
 			ok                       = ok && bts3 && bts3->m_places.m_where == challenge_mode && bts3->m_steps.size( ) == 1 && bts3->m_steps[ 0 ].m_kind == snap_kind_t::fixed &&
-			     bts3->m_steps[ 0 ].m_to_pitch == 1844.0f && bts3->m_steps[ 0 ].m_to_yaw == 0.022f && bts3->m_steps[ 0 ].m_divider == 0;
+			     bts3->m_steps[ 0 ].m_to_pitch == 1844.0f && bts3->m_steps[ 0 ].m_to_yaw == 0.022f;
 
 			// no filter, and a route srconfigs arms at a load.
 			const snap_route_t* bts4   = find_route( routes, "sp_a2_bts4" );
@@ -112,7 +114,12 @@ namespace p2sr::tests {
 				}
 			}
 			ok = ok && easy && hard && cm && easy->m_choice == "viewsnap_crazy_box" && easy->m_steps.size( ) == 1 && hard->m_steps.size( ) == 2 && cm->m_steps.size( ) == 3;
-			ok = ok && waffles == 2 && waffle && waffle->m_steps.size( ) == 4 && waffle->m_steps[ 0 ].m_kind == snap_kind_t::mini && waffle->m_steps[ 1 ].m_kind == snap_kind_t::full;
+			ok = ok && waffles == 2 && waffle && waffle->m_steps.size( ) == 4 && waffle->m_steps[ 0 ].m_kind == snap_kind_t::mini && waffle->m_steps[ 1 ].m_kind == snap_kind_t::snap;
+			// an axis a snap doesn't turn is locked: the waffle's level mini-snap
+			// holds pitch, Hard's second snap too, a snap with one yaw holds yaw.
+			const snap_route_t* pancake = find_route( routes, "sp_a1_intro7", "pancake" );
+			ok                          = ok && waffle->m_steps[ 0 ].m_lock == axis_lock_t::yaw_only && waffle->m_steps[ 2 ].m_lock == axis_lock_t::both && hard->m_steps[ 1 ].m_lock == axis_lock_t::yaw_only &&
+			     pancake && pancake->m_steps[ 0 ].m_lock == axis_lock_t::pitch_only && column->m_steps[ 1 ].m_lock == axis_lock_t::both;
 
 			// cat_only and non_cat_only, and the colours.
 			std::size_t fans{ };
@@ -140,7 +147,7 @@ namespace p2sr::tests {
 			bool                              ok = !routes.empty( );
 			for( const snap_route_t& route : routes ) {
 				for( const snap_step_t& step : route.m_steps ) {
-					if( step.m_kind != snap_kind_t::full && step.m_kind != snap_kind_t::mini )
+					if( !kind_locks( step.m_kind ) )
 						continue;
 					++snaps;
 					for( const float sensitivity : { 0.5f, 1.0f, 2.37f, 6.0f } )
@@ -169,41 +176,53 @@ namespace p2sr::tests {
 			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_x == 1;
 
 			// pitch only: horizontal counts don't turn.
-			step = step_of( 10.0f, 30.0f, 40.0f, 100.0f, snap_kind_t::pitch_only );
+			step = step_of( 10.0f, 30.0f, 40.0f, 100.0f, snap_kind_t::snap, axis_lock_t::pitch_only );
 			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f && values.m_counts_x == 0 &&
 			     apply_counts( { 10.0f, 30.0f }, values, 7, 1 ).m_yaw == 30.0f;
 
 			// yaw only: a stray vertical count barely turns.
-			step = step_of( 10.0f, 30.0f, 40.0f, 100.0f, snap_kind_t::yaw_only );
+			step = step_of( 10.0f, 30.0f, 40.0f, 100.0f, snap_kind_t::snap, axis_lock_t::yaw_only );
 			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_counts_y == 0 && values.m_sensitivity == held_sensitivity &&
 			     close( apply_counts( { 10.0f, 30.0f }, values, 0, 1 ).m_pitch, 10.0f, 0.00001f );
 
-			// a turn: pitch held, two degrees a count, the hand's way as far as the player's own two degrees.
+			// a turn: pitch held, two degrees a count, the row's divider; the
+			// auto divider takes the hand as far as the player's own two degrees.
 			step        = { };
 			step.m_kind = snap_kind_t::turn;
 			step.m_turn = 2.0f;
-			ok          = ok && snap_values( step, 2.5f, 500, values ) && values.m_sensitivity == held_sensitivity && values.m_divider == 36 &&
-			     close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -2.0f );
+			ok          = ok && snap_values( step, 2.5f, 500, values ) && values.m_sensitivity == held_sensitivity && values.m_divider == 500 &&
+			     auto_dividers( values, 2.5f, 0.022f ).m_x == 36 && close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -2.0f );
 			step.m_turn = 0.0f;
-			ok          = ok && snap_values( step, 2.5f, 500, values ) && values.m_divider == 1 && close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -0.055f );
+			ok          = ok && snap_values( step, 2.5f, 500, values ) && auto_dividers( values, 2.5f, 0.022f ).m_x == 1 && close( apply_counts( { 0.0f, 0.0f }, values, 1, 0 ).m_yaw, -0.055f );
 
-			// set_sens as given, its own divider or the row's.
-			step           = step_of( 0.0f, 0.0f, 1844.0f, 0.022f, snap_kind_t::fixed );
-			ok             = ok && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 1844.0f && values.m_yaw == 0.022f && values.m_divider == 500;
-			step.m_divider = 3;
-			ok             = ok && snap_values( step, 1.0f, 500, values ) && values.m_divider == 3;
+			// set_sens as given, with the row's divider.
+			step = step_of( 0.0f, 0.0f, 1844.0f, 0.022f, snap_kind_t::fixed );
+			ok   = ok && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 1844.0f && values.m_yaw == 0.022f && values.m_divider == 500;
 
 			// a mini-snap (Repulsion Intro's seamshot): counts of at most
 			// sensitivity 20 on each axis, 46 up and 217 right, and the
 			// divider per axis puts the hand at the player's own speed.
 			step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
 			ok   = ok && lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -46 && values.m_counts_x == 217 && values.m_sensitivity <= 20.0f &&
-			     values.m_sensitivity * values.m_yaw <= 20.0f * default_turn && values.m_divider == 10;
+			     values.m_sensitivity * values.m_yaw <= 20.0f * default_turn;
 			const axis_dividers_t own = auto_dividers( values, 2.0f, 0.022f );
 			ok                        = ok && own.m_x == 10 && own.m_y == 10;
 			// with no pitch change it turns at sensitivity 20.
 			step = step_of( 10.0f, 0.0f, 10.0f, 90.0f, snap_kind_t::mini );
 			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == 20.0f && values.m_counts_y == 0 && values.m_counts_x == -205;
+			// pitch locked (sens_horiz_only): the same yaw counts, the pitch held,
+			// and the auto divider at the player's own yaw speed.
+			step = step_of( 10.0f, 0.0f, 30.0f, 90.0f, snap_kind_t::mini, axis_lock_t::yaw_only );
+			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_sensitivity == held_sensitivity && values.m_counts_y == 0 &&
+			     values.m_counts_x == -205 && close( apply_counts( { 10.0f, 0.0f }, values, 0, 50 ).m_pitch, 10.0f, 0.001f ) && auto_dividers( values, 1.0f, 0.022f ).m_x == 20 &&
+			     auto_dividers( values, 1.0f, 0.022f ).m_y == 1;
+			// yaw locked (sens_vert_only): m_yaw 0, so horizontal counts don't turn.
+			step = step_of( 10.0f, 0.0f, 60.0f, 90.0f, snap_kind_t::mini, axis_lock_t::pitch_only );
+			ok   = ok && lands( step, 1.0f ) && snap_values( step, 1.0f, 500, values ) && values.m_yaw == 0.0f && values.m_counts_x == 0 && values.m_counts_y == 114 &&
+			     apply_counts( { 10.0f, 0.0f }, values, 40, 0 ).m_yaw == 0.0f;
+			// the hint names the locked axis.
+			ok = ok && std::string{ lock_hint( step ) } == "Yaw locked" && std::string{ lock_hint( step_of( 0.0f, 0.0f, 0.0f, 90.0f, snap_kind_t::snap, axis_lock_t::yaw_only ) ) } == "Pitch locked" &&
+			     std::string{ lock_hint( step_of( 0.0f, 0.0f, 9.0f, 90.0f ) ) }.empty( ) && mini_hint( step ) == "Mini-snap \xC2\xB7 about 50\xC2\xB0 down \xC2\xB7 keep moving";
 			// the hint says how far, and that the player can keep moving.
 			const std::string hint = direction_hint( step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini ) );
 			ok                     = ok && hint == "Mini-snap \xC2\xB7 about 20\xC2\xB0 up 95\xC2\xB0 right \xC2\xB7 keep moving";
@@ -231,14 +250,16 @@ namespace p2sr::tests {
 			// every pair of views, zero changes and half turns among them, in every kind.
 			constexpr float pitches[]{ -89.0f, -45.0f, 0.0f, 0.0001f, 60.0f, 89.0f };
 			constexpr float yaws[]{ -180.0f, -90.0f, 0.0f, 0.0001f, 90.0f, 179.999f, 180.0f };
-			for( const snap_kind_t kind : { snap_kind_t::full, snap_kind_t::pitch_only, snap_kind_t::yaw_only, snap_kind_t::mini } ) {
-				for( const float from_pitch : pitches ) {
-					for( const float from_yaw : yaws ) {
-						for( const float to_pitch : pitches ) {
-							for( const float to_yaw : yaws ) {
-								const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, kind );
-								ok                     = ok && snap_values( step, 1.0f, 500, values ) && std::isfinite( values.m_sensitivity ) && std::isfinite( values.m_yaw ) &&
-								     values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f && values.m_divider >= 1 && ( kind != snap_kind_t::mini || values.m_sensitivity <= 20.0f );
+			for( const snap_kind_t kind : { snap_kind_t::snap, snap_kind_t::mini } ) {
+				for( const lock_info_t& lock : lock_infos ) {
+					for( const float from_pitch : pitches ) {
+						for( const float from_yaw : yaws ) {
+							for( const float to_pitch : pitches ) {
+								for( const float to_yaw : yaws ) {
+									const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, kind, lock.m_lock );
+									ok                     = ok && snap_values( step, 1.0f, 500, values ) && std::isfinite( values.m_sensitivity ) && std::isfinite( values.m_yaw ) &&
+									     values.m_sensitivity > 0.0f && values.m_yaw >= 0.0f && values.m_divider >= 1 && ( kind != snap_kind_t::mini || values.m_sensitivity <= 20.0f );
+								}
 							}
 						}
 					}
@@ -282,38 +303,31 @@ namespace p2sr::tests {
 		// player's own sensitivity needs to turn the step's angle, rounded, at
 		// least 1; an axis the step doesn't turn stays 1:1.
 		bool test_auto_divider( ) {
-			const auto dividers = []( float from_pitch, float from_yaw, float to_pitch, float to_yaw, snap_kind_t kind, float own, float yaw, float pitch ) {
-				snap_step_t step{ };
-				step.m_from_pitch = from_pitch;
-				step.m_from_yaw   = from_yaw;
-				step.m_to_pitch   = to_pitch;
-				step.m_to_yaw     = to_yaw;
-				step.m_kind       = kind;
-				snap_values_t values;
+			const auto dividers = []( float from_pitch, float from_yaw, float to_pitch, float to_yaw, axis_lock_t lock, float own, float yaw, float pitch ) {
+				const snap_step_t step = step_of( from_pitch, from_yaw, to_pitch, to_yaw, snap_kind_t::snap, lock );
+				snap_values_t     values;
 				return snap_values( step, own, 500, values, pitch ) ? auto_dividers( values, own, yaw, pitch ) : axis_dividers_t{ 0, 0 };
 			};
 			// 90 degrees of yaw at sensitivity 2, m_yaw 0.022: 90 / 0.044 = 2045.45.
-			const axis_dividers_t yaw = dividers( 0.0f, 0.0f, 0.0f, 90.0f, snap_kind_t::yaw_only, 2.0f, 0.022f, 0.022f );
+			const axis_dividers_t yaw = dividers( 0.0f, 0.0f, 0.0f, 90.0f, axis_lock_t::yaw_only, 2.0f, 0.022f, 0.022f );
 			// Crazy Box: 58.448 up (1328.36 counts), 90 right; m_yaw doubled halves x.
-			const axis_dividers_t box  = dividers( 0.0f, -90.0f, -58.448f, -180.0f, snap_kind_t::full, 2.0f, 0.022f, 0.022f );
-			const axis_dividers_t fast = dividers( 0.0f, -90.0f, -58.448f, -180.0f, snap_kind_t::full, 2.0f, 0.044f, 0.022f );
+			const axis_dividers_t box  = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f, 0.022f );
+			const axis_dividers_t fast = dividers( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.044f, 0.022f );
 			// a tiny turn still needs one count; a pitch-only step leaves x 1:1.
-			const axis_dividers_t tiny  = dividers( 0.0f, 0.0f, -0.01f, 0.01f, snap_kind_t::full, 2.0f, 0.022f, 0.022f );
-			const axis_dividers_t pitch = dividers( 0.0f, 0.0f, -45.0f, 0.0f, snap_kind_t::pitch_only, 1.0f, 0.022f, 0.022f );
+			const axis_dividers_t tiny  = dividers( 0.0f, 0.0f, -0.01f, 0.01f, axis_lock_t::both, 2.0f, 0.022f, 0.022f );
+			const axis_dividers_t pitch = dividers( 0.0f, 0.0f, -45.0f, 0.0f, axis_lock_t::pitch_only, 1.0f, 0.022f, 0.022f );
 			snap_values_t         held{ 1.0f, 1.0f, 1, 0, 0 };
 			const axis_dividers_t none = auto_dividers( held, 0.0f, 0.022f );
 			return yaw.m_x == 2045 && yaw.m_y == 1 && box.m_x == 2045 && box.m_y == 1328 && fast.m_x == 1023 && fast.m_y == 1328 && tiny.m_x == 1 && tiny.m_y == 1 &&
 			       pitch.m_x == 1 && pitch.m_y == 2045 && none.m_x == 1 && none.m_y == 1;
 		}
 
-		// the route for where the player is: the picked variant, the category.
+		// the route for where the player is with no pick: the first that holds, the category.
 		bool test_route_for( ) {
 			const std::vector< snap_route_t > routes = srconfigs_routes( );
 			const settings::here_t            box{ single_player | challenge_mode, "sp_a3_crazy_box" };
-			const auto                        pick = []( void* context, const std::string& ) -> const char* { return static_cast< const char* >( context ); };
-			const snap_route_t*               easy = route_for( routes, box, "sp_cm", pick, const_cast< char* >( "easy" ) );
-			const snap_route_t*               cm   = route_for( routes, box, "sp_cm", pick, const_cast< char* >( "cm" ) );
-			return easy && easy->m_variant == "easy" && easy->m_steps.size( ) == 1 && cm && cm->m_steps.size( ) == 3 && !route_for( routes, box, "sp_cm", nullptr, nullptr ) &&
+			const snap_route_t*               easy = route_for( routes, box, "sp_cm" );
+			return easy && easy->m_variant == "easy" && easy->m_steps.size( ) == 1 && !route_for( routes, { single_player | challenge_mode, "sp_a1_intro1" }, "sp_cm" ) &&
 			       std::string{ srconfigs_category( true, false, false ) } == "sp_cm" && std::string{ srconfigs_category( true, true, false ) } == "coop_cm" &&
 			       std::string{ srconfigs_category( false, true, true ) } == "solocoop" && std::string{ srconfigs_category( false, true, false ) } == "amc" &&
 			       std::string{ srconfigs_category( false, false, false ) } == "fullgame";
@@ -345,13 +359,23 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		bool locks_in_order( ) {
+			for( std::size_t index = 0; index < std::size( lock_infos ); ++index ) {
+				if( static_cast< std::size_t >( lock_infos[ index ].m_lock ) != index )
+					return false;
+			}
+
+			return true;
+		}
+
 		bool test_player_routes_text( ) {
 			std::vector< snap_route_t > routes = srconfigs_routes( );
 			routes.resize( 3 );
 			routes[ 1 ].m_name                  = "My \"route\" | one";
 			routes[ 1 ].m_steps[ 0 ].m_hint     = "1 up, 1 right; then jump";
 			routes[ 1 ].m_steps[ 0 ].m_from_yaw = 0.1f;
-			routes[ 1 ].m_steps[ 0 ].m_divider  = 750;
+			routes[ 1 ].m_steps[ 0 ].m_kind     = snap_kind_t::mini;
+			routes[ 1 ].m_steps[ 0 ].m_lock     = axis_lock_t::yaw_only;
 			routes[ 2 ].m_places.m_maps.clear( );  // names no map: dropped
 			const std::vector< snap_route_t > back = parse_routes( routes_text( routes ).c_str( ) );
 			bool                              ok   = back.size( ) == 2 && parse_routes( "" ).empty( ) && parse_routes( "{ }" ).empty( ) && parse_routes( "[ { \"name\": \"x\" } ]" ).empty( );
@@ -365,15 +389,22 @@ namespace p2sr::tests {
 					const snap_step_t& a = from.m_steps[ step ];
 					const snap_step_t& b = to.m_steps[ step ];
 					ok                   = a.m_kind == b.m_kind && a.m_from_pitch == b.m_from_pitch && a.m_from_yaw == b.m_from_yaw && a.m_to_pitch == b.m_to_pitch && a.m_to_yaw == b.m_to_yaw &&
-					     a.m_turn == b.m_turn && a.m_divider == b.m_divider && a.m_hint == b.m_hint;
+					     a.m_turn == b.m_turn && a.m_lock == b.m_lock && a.m_hint == b.m_hint;
 				}
 			}
 
+			// version 2's locked kinds read as a locked snap, its own divider left out.
+			const std::vector< snap_route_t > old = parse_routes( "[ { \"name\": \"x\", \"maps\": [ \"m\" ], \"steps\": [ { \"kind\": \"yaw_only\", \"divider\": 750 }, "
+			                                                      "{ \"kind\": \"pitch_only\" }, { \"kind\": \"full\" }, { \"kind\": \"turn\", \"lock\": \"yaw\" } ] } ]" );
+			ok                                    = ok && old.size( ) == 1 && old[ 0 ].m_steps.size( ) == 4 && old[ 0 ].m_steps[ 0 ].m_kind == snap_kind_t::snap && old[ 0 ].m_steps[ 0 ].m_lock == axis_lock_t::yaw_only &&
+			     old[ 0 ].m_steps[ 1 ].m_lock == axis_lock_t::pitch_only && old[ 0 ].m_steps[ 2 ].m_kind == snap_kind_t::snap && old[ 0 ].m_steps[ 2 ].m_lock == axis_lock_t::both &&
+			     old[ 0 ].m_steps[ 3 ].m_lock == axis_lock_t::both && routes_text( old ).find( "divider" ) == std::string::npos;
+
 			const snap_step_t step = recorded_step( -95.0f, 270.0f, 12.5f, -190.0f );
-			return ok && step.m_kind == snap_kind_t::full && step.m_from_pitch == -89.0f && close( step.m_from_yaw, -90.0f ) && step.m_to_pitch == 12.5f && close( step.m_to_yaw, 170.0f ) &&
+			return ok && step.m_kind == snap_kind_t::snap && step.m_from_pitch == -89.0f && close( step.m_from_yaw, -90.0f ) && step.m_to_pitch == 12.5f && close( step.m_to_yaw, 170.0f ) &&
 			       step.m_hint == "1 down 1 right" && direction_hint( step_of( 89.0f, 45.0f, -20.0f, -160.0f ) ) == "1 up 1 left" &&
-			       direction_hint( step_of( -89.0f, 0.0f, -89.0f, -10.0f, snap_kind_t::yaw_only ) ) == "1 right" && std::string{ kind_label( snap_kind_t::pitch_only ) } == "Pitch only" &&
-			       kinds_in_order( ) && kind_pickable( snap_kind_t::yaw_only ) && !kind_pickable( snap_kind_t::turn ) && !kind_pickable( snap_kind_t::fixed ) &&
+			       direction_hint( step_of( -89.0f, 0.0f, -80.0f, -10.0f, snap_kind_t::snap, axis_lock_t::yaw_only ) ) == "1 right" && std::string{ kind_label( snap_kind_t::mini ) } == "Mini-snap" &&
+			       kinds_in_order( ) && locks_in_order( ) && kind_pickable( snap_kind_t::mini ) && !kind_pickable( snap_kind_t::turn ) && !kind_pickable( snap_kind_t::fixed ) &&
 			       std::string{ kind_label( snap_kind_t::fixed ) } == "Set sensitivity";
 		}
 
@@ -459,16 +490,25 @@ namespace p2sr::tests {
 			extra.m_choice.clear( );
 			old.push_back( extra );
 			std::string text = route_file_text( old, { } );
-			text.replace( text.find( "\"version\": 2" ), 12, "\"version\": 1" );
+			text.replace( text.find( "\"version\": " + std::to_string( file_version ) ), 12, "\"version\": 1" );
 			ok               = ok && write_file( user + "/sp_a3_crazy_box.viewsnaps.json", text ) && rig.m_snaps.install( sources );
 			rig.m_map        = "sp_a3_crazy_box";
 			const auto crazy = rig.m_snaps.map_set( );
 			ok               = ok && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user && crazy.size( ) == 4 && crazy[ 0 ]->m_variant == "hard" && crazy[ 0 ]->m_steps.size( ) == 1 &&
 			     crazy[ 1 ]->m_name == "Mine" && crazy[ 2 ]->m_variant == "easy" && crazy[ 3 ]->m_variant == "cm";
 			std::string again;
-			ok = ok && read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) && again.find( "\"version\": 2" ) != std::string::npos;
+			ok = ok && read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) && again.find( "\"version\": 3" ) != std::string::npos;
 			rig.m_snaps.remove( );
 			ok = ok && rig.m_snaps.install( sources ) && rig.m_snaps.map_set( ).size( ) == 4;
+			rig.m_snaps.remove( );
+
+			// a version 2 file keeps its routes and is written again: its
+			// yaw_only snap as a pitch-locked snap, its own divider gone.
+			ok = ok && write_file( user + "/sp_a3_crazy_box.viewsnaps.json", "{ \"version\": 2, \"routes\": [ { \"name\": \"Two\", \"maps\": [ \"sp_a3_crazy_box\" ], \"steps\": [ { \"kind\": \"yaw_only\", \"to_yaw\": 90, \"divider\": 750 } ] } ] }" ) &&
+			     rig.m_snaps.install( sources );
+			rig.m_map = "sp_a3_crazy_box";
+			ok        = ok && rig.m_snaps.map_set( ).size( ) == 1 && rig.m_snaps.map_set( )[ 0 ]->m_steps[ 0 ].m_lock == axis_lock_t::yaw_only && read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
+			     again.find( "\"version\": 3" ) != std::string::npos && again.find( "\"lock\": \"yaw\"" ) != std::string::npos && again.find( "divider" ) == std::string::npos;
 			rig.m_snaps.remove( );
 			rig.m_map = "sp_a2_bts3";
 
@@ -519,10 +559,10 @@ namespace p2sr::tests {
 
 			// the map's route row (it has three routes) follows the pick and sets it; a map with one route has no row.
 			const setting_id_t row = rig.m_config.find( "viewsnap_route_sp_a3_crazy_box" );
-			ok                     = ok && row != invalid_setting && rig.m_config.info( row )->m_choice_count == 3 && std::string{ rig.m_config.text( row ) } == "r1" &&
-			     rig.m_config.find( "viewsnap_route_sp_a2_bts3" ) == invalid_setting && rig.m_config.set_text( row, "r2" ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_variant == "cm" &&
+			ok                     = ok && row != invalid_setting && rig.m_config.info( row )->m_choice_count == 3 && std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard" &&
+			     rig.m_config.find( "viewsnap_route_sp_a2_bts3" ) == invalid_setting && rig.m_config.set_text( row, "viewsnap_crazy_box=cm" ) && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_variant == "cm" &&
 			     picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) == "srconfigs:viewsnap_crazy_box=cm" && rig.m_snaps.pick( *hard ) &&
-			     std::string{ rig.m_config.text( row ) } == "r1";
+			     std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard";
 
 			// Try snap with viewsnaps off says so and arms nothing.
 			const std::size_t toasts = rig.m_toasts.size( );
@@ -531,6 +571,19 @@ namespace p2sr::tests {
 			// a route for another map isn't picked.
 			const snap_route_t* other = find_route( rig.m_snaps.routes( ), "sp_a2_bts3", "" );
 			ok                        = ok && other && !rig.m_snaps.pick( *other ) && rig.m_snaps.route( ) == hard;
+			rig.m_snaps.remove( );
+
+			// a value the retired choice settings kept becomes the map's pick
+			// once, unless it has one, and the setting empties.
+			const setting_id_t picks   = rig.m_config.find( picks_setting );
+			const setting_id_t retired = rig.m_config.find( "viewsnap_crazy_box" );
+			ok                         = ok && retired != invalid_setting && rig.m_config.set_text( picks, "" ) && rig.m_config.set_text( retired, "CM" ) && rig.m_snaps.install( sources );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			ok = ok && rig.m_snaps.route( ) && rig.m_snaps.route( )->m_variant == "cm" && std::string{ rig.m_config.text( retired ) }.empty( ) &&
+			     picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "srconfigs:viewsnap_crazy_box=cm";
+			rig.m_snaps.remove( );
+			ok = ok && rig.m_config.set_text( picks, "sp_a3_crazy_box yours:Mine\n" ) && rig.m_config.set_text( retired, "hard" ) && rig.m_snaps.install( sources ) &&
+			     picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "yours:Mine";
 			rig.m_snaps.remove( );
 			return ok;
 		}
@@ -541,7 +594,7 @@ namespace p2sr::tests {
 			std::vector< snap_route_t > back;
 			bool                        ok = parse_route_file( route_file_text( routes, "credit" ), back ) && back.size( ) == routes.size( ) && back[ 4 ].m_name == routes[ 4 ].m_name &&
 			          back[ 4 ].m_steps.size( ) == routes[ 4 ].m_steps.size( );
-			ok = ok && !parse_route_file( "{ \"version\": 3, \"routes\": [ ] }", back ) && !parse_route_file( "not json", back );
+			ok = ok && !parse_route_file( "{ \"version\": " + std::to_string( file_version + 1 ) + ", \"routes\": [ ] }", back ) && !parse_route_file( "not json", back );
 
 			// a minisnap kept before the mini kind ("mini" set on a full step) reads as one.
 			ok = ok && parse_route_file( "{ \"version\": 1, \"routes\": [ { \"name\": \"Old\", \"maps\": [ \"sp_a3_jump_intro\" ], \"steps\": [ { \"kind\": \"full\", \"mini\": 2 } ] } ] }", back ) &&

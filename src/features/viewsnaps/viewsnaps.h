@@ -42,13 +42,17 @@ namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
-	// srconfigs' route choices (SAR's svars, which the SAR import sets):
-	// the route a map arms until the player picks one in the route editor.
-	inline constexpr const char* crazy_box_setting{ "viewsnap_crazy_box" };
-	inline constexpr const char* secret_panel_setting{ "viewsnap_secret_panel" };
+	// the settings that kept srconfigs' route choices before the picks
+	// (their svars, viewsnap_crazy_box=hard): kept, never listed
+	// (settings::hidden_row), only so install moves a value there into the
+	// picks once and empties it. A route's choice and variant come from
+	// its file; the SAR import sets the picks through the route rows.
+	inline constexpr const char* retired_choice_settings[]{ "viewsnap_crazy_box", "viewsnap_secret_panel" };
 	// the route choice for each map that has more than one: a choice row
 	// "viewsnap_route_<map>" (route_row_prefix) in Settings and, for the map
-	// loaded, Session settings. Each reads and writes picks_setting.
+	// loaded, Session settings. Each reads and writes picks_setting; a
+	// choice's id is its route's pick key after the ':' (route_choice_id),
+	// e.g. "viewsnap_crazy_box=hard" or the route's name.
 	inline constexpr const char* route_row_prefix{ "viewsnap_route_" };
 	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
@@ -63,7 +67,7 @@ namespace p2sr::viewsnaps {
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 8 };
+	inline constexpr std::size_t row_count{ 6 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows; m_shown false holds it hidden.
@@ -237,7 +241,7 @@ namespace p2sr::viewsnaps {
 		void                        restore( );
 		std::uint32_t               row_divider( ) const;
 		void                        show( );
-		const char*                 picked( const std::string& choice ) const;
+		void                        migrate_choices( );
 		void                        add_route_rows( );
 		void                        set_pick( const std::string& map, const std::string& key );
 		void                        sync_route_rows( );
@@ -288,8 +292,6 @@ namespace p2sr::viewsnaps {
 		setting_id_t m_divider{ invalid_setting };
 		setting_id_t m_auto_divider{ invalid_setting };
 		setting_id_t m_show_hint{ invalid_setting };
-		setting_id_t m_crazy_box{ invalid_setting };
-		setting_id_t m_secret_panel{ invalid_setting };
 		setting_id_t m_saved_setting{ invalid_setting };
 		setting_id_t m_routes_setting{ invalid_setting };
 		setting_id_t m_picks_setting{ invalid_setting };

@@ -1,7 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
   "routes": [
-    { "name": "Escape -> Turret Factory", "only_in": "fullgame", "maps": ["sp_a2_bts2"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "at end, get second angle to ~180", "auto_arm": false, "steps": [{ "kind": "full", "from_pitch": -89, "from_yaw": 0, "to_pitch": -26.6149998, "to_yaw": 180, "turn": 0, "divider": 0, "hint": "all up, 1 down" }, { "kind": "full", "from_pitch": -26.6144009, "from_yaw": 180, "to_pitch": 0.0250000004, "to_yaw": 60, "turn": 0, "divider": 0, "hint": "1 right, 1 down" }] }
+    { "name": "Escape -> Turret Factory", "only_in": "fullgame", "maps": ["sp_a2_bts2"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "at end, get second angle to ~180", "auto_arm": false, "steps": [{ "kind": "snap", "lock": "both", "from_pitch": -89, "from_yaw": 0, "to_pitch": -26.6149998, "to_yaw": 180, "turn": 0, "hint": "all up, 1 down" }, { "kind": "snap", "lock": "both", "from_pitch": -26.6144009, "from_yaw": 180, "to_pitch": 0.0250000004, "to_yaw": 60, "turn": 0, "hint": "1 right, 1 down" }] }
   ]
 }
