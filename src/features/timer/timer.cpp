@@ -1027,12 +1027,19 @@ namespace p2sr::timer {
 		// the engine's timer runs: the game is played, not a demo.
 		timer->stop_watching( );
 
-		// a start while running means the game restarted without a stop. a
-		// coop guest's own start of an attempt that already follows the
-		// host's is the same start, seen a snapshot later.
+		// a start while running is the same attempt (#1384): the game
+		// counting it again from zero within the level, which the attempt's
+		// time follows, or a coop guest's own start of an attempt that
+		// already follows the host's, seen a snapshot later. only a held
+		// finish ends here.
 		if( timer->m_state == timer_state_t::running ) {
-			if( timer->m_following && timer->m_held_finish == no_time )
+			if( timer->m_held_finish == no_time ) {
+				if( !timer->m_following ) {
+					timer->m_start_tick = event.m_tick;
+					timer->m_ticks      = 0;
+				}
 				return;
+			}
 			timer->end_running( );
 		}
 		if( timer->m_enabled.load( std::memory_order_relaxed ) )

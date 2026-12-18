@@ -216,7 +216,8 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro3" );
 
 			// a reset in the second segment, an unfinished stop in the first,
-			// a start without a stop, leaving the level, and two finishes.
+			// leaving the level (after a start without a stop, the same
+			// attempt counted from zero again: no reset, #1384), and two finishes.
 			rig.start( 100 );
 			rig.m_timer.split( "a", 200 );
 			rig.restart( );
@@ -234,9 +235,9 @@ namespace p2sr::tests {
 
 			const attempts::chamber_session_t* run     = rig.m_stats.chamber( "sp_a1_intro3", false );
 			const attempts::attempt_counts_t&  session = rig.m_stats.session( false );
-			const bool                         counted = run && run->m_counts.m_attempts == 6 && run->m_counts.m_finished == 2 && run->m_counts.m_resets[ 0 ] == 2 &&
+			const bool                         counted = run && run->m_counts.m_attempts == 5 && run->m_counts.m_finished == 2 && run->m_counts.m_resets[ 0 ] == 1 &&
 			                     run->m_counts.m_resets[ 1 ] == 1 && run->m_counts.m_resets[ 2 ] == 1 && run->m_best_ticks == 500 && attempts::mean_ticks( *run ) == 550 &&
-			                     session.m_attempts == 6 && session.m_finished == 2 && rig.m_stats.revision( ) == 6;
+			                     session.m_attempts == 5 && session.m_finished == 2 && rig.m_stats.revision( ) == 5;
 
 			// an attempt that touches practice mode counts apart, even after it
 			// switches back; the next one starts in run mode again.
@@ -248,19 +249,19 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 400, true } );
 			const attempts::chamber_session_t* practice  = rig.m_stats.chamber( "sp_a1_intro3", true );
 			const bool                         practiced = practice && practice->m_counts.m_attempts == 1 && practice->m_best_ticks == 100 &&
-			                       rig.m_stats.session( true ).m_finished == 1 && run->m_counts.m_attempts == 7 && run->m_best_ticks == 400;
+			                       rig.m_stats.session( true ).m_finished == 1 && run->m_counts.m_attempts == 6 && run->m_best_ticks == 400;
 
 			// a map outside the challenge mode list counts for the session only.
 			rig.load( "workshop_map" );
 			rig.start( 3000 );
 			rig.restart( );
-			const bool other = !rig.m_stats.chamber( "workshop_map", false ) && session.m_attempts == 8 && session.m_resets[ 0 ] == 3;
+			const bool other = !rig.m_stats.chamber( "workshop_map", false ) && session.m_attempts == 7 && session.m_resets[ 0 ] == 2;
 
 			// with the timer off nothing starts, so nothing is counted.
 			rig.m_timer.set_enabled( false );
 			rig.start( 4000 );
 			rig.restart( );
-			const bool off = session.m_attempts == 8 && rig.m_stats.revision( ) == 9;
+			const bool off = session.m_attempts == 7 && rig.m_stats.revision( ) == 8;
 
 			return counted && practiced && other && off;
 		}
@@ -312,17 +313,22 @@ namespace p2sr::tests {
 			rig.m_state.m_splitscreen = splitscreen;
 			rig.load( "mp_coop_doors" );
 
+			// the game counts the attempt from zero again at the players'
+			// full update, a few ticks in (seen in Solo Co-op): no reset.
 			rig.start( 100 );
+			rig.start( 114 );
 			rig.spawn_both( 150 );
 			rig.m_events.dispatch( player_spawn_event_t{ 1, 300 } );  // the partner died and respawned
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 320 } );  // and the host
-			const bool deaths = rig.attempts( ) == 0;
+			const bool deaths = rig.attempts( ) == 0 && rig.m_timer.state( ) == timer::timer_state_t::running;
 
 			// three restarts in a row, each with both robots spawning again.
 			for( std::int32_t attempt = 0; attempt < 3; ++attempt ) {
 				const std::int32_t at = 400 + attempt * 1000;
-				if( attempt > 0 )
+				if( attempt > 0 ) {
 					rig.start( at - 300 );
+					rig.start( at - 286 );
+				}
 				rig.restart_level( "mp_coop_doors", at, 300 );
 				rig.spawn_both( at + 30 );
 			}

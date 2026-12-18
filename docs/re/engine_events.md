@@ -535,6 +535,14 @@ minute each. "Verified in game" below means the run printed the event or state d
   on `mp_coop_doors` in Solo Co-op the challenge mode timer ran, and after `mp_restart_level` it ran
   again from zero. The client's console prints `Unknown command: mp_restart_level` before the
   server runs it, as with `restart_level` (docs/re/restart.md).
+- **The count goes back to zero once per load in Solo Co-op (#1384):** seen in game
+  (`tests/game/coop_reset_count.cfg`, `p2sr_debug_events 1`): on `mp_coop_doors` the statistic
+  starts counting, then about 14 ticks later, at the server's forced full update to the client
+  (the console prints `player_connect_full` and `Sending full update`), it drops to zero and
+  counts again. It happens on the first load and after `mp_restart_level`. A player's death in
+  coop (`kill`, `cmd2 kill`) doesn't touch it. A player's own reset always reloads the level,
+  so `CmTimerTracker` takes a drop within a level as the same attempt counted from zero again
+  (`cm_timer_start` without a stop) and stops an attempt only at the level's end.
 - **The end flags need it before the level spawns (#841):** see
   [The challenge mode end flags' spawner](#the-challenge-mode-end-flags-spawner-841). Setting the cvar
   at level start gives a coop map started that way a CM timer but no flags.

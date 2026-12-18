@@ -91,12 +91,24 @@ namespace p2sr {
 	cm_timer_change_t CmTimerTracker::sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept {
 		cm_timer_change_t change{ };
 
-		// a value below the last one: the game reset the statistic.
+		// a value below the last one: the game reset the statistic. a
+		// player's reset always reloads the level (level_end stops the
+		// attempt there), so a drop within the level is the game counting
+		// the same attempt again from zero: in coop, at the players' full
+		// update once the level started (#1384). the attempt goes on from
+		// the new start, with no stop.
 		const bool reset = seconds < m_seconds;
-		if( m_running && ( reset || !challenge_mode ) )
+		if( m_running && !challenge_mode )
 			change = stop( tick, false );
 		if( reset )
 			m_finished = false;
+		if( m_running && reset ) {
+			m_seconds           = seconds;
+			m_ticks             = ticks_from_seconds( seconds, interval );
+			change.m_started    = true;
+			change.m_start_tick = tick - m_ticks;
+			return change;
+		}
 
 		m_seconds = seconds;
 		if( m_running )

@@ -32,8 +32,12 @@ transition after a finish and the duplicate game events a coop guest sees (its o
 host's) are not resets.
 **Means:** #1384: the session attempt stats (attempt HUD, CM browser) count from the timer's
 own `timer_finish` / `timer_reset`, the one place an attempt ends, instead of re-deriving the
-end from the raw `cm_timer_*`, `restart` and `level_end` events. `p2sr_status` prints the
-session counts; `tests/game/coop_reset_count.cfg` checks Solo Co-op.
+end from the raw `cm_timer_*`, `restart` and `level_end` events. The game's CM count going
+back to zero within a level (seen in Solo Co-op a few ticks into every load) is the same
+attempt counted again, not a reset: the bridge sends a `cm_timer_start` without a stop and the
+timer re-bases the attempt. A player's reset always reloads the level, where the attempt still
+stops. `p2sr_status` prints the session counts; `tests/game/coop_reset_count.cfg` checks Solo
+Co-op.
 
 ### 2026-12-18 · maintainer · Coop invites only from friends, only for Portal 2
 **Decision:** Players saw coop invite cards from strangers. The client must list an invite only

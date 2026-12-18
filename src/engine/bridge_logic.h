@@ -26,7 +26,8 @@ namespace p2sr {
 	void format_variant( const sdk::variant_t& value, char* out, std::size_t size ) noexcept;
 
 	// what one call to CmTimerTracker changed; a stop and then a start can
-	// both happen in one call when the timer was reset.
+	// both happen in one call. a start without a stop while it runs is the
+	// same attempt counted again from zero.
 	struct cm_timer_change_t {
 		bool         m_stopped;
 		std::int32_t m_stop_tick;
@@ -44,8 +45,8 @@ namespace p2sr {
 	class CmTimerTracker {
 	public:
 		// one server tick. the timer starts once the value counts in a
-		// challenge mode map, and a value that drops was reset (the attempt
-		// ended without finishing and a new one began).
+		// challenge mode map. a value that drops while it runs counts the
+		// same attempt again from zero: a start without a stop (#1384).
 		cm_timer_change_t sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the player reached the end flags with this value: the chamber is done.
