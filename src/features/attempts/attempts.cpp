@@ -112,8 +112,7 @@ namespace p2sr::attempts {
 		m_chambers.assign( cm_map_count * 2, chamber_session_t{ } );
 
 		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< cm_timer_start_event_t >( &on_start, this ) && events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) &&
-		                   events.add_listener< restart_event_t >( &on_restart, this ) && events.add_listener< level_end_event_t >( &on_level_end, this );
+		const bool added  = events.add_listener< timer_finish_event_t >( &on_finish, this ) && events.add_listener< timer_reset_event_t >( &on_reset, this );
 		if( !added )
 			remove( );
 
@@ -139,30 +138,14 @@ namespace p2sr::attempts {
 		return static_cast< std::size_t >( found - cm_maps ) * 2 + ( practice ? 1 : 0 );
 	}
 
-	void SessionStats::on_start( void* context, const cm_timer_start_event_t& ) {
-		auto* stats = static_cast< SessionStats* >( context );
-
-		// a start while running: the timer ends that attempt as a reset.
-		if( stats->running( ) )
-			stats->end( attempt_result_t::reset, stats->m_sources.m_timer->ticks( ) );
+	void SessionStats::on_finish( void* context, const timer_finish_event_t& event ) {
+		if( event.m_timer == timer_kind_t::challenge_mode )
+			static_cast< SessionStats* >( context )->end( attempt_result_t::finished, event.m_ticks );
 	}
 
-	void SessionStats::on_stop( void* context, const cm_timer_stop_event_t& event ) {
-		auto* stats = static_cast< SessionStats* >( context );
-		if( stats->running( ) )
-			stats->end( event.m_finished ? attempt_result_t::finished : attempt_result_t::reset, event.m_ticks );
-	}
-
-	void SessionStats::on_restart( void* context, const restart_event_t& ) {
-		auto* stats = static_cast< SessionStats* >( context );
-		if( stats->running( ) )
-			stats->end( attempt_result_t::reset, stats->m_sources.m_timer->ticks( ) );
-	}
-
-	void SessionStats::on_level_end( void* context, const level_end_event_t& ) {
-		auto* stats = static_cast< SessionStats* >( context );
-		if( stats->running( ) )
-			stats->end( attempt_result_t::reset, stats->m_sources.m_timer->ticks( ) );
+	void SessionStats::on_reset( void* context, const timer_reset_event_t& event ) {
+		if( event.m_timer == timer_kind_t::challenge_mode )
+			static_cast< SessionStats* >( context )->end( attempt_result_t::reset, event.m_ticks );
 	}
 
 	void SessionStats::end( attempt_result_t result, std::int32_t ticks ) {

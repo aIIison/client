@@ -737,8 +737,10 @@ namespace p2sr::tests {
 			timer.sample( true, interval, 10, interval );
 			timer.sample( true, 2.0f * interval, 11, interval );
 
+			// a drop within the level counts the same attempt from zero
+			// again: a start without a stop (#1384).
 			const cm_timer_change_t reset = timer.sample( true, interval, 12, interval );
-			if( !reset.m_stopped || reset.m_finished || reset.m_ticks != 2 || reset.m_stop_tick != 12 || !reset.m_started || reset.m_start_tick != 11 )
+			if( reset.m_stopped || !reset.m_started || reset.m_start_tick != 11 || !timer.running( ) || timer.ticks( ) != 1 )
 				return false;
 
 			const cm_timer_change_t end = timer.level_end( 20 );

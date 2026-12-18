@@ -135,6 +135,13 @@ namespace p2sr {
 		print( context, line );
 		timer::format_history( m_store, m_timer.map( ), line, sizeof( line ), m_timer.interval_per_tick( ) );
 		print( context, line );
+		// this session's counts, as the attempt HUD and the CM browser show them.
+		const attempts::attempt_counts_t& run      = m_attempts.session( false );
+		const attempts::attempt_counts_t& practice = m_attempts.session( true );
+		std::snprintf( line, sizeof( line ), "[p2sr]   session attempts: run %u (%u finished, %u reset), practice %u (%u finished, %u reset)", static_cast< unsigned >( run.m_attempts ),
+		               static_cast< unsigned >( run.m_finished ), static_cast< unsigned >( run.m_attempts - run.m_finished ), static_cast< unsigned >( practice.m_attempts ),
+		               static_cast< unsigned >( practice.m_finished ), static_cast< unsigned >( practice.m_attempts - practice.m_finished ) );
+		print( context, line );
 		const char* why{ };
 		const bool  counts = cm::may_upload( upload_check( ), why );
 		std::snprintf( line, sizeof( line ), "[p2sr]   leaderboard guard: %s; this attempt: %s; %u kept from the boards, %u let through",

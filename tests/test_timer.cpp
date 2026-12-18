@@ -266,8 +266,9 @@ namespace p2sr::tests {
 			return empty && first && cheated && second && stored;
 		}
 
-		// unfinished stops, a start without a stop, leaving the level, and
-		// practice mode all end attempts the right way.
+		// unfinished stops, leaving the level and practice mode all end
+		// attempts the right way; a start without a stop is the same attempt
+		// counted from zero again (#1384).
 		bool test_timer_endings( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
@@ -282,6 +283,8 @@ namespace p2sr::tests {
 			rig.start( 500 );
 			rig.start( 700 );
 			const bool restarted = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 0;
+			rig.frame( 750 );
+			const bool rebased = rig.m_timer.ticks( ) == 50;
 			rig.frame( 800 );
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 800 } );
 			const bool left = rig.m_timer.state( ) == timer::timer_state_t::idle;
@@ -298,12 +301,12 @@ namespace p2sr::tests {
 			rig.start( 2000 );
 			rig.stop( 2400, 400, true );
 			const bool counted = rig.m_timer.counts( ) && rig.m_timer.saved( );
-			if( !unfinished || !restarted || !left || !practiced || !counted || !rig.flush( folder.path( ) ) )
+			if( !unfinished || !restarted || !rebased || !left || !practiced || !counted || !rig.flush( folder.path( ) ) )
 				return false;
 
 			// the practice attempt was never stored (#326).
 			chamber_stats_t stats{ };
-			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 4 && stats.m_finished == 1 && stats.m_pb_ticks == 400;
+			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 3 && stats.m_finished == 1 && stats.m_pb_ticks == 400;
 		}
 
 		// the player's board run as the golds' baseline (#658): it fills the
@@ -1161,6 +1164,7 @@ namespace p2sr::tests {
 			state.m_player.m_position.m_y = 0.0f;
 
 			// a new attempt starts from the run's first point again.
+			events.dispatch( cm_timer_stop_event_t{ 1990, 990, false } );
 			events.dispatch( cm_timer_start_event_t{ 2000 } );
 			const bool again = timer.pace( ) == no_time;
 			frame( 2010, 100.0f );
@@ -1338,10 +1342,11 @@ namespace p2sr::tests {
 		// the coop spawn fix's hold (#624, fix 4): the host's server pauses,
 		// its tick stands still and the game's timer counts nothing. the
 		// timer counts the server's ticks from the CM timer's start and keeps
-		// no time across the pause, so a reset during it (the CM timer lower
-		// after the pause than before) times the new attempt from its own
-		// start with nothing from before, and without one the attempt
-		// carries on as if there was no pause.
+		// no time across the pause, so the game's count going back to zero
+		// during it (the CM timer lower after the pause than before) times
+		// the attempt from the new count with nothing from before, without
+		// a stop (#1384), and without one the attempt carries on as if
+		// there was no pause.
 		bool test_timer_coop_pause( ) {
 			constexpr float interval = 1.0f / 60.0f;
 			const auto      attempt  = []( bool reset, std::int32_t& ticks, std::int32_t& game_ticks, bool& running, std::int32_t& resets ) {
@@ -1370,7 +1375,7 @@ namespace p2sr::tests {
                 // the hold: frames go on, the server's tick doesn't.
                 for( int frame = 0; frame < 300; ++frame )
                     rig.frame( 1100 );
-                // the game restarted the chamber during the pause.
+                // the game counted from zero again during the pause.
                 if( reset )
                     base = 1100;
                 for( std::int32_t at = 1101; at <= 1160; ++at )
@@ -1386,7 +1391,7 @@ namespace p2sr::tests {
 			bool         running{ };
 			const bool   carried_on = attempt( false, ticks, game_ticks, running, resets ) && running && ticks == 160 && game_ticks == 160 && resets == 0;
 			resets                  = 0;
-			const bool restarted    = attempt( true, ticks, game_ticks, running, resets ) && running && ticks == 60 && game_ticks == 60 && resets == 1;
+			const bool restarted    = attempt( true, ticks, game_ticks, running, resets ) && running && ticks == 60 && game_ticks == 60 && resets == 0;
 			return carried_on && restarted;
 		}
 

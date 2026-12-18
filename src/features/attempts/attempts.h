@@ -100,9 +100,11 @@ namespace p2sr::attempts {
 	};
 
 	// this session's attempts, counted as the timer ends them: the same
-	// attempts the timer records in the store, run and practice apart.
-	// install it before the timer: its listeners then run first and still
-	// see the attempt that is ending, with the splits it reached.
+	// attempts the timer records in the store, run and practice apart. the
+	// timer's own end of an attempt (timer_finish, timer_reset) is the one
+	// place an attempt ends, so each counts exactly once: never again from
+	// the raw game events that led to it, which a coop guest sees twice (its
+	// own and the host's), and which go on after the attempt ended (#1384).
 	class SessionStats {
 	public:
 		SessionStats( ) = default;
@@ -130,20 +132,14 @@ namespace p2sr::attempts {
 		}
 
 	private:
-		static void on_start( void* context, const cm_timer_start_event_t& event );
-		static void on_stop( void* context, const cm_timer_stop_event_t& event );
-		static void on_restart( void* context, const restart_event_t& event );
-		static void on_level_end( void* context, const level_end_event_t& event );
+		static void on_finish( void* context, const timer_finish_event_t& event );
+		static void on_reset( void* context, const timer_reset_event_t& event );
 
-		// the timer's running attempt ends now, before the timer handles it.
+		// the timer's attempt just ended; its map, splits and mode are still the attempt's.
 		void end( attempt_result_t result, std::int32_t ticks );
 
 		// the map's entry in m_chambers; m_chambers.size( ) for none.
 		std::size_t chamber_index( const char* map, bool practice ) const noexcept;
-
-		bool running( ) const noexcept {
-			return m_sources.m_timer && m_sources.m_timer->state( ) == timer::timer_state_t::running;
-		}
 
 		session_sources_t                 m_sources{ };
 		std::vector< chamber_session_t >  m_chambers;  // run then practice for each of cm_maps, made by install
