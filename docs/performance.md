@@ -249,6 +249,17 @@ engine simulates. After the change the same test reads 1800 to 1802 ticks in
 every 30 s stretch, the fix on or off (docs/verification.md). Without that
 call site the row stays unavailable; Linux has it since #594.
 
+**The engine's minimum (#1377).** Taking the carry back out leaves the real time
+since the last frame, and the engine counts a frame time under 1 ms as 1 ms
+([re/frametime.md](re/frametime.md)) unless `frametime_uncap` is on. Near 1000
+fps the carry let a frame start on less than that: at `fps_max 999` a frame
+woken 20 µs late carries 20 µs, the next is due after 0.981 ms and is counted
+as 1 ms, so the moderators measured 3616 ticks in 60 s. The fps_max check now
+also holds a frame that carries time until 1 ms of new time has passed (the
+interval, above 1000 fps), whatever the limiter's setting, so neither a change
+of fps_max nor switching the limiter off lets a carry through. Without the
+check's hook nothing is carried.
+
 **Result.** `fps_max 360`: 352 → 360 FPS in both A/B orders (p2boost). In the
 hidden test game at `fps_max 300`: 272 and 281 FPS against 259 to 277 off.
 

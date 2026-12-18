@@ -20,12 +20,26 @@ namespace p2sr {
 	// carry only ordinary deadline overshoot. real work and hitches reset phase.
 	float carry_frame_overshoot( float elapsed, float target, bool enabled ) noexcept;
 
+	// the shortest frame time Host_AccumulateTime simulates as it is: it counts
+	// a shorter one as this long (docs/re/frametime.md), unless frametime_uncap
+	// removes the floor.
+	inline constexpr float engine_min_frame_time{ 0.001f };
+
+	// the real time a frame that carries time from the last one must still
+	// wait for (#1377): the engine's minimum, or the interval when that is
+	// shorter (above 1000 fps). a carried frame that ran on less would be
+	// counted as 1 ms with the floor in, and game time would run ahead.
+	float min_fresh_time( float target ) noexcept;
+
 	// how long CEngine::Frame's call at now should hold before a frame runs,
 	// in tier0's clock (Plat_FloatTime): until the frame limiter's interval
-	// is reached when precise (the target less what accumulated), and no
+	// is reached when precise (the target less what accumulated), no
 	// earlier than pace_interval after the last frame started when pacing
-	// (Low latency). 0 when nothing holds it: the engine's own check decides.
-	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval ) noexcept;
+	// (Low latency), and, while the last frame carried time into this one,
+	// until min_fresh_time of new time has passed since it (#1377), whatever
+	// the limiter's setting. 0 when nothing holds it: the engine's own check
+	// decides.
+	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval, float carried = 0.0f ) noexcept;
 
 	// the time the game's outer loop takes between a "not yet" and the
 	// engine's next call (its messages and input), in seconds: the precise
@@ -66,7 +80,10 @@ namespace p2sr {
 	// more than 10% of an interval late starts a new schedule (no catch-up
 	// frames). the engine's accumulated interval is both what fps_max waits on
 	// and the host's frame time, so the carried overshoot is taken back out of
-	// the frame time at the host call: game time stays exactly real time.
+	// the frame time at the host call: game time stays exactly real time. a
+	// carried frame still waits for the engine's minimum of new time
+	// (min_fresh_time), so the floor never counts it longer than it was
+	// (#1377); where the wait isn't available, nothing is carried.
 	//
 	// the wait itself (#1168): CEngine::Frame's fps_max check (frame_ready_call)
 	// goes through the limiter. while the interval isn't reached yet, the

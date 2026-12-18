@@ -210,6 +210,92 @@ namespace p2sr::tests {
 			       std::abs( stock.m_simulated - stock.m_real ) < 0.001 && stock.m_polls > stock.m_frames * 10;
 		}
 
+		// a carried frame waits for the engine's minimum of new time (#1377).
+		// the engine as above with frametime_uncap off: the host counts a frame
+		// time under 1 ms as 1 ms. a minute at each cap, woken 0 to late_us
+		// late, 0.3 ms of work a frame; fps_max switches to second after the
+		// first frame past 30 s, with that frame's carry pending.
+		// without the hold (the carry left out of frame_due, as before) a
+		// carry lets a frame start on less than 1 ms of new time, and game
+		// time runs ahead.
+		struct carry_run_t {
+			double m_drift;     // game time less real time, s
+			float  m_shortest;  // the shortest frame time a carried frame passed
+			float  m_switched;  // the first frame time after the switch
+			float  m_pending;   // the carry that frame started with
+			int    m_frames;
+		};
+
+		carry_run_t run_carry( float first, float second, int late_us, bool hold ) {
+			float       target = first, accumulated{ }, carried{ };
+			double      now{ }, last_poll{ }, simulated{ }, last_start{ };
+			int         frames{ }, polls{ };
+			bool        switched{ }, recorded{ };
+			carry_run_t result{ 0.0, 1.0f, 0.0f, 0.0f, 0 };
+			while( polls < 4000000 && now < 60.0 ) {
+				++polls;
+				accumulated += static_cast< float >( now - last_poll );
+				last_poll        = now;
+				const double due = frame_due( now, accumulated, target, true, 0.0, 0.0, hold ? carried : 0.0f );
+				if( due > 0.0 ) {
+					now = due + ( ( polls * 7919 ) % ( late_us + 1 ) ) * 0.000001;
+					continue;
+				}
+				if( accumulated < target ) {
+					now += 0.000005;
+					continue;
+				}
+				const float fresh = host_frame_time( accumulated, carried );
+				if( carried > 0.0f )
+					result.m_shortest = std::min( result.m_shortest, fresh );
+				if( switched && !recorded ) {
+					recorded          = true;
+					result.m_switched = fresh;
+					result.m_pending  = carried;
+				}
+				simulated += std::max( static_cast< double >( fresh ), 0.001 );
+				last_start  = now;
+				accumulated = carry_frame_overshoot( accumulated, target, true );
+				carried     = accumulated;
+				now += 0.0003;
+				++frames;
+				if( now >= 30.0 && !switched ) {
+					switched = true;
+					target   = second;
+				}
+			}
+			result.m_drift  = simulated - last_start;
+			result.m_frames = frames;
+			return result;
+		}
+
+		bool test_frame_carry_minimum( ) {
+			bool ok = true;
+			// the engine's minimum (1000 fps), 999, 901 and 900 fps, woken up to
+			// 20 us late, then up to 105 us late (just under 10% at 901).
+			for( const float fps : { 1000.0f, 999.0f, 901.0f, 900.0f } ) {
+				for( const int late : { 20, 105 } ) {
+					const float       target = 1.0f / fps;
+					const carry_run_t fixed  = run_carry( target, target, late, true );
+					const double      frames = 60.0 * static_cast< double >( fps );
+					if( !( std::abs( fixed.m_drift ) < 0.001 ) || fixed.m_shortest < min_fresh_time( target ) || fixed.m_frames < 0.9 * frames || fixed.m_frames > frames + 1.0 )
+						ok = false;
+				}
+			}
+
+			// before #1377: at 999 fps a 20 us late wake leaves a carry that the
+			// next frame starts on: game time gains about 0.2 s a minute.
+			const carry_run_t before = run_carry( 1.0f / 999.0f, 1.0f / 999.0f, 20, false );
+			// 300 to 999 fps with a carry of up to 0.2 ms pending at the switch.
+			const carry_run_t switch_fixed  = run_carry( 1.0f / 300.0f, 1.0f / 999.0f, 200, true );
+			const carry_run_t switch_before = run_carry( 1.0f / 300.0f, 1.0f / 999.0f, 200, false );
+			return ok && before.m_drift > 0.01 && before.m_shortest < engine_min_frame_time && std::abs( switch_fixed.m_drift ) < 0.001 &&
+			       switch_fixed.m_shortest >= engine_min_frame_time && switch_fixed.m_pending > 0.0001f && switch_fixed.m_switched >= engine_min_frame_time &&
+			       switch_before.m_switched < engine_min_frame_time &&
+			       min_fresh_time( 0.0005f ) == 0.0005f && min_fresh_time( 0.004f ) == engine_min_frame_time && min_fresh_time( 0.0f ) == engine_min_frame_time &&
+			       min_fresh_time( std::nanf( "" ) ) == engine_min_frame_time;
+		}
+
 		// the outer loop's time the wait leaves before a frame (#1168): it falls
 		// to a shorter gap fast, rises to a longer one slowly, never past 2 ms,
 		// and ignores what isn't a time.
@@ -239,7 +325,14 @@ namespace p2sr::tests {
 			       std::abs( frame_due( 10.0, 0.001f, 0.004f, true, 9.999, 0.002 ) - 10.003 ) < epsilon &&
 			       std::abs( frame_due( 10.0, 0.005f, 0.004f, false, 9.999, 0.006 ) - 10.005 ) < epsilon &&
 			       frame_due( 10.0, 0.001f, 0.004f, false, 9.999, 0.0 ) == 0.0 && frame_due( 10.0, 0.001f, 0.0f, true, 0.0, 0.0 ) == 0.0 &&
-			       frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.006 ) - 10.003 < epsilon && frame_due( std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 ) == 0.0;
+			       frame_due( 10.0, 0.001f, 0.004f, true, 0.0, 0.006 ) - 10.003 < epsilon && frame_due( std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 ) == 0.0 &&
+			       // a carry of 20 us at 999 fps: the interval is reached, the
+			       // new time isn't (#1377), with the limiter on or just off.
+			       std::abs( frame_due( 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.00002f ) - 10.000019 ) < epsilon &&
+			       std::abs( frame_due( 10.0, 0.001001f, 0.001001f, false, 0.0, 0.0, 0.00002f ) - 10.000019 ) < epsilon &&
+			       frame_due( 10.0, 0.00103f, 0.001001f, true, 0.0, 0.0, 0.00002f ) == 0.0 && frame_due( 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.0f ) == 0.0 &&
+			       // above 1000 fps the interval is the minimum.
+			       std::abs( frame_due( 10.0, 0.0005f, 0.0005f, true, 0.0, 0.0, 0.0001f ) - 10.0001 ) < epsilon;
 		}
 
 		// Low latency's pacing (#1168): a game that isn't held back is never
@@ -2927,6 +3020,7 @@ namespace p2sr::tests {
 		    { "fixes_frame_limiter_game_time", test_frame_limiter_game_time },
 		    { "fixes_frame_wait_game_time", test_frame_wait_game_time },
 		    { "fixes_frame_due", test_frame_due },
+		    { "fixes_frame_carry_minimum", test_frame_carry_minimum },
 		    { "fixes_call_gap", test_call_gap },
 		    { "fixes_latency_pacer", test_latency_pacer },
 		    { "fixes_latency_path_choice", test_latency_path_choice },
