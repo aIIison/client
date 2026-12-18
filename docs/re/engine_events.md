@@ -320,6 +320,18 @@ minute each. "Verified in game" below means the run printed the event or state d
   `record pdd_level` in a level, then `changelevel`, gave `pdd_level.dem` and
   `pdd_level_2.dem` in the test profile's game folder, each signed when it closed; `stop` and a
   `quit` while recording each gave one signed file.
+- **A run through its loads (#1380):** the automatic demos lean on this for fullgame and chapter
+  runs. A hidden run of `tests/game/fullgame_demos.cfg` (Windows) with the client's recording
+  left running through `changelevel sp_a1_intro2`: the engine printed `Completed demo` for the
+  first file and `Recording to ..._2.dem` for the next one before `map_loaded` of the second map,
+  with no record request. The first file's packets ran from its first tick (74) to the first
+  map's `level_end` (226); the second file's last packet tick (122) is the second map's
+  `level_end` (190) less its level start (68), so it records from the level start on, where a
+  recording asked for after the load began 4 ticks late (72). The header of the file the level
+  change closed says -74 ticks (`recording time -1.2`): the engine writes `GetRecordingTick` at
+  the close, after the client's tick went back to the new level's. Its packets are whole, so a
+  file's ticks are its last packet's tick, not the header's. Both files signed and passed
+  `demo_validator`.
 - **Confidence:** observed. **Status:** verified in game (Windows).
 
 ### Recorder slot 14 `RecordCustomData` (#583)

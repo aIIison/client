@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · A run's demos are recorded through its loads
+**Decision:** For approval of fullgame and chapter runs (moderator feedback, #1380), a run's
+recording must go on through every ordinary load in single player and coop, as with
+SourceAutoRecord's `sar_autorecord 1`: one numbered file per map is fine, but no tick between two
+maps may go unrecorded. The client relies on the engine's own recorder for this, which already
+goes on through a level change, instead of stopping at the level's end and asking for a new
+recording once the next map has loaded.
+**Means:** #1380: `Demos` no longer stops a run's recording at `level_end` or a reload; it files
+each map's file into the run's folder when the engine closes it at the next level's sign-on
+(`DemoRecorder::set_closed_listener`, after the stamps queued its signature). Only the run's
+finish or reset, a disconnect, or the game's own stop ends the chain; challenge mode attempts
+still stop at their level's end. The engine writes a negative tick count into the header of a
+file a level change closed, so tick counts come from the last packet
+(`tests/game/fullgame_demos.ps1`). docs/re/engine_events.md, "The recorder's files".
+
 ### 2026-12-18 · maintainer · A reset counts once, when the timer ends the attempt
 **Decision:** Each real reset counts exactly once in single player, coop (host and guest) and
 Solo Co-op. A reset is the end of an unfinished challenge mode attempt: a restart, a death's
