@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace p2sr {
 
@@ -211,24 +212,6 @@ namespace p2sr {
 		return config_parse_t::parsed;
 	}
 
-	std::string format_config( const config_document_t& document ) {
-		std::string text;
-		text += "# P2SR Client settings. The client rewrites this file when settings change;\n";
-		text += "# edit it while the game is closed. Text is in double quotes.\n";
-		text += "version = " + std::to_string( document.m_version ) + "\n\n";
-		for( const config_line_t& line : document.m_lines ) {
-			text += line.m_name;
-			text += " = ";
-			if( line.m_quoted )
-				escape( line.m_value, text );
-			else
-				text += line.m_value;
-			text += '\n';
-		}
-
-		return text;
-	}
-
 	std::string format_config_number( setting_type_t type, double value ) {
 		if( type == setting_type_t::decimal )
 			return format_decimal( static_cast< float >( value ) );
@@ -241,11 +224,11 @@ namespace p2sr {
 	bool parse_config_number( setting_type_t type, const std::string& text, double& value ) {
 		switch( type ) {
 		case setting_type_t::toggle:
-			if( text == "1" || text == "true" ) {
+			if( text == "1" || text == "true" || text == "on" ) {
 				value = 1.0;
 				return true;
 			}
-			if( text == "0" || text == "false" ) {
+			if( text == "0" || text == "false" || text == "off" ) {
 				value = 0.0;
 				return true;
 			}
@@ -258,6 +241,185 @@ namespace p2sr {
 		default:
 			return false;
 		}
+	}
+
+	bool normalize_place( std::string& place ) {
+		std::string normal;
+		bool        blank{ };
+		for( const char character : place ) {
+			if( character == ' ' || character == '\t' ) {
+				blank = !normal.empty( );
+				continue;
+			}
+
+			const bool valid = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) ||
+			                   character == '_' || character == '.' || character == '/' || character == '-';
+			if( !valid )
+				return false;
+			if( blank )
+				normal += ' ';
+			normal += character;
+			blank = false;
+		}
+
+		place = std::move( normal );
+		return !place.empty( );
+	}
+
+	ini_parse_t parse_ini( const std::string& text, std::uint32_t newest, bool prefixed, ini_document_t& document ) {
+		document = { 0, { }, {} };
+		if( text.find( '\0' ) != std::string::npos )
+			return ini_parse_t::unusable;
+
+		std::size_t position = 0;
+		if( text.compare( 0, 3, "\xEF\xBB\xBF" ) == 0 )
+			position = 3;
+
+		bool        versioned{ };
+		std::string section;
+		std::size_t number{ };
+		while( position <= text.size( ) ) {
+			std::size_t end = text.find( '\n', position );
+			if( end == std::string::npos )
+				end = text.size( );
+
+			std::string line = text.substr( position, end - position );
+			position         = end + 1;
+			++number;
+			line = trim( line, " \t\r" );
+			if( line.empty( ) || line[ 0 ] == '#' || line[ 0 ] == ';' )
+				continue;
+
+			if( line[ 0 ] == '[' ) {
+				const std::string name = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
+				if( !config_name_valid( name.c_str( ) ) ) {
+					document.m_skipped.push_back( { number, "not a [section]" } );
+					section.clear( );
+					continue;
+				}
+				section = name;
+				continue;
+			}
+
+			const std::size_t equals = line.find( '=' );
+			if( equals == std::string::npos ) {
+				document.m_skipped.push_back( { number, "no '='" } );
+				continue;
+			}
+
+			ini_line_t        entry{ section, trim( line.substr( 0, equals ), blanks ), { }, { }, false };
+			const std::size_t at = entry.m_name.find( '@' );
+			if( at != std::string::npos ) {
+				entry.m_place = entry.m_name.substr( at + 1 );
+				entry.m_name  = trim( entry.m_name.substr( 0, at ), blanks );
+				if( !normalize_place( entry.m_place ) ) {
+					document.m_skipped.push_back( { number, "not a place after '@'" } );
+					continue;
+				}
+			}
+
+			if( prefixed && entry.m_name != "version" && !section.empty( ) && section != "client" )
+				entry.m_name = section + "." + entry.m_name;
+			if( !config_name_valid( entry.m_name.c_str( ) ) ) {
+				document.m_skipped.push_back( { number, "not a setting name" } );
+				continue;
+			}
+
+			const std::string raw = trim( line.substr( equals + 1 ), blanks );
+			if( !raw.empty( ) && raw[ 0 ] == '"' ) {
+				entry.m_quoted = true;
+				if( !unescape( raw, entry.m_value ) ) {
+					document.m_skipped.push_back( { number, "text not closed, or a bad escape" } );
+					continue;
+				}
+			} else if( raw.find( '"' ) != std::string::npos ) {
+				document.m_skipped.push_back( { number, "a quote inside a bare value" } );
+				continue;
+			} else {
+				entry.m_value = raw;
+			}
+
+			if( entry.m_name == "version" && entry.m_place.empty( ) ) {
+				double version{ };
+				if( !versioned && !entry.m_quoted && parse_integer( entry.m_value, version ) && version >= 1 ) {
+					document.m_version = static_cast< std::uint32_t >( version );
+					versioned          = true;
+				} else {
+					document.m_skipped.push_back( { number, "not a version" } );
+				}
+				continue;
+			}
+
+			// a later line for a name and place replaces the earlier one.
+			const auto same = std::find_if( document.m_lines.begin( ), document.m_lines.end( ), [ & ]( const ini_line_t& other ) {
+				return other.m_name == entry.m_name && other.m_place == entry.m_place;
+			} );
+			if( same != document.m_lines.end( ) )
+				*same = std::move( entry );
+			else
+				document.m_lines.push_back( std::move( entry ) );
+		}
+
+		if( !versioned )
+			return ini_parse_t::unusable;
+		return document.m_version > newest ? ini_parse_t::newer : ini_parse_t::parsed;
+	}
+
+	void append_ini_value( std::string& out, const std::string& value, bool quoted ) {
+		if( quoted )
+			escape( value, out );
+		else
+			out += value;
+	}
+
+	const char* toggle_word( bool on ) noexcept {
+		return on ? "on" : "off";
+	}
+
+	std::string setting_comment( const setting_info_t& info ) {
+		// one line: a label or description never breaks it.
+		const auto sentence = []( const char* text, std::string& out ) {
+			const std::string clean = trim( text ? text : "", " \t\r\n" );
+			if( clean.empty( ) )
+				return;
+			for( const char character : clean )
+				out += character == '\n' || character == '\r' || character == '\t' ? ' ' : character;
+			if( out.back( ) != '.' && out.back( ) != '?' && out.back( ) != '!' )
+				out += '.';
+			out += ' ';
+		};
+
+		std::string comment;
+		sentence( info.m_label, comment );
+		sentence( info.m_description, comment );
+		comment += "Default: ";
+		switch( info.m_type ) {
+		case setting_type_t::toggle:
+			comment += toggle_word( info.m_default != 0.0 );
+			break;
+		case setting_type_t::integer:
+		case setting_type_t::decimal:
+			comment += format_config_number( info.m_type, info.m_default ) + " (" + format_config_number( info.m_type, info.m_minimum ) + " to " +
+			           format_config_number( info.m_type, info.m_maximum ) + ")";
+			break;
+		case setting_type_t::key:
+			comment += format_config_number( info.m_type, info.m_default );
+			break;
+		case setting_type_t::text:
+			escape( info.m_default_text ? info.m_default_text : "", comment );
+			break;
+		case setting_type_t::choice: {
+			comment += info.m_default_text ? info.m_default_text : "";
+			comment += " (";
+			for( std::size_t index = 0; index < info.m_choice_count && info.m_choices[ index ].m_id; ++index )
+				comment += std::string{ index ? ", " : "" } + info.m_choices[ index ].m_id;
+			comment += ")";
+			break;
+		}
+		}
+
+		comment += '.';
+		return comment;
 	}
 
 }

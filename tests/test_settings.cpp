@@ -605,7 +605,7 @@ namespace p2sr::tests {
 				Config          config;
 				FeatureSettings rows;
 				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) ||
-				    !rows.set_places( config.find( "feature_pb_ghost" ), one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) || !config.save( ) )
+				    !rows.set_places( config.find( "feature_pb_ghost" ), one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) )
 					return false;
 				rows.remove( );
 			}
@@ -1349,7 +1349,7 @@ namespace p2sr::tests {
 			}
 
 			// the next start: the session rows are at their defaults, the kept one is as left.
-			const std::string text = read_text( folder.file( "config.ini" ) );
+			const std::string text = read_text( folder.file( "settings.ini" ) );
 			ok                     = ok && text.find( "feature_trigger_view = 1" ) == std::string::npos && text.find( "bookmark_slot = 4" ) == std::string::npos && text.find( "bookmark_slot = 3" ) == std::string::npos &&
 			     text.find( "trigger_view_every_trigger = 1" ) == std::string::npos && text.find( "practice_timescale = 2" ) != std::string::npos;
 			Config config;
