@@ -33,7 +33,7 @@ behaviour and `p2sr_status` says why. The move from the game to the lobby fades 
 **Means:** #1383: `frontend/match_lobby` reads the engine's `OnEngineDisconnectReason` match
 event (docs/re/coop_lobby.md), `features/coop_lobby/partner_return` decides where the player goes
 (unit tested), and the coop lobby screen opens over the main menu, leaving any session the game
-kept and hosting the same chamber or run again. The wiki's Coop lobby page says so.
+kept and hosting the same chamber or run again. The wiki's Coop page says so.
 
 ### 2026-12-18 · maintainer · The crosshair stays fixed for a whole Run mode attempt
 **Decision:** The speedrun moderators found that a By place value could still change the
