@@ -70,13 +70,18 @@ namespace p2sr::viewsnaps {
 	inline constexpr std::size_t row_count{ 6 };
 	const setting_info_t*        rows( ) noexcept;
 
-	// what the HUD hint shows; m_shown false holds it hidden.
+	// what the HUD hint shows, a card of rows: the title, then one row per
+	// instruction, each empty for none. m_shown false holds it hidden.
 	struct hint_view_t {
 		bool        m_shown{ };
-		std::string m_route;
-		std::string m_step;  // "Snap 2 of 3"; empty before the first
-		std::string m_hint;
-		std::string m_note;  // one short line: mouse smoothing or zoom; empty for none
+		std::string m_title;    // the armed snap's kind ("Snap", "Mini-snap"), "Armed", or the route's name before its first snap
+		std::size_t m_step{ };  // the armed snap, from 1, of m_steps; 0 for none
+		std::size_t m_steps{ };
+		std::string m_label;  // the first row's: "Move", "Setup" (the route's intro), "Reset"
+		std::string m_move;   // what to do: which way ("1 up 1 right") or the route's own hint ("1 down, then Arm next snap")
+		std::string m_aim;    // a mini-snap's rough turn, aimed by eye (mini_aim)
+		std::string m_lock;   // the axis held still: "Pitch locked" (lock_hint)
+		std::string m_note;   // one short warning: mouse smoothing or zoom
 	};
 
 	struct sources_t {

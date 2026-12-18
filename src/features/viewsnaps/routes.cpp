@@ -343,6 +343,25 @@ namespace p2sr::viewsnaps {
 		return { };
 	}
 
+	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick ) {
+		if( routes.empty( ) )
+			return { };
+		const bool held = !pick.empty( ) && std::any_of( routes.begin( ), routes.end( ), [ & ]( const snap_route_t& route ) { return pick_matches( route, pick ); } );
+		return held ? pick : pick_key( routes.front( ) );
+	}
+
+	std::string route_label( const snap_route_t& route ) {
+		if( route.m_variant.empty( ) )
+			return route.m_name.empty( ) ? "Route" : route.m_name;
+
+		std::string label = route.m_variant;
+		for( std::size_t at = 0; at < label.size( ); ++at ) {
+			if( ( at == 0 || label.size( ) <= 2 ) && label[ at ] >= 'a' && label[ at ] <= 'z' )
+				label[ at ] = static_cast< char >( label[ at ] - 'a' + 'A' );
+		}
+		return label;
+	}
+
 	const char* lock_hint( const snap_step_t& step ) noexcept {
 		if( step.m_kind == snap_kind_t::turn || ( kind_locks( step.m_kind ) && step.m_lock == axis_lock_t::yaw_only ) )
 			return "Pitch locked";
@@ -350,6 +369,10 @@ namespace p2sr::viewsnaps {
 	}
 
 	std::string mini_hint( const snap_step_t& step ) {
+		return "Mini-snap \xC2\xB7 " + mini_aim( step );
+	}
+
+	std::string mini_aim( const snap_step_t& step ) {
 		const view_t turn  = step_turn( step );
 		const double pitch = turn.m_pitch;
 		const double yaw   = turn.m_yaw;
@@ -358,7 +381,7 @@ namespace p2sr::viewsnaps {
 			aim = std::to_string( std::lround( std::fabs( pitch ) ) ) + "\xC2\xB0" + ( pitch < 0.0 ? " up" : " down" );
 		if( std::lround( std::fabs( yaw ) ) > 0 )
 			aim += ( aim.empty( ) ? "" : " " ) + std::to_string( std::lround( std::fabs( yaw ) ) ) + "\xC2\xB0" + ( yaw < 0.0 ? " right" : " left" );
-		return "Mini-snap \xC2\xB7 " + ( aim.empty( ) ? std::string{ "aim by eye" } : "about " + aim ) + " \xC2\xB7 keep moving";
+		return ( aim.empty( ) ? std::string{ "aim by eye" } : "about " + aim ) + " \xC2\xB7 keep moving";
 	}
 
 	const char* kind_label( snap_kind_t kind ) noexcept {

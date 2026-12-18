@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Viewsnap route lists and the snap hint card
+**Decision:** After testing viewsnaps, the maintainer asked for four fixes: the In use marker on
+the Viewsnaps page has to mark the route a map really arms (and Use must pick the route pressed,
+not another of the same name); a route listed under its map shows only its own name, such as its
+variant; a map shows one display name, never that name joined with another; and the snap hint
+sits by default in the bottom left corner, the same distance from the edges as the run status
+chip, as a card like the attempt element's (title row for the snap, then a row per instruction),
+fading and still costing nothing while unchanged, and still off by default.
+**Means:** #1368: `used_pick` and `route_label` (routes.h), Use picks by the route's place in
+its file, the page and Session settings label routes by `route_label` and maps by
+`settings::map_label`; the HUD margins moved to `hud.h` and the hint card is
+ui/screens/hud/viewsnap.rml. Wiki: Viewsnaps.
+
 ### 2026-12-18 · maintainer · Dropped demo messages at a level change are flagged
 **Decision:** The maintainer approved the moderators' optional round 3 recommendation: when the
 client's 32-message wait across a level change overflows, the next demo file records that it

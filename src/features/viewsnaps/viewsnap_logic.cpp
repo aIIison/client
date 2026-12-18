@@ -80,8 +80,4 @@ namespace p2sr::viewsnaps {
 		replace_all( text, "viewsnap_prev", "Previous snap" );
 		return text;
 	}
-
-	std::string step_label( std::size_t step, std::size_t count ) {
-		return "Snap " + std::to_string( step + 1 ) + " of " + std::to_string( count );
-	}
 }

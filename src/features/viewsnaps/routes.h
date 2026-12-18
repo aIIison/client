@@ -94,6 +94,18 @@ namespace p2sr::viewsnaps {
 	// returns the key for a map; empty for none.
 	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
 	std::string picks_get( const std::string& text, const std::string& map );
+	// the key in use for a map with these routes (its file's): the map's
+	// pick while a route answers to it, else the first route's, which is
+	// the route that arms there without a pick (the base sets put the one
+	// for anywhere first). Empty for no routes. Every route whose key
+	// matches it is in use, each in its own place (a colour, CM).
+	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick );
+	// a route's own name where it is listed under its map: its variant
+	// ("Pancake"; a short one like "cm" in capitals, "CM") when it has one,
+	// else its name; "Route" for neither. The base sets name a route
+	// without a variant after its map, so a list beside the map's name
+	// leaves those out (viewsnaps_page.h).
+	std::string route_label( const snap_route_t& route );
 
 	// ---- where routes live: as the trigger sets (triggers.h) ----------------
 
@@ -157,8 +169,10 @@ namespace p2sr::viewsnaps {
 	// a mini-snap's hint, its turn rounded to whole degrees: "Mini-snap,
 	// about 20 deg up 95 deg right, keep moving" with middle dots and degree
 	// signs. The hand turns at the player's own speed and the view lands on
-	// the target exactly.
+	// the target exactly. mini_aim is the part after "Mini-snap", for the
+	// HUD hint's Aim row under the kind.
 	std::string mini_hint( const snap_step_t& step );
+	std::string mini_aim( const snap_step_t& step );
 
 	// every kind as the route editor names it, in the enum's order, and
 	// whether the player picks it for a snap (the editor's kind choice

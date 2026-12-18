@@ -36,13 +36,11 @@ namespace p2sr::hud {
 		};
 
 		// the client's elements: documents in ui/screens/hud, each anchored to
-		// the corner or edge it sits at in the mockup, 2.5% of the width and
-		// 40 of 900 pixels (safe_margin_share) in from the screen's edges. A
-		// value that grows pushes the element away from its anchor, never off
-		// the screen. The challenge mode timer and the attempt element, both
-		// about one chamber, are hidden in the fullgame layout (#336).
-		constexpr float margin_x{ 0.025f };
-		constexpr float margin_y{ 0.044f };
+		// the corner or edge it sits at in the mockup, margin_x and margin_y
+		// (hud.h) in from the screen's edges. A value that grows pushes the
+		// element away from its anchor, never off the screen. The challenge
+		// mode timer and the attempt element, both about one chamber, are
+		// hidden in the fullgame layout (#336).
 
 		// how far the playback bar (playback.rml) reaches past that margin.
 		constexpr float         playback_lift{ 0.165f };

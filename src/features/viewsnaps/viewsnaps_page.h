@@ -28,18 +28,19 @@ namespace p2sr::viewsnaps {
 	// one route as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
 		std::int32_t m_index;       // for use( index ), edit( index ) and revert( index )
+		std::int32_t m_route;       // its place in its map's file, which use( index ) picks
 		bool         m_yours;       // from the player's file
-		bool         m_used;        // the map arms this route
-		bool         m_can_use;     // Use shows: it is in the map's set, the map has several routes and this isn't the picked one
+		bool         m_used;        // the map arms this route where it holds: its key is the map's used_pick
+		bool         m_can_use;     // Use shows: it is in the map's set and not in use
 		bool         m_replaced;    // a base route the player's own set for its map replaces
 		bool         m_current;     // the map loaded now
 		bool         m_first;       // the first route of its map: the map's name and Revert show here
 		bool         m_first_base;  // the first base route, under the base routes' heading
 		char         m_map[ 64 ];
-		char         m_title[ 64 ];    // the chamber's name, or the map
-		char         m_name[ 64 ];     // the route's name
+		char         m_title[ 64 ];    // the map's name (settings::map_label)
+		char         m_name[ 64 ];     // the route's own name (route_label); empty when it is only the map's name
 		char         m_state[ 32 ];    // "Your route" or "Base route"
-		char         m_detail[ 128 ];  // its snaps, and whether it is replaced
+		char         m_detail[ 128 ];  // its place (a colour, CM), its snaps, and whether it is replaced
 		char         m_revert[ 16 ];   // "Revert to base", or "Delete" with no base set to go back to
 		char         m_confirm[ 96 ];  // what the second press does
 	};
