@@ -590,9 +590,10 @@ namespace p2sr::settings {
 		migrate_places( );
 	}
 
-	void FeatureSettings::set_context( condition_t possible, const char* map, bool gameplay_free ) {
+	std::vector< FeatureSettings::place_change_t > FeatureSettings::set_context( condition_t possible, const char* map, bool gameplay_free ) {
+		std::vector< place_change_t > changes;
 		if( !m_installed )
-			return;
+			return changes;
 
 		const char* loaded = map ? map : "";
 		const auto  same   = [ loaded, possible ]( const here_t& here ) {
@@ -600,7 +601,15 @@ namespace p2sr::settings {
 		};
 		const bool gameplay = gameplay_free && !same( m_gameplay_here );
 		if( same( m_here ) && !gameplay )
-			return;
+			return changes;
+
+		// what holds before: the rows with exceptions only, and m_places
+		// doesn't change here, so the pointers stay valid.
+		for( const row_places_t& row : m_places ) {
+			const setting_id_t setting = m_config->find( row.m_setting.c_str( ) );
+			if( placeable( setting ) )
+				changes.push_back( { setting, holding_here( setting ) } );
+		}
 
 		m_here = { possible, loaded };
 		if( gameplay )
@@ -610,6 +619,35 @@ namespace p2sr::settings {
 				reapply( index );
 		}
 		apply_plain_rows( );
+
+		changes.erase( std::remove_if( changes.begin( ), changes.end( ),
+		                               [ this ]( place_change_t& change ) {
+			                               const exception_t* before = change.m_place;
+			                               change.m_place            = holding_here( change.m_setting );
+			                               return change.m_place == before;
+		                               } ),
+		               changes.end( ) );
+		return changes;
+	}
+
+	double FeatureSettings::acting( setting_id_t setting ) const {
+		const setting_info_t* info = m_installed ? m_config->info( setting ) : nullptr;
+		if( !info )
+			return 0.0;
+
+		const feature_t which = feature_of( setting );
+		if( which != feature_t::count )
+			return effective( static_cast< std::size_t >( which ) );
+		switch( info->m_type ) {
+		case setting_type_t::toggle:
+			return m_config->toggle( setting ) ? 1.0 : 0.0;
+		case setting_type_t::integer:
+			return m_config->integer( setting );
+		case setting_type_t::decimal:
+			return m_config->decimal( setting );
+		default:
+			return 0.0;
+		}
 	}
 
 	bool FeatureSettings::placeable( setting_id_t setting ) const {

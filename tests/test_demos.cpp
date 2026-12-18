@@ -2801,6 +2801,64 @@ namespace p2sr::tests {
 			return installed && recorded && flagged && lines && actions;
 		}
 
+		// #1339: the values by place holding at a file's start, then each the
+		// client starts or stops by itself, with what made it.
+		bool test_place_stamps( ) {
+			namespace stamp = demos::stamp;
+			const TempFolder folder{ "place_stamps" };
+
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources{ };
+			sources.m_events         = &events;
+			sources.m_sink           = &sink;
+			sources.m_version        = "test";
+			sources.m_client_library = os::executable_path( );
+			sources.m_state          = []( void*, demos::stamp_state_t& state ) {
+                state.m_mode = run_mode_t::run;
+			};
+			sources.m_places = []( void*, std::vector< stamp::place_t >& places ) {
+				places.push_back( { "feature_pb_ghost", "1", "coop", "ignored" } );
+			};
+			const bool installed = stamps.install( sources );
+
+			stamps.place_changed( { "fps_max", "300", "cm", "map x loaded" } );  // not recording: nothing
+			sink.m_tick = 2;
+			sink.open( );
+			sink.m_tick = 40;
+			stamps.place_changed( { "feature_partner_view_fps", "500", "", "level ended" } );
+			const std::string path = folder.file( "demo.dem" );
+			sink.m_tick            = 50;
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			stamp::report_t                      report;
+			const bool                           read = stamp::read_file( path, report ) && stamp::valid( report );
+			std::vector< const stamp::entry_t* > places;
+			for( const stamp::entry_t& entry : report.m_entries ) {
+				if( entry.m_type == stamp::message_place )
+					places.push_back( &entry );
+			}
+			const bool recorded = read && places.size( ) == 2 && !places[ 0 ]->m_change && places[ 0 ]->m_name == "feature_pb_ghost" &&
+			                      places[ 0 ]->m_value == "1 (coop holds; holding at the start)" && places[ 1 ]->m_tick == 40 && places[ 1 ]->m_change &&
+			                      places[ 1 ]->m_value == "500 (own value; level ended)";
+			std::string printed;
+			demos::print_report(
+			    report,
+			    []( void* context, const char* line ) {
+				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			    },
+			    &printed );
+			const bool lines = printed.find( "start, tick 2: by place: feature_pb_ghost = 1 (coop holds; holding at the start)\n" ) != std::string::npos &&
+			                   printed.find( "change at tick 40: automatic by place: feature_partner_view_fps = 500 (own value; level ended)\n" ) != std::string::npos;
+
+			if( !( installed && recorded && lines ) )
+				std::printf( "  installed=%d read=%d places=%u lines=%d\n%s", installed, read, static_cast< unsigned >( places.size( ) ), lines, printed.c_str( ) );
+			return installed && recorded && lines;
+		}
+
 		// #717: what the recording player did, from the packets and the user
 		// commands between them.
 		bool test_demo_values( ) {
@@ -3020,6 +3078,7 @@ namespace p2sr::tests {
 		    { "demos setting stamps", test_setting_stamps },
 		    { "demos modpack stamps", test_modpack_stamps },
 		    { "demos input stamps", test_input_stamps },
+		    { "demos place stamps", test_place_stamps },
 		};
 	}
 

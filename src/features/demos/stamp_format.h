@@ -69,6 +69,7 @@ namespace p2sr::demos::stamp {
 		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
 		message_hash_missing  = 0x2b,  // file (as its record entry names it), reason: a listed library whose hash couldn't be read
 		message_input         = 0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one (#1342)
+		message_place         = 0x31,  // setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the start, or set or taken back by the client (#1339)
 	};
 
 	// what a loaded-plugin entry is.
@@ -164,6 +165,19 @@ namespace p2sr::demos::stamp {
 	// and the Action commands its bind ran, "; " between them.
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
 	MessageWriter hash_missing( const char* file, const char* reason ) noexcept;
+
+	// a Settings row's value by place (#1339): at a file's start each one
+	// holding, and as the client changes the row by itself, each start and
+	// end of one with what made it (the map that loaded, the level ending).
+	// m_place is its place as the settings file writes it ("cm",
+	// "@sp_a1_intro3"); empty when the row's own value comes back.
+	struct place_t {
+		std::string m_setting;
+		std::string m_value;
+		std::string m_place;
+		std::string m_trigger;
+	};
+	MessageWriter place( const place_t& place ) noexcept;
 
 	// a mounted modpack (#1013): its name and the SHA-256 of its manifest
 	// (modpacks/modpack_approval.h, manifest_hash), the value the approved

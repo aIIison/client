@@ -43,9 +43,13 @@ namespace p2sr {
 		// the rows' values by place follow the player's place and map (#609,
 		// #1269); the rows that affect gameplay only where the rules let a
 		// place act (#1059).
-		void follow_play( settings::FeatureSettings& rows, const game_state_t& state, const char* map, bool started, run_mode_t mode ) {
+		// A demo records each value by place that starts or stops holding,
+		// with what made it (#1339): trigger.
+		void follow_play( settings::FeatureSettings& rows, const Config& config, const game_state_t& state, const char* map, bool started, run_mode_t mode,
+		                  demos::DemoStamps& stamps, const std::string& trigger ) {
 			const settings::play_t play = play_of( state, map, started, mode );
-			rows.set_context( settings::possible_conditions( play ), map, settings::gameplay_conditions_free( play ) );
+			for( const auto& change : rows.set_context( settings::possible_conditions( play ), map, settings::gameplay_conditions_free( play ) ) )
+				stamps.place_changed( Client::place_stamp( config, rows, change.m_setting, change.m_place, trigger ) );
 		}
 
 		// the commands of one kind a setting has on keys now: one at most,
@@ -356,12 +360,13 @@ namespace p2sr {
 		// the rows' values by place follow where the player is, at the events that
 		// change it, never per frame; their listeners come first, so every
 		// feature already acts on the row's value when its own listener runs.
-		follow_play( m_feature_settings, m_game_state, "", false, m_mode );
+		follow_play( m_feature_settings, m_config, m_game_state, "", false, m_mode, m_demo_stamps, "client start" );
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* context, const map_loaded_event_t& event ) {
 			             auto& client = *static_cast< Client* >( context );
 			             client.m_config.save( );
-			             follow_play( client.m_feature_settings, client.m_game_state, event.m_map, false, client.m_mode );
+			             follow_play( client.m_feature_settings, client.m_config, client.m_game_state, event.m_map, false, client.m_mode, client.m_demo_stamps,
+			                          std::string{ "map " } + event.m_map + " loaded" );
 			             client.follow_funnel( );
 			             // the crosshair and portal indicator keep what they have
 			             // until the map unloads, in every mode (#1012).
@@ -372,7 +377,8 @@ namespace p2sr {
 		             m_events.add_listener< level_start_event_t >(
 		                 []( void* context, const level_start_event_t& event ) {
 			                 auto& client = *static_cast< Client* >( context );
-			                 follow_play( client.m_feature_settings, client.m_game_state, event.m_map, true, client.m_mode );
+			                 follow_play( client.m_feature_settings, client.m_config, client.m_game_state, event.m_map, true, client.m_mode, client.m_demo_stamps,
+			                              std::string{ "level " } + event.m_map + " started" );
 			                 client.follow_funnel( );
 		                 },
 		                 this ) &&
@@ -382,7 +388,7 @@ namespace p2sr {
 			                 auto& client = *static_cast< Client* >( context );
 			                 client.m_feature_settings.release_holds( );
 			                 client.m_feature_settings.lock_section( nullptr, nullptr );
-			                 follow_play( client.m_feature_settings, client.m_game_state, "", false, client.m_mode );
+			                 follow_play( client.m_feature_settings, client.m_config, client.m_game_state, "", false, client.m_mode, client.m_demo_stamps, "level ended" );
 		                 },
 		                 this ) &&
 		             m_events.add_listener< client_shutdown_event_t >(
@@ -396,7 +402,8 @@ namespace p2sr {
 		                 []( void* context, const mode_changed_event_t& ) {
 			                 auto&       client = *static_cast< Client* >( context );
 			                 const char* map    = client.m_game_state.m_loading ? "" : client.m_game_state.m_map;
-			                 follow_play( client.m_feature_settings, client.m_game_state, map, map[ 0 ] != '\0', client.m_mode );
+			                 follow_play( client.m_feature_settings, client.m_config, client.m_game_state, map, map[ 0 ] != '\0', client.m_mode, client.m_demo_stamps,
+			                              std::string{ "mode changed to " } + run_mode_name( client.m_mode ) );
 			                 client.practice_headings( );
 		                 },
 		                 this ),
@@ -897,4 +904,11 @@ namespace p2sr {
 		apply_enabled_state( );
 	}
 
+	demos::stamp::place_t Client::place_stamp( const Config& config, const settings::FeatureSettings& rows, setting_id_t setting, const settings::exception_t* place,
+	                                           const std::string& trigger ) {
+		char value[ 32 ]{ };
+		std::snprintf( value, sizeof( value ), "%.6g", rows.acting( setting ) );
+		const setting_info_t* info = config.info( setting );
+		return { info ? info->m_name : "", value, place ? settings::place_text( place->m_place ) : std::string{ }, trigger };
+	}
 }

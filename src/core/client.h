@@ -154,6 +154,11 @@ namespace p2sr {
 		}
 
 		// the snapshot the engine bridge refreshes every tick.
+		// client.cpp: a row's value by place as a demo records it (#1339):
+		// its value now, the place holding (null: none) and what made it.
+		static demos::stamp::place_t place_stamp( const Config& config, const settings::FeatureSettings& rows, setting_id_t setting, const settings::exception_t* place,
+		                                          const std::string& trigger );
+
 		const game_state_t& game_state( ) const noexcept {
 			return m_game_state;
 		}

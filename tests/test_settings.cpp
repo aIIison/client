@@ -247,16 +247,19 @@ namespace p2sr::tests {
 			ok = ok && client.value( feature_t::pb_ghost ) == 0 && stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) && !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) &&
 			     note[ 0 ] == '\0';
 			const int applied = client.m_applied;
-			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
-			ok = ok && client.m_applied == applied;
-			rows.set_context( in_level( true, false, true, false, false ), "mp_coop_doors" );
-			ok = ok && client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) && stamp_is( client, feature_t::pb_ghost, "1 active allowed" ) &&
+			ok                = ok && rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( );
+			ok                = ok && client.m_applied == applied;
+			// #1339: what a demo records as changed by the client itself.
+			const auto coop = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_doors" );
+			ok              = ok && coop.size( ) == 1 && coop[ 0 ].m_setting == ghost && coop[ 0 ].m_place && rows.acting( ghost ) == 1.0;
+			ok              = ok && client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) && stamp_is( client, feature_t::pb_ghost, "1 active allowed" ) &&
 			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && text_is( note, "Coop here: On" );
 
 			// a number on one map, and back to its own value on the next.
-			ok = ok && rows.set_places( rate, one_place( only_in::anywhere, 250.0, { "mp_coop_doors" } ) ) && client.value( feature_t::partner_view_fps ) == 250;
-			rows.set_context( in_level( true, false, true, false, false ), "mp_coop_race_2" );
-			ok = ok && client.value( feature_t::partner_view_fps ) == 500 && client.value( feature_t::pb_ghost ) == 1;
+			ok              = ok && rows.set_places( rate, one_place( only_in::anywhere, 250.0, { "mp_coop_doors" } ) ) && client.value( feature_t::partner_view_fps ) == 250;
+			const auto race = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_race_2" );
+			ok              = ok && race.size( ) == 1 && race[ 0 ].m_setting == rate && !race[ 0 ].m_place && rows.acting( rate ) == 500.0;
+			ok              = ok && client.value( feature_t::partner_view_fps ) == 500 && client.value( feature_t::pb_ghost ) == 1;
 
 			// set elsewhere (p2sr_feature): the row's own value is saved, the exception still counts.
 			ok = ok && rows.set( feature_t::pb_ghost, 0 ) && client.value( feature_t::pb_ghost ) == 1 && config.saved( ghost ) == 0.0;
