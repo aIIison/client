@@ -55,6 +55,33 @@ namespace p2sr::settings {
 		return nullptr;
 	}
 
+	std::string place_text( const place_t& place ) {
+		std::string text = condition_words( place.m_where & only_in::every );
+		std::replace( text.begin( ), text.end( ), '+', ' ' );
+		for( const std::string& map : place.m_maps )
+			text += ( text.empty( ) ? "" : " " ) + map;
+
+		return text;
+	}
+
+	place_t parse_place( const char* text ) {
+		place_t place;
+		for( const char* at = text; at && *at; ) {
+			const std::string word = part( at, " " );
+			at += std::strspn( at, " " );
+			if( word.empty( ) )
+				continue;
+
+			const condition_t condition = parse_condition( word.c_str( ) );
+			if( condition != only_in::anywhere )
+				place.m_where |= condition;
+			else
+				place.m_maps.push_back( word );
+		}
+
+		return place;
+	}
+
 	std::string places_text( const std::vector< row_places_t >& rows ) {
 		std::string text;
 		for( const row_places_t& row : rows ) {

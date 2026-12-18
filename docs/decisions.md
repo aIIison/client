@@ -39,6 +39,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
   setting still holds moves to the file once, on install, and the setting is reset.
 - **Means:** plan task 4b (#1329); `docs/plan.md` section 2 lists the file.
 
+### 2026-12-18 · maintainer · Values by place live beside the setting
+
+- **Decision:** a Settings row's values by place are stored as the setting's own variants and
+  written as `name @ <place> = value` lines under it, instead of one packed text setting.
+- **Means:** `settings.by_place` and `settings.only_in` from an older file move once into the
+  rows' variants as the rows are added, then are no longer registered (#1328); `Config`
+  listeners hear about a changed list of values by place.
+
 ### 2026-12-18 · maintainer · The settings file plan is approved, contract change included
 
 - **Decision:** the settings file plan is accepted as written and building starts, including
