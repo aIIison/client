@@ -37,6 +37,9 @@ namespace p2sr {
 		using changed_fn_t = void ( * )( void* context );
 		// it couldn't connect to the game; why, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
+		// the engine dropped this game from a map, and why (#1383). before is
+		// the session as it was then: the next frame reads it again.
+		using disconnected_fn_t = void ( * )( void* context, disconnect_reason_t reason, const lobby_state_t& before );
 
 		struct sources_t {
 			Events*          m_events;
@@ -44,6 +47,8 @@ namespace p2sr {
 			failed_fn_t      m_failed;   // may be null
 			run_command_fn_t m_command;  // may be null: the game's auto start stays
 			void*            m_context;
+			// appended: may be null; nobody hears of a disconnect.
+			disconnected_fn_t m_disconnected;
 		};
 
 		static constexpr std::size_t   max_invites{ 8 };
@@ -169,6 +174,10 @@ namespace p2sr {
 		// whether a session's settings carry the cheat mark; tests call it
 		// with their own trees.
 		static bool cheat_marked( const sdk::key_symbols_t& symbols, const sdk::key_values_t* settings );
+
+		// the reason text of the engine's OnEngineDisconnectReason, sorted
+		// (docs/re/coop_lobby.md); tests call it with the game's texts.
+		static disconnect_reason_t disconnect_reason( const char* text ) noexcept;
 
 		// the client's p2sr_status lines.
 		void print_status( print_fn_t print, void* context ) const;

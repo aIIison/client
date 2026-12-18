@@ -295,6 +295,7 @@ namespace p2sr::coop_lobby {
 		m_last_partner = false;
 		m_last_invites = 0;
 		m_campaign     = false;
+		m_return       = { };
 	}
 
 	const lobby_state_t* CoopLobbyScreen::state( ) const {
@@ -971,7 +972,8 @@ namespace p2sr::coop_lobby {
 	}
 
 	void CoopLobbyScreen::on_map_loaded( void* context, const map_loaded_event_t& ) {
-		auto* screen = static_cast< CoopLobbyScreen* >( context );
+		auto* screen             = static_cast< CoopLobbyScreen* >( context );
+		screen->m_left_by_choice = false;
 		if( screen->m_reset.active( ) )
 			return;
 
@@ -1002,6 +1004,125 @@ namespace p2sr::coop_lobby {
 			screen->finish_reset( );
 		else if( screen->m_reset.phase( ) != before )
 			screen->refresh( );
+	}
+
+	bool CoopLobbyScreen::disconnected( disconnect_reason_t reason, const lobby_state_t& before, bool swap_running ) {
+		const bool chose = m_left_by_choice;
+		m_left_by_choice = false;
+		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
+			return false;
+		if( route_after_disconnect( { reason, before.m_role, chose, swap_running } ) != after_disconnect_t::lobby )
+			return false;
+		if( !m_sources.m_events ) {
+			copy_text( m_return_outcome, "the main menu: no frame events to wait for the menu with" );
+			return false;
+		}
+
+		m_return            = { };
+		m_return.m_reason   = reason;
+		m_return.m_role     = before.m_role;
+		m_return.m_campaign = campaign_session( before );
+		// a campaign run this lobby hosted goes back to the run's first map.
+		copy_text( m_return.m_map, m_return.m_campaign && m_campaign && m_campaign_map[ 0 ] ? m_campaign_map : before.m_map );
+		copy_text( m_return.m_partner, before.m_partner_name );
+		if( !m_sources.m_events->add_listener< frame_event_t >( &on_return_frame, this ) ) {
+			copy_text( m_return_outcome, "the main menu: no room for a frame listener" );
+			return false;
+		}
+		m_return.m_pending = true;
+		return true;
+	}
+
+	// only while on the way back.
+	void CoopLobbyScreen::on_return_frame( void* context, const frame_event_t& event ) {
+		auto* screen = static_cast< CoopLobbyScreen* >( context );
+		screen->step_return( event.m_state, event.m_frame_time );
+	}
+
+	// the map ends first; at the menu the main menu opens at its first frame,
+	// and the lobby at the next, over it. a session the game kept from the
+	// map is left first, so the lobby starts clean: a host hosts again on
+	// the same map and mode, a guest sees the lobby without a session.
+	bool CoopLobbyScreen::step_return( const game_state_t* game, float frame_time ) {
+		if( !m_return.m_pending )
+			return true;
+		if( !m_enabled.load( std::memory_order_relaxed ) ) {
+			end_return( "the main menu: the coop lobby is off" );
+			return true;
+		}
+		m_return.m_elapsed += frame_time;
+		if( m_return.m_elapsed >= return_seconds ) {
+			end_return( "the main menu: the lobby didn't come back in time" );
+			notice( "The coop lobby couldn't open again: invite your partner from the menu" );
+			return true;
+		}
+		if( game && game->m_loading ) {
+			end_return( "the main menu: a map loaded instead" );
+			return true;
+		}
+		const bool at_menu = game && game->m_map[ 0 ] == '\0';
+		if( !at_menu || ++m_return.m_menu_frames < 2 )
+			return false;
+
+		const lobby_state_t* lobby = state( );
+		if( !lobby ) {
+			end_return( "the main menu: the lobby lost the game's match session" );
+			return true;
+		}
+		const bool host = m_return.m_role == lobby_role_t::host;
+		if( lobby->m_role != lobby_role_t::none && !( host && lobby->m_role == lobby_role_t::host && lobby->m_phase == lobby_phase_t::lobby ) ) {
+			// the session of the map: left once, then the menu's own.
+			const coop_lobby_actions_t& actions = m_sources.m_actions;
+			if( !m_return.m_left && actions.m_leave )
+				actions.m_leave( actions.m_context );
+			m_return.m_left = true;
+			return false;
+		}
+
+		char map[ 64 ];
+		char name[ 64 ];
+		copy_text( map, m_return.m_map );
+		copy_text( name, m_campaign_name );
+		const bool hosts  = host && lobby->m_role == lobby_role_t::none && map[ 0 ];
+		const bool opened = hosts ? open( map, m_return.m_campaign ? name : nullptr ) : open( );
+		if( !opened ) {
+			end_return( "the main menu: the lobby couldn't open" );
+			notice( "The coop lobby couldn't open again: invite your partner from the menu" );
+			return true;
+		}
+
+		char        text[ 112 ];
+		const char* partner = m_return.m_partner[ 0 ] ? m_return.m_partner : host ? "Your partner"
+		                                                                          : "the host";
+		if( m_return.m_reason == disconnect_reason_t::partner_left )
+			std::snprintf( text, sizeof( text ), "%s left: invite someone to play again", partner );
+		else
+			std::snprintf( text, sizeof( text ), host ? "Lost the connection to %s: invite someone to play again" : "Lost the connection to %s", partner );
+		notice( text );
+		end_return( host ? "the coop lobby, hosting again" : "the coop lobby" );
+		return true;
+	}
+
+	void CoopLobbyScreen::end_return( const char* outcome ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_return_frame, this );
+		m_return.m_pending = false;
+		copy_text( m_return_outcome, outcome );
+	}
+
+	void CoopLobbyScreen::print_status( print_fn_t print, void* context ) const {
+		if( !print )
+			return;
+
+		char        line[ 224 ];
+		const char* last = m_return_outcome[ 0 ] ? m_return_outcome : "none yet";
+		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop lobby return: off: the coop lobby is off, so a partner leaving goes to the main menu" );
+		else if( !state( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop lobby return: off: the game's match events weren't reached, so a partner leaving goes to the main menu" );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop lobby return: on (a partner leaving or a lost connection opens the coop lobby)%s; last: %s", m_return.m_pending ? ", on the way back" : "", last );
+		print( context, line );
 	}
 
 }

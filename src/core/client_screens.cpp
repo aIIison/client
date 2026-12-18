@@ -729,6 +729,12 @@ namespace p2sr {
 			// found out on the game thread: the row goes off, and p2sr_status says why.
 			sources.m_failed  = &row_failed< feature_t::coop_lobby >;
 			sources.m_command = member_callback< &Client::run_command >;
+			// a partner gone takes the player back to the lobby (#1383); a
+			// host swap moves both players itself.
+			sources.m_disconnected = []( void* context, disconnect_reason_t reason, const lobby_state_t& before ) {
+				auto& client = *static_cast< Client* >( context );
+				client.m_coop_lobby.disconnected( reason, before, client.m_host_swap.phase( ) != coop::swap_phase_t::idle );
+			};
 			if( !client.m_match_lobby.install( sources ) )
 				return false;
 
@@ -936,6 +942,8 @@ namespace p2sr {
 	}
 
 	bool Client::leave_map( ) {
+		// by choice: the main menu after it, not the coop lobby (#1383).
+		m_coop_lobby.note_left( );
 		return run_command( "disconnect" );
 	}
 

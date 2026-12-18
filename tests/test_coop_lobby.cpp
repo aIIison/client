@@ -3,6 +3,7 @@
 #include "config.h"
 #include "coop_lobby/coop_lobby_screen.h"
 #include "coop_lobby/invite_card.h"
+#include "coop_lobby/partner_return.h"
 #include "events.h"
 #include "fake_object.h"
 #include "game_state.h"
@@ -1266,6 +1267,114 @@ namespace p2sr::tests {
 			return empty && bound && newest && dismissed && accepted && again;
 		}
 
+		// #1383: the engine's disconnect reasons, as the engine, the server
+		// and a disconnect command word them (docs/re/coop_lobby.md).
+		bool test_disconnect_reason( ) {
+			return MatchLobby::disconnect_reason( "Partner disconnected" ) == disconnect_reason_t::partner_left &&
+			       MatchLobby::disconnect_reason( "partner disconnected.\n" ) == disconnect_reason_t::partner_left &&
+			       MatchLobby::disconnect_reason( "Connection to server timed out." ) == disconnect_reason_t::connection_lost &&
+			       MatchLobby::disconnect_reason( "Server shutting down.\n" ) == disconnect_reason_t::server_shutdown &&
+			       MatchLobby::disconnect_reason( "Kicked by Console.\n" ) == disconnect_reason_t::other && MatchLobby::disconnect_reason( "" ) == disconnect_reason_t::other &&
+			       MatchLobby::disconnect_reason( nullptr ) == disconnect_reason_t::other;
+		}
+
+		// #1383: only a partner gone or a lost connection goes to the lobby;
+		// a choice to leave, a host that quit, a swap and no session don't.
+		bool test_route_after_disconnect( ) {
+			using coop_lobby::after_disconnect_t;
+			using coop_lobby::route_after_disconnect;
+			const auto route = []( disconnect_reason_t reason, lobby_role_t role, bool chose = false, bool swap = false ) {
+				return route_after_disconnect( { reason, role, chose, swap } );
+			};
+			const bool lobby = route( disconnect_reason_t::partner_left, lobby_role_t::host ) == after_disconnect_t::lobby &&
+			                   route( disconnect_reason_t::connection_lost, lobby_role_t::host ) == after_disconnect_t::lobby &&
+			                   route( disconnect_reason_t::connection_lost, lobby_role_t::guest ) == after_disconnect_t::lobby &&
+			                   route( disconnect_reason_t::partner_left, lobby_role_t::guest ) == after_disconnect_t::lobby;
+			const bool menu = route( disconnect_reason_t::server_shutdown, lobby_role_t::guest ) == after_disconnect_t::menu &&
+			                  route( disconnect_reason_t::other, lobby_role_t::host ) == after_disconnect_t::menu &&
+			                  route( disconnect_reason_t::partner_left, lobby_role_t::none ) == after_disconnect_t::menu &&
+			                  route( disconnect_reason_t::partner_left, lobby_role_t::host, true ) == after_disconnect_t::menu &&
+			                  route( disconnect_reason_t::connection_lost, lobby_role_t::guest, true ) == after_disconnect_t::menu &&
+			                  route( disconnect_reason_t::partner_left, lobby_role_t::host, false, true ) == after_disconnect_t::menu;
+			return lobby && menu;
+		}
+
+		// #1383: a host whose partner left is back in its lobby at the
+		// menu's second frame, hosting the same chamber again; a guest who
+		// lost the host sees the lobby without a session; a host that quit
+		// and a player who left by choice stay at the main menu.
+		bool test_screen_partner_left( ) {
+			Ui                          ui;
+			Events                      events;
+			game_state_t                game{ };
+			lobby_log_t                 log;
+			coop_lobby::CoopLobbyScreen screen;
+			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
+				return false;
+
+			const auto in_map = [ & ]( lobby_role_t role ) {
+				log.m_state           = { };
+				log.m_state.m_role    = role;
+				log.m_state.m_phase   = lobby_phase_t::game;
+				log.m_state.m_partner = true;
+				copy_text( log.m_state.m_partner_name, "Atlas" );
+				copy_text( log.m_state.m_map, "mp_coop_doors" );
+				copy_text( log.m_state.m_mode, "coop_challenge" );
+				copy_text( game.m_map, "mp_coop_doors" );
+				log.m_log.clear( );
+			};
+			const auto frame = [ & ]( float seconds = 0.0f ) {
+				events.dispatch( frame_event_t{ 0, seconds, &game } );
+			};
+
+			// the host: the map ends, the menu shows, then the lobby; the
+			// session of the map goes and a new one hosts the same chamber.
+			in_map( lobby_role_t::host );
+			const bool routed = screen.disconnected( disconnect_reason_t::partner_left, log.m_state, false ) && screen.returning( );
+			frame( );
+			const bool waits = !screen.showing( ) && log.m_log.empty( );
+			game.m_map[ 0 ]  = '\0';
+			frame( );
+			const bool menu_first = !screen.showing( );
+			frame( );
+			frame( );
+			const bool hosted = screen.showing( ) && !screen.returning( ) && log.m_log == "leave host:mp_coop_doors " && log.m_state.m_role == lobby_role_t::host &&
+			                    screen.view( ).m_can_invite;
+			screen.close( );
+
+			// a guest that lost its host: the lobby, no session, nothing hosted.
+			in_map( lobby_role_t::guest );
+			const bool guest_routed = screen.disconnected( disconnect_reason_t::connection_lost, log.m_state, false );
+			game.m_map[ 0 ]         = '\0';
+			frame( );
+			frame( );
+			frame( );
+			const bool guest = guest_routed && screen.showing( ) && log.m_log == "leave " && log.m_state.m_role == lobby_role_t::none;
+			screen.close( );
+
+			// the host quit, the player left, a swap: the main menu.
+			in_map( lobby_role_t::guest );
+			const bool quit = !screen.disconnected( disconnect_reason_t::server_shutdown, log.m_state, false );
+			in_map( lobby_role_t::host );
+			screen.note_left( );
+			const bool chose = !screen.disconnected( disconnect_reason_t::partner_left, log.m_state, false );
+			const bool swap  = !screen.disconnected( disconnect_reason_t::partner_left, log.m_state, true );
+			game.m_map[ 0 ]  = '\0';
+			frame( );
+			frame( );
+			frame( );
+			const bool stayed = !screen.showing( ) && log.m_log.empty( );
+
+			// it gives up when the lobby doesn't come back: the main menu stays.
+			in_map( lobby_role_t::host );
+			const bool late_routed = screen.disconnected( disconnect_reason_t::partner_left, log.m_state, false );
+			frame( coop_lobby::CoopLobbyScreen::return_seconds );
+			const bool gave_up = late_routed && !screen.returning( ) && !screen.showing( ) && log.m_log.empty( );
+
+			screen.remove( );
+			return routed && waits && menu_first && hosted && guest && quit && chose && swap && stayed && gave_up;
+		}
+
 		const test_t tests[]{
 		    { "key values build", &test_key_values_build },
 		    { "key values read", &test_key_values_read },
@@ -1288,6 +1397,9 @@ namespace p2sr::tests {
 		    { "coop lobby avatar cache", &test_avatar_cache },
 		    { "avatar cache stranger", &test_avatar_stranger },
 		    { "coop invite card", &test_invite_card },
+		    { "match lobby disconnect reasons", &test_disconnect_reason },
+		    { "coop lobby route after a disconnect", &test_route_after_disconnect },
+		    { "coop lobby after the partner left", &test_screen_partner_left },
 		};
 	}
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "avatar_cache.h"
+#include "callback.h"
 #include "chamber_backdrop.h"
 #include "config.h"
 #include "events.h"
@@ -8,6 +9,7 @@
 #include "game_state.h"
 #include "invite_card.h"
 #include "match_lobby_state.h"
+#include "partner_return.h"
 #include "progress_reset.h"
 #include "ui.h"
 
@@ -207,6 +209,30 @@ namespace p2sr::coop_lobby {
 		// the coop link: a P2SR host reset this guest's progress.
 		void reset_by_host( );
 
+		// back to the lobby when the partner is gone (#1383, partner_return.h).
+		// at the menu it waits for this long, then leaves the main menu as it is.
+		static constexpr float return_seconds{ 10.0f };
+
+		// this player leaves the map by choice (the pause menu's exit, a
+		// reset, a swap): a disconnect that follows goes to the main menu.
+		void note_left( ) noexcept {
+			m_left_by_choice = true;
+		}
+
+		// the engine left a map, and why (MatchLobby's disconnected); before is
+		// the session as it was in the map. true when it goes back to the
+		// lobby: at the menu the lobby fades in over the main menu, a host's
+		// session hosting again on its map and mode, so it can invite again.
+		bool disconnected( disconnect_reason_t reason, const lobby_state_t& before, bool swap_running );
+
+		// on the way back to the lobby.
+		bool returning( ) const noexcept {
+			return m_return.m_pending;
+		}
+
+		// the client's p2sr_status line.
+		void print_status( print_fn_t print, void* context ) const;
+
 		const ProgressReset& progress( ) const noexcept {
 			return m_reset;
 		}
@@ -297,6 +323,11 @@ namespace p2sr::coop_lobby {
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_reset_frame( void* context, const frame_event_t& event );
+		static void on_return_frame( void* context, const frame_event_t& event );
+
+		// a step of the way back to the lobby; true when it is over.
+		bool step_return( const game_state_t* game, float frame_time );
+		void end_return( const char* outcome );
 
 		// this game hosts a coop map that finished loading.
 		bool hosting_map( ) const;
@@ -322,6 +353,22 @@ namespace p2sr::coop_lobby {
 		bool m_campaign{ };
 		char m_campaign_map[ 64 ]{ };
 		char m_campaign_name[ 64 ]{ };
+
+		// the way back to the lobby (#1383): the session it had in the map.
+		struct return_t {
+			bool                m_pending;
+			bool                m_left;  // it left a session the game kept, to host again
+			disconnect_reason_t m_reason;
+			lobby_role_t        m_role;
+			bool                m_campaign;  // the session played the campaign
+			char                m_map[ 64 ];
+			char                m_partner[ 64 ];
+			std::uint32_t       m_menu_frames;  // frames at the menu so far
+			float               m_elapsed;      // seconds at the menu
+		};
+		return_t m_return{ };
+		bool     m_left_by_choice{ };
+		char     m_return_outcome[ 112 ]{ };  // the last way back, for p2sr_status
 
 		// the progress reset, and the partner it reset with, to invite again.
 		ProgressReset m_reset;

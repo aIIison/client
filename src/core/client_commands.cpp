@@ -1002,14 +1002,17 @@ namespace p2sr {
 			console_print( "[p2sr] chat input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
 			               input.substr( end ).c_str( ) );
 		} );
-		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
-		// with an action, the lobby screen's own first (open hosts the
-		// chamber), for the game test (tests/game/coop_lobby.cfg).
-		client.m_engine.add_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it: p2sr_coop_lobby [open [map]|leave|start].", []( const sdk::CCommand& command ) {
+		// p2sr_coop_lobby [open [map]|close|leave|start]: the coop lobby's
+		// state; with an action, the lobby screen's own first (open hosts the
+		// chamber; close keeps the session), for the game tests
+		// (tests/game/coop_lobby.cfg, coop_partner_left.cfg).
+		client.m_engine.add_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it: p2sr_coop_lobby [open [map]|close|leave|start].", []( const sdk::CCommand& command ) {
 			const char* action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 			if( std::strcmp( action, "open" ) == 0 ) {
 				const bool opened = g_client.feature_active( feature_t::coop_lobby ) && g_client.m_coop_lobby.open( command.ArgC( ) > 2 ? command.Arg( 2 ) : nullptr );
 				console_print( opened ? "[p2sr] coop lobby: open\n" : "[p2sr] coop lobby: couldn't open\n" );
+			} else if( std::strcmp( action, "close" ) == 0 ) {
+				g_client.m_coop_lobby.close( );
 			} else if( std::strcmp( action, "leave" ) == 0 ) {
 				g_client.m_coop_lobby.leave( );
 			} else if( std::strcmp( action, "start" ) == 0 ) {
@@ -1022,6 +1025,8 @@ namespace p2sr {
 			for( std::size_t row = 0; row < lobby.friend_count( ); ++row )
 				pictures += lobby.friend_avatar( row )[ 0 ] ? 1u : 0u;
 			console_print( "[p2sr] coop lobby invite list: %u friends, %u with a picture\n", static_cast< unsigned >( lobby.friend_count( ) ), pictures );
+			console_print( "[p2sr] coop lobby screen: %s%s\n", lobby.showing( ) ? "open" : "closed", lobby.returning( ) ? ", on the way back" : "" );
+			lobby.print_status( []( void*, const char* line ) { console_print( "%s\n", line ); }, nullptr );
 		} );
 		// p2sr_coop_swap_host: the pause menu's Swap host entry as a bindable
 		// command (#783): both players press it, and the swap starts once

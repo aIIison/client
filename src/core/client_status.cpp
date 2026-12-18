@@ -161,6 +161,7 @@ namespace p2sr {
 		print( context, line );
 		m_coop_link.print_status( print, context );
 		m_host_swap.print_status( print, context );
+		m_coop_lobby.print_status( print, context );
 		char remote_view[ 120 ];
 		m_remote_view.status( m_game_state.m_player.m_buttons, m_game_state.m_partner.m_buttons, remote_view, sizeof( remote_view ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   coop partner view: %s", remote_view );

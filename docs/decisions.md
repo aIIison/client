@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · A coop partner leaving returns the player to the coop lobby
+**Decision:** In online coop, when the partner leaves or the connection to them is lost, the
+player goes back to the client's coop lobby instead of the main menu, with the host's lobby still
+hosting so they can invite someone again. A player who chose to leave, and a guest whose host
+quit, still go to the main menu. If the client can't tell why the map ended, it keeps the old
+behaviour and `p2sr_status` says why. The move from the game to the lobby fades like any screen.
+**Means:** #1383: `frontend/match_lobby` reads the engine's `OnEngineDisconnectReason` match
+event (docs/re/coop_lobby.md), `features/coop_lobby/partner_return` decides where the player goes
+(unit tested), and the coop lobby screen opens over the main menu, leaving any session the game
+kept and hosting the same chamber or run again. The wiki's Coop lobby page says so.
+
 ### 2026-12-18 · maintainer · The crosshair stays fixed for a whole Run mode attempt
 **Decision:** The speedrun moderators found that a By place value could still change the
 crosshair between the maps of one full-game attempt, because #1012's lock ended at every level
@@ -36,6 +47,7 @@ place they had (`FeatureSettings::hold_section_places`), so the next map's value
 apply and the demos record what is held. The timer's reset or finish lets go at the menu at once,
 or at the next map change when it ends in a map (#1012's map lock still holds there). Outside an
 attempt and in Practice mode nothing changed. Wiki: Settings.
+
 
 ### 2026-12-18 · maintainer · A run's demos are recorded through its loads
 **Decision:** For approval of fullgame and chapter runs (moderator feedback, #1380), a run's
@@ -51,6 +63,7 @@ finish or reset, a disconnect, or the game's own stop ends the chain; challenge 
 still stop at their level's end. The engine writes a negative tick count into the header of a
 file a level change closed, so tick counts come from the last packet
 (`tests/game/fullgame_demos.ps1`). docs/re/engine_events.md, "The recorder's files".
+
 
 ### 2026-12-18 · maintainer · A reset counts once, when the timer ends the attempt
 **Decision:** Each real reset counts exactly once in single player, coop (host and guest) and
