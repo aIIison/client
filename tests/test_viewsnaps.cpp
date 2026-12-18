@@ -1,3 +1,4 @@
+#include "clock.h"
 #include "config.h"
 #include "events.h"
 #include "files.h"
@@ -8,6 +9,7 @@
 #include "viewsnaps/srconfigs_routes.h"
 #include "viewsnaps/viewsnap_logic.h"
 #include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_base.h"
 #include "viewsnaps/viewsnaps_page.h"
 
 #include <algorithm>
@@ -704,11 +706,13 @@ namespace p2sr::tests {
 		// the shipped base set is exactly what tools/viewsnaps_import makes of
 		// srconfigs' viewsnap.cfg; run it to regenerate src/features/viewsnaps/base.
 		bool test_base_set( ) {
-			TempFolder        root{ "viewsnaps_base" };
-			const std::string folder = root.file( "base" );
-			bool              ok     = write_route_folder( folder, srconfigs_routes( ), srconfigs_credit );
-			std::size_t       files{ };
-			std::error_code   error;
+			TempFolder         root{ "viewsnaps_base" };
+			const std::string  folder = root.file( "base" );
+			upstream::commit_t shipped;
+			bool               ok = upstream::read_manifest( base_folder( ), base_upstream, shipped ) && shipped.m_commit == "e27e63b48ee462a2efcac97b287f13661dedf105";
+			ok                    = write_base( srconfigs_routes( ), shipped, folder ) && ok;
+			std::size_t     files{ };
+			std::error_code error;
 			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( base_folder( ) ), error ) ) {
 				const std::string name = entry.path( ).filename( ).u8string( );
 				++files;
@@ -722,6 +726,210 @@ namespace p2sr::tests {
 				made += entry.is_regular_file( ) ? 1 : 0;
 
 			return ok && files == made && files >= 15 && read_route_folder( base_folder( ), true ).size( ) == srconfigs_routes( ).size( );
+		}
+
+		// ---- the base set in user data, updated online -------------------------------
+
+		// a GitHub that serves one srconfigs commit: its commit and its
+		// viewsnap.cfg; anything else is a 404. counts every request.
+		struct fake_srconfigs_t {
+			std::string                m_commit;
+			std::string                m_date;  // the committer date
+			std::string                m_cfg;   // viewsnap.cfg's text; empty answers 404
+			std::size_t                m_requests{ };
+			std::vector< std::string > m_agents;
+		};
+
+		os::http_response_t fake_fetch( void* context, const os::http_request_t& request ) {
+			auto*             github = static_cast< fake_srconfigs_t* >( context );
+			const std::string url    = request.m_url;
+			++github->m_requests;
+			github->m_agents.emplace_back( request.m_user_agent ? request.m_user_agent : "" );
+
+			std::string body;
+			if( url == "https://api.github.com/repos/p2sr/srconfigs/commits/HEAD" )
+				body = R"({ "sha": ")" + github->m_commit + R"(", "commit": { "committer": { "date": ")" + github->m_date + R"(" } } })";
+			else if( url == "https://raw.githubusercontent.com/p2sr/srconfigs/" + github->m_commit + "/srconfigs/viewsnap.cfg" )
+				body = github->m_cfg;
+			os::http_response_t response;
+			if( body.empty( ) ) {
+				response.m_status = os::http_status_t::http_error;
+				response.m_code   = 404;
+				return response;
+			}
+
+			request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
+			response.m_status = os::http_status_t::ok;
+			response.m_code   = 200;
+			return response;
+		}
+
+		upstream::options_t fake_options( fake_srconfigs_t& github, std::int64_t now ) {
+			return { &fake_fetch, &github, "P2SR-Client/test", now, nullptr };
+		}
+
+		std::vector< std::string > folder_names( const std::string& folder ) {
+			std::vector< std::string > names;
+			std::error_code            error;
+			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ), error ) )
+				names.push_back( entry.path( ).filename( ).u8string( ) );
+			std::sort( names.begin( ), names.end( ) );
+			return names;
+		}
+
+		// a shipped base set of srconfigs' routes from commit at committed_at.
+		bool write_shipped( const std::string& folder, const char* commit, std::int64_t committed_at ) {
+			std::error_code error;
+			std::filesystem::remove_all( std::filesystem::u8path( folder ), error );
+			return write_base( srconfigs_routes( ), { commit, committed_at }, folder );
+		}
+
+		// the shipped set is installed into user data and read from there; a
+		// newer srconfigs commit replaces it once a day; an older shipped set
+		// never undoes that, a newer one does; viewsnaps/user/ never changes.
+		bool test_base_install_and_update( ) {
+			TempFolder        root{ "viewsnaps_update" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			const std::string base      = installed_base( user_data.c_str( ) );
+			bool              ok        = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 );
+
+			// the player's own routes, which must survive every update.
+			const std::string user_file = user_data + "/viewsnaps/user/sp_a2_bts3.viewsnaps.json";
+			std::error_code   error;
+			std::filesystem::create_directories( std::filesystem::u8path( user_data + "/viewsnaps/user" ), error );
+			ok = ok && write_file( user_file, "{ \"version\": 3, \"routes\": [] }\n" );
+
+			// nothing installed yet: the shipped set is read.
+			ok = ok && base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped;
+			upstream::install_t installed;
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_sets >= 15 && installed.m_updated == installed.m_sets &&
+			     installed.m_problem.empty( ) && folder_names( base ) == folder_names( shipped ) && base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base;
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_updated == 0;
+			// a damaged file is put back.
+			ok = ok && write_file( base + "/sp_a2_bts3.viewsnaps.json", "broken" ) && install_base( shipped.c_str( ), user_data.c_str( ), installed ) &&
+			     installed.m_updated == installed.m_sets && read_text( base + "/sp_a2_bts3.viewsnaps.json" ) == read_text( shipped + "/sp_a2_bts3.viewsnaps.json" );
+
+			// srconfigs moved on (at 2000): only Column Blocker's routes are left.
+			std::string cfg = read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) );
+			std::string column;
+			for( std::size_t at = 0, end = 0; at < cfg.size( ); at = end + 1 ) {
+				end                    = std::min( cfg.find( '\n', at ), cfg.size( ) );
+				const std::string line = cfg.substr( at, end - at );
+				if( line.find( "sar_on_load" ) == std::string::npos || line.find( "sp_a2_column_blocker" ) != std::string::npos )
+					column += line + "\n";
+			}
+			fake_srconfigs_t   github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", column };
+			upstream::result_t result;
+			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked && result.m_updated && result.m_problem.empty( ) &&
+			     result.m_commit == github.m_commit && github.m_requests == 2 && github.m_agents[ 0 ] == "P2SR-Client/test";
+			upstream::commit_t manifest;
+			ok                                          = ok && upstream::read_manifest( base, base_upstream, manifest ) && manifest.m_commit == github.m_commit && manifest.m_committed_at == 2000;
+			ok                                          = ok && folder_names( base ) == std::vector< std::string >{ "sp_a2_column_blocker.viewsnaps.json", upstream::manifest_file };
+			ok                                          = ok && folder_names( user_data + "/viewsnaps" ) == std::vector< std::string >{ "base", "update.json", "user" };
+			ok                                          = ok && read_text( base + "/sp_a2_column_blocker.viewsnaps.json" ).find( "commit 2222222" ) != std::string::npos;
+			const std::vector< snap_route_t > all       = srconfigs_routes( );
+			const auto                        on_column = std::count_if( all.begin( ), all.end( ), []( const snap_route_t& route ) { return file_map( route ) == "sp_a2_column_blocker"; } );
+			ok                                          = ok && on_column > 0 && read_route_folder( base_to_read( shipped.c_str( ), user_data.c_str( ) ), true ).size( ) == static_cast< std::size_t >( on_column );
+
+			// within a day nothing is asked; after it, an unchanged upstream changes nothing.
+			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 + upstream::update_interval - 1 ), result ) && !result.m_checked && github.m_requests == 2;
+			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 + upstream::update_interval ), result ) && result.m_checked && !result.m_updated &&
+			     github.m_requests == 3;
+
+			// a client shipping the older commit leaves the download alone...
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_kept_newer && installed.m_updated == 0 && installed.m_commit == github.m_commit &&
+			     base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base;
+
+			// ...and one shipping a later commit is read at once and replaces it.
+			ok = ok && write_shipped( shipped, "3333333333333333333333333333333333333333", 3000 ) && base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped;
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && !installed.m_kept_newer && installed.m_updated == installed.m_sets &&
+			     upstream::read_manifest( base, base_upstream, manifest ) && manifest.m_commit == "3333333333333333333333333333333333333333" &&
+			     folder_names( base ) == folder_names( shipped );
+
+			return ok && read_text( user_file ) == "{ \"version\": 3, \"routes\": [] }\n";
+		}
+
+		// a download that fails anywhere leaves base/ as it was, says why, and
+		// leaves nothing behind; a check that fails still counts for the day.
+		bool test_base_update_failures( ) {
+			TempFolder          root{ "viewsnaps_update_bad" };
+			const std::string   user_data = root.file( "user data" );
+			const std::string   shipped   = root.file( "shipped" );
+			const std::string   base      = installed_base( user_data.c_str( ) );
+			upstream::install_t installed;
+			bool                ok   = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) && install_base( shipped.c_str( ), user_data.c_str( ), installed );
+			const std::string   bts3 = read_text( base + "/sp_a2_bts3.viewsnaps.json" );
+
+			fake_srconfigs_t github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", "" };
+			const auto       unchanged = [ & ]( const upstream::result_t& result, const char* problem ) {
+                upstream::commit_t manifest;
+                return !result.m_updated && result.m_problem.find( problem ) != std::string::npos && upstream::read_manifest( base, base_upstream, manifest ) &&
+                       manifest.m_commit == "1111111111111111111111111111111111111111" && read_text( base + "/sp_a2_bts3.viewsnaps.json" ) == bts3 &&
+                       folder_names( user_data + "/viewsnaps" ) == std::vector< std::string >{ "base", "update.json" };
+			};
+			std::int64_t       now = 100000;
+			upstream::result_t result;
+
+			// viewsnap.cfg answers 404.
+			ok = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_checked && unchanged( result, "404" );
+			// the failed check still counts: nothing is asked again today.
+			const std::size_t asked = github.m_requests;
+			ok                      = ok && update_base( user_data.c_str( ), fake_options( github, now + 60 ), result ) && !result.m_checked && github.m_requests == asked;
+
+			// a file with no routes in it.
+			now += upstream::update_interval;
+			github.m_cfg = "// nothing here\n";
+			ok           = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && unchanged( result, "doesn't convert" );
+
+			// an unreadable commit answer, and no network at all.
+			now += upstream::update_interval;
+			github.m_cfg  = read_text( fixture_path( "fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg" ) );
+			github.m_date = "yesterday";
+			ok            = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && unchanged( result, "unreadable" );
+			now += upstream::update_interval;
+			upstream::options_t offline = fake_options( github, now );
+			offline.m_fetch             = []( void*, const os::http_request_t& ) {
+                os::http_response_t response;
+                response.m_status = os::http_status_t::network_error;
+                return response;
+			};
+			ok = ok && !update_base( user_data.c_str( ), offline, result ) && unchanged( result, "network error" );
+
+			// with all fixed, it goes through.
+			now += upstream::update_interval;
+			github.m_date = "1970-01-01T00:33:20Z";
+			return ok && update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_updated &&
+			       read_text( base + "/sp_a2_bts3.viewsnaps.json" ).find( "commit 2222222" ) != std::string::npos;
+		}
+
+		// the worker asks the network only when given update options; the
+		// row that allows it is on by default.
+		bool test_base_update_worker( ) {
+			TempFolder        root{ "viewsnaps_update_worker" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			bool              ok        = write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 );
+			fake_srconfigs_t  github{ "1111111111111111111111111111111111111111", "1970-01-01T00:16:40Z", "" };
+
+			BaseInstaller off;
+			ok = ok && off.start( shipped.c_str( ), user_data.c_str( ) );
+			off.stop( );
+			ok = ok && off.done( ) && !off.update_asked( ) && github.m_requests == 0 && off.result( ).m_updated == off.result( ).m_sets && off.result( ).m_sets > 0;
+
+			BaseInstaller             on;
+			const upstream::options_t options = fake_options( github, 1000000 );
+			ok                                = ok && on.start( shipped.c_str( ), user_data.c_str( ), &options );
+			on.stop( );
+			ok = ok && on.done( ) && on.update_asked( ) && on.update_result( ).m_checked && !on.update_result( ).m_updated && on.update_result( ).m_problem.empty( ) &&
+			     github.m_requests == 1;
+
+			Config             config;
+			const bool         enabled = base_updates_enabled( config );
+			const setting_id_t setting = config.find( "viewsnaps_base_updates" );
+			ok                         = ok && enabled && setting != invalid_setting && std::string{ config.info( setting )->m_section } == section && config.set_toggle( setting, false ) &&
+			     !base_updates_enabled( config );
+			return ok;
 		}
 
 		// turning the feature on with m_rawinput 0 sets it to 1 and says so;
@@ -813,6 +1021,29 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// opt-in, like the triggers' live test: an empty file named
+		// p2sr_live_tests in the working directory asks the real GitHub once.
+		// a base set marked as older than any commit makes the update due.
+		bool test_base_update_live( ) {
+			std::error_code error;
+			if( !std::filesystem::exists( "p2sr_live_tests", error ) )
+				return true;
+
+			TempFolder        root{ "viewsnaps_update_live" };
+			const std::string user_data = root.file( "user data" );
+			const std::string base      = installed_base( user_data.c_str( ) );
+			std::filesystem::create_directories( std::filesystem::u8path( base ), error );
+			write_file( base + "/" + upstream::manifest_file, upstream::write_manifest( base_upstream, { "0000000000000000000000000000000000000000", 1 } ) );
+
+			upstream::result_t        result;
+			const upstream::options_t options{ nullptr, nullptr, "P2SR-Client/live-test", unix_time( ), nullptr };
+			const bool                ok     = update_base( user_data.c_str( ), options, result );
+			const std::size_t         routes = read_route_folder( base, true ).size( );
+			std::printf( "  live update: %s, %s, %zu routes%s%s\n", ok ? "ok" : "failed", result.m_commit.c_str( ), routes, result.m_problem.empty( ) ? "" : ": ", result.m_problem.c_str( ) );
+
+			return ok && result.m_updated && routes >= 15;
+		}
+
 		constexpr test_t tests[]{
 		    { "viewsnaps srconfigs routes", test_parser },
 		    { "viewsnaps every base set snap lands", test_every_route_lands },
@@ -830,6 +1061,10 @@ namespace p2sr::tests {
 		    { "viewsnaps page rows", test_page_rows },
 		    { "viewsnaps page route choices", test_page_choices },
 		    { "viewsnaps base set matches srconfigs", test_base_set },
+		    { "viewsnaps base set installed and updated", test_base_install_and_update },
+		    { "viewsnaps base update failures", test_base_update_failures },
+		    { "viewsnaps base update worker", test_base_update_worker },
+		    { "viewsnaps base update live", test_base_update_live },
 		    { "viewsnaps raw input and arming by hand", test_arm_flow },
 		};
 	}

@@ -263,8 +263,10 @@ shipped or read at runtime (docs/viewsnaps-plan.md).
 - **Source:** https://github.com/p2sr/srconfigs at commit `e27e63b`, file `viewsnap.cfg`
   (the copy in `tests/fixtures/sar_import/srconfigs/srconfigs/`).
 - **Bundled:** its routes, converted once by the client's own reader (`tools/viewsnaps_import/`)
-  into one `<map>.viewsnaps.json` per map, each crediting srconfigs in its `credit`. A test
-  checks the shipped files are exactly what the converter makes of that file.
+  into one `<map>.viewsnaps.json` per map, each crediting srconfigs in its `credit`, with an
+  `upstream.json` naming the commit. A test checks the shipped files are exactly what the
+  converter makes of that file. Unless the player turns it off, the client fetches a newer
+  commit's `viewsnap.cfg` once a day and keeps only its converted routes in user data.
 - **License:** the Unlicense, a public-domain dedication with no conditions;
   https://unlicense.org/.
 

@@ -130,12 +130,28 @@ struct snap_route_t {
 
 - **Routes are stored as the trigger sets are** (#1306): one `<map>.viewsnaps.json` per map
   (`{ "version", "credit", "routes" }`), read once at start, never per frame.
-  - **Base set:** `src/features/viewsnaps/base/`, shipped as `<core folder>/viewsnaps/base/` and
-    read where it ships (there is no online update, so nothing is installed into user data).
-    It was converted once from srconfigs' `viewsnap.cfg` (Unlicense) by `tools/viewsnaps_import`
-    and credits srconfigs in each file; srconfigs itself is neither shipped nor read at runtime.
+  - **Base set:** `src/features/viewsnaps/base/`, shipped as `<core folder>/viewsnaps/base/`, is
+    handled as the trigger base sets are (docs/triggers.md, "The base set"; #1369). It was
+    converted from srconfigs' `viewsnap.cfg` (Unlicense, `p2sr/srconfigs`, file
+    `srconfigs/viewsnap.cfg`) by `tools/viewsnaps_import`, credits srconfigs and the commit in
+    each file, and `upstream.json` names that commit; srconfigs itself is neither shipped nor kept.
     Regenerate with `viewsnaps_import tests/fixtures/sar_import/srconfigs/srconfigs/viewsnap.cfg
-    src/features/viewsnaps/base`; a test fails when the shipped files differ from that.
+    src/features/viewsnaps/base <commit> <committer date, unix seconds>`; a test fails when the
+    shipped files differ from that.
+    - **Installed:** at start a worker (`viewsnaps::BaseInstaller`) copies the shipped set into
+      `<user data>/viewsnaps/base/`, replacing it as a whole when it differs, unless the installed
+      set came online from a later commit. The client reads that folder; the shipped one only
+      while nothing is installed yet or the shipped commit is later (`base_to_read`, chosen once
+      per start for the feature and its page).
+    - **Updated online:** then, unless **Update the community viewsnap routes**
+      (`viewsnaps_base_updates`, Settings › Viewsnaps, on by default) is off, the same worker asks
+      GitHub for srconfigs' latest commit at most once a day (`<user data>/viewsnaps/update.json`).
+      A later commit's `viewsnap.cfg` is downloaded from `raw.githubusercontent.com`, converted
+      with `parse_srconfigs_routes` and replaces `viewsnaps/base/` as a whole; it is read from the
+      next start. Any failure leaves the installed set as it was, and `p2sr_status` says why on its
+      `viewsnaps update:` line. The GitHub request, the daily interval, `update.json`,
+      `upstream.json` and the folder swap are shared with the triggers in `util/upstream.h`.
+    - `viewsnaps/user/` is never read or written by either.
   - **Player routes:** `<user data>/viewsnaps/user/<map>.viewsnaps.json`. A map's routes are a
     set, as a trigger set is (#1315): the player's file for the map replaces its base file as a
     whole (an empty file too), else the base file is used; never both. An edit in the route

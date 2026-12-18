@@ -668,6 +668,7 @@ namespace p2sr {
 		m_hud.remove( );
 		m_triggers.remove( );
 		m_base_triggers.stop( );
+		m_base_viewsnaps.stop( );
 		// the session stats read the timer's attempts.
 		m_attempts.remove( );
 		// restart reads the timer.

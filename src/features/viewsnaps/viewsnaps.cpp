@@ -1,5 +1,6 @@
 #include "viewsnaps.h"
 
+#include "viewsnaps_base.h"
 #include "text.h"
 
 #include <algorithm>
@@ -65,6 +66,8 @@ namespace p2sr::viewsnaps {
 		bool ok = true;
 		for( setting_id_t* const setting : ids )
 			ok = ok && *setting != invalid_setting;
+		// the base set's online update row sits under the feature's own, before the maps' route rows.
+		base_updates_enabled( *m_sources.m_config );
 		m_installed = true;
 		move_config_routes( );
 		migrate_choices( );

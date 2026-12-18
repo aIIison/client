@@ -77,6 +77,9 @@ default) is off; then the client makes no request at all.
   folders are removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
   reads `up to date`, `updated to <commit>`, `checked within the last day` or `off`.
 - **Stopping.** Quitting cancels a download in flight; the next due check starts over.
+- **Shared.** The request for the latest commit, the daily interval, `update.json`,
+  `upstream.json`, the worker and the folder swap live in `util/upstream.h`; the viewsnap base
+  routes use the same (docs/viewsnaps-plan.md).
 
 ## Making and managing sets in game
 

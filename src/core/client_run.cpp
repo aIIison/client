@@ -354,12 +354,11 @@ namespace p2sr {
 		// viewsnaps (docs/viewsnaps-plan.md): the count divider is the raw
 		// mouse read's, which only Windows hooks so far (#1165).
 		viewsnaps::sources_t snap_sources{ };
-		const std::string    base_routes = core_folder( ) + "/viewsnaps/base";
 		const std::string    user_routes = m_user_data + "/viewsnaps/user";
 		snap_sources.m_events            = &m_events;
 		snap_sources.m_config            = &m_config;
 		snap_sources.m_context           = this;
-		snap_sources.m_base_folder       = base_routes.c_str( );
+		snap_sources.m_base_folder       = viewsnap_base( ).c_str( );
 		snap_sources.m_user_folder       = user_routes.c_str( );
 		snap_sources.m_run               = member_callback< &Client::run_command >;
 		snap_sources.m_cvar              = member_callback< &Client::variable_value >;
@@ -509,8 +508,10 @@ namespace p2sr {
 		         "map loads go unheard: no trigger set loads" );
 		// the shipped base sets are copied into user data on a worker; user/ is never touched.
 		// then, unless the setting is off, newer upstream sets are fetched online once a day.
-		const triggers::base_update_options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
+		const upstream::options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
 		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), triggers::base_updates_enabled( m_config ) ? &update : nullptr );
+		// the viewsnap base routes the same way (srconfigs); a new set is read at the next start.
+		m_base_viewsnaps.start( ( core_folder( ) + "/viewsnaps/base" ).c_str( ), m_user_data.c_str( ), viewsnaps::base_updates_enabled( m_config ) ? &update : nullptr );
 		require( m_events.add_listener< level_start_event_t >(
 		             []( void* client, const level_start_event_t& event ) {
 			             static_cast< Client* >( client )->level_started( event.m_map );
@@ -695,6 +696,12 @@ namespace p2sr {
 		m_triggers_page.close( );
 		resume_game( );
 		return true;
+	}
+
+	const std::string& Client::viewsnap_base( ) {
+		if( m_viewsnap_base.empty( ) )
+			m_viewsnap_base = viewsnaps::base_to_read( ( core_folder( ) + "/viewsnaps/base" ).c_str( ), m_user_data.c_str( ) );
+		return m_viewsnap_base;
 	}
 
 	bool Client::open_viewsnap_editor( ) {

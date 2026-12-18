@@ -318,7 +318,6 @@ namespace p2sr {
 		         "the viewsnap route editor couldn't start: the UI refused its document or data" );
 		// the Viewsnaps page, like the Triggers page: the viewsnap rows, then every map's routes.
 		if( feature_available( feature_t::settings_screen ) ) {
-			const std::string         base_routes = core_folder( ) + "/viewsnaps/base";
 			const std::string         user_routes = m_user_data + "/viewsnaps/user";
 			viewsnaps::page_sources_t page{ };
 			page.m_ui          = &m_ui;
@@ -326,7 +325,7 @@ namespace p2sr {
 			page.m_settings    = &m_settings;
 			page.m_config      = &m_config;
 			page.m_viewsnaps   = &m_viewsnaps;
-			page.m_base_folder = base_routes.c_str( );
+			page.m_base_folder = viewsnap_base( ).c_str( );
 			page.m_user_folder = user_routes.c_str( );
 			page.m_state       = &m_game_state;
 			page.m_edit        = member_callback< &Client::open_viewsnap_editor >;
