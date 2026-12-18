@@ -120,6 +120,9 @@ namespace {
 		for( const stamp::entry_t& entry : report.m_entries ) {
 			if( entry.m_type == stamp::message_run_save )
 				std::printf( "  run save at tick %d: %s\n", static_cast< int >( entry.m_tick ), entry.m_value.c_str( ) );
+			// the event history may be incomplete there (#1345).
+			else if( entry.m_type == stamp::message_dropped )
+				std::printf( "  messages dropped at a level change (tick %d): %s; the event history there may be incomplete\n", static_cast< int >( entry.m_tick ), entry.m_value.c_str( ) );
 		}
 		for( const std::string& problem : problems )
 			std::printf( "  problem: %s\n", problem.c_str( ) );

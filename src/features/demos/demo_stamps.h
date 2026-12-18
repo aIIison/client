@@ -351,6 +351,12 @@ namespace p2sr::demos {
 		// what waits for the demo to take data again.
 		std::array< stamp::MessageWriter, max_queued > m_queued{ };
 		std::size_t                                    m_queued_count{ };
+		// what the wait had no room for (#1345): how many, and the level
+		// change it was across, written once the next file takes data.
+		std::uint32_t m_dropped{ };
+		char          m_dropped_from[ 64 ]{ };
+		char          m_map[ 64 ]{ };       // the last map loaded
+		char          m_file_map[ 64 ]{ };  // the map the file now recording started on
 
 		// the record last written into this file, and every library the
 		// file has seen (the signature's summary).
