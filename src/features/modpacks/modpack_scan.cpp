@@ -121,17 +121,14 @@ namespace p2sr::modpacks {
 			             files.end( ) );
 		}
 
-		// a modpack that changes collision loads in Run mode only when
-		// approved (#1110): a .phy anywhere in it, loose or in a VPK, marks
-		// the whole pack. keeps the first in path order, so the page names
-		// the same file every scan.
-		bool phy_file( const std::string& path ) noexcept {
-			return ends_with( path, ".phy" );
-		}
-
-		void note_phy( pack_info_t& info, const std::string& path ) {
-			if( info.m_physics_file.empty( ) || path < info.m_physics_file )
-				info.m_physics_file = path;
+		// a modpack loads in Run mode without approval only while every
+		// file it supplies is a texture on the allowed list (#1338): its
+		// loose files in the game's layout and the files in all its VPKs,
+		// together. keeps the first other one in path order, so the page
+		// names the same file every scan.
+		void note_file( pack_info_t& info, const std::string& path ) {
+			if( !allowed_texture( path ) && ( info.m_unlisted.empty( ) || path < info.m_unlisted ) )
+				info.m_unlisted = path;
 		}
 
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
@@ -146,8 +143,6 @@ namespace p2sr::modpacks {
 				const std::string path     = normalize_path( relative.c_str( ) );
 				const bool        at_root  = path.find( '/' ) == std::string::npos;
 				files.m_all.emplace_back( path, it->path( ) );
-				if( phy_file( path ) )
-					note_phy( info, path );
 				if( at_root ) {
 					// the modpack's own VPKs; anything else at the top (a
 					// readme) isn't game content.
@@ -155,6 +150,7 @@ namespace p2sr::modpacks {
 						top_vpks.emplace_back( path, it->path( ) );
 					continue;
 				}
+				note_file( info, path );
 				const bool sound = sound_file( path );
 				if( !sound && !packed_loose( path ) ) {
 					++info.m_unused;
@@ -241,8 +237,8 @@ namespace p2sr::modpacks {
 
 		// a modpack's own VPK, as the game will see it: what it holds, and a
 		// stamp that changes when any of its files does. error says why the
-		// game can't mount it; it may still be read (a .phy in it refuses
-		// the pack).
+		// game can't mount it; it may still be read (what it holds decides
+		// whether Run mode needs the pack approved).
 		bool read_pack_vpk( const std::string& pack, const pack_vpk_t& vpk, mount_t& mount, std::string& error ) {
 			const std::string         name = vpk.m_file.filename( ).u8string( );
 			std::string               bytes;
@@ -530,12 +526,14 @@ namespace p2sr::modpacks {
 				const bool  read = read_pack_vpk( pack.m_name, files.m_vpks[ index ], mount, why );
 				if( mounting && !why.empty( ) && info.m_error.empty( ) )
 					info.m_error = why;
-				if( !read )
+				if( !read ) {
+					// what it holds can't be vouched for.
+					note_file( info, normalize_path( files.m_vpks[ index ].m_file.filename( ).u8string( ).c_str( ) ) );
 					continue;
+				}
 
 				for( const file_state_t& file : mount.m_files )
-					if( phy_file( file.m_path ) )
-						note_phy( info, file.m_path );
+					note_file( info, file.m_path );
 				if( why.empty( ) ) {
 					vpks.push_back( std::move( mount ) );
 					vpk_index.push_back( index );
@@ -568,8 +566,7 @@ namespace p2sr::modpacks {
 				result.m_mounts.push_back( std::move( mount ) );
 			}
 			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index ) {
-				result.m_mounts[ index ].m_approved      = info.m_approved;
-				result.m_mounts[ index ].m_physics       = !info.m_physics_file.empty( );
+				result.m_mounts[ index ].m_run_allowed   = run_allowed( info );
 				result.m_mounts[ index ].m_manifest_hash = info.m_manifest_hash;
 			}
 			result.m_packs.push_back( std::move( info ) );

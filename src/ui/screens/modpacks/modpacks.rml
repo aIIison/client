@@ -126,7 +126,7 @@
 					<div class="setting">
 						<div class="setting-text">
 							<div class="setting-label">In runs</div>
-							<div class="setting-description">Modpacks load in Run mode too. One the moderators haven't approved yet marks the run pending approval, and your times still count. One that changes collision (.phy files) loads in Run mode only once approved.</div>
+							<div class="setting-description">Every modpack loads in Practice mode. Run mode loads one only if the moderators approved it or it changes nothing but textures on the speedrun rules' allowed list (.vtf files such as the portal gun's or the cubes'). Any other is taken out when you switch to Run mode, and none of your times count while one is still loaded.</div>
 						</div>
 					</div>
 				</div>

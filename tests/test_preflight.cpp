@@ -176,13 +176,14 @@ namespace p2sr::tests {
 			line_t     lines[ preflight::max_lines ]{ };
 			const bool legal = lines_for( stock_setup( 0 ), lines ) == 0;
 
-			// a modpack that isn't approved is named, and only shows (#1110).
+			// a modpack Run mode doesn't allow is named, and keeps attempts
+			// from counting (#1338).
 			preflight::setup_t setup = stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::cheats ) );
 			copy_text( setup.m_modpack, "textures" );
 			const std::size_t count = lines_for( setup, lines );
 			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) && text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
-			       text_is( lines[ 2 ].m_title, "Modpack pending approval" ) && !lines[ 2 ].m_counts &&
-			       text_is( lines[ 2 ].m_note, "textures isn't approved by the moderators yet. Times still count." ) &&
+			       text_is( lines[ 2 ].m_title, "Modpack not allowed in runs" ) && lines[ 2 ].m_counts &&
+			       text_is( lines[ 2 ].m_note, "textures isn't approved and changes more than the allowed textures, so no attempt counts." ) &&
 			       text_is( lines[ 3 ].m_title, "Unverified fixes on" ) && !lines[ 3 ].m_counts;
 		}
 

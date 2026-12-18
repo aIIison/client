@@ -191,7 +191,7 @@ namespace p2sr::modpacks {
 
 	std::string Modpacks::unapproved_mounted( ) const {
 		for( const mount_t& mount : m_mounted )
-			if( !mount.m_approved )
+			if( !mount.m_run_allowed )
 				return mount.m_pack;
 
 		return { };
@@ -223,9 +223,8 @@ namespace p2sr::modpacks {
 	void Modpacks::mark_run_refusals( ) {
 		for( pack_info_t& pack : m_packs ) {
 			pack.m_run_refusal.clear( );
-			if( m_approved_only && pack.m_enabled && !pack.m_physics_file.empty( ) && !pack.m_approved && !pack.m_approval.empty( ) )
-				pack.m_run_refusal = std::string{ "Not loaded in Run mode: " } + physics_reason + " (" + pack.m_physics_file + ") and " + pack.m_approval +
-				                     ". It loads in Practice mode.";
+			if( m_approved_only && pack.m_enabled && !run_allowed( pack ) && !pack.m_approval.empty( ) )
+				pack.m_run_refusal = "Not loaded in Run mode: " + pack.m_unlisted + " isn't an allowed texture and " + pack.m_approval + ". It loads in Practice mode.";
 		}
 	}
 
@@ -317,9 +316,10 @@ namespace p2sr::modpacks {
 			               pack.m_materials, pack.m_models, pack.m_sounds, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) ? "" : ", ",
 			               pack.m_error.c_str( ) );
 			print( context, line );
-			// collision it changes, and Run mode's refusal of it (#1110).
-			if( !pack.m_physics_file.empty( ) ) {
-				std::snprintf( line, sizeof( line ), "    changes collision: %s", pack.m_physics_file.c_str( ) );
+			// the first file it supplies that isn't an allowed texture, and
+			// Run mode's refusal of it (#1338).
+			if( !pack.m_unlisted.empty( ) ) {
+				std::snprintf( line, sizeof( line ), "    not only allowed textures: %s", pack.m_unlisted.c_str( ) );
 				print( context, line );
 			}
 			if( !pack.m_run_refusal.empty( ) ) {
@@ -329,7 +329,7 @@ namespace p2sr::modpacks {
 			// its content, once it was read for a mount (#1013).
 			if( !pack.m_manifest_hash.empty( ) ) {
 				std::snprintf( line, sizeof( line ), "    manifest %s, %zu files, %s%s", pack.m_manifest_hash.c_str( ), pack.m_manifest.size( ),
-				               pack.m_approved ? "approved for Run mode" : "not approved for Run mode: ", pack.m_approved ? "" : pack.m_approval.c_str( ) );
+				               pack.m_approved ? "approved" : "not approved: ", pack.m_approved ? "" : pack.m_approval.c_str( ) );
 				print( context, line );
 			}
 		}
@@ -338,7 +338,7 @@ namespace p2sr::modpacks {
 			print( context, line );
 		}
 		if( m_approved_only )
-			print( context, "  Run mode: a modpack that changes collision (.phy) is mounted only when approved" );
+			print( context, "  Run mode: a modpack is mounted only when approved or when it holds only allowed textures" );
 	}
 
 	void Modpacks::on_frame( void* context, const frame_event_t& event ) {
@@ -438,8 +438,7 @@ namespace p2sr::modpacks {
 		if( !result.m_error.empty( ) ) {
 			m_state = "The modpacks couldn't be read: " + result.m_error;
 		} else if( m_enabled && !m_job.m_list_only ) {
-			// Run mode never mounts a modpack that changes collision and isn't
-			// approved (#1110).
+			// Run mode mounts only the modpacks it allows (#1338).
 			set_plan( m_approved_only ? run_mounts( result.m_mounts ) : std::move( result.m_mounts ) );
 		}
 		changed( );

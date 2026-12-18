@@ -600,8 +600,8 @@ namespace p2sr {
                 }
             }
             setup.m_mods_next_off = unverified && !switched_on;
-            // the modpack that isn't approved (#1013): its switch takes it
-            // out (Run mode keeps it, #1110); its sounds go when the map ends.
+            // the modpack Run mode doesn't allow (#1013, #1338): its switch
+            // takes it out; its sounds go when the map ends.
             const std::string& unapproved = client.m_run_mode.unapproved_modpack( );
             bool               on{ };
             for( const modpacks::pack_info_t& pack : client.m_modpacks.packs( ) )
@@ -645,7 +645,7 @@ namespace p2sr {
 				bool                       off{ };
 				std::vector< std::string > names;
 				for( const modpacks::pack_info_t& pack : client.m_modpacks.packs( ) ) {
-					if( pack.m_enabled && !pack.m_approved )
+					if( pack.m_enabled && !modpacks::run_allowed( pack ) )
 						names.push_back( pack.m_name );
 				}
 				for( const std::string& name : names )

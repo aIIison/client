@@ -81,7 +81,7 @@ namespace p2sr::modpacks {
 	std::vector< mount_t > run_mounts( const std::vector< mount_t >& mounts ) {
 		std::vector< mount_t > kept;
 		for( const mount_t& mount : mounts )
-			if( mount.m_approved || !mount.m_physics )
+			if( mount.m_run_allowed )
 				kept.push_back( mount );
 		return kept;
 	}

@@ -37,9 +37,11 @@ namespace p2sr::modpacks {
 		std::size_t   m_unused{ };     // other loose files: not loaded
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
-		// the first .phy it holds, in path order, empty for none (#1110): it
-		// changes collision, so in Run mode it loads only when approved.
-		std::string m_physics_file;
+		// the first file it supplies, in path order, that isn't a texture on
+		// the allowed list (#1338): a loose file in the game's layout, a file
+		// in one of its VPKs, or a VPK that can't be read. empty when every
+		// one is: it then loads in Run mode without approval.
+		std::string m_unlisted;
 		// its content (#1013), read when it is mounted: every file's path
 		// and hash, their manifest_hash, and whether that is on the approved
 		// list; m_approval says why not. empty, and not approved, for a pack
@@ -48,8 +50,9 @@ namespace p2sr::modpacks {
 		std::string m_manifest_hash;
 		bool        m_approved{ };
 		std::string m_approval;
-		// in Run mode, why it isn't mounted though it is on: it changes
-		// collision and isn't approved (#1110). set by Modpacks, not the scan.
+		// in Run mode, why it isn't mounted though it is on: it isn't
+		// approved and supplies more than allowed textures (#1338). set by
+		// Modpacks, not the scan.
 		std::string m_run_refusal;
 	};
 
@@ -62,7 +65,11 @@ namespace p2sr::modpacks {
 		std::string   m_sha256;
 	};
 
-	inline constexpr const char* physics_reason{ "it changes collision files (.phy)" };
+	// whether Run mode mounts it (#1338): approved, or every file it
+	// supplies is an allowed texture.
+	inline bool run_allowed( const pack_info_t& pack ) noexcept {
+		return pack.m_approved || pack.m_unlisted.empty( );
+	}
 
 	// what a scan asks for.
 	struct scan_job_t {

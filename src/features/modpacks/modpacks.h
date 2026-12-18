@@ -104,20 +104,21 @@ namespace p2sr::modpacks {
 			return m_enabled;
 		}
 
-		// Run mode (#1013, #1110): a modpack that changes collision (.phy) is
-		// mounted only when approved. on, every other such one comes out at
-		// once, what may stream a sound once no map is loaded, and a map is
-		// loaded again so nothing of them stays on screen; a switched-on one
-		// is listed as refused. off, they are mounted again. any other
-		// modpack stays, and an unapproved one marks the run pending approval.
+		// Run mode (#1013, #1338): a modpack is mounted only when approved or
+		// when every file it supplies is an allowed texture (run_allowed). on,
+		// every other one comes out at once, what may stream a sound once no
+		// map is loaded, and a map is loaded again so nothing of them stays
+		// on screen; a switched-on one is listed as refused. while one is
+		// still mounted the run isn't legal. off, they are mounted again.
 		void set_approved_only( bool on );
 
 		bool approved_only( ) const noexcept {
 			return m_approved_only;
 		}
 
-		// the first modpack mounted right now that isn't approved, or empty:
-		// what Run mode's badge checks, whatever the rest does (#1013).
+		// the first modpack mounted right now that Run mode doesn't allow
+		// (run_allowed), or empty: what Run mode's badge checks, whatever the
+		// mode (#1013, #1338).
 		std::string unapproved_mounted( ) const;
 
 		// each modpack mounted right now, once, first wins, with its

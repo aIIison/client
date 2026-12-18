@@ -210,6 +210,24 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** issues V1-V8 target `viewsnaps`; the plan and the verifier questions (including
   whether a standing divider with compensated sensitivity equals `sar_dpi_scale` plus scaled
   sens) are updated.
+### 2026-12-18 · maintainer · Run mode allows listed custom textures without modpack approval
+**Decision:** The maintainer approved the speedrun moderators' follow-up to #1013 and #1110. In
+Run mode a modpack loads when it is on the approved list (by file paths and hashes) or when every
+file it supplies, loose or inside any of its VPKs, is a `.vtf` at an exact path on the rules'
+allowed texture list (rules.portal2.sr/textures). One unlisted texture or any other file type
+means the whole pack needs approval. Practice stays unrestricted. Switching to Run mode takes out
+every other pack and reloads the level; while one is still mounted the run is not legal, the
+attempt doesn't count and isn't submitted to the community CM boards. Demos keep recording the
+mounted packs and their manifest hashes.
+**Means:** #1338: the list is vendored as data in `allowed_textures.cpp` with its source page and
+rules commit; `pack_info_t::m_unlisted` names a pack's first other file, `mount_t::m_run_allowed`
+replaces `m_approved` and `m_physics`, and `run_mounts` keeps only allowed packs. The modpacks
+reason is now not legal and counts (badge "Run · not legal", pre-run check "Modpack not allowed
+in runs"); `setup_run_status` no longer takes the modpack. Replaces "Unapproved modpacks load in
+Run mode as pending approval" (2026-12-12); a `.phy` still needs approval, as any non-texture
+file. The rules' 50 MB cap and blocking the Steam leaderboard upload (optional in the issue) are
+left out. `docs/re/modpacks.md`, `docs/verification.md` updated. Wiki: Mods-and-modpacks,
+What-counts-as-a-legal-run.
 
 ### 2026-12-17 · maintainer · Menus remember the player's choices
 
@@ -1760,7 +1778,7 @@ replaced decision appears only in its current form.
 
 ### Modpacks, mods and fixes
 - Hot-reloadable modpacks from user data, as VPKs at the head of the list; a loose VPK counts. [12-01](decisions-archive.md#2026-12-01--maintainer--modpacks-start-now-practice-only) (also 11-30, 12-07)
-- Modpacks: any in Practice, only approved ones (by content) in Run mode, where an unapproved one makes the run not legal ([12-11](#2026-12-11--maintainer--only-approved-modpacks-load-in-run-mode)); never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
+- Modpacks: any in Practice; in Run mode only approved ones (by content) or ones of listed textures only, and one still mounted makes the run not legal ([12-18](#2026-12-18--maintainer--run-mode-allows-listed-custom-textures-without-modpack-approval)); never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
 - Switching a modpack off is safe; a change in a map restarts the level; mod changes restart only if safe, else quit. [12-02](decisions-archive.md#2026-12-02--maintainer--a-modpack-change-applied-in-a-map-restarts-the-level) (also 12-02, 12-08)
 - Workshop maps don't download while the client runs. [12-01](decisions-archive.md#2026-12-01--maintainer--workshop-maps-dont-download-while-the-client-runs)
 - Portal gun options; the disappearing gun fix is always on. [12-02](decisions-archive.md#2026-12-02--maintainer--the-portal-guns-view-model-options-come-over-from-sourceautorecord)
