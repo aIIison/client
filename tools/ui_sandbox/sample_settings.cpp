@@ -124,6 +124,10 @@ namespace p2sr::sandbox {
 		// the viewsnaps' rows, as the feature adds them (#1286).
 		for( std::size_t index = 0; index < viewsnaps::row_count; ++index )
 			config.add( viewsnaps::rows( )[ index ] );
+		// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
+		static constexpr setting_choice_t crazy_box_routes[]{ { "r0", "Crazy Box Easy" }, { "r1", "Crazy Box Hard" }, { "r2", "Crazy Box Challenge mode" } };
+		config.add( { "viewsnap_route_sp_a3_crazy_box", "client", viewsnaps::section, "Crazy Box", "Which of this map's viewsnap routes arms.", setting_type_t::choice, 0.0, 0.0, 0.0, "r0",
+		              crazy_box_routes, std::size( crazy_box_routes ) } );
 	}
 
 	void add_sample_latency_rows( Config& config, const std::string& gpu, const std::string& value ) {

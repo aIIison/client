@@ -52,19 +52,32 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 - **Means:** `viewsnaps.cpp`, `viewsnap_hud.*`, `hud/viewsnap.rml` (the bars, landing line, frame
   listener and `snap_progress.h` removed), `CountDivider`'s given counts removed, `client_run.cpp`.
   The wiki's Viewsnaps page and `docs/viewsnaps-plan.md` say so.
+- **Also decided (maintainer, same day):** the "Arm the first snap at a load" row is gone: with
+  Viewsnaps on, a challenge mode load always arms the route's first snap (the rules allow
+  automatic changes at a load there) and no other load arms anything; the old setting is dropped
+  and the SAR import maps `viewsnap_enable_on_load` to nothing, with a skip reason. The viewsnap
+  rows (Viewsnaps, Auto count divider, Count divider, Show the snap hint) are on the main
+  Settings screen's Timer & splits page as well as Session settings: the same settings, never
+  copies. The viewsnap binds live on Controls only, so their Session rows and the raised row
+  button limit are removed. Choosing a map's route is a setting: one choice row per map with
+  more than one route (route names as the choices), in Settings and, for the map loaded only,
+  in Session settings; it reads and writes the per-map pick store. srconfigs' Crazy Box and
+  Secret Panel choices stay as hidden defaults that SAR import sets.
+- **Means (rows):** `viewsnaps.cpp` (`add_route_rows`, `set_pick`), `session_rows.*` (shared
+  viewsnap rows, `route_rows_name`, `hidden_row`, `session_where_t::m_map`), `settings_model.cpp`,
+  `settings_layout.cpp`, `sar_tables.h`, `sar_plan.cpp`.
 
 ### 2026-12-18 · maintainer · Viewsnap hint progress and Session rows (#1309)
 
 - **Decision:** Auto count divider is on by default, and the fixed Count divider row shows only
-  while it is off. The viewsnap binds (Arm next snap, Previous snap, Reset mouse, Record snap) get
-  rows under the Viewsnaps switch in Session settings while it is on, and stay on Controls. Turning
+  while it is off. (The bind rows this entry added to Session settings were dropped by #1314:
+  the binds are on Controls only.) Turning
   Viewsnaps on with raw input off turns raw input on and says so in a toast, instead of arming
   refusing later. Mouse smoothing and zoom are named in one short line on the HUD hint, not in
   toasts. The hint reads "Snap 1 of 2 · 1 up 1 right".
 - **Means:** `viewsnaps.cpp` (rows, raw input, notes),
   `viewsnap_hud.*`, `hud/viewsnap.rml`, `session_rows.h` (`m_off` for a row
-  shown while its switch is off), the bind rows' Set key going to the Controls key row
-  (`GameOptionsScreen::capture_setting_bind`). The wiki's Viewsnaps
+  shown while its switch is off). The wiki's Viewsnaps
   and Settings pages say so.
 
 ### 2026-12-18 · maintainer · Viewsnap routes stored like trigger sets; mini-snaps (#1306)

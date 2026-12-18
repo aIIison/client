@@ -457,7 +457,7 @@ namespace p2sr::sandbox {
 			const bool no_savestates = m_options.m_badge == "no-instant" || m_options.m_badge == "instant-practice";
 			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates, m_options.m_session_place != "fullgame" );
 			add_sample_settings( m_config );
-			// --session viewsnaps: Viewsnaps on, their binds' rows under it (#1309).
+			// --session viewsnaps: Viewsnaps on, its rows under it.
 			if( m_options.m_session_place == "viewsnaps" )
 				m_config.set_toggle( m_config.find( "feature_viewsnaps" ), true );
 			m_feature_settings.rows_added( );
@@ -484,6 +484,8 @@ namespace p2sr::sandbox {
 				where.m_coop             = place == "partner" || place == "host";
 				where.m_coop_chamber     = where.m_coop;
 				where.m_hosting          = place == "host";
+				if( place == "viewsnaps" )
+					copy_text( where.m_map, "sp_a3_crazy_box" );
 			};
 			if( !m_pause.start( m_options.m_badge, false, false ) )
 				std::printf( "the pause menu couldn't start\n" );

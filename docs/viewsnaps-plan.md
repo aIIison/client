@@ -150,14 +150,16 @@ struct snap_route_t {
   `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
   that step; `viewsnap_next`/`viewsnap_prev`/`reset_sens` become the feature's binds; per-map
   routes in `sar_on_load` become player routes (or match a built-in one and are dropped);
-  `viewsnap_dpi_scale`, `viewsnap_enable_on_load`, `viewsnap_show_info` map to the rows below.
+  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` maps to nothing (skipped with a reason).
   The "Viewsnaps are SAR's." skips in `sar_tables.h` go.
 
 ## UI (no console)
 
-- **Session settings > Run:** Viewsnaps on this map (auto-arm the
-  route's first step at load; in Run mode CM only, the row says so), Count divider (number,
-  default 500, `scaled_steps`), Show the snap hint (switch).
+- **Session settings > Run and Settings > Timer & splits > Viewsnaps** (the same settings):
+  Viewsnaps, Auto count divider, Count divider (number, default 500, shown only while Auto is
+  off), Show the snap hint, and one route choice row per map with several routes (Session shows
+  only the map loaded). A challenge mode load always arms the route's first snap; nothing else
+  arms at a load (#1314).
 - **Binds (Controls):** Arm next snap, Previous snap, Reset mouse. They show in the one key list
   with every other job. With no route for the map, Arm says "No viewsnaps for this map" as a toast.
 - **HUD hint:** a HUD editor element in the theme's style: the step ("2 of 3"), the hint and the
