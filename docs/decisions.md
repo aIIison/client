@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · A carried frame waits for 1 ms of new time
+**Decision:** The speedrun moderators found that at `fps_max 999` in Run mode, with the frame
+limiter on and frametime_uncap off, game time ran about a quarter of a second a minute ahead:
+the limiter let time carried from the last frame start the next one before 1 ms of new time
+had passed, and the engine counts any shorter frame as 1 ms. The maintainer asked for the
+limiter to wait for the missing time before it accepts the frame, not to round the frame time
+up (that keeps the error), and for the limiter and frametime_uncap to stay separate settings.
+**Means:** #1377: while a frame carries time into the next, the fps_max check holds that frame
+until the engine's minimum (1 ms, or the interval above 1000 fps) of new time has passed, with
+either uncap setting, after an fps_max change and with the limiter just switched off. Where
+the check's hook isn't available nothing is carried. `tests/game/timescale_999.cfg` measures
+it; docs/performance.md says so.
+
 ### 2026-12-18 · maintainer · A coop partner leaving returns the player to the coop lobby
 **Decision:** In online coop, when the partner leaves or the connection to them is lost, the
 player goes back to the client's coop lobby instead of the main menu, with the host's lobby still

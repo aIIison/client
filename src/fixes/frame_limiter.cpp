@@ -144,8 +144,11 @@ namespace p2sr {
 		const Stack                     caller{ caller_frame };
 
 		// installed only with an active game, which never goes away again.
+		// only where the fps_max check is hooked: it holds the next frame until
+		// enough new time has passed (#1377). without it the engine's own check
+		// would start that frame early, so nothing is carried.
 		const float target         = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
-		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, limiter && limiter->enabled( ) );
+		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, limiter && limiter->enabled( ) && limiter->wait_available( ) );
 		// the next host call takes this back out of its frame time.
 		if( limiter )
 			limiter->m_carried = engine->m_accumulated_time;
@@ -229,9 +232,11 @@ namespace p2sr {
 			}
 		}
 
+		// a carry from the last frame holds this one too, even with the
+		// limiter just switched off or fps_max just changed (#1377).
 		const double interval  = low_latency && !vendor ? pace( ) : 0.0;
 		const float  limit     = target ? *target : 0.0f;
-		const double due       = precise || low_latency ? frame_due( now, accumulated, limit, precise, m_last_start, interval ) : 0.0;
+		const double due       = precise || low_latency || m_carried > 0.0f ? frame_due( now, accumulated, limit, precise, m_last_start, interval, m_carried ) : 0.0;
 		const double remaining = due > 0.0 ? due - m_float_time( ) : 0.0;
 		if( !( remaining > 0.0 ) || remaining > max_wait ) {
 			if( ready )
@@ -240,7 +245,7 @@ namespace p2sr {
 		}
 
 		m_waits.fetch_add( 1, std::memory_order_relaxed );
-		if( interval > 0.0 && due > frame_due( now, accumulated, limit, precise, 0.0, 0.0 ) )
+		if( interval > 0.0 && due > frame_due( now, accumulated, limit, precise, 0.0, 0.0, m_carried ) )
 			m_paced.fetch_add( 1, std::memory_order_relaxed );
 
 		// far from due: wait until the outer loop's time before it and say
@@ -268,7 +273,7 @@ namespace p2sr {
 		*Address{ engine }.add( m_current_time ).as< double* >( ) = later;
 		*Address{ engine }.add( m_start_time ).as< double* >( )   = later;
 		state->m_accumulated_time                                 = total;
-		if( m_frame_ready( engine, total, target ) && !( frame_due( later, total, target ? *target : 0.0f, precise, m_last_start, interval ) > 0.0 ) ) {
+		if( m_frame_ready( engine, total, target ) && !( frame_due( later, total, target ? *target : 0.0f, precise, m_last_start, interval, m_carried ) > 0.0 ) ) {
 			start_frame( later, marked );
 			return true;
 		}
@@ -334,7 +339,11 @@ namespace p2sr {
 			m_priority = { };
 	}
 
-	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval ) noexcept {
+	float min_fresh_time( float target ) noexcept {
+		return std::isfinite( target ) && target > 0.0f ? std::min( target, engine_min_frame_time ) : engine_min_frame_time;
+	}
+
+	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval, float carried ) noexcept {
 		if( !std::isfinite( now ) || !std::isfinite( accumulated ) )
 			return 0.0;
 
@@ -343,6 +352,15 @@ namespace p2sr {
 			due = now + static_cast< double >( target ) - static_cast< double >( accumulated );
 		if( std::isfinite( pace_interval ) && pace_interval > 0.0 && last_start > 0.0 )
 			due = std::max( due, last_start + pace_interval );
+		// the new time, in the float the host call passes (host_frame_time):
+		// waiting for the rest keeps the carry from being counted twice;
+		// rounding the frame time up would count it anyway (#1377).
+		if( std::isfinite( carried ) && carried > 0.0f ) {
+			const float fresh   = host_frame_time( accumulated, carried );
+			const float minimum = min_fresh_time( target );
+			if( fresh < minimum )
+				due = std::max( due, now + static_cast< double >( minimum ) - static_cast< double >( fresh ) );
+		}
 
 		return due > now ? due : 0.0;
 	}
