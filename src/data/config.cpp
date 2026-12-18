@@ -59,15 +59,18 @@ namespace p2sr {
 
 		// a copy of a file with lines that didn't read, made once per content:
 		// <file>.bad-<unix time>.
-		void keep_bad_copy( const fs::path& file, const std::string& text ) {
+		// returns the copy's name.
+		std::string keep_bad_copy( const fs::path& file, const std::string& text ) {
 			const std::string prefix = file.filename( ).u8string( ) + ".bad-";
 			std::error_code   error;
 			for( const fs::directory_entry& entry : fs::directory_iterator{ file.parent_path( ), error } ) {
 				std::string other;
 				if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 && read_file( entry.path( ).u8string( ), other ) && other == text )
-					return;
+					return entry.path( ).filename( ).u8string( );
 			}
-			write_file( file.u8string( ) + ".bad-" + std::to_string( unix_time( ) ), text );
+			const std::string name = prefix + std::to_string( unix_time( ) );
+			write_file( ( file.parent_path( ) / fs::u8path( name ) ).u8string( ), text );
+			return name;
 		}
 
 		// the place for the old file in backups/: config-v<version>.ini, then
@@ -134,6 +137,7 @@ namespace p2sr {
 		// since the last save, and whether config.ini is still to be moved.
 		fs::path                   m_folder;
 		std::vector< kept_line_t > m_unknown;
+		std::vector< std::string > m_skipped;
 		bool                       m_read_only{ };
 		bool                       m_dirty{ };
 		bool                       m_migrate{ };
@@ -584,7 +588,9 @@ namespace p2sr {
 			// lines that didn't read are left out of the next save; the file
 			// as it was is kept beside it.
 			if( !document.m_skipped.empty( ) ) {
-				keep_bad_copy( file, text );
+				const std::string copy = keep_bad_copy( file, text );
+				for( const ini_problem_t& problem : document.m_skipped )
+					m_skipped.push_back( std::string{ name } + " line " + std::to_string( problem.m_line ) + ": " + problem.m_reason + "; the file as it was is kept as " + copy );
 				m_dirty = true;
 			}
 			return true;
@@ -642,6 +648,7 @@ namespace p2sr {
 		impl.m_read_only = false;
 		impl.m_dirty     = false;
 		impl.m_migrate   = false;
+		impl.m_skipped.clear( );
 
 		// settings.ini once it exists; until then the old config.ini.
 		std::vector< kept_line_t > lines;
@@ -920,6 +927,14 @@ namespace p2sr {
 	void Config::set_file_order( file_order_fn_t order, void* context ) noexcept {
 		m_impl->m_order         = order;
 		m_impl->m_order_context = context;
+	}
+
+	std::size_t Config::skipped_count( ) const noexcept {
+		return m_impl->m_skipped.size( );
+	}
+
+	const char* Config::skipped( std::size_t index ) const noexcept {
+		return index < m_impl->m_skipped.size( ) ? m_impl->m_skipped[ index ].c_str( ) : nullptr;
 	}
 
 }

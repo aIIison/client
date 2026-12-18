@@ -260,7 +260,6 @@ namespace p2sr::practice {
 			return;
 
 		config->set_text( m_last_map, map );
-		config->save( );
 	}
 
 	void PracticeScreen::close( ) {
@@ -388,10 +387,8 @@ namespace p2sr::practice {
 		if( challenge == m_challenge )
 			return;
 		m_challenge = challenge;
-		if( m_sources.m_config && m_challenge_setting != invalid_setting ) {
+		if( m_sources.m_config && m_challenge_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_challenge_setting, challenge );
-			m_sources.m_config->save( );
-		}
 		publish( );
 	}
 
@@ -443,10 +440,8 @@ namespace p2sr::practice {
 
 		m_with_partner   = partner ? 1 : 0;
 		m_prefer_partner = partner;
-		if( m_sources.m_config && m_with_partner_setting != invalid_setting ) {
+		if( m_sources.m_config && m_with_partner_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_with_partner_setting, partner );
-			m_sources.m_config->save( );
-		}
 		publish( );
 		return true;
 	}
@@ -459,7 +454,6 @@ namespace p2sr::practice {
 		if( setting == invalid_setting )
 			return;
 		config->set_toggle( setting, on );
-		config->save( );
 		build_partner( );
 		publish( );
 	}

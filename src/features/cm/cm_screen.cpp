@@ -394,7 +394,6 @@ namespace p2sr::cm {
 		config->set_text( last, map );
 		if( m_browsed != invalid_setting )
 			config->set_text( m_browsed, map );
-		config->save( );
 	}
 
 	// the selected chamber, as the browser closes: saved only when it changed.
@@ -408,7 +407,6 @@ namespace p2sr::cm {
 			return;
 
 		config->set_text( m_browsed, cm_maps[ m_selected ].m_file );
-		config->save( );
 	}
 
 	bool CmScreen::play( ) {

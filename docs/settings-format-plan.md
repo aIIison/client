@@ -1,7 +1,7 @@
 # Settings on disk: plan
 
-Status: plan only (maintainer request, 2026-12-18). Nothing here is implemented yet; the
-tasks at the end become issues once the maintainer agrees.
+Status: tasks 1-5 done on the `settings-format` branch (2026-12-18); task 6 waits for the
+viewsnaps branch.
 
 ## 1. What we have today (origin/main, bc835f27)
 

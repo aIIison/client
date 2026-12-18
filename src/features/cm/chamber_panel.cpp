@@ -506,7 +506,6 @@ namespace p2sr::cm {
 		if( !info || index >= offered( *info ) || !m_sources.m_config->set_text( setting, info->m_choices[ index ].m_id ) )
 			return false;
 
-		m_sources.m_config->save( );
 		read_comparison( );
 		build_board( );
 		publish( );
@@ -814,10 +813,8 @@ namespace p2sr::cm {
 			return;
 
 		m_tab = value;
-		if( m_sources.m_config && m_tab_setting != invalid_setting ) {
+		if( m_sources.m_config && m_tab_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_tab_setting, tab == panel_tab_t::board );
-			m_sources.m_config->save( );
-		}
 		build_board( );
 		build_stats( );
 		publish( );

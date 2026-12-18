@@ -569,7 +569,9 @@ namespace p2sr::tests {
 			// a removed row's saved value (#1240) loads without a problem and
 			// is kept in the file, unread.
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_load_progress_fps = 4\n" );
-			Client client;
+			// on the heap, so the end of the Client lands its last write.
+			auto    client_owner = std::make_unique< Client >( );
+			Client& client       = *client_owner;
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
@@ -593,8 +595,62 @@ namespace p2sr::tests {
 			const setting_info_t* dxvk    = config.info( dxvk_id );
 			const bool            on      = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk && dxvk->m_default == 1.0 && config.toggle( dxvk_id );
 			client.shutdown( );
-			const bool kept = read_text( temp.file( config_file_name ) ).find( "feature_load_progress_fps = 4" ) != std::string::npos;
+			client_owner.reset( );
+			const bool kept = read_text( temp.file( settings_file_name ) ).find( "feature_load_progress_fps = 4" ) != std::string::npos;
 			return rows && on && kept;
+		}
+
+		// the Client saves the settings (#1351): a change is written at the
+		// next once-a-second housekeeping tick, with no save of its own, never
+		// on a single frame, and what is still unsaved at shutdown lands.
+		bool test_client_saves_settings( ) {
+			const TempFolder temp{ "client_saves_settings" };
+			skip_trigger_update( temp.path( ) );
+			bool ok{ };
+			{
+				Client client;
+				if( !client.startup( { temp.path( ), false, false } ) )
+					return false;
+
+				Config&            config  = client.config( );
+				const setting_id_t setting = config.find( "console_details" );
+				config.save( );
+				const auto frame = [ &client ]( float seconds ) {
+					client.events( ).dispatch( frame_event_t{ 1, seconds, &client.game_state( ) } );
+				};
+				// one frame: nothing written yet; the change is still to save.
+				ok = config.set_toggle( setting, true );
+				frame( 0.016f );
+				ok = ok && config.save( );
+				// a second of frames: the tick saved it, nothing is left.
+				ok = ok && config.set_toggle( setting, false ) && config.set_toggle( setting, true );
+				frame( 0.5f );
+				frame( 0.6f );
+				ok = ok && !config.save( );
+				// a change the tick hasn't reached goes with the shutdown.
+				ok = ok && config.set_integer( config.find( "console_height" ), 60 );
+				client.shutdown( );
+			}
+			const std::string text = read_text( temp.file( settings_file_name ) );
+			return ok && text.find( "console_details = on" ) != std::string::npos && text.find( "console_height = 60" ) != std::string::npos;
+		}
+
+		// a line settings.ini can't read is skipped, the others load, and the
+		// log and p2sr_status name it, with the copy of the file kept.
+		bool test_client_skipped_setting_line( ) {
+			const TempFolder temp{ "client_skipped_line" };
+			skip_trigger_update( temp.path( ) );
+			write_file( temp.file( settings_file_name ), "version = 3\nnot a line\nconsole_details = on\n" );
+			Client client;
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			std::string status;
+			client.print_status( &collect_line, &status );
+			const bool ok = client.config( ).toggle( client.config( ).find( "console_details" ) ) && status.find( "settings: skipped settings.ini line 2: no '='" ) != std::string::npos &&
+			                status.find( "kept as settings.ini.bad-" ) != std::string::npos;
+			client.shutdown( );
+			return ok;
 		}
 
 		// Console > Show client details (#1036): a Console row, off in a fresh
@@ -1495,6 +1551,8 @@ namespace p2sr::tests {
 		    { "client_invoked_tools_no_row", test_client_invoked_tools_no_row },
 		    { "client_settings_rows", test_client_settings_rows },
 		    { "client_console_details", test_client_console_details },
+		    { "client_saves_settings", test_client_saves_settings },
+		    { "client_skipped_setting_line", test_client_skipped_setting_line },
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "boot_split", test_boot_split },

@@ -302,7 +302,6 @@ namespace p2sr::mods {
 		if( !config->set_toggle( setting, !config->toggle( setting ) ) )
 			return false;
 
-		config->save( );
 		refresh( );
 		return true;
 	}

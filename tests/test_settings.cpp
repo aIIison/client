@@ -305,8 +305,8 @@ namespace p2sr::tests {
 		}
 
 		// #1328: an older file's settings.by_place moves once into each row's
-		// values by place, written as "@" lines; the next start reads those
-		// and no longer registers the old settings.
+		// values by place, written as "@" lines; the next start reads those,
+		// and the emptied old settings are in no file.
 		bool test_by_place_migration( ) {
 			TempFolder folder{ "by_place_migration" };
 			write_file( folder.file( "config.ini" ), "version = 2\nsettings.by_place = \"feature_pb_ghost=coop+orange:1|@mp_coop_doors:0;feature_partner_view_fps=cm:250;mod_row=coop:1\"\n" );
@@ -324,6 +324,7 @@ namespace p2sr::tests {
 				rows.rows_added( );
 				ok = ok && rows.places( config.find( "mod_row" ) ).size( ) == 1 && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
 				rows.remove( );
+				config.save( );
 			}
 			const std::string written = read_text( folder.file( "settings.ini" ) );
 			ok                        = ok && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos && written.find( "feature_pb_ghost @ mp_coop_doors = off" ) != std::string::npos &&
@@ -332,10 +333,42 @@ namespace p2sr::tests {
 			// a second start reads the "@" lines and changes nothing.
 			Config          config;
 			FeatureSettings rows;
-			ok = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.find( FeatureSettings::places_setting ) == invalid_setting &&
-			     config.find( FeatureSettings::conditions_setting ) == invalid_setting && rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
+			ok = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" ) &&
+			     text_is( config.text( config.find( FeatureSettings::conditions_setting ) ), "" ) && rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_race_2" );
 			ok = ok && client.value( feature_t::partner_view_fps ) == 250;
+			rows.remove( );
+			return ok;
+		}
+
+		// a mod's row that isn't loaded at the migration keeps its old value
+		// by place across starts, and gets it once the mod is back.
+		bool test_by_place_waits_for_mod( ) {
+			TempFolder folder{ "by_place_waits_for_mod" };
+			write_file( folder.file( "config.ini" ), "version = 2\nsettings.by_place = \"feature_pb_ghost=coop:1;mod_row=coop:1\"\n" );
+			fake_client_t client;
+			bool          ok{ };
+			{
+				Config          config;
+				FeatureSettings rows;
+				ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.save( );
+				rows.remove( );
+			}
+			{
+				// a start without the mod: the line stays.
+				Config          config;
+				FeatureSettings rows;
+				ok = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" ) &&
+				     !config.save( );
+				rows.remove( );
+			}
+			// the mod is back: its row gets the value, and nothing is left.
+			Config          config;
+			FeatureSettings rows;
+			ok             = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto mod = config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			rows.rows_added( );
+			ok = ok && rows.places( mod ).size( ) == 1 && text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
 			rows.remove( );
 			return ok;
 		}
@@ -652,6 +685,8 @@ namespace p2sr::tests {
 				    !rows.set_places( config.find( "feature_pb_ghost" ), one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) )
 					return false;
 				rows.remove( );
+				// the Client's save, at its next save point.
+				config.save( );
 			}
 
 			// the next start: at the menu no map is loaded, so the row is its own.
@@ -1390,6 +1425,7 @@ namespace p2sr::tests {
 				// a kept row is saved.
 				ok = ok && model.set_value( timescale, "2" ) && config.saved( timescale ) == 2.0 && model.stored( timescale ) == 2.0;
 				rows.remove( );
+				config.save( );
 			}
 
 			// the next start: the session rows are at their defaults, the kept one is as left.
@@ -1751,6 +1787,7 @@ namespace p2sr::tests {
 		    { "settings row places follow the context", test_row_places },
 		    { "settings row only in converts to places", test_only_in_conversion },
 		    { "settings by place moves into values by place once", test_by_place_migration },
+		    { "a missing mod's old value by place waits for the mod", test_by_place_waits_for_mod },
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row toggle bind", test_toggle_bind },

@@ -79,11 +79,7 @@ namespace p2sr {
 			return custom_actions::write_step( client.m_config, client.m_settings.model( ), client.m_game_options.model( ), step, value );
 		};
 		targets.m_store = []( void* context, const custom_actions::step_t& step, const char* value ) {
-			Config&    config = static_cast< Client* >( context )->m_config;
-			const bool stored = sar_import::store_row( config, step, value );
-			if( stored )
-				config.save( );
-			return stored;
+			return sar_import::store_row( static_cast< Client* >( context )->m_config, step, value );
 		};
 		targets.m_places = []( void* context, const char* setting ) {
 			const auto& client = *static_cast< Client* >( context );
