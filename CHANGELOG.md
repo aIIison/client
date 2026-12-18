@@ -6,6 +6,27 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.8
+
+**New**
+- Viewsnaps now match srconfigs: the same divider and mini-snaps, and your sensitivity comes back
+  exactly as it was after a restart, a run reset or a crash.
+- Viewsnaps, the snap hint and angle decay are on by default.
+- Viewsnaps > Arm at a challenge mode load: a snap arms at the map load, before the first mouse
+  read.
+
+**Changed**
+- Swap host always shows in the coop lobby; when it can't be used it is greyed with the reason.
+- Coop invites list only your friends' Portal 2 lobby invites.
+- When your coop partner disconnects, you go back to the lobby.
+- A Run mode attempt keeps the crosshair and the portal indicator fixed.
+- Tests the developers run no longer open windows or take your keyboard or mouse.
+
+**Fixed**
+- Resets count once in coop and Solo Co-op.
+- A run's demo recording goes on through its loads.
+- The frame limiter no longer lets a carried frame run early; it waits for 1 ms of new time.
+
 ## 0.1.0-beta.7
 
 **New**
