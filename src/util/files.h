@@ -21,6 +21,12 @@ namespace p2sr {
 	// leaves the old file whole.
 	bool write_file( const std::string& path, const std::string& text );
 
+	// write_file that also flushes the temporary to disk before the rename and
+	// the folder after it, so a power cut leaves the old file or the new one,
+	// never an empty one. for settings and state; it waits on the disk, so
+	// not per frame.
+	bool write_file_durable( const std::string& path, const std::string& text );
+
 	// the CRC-32 of zlib, VPK entries and SourceAutoRecord's demo checksums;
 	// continue a running one by passing it back as crc.
 	std::uint32_t crc32( const void* data, std::size_t size, std::uint32_t crc = 0 ) noexcept;

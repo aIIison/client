@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "display.h"
+#include "file_sync.h"
 #include "files.h"
 #include "folder_watch.h"
 #include "hook.h"
@@ -597,6 +598,13 @@ namespace p2sr::tests {
 			return !thread.running( ) && !thread.legacy_off( );
 		}
 
+		// a written file and its folder flush; a missing path doesn't.
+		bool test_sync_file( ) {
+			const TempFolder  folder{ "sync_file" };
+			const std::string path = folder.file( "a.txt" );
+			return write_file( path, "x" ) && os::sync_file( path ) && os::sync_file( folder.path( ) ) && !os::sync_file( folder.file( "missing.txt" ) );
+		}
+
 		constexpr test_t tests[]{
 		    { "protection_flags", test_protection_flags },
 		    { "query", test_query },
@@ -608,6 +616,7 @@ namespace p2sr::tests {
 		    { "register_thunk", test_register_thunk },
 		    { "environment_default", test_environment_default },
 		    { "environment_list", test_environment_list },
+		    { "sync_file", test_sync_file },
 		    { "shell_refusals", test_shell_refusals },
 		    { "window_passes_releases", test_window_passes_releases },
 		    { "display_size_list", test_display_size_list },
