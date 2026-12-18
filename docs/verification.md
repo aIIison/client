@@ -573,7 +573,7 @@ timer's own count, whether the timer counted it and how many ticks it added (#13
 on Wakeup is timed with its ticks, a pause anywhere else is untimed with none. The counted ticks
 of every record add up to the run's paused ticks on Wakeup, each pause once, and
 `p2sr_demo_verify` / `demo_validator --report` print that sum, so the timer's time is the demo
-time plus it.
+time plus it (`tests/game/demo_pause_records.ps1`).
 
 ## Open questions for the maintainer and verifiers
 
