@@ -1099,7 +1099,7 @@ namespace p2sr::coop_lobby {
 		else
 			std::snprintf( text, sizeof( text ), host ? "Lost the connection to %s: invite someone to play again" : "Lost the connection to %s", partner );
 		notice( text );
-		end_return( host ? "the coop lobby, hosting again" : "the coop lobby" );
+		end_return( hosts ? "the coop lobby, hosting again" : host ? "the coop lobby, still hosting" : "the coop lobby" );
 		return true;
 	}
 
