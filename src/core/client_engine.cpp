@@ -299,6 +299,10 @@ namespace p2sr {
 			return static_cast< const Client* >( context )->m_run_mode.test_mode( );
 		};
 		// the modpacks mounted, each with its manifest's hash (#1013).
+		// the timer's paused ticks on Wakeup (#1062), for each pause's record (#1341).
+		stamp_sources.m_timed_pause_ticks = []( void* context ) {
+			return static_cast< const Client* >( context )->m_fullgame.wakeup_paused_ticks( );
+		};
 		stamp_sources.m_modpacks = []( void* context, std::vector< demos::stamp::modpack_t >& packs ) {
 			static_cast< const Client* >( context )->m_modpacks.visit_mounted(
 			    []( void* out, const std::string& name, const std::string& manifest_hash ) {

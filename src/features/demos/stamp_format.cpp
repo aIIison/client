@@ -273,12 +273,18 @@ namespace p2sr::demos::stamp {
 				return read;
 			}
 			case message_pause: {
-				std::uint32_t ticks{ };
+				// "<ticks> ticks paused, timed: <counted> ticks counted" or
+				// "..., untimed"; a demo from before #1341 has no count.
+				std::uint32_t ticks{ }, counted{ };
 				std::uint8_t  timed{ };
-				const bool    read = reader.u32( ticks ) && reader.byte( timed );
-				entry.m_name       = "pause";
-				entry.m_value      = std::to_string( ticks ) + " ticks" + ( timed ? ", timed" : "" );
-				return read;
+				if( !reader.u32( ticks ) || !reader.byte( timed ) )
+					return false;
+				entry.m_name = "pause";
+				if( reader.u32( counted ) )
+					entry.m_value = std::to_string( ticks ) + " ticks paused, " + ( timed ? "timed: " + std::to_string( counted ) + " ticks counted" : std::string{ "untimed" } );
+				else
+					entry.m_value = std::to_string( ticks ) + " ticks" + ( timed ? ", timed" : "" );
+				return true;
 			}
 			case message_speedrun:
 			case message_reset:
@@ -487,10 +493,11 @@ namespace p2sr::demos::stamp {
 		return out;
 	}
 
-	MessageWriter pause( std::uint32_t ticks, bool timed ) noexcept {
+	MessageWriter pause( std::uint32_t ticks, std::uint32_t counted ) noexcept {
 		MessageWriter out = message( message_pause );
 		out.u32( ticks );
-		out.byte( timed ? 1 : 0 );
+		out.byte( counted > 0 ? 1 : 0 );
+		out.u32( counted );
 		return out;
 	}
 

@@ -576,8 +576,12 @@ namespace p2sr::demos {
 		if( state.m_paused != stamps->m_paused ) {
 			stamps->m_paused       = state.m_paused;
 			const std::int64_t now = stamps->m_sources.m_unix_milliseconds( );
+			// the ticks the timer added for the pause, by its own count:
+			// the records add up to its total (#1341).
+			const std::int32_t counted = stamps->m_sources.m_timed_pause_ticks ? stamps->m_sources.m_timed_pause_ticks( stamps->m_sources.m_context ) : 0;
 			if( state.m_paused ) {
-				stamps->m_paused_at = now;
+				stamps->m_paused_at      = now;
+				stamps->m_paused_counted = counted;
 				stamps->timer_entry( "pause", "" );
 			} else {
 				const double seconds = static_cast< double >( now - stamps->m_paused_at ) / 1000.0;
@@ -585,7 +589,9 @@ namespace p2sr::demos {
 				char         fields[ 32 ]{ };
 				std::snprintf( fields, sizeof( fields ), "%u", static_cast< unsigned >( ticks ) );
 				stamps->timer_entry( "resume", fields );
-				stamps->write( stamp::pause( ticks, false ) );
+				// a run started during the pause counts from 0.
+				const std::int32_t added = counted >= stamps->m_paused_counted ? counted - stamps->m_paused_counted : counted;
+				stamps->write( stamp::pause( ticks, static_cast< std::uint32_t >( added ) ) );
 			}
 		}
 		if( !stamps->m_files_written && stamps->m_files_ready.load( std::memory_order_acquire ) )
