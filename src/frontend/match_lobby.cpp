@@ -13,15 +13,13 @@
 
 namespace p2sr {
 	namespace {
-		// Steam's LobbyInvite_t (k_iSteamMatchmakingCallbacks + 3): who
-		// invited, to which lobby, for which game; three 64-bit IDs.
+		// Steam's LobbyInvite_t (k_iSteamMatchmakingCallbacks + 3).
 		constexpr std::int32_t lobby_invite_callback{ 503 };
-		struct lobby_invite_data_t {
-			std::uint64_t m_from;
-			std::uint64_t m_lobby;
-			std::uint64_t m_game;
-		};
-		static_assert( sizeof( lobby_invite_data_t ) == 24, "Steam's LobbyInvite_t is three 64-bit IDs" );
+		static_assert( sizeof( MatchLobby::steam_invite_t ) == 24, "Steam's LobbyInvite_t is three 64-bit IDs" );
+
+		// Steam's EAccountType k_EAccountTypeChat, in bits 52-55 of a
+		// CSteamID: what a lobby's ID is.
+		constexpr std::uint64_t account_type_chat{ 8 };
 
 		// CCallbackBase's flag that Steam's RegisterCallback sets.
 		constexpr std::uint8_t callback_registered{ 0x01 };
@@ -267,9 +265,9 @@ namespace p2sr {
 		if( !callback || !callback->m_lobby || !data )
 			return;
 
-		lobby_invite_data_t invite{ };
+		steam_invite_t invite{ };
 		std::memcpy( &invite, data, sizeof( invite ) );
-		callback->m_lobby->on_invite( invite.m_from, invite.m_lobby );
+		callback->m_lobby->on_invite( invite );
 	}
 
 	void P2SR_THISCALL_HOOK MatchLobby::RunInvite( void* self P2SR_EDX, void* data ) {
@@ -282,7 +280,7 @@ namespace p2sr {
 	}
 
 	std::int32_t P2SR_THISCALL_HOOK MatchLobby::InviteSize( void* P2SR_EDX ) {
-		return static_cast< std::int32_t >( sizeof( lobby_invite_data_t ) );
+		return static_cast< std::int32_t >( sizeof( steam_invite_t ) );
 	}
 
 	// the events that change what the lobby shows. the event is the game's
@@ -311,10 +309,35 @@ namespace p2sr {
 		}
 	}
 
-	void MatchLobby::on_invite( std::uint64_t from, std::uint64_t lobby ) {
-		if( !lobby )
-			return;
+	bool MatchLobby::portal2_game( std::uint64_t game ) noexcept {
+		// a CGameID: the app in the low 24 bits.
+		return ( game & 0xffffff ) == portal2_app_id;
+	}
 
+	const char* MatchLobby::invite_refusal( const steam_invite_t& invite, int relationship ) noexcept {
+		if( !portal2_game( invite.m_game ) )
+			return "it is for another game";
+		if( ( ( invite.m_lobby >> 52 ) & 0xf ) != account_type_chat )
+			return "it isn't for a Steam lobby";
+		if( relationship != friend_relationship )
+			return "the sender isn't a friend";
+		return nullptr;
+	}
+
+	// Steam hands the running game every lobby invite, other games' too
+	// (strangers and bots send those): only a friend's Portal 2 one shows.
+	void MatchLobby::on_invite( const steam_invite_t& steam_invite ) {
+		using relationship_fn_t = int( P2SR_CDECL* )( void* self, std::uint64_t id );
+		const auto  relation    = steam_export< relationship_fn_t >( "SteamAPI_ISteamFriends_GetFriendRelationship" );
+		const int   known       = m_friends && relation ? relation( m_friends, steam_invite.m_from ) : -1;
+		const char* refusal     = invite_refusal( steam_invite, known );
+		if( refusal ) {
+			console_detail( "[p2sr] coop_lobby: an invite was dropped: %s\n", refusal );
+			return;
+		}
+
+		const std::uint64_t from  = steam_invite.m_from;
+		const std::uint64_t lobby = steam_invite.m_lobby;
 		forget_invite( lobby );
 		if( m_invite_count == max_invites ) {
 			std::memmove( m_invites, m_invites + 1, sizeof( lobby_invite_t ) * ( max_invites - 1 ) );
@@ -575,7 +598,7 @@ namespace p2sr {
 				std::uint64_t game{ };
 				const bool    playing = played( m_friends, id, info );
 				std::memcpy( &game, info, sizeof( game ) );
-				const bool in_game = playing && ( game & 0xffffff ) == portal2_app_id;
+				const bool in_game = playing && portal2_game( game );
 				if( in_game != ( pass == 0 ) )
 					continue;
 

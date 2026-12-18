@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-18 · maintainer · Coop invites only from friends, only for Portal 2
+**Decision:** Players saw coop invite cards from strangers. The client must list an invite only
+when it is a Portal 2 invite to a Steam lobby from someone on the player's friends list; Steam
+hands the game every lobby invite, other games' too (for example CS2 invites sent by bots).
+Anything else is dropped without telling the player, noted only as a console detail line.
+**Means:** #1385: `MatchLobby` checks the `LobbyInvite_t` game ID (app 620), that the lobby ID
+is a lobby's, and the sender's Steam friend relationship before an invite card can show.
+Unit tests cover another game's invite, a stranger's and a friend's.
+
 ### 2026-12-18 · maintainer · Swap host shows greyed with its reason instead of vanishing
 **Decision:** Players reported the pause menu's Swap host missing. The maintainer asked for every
 player who should see it to see it. Nothing in the swap's conditions changed since #819; the

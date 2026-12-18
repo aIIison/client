@@ -50,6 +50,24 @@ namespace p2sr {
 		static constexpr std::uint32_t find_interval_frames{ 60 };
 		// the Steam app ID friends play Portal 2 under.
 		static constexpr std::uint32_t portal2_app_id{ 620 };
+		// Steam's EFriendRelationship k_EFriendRelationshipFriend.
+		static constexpr int friend_relationship{ 3 };
+
+		// Steam's LobbyInvite_t: who invited, to which lobby, for which
+		// game (a CGameID).
+		struct steam_invite_t {
+			std::uint64_t m_from;
+			std::uint64_t m_lobby;
+			std::uint64_t m_game;
+		};
+
+		// a CGameID of Portal 2.
+		static bool portal2_game( std::uint64_t game ) noexcept;
+
+		// why an invite isn't listed, or null for one that is: a Portal 2
+		// invite to a Steam lobby from a friend (relationship is Steam's
+		// EFriendRelationship of the sender). tests call it with their own.
+		static const char* invite_refusal( const steam_invite_t& invite, int relationship ) noexcept;
 
 		// true when the running OS has the values it needs.
 		static bool supported( ) noexcept;
@@ -117,7 +135,7 @@ namespace p2sr {
 		// without Steam or for a picture larger than out holds.
 		avatar_status_t avatar( std::uint64_t id, avatar_t& out ) const;
 
-		// the invites Steam announced since install, newest last.
+		// the Portal 2 invites from friends Steam announced since install, newest last.
 		std::size_t invites( lobby_invite_t* out, std::size_t capacity ) const;
 		void        forget_invite( std::uint64_t lobby ) noexcept;
 
@@ -182,7 +200,7 @@ namespace p2sr {
 		void                connect_steam( );
 		void                fail( const char* why );
 		void                on_event( const sdk::key_values_t* event );
-		void                on_invite( std::uint64_t from, std::uint64_t lobby );
+		void                on_invite( const steam_invite_t& invite );
 		void                refresh( );
 		void                hold_auto_start( bool hold );
 		sdk::IMatchSession* session( ) const noexcept;
