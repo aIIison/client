@@ -64,13 +64,14 @@ namespace p2sr::sar_import {
 	    { "sar_frametime_uncap", "feature_frametime_uncap", value_map_t::toggle, nullptr, "Removes the 10-1000 FPS cap on frametime." },
 	    { "sar_fast_load_preset", "performance_loading", value_map_t::fast_load, nullptr, "Sets all loading fixes to preset values." },
 	    { "sar_loads_uncap", "performance_loading", value_map_t::toggle, nullptr, "Temporarily set fps_max to 0 during loads." },
-	    { "sar_load_delay", "feature_load_delay", value_map_t::positive_number, nullptr, "Delay for this number of milliseconds at the end of a load." },
 	    { "sar_autorecord", "feature_auto_demos", value_map_t::positive, nullptr, "Enables or disables automatic demo recording." },
 	    { "sar_force_fov", "cl_fov", value_map_t::positive_number, nullptr, "Forces player FOV." },
 	    { "sar_force_viewmodel_fov", "cl_viewmodelfov", value_map_t::positive_number, nullptr, "Forces viewmodel FOV." },
 	    { "sar_demo_blacklist_all", "demo_commands_block", value_map_t::choice, nullptr, "Stop all commands from being run by demo playback.", demo_block_all, std::size( demo_block_all ) },
 
 	    // ---- nothing to set: the client does it, or has a place for it ---------
+	    { "sar_load_delay", nullptr, value_map_t::skip, "Set it for each coop session in Session settings > Coop: the client never saves the load delay.",
+	      "Delay for this number of milliseconds at the end of a load." },
 	    { "sar_disable_coop_score_hud", nullptr, value_map_t::skip, "Nothing to set: the client never draws the coop score panel.", "Disables the coop score HUD which appears in demo playback." },
 	    { "sar_disable_challenge_stats_hud", nullptr, value_map_t::skip, "Nothing to set: the client never shows the game's challenge mode popup.", "Disables opening the challenge mode stats HUD." },
 	    { "sar_disable_challenge_stats_hud_partner", nullptr, value_map_t::skip, "The client never shows the game's challenge mode stats popup.", "Closes the challenge mode stats HUD after your coop partner does." },

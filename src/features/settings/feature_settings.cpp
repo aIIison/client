@@ -86,8 +86,8 @@ namespace p2sr::settings {
 		    { feature_t::xinput_throttle, "Input", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
 		    { feature_t::load_screen_delays, "Loading", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
 		    { feature_t::load_uncap, "Loading", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
-		    { feature_t::load_delay, "Loading", "Load delay",
-		      "Waits this many milliseconds at the end of every load, as SAR's sar_load_delay does. Coop runners use it to choose where Bridge Testing's ball cycle is when they start. 0: no wait." },
+		    { feature_t::load_delay, "Coop", "Load delay",
+		      "Waits this many milliseconds at the end of every coop load, as SAR's sar_load_delay does. Coop runners use it to choose where Bridge Testing's ball cycle is when they start. 0: no wait." },
 		};
 
 		// switches that stand for several rows (#1169): fixes that do one
@@ -153,9 +153,10 @@ namespace p2sr::settings {
 		}
 
 		// a row that can have exceptions by place, and be held by a bind
-		// when it is on/off: every listed row but those read at the start only.
+		// when it is on/off: every listed row but those read at the start only,
+		// and the load delay, a coop session's own value that nothing keeps (#1468).
 		bool conditional_row( feature_t which ) noexcept {
-			return !start_only( which );
+			return !start_only( which ) && which != feature_t::load_delay;
 		}
 
 		// rows that say how much is kept on disk: a stand-in value, lower than
@@ -485,6 +486,13 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config->info( setting );
 		if( !info )
 			return;
+
+		// a row that can't have them drops any an older file kept.
+		const feature_t which = feature_of( setting );
+		if( which != feature_t::count && !conditional_row( which ) ) {
+			m_config->set_variants( setting, nullptr, 0 );
+			return;
+		}
 
 		std::vector< exception_t > exceptions;
 		setting_variant_t          variant{ };

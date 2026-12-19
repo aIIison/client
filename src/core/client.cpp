@@ -382,9 +382,14 @@ namespace p2sr {
 			             // SAR's sar_load_delay (#1460): this runs inside the
 			             // engine's end of the load, so the next frame's game time
 			             // takes the wait in as SAR's does (docs/re/engine_events.md).
-			             // after follow_play, so a value by place holds already.
-			             if( client.feature_active( feature_t::load_delay ) ) {
-				             const int wait = client.m_features[ static_cast< std::size_t >( feature_t::load_delay ) ];
+			             // a coop session's own value (#1468): it waits only in coop,
+			             // and a single player load sets it back to 0.
+			             // shortcut: coop left for the menu keeps it until the next single player load or game start; reset at the menu if players ask.
+			             const int  wait = client.m_features[ static_cast< std::size_t >( feature_t::load_delay ) ];
+			             const bool coop = play_of( client.m_game_state, event.m_map, false, client.m_mode ).m_coop;
+			             if( !coop && wait )
+				             client.set_feature( feature_t::load_delay, 0 );
+			             if( coop && client.feature_active( feature_t::load_delay ) ) {
 				             console_detail( "[p2sr] load delay: waiting %d ms at the end of the load\n", wait );
 				             std::this_thread::sleep_for( std::chrono::milliseconds{ wait } );
 			             }

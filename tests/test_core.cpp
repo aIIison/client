@@ -747,6 +747,28 @@ namespace p2sr::tests {
 			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
 		}
 
+		// the load delay waits only in coop (#1468): a single player load
+		// doesn't wait and sets it back to 0; a coop load waits.
+		bool test_client_load_delay_coop_only( ) {
+			const TempFolder temp{ "client_load_delay" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+			if( !client.startup( { temp.path( ), false, false } ) || !client.feature_available( feature_t::load_delay ) )
+				return false;
+
+			const auto load = [ &client ]( const char* map ) {
+				const auto start = std::chrono::steady_clock::now( );
+				client.events( ).dispatch( map_loaded_event_t{ map } );
+				return std::chrono::steady_clock::now( ) - start;
+			};
+			constexpr std::chrono::milliseconds wait{ 400 };
+
+			bool ok = client.set_feature( feature_t::load_delay, 400 ) && load( "sp_a1_intro3" ) < wait && client.feature( feature_t::load_delay ) == 0;
+			ok      = ok && client.set_feature( feature_t::load_delay, 400 ) && load( "mp_coop_doors" ) >= wait && client.feature( feature_t::load_delay ) == 400;
+			client.shutdown( );
+			return ok;
+		}
+
 		// a Run mode attempt keeps the Crosshair section across its maps
 		// (#1375): Wakeup's value by place doesn't come in and the rows stay
 		// locked at the menu between maps; the attempt's end at the menu
@@ -1625,6 +1647,7 @@ namespace p2sr::tests {
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
+		    { "client_load_delay_coop_only", test_client_load_delay_coop_only },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },
 		    { "boot_launch_options", test_boot_launch_options },

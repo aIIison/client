@@ -1413,7 +1413,7 @@ namespace p2sr::tests {
 			                           "Mods: zeta|"
 			                           "Video: Portal gun|"
 			                           "Audio: Volume|"
-			                           "Session settings: Run Practice tools Savestates & bookmarks Segment loops Recorded partner Trigger tools EHM|";
+			                           "Session settings: Run Practice tools Savestates & bookmarks Segment loops Recorded partner Coop Trigger tools EHM|";
 			if( !shape )
 				std::printf( "\n  tree: %s\n", tree.c_str( ) );
 			rows.remove( );
@@ -1426,7 +1426,9 @@ namespace p2sr::tests {
 		// row, and the saved file from before the panel starts at the default.
 		bool test_session_rows( ) {
 			TempFolder folder{ "session_rows" };
-			write_file( folder.file( "config.ini" ), "version = 2\nfeature_trigger_view = 1\nbookmark_slot = 4\ntrigger_view_every_trigger = 1\n" );
+			// the load delay as #1460 saved it, value and place: a coop session's own now (#1468).
+			write_file( folder.file( "config.ini" ),
+			            "version = 2\nfeature_trigger_view = 1\nbookmark_slot = 4\ntrigger_view_every_trigger = 1\nfeature_load_delay = 1500\n" );
 			bool ok = true;
 			{
 				fake_client_t   client;
@@ -1469,6 +1471,11 @@ namespace p2sr::tests {
 
 				// a kept row is saved.
 				ok = ok && model.set_value( timescale, "2" ) && config.saved( timescale ) == 2.0 && model.stored( timescale ) == 2.0;
+
+				// the load delay starts at 0 whatever the file had, takes no place, and an edit is never saved (#1468).
+				const auto delay = config.find( "feature_load_delay" );
+				ok               = ok && session.session( delay ) && config.integer( delay ) == 0 && config.variant_count( delay ) == 0 && !rows.placeable( delay ) &&
+				     model.set_value( delay, "2000" ) && config.integer( delay ) == 2000 && client.value( feature_t::load_delay ) == 2000 && config.saved( delay ) == 0.0;
 				rows.remove( );
 				config.save( );
 			}
@@ -1476,13 +1483,31 @@ namespace p2sr::tests {
 			// the next start: the session rows are at their defaults, the kept one is as left.
 			const std::string text = read_text( folder.file( "settings.ini" ) );
 			ok                     = ok && text.find( "feature_trigger_view = 1" ) == std::string::npos && text.find( "bookmark_slot = 4" ) == std::string::npos && text.find( "bookmark_slot = 3" ) == std::string::npos &&
-			     text.find( "trigger_view_every_trigger = 1" ) == std::string::npos && text.find( "practice_timescale = 2" ) != std::string::npos;
+			     text.find( "trigger_view_every_trigger = 1" ) == std::string::npos && text.find( "practice_timescale = 2" ) != std::string::npos &&
+			     text.find( "feature_load_delay" ) == std::string::npos;
 			Config config;
 			ok               = ok && config.load( folder.path( ) );
 			const auto slot  = config.add( { "bookmark_slot", "client", "Practice", "Bookmark slot", "", setting_type_t::integer, 1.0, 1.0, 9.0, nullptr } );
 			const auto view  = config.add( { "feature_trigger_view", "client", "Triggers", "Show triggers", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const auto scale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "", setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-			return ok && config.integer( slot ) == 1 && !config.toggle( view ) && config.decimal( scale ) == 2.0f;
+			ok               = ok && config.integer( slot ) == 1 && !config.toggle( view ) && config.decimal( scale ) == 2.0f;
+
+			// a load delay value and place a #1460 build saved are dropped at the start (#1468).
+			TempFolder older{ "session_rows_load_delay" };
+			write_file( older.file( "settings.ini" ), "version = 3\nfeature_load_delay = 1500\nfeature_load_delay @ coop = 900\n" );
+			{
+				fake_client_t   client;
+				Config          saved;
+				SessionRows     session( saved );
+				FeatureSettings rows;
+				rows.use_session( &session );
+				ok               = ok && saved.load( older.path( ) ) && rows.install( saved, client.sources( ) );
+				const auto delay = saved.find( "feature_load_delay" );
+				ok               = ok && saved.integer( delay ) == 0 && saved.variant_count( delay ) == 0 && rows.places( delay ).empty( );
+				rows.remove( );
+				saved.save( );
+			}
+			return ok && read_text( older.file( "settings.ini" ) ).find( "feature_load_delay" ) == std::string::npos;
 		}
 
 		// the panel's Run section (#1088): the chamber panel's run options at
