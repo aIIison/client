@@ -456,6 +456,40 @@ namespace p2sr::run_demos {
 			}
 			return a < left.size( ) ? 1 : ( b < right.size( ) ? -1 : 0 );
 		}
+
+		// a demo's place in its recording's sequence: sar_autorecord's x, x_2
+		// ... x_10 (number 1, 2 ... 10, base x) or the client's 01_map, 02_map
+		// (one base for all); a copy's " (2)" from a second folder aside. a
+		// name in neither form is its own base, number 1.
+		void split_name( const std::string& name, std::string& base, std::uint32_t& number ) {
+			std::string stem = has_extension( name, ".dem" ) ? name.substr( 0, name.size( ) - 4 ) : name;
+			if( const std::size_t copy = stem.rfind( " (" ); copy != std::string::npos && copy > 0 && stem.back( ) == ')' )
+				stem.erase( copy );
+
+			const auto digits = []( const std::string& text, std::size_t from, std::size_t to ) {
+				if( from >= to || to - from > 9 )
+					return false;
+				for( std::size_t at = from; at < to; ++at ) {
+					if( text[ at ] < '0' || text[ at ] > '9' )
+						return false;
+				}
+				return true;
+			};
+			const std::size_t lead = stem.find( '_' );
+			if( lead != std::string::npos && digits( stem, 0, lead ) ) {
+				base.clear( );
+				number = static_cast< std::uint32_t >( std::stoul( stem.substr( 0, lead ) ) );
+				return;
+			}
+			const std::size_t tail = stem.rfind( '_' );
+			if( tail != std::string::npos && tail > 0 && digits( stem, tail + 1, stem.size( ) ) ) {
+				base   = stem.substr( 0, tail );
+				number = static_cast< std::uint32_t >( std::stoul( stem.substr( tail + 1 ) ) );
+				return;
+			}
+			base   = stem;
+			number = 1;
+		}
 	}
 
 	std::string run_folder( const char* user_data, const std::string& run_id ) {
@@ -512,17 +546,41 @@ namespace p2sr::run_demos {
 	}
 
 	void sort_demos( std::vector< demo_t >& demos ) {
-		std::stable_sort( demos.begin( ), demos.end( ), []( const demo_t& left, const demo_t& right ) {
-			const std::size_t left_order  = game_order( left.m_map );
-			const std::size_t right_order = game_order( right.m_map );
-			if( left_order != right_order )
-				return left_order < right_order;
-			if( left.m_map != right.m_map )
-				return left.m_map < right.m_map;
-			const int names = natural_compare( left.m_name, right.m_name );
-			if( names != 0 )
-				return names < 0;
-			return static_cast< int >( left.m_robot ) < static_cast< int >( right.m_robot );
+		struct keyed_t {
+			std::size_t   m_order;  // its sequence's place in the game
+			std::string   m_base;
+			std::uint32_t m_number;
+			demo_t        m_demo;
+		};
+		std::vector< keyed_t > keyed;
+		keyed.reserve( demos.size( ) );
+		for( demo_t& demo : demos ) {
+			keyed_t key{ game_order( demo.m_map ), { }, 0, std::move( demo ) };
+			split_name( key.m_demo.m_name, key.m_base, key.m_number );
+			keyed.push_back( std::move( key ) );
+		}
+		// a sequence goes where its first demo's map is: the demos after it
+		// may revisit maps (the coop hub) and still come in the run's order.
+		for( keyed_t& key : keyed ) {
+			const keyed_t* first = &key;
+			for( const keyed_t& other : keyed ) {
+				if( other.m_base == key.m_base && other.m_number < first->m_number )
+					first = &other;
+			}
+			key.m_order = game_order( first->m_demo.m_map );
+		}
+		std::stable_sort( keyed.begin( ), keyed.end( ), []( const keyed_t& left, const keyed_t& right ) {
+			if( left.m_order != right.m_order )
+				return left.m_order < right.m_order;
+			if( const int bases = natural_compare( left.m_base, right.m_base ); bases != 0 )
+				return bases < 0;
+			if( left.m_number != right.m_number )
+				return left.m_number < right.m_number;
+			if( left.m_demo.m_robot != right.m_demo.m_robot )
+				return static_cast< int >( left.m_demo.m_robot ) < static_cast< int >( right.m_demo.m_robot );
+			return natural_compare( left.m_demo.m_name, right.m_demo.m_name ) < 0;
 		} );
+		for( std::size_t index = 0; index < demos.size( ); ++index )
+			demos[ index ] = std::move( keyed[ index ].m_demo );
 	}
 }
