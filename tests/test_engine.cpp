@@ -1548,6 +1548,7 @@ namespace p2sr::tests {
 		// the place of its own slot's, never the other's. A view's slot is
 		// the engine's active slot while it draws it, and a slot's player its
 		// own robot; outside split screen, slot 0 and the local player.
+		// A view's centre places what is drawn per view outside the overlay.
 		bool test_world_draw_slots( ) {
 			auto                    draw  = std::make_unique< WorldDraw >( );
 			auto                    frame = std::make_unique< screen_frame_t >( );
@@ -1585,8 +1586,21 @@ namespace p2sr::tests {
 			    drawn( 1, other ) != 4 || other != orange )
 				return false;
 
-			return view_slot( true, 0 ) == 0 && view_slot( true, 1 ) == 1 && view_slot( false, 1 ) == 0 && view_slot( true, -1 ) == 0 && slot_player( true, 0, 7 ) == 1 &&
-			       slot_player( true, 1, 7 ) == 2 && slot_player( false, 1, 2 ) == 2 && slot_player( false, 0, 1 ) == 1;
+			if( !( view_slot( true, 0 ) == 0 && view_slot( true, 1 ) == 1 && view_slot( false, 1 ) == 0 && view_slot( true, -1 ) == 0 && slot_player( true, 0, 7 ) == 1 &&
+			       slot_player( true, 1, 7 ) == 2 && slot_player( false, 1, 2 ) == 2 && slot_player( false, 0, 1 ) == 1 ) )
+				return false;
+
+			// a view's centre from the screen's (#1412), where its crosshair
+			// is drawn: the top and bottom halves of 1280 x 720, a left half
+			// of an odd width, the whole screen; the 1 by 1 view past the
+			// corner (the other robot's while one is held full screen) isn't
+			// on the screen.
+			std::int32_t x{ }, y{ };
+			const auto   centre = [ & ]( const screen_view_t& area, float width, float height, std::int32_t want_x, std::int32_t want_y ) {
+                return view_centre( area, width, height, x, y ) && x == want_x && y == want_y;
+			};
+			return centre( { 0, 0, 1280, 360 }, 1280, 720, 0, -180 ) && centre( { 0, 360, 1280, 360 }, 1280, 720, 0, 180 ) && centre( { 0, 0, 640, 720 }, 1281, 720, -320, 0 ) &&
+			       centre( { 0, 0, 1280, 720 }, 1280, 720, 0, 0 ) && !view_centre( { 1280, 720, 1, 1 }, 1280, 720, x, y ) && !view_centre( { 0, 0, 1280, 720 }, 640, 360, x, y );
 		}
 
 		// the soft shapes (#371): a capsule's outline hugs its two circles and

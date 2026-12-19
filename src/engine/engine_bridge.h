@@ -529,8 +529,17 @@ namespace p2sr {
 		// it, while HUD hide bits hide it and while the loading picture is
 		// drawn. false, shown untouched, while it isn't known: the function
 		// wasn't found, or the HUD hasn't asked yet. no cost of its own: it
-		// reads what the game's own call returned.
-		bool crosshair_drawn( bool& shown ) const noexcept;
+		// reads what the game's own call returned. In split screen each
+		// robot's HUD asks its own (#1412): slot is whose answer; outside
+		// split screen there is one, whatever the slot.
+		bool crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept;
+
+		// split screen (#1412): whether slot's view (0, 1) was on the screen
+		// in the last frame, and its centre, where its crosshair is drawn,
+		// in pixels from the whole screen's centre. false outside split
+		// screen, for the other robot's view while one is held full screen,
+		// and while the views aren't reached (no scene depth call).
+		bool split_view_centre( std::int32_t slot, std::int32_t& x, std::int32_t& y ) const noexcept;
 
 		std::int32_t coop_partner_protocol( ) const noexcept {
 			return m_coop.protocol( );
@@ -860,26 +869,34 @@ namespace p2sr {
 		const char*                m_problems[ max_problems ]{ };
 		std::atomic< std::size_t > m_problem_count{ };
 
-		portal2_modules_t                   m_modules;
-		Portal2Interfaces                   m_interfaces;
-		ConsoleCommandRegistry              m_commands;
-		ConsoleCapture                      m_console_capture;
-		EngineModConsole                    m_mod_console{ m_commands };
-		WorldDraw                           m_world_draw;
-		bool                                m_debug_draw{ };  // p2sr_debug_draw
-		development_gate_fn_t               m_development_gate{ };
-		void*                               m_development_gate_context{ };
-		variable_fn_t                       m_variable_listener{ };
-		void*                               m_variable_context{ };
-		std::uint32_t                       m_variable_thread{ };    // the game thread: the only one the listener hears
-		bool                                m_variable_callback{ };  // VariableChanged is installed
-		ScreenLines*                        m_screen_lines{ };       // after m_commands: it removes its commands first
-		SceneDepth                          m_scene_depth;
-		std::uint64_t                       m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
-		std::uint8_t                        m_scene_view{ };                    // the views SceneFrame projected in it
-		std::uint8_t                        m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged (#1399)
-		std::uint32_t                       m_scene_views{ };                   // SceneDepth::views( ) at the last frame
-		std::uint32_t                       m_scene_quiet{ };                   // frames since a view reached it, up to 2
+		portal2_modules_t      m_modules;
+		Portal2Interfaces      m_interfaces;
+		ConsoleCommandRegistry m_commands;
+		ConsoleCapture         m_console_capture;
+		EngineModConsole       m_mod_console{ m_commands };
+		WorldDraw              m_world_draw;
+		bool                   m_debug_draw{ };  // p2sr_debug_draw
+		development_gate_fn_t  m_development_gate{ };
+		void*                  m_development_gate_context{ };
+		variable_fn_t          m_variable_listener{ };
+		void*                  m_variable_context{ };
+		std::uint32_t          m_variable_thread{ };    // the game thread: the only one the listener hears
+		bool                   m_variable_callback{ };  // VariableChanged is installed
+		ScreenLines*           m_screen_lines{ };       // after m_commands: it removes its commands first
+		SceneDepth             m_scene_depth;
+		std::uint64_t          m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
+		std::uint8_t           m_scene_view{ };                    // the views SceneFrame projected in it
+		std::uint8_t           m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged (#1399)
+		// split screen: each slot's view centre from the screen's and the
+		// frame it was last on the screen in (#1412).
+		struct view_centre_t {
+			std::int32_t  m_x;
+			std::int32_t  m_y;
+			std::uint64_t m_frame;
+		};
+		view_centre_t                       m_view_centres[ 2 ]{ { 0, 0, ~std::uint64_t{} }, { 0, 0, ~std::uint64_t{} } };
+		std::uint32_t                       m_scene_views{ };  // SceneDepth::views( ) at the last frame
+		std::uint32_t                       m_scene_quiet{ };  // frames since a view reached it, up to 2
 		sdk::IVEngineClient*                m_engine_client{ };
 		SteamUser                           m_steam_user;
 		sdk::IMaterialSystem*               m_material_system{ };
@@ -925,8 +942,9 @@ namespace p2sr {
 		Detour  m_process_usercmds;
 		VmtHook m_dispatch_user_message;
 		VmtHook m_crosshair_should_draw;
-		// what the stock crosshair's ShouldDraw last answered: -1 not yet, 0 or 1.
-		std::atomic< std::int8_t > m_crosshair_drawn{ -1 };
+		// what the stock crosshair's ShouldDraw last answered, for each
+		// split-screen slot (#1412; only the first outside it): -1 not yet, 0 or 1.
+		std::atomic< std::int8_t > m_crosshair_drawn[ 2 ]{ -1, -1 };
 
 		// which events have their hooks in; available( ) also needs the
 		// server for the server-only ones, or on a coop guest the guest's

@@ -721,7 +721,7 @@ namespace p2sr {
 
 	// the custom crosshair and portal indicator (#774): screen rects in the
 	// overlay, the held portal gun from the bridge (each split-screen
-	// robot's, #1399), crosshair_scale's window height, and a live preview
+	// robot's, #1399, and each view's centre, #1412), crosshair_scale's window height, and a live preview
 	// on the Crosshair section's heading.
 	void Client::install_crosshair( ) {
 		crosshair::crosshair_sources_t sources{ };
@@ -748,9 +748,9 @@ namespace p2sr {
 				return 1.0f;
 			return crosshair_scale_for( lines, static_cast< int >( height ) );
 		};
-		sources.m_game_draws = []( void* context ) {
+		sources.m_game_draws = []( void* context, std::int32_t slot ) {
 			bool shown = true;
-			static_cast< Client* >( context )->m_engine.crosshair_drawn( shown );
+			static_cast< Client* >( context )->m_engine.crosshair_drawn( slot, shown );
 			return shown;
 		};
 		// the player's hud_quickinfo, only read; found once.
@@ -774,6 +774,7 @@ namespace p2sr {
 			client.m_fixes.hide_stock_crosshair( client.m_crosshair.drawing_crosshair( ), client.m_crosshair.hiding_brackets( ) );
 		};
 		sources.m_controlled_slot = member_callback< &Client::m_engine, &EngineBridge::controlled_slot >;
+		sources.m_view_centre     = member_callback< &Client::m_engine, &EngineBridge::split_view_centre >;
 		sources.m_ui              = m_render.installed( ) ? &m_ui : nullptr;
 		sources.m_user_data       = m_user_data.c_str( );
 		sources.m_context         = this;

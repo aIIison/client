@@ -742,10 +742,19 @@ namespace p2sr {
 	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
 		// one projection a frame, for its first 3D view; in split screen one
 		// per player's view, each into its own part of the screen (#1081).
-		auto* bridge = static_cast< EngineBridge* >( context );
+		auto*      bridge       = static_cast< EngineBridge* >( context );
+		const bool split_screen = bridge->m_game_state->m_splitscreen;
+		// in split screen each slot's view centre, for what is drawn per
+		// view outside the overlay (the crosshair's pictures, #1412).
+		if( split_screen && bridge->m_engine_client && !bridge->m_hooks_removed ) {
+			int screen_width = 0, screen_height = 0;
+			bridge->m_engine_client->GetScreenSize( screen_width, screen_height );
+			view_centre_t& centre = bridge->m_view_centres[ view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) ) ];
+			if( view_centre( area, static_cast< float >( screen_width ), static_cast< float >( screen_height ), centre.m_x, centre.m_y ) )
+				centre.m_frame = bridge->m_frame;
+		}
 		if( !bridge->m_world_draw.busy( ) || !bridge->m_screen_lines )
 			return nullptr;
-		const bool split_screen = bridge->m_game_state->m_splitscreen;
 		if( bridge->m_scene_frame != bridge->m_frame ) {
 			bridge->m_scene_frame = bridge->m_frame;
 			bridge->m_scene_view  = 0;
@@ -760,9 +769,8 @@ namespace p2sr {
 		// in split screen a view not on the screen (the other robot's while
 		// one is held full screen, docs/re/splitscreen.md) draws nothing; one
 		// covering it is drawn as the only view.
-		const bool on_screen = area.m_x >= 0.0f && area.m_y >= 0.0f && area.m_width >= 2.0f && area.m_height >= 2.0f && area.m_x + area.m_width <= width &&
-		                       area.m_y + area.m_height <= height;
-		if( split_screen && !on_screen )
+		std::int32_t centre_x{ }, centre_y{ };
+		if( split_screen && !view_centre( area, width, height, centre_x, centre_y ) )
 			return nullptr;
 		const bool      split = split_screen && ( area.m_width < width || area.m_height < height );
 		screen_frame_t* frame = bridge->m_screen_lines->begin( );
@@ -1062,7 +1070,8 @@ namespace p2sr {
 		m_end_touch.remove( );
 		m_dispatch_user_message.remove( );
 		m_crosshair_should_draw.remove( );
-		m_crosshair_drawn.store( -1, std::memory_order_relaxed );
+		for( auto& drawn : m_crosshair_drawn )
+			drawn.store( -1, std::memory_order_relaxed );
 		m_process_usercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_debug_drive                                   = { };
@@ -1842,21 +1851,38 @@ namespace p2sr {
 	// are in, inside the second one's call (#843): the game's own result
 	// message comes only in a match session without cheats, so the timer
 	// doesn't wait for it.
-	bool EngineBridge::crosshair_drawn( bool& shown ) const noexcept {
-		const std::int8_t drawn = m_crosshair_drawn.load( std::memory_order_relaxed );
+	bool EngineBridge::crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept {
+		const std::int8_t drawn = m_crosshair_drawn[ view_slot( m_game_state && m_game_state->m_splitscreen, slot ) ].load( std::memory_order_relaxed );
 		if( drawn < 0 || !m_crosshair_should_draw.installed( ) )
 			return false;
 		shown = drawn != 0;
 		return true;
 	}
 
+	bool EngineBridge::split_view_centre( std::int32_t slot, std::int32_t& x, std::int32_t& y ) const noexcept {
+		if( slot < 0 || slot > 1 || !m_game_state || !m_game_state->m_splitscreen )
+			return false;
+		// seen in this frame or the one before: the views are drawn after
+		// the frame event, so a view gone from the screen drops a frame late.
+		const view_centre_t& centre = m_view_centres[ slot ];
+		if( centre.m_frame == ~std::uint64_t{ } || centre.m_frame > m_frame || m_frame - centre.m_frame > 1 )
+			return false;
+		x = centre.m_x;
+		y = centre.m_y;
+		return true;
+	}
+
 	// the HUD asks each element every frame whether to draw it; the stock
-	// crosshair's answer is kept as it is.
+	// crosshair's answer is kept as it is. In split screen each slot's HUD
+	// asks its own panel with that slot active (#1412).
 	bool P2SR_THISCALL_HOOK EngineBridge::CrosshairShouldDraw( void* self P2SR_EDX ) {
 		const bool    shown  = m_original_crosshair_should_draw.load( std::memory_order_acquire )( self );
 		EngineBridge* bridge = m_instance;
-		if( bridge && !bridge->m_hooks_removed )
-			bridge->m_crosshair_drawn.store( shown ? 1 : 0, std::memory_order_relaxed );
+		if( bridge && !bridge->m_hooks_removed ) {
+			const bool split = bridge->m_game_state->m_splitscreen && bridge->m_engine_client;
+			const auto slot  = split ? view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) ) : std::uint8_t{ 0 };
+			bridge->m_crosshair_drawn[ slot ].store( shown ? 1 : 0, std::memory_order_relaxed );
+		}
 		return shown;
 	}
 

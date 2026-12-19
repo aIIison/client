@@ -170,6 +170,10 @@ namespace p2sr::tests {
 			quickhud_state_t             m_second_gun{ };  // split screen's slot 1
 			unsigned                     m_slots_read{ };  // a bit for each slot read
 			bool                         m_game_draws{ true };
+			bool                         m_second_draws{ true };  // split screen's slot 1's HUD
+			bool                         m_views[ 2 ]{ };         // split screen: each slot's view on the screen
+			std::int32_t                 m_centres[ 2 ][ 2 ]{ };  // and its centre
+			std::int32_t                 m_controlled{ };
 			bool                         m_quickinfo{ true };
 			int                          m_gun_reads{ };
 			int                          m_brackets_changes{ };
@@ -192,8 +196,18 @@ namespace p2sr::tests {
 					rig->m_slots_read |= 1u << slot;
 					return true;
 				};
-				sources.m_game_draws = []( void* context ) {
-					return static_cast< rig_t* >( context )->m_game_draws;
+				sources.m_game_draws = []( void* context, std::int32_t slot ) {
+					auto* rig = static_cast< rig_t* >( context );
+					return slot == 1 ? rig->m_second_draws : rig->m_game_draws;
+				};
+				sources.m_view_centre = []( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y ) {
+					auto* rig = static_cast< rig_t* >( context );
+					x         = rig->m_centres[ slot ][ 0 ];
+					y         = rig->m_centres[ slot ][ 1 ];
+					return rig->m_views[ slot ];
+				};
+				sources.m_controlled_slot = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_controlled;
 				};
 				sources.m_quickinfo = []( void* context ) {
 					return static_cast< rig_t* >( context )->m_quickinfo;
@@ -387,6 +401,43 @@ namespace p2sr::tests {
 			rig->frame( );
 			sides( 1, blue, orange );  // the slots' own fade out
 			ok = ok && rig->m_slots_read == 1u && sides( 1, blue, orange ) == first && blue && !orange;
+			rig->m_crosshair.remove( );
+			return ok;
+		}
+
+		// split screen (#1412): the crosshair too is kept to each robot's
+		// view, and drawn there only while that robot's own HUD would draw
+		// it; the other view keeps its own.
+		bool test_split_views( ) {
+			auto rig = std::make_unique< rig_t >( );
+			bool ok  = rig->install( );
+			copy_text( rig->m_state.m_map, "mp_coop_doors" );
+			rig->m_crosshair.set_enabled( true, true );
+			rig->m_gun = rig->m_second_gun = { true, { true, true }, { false, false } };
+			rig->m_state.m_splitscreen     = true;
+			rig->frame( );
+
+			auto       frame     = std::make_unique< screen_frame_t >( );
+			double     now       = 0.0;
+			const auto triangles = [ & ]( std::uint8_t slot ) {
+				for( int fade = 0; fade < 4; ++fade ) {
+					rig->m_draw->set_slot( slot );
+					rig->m_draw->frame_view( *frame, view_matrix_t{ }, { 0, 0, 1280, 360 }, slot, 1280, 720, now );
+					now += 0.2;
+				}
+				return frame->m_triangles;
+			};
+			const std::size_t both = triangles( 0 );
+			ok                     = ok && both > 16 && triangles( 1 ) == both;
+
+			// orange's HUD hides its crosshair: orange's view goes blank, blue's stays.
+			rig->m_second_draws = false;
+			rig->frame( );
+			ok = ok && triangles( 1 ) == 0 && triangles( 0 ) == both;
+			// and back.
+			rig->m_second_draws = true;
+			rig->frame( );
+			ok = ok && triangles( 1 ) == both && triangles( 0 ) == both;
 			rig->m_crosshair.remove( );
 			return ok;
 		}
@@ -695,6 +746,82 @@ namespace p2sr::tests {
 			return ok && ui_image_count( ) <= images;
 		}
 
+		// split screen (#1412): the crosshair picture and the indicator's
+		// picture set are drawn for each view on the screen, centred in it and
+		// from its own robot's gun; one gun gone changes only its view's
+		// rows. Held full screen, the one view's; with no view known, the
+		// controlled robot's at the centre; outside split screen the one set,
+		// as before.
+		bool test_split_pictures( ) {
+			TempFolder        folder( "crosshair_split" );
+			const std::string png = solid_png( 4, 4, 0xFFFFFFFFu );
+			bool              ok  = std::filesystem::create_directories( std::filesystem::u8path( folder.file( "crosshairs/set1" ) ) ) &&
+			          write_file( folder.file( "crosshairs/dot.png" ), png );
+			for( const auto& side : set_files ) {
+				for( const char* file : side )
+					ok = ok && write_file( folder.file( ( std::string( "crosshairs/set1/" ) + file ).c_str( ) ), png );
+			}
+
+			Ui   ui;  // no backend: its commands wait in the queue
+			auto rig         = std::make_unique< rig_t >( );
+			rig->m_ui        = &ui;
+			rig->m_user_data = folder.path( );
+			ok               = ok && rig->install( );
+			Config& config   = rig->m_config;
+			ok               = ok && config.set_text( config.find( picture_setting ), "dot" ) && config.set_text( config.find( quickhud_picture_setting ), "set1" );
+			rig->m_crosshair.set_enabled( true, true );
+			copy_text( rig->m_state.m_map, "mp_coop_doors" );
+			rig->m_gun = rig->m_second_gun = { true, { true, true }, { true, false } };
+
+			// one player first: the crosshair's nine layers and both sides.
+			rig->frame( );
+			const std::size_t                            one = max_picture_layers + 2;
+			std::vector< Crosshair::picture_row_view_t > single( rig->m_crosshair.picture_rows( ), rig->m_crosshair.picture_rows( ) + rig->m_crosshair.picture_row_count( ) );
+			ok = ok && single.size( ) == one;
+			// a row as the single player's moved by x, y.
+			const auto moved = [ & ]( std::size_t index, std::size_t from, std::int32_t x, std::int32_t y ) {
+				const Crosshair::picture_row_view_t& row = rig->m_crosshair.picture_rows( )[ index ];
+				return std::strcmp( row.m_source, single[ from ].m_source ) == 0 && row.m_left == single[ from ].m_left + x && row.m_top == single[ from ].m_top + y &&
+				       row.m_width == single[ from ].m_width;
+			};
+
+			// both views: a set in each, round its own centre.
+			rig->m_state.m_splitscreen = true;
+			rig->m_views[ 0 ] = rig->m_views[ 1 ] = true;
+			rig->m_centres[ 0 ][ 1 ]              = -180;
+			rig->m_centres[ 1 ][ 1 ]              = 180;
+			rig->frame( );
+			ok = ok && rig->m_crosshair.picture_row_count( ) == one * 2 && moved( 0, 0, 0, -180 ) && moved( one - 1, one - 1, 0, -180 ) && moved( one, 0, 0, 180 ) &&
+			     moved( one * 2 - 1, one - 1, 0, 180 );
+
+			// orange's gun goes: its view keeps the crosshair, loses its sides;
+			// blue's is untouched.
+			rig->m_second_gun = { };
+			rig->frame( );
+			ok = ok && rig->m_crosshair.picture_row_count( ) == one * 2 - 2 && moved( one - 1, one - 1, 0, -180 ) && moved( one, 0, 0, 180 ) &&
+			     moved( one * 2 - 3, max_picture_layers - 1, 0, 180 );
+
+			// orange held full screen: orange's view alone, at the centre.
+			rig->m_views[ 0 ]        = false;
+			rig->m_centres[ 1 ][ 1 ] = 0;
+			rig->frame( );
+			ok = ok && rig->m_crosshair.picture_row_count( ) == max_picture_layers && moved( 0, 0, 0, 0 );
+			// no view known: the controlled robot's (blue's), at the centre.
+			rig->m_views[ 1 ] = false;
+			rig->frame( );
+			ok                = ok && rig->m_crosshair.picture_row_count( ) == one && moved( 0, 0, 0, 0 ) && moved( one - 1, one - 1, 0, 0 );
+			rig->m_controlled = 1;
+			rig->frame( );
+			ok = ok && rig->m_crosshair.picture_row_count( ) == max_picture_layers;
+
+			// one player again: the rows as at first.
+			rig->m_state.m_splitscreen = false;
+			rig->frame( );
+			ok = ok && rig->m_crosshair.picture_row_count( ) == one && moved( 0, 0, 0, 0 ) && moved( one - 1, one - 1, 0, 0 );
+			rig->m_crosshair.remove( );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "crosshair_shapes", test_crosshair_shapes },
 		    { "crosshair_quickhud_shapes", test_quickhud_shapes },
@@ -704,6 +831,8 @@ namespace p2sr::tests {
 		    { "crosshair_feature", test_crosshair_feature },
 		    { "crosshair_game_draws", test_game_draws },
 		    { "crosshair_split_quickhud", test_split_quickhud },
+		    { "crosshair_split_views", test_split_views },
+		    { "crosshair_split_pictures", test_split_pictures },
 		    { "crosshair_quickhud_hidden", test_quickhud_hidden },
 		    { "crosshair_heading_image", test_heading_image },
 		    { "crosshair_png_decode", test_png_decode },

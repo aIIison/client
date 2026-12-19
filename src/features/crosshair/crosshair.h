@@ -36,10 +36,14 @@
 // and while both rows are off it does nothing but one branch. The portal
 // indicator can be hidden altogether (#953, hidden_setting): nothing of it is
 // drawn, the stock brackets are hidden too, and the portal gun isn't read.
-// In split screen (Solo Co-op) each robot's view shows its own portal gun
-// (#1399): the shapes are built for each slot and kept to its view; the
-// pictures, one set in the screen's centre, show the controlled robot's.
-// Game thread.
+// In split screen (Solo Co-op) everything is per view (#1399, #1412): each
+// robot's view draws its own crosshair and portal indicator, shapes or
+// pictures, centred in that view, from its own robot's portal gun and its
+// own HUD's answer to whether the game draws the crosshair. The shapes are
+// built for each slot and kept to its view; the pictures get a row set for
+// each view on the screen, placed from that view's centre. One settings set
+// serves both views. Outside split screen one set, as before, with no view
+// read. Game thread.
 namespace p2sr::crosshair {
 	// the options' settings.
 	inline constexpr const char* style_setting{ "crosshair_style" };
@@ -89,18 +93,23 @@ namespace p2sr::crosshair {
 		// slot: in split screen the robot of that slot (0, 1); otherwise
 		// the local player, whatever the slot.
 		bool ( *m_portal_gun )( void* context, std::int32_t slot, quickhud_state_t& out );
-		// in split screen the slot the keyboard and mouse play (0, 1), whose
-		// state the pictures show; null: 0.
+		// in split screen the slot the keyboard and mouse play (0, 1), the one
+		// view while m_view_centre knows none; null: 0.
 		std::int32_t ( *m_controlled_slot )( void* context );
+		// in split screen whether slot's view is on the screen, and its centre
+		// in pixels from the screen's centre, where its pictures go (#1412).
+		// null, or no view known: the controlled slot's, at the centre.
+		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
 		// the scale crosshair_scale draws at on the window as it is now; 1 for stock.
 		float ( *m_scale )( void* context );
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
 		// whether the game draws its own crosshair now (#957): both draw
-		// only then, as the stock one would. null: they draw whenever a map
-		// is shown.
-		bool ( *m_game_draws )( void* context );
+		// only then, as the stock one would. slot: in split screen that
+		// robot's HUD's answer (#1412); otherwise the one answer. null: they
+		// draw whenever a map is shown.
+		bool ( *m_game_draws )( void* context, std::int32_t slot );
 		// whether the game's hud_quickinfo is on (#1001): without it the
 		// game draws no portal brackets, and the portal indicator draws
 		// nothing either. Read, never set. null: on.
@@ -168,7 +177,7 @@ namespace p2sr::crosshair {
 
 		// a picture as the HUD document draws it (a row of its list): its
 		// source, its tint as #RRGGBBAA and its place in pixels from the
-		// screen's centre.
+		// screen's centre (in split screen its view's centre moved there).
 		struct picture_row_view_t {
 			char         m_source[ 64 ];
 			char         m_colour[ 12 ];
@@ -187,8 +196,9 @@ namespace p2sr::crosshair {
 		}
 
 	private:
-		// the rows: the crosshair picture's layers and the quickhud's sides.
-		using picture_rows_t = std::array< picture_row_view_t, max_picture_layers + 2 >;
+		// the rows: the crosshair picture's layers and the quickhud's sides,
+		// for each split-screen view.
+		using picture_rows_t = std::array< picture_row_view_t, ( max_picture_layers + 2 ) * split_slots >;
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
@@ -236,15 +246,17 @@ namespace p2sr::crosshair {
 		bool                m_crosshair{ };
 		bool                m_quickhud{ };
 		bool                m_shown{ };            // shapes are in the layer
-		bool                m_game_draws{ true };  // as last asked, for its log line
+		bool                m_game_draws{ true };  // as last asked (any slot's), for its log line
 		bool                m_dirty{ };            // the shapes need building at the next frame
 		bool                m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
 		float               m_scale{ 1.0f };
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
-		bool                m_split{ };                  // split screen: a quickhud for each slot's view (#1399)
-		std::int32_t        m_picture_slot{ };           // split screen: the slot whose state the pictures show
-		quickhud_state_t    m_states[ split_slots ]{ };  // each slot's; only the first outside split screen
+		bool                m_split{ };                                 // split screen: a set for each slot's view (#1399, #1412)
+		bool                m_slot_draws[ split_slots ]{ true, true };  // split screen: whether each slot's HUD draws the crosshair
+		bool                m_views_shown[ split_slots ]{ };            // split screen: each slot's view is on the screen
+		std::int32_t        m_centres[ split_slots ][ 2 ]{ };           // split screen: each view's centre from the screen's
+		quickhud_state_t    m_states[ split_slots ]{ };                 // each slot's; only the first outside split screen
 		rect_list_t         m_rects{ };
 		int                 m_preview{ -1 };  // which of the two preview names is shown; -1 none
 
