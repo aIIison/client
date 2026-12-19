@@ -348,7 +348,7 @@ Settings > Practice > Recorded partner, as now, with:
 |---|---|---|---|
 | You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
 | Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
-| Partner timing | Meeting points / Strict | Meeting points | where it waits for the runner (#1425); also on the Practice screen |
+| Partner timing | Meeting points / Strict | Strict | where it waits for the runner (#1425); also on the Practice screen |
 
 The pull-back distance and the pull-back notices went with the pull-backs (#1129).
 
@@ -549,7 +549,7 @@ and the per-map `*.gates.json` lists.
   partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there, fades in
   and waits for the meeting ("Partner caught up"). No effect at its feet. Without the fade there is
   no catch up.
-- **Partner timing:** Meeting points (default) or Strict, on the Practice screen and in Settings.
+- **Partner timing:** Strict (default) or Meeting points, on the Practice screen and in Settings.
   Strict waits nowhere but the exit box above.
 - **Savestates:** each slot keeps the clock and the waits and puts them back on load.
 - **Retry from meeting point** (RP8, #1428): at the level's start and at each meeting point met

@@ -389,8 +389,8 @@ Automatic only; there is no bind or button. It happens only at a meeting point:
 
 **Partner timing** has two choices, in the Practice screen's partner rows, the Settings page
 and the full run's partner screen:
-- **Meeting points** (the default): everything above.
-- **Strict:** the partner ignores the runner. It plays its recording on its own clock from the
+- **Meeting points:** everything above.
+- **Strict** (the default for now, decisions.md 2026-12-19): the partner ignores the runner. It plays its recording on its own clock from the
   level's start (the level-start anchor only): no waits at meeting points or dependencies, no
   lining up again and no catch up. It is for timing drills against the run's exact half. A
   dependency the runner misses stays missed, and the partner goes through it as recorded (it is
@@ -751,7 +751,7 @@ task needs the tasks it names merged into `recorded-partner`.
 **RP5. The partner's clock: meeting points, dependencies, catch up, Strict** · `needs-game` `os:both` `area:features`
 - **Goal:** the anchor clock, waits at meeting points and D1 to D4, the dependency cue,
   re-anchoring when a meeting point is met, the exit box for tracks that end early, automatic
-  Catch up with RP3's fade, Partner timing (Meeting points, the default, or Strict), the
+  Catch up with RP3's fade, Partner timing (Meeting points or Strict, the default), the
   partner's anchor and waits saved and loaded with any savestate, and the seams the session
   needs (placement off while held, a track per `(map, visit)`). Challenge mode chambers first,
   with board runs as one-level sets. Remove everything listed under "Removed".
@@ -905,8 +905,9 @@ task needs the tasks it names merged into `recorded-partner`.
 
 ## Decisions on the open questions (2026-12-19)
 
-1. **Wait for me and Skip ahead to me** go. Partner timing has Meeting points, the default, and
-   Strict, where the partner ignores the runner and plays its recording on its own time.
+1. **Wait for me and Skip ahead to me** go. Partner timing has Meeting points and Strict, where the
+   partner ignores the runner and plays its recording on its own time. Strict is the default
+   for now (decisions.md, "Strict is the default Partner timing").
 2. **Catch up** is automatic only, with no bind or button, and happens only at meeting points,
    with a fade and never a pop.
 3. **Partner sources:**

@@ -68,7 +68,7 @@ namespace p2sr::recorded_partner {
 		                     0.0,
 		                     0.0,
 		                     0.0,
-		                     "meetings" };
+		                     "strict" };
 		info.m_choices      = timings;
 		info.m_choice_count = std::size( timings );
 		return info;
