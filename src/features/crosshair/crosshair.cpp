@@ -63,15 +63,13 @@ namespace p2sr::crosshair {
 		    { outline_setting, "client", section, "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A picture gets it too.",
 		      setting_type_t::decimal, 1.0, 0.0, 4.0, nullptr },
 		    { size_mode_setting, "client", section, "Size mode",
-		      "Pixels: the sizes are exact pixels on any window. Scale with resolution: they are pixels on a window as high as the row below (1080 while it is 0), and "
-		      "grow and shrink with your window, so the crosshair looks the same at any resolution.",
+		      "Pixels: exact pixels on any window. Scale with resolution: pixels on a window as high as Window height (1080 while it is 0), so it looks the same at any resolution.",
 		      setting_type_t::choice, 0.0, 0.0, 0.0, pixels_choice, size_modes, std::size( size_modes ) },
 		    { scaling_setting, "client", section, "Scaling",
 		      "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every edge on a whole pixel and scales pictures pixel by pixel.",
 		      setting_type_t::choice, 0.0, 0.0, 0.0, smooth_choice, scalings, std::size( scalings ) },
 		    { colour_setting, "client", section, "Colour",
-		      "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF00 is green, #00FF0080 half-seen green. It tints a picture too; white keeps the "
-		      "picture's own colours.",
+		      "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF0080 is half-seen green. It tints a picture; white keeps the picture's own colours.",
 		      setting_type_t::text, 0.0, 0.0, 0.0, default_colour },
 		    { blue_setting, "client", section, "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0, 0.0,
 		      default_blue },
@@ -225,8 +223,7 @@ namespace p2sr::crosshair {
 		                                 "client",
 		                                 section,
 		                                 "Crosshair style",
-		                                 "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG picture from the crosshairs folder "
-		                                 "(Open folder shows it), drawn at its own size in the colour and outline below.",
+		                                 "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG picture from the crosshairs folder (Open folder shows it).",
 		                                 setting_type_t::choice,
 		                                 0.0,
 		                                 0.0,
@@ -238,8 +235,7 @@ namespace p2sr::crosshair {
 		                                    "client",
 		                                    section,
 		                                    "Portal indicator style",
-		                                    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder (a folder of "
-		                                    "blue_placed, blue_empty, orange_placed and orange_empty PNGs); or Hidden: no portal indicator at all, not even the game's brackets.",
+		                                    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder; or Hidden: none at all, not even the game's.",
 		                                    setting_type_t::choice,
 		                                    0.0,
 		                                    0.0,

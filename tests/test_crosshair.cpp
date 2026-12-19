@@ -283,6 +283,9 @@ namespace p2sr::tests {
 			// the styles' other choices: a picture, a picture set, hidden; the size mode.
 			ok = ok && !resolution_mode( config ) && config.set_text( config.find( size_mode_setting ), resolution_choice ) && resolution_mode( config ) &&
 			     config.set_text( config.find( quickhud_style_setting ), hidden_choice ) && quickhud_options( config ).m_hidden && std::strcmp( chosen_picture( config ), "" ) == 0;
+			// every row's description fits its row whole.
+			for( setting_id_t setting = 0; setting < config.count( ); ++setting )
+				ok = ok && std::strlen( config.info( setting )->m_description ) < sizeof( settings::row_t::m_description );
 			// the old settings are hidden.
 			const setting_info_t* dot = config.info( config.find( centre_dot_setting ) );
 			ok                        = ok && dot && dot->m_store == setting_store_t::state && config.integer( config.find( settings_version_setting ) ) == 1;
