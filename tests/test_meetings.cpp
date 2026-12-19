@@ -219,6 +219,36 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a brush entity's box is its model turned by its angles, as the game
+		// turns its collision (#1458): Flings' airlock_2 trigger, a quarter
+		// turn in its instance, fills the airlock between its walls.
+		bool test_turned_box( ) {
+			constexpr char                          lump[] = R"({
+"classname" "trigger_playerteam"
+"model" "*1"
+"origin" "128 296 192"
+"angles" "-0 -90 0"
+}
+{
+"classname" "trigger_playerteam"
+"model" "*1"
+"origin" "128 296 192"
+}
+)";
+			const std::vector< demos::map_model_t > models{ { { }, {} }, { { -184, -224, -64 }, { 184, 224, 64 } } };
+			demos::map_io_t                         io;
+			const bool                              parsed = demos::parse_map_io( lump, sizeof( lump ) - 1, models, io ) && io.m_entities.size( ) == 2;
+			const auto                              is     = []( const demos::map_io_entity_t& entity, vector_t mins, vector_t maxs ) {
+                return entity.m_box && near( entity.m_mins.m_x, mins.m_x ) && near( entity.m_mins.m_y, mins.m_y ) && near( entity.m_mins.m_z, mins.m_z ) &&
+                       near( entity.m_maxs.m_x, maxs.m_x ) && near( entity.m_maxs.m_y, maxs.m_y ) && near( entity.m_maxs.m_z, maxs.m_z );
+			};
+			const bool ok = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) && is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
+			if( !ok && parsed )
+				std::printf( "  turned %g %g %g .. %g %g %g\n", io.m_entities[ 0 ].m_mins.m_x, io.m_entities[ 0 ].m_mins.m_y, io.m_entities[ 0 ].m_mins.m_z,
+				             io.m_entities[ 0 ].m_maxs.m_x, io.m_entities[ 0 ].m_maxs.m_y, io.m_entities[ 0 ].m_maxs.m_z );
+			return ok;
+		}
+
 		// every shipped file reads, is a coop map's and covers every coop
 		// challenge mode chamber with nothing left unclassified.
 		bool test_shipped( ) {
@@ -307,6 +337,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "meetings read from an entity lump", test_fixture },
+		    { "meetings boxes of turned brush entities", test_turned_box },
 		    { "meetings shipped files", test_shipped },
 		    { "meetings shipped files match the installed maps", test_installed_maps },
 		};

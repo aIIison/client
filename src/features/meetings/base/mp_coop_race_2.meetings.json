@@ -8,7 +8,7 @@
       "boxes": [ { "robot": "any", "mins": [ -864, -608, -64 ], "maxs": [ -496, -160, 64 ] } ],
       "met": { "target": "entry_airlock-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
     { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
-      "boxes": [ { "robot": "orange", "mins": [ 1409.99, -537.99, -129.87 ], "maxs": [ 1437.99, -513.99, -33.87 ] }, { "robot": "blue", "mins": [ 1409.99, -254.01, -129.87 ], "maxs": [ 1437.99, -230.01, -33.87 ] } ],
+      "boxes": [ { "robot": "orange", "mins": [ 1412, -540, -129.87 ], "maxs": [ 1436, -512, -33.87 ] }, { "robot": "blue", "mins": [ 1412, -256, -129.87 ], "maxs": [ 1436, -228, -33.87 ] } ],
       "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

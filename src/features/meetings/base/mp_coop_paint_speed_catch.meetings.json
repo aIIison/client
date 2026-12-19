@@ -3,7 +3,7 @@
   "map": "mp_coop_paint_speed_catch",
   "meetings": [
     { "name": "start", "kind": "start", "logic": "InstanceAuto22-coop_man_spawn_area",
-      "boxes": [ { "robot": "any", "mins": [ -640, 256, 0 ], "maxs": [ -256, 704, 112 ] } ] },
+      "boxes": [ { "robot": "any", "mins": [ -672, 288, 0 ], "maxs": [ -224, 672, 112 ] } ] },
     { "name": "exit", "kind": "exit", "logic": "coop_man_start_transition",
       "boxes": [ { "robot": "blue", "mins": [ 1592, 288, -80 ], "maxs": [ 1696, 320, 80 ] }, { "robot": "orange", "mins": [ 1600, -320, -80 ], "maxs": [ 1704, -288, 80 ] } ],
       "met": { "target": "timer_try_exit", "input": "Enable", "delay": 0 } }

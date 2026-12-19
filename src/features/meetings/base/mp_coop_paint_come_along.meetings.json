@@ -3,7 +3,7 @@
   "map": "mp_coop_paint_come_along",
   "meetings": [
     { "name": "start", "kind": "start", "logic": "InstanceAuto1-coop_man_spawn_area",
-      "boxes": [ { "robot": "any", "mins": [ -864, -704, 0 ], "maxs": [ -480, -256, 112 ] } ] },
+      "boxes": [ { "robot": "any", "mins": [ -896, -672, 0 ], "maxs": [ -448, -288, 112 ] } ] },
     { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
       "boxes": [ { "robot": "any", "mins": [ 128, 288, 492 ], "maxs": [ 576, 512, 693 ] } ],
       "met": { "target": "@relay_exit_door_open", "input": "Trigger", "delay": 0 } },

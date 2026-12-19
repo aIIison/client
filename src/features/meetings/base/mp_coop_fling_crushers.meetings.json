@@ -3,7 +3,7 @@
   "map": "mp_coop_fling_crushers",
   "meetings": [
     { "name": "start", "kind": "start", "logic": "InstanceAuto17-coop_man_spawn_area",
-      "boxes": [ { "robot": "any", "mins": [ 4720, -528, -224 ], "maxs": [ 5040, -112, -112 ] } ] },
+      "boxes": [ { "robot": "any", "mins": [ 4672, -480, -224 ], "maxs": [ 5088, -160, -112 ] } ] },
     { "name": "counter_startdoor", "kind": "both_press", "logic": "counter_startdoor",
       "presses": [ { "entity": "button_fling_2", "position": [ 4000, -384, 224 ] }, { "entity": "button_fling_1", "position": [ 4000, -128, 224 ] } ], "window": 2,
       "met": { "target": "transition_exit_doorway_1", "input": "Open", "delay": 0 } },
@@ -11,7 +11,7 @@
       "boxes": [ { "robot": "any", "mins": [ 2786, 1872, -224 ], "maxs": [ 3074, 2128, -48 ] } ],
       "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
     { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
-      "boxes": [ { "robot": "orange", "mins": [ 2265.99, 2145.99, -289.87 ], "maxs": [ 2293.99, 2169.99, -193.87 ] }, { "robot": "blue", "mins": [ 2265.99, 1862.01, -289.87 ], "maxs": [ 2293.99, 1886.01, -193.87 ] } ],
+      "boxes": [ { "robot": "orange", "mins": [ 2268, 2144, -289.87 ], "maxs": [ 2292, 2172, -193.87 ] }, { "robot": "blue", "mins": [ 2268, 1860, -289.87 ], "maxs": [ 2292, 1888, -193.87 ] } ],
       "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

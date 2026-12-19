@@ -8,7 +8,7 @@
       "boxes": [ { "robot": "any", "mins": [ 736, -1984, -256 ], "maxs": [ 928, -1472, -80 ] } ],
       "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
     { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
-      "boxes": [ { "robot": "orange", "mins": [ 1417.99, -2009.99, -321.87 ], "maxs": [ 1445.99, -1985.99, -225.87 ] }, { "robot": "blue", "mins": [ 1417.99, -1726.01, -321.87 ], "maxs": [ 1445.99, -1702.01, -225.87 ] } ],
+      "boxes": [ { "robot": "orange", "mins": [ 1420, -2012, -321.87 ], "maxs": [ 1444, -1984, -225.87 ] }, { "robot": "blue", "mins": [ 1420, -1728, -321.87 ], "maxs": [ 1444, -1700, -225.87 ] } ],
       "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

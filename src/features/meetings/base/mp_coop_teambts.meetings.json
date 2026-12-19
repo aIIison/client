@@ -5,7 +5,7 @@
     { "name": "start", "kind": "start",
       "boxes": [ { "robot": "any", "mins": [ 1904, -2768, 14865.2 ], "maxs": [ 1936, -2544, 14953.2 ] } ] },
     { "name": "coopman_turret_door1", "kind": "both_press", "logic": "coopman_turret_door1",
-      "presses": [ { "entity": "lever_1-push_button_knob", "position": [ 914.33, -3206.33, 5693 ] }, { "entity": "lever_2-push_button_knob", "position": [ 911.33, -3001.67, 5693 ] } ], "window": 0.89,
+      "presses": [ { "entity": "lever_1-push_button_knob", "position": [ 914, -3206, 5693 ] }, { "entity": "lever_2-push_button_knob", "position": [ 911, -3002, 5693 ] } ], "window": 0.89,
       "met": { "target": "disc_door-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

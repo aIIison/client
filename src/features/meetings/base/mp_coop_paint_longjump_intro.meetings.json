@@ -11,7 +11,7 @@
       "boxes": [ { "robot": "any", "mins": [ -272, 512, 4 ], "maxs": [ 256, 848, 144 ] } ],
       "met": { "target": "vault-relay_start_cameras", "input": "Trigger", "delay": 0 } },
     { "name": "airlock_1", "kind": "airlock", "logic": "airlock_1-coopman_airlock_success",
-      "boxes": [ { "robot": "any", "mins": [ -184, -2920, 384 ], "maxs": [ 184, -2472, 512 ] } ],
+      "boxes": [ { "robot": "any", "mins": [ -224, -2880, 384 ], "maxs": [ 224, -2512, 512 ] } ],
       "met": { "target": "airlock_1-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
     { "name": "vault taunt", "kind": "exit", "hand": true, "logic": "vault-coopman_taunt",
       "met": { "target": "vault-fade_to_movie", "input": "Fade", "delay": 0 },

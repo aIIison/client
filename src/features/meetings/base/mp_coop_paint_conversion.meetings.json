@@ -3,7 +3,7 @@
   "map": "mp_coop_paint_conversion",
   "meetings": [
     { "name": "start", "kind": "start", "logic": "bts_spawn_room-coop_man_spawn_area",
-      "boxes": [ { "robot": "any", "mins": [ 224, 3452, -1664 ], "maxs": [ 544, 3868, -1552 ] } ] },
+      "boxes": [ { "robot": "any", "mins": [ 176, 3500, -1664 ], "maxs": [ 592, 3820, -1552 ] } ] },
     { "name": "coopman_turret_door1", "kind": "both_press", "logic": "coopman_turret_door1",
       "presses": [ { "entity": "disassembler_1_switch_push_button_knob", "position": [ 438, 3680, 128.25 ] }, { "entity": "disassembler_2_switch_push_button_knob", "position": [ 426, 3680, 128.25 ] } ], "window": 0.79,
       "met": { "target": "disassembler_start_relay", "input": "Trigger", "delay": 0 } },
@@ -11,7 +11,7 @@
       "boxes": [ { "robot": "any", "mins": [ -2400, 5248, -1376 ], "maxs": [ -2256, 5440, -1200 ] } ],
       "met": { "target": "portal_bts_team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
     { "name": "exit", "kind": "exit", "logic": "InstanceAuto35-coopman_exit_level",
-      "boxes": [ { "robot": "orange", "mins": [ -2848.02, 3856, -1283.87 ], "maxs": [ -2820.02, 3880, -1187.87 ] }, { "robot": "blue", "mins": [ -3132, 3856, -1283.87 ], "maxs": [ -3104, 3880, -1187.87 ] } ],
+      "boxes": [ { "robot": "orange", "mins": [ -2848, 3856, -1283.87 ], "maxs": [ -2820, 3880, -1187.87 ] }, { "robot": "blue", "mins": [ -3132, 3856, -1283.87 ], "maxs": [ -3104, 3880, -1187.87 ] } ],
       "met": { "target": "InstanceAuto35-blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

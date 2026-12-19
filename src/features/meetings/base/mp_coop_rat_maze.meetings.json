@@ -5,7 +5,7 @@
     { "name": "start", "kind": "start", "logic": "InstanceAuto7-coop_man_spawn_area",
       "boxes": [ { "robot": "any", "mins": [ -352, -896, -640 ], "maxs": [ -32, -480, -528 ] } ] },
     { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
-      "boxes": [ { "robot": "orange", "mins": [ 929.99, -377.99, -705.87 ], "maxs": [ 957.99, -353.99, -609.87 ] }, { "robot": "blue", "mins": [ 929.99, -94.01, -705.87 ], "maxs": [ 957.99, -70.01, -609.87 ] } ],
+      "boxes": [ { "robot": "orange", "mins": [ 932, -380, -705.87 ], "maxs": [ 956, -352, -609.87 ] }, { "robot": "blue", "mins": [ 932, -96, -705.87 ], "maxs": [ 956, -68, -609.87 ] } ],
       "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

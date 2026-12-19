@@ -23,7 +23,13 @@ the length before compression (0: not compressed). Lump 0 is the entity text
 (`{ "key" "value" ... }` blocks); an output's value is target, input, parameter, delay and
 times, separated by ESC (`0x1b`). Lump 14 holds the brush models, 48 bytes each: mins, maxs,
 origin (three floats each), then head node, first face and face count; an entity with
-`"model" "*N"` has model N's box around its origin. Every chamber's lumps 0 and 14 are
+`"model" "*N"` has model N's box around its origin, turned by the entity's `angles` (pitch, yaw,
+roll, as the public SDK's `AngleMatrix`): the model lump holds it unturned, and the game turns the
+brush's collision with the entity. A trigger in an instance placed at a quarter turn has its
+model's x and y swapped in the world (#1458: Flings' `airlock_2-trigger_team_airlock`, model
+-184..184 × -224..224 at `angles -0 -90 0`, fills the airlock between its walls at x -96..352,
+y 112..480; unturned it reached 40 units past the airlock's entry wall, and a partner waiting
+there never touched it). Every chamber's lumps 0 and 14 are
 uncompressed; a compressed one fails closed (the rules it would judge stay unjudged).
 
 ## `logic_relay`'s refire

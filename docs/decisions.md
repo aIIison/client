@@ -24,6 +24,24 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Bugs get root-cause fixes, not workarounds
+**Decision:** when something is broken, the fix goes where the fault starts. A timeout, a special
+case for one map or chamber, or forcing a feature on to hide the symptom is not a fix.
+**Means:** applies to every bug from now on, by people and agents alike. #1458 follows it: the
+partner's endless wait on Flings is fixed in the map reader every meeting box comes from, not in
+the partner's clock.
+
+### 2026-12-19 · maintainer · Brush boxes from the map are turned by the entity's angles
+**Decision:** the agent on #1458 found that the map reader took a brush entity's box from its
+model without the entity's `angles`, so a trigger in a quarter-turned instance had its x and y
+swapped. The reader now turns the box the way the game turns the brush, and every shipped
+meetings file was made again from the maps with it, whatever changed in them.
+**Means:** `demos::parse_map_io` turns brush models by `angles` (docs/re/demo_entity_rules.md);
+`scripts/meetings_base.ps1` rewrote the 48 coop chambers' meetings files: 11 airlocks (Flings'
+`airlock_2` among them), 27 start boxes and every exit lift (most by 2 to 4 units, Turret Ninja's
+and Wall Repulsion's by 36) moved. The boards' demo split rules on trigger boxes read the same
+boxes, so they are judged on the right ones too.
+
 ### 2026-12-19 · maintainer · A load delay like SAR's, for Bridge Testing runs
 **Decision:** the client gets SourceAutoRecord's `sar_load_delay`: a wait in milliseconds at the
 end of every load, which coop runners use in runs to set where Bridge Testing's ball cycle is
