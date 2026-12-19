@@ -278,6 +278,14 @@ namespace p2sr {
 		};
 		// the Session settings panel's rows keep their values in this, never saved (#1079).
 		m_feature_settings.use_session( &m_session_rows );
+		// the Coop rows last one coop session: they go back to their defaults
+		// when the client joins or leaves one, never at a level change (#1468).
+		require( m_events.add_listener< frame_event_t >(
+		             []( void* context, const frame_event_t& event ) {
+			             static_cast< Client* >( context )->m_session_rows.coop( event.m_state->m_coop_role != coop_role_t::none );
+		             },
+		             this ),
+		         "the Coop session rows outlast their session: no room for their frame listener" );
 		m_settings.set_session( &m_session_rows );
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
 		install_latency_rows( );
@@ -383,13 +391,9 @@ namespace p2sr {
 			             // engine's end of the load, so the next frame's game time
 			             // takes the wait in as SAR's does (docs/re/engine_events.md).
 			             // a coop session's own value (#1468): it waits only in coop,
-			             // and a single player load sets it back to 0.
-			             // shortcut: coop left for the menu keeps it until the next single player load or game start; reset at the menu if players ask.
-			             const int  wait = client.m_features[ static_cast< std::size_t >( feature_t::load_delay ) ];
-			             const bool coop = play_of( client.m_game_state, event.m_map, false, client.m_mode ).m_coop;
-			             if( !coop && wait )
-				             client.set_feature( feature_t::load_delay, 0 );
-			             if( coop && client.feature_active( feature_t::load_delay ) ) {
+			             // and goes back to 0 when the session ends (SessionRows::coop).
+			             const int wait = client.m_features[ static_cast< std::size_t >( feature_t::load_delay ) ];
+			             if( play_of( client.m_game_state, event.m_map, false, client.m_mode ).m_coop && client.feature_active( feature_t::load_delay ) ) {
 				             console_detail( "[p2sr] load delay: waiting %d ms at the end of the load\n", wait );
 				             std::this_thread::sleep_for( std::chrono::milliseconds{ wait } );
 			             }

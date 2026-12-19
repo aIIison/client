@@ -67,7 +67,7 @@ namespace p2sr::settings {
 	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
 	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
 	    { "Recorded partner", session_when::practice | session_when::coop_chamber, "The partner stops when the game restarts." },
-	    { "Coop", session_when::coop, "Load delay goes back to 0 when the game restarts or a single player map loads." },
+	    { "Coop", session_when::coop, "Load delay goes back to 0 when the coop session ends." },
 	    { trigger_section, session_when::practice, "These reset when the game restarts." },
 	    { "EHM", session_when::practice, "These reset when the game restarts." },
 	};
@@ -183,6 +183,12 @@ namespace p2sr::settings {
 		// edits never reach the saved value. A change is saved once.
 		void start( );
 
+		// whether the client is in a coop session (its coop role, which a
+		// level change or restart keeps). joining or leaving one (disconnect,
+		// Exit to menu, the partner's return to the lobby) sets the Coop
+		// section's session rows back to their defaults (#1468).
+		void coop( bool in_session );
+
 		// where a row's stand-in is applied from a place that also stands in
 		// for rows (holds and conditions, FeatureSettings): it is told which
 		// row changed and calls restore itself. null: restore directly.
@@ -206,5 +212,6 @@ namespace p2sr::settings {
 		std::vector< entry_t > m_values;
 		arbiter_fn_t           m_arbiter{ };
 		void*                  m_arbiter_context{ };
+		bool                   m_coop{ };
 	};
 }
