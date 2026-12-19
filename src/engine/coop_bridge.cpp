@@ -360,7 +360,7 @@ namespace p2sr {
 			return false;
 		}
 
-		const std::int32_t index = m_game_state->m_splitscreen ? controlled_slot( ) + 1 : m_engine_client->GetLocalPlayer( );
+		const std::int32_t index = slot_player( m_game_state->m_splitscreen, controlled_slot( ), m_engine_client->GetLocalPlayer( ) );
 		return m_player_model.show( *pose, client_entity( index ), robot( ) );
 	}
 
@@ -424,15 +424,14 @@ namespace p2sr {
 		m_end_node_search = 0;
 	}
 
-	bool EngineBridge::portal_gun( portal_gun_t& out ) const noexcept {
+	bool EngineBridge::portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept {
 		out                           = { };
 		const client_fields_t& fields = m_client_fields;
 		if( m_hooks_removed || !m_engine_client || !m_entity_list || !m_game_state->m_map[ 0 ] || !fields.m_portalgun || !fields.m_active_weapon.known( ) ||
 		    !fields.m_blue_portal.known( ) || !fields.m_orange_portal.known( ) || !fields.m_can_fire_blue.known( ) || !fields.m_can_fire_orange.known( ) )
 			return false;
 
-		const std::int32_t index  = m_game_state->m_splitscreen ? controlled_slot( ) + 1 : m_engine_client->GetLocalPlayer( );
-		const void*        player = client_entity( index );
+		const void* player = client_entity( slot_player( m_game_state->m_splitscreen, slot, m_engine_client->GetLocalPlayer( ) ) );
 		if( !player )
 			return true;
 		const std::int32_t weapon_index = handle_index( fields.m_active_weapon.of( player ) );

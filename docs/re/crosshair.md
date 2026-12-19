@@ -110,7 +110,10 @@ client classes (`recv_prop_offset`, no signature):
 | `m_bCanFirePortal1`, `m_bCanFirePortal2` | which portals the gun fires (Windows `+0xE98`, `+0xE99`) |
 | `m_vecBluePortalPos`, `m_vecOrangePortalPos` | where each portal is; `vec3_invalid` (`FLT_MAX` on each axis) while it isn't placed |
 
-The quickhud reads them for the controlled split-screen slot's player, or the local player.
+The quickhud reads them for each split-screen slot's player (slot 0 is entity 1, blue; slot 1
+entity 2, orange) and keeps each slot's shapes to that slot's view (#1399, see
+[world_overlay.md](world_overlay.md), "Which slot a view is"), or for the local player outside
+split screen.
 `observed` from Paint's pseudocode; checked in game by `tests/game/custom_quickhud.cfg`, which
 logs each portal as it is placed.
 

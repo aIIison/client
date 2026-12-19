@@ -1540,6 +1540,52 @@ namespace p2sr::tests {
 			return boxes[ 0 ].m_placed && boxes[ 1 ].m_placed && boxes[ 1 ].m_shift == 0;
 		}
 
+		// split screen (#1399): a screen rect kept to a slot shows in that
+		// slot's view only and one for every slot in each; a kept rect takes
+		// the place of its own slot's, never the other's. A view's slot is
+		// the engine's active slot while it draws it, and a slot's player its
+		// own robot; outside split screen, slot 0 and the local player.
+		bool test_world_draw_slots( ) {
+			auto                    draw  = std::make_unique< WorldDraw >( );
+			auto                    frame = std::make_unique< screen_frame_t >( );
+			const view_matrix_t     view  = test_view( );
+			constexpr std::uint32_t white{ 0xFFFFFFu }, blue{ 0x0000FFu }, orange{ 0xFF8000u };
+			if( !draw->add_screen_rect( draw_layer_t::crosshair, -1, -1, 2, 2, 0xFF000000u | white, 1 ) || !draw->add_screen_rect( draw_layer_t::crosshair, -20, 0, 4, 4, 0xFF000000u | blue, 2, 0 ) ||
+			    !draw->add_screen_rect( draw_layer_t::crosshair, 16, 0, 4, 4, 0xFF000000u | orange, 2, 1 ) )
+				return false;
+			// a slot's view: its triangles, and the colours other than the white one shown.
+			double     now   = 0.0;
+			const auto drawn = [ & ]( std::uint8_t slot, std::uint32_t& other ) {
+				draw->set_slot( slot );
+				draw->frame_view( *frame, view, { 0, 0, 640, 720 }, slot, 1280, 720, now );
+				now += 0.2;
+				other = 0;
+				for( std::size_t vertex = 0; vertex < frame->m_triangles * 3; ++vertex ) {
+					const std::uint32_t colour = frame->m_vertices[ vertex ].m_colour & 0xFFFFFFu;
+					if( colour != white )
+						other = other && other != colour ? 0xFFFFFFFFu : colour;
+				}
+				return frame->m_triangles;
+			};
+			std::uint32_t other{ };
+			for( int fade = 0; fade < 4; ++fade )
+				drawn( 0, other );
+			if( drawn( 0, other ) != 4 || other != blue || drawn( 1, other ) != 4 || other != orange )
+				return false;
+
+			// built again with slot 1's first: each takes its own slot's place,
+			// so neither tweens from the other's colour.
+			draw->clear( draw_layer_t::crosshair );
+			if( !draw->add_screen_rect( draw_layer_t::crosshair, -1, -1, 2, 2, 0xFF000000u | white, 1 ) ||
+			    !draw->add_screen_rect( draw_layer_t::crosshair, 16, 0, 4, 4, 0xFF000000u | orange, 2, 1 ) ||
+			    !draw->add_screen_rect( draw_layer_t::crosshair, -20, 0, 4, 4, 0xFF000000u | blue, 2, 0 ) || draw->count( ) != 3 || drawn( 0, other ) != 4 || other != blue ||
+			    drawn( 1, other ) != 4 || other != orange )
+				return false;
+
+			return view_slot( true, 0 ) == 0 && view_slot( true, 1 ) == 1 && view_slot( false, 1 ) == 0 && view_slot( true, -1 ) == 0 && slot_player( true, 0, 7 ) == 1 &&
+			       slot_player( true, 1, 7 ) == 2 && slot_player( false, 1, 2 ) == 2 && slot_player( false, 0, 1 ) == 1;
+		}
+
 		// the soft shapes (#371): a capsule's outline hugs its two circles and
 		// turns once around them; its triangles and a ribbon's reach the
 		// screen with a line's; a capsule the camera is in, or a ribbon
@@ -2071,6 +2117,7 @@ namespace p2sr::tests {
 		    { "screen_lines", test_screen_lines },
 		    { "world_draw", test_world_draw },
 		    { "world_draw_split", test_world_draw_split },
+		    { "world_draw_slots", test_world_draw_slots },
 		    { "world_draw shapes", test_world_draw_shapes },
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },

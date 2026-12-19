@@ -720,16 +720,17 @@ namespace p2sr {
 	}
 
 	// the custom crosshair and portal indicator (#774): screen rects in the
-	// overlay, the held portal gun from the bridge, crosshair_scale's
-	// window height, and a live preview on the Crosshair section's heading.
+	// overlay, the held portal gun from the bridge (each split-screen
+	// robot's, #1399), crosshair_scale's window height, and a live preview
+	// on the Crosshair section's heading.
 	void Client::install_crosshair( ) {
 		crosshair::crosshair_sources_t sources{ };
 		sources.m_events     = &m_events;
 		sources.m_config     = &m_config;
 		sources.m_draw       = m_screen_lines ? &m_engine.world_draw( ) : nullptr;
-		sources.m_portal_gun = []( void* context, crosshair::quickhud_state_t& out ) {
+		sources.m_portal_gun = []( void* context, std::int32_t slot, crosshair::quickhud_state_t& out ) {
 			EngineBridge::portal_gun_t gun{ };
-			if( !static_cast< Client* >( context )->m_engine.portal_gun( gun ) )
+			if( !static_cast< Client* >( context )->m_engine.portal_gun( slot, gun ) )
 				return false;
 			out.m_held          = gun.m_held;
 			out.m_can_fire[ 0 ] = gun.m_can_fire[ 0 ];
@@ -772,11 +773,12 @@ namespace p2sr {
 			auto& client = *static_cast< Client* >( context );
 			client.m_fixes.hide_stock_crosshair( client.m_crosshair.drawing_crosshair( ), client.m_crosshair.hiding_brackets( ) );
 		};
-		sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
-		sources.m_user_data = m_user_data.c_str( );
-		sources.m_context   = this;
-		const bool  ready   = m_crosshair.install( sources );
-		const char* why     = m_screen_lines ? "the custom crosshair couldn't start: its settings or listeners were refused" : "the custom crosshair is unavailable: world drawing is";
+		sources.m_controlled_slot = member_callback< &Client::m_engine, &EngineBridge::controlled_slot >;
+		sources.m_ui              = m_render.installed( ) ? &m_ui : nullptr;
+		sources.m_user_data       = m_user_data.c_str( );
+		sources.m_context         = this;
+		const bool  ready         = m_crosshair.install( sources );
+		const char* why           = m_screen_lines ? "the custom crosshair couldn't start: its settings or listeners were refused" : "the custom crosshair is unavailable: world drawing is";
 		require( feature_t::custom_crosshair, ready, why );
 		require( feature_t::custom_quickhud, ready, why );
 		if( ready && sources.m_ui && !m_crosshair.folder( ).empty( ) )

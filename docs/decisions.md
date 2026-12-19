@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · In split screen each robot's view shows its own portal indicator
+**Decision:** In Solo Co-op, and any split screen, each robot's view draws the portal indicator
+from that robot's own portal gun, not from the robot the keyboard controls. The maintainer asked
+for it on #1399 and left the details to the agent.
+**Means:** #1399: the indicator's shapes are built per split-screen slot and kept to that slot's
+view (`WorldDraw::set_slot`, from the engine's active slot while a view draws); the crosshair is
+the same in both. Picture sets, drawn once in the screen's centre, show the controlled robot's
+gun, as before. docs/re/world_overlay.md and docs/re/crosshair.md, and the wiki's Settings page,
+say so.
+
 ### 2026-12-19 · maintainer · Leaving a demo asks first, and the demo pauses meanwhile
 **Decision:** Escape during demo playback no longer stops the demo at once: it asks whether to
 leave, through a confirmation in the client's own look, so a stray press doesn't lose the place

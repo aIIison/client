@@ -266,6 +266,17 @@ namespace p2sr {
 	    { "attack2", button_attack2 },
 	};
 
+	// split screen (#1399): the slot whose view the engine draws now, from
+	// its active slot, which it sets to each view's own while it draws it
+	// (docs/re/world_overlay.md); 0 outside split screen, or for a slot
+	// that isn't 1.
+	std::uint8_t view_slot( bool splitscreen, std::int32_t active_slot ) noexcept;
+
+	// the entity index of a split-screen slot's player: in split screen the
+	// slot's own (1 for slot 0, 2 for slot 1); otherwise the local player,
+	// whatever the slot.
+	std::int32_t slot_player( bool splitscreen, std::int32_t slot, std::int32_t local_player ) noexcept;
+
 	// "+jump" or "-jump": the button's index in client_buttons and whether
 	// it goes down. false for any other name.
 	bool parse_button_command( const char* name, std::size_t& index, bool& down ) noexcept;
