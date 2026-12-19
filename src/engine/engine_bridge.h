@@ -747,6 +747,7 @@ namespace p2sr {
 		// and every ConVar change (coop_bridge.cpp).
 		static void P2SR_CDECL TransitionVideoCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TransitionFadeoutCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL IntroVideoCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ConVarChanged( void* variable, const char* old_text, float old_value );
 
 		// engine_bridge.cpp
@@ -1067,6 +1068,7 @@ namespace p2sr {
 		CoopLevelTracker m_coop_level;
 		CommandWrap      m_transition_video;    // playvideo_end_level_transition
 		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
+		CommandWrap      m_intro_video;         // playvideo_exitcommand_nointerrupt (#1474)
 		const con_var_t* m_primary_fullscreen{ };
 		con_var_t*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
 		bool             m_change_callback{ };  // ConVarChanged is installed
