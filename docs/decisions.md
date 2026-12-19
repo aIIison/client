@@ -30,9 +30,11 @@ Performance page, and it acts only in coop (online and Solo Co-op), never in sin
 Its value lasts for the session only: it starts at 0, and nothing writes it to settings.ini or
 the user data, so it has no values by place either.
 **Means:** #1468, replacing part of the #1460 entry below. The row is a stand-in row in the
-Session settings panel's Coop section (`session_rows.h`): 0 at every game start, back to 0 when a
-single player map loads (a coop session left for the menu keeps it until then, the agent's
-shortcut), and the start clears a value or places an older file saved. No values by place or
+Session settings panel's Coop section (`session_rows.h`): 0 at every game start, back to 0 when
+the client joins or leaves a coop session (its coop role changes to or from none: disconnect,
+Exit to menu, the partner's return to the lobby), kept through level changes and restarts
+within one, and the start clears a value or places an older file saved. The maintainer asked for
+this over the first version's reset at single player loads only. No values by place or
 binds for it. Choice the agent made: the SAR import skips `sar_load_delay` with a note that says
 where to set it, rather than setting it for the current session. Run status stays `allowed`.
 

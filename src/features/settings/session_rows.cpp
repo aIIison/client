@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace p2sr::settings {
 	bool route_row( const char* name ) noexcept {
@@ -128,6 +129,16 @@ namespace p2sr::settings {
 			const setting_id_t setting = row.m_kept ? invalid_setting : m_config.find( row.m_name );
 			if( setting != invalid_setting && session( setting ) && m_config.saved( setting ) != m_config.info( setting )->m_default )
 				m_config.reset( setting );
+		}
+	}
+
+	void SessionRows::coop( bool in_session ) {
+		if( in_session == std::exchange( m_coop, in_session ) )
+			return;
+
+		for( const session_row_t& row : session_rows ) {
+			if( !row.m_kept && std::strcmp( row.m_section, "Coop" ) == 0 )
+				reset( m_config.find( row.m_name ) );
 		}
 	}
 }

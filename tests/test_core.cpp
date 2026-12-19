@@ -747,9 +747,10 @@ namespace p2sr::tests {
 			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
 		}
 
-		// the load delay waits only in coop (#1468): a single player load
-		// doesn't wait and sets it back to 0; a coop load waits.
-		bool test_client_load_delay_coop_only( ) {
+		// the load delay waits only in coop and lasts one coop session (#1468):
+		// a single player load doesn't wait; a coop load waits, a level change
+		// or restart keeps it, and the session's end sets it back to 0.
+		bool test_client_load_delay_session( ) {
 			const TempFolder temp{ "client_load_delay" };
 			skip_trigger_update( temp.path( ) );
 			Client client;
@@ -761,10 +762,24 @@ namespace p2sr::tests {
 				client.events( ).dispatch( map_loaded_event_t{ map } );
 				return std::chrono::steady_clock::now( ) - start;
 			};
+			game_state_t state{ };
+			const auto   frame = [ &client, &state ]( coop_role_t role ) {
+                state.m_coop_role = role;
+                client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+			};
 			constexpr std::chrono::milliseconds wait{ 400 };
+			// the bridge hears map loads: the first frame keeps the feature.
+			client.events( ).set_available( event_t::map_loaded, true );
 
-			bool ok = client.set_feature( feature_t::load_delay, 400 ) && load( "sp_a1_intro3" ) < wait && client.feature( feature_t::load_delay ) == 0;
-			ok      = ok && client.set_feature( feature_t::load_delay, 400 ) && load( "mp_coop_doors" ) >= wait && client.feature( feature_t::load_delay ) == 400;
+			bool ok = client.set_feature( feature_t::load_delay, 400 ) && load( "sp_a1_intro3" ) < wait;
+			// a coop session starts: the value from before it is gone.
+			frame( coop_role_t::host );
+			ok = ok && client.feature( feature_t::load_delay ) == 0 && client.set_feature( feature_t::load_delay, 400 ) && load( "mp_coop_doors" ) >= wait;
+			frame( coop_role_t::host );
+			ok = ok && load( "mp_coop_doors" ) >= wait && client.feature( feature_t::load_delay ) == 400;
+			// the client leaves the session (disconnect, Exit to menu, the partner's return to the lobby).
+			frame( coop_role_t::none );
+			ok = ok && client.feature( feature_t::load_delay ) == 0 && load( "mp_coop_doors" ) < wait;
 			client.shutdown( );
 			return ok;
 		}
@@ -1647,7 +1662,7 @@ namespace p2sr::tests {
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
-		    { "client_load_delay_coop_only", test_client_load_delay_coop_only },
+		    { "client_load_delay_session", test_client_load_delay_session },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },
 		    { "boot_launch_options", test_boot_launch_options },
