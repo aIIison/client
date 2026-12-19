@@ -1,5 +1,9 @@
 #include "demo_watch.h"
 
+#include "demos/demos.h"
+
+#include <cstdio>
+
 namespace p2sr::boards {
 	DemoWatch::~DemoWatch( ) {
 		remove( );
@@ -20,11 +24,48 @@ namespace p2sr::boards {
 		if( !path || !m_sources.m_play || !m_sources.m_play( m_sources.m_context, path, title ) )
 			return false;
 
-		if( m_sources.m_events && m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) ) {
-			m_waiting = true;
-			keep( );
+		listen( );
+		return true;
+	}
+
+	bool DemoWatch::play_list( const std::vector< std::string >& paths, const char* title ) {
+		cancel( );
+		if( paths.empty( ) || !m_sources.m_play )
+			return false;
+
+		m_list  = paths;
+		m_title = title ? title : "";
+		if( !play_from( 0 ) ) {
+			m_list.clear( );
+			return false;
 		}
 
+		listen( );
+		return true;
+	}
+
+	bool DemoWatch::play_from( std::size_t index ) {
+		for( ; index < m_list.size( ); ++index ) {
+			char title[ 160 ];
+			std::snprintf( title, sizeof( title ), "%s %zu/%zu", m_title.c_str( ), index + 1, m_list.size( ) );
+			if( !m_sources.m_play( m_sources.m_context, m_list[ index ].c_str( ), title ) )
+				continue;
+
+			// its length, to tell its end from the player leaving it.
+			demos::demo_header_t header{ };
+			m_index = index;
+			m_ticks = demos::read_header( m_list[ index ], header ) && header.m_ticks > 0 ? header.m_ticks : 0;
+			return true;
+		}
+		return false;
+	}
+
+	bool DemoWatch::listen( ) {
+		if( !m_sources.m_events || !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
+			return false;
+
+		m_waiting = true;
+		keep( );
 		return true;
 	}
 
@@ -38,6 +79,13 @@ namespace p2sr::boards {
 		if( m_waiting && m_sources.m_events )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 		m_waiting = false;
+		m_list.clear( );
+		m_index = 0;
+	}
+
+	// a demo of unknown length counts as played out: the list goes on.
+	bool DemoWatch::played_out( ) const noexcept {
+		return m_ticks <= 0 || m_last_tick - m_first_tick >= m_ticks - end_slack;
 	}
 
 	// back once the demo played and the game is at its menu; a demo that
@@ -45,11 +93,15 @@ namespace p2sr::boards {
 	// screen comes back a frame after the game reached its menu: the main
 	// menu opens on that first frame, and a screen opened before it would
 	// end up under it, hidden but still open, so its menu entry did
-	// nothing (#277).
+	// nothing (#277). a list's demo that played to its end starts the next
+	// one instead.
 	void DemoWatch::on_frame( void* context, const frame_event_t& event ) {
 		auto*               watch = static_cast< DemoWatch* >( context );
 		const game_state_t& state = *event.m_state;
 		if( state.m_demo_playback ) {
+			if( !watch->m_played )
+				watch->m_first_tick = state.m_tick;
+			watch->m_last_tick   = state.m_tick;
 			watch->m_played      = true;
 			watch->m_idle_frames = 0;
 			watch->m_at_menu     = false;
@@ -63,7 +115,12 @@ namespace p2sr::boards {
 		const bool at_menu     = state.m_map[ 0 ] == '\0';
 		const bool menu_before = watch->m_at_menu;
 		watch->m_at_menu       = at_menu;
-		if( ( at_menu && menu_before && watch->m_played ) || ++watch->m_idle_frames > start_frames ) {
+		const bool ended       = at_menu && menu_before && watch->m_played;
+		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->played_out( ) && watch->play_from( watch->m_index + 1 ) ) {
+			watch->keep( );
+			return;
+		}
+		if( ended || ++watch->m_idle_frames > start_frames ) {
 			watch->cancel( );
 			if( at_menu && watch->m_sources.m_back )
 				watch->m_sources.m_back( watch->m_sources.m_context );
