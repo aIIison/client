@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Recorded partner: challenge mode first, a client-only fade, no CI wait on its branch
+**Decision:** The recorded partner's challenge mode pieces come before the AMC campaign ones. Of
+the coop campaign engine needs (#1419), the partner fade (E5) is done first: a smooth fade of a
+player's model that leaves what the game sends and what demos record unchanged, or, if no such
+fade exists, a report on the issue instead. The held player (E2) and the coop level change (E4)
+wait for the AMC work. A PR into a feature branch such as `recorded-partner` may merge once its
+local build, tests and format check pass, without waiting for CI.
+**Means:** #1419 stays open after the fade's PR for E2 and E4; the fade is
+`EngineBridge::set_player_fade` (docs/re/coop_campaign.md). PRs into `recorded-partner` merge on
+a passing local build; main still merges on passing CI.
+
 ### 2026-12-19 · maintainer · The recorded partner work goes on its own branch
 **Decision:** The recorded partner plan's work (both parts) is built on a feature branch,
 `recorded-partner`, made from main, and merges to main only after the maintainer has tried it,

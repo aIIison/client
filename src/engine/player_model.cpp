@@ -19,9 +19,6 @@ namespace p2sr {
 		constexpr int   keep_until_dead{ 0x400000 };
 		constexpr float our_time{ 1048577.0f };
 
-		// the normal render mode ignores alpha; the see-through one doesn't.
-		constexpr int see_through_mode{ 2 };
-
 		// the player models' pose parameters that the animations blend by,
 		// each kept as 0 to 1 over its range of -1 to 1.
 		constexpr std::size_t move_y_parameter{ 4 };
@@ -247,7 +244,7 @@ namespace p2sr {
 				return false;
 			}
 			if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
-				alpha->SetRenderFX( 0, see_through_mode, std::numeric_limits< float >::max( ), 0.0f );
+				alpha->SetRenderFX( 0, sdk::render_trans_texture, std::numeric_limits< float >::max( ), 0.0f );
 			for( std::size_t animation = 0; animation < static_cast< std::size_t >( player_animation_t::count ); ++animation ) {
 				const auto& names = animation_names[ animation ];
 				int&        found = m_sequences[ animation ];

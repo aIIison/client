@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "engine_signatures.h"
+#include "map_entities.h"
 #include "ticks.h"
 #include "vmt.h"
 
@@ -54,6 +55,9 @@ namespace p2sr {
 		m_commands.add( "p2sr_debug_client_player",
 		                "Game tests: read the player of splitscreen slot <0|1> the way a coop guest does (client entity and button commands) instead of the server's; -1 turns it off.",
 		                &DebugClientPlayerCommand );
+		m_commands.add( "p2sr_debug_fade",
+		                "Game tests: fade a player's model on this client, p2sr_debug_fade <0|1> <out|in>; p2sr_debug_fade trace <0|1> prints both players' fades and render fields every frame.",
+		                &DebugFadeCommand );
 		if( !hello || !sync )
 			add_problem( "coop: the console couldn't be reached; a P2SR host takes this client for stock" );
 
@@ -107,6 +111,9 @@ namespace p2sr {
 		if( !fields.m_view_offset.known( ) )
 			add_problem( "coop guest: the client's view offset field wasn't found; the HUD's position shows no eye as a guest or in a demo" );
 		install_client_buttons( );
+		const char* fade_problem{ };
+		if( !m_player_fade.install( classes, fade_problem ) )
+			add_problem( fade_problem );
 		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
 		if( fields.m_base_animating ) {
 			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nSkin" );
@@ -290,6 +297,65 @@ namespace p2sr {
 		}
 	}
 
+	void P2SR_CDECL EngineBridge::DebugFadeCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		const char* first  = command.ArgC( ) == 3 ? command.Arg( 1 ) : "";
+		const char* second = command.ArgC( ) == 3 ? command.Arg( 2 ) : "";
+		if( std::strcmp( first, "trace" ) == 0 && ( std::strcmp( second, "0" ) == 0 || std::strcmp( second, "1" ) == 0 ) ) {
+			bridge->m_fade_trace = second[ 0 ] == '1';
+			return;
+		}
+		const bool player = std::strcmp( first, "0" ) == 0 || std::strcmp( first, "1" ) == 0;
+		const bool out    = std::strcmp( second, "out" ) == 0;
+		if( !player || ( !out && std::strcmp( second, "in" ) != 0 ) ) {
+			console_print( "[p2sr] usage: p2sr_debug_fade <0|1> <out|in>, or p2sr_debug_fade trace <0|1>\n" );
+			return;
+		}
+		if( !bridge->development_allowed( "p2sr_debug_fade" ) )
+			return;
+
+		if( !bridge->set_player_fade( first[ 0 ] - '0', !out ) )
+			console_print( "[p2sr] p2sr_debug_fade: the client's render fields weren't found\n" );
+		bridge->print_fade( first[ 0 ] - '0' );
+	}
+
+	// one line for the fade test (tests/game/coop_campaign_fade.ps1): the
+	// fade, the alpha set on the model's alpha property, the render fields
+	// the client received for the player, the server's own, and the weapon
+	// faded with it (its index, received fields and whether a clone draws it).
+	void EngineBridge::print_fade( std::int32_t player ) noexcept {
+		const player_drawn_t drawn = player_drawn( player );
+		received_render_t    received{ };
+		const bool           client = m_player_fade.received( drawn.m_model, received );
+		const std::int32_t   weapon = drawn.m_weapon_index;
+		received_render_t    held{ };
+		const bool           holds = m_player_fade.received( drawn.m_weapon, held );
+		std::int32_t         server_alpha{ -1 };
+		std::int32_t         server_mode{ -1 };
+		std::int32_t         server_fx{ -1 };
+		if( sdk::CBasePlayer* entity = m_server_active ? player_entity( player ) : nullptr ) {
+			const sdk::datamap_t* map    = entity->GetDataDescMap( );
+			const std::ptrdiff_t  colour = field_offset( map, "m_clrRender", sdk::field_type_t::color32_type );
+			const std::ptrdiff_t  mode   = field_offset( map, "m_nRenderMode", sdk::field_type_t::character_type );
+			const std::ptrdiff_t  fx     = field_offset( map, "m_nRenderFX", sdk::field_type_t::character_type );
+			if( colour > 0 )
+				server_alpha = sdk::entity_field_t< std::uint8_t >{ colour + 3 }.of( entity );
+			if( mode > 0 )
+				server_mode = sdk::entity_field_t< std::uint8_t >{ mode }.of( entity );
+			if( fx > 0 )
+				server_fx = sdk::entity_field_t< std::uint8_t >{ fx }.of( entity );
+		}
+
+		console_print( "[p2sr] fade player %d: shown %.3f set %d; received alpha %d mode %d fx %d; server alpha %d mode %d fx %d; demo %d tick %d; "
+		               "weapon %d faded %d alpha %d mode %d fx %d clone %d\n",
+		               player, static_cast< double >( player_fade( player ) ), m_player_fade.applied( player ), client ? received.m_alpha : -1, client ? received.m_mode : -1,
+		               client ? received.m_fx : -1, server_alpha, server_mode, server_fx, m_game_state->m_demo_playback ? 1 : 0, current_tick( ), weapon,
+		               m_player_fade.weapon( player ), holds ? held.m_alpha : -1, holds ? held.m_mode : -1, holds ? held.m_fx : -1, drawn.m_clone ? 1 : 0 );
+	}
+
 	void EngineBridge::remove_coop_level_timing( ) {
 		if( m_change_callback && m_interfaces.cvar( ) )
 			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &ConVarChanged );
@@ -467,8 +533,74 @@ namespace p2sr {
 		return m_model_info && m_signatures->model_info_get_model_index_slot ? m_model_info->GetModelIndex( cm_end_node_model ) : -1;
 	}
 
+	float EngineBridge::coop_seconds( ) const noexcept {
+		return std::chrono::duration< float >( std::chrono::steady_clock::now( ) - m_coop_epoch ).count( );
+	}
+
+	bool EngineBridge::set_player_fade( std::int32_t player, bool shown ) noexcept {
+		return !m_hooks_removed && m_player_fade.set( player, shown, coop_seconds( ) );
+	}
+
+	float EngineBridge::player_fade( std::int32_t player ) const noexcept {
+		return m_player_fade.value( player, coop_seconds( ) );
+	}
+
+	// the client entity of player 0 is entity 1, of player 1 entity 2: in
+	// split screen, for a coop host and for a guest alike.
+	void EngineBridge::fade_frame( ) noexcept {
+		const float now = coop_seconds( );
+		for( std::int32_t player = 0; player < 2; ++player ) {
+			const player_drawn_t drawn = player_drawn( player );
+			const std::int32_t   faded = m_player_fade.weapon( player );
+			if( faded >= 0 && faded != drawn.m_weapon_index )
+				m_player_fade.give_back( weapon_drawn( faded ) );
+			m_player_fade.apply( player, drawn, now );
+			if( m_fade_trace )
+				print_fade( player );
+		}
+	}
+
+	void EngineBridge::reset_fades( ) noexcept {
+		for( std::int32_t player = 0; player < 2; ++player ) {
+			if( m_player_fade.applied( player ) < 0 )
+				continue;
+			m_player_fade.give_back( player_drawn( player ) );
+			if( const std::int32_t weapon = m_player_fade.weapon( player ); weapon >= 0 )
+				m_player_fade.give_back( weapon_drawn( weapon ) );
+		}
+		m_player_fade.reset( );
+	}
+
+	// the client entity of player 0 is entity 1, of player 1 entity 2; the
+	// weapon is the one it holds. no weapon is the invalid handle, whose
+	// index is past every entity (#957).
+	player_drawn_t EngineBridge::player_drawn( std::int32_t player ) const noexcept {
+		void* model = client_entity( player + 1 );
+		if( !model || !m_entity_list || !m_client_fields.m_active_weapon.known( ) )
+			return player_drawn_t{ model };
+
+		const std::int32_t index = handle_index( m_client_fields.m_active_weapon.of( model ) );
+		player_drawn_t     drawn = index > 0 && index <= m_entity_list->GetHighestEntityIndex( ) ? weapon_drawn( index ) : player_drawn_t{ };
+		drawn.m_model            = model;
+		return drawn;
+	}
+
+	// a weapon by its entity index, with the clone that draws it in another
+	// player's hands (docs/re/coop_campaign.md).
+	player_drawn_t EngineBridge::weapon_drawn( std::int32_t index ) const noexcept {
+		player_drawn_t drawn{ };
+		drawn.m_weapon = client_entity( index );
+		if( !drawn.m_weapon )
+			return drawn;
+
+		drawn.m_weapon_index = index;
+		if( const std::ptrdiff_t clone = m_signatures->weapon_clone )
+			drawn.m_clone = *reinterpret_cast< void* const* >( static_cast< const std::uint8_t* >( drawn.m_weapon ) + clone );
+		return drawn;
+	}
+
 	void EngineBridge::coop_frame( bool playing ) {
-		const float now = std::chrono::duration< float >( std::chrono::steady_clock::now( ) - m_coop_epoch ).count( );
+		const float now = coop_seconds( );
 
 		// the host sees its guest's player on the server; a guest only
 		// counts the time it plays.
