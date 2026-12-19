@@ -1764,7 +1764,8 @@ namespace p2sr::tests {
 			meeting.m_box        = { meetings::robot_t::any, { 36.0f, -50.0f, -10.0f }, { 60.0f, 50.0f, 50.0f } };
 			meeting.m_runner_box = meeting.m_box;
 			meeting.m_arrive     = arrive;
-			meeting.m_meet       = meet;
+			meeting.m_meet        = meet;
+			meeting.m_runner_meet = -1;
 			return meeting;
 		}
 
@@ -1801,12 +1802,12 @@ namespace p2sr::tests {
 
 			std::vector< track_meeting_t > track;
 			track_meetings( meetings, robot_t::orange, demo.m_moments, runner, 600, 699, track );
-			const bool met = track.size( ) == 2 && std::strcmp( track[ 0 ].m_name, "airlock_1" ) == 0 && track[ 0 ].m_arrive == 620 && track[ 0 ].m_meet == 642 + 6 &&
+			const bool met = track.size( ) == 2 && std::strcmp( track[ 0 ].m_name, "airlock_1" ) == 0 && track[ 0 ].m_arrive == 620 && track[ 0 ].m_meet == 642 + 6 && track[ 0 ].m_runner_meet == 642 + 6 &&
 			                 !track[ 0 ].m_placed && std::strcmp( track[ 1 ].m_name, "exit" ) == 0 && track[ 1 ].m_placed && track[ 1 ].m_arrive == 699 &&
 			                 track[ 1 ].m_place.m_x == 300.0f && track[ 1 ].m_place.m_y == 0.0f;
 			std::vector< track_meeting_t > alone;
 			track_meetings( meetings, robot_t::orange, demo.m_moments, { }, 600, 699, alone );
-			const bool arrival = alone.size( ) == 2 && alone[ 0 ].m_arrive == 620 && alone[ 0 ].m_meet == 620;
+			const bool arrival = alone.size( ) == 2 && alone[ 0 ].m_arrive == 620 && alone[ 0 ].m_meet == 620 && alone[ 0 ].m_runner_meet == -1;
 			// blue's exit box is another: placed in it.
 			std::vector< track_meeting_t > blue;
 			track_meetings( meetings, robot_t::blue, demo.m_moments, runner, 600, 699, blue );
@@ -1881,15 +1882,28 @@ namespace p2sr::tests {
 			rig.follow( 1050, 1052 );
 			const bool kept = replay.anchor_run( ) == 600 && replay.player_tick( 1052 ) == 620 && replay.waiting_at( ) && replay.waited( ) >= 31;
 
+			// the runner there first in the run (its 600) but last here: the
+			// partner, waiting, stands the run's 20 ticks more, then plays on.
+			demo.m_meetings[ 0 ].m_runner_meet = 600;
+			hold_rig_t later( demo );
+			later.m_replay.start( 1000 );
+			later.follow( 1000, 1050 );
+			later.m_replay.gate_opened( "relay", "logic_relay", "Trigger", 1051 );
+			later.follow( 1051, 1070 );
+			const std::int32_t standing = later.m_replay.player_tick( 1070 );
+			later.follow( 1071, 1080 );
+			const bool stands = standing == 620 && later.m_replay.player_tick( 1080 ) == 629 && later.m_replay.anchor_run( ) == 620;
+
 			hold_rig_t strict_rig( demo );
 			strict_rig.m_replay.set_strict( true );
 			strict_rig.m_replay.start( 1000 );
 			strict_rig.follow( 1000, 1050 );
 			const bool strict = strict_rig.m_replay.holds( ).empty( ) && strict_rig.m_replay.player_tick( 1050 ) == 650 && strict_rig.m_replay.waited( ) == 0;
-			if( !( started && waiting && met && kept && strict ) )
-				std::printf( "    meeting clock: started %d waiting %d (%d, %d) met %d (%d %d %d) kept %d (%d) strict %d\n", started, waiting, replay.player_tick( 1050 ),
-				             replay.waited( ), met, replay.anchor_run( ), replay.anchor_server( ), replay.player_tick( 1060 ), kept, replay.player_tick( 1052 ), strict );
-			return started && waiting && met && kept && strict;
+			if( !( started && waiting && met && kept && stands && strict ) )
+				std::printf( "    meeting clock: started %d waiting %d (%d, %d) met %d (%d %d %d) kept %d (%d) stands %d (%d %d) strict %d\n", started, waiting,
+				             replay.player_tick( 1050 ), replay.waited( ), met, replay.anchor_run( ), replay.anchor_server( ), replay.player_tick( 1060 ), kept,
+				             replay.player_tick( 1052 ), stands, standing, later.m_replay.player_tick( 1080 ), strict );
+			return started && waiting && met && kept && stands && strict;
 		}
 
 		// a dependency that never comes: with the runner in the next meeting

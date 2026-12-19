@@ -33,6 +33,7 @@ namespace p2sr::recorded_partner {
 		char             m_input[ 48 ];
 		std::int32_t     m_arrive;
 		std::int32_t     m_meet;
+		std::int32_t     m_runner_meet;  // the runner's arrival plus the delay; -1 unknown
 		bool             m_placed;  // stands at m_place, not on its path
 		vector_t         m_place;
 	};
@@ -72,7 +73,8 @@ namespace p2sr::recorded_partner {
 	// and exit with a met input. m_arrive is the first tick of the stay in
 	// its box that the meeting was in, m_meet the first tick both robots
 	// were in their boxes (other: the runner's moments), plus the meeting's
-	// delay; without the runner there, the partner's arrival. an exit the
+	// delay; without the runner there, the partner's arrival. m_runner_meet
+	// is when it would have been met had the runner come in last. an exit the
 	// track never reaches is stood in from the last command on (m_placed).
 	// meetings the track never reached are left out.
 	void track_meetings( const meetings::meetings_t& meetings, robot_t partner, const std::vector< demos::demo_moment_t >& moments,

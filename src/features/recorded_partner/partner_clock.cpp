@@ -185,11 +185,11 @@ namespace p2sr::recorded_partner {
 			copy_text( one.m_target, sizeof( one.m_target ), meeting.m_target.c_str( ) );
 			copy_text( one.m_input, sizeof( one.m_input ), meeting.m_input.c_str( ) );
 			one.m_kind   = meeting.m_kind;
-			one.m_arrive = one.m_meet = -1;
+			one.m_arrive = one.m_meet = one.m_runner_meet = -1;
 
 			// the first tick in the box with the runner in theirs; else the
 			// first in the box.
-			std::size_t first = moments.size( ), both = moments.size( );
+			std::size_t first = moments.size( ), both = moments.size( ), came = other.size( );
 			for( std::size_t index = 0; index < moments.size( ); ++index ) {
 				const demos::demo_moment_t& moment = moments[ index ];
 				if( moment.m_tick <= run_start || !in_box( one.m_box, moment.m_position ) )
@@ -198,7 +198,8 @@ namespace p2sr::recorded_partner {
 					first = index;
 				const demos::track_moment_t* theirs = moment_at( other, moment.m_tick );
 				if( theirs && in_box( one.m_runner_box, theirs->m_position ) ) {
-					both = index;
+					both   = index;
+					came   = static_cast< std::size_t >( theirs - other.data( ) );
 					break;
 				}
 			}
@@ -208,6 +209,9 @@ namespace p2sr::recorded_partner {
 					--from;
 				one.m_arrive = moments[ from ].m_tick;
 				one.m_meet   = moments[ both ].m_tick + delay_ticks( meeting.m_delay );
+				while( came > 0 && in_box( one.m_runner_box, other[ came - 1 ].m_position ) && other[ came - 1 ].m_tick > run_start )
+					--came;
+				one.m_runner_meet = other[ came ].m_tick + delay_ticks( meeting.m_delay );
 			} else if( first < moments.size( ) ) {
 				one.m_arrive = one.m_meet = moments[ first ].m_tick;
 			} else if( meeting.m_kind == meetings::kind_t::exit && !moments.empty( ) ) {
@@ -454,18 +458,30 @@ namespace p2sr::recorded_partner {
 			hold.m_open = true;
 			return;
 		}
-		const std::int32_t was = run_tick( server_tick );
-		m_anchor_run           = meeting.m_meet;
-		m_start_tick           = server_tick;
-		m_shift                = 0;
-		m_clock_tick           = meeting.m_meet;
+		// the runner came in last when the partner stood there first: now is
+		// the run's runner arrival, so a partner that came later in the run
+		// stands on until its own; else the run's meeting.
+		const bool         runner_last = hold.m_waited > 2 && meeting.m_runner_meet >= 0;
+		const std::int32_t from        = runner_last ? std::max( meeting.m_runner_meet, meeting.m_arrive ) : meeting.m_meet;
+		const std::int32_t stand       = runner_last ? std::max( meeting.m_arrive - meeting.m_runner_meet, 0 ) : 0;
+		const std::int32_t was         = run_tick( server_tick );
+		m_anchor_run                   = from;
+		m_start_tick                   = server_tick;
+		m_shift                        = 0;
+		m_clock_tick                   = from;
 		for( replay_hold_t& passed : m_holds ) {
-			if( passed.m_wait.m_tick <= meeting.m_meet )
+			if( passed.m_wait.m_tick <= from )
 				passed.m_open = true;
 		}
+		// it stands as a tick hold, its wait counted on.
+		if( stand > 0 ) {
+			hold.m_open  = false;
+			hold.m_ticks = hold.m_waited + stand;
+		}
 		m_catch_from = -1;
-		console_detail( "[p2sr] %s: meeting point %s met at server tick %d, at run tick %d: it plays on from the run's meeting there, run tick %d (arrived at %d)\n",
-		                m_name, meeting.m_name, server_tick, was, meeting.m_meet, meeting.m_arrive );
+		console_detail( "[p2sr] %s: meeting point %s met at server tick %d, at run tick %d: it plays on from run tick %d (arrived at %d, met at %d, the runner's %d), "
+		                "standing %d more\n",
+		                m_name, meeting.m_name, server_tick, was, from, meeting.m_arrive, meeting.m_meet, meeting.m_runner_meet, stand );
 	}
 
 	// a hold is waited at when the run gets to it from before (a run that
@@ -515,7 +531,7 @@ namespace p2sr::recorded_partner {
 			}
 			if( !hold.m_waiting ) {
 				hold.m_waiting = true;
-				console_detail( "[p2sr] %s: waits at run tick %d for %s %s\n", m_name, wait.m_tick,
+				console_detail( "[p2sr] %s: waits at run tick %d (server tick %d) for %s %s\n", m_name, wait.m_tick, server_tick,
 				                hold.m_meeting >= 0 ? "meeting point" : hold.m_ticks >= 0 ? "its time"
 				                                                                          : dependency_name( wait.m_kind ),
 				                wait.m_gate.m_name );
