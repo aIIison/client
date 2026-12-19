@@ -233,7 +233,7 @@
 			top: auto;
 			bottom: 100%;
 			margin-top: 0dp;
-			min-height: 46dp;
+			margin-bottom: 6dp;
 		}
 
 		.bar-tip {
