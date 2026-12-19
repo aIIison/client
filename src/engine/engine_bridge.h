@@ -318,6 +318,12 @@ namespace p2sr {
 			return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
 		}
 
+		// how many demos played to their own end (DemoPlayer::ends, #1480).
+		std::uint32_t demo_ends( ) noexcept {
+			const DemoPlayer* player = demo_player( );
+			return player ? player->ends( ) : 0;
+		}
+
 		// the command bound to an engine key code (ButtonCode_t), as
 		// IVEngineClient::Key_BindingForKey answers it: the engine's own
 		// string, valid until the bind changes. null for no bind, a code out

@@ -64,13 +64,22 @@ namespace p2sr::demos {
 		if( !parse_header( data, bytes.size( ), header ) )
 			return 0;
 
-		std::int32_t      last     = std::max( header.m_ticks, 0 );
-		const std::size_t playback = header_size + static_cast< std::size_t >( std::max( header.m_signon_length, 0 ) );
+		std::int32_t      last      = std::max( header.m_ticks, 0 );
+		std::int32_t      paused_at = -1;
+		const std::size_t playback  = header_size + static_cast< std::size_t >( std::max( header.m_signon_length, 0 ) );
+		const auto        command   = []( const frame_t& frame, const char* name ) {
+            const std::size_t length = std::strlen( name );
+            return frame.m_command == command_console && frame.m_body_size >= length && std::memcmp( frame.m_body, name, length ) == 0;
+		};
 		walk_frames( data, bytes.size( ), std::min( playback, bytes.size( ) ), false, [ & ]( const frame_t& frame ) {
 			last = std::max( last, frame.m_tick );
+			if( command( frame, "setpause" ) && paused_at < 0 )
+				paused_at = frame.m_tick;
+			else if( command( frame, "unpause" ) )
+				paused_at = -1;
 			return true;
 		} );
-		return last;
+		return paused_at >= 0 ? paused_at : last;
 	}
 
 	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {

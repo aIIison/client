@@ -617,3 +617,44 @@ for partner sets (RP4) and a speedrun.com run's demos (FB2).
   (`demo_entities.h`) tells it an entity left the view.
 - **Confidence:** observed. **Status:** Windows checked (game and board demos); the format is the
   same on Linux, not run there.
+
+### A demo's own end
+
+Issue #1480: a run's demo list must go on only when a demo played to its end, and end on any
+other stop (stopdemo, the pause menu's exit or the console's `disconnect`, a map, quit). Both
+ends print `Demo playback finished` and both go through `CClientState::Disconnect`, so neither
+the game state nor the demo's own tick tells them apart (a coop level's demo ends paused, its
+tick short of its length). The one place only the demo's own end reaches is the `dem_stop` case
+of `CDemoPlayer::ReadPacket`.
+
+- **Module:** `engine.dll` (SHA-256 `a9c3aa41…d713f`).
+- **Functions:**
+  - `CDemoPlayer::ReadPacket`'s command switch: `movzx eax, cmd; add eax, -3; cmp eax, 6;
+    jmp [eax*4 + 0x100811bc]`. Entry 4 (`dem_stop`, 7) is `0x1008113e`.
+  - the `dem_stop` case: under `demo_debug` it prints `"%d dem_stop\n"` (`0x10356b08`), then
+    loops over the split-screen slots (`[0x10433fc4]` slots `0x20` / `0x24`, first and next): a
+    slot guard (`0x100689c0`, `cl_demo.cpp` line `0x4f6`), the slot's client state
+    (`0x1009e9b0`: `mov eax, [0x10433fcc]; add eax, 8; ret`, no arguments) and
+    `call [edx+0x40]` with `push 1`: `CClientState::Disconnect( true )`, which stops the player.
+  - `CDemoPlayer::StopPlayback` (`0x100804a0`, vtable slot 16): prints `Demo playback
+    finished`, closes the file and runs `quit` under `demo_quitafterplayback`; reached from
+    every stop, so it can't tell them apart.
+- **Signature (Windows):** `demo_stop = 56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8`,
+  one match (`0x10081170`); `xref_demo_stop = 19` is the `E8` of the client-state getter
+  (`0x10081183`). The patched call counts the end and calls the getter.
+- **Signature (Linux):** not known yet: #1483. Without it the count stays 0, so a run's list
+  stops after its first demo (fails closed).
+- **Used by:** `src/engine/demo_player.cpp: DemoPlayer::ReachedStop` / `ends`,
+  `EngineBridge::demo_ends`; `boards::DemoWatch` (a list goes on only when the count moved while
+  its demo played) and `boards::PlaybackControls` (a demo that reached its end fills the bar).
+- **How found:** REA (Ghidra) on `engine.dll`: the `Demo playback finished` string led to
+  StopPlayback (`ev_7cffabeb5274`); its xrefs (`ev_a27fe1bfbafb`) are the vtable and the
+  destructor only, so ReadPacket calls it through Disconnect. The existing
+  `demo_console_command` pattern (`ev_5d975dd7d2dd`) found ReadPacket's switch; the jump table
+  read gives the `dem_stop` case; the pattern's uniqueness is `ev_7a556f0e60d9`.
+- **Paused end (observed, #1480):** a coop level's demo runs `setpause nomsg` at its transition
+  (AMC WR run's first demo: 5024, stop frame 5211; packets after it carry no `net_Tick`). In
+  hidden runs the demo's tick stopped at the pause and the stop followed at once, so the demo
+  plays to its pause: `demos::playback_ticks` takes a `setpause` with no `unpause` after it as
+  the end.
+- **Confidence:** static for the case and call; observed in game for the count (Windows).

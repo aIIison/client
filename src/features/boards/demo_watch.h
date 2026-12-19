@@ -12,9 +12,9 @@
 // again, a frame after the main menu opened there, so the screen sits above
 // it. The Demos screen and the challenge mode browser (its PB demo and
 // board runs) each keep one. A list of demos (a fullgame run's, one per
-// level, #1422) plays as one watch: each demo the game ends starts the
-// next, and the screen comes back after the last, or as soon as the player
-// leaves one. It listens to frames only while it
+// level, #1422) plays as one watch: each demo that plays to its own end
+// starts the next, and the screen comes back after the last, or as soon as
+// the player leaves one in any way (#1475). It listens to frames only while it
 // waits. Everything on the game thread.
 namespace p2sr::boards {
 	class DemoWatch {
@@ -31,10 +31,11 @@ namespace p2sr::boards {
 			// the demo ended and the game is at its menu: show the screen again.
 			void ( *m_back )( void* context );
 			void* m_context;
-			// the player left the demo that stopped (the playback controls'
-			// Stop or Leave); else the game ended it. null: a list's demo that
-			// stops ends the list.
-			bool ( *m_left )( void* context ){ };
+			// how many demos played to their stop frame (EngineBridge::
+			// demo_ends): a list's demo goes on to the next only when this
+			// moved while it played; any other stop is the player leaving.
+			// null: a list's demo that stops ends the list.
+			std::uint32_t ( *m_demo_ends )( void* context ){ };
 		};
 
 		DemoWatch( ) = default;
@@ -87,9 +88,11 @@ namespace p2sr::boards {
 		bool         m_at_menu{ };  // the last frame was at the menu
 		std::int32_t m_idle_frames{ };
 
-		// a list: its demos, its title and the one that plays.
+		// a list: its demos, its title, the one that plays and the demo ends
+		// counted when it started.
 		std::vector< std::string > m_list;
 		std::string                m_title;
 		std::size_t                m_index{ };
+		std::uint32_t              m_ends{ };
 	};
 }

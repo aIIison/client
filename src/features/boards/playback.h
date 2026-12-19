@@ -94,6 +94,10 @@ namespace p2sr::boards {
 			bool ( *m_other_side )( void* context, const char* path, char* label, std::size_t label_size, char* note, std::size_t note_size ){ };
 			bool ( *m_switch_side )( void* context, const char* path ){ };
 			std::uint32_t ( *m_boards_revision )( void* context ){ };
+			// how many demos played to their stop frame (EngineBridge::
+			// demo_ends): one that did shows its whole length as it goes. null:
+			// the bar stays where the demo's last frame left it.
+			std::uint32_t ( *m_demo_ends )( void* context ){ };
 		};
 
 		// one step of the seek bar, as RML binds it.
@@ -158,12 +162,6 @@ namespace p2sr::boards {
 			return m_paused;
 		}
 
-		// the player stopped the last demo (Stop, Leave); kept until another
-		// shows, so a watch can tell it from the game ending the demo.
-		bool left( ) const noexcept {
-			return m_left;
-		}
-
 		std::int32_t speed( ) const noexcept {
 			return m_speed;
 		}
@@ -222,10 +220,13 @@ namespace p2sr::boards {
 	private:
 		bool run( const char* command );
 		// demo_togglepause, question or not.
-		bool flip_pause( );
-		void show( const game_state_t& state );
-		void hide( );
-		void update( std::int32_t tick );
+		bool          flip_pause( );
+		void          show( const game_state_t& state );
+		void          hide( );
+		void          update( std::int32_t tick );
+		std::uint32_t demo_ends( ) const {
+			return m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
+		}
 		void show_position( std::int32_t position );
 		void seeking( std::int32_t target );
 		// an absolute seek to target, landing on an aligned tick in the
@@ -262,7 +263,7 @@ namespace p2sr::boards {
 		bool          m_switch_loading{ };  // the demo before it stopped
 		bool          m_resume{ };          // the question paused the demo: cancelling plays on
 		bool          m_leaving{ };         // stop ran: the demo is on its way out
-		bool          m_left{ };            // stop ran for the last demo that showed
+		std::uint32_t m_ends{ };            // the demo ends counted when the demo showed
 
 		// bound values.
 		bool                                   m_paused{ };

@@ -43,6 +43,10 @@ namespace p2sr::game {
 			signatures.demo_player_is_skipping_slot             = 9;
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D";
 			signatures.xref_demo_console_command                = 21;
+			// "A demo's own end" (#1480): the slot's client state, in the loop
+			// that disconnects each split-screen slot at dem_stop.
+			signatures.demo_stop      = "56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8";
+			signatures.xref_demo_stop = 19;
 
 			// docs/re/console.md, "Aliases" (#1360).
 			signatures.alias_command   = "55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35";

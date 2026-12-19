@@ -1764,14 +1764,15 @@ namespace p2sr::tests {
 			return played && during && back && still && given_up && refused;
 		}
 
-		// #1480: a list goes on whenever the game ends a demo, wherever its
-		// own tick stopped: a coop level's demo ends paused, its tick short of
-		// its length. the player leaving ends the list and brings the screen
-		// back.
+		// #1480: a list goes on when the demo player read the demo's stop
+		// frame, wherever its own tick stopped (a coop level's demo ends
+		// paused, short of its length). any other stop (Stop, the pause menu's
+		// exit, disconnect, a map) ends the list and brings the screen back
+		// (#1475).
 		bool test_demo_watch_list( ) {
 			struct list_log_t {
-				std::string m_log;
-				bool        m_left{ };
+				std::string   m_log;
+				std::uint32_t m_ends{ };
 			} log;
 			Events            events;
 			boards::DemoWatch watch;
@@ -1785,16 +1786,15 @@ namespace p2sr::tests {
 			                 },
 			                 &log,
 			                 []( void* context ) {
-				                 return static_cast< list_log_t* >( context )->m_left;
+				                 return static_cast< list_log_t* >( context )->m_ends;
 			                 } } );
 
 			game_state_t state{ };
-			const auto   play = [ & ]( bool left ) {
+			const auto   play = [ & ]( bool to_end ) {
                 copy_text( state.m_map, "mp_coop_start" );
                 state.m_demo_playback = true;
-                log.m_left            = false;
                 events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-                log.m_left            = left;
+                log.m_ends += to_end ? 2 : 0;  // one per split-screen slot
                 state.m_demo_playback = false;
                 state.m_map[ 0 ]      = '\0';
                 events.dispatch( frame_event_t{ 0, 0.0f, &state } );
@@ -1804,9 +1804,9 @@ namespace p2sr::tests {
 			const std::vector< std::string > paths{ "/x/a.dem", "/x/b.dem", "/x/c.dem" };
 			if( !watch.play_list( paths, "Run" ) )
 				return false;
-			play( false );  // the game ended it: on to b
+			play( true );  // played to its stop frame: on to b
 			const bool next = watch.waiting( ) && watch.list_index( ) == 1 && log.m_log == "a.dem;b.dem;";
-			play( true );  // the player left: the list ends, back to the screen
+			play( false );  // the player left: the list ends, back to the screen
 			const bool left = !watch.waiting( ) && log.m_log == "a.dem;b.dem;back;";
 
 			// without a way to tell, a list's demo that stops ends the list.
@@ -1816,7 +1816,7 @@ namespace p2sr::tests {
 				                 static_cast< list_log_t* >( context )->m_log += "back;";
 			                 },
 			                 &log } );
-			const bool untold = watch.play_list( paths, "Run" ) && ( play( false ), !watch.waiting( ) ) && log.m_log == "back;";
+			const bool untold = watch.play_list( paths, "Run" ) && ( play( true ), !watch.waiting( ) ) && log.m_log == "back;";
 			if( !next || !left || !untold )
 				std::printf( "  watch list: %s\n", log.m_log.c_str( ) );
 			return next && left && untold;
@@ -1944,6 +1944,64 @@ namespace p2sr::tests {
 			if( !( shown && ahead && back && bar && odd && pairless ) )
 				std::printf( "  shown=%d ahead=%d back=%d bar=%d odd=%d pairless=%d commands=%s\n", shown, ahead, back, bar, odd, pairless, context.m_commands.c_str( ) );
 			return shown && ahead && back && bar && odd && pairless;
+		}
+
+		// #1480: the demo's last tick is never seen playing; one that ran to
+		// its stop frame fills the bar, one the player left stays where it was.
+		bool test_playback_full_at_end( ) {
+			struct context_t {
+				std::int32_t  m_demo_tick{ };
+				std::uint32_t m_ends{ };
+			} context;
+			Ui                                  ui;
+			Events                              events;
+			boards::PlaybackControls            controls;
+			boards::PlaybackControls::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_events  = &events;
+			sources.m_context = &context;
+			sources.m_command = []( void*, const char* ) {
+				return true;
+			};
+			sources.m_demo_tick = []( void* context ) {
+				return static_cast< context_t* >( context )->m_demo_tick;
+			};
+			sources.m_demo_ends = []( void* context ) {
+				return static_cast< context_t* >( context )->m_ends;
+			};
+			if( !controls.install( sources ) )
+				return false;
+
+			TempFolder  folder{ "playback_end" };
+			std::string header( demos::header_size, '\0' );
+			std::memcpy( &header[ 0 ], demos::demo_magic, sizeof( demos::demo_magic ) );
+			const std::int32_t ticks = 600;
+			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &ticks, sizeof( ticks ) );
+			const std::string path = folder.file( "run.dem" );
+			std::ofstream{ std::filesystem::u8path( path ), std::ios::binary } << header;
+
+			game_state_t state{ };
+			const auto   play = [ & ]( bool to_end ) {
+                controls.set_demo( path.c_str( ), "Run" );
+                copy_text( state.m_map, "mp_coop_start" );
+                state.m_demo_playback = true;
+                for( context.m_demo_tick = 0; context.m_demo_tick < ticks; context.m_demo_tick += 33 ) {
+                    state.m_tick = 1000 + context.m_demo_tick;
+                    events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+                }
+                context.m_ends += to_end ? 1 : 0;
+                state.m_demo_playback = false;
+                state.m_map[ 0 ]      = '\0';
+                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+                return controls.position( );
+			};
+
+			const std::int32_t ended = play( true );
+			const std::int32_t left  = play( false );
+			controls.remove( );
+			if( ended != ticks || left != 594 )
+				std::printf( "  ended at %d, left at %d\n", ended, left );
+			return ended == ticks && left == 594;
 		}
 
 		bool test_playback_controls( ) {
@@ -3201,6 +3259,7 @@ namespace p2sr::tests {
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards demo watch list", test_demo_watch_list },
 		    { "boards playback controls", test_playback_controls },
+		    { "boards playback full at its end", test_playback_full_at_end },
 		    { "boards playback aligned jumps", test_playback_aligned_jumps },
 		    { "boards playback leave question", test_playback_leave },
 		    { "boards cm board tab", test_cm_board_tab },

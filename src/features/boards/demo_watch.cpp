@@ -50,6 +50,7 @@ namespace p2sr::boards {
 				continue;
 
 			m_index = index;
+			m_ends  = m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
 			return true;
 		}
 		return false;
@@ -83,10 +84,11 @@ namespace p2sr::boards {
 	// screen comes back a frame after the game reached its menu: the main
 	// menu opens on that first frame, and a screen opened before it would
 	// end up under it, hidden but still open, so its menu entry did
-	// nothing (#277). a list's demo the game ended starts the next one
-	// instead: only the player says they left, since the demo's own tick
-	// doesn't reach its length when it ends paused, as a coop level's
-	// transition does (#1480).
+	// nothing (#277). a list's demo that played to its stop frame starts
+	// the next one instead; any other stop (stopdemo, a disconnect from the
+	// pause menu or the console, a map, quit) ends the list (#1475, #1480).
+	// the demo's own tick can't tell: a coop level's demo ends paused, its
+	// tick short of its length.
 	void DemoWatch::on_frame( void* context, const frame_event_t& event ) {
 		auto*               watch = static_cast< DemoWatch* >( context );
 		const game_state_t& state = *event.m_state;
@@ -105,7 +107,7 @@ namespace p2sr::boards {
 		const bool menu_before = watch->m_at_menu;
 		watch->m_at_menu       = at_menu;
 		const bool ended       = at_menu && menu_before && watch->m_played;
-		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->m_sources.m_left && !watch->m_sources.m_left( watch->m_sources.m_context ) && watch->play_from( watch->m_index + 1 ) ) {
+		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->m_sources.m_demo_ends && watch->m_sources.m_demo_ends( watch->m_sources.m_context ) != watch->m_ends && watch->play_from( watch->m_index + 1 ) ) {
 			watch->keep( );
 			return;
 		}

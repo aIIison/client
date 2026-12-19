@@ -46,6 +46,7 @@ namespace p2sr::tests {
 		// ticks, its frames play 1750 (#1475). one started from a save, or
 		// recorded on after a coop level's transition, carries that clock in
 		// its sign-on (19388): only the frames after the sign-on count (#1480).
+		// one that pauses for good plays to its pause (#1480).
 		bool test_playback_ticks( ) {
 			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_playback_ticks";
 			std::error_code error;
@@ -54,6 +55,11 @@ namespace p2sr::tests {
 			const auto signon = []( std::vector< std::uint8_t >& bytes ) {
 				const std::int32_t length = static_cast< std::int32_t >( bytes.size( ) - demos::header_size );
 				std::memcpy( bytes.data( ) + 16 + 1044 + 8, &length, sizeof( length ) );
+			};
+			const auto console = []( std::vector< std::uint8_t >& bytes, std::int32_t tick, const char* line ) {
+				add_frame( bytes, 4, tick );
+				add_int( bytes, static_cast< std::int32_t >( std::strlen( line ) + 1 ) );
+				bytes.insert( bytes.end( ), line, line + std::strlen( line ) + 1 );
 			};
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
 			signon( bytes );
@@ -73,13 +79,25 @@ namespace p2sr::tests {
 			add_frame( saved, 3, 0 );
 			add_packet( saved, 2, 0, { }, 4 );
 			add_packet( saved, 2, 1404, { }, 4 );
+			console( saved, -19458, "setpause nomsg" );  // paused and unpaused: plays on
+			console( saved, -19458, "unpause nomsg" );
 			add_frame( saved, 7, -19458 );
+			// a coop level's: paused at 5024 for good, its stop at 5211.
+			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_start", 5211 );
+			signon( coop );
+			add_frame( coop, 3, 0 );
+			add_packet( coop, 2, 5020, { }, 4 );
+			console( coop, 5024, "setpause nomsg" );
+			add_packet( coop, 2, 5070, { }, 4 );
+			add_frame( coop, 7, 5211 );
 			const std::string path      = ( folder / "fullgame_7.dem" ).u8string( );
 			const std::string plain     = ( folder / "plain.dem" ).u8string( );
 			const std::string from_save = ( folder / "fullgame.dem" ).u8string( );
+			const std::string paused    = ( folder / "coop.dem" ).u8string( );
 			const bool        ok        = write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) && write_file( plain, std::string( whole.begin( ), whole.end( ) ) ) &&
 			                write_file( from_save, std::string( saved.begin( ), saved.end( ) ) ) && demos::playback_ticks( path ) == 1750 && demos::playback_ticks( plain ) == 556 &&
-			                demos::playback_ticks( from_save ) == 1404 && demos::playback_ticks( ( folder / "none.dem" ).u8string( ) ) == 0;
+			                demos::playback_ticks( from_save ) == 1404 && write_file( paused, std::string( coop.begin( ), coop.end( ) ) ) && demos::playback_ticks( paused ) == 5024 &&
+			                demos::playback_ticks( ( folder / "none.dem" ).u8string( ) ) == 0;
 			fs::remove_all( folder, error );
 			return ok;
 		}

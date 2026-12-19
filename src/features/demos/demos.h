@@ -54,8 +54,11 @@ namespace p2sr::demos {
 	// tick when that is later: a demo that ended on a map change counts its
 	// stop on the next map's clock (negative in sar_autorecord's fullgame
 	// demos, #1475). only frames after the sign-on count: those carry the
-	// clock of the level or save the recording came from (#1480). 0 when the
-	// file isn't a demo. reads the whole file: once per demo played.
+	// clock of the level or save the recording came from (#1480). a demo that
+	// pauses for good (setpause with no unpause after it, as a coop level's
+	// transition ends) plays to that tick: its paused tail goes by at once
+	// (#1480). 0 when the file isn't a demo. reads the whole file: once per
+	// demo played.
 	std::int32_t playback_ticks( const std::string& path );
 
 	// ---- names --------------------------------------------------------------------

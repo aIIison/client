@@ -103,6 +103,12 @@ namespace p2sr::game {
 		std::size_t    demo_player_is_skipping_slot{ };
 		const char*    demo_console_command{ };
 		std::ptrdiff_t xref_demo_console_command{ };
+		// the packet reader's dem_stop case (#1480, docs/re/demo_playback.md,
+		// "A demo's own end"): the call at xref_demo_stop runs only when a demo
+		// plays to its stop frame, never for stopdemo or a disconnect. null:
+		// not known on this OS, and a run's demo list ends after its first demo.
+		const char*    demo_stop{ };
+		std::ptrdiff_t xref_demo_stop{ };
 
 		// the console's alias list (#1360, docs/re/console.md, "Aliases"):
 		// the alias command's callback; the operand at xref_alias_list is

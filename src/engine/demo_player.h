@@ -50,6 +50,13 @@ namespace p2sr {
 		// a demo_gototick is skipping ahead (CDemoPlayer::IsSkipping).
 		bool skipping( ) const;
 
+		// how many demos played to their stop frame (the engine's own end,
+		// never stopdemo, a disconnect, a map or quit); stays 0 where that
+		// isn't known.
+		std::uint32_t ends( ) const noexcept {
+			return m_ends.load( std::memory_order_relaxed );
+		}
+
 		// while blocked, every console command the playing demo carries
 		// (dem_consolecmd) is read and dropped instead of run.
 		void set_commands_blocked( bool blocked ) noexcept {
@@ -72,16 +79,24 @@ namespace p2sr {
 		// held, else the command as the filter leaves it.
 		static const char* P2SR_THISCALL_HOOK ReadConsoleCommand( void* self P2SR_EDX );
 
+		// the slot's client state at the dem_stop case: counts the end, then
+		// gets it as the engine does.
+		using stop_client_fn_t = void*(P2SR_CDECL*)( );
+		static void* P2SR_CDECL ReachedStop( );
+
 		static DemoPlayer* m_instance;
 		// it outlives remove( ): a later patch on top of ours keeps calling it.
 		static std::atomic< read_command_fn_t > m_original;
 		static std::atomic_bool                 m_blocked;
 		static command_filter_fn_t              m_filter;
+		static std::atomic< stop_client_fn_t >  m_stop_original;
+		static std::atomic< std::uint32_t >     m_ends;
 		static void*                            m_filter_context;
 
 		sdk::IVEngineClient* m_engine_client{ };
 		sdk::CDemoPlayer*    m_player{ };
 		CallSitePatch        m_read_command;
+		CallSitePatch        m_stop;
 		bool                 m_installed{ };
 	};
 

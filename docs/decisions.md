@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Playback: lists end on any exit; the bar reaches the end
+**Decision:** a run's demo list goes on only when a demo played to its own end; every way a player
+can leave (the playback controls, the pause menu's exit, console disconnect or stopdemo, a map,
+quitting) ends the whole list, and a list must never skip ahead on one. The playback bar fills to
+its end when a demo plays to its end, coop demos included.
+**Means:** #1480 (PR #1481) tells the demo's own end from the engine's dem_stop case
+(docs/re/demo_playback.md, "A demo's own end") and ends a coop demo's length at its final pause;
+the Linux call site is #1483.
+
 ### 2026-12-19 · maintainer · The client skips the AMC intro with stopvideos, in Run mode too
 **Decision:** the maintainer asked the client to skip the intro cutscene that opens a coop
 campaign run on the Calibration Course (`mp_coop_start`) by running the game's own `stopvideos`
