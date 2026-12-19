@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "map": "mp_coop_turret_walls",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto38-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ -2448, -1328, 576 ], "maxs": [ -2128, -912, 688 ] } ] },
+    { "name": "last_airlock", "kind": "airlock", "logic": "last_airlock-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 640, -1376, 704 ], "maxs": [ 1008, -928, 832 ] } ],
+      "met": { "target": "last_airlock-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
+    { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ 2953.99, -1369.99, 638.13 ], "maxs": [ 2981.99, -1345.99, 734.13 ] }, { "robot": "blue", "mins": [ 2953.99, -1086.01, 638.13 ], "maxs": [ 2981.99, -1062.01, 734.13 ] } ],
+      "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "coop_man_disable_turrets", "why": "removes turrets once both are in the room; nothing waits for it", "hand": true },
+    { "logic": "InstanceAuto38-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

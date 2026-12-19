@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "map": "mp_coop_wall_intro",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto51-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ 208, -2416, -576 ], "maxs": [ 528, -2000, -464 ] } ] },
+    { "name": "airlock_1", "kind": "airlock", "logic": "airlock_1-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 8, -456, -576 ], "maxs": [ 376, -8, -448 ] } ],
+      "met": { "target": "airlock_1-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
+    { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ 31.98, 1340, -385.87 ], "maxs": [ 59.98, 1364, -289.87 ] }, { "robot": "blue", "mins": [ -252, 1340, -385.87 ], "maxs": [ -224, 1364, -289.87 ] } ],
+      "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto51-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

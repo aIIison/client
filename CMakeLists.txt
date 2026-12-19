@@ -198,6 +198,11 @@ add_executable(viewsnaps_import tools/viewsnaps_import/main.cpp)
 p2sr_configure_target(viewsnaps_import)
 target_link_libraries(viewsnaps_import PRIVATE p2sr_core_lib)
 
+# reads the coop maps' meeting points into src/features/meetings/base (scripts/meetings_base.ps1).
+add_executable(meetings_import tools/meetings_import/main.cpp)
+p2sr_configure_target(meetings_import)
+target_link_libraries(meetings_import PRIVATE p2sr_core_lib)
+
 # checks demos against the moderators' Plugin Demo Data format (docs/verification.md).
 add_executable(demo_validator tools/demo_validator/main.cpp)
 p2sr_configure_target(demo_validator)
@@ -250,6 +255,7 @@ add_executable(p2sr_tests
   tests/test_sar_import.cpp
   tests/test_livesplit_import.cpp
   tests/test_viewsnaps.cpp
+  tests/test_meetings.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
