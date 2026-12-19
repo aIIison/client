@@ -363,8 +363,8 @@ namespace p2sr {
 		// instant savestates, when the client hooked the engine as it loaded.
 		if( m_savestates.connect( m_commands, savestates::engine_t{ file_system( ), m_interfaces.base_client( ), m_interfaces.engine_sound( ), input_system,
 		                                                            m_held_input.spans( ), m_held_input.span_count( ) } ) &&
-		    held_problem )
-			add_problem( held_problem );
+		    !savestates::keeps_held_input( ) )
+			add_problem( held_problem ? held_problem : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
 
 		update_availability( );
 		set_state( bridge_state_t::running );
@@ -1319,7 +1319,7 @@ namespace p2sr {
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
 			// the load kept the held keys as they are (#1402); a button it
 			// couldn't keep is as it was at the save, so it goes up (#801).
-			release_buttons( true );
+			release_buttons( savestates::keeps_held_input( ) );
 			// the players as the last tick left them aren't there any more: a
 			// zone they stood in would fire again.
 			if( m_server_globals )

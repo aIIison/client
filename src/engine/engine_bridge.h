@@ -749,7 +749,7 @@ namespace p2sr {
 		void savestate_frame( bool in_map );
 		void refresh_state( bool connected, bool in_game, bool loading );
 		void release_held_buttons( );
-		// unkept_only: those a savestate load can't keep held (#1402).
+		// unkept_only: only those a savestate load didn't keep held (#1402).
 		std::size_t  release_buttons( bool unkept_only );
 		void         on_game_frame( );
 		void         sample_players( std::int32_t tick );

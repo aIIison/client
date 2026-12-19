@@ -638,6 +638,10 @@ namespace p2sr::savestates {
 		return g_attached;
 	}
 
+	bool keeps_held_input( ) noexcept {
+		return g_attached && g_held_input;
+	}
+
 	const char* unavailable_reason( ) noexcept {
 		return g_unavailable;
 	}

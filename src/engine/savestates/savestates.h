@@ -74,6 +74,9 @@ namespace p2sr::savestates {
 
 	// install_early and attach both worked.
 	bool available( ) noexcept;
+	// a load keeps engine_t::m_held_input as it is (#1402); false: it lets
+	// go of the input system's keys instead.
+	bool keeps_held_input( ) noexcept;
 	// why not; empty when available.
 	const char* unavailable_reason( ) noexcept;
 
