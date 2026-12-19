@@ -100,6 +100,19 @@ namespace p2sr::boot {
 				line += ( line.empty( ) ? "" : " " ) + argument;
 			write_log( "[p2sr] command: %s", line.c_str( ) );
 
+			// a restart from the game (#1200): the game it replaces still
+			// holds the core, the game's files and Steam's launch until it has
+			// exited.
+			std::string waited;
+			if( !os::wait_for_previous_game( 120000, waited ) )
+				return fail( "P2SR Client couldn't restart the game: " + waited + ". Close Portal 2, then start P2SR Client again." );
+			// the core's restart starts this again with the same arguments,
+			// kept apart by a character no argument holds (relaunch_linux.cpp).
+			std::string arguments;
+			for( std::size_t index = 0; index < command.size( ); ++index )
+				arguments += ( index ? "\x1f" : "" ) + command[ index ];
+			os::remember_boot( self, arguments );
+
 			const std::string client_folder = folder_of( self );
 			const std::string core_path     = client_folder + "/" + core_name;
 
