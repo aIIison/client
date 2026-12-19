@@ -69,11 +69,11 @@ namespace p2sr {
 
 		// binds the popover into a screen's data model, next to its rows:
 		// colour_owner, colour_alpha, colour_hue, colour_now, colour_solid
-		// (without alpha), colour_alpha_fill,
-		// colour_x, colour_y, colour_hue_at, colour_alpha_at, colour_hex,
-		// colour_hex_bad, colour_channels, colour_presets and the events the
-		// template sends. false when the UI refused any of it. The model must
-		// outlive this binding.
+		// (without alpha), colour_alpha_fill, colour_x, colour_y,
+		// colour_hue_at, colour_alpha_at, colour_hex, colour_hex_bad,
+		// colour_channels, colour_presets and the events the template sends.
+		// false when the UI refused any of it. The model must outlive this
+		// binding.
 		bool bind( Ui& ui, ui_model_t model, const source_t& source );
 
 		// without a UI (the tests): the same picker, nothing shown.
