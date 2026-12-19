@@ -24,6 +24,33 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Crosshair sizes take fractions of a pixel
+**Decision:** Every size the custom crosshair and the portal indicator draw (arm length, gap,
+thickness, outline, and the indicator's lengths) is a decimal, so a player can set a thickness of
+0.5 or an arm of 2.5. Fractions are drawn smoothly, the part of a pixel covered giving that much of
+the colour, not snapped to whole pixels. Saved whole numbers keep their exact look.
+**Means:** #1415: the size rows are decimals stepping by 0.5 (length, gap) and 0.25 (thickness,
+outline); WorldDraw's screen rects cover pixels in part (`cover_spans`), and the Settings preview
+does the same. A saved integer reads as the same decimal, so no value needs migrating.
+
+### 2026-12-19 · maintainer · One compact Crosshair section, with a size mode and a scaling filter
+**Decision:** The crosshair and portal indicator settings were too many and scattered. They become
+one compact section in four groups (Shape, Size, Colour, Portal indicator) with the live preview
+on its heading, and rows that only qualified another row are folded into it: the centre dot and
+the picture into the crosshair style, the opacity into the colour, hiding the indicator and its
+picture set into the indicator's style. Two new choices: a size mode, Pixels (exact pixels, the
+default, so every saved setup looks the same) or Scale with resolution (pixels on a window as
+high as crosshair_scale's row, 1080 while it is 0); and a scaling filter, Smooth (the current
+look, the default) or Point (whole pixels for the shapes, nearest pixel for pictures and picture
+sets). No disclosure is needed: the set is small enough to show in full. Colours stay the shared
+colour row, with no custom colour inputs, so the shared colour picker applies to them.
+**Means:** #1415: the old settings are kept hidden and folded into the new ones once at start
+(`crosshair/crosshair_migration.h`, values by place included, a player who had crosshair_scale set
+moving to Scale with resolution, as that row scaled the custom crosshair before, its scaled sizes
+now smooth where they were rounded, which Point keeps); the Run mode lock
+(#1394) still covers the whole section; demos record the new setting names; settings_layout's row
+groups give the section its subheadings. The wiki's Settings page lists the new rows.
+
 ### 2026-12-19 · maintainer · The recorded partner work goes on its own branch
 **Decision:** The recorded partner plan's work (both parts) is built on a feature branch,
 `recorded-partner`, made from main, and merges to main only after the maintainer has tried it,
@@ -82,6 +109,7 @@ slot's own HUD answer (`EngineBridge::crosshair_drawn( slot, … )`). Sizes stay
 window height in both views, the same pixels as the stock crosshair, whose HUD is sized per view
 but draws at fixed pixels. docs/re/crosshair.md, docs/re/world_overlay.md and the wiki's Settings
 page say so; this replaces the #1399 entry's note that picture sets show the controlled robot's gun.
+
 ### 2026-12-19 · maintainer · A plan for practising a whole coop run with a recorded partner
 **Decision:** The maintainer finds the recorded partner's waiting and skipping still poor, and
 the real aim is practising a full All Main Courses run alone against a recorded partner. The

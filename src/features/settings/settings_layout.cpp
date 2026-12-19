@@ -49,6 +49,22 @@ namespace p2sr::settings {
 		    { "Movement", controls_page },
 		};
 
+		// the Crosshair section (#1415): what the crosshair is, its size, its
+		// colour, and the portal indicator; the live preview stays on the
+		// section's heading.
+		constexpr const char* shape_rows[]{ "feature_custom_crosshair", "crosshair_style" };
+		constexpr const char* size_rows[]{ "crosshair_size_mode", "feature_crosshair_scale", "crosshair_size", "crosshair_gap", "crosshair_thickness", "crosshair_outline",
+		                                   "crosshair_scaling" };
+		constexpr const char* colour_rows[]{ "crosshair_colour" };
+		constexpr const char* indicator_rows[]{ "feature_custom_quickhud", "quickhud_style", "quickhud_blue", "quickhud_orange" };
+
+		constexpr row_group_t groups[]{
+		    { "Crosshair", "Shape", shape_rows, std::size( shape_rows ) },
+		    { "Crosshair", "Size", size_rows, std::size( size_rows ) },
+		    { "Crosshair", "Colour", colour_rows, std::size( colour_rows ) },
+		    { "Crosshair", "Portal indicator", indicator_rows, std::size( indicator_rows ) },
+		};
+
 		// a feature's section, or one setting, shown under another name.
 		struct moved_t {
 			const char* m_from;
@@ -132,5 +148,29 @@ namespace p2sr::settings {
 		const std::size_t rank    = std::min< std::size_t >( section_rank( section ), 0xFFFF );
 		place                     = { layout_pages[ page ].m_id, section, static_cast< std::uint32_t >( nav_rank( layout_pages[ page ].m_id ) << 16 | rank ) };
 		return true;
+	}
+
+	std::size_t row_groups( const char* section, const row_group_t*& out ) noexcept {
+		std::size_t count = 0;
+		out               = nullptr;
+		for( const row_group_t& group : groups ) {
+			if( section && std::strcmp( group.m_section, section ) == 0 ) {
+				out = out ? out : &group;
+				++count;
+			}
+		}
+		return count;
+	}
+
+	bool grouped( const char* section, const char* name ) noexcept {
+		const row_group_t* list{ };
+		const std::size_t  count = row_groups( section, list );
+		for( std::size_t group = 0; group < count; ++group ) {
+			for( std::size_t row = 0; row < list[ group ].m_count; ++row ) {
+				if( name && std::strcmp( list[ group ].m_rows[ row ], name ) == 0 )
+					return true;
+			}
+		}
+		return false;
 	}
 }

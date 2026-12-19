@@ -29,9 +29,13 @@ namespace p2sr {
 
 		// the pictures by source. written on the game thread, read by the
 		// renderer when a document first draws one.
+		struct stored_t {
+			image_t m_image;
+			bool    m_nearest;
+		};
 		struct store_t {
-			std::mutex                                       m_mutex;
-			std::vector< std::pair< std::string, image_t > > m_images;
+			std::mutex                                        m_mutex;
+			std::vector< std::pair< std::string, stored_t > > m_images;
 		};
 
 		store_t& store( ) {
@@ -51,7 +55,7 @@ namespace p2sr {
 		return true;
 	}
 
-	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba ) {
+	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba, bool nearest ) {
 		char source[ 64 ];
 		if( !rgba || width <= 0 || height <= 0 || width > max_ui_image_side || height > max_ui_image_side || !ui_image_source( name, source, sizeof( source ) ) )
 			return false;
@@ -65,11 +69,11 @@ namespace p2sr {
 		const std::lock_guard lock{ images.m_mutex };
 		for( auto& [ kept, picture ] : images.m_images ) {
 			if( kept == source ) {
-				picture = std::move( image );
+				picture = { std::move( image ), nearest };
 				return true;
 			}
 		}
-		images.m_images.emplace_back( source, std::move( image ) );
+		images.m_images.emplace_back( source, stored_t{ std::move( image ), nearest } );
 		return true;
 	}
 
@@ -102,7 +106,7 @@ namespace p2sr {
 		UiBackend::instance( ).queue( std::move( release ) );
 	}
 
-	bool find_ui_image( const char* source, image_t& out ) {
+	bool find_ui_image( const char* source, image_t& out, bool* nearest ) {
 		if( !source || std::strncmp( source, source_prefix, std::strlen( source_prefix ) ) != 0 )
 			return false;
 
@@ -110,7 +114,9 @@ namespace p2sr {
 		const std::lock_guard lock{ images.m_mutex };
 		for( const auto& [ kept, picture ] : images.m_images ) {
 			if( kept == source ) {
-				out = picture;
+				out = picture.m_image;
+				if( nearest )
+					*nearest = picture.m_nearest;
 				return true;
 			}
 		}

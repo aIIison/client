@@ -408,9 +408,26 @@ namespace p2sr::settings {
 			return;
 		}
 
+		// a client section in groups (#1415): each under its heading, in the
+		// layout's order; a group with no row to show has no heading.
+		const row_group_t* groups{ };
+		const std::size_t  group_count = key.m_owner == client_owner ? row_groups( key.m_section.c_str( ), groups ) : 0;
+		for( std::size_t group = 0; group < group_count; ++group ) {
+			const std::size_t heading = m_count;
+			add_heading( row_kind_t::section, groups[ group ].m_label, "", -1 );
+			for( std::size_t row = 0; row < groups[ group ].m_count; ++row ) {
+				const setting_id_t    setting = m_config.find( groups[ group ].m_rows[ row ] );
+				const setting_info_t* info    = m_config.info( setting );
+				if( info && in_section( *info, key ) )
+					add_setting( setting, *info );
+			}
+			if( m_count == heading + 1 )
+				m_count = heading;
+		}
+
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( info && in_section( *info, key ) )
+			if( info && in_section( *info, key ) && !( group_count > 0 && grouped( key.m_section.c_str( ), info->m_name ) ) )
 				add_setting( setting, *info );
 		}
 	}

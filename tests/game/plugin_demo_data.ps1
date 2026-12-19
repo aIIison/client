@@ -34,7 +34,7 @@ Copy-Item -LiteralPath $library -Destination $mod
 $pictures = Join-Path $data 'crosshairs'
 New-Item -ItemType Directory -Force -Path $pictures | Out-Null
 [IO.File]::WriteAllBytes((Join-Path $pictures 'ring.png'), [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
-Write-TestSettings $data "mods.test_mod = 1`nfeature_custom_crosshair = 1`ncrosshair_picture = `"ring`"`n"
+Write-TestSettings $data "mods.test_mod = 1`nfeature_custom_crosshair = 1`ncrosshair_style = `"picture:ring`"`n"
 $script = Join-Path $data 'plugin_demo_data.cfg'
 $text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugin_demo_data.cfg') -Raw).Replace('{LEAF}', $leaf)
 [IO.File]::WriteAllText($script, $text)
@@ -130,16 +130,16 @@ $stop = Join-Path $copied 'pdd_stop.dem'
 if (Test-Path -LiteralPath $stop) {
     $report = @(& $validator --allow-development --report $stop)
     $detail = (@($report -match 'crosshair|quickhud') | Select-Object -First 8) -join ' | '
-    $names = 'crosshair_style', 'crosshair_size', 'crosshair_gap', 'crosshair_thickness', 'crosshair_outline', 'crosshair_colour', 'crosshair_alpha', 'crosshair_centre_dot',
-        'quickhud_hidden', 'quickhud_style', 'quickhud_blue', 'quickhud_orange', 'crosshair_picture', 'quickhud_picture'
+    $names = 'crosshair_style', 'crosshair_size', 'crosshair_gap', 'crosshair_thickness', 'crosshair_outline', 'crosshair_size_mode', 'crosshair_scaling',
+        'crosshair_colour', 'quickhud_style', 'quickhud_blue', 'quickhud_orange'
     $missing = @($names | Where-Object { @($report -match "^  report: start, tick \d+: $_ = ").Count -ne 1 })
     Test-Check 'pdd_stop.dem has every crosshair and portal indicator setting at the start' ($missing.Count -eq 0) ("missing: " + ($missing -join ', ') + " | $detail")
     Test-Check 'pdd_stop.dem has the custom_crosshair row at the start' (@($report -match '^  report: start, tick \d+: custom_crosshair = 1 ').Count -eq 1) $detail
     $log = Get-Content -LiteralPath (Join-Path $data 'logs/console.log')
-    $printed = @($log | ForEach-Object { [regex]::Match($_, '^\[p2sr\] demo setting: picture crosshair_picture = ring\.png ([0-9a-f]{64})$') } | Where-Object Success | Select-Object -First 1)
+    $printed = @($log | ForEach-Object { [regex]::Match($_, '^\[p2sr\] demo setting: picture crosshair_style = ring\.png ([0-9a-f]{64})$') } | Where-Object Success | Select-Object -First 1)
     $hash = if ($printed.Count) { $printed[0].Groups[1].Value } else { 'none printed' }
-    Test-Check 'pdd_stop.dem records the picture with the hash p2sr_demo_settings prints' (@($report -match "^  report: start, tick \d+: picture crosshair_picture = ring\.png $hash$").Count -eq 1) "printed $hash | $detail"
-    Test-Check 'pdd_stop.dem records the changes made while recording, at their ticks' (@($report -match '^  report: change at tick \d+: crosshair_centre_dot = 1$').Count -eq 1 -and @($report -match '^  report: change at tick \d+: crosshair_size = 9$').Count -eq 1) $detail
+    Test-Check 'pdd_stop.dem records the picture with the hash p2sr_demo_settings prints' (@($report -match "^  report: start, tick \d+: picture crosshair_style = ring\.png $hash$").Count -eq 1) "printed $hash | $detail"
+    Test-Check 'pdd_stop.dem records the changes made while recording, at their ticks' (@($report -match '^  report: change at tick \d+: crosshair_gap = 5$').Count -eq 1 -and @($report -match '^  report: change at tick \d+: crosshair_size = 9$').Count -eq 1) $detail
 
     # one recorded value edited ("crosshair_size\0" "9" to "8").
     $bytes = [IO.File]::ReadAllBytes($stop)
