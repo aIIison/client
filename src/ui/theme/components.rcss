@@ -2117,6 +2117,307 @@
 }
 
 /* ---------------------------------------------------------------------
+   Colour picker: a colour row's swatch beside its hex field, and the
+   popover the swatch opens (template p2sr-colour-picker in
+   colour_picker.rml, controller ui/colour_picker.h, #1416). The popover
+   is a dropdown list's surface: over the rows, never clipped, fading in
+   and out. A colour with alpha shows over the ground's dark.
+   --------------------------------------------------------------------- */
+.colour-field {
+	position: relative;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+	width: 240dp;
+}
+
+.colour-field > .text-field.colour-hex {
+	flex: 1 1 auto;
+	width: 196dp;
+	font-family: "JetBrains Mono";
+	font-size: 13dp;
+}
+
+.colour-fill {
+	position: absolute;
+	top: 0dp;
+	right: 0dp;
+	bottom: 0dp;
+	left: 0dp;
+	border-radius: 4dp;
+}
+
+.colour-swatch {
+	position: relative;
+	flex: 0 0 auto;
+	width: 36dp;
+	height: 36dp;
+	box-sizing: border-box;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF14;
+	background-color: #0E0F11;
+	tab-index: auto;
+	transition: border-color 0.12s quadratic-out;
+}
+
+.colour-swatch .colour-fill {
+	top: 3dp;
+	right: 3dp;
+	bottom: 3dp;
+	left: 3dp;
+}
+
+.colour-swatch:hover,
+.colour-swatch.is-hover {
+	border-color: #FFFFFF3D;
+}
+
+/* the focus ring every control shares. */
+.colour-swatch:focus,
+.colour-swatch.open {
+	border-color: #5B9DFF;
+}
+
+.disabled .colour-field {
+	pointer-events: none;
+}
+
+.colour-popover {
+	position: absolute;
+	top: 40dp;
+	right: 0dp;
+	z-index: 100;
+	clip: none;
+	width: 280dp;
+	padding: 12dp;
+	box-sizing: border-box;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF1F;
+	background-color: #1A1D22;
+}
+
+/* saturation across, value down: the hue under a white fade and a black
+   one. Gradients are the renderer's two-colour ones (horizontal-gradient,
+   vertical-gradient): the hue strip is six of them end to end. */
+.colour-area {
+	position: relative;
+	display: block;
+	height: 152dp;
+	border-radius: 4dp;
+	drag: drag;
+}
+
+.colour-area-white,
+.colour-area-black {
+	position: absolute;
+	top: 0dp;
+	right: 0dp;
+	bottom: 0dp;
+	left: 0dp;
+	border-radius: 4dp;
+}
+
+.colour-area-white {
+	decorator: horizontal-gradient( #FFFFFFFF #FFFFFF00 );
+}
+
+.colour-area-black {
+	decorator: vertical-gradient( #00000000 #000000FF );
+}
+
+.colour-strip {
+	position: relative;
+	display: block;
+	height: 12dp;
+	box-sizing: border-box;
+	margin-top: 12dp;
+	border-radius: 3dp;
+	drag: drag;
+}
+
+.colour-hue {
+	display: flex;
+	flex-direction: row;
+}
+
+.colour-hue-part {
+	flex: 1 1 0dp;
+}
+
+.colour-hue-part.red-yellow {
+	border-radius: 3dp 0dp 0dp 3dp;
+	decorator: horizontal-gradient( #FF0000 #FFFF00 );
+}
+
+.colour-hue-part.yellow-green {
+	decorator: horizontal-gradient( #FFFF00 #00FF00 );
+}
+
+.colour-hue-part.green-cyan {
+	decorator: horizontal-gradient( #00FF00 #00FFFF );
+}
+
+.colour-hue-part.cyan-blue {
+	decorator: horizontal-gradient( #00FFFF #0000FF );
+}
+
+.colour-hue-part.blue-magenta {
+	decorator: horizontal-gradient( #0000FF #FF00FF );
+}
+
+.colour-hue-part.magenta-red {
+	border-radius: 0dp 3dp 3dp 0dp;
+	decorator: horizontal-gradient( #FF00FF #FF0000 );
+}
+
+/* the alpha strip: the colour from none to solid over the ground. */
+.colour-alpha {
+	background-color: #0E0F11;
+	border: 1dp #FFFFFF14;
+}
+
+.colour-strip-fill {
+	position: absolute;
+	top: 0dp;
+	right: 0dp;
+	bottom: 0dp;
+	left: 0dp;
+	border-radius: 2dp;
+}
+
+/* where the colour is: a white ring round the colour there, with a dark
+   line between, seen on any colour. Discs are the toggle knob's soft-edged
+   picture (shapes/), tinted: RmlUi draws a round box with hard edges.
+   Measurements move it at once. */
+.colour-knob {
+	position: absolute;
+	width: 16dp;
+	height: 16dp;
+	margin: -8dp 0dp 0dp -8dp;
+	decorator: image( shapes/toggle-knob.tga fill );
+	image-color: #FFFFFF;
+	pointer-events: none;
+}
+
+.colour-strip .colour-knob {
+	top: 50%;
+}
+
+.colour-knob-line,
+.colour-knob-fill {
+	position: absolute;
+	decorator: image( shapes/toggle-knob.tga fill );
+}
+
+.colour-knob-line {
+	top: 2dp;
+	right: 2dp;
+	bottom: 2dp;
+	left: 2dp;
+	image-color: #0000008C;
+}
+
+.colour-knob-fill {
+	top: 3dp;
+	right: 3dp;
+	bottom: 3dp;
+	left: 3dp;
+}
+
+.colour-inputs {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+	margin-top: 12dp;
+}
+
+.colour-preview {
+	position: relative;
+	flex: 0 0 auto;
+	width: 36dp;
+	height: 36dp;
+	border-radius: 6dp;
+	background-color: #0E0F11;
+}
+
+.colour-preview .colour-fill {
+	border-radius: 6dp;
+}
+
+.colour-popover .colour-inputs .text-field.colour-hex {
+	flex: 1 1 auto;
+	width: auto;
+	text-align: left;
+}
+
+.colour-channels {
+	display: flex;
+	flex-direction: row;
+	gap: 8dp;
+	margin-top: 8dp;
+}
+
+.colour-channel {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0dp;
+}
+
+.colour-channel-label {
+	margin-bottom: 4dp;
+	font-size: 11dp;
+	font-weight: 600;
+	letter-spacing: 1dp;
+	color: #868C96;
+}
+
+.colour-popover .colour-channels .colour-channel .text-field.number {
+	width: auto;
+}
+
+/* text that is no colour: the field says so, the colour stays as it was. */
+.text-field.invalid,
+.text-field.invalid:focus {
+	border-color: #FF5C5C;
+}
+
+.colour-presets {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	margin-top: 12dp;
+}
+
+.colour-preset {
+	position: relative;
+	width: 22dp;
+	height: 22dp;
+	box-sizing: border-box;
+	border-radius: 6dp;
+	border: 2dp transparent;
+	transition: border-color 0.12s quadratic-out;
+}
+
+.colour-preset .colour-fill {
+	top: 2dp;
+	right: 2dp;
+	bottom: 2dp;
+	left: 2dp;
+	border-radius: 3dp;
+	border: 1dp #FFFFFF1F;
+}
+
+.colour-preset:hover {
+	border-color: #FFFFFF3D;
+}
+
+.colour-preset.current {
+	border-color: #5B9DFF;
+}
+
+/* ---------------------------------------------------------------------
    Text field: every typed value (search, names, numbers). A screen sets
    only its width; .number centres a short number in the mono font.
    <input type="text" class="text-field"/>

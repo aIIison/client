@@ -10,6 +10,12 @@ settings.ini chooses it in that crosshair colour.
     python tests/game/crosshair_pictures.py <folder> --tint "#FF40C0"
     pwsh scripts/game_test.ps1 -Script tests/game/crosshair_picture_tint.cfg -DataFolder <folder>
 
+or, for tests/game/crosshair_resolution.cfg (#1415): ring and pads in
+Scale with resolution and Point scaling.
+
+    python tests/game/crosshair_pictures.py <folder> --resolution
+    pwsh scripts/game_test.ps1 -Script tests/game/crosshair_resolution.cfg -DataFolder <folder>
+
 The folder gets crosshairs/ring.png (a green ring, 21 px), a picture set
 crosshairs/pads/ (blue and orange bars, hollow while the portal isn't
 placed), crosshairs/broken.png (not a PNG) and a settings.ini that chooses
@@ -52,7 +58,8 @@ def bar(colour, filled):
 
 def main():
     tint = sys.argv[3] if len(sys.argv) == 4 and sys.argv[2] == "--tint" else None
-    if len(sys.argv) != 2 and not tint:
+    resolution = len(sys.argv) == 3 and sys.argv[2] == "--resolution"
+    if len(sys.argv) != 2 and not tint and not resolution:
         sys.exit(__doc__)
     folder = Path(sys.argv[1])
     pictures = folder / "crosshairs"
@@ -65,7 +72,10 @@ def main():
         (pads / f"{side}_placed.png").write_bytes(png(6, 16, bar(colour, True)))
         (pads / f"{side}_empty.png").write_bytes(png(6, 16, bar(colour, False)))
     (folder / "logs").mkdir(exist_ok=True)
-    chosen = f'crosshair_picture = "white"\ncrosshair_colour = "{tint}"\n' if tint else 'crosshair_picture = "ring"\nquickhud_picture = "pads"\n'
+    # the styles name the picture and the picture set (#1415).
+    chosen = f'crosshair_style = "picture:white"\ncrosshair_colour = "{tint}"\n' if tint else 'crosshair_style = "picture:ring"\nquickhud_style = "pictures:pads"\n'
+    if resolution:
+        chosen += 'crosshair_size_mode = "resolution"\ncrosshair_scaling = "point"\n'
     # settings.ini wins over a config.ini an earlier run left; state.ini holds nothing here.
     (folder / "settings.ini").write_text("version = 3\ngame_options.fps_max = 60\n" + chosen, encoding="utf-8")
     (folder / "state.ini").write_text("version = 1\n", encoding="utf-8")

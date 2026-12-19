@@ -15,27 +15,33 @@
 
 // the custom crosshair and quickhud (#774, rows custom_crosshair and
 // custom_quickhud): CS:GO-style crosshair options (style, size, gap,
-// thickness, outline, colour, alpha, centre dot) and a quickhud whose
-// sides show which portals are placed, drawn as screen rects in
-// WorldDraw's crosshair layer while a map is shown. The stock dots and
-// brackets are hidden by fixes/ (Fixes::hide_stock_crosshair) while these
-// draw. crosshair_scale's window height scales both. The options are
-// settings in the Crosshair section, whose heading shows a live preview.
-// Either can be a picture instead (#781, crosshair_pictures.h): a PNG file
-// or a picture set from <user data>/crosshairs, drawn by a HUD document
-// (screens/crosshair/crosshair_pictures.rml) centred on the screen. A
-// crosshair picture takes the colour, opacity and outline (#952). The
-// lists are scanned at install, when the heading's Open folder button is
-// pressed and, while a row is on and Settings is open, once a second; a
-// picture is loaded only when its choice changes. While a map is loaded
-// (#1012) what is in force stays: the client locks the Settings rows
-// (FeatureSettings::lock_section) and the folder isn't listed again; a Run
-// mode attempt keeps them, values by place included, across its maps (#1375).
-// Shapes are built only when an option, the scale or the portals change:
-// per frame it reads the scale and, with the quickhud on, the portal gun,
-// and while both rows are off it does nothing but one branch. The portal
-// indicator can be hidden altogether (#953, hidden_setting): nothing of it is
-// drawn, the stock brackets are hidden too, and the portal gun isn't read.
+// thickness, outline, colour) and a quickhud whose sides show which portals
+// are placed, drawn as screen rects in WorldDraw's crosshair layer while a
+// map is shown. The stock dots and brackets are hidden by fixes/
+// (Fixes::hide_stock_crosshair) while these draw. The options are settings
+// in the Crosshair section, in groups (#1415, settings_layout.h), whose
+// heading shows a live preview. Sizes are pixels and may be fractions of
+// one, drawn smoothly or, with Point scaling, on whole pixels; the size
+// mode keeps them as they are (Pixels) or scales them with the window's
+// height (Scale with resolution: as on a window as high as crosshair_scale's
+// row, resolution_height while it is 0). Either can be a picture instead
+// (#781, crosshair_pictures.h), chosen in its style: a PNG file or a picture
+// set from <user data>/crosshairs, drawn by a HUD document
+// (screens/crosshair/crosshair_pictures.rml) centred on the screen, nearest
+// pixel with Point scaling. A crosshair picture takes the colour, opacity
+// and outline (#952). The lists are scanned at install, when the heading's
+// Open folder button is pressed and, while a row is on and Settings is open,
+// once a second; a picture is loaded only when its choice changes. While a
+// map is loaded (#1012) what is in force stays: the client locks the
+// Settings rows (FeatureSettings::lock_section) and the folder isn't listed
+// again; a Run mode attempt keeps them, values by place included, across its
+// maps (#1375). Shapes are built only when an option, the scale or the
+// portals change: per frame it reads the scale and, with the quickhud on,
+// the portal gun, and while both rows are off it does nothing but one
+// branch. The portal indicator can be hidden altogether (#953, its style
+// hidden_choice): nothing of it is drawn, the stock brackets are hidden too,
+// and the portal gun isn't read. The settings before #1415 are folded into
+// these once, at install (crosshair_migration.h).
 // In split screen (Solo Co-op) everything is per view (#1399, #1412): each
 // robot's view draws its own crosshair and portal indicator, shapes or
 // pictures, centred in that view, from its own robot's portal gun and its
@@ -45,24 +51,49 @@
 // serves both views. Outside split screen one set, as before, with no view
 // read. Game thread.
 namespace p2sr::crosshair {
-	// the options' settings.
+	// the options' settings (#1415: one compact set, in the layout's groups).
+	// The style is a shape's id (crosshair_styles) or picture_prefix and a
+	// picture's name; the portal indicator's style a shape's, hidden_choice,
+	// or set_prefix and a picture set's name. Colours are #RRGGBB or
+	// #RRGGBBAA; the sizes pixels, fractions allowed.
 	inline constexpr const char* style_setting{ "crosshair_style" };
 	inline constexpr const char* size_setting{ "crosshair_size" };
 	inline constexpr const char* gap_setting{ "crosshair_gap" };
 	inline constexpr const char* thickness_setting{ "crosshair_thickness" };
 	inline constexpr const char* outline_setting{ "crosshair_outline" };
+	inline constexpr const char* size_mode_setting{ "crosshair_size_mode" };
+	inline constexpr const char* scaling_setting{ "crosshair_scaling" };
 	inline constexpr const char* colour_setting{ "crosshair_colour" };
-	inline constexpr const char* alpha_setting{ "crosshair_alpha" };
-	inline constexpr const char* centre_dot_setting{ "crosshair_centre_dot" };
-	inline constexpr const char* hidden_setting{ "quickhud_hidden" };
 	inline constexpr const char* quickhud_style_setting{ "quickhud_style" };
 	inline constexpr const char* blue_setting{ "quickhud_blue" };
 	inline constexpr const char* orange_setting{ "quickhud_orange" };
-	inline constexpr const char* picture_setting{ "crosshair_picture" };
-	inline constexpr const char* quickhud_picture_setting{ "quickhud_picture" };
 
 	// how many option settings there are.
-	inline constexpr std::size_t option_count{ 14 };
+	inline constexpr std::size_t option_count{ 11 };
+
+	// the choices' ids the code reads.
+	inline constexpr const char* picture_prefix{ "picture:" };
+	inline constexpr const char* set_prefix{ "pictures:" };
+	inline constexpr const char* hidden_choice{ "hidden" };
+	inline constexpr const char* pixels_choice{ "pixels" };
+	inline constexpr const char* resolution_choice{ "resolution" };
+	inline constexpr const char* smooth_choice{ "smooth" };
+	inline constexpr const char* point_choice{ "point" };
+
+	// Scale with resolution: the sizes are pixels on a window this high
+	// while crosshair_scale's row is 0.
+	inline constexpr float resolution_height{ 1080.0f };
+	// crosshair_scale's row, as a setting.
+	inline constexpr const char* scale_row{ "feature_crosshair_scale" };
+
+	// the settings before #1415, kept hidden only to be folded into the ones
+	// above (crosshair_migration.h), and the version that folding is at.
+	inline constexpr const char* alpha_setting{ "crosshair_alpha" };
+	inline constexpr const char* centre_dot_setting{ "crosshair_centre_dot" };
+	inline constexpr const char* hidden_setting{ "quickhud_hidden" };
+	inline constexpr const char* picture_setting{ "crosshair_picture" };
+	inline constexpr const char* quickhud_picture_setting{ "quickhud_picture" };
+	inline constexpr const char* settings_version_setting{ "crosshair_settings_version" };
 
 	// the HUD element that draws the pictures, and its data model.
 	inline constexpr const char* pictures_element{ "crosshair_pictures" };
@@ -100,7 +131,9 @@ namespace p2sr::crosshair {
 		// in pixels from the screen's centre, where its pictures go (#1412).
 		// null, or no view known: the controlled slot's, at the centre.
 		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
-		// the scale crosshair_scale draws at on the window as it is now; 1 for stock.
+		// Scale with resolution's scale on the window as it is now: its
+		// height over crosshair_scale's row, or over resolution_height while
+		// the row is 0; 1 when it isn't known. Read only in that size mode.
 		float ( *m_scale )( void* context );
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
@@ -131,6 +164,12 @@ namespace p2sr::crosshair {
 	// the defaults. Pure, for the tests.
 	crosshair_options_t crosshair_options( const Config& config ) noexcept;
 	quickhud_options_t  quickhud_options( const Config& config ) noexcept;
+	// the picture and the picture set the styles choose, by name; "" for
+	// the shapes.
+	const char* chosen_picture( const Config& config ) noexcept;
+	const char* chosen_set( const Config& config ) noexcept;
+	// whether the size mode is Scale with resolution.
+	bool resolution_mode( const Config& config ) noexcept;
 
 	class Crosshair {
 	public:
@@ -205,6 +244,16 @@ namespace p2sr::crosshair {
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
 
+		// a style's choices (#1415): its shapes, then one for each picture
+		// (its id the prefix and the name, its label the name and what it
+		// is), then a null id ending the list.
+		static constexpr std::size_t max_shape_choices{ 5 };
+		struct picture_choices_t {
+			std::array< setting_choice_t, max_shape_choices + max_pictures + 1 >  m_choices{ };
+			std::array< std::array< char, max_picture_name + 16 >, max_pictures > m_ids{ };
+			std::array< std::array< char, max_picture_name + 16 >, max_pictures > m_labels{ };
+		};
+
 		// a loaded picture: its size and the runtime image's source; an
 		// empty source for none.
 		struct picture_t {
@@ -221,7 +270,10 @@ namespace p2sr::crosshair {
 		void         build_preview( );
 
 		// the folder listed again into the choices; true when a list changed.
-		bool scan( );
+		bool        scan( );
+		void        fill_lists( ) noexcept;
+		static void fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count, const picture_names_t& names, const char* prefix,
+		                          const char* kind ) noexcept;
 		// loads the chosen pictures, the ones whose choice changed only;
 		// a picture that can't be used is toasted and the shapes stay.
 		void load_pictures( bool toast );
@@ -250,6 +302,7 @@ namespace p2sr::crosshair {
 		bool                m_dirty{ };            // the shapes need building at the next frame
 		bool                m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
 		float               m_scale{ 1.0f };
+		bool                m_resolution{ };  // the size mode is Scale with resolution
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
 		bool                m_split{ };                                 // split screen: a set for each slot's view (#1399, #1412)
@@ -265,23 +318,24 @@ namespace p2sr::crosshair {
 		// the pictures: the folder, the lists the choices point into (a
 		// shapes entry first, then the names, then a null id), and what is
 		// loaded from the choices as they were read.
-		std::string                                      m_folder;
-		picture_names_t                                  m_files{ };
-		picture_names_t                                  m_sets{ };
-		std::array< setting_choice_t, max_pictures + 2 > m_file_choices{ };
-		std::array< setting_choice_t, max_pictures + 2 > m_set_choices{ };
-		std::string                                      m_picture_choice;
-		std::string                                      m_set_choice;
-		picture_t                                        m_picture{ };
-		picture_t                                        m_set[ 2 ][ 2 ]{ };
-		std::uint32_t                                    m_generation{ };  // makes each loaded picture's name new
-		double                                           m_last_scan{ };
-		ui_model_t                                       m_model{ invalid_model };
-		bool                                             m_element{ };  // the HUD element is added
-		bool                                             m_element_shown{ };
-		picture_rows_t                                   m_rows{ };
-		std::size_t                                      m_row_count{ };
-		std::array< std::array< char, 32 >, 10 >         m_retired{ };  // pictures to remove once no row shows them
-		std::size_t                                      m_retired_count{ };
+		std::string                              m_folder;
+		picture_names_t                          m_files{ };
+		picture_names_t                          m_sets{ };
+		picture_choices_t                        m_style_choices{ };
+		picture_choices_t                        m_quickhud_choices{ };
+		std::string                              m_picture_choice;  // the loaded picture's name; "" for none
+		std::string                              m_set_choice;      // the loaded picture set's
+		bool                                     m_nearest{ };      // they were loaded for Point scaling
+		picture_t                                m_picture{ };
+		picture_t                                m_set[ 2 ][ 2 ]{ };
+		std::uint32_t                            m_generation{ };  // makes each loaded picture's name new
+		double                                   m_last_scan{ };
+		ui_model_t                               m_model{ invalid_model };
+		bool                                     m_element{ };  // the HUD element is added
+		bool                                     m_element_shown{ };
+		picture_rows_t                           m_rows{ };
+		std::size_t                              m_row_count{ };
+		std::array< std::array< char, 32 >, 10 > m_retired{ };  // pictures to remove once no row shows them
+		std::size_t                              m_retired_count{ };
 	};
 }

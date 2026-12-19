@@ -1,0 +1,61 @@
+<!--
+	Template for a colour row (p2sr-colour-picker, #1416): the row's colour as
+	a swatch beside its hex field, and the popover the swatch opens: the
+	saturation and value square, the hue strip, the alpha strip when the
+	colour has alpha, the hex field, the R, G, B (and A) fields and the preset
+	swatches. Inject it with an inline template element whose src is
+	p2sr-colour-picker, inside a data-for over rows named row (row.id,
+	row.value, the colour's text as stored, and row.swatch, its colour as
+	#RRGGBBAA), in a document that links this file with a template link and
+	binds a ColourPicker (ui/colour_picker.h) into its model. The open popover
+	carries the key capture id, so a press outside closes it; it opens above
+	the swatch when there is no room under it (keep-on-screen,
+	ui/keep_in_view.h). The square and strips are drags (pointer-fraction,
+	ui/screen_input.h). Keep markup out of this comment: RmlUi finds the
+	template's head and body by searching for their tags. A row that can't
+	change now goes in an element with the disabled class.
+-->
+<template name="p2sr-colour-picker">
+<head>
+</head>
+<body>
+	<div class="colour-field">
+		<div class="colour-swatch" data-class-open="colour_owner == row.id" data-event-click="colour_open(row.id)"><div class="colour-fill" data-style-background-color="row.colour ? row.swatch : 'transparent'"/></div>
+		<input type="text" class="text-field colour-hex" maxlength="9" data-attr-value="row.value" data-event-commit="colour_set(row.id, ev.value)"/>
+		<div id="key-capture" class="colour-popover reveal" data-class-hidden="colour_owner != row.id" data-event-keycapture="colour_captured(ev.key_identifier, ev.button, ev.wheel)">
+			<keep-on-screen data-attrif-on="colour_owner == row.id"/>
+			<div class="colour-area" pointer-fraction="" data-style-background-color="colour_hue" data-event-mousedown="colour_area(ev.fraction_x, ev.fraction_y)" data-event-drag="colour_area(ev.fraction_x, ev.fraction_y)">
+				<div class="colour-area-white"/>
+				<div class="colour-area-black"/>
+				<div class="colour-knob" data-style-left="colour_x + '%'" data-style-top="colour_y + '%'"><div class="colour-knob-line"/><div class="colour-knob-fill" data-style-image-color="colour_solid"/></div>
+			</div>
+			<div class="colour-strip colour-hue" pointer-fraction="" data-event-mousedown="colour_hue_drag(ev.fraction_x)" data-event-drag="colour_hue_drag(ev.fraction_x)">
+				<div class="colour-hue-part red-yellow"/>
+				<div class="colour-hue-part yellow-green"/>
+				<div class="colour-hue-part green-cyan"/>
+				<div class="colour-hue-part cyan-blue"/>
+				<div class="colour-hue-part blue-magenta"/>
+				<div class="colour-hue-part magenta-red"/>
+				<div class="colour-knob" data-style-left="colour_hue_at + '%'"><div class="colour-knob-line"/><div class="colour-knob-fill" data-style-image-color="colour_hue"/></div>
+			</div>
+			<div class="colour-strip colour-alpha swap" data-class-hidden="!colour_alpha" pointer-fraction="" data-event-mousedown="colour_alpha_drag(ev.fraction_x)" data-event-drag="colour_alpha_drag(ev.fraction_x)">
+				<div class="colour-strip-fill" data-style-decorator="colour_alpha_fill"/>
+				<div class="colour-knob" data-style-left="colour_alpha_at + '%'"><div class="colour-knob-line"/><div class="colour-knob-fill" data-style-image-color="colour_now"/></div>
+			</div>
+			<div class="colour-inputs">
+				<div class="colour-preview"><div class="colour-fill" data-style-background-color="colour_now"/></div>
+				<input type="text" class="text-field number colour-hex" maxlength="9" data-class-invalid="colour_hex_bad" data-attr-value="colour_hex" data-event-change="colour_typed(0, ev.value)" data-event-commit="colour_done(0, ev.value)"/>
+			</div>
+			<div class="colour-channels">
+				<div class="colour-channel" data-for="channel : colour_channels">
+					<span class="colour-channel-label">{{ channel.label }}</span>
+					<input type="text" class="text-field number" maxlength="3" data-class-invalid="channel.bad" data-attr-value="channel.text" data-event-change="colour_typed(channel.index + 1, ev.value)" data-event-commit="colour_done(channel.index + 1, ev.value)" data-event-step="colour_step(channel.index, ev.direction, ev.shift_key)"/>
+				</div>
+			</div>
+			<div class="colour-presets">
+				<div class="colour-preset" data-for="preset : colour_presets" data-class-current="preset.current" data-event-click="colour_preset(preset.index)"><div class="colour-fill" data-style-background-color="preset.colour"/></div>
+			</div>
+		</div>
+	</div>
+</body>
+</template>

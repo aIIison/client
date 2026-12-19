@@ -750,14 +750,16 @@ namespace p2sr {
 			out.m_placed[ 1 ]   = gun.m_placed[ 1 ];
 			return true;
 		};
+		// Scale with resolution (#1415): as on a window as high as the row,
+		// or 1080 lines while it is 0.
 		sources.m_scale = []( void* context ) {
 			auto&         client = *static_cast< Client* >( context );
 			view_matrix_t matrix{ };
 			float         width{ }, height{ };
 			const int     lines = client.feature_active( feature_t::crosshair_scale ) ? client.m_features[ static_cast< std::size_t >( feature_t::crosshair_scale ) ] : 0;
-			if( lines <= 0 || !client.m_engine.view( matrix, width, height ) )
+			if( !client.m_engine.view( matrix, width, height ) )
 				return 1.0f;
-			return crosshair_scale_for( lines, static_cast< int >( height ) );
+			return crosshair_scale_for( lines > 0 ? lines : static_cast< int >( crosshair::resolution_height ), static_cast< int >( height ) );
 		};
 		sources.m_game_draws = []( void* context, std::int32_t slot ) {
 			bool shown = true;
@@ -795,6 +797,10 @@ namespace p2sr {
 		require( feature_t::custom_quickhud, ready, why );
 		if( ready && sources.m_ui && !m_crosshair.folder( ).empty( ) )
 			m_settings.set_heading_button( crosshair::section, "Open folder", member_callback< &Client::m_crosshair, &crosshair::Crosshair::open_folder >, this );
+		// the colours take two more digits for their opacity (#1415): the
+		// picker's alpha strip edits them (#1416).
+		for( const char* colour : { crosshair::colour_setting, crosshair::blue_setting, crosshair::orange_setting } )
+			m_settings.set_colour_alpha( colour, nullptr );
 	}
 
 	cm::upload_check_t Client::upload_check( ) const noexcept {

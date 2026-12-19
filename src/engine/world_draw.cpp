@@ -547,18 +547,29 @@ namespace p2sr {
 				break;
 			}
 			case shape_kind_t::screen_rect: {
-				// whole pixels from the centre the game uses; depth 0, the
-				// near plane: nothing in the scene is in front of it. one
-				// kept to a slot shows in that slot's view only.
-				if( ( shape.m_slot != every_slot && shape.m_slot != m_slot ) || !sink.room( 2 ) )
+				// pixels from the centre the game uses; depth 0, the near
+				// plane: nothing in the scene is in front of it. one kept to a
+				// slot shows in that slot's view only. A side between whole
+				// pixels (#1415) gives the pixels it covers in part as much of
+				// its colour as it covers: up to nine pieces, each on whole
+				// pixels; a rect on whole pixels is the one piece.
+				if( shape.m_slot != every_slot && shape.m_slot != m_slot )
 					break;
-				const float          left = std::floor( width * 0.5f ) + shape.m_a.m_x, top = std::floor( height * 0.5f ) + shape.m_a.m_y;
-				const float          right = left + shape.m_b.m_x, bottom = top + shape.m_b.m_y;
-				const std::uint32_t  fill = scale_alpha( colour, alpha );
-				const shape_vertex_t a{ left, top, 0.0f, fill, 0.0f, 0.0f }, b{ right, top, 0.0f, fill, 0.0f, 0.0f };
-				const shape_vertex_t c{ right, bottom, 0.0f, fill, 0.0f, 0.0f }, d{ left, bottom, 0.0f, fill, 0.0f, 0.0f };
-				sink.add( a, b, c );
-				sink.add( a, c, d );
+				const float       left = std::floor( width * 0.5f ) + shape.m_a.m_x, top = std::floor( height * 0.5f ) + shape.m_a.m_y;
+				cover_span_t      columns[ 3 ], rows[ 3 ];
+				const std::size_t column_count = cover_spans( left, left + shape.m_b.m_x, columns ), row_count = cover_spans( top, top + shape.m_b.m_y, rows );
+				if( !sink.room( column_count * row_count * 2 ) )
+					break;
+				for( std::size_t row = 0; row < row_count; ++row ) {
+					for( std::size_t column = 0; column < column_count; ++column ) {
+						const std::uint32_t  fill = scale_alpha( colour, alpha * columns[ column ].m_cover * rows[ row ].m_cover );
+						const float          x0 = columns[ column ].m_from, x1 = columns[ column ].m_to, y0 = rows[ row ].m_from, y1 = rows[ row ].m_to;
+						const shape_vertex_t a{ x0, y0, 0.0f, fill, 0.0f, 0.0f }, b{ x1, y0, 0.0f, fill, 0.0f, 0.0f };
+						const shape_vertex_t c{ x1, y1, 0.0f, fill, 0.0f, 0.0f }, d{ x0, y1, 0.0f, fill, 0.0f, 0.0f };
+						sink.add( a, b, c );
+						sink.add( a, c, d );
+					}
+				}
 				break;
 			}
 			case shape_kind_t::ribbon: {
@@ -604,6 +615,26 @@ namespace p2sr {
 		out.m_triangles   = sink.m_count;
 		out.m_label_count = label_count;
 		m_showing         = sink.m_count != 0 || label_count != 0;
+	}
+
+	std::size_t cover_spans( float from, float to, cover_span_t ( &out )[ 3 ] ) noexcept {
+		if( !( to > from ) )
+			return 0;
+		const float first = std::floor( from ), last = std::ceil( to );
+		// within one pixel: that pixel, as much as it covers.
+		if( last - first <= 1.0f ) {
+			out[ 0 ] = { first, last, to - from };
+			return 1;
+		}
+		const float inner_from = std::ceil( from ), inner_to = std::floor( to );
+		std::size_t count = 0;
+		if( inner_from > from )
+			out[ count++ ] = { first, inner_from, inner_from - from };
+		if( inner_to > inner_from )
+			out[ count++ ] = { inner_from, inner_to, 1.0f };
+		if( to > inner_to )
+			out[ count++ ] = { inner_to, last, to - inner_to };
+		return count;
 	}
 
 	bool view_centre( const screen_view_t& area, float screen_width, float screen_height, std::int32_t& x, std::int32_t& y ) noexcept {

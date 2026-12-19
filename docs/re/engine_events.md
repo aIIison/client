@@ -311,8 +311,9 @@ minute each. "Verified in game" below means the run printed the event or state d
   while the client is still there to sign it.
 - **Signature (Windows):** n/a, vtable slots: `IVEngineClient` 35 (`interfaces/engine.h`) and the
   recorder slots above.
-- **Signature (Linux):** the same slots by the public SDK order; not checked in a Linux binary
-  (Linux ports are PortalRex's).
+- **Signature (Linux):** the same slots by the public SDK order. The recorder slots (1, 2, 3, 4, 7)
+  were already in `signatures_linux.cpp`; #1393 checked them in the game (below), not in the
+  binary.
 - **How found:** REA (Ghidra) on `engine.dll`: the decompiled slots 2 and 3 and `0x1007f530`
   with its format strings, the vtable slot 35 bytes and the global's xrefs. Evidence bundles
   `research/rea/demo_recorder_segments.json` and `game_directory_slot.json` (not committed).
@@ -332,7 +333,18 @@ minute each. "Verified in game" below means the run printed the event or state d
   the close, after the client's tick went back to the new level's. Its packets are whole, so a
   file's ticks are its last packet's tick, not the header's. Both files signed and passed
   `demo_validator`.
-- **Confidence:** observed. **Status:** verified in game (Windows).
+- **The same on Linux (#1393):** a hidden run of the same cfg on native Linux Portal 2 (WSL, the
+  December 2026 build, client built from `main`). The engine printed `Completed demo, recording
+  time -1.2` for the first file and `Recording to .../p2sr_sp_a1_intro1_1_2.dem` before
+  `map_loaded` of sp_a1_intro2, with one `demo_start` for the run (tick 74; the second is the
+  reset's). The first file's last packet tick is 492 and the start rule fired at 162, so the run
+  holds 404 ticks of it: the Container Ride split (404). The second file's last packet tick
+  (498) is the second map's `level_end` (566) less its level start (68): gap 0. The timer (902
+  ticks) is 404 + 498. The client filed both as `01_sp_a1_intro1.dem` and
+  `02_sp_a1_intro2.dem` in the run's folder, and the Linux `demo_validator --allow-development`
+  passed both. The `.ps1` reads Windows paths, so its checks were applied to the kept logs and
+  demos by hand.
+- **Confidence:** observed. **Status:** verified in game (Windows and Linux).
 
 ### Recorder slot 14 `RecordCustomData` (#583)
 

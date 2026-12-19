@@ -353,11 +353,13 @@ its name, with its format version; a name binds to one library for the session.
 
 *Client settings outside the console* (#1020). The crosshair and portal indicator are set in
 the client's Settings, so the demo's console variables don't show them. Every file records
-each of their options (`crosshair_style`, `_size`, `_gap`, `_thickness`, `_outline`, `_colour`,
-`_alpha`, `_centre_dot`, `quickhud_hidden`, `quickhud_style`, `_blue`, `_orange`,
-`crosshair_picture`, `quickhud_picture`) at its start and each change at its tick, as the client
-applies it; a picture crosshair's file, or each of a picture set's four files, goes in with its
-BLAKE3, read as the file starts. Since #1012 they can't change while a map is loaded, so within a
+each of their options (`crosshair_style`, `_size`, `_gap`, `_thickness`, `_outline`, `_size_mode`,
+`_scaling`, `_colour`, `quickhud_style`, `_blue`, `_orange`; since #1415 the styles name a
+picture or picture set, the colours carry the opacity, and the sizes may be fractions) at its
+start and each change at its tick, as the client applies it; a picture crosshair's file (under
+`crosshair_style`), or each of a picture set's four files (under `quickhud_style`), goes in with
+its BLAKE3, read as the file starts. Demos recorded before #1415 name the older settings
+(`crosshair_alpha`, `_centre_dot`, `quickhud_hidden`, `crosshair_picture`, `quickhud_picture`). Since #1012 they can't change while a map is loaded, so within a
 demo they normally stay as they were at its start; a recording still writes any change it sees. The rows that turn them on (`custom_crosshair`, `custom_quickhud`, `crosshair_scale`)
 are feature rows (`0x23`). The rules' other limits on settings fall on console variables (`0x02`)
 or feature rows, and the HUD's decimals are capped by Run mode itself (#596), so nothing else

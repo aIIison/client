@@ -56,6 +56,11 @@ namespace p2sr::game {
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1";
 			signatures.xref_demo_console_command                = 23;
 
+			// docs/re/console.md, "Aliases" (#1365): where the alias command
+			// lists the aliases, not its start as on Windows.
+			signatures.alias_command   = "83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 8B 1D ? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24 50 68";
+			signatures.xref_alias_list = 15;
+
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;
 
@@ -269,13 +274,25 @@ namespace p2sr::game {
 			signatures.engine_type                    = "7CEngine";
 			signatures.engine_frame_timing            = 0x10;
 			signatures.engine_frame_timing_size       = 0x18;
-			signatures.audio_module                   = "vaudio_miles.so";
-			signatures.audio_type                     = "7CVAudio";
-			signatures.audio_create_decoder_slot      = 2;
-			signatures.audio_destroy_decoder_slot     = 3;
-			signatures.bink_module                    = "valve_avi.so";
-			signatures.bink_open_export               = "BinkOpen";
-			signatures.bink_close_export              = "BinkClose";
+			// held keys through a load (#1408, docs/re/savestates.md "Held keys").
+			signatures.input_state_check          = "0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2 02 00 00 74 ? 69 54 24 0C 60 16 00 00 89 D8 "
+			                                        "89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00 00";
+			signatures.input_state_buttons        = 0x9a0;
+			signatures.input_state_stride         = 0x1660;
+			signatures.input_state_count          = 2;
+			signatures.input_state_button_bytes   = 0x58;
+			signatures.key_states                 = "0F B6 04 F5 ? ? ? ? 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1";
+			signatures.xref_key_states            = 4;
+			signatures.key_state_stride           = 8;
+			signatures.key_state_count            = 674;
+			signatures.kbutton_size               = 24;
+			signatures.audio_module               = "vaudio_miles.so";
+			signatures.audio_type                 = "7CVAudio";
+			signatures.audio_create_decoder_slot  = 2;
+			signatures.audio_destroy_decoder_slot = 3;
+			signatures.bink_module                = "valve_avi.so";
+			signatures.bink_open_export           = "BinkOpen";
+			signatures.bink_close_export          = "BinkClose";
 
 			// vgui's interfaces: docs/re/frontend.md and docs/re/console.md.
 			signatures.engine_vgui_get_panel_slot          = 2;

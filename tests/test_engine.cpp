@@ -1664,6 +1664,21 @@ namespace p2sr::tests {
 			       centre( { 0, 0, 1280, 720 }, 1280, 720, 0, 0 ) && !view_centre( { 1280, 720, 1, 1 }, 1280, 720, x, y ) && !view_centre( { 0, 0, 1280, 720 }, 640, 360, x, y );
 		}
 
+		// a screen rect's sides between whole pixels (#1415): the pixels
+		// covered in part get as much as they're covered; whole sides give
+		// the one span, as before.
+		bool test_cover_spans( ) {
+			cover_span_t spans[ 3 ];
+			const auto   is = [ & ]( std::size_t index, float from, float to, float cover ) {
+                return spans[ index ].m_from == from && spans[ index ].m_to == to && spans[ index ].m_cover == cover;
+			};
+			bool ok = cover_spans( 2.0f, 6.0f, spans ) == 1 && is( 0, 2.0f, 6.0f, 1.0f );
+			ok      = ok && cover_spans( 1.5f, 4.25f, spans ) == 3 && is( 0, 1.0f, 2.0f, 0.5f ) && is( 1, 2.0f, 4.0f, 1.0f ) && is( 2, 4.0f, 5.0f, 0.25f );
+			ok      = ok && cover_spans( 0.25f, 0.75f, spans ) == 1 && is( 0, 0.0f, 1.0f, 0.5f );
+			ok      = ok && cover_spans( -0.5f, 0.5f, spans ) == 2 && is( 0, -1.0f, 0.0f, 0.5f ) && is( 1, 0.0f, 1.0f, 0.5f );
+			return ok && cover_spans( 3.0f, 3.0f, spans ) == 0;
+		}
+
 		// the soft shapes (#371): a capsule's outline hugs its two circles and
 		// turns once around them; its triangles and a ribbon's reach the
 		// screen with a line's; a capsule the camera is in, or a ribbon
@@ -2281,6 +2296,7 @@ namespace p2sr::tests {
 		    { "world_draw", test_world_draw },
 		    { "world_draw_split", test_world_draw_split },
 		    { "world_draw_slots", test_world_draw_slots },
+		    { "world_draw_cover_spans", test_cover_spans },
 		    { "world_draw shapes", test_world_draw_shapes },
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },

@@ -5,9 +5,12 @@
 #include <cstdint>
 
 // the custom crosshair and quickhud's shapes (#774): lists of axis-aligned
-// rects in whole pixels around the screen's centre pixel, which the
-// overlay draws (engine/world_draw.h, add_screen_rect) and the settings'
-// preview rasterizes. Pure, for the tests.
+// rects around the screen's centre pixel, which the overlay draws
+// (engine/world_draw.h, add_screen_rect) and the settings' preview
+// rasterizes. Sizes are pixels and may be fractions of one (#1415): drawn
+// smoothly, a rect's edge pixels show as much as it covers of them; with
+// Point scaling every length is rounded to whole pixels first. Whole sizes
+// draw the same either way. Pure, for the tests.
 namespace p2sr::crosshair {
 	// one rect: x and y its top-left corner in pixels from the centre pixel
 	// (which covers 0 to 1), width and height in pixels, its colour
@@ -25,7 +28,7 @@ namespace p2sr::crosshair {
 
 	// how far each side of the quickhud keeps from the centre pixel, in
 	// pixels at scale 1; a picture set's sides keep the same distance.
-	inline constexpr std::int32_t quickhud_reach{ 16 };
+	inline constexpr float quickhud_reach{ 16.0f };
 
 	// enough for every style with its outline.
 	inline constexpr std::size_t max_rects{ 32 };
@@ -44,15 +47,22 @@ namespace p2sr::crosshair {
 		dot,      // the centre dot only
 	};
 
+	// how lengths and pictures are scaled to the screen (#1415).
+	enum class scaling_t : std::uint8_t {
+		smooth,  // fractions of a pixel kept and drawn soft at the edges; pictures filtered
+		point,   // every length rounded to whole pixels; pictures nearest pixel
+	};
+
 	// the crosshair's options, in pixels as drawn at scale 1.
 	struct crosshair_options_t {
 		crosshair_style_t m_style{ crosshair_style_t::classic };
-		std::int32_t      m_size{ 6 };       // each arm's length
-		std::int32_t      m_gap{ 3 };        // from the centre pixel to an arm
-		std::int32_t      m_thickness{ 2 };  // the arms' and dot's width
-		std::int32_t      m_outline{ 1 };    // a black border this wide round each part; 0 for none
-		bool              m_centre_dot{ };   // a dot on the centre too (always, in the dot style)
+		float             m_size{ 6.0f };       // each arm's length
+		float             m_gap{ 3.0f };        // from the centre pixel to an arm
+		float             m_thickness{ 2.0f };  // the arms' and dot's width
+		float             m_outline{ 1.0f };    // a black border this wide round each part; 0 for none
+		bool              m_centre_dot{ };      // a dot on the centre too (always, in the dot style)
 		std::uint32_t     m_colour{ 0xFFFFFFFFu };
+		scaling_t         m_scaling{ scaling_t::smooth };
 	};
 
 	enum class quickhud_style_t : std::uint8_t {
@@ -67,6 +77,7 @@ namespace p2sr::crosshair {
 		quickhud_style_t m_style{ quickhud_style_t::brackets };
 		std::uint32_t    m_blue{ 0xFF40A0FFu };
 		std::uint32_t    m_orange{ 0xFFFFA020u };
+		scaling_t        m_scaling{ scaling_t::smooth };
 	};
 
 	// what the quickhud shows: the held portal gun, which portals it can
@@ -87,7 +98,11 @@ namespace p2sr::crosshair {
 
 	// a length scaled to whole pixels: at least minimum for a length that
 	// isn't 0.
-	std::int32_t scaled_pixels( std::int32_t value, float scale, std::int32_t minimum = 1 ) noexcept;
+	std::int32_t scaled_pixels( float value, float scale, std::int32_t minimum = 1 ) noexcept;
+
+	// a length at scale as scaling draws it: as it is when smooth, else
+	// scaled_pixels; 0 for a length that isn't above 0.
+	float scaled_length( float value, float scale, scaling_t scaling, std::int32_t minimum = 1 ) noexcept;
 
 	// the crosshair at scale into out (emptied first): each part's outline
 	// first, then the part.
@@ -99,15 +114,17 @@ namespace p2sr::crosshair {
 	// show an unplaced portal at a third of its alpha.
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale, rect_list_t& out ) noexcept;
 
-	// "#RRGGBB" or "RRGGBB" (either case) as 0xFFRRGGBB; false, out
-	// unchanged, for anything else.
+	// a colour setting's text (util/colour.h's parse_hex_colour: "#RRGGBB",
+	// with two more digits for its alpha, "#RRGGBBAA" (#1415), or the short
+	// "#RGB" and "#RGBA"; the '#' optional, either case) as 0xAARRGGBB,
+	// alpha 0xFF when it has none; false, out unchanged, for anything else.
 	bool parse_colour( const char* text, std::uint32_t& out ) noexcept;
 
 	// the colour with its alpha replaced: 0 to 255.
 	std::uint32_t with_alpha( std::uint32_t colour, std::int32_t alpha ) noexcept;
 
 	// rects drawn over rgba (side by side pixels, straight alpha, rows top
-	// first), the centre pixel at side / 2 each way; what falls outside is
-	// cut.
+	// first), the centre pixel at side / 2 each way, a pixel a rect covers
+	// in part at that part of its alpha; what falls outside is cut.
 	void rasterize( const rect_list_t& rects, std::int32_t side, std::uint8_t* rgba ) noexcept;
 }

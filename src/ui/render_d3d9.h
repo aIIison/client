@@ -226,6 +226,14 @@ namespace p2sr {
 		// averages 16 texels.
 		void blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset );
 
+		// a texture's handle with its lowest bit set draws nearest pixel (a
+		// picture added so, ui_images.h, #1415): textures are aligned, so the
+		// bit is free.
+		static constexpr Rml::TextureHandle nearest_bit{ 1 };
+		static IDirect3DTexture9*           texture_of( Rml::TextureHandle handle ) noexcept {
+            return reinterpret_cast< IDirect3DTexture9* >( handle & ~nearest_bit );
+		}
+
 		// the handle RmlUi holds for the backdrop: this object's address,
 		// never a texture, so it stays valid while the texture is remade.
 		Rml::TextureHandle backdrop_handle( ) const noexcept {
