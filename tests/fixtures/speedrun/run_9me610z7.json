@@ -1,0 +1,36 @@
+{
+ "data": {
+  "id": "9me610z7",
+  "weblink": "https://www.speedrun.com/portal_2/runs/9me610z7",
+  "category": "l9kv40kg",
+  "comment": "Aug 29th First two splits were nasty but the rest were ok.",
+  "date": null,
+  "videos": {
+   "links": [
+    {
+     "uri": "http://www.twitch.tv/sweeneylive/c/2840584"
+    }
+   ]
+  },
+  "times": {
+   "primary": "PT38M15S",
+   "primary_t": 2295
+  },
+  "values": {
+   "38dj54e8": "mln3x8nq",
+   "j84pgdy8": "1py8d5k1"
+  },
+  "players": {
+   "data": [
+    {
+     "rel": "guest",
+     "name": "Whac"
+    },
+    {
+     "rel": "guest",
+     "name": "Sweeney"
+    }
+   ]
+  }
+ }
+}

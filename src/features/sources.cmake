@@ -55,6 +55,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/split_pills.cpp
   src/features/meetings/meetings_file.cpp
   src/features/meetings/meetings_map.cpp
+  src/features/speedrun/speedrun_board.cpp
+  src/features/speedrun/speedrun_boards.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
   src/features/run_mode/run_mode.cpp
