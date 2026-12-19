@@ -266,13 +266,25 @@ namespace p2sr::game {
 			signatures.engine_type                    = "7CEngine";
 			signatures.engine_frame_timing            = 0x10;
 			signatures.engine_frame_timing_size       = 0x18;
-			signatures.audio_module                   = "vaudio_miles.so";
-			signatures.audio_type                     = "7CVAudio";
-			signatures.audio_create_decoder_slot      = 2;
-			signatures.audio_destroy_decoder_slot     = 3;
-			signatures.bink_module                    = "valve_avi.so";
-			signatures.bink_open_export               = "BinkOpen";
-			signatures.bink_close_export              = "BinkClose";
+			// held keys through a load (#1408, docs/re/savestates.md "Held keys").
+			signatures.input_state_check          = "0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2 02 00 00 74 ? 69 54 24 0C 60 16 00 00 89 D8 "
+			                                        "89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00 00";
+			signatures.input_state_buttons        = 0x9a0;
+			signatures.input_state_stride         = 0x1660;
+			signatures.input_state_count          = 2;
+			signatures.input_state_button_bytes   = 0x58;
+			signatures.key_states                 = "0F B6 04 F5 ? ? ? ? 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1";
+			signatures.xref_key_states            = 4;
+			signatures.key_state_stride           = 8;
+			signatures.key_state_count            = 674;
+			signatures.kbutton_size               = 24;
+			signatures.audio_module               = "vaudio_miles.so";
+			signatures.audio_type                 = "7CVAudio";
+			signatures.audio_create_decoder_slot  = 2;
+			signatures.audio_destroy_decoder_slot = 3;
+			signatures.bink_module                = "valve_avi.so";
+			signatures.bink_open_export           = "BinkOpen";
+			signatures.bink_close_export          = "BinkClose";
 
 			// vgui's interfaces: docs/re/frontend.md and docs/re/console.md.
 			signatures.engine_vgui_get_panel_slot          = 2;
