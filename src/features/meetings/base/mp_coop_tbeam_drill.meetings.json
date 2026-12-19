@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "map": "mp_coop_tbeam_drill",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto60-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ 2128, 496, 0 ], "maxs": [ 2448, 912, 112 ] } ] },
+    { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ -32, 896, 0 ], "maxs": [ 208, 1152, 173.08 ] } ],
+      "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
+    { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ -550.01, 1153.99, -65.87 ], "maxs": [ -522.01, 1177.99, 30.13 ] }, { "robot": "blue", "mins": [ -550.01, 870.01, -65.87 ], "maxs": [ -522.01, 894.01, 30.13 ] } ],
+      "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "coop_man_portal_open", "why": "nothing in the map's outputs sets its states" },
+    { "logic": "InstanceAuto60-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

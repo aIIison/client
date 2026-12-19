@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "map": "mp_coop_separation_1",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ 2000, 1056, 0 ], "maxs": [ 2480, 1904, 112 ] } ] },
+    { "name": "coopman_airlock_success", "kind": "airlock", "logic": "coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 2248, -384, 0 ], "maxs": [ 2496, -128, 160 ] }, { "robot": "any", "mins": [ 1984, -384, 0 ], "maxs": [ 2232, -128, 160 ] } ],
+      "met": { "target": "orange_door_1-proxy", "input": "OnProxyRelay1", "delay": 0 } },
+    { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 2112, -4096, -128 ], "maxs": [ 2368, -3776, 109.08 ] } ],
+      "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
+    { "name": "exit", "kind": "exit", "logic": "InstanceAuto45-coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ 2367.98, -4608, -131.87 ], "maxs": [ 2395.98, -4584, -35.87 ] }, { "robot": "blue", "mins": [ 2084, -4608, -131.87 ], "maxs": [ 2112, -4584, -35.87 ] } ],
+      "met": { "target": "InstanceAuto45-blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

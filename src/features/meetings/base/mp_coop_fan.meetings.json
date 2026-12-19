@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "map": "mp_coop_fan",
+  "meetings": [
+    { "name": "start", "kind": "start",
+      "boxes": [ { "robot": "any", "mins": [ 1520, 80, 8785.23 ], "maxs": [ 1744, 112, 8873.23 ] } ] },
+    { "name": "@door_manager", "kind": "both_press", "logic": "@door_manager",
+      "presses": [ { "entity": "lever_1-push_button_knob", "position": [ -638, 856, -283.91 ] }, { "entity": "lever_2-push_button_knob", "position": [ -638, 1114, -281.68 ] } ], "window": 0.79,
+      "met": { "target": "office_spotlight", "input": "TurnOn", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "blue_dropper-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

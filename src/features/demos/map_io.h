@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 // a map's entities and their outputs as its BSP file has them (#1146): what
@@ -36,6 +37,9 @@ namespace p2sr::demos {
 		vector_t     m_maxs{ };
 		std::int32_t m_spawnflags{ };
 		bool         m_start_disabled{ };
+		// every other key as the map has it (a button's "Delay", a door's
+		// "speed"), for readers that need more than the fields above.
+		std::vector< std::pair< std::string, std::string > > m_values;
 		// m_outputs from m_first_output.
 		std::size_t m_first_output{ };
 		std::size_t m_output_count{ };
@@ -45,6 +49,9 @@ namespace p2sr::demos {
 		std::vector< map_io_entity_t > m_entities;
 		std::vector< map_io_output_t > m_outputs;
 	};
+
+	// entity's value of key (any case); null when it has none.
+	const std::string* map_value( const map_io_entity_t& entity, const char* key ) noexcept;
 
 	// a brush model's box, around its entity's origin.
 	struct map_model_t {

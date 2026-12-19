@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "map": "mp_coop_paint_walljumps",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto61-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ 1856, 1120, -736 ], "maxs": [ 2240, 1568, -624 ] } ] },
+    { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 256, 648, 364.08 ], "maxs": [ 640, 1056, 560 ] } ],
+      "met": { "target": "@relay_exit_door_open", "input": "Trigger", "delay": 0 } },
+    { "name": "airlock_1", "kind": "airlock", "logic": "airlock_1-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 1096, 264, 0 ], "maxs": [ 1464, 712, 128 ] } ],
+      "met": { "target": "airlock_1-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
+    { "name": "exit", "kind": "exit", "logic": "coop_man_start_transition",
+      "boxes": [ { "robot": "blue", "mins": [ 156, 1404, 304 ], "maxs": [ 260, 1436, 464 ] }, { "robot": "orange", "mins": [ 764, 1412, 304 ], "maxs": [ 868, 1444, 464 ] } ],
+      "met": { "target": "timer_try_exit", "input": "Enable", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto61-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

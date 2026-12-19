@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "map": "mp_coop_paint_speed_fling",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto90-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ -960, 32, 896 ], "maxs": [ -576, 480, 1008 ] } ] },
+    { "name": "airlock1", "kind": "airlock", "logic": "airlock1-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ -824, -1064, 128 ], "maxs": [ -456, -616, 256 ] } ],
+      "met": { "target": "airlock1-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
+    { "name": "exit", "kind": "exit", "logic": "coop_man_start_transition",
+      "boxes": [ { "robot": "blue", "mins": [ 1080, 448, -464 ], "maxs": [ 1184, 480, -304 ] }, { "robot": "orange", "mins": [ 1088, -160, -464 ], "maxs": [ 1192, -128, -304 ] } ],
+      "met": { "target": "timer_try_exit", "input": "Enable", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto90-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}
