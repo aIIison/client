@@ -158,6 +158,13 @@ namespace p2sr {
 	inline constexpr const char* coop_loading_videos[]{ "coop_bots_load", "coop_bots_load_wave", "coop_bluebot_load", "coop_orangebot_load" };
 	bool                         coop_loading_video( const char* name ) noexcept;
 
+	// the AMC intro (#1474, docs/re/coop.md "The AMC intro"): mp_coop_start's
+	// logic_playmovie sends every player "playvideo_exitcommand_nointerrupt
+	// coop_intro end_movie <entity>" once both are in. the client runs
+	// stopvideos the moment it opens, as every runner does by hand.
+	inline constexpr const char* coop_intro_video_command{ "playvideo_exitcommand_nointerrupt" };
+	inline constexpr const char* coop_intro_video{ "coop_intro" };
+
 	// the order of those within a level: the level resumes the first time
 	// the variable is set to 0 after the fadeout, and its transition is the
 	// first transition video after the resume (one before it is the waiting

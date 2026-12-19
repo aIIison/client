@@ -1553,6 +1553,57 @@ the video is one of the four in `coop_loading_videos` (`src/engine/coop_logic.h`
   [Coop level timing](#coop-level-timing-395). Not run in game on Linux for this change.
 - **Risks:** a new or renamed coop loading video plays again until it is added to the list.
 
+## The AMC intro (#1474)
+
+The cutscene (`media/coop_intro.bik`) that opens a coop campaign run on `mp_coop_start`. Runners
+skip it with `stopvideos`; `EngineBridge::IntroVideoCommand` (`src/engine/coop_bridge.cpp`) does
+the same the moment it opens, live and in demo playback, and logs
+`[p2sr] coop: stopped the intro video coop_intro`.
+
+- **Signature:** none. Both commands are found by name through `ICvar::FindCommand`, on either
+  OS: `playvideo_exitcommand_nointerrupt` is wrapped with `CommandWrap`, and `stopvideos` is
+  called through its callback (`code_command`).
+- **How the intro starts** (the map's entity lump, read with a BSP entity dump, and the shipped
+  `scripts/vscripts/coop/mp_coop_start_connected.nut`):
+  - a `logic_eventlistener` on `player_spawn_orange` runs `OrangeConnected()` on
+    `script_dev_start`, which fires `@relay_start_both_connected` after 1 s, which fires
+    `playmovie_connect_intro` (a `logic_playmovie`, `MovieFilename` `coop_intro`, `allowskip` 0)
+    `PlayMovieForAllPlayers` after 1 more second. `OnPlaybackFinished` enables `teleport_start`,
+    which puts both players in the level (the fullgame timer's coop start rule).
+  - At `developer` 1 or more the script skips the intro (a test runs at `developer 0`).
+  - The intro starts about 2 s after the second player spawns, so a `stopvideos` at coop spawn
+    would come too early. That is why the community srconfigs run theirs on every coop spawn but
+    this map's.
+  - `coop_intro` is in no other map of the base game or its DLC folders.
+- **Server** (`server.dll`, REA/Ghidra, SHA-256 `012cfbc8…266c84ad`): `PlayMovieForAllPlayers`
+  (`0x10196960`) formats `"%s %s end_movie %s\n"` with `playvideo_exitcommand_nointerrupt` (or
+  `playvideo_exitcommand` when `allowskip` is set), the movie name and the entity's name, and
+  sends it to each player through `VEngineServer` slot 39 (`ClientCommand`, vtable `+0x9c`). `PlayMovie` (`0x101968e0`)
+  sends the same line to the local client only. So the client runs
+  `playvideo_exitcommand_nointerrupt coop_intro end_movie playmovie_connect_intro`, and a demo
+  records it as one of its commands.
+- **Client** (`client.dll`, REA/Ghidra, SHA-256 `64350581…7d8a8f`): `stopvideos` is registered
+  with flags 0 (its static initializer at `0x106f7360` passes callback `0x101d3050`); the callback reads no arguments and stops
+  every open video panel, whose exit command then tells the server, which fires
+  `__MovieFinished`. Because its flags lack `FCVAR_SERVER_CAN_EXECUTE`, a `stopvideos` queued
+  with `ClientCmd_Unrestricted` from inside the server's command is refused ("FCVAR_SERVER_CAN_EXECUTE
+  prevented server running command: stopvideos", seen in game), so the wrap calls the callback
+  directly after the game's own `playvideo_exitcommand_nointerrupt` callback returns.
+- **Demo playback:** the recorded command reaches the same wrap only when the demo command block
+  lets it through; by default (#719) it is blocked with every other demo command
+  (`demo: blocked its command "playvideo_exitcommand_nointerrupt coop_intro ..."`), so the intro
+  never plays back.
+- **Status:** verified in game on Windows, 2026-12-19, with `tests/game/coop_amc_intro.cfg`
+  (split screen host, `developer 0`): both live starts logged the stopped line in the tick of
+  `PlayMovieForAllPlayers`, then `__MovieFinished` and `teleport_start` `Enable` 11 to 15 ticks
+  later; playback with `demo_commands_block = off` logged the stopped line for the demo's two
+  copies of the command, and with the default block logged the command as blocked. The game also
+  prints `Unknown command: end_movie` after the stop (inferred: the panel's exit command run on the
+  client); the server still gets the finish. Online coop wasn't run: a guest receives the same command from its host
+  and runs the same wrap.
+- **Linux:** the same names and the same wrap; nothing OS specific. Not run in game on Linux.
+- **Risks:** a runner who wants to watch the intro can't; there is no setting for it.
+
 ## Connection quality (#612)
 
 The HUD's **Coop connection** reads what the engine's own net channel measures. Nothing is sent for it.

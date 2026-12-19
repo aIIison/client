@@ -3,6 +3,7 @@
 #include "console.h"
 #include "engine_signatures.h"
 #include "map_entities.h"
+#include "text.h"
 #include "ticks.h"
 #include "vmt.h"
 
@@ -183,6 +184,8 @@ namespace p2sr {
 			add_problem( "coop: the game's playvideo_end_level_transition wasn't found; coop_level_transition is off and the coop loading videos play" );
 		if( !m_change_callback )
 			add_problem( "coop: the game's stop_transition_videos_fadeout or ss_force_primary_fullscreen wasn't found; coop_level_resume is off" );
+		if( !m_intro_video.install( cvar, coop_intro_video_command, &IntroVideoCommand ) )
+			add_problem( "coop: the game's playvideo_exitcommand_nointerrupt wasn't found; the AMC intro plays" );
 	}
 
 	// a guest's buttons (#428): every key bound to a button runs "+name
@@ -362,6 +365,7 @@ namespace p2sr {
 		m_change_callback = false;
 		m_transition_video.remove( );
 		m_transition_fadeout.remove( );
+		m_intro_video.remove( );
 		m_primary_fullscreen = nullptr;
 		m_coop_level.level_end( );
 	}
@@ -467,6 +471,27 @@ namespace p2sr {
 		if( !bridge->m_hooks_removed )
 			bridge->m_coop_level.fadeout( );
 		bridge->m_transition_fadeout.call_original( command );
+	}
+
+	// playvideo_exitcommand_nointerrupt <video> <exit command>: a
+	// logic_playmovie's movie, live or replayed from a demo. the AMC intro
+	// (#1474) opens as the game opens it, then the game's stopvideos closes
+	// it at once, which runs its exit command as a runner's own does. called
+	// directly: the server sent this command, and the engine refuses a
+	// queued stopvideos from it (no FCVAR_SERVER_CAN_EXECUTE). stopvideos
+	// reads no arguments, so it gets this command's.
+	void P2SR_CDECL EngineBridge::IntroVideoCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		bridge->m_intro_video.call_original( command );
+		if( bridge->m_hooks_removed || command.ArgC( ) < 2 || !equal_without_case( command.Arg( 1 ), coop_intro_video ) )
+			return;
+		if( const con_command_t* const stop = code_command( bridge->m_interfaces.cvar( ), "stopvideos" ) ) {
+			stop->m_callback( command );
+			console_detail( "[p2sr] coop: stopped the intro video %s\n", command.Arg( 1 ) );
+		}
 	}
 
 	// every ConVar set anywhere reaches this, changed or not: one compare
