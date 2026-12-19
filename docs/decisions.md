@@ -33,6 +33,27 @@ its end when a demo plays to its end, coop demos included.
 (docs/re/demo_playback.md, "A demo's own end") and ends a coop demo's length at its final pause;
 the Linux call site is #1483.
 
+### 2026-12-19 · maintainer · The fullgame timer shows a fullgame run's demos as they play
+**Decision:** while a fullgame run's demos play from the Full game board, the HUD shows the
+existing fullgame timer element, not a second one: the run's time so far, carried across the demos
+already played (each by its length) plus the demo player's own tick in the one that plays, and a
+split on each map change against the player's PB and golds for the category. The run ends where
+the live timer's end rule fires, judged from the demos, with the final split and time held there.
+Nothing of it is stored or sent as a timer event. A challenge mode demo keeps the CM timer; a lone demo that is neither shows
+no run timer.
+**Means:** #1478. The reference is the time the board lists for the run, which is the speedrun
+timer's own count: SAR writes it into a run's last demo when the timer stops, one segment per
+demo, and it holds what the demos alone don't (a Vault save's 18980 ticks from its start input,
+the Tube Ride's and Long Fall's fixed times, the timed pause on sp_a1_wakeup, coop's paused ticks
+left out). A run whose last demo has that count is timed by it, demo by demo, and ends on the
+board's time (the verifiers' retime, a few ticks off the count): the SP WR and the AMC WR end on
+54:53.23 and 25:00.15 as the board does. Each demo's length is #1480's (sign-on left out, a coop
+demo up to its final pause). A run without the count falls back to the demos' lengths: loads add
+nothing (the coop level events don't fire in a demo), and the end is where the live timer's end rule fires, judged from the
+demos; demo rule judging reads a portal detector's box (the moon shot) and the movie command a
+demo keeps (coop's outros). Its start is a new game's 0, as SP's three start inputs come from
+scripts and a logic_case no demo shows.
+
 ### 2026-12-19 · maintainer · The client skips the AMC intro with stopvideos, in Run mode too
 **Decision:** the maintainer asked the client to skip the intro cutscene that opens a coop
 campaign run on the Calibration Course (`mp_coop_start`) by running the game's own `stopvideos`

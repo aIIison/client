@@ -445,8 +445,10 @@ namespace p2sr {
 		// partner's actions come with the partner screen (RP7).
 		fullgame_sources.m_user_data           = m_user_data.c_str( );
 		fullgame_sources.m_user_agent          = user_agent( );
+		fullgame_sources.m_game_root           = &Client::game_root;
 		fullgame_sources.m_actions.m_play_demo = member_callback< &Client::play_demo >;
 		fullgame_sources.m_actions.m_demo_ends = member_callback< &Client::m_engine, &EngineBridge::demo_ends >;
+		fullgame_sources.m_actions.m_demo_tick = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
 		fullgame_sources.m_actions.m_open_url  = []( void*, const char* url ) {
             return os::open_url( url );
 		};

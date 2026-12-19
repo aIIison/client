@@ -4,8 +4,10 @@
 #include "display_format.h"
 #include "screen_input.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <cstring>
@@ -362,6 +364,8 @@ namespace p2sr::fullgame {
 	void FullgameScreen::remove( ) {
 		stop_fetch( );
 		m_watch.remove( );
+		if( m_sources.m_timer )
+			m_sources.m_timer->stop_watching( );
 		m_speedrun.remove( );
 		m_board_request = speedrun::invalid_request;
 		m_board_category.clear( );
@@ -761,9 +765,11 @@ namespace p2sr::fullgame {
 		if( m_fetch.joinable( ) )
 			m_fetch.join( );
 
-		m_fetch_run    = *run;
-		m_fetch_result = { };
-		m_after        = after;
+		m_fetch_run      = *run;
+		m_fetch_root     = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
+		m_fetch_category = &current( );
+		m_fetch_result   = { };
+		m_after          = after;
 		m_fetch_done.store( false );
 		m_fetch_cancel.store( false );
 		m_fetch_bytes.store( 0 );
@@ -789,6 +795,13 @@ namespace p2sr::fullgame {
 			};
 			options.m_progress_context = this;
 			run_demos::fetch( m_fetch_run, options, m_fetch_result );
+			// what Watch plays, and where the run starts and ends in it.
+			if( m_after == after_fetch_t::watch && !m_fetch_cancel.load( std::memory_order_relaxed ) ) {
+				// the board's time, in ticks, ends the run where the board does.
+				const double board_ticks = static_cast< double >( m_fetch_run.m_time_ms ) / 1000.0 / default_interval_per_tick;
+				m_fetch_paths            = watch_paths( m_fetch_result.m_demos );
+				m_fetch_bounds           = watch_bounds( *m_fetch_category, m_fetch_paths, m_fetch_root, m_fetch_run.m_time_ms > 0 ? static_cast< std::int32_t >( std::llround( board_ticks ) ) : no_time );
+			}
 			m_fetch_done.store( true, std::memory_order_release );
 		} );
 		publish( );
@@ -856,8 +869,16 @@ namespace p2sr::fullgame {
 			if( run && run->m_id == m_fetch_run.m_id )
 				title = run_title( m_board.m_rows[ row ] );
 		}
-		if( !m_watch.play_list( watch_paths( result.m_demos ), title.c_str( ) ) )
+		if( !watch_list( m_fetch_paths, title.c_str( ), m_fetch_bounds ) )
 			notice( "The run's demos couldn't play" );
+	}
+
+	bool FullgameScreen::watch_list( const std::vector< std::string >& paths, const char* title, const watch_bounds_t& bounds ) {
+		if( !m_watch.play_list( paths, title ) )
+			return false;
+		if( m_sources.m_timer )
+			m_sources.m_timer->watch( &watched_run, this, bounds );
+		return true;
 	}
 
 	void FullgameScreen::cancel_download( ) {
@@ -886,6 +907,17 @@ namespace p2sr::fullgame {
 	std::uint32_t FullgameScreen::watch_ends( void* context ) {
 		const fullgame_actions_t& actions = static_cast< FullgameScreen* >( context )->m_sources.m_actions;
 		return actions.m_demo_ends ? actions.m_demo_ends( actions.m_context ) : 0;
+	}
+
+	std::int32_t FullgameScreen::watched_tick( void* context ) {
+		const fullgame_actions_t& actions = static_cast< FullgameScreen* >( context )->m_sources.m_actions;
+		return actions.m_demo_tick ? actions.m_demo_tick( actions.m_context ) : 0;
+	}
+
+	bool FullgameScreen::watched_run( void* context, watched_t& run ) {
+		const boards::DemoWatch& watch = static_cast< FullgameScreen* >( context )->m_watch;
+		run                            = { watch.list_index( ), watched_tick( context ) };
+		return watch.waiting( ) && watch.list_size( ) > 0;
 	}
 
 	// back from the run's demos: the screen, on the board it played from.

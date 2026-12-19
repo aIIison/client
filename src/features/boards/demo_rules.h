@@ -1,5 +1,6 @@
 #pragma once
 
+#include "demos/demo_commands.h"
 #include "demos/demo_gates.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_presses.h"
@@ -15,7 +16,9 @@
 // demo shows (#1146): the map's outputs (demos/map_io.h) say what sends a
 // rule's input, and the demo has when that happened. what a demo shows is
 // where its player stood (a trigger's box touched), its named buttons going
-// down and up (demo_presses.h) and the portals placed (demo_gates.h). an
+// down and up (demo_presses.h), the portals placed (demo_gates.h, and so a
+// portal detector's box reached) and the movies the server had the player
+// play (demo_commands.h: a logic_playmovie's input, #1478). an
 // input sent from anything else (a script, a counter, a cube on a trigger)
 // can't be judged, nor can one with any sender that can't. in coop the
 // demo has one player's positions, so a trigger the partner may touch
@@ -51,10 +54,19 @@ namespace p2sr::boards {
 		// the server's clock already.
 		const std::vector< demos::server_tick_t >* m_server_ticks;
 		bool                                       m_coop;
+		// the demo's commands, on the positions' ticks; null: no movie is judged.
+		const std::vector< demos::console_command_t >* m_commands{ };
 	};
 
 	// the judged rules' events (their inputs, and the portals placed), in
 	// tick order, for triggers::replay_splits.
 	void rule_events( const demos::map_io_t& map, const triggers::trigger_set_t& set, const std::vector< judgement_t >& judged, const demo_shows_t& shows,
 	                  std::vector< triggers::replay_event_t >& events );
+
+	// all of the above for one demo file's bytes, of map, with the map's file
+	// under game_root (demos::map_file; null or "": positions only judge):
+	// each rule's judgement and the judged rules' events, on the demo's
+	// positions (read_positions, or the run's part of them).
+	void demo_rule_events( const std::uint8_t* bytes, std::size_t size, const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set, const char* map,
+	                       const char* game_root, std::vector< judgement_t >& judged, std::vector< triggers::replay_event_t >& events );
 }

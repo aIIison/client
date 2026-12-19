@@ -452,24 +452,40 @@ namespace p2sr {
 			const std::string           path = file.is_absolute( ) ? file.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / file ).u8string( );
 			console_print( command.Arg( 1 )[ 0 ] && g_client.m_cm_watch.play( path.c_str( ), command.Arg( 1 ) ) ? "[p2sr] demo watch: playing %s\n" : "[p2sr] demo watch: %s couldn't play\n", command.Arg( 1 ) );
 		} );
-		// p2sr_demo_watch_list <file> <file>... or newest <count>: demos
-		// played one after another as one watch (#1422), for
-		// tests/game/watch_demo_list.cfg; newest takes the index's newest
-		// demos, oldest first.
-		client.m_engine.add_command( "p2sr_demo_watch_list", "Watch demos one after another: p2sr_demo_watch_list <file> <file>... (paths that aren't absolute in the user data folder) or newest <count>.", []( const sdk::CCommand& command ) {
+		// a demo list command's files: <file> <file>... (paths that aren't
+		// absolute in the user data folder) or newest <count>, the index's
+		// newest demos, oldest first.
+		static constexpr auto watch_list_paths = []( const sdk::CCommand& command ) {
 			std::vector< std::string > paths;
 			if( std::strcmp( command.Arg( 1 ), "newest" ) == 0 ) {
 				std::vector< demo_t > newest( static_cast< std::size_t >( std::clamp( std::atoi( command.Arg( 2 ) ), 1, 32 ) ) );
 				newest.resize( g_client.m_store.demos( nullptr, newest.data( ), newest.size( ) ) );
 				for( auto demo = newest.rbegin( ); demo != newest.rend( ); ++demo )
 					paths.push_back( g_client.m_demo_folder + "/" + demo->m_file );
+				return paths;
 			}
-			const bool by_name = std::strcmp( command.Arg( 1 ), "newest" ) != 0;
-			for( int index = 1; by_name && index < command.ArgC( ); ++index ) {
+			for( int index = 1; index < command.ArgC( ); ++index ) {
 				const std::filesystem::path file = std::filesystem::u8path( command.Arg( index ) );
 				paths.push_back( file.is_absolute( ) ? file.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / file ).u8string( ) );
 			}
+			return paths;
+		};
+		// p2sr_demo_watch_list <file> <file>... or newest <count>: demos
+		// played one after another as one watch (#1422), for
+		// tests/game/watch_demo_list.cfg.
+		client.m_engine.add_command( "p2sr_demo_watch_list", "Watch demos one after another: p2sr_demo_watch_list <file> <file>... (paths that aren't absolute in the user data folder) or newest <count>.", []( const sdk::CCommand& command ) {
+			const std::vector< std::string > paths = watch_list_paths( command );
 			console_print( g_client.m_cm_watch.play_list( paths, "Demo list" ) ? "[p2sr] demo watch list: playing %zu demos\n" : "[p2sr] demo watch list: none of %zu played\n", paths.size( ) );
+		} );
+		// p2sr_fullgame_watch_list, the same files: a run's demos as the Full
+		// game board plays them, on the fullgame timer (#1478), for
+		// tests/game/fullgame_watch.cfg.
+		client.m_engine.add_command( "p2sr_fullgame_watch_list", "Watch demos as a fullgame run's, on the fullgame timer: p2sr_fullgame_watch_list <file> <file>... or newest <count>.", []( const sdk::CCommand& command ) {
+			// the bounds read the demos here, on the game thread: a test command's.
+			const std::vector< std::string > paths  = watch_list_paths( command );
+			const fullgame::watch_bounds_t   bounds = fullgame::watch_bounds( g_client.m_fullgame.category( ), paths, Client::game_root( ) );
+			console_print( "[p2sr] fullgame watch list: starts at %d ticks, ends on demo %d tick %d\n", static_cast< int >( bounds.m_start_ticks ), static_cast< int >( bounds.m_end_demo ), static_cast< int >( bounds.m_end_tick ) );
+			console_print( g_client.m_fullgame_menu.watch_list( paths, "Run", bounds ) ? "[p2sr] fullgame watch list: playing %zu demos\n" : "[p2sr] fullgame watch list: none of %zu played\n", paths.size( ) );
 		} );
 		// p2sr_demo_watch_state: where a list watch is, for the same tests.
 		client.m_engine.add_command( "p2sr_demo_watch_state", "Print the demo watch's state.", []( const sdk::CCommand& ) {

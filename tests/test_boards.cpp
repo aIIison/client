@@ -3073,6 +3073,66 @@ namespace p2sr::tests {
 			return triggers::read_set( text.data( ), text.size( ), set, error );
 		}
 
+		// #1478: a portal placed in a portal detector's box (the moon shot)
+		// and a movie the server had the player play (coop's outro, a
+		// command the demo keeps) judge the inputs they send and get.
+		bool test_demo_rules_portal_and_movie( ) {
+			constexpr char                          text[]{ "{ \"classname\" \"worldspawn\" }\n"
+			                                                                         "{ \"classname\" \"func_portal_detector\" \"model\" \"*1\" \"OnStartTouchPortal\" \"@glados\x1bRunScriptCode\x1b"
+			                                                                         "BBPortalPlaced()\x1b"
+			                                                                         "0\x1b-1\" }\n"
+			                                                                         "{ \"classname\" \"logic_script\" \"targetname\" \"@glados\" }\n"
+			                                                                         "{ \"classname\" \"logic_playmovie\" \"targetname\" \"movie_outro\" }\n" };
+			const std::vector< demos::map_model_t > models{ { { 0, 0, 0 }, { 0, 0, 0 } }, { { 900, -100, -100 }, { 1100, 100, 100 } } };
+			demos::map_io_t                         map;
+			triggers::trigger_set_t                 set;
+			if( !demos::parse_map_io( text, sizeof( text ) - 1, models, map ) ||
+			    !rules_set( R"rules({ "name": "Moon", "kind": "entity", "target_name": "@glados", "input": "RunScriptCode", "parameter": "BBPortalPlaced()", "action": "start"
+		},
+			    { "name": "Outro", "kind": "entity", "target_name": "movie_outro", "input": "PlayMovieForAllPlayers" })rules",
+			                set ) )
+				return false;
+
+			// a portal beside the box on server tick 1100, one in it on 1300;
+			// the outro's line on demo tick 350, another movie's before it.
+			std::vector< demos::demo_position_t > positions;
+			std::vector< demos::server_tick_t >   ticks;
+			for( std::int32_t tick = 0; tick <= 400; tick += 2 ) {
+				positions.push_back( { tick, { 0.0f, 0.0f, 0.0f } } );
+				ticks.push_back( { tick, tick + 1000 } );
+			}
+			std::vector< demos::gate_change_t > gates( 2 );
+			for( std::size_t index = 0; index < gates.size( ); ++index ) {
+				gates[ index ].m_kind     = demos::gate_kind_t::portal;
+				gates[ index ].m_prop     = demos::gate_prop_t::activated;
+				gates[ index ].m_value    = 1;
+				gates[ index ].m_tick     = index == 0 ? 1100 : 1300;
+				gates[ index ].m_position = { index == 0 ? 800.0f : 1000.0f, 0.0f, 0.0f };
+			}
+			const std::vector< demos::console_command_t > commands{ { 200, "playvideo_exitcommand_nointerrupt intro end_movie other_movie" },
+			                                                        { 350, "playvideo_exitcommand_nointerrupt coop_outro end_movie movie_outro\n" } };
+			std::vector< boards::judgement_t >            judged;
+			boards::judge_rules( &map, set, false, judged );
+			std::vector< triggers::replay_event_t > events;
+			boards::rule_events( map, set, judged, { &positions, nullptr, &gates, &ticks, false, &commands }, events );
+			const bool ok = judged.size( ) == 2 && judged[ 0 ] == boards::judgement_t::judged && judged[ 1 ] == boards::judgement_t::judged && events.size( ) == 2 &&
+			                events[ 0 ].m_tick == 300 && events[ 0 ].m_rule == &set.m_rules[ 0 ] && events[ 1 ].m_tick == 350 && events[ 1 ].m_rule == &set.m_rules[ 1 ];
+
+			// the demo's commands as the file has them.
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_paint_longjump_intro", 400 );
+			add_frame( bytes, 4, 350 );
+			const char line[]{ "playvideo_exitcommand_nointerrupt coop_outro end_movie movie_outro" };
+			add_int( bytes, static_cast< std::int32_t >( sizeof( line ) ) );
+			bytes.insert( bytes.end( ), line, line + sizeof( line ) );
+			add_frame( bytes, 7, 400 );
+			std::vector< demos::console_command_t > read;
+			const bool                              file = demos::read_console_commands( bytes.data( ), bytes.size( ), read ) && read.size( ) == 1 && read[ 0 ].m_tick == 350 &&
+			                  read[ 0 ].m_text == line;
+			if( !ok || !file )
+				std::printf( "    portal and movie: judged %zu events %zu file %d\n", judged.size( ), events.size( ), file );
+			return ok && file;
+		}
+
 		bool test_demo_rules( ) {
 			const std::vector< demos::map_model_t > models{ { { 0, 0, 0 }, { 0, 0, 0 } }, { { 0, -64, 0 }, { 64, 64, 64 } }, { { 900, 900, 0 }, { 964, 964, 64 } }, { { 150, -64, 0 }, { 250, 64, 64 } } };
 			demos::map_io_t                         map;
@@ -3271,6 +3331,7 @@ namespace p2sr::tests {
 		    { "boards import fails closed", test_boards_import_failed },
 		    { "boards import summary", test_import_summary },
 		    { "boards demo rules judged", test_demo_rules },
+		    { "boards demo rules portal detector and movie", test_demo_rules_portal_and_movie },
 		    { "boards demo rules: shipped sets and a WR", test_demo_rules_shipped },
 		};
 	}

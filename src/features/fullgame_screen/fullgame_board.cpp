@@ -1,6 +1,10 @@
 #include "fullgame_board.h"
 
+#include "boards/demo_rules.h"
+#include "demos/demos.h"
+#include "demos/stamp_format.h"
 #include "display_format.h"
+#include "files.h"
 #include "run_demos/run_links.h"
 #include "store.h"
 #include "text.h"
@@ -9,6 +13,130 @@
 #include <cstdio>
 
 namespace p2sr::fullgame {
+	namespace {
+		// the first tick of the demo (bytes, of map) where an entity rule
+		// fires; -1 for none, or one the demo can't show.
+		std::int32_t fired_tick( const std::string& bytes, const char* map, const rule_t& rule, const std::string& game_root ) {
+			const auto*                           data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+			std::vector< demos::demo_position_t > positions;
+			if( !demos::read_positions( data, bytes.size( ), positions ) || positions.empty( ) )
+				return -1;
+
+			const triggers::trigger_set_t           set = rule_set( rule );
+			std::vector< boards::judgement_t >      judged;
+			std::vector< triggers::replay_event_t > events;
+			boards::demo_rule_events( data, bytes.size( ), positions, set, map, game_root.c_str( ), judged, events );
+			if( judged.empty( ) || judged[ 0 ] != boards::judgement_t::judged )
+				return -1;
+			for( const triggers::replay_event_t& event : events ) {
+				if( event.m_rule == &set.m_rules[ 0 ] )
+					return event.m_tick;
+			}
+			return -1;
+		}
+
+		// each demo's time as the run's timer counted it, from the count its
+		// last demo carries (one segment per demo), ending at board_ticks
+		// when the board has the run (no_time: at the count's end). the
+		// count holds the rules' time where the demo can't show it: a save
+		// start's, the fixed cutscenes', coop's paused ticks left out. a
+		// demo's uncounted ticks are taken at its start, its length
+		// (lengths) as the playback plays it. false without one.
+		bool timer_times( const std::vector< std::string >& paths, const std::vector< std::int32_t >& lengths, std::int32_t board_ticks, watch_bounds_t& bounds ) {
+			std::string                 bytes;
+			std::vector< std::int32_t > segments;
+			if( paths.empty( ) || !read_file( paths.back( ), bytes ) ||
+			    !demos::stamp::run_segments( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), segments ) || segments.size( ) != paths.size( ) )
+				return false;
+
+			std::int32_t before{ };
+			bounds.m_times.clear( );
+			for( std::size_t demo = 0; demo < paths.size( ); ++demo ) {
+				bounds.m_times.push_back( { before, lengths[ demo ] - segments[ demo ], segments[ demo ] } );
+				before += segments[ demo ];
+			}
+			// the board's time is the verifiers' retime of the count, a tick or so off.
+			demo_time_t& last = bounds.m_times.back( );
+			if( board_ticks != no_time && board_ticks > last.m_before )
+				last.m_ticks = board_ticks - last.m_before;
+			bounds.m_start_ticks = 0;
+			bounds.m_end_demo    = static_cast< std::int32_t >( paths.size( ) - 1 );
+			bounds.m_end_tick    = last.m_ticks;
+			return true;
+		}
+	}
+
+	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths, const std::string& game_root, std::int32_t board_ticks ) {
+		watch_bounds_t              bounds{ };
+		std::vector< std::int32_t > lengths;
+		for( const std::string& path : paths )
+			lengths.push_back( demos::playback_ticks( path ) );
+		if( timer_times( paths, lengths, board_ticks, bounds ) )
+			return bounds;
+
+		// without the count each demo counts its length.
+		std::int32_t before{ };
+		for( const std::int32_t length : lengths ) {
+			bounds.m_times.push_back( { before, 0, length } );
+			before += length;
+		}
+		bounds.m_start_ticks = start_ticks( category, start_choices[ 0 ] );
+
+		std::vector< std::string > maps( paths.size( ) );
+		for( std::size_t demo = 0; demo < paths.size( ); ++demo ) {
+			demos::demo_header_t header{ };
+			if( demos::read_header( paths[ demo ], header ) )
+				maps[ demo ] = header.m_map;
+		}
+		std::string bytes;
+		std::size_t loaded = paths.size( );
+		const auto  fired  = [ & ]( std::size_t demo, const rule_t& rule ) {
+            if( rule.m_kind != rule_kind_t::entity || !equal_without_case( maps[ demo ], rule.m_map ) )
+                return -1;
+            if( loaded != demo && !read_file( paths[ demo ], bytes ) )
+                return -1;
+            loaded = demo;
+            return fired_tick( bytes, maps[ demo ].c_str( ), rule, game_root );
+		};
+
+		std::int32_t end_demo = -1;
+		std::int32_t end_tick{ };
+		bool         every = true;
+		for( std::size_t index = 0; index < category.m_end_count; ++index ) {
+			const rule_t& rule = category.m_ends[ index ];
+			std::int32_t  demo = -1;
+			std::int32_t  tick{ };
+			for( std::size_t at = 0; at < paths.size( ); ++at ) {
+				if( !equal_without_case( maps[ at ], rule.m_map ) )
+					continue;
+				if( rule.m_kind == rule_kind_t::end ) {
+					demo = static_cast< std::int32_t >( at );
+					tick = lengths[ at ];
+					continue;
+				}
+				if( const std::int32_t fires = fired( at, rule ); fires >= 0 ) {
+					demo = static_cast< std::int32_t >( at );
+					tick = fires;
+					break;
+				}
+			}
+			if( demo < 0 ) {
+				every = false;
+				continue;
+			}
+			const bool later = demo > end_demo || ( demo == end_demo && tick > end_tick );
+			if( end_demo < 0 || later == category.m_every_end ) {
+				end_demo = demo;
+				end_tick = tick;
+			}
+		}
+		if( end_demo >= 0 && ( every || !category.m_every_end ) ) {
+			bounds.m_end_demo = end_demo;
+			bounds.m_end_tick = end_tick;
+		}
+		return bounds;
+	}
+
 	demo_links_t demo_links( const speedrun::run_t& run, char* note, std::size_t size ) {
 		bool linked = false;
 		for( const run_demos::link_t& link : run_demos::find_links( run.m_comment ) ) {

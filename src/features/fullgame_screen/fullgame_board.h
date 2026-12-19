@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fullgame/fullgame.h"
 #include "run_demos/run_demos.h"
 #include "speedrun/speedrun_board.h"
 
@@ -53,6 +54,21 @@ namespace p2sr::fullgame {
 	// robot, and the other robot's demo only for a level the first has
 	// none of. demos with no robot known are all kept.
 	std::vector< std::string > watch_paths( const std::vector< run_demos::demo_t >& demos );
+
+	// a watched run's time through its demos (paths, in the run's order;
+	// #1478). a run whose last demo has its speedrun timer's count (SAR's,
+	// demos::stamp::run_segments) gets each demo's time from it, as the
+	// board times the run, and ends on board_ticks (the board's time;
+	// no_time: the count's). without one, each demo counts its length as
+	// the playback plays it (demos::playback_ticks); the start: a new game's, or the
+	// category's fixed one (Long Fall), on the first demo's tick 0; the end:
+	// as the live timer's end rules fire, judged from the demos as the
+	// boards judge a chamber's rules (boards/demo_rules.h) with the maps'
+	// files under game_root: an entity rule's first firing in a demo of its
+	// map, a map end rule at its map's last demo's end; the last of them for
+	// a category that needs every one, else the first. reads whole demos and
+	// maps: on the download's thread.
+	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths, const std::string& game_root, std::int32_t board_ticks = no_time );
 
 	// the line above the rows: "100 runs from speedrun.com", "No runs on
 	// this board yet".

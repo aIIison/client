@@ -289,6 +289,15 @@ namespace p2sr::demos::stamp {
 	bool read( const std::uint8_t* bytes, std::size_t size, report_t& report );
 	bool read_file( const std::string& path, report_t& report );
 
+	// each segment's ticks, in order, of the last finished run a demo
+	// carries: the speedrun timer's count as it stopped, SAR's legacy 0x0a
+	// (its timer writes it into a run's last demo) or the client's
+	// message_speedrun. The timer splits at every demo of a fullgame run, so
+	// that is each demo's time under the rules: a save start's time and the
+	// fixed cutscenes included, coop's paused ticks left out (#1478). false
+	// when the demo has none.
+	bool run_segments( const std::uint8_t* bytes, std::size_t size, std::vector< std::int32_t >& ticks );
+
 	// the last of the client's messages of a type (and name, for variables
 	// and features), or null.
 	const entry_t* find( const report_t& report, message_t type, const char* name = nullptr ) noexcept;

@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // the fullgame timer: one run across many maps, started and ended by its
 // category's rules, split on map changes (the autosplitter) and counted in
@@ -323,6 +324,39 @@ namespace p2sr::fullgame {
 
 	// ---- the timer ------------------------------------------------------------------
 
+	// a fullgame run's demos playing back as one list (#1478): the demo that
+	// plays (from 0) and the demo player's tick in it.
+	struct watched_t {
+		std::size_t  m_demo;
+		std::int32_t m_tick;
+	};
+
+	// what a demo of a watched run adds to its time, as the run's own timer
+	// counted it: the run's time before the demo, then the demo's ticks past
+	// m_skip, up to m_ticks. m_skip is below 0 where the rules count more
+	// than the demo holds (a save start's time, a cutscene's fixed one).
+	struct demo_time_t {
+		std::int32_t m_before{ };
+		std::int32_t m_skip{ };
+		std::int32_t m_ticks{ };
+	};
+
+	// a watched run's time through its demos (fullgame_screen's
+	// watch_bounds): its time at the first demo's tick 0, each demo's share,
+	// and where it ends: in demo m_end_demo, m_end_tick into that demo's
+	// share.
+	struct watch_bounds_t {
+		std::int32_t m_start_ticks{ };
+		std::int32_t m_end_demo{ -1 };  // -1: the demos don't show the end
+		std::int32_t m_end_tick{ };
+		// one per demo; a demo past them counts its own tick.
+		std::vector< demo_time_t > m_times;
+	};
+
+	// asked on each frame of a watch, on the game thread; false once the
+	// demos stopped, which ends the watch.
+	using watched_poll_fn_t = bool ( * )( void* context, watched_t& run );
+
 	struct fullgame_sources_t {
 		Events* m_events;
 		Store*  m_store;   // may be null: nothing is recorded or compared
@@ -415,7 +449,7 @@ namespace p2sr::fullgame {
 		}
 
 		// the run's time in ticks: live while running, the final time once
-		// finished, 0 when idle.
+		// finished, 0 when idle, or the watched run's (watch( )).
 		std::int32_t ticks( ) const noexcept {
 			return m_ticks;
 		}
@@ -434,7 +468,7 @@ namespace p2sr::fullgame {
 		// a legal setup. one that doesn't is never stored, so it is no PB
 		// or gold; a practice one is stored as practice, which isn't either.
 		bool counts( ) const noexcept {
-			return !m_practice && m_not_legal == 0;
+			return !m_practice && m_not_legal == 0 && !m_watching;
 		}
 
 		// the PB's final time for this category; no_time without one.
@@ -508,6 +542,24 @@ namespace p2sr::fullgame {
 			return m_following;
 		}
 
+		// a fullgame run's demos play back as one list (#1478): until poll
+		// says they stopped, the time and splits are the watched run's, as
+		// the HUD shows a live run's: its time from the demos' own ticks
+		// (the rules time a run by its demos, so loads add nothing; the coop
+		// level events don't fire in a demo, so a coop level counts all its
+		// demo) from where bounds start it, a split on each map change and
+		// the final one where bounds end it, which holds the final time,
+		// against the category's PB and golds. the state stays idle: nothing
+		// of it is ever stored or sent as a timer event, and no live run
+		// starts meanwhile. a live run still going ends as a reset. false
+		// while the timer is off or not installed.
+		bool watch( watched_poll_fn_t poll, void* context, const watch_bounds_t& bounds );
+		void stop_watching( );
+
+		bool watching( ) const noexcept {
+			return m_watching;
+		}
+
 		// for tests and tools: what the matchers call when a rule fires.
 		void start( std::int32_t tick );
 		void end_rule( std::size_t index, std::int32_t tick );
@@ -556,6 +608,9 @@ namespace p2sr::fullgame {
 		void         segment_split( std::int32_t ticks );
 		void         end_fired( std::size_t index, std::int32_t ticks );
 		void         end( attempt_result_t result, std::int32_t ticks );
+		void         map_split( const char* map, std::int32_t ticks );
+		void         load_comparison( const chapter_setup_t& setup );
+		void         follow_watch( const game_state_t& state );
 		std::int32_t elapsed( std::int32_t tick ) const noexcept;
 		std::int32_t extra_ticks( ) const noexcept;
 		bool         coop_events( ) const noexcept;
@@ -638,6 +693,17 @@ namespace p2sr::fullgame {
 		bool         m_counting{ };
 		std::int32_t m_count_ticks{ };
 		std::int32_t m_count_tick{ };
+
+		// a watched run (watch( )): its poll, bounds, the map of the demo that
+		// played last, and the list's time at the run's end once its demo
+		// played (no_time before) and whether it is past it.
+		bool              m_watching{ };
+		watched_poll_fn_t m_watch_poll{ };
+		void*             m_watch_context{ };
+		watch_bounds_t    m_watch_bounds{ };
+		char              m_watch_map[ max_store_map ]{ };
+		std::int32_t      m_watch_end{ no_time };
+		bool              m_watch_ended{ };
 
 		// the comparison, loaded from the store when a run starts.
 		std::int32_t                            m_pb_ticks{ no_time };
