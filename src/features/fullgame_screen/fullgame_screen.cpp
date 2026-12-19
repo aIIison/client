@@ -241,7 +241,7 @@ namespace p2sr::fullgame {
 		m_run_saves  = sources.m_run_saves ? sources.m_run_saves : "";
 		m_user_data  = sources.m_user_data ? sources.m_user_data : "";
 		m_user_agent = sources.m_user_agent ? sources.m_user_agent : "";
-		m_watch.install( { sources.m_events, &play_watched, &watch_back, this } );
+		m_watch.install( { sources.m_events, &play_watched, &watch_back, this, &watched_tick } );
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -881,6 +881,11 @@ namespace p2sr::fullgame {
 	bool FullgameScreen::play_watched( void* context, const char* path, const char* title ) {
 		const fullgame_actions_t& actions = static_cast< FullgameScreen* >( context )->m_sources.m_actions;
 		return actions.m_play_demo && actions.m_play_demo( actions.m_context, path, title );
+	}
+
+	std::int32_t FullgameScreen::watched_tick( void* context ) {
+		const fullgame_actions_t& actions = static_cast< FullgameScreen* >( context )->m_sources.m_actions;
+		return actions.m_demo_tick ? actions.m_demo_tick( actions.m_context ) : 0;
 	}
 
 	// back from the run's demos: the screen, on the board it played from.

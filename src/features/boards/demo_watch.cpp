@@ -52,8 +52,9 @@ namespace p2sr::boards {
 				continue;
 
 			// its length, to tell its end from the player leaving it.
-			m_index = index;
-			m_ticks = demos::playback_ticks( m_list[ index ] );
+			m_index     = index;
+			m_ticks     = demos::playback_ticks( m_list[ index ] );
+			m_last_tick = 0;
 			return true;
 		}
 		return false;
@@ -82,9 +83,11 @@ namespace p2sr::boards {
 		m_index = 0;
 	}
 
-	// a demo of unknown length counts as played out: the list goes on.
+	// the demo's own tick against its length: game ticks seen miss a seek
+	// ahead and a start skipped to (#1475). one that can't be told counts as
+	// left: the list ends rather than skip on.
 	bool DemoWatch::played_out( ) const noexcept {
-		return m_ticks <= 0 || m_last_tick - m_first_tick >= m_ticks - end_slack;
+		return m_ticks > 0 && m_sources.m_demo_tick && m_last_tick >= m_ticks - end_slack;
 	}
 
 	// back once the demo played and the game is at its menu; a demo that
@@ -98,9 +101,8 @@ namespace p2sr::boards {
 		auto*               watch = static_cast< DemoWatch* >( context );
 		const game_state_t& state = *event.m_state;
 		if( state.m_demo_playback ) {
-			if( !watch->m_played )
-				watch->m_first_tick = state.m_tick;
-			watch->m_last_tick   = state.m_tick;
+			if( watch->m_sources.m_demo_tick && !state.m_loading )
+				watch->m_last_tick = watch->m_sources.m_demo_tick( watch->m_sources.m_context );
 			watch->m_played      = true;
 			watch->m_idle_frames = 0;
 			watch->m_at_menu     = false;
