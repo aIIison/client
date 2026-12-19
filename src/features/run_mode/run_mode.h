@@ -50,7 +50,7 @@ namespace p2sr::run_mode {
 		plugins,
 		mods,
 		fixes,
-		modpacks,            // a modpack Run mode doesn't allow is still mounted: not legal (#464, #1013, #1338)
+		modpacks,            // a modpack Run mode doesn't allow is mounted: unverified, the run still counts (#464, #1013, #1455)
 		test_mode,           // started with -p2sr_test, whose commands move and drive players (#978)
 		development,         // a development command was refused in this run, or on when it began (#978)
 		rules,               // a setting is outside the rules, now or earlier in the run going on (#978, #992)
@@ -120,9 +120,10 @@ namespace p2sr::run_mode {
 	// its attempts never reach the boards anyway (cm::may_upload), and the
 	// game tests keep saving theirs in their own user data. a development
 	// build only shows too: its attempts keep saving for whoever builds it
-	// (#1055).
+	// (#1055). so does a modpack Run mode doesn't allow (#1455): the run
+	// finishes and submits, unverified.
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
 	}
 
@@ -131,7 +132,7 @@ namespace p2sr::run_mode {
 	// mounted, and the game's settings. an active pending_approval feature
 	// makes it "Unverified fixes on". the modpacks row is allowed (#1455), but
 	// a pack counts only by what is mounted (#464): one Run mode doesn't allow
-	// still mounted makes the run not legal (#1338); allowed ones leave it legal.
+	// makes the run unverified, never not legal; allowed ones leave it legal.
 	badge_t make_badge( run_mode_t              mode,
 	                    const feature_values_t& values,
 	                    const feature_flags_t&  available,

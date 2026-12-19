@@ -154,15 +154,15 @@ namespace p2sr::preflight {
 			if( setup.m_mods_next_off )
 				wait( line, "Switched off: they stay loaded until the next start.", next_start );
 		}
-		// a modpack Run mode doesn't allow, still mounted: no attempt counts
-		// (#1338).
+		// a modpack Run mode doesn't allow, mounted: the run is unverified but
+		// still counts (#1455).
 		if( badge.has( reason_t::modpacks ) ) {
 			const char* name = setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack";
 			char        note[ 224 ];
-			std::snprintf( note, sizeof( note ), "%s isn't approved and changes more than the allowed textures, so no attempt counts.", name );
-			line_t* line = writer.add( fix_t::modpacks_off, true, "Modpack not allowed in runs", note, "Turn it off" );
+			std::snprintf( note, sizeof( note ), "%s changes files outside the allowed textures and isn't approved. The run shows as unverified. Times still count.", name );
+			line_t* line = writer.add( fix_t::modpacks_off, false, "Unverified modpack loaded", note, "Turn it off" );
 			if( setup.m_modpacks_leaving ) {
-				std::snprintf( note, sizeof( note ), "%s isn't approved and changes more than the allowed textures. Its sounds come out when you leave the map.", name );
+				std::snprintf( note, sizeof( note ), "%s changes files outside the allowed textures and isn't approved. Its sounds come out when you leave the map.", name );
 				wait( line, note, "Leaving the map" );
 			}
 		}

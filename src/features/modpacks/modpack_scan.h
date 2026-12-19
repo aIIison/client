@@ -53,7 +53,7 @@ namespace p2sr::modpacks {
 		// in Run mode, why it isn't mounted though it is on: it isn't
 		// approved and supplies more than allowed textures (#1338). set by
 		// Modpacks, not the scan.
-		std::string m_run_refusal;
+		std::string m_run_note;
 	};
 
 	// a file the scan hashed, kept so the next scan hashes only what changed:

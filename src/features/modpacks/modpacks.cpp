@@ -170,22 +170,7 @@ namespace p2sr::modpacks {
 		if( !m_installed )
 			return;
 
-		mark_run_refusals( );
-		if( m_enabled ) {
-			// the player's own switch: it applies at once and loads the map
-			// again, never held for a run's timer.
-			m_quiet_reload = false;
-			m_held         = false;
-			m_load_seen    = false;
-			if( !on ) {
-				reload( );
-				return;
-			}
-
-			std::vector< mount_t > kept = run_mounts( m_plan_pending ? m_plan : m_mounted );
-			if( kept.size( ) != ( m_plan_pending ? m_plan : m_mounted ).size( ) )
-				set_plan( std::move( kept ) );
-		}
+		mark_run_notes( );
 		changed( );
 	}
 
@@ -220,11 +205,11 @@ namespace p2sr::modpacks {
 		return false;
 	}
 
-	void Modpacks::mark_run_refusals( ) {
+	void Modpacks::mark_run_notes( ) {
 		for( pack_info_t& pack : m_packs ) {
-			pack.m_run_refusal.clear( );
+			pack.m_run_note.clear( );
 			if( m_approved_only && pack.m_enabled && !run_allowed( pack ) && !pack.m_approval.empty( ) )
-				pack.m_run_refusal = "Not loaded in Run mode: " + pack.m_unlisted + " isn't an allowed texture and " + pack.m_approval + ". It loads in Practice mode.";
+				pack.m_run_note = "Unverified in Run mode: " + pack.m_unlisted + " isn't an allowed texture and " + pack.m_approval + ". It still loads, and the run shows as unverified.";
 		}
 	}
 
@@ -322,8 +307,8 @@ namespace p2sr::modpacks {
 				std::snprintf( line, sizeof( line ), "    not only allowed textures: %s", pack.m_unlisted.c_str( ) );
 				print( context, line );
 			}
-			if( !pack.m_run_refusal.empty( ) ) {
-				std::snprintf( line, sizeof( line ), "    %s", pack.m_run_refusal.c_str( ) );
+			if( !pack.m_run_note.empty( ) ) {
+				std::snprintf( line, sizeof( line ), "    %s", pack.m_run_note.c_str( ) );
 				print( context, line );
 			}
 			// its content, once it was read for a mount (#1013).
@@ -338,7 +323,7 @@ namespace p2sr::modpacks {
 			print( context, line );
 		}
 		if( m_approved_only )
-			print( context, "  Run mode: a modpack is mounted only when approved or when it holds only allowed textures" );
+			print( context, "  Run mode: a modpack that isn't approved and holds more than allowed textures makes the run unverified" );
 	}
 
 	void Modpacks::on_frame( void* context, const frame_event_t& event ) {
@@ -424,7 +409,7 @@ namespace p2sr::modpacks {
 		m_order      = std::move( order );
 		m_packs      = std::move( result.m_packs );
 		m_generation = std::max( m_generation, result.m_generation );
-		mark_run_refusals( );
+		mark_run_notes( );
 		save_order( );
 		update_watch( );
 
@@ -438,8 +423,7 @@ namespace p2sr::modpacks {
 		if( !result.m_error.empty( ) ) {
 			m_state = "The modpacks couldn't be read: " + result.m_error;
 		} else if( m_enabled && !m_job.m_list_only ) {
-			// Run mode mounts only the modpacks it allows (#1338).
-			set_plan( m_approved_only ? run_mounts( result.m_mounts ) : std::move( result.m_mounts ) );
+			set_plan( std::move( result.m_mounts ) );
 		}
 		changed( );
 	}

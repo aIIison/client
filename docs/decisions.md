@@ -27,12 +27,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 ### 2026-12-19 · maintainer · Modpacks count as approved in Run mode
 **Decision:** the maintainer asked to implement the speedrun moderators' approval of the modpacks
 feature as it works now. The loader is allowed in Run mode, with every current restriction kept:
-a pack is admitted only if its manifest matches an approved pack or all its assets are on the
-texture allowlist, a disallowed pack still mounted on entering Run mode keeps the badge not
-legal, and demos keep recording the mounted packs. No individual pack is approved by this.
+a pack counts as allowed only if its manifest matches an approved pack or all its assets are on
+the texture allowlist, and demos keep recording the mounted packs. No individual pack is approved by this.
+The maintainer then changed the consequence for a pack that isn't allowed (it isn't approved and
+changes files outside the texture allowlist): it stays mounted and is used in Run mode, and the
+run is unverified, not not legal. It can still be finished and submits, shown as unverified with
+the modpacks reason, and the demo records every mounted pack with its hash.
 **Means:** #1455: the `modpacks` row is `allowed` (settings, status, demo feature record), the
 special cases that kept it out of the pending count in the badge and the pre-run check are
-gone, tests and `docs/verification.md`, `docs/re/modpacks.md` updated. Replaces the pending
+gone; a disallowed pack no longer makes the badge not legal or stops attempts counting (the
+reason leaves `counting_reasons`, `run_mounts` is gone, the badge reads "Run · unverified
+modpack"); tests, `tests/game/modpacks_run_mode.cfg`, `docs/verification.md` and
+`docs/re/modpacks.md` updated. Wiki: Mods-and-modpacks, What-counts-as-a-legal-run. Replaces the pending
 status from 2026-12-12 (#1110) for the row only.
 
 ### 2026-12-19 · maintainer · The raw mouse thread asks Windows whether the game is in front

@@ -123,8 +123,8 @@ namespace p2sr::tests {
 		}
 
 		// modpacks count only by what is mounted (#464): allowed ones leave
-		// the run legal; one Run mode doesn't allow, still mounted, makes it
-		// not legal with its own reason, and no attempt counts (#1338).
+		// the run legal; one Run mode doesn't allow, mounted, makes it
+		// unverified with its own reason, and the run still counts (#1455).
 		bool test_modpacks_badge( ) {
 			const feature_flags_t available = all_available( );
 			const game_setup_t    clean{ };
@@ -138,23 +138,23 @@ namespace p2sr::tests {
 			    setup_run_status( run_mode_t::run, values, available ) != run_status_t::allowed )
 				return false;
 
-			// one Run mode doesn't allow mounted: not legal, its own reason,
-			// not the fixes', and the attempt doesn't count. the same while the
+			// one Run mode doesn't allow mounted: unverified, its own reason,
+			// not the fixes', and the attempt still counts. the same while the
 			// row is off and waits to take it out. the run status follows the
 			// rows only.
 			const badge_t mounted  = make_badge( run_mode_t::run, values, available, false, true, clean );
 			values[ modpacks_row ] = 0;
 			const badge_t leaving  = make_badge( run_mode_t::run, values, available, false, true, clean );
-			if( !shows( mounted, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) || !mounted.has( reason_t::modpacks ) || mounted.has( reason_t::fixes ) ||
+			if( !shows( mounted, badge_level_t::unverified, "Run \xC2\xB7 unverified modpack" ) || !mounted.has( reason_t::modpacks ) || mounted.has( reason_t::fixes ) ||
 			    !same_badge( mounted, leaving ) || setup_run_status( run_mode_t::run, values, available ) != run_status_t::allowed ||
-			    std::strcmp( reason_text( reason_t::modpacks ), "A modpack Run mode doesn't allow is still loaded" ) != 0 ||
-			    counting_reasons( mounted.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) )
+			    std::strcmp( reason_text( reason_t::modpacks ), "Unverified modpack loaded: it changes files outside the allowed textures and isn't approved" ) != 0 ||
+			    counting_reasons( mounted.m_reasons ) != 0 )
 				return false;
 
-			// with a native mod: both reasons, both stop an attempt counting.
+			// with a native mod: both reasons; only the mod stops an attempt counting.
 			const badge_t both = make_badge( run_mode_t::run, values, available, true, true, clean );
-			if( !shows( both, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) || !both.has( reason_t::mods ) || !both.has( reason_t::modpacks ) ||
-			    counting_reasons( both.m_reasons ) != both.m_reasons )
+			if( !shows( both, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !both.has( reason_t::mods ) || !both.has( reason_t::modpacks ) ||
+			    counting_reasons( both.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) )
 				return false;
 
 			// with cheats on the run is not legal whatever the modpack.
@@ -272,8 +272,8 @@ namespace p2sr::tests {
 				    *static_cast< std::string* >( context ) += line;
 			    },
 			    &status );
-			const bool modpacks = rig.m_badges == unmounted + 1 && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
-			                      status.find( "doesn't allow is still loaded: textures" ) != std::string::npos;
+			const bool modpacks = rig.m_badges == unmounted + 1 && shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Run \xC2\xB7 unverified modpack" ) &&
+			                      status.find( "isn't approved: textures" ) != std::string::npos;
 			rig.m_run_mode.set_unapproved_modpack( { } );
 			const bool unmount = rig.m_badges == unmounted + 2 && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 			rig.m_run_mode.watch( nullptr, &timescale );
@@ -1074,7 +1074,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "run_mode" };
 			const char*      map = "sp_a1_intro3";
 			Client           client;
-			// modpacks are on by default and await approval (#415), but no
+			// modpacks are on by default and are allowed (#1455), and no
 			// modpack is mounted, so they leave the badge alone (#464).
 			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run || !client.feature_active( feature_t::modpacks ) )
 				return false;

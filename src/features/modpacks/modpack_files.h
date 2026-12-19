@@ -39,7 +39,7 @@ namespace p2sr::modpacks {
 		bool m_streams{ };
 		// its modpack loads in Run mode (run_allowed) by the scan that made
 		// it (#1013, #1338): on the approved list, or only allowed textures.
-		// what Run mode keeps, and what its badge checks of what is mounted.
+		// what its badge checks of what is mounted (unverified otherwise).
 		bool m_run_allowed{ };
 		// that scan's manifest_hash of its modpack: what the demos record.
 		std::string                 m_manifest_hash;
@@ -74,10 +74,6 @@ namespace p2sr::modpacks {
 	// that may stream left for no map (#1013). before when it isn't
 	// removal_only( ).
 	std::vector< mount_t > removal_now( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
-
-	// what Run mode keeps (#1338): the mounts of the modpacks it allows
-	// (mount_t::m_run_allowed).
-	std::vector< mount_t > run_mounts( const std::vector< mount_t >& mounts );
 
 	// every path whose file the game would read from somewhere else, or
 	// changed, when before (in priority order, first wins) becomes after:
