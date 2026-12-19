@@ -251,4 +251,10 @@ namespace p2sr {
 
 	// a label's key when it was drawn without one: its text.
 	std::uint32_t text_key( const char* text ) noexcept;
+
+	// a split-screen view's centre, where screen rects are centred in it,
+	// in whole pixels from the screen's centre (#1412): x and y. false when
+	// the view isn't on a screen_width x screen_height screen, as the other
+	// robot's while one is held full screen (docs/re/splitscreen.md).
+	bool view_centre( const screen_view_t& area, float screen_width, float screen_height, std::int32_t& x, std::int32_t& y ) noexcept;
 }

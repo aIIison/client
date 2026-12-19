@@ -605,4 +605,13 @@ namespace p2sr {
 		out.m_label_count = label_count;
 		m_showing         = sink.m_count != 0 || label_count != 0;
 	}
+
+	bool view_centre( const screen_view_t& area, float screen_width, float screen_height, std::int32_t& x, std::int32_t& y ) noexcept {
+		if( area.m_x < 0.0f || area.m_y < 0.0f || area.m_width < 2.0f || area.m_height < 2.0f || area.m_x + area.m_width > screen_width ||
+		    area.m_y + area.m_height > screen_height )
+			return false;
+		x = static_cast< std::int32_t >( area.m_x + std::floor( area.m_width * 0.5f ) - std::floor( screen_width * 0.5f ) );
+		y = static_cast< std::int32_t >( area.m_y + std::floor( area.m_height * 0.5f ) - std::floor( screen_height * 0.5f ) );
+		return true;
+	}
 }

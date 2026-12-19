@@ -168,6 +168,18 @@ screen.
 - **Risks:** a picture-in-picture layout (`ss_pipsplit`) puts the second view over the first; its
   rect is cleared before its shapes go in, so the inset shows only its own. Not run in game.
 
+### A view's centre (#1412)
+
+No new signature. `SceneFrame` gets each view's rect before it projects anything; in split screen
+it also notes, for the active slot, the rect's centre from the screen's (`view_centre`, the pixel
+screen rects are centred on) and the frame it was on the screen in. `EngineBridge::split_view_centre`
+answers for a slot seen in this frame or the one before; the view past the corner (the other robot
+held full screen) is never noted. The crosshair's pictures, drawn by a HUD document over the whole
+screen, are placed from there. Outside split screen nothing is noted or read.
+- **Status:** verified in game on Windows (`tests/game/split_pictures.cfg`, Solo Co-op on
+  `mp_coop_doors`, 1280x720): each half shows its own ring and pads at its own centre; one gun gone
+  takes the pads from that half only. Linux: the same code path; not run in game.
+
 ### Which slot a view is (#1399)
 
 No new signature: `IVEngineClient::GetActiveSplitScreenPlayerSlot` (slot 127, already listed in

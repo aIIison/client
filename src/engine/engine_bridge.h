@@ -529,8 +529,17 @@ namespace p2sr {
 		// it, while HUD hide bits hide it and while the loading picture is
 		// drawn. false, shown untouched, while it isn't known: the function
 		// wasn't found, or the HUD hasn't asked yet. no cost of its own: it
-		// reads what the game's own call returned.
-		bool crosshair_drawn( bool& shown ) const noexcept;
+		// reads what the game's own call returned. In split screen each
+		// robot's HUD asks its own (#1412): slot is whose answer; outside
+		// split screen there is one, whatever the slot.
+		bool crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept;
+
+		// split screen (#1412): whether slot's view (0, 1) was on the screen
+		// in the last frame, and its centre, where its crosshair is drawn,
+		// in pixels from the whole screen's centre. false outside split
+		// screen, for the other robot's view while one is held full screen,
+		// and while the views aren't reached (no scene depth call).
+		bool split_view_centre( std::int32_t slot, std::int32_t& x, std::int32_t& y ) const noexcept;
 
 		std::int32_t coop_partner_protocol( ) const noexcept {
 			return m_coop.protocol( );
@@ -925,8 +934,18 @@ namespace p2sr {
 		Detour  m_process_usercmds;
 		VmtHook m_dispatch_user_message;
 		VmtHook m_crosshair_should_draw;
-		// what the stock crosshair's ShouldDraw last answered: -1 not yet, 0 or 1.
-		std::atomic< std::int8_t > m_crosshair_drawn{ -1 };
+		// what the stock crosshair's ShouldDraw last answered, for each
+		// split-screen slot (#1412; only the first outside it): -1 not yet, 0 or 1.
+		std::atomic< std::int8_t > m_crosshair_drawn[ 2 ]{ -1, -1 };
+
+		// split screen: each slot's view centre from the screen's and the
+		// frame it was last on the screen in (#1412).
+		struct view_centre_t {
+			std::int32_t  m_x;
+			std::int32_t  m_y;
+			std::uint64_t m_frame;
+		};
+		view_centre_t m_view_centres[ 2 ]{ { 0, 0, ~std::uint64_t{} }, { 0, 0, ~std::uint64_t{} } };
 
 		// which events have their hooks in; available( ) also needs the
 		// server for the server-only ones, or on a coop guest the guest's

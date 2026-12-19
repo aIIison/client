@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Everything the crosshair feature draws is per view
+**Decision:** In split screen (Solo Co-op) every part of the custom crosshair is per view: the
+crosshair, the portal indicator's shapes, the crosshair picture and the indicator's picture sets.
+Each view draws its own, centred in that view and from that view's own robot. Both views share one
+settings set (the client has no per-player settings). Single player and online coop look exactly
+as before, and the per-frame path stays free of allocation and locks, with no extra cost outside
+split screen.
+**Means:** #1412 follow-up to #1399: the pictures get a row set per view on the screen, placed
+from that view's centre (`EngineBridge::split_view_centre`, recorded where each view is projected);
+the crosshair's shapes are kept to each slot's view; whether the game draws the crosshair is each
+slot's own HUD answer (`EngineBridge::crosshair_drawn( slot, … )`). Sizes stay crosshair_scale's
+window height in both views, the same pixels as the stock crosshair, whose HUD is sized per view
+but draws at fixed pixels. docs/re/crosshair.md, docs/re/world_overlay.md and the wiki's Settings
+page say so; this replaces the #1399 entry's note that picture sets show the controlled robot's gun.
 ### 2026-12-19 · maintainer · A plan for practising a whole coop run with a recorded partner
 **Decision:** The maintainer finds the recorded partner's waiting and skipping still poor, and
 the real aim is practising a full All Main Courses run alone against a recorded partner. The
