@@ -327,6 +327,7 @@ namespace p2sr::boards {
 		// the question's pause ends with it: the next demo doesn't start paused.
 		m_asking  = false;
 		m_leaving = true;
+		m_left    = true;
 		if( std::exchange( m_resume, false ) )
 			flip_pause( );
 		publish( );
@@ -472,6 +473,7 @@ namespace p2sr::boards {
 		m_asking      = false;
 		m_resume      = false;
 		m_leaving     = false;
+		m_left        = false;
 		take_demo( );
 		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
 		// a speed left from another demo would carry over otherwise.

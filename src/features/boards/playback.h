@@ -158,6 +158,12 @@ namespace p2sr::boards {
 			return m_paused;
 		}
 
+		// the player stopped the last demo (Stop, Leave); kept until another
+		// shows, so a watch can tell it from the game ending the demo.
+		bool left( ) const noexcept {
+			return m_left;
+		}
+
 		std::int32_t speed( ) const noexcept {
 			return m_speed;
 		}
@@ -256,6 +262,7 @@ namespace p2sr::boards {
 		bool          m_switch_loading{ };  // the demo before it stopped
 		bool          m_resume{ };          // the question paused the demo: cancelling plays on
 		bool          m_leaving{ };         // stop ran: the demo is on its way out
+		bool          m_left{ };            // stop ran for the last demo that showed
 
 		// bound values.
 		bool                                   m_paused{ };

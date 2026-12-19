@@ -139,7 +139,7 @@ namespace p2sr {
 			                      const std::int32_t index  = client.m_cm_finish.view( ).m_index;
 			                      open_chamber_list( context, client.m_cm_finish.take_watch_list( ), index >= 0 ? cm_maps[ index ].m_file : nullptr );
 		                      },
-		                      this, member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick > } );
+		                      this, member_callback< &Client::m_playback, &boards::PlaybackControls::left > } );
 		// the controls show over any demo.
 		boards::PlaybackControls::sources_t playback_sources{ };
 		playback_sources.m_ui      = &m_ui;
@@ -445,7 +445,7 @@ namespace p2sr {
 		fullgame_sources.m_user_data           = m_user_data.c_str( );
 		fullgame_sources.m_user_agent          = user_agent( );
 		fullgame_sources.m_actions.m_play_demo = member_callback< &Client::play_demo >;
-		fullgame_sources.m_actions.m_demo_tick = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		fullgame_sources.m_actions.m_demo_left = member_callback< &Client::m_playback, &boards::PlaybackControls::left >;
 		fullgame_sources.m_actions.m_open_url  = []( void*, const char* url ) {
             return os::open_url( url );
 		};
