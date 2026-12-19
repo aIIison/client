@@ -33,9 +33,11 @@ without a fuss. A few preset swatches sit under the fields. Stored values keep t
 setting needs migrating.
 **Means:** #1416: `util/colour.h` (hex, RGB and HSV conversions), `ui/colour_picker.h` and the
 `p2sr-colour-picker` template, which `settings_row.rml` uses for every text setting whose default
-is a hex colour, so rows added later pick it up with nothing to do. The crosshair's Colour row
-edits Opacity as its alpha (`SettingsModel::set_colour_alpha`). The theme README notes that only
-the two-colour gradients draw with our renderer. The wiki's Settings page describes the picker.
+is a hex colour, so rows added later pick it up with nothing to do. A `#RRGGBB` colour that has
+an alpha all the same says so through `SettingsModel::set_colour_alpha`: kept in a setting of its
+own (the crosshair's Colour edits Opacity) or in two more digits written only while it isn't solid
+(for #1415's `#RRGGBBAA` colours). The theme README notes that only the two-colour gradients draw
+with our renderer. The wiki's Settings page describes the picker.
 
 ### 2026-12-19 · maintainer · Crosshair sizes take fractions of a pixel
 **Decision:** Every size the custom crosshair and the portal indicator draw (arm length, gap,

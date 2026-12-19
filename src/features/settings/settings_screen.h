@@ -356,8 +356,8 @@ namespace p2sr::settings {
 			return m_colours;
 		}
 
-		// a colour row's opacity in a setting of its own
-		// (SettingsModel::set_colour_alpha), on the list and the game pages'
+		// a "#RRGGBB" colour row that has an alpha, in a setting of its own
+		// or in its digits (SettingsModel::set_colour_alpha), on the list and the game pages'
 		// rows. false for a full table.
 		bool set_colour_alpha( const char* colour, const char* alpha ) {
 			return m_model.set_colour_alpha( colour, alpha ) && m_page_model.set_colour_alpha( colour, alpha );

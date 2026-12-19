@@ -840,17 +840,22 @@ namespace p2sr::settings {
 		return hex_format( info->m_default_text );
 	}
 
-	setting_id_t SettingsModel::paired_alpha( setting_id_t setting ) const noexcept {
+	const SettingsModel::colour_alpha_t* SettingsModel::colour_alpha( setting_id_t setting ) const noexcept {
 		const setting_info_t* info = m_config.info( setting );
 		for( std::size_t index = 0; info && index < m_colour_alpha_count; ++index ) {
-			if( std::strcmp( m_colour_alphas[ index ].m_colour, info->m_name ) != 0 )
-				continue;
-
-			const setting_id_t    alpha      = m_config.find( m_colour_alphas[ index ].m_alpha );
-			const setting_info_t* alpha_info = m_config.info( alpha );
-			return alpha_info && alpha_info->m_type == setting_type_t::integer ? alpha : invalid_setting;
+			if( std::strcmp( m_colour_alphas[ index ].m_colour, info->m_name ) == 0 )
+				return &m_colour_alphas[ index ];
 		}
-		return invalid_setting;
+		return nullptr;
+	}
+
+	setting_id_t SettingsModel::paired_alpha( const colour_alpha_t* pair ) const noexcept {
+		if( !pair || !pair->m_alpha[ 0 ] )
+			return invalid_setting;
+
+		const setting_id_t    alpha      = m_config.find( pair->m_alpha );
+		const setting_info_t* alpha_info = m_config.info( alpha );
+		return alpha_info && alpha_info->m_type == setting_type_t::integer ? alpha : invalid_setting;
 	}
 
 	bool SettingsModel::colour( setting_id_t setting, rgba_t& out, bool& alpha ) const noexcept {
@@ -861,10 +866,14 @@ namespace p2sr::settings {
 		// a value edited by hand into something else shows as the default.
 		if( !parse_hex_colour( m_config.text( setting ), out ) )
 			parse_hex_colour( m_config.info( setting )->m_default_text, out );
-		const setting_id_t paired = paired_alpha( setting );
-		alpha                     = format == colour_format_t::rgba || paired != invalid_setting;
-		if( format == colour_format_t::rgb )
-			out.m_a = paired != invalid_setting ? static_cast< std::uint8_t >( std::clamp( m_config.integer( paired ), 0, 255 ) ) : std::uint8_t{ 255 };
+		const colour_alpha_t* pair   = colour_alpha( setting );
+		const setting_id_t    paired = paired_alpha( pair );
+		const bool            digits = pair && !pair->m_alpha[ 0 ];
+		alpha                        = format == colour_format_t::rgba || digits || paired != invalid_setting;
+		if( paired != invalid_setting )
+			out.m_a = static_cast< std::uint8_t >( std::clamp( m_config.integer( paired ), 0, 255 ) );
+		else if( !alpha )
+			out.m_a = 255;
 		return true;
 	}
 
@@ -873,17 +882,23 @@ namespace p2sr::settings {
 		if( format == colour_format_t::none || locked( setting ) )
 			return false;
 
-		char text[ 12 ]{ };
-		format_hex_colour( colour, format, text, sizeof( text ) );
-		const bool         written = m_config.set_text( setting, text );
-		const setting_id_t paired  = paired_alpha( setting );
-		const bool         opacity = format == colour_format_t::rgb && paired != invalid_setting && !locked( paired ) && m_config.set_integer( paired, colour.m_a );
+		// a colour whose own digits may carry its alpha stays "#RRGGBB" while
+		// it is solid, as it was stored before.
+		const colour_alpha_t* pair   = colour_alpha( setting );
+		const setting_id_t    paired = paired_alpha( pair );
+		const bool            digits = pair && !pair->m_alpha[ 0 ] && colour.m_a != 255;
+		char                  text[ 12 ]{ };
+		format_hex_colour( colour, digits ? colour_format_t::rgba : format, text, sizeof( text ) );
+		const bool written = m_config.set_text( setting, text );
+		const bool opacity = paired != invalid_setting && !locked( paired ) && m_config.set_integer( paired, colour.m_a );
 		return changed( written || opacity );
 	}
 
 	bool SettingsModel::set_colour_alpha( const char* colour, const char* alpha ) {
-		if( !colour || !alpha )
+		if( !colour )
 			return false;
+		if( !alpha )
+			alpha = "";
 
 		for( std::size_t index = 0; index < m_colour_alpha_count; ++index ) {
 			if( std::strcmp( m_colour_alphas[ index ].m_colour, colour ) == 0 ) {

@@ -3317,8 +3317,10 @@ namespace p2sr::tests {
 			const setting_id_t       opacity = config.add( { "crosshair_alpha", "client", "Crosshair", "Opacity", "How opaque.", setting_type_t::integer, 255.0, 0.0, 255.0, nullptr } );
 			const setting_id_t       tint    = config.add( { "test_tint", "client", "Crosshair", "Tint", "A colour with alpha.", setting_type_t::text, 0.0, 0.0, 0.0, "#11223344" } );
 			const setting_id_t       word    = config.add( { "test_word", "client", "Crosshair", "Word", "Text that happens to be hex.", setting_type_t::text, 0.0, 0.0, 0.0, "add" } );
+			const setting_id_t       blue    = config.add( { "test_blue", "client", "Crosshair", "Blue", "#RRGGBB, or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0, 0.0, "#40A0FF" } );
 			settings::SettingsScreen screen( config, ui );
-			if( !config.set_text( colour, "#ff8000" ) || !screen.install( ) || !screen.set_colour_alpha( "crosshair_colour", "crosshair_alpha" ) )
+			if( !config.set_text( colour, "#ff8000" ) || !screen.install( ) || !screen.set_colour_alpha( "crosshair_colour", "crosshair_alpha" ) ||
+			    !screen.set_colour_alpha( "test_blue", nullptr ) )
 				return false;
 
 			const settings::SettingsModel& model = screen.model( );
@@ -3356,10 +3358,17 @@ namespace p2sr::tests {
 			const bool white = std::strcmp( config.text( tint ), "#FFFFFF44" ) == 0;
 			const bool words = !picker.open( static_cast< std::int32_t >( word ) ) && !picker.showing( );
 
+			// "#RRGGBB" with alpha digits of its own: written only while it isn't solid.
+			const bool blue_open = picker.open( static_cast< std::int32_t >( blue ) ) && picker.has_alpha( ) && picker.channel_count( ) == 4 && std::strcmp( picker.hex( ), "#40A0FF" ) == 0;
+			picker.drag_alpha( 0.5f );
+			const bool see_through = std::strlen( config.text( blue ) ) == 9 && std::strncmp( config.text( blue ), "#40A0FF", 7 ) == 0 && std::strcmp( picker.hex( ), config.text( blue ) ) == 0;
+			picker.drag_alpha( 1.0f );
+			const bool solid = std::strcmp( config.text( blue ), "#40A0FF" ) == 0;
+
 			// leaving Settings closes it.
 			picker.open( static_cast< std::int32_t >( colour ) );
 			screen.close( );
-			return rows && opened && written && reset && typed && kept && tinted && white && words && !picker.showing( );
+			return rows && opened && written && reset && typed && kept && tinted && white && words && blue_open && see_through && solid && !picker.showing( );
 		}
 
 		bool test_settings_edits( ) {

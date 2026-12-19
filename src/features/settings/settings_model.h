@@ -268,10 +268,12 @@ namespace p2sr::settings {
 		bool            colour( setting_id_t setting, rgba_t& out, bool& alpha ) const noexcept;
 		bool            set_colour( setting_id_t setting, const rgba_t& colour );
 
-		// an opacity kept in its own whole-number setting (0 to 255) beside a
-		// colour row's (the crosshair's Colour and Opacity): the picker's
-		// alpha strip and A field edit it. Settings by name, found when
-		// used. false for a full table.
+		// a "#RRGGBB" colour row that has an alpha all the same: kept in its
+		// own whole-number setting (0 to 255) beside it, such as the
+		// crosshair's Colour and Opacity, or, with alpha null, in two more
+		// digits of its own, written only while it isn't solid. The picker's
+		// alpha strip and A field edit it. Settings by name, found when used.
+		// false for a full table.
 		bool set_colour_alpha( const char* colour, const char* alpha );
 
 		// the bind editor: capture waits for the next key on one key setting;
@@ -491,15 +493,16 @@ namespace p2sr::settings {
 		std::size_t                                  m_tool_count{ };
 		std::array< bool, max_row_tools >            m_tool_shown{ };  // each tool's m_shown at the last rebuild
 
-		// colours paired with their opacity setting (set_colour_alpha).
+		// colours that have an alpha (set_colour_alpha).
 		struct colour_alpha_t {
 			char m_colour[ 48 ];
-			char m_alpha[ 48 ];
+			char m_alpha[ 48 ];  // "": the colour's own digits
 		};
 		static constexpr std::size_t                    max_colour_alphas{ 4 };
 		std::array< colour_alpha_t, max_colour_alphas > m_colour_alphas{ };
 		std::size_t                                     m_colour_alpha_count{ };
-		setting_id_t                                    paired_alpha( setting_id_t setting ) const noexcept;  // invalid_setting for none
+		const colour_alpha_t*                           colour_alpha( setting_id_t setting ) const noexcept;        // null for none
+		setting_id_t                                    paired_alpha( const colour_alpha_t* pair ) const noexcept;  // invalid_setting for none
 
 		// the tool row of a setting; null for none.
 		const row_tool_t* tool( setting_id_t setting ) const noexcept;

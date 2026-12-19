@@ -369,9 +369,11 @@ namespace p2sr {
 		m_hue_at   = m_hsv.m_h / 360.0f * 100.0f;
 		m_alpha_at = m_colour.m_a / 255.0f * 100.0f;
 
-		// the field typed in keeps its text; the others show the colour.
+		// the field typed in keeps its text; the others show the colour, its
+		// alpha digits too where it has an alpha that isn't solid.
+		const bool digits = m_format == colour_format_t::rgba || ( m_alpha && m_colour.m_a != 255 );
 		if( m_typing != hex_field )
-			format_hex_colour( m_colour, m_format == colour_format_t::rgba ? colour_format_t::rgba : colour_format_t::rgb, m_hex, sizeof( m_hex ) );
+			format_hex_colour( m_colour, digits ? colour_format_t::rgba : colour_format_t::rgb, m_hex, sizeof( m_hex ) );
 		m_channel_count = m_alpha ? 4 : 3;
 		for( std::size_t index = 0; index < m_channels.size( ); ++index ) {
 			colour_channel_t& entry = m_channels[ index ];
