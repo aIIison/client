@@ -56,6 +56,11 @@ namespace p2sr::game {
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1";
 			signatures.xref_demo_console_command                = 23;
 
+			// docs/re/console.md, "Aliases" (#1365): where the alias command
+			// lists the aliases, not its start as on Windows.
+			signatures.alias_command   = "83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 8B 1D ? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24 50 68";
+			signatures.xref_alias_list = 15;
+
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;
 
