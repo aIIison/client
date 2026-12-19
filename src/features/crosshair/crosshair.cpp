@@ -282,8 +282,9 @@ namespace p2sr::crosshair {
 			return;
 		m_crosshair = crosshair;
 		m_quickhud  = quickhud;
-		m_states    = { };
 		m_dirty     = true;
+		for( quickhud_state_t& state : m_states )
+			state = { };
 	}
 
 	bool Crosshair::open_folder( ) {

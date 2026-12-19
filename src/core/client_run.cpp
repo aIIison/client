@@ -720,8 +720,9 @@ namespace p2sr {
 	}
 
 	// the custom crosshair and portal indicator (#774): screen rects in the
-	// overlay, each split-screen robot's portal gun from the bridge (#1399), crosshair_scale's
-	// window height, and a live preview on the Crosshair section's heading.
+	// overlay, the held portal gun from the bridge (each split-screen
+	// robot's, #1399), crosshair_scale's window height, and a live preview
+	// on the Crosshair section's heading.
 	void Client::install_crosshair( ) {
 		crosshair::crosshair_sources_t sources{ };
 		sources.m_events     = &m_events;
@@ -738,15 +739,14 @@ namespace p2sr {
 			out.m_placed[ 1 ]   = gun.m_placed[ 1 ];
 			return true;
 		};
-		sources.m_controlled_slot = member_callback< &Client::m_engine, &EngineBridge::controlled_slot >;
-		sources.m_scale           = []( void* context ) {
-            auto&         client = *static_cast< Client* >( context );
-            view_matrix_t matrix{ };
-            float         width{ }, height{ };
-            const int     lines = client.feature_active( feature_t::crosshair_scale ) ? client.m_features[ static_cast< std::size_t >( feature_t::crosshair_scale ) ] : 0;
-            if( lines <= 0 || !client.m_engine.view( matrix, width, height ) )
-                return 1.0f;
-            return crosshair_scale_for( lines, static_cast< int >( height ) );
+		sources.m_scale = []( void* context ) {
+			auto&         client = *static_cast< Client* >( context );
+			view_matrix_t matrix{ };
+			float         width{ }, height{ };
+			const int     lines = client.feature_active( feature_t::crosshair_scale ) ? client.m_features[ static_cast< std::size_t >( feature_t::crosshair_scale ) ] : 0;
+			if( lines <= 0 || !client.m_engine.view( matrix, width, height ) )
+				return 1.0f;
+			return crosshair_scale_for( lines, static_cast< int >( height ) );
 		};
 		sources.m_game_draws = []( void* context ) {
 			bool shown = true;
@@ -773,11 +773,12 @@ namespace p2sr {
 			auto& client = *static_cast< Client* >( context );
 			client.m_fixes.hide_stock_crosshair( client.m_crosshair.drawing_crosshair( ), client.m_crosshair.hiding_brackets( ) );
 		};
-		sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
-		sources.m_user_data = m_user_data.c_str( );
-		sources.m_context   = this;
-		const bool  ready   = m_crosshair.install( sources );
-		const char* why     = m_screen_lines ? "the custom crosshair couldn't start: its settings or listeners were refused" : "the custom crosshair is unavailable: world drawing is";
+		sources.m_controlled_slot = member_callback< &Client::m_engine, &EngineBridge::controlled_slot >;
+		sources.m_ui              = m_render.installed( ) ? &m_ui : nullptr;
+		sources.m_user_data       = m_user_data.c_str( );
+		sources.m_context         = this;
+		const bool  ready         = m_crosshair.install( sources );
+		const char* why           = m_screen_lines ? "the custom crosshair couldn't start: its settings or listeners were refused" : "the custom crosshair is unavailable: world drawing is";
 		require( feature_t::custom_crosshair, ready, why );
 		require( feature_t::custom_quickhud, ready, why );
 		if( ready && sources.m_ui && !m_crosshair.folder( ).empty( ) )

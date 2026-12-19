@@ -230,23 +230,23 @@ namespace p2sr::crosshair {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
 		}
 
-		crosshair_sources_t                         m_sources{ };
-		bool                                        m_installed{ };
-		bool                                        m_listening{ };
-		bool                                        m_crosshair{ };
-		bool                                        m_quickhud{ };
-		bool                                        m_shown{ };            // shapes are in the layer
-		bool                                        m_game_draws{ true };  // as last asked, for its log line
-		bool                                        m_dirty{ };            // the shapes need building at the next frame
-		bool                                        m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
-		float                                       m_scale{ 1.0f };
-		crosshair_options_t                         m_options{ };
-		quickhud_options_t                          m_quickhud_options{ };
-		bool                                        m_split{ };         // split screen: a quickhud for each slot's view (#1399)
-		std::int32_t                                m_picture_slot{ };  // split screen: the slot whose state the pictures show
-		std::array< quickhud_state_t, split_slots > m_states{ };        // each slot's; only the first outside split screen
-		rect_list_t                                 m_rects{ };
-		int                                         m_preview{ -1 };  // which of the two preview names is shown; -1 none
+		crosshair_sources_t m_sources{ };
+		bool                m_installed{ };
+		bool                m_listening{ };
+		bool                m_crosshair{ };
+		bool                m_quickhud{ };
+		bool                m_shown{ };            // shapes are in the layer
+		bool                m_game_draws{ true };  // as last asked, for its log line
+		bool                m_dirty{ };            // the shapes need building at the next frame
+		bool                m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
+		float               m_scale{ 1.0f };
+		crosshair_options_t m_options{ };
+		quickhud_options_t  m_quickhud_options{ };
+		bool                m_split{ };                  // split screen: a quickhud for each slot's view (#1399)
+		std::int32_t        m_picture_slot{ };           // split screen: the slot whose state the pictures show
+		quickhud_state_t    m_states[ split_slots ]{ };  // each slot's; only the first outside split screen
+		rect_list_t         m_rects{ };
+		int                 m_preview{ -1 };  // which of the two preview names is shown; -1 none
 
 		std::array< setting_id_t, option_count > m_settings{ };  // the options', to tell their changes from others'
 
