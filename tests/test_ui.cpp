@@ -1602,21 +1602,21 @@ namespace p2sr::tests {
 				for( std::size_t index = 0; index < table.count( ); ++index ) {
 					const hud::option_t& option = *table.at( index );
 					Rml::ElementList     parts;
-					slots[ index ]->GetElementsByClassName( parts, "options-heading" );
+					slots[ index ]->GetElementsByClassName( parts, "panel-option-heading" );
 					const char* heading = hud::option_heading( table, index );
 					if( heading[ 0 ] )
 						parts[ 0 ]->SetInnerRML( heading );
 					else
 						parts[ 0 ]->GetParentNode( )->RemoveChild( parts[ 0 ] );
 					parts.clear( );
-					slots[ index ]->GetElementsByClassName( parts, "option-label" );
+					slots[ index ]->GetElementsByClassName( parts, "panel-option-label" );
 					parts[ 0 ]->SetInnerRML( option.m_label );
 					Rml::Element* const row = parts[ 0 ]->GetParentNode( );
 					for( int child = row->GetNumChildren( ) - 1; child > 0; --child ) {
 						Rml::Element* control = row->GetChild( child );
 						const bool    toggle  = control->IsClassSet( "toggle" ) && option.m_type == hud::option_type_t::toggle;
 						const bool    choice  = control->IsClassSet( "segmented" ) && option.m_type == hud::option_type_t::choice;
-						const bool    number  = control->IsClassSet( "option-number" ) && option.m_type == hud::option_type_t::number;
+						const bool    number  = control->IsClassSet( "panel-option-number" ) && option.m_type == hud::option_type_t::number;
 						if( !toggle && !choice && !number ) {
 							row->RemoveChild( control );
 							continue;
@@ -1653,7 +1653,7 @@ namespace p2sr::tests {
 				const float right = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Content ).x + panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Content ).x;
 				for( std::size_t index = 0; index < table.count( ); ++index ) {
 					Rml::ElementList rows;
-					slots[ index ]->GetElementsByClassName( rows, "option" );
+					slots[ index ]->GetElementsByClassName( rows, "panel-option" );
 					Rml::Element* const label   = rows[ 0 ]->GetChild( 0 );
 					Rml::Element* const control = rows[ 0 ]->GetChild( 1 );
 					const float         label_x = label->GetAbsoluteOffset( Rml::BoxArea::Border ).x + label->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
