@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Retry from a meeting point: challenge mode first
+**Decision:** RP8 is done for coop challenge mode chambers only for now; its AMC campaign parts
+wait. Choices the agent made: the level's start counts as the first meeting point, so its
+savestate is taken when the partner's level starts and a retry never restarts the level; the
+exit takes none, since nothing is left to retry there; Strict takes them too; the savestate goes
+to a tenth engine slot of its own, so the player's nine are never overwritten; the button is a
+pause menu entry shown only in Practice mode with a recorded partner, and the loop is its own
+bind, Loop between meeting points, beside the other loops.
+**Means:** #1428 adds `practice::meeting_slot`, `Practice::meeting_met`, the `retry_meeting` and
+`loop_meetings` actions and binds, `RecordedPartner`'s `m_met` source and the pause menu's Retry
+from meeting point; `savestates::slot_limit` is 10.
+
 ### 2026-12-19 · maintainer · Partner sync feedback: challenge mode first
 **Decision:** RP9's sync feedback is done for coop challenge mode chambers only for now: the HUD
 element and the run-finished panel. Its fullgame and AMC parts (the fullgame HUD, per-level waits
