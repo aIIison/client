@@ -2052,6 +2052,105 @@ namespace p2sr::tests {
 			return idle && shown && moved && keys && segment && rebased && capped && back && kept && rewound && console && hidden && no_hint && speed_line && events.listener_count( event_t::frame ) == 0;
 		}
 
+		// Escape asks "Leave the demo?" before it stops (#1401): the demo pauses
+		// under the question, Escape takes it back and plays on from the same
+		// tick, Enter leaves. Other keys wait for the answer.
+		bool test_playback_leave( ) {
+			Ui                                  ui;
+			Events                              events;
+			std::string                         commands;
+			boards::PlaybackControls            controls;
+			boards::PlaybackControls::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_events  = &events;
+			sources.m_context = &commands;
+			sources.m_command = []( void* context, const char* command ) {
+				*static_cast< std::string* >( context ) += std::string( command ) + ";";
+				return true;
+			};
+			if( !controls.install( sources ) )
+				return false;
+
+			game_state_t state{ };
+			const auto   frame = [ & ] {
+                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+
+			// no demo: nothing to ask.
+			const bool idle = !controls.ask_leave( ) && !controls.asking( );
+
+			state.m_demo_playback = true;
+			state.m_tick          = 1000;
+			frame( );
+			state.m_tick = 1120;
+			frame( );
+
+			// Escape asks and pauses the playing demo; the position holds.
+			commands.clear( );
+			controls.key( ui_key::escape );
+			const bool asked = controls.asking( ) && controls.paused( ) && controls.showing( ) && commands == "demo_togglepause;" && controls.position( ) == 120;
+
+			// under the question the other keys do nothing.
+			commands.clear( );
+			controls.key( ui_key::space );
+			controls.key( ui_key::right );
+			controls.key( ui_key::r );
+			const bool waited = commands.empty( ) && controls.asking( ) && controls.paused( ) && !controls.ask_leave( );
+
+			// Escape again: Keep watching, playing on from the same tick.
+			controls.key( ui_key::escape );
+			const bool kept = !controls.asking( ) && !controls.paused( ) && commands == "demo_togglepause;" && controls.position( ) == 120 && controls.showing( );
+
+			// a demo the player paused stays paused after Keep watching.
+			commands.clear( );
+			controls.key( ui_key::space );
+			controls.key( ui_key::escape );
+			const bool paused_ask  = controls.asking( ) && controls.paused( ) && commands == "demo_togglepause;";
+			const bool paused_kept = controls.cancel_leave( ) && !controls.asking( ) && controls.paused( ) && commands == "demo_togglepause;" && !controls.cancel_leave( );
+
+			// Enter leaves: the question's pause ends with it, then the demo stops.
+			// a demo the player paused just stops.
+			commands.clear( );
+			controls.key( ui_key::escape );
+			controls.key( ui_key::enter );
+			const bool left_paused = !controls.asking( ) && commands == "stopdemo;";
+			// the stopped demo asks nothing more (Enter on a focused Stop clicks
+			// it after the key), and the bar's controls wait under the question.
+			const bool no_ask_again = !controls.ask_leave( ) && !controls.asking( );
+			state.m_demo_playback   = false;
+			frame( );
+			state.m_demo_playback = true;
+			frame( );
+			commands.clear( );
+			const bool console_ask = controls.command( "esc", "" ) && controls.asking( ) && controls.paused( );
+			const bool held        = !controls.toggle_pause( ) && !controls.seek( 60 ) && !controls.seek_to( 0 ) && !controls.step( ) && !controls.set_speed( 0 ) && !controls.set_clean( true ) &&
+			                  !controls.set_bar_hidden( true ) && controls.paused( ) && commands == "demo_togglepause;";
+			const bool left = controls.command( "enter", "" ) && !controls.asking( ) && !controls.paused( ) && commands == "demo_togglepause;demo_togglepause;stopdemo;" &&
+			                  !controls.command( "enter", "" );
+
+			// the question closes with the demo, and a new demo starts without it.
+			state.m_demo_playback = false;
+			frame( );
+			state.m_demo_playback = true;
+			frame( );
+			const bool reasked    = controls.ask_leave( ) && controls.asking( );
+			state.m_demo_playback = false;
+			frame( );
+			const bool closed     = reasked && !controls.asking( ) && !controls.showing( );
+			state.m_demo_playback = true;
+			frame( );
+			const bool fresh = controls.showing( ) && !controls.asking( ) && !controls.paused( );
+
+			// the dialog fades with the asking binding, Stop asks, Leave and Keep
+			// watching answer.
+			const std::string page   = read_text( fixture_path( "../src/ui/screens/playback/playback.rml" ) );
+			const bool        dialog = page.find( "reveal\" data-class-hidden=\"!asking\"" ) != std::string::npos && page.find( "data-event-click=\"ask_leave()\">Stop" ) != std::string::npos &&
+			                    page.find( "data-event-click=\"stop()\">Leave" ) != std::string::npos && page.find( "data-event-click=\"cancel()\">Keep watching" ) != std::string::npos;
+
+			controls.remove( );
+			return idle && asked && waited && kept && paused_ask && paused_kept && left_paused && no_ask_again && console_ask && held && left && closed && fresh && dialog;
+		}
+
 		// a chamber's first answer counts as out until it is in, or too late;
 		// while a screen holds its times, answers wait (#643).
 		bool test_boards_hold( ) {
@@ -3044,6 +3143,7 @@ namespace p2sr::tests {
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
 		    { "boards playback aligned jumps", test_playback_aligned_jumps },
+		    { "boards playback leave question", test_playback_leave },
 		    { "boards cm board tab", test_cm_board_tab },
 		    { "boards cm board coop players", test_cm_board_coop_players },
 		    { "boards first answers and hold", test_boards_hold },

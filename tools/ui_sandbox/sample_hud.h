@@ -34,10 +34,12 @@
 // watches the run as a demo, with the playback controls (#717); nobar hides
 // only the bar half a second in, so the HUD goes back down (#948); clean
 // hides the demo UI half a second in, with a notice up, so only the game is
-// left. --hud coop-long (#1127) runs a coop chamber whose trigger set has
-// long split names and splits the PB never reached. The performance
-// overlay's latencies (#1207) are sample readings: an input delay to the
-// screen and a render time every 16 frames, as with Reflex; --hud present
+// left; leave asks "Leave the demo?" half a second in (#1401), and
+// leave-clean asks it over the hidden demo UI. --hud coop-long (#1127) runs
+// a coop chamber whose trigger set has long split names and splits the PB
+// never reached. The performance overlay's latencies (#1207) are sample
+// readings: an input delay to the screen and a render time every 16 frames,
+// as with Reflex; --hud present
 // gives an input delay to the present alone, as without the client's
 // Vulkan layer, and no render time.
 namespace p2sr::sandbox {
@@ -111,7 +113,8 @@ namespace p2sr::sandbox {
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean
 		bool                     m_no_bar{ };        // --hud nobar
-		bool                     m_demo{ };          // --hud demo, nobar or clean
+		bool                     m_leave{ };         // --hud leave or leave-clean
+		bool                     m_demo{ };          // --hud demo, nobar, clean or leave
 		bool                     m_present{ };       // --hud present
 		bool                     m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
 		std::string              m_edit_state;

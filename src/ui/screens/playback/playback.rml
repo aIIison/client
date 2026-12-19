@@ -8,7 +8,9 @@
 		demo itself showing through the rest of the screen. segments are the
 		seek bar's clickable steps; played marks the ones behind the position.
 		With the bar or the whole demo UI hidden nothing is left on screen
-		(#948); its key brings it back where it was.
+		(#948); its key brings it back where it was. asking: Escape or Stop
+		asked "Leave the demo?" (#1401), over the paused demo, whatever the
+		bar does; Leave stops it, Keep watching plays on.
 	-->
 	<style>
 		body {
@@ -83,6 +85,30 @@
 			font-size: 14dp;
 			color: #ECEDEF;
 		}
+
+		/* the question covers the demo, dimmed, and takes every click. */
+		.leave-layer {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
+			height: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background-color: #00000066;
+		}
+
+		.leave-dialog {
+			width: 420dp;
+			padding: 24dp;
+			gap: 10dp;
+		}
+
+		.leave-actions {
+			margin-top: 12dp;
+			gap: 10dp;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="playback" data-event-keydown="key(ev.key_identifier)">
@@ -115,7 +141,17 @@
 				<div class="button small swap" data-class-hidden="side == ''" data-event-click="side()">{{ side }}<span class="kbd">B</span></div>
 				<div class="button small" data-event-click="hide_bar()">Hide bar<span class="kbd">C</span></div>
 				<div class="button small" data-event-click="hide()">Hide UI<span class="kbd">H</span></div>
-				<div class="button small" data-event-click="stop()">Stop<span class="kbd">Esc</span></div>
+				<div class="button small" data-event-click="ask_leave()">Stop<span class="kbd">Esc</span></div>
+			</div>
+		</div>
+	</div>
+	<div class="leave-layer reveal" data-class-hidden="!asking">
+		<div class="column tool-panel leave-dialog">
+			<span class="title-m">Leave the demo?</span>
+			<span class="body-s text-4">Paused at <span class="mono">{{ elapsed }}</span>. Keep watching goes on from here.</span>
+			<div class="row leave-actions">
+				<div class="button primary" data-event-click="stop()">Leave<span class="kbd on-accent">Enter</span></div>
+				<div class="button" data-event-click="cancel()">Keep watching<span class="kbd">Esc</span></div>
 			</div>
 		</div>
 	</div>

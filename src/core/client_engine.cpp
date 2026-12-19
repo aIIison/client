@@ -541,12 +541,13 @@ namespace p2sr {
 		// the OS cursor shows while a client screen is open (#177); without
 		// it the game's own input context hides it at the menu. a load keeps
 		// the game's cursor (the loading screen takes no clicks), and so does a
-		// demo with its UI or its playback bar hidden.
+		// demo with its UI or its playback bar hidden, unless it asks "Leave
+		// the demo?".
 		require( m_menu_cursor.install(
 		             m_events,
 		             []( void* context ) {
 			             const auto& client = *static_cast< const Client* >( context );
-			             return UiBackend::instance( ).wants_input( ) && !client.m_loading.covering( ) && !client.m_playback.bar_out_of_sight( );
+			             return UiBackend::instance( ).wants_input( ) && !client.m_loading.covering( ) && ( !client.m_playback.bar_out_of_sight( ) || client.m_playback.asking( ) );
 		             },
 		             this ),
 		         "menu cursor couldn't start" );
