@@ -86,6 +86,8 @@ namespace p2sr::demos {
 	};
 
 	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );
+	// an entity left the client's view (deleted when gone for good).
+	using entity_leave_fn_t = void ( * )( void* context, std::int32_t entity, bool deleted );
 
 	// follows every entity instead of one.
 	inline constexpr std::int32_t every_entity{ -2 };
@@ -105,6 +107,12 @@ namespace p2sr::demos {
 			m_followed = entity;
 			m_visit    = visit;
 			m_context  = context;
+		}
+
+		// each entity leaving the view (any entity's, followed or not) is
+		// handed to leave, with follow( )'s context.
+		void on_leave( entity_leave_fn_t leave ) noexcept {
+			m_leave = leave;
 		}
 
 		// the instance baselines in a string tables frame's body (its
@@ -156,6 +164,7 @@ namespace p2sr::demos {
 		std::uint32_t                                    m_baseline_entry_bits{ };
 		std::int32_t                                     m_followed{ -1 };
 		prop_visit_fn_t                                  m_visit{ };
+		entity_leave_fn_t                                m_leave{ };
 		void*                                            m_context{ };
 		bool                                             m_from_baseline{ };
 	};
