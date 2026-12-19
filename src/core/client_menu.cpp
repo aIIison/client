@@ -139,7 +139,7 @@ namespace p2sr {
 			                      const std::int32_t index  = client.m_cm_finish.view( ).m_index;
 			                      open_chamber_list( context, client.m_cm_finish.take_watch_list( ), index >= 0 ? cm_maps[ index ].m_file : nullptr );
 		                      },
-		                      this, member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick > } );
+		                      this, member_callback< &Client::m_engine, &EngineBridge::demo_ends > } );
 		// the controls show over any demo.
 		boards::PlaybackControls::sources_t playback_sources{ };
 		playback_sources.m_ui      = &m_ui;
@@ -155,6 +155,7 @@ namespace p2sr {
 		playback_sources.m_other_side      = member_callback< &Client::m_boards, &boards::Boards::other_side >;
 		playback_sources.m_switch_side     = member_callback< &Client::m_boards, &boards::Boards::switch_side >;
 		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
+		playback_sources.m_demo_ends       = member_callback< &Client::m_engine, &EngineBridge::demo_ends >;
 		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
 
 		static constexpr auto start_partner = []( void* context, const char* map ) {
@@ -445,7 +446,7 @@ namespace p2sr {
 		fullgame_sources.m_user_data           = m_user_data.c_str( );
 		fullgame_sources.m_user_agent          = user_agent( );
 		fullgame_sources.m_actions.m_play_demo = member_callback< &Client::play_demo >;
-		fullgame_sources.m_actions.m_demo_tick = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		fullgame_sources.m_actions.m_demo_ends = member_callback< &Client::m_engine, &EngineBridge::demo_ends >;
 		fullgame_sources.m_actions.m_open_url  = []( void*, const char* url ) {
             return os::open_url( url );
 		};

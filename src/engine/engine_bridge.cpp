@@ -335,7 +335,9 @@ namespace p2sr {
 			const char* problem{ };
 			if( !m_key_releases.install( m_modules ) )
 				add_problem( "engine bridge: the game's input can't be followed; a key with several actions may keep some of them held" );
-			if( !m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem ) && problem )
+			// installed, it may still name a piece it does without.
+			m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem );
+			if( problem )
 				add_problem( problem );
 			if( !m_aliases.install( m_modules, *m_signatures, problem ) && problem )
 				add_problem( problem );

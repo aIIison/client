@@ -1,7 +1,5 @@
 #include "demo_watch.h"
 
-#include "demos/demos.h"
-
 #include <cstdio>
 
 namespace p2sr::boards {
@@ -51,10 +49,8 @@ namespace p2sr::boards {
 			if( !m_sources.m_play( m_sources.m_context, m_list[ index ].c_str( ), title ) )
 				continue;
 
-			// its length, to tell its end from the player leaving it.
-			m_index     = index;
-			m_ticks     = demos::playback_ticks( m_list[ index ] );
-			m_last_tick = 0;
+			m_index = index;
+			m_ends  = m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
 			return true;
 		}
 		return false;
@@ -83,26 +79,20 @@ namespace p2sr::boards {
 		m_index = 0;
 	}
 
-	// the demo's own tick against its length: game ticks seen miss a seek
-	// ahead and a start skipped to (#1475). one that can't be told counts as
-	// left: the list ends rather than skip on.
-	bool DemoWatch::played_out( ) const noexcept {
-		return m_ticks > 0 && m_sources.m_demo_tick && m_last_tick >= m_ticks - end_slack;
-	}
-
 	// back once the demo played and the game is at its menu; a demo that
 	// never starts, or a game that goes elsewhere, ends the wait. the
 	// screen comes back a frame after the game reached its menu: the main
 	// menu opens on that first frame, and a screen opened before it would
 	// end up under it, hidden but still open, so its menu entry did
-	// nothing (#277). a list's demo that played to its end starts the next
-	// one instead.
+	// nothing (#277). a list's demo that played to its stop frame starts
+	// the next one instead; any other stop (stopdemo, a disconnect from the
+	// pause menu or the console, a map, quit) ends the list (#1475, #1480).
+	// the demo's own tick can't tell: a coop level's demo ends paused, its
+	// tick short of its length.
 	void DemoWatch::on_frame( void* context, const frame_event_t& event ) {
 		auto*               watch = static_cast< DemoWatch* >( context );
 		const game_state_t& state = *event.m_state;
 		if( state.m_demo_playback ) {
-			if( watch->m_sources.m_demo_tick && !state.m_loading )
-				watch->m_last_tick = watch->m_sources.m_demo_tick( watch->m_sources.m_context );
 			watch->m_played      = true;
 			watch->m_idle_frames = 0;
 			watch->m_at_menu     = false;
@@ -117,7 +107,7 @@ namespace p2sr::boards {
 		const bool menu_before = watch->m_at_menu;
 		watch->m_at_menu       = at_menu;
 		const bool ended       = at_menu && menu_before && watch->m_played;
-		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->played_out( ) && watch->play_from( watch->m_index + 1 ) ) {
+		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->m_sources.m_demo_ends && watch->m_sources.m_demo_ends( watch->m_sources.m_context ) != watch->m_ends && watch->play_from( watch->m_index + 1 ) ) {
 			watch->keep( );
 			return;
 		}

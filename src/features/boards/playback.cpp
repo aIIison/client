@@ -472,6 +472,7 @@ namespace p2sr::boards {
 		m_asking      = false;
 		m_resume      = false;
 		m_leaving     = false;
+		m_ends        = demo_ends( );
 		take_demo( );
 		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
 		// a speed left from another demo would carry over otherwise.
@@ -558,10 +559,15 @@ namespace p2sr::boards {
 			return;
 		}
 		if( playing != controls->m_showing ) {
-			if( playing )
+			if( playing ) {
 				controls->show( state );
-			else
-				controls->hide( );
+				return;
+			}
+			// the last tick the demo plays is never seen playing: one that ran
+			// to its stop frame shows its whole length as the bar goes.
+			if( controls->m_total > 0 && controls->demo_ends( ) != controls->m_ends )
+				controls->show_position( controls->m_total );
+			controls->hide( );
 			return;
 		}
 

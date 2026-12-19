@@ -15,6 +15,8 @@ namespace p2sr {
 	std::atomic_bool                             DemoPlayer::m_blocked{ };
 	DemoPlayer::command_filter_fn_t              DemoPlayer::m_filter{ };
 	void*                                        DemoPlayer::m_filter_context{ };
+	std::atomic< DemoPlayer::stop_client_fn_t >  DemoPlayer::m_stop_original{ };
+	std::atomic< std::uint32_t >                 DemoPlayer::m_ends{ };
 
 	DemoPlayer::~DemoPlayer( ) {
 		remove( );
@@ -65,10 +67,24 @@ namespace p2sr {
 		m_engine_client = engine_client;
 		m_player        = player;
 		m_installed     = true;
+
+		// a demo's own end (#1480): the call in the dem_stop case. the rest
+		// works without it; a run's demo list then ends after its first demo.
+		const Address stop_site   = signatures.demo_stop ? modules.m_engine.find( signatures.demo_stop ) : Address{ };
+		const Address stop_call   = stop_site ? stop_site.add( signatures.xref_demo_stop ) : Address{ };
+		const Address stop_target = stop_call ? stop_call.call_target( ) : Address{ };
+		if( stop_site && modules.m_engine.contains( stop_target ) ) {
+			const std::uint8_t* stop_bytes = stop_call.as< const std::uint8_t* >( );
+			m_stop_original.store( stop_target.as< stop_client_fn_t >( ), std::memory_order_release );
+			m_stop.install( stop_call.as< void* >( ), { stop_bytes, stop_bytes + 5 }, reinterpret_cast< void* >( &ReachedStop ) );
+		}
+		if( !m_stop.installed( ) )
+			problem = "demo player: a demo's own end isn't known on this OS; a run's demo list stops after its first demo";
 		return true;
 	}
 
 	void DemoPlayer::remove( ) {
+		m_stop.remove( );
 		m_read_command.remove( );
 		m_blocked.store( false, std::memory_order_relaxed );
 		if( m_instance == this )
@@ -84,6 +100,11 @@ namespace p2sr {
 
 	bool DemoPlayer::skipping( ) const {
 		return m_player && m_player->IsSkipping( );
+	}
+
+	void* P2SR_CDECL DemoPlayer::ReachedStop( ) {
+		m_ends.fetch_add( 1, std::memory_order_relaxed );
+		return m_stop_original.load( std::memory_order_acquire )( );
 	}
 
 	const char* P2SR_THISCALL_HOOK DemoPlayer::ReadConsoleCommand( void* self P2SR_EDX ) {

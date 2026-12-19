@@ -12,9 +12,9 @@
 // again, a frame after the main menu opened there, so the screen sits above
 // it. The Demos screen and the challenge mode browser (its PB demo and
 // board runs) each keep one. A list of demos (a fullgame run's, one per
-// level, #1422) plays as one watch: each demo that plays to its end starts
-// the next, and the screen comes back after the last, or as soon as the
-// player leaves one before its end. It listens to frames only while it
+// level, #1422) plays as one watch: each demo that plays to its own end
+// starts the next, and the screen comes back after the last, or as soon as
+// the player leaves one in any way (#1475). It listens to frames only while it
 // waits. Everything on the game thread.
 namespace p2sr::boards {
 	class DemoWatch {
@@ -22,11 +22,6 @@ namespace p2sr::boards {
 		// the frames a played demo may take to start before the wait gives
 		// up and the screen comes back (loads don't count).
 		static constexpr std::int32_t start_frames = 300;
-
-		// a list's demo that stopped this close to its end (in ticks) played
-		// to its end: the last frame of playback sees a tick a few before its
-		// last.
-		static constexpr std::int32_t end_slack = 60;
 
 		struct sources_t {
 			Events* m_events;  // null: the demo plays, and nothing comes back after it
@@ -36,9 +31,11 @@ namespace p2sr::boards {
 			// the demo ended and the game is at its menu: show the screen again.
 			void ( *m_back )( void* context );
 			void* m_context;
-			// the demo player's tick: where the demo is, seeks and skipped
-			// starts included. null: a list's demo that stops ends the list.
-			std::int32_t ( *m_demo_tick )( void* context ){ };
+			// how many demos played to their stop frame (EngineBridge::
+			// demo_ends): a list's demo goes on to the next only when this
+			// moved while it played; any other stop is the player leaving.
+			// null: a list's demo that stops ends the list.
+			std::uint32_t ( *m_demo_ends )( void* context ){ };
 		};
 
 		DemoWatch( ) = default;
@@ -85,22 +82,17 @@ namespace p2sr::boards {
 		bool play_from( std::size_t index );
 		bool listen( );
 
-		// whether the demo that stopped played to its end, rather than the
-		// player leaving it.
-		bool played_out( ) const noexcept;
-
 		sources_t    m_sources{ };
 		bool         m_waiting{ };
 		bool         m_played{ };   // its playback was seen
 		bool         m_at_menu{ };  // the last frame was at the menu
 		std::int32_t m_idle_frames{ };
 
-		// a list: its demos, its title, the one that plays, that one's length
-		// and the last tick of it that played.
+		// a list: its demos, its title, the one that plays and the demo ends
+		// counted when it started.
 		std::vector< std::string > m_list;
 		std::string                m_title;
 		std::size_t                m_index{ };
-		std::int32_t               m_ticks{ };  // 0: not known
-		std::int32_t               m_last_tick{ };
+		std::uint32_t              m_ends{ };
 	};
 }

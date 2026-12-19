@@ -142,9 +142,10 @@ namespace p2sr::fullgame {
 		// the Board tab (#1426). a demo file played through the client's
 		// playback (title names it for the controls); null: no Watch.
 		bool ( *m_play_demo )( void* context, const char* path, const char* title ){ };
-		// the demo player's tick, so a run's demo that played to its end
-		// starts the next; null: the run stops after its first demo.
-		std::int32_t ( *m_demo_tick )( void* context ){ };
+		// how many demos played to their own end (EngineBridge::demo_ends),
+		// so a run's demo that did starts the next; null: the run stops after
+		// its first demo.
+		std::uint32_t ( *m_demo_ends )( void* context ){ };
 		// a web page: a run's video or its speedrun.com page; null: no links.
 		bool ( *m_open_url )( void* context, const char* url ){ };
 		// coop only, the recorded partner (RP7): practise with a run's
@@ -308,7 +309,7 @@ namespace p2sr::fullgame {
 		void                   finish_fetch( );
 		void                   stop_fetch( );
 		static bool            play_watched( void* context, const char* path, const char* title );
-		static std::int32_t    watched_tick( void* context );
+		static std::uint32_t   watch_ends( void* context );
 		static void            watch_back( void* context );
 
 		std::atomic_bool m_enabled{ true };
