@@ -475,16 +475,23 @@ namespace p2sr {
 
 	// playvideo_exitcommand_nointerrupt <video> <exit command>: a
 	// logic_playmovie's movie, live or replayed from a demo. the AMC intro
-	// (#1474) opens as the game opens it, then the queued stopvideos closes
-	// it in the same frame and runs its exit command, as a runner's does.
+	// (#1474) opens as the game opens it, then the game's stopvideos closes
+	// it at once, which runs its exit command as a runner's own does. called
+	// directly: the server sent this command, and the engine refuses a
+	// queued stopvideos from it (no FCVAR_SERVER_CAN_EXECUTE). stopvideos
+	// reads no arguments, so it gets this command's.
 	void P2SR_CDECL EngineBridge::IntroVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
 			return;
 
 		bridge->m_intro_video.call_original( command );
-		if( command.ArgC( ) > 1 && equal_without_case( command.Arg( 1 ), coop_intro_video ) && bridge->run_command( "stopvideos" ) )
+		if( bridge->m_hooks_removed || command.ArgC( ) < 2 || !equal_without_case( command.Arg( 1 ), coop_intro_video ) )
+			return;
+		if( const con_command_t* const stop = code_command( bridge->m_interfaces.cvar( ), "stopvideos" ) ) {
+			stop->m_callback( command );
 			console_detail( "[p2sr] coop: stopped the intro video %s\n", command.Arg( 1 ) );
+		}
 	}
 
 	// every ConVar set anywhere reaches this, changed or not: one compare

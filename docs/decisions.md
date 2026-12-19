@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · The client skips the AMC intro with stopvideos, in Run mode too
+**Decision:** the maintainer asked the client to skip the intro cutscene that opens a coop
+campaign run on the Calibration Course (`mp_coop_start`) by running the game's own `stopvideos`
+as soon as the intro starts, in live coop (split screen and online, either role) and in demo
+playback. It stays allowed in Run mode: every runner already does exactly this by hand, so the
+client only saves the key press. No other video, map or single player changes.
+**Means:** #1474. The engine bridge wraps the client's `playvideo_exitcommand_nointerrupt`, the
+command the map's `logic_playmovie` sends each player, and calls `stopvideos` right after the
+game opens `coop_intro` (docs/re/coop.md, "The AMC intro"). No setting or row: it is always on.
+Demo playback blocks the intro's command with all other demo commands by default (#719), so it
+doesn't play there at all; with the block off or on a list, it is stopped the same way.
+
 ### 2026-12-19 · maintainer · The raw mouse thread asks Windows whether the game is in front
 **Decision:** the maintainer reported that after an alt-tab back in the view didn't turn. The raw
 mouse thread now decides whether a batch of mouse movement reaches the game by
