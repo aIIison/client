@@ -17,7 +17,6 @@
 #include "modpacks/modpacks.h"
 #include "modpacks/vpk.h"
 #include "module.h"
-#include "sha256.h"
 #include "sound_reload.h"
 #include "text.h"
 #include "vmt.h"
@@ -479,7 +478,7 @@ namespace p2sr::tests {
 			// Run mode keeps the allowed packs; an approved one stays too.
 			std::vector< approved_file_t > files;
 			for( const manifest_file_t& file : find( first, "unlisted" ).m_manifest )
-				files.push_back( { file.m_path.c_str( ), file.m_sha256.c_str( ) } );
+				files.push_back( { file.m_path.c_str( ), file.m_hash.c_str( ) } );
 			const approved_pack_t list[]{ { "unlisted", files.data( ), files.size( ) }, { nullptr, nullptr, 0 } };
 			job.m_approved_list         = list;
 			const scan_result_t approve = scan( job );
@@ -760,6 +759,71 @@ namespace p2sr::tests {
 			}
 		};
 
+		// BLAKE3 of the files the tests write (#1454), worked out apart from
+		// the client's BLAKE3: "\"UnlitGeneric\" {}" and "hello".
+		constexpr const char* unlit_vmt_blake3{ "d002b109d2b57efe4d136ba6bc0540169b5c60ca13bd4418adf1130fdca8981c" };
+		constexpr const char* hello_blake3{ "ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f" };
+
+		// #1454: a manifest holds every physical file with its BLAKE3 hash, a
+		// split VPK's directory file and each archive once, and its hash is
+		// BLAKE3 of "<path> <hash>\n" in path order. every value here was
+		// worked out apart from the client's BLAKE3. an edit changes the
+		// manifest; a rescan of unchanged files, cached or not, gives it again.
+		bool test_manifest_blake3( ) {
+			const TempFolder folder{ "modpacks_blake3" };
+			bool             ok = write_in( folder, "modpacks/loose/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/loose/readme.txt", "hello" ) &&
+			          write_in( folder, "modpacks/hats.vpk", write_vpk_directory( { { "materials/one.vmt", 1, 3, 0 } } ) + "one" ) &&
+			          write_in( folder, "modpacks/set_dir.vpk", write_vpk_directory( { { "materials/two.vtf", 2, 4, 0 } } ) ) && write_in( folder, "modpacks/set_000.vpk", "twooo" ) &&
+			          write_in( folder, "modpacks/set_001.vpk", "more" );
+
+			scan_job_t job;
+			job.m_packs_folder = folder.file( "modpacks" );
+			job.m_cache_folder = folder.file( "cache" );
+			job.m_order        = parse_order( "loose:1,hats.vpk:1,set_dir.vpk:1" );
+			const auto find    = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+			};
+			const auto lines = []( const pack_info_t& pack ) {
+				std::string out;
+				for( const manifest_file_t& file : pack.m_manifest )
+					out += file.m_path + " " + file.m_hash + "\n";
+				return out;
+			};
+
+			const scan_result_t first = scan( job );
+			ok                        = ok && first.m_packs.size( ) == 3 && first.m_hashes.size( ) == 6 &&
+			     lines( find( first, "loose" ) ) == std::string{ "materials/a.vmt " } + unlit_vmt_blake3 + "\nreadme.txt " + hello_blake3 + "\n" &&
+			     find( first, "loose" ).m_manifest_hash == "1088896cd466acde1d9596820d0528977df5b25f863c0cf831a7bd24994e1b1f" &&
+			     lines( find( first, "hats.vpk" ) ) == "hats.vpk 3ebfede470ff0c8b39a7fe4569554df25e1edff0d64d65cac8aaf84d7f94e55b\n" &&
+			     find( first, "hats.vpk" ).m_manifest_hash == "8c8132b2b7ef1298d756e5e80950504040b13b072419b7575ef4ca27101d0618" &&
+			     lines( find( first, "set_dir.vpk" ) ) ==
+			         "set_000.vpk b8e72dedf9de24eb511c3356e59612c4c42bc33eccbbc0504469201aaf77f970\n"
+			         "set_001.vpk 4acef841778fe6beaa09c57aab8bbc18dc3a3614934627f24bec7934d52fb23b\n"
+			         "set_dir.vpk da677ac0d8def71c9b013d5a6d4ca8749d513d2e5d94d0b3ad9acdc0f3399166\n" &&
+			     find( first, "set_dir.vpk" ).m_manifest_hash == "b4d4785e680f78cc17e6399b39c6b7aae1d03f0eeec7b64ce055ae5918115e01";
+			if( !ok )
+				return false;
+
+			// unchanged: the same manifests, from the cache and read afresh.
+			job.m_hashes               = first.m_hashes;
+			const scan_result_t cached = scan( job );
+			job.m_hashes.clear( );
+			const scan_result_t fresh   = scan( job );
+			const auto          same_as = [ & ]( const scan_result_t& result ) {
+                return std::all_of( first.m_packs.begin( ), first.m_packs.end( ), [ & ]( const pack_info_t& pack ) {
+                    return find( result, pack.m_name.c_str( ) ).m_manifest_hash == pack.m_manifest_hash;
+                } );
+			};
+			ok = ok && same_as( cached ) && same_as( fresh );
+
+			// an edit: a new manifest for that modpack only.
+			ok                         = ok && write_in( folder, "modpacks/loose/readme.txt", "hello again" );
+			job.m_hashes               = first.m_hashes;
+			const scan_result_t edited = scan( job );
+			return ok && find( edited, "loose" ).m_manifest_hash == "76817995612fc9faec96d9a94276fb9103ad85a8b6d19e0923c8ae570cccf412" &&
+			       find( edited, "set_dir.vpk" ).m_manifest_hash == find( first, "set_dir.vpk" ).m_manifest_hash;
+		}
+
 		// #1013: a modpack is approved by its content: every file's path and
 		// hash exactly as on the list, whatever its name. the reason names
 		// the first file that differs from an approved one of its name.
@@ -772,7 +836,7 @@ namespace p2sr::tests {
 			const bool            same    = approved( list, "renamed", manifest, why ) && why.empty( );
 			const bool            unknown = !approved( empty, "textures", manifest, why ) && why == "it isn't on the approved list";
 			manifest_t            changed = manifest;
-			changed[ 1 ].m_sha256         = "33";
+			changed[ 1 ].m_hash           = "33";
 			const bool edited             = !approved( list, "textures", changed, why ) && why == "materials/b.vtf differs from the approved version" &&
 			                    !approved( list, "other", changed, why ) && why == "it isn't on the approved list";
 			manifest_t added = manifest;
@@ -780,12 +844,12 @@ namespace p2sr::tests {
 			const bool more    = !approved( list, "textures", added, why ) && why == "readme.txt isn't in the approved version";
 			const bool missing = !approved( list, "textures", { manifest[ 1 ] }, why ) && why == "materials/a.vmt is missing from the approved version";
 			manifest_t unread  = manifest;
-			unread[ 0 ].m_sha256.clear( );
+			unread[ 0 ].m_hash.clear( );
 			const bool unreadable = !approved( list, "textures", unread, why ) && why == "materials/a.vmt couldn't be read";
 
-			// the hash names the content; the list entry pastes back.
-			const std::string lines  = "materials/a.vmt 11\nmaterials/b.vtf 22\n";
-			const bool        hashed = manifest_hash( manifest ) == sha256_hex( lines.data( ), lines.size( ) ) &&
+			// the hash names the content: BLAKE3 of "materials/a.vmt 11\nmaterials/b.vtf 22\n"
+			// (#1454, worked out apart from the client's BLAKE3); the list entry pastes back.
+			const bool hashed = manifest_hash( manifest ) == "2f5318e0bac7e5376e7a1a5eebfaac48cd87c457e55d7b0794b992d1dd706b7d" &&
 			                    manifest_hash( manifest ) != manifest_hash( changed );
 			const std::vector< std::string > entry  = approved_entry( "My pack", manifest );
 			const bool                       pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" && entry[ 2 ] == "    { \"materials/a.vmt\", \"11\" }," &&
@@ -830,9 +894,7 @@ namespace p2sr::tests {
 			const TempFolder folder{ "modpacks_approval" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
 			          write_in( folder, "modpacks/beta/materials/b.vmt", "beta" );
-			const std::string     vmt_hash = sha256_hex( "\"UnlitGeneric\" {}", 17 );
-			const std::string     readme   = sha256_hex( "hello", 5 );
-			const approved_file_t files[]{ { "materials/a.vmt", vmt_hash.c_str( ) }, { "readme.txt", readme.c_str( ) } };
+			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 }, { "readme.txt", hello_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 2 }, { nullptr, nullptr, 0 } };
 
 			scan_job_t job;
@@ -870,8 +932,7 @@ namespace p2sr::tests {
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/beta/materials/b.vmt", "beta" ) &&
 			          write_in( folder, "modpacks/beta/sound/b.wav", "sound" ) && write_in( folder, "modpacks/beta/b.phy", "collision" ) &&
 			          write_in( folder, "modpacks/gamma/materials/models/props/metal_box.vtf", "gamma" );
-			const std::string     hash = sha256_hex( "\"UnlitGeneric\" {}", 17 );
-			const approved_file_t files[]{ { "materials/a.vmt", hash.c_str( ) } };
+			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
 			reload_rig_t          rig;
 			rig.m_approved_list = list;
@@ -1032,6 +1093,7 @@ namespace p2sr::tests {
 		    { "modpacks apply reloads the level once", &test_apply_reloads_level },
 		    { "modpacks watch waits for the next load in a run", &test_watch_waits_for_load },
 		    { "modpacks approval", &test_approval },
+		    { "modpacks manifest blake3", &test_manifest_blake3 },
 		    { "modpacks removal", &test_removal },
 		    { "modpacks scan approval", &test_scan_approval },
 		    { "modpacks run mode", &test_run_mode_modpacks },

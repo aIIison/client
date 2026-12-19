@@ -213,7 +213,7 @@ namespace p2sr::demos {
 			case stamp::message_place:
 				print_line( print, context, "%s: %s", where.c_str( ), ( ( entry.m_change ? "automatic by place: " : "by place: " ) + entry.m_name + " = " + entry.m_value ).c_str( ) );
 				break;
-			// a line per mounted modpack: "modpack <name> <manifest SHA-256>",
+			// a line per mounted modpack: "modpack <name> <manifest BLAKE3 hash>",
 			// or "modpacks none".
 			case stamp::message_modpacks:
 				if( entry.m_value == "none" ) {

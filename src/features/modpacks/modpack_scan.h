@@ -62,7 +62,7 @@ namespace p2sr::modpacks {
 		std::string   m_file;
 		std::uint64_t m_size{ };
 		std::int64_t  m_stamp{ };
-		std::string   m_sha256;
+		std::string   m_hash;
 	};
 
 	// whether Run mode mounts it (#1338): approved, or every file it

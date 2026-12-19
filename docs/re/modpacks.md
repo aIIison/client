@@ -768,7 +768,7 @@ Run mode makes the run not legal.
 
 - **Approved by content.** A modpack's manifest is every file in its folder (or the VPK that is
   the modpack, with its archives), each file's path as `normalize_path` spells it and its
-  SHA-256 (`modpack_approval.h`). It is approved only when that manifest is exactly an entry of
+  BLAKE3 hash (`modpack_approval.h`, #1454). It is approved only when that manifest is exactly an entry of
   the list compiled into the client (`approved_modpacks.cpp`, covered by the demos' checksum of
   the client's binaries, like #979's first-party mods), whatever the folder is called. A file
   changed, added or removed is no longer approved; the reason names the first file that differs

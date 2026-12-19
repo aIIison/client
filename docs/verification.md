@@ -330,7 +330,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x26` test mode | `on` in a game test run (`-p2sr_test`), else `off` | at the start |
 | `0x27` setting | name, value (a toggle `0`/`1`, a number, a colour or a choice's id as stored) | every client setting below at the start; each change |
 | `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: unreadable) | for a picture the setting draws: at the start; each change of the setting |
-| `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte SHA-256 | at the start; each change of what is mounted |
+| `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte BLAKE3 hash | at the start; each change of what is mounted |
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | when a fullgame run starts from a save, and at the start of each later file of that run (#1344) |
@@ -394,8 +394,9 @@ start. The crosshair and portal indicator stay fixed while a map is loaded (#101
 
 *Modpacks* (#1013). Every file lists the modpacks mounted at its start and the whole list again
 at the tick what is mounted changes (a modpack switched on or off, reloaded with other files,
-moved, or taken out by Run mode because it isn't allowed there). A modpack's manifest hash is the SHA-256 of its manifest's
-lines, `<path> <file SHA-256>\n` for each of its files in path order
+moved, or taken out by Run mode because it isn't allowed there). A modpack's manifest hash is the BLAKE3 hash of its manifest's
+lines, `<path> <file BLAKE3 hash as lowercase hex>\n` for each of its files in path order (a split
+VPK's directory file and each of its archives are files of their own)
 (`modpacks/modpack_approval.h`); it is the value the moderators' approved list is checked by, and
 `p2sr_modpacks` prints it for each mounted modpack. Run mode mounts a modpack only when it is on
 the list or supplies nothing but textures on the rules' allowed list (#1338); one still mounted

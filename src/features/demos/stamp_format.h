@@ -2,7 +2,6 @@
 
 #include "blake3.h"
 #include "demo_signature.h"
-#include "sha256.h"
 
 #include <array>
 #include <cstddef>
@@ -65,7 +64,7 @@ namespace p2sr::demos::stamp {
 		message_test_mode     = 0x26,  // "on" or "off": the session is a game test run (-p2sr_test)
 		message_setting       = 0x27,  // name, value: a client setting outside the console, every one at the start, then each change
 		message_picture       = 0x28,  // setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
-		message_modpacks      = 0x29,  // u8 count, then modpacks (name, its manifest's SHA-256): every one mounted from here on, first wins
+		message_modpacks      = 0x29,  // u8 count, then modpacks (name, its manifest's BLAKE3 hash): every one mounted from here on, first wins
 		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
 		message_hash_missing  = 0x2b,  // file (as its record entry names it), reason: a listed library whose hash couldn't be read
 		message_run_save      = 0x2c,  // start, u32 ticks, file, BLAKE3 (32 bytes, zeros: unreadable): the save a fullgame run started from
@@ -190,12 +189,12 @@ namespace p2sr::demos::stamp {
 	};
 	MessageWriter place( const place_t& place ) noexcept;
 
-	// a mounted modpack (#1013): its name and the SHA-256 of its manifest
+	// a mounted modpack (#1013): its name and the BLAKE3 hash of its manifest
 	// (modpacks/modpack_approval.h, manifest_hash), the value the approved
 	// list is checked by. on disk: the name with its terminator, 32 bytes.
 	struct modpack_t {
 		std::string     m_name;
-		sha256_digest_t m_manifest{ };
+		blake3_digest_t m_manifest{ };
 
 		bool operator==( const modpack_t& other ) const noexcept {
 			return m_name == other.m_name && m_manifest == other.m_manifest;
