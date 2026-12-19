@@ -42,6 +42,29 @@ namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
+		// a fullgame demo that ended on a map change: its header counts -552
+		// ticks, its frames play 1750 (#1475).
+		bool test_playback_ticks( ) {
+			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_playback_ticks";
+			std::error_code error;
+			fs::remove_all( folder, error );
+			fs::create_directories( folder, error );
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
+			add_frame( bytes, 3, 0 );
+			add_packet( bytes, 2, 0, { }, 4 );
+			add_packet( bytes, 2, 1750, { }, 4 );
+			add_frame( bytes, 7, -552 );
+			const std::string           path  = ( folder / "fullgame_7.dem" ).u8string( );
+			const std::string           plain = ( folder / "plain.dem" ).u8string( );
+			std::vector< std::uint8_t > whole = demo_bytes( "sp_a1_intro6", 556 );
+			add_packet( whole, 2, 550, { }, 4 );
+			add_frame( whole, 7, 556 );
+			const bool ok = write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) && write_file( plain, std::string( whole.begin( ), whole.end( ) ) ) &&
+			                demos::playback_ticks( path ) == 1750 && demos::playback_ticks( plain ) == 556 && demos::playback_ticks( ( folder / "none.dem" ).u8string( ) ) == 0;
+			fs::remove_all( folder, error );
+			return ok;
+		}
+
 		bool test_header( ) {
 			const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
 			demos::demo_header_t              header{ };
@@ -1155,9 +1178,11 @@ namespace p2sr::tests {
 			const bool names = demos::index_name( "/data/demos/sp_a1_intro3_x.dem", "/data/demos" ) == "sp_a1_intro3_x.dem" &&
 			                   demos::index_name( "C:\\data\\demos\\fullgame\\any\\01_sp_a1_intro3.dem", "C:\\data\\demos" ) == "fullgame/any/01_sp_a1_intro3.dem" &&
 			                   demos::index_name( "/data/cache/run.dem", "/data/demos" ).empty( ) && demos::index_name( "/data/demosx/run.dem", "/data/demos" ).empty( );
-			const bool kinds = demos::challenge_mode_demo( "sp_a1_intro3", "sp_a1_intro3_x.dem" ) && demos::challenge_mode_demo( "sp_a1_intro3", "" ) &&
-			                   !demos::challenge_mode_demo( "sp_a1_intro3", "fullgame/any/01_sp_a1_intro3.dem" ) && !demos::challenge_mode_demo( "sp_a5_credits", "" ) &&
-			                   !demos::challenge_mode_demo( nullptr, "" );
+			// a board run outside the folder is one; a fullgame run's demo
+			// downloaded from speedrun.com, on a chamber's map, isn't (#1475).
+			const bool kinds = demos::challenge_mode_demo( "sp_a1_intro3", "sp_a1_intro3_x.dem", false ) && demos::challenge_mode_demo( "sp_a1_intro3", "", true ) &&
+			                   !demos::challenge_mode_demo( "sp_a1_intro3", "", false ) && !demos::challenge_mode_demo( "sp_a1_intro3", "fullgame/any/01_sp_a1_intro3.dem", false ) &&
+			                   !demos::challenge_mode_demo( "sp_a5_credits", "", true ) && !demos::challenge_mode_demo( nullptr, "", true );
 			const timer::watched_run_t own   = demos::run_times( 900, 880, false );
 			const timer::watched_run_t board = demos::run_times( no_time, 880, false );
 			const timer::watched_run_t reset = demos::run_times( 900, 880, true );
@@ -2091,12 +2116,9 @@ namespace p2sr::tests {
 			const bool exit = timer.split_count( ) == 2 && std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 && timer.splits( )[ 1 ].m_split.m_ticks == 31 &&
 			                  timer.splits( )[ 1 ].m_pb_delta == -4;
 
-			// a demo the board doesn't know: the entity rules can't be replayed.
-			const bool other_armed = watched.watch( unknown.c_str( ) );
-			watched.flush( );
-			play( 600 );
-			play( 640 );
-			const bool other = other_armed && timer.split_count( ) == 0;
+			// a demo outside the demo folder the boards don't know (a fullgame
+			// run's from speedrun.com, #1475): no challenge mode run is watched.
+			const bool other = !watched.watch( unknown.c_str( ) ) && !timer.watching( );
 
 			// coop: the segments' older names for each player's ground split
 			// ("Ground O", "Ground B"); Orange lands first, both ahead of the PB.
@@ -3298,6 +3320,7 @@ namespace p2sr::tests {
 		    { "demos usercmds", test_usercmds },
 		    { "demos values", test_demo_values },
 		    { "demos header", test_header },
+		    { "demos playback ticks", test_playback_ticks },
 		    { "demos names", test_names },
 		    { "demos positions", test_positions },
 		    { "coop demo", test_coop_demo },

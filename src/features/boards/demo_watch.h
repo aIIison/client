@@ -24,8 +24,8 @@ namespace p2sr::boards {
 		static constexpr std::int32_t start_frames = 300;
 
 		// a list's demo that stopped this close to its end (in ticks) played
-		// to its end: the first tick seen is a few after the demo's first,
-		// and the last frame a few before its last.
+		// to its end: the last frame of playback sees a tick a few before its
+		// last.
 		static constexpr std::int32_t end_slack = 60;
 
 		struct sources_t {
@@ -36,6 +36,9 @@ namespace p2sr::boards {
 			// the demo ended and the game is at its menu: show the screen again.
 			void ( *m_back )( void* context );
 			void* m_context;
+			// the demo player's tick: where the demo is, seeks and skipped
+			// starts included. null: a list's demo that stops ends the list.
+			std::int32_t ( *m_demo_tick )( void* context ){ };
 		};
 
 		DemoWatch( ) = default;
@@ -82,7 +85,8 @@ namespace p2sr::boards {
 		bool play_from( std::size_t index );
 		bool listen( );
 
-		// whether the demo that stopped played to its end.
+		// whether the demo that stopped played to its end, rather than the
+		// player leaving it.
 		bool played_out( ) const noexcept;
 
 		sources_t    m_sources{ };
@@ -91,13 +95,12 @@ namespace p2sr::boards {
 		bool         m_at_menu{ };  // the last frame was at the menu
 		std::int32_t m_idle_frames{ };
 
-		// a list: its demos, its title, the one that plays and that one's
-		// length and the game ticks seen while it played.
+		// a list: its demos, its title, the one that plays, that one's length
+		// and the last tick of it that played.
 		std::vector< std::string > m_list;
 		std::string                m_title;
 		std::size_t                m_index{ };
 		std::int32_t               m_ticks{ };  // 0: not known
-		std::int32_t               m_first_tick{ };
 		std::int32_t               m_last_tick{ };
 	};
 }

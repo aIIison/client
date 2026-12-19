@@ -1912,8 +1912,11 @@ namespace p2sr::hud {
 		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
 		// a watched challenge mode demo (#530) shows the challenge mode HUD
-		// as the live run did.
-		const bool challenge_mode = state.m_challenge_mode || ( m_sources.m_timer && m_sources.m_timer->watching( ) );
+		// as the live run did. during playback only the watched run says so:
+		// the game's challenge mode flag is the player's own session's, and a
+		// fullgame run's demo isn't one (#1475).
+		const bool watched        = m_sources.m_timer && m_sources.m_timer->watching( );
+		const bool challenge_mode = state.m_demo_playback ? watched : state.m_challenge_mode;
 		if( challenge_mode != m_challenge_mode ) {
 			m_challenge_mode = challenge_mode;
 			push( "challenge_mode" );

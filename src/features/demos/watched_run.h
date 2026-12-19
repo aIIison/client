@@ -31,10 +31,12 @@ namespace p2sr::demos {
 	// demos folder); "" for a demo outside it.
 	std::string index_name( const char* path, const char* folder );
 
-	// a challenge mode run's demo: of a chamber's map, and not one of a
-	// fullgame or chapter run's demos, which sit in their run's folder
-	// (index_name with a '/').
-	bool challenge_mode_demo( const char* map, const std::string& index_name ) noexcept;
+	// a challenge mode run's demo: of a chamber's map, and either one of the
+	// player's attempts (index_name without a '/': a fullgame or chapter
+	// run's demos sit in their run's folder) or, outside the demo folder
+	// (index_name ""), a run the boards have (board_run). a fullgame run's
+	// demo downloaded from speedrun.com is neither (#1475).
+	bool challenge_mode_demo( const char* map, const std::string& index_name, bool board_run ) noexcept;
 
 	// the watched run's times, before its splits are read: final_ticks is
 	// the run's time from the demo index or the board (no_time when unknown), and the

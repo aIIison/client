@@ -154,8 +154,7 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::set_demo( const char* path, const char* title ) {
-		demos::demo_header_t header{ };
-		m_next_total = path && demos::read_header( path, header ) && header.m_ticks > 0 ? header.m_ticks : 0;
+		m_next_total = path ? demos::playback_ticks( path ) : 0;
 		copy_text( m_next_title, title && title[ 0 ] ? title : "" );
 		m_next_path = path ? path : "";
 	}
