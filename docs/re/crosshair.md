@@ -113,7 +113,9 @@ client classes (`recv_prop_offset`, no signature):
 The quickhud reads them for each split-screen slot's player (slot 0 is entity 1, blue; slot 1
 entity 2, orange) and keeps each slot's shapes to that slot's view (#1399, see
 [world_overlay.md](world_overlay.md), "Which slot a view is"), or for the local player outside
-split screen.
+split screen. The crosshair's shapes and both kinds of picture are per view too (#1412): the
+pictures get a row set for each view on the screen, placed from its centre ("A view's centre"
+there).
 `observed` from Paint's pseudocode; checked in game by `tests/game/custom_quickhud.cfg`, which
 logs each portal as it is placed.
 
@@ -121,7 +123,10 @@ logs each portal as it is placed.
 
 The custom crosshair and portal indicator draw only where the stock crosshair would. The HUD asks
 each element every frame whether to draw it, and the engine bridge keeps the stock crosshair's
-answer (`EngineBridge::crosshair_drawn`).
+answer (`EngineBridge::crosshair_drawn`). In split screen each slot's HUD asks its own panel
+with that slot active (the checks below read the active slot's player and client mode), so the
+hook keeps one answer per slot, by `GetActiveSplitScreenPlayerSlot`, and each view draws by its
+own robot's answer (#1412). Outside split screen there is one answer, as before.
 
 - **Binary:** Windows `client.dll`, SHA-256
   `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` (the build at the time of
