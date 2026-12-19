@@ -54,6 +54,7 @@ int main( ) {
 	    meetings_tests,
 	    run_demos_tests,
 	    speedrun_tests,
+	    fullgame_board_tests,
 	    demo_robot_track_tests,
 	};
 

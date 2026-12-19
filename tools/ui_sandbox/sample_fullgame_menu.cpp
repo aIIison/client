@@ -193,6 +193,20 @@ namespace p2sr::sandbox {
 		sources.m_saves     = m_saves.c_str( );
 		sources.m_run_saves = m_run_saves.c_str( );
 		sources.m_actions   = { &start_map, &load, nullptr, this };
+		// the Board tab: its cache in the throwaway folder; Watch says what
+		// the game would play.
+		sources.m_user_data           = m_folder.c_str( );
+		sources.m_user_agent          = "P2SR-Client/ui_sandbox";
+		sources.m_actions.m_play_demo = []( void*, const char* path, const char* title ) {
+			std::printf( "[ui_sandbox] would play %s (%s)\n", path, title );
+			return true;
+		};
+		sources.m_actions.m_open_url = []( void*, const char* url ) {
+			std::printf( "[ui_sandbox] would open %s\n", url );
+			return true;
+		};
+		m_screen.set_board_transport( &board_answer, nullptr );
+		m_screen.set_demo_transport( &demo_answer, nullptr );
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -204,6 +218,8 @@ namespace p2sr::sandbox {
 
 		if( stats == "livesplit" || stats == "livesplit-one" || stats == "livesplit-start" || stats == "imported" )
 			return start_import( stats );
+		if( stats == "board" || stats == "board-sp" || stats == "board-download" )
+			return start_board( stats );
 		if( !stats.empty( ) )
 			m_screen.show_stats( true );
 		return true;
@@ -260,6 +276,68 @@ namespace p2sr::sandbox {
 		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( category.m_first_map, key, chamber ) || chamber.m_attempts < reset_count + 3 ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
+		return true;
+	}
+
+	os::http_response_t SampleFullgameMenu::board_answer( void*, const os::http_request_t& request ) {
+		const std::string   url  = request.m_url ? request.m_url : "";
+		const char*         name = url.find( "/category/l9kv40kg" ) != std::string::npos   ? "board_coop_amc.json"
+		                           : url.find( "/category/jzd33ndn" ) != std::string::npos ? "board_sp.json"
+		                                                                                   : nullptr;
+		os::http_response_t response;
+		std::string         body;
+		if( name ) {
+			const auto    file = std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" / "fixtures" / "speedrun" / name;
+			std::ifstream in{ file, std::ios::binary };
+			body.assign( std::istreambuf_iterator< char >{ in }, std::istreambuf_iterator< char >{ } );
+		}
+		if( body.empty( ) ) {
+			response.m_status = os::http_status_t::http_error;
+			response.m_code   = 404;
+			return response;
+		}
+
+		request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
+		response.m_status   = os::http_status_t::ok;
+		response.m_code     = 200;
+		response.m_received = body.size( );
+		return response;
+	}
+
+	os::http_response_t SampleFullgameMenu::demo_answer( void*, const os::http_request_t& request ) {
+		os::http_response_t response;
+		const std::uint64_t total = 36ull * 1024 * 1024;
+		while( !( request.m_cancel && request.m_cancel->load( ) ) && ( !request.m_progress || request.m_progress( request.m_progress_context, total * 45 / 100, total ) ) )
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
+		response.m_status = os::http_status_t::cancelled;
+		return response;
+	}
+
+	// the Board tab on a coop or single player category, once its board
+	// is in: the screen picks up the answer on its frames.
+	bool SampleFullgameMenu::start_board( const std::string& stage ) {
+		const char* category = stage == "board-sp" ? "sp" : "coop_amc";
+		for( std::size_t index = 0; index < fullgame::category_count; ++index ) {
+			if( std::strcmp( fullgame::categories[ index ].m_id, category ) == 0 )
+				m_screen.select_category( static_cast< std::int32_t >( index ) );
+		}
+		m_screen.show_board( true );
+		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
+		for( std::uint64_t frame = 1; m_screen.board( ).m_loading && std::chrono::steady_clock::now( ) < deadline; ++frame ) {
+			m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+		}
+		if( m_screen.board( ).m_loading || m_screen.board( ).m_count == 0 )
+			return false;
+
+		if( stage == "board-download" ) {
+			if( !m_screen.watch_run( 0 ) )
+				return false;
+			for( std::uint64_t frame = 1000; frame < 1100 && m_screen.board( ).m_download_percent == 0; ++frame ) {
+				m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+		}
 		return true;
 	}
 
