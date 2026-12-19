@@ -132,6 +132,11 @@ namespace p2sr {
 		std::vector< restored_flags_t >                 m_restored_flags;
 	};
 
+	// the engine's console command of that name when it is one whose
+	// callback is code taking a CCommand; null for none, a ConVar or a
+	// command with a callback interface.
+	con_command_t* code_command( sdk::ICvar* cvar, const char* name ) noexcept;
+
 	// one engine-owned console command whose callback is swapped for ours
 	// (#167): the original stays callable, so the wrapper decides per call
 	// whether the command goes through. remove( ) puts the original back

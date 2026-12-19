@@ -16,6 +16,7 @@
 #include "game_state.h"
 #include "robot.h"
 #include "held_buttons.h"
+#include "held_input.h"
 #include "aliases.h"
 #include "key_releases.h"
 #include "map_entities.h"
@@ -744,10 +745,12 @@ namespace p2sr {
 		void set_state( bridge_state_t state ) noexcept;
 
 		// the per-frame and per-tick work.
-		void         on_frame( );
-		void         savestate_frame( bool in_map );
-		void         refresh_state( bool connected, bool in_game, bool loading );
-		void         release_held_buttons( );
+		void on_frame( );
+		void savestate_frame( bool in_map );
+		void refresh_state( bool connected, bool in_game, bool loading );
+		void release_held_buttons( );
+		// unkept_only: those a savestate load can't keep held (#1402).
+		std::size_t  release_buttons( bool unkept_only );
 		void         on_game_frame( );
 		void         sample_players( std::int32_t tick );
 		void         sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
@@ -940,6 +943,7 @@ namespace p2sr {
 			CmTimerTracker m_cm_timer;
 		};
 		SavestateService                      m_savestates;
+		HeldInput                             m_held_input;  // what a load keeps held (#1402)
 		savestate_trackers_t                  m_savestate_trackers[ savestates::slot_limit ]{ };
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };

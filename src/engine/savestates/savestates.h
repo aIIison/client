@@ -1,5 +1,7 @@
 #pragma once
 
+#include "kept_memory.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -56,9 +58,13 @@ namespace p2sr::savestates {
 	// engine bridge's interfaces); null ones are left alone.
 	struct engine_t {
 		sdk::IFileSystem*    m_file_system;   // its async reads are finished and paused
-		sdk::IBaseClientDLL* m_client;        // held buttons let go after a load
+		sdk::IBaseClientDLL* m_client;        // its mouse starts afresh after a load
 		sdk::IEngineSound*   m_engine_sound;  // every sound stopped before a load
-		sdk::IInputSystem*   m_input_system;  // its keys let go after a load
+		sdk::IInputSystem*   m_input_system;  // its keys let go after a load without m_held_input
+		// the player's held input, which a load leaves as it is (#1402,
+		// engine/held_input.h); none: the keys go up after a load instead.
+		const kept_span_t* m_held_input;
+		std::size_t        m_held_input_count;
 	};
 
 	// once the engine runs, on the game thread: the rest of what a savestate

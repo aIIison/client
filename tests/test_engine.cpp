@@ -17,6 +17,8 @@
 #include "engine_signatures.h"
 #include "functor.h"
 #include "held_buttons.h"
+#include "held_input.h"
+#include "savestates/kept_memory.h"
 #include "map_entities.h"
 #include "mixgroup_mute.h"
 #include "mod_console.h"
@@ -32,6 +34,7 @@
 #include "tier1.h"
 #include "vmt.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -1726,6 +1729,89 @@ namespace p2sr::tests {
 			return std::all_of( std::begin( keys ), std::end( keys ), held ) && std::none_of( std::begin( ui ), std::end( ui ), held );
 		}
 
+		// #1402: a savestate load leaves the held input as it is now and
+		// everything else as the savestate has it. Laid out like the game's:
+		// the input system's held-button bits, the engine's key table (bind
+		// pointer, then a flags byte with bit 3 "down", 8 bytes a key) and two
+		// kbutton_t (down[ 2 ], state, per split screen player).
+		bool test_held_input_merge( ) {
+			struct memory_t {
+				std::uint32_t m_bits[ 4 ];
+				std::uint8_t  m_keys[ 4 ][ 8 ];
+				std::int32_t  m_forward[ 6 ];
+				std::int32_t  m_duck[ 6 ];
+				std::int32_t  m_tick;  // anything else
+			};
+			constexpr int forward_key{ 2 };  // held now: down in every layer
+			constexpr int duck_key{ 3 };     // held at the save only
+			memory_t      now{ };
+			now.m_bits[ 0 ]                = 1u << forward_key;
+			now.m_keys[ forward_key ][ 0 ] = 0x11;  // the bind pointer's low byte
+			now.m_keys[ forward_key ][ 4 ] = 0x08 | 1;
+			now.m_forward[ 0 ]             = forward_key;
+			now.m_forward[ 2 ]             = 1;
+			now.m_tick                     = 500;
+			memory_t saved{ };
+			saved.m_bits[ 0 ]                = 1u << duck_key;
+			saved.m_keys[ duck_key ][ 0 ]    = 0x22;
+			saved.m_keys[ duck_key ][ 4 ]    = 0x08 | 1;
+			saved.m_keys[ forward_key ][ 0 ] = 0x33;
+			saved.m_duck[ 0 ]                = duck_key;
+			saved.m_duck[ 2 ]                = 1;
+			saved.m_tick                     = 100;
+
+			memory_t                      memory = now;
+			auto* const                   base   = reinterpret_cast< std::uint8_t* >( &memory );
+			savestates::KeptMemory        kept;
+			const savestates::kept_span_t spans[]{
+			    { base + offsetof( memory_t, m_bits ), sizeof( memory.m_bits ), 0, 1 },
+			    { base + offsetof( memory_t, m_keys ) + 4, 1, 8, 4 },
+			    { base + offsetof( memory_t, m_forward ), sizeof( memory.m_forward ), 0, 1 },
+			    { base + offsetof( memory_t, m_duck ), sizeof( memory.m_duck ), 0, 1 },
+			};
+			for( const savestates::kept_span_t& span : spans ) {
+				if( !kept.add( span ) )
+					return false;
+			}
+			kept.take( );
+			memory = saved;  // the restore
+			kept.put_back( );
+
+			const bool held = memory.m_bits[ 0 ] == now.m_bits[ 0 ] && memory.m_keys[ forward_key ][ 4 ] == 9 && memory.m_keys[ duck_key ][ 4 ] == 0 &&
+			                  memory.m_forward[ 0 ] == forward_key && memory.m_forward[ 2 ] == 1 && memory.m_duck[ 0 ] == 0 && memory.m_duck[ 2 ] == 0;
+			// the rest is the savestate's, the binds among it.
+			const bool restored = memory.m_tick == 100 && memory.m_keys[ forward_key ][ 0 ] == 0x33 && memory.m_keys[ duck_key ][ 0 ] == 0x22;
+
+			// spans that can't be kept are refused; truncate drops the last ones.
+			std::uint8_t byte{ };
+			const bool   refused = !kept.add( { nullptr, 1, 0, 1 } ) && !kept.add( { &byte, 0, 0, 1 } ) && !kept.add( { &byte, 4, 2, 2 } ) &&
+			                     !kept.add( { &byte, savestates::KeptMemory::byte_limit, 0, 1 } );
+			kept.truncate( 1 );
+			memory = saved;
+			kept.put_back( );
+			const bool truncated = kept.count( ) == 1 && memory.m_bits[ 0 ] == now.m_bits[ 0 ] && memory.m_forward[ 0 ] == 0;
+			return held && restored && refused && truncated;
+		}
+
+		// #1402: the kbutton_t a "+name" or "-name" callback hands KeyDown or
+		// KeyUp, read from code laid out as client.dll's IN_ForwardDown
+		// (docs/re/savestates.md, "Held keys").
+		bool test_button_call( ) {
+			// push ebp; mov ebp, esp; mov eax, [ebp+8]; cmp [eax], 1; jg +0x15;
+			// mov eax, 0x108deb43; push eax; push 0x109e6ba8; call rel32
+			std::uint8_t  code[ 48 ]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x83, 0x38, 0x01, 0x7f, 0x15, 0xb8, 0x43, 0xeb, 0x8d, 0x10,
+			                          0x50, 0x68, 0xa8, 0x6b, 0x9e, 0x10, 0xe8, 0x10, 0x00, 0x00, 0x00, 0x83, 0xc4, 0x08, 0x5d, 0xc3 };
+			button_call_t call{ };
+			const Address start{ code };
+			const bool    found = find_button_call( start, sizeof( code ), call ) && call.m_button == Address{ std::uintptr_t{ 0x109e6ba8 } } &&
+			                   call.m_function == start.add( 27 + 0x10 );
+			// a push not followed by a call, or a call past the scanned bytes, isn't one.
+			std::uint8_t  push_only[ 16 ]{ 0x68, 1, 2, 3, 4, 0x90, 0x90, 0x90, 0x90, 0x90, 0x68, 1, 2, 3, 4, 0xe8 };
+			button_call_t none{ };
+			return found && !find_button_call( Address{ push_only }, sizeof( push_only ), none ) && !find_button_call( start, 26, none ) &&
+			       !find_button_call( Address{ }, 48, none );
+		}
+
 		// #393: only the Vault and Container Ride saves in the game's save
 		// folder move to the run saves' folder, and only under exactly their
 		// names; the game's own saves, the level state files and anything else
@@ -2127,6 +2213,8 @@ namespace p2sr::tests {
 		    { "replace_commands", test_replace_commands },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "held_buttons", test_held_buttons },
+		    { "held_input_merge", test_held_input_merge },
+		    { "button_call", test_button_call },
 		    { "mixgroup_mute_signatures", test_mixgroup_mute_signatures },
 		    { "mixgroup_set", test_mixgroup_set },
 		    { "silenced_channels", test_silenced_channels },

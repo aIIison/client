@@ -82,6 +82,23 @@ namespace p2sr {
 			return first >= begin && first - begin <= m_size - length;
 		}
 
+		// a complete byte range lies in one of this image's writable sections
+		// (its global data), by the image's own section flags.
+		bool writable( Address address, std::size_t length ) const noexcept {
+			if( !contains( address, length ) )
+				return false;
+
+			const image::sections_t sections = this->sections( );
+			for( std::size_t index = 0; index < sections.m_count; ++index ) {
+				const image::section_t& section = sections.m_sections[ index ];
+				const std::uintptr_t    first   = address.as< std::uintptr_t >( );
+				const std::uintptr_t    begin   = section.m_base.as< std::uintptr_t >( );
+				if( os::writable( section.m_protection ) && first >= begin && length <= section.m_size && first - begin <= section.m_size - length )
+					return true;
+			}
+			return false;
+		}
+
 		// validate a recovered function at its exact address.
 		bool matches( Address address, const char* signature ) const {
 			if( !signature )

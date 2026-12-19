@@ -14,6 +14,7 @@
 #include "interfaces/input_system.h"
 #include "interfaces/sound.h"
 #include "interfaces/thread_pool.h"
+#include "kept_memory.h"
 #include "module.h"
 #include "os.h"
 #include "rtti.h"
@@ -53,9 +54,8 @@ namespace p2sr::savestates {
 		sdk::IBaseClientDLL* g_client{ };
 		sdk::IInputSystem*   g_input_system{ };
 		sdk::IEngineSound*   g_sound{ };
-		std::uint8_t*        g_frame_timing{ };  // CEngine's real-time frame clock
-		std::size_t          g_frame_timing_size{ };
-		std::uint8_t         g_frame_timing_kept[ 64 ]{ };
+		KeptMemory           g_kept;           // CEngine's real-time frame clock, then the held input
+		bool                 g_held_input{ };  // the held input is among g_kept
 		bool                 g_pool_suspended{ };
 		bool                 g_files_suspended{ };
 
@@ -613,15 +613,20 @@ namespace p2sr::savestates {
 		const Module engine_module{ game.engine_module };
 		void** const engine_vtable = rtti::find_vtable( engine_module, game.engine_type );
 		auto* const  engine_object = static_cast< std::uint8_t* >( engine_vtable ? rtti::find_global_object( engine_module, engine_vtable ) : nullptr );
-		if( !engine_object || game.engine_frame_timing_size > sizeof( g_frame_timing_kept ) )
+		g_kept.clear( );
+		if( !engine_object || !g_kept.add( kept_span_t{ engine_object + game.engine_frame_timing, game.engine_frame_timing_size, 0, 1 } ) )
 			return unavailable( "the engine's frame clock wasn't found" );
+		// the player's held input (#1402): all of it or none.
+		g_held_input = engine.m_held_input_count != 0;
+		for( std::size_t index = 0; g_held_input && index < engine.m_held_input_count; ++index )
+			g_held_input = g_kept.add( engine.m_held_input[ index ] );
+		if( !g_held_input )
+			g_kept.truncate( 1 );
 
-		g_file_system       = engine.m_file_system;
-		g_client            = engine.m_client;
-		g_input_system      = engine.m_input_system;
-		g_sound             = engine.m_engine_sound;
-		g_frame_timing      = engine_object + game.engine_frame_timing;
-		g_frame_timing_size = game.engine_frame_timing_size;
+		g_file_system  = engine.m_file_system;
+		g_client       = engine.m_client;
+		g_input_system = engine.m_input_system;
+		g_sound        = engine.m_engine_sound;
 		find_module_sections( );
 		start_copy_workers( );
 		g_attached         = true;
@@ -735,7 +740,7 @@ namespace p2sr::savestates {
 			g_sound->StopAllSounds( true );
 		guards::before_restore( index );
 		quiesce( );
-		std::memcpy( g_frame_timing_kept, g_frame_timing, g_frame_timing_size );
+		g_kept.take( );
 
 		// 2) copy back, every other thread stopped.
 		arena::lock( );
@@ -760,7 +765,7 @@ namespace p2sr::savestates {
 		waits::put_back( index );
 		arena::unlock( );
 		unmap_window( );
-		std::memcpy( g_frame_timing, g_frame_timing_kept, g_frame_timing_size );
+		g_kept.put_back( );
 		if( stopped )
 			os::resume_other_threads( );
 		resume( );
@@ -773,12 +778,13 @@ namespace p2sr::savestates {
 		guards::after_restore( index );
 		g_synced = index;
 		map_segments( index );
-		// the input system's keys are as they were at the save: a key held
-		// then (the one that saved) would swallow its next press, a game
-		// button would stay down. all go up, with their release events, and
-		// the client's mouse starts afresh (the bridge lets go of the
-		// client's buttons, #801).
-		if( g_input_system )
+		// the held input is as it was before the load (#1402). without it the
+		// input system's keys are as they were at the save: a key held then
+		// (the one that saved) would swallow its next press, a game button
+		// would stay down. all go up then, with their release events (the
+		// bridge lets go of the client's buttons, #801). either way the
+		// client's mouse starts afresh.
+		if( g_input_system && !g_held_input )
 			g_input_system->ResetInputState( );
 		if( g_client )
 			g_client->IN_ClearStates( );
