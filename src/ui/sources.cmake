@@ -13,6 +13,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/ui_backend.cpp
   src/ui/ui_list.cpp
   src/ui/dropdown.cpp
+  src/ui/colour_picker.cpp
   src/ui/text_hit.cpp
   src/ui/mouse_events.cpp
   src/ui/graph_element.cpp

@@ -3,6 +3,7 @@
 	<title>Mods</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/colour_picker.rml"/>
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>

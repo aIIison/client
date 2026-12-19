@@ -107,10 +107,7 @@ namespace p2sr::settings {
 		if( !m_open )
 			return;
 
-		m_sources.m_settings->values( ).close( );
-		m_sources.m_settings->places( ).close( );
-		m_sources.m_settings->menu( ).close( );
-		m_sources.m_settings->dropdown( ).close( );
+		m_sources.m_settings->close_popups( );
 		hide_screen( m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}

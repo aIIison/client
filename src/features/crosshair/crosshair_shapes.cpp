@@ -1,5 +1,7 @@
 #include "crosshair_shapes.h"
 
+#include "colour.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -174,32 +176,11 @@ namespace p2sr::crosshair {
 	}
 
 	bool parse_colour( const char* text, std::uint32_t& out ) noexcept {
-		if( !text )
-			return false;
-		if( text[ 0 ] == '#' )
-			++text;
-
-		std::uint32_t value  = 0;
-		int           digits = 0;
-		for( ; digits < 8 && text[ digits ] != '\0'; ++digits ) {
-			const int     index     = digits;
-			const char    character = text[ index ];
-			std::uint32_t digit{ };
-			if( character >= '0' && character <= '9' )
-				digit = static_cast< std::uint32_t >( character - '0' );
-			else if( character >= 'a' && character <= 'f' )
-				digit = static_cast< std::uint32_t >( character - 'a' + 10 );
-			else if( character >= 'A' && character <= 'F' )
-				digit = static_cast< std::uint32_t >( character - 'A' + 10 );
-			else
-				return false;
-			value = value << 4 | digit;
-		}
-		if( text[ digits ] != '\0' || ( digits != 6 && digits != 8 ) )
+		rgba_t colour{ };
+		if( !parse_hex_colour( text, colour ) )
 			return false;
 
-		// RRGGBBAA: the alpha moves to the top.
-		out = digits == 6 ? 0xFF000000u | value : ( value >> 8 ) | ( value << 24 );
+		out = static_cast< std::uint32_t >( colour.m_a ) << 24 | static_cast< std::uint32_t >( colour.m_r ) << 16 | static_cast< std::uint32_t >( colour.m_g ) << 8 | colour.m_b;
 		return true;
 	}
 

@@ -222,9 +222,15 @@ namespace p2sr::settings {
 			break;
 		}
 
-		case setting_type_t::text:
+		case setting_type_t::text: {
 			copy_text( row.m_value, m_config.text( setting ) );
+			rgba_t swatch{ };
+			bool   alpha{ };
+			row.m_colour = colour( setting, swatch, alpha );
+			if( row.m_colour )
+				format_hex_colour( swatch, colour_format_t::rgba, row.m_swatch, sizeof( row.m_swatch ) );
 			break;
+		}
 
 		case setting_type_t::choice: {
 			// the label the dropdown shows.
@@ -822,6 +828,93 @@ namespace p2sr::settings {
 		// number ("", "-") changes nothing, and the field shows the value again.
 		double number{ };
 		return typed( *info, text, number ) && put( setting, number );
+	}
+
+	colour_format_t SettingsModel::colour_format( setting_id_t setting ) const noexcept {
+		// a colour's default starts with '#', so a text default such as "add"
+		// is never taken for one.
+		const setting_info_t* info = m_config.info( setting );
+		if( !info || info->m_type != setting_type_t::text || !info->m_default_text || info->m_default_text[ 0 ] != '#' )
+			return colour_format_t::none;
+
+		return hex_format( info->m_default_text );
+	}
+
+	const SettingsModel::colour_alpha_t* SettingsModel::colour_alpha( setting_id_t setting ) const noexcept {
+		const setting_info_t* info = m_config.info( setting );
+		for( std::size_t index = 0; info && index < m_colour_alpha_count; ++index ) {
+			if( std::strcmp( m_colour_alphas[ index ].m_colour, info->m_name ) == 0 )
+				return &m_colour_alphas[ index ];
+		}
+		return nullptr;
+	}
+
+	setting_id_t SettingsModel::paired_alpha( const colour_alpha_t* pair ) const noexcept {
+		if( !pair || !pair->m_alpha[ 0 ] )
+			return invalid_setting;
+
+		const setting_id_t    alpha      = m_config.find( pair->m_alpha );
+		const setting_info_t* alpha_info = m_config.info( alpha );
+		return alpha_info && alpha_info->m_type == setting_type_t::integer ? alpha : invalid_setting;
+	}
+
+	bool SettingsModel::colour( setting_id_t setting, rgba_t& out, bool& alpha ) const noexcept {
+		const colour_format_t format = colour_format( setting );
+		if( format == colour_format_t::none )
+			return false;
+
+		// a value edited by hand into something else shows as the default.
+		if( !parse_hex_colour( m_config.text( setting ), out ) )
+			parse_hex_colour( m_config.info( setting )->m_default_text, out );
+		const colour_alpha_t* pair   = colour_alpha( setting );
+		const setting_id_t    paired = paired_alpha( pair );
+		const bool            digits = pair && !pair->m_alpha[ 0 ];
+		alpha                        = format == colour_format_t::rgba || digits || paired != invalid_setting;
+		if( paired != invalid_setting )
+			out.m_a = static_cast< std::uint8_t >( std::clamp( m_config.integer( paired ), 0, 255 ) );
+		else if( !alpha )
+			out.m_a = 255;
+		return true;
+	}
+
+	bool SettingsModel::set_colour( setting_id_t setting, const rgba_t& colour ) {
+		const colour_format_t format = colour_format( setting );
+		if( format == colour_format_t::none || locked( setting ) )
+			return false;
+
+		// a colour whose own digits may carry its alpha stays "#RRGGBB" while
+		// it is solid, as it was stored before.
+		const colour_alpha_t* pair   = colour_alpha( setting );
+		const setting_id_t    paired = paired_alpha( pair );
+		const bool            digits = pair && !pair->m_alpha[ 0 ] && colour.m_a != 255;
+		char                  text[ 12 ]{ };
+		format_hex_colour( colour, digits ? colour_format_t::rgba : format, text, sizeof( text ) );
+		const bool written = m_config.set_text( setting, text );
+		const bool opacity = paired != invalid_setting && !locked( paired ) && m_config.set_integer( paired, colour.m_a );
+		return changed( written || opacity );
+	}
+
+	bool SettingsModel::set_colour_alpha( const char* colour, const char* alpha ) {
+		if( !colour )
+			return false;
+		if( !alpha )
+			alpha = "";
+
+		for( std::size_t index = 0; index < m_colour_alpha_count; ++index ) {
+			if( std::strcmp( m_colour_alphas[ index ].m_colour, colour ) == 0 ) {
+				copy_text( m_colour_alphas[ index ].m_alpha, alpha );
+				rebuild( );
+				return true;
+			}
+		}
+		if( m_colour_alpha_count >= m_colour_alphas.size( ) )
+			return false;
+
+		colour_alpha_t& pair = m_colour_alphas[ m_colour_alpha_count++ ];
+		copy_text( pair.m_colour, colour );
+		copy_text( pair.m_alpha, alpha );
+		rebuild( );
+		return true;
 	}
 
 	std::size_t SettingsModel::choice_count( setting_id_t setting ) const noexcept {

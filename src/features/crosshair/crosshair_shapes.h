@@ -114,9 +114,10 @@ namespace p2sr::crosshair {
 	// show an unplaced portal at a third of its alpha.
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale, rect_list_t& out ) noexcept;
 
-	// "#RRGGBB" or "RRGGBB" (either case) as 0xFFRRGGBB, and with two more
-	// digits for its alpha, "#RRGGBBAA", as 0xAARRGGBB (#1415); false, out
-	// unchanged, for anything else.
+	// a colour setting's text (util/colour.h's parse_hex_colour: "#RRGGBB",
+	// with two more digits for its alpha, "#RRGGBBAA" (#1415), or the short
+	// "#RGB" and "#RGBA"; the '#' optional, either case) as 0xAARRGGBB,
+	// alpha 0xFF when it has none; false, out unchanged, for anything else.
 	bool parse_colour( const char* text, std::uint32_t& out ) noexcept;
 
 	// the colour with its alpha replaced: 0 to 255.

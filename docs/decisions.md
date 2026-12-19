@@ -24,6 +24,22 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · One colour picker for every colour row
+**Decision:** Every colour setting is picked the same way, through one shared theme component: a
+swatch on the row opens a popover with a saturation and value square, a hue strip and, where the
+colour has an opacity, an alpha strip, plus the hex field and R, G, B (and A) number fields, all
+kept in step live. Typing a colour by hex stays possible and text that isn't a colour is refused
+without a fuss. A few preset swatches sit under the fields. Stored values keep their format, so no
+setting needs migrating.
+**Means:** #1416: `util/colour.h` (hex, RGB and HSV conversions), `ui/colour_picker.h` and the
+`p2sr-colour-picker` template, which `settings_row.rml` uses for every text setting whose default
+is a hex colour, so rows added later pick it up with nothing to do. A `#RRGGBB` colour that has
+an alpha all the same says so through `SettingsModel::set_colour_alpha`: in two more digits,
+written only while it isn't solid (the crosshair's three colours, #1415), or in a whole-number
+setting of its own. `crosshair::parse_colour` reads through `util/colour.h`, so the short `#RGB`
+works there too. The theme README notes that only the two-colour gradients draw with our renderer.
+The wiki's Settings page describes the picker.
+
 ### 2026-12-19 · maintainer · Crosshair sizes take fractions of a pixel
 **Decision:** Every size the custom crosshair and the portal indicator draw (arm length, gap,
 thickness, outline, and the indicator's lengths) is a decimal, so a player can set a thickness of

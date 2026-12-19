@@ -886,10 +886,7 @@ namespace p2sr::game_options {
 		m_model.revert_video( );
 		m_model.cancel_capture( );
 		m_dropdown.close( );
-		m_settings->menu( ).close( );
-		m_settings->dropdown( ).close( );
-		m_settings->values( ).close( );
-		m_settings->places( ).close( );
+		m_settings->close_popups( );
 		m_settings->end_search( );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );

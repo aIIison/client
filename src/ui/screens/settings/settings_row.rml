@@ -9,7 +9,9 @@
 	over rows named row, in an element bound to the settings model
 	(features/settings/settings_screen.h): the list's rows, and the client's
 	rows a game page shows after its own options (page_rows), so both are the
-	same rows. The document links this file, the dropdown and settings.rcss.
+	same rows. A colour row (row.colour) shows the theme's colour picker.
+	The document links this file, the dropdown, the colour picker and
+	settings.rcss.
 	Keep markup out of this comment: RmlUi finds the template's head and body
 	by searching for their tags.
 -->
@@ -46,7 +48,8 @@
 			<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">−</div>
 			<input type="text" class="text-field number" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
 			<div class="button small stepper" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>
-			<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
+			<input type="text" class="text-field" data-if="row.type == 3 &amp;&amp; !row.colour" data-attr-value="row.value" data-event-change="set(row.id, ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
+			<div data-if="row.type == 3 &amp;&amp; row.colour"><template src="p2sr-colour-picker"/></div>
 			<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
 			<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 			<icon-button class="button small icon-button ghost" data-if="row.type == 4" data-event-click="clear(row.id)" tip="Clear"><img src="/p2sr/theme/icons/clear.tga"/></icon-button>

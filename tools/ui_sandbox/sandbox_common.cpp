@@ -237,6 +237,8 @@ namespace p2sr::sandbox {
 					options.m_hud_editor_state = arguments[ ++index ];
 			} else if( argument == "--dropdown" )
 				options.m_dropdown = true;
+			else if( argument == "--colour" && index + 1 < count )
+				options.m_colour = arguments[ ++index ];
 			else if( argument == "--cm-finish" ) {
 				options.m_cm_finish     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
@@ -579,6 +581,9 @@ namespace p2sr::sandbox {
 				return "Imported 2026-12-16 15:12";
 			};
 			m_settings.set_row_tool( livesplit );
+			// the crosshair's colours take their opacity digits, as in the game.
+			for( const char* colour : { "crosshair_colour", "quickhud_blue", "quickhud_orange" } )
+				m_settings.set_colour_alpha( colour, nullptr );
 			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
 				return true; }, this );
@@ -837,6 +842,8 @@ namespace p2sr::sandbox {
 		// once the page has shown and read its values.
 		if( m_options.m_dropdown && m_frames == 5 )
 			open_dropdown( );
+		if( !m_options.m_colour.empty( ) && m_frames == 5 )
+			m_settings.colours( ).open( static_cast< std::int32_t >( m_config.find( m_options.m_colour.c_str( ) ) ) );
 
 		// --probe: one probe every few frames once the screen shows, and
 		// the report of the one before.

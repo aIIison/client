@@ -11,6 +11,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `screen.rml` | Template for full-window screens (`p2sr-screen`) |
 | `hud.rml` | Template for HUD elements (`p2sr-hud`) |
 | `dropdown.rml` | Template for a choice row's dropdown (`p2sr-dropdown`), driven by `ui/dropdown.h` |
+| `colour_picker.rml` | Template for a colour row (`p2sr-colour-picker`): swatch, hex field and picker popover, driven by `ui/colour_picker.h` |
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
@@ -183,6 +184,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Option row | A floating panel's settings in the Settings rows' metrics (#1404): `.panel-option` (at least 44dp, 6dp above and below, a `#FFFFFF0A` line under it, 16dp between label and control, the control under the label when both don't fit), `.panel-option-label` (14dp/500), `.panel-option-heading` (an `.eyebrow`, 20dp over its group), `.panel-option-number` (a `.stepper` each side of an 80dp `.text-field.number`); the HUD layout editor's element options |
 | Stepper | `.button.small.stepper`: a number's `−` and `+`, 32dp square |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
+| Colour picker | `.colour-field` (a `.colour-swatch`, `.open`, with a `.colour-fill`, and a `.text-field.colour-hex`); its `.colour-popover`: `.colour-area` (saturation across, value down; `.colour-area-white`, `.colour-area-black`), `.colour-strip` `.colour-hue` (six `.colour-hue-part`s) and `.colour-alpha` (`.colour-strip-fill`), each with a `.colour-knob` (`.colour-knob-line`, `.colour-knob-fill`), `.colour-inputs` with a `.colour-preview`, `.colour-channels` (`.colour-channel`, `.colour-channel-label`), `.colour-presets` (`.colour-preset`, `.current`); `.text-field.invalid` marks text that isn't a value |
 | Table row | `.table` (`.roomy`, `.dense`; `<fit-table>` picks one), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
 | Chapter tab | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
@@ -218,6 +220,9 @@ These differ from browsers and bite anyone porting CSS:
   `theme.rcss` makes the usual block elements block.
 - **The template loader searches the raw file for tags.** Keep tag names out of comments in
   `screen.rml`, `hud.rml` and `dropdown.rml`.
+- **Gradients are the two-colour ones.** `horizontal-gradient( a b )` and `vertical-gradient( a b )`
+  draw; `linear-gradient` and the other shader decorators don't with our renderer ("Could not
+  generate decorator element data"), so a many-colour ramp is several two-colour parts side by side.
 - **Images in an injected template resolve against the document that injects it**, so
   `dropdown.rml` names its icon by the `/p2sr/theme/` path.
 - **The variable fonts render 500 and 600 like 400** with RmlUi's FreeType build, so the

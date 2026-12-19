@@ -129,6 +129,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_hud_editor{ };
 		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
+		std::string                                          m_colour;            // --colour NAME: --settings opens that colour row's picker
 		bool                                                 m_loading{ };
 		bool                                                 m_loading_fullgame{ };  // --loading fullgame: a fullgame run's time on it
 		std::string                                          m_boot;                 // --boot: the start-up stage its bar is at
