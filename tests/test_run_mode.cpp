@@ -55,8 +55,8 @@ namespace p2sr::tests {
 
 			const badge_t legal = make_badge( run_mode_t::run, values, available, false, false, clean );
 			const badge_t mods  = make_badge( run_mode_t::run, values, available, true, false, clean );
-			// no row is pending approval since #769 but the modpacks, which
-			// have their own reason, so nothing here says "fixes not verified".
+			// no row is pending approval (the modpacks too since #1455), so
+			// nothing here says "fixes not verified".
 			const badge_t    practice = make_badge( run_mode_t::practice, values, available, true, false, clean );
 			feature_values_t dxvk_only{ };
 			dxvk_only[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;

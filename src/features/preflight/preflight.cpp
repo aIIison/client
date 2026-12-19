@@ -58,14 +58,12 @@ namespace p2sr::preflight {
 			copy_text( line->m_when, when );
 		}
 
-		// "Unverified fixes on" is any active pending row but the modpacks
-		// row (the modpacks have their own reason).
+		// "Unverified fixes on" is any active pending row.
 		void add_fixes( const setup_t& setup, writer_t& writer ) {
 			const std::size_t before = writer.count( );
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const auto which = static_cast< feature_t >( index );
-				if( which == feature_t::modpacks || feature_table[ index ].m_run_status != run_status_t::pending_approval ||
-				    !feature_active( which, setup.m_values[ index ], setup.m_available[ index ], setup.m_mode ) )
+				if( feature_table[ index ].m_run_status != run_status_t::pending_approval || !feature_active( which, setup.m_values[ index ], setup.m_available[ index ], setup.m_mode ) )
 					continue;
 
 				line_t* line = writer.add( fix_t::feature_off, false, feature_table[ index ].m_name, "Verifiers haven't approved it yet. Times still count.", "Turn off" );

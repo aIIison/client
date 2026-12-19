@@ -24,8 +24,8 @@ namespace p2sr::tests {
 		}
 
 		// a run mode setup with every row installed, at its default. no row is
-		// pending approval since #769 but the modpacks, which have their own
-		// reason, so the fixes reason gives the line for what it can't name.
+		// pending approval (the modpacks were approved in #1455), so the fixes
+		// reason gives the line for what it can't name.
 		// the rules reason comes with fps_max at 1000 (#978).
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
@@ -188,9 +188,8 @@ namespace p2sr::tests {
 		}
 
 		// "Unverified fixes on" splits into each pending row with its own
-		// switch, and a line for something it can't name. no row but the
-		// modpacks (which have their own reason) is pending now, so even
-		// with every row on it is the line it can't name.
+		// switch, and a line for something it can't name. no row is
+		// pending now, so even with every row on it is the line it can't name.
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )

@@ -795,8 +795,9 @@ Run mode makes the run not legal.
   pack Run mode doesn't allow). `run_mode::counting_reasons` keeps the reason, so the attempt
   doesn't count and the challenge mode finish doesn't submit it to the boards ("a modpack runs
   don't allow was loaded"). Allowed modpacks leave the badge alone. `Client::run_status( )`
-  follows the feature rows only. The `modpacks` row stays `pending_approval` in the table and
-  active in both modes; the badge never reads it (#464).
+  follows the feature rows only. The moderators approved the loader as implemented (#1455), so
+  the `modpacks` row is `allowed` in the table and active in both modes; the badge reads what is
+  mounted, never the row (#464). No pack is approved by that: each pack is still checked as above.
 - **Demos record what is mounted.** Every demo file lists each mounted modpack, first wins, with
   its manifest hash (`mount_t::m_manifest_hash`, from the scan that mounted it) in the client's
   signed demo data: the list at the file's start and again whenever it changes

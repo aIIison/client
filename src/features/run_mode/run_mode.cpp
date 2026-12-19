@@ -40,15 +40,6 @@ namespace p2sr::run_mode {
 		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
 		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build ) |
 		                                            bit( reason_t::instant_savestates ) | bit( reason_t::modpacks );
-
-		// the feature values with the modpacks row left out: whether modpacks
-		// count depends on what is mounted, not on the row (#464).
-		feature_values_t without_modpacks( const feature_values_t& values ) noexcept {
-			feature_values_t others                                     = values;
-			others[ static_cast< std::size_t >( feature_t::modpacks ) ] = 0;
-			return others;
-		}
-
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
@@ -79,7 +70,7 @@ namespace p2sr::run_mode {
 	                    const game_setup_t&     game ) noexcept {
 		// practice_only rows are never active in run mode, so in a run the
 		// strictest status is at most pending_approval.
-		const bool pending = strictest_run_status( without_modpacks( values ), available, mode ) == run_status_t::pending_approval;
+		const bool pending = strictest_run_status( values, available, mode ) == run_status_t::pending_approval;
 		// a setting outside the rules earlier in the run still marks it.
 		const std::uint32_t rules_earlier = game.m_rules_seen & ~game.m_rules;
 		std::uint32_t       reasons       = ( mode == run_mode_t::practice ? bit( reason_t::practice ) : 0u ) | ( game.m_cheats ? bit( reason_t::cheats ) : 0u ) |
@@ -115,7 +106,7 @@ namespace p2sr::run_mode {
 	}
 
 	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) noexcept {
-		return strictest_run_status( without_modpacks( values ), available, mode );
+		return strictest_run_status( values, available, mode );
 	}
 
 	const char* reason_text( reason_t reason ) noexcept {

@@ -129,9 +129,9 @@ namespace p2sr::run_mode {
 	// the badge for this mode, these feature values and installs, whether a
 	// native mod is loaded, whether a modpack Run mode doesn't allow is
 	// mounted, and the game's settings. an active pending_approval feature
-	// makes it "Unverified fixes on", except the modpacks row: modpacks count
-	// only by what is mounted (#464): one Run mode doesn't allow still
-	// mounted makes the run not legal (#1338); allowed ones leave it legal.
+	// makes it "Unverified fixes on". the modpacks row is allowed (#1455), but
+	// a pack counts only by what is mounted (#464): one Run mode doesn't allow
+	// still mounted makes the run not legal (#1338); allowed ones leave it legal.
 	badge_t make_badge( run_mode_t              mode,
 	                    const feature_values_t& values,
 	                    const feature_flags_t&  available,
@@ -140,8 +140,8 @@ namespace p2sr::run_mode {
 	                    const game_setup_t&     game ) noexcept;
 
 	// the strictest run status of this setup, what Client::run_status( )
-	// gives: the feature table's without the modpacks row, which counts by
-	// what is mounted, on the badge (#464, #1338).
+	// gives: the strictest status in the feature table (modpacks count by
+	// what is mounted, on the badge: #464, #1338).
 	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) noexcept;
 
 	// one sentence per reason, for p2sr_status and p2sr_mode.
