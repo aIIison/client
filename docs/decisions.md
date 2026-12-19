@@ -36,6 +36,7 @@ engine's end of the load (`CClientState::SetSignonState` state 6), so no new hoo
 was added; values by place apply first, so a delay for one map works. The row is unavailable
 when the bridge has no `map_loaded`. 5000 ms is the agent's cap, under the 5 s after which
 Windows marks a window as not responding.
+
 ### 2026-12-19 · maintainer · Modpack hashes are BLAKE3, without a format change
 **Decision:** modpack file and manifest hashes switch from SHA-256 to BLAKE3 (#1454) with no
 backward compatibility, since the client is still in pre-release. Choice the agent made: the demo
