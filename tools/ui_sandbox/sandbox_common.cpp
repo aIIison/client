@@ -581,8 +581,9 @@ namespace p2sr::sandbox {
 				return "Imported 2026-12-16 15:12";
 			};
 			m_settings.set_row_tool( livesplit );
-			// the crosshair's colour picker edits its Opacity too, as in the game.
-			m_settings.set_colour_alpha( "crosshair_colour", "crosshair_alpha" );
+			// the crosshair's colours take their opacity digits, as in the game.
+			for( const char* colour : { "crosshair_colour", "quickhud_blue", "quickhud_orange" } )
+				m_settings.set_colour_alpha( colour, nullptr );
 			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
 				return true; }, this );

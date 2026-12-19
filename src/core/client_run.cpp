@@ -786,8 +786,10 @@ namespace p2sr {
 		require( feature_t::custom_quickhud, ready, why );
 		if( ready && sources.m_ui && !m_crosshair.folder( ).empty( ) )
 			m_settings.set_heading_button( crosshair::section, "Open folder", member_callback< &Client::m_crosshair, &crosshair::Crosshair::open_folder >, this );
-		// the colour's picker edits the Opacity row too (#1416).
-		m_settings.set_colour_alpha( crosshair::colour_setting, crosshair::alpha_setting );
+		// the colours take two more digits for their opacity (#1415): the
+		// picker's alpha strip edits them (#1416).
+		for( const char* colour : { crosshair::colour_setting, crosshair::blue_setting, crosshair::orange_setting } )
+			m_settings.set_colour_alpha( colour, nullptr );
 	}
 
 	cm::upload_check_t Client::upload_check( ) const noexcept {

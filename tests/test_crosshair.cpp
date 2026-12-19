@@ -147,8 +147,10 @@ namespace p2sr::tests {
 		bool test_colours( ) {
 			std::uint32_t colour = 7;
 			bool          ok     = parse_colour( "#40a0FF", colour ) && colour == 0xFF40A0FFu && parse_colour( "00ff00", colour ) && colour == 0xFF00FF00u;
-			colour               = 7;
-			ok                   = ok && !parse_colour( "#12345", colour ) && !parse_colour( "#1234567", colour ) && !parse_colour( "zz0000", colour ) && !parse_colour( nullptr, colour ) &&
+			// alpha digits, and the short forms the colour picker reads too (#1416).
+			ok     = ok && parse_colour( "#00FF0080", colour ) && colour == 0x8000FF00u && parse_colour( "#0f0", colour ) && colour == 0xFF00FF00u;
+			colour = 7;
+			ok     = ok && !parse_colour( "#12345", colour ) && !parse_colour( "#1234567", colour ) && !parse_colour( "zz0000", colour ) && !parse_colour( nullptr, colour ) &&
 			     !parse_colour( "", colour ) && colour == 7;
 			return ok && with_alpha( 0xFF102030u, 128 ) == 0x80102030u && with_alpha( 0xFF102030u, 300 ) == 0xFF102030u && with_alpha( 0xFF102030u, -1 ) == 0x00102030u;
 		}
