@@ -24,6 +24,50 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · The recorded partner work goes on its own branch
+**Decision:** The recorded partner plan's work (both parts) is built on a feature branch,
+`recorded-partner`, made from main, and merges to main only after the maintainer has tried it,
+the way viewsnaps were done.
+**Means:** every issue of `docs/recorded-partner-plan.md` targets `recorded-partner`; its PRs
+merge there on passing CI, and one PR takes the branch to main once the maintainer has tested it.
+
+### 2026-12-19 · maintainer · Full run practice starts at a course or a level, never in the hub
+**Decision:** A practice session with a recorded partner starts at the run's start
+(Calibration), at any course's start, or at any level in a course. It never starts in the
+middle of the hub, so the client never has to set coop progress and the game install stays as
+it is.
+**Means:** the plan's "Starting points": a course or level start is a Solo Co-op session on that
+level and ends at the course's last exit; the hub plays only in a run from Calibration. The
+engine need for setting coop progress (E3) is dropped. Issues #1427, #1430.
+
+### 2026-12-19 · maintainer · AMC partner sets come from speedrun.com, with in-game fullgame boards
+**Decision:** For All Main Courses, the partner's demos are downloaded by the client from
+speedrun.com runs. To pick them, the Full game screen gets fullgame boards like the challenge
+mode boards, for the single player and coop fullgame categories: the player browses a board's
+runs, then practises with a coop run as the partner set or watches any run. Challenge mode keeps
+one board run per chamber, as today. When a run's demos can't be downloaded, an imported folder
+or the player's own Solo Co-op demos are the fallback. Downloaded demos live in the user data
+folder, never in the game folder.
+**Means:** part 2 of `docs/recorded-partner-plan.md` (fullgame boards from speedrun.com, with
+what the API offers: demos are links in a run's comment, mostly Google Drive, never attached
+files), issues #1420 to #1426; partner sets build from a downloaded run, an imported folder or
+your own demos (#1424, #1430).
+
+### 2026-12-19 · maintainer · The recorded partner catches up by itself, only at meeting points
+**Decision:** Catching the partner up is automatic, with no bind or button. It happens only at a
+meeting point, and the partner fades out and in rather than popping.
+**Means:** the plan's "Catch up": when the runner is in the next meeting point and the partner
+waits for something the runner skipped, the partner moves to its arrival there with a fade. The
+fade becomes a required engine need (E5, #1419); the catch up is part of #1425.
+
+### 2026-12-19 · maintainer · Strict partner timing replaces Wait for me and Skip ahead to me
+**Decision:** The Wait for me and Skip ahead to me options are removed. The partner meets the
+runner at the meeting points by default, and a Strict choice makes it ignore the runner and play
+its recording on its own time, for timing drills.
+**Means:** a Partner timing row (Meeting points or Strict) replaces the two rows on the Practice
+screen and the Settings page; #1425 removes the old settings with the waiting and skipping code.
+The 2026-12-12 decision that kept both rows off by default no longer applies once #1425 merges.
+
 ### 2026-12-19 · maintainer · Everything the crosshair feature draws is per view
 **Decision:** In split screen (Solo Co-op) every part of the custom crosshair is per view: the
 crosshair, the portal indicator's shapes, the crosshair picture and the indicator's picture sets.
