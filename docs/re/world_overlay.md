@@ -167,3 +167,20 @@ screen.
   against the depth, none whole. Linux: the same code and layout; not run in game.
 - **Risks:** a picture-in-picture layout (`ss_pipsplit`) puts the second view over the first; its
   rect is cleared before its shapes go in, so the inset shows only its own. Not run in game.
+
+### Which slot a view is (#1399)
+
+No new signature: `IVEngineClient::GetActiveSplitScreenPlayerSlot` (slot 127, already listed in
+[engine_events.md](engine_events.md)).
+
+- **What happens.** While RenderView draws a player's view, the engine's active split-screen slot
+  is that view's own, so `SceneFrame` reads it to tell the views apart (`view_slot`,
+  `src/engine/coop_logic.h`). Counting the calls wouldn't do: a view not on the screen is skipped,
+  and with orange held full screen the only view drawn is slot 1's.
+- **What the client does with it.** `WorldDraw::set_slot` before the view is projected; a screen
+  rect added for one slot (each robot's portal indicator) shows only in that slot's view. The
+  projection outside the views (a load, no depth call) uses the controlled slot (`in_forceuser`).
+- **Status:** verified in game on Windows (`tests/game/split_quickhud.cfg`, Solo Co-op on
+  `mp_coop_doors`): with both views shown, view 0 logs slot 0 and view 1 slot 1; held full screen,
+  the one view logs slot 0, then slot 1 after Switch robot. Linux: the same engine call; not run in
+  game.
