@@ -64,8 +64,9 @@ namespace p2sr::demos {
 		if( !parse_header( data, bytes.size( ), header ) )
 			return 0;
 
-		std::int32_t last = std::max( header.m_ticks, 0 );
-		walk_frames( data, bytes.size( ), header_size, false, [ & ]( const frame_t& frame ) {
+		std::int32_t      last     = std::max( header.m_ticks, 0 );
+		const std::size_t playback = header_size + static_cast< std::size_t >( std::max( header.m_signon_length, 0 ) );
+		walk_frames( data, bytes.size( ), std::min( playback, bytes.size( ) ), false, [ & ]( const frame_t& frame ) {
 			last = std::max( last, frame.m_tick );
 			return true;
 		} );

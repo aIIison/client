@@ -43,24 +43,43 @@ namespace p2sr::tests {
 		namespace fs = std::filesystem;
 
 		// a fullgame demo that ended on a map change: its header counts -552
-		// ticks, its frames play 1750 (#1475).
+		// ticks, its frames play 1750 (#1475). one started from a save, or
+		// recorded on after a coop level's transition, carries that clock in
+		// its sign-on (19388): only the frames after the sign-on count (#1480).
 		bool test_playback_ticks( ) {
 			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_playback_ticks";
 			std::error_code error;
 			fs::remove_all( folder, error );
 			fs::create_directories( folder, error );
+			const auto signon = []( std::vector< std::uint8_t >& bytes ) {
+				const std::int32_t length = static_cast< std::int32_t >( bytes.size( ) - demos::header_size );
+				std::memcpy( bytes.data( ) + 16 + 1044 + 8, &length, sizeof( length ) );
+			};
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
+			signon( bytes );
 			add_frame( bytes, 3, 0 );
 			add_packet( bytes, 2, 0, { }, 4 );
 			add_packet( bytes, 2, 1750, { }, 4 );
 			add_frame( bytes, 7, -552 );
-			const std::string           path  = ( folder / "fullgame_7.dem" ).u8string( );
-			const std::string           plain = ( folder / "plain.dem" ).u8string( );
 			std::vector< std::uint8_t > whole = demo_bytes( "sp_a1_intro6", 556 );
+			signon( whole );
 			add_packet( whole, 2, 550, { }, 4 );
 			add_frame( whole, 7, 556 );
-			const bool ok = write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) && write_file( plain, std::string( whole.begin( ), whole.end( ) ) ) &&
-			                demos::playback_ticks( path ) == 1750 && demos::playback_ticks( plain ) == 556 && demos::playback_ticks( ( folder / "none.dem" ).u8string( ) ) == 0;
+			std::vector< std::uint8_t > saved = demo_bytes( "sp_a1_intro1", -19458 );
+			add_packet( saved, 1, 19388, { }, 4 );
+			add_frame( saved, 6, 19390 );
+			saved.insert( saved.end( ), 4, 0 );
+			signon( saved );
+			add_frame( saved, 3, 0 );
+			add_packet( saved, 2, 0, { }, 4 );
+			add_packet( saved, 2, 1404, { }, 4 );
+			add_frame( saved, 7, -19458 );
+			const std::string path      = ( folder / "fullgame_7.dem" ).u8string( );
+			const std::string plain     = ( folder / "plain.dem" ).u8string( );
+			const std::string from_save = ( folder / "fullgame.dem" ).u8string( );
+			const bool        ok        = write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) && write_file( plain, std::string( whole.begin( ), whole.end( ) ) ) &&
+			                write_file( from_save, std::string( saved.begin( ), saved.end( ) ) ) && demos::playback_ticks( path ) == 1750 && demos::playback_ticks( plain ) == 556 &&
+			                demos::playback_ticks( from_save ) == 1404 && demos::playback_ticks( ( folder / "none.dem" ).u8string( ) ) == 0;
 			fs::remove_all( folder, error );
 			return ok;
 		}
