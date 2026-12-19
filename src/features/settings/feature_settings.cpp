@@ -86,6 +86,8 @@ namespace p2sr::settings {
 		    { feature_t::xinput_throttle, "Input", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
 		    { feature_t::load_screen_delays, "Loading", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
 		    { feature_t::load_uncap, "Loading", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
+		    { feature_t::load_delay, "Loading", "Load delay",
+		      "Waits this many milliseconds at the end of every load, as SAR's sar_load_delay does. Coop runners use it to choose where Bridge Testing's ball cycle is when they start. 0: no wait." },
 		};
 
 		// switches that stand for several rows (#1169): fixes that do one

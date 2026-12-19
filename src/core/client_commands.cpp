@@ -63,6 +63,8 @@ namespace p2sr {
 		// the modpacks' file system and material system slots (#230).
 		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
 			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS" );
+		if( !client.m_events.available( event_t::map_loaded ) )
+			client.feature_failed( feature_t::load_delay, "the engine bridge hears no map loads (LevelInitPostEntity isn't hooked)" );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );

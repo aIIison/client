@@ -141,6 +141,8 @@ namespace p2sr {
 		// the view's drift while the mouse is still, SAR's minor and small angle decay patches (#1285, appended rows)
 		no_minor_angle_decay,
 		no_small_angle_decay,
+		// a wait at the end of every load, SAR's sar_load_delay (#1460, appended row)
+		load_delay,
 
 		count
 	};
@@ -232,6 +234,7 @@ namespace p2sr {
 	    { "viewsnaps", 1, 1, "arm a map's viewsnaps from srconfigs' routes: a key sets sensitivity, m_yaw and the raw mouse read's count divider so one count up and one right lands the view on the snap, and Reset mouse puts your values back; the client never moves the view (Windows, with m_rawinput 1)", run_status_t::allowed, feature_group_t::client },
 	    { "no_minor_angle_decay", 1, 1, "stop the view drifting from the pitch clamp: the game's pitch arc cosine is computed precisely in float, as SAR's sar_patch_minor_angle_decay does (Windows)", run_status_t::allowed, feature_group_t::client },
 	    { "no_small_angle_decay", 1, 1, "stop the view drifting after small turns: an axis the mouse didn't move this frame keeps its angle, as SAR's sar_patch_small_angle_decay does", run_status_t::allowed, feature_group_t::client },
+	    { "load_delay", 0, 5000, "wait this many milliseconds at the end of every load before the game goes on, as SAR's sar_load_delay does; coop runners use it to set where Bridge Testing's ball cycle is when they start", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

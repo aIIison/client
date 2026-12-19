@@ -198,6 +198,9 @@ namespace p2sr {
 		if( m_test_mode )
 			m_engine.keep_config_out_of_cloud( );
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
+		// load_delay waits in map_loaded; whether the bridge hooked it is
+		// known at the first frame (connect_console).
+		require( feature_t::load_delay, true, "" );
 		// p2sr_feature goes next to p2sr_status once the bridge reached the
 		// console, on every OS and game, with or without the performance fixes.
 		require( m_events.add_listener< frame_event_t >( &connect_console, this ), "p2sr_feature is missing: no room for its frame listener" );
