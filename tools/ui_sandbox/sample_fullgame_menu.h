@@ -3,6 +3,8 @@
 #include "config.h"
 #include "events.h"
 #include "fullgame_screen/fullgame_screen.h"
+#include "game_state.h"
+#include "http.h"
 #include "livesplit_import/livesplit_import.h"
 #include "store.h"
 #include "ui.h"
@@ -17,7 +19,11 @@
 // --fullgame-menu livesplit opens the LiveSplit import's review over two
 // made-up splits files with their histories instead (livesplit-one: the
 // first only; livesplit-start: before a file is in it); imported shows the
-// screen's stats card after Import (#1244, #1255).
+// screen's stats card after Import (#1244, #1255). --fullgame-menu board
+// shows the Board tab on Cooperative: All Main Courses, board-sp on Single
+// Player (No SLA), with speedrun.com's recorded answers from
+// tests/fixtures/speedrun; board-download is the coop board with a run's
+// demos downloading (#1426).
 namespace p2sr::sandbox {
 	class SampleFullgameMenu {
 	public:
@@ -37,6 +43,12 @@ namespace p2sr::sandbox {
 		static bool load( void* context, const char* save, bool practice );
 		bool        add_runs( const std::string& stats );
 		bool        start_import( const std::string& stage );
+		bool        start_board( const std::string& stage );
+
+		// speedrun.com's answers from the test fixtures; a demo download
+		// that stays at 45% until it is cancelled.
+		static os::http_response_t board_answer( void* context, const os::http_request_t& request );
+		static os::http_response_t demo_answer( void* context, const os::http_request_t& request );
 
 		Ui&                               m_ui;
 		Config                            m_config;
@@ -47,5 +59,6 @@ namespace p2sr::sandbox {
 		std::string                       m_folder;
 		std::string                       m_saves;
 		std::string                       m_run_saves;
+		game_state_t                      m_state{ };
 	};
 }

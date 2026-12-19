@@ -1,11 +1,15 @@
 #pragma once
 
 #include "attempts/attempt_stats.h"
+#include "boards/demo_watch.h"
 #include "chamber_backdrop.h"
 #include "cm/cm_model.h"
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
+#include "fullgame_board.h"
+#include "run_demos/run_demos.h"
+#include "speedrun/speedrun_boards.h"
 #include "store.h"
 #include "ui.h"
 #include "screen_shared.h"
@@ -14,7 +18,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <vector>
 
 // the Full game screen the main menu opens: speedrun.com's categories in
 // three groups (Full game, Chapters, Courses), the selected one's PB, sum
@@ -24,7 +31,10 @@
 // newest save). Play starts a timed run of the category in the current mode,
 // ending a run going as a reset; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
-// starting the map. What it does to the game goes through
+// starting the map. A category with a speedrun.com fullgame board has a
+// Board tab (#1426): its top runs, Watch downloads a run's demos (FB2) and
+// plays them in order (FB3), and the screen comes back after. What it does
+// to the game goes through
 // fullgame_actions_t, which the client provides. Built when it opens; while
 // it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::fullgame {
@@ -129,6 +139,31 @@ namespace p2sr::fullgame {
 		// a Solo Co-op category's map, as a splitscreen game of its own
 		// (#401); practice as for m_start. null: Solo Co-op can't start.
 		bool ( *m_splitscreen )( void* context, const char* map, bool practice ){ };
+		// the Board tab (#1426). a demo file played through the client's
+		// playback (title names it for the controls); null: no Watch.
+		bool ( *m_play_demo )( void* context, const char* path, const char* title ){ };
+		// a web page: a run's video or its speedrun.com page; null: no links.
+		bool ( *m_open_url )( void* context, const char* url ){ };
+		// coop only, the recorded partner (RP7): practise with a run's
+		// downloaded demos as the partner set, or open the partner screen.
+		// null: not offered.
+		bool ( *m_practise_run )( void* context, const char* run_id, const std::vector< std::string >& demos ){ };
+		bool ( *m_practise_partner )( void* context ){ };
+	};
+
+	// the Board tab as the screen binds it.
+	struct board_view_t {
+		bool                                         m_offered;  // the category has a speedrun.com board
+		bool                                         m_loading;  // nothing to show yet
+		char                                         m_head[ 64 ];   // "100 runs from speedrun.com"
+		char                                         m_note[ 96 ];   // "Offline · last loaded 3 h ago"; empty when fresh
+		std::array< board_row_t, max_board_rows >    m_rows;
+		std::size_t                                  m_count;
+		bool                                         m_downloading;
+		std::int32_t                                 m_download_percent;  // 0 to 100; 0 while the size is unknown
+		char                                         m_download[ 128 ];  // "Downloading the run's demos · 45%", or why the last one failed
+		bool                                         m_can_practise_run;      // coop, and the client offers it
+		bool                                         m_can_practise_partner;
 	};
 
 	class FullgameScreen {
@@ -148,6 +183,10 @@ namespace p2sr::fullgame {
 			// the fullgame timer: Play and Practice end the run going as a
 			// reset, since the category starts again (#490). null: they don't.
 			Timer* m_timer{ };
+			// the Board tab's cache and downloads live in the user data
+			// folder; null or empty: no Board tab.
+			const char* m_user_data{ };
+			const char* m_user_agent{ };  // P2SR-Client/<version>
 		};
 
 		FullgameScreen( ) = default;
@@ -208,6 +247,40 @@ namespace p2sr::fullgame {
 			return m_view;
 		}
 
+		// the Board tab (#1426) in place of the category's card; it loads
+		// the selected category's board and follows the selection.
+		void show_board( bool shown );
+
+		bool board_shown( ) const noexcept {
+			return m_board_shown;
+		}
+
+		const board_view_t& board( ) const noexcept {
+			return m_board;
+		}
+
+		// a row's run: Watch downloads its demos and plays them in order,
+		// then the screen comes back; Video and the run's page open in the
+		// browser; the practise actions as fullgame_actions_t says. false,
+		// with a notice, when it can't.
+		bool watch_run( std::int32_t row );
+		bool watch_video( std::int32_t row );
+		bool open_run( std::int32_t row );
+		bool practise_run( std::int32_t row );
+		bool practise_partner( );
+		// stops a download going; what it fetched stays unplayed.
+		void cancel_download( );
+
+		// whether a run's demos are downloading.
+		bool downloading( ) const noexcept {
+			return m_fetching;
+		}
+
+		// for ui_sandbox and the tests, before the Board tab first loads:
+		// what answers speedrun.com's and the demo hosts' requests.
+		void set_board_transport( speedrun::Boards::transport_fn_t transport, void* context ) noexcept;
+		void set_demo_transport( run_demos::transport_fn_t transport, void* context ) noexcept;
+
 	private:
 		const category_t&     current( ) const noexcept;
 		const start_choice_t& start( ) const noexcept;
@@ -218,6 +291,21 @@ namespace p2sr::fullgame {
 		bool                  launch( bool practice );
 
 		static void on_frame( void* context, const frame_event_t& event );
+
+		// the Board tab.
+		enum class after_fetch_t : std::uint8_t {
+			watch,
+			practise,
+		};
+		const speedrun::run_t* row_run( std::int32_t row ) const noexcept;
+		void                   request_board( );
+		bool                   poll_board( );
+		bool                   start_fetch( std::int32_t row, after_fetch_t after );
+		bool                   poll_fetch( );
+		void                   finish_fetch( );
+		void                   stop_fetch( );
+		static bool            play_watched( void* context, const char* path, const char* title );
+		static void            watch_back( void* context );
 
 		std::atomic_bool m_enabled{ true };
 
@@ -236,5 +324,33 @@ namespace p2sr::fullgame {
 		attempts::StatsView m_stats;  // read only while shown
 		screen_badge_t      m_badge;
 		ChamberBackdrop     m_backdrop;  // the picture of the selected category's chapter
+
+		// the Board tab: the board asked for and its runs.
+		bool                             m_board_shown{ };
+		board_view_t                     m_board{ };
+		speedrun::Boards                 m_speedrun;  // installed when the tab first shows
+		speedrun::Boards::transport_fn_t m_board_transport{ };
+		void*                            m_board_transport_context{ };
+		speedrun::request_id_t           m_board_request{ speedrun::invalid_request };
+		std::string                      m_board_category;  // the client category of m_runs or the request
+		std::vector< speedrun::run_t >   m_runs;
+		std::string                      m_user_data;
+		std::string                      m_user_agent;
+
+		// a run's demos, fetched on a thread of their own; m_fetch_done
+		// hands the result over to the game thread.
+		std::thread                m_fetch;
+		bool                       m_fetching{ };
+		after_fetch_t              m_after{ };
+		speedrun::run_t            m_fetch_run;
+		run_demos::result_t        m_fetch_result;
+		run_demos::transport_fn_t  m_demo_transport{ };
+		void*                      m_demo_transport_context{ };
+		std::atomic_bool           m_fetch_done{ };
+		std::atomic_bool           m_fetch_cancel{ };
+		std::atomic< std::uint64_t > m_fetch_bytes{ };
+		std::atomic< std::uint64_t > m_fetch_total{ };
+		std::int32_t               m_shown_percent{ -1 };
+		boards::DemoWatch          m_watch;  // the run's demos in order, then back here
 	};
 }
