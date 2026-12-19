@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Panels' settings rows match the Settings pages
+**Decision:** A floating panel that lists settings (the HUD layout editor's element options) uses
+the same row metrics as the Settings pages instead of its own denser ones, and the shared toggle
+must draw with smooth edges at every interface scale.
+**Means:** #1404 added the theme's option row (`.panel-option`, `.panel-option-label`, `.panel-option-heading`,
+`.panel-option-number`: rows of at least 44dp with a faint line under each, 14dp labels, 16dp from label
+to control, 20dp over a group's heading), moved the stepper into the theme, widened the editor's
+options panel to 384dp so a three-way choice fits beside its label, and drew the toggle from
+tinted soft-edged pictures (`theme/shapes/`) instead of a rounded background. `theme/README.md`
+lists them.
+
 ### 2026-12-19 · maintainer · A savestate or bookmark load keeps the keys held now
 **Decision:** When a savestate or a bookmark is loaded, the keys the player holds at that moment
 stay held, so movement carries on from the loaded state. Whatever was held when it was saved is

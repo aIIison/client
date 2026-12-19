@@ -202,11 +202,11 @@
 }
 
 .run-toggle:hover .toggle {
-	background-color: #353A43;
+	image-color: #353A43;
 }
 
 .run-toggle:hover .toggle.on {
-	background-color: #78AFFF;
+	image-color: #78AFFF;
 }
 
 .run-toggle.disabled {
