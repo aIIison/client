@@ -50,6 +50,7 @@ int main( ) {
 	    sar_import_tests,
 	    livesplit_import_tests,
 	    viewsnaps_tests,
+	    meetings_tests,
 	    demo_robot_track_tests,
 	};
 

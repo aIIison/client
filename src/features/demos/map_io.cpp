@@ -136,6 +136,8 @@ namespace p2sr::demos {
 					model = std::atoi( value.c_str( ) + 1 );
 				else if( key.size( ) > 2 && ( key[ 0 ] | 0x20 ) == 'o' && ( key[ 1 ] | 0x20 ) == 'n' && read_output( key, value, output ) )
 					map.m_outputs.push_back( std::move( output ) );
+				else
+					entity.m_values.emplace_back( key, value );
 			}
 
 			if( model >= 0 && static_cast< std::size_t >( model ) < models.size( ) ) {
@@ -147,6 +149,14 @@ namespace p2sr::demos {
 			entity.m_output_count = map.m_outputs.size( ) - entity.m_first_output;
 			map.m_entities.push_back( std::move( entity ) );
 		}
+	}
+
+	const std::string* map_value( const map_io_entity_t& entity, const char* key ) noexcept {
+		for( const auto& [ name, value ] : entity.m_values ) {
+			if( same( name, key ) )
+				return &value;
+		}
+		return nullptr;
 	}
 
 	bool read_map_io( const std::string& path, map_io_t& map ) {
