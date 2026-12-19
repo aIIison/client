@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · A runner's portal counts for the partner's wait anywhere over the run's
+**Decision:** the agent on #1464 found that the partner's wait for the runner's portal (D1) only
+ended for a portal within 48 units of the recording's exact spot, so a player's own shot on the
+same wall (60 units along it on Flings) left the partner waiting for good. A runner's portal now
+ends the wait when it is on the recording's portal's surface and its opening overlaps the
+recording's: the partner is put on its own path, so what it needs is the runner's portal there,
+not at the recording's exact spot. A portal the runner placed first and then moved a portal's
+width or more along the same wall (Lasers' blue portal 2) still doesn't count.
+**Means:** `recorded_partner::serves` decides it for placed and `NewLocation` portals alike, for
+every chamber's D1 waits. `docs/recorded_partner.md` and `docs/recorded-partner-plan.md` (D1)
+updated.
+
 ### 2026-12-19 · maintainer · Bugs get root-cause fixes, not workarounds
 **Decision:** when something is broken, the fix goes where the fault starts. A timeout, a special
 case for one map or chamber, or forcing a feature on to hide the symptom is not a fix.

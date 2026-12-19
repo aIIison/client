@@ -337,7 +337,7 @@ holds, each found once when the track is built and never guessed from timing:
 
 | Dependency | Known from | The partner waits | Until |
 |---|---|---|---|
-| D1. It goes through the runner's portals | the track: a step too fast to walk, from one of the other robot's portals to the other (#965's crossing check) | just before the crossing | both of the runner's portals are within `portal_reach` of the recording's |
+| D1. It goes through the runner's portals | the track: a step too fast to walk, from one of the other robot's portals to the other (#965's crossing check) | just before the crossing | both of the runner's portals are on the recording's surfaces over its portals (#1464: on the plane, the openings overlapping) |
 | D2. A door, fizzler or mover on its path that the runner opened | the map's I/O chain from a button or trigger to that entity (as `demo_rules.cpp` follows senders), and which robot worked that button in the recording (`outcomes_from`'s presses) | at the last moment on the ground before its path reaches the entity | the entity gets the input that chain sends |
 | D3. Its half of a both-robots press | the map's both-players logic, from RP1 (Fling Crushers' first door) | before its own press | the runner's half came within the logic's own window |
 | D4. An object the runner brings it | the track: an object the other robot carried last, before the partner takes it | where it waits for it in the recording | the object is within reach (today's catch rule) |
