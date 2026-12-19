@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cm_model.h"
+#include "hud/partner_sync.h"
 #include "hud/split_pills.h"
 #include "timer/timer.h"
 
@@ -57,6 +58,7 @@ namespace p2sr::cm {
 		board_entry_t               m_board;
 		bool                        m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber
 		std::int32_t                m_partner_waited;  // the ticks a recorded partner waited for the player in it (#974); 0 for none
+		const partner_sync::log_t*  m_partner_sync;    // its meeting points and waits (#1429); null without a recorded partner
 	};
 
 	// one of the attempt's splits on the panel (#613): its time and whether
@@ -82,49 +84,75 @@ namespace p2sr::cm {
 		pill_view_t m_orange;
 	};
 
+	// a meeting point the runner got to with a recorded partner (#1429): our
+	// time there against the recording runner's, as a split row, and the
+	// partner's waits before it as pills in its robot's colour ("Portal 0.40").
+	// shortcut: at most max_meeting_waits pills a row, the rest only count in
+	// the Recorded partner waited note; more if a chamber ever needs them.
+	inline constexpr std::size_t max_meeting_waits{ 3 };
+	struct finish_meeting_t {
+		char m_name[ 24 ];
+		char m_time[ 16 ];
+		char m_recording[ 16 ];  // "—" without the recording runner's time there
+		char m_delta[ 16 ];
+		bool m_compared;
+		bool m_ahead;
+		bool m_behind;
+		char m_waits[ max_meeting_waits ][ 24 ];
+		bool m_has_wait[ max_meeting_waits ];
+	};
+
 	// the splits the panel lists at most; a chamber has a handful.
 	inline constexpr std::size_t max_finish_splits{ 16 };
 
 	// the panel, as RML binds it.
 	struct finish_view_t {
-		std::int32_t   m_index;          // into cm_maps; -1 for a map the browser doesn't list
-		char           m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
-		char           m_name[ 48 ];
-		std::int32_t   m_ticks;        // the final time
-		char           m_time[ 16 ];   // "9.42"
-		std::int32_t   m_previous_pb;  // comparison while the store is catching up
-		char           m_delta[ 16 ];  // Gap to PB, to the PB before it: "-0.14", "—" without one
-		bool           m_has_delta;
-		bool           m_behind;             // slower than the PB
-		bool           m_new_pb;             // counts and beat the PB, or the first finish
-		char           m_pb_label[ 16 ];     // "Previous PB" for a new PB, else "PB": the one that still stands
-		char           m_pb[ 16 ];           // the PB before it, "—" without one
-		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No golds saved · 3 splits", "No splits"
-		char           m_sum_of_best[ 16 ];  // "—" when unknown, and in practice
-		bool           m_golds_shown;        // not a practice attempt: the gold count and the sum of best show (#1111)
-		finish_split_t m_splits[ max_finish_splits ];
-		std::size_t    m_split_count;
-		char           m_rank[ 16 ];          // "#142", "—" while the boards don't know it
-		char           m_world_record[ 16 ];  // "—" while the boards don't know it
-		bool           m_board_known;         // the WR and the rank are the boards' (else they're dashes)
-		char           m_gap_label[ 32 ];     // the Splits tab's footer: "Gap to WR", for the comparison picked there
-		char           m_gap[ 16 ];           // the final time against the comparison's: "+0.65", "—" without one
-		bool           m_has_gap;
-		bool           m_gap_behind;  // slower than the comparison
-		bool           m_saved;
-		char           m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
-		char           m_fix[ 96 ];     // what makes the next one count: "Turn off sv_cheats"; empty when saved
-		char           m_boards[ 96 ];  // what happens with the boards
-		bool           m_boards_problem;
-		std::int32_t   m_next;              // the next chamber; -1 for none
-		char           m_next_name[ 48 ];   // its name; empty for none
-		char           m_next_label[ 64 ];  // its button: "Next: Smooth Jazz", "Next chamber" for none
-		bool           m_coop_guest;
-		char           m_partner_wait[ 16 ];  // the recorded partner's time waited: "12.00"
-		bool           m_partner_waited;      // it waited: the row shows
+		std::int32_t     m_index;          // into cm_maps; -1 for a map the browser doesn't list
+		char             m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
+		char             m_name[ 48 ];
+		std::int32_t     m_ticks;        // the final time
+		char             m_time[ 16 ];   // "9.42"
+		std::int32_t     m_previous_pb;  // comparison while the store is catching up
+		char             m_delta[ 16 ];  // Gap to PB, to the PB before it: "-0.14", "—" without one
+		bool             m_has_delta;
+		bool             m_behind;             // slower than the PB
+		bool             m_new_pb;             // counts and beat the PB, or the first finish
+		char             m_pb_label[ 16 ];     // "Previous PB" for a new PB, else "PB": the one that still stands
+		char             m_pb[ 16 ];           // the PB before it, "—" without one
+		char             m_golds[ 48 ];        // "2 new golds · 3 splits", "No golds saved · 3 splits", "No splits"
+		char             m_sum_of_best[ 16 ];  // "—" when unknown, and in practice
+		bool             m_golds_shown;        // not a practice attempt: the gold count and the sum of best show (#1111)
+		finish_split_t   m_splits[ max_finish_splits ];
+		std::size_t      m_split_count;
+		char             m_rank[ 16 ];          // "#142", "—" while the boards don't know it
+		char             m_world_record[ 16 ];  // "—" while the boards don't know it
+		bool             m_board_known;         // the WR and the rank are the boards' (else they're dashes)
+		char             m_gap_label[ 32 ];     // the Splits tab's footer: "Gap to WR", for the comparison picked there
+		char             m_gap[ 16 ];           // the final time against the comparison's: "+0.65", "—" without one
+		bool             m_has_gap;
+		bool             m_gap_behind;  // slower than the comparison
+		bool             m_saved;
+		char             m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
+		char             m_fix[ 96 ];     // what makes the next one count: "Turn off sv_cheats"; empty when saved
+		char             m_boards[ 96 ];  // what happens with the boards
+		bool             m_boards_problem;
+		std::int32_t     m_next;              // the next chamber; -1 for none
+		char             m_next_name[ 48 ];   // its name; empty for none
+		char             m_next_label[ 64 ];  // its button: "Next: Smooth Jazz", "Next chamber" for none
+		bool             m_coop_guest;
+		char             m_partner_wait[ 16 ];  // the recorded partner's time waited: "12.00"
+		bool             m_partner_waited;      // it waited: the row shows
+		finish_meeting_t m_meetings[ partner_sync::max_meetings ];
+		std::size_t      m_meeting_count;
+		bool             m_partner_orange;  // the partner played orange: its pills are
 	};
 
 	void build_finish( const finish_input_t& input, finish_view_t& view );
+
+	// the Splits tab's meeting points with a recorded partner (#1429), from
+	// its log: each against the recording runner's time there, and the
+	// partner's waits before it.
+	void partner_meetings( const partner_sync::log_t& log, finish_view_t& view ) noexcept;
 
 	// the Splits tab against a comparison (#1211): each split's time in it,
 	// matched by name, and the split's delta to it, coloured as the timer's

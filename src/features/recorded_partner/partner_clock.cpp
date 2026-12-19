@@ -185,7 +185,7 @@ namespace p2sr::recorded_partner {
 			copy_text( one.m_target, sizeof( one.m_target ), meeting.m_target.c_str( ) );
 			copy_text( one.m_input, sizeof( one.m_input ), meeting.m_input.c_str( ) );
 			one.m_kind   = meeting.m_kind;
-			one.m_arrive = one.m_meet = one.m_runner_meet = -1;
+			one.m_arrive = one.m_meet = one.m_runner_meet = one.m_runner_arrive = -1;
 
 			// the first tick in the box with the runner in theirs; else the
 			// first in the box.
@@ -211,7 +211,8 @@ namespace p2sr::recorded_partner {
 				one.m_meet   = moments[ both ].m_tick + delay_ticks( meeting.m_delay );
 				while( came > 0 && in_box( one.m_runner_box, other[ came - 1 ].m_position ) && other[ came - 1 ].m_tick > run_start )
 					--came;
-				one.m_runner_meet = other[ came ].m_tick + delay_ticks( meeting.m_delay );
+				one.m_runner_arrive = other[ came ].m_tick;
+				one.m_runner_meet   = one.m_runner_arrive + delay_ticks( meeting.m_delay );
 			} else if( first < moments.size( ) ) {
 				one.m_arrive = one.m_meet = moments[ first ].m_tick;
 			} else if( meeting.m_kind == meetings::kind_t::exit && !moments.empty( ) ) {
@@ -559,6 +560,24 @@ namespace p2sr::recorded_partner {
 			if( meeting.m_arrive <= now || !in_box( meeting.m_runner_box, m_watched.m_position ) )
 				return -1;
 			ticks = meeting.m_arrive - now;
+			// a dependency before it that hasn't come holds the partner there
+			// until it catches up (catch_up): it arrives then, or never
+			// without the fade (-1).
+			for( const replay_hold_t& wait : m_holds ) {
+				if( wait.m_wait.m_tick >= meeting.m_arrive )
+					break;
+				if( wait.m_open || wait.m_meeting >= 0 || wait.m_ticks >= 0 || wait.m_opened >= 0 || wait.m_wait.m_tick < now )
+					continue;
+				if( !m_sources.m_fade || m_fade_said )
+					ticks = -1;
+				else if( m_catch_at >= 0 )
+					ticks = m_catch_at - server_tick;
+				else if( m_catch_from >= 0 )
+					ticks = m_catch_from + catch_up_ticks + catch_up_fade_ticks - server_tick;
+				else
+					ticks = wait.m_wait.m_tick - now + catch_up_ticks + catch_up_fade_ticks;
+				break;
+			}
 			return hold.m_meeting;
 		}
 		return -1;

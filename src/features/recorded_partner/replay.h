@@ -881,8 +881,9 @@ namespace p2sr::recorded_partner {
 		std::int32_t run_tick( std::int32_t server_tick ) const noexcept;
 		// the runner (watch) is in the runner's box of the next meeting
 		// point the partner hasn't got to: the meeting's index and the server
-		// ticks until the partner's arrival there; -1 otherwise, or in
-		// Strict.
+		// ticks until the partner's arrival there, through a catch up when a
+		// dependency before it holds the partner (ticks -1: it can't catch
+		// up); -1 otherwise, or in Strict.
 		std::int32_t arriving( std::int32_t server_tick, std::int32_t& ticks ) const noexcept;
 		// a savestate is taken, or loaded: the clock and the waits as they
 		// are, or as they were then.
