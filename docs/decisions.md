@@ -33,7 +33,7 @@ over a full run) wait. Choices the agent made: the feedback is one practice-only
 that followed them on the Splits tab, at most three a row.
 **Means:** #1429 replaces RP5's countdown, wait and catch up toasts with
 `hud/partner_sync_hud` and adds the Splits tab's meeting point rows; the countdown runs to the
-catch up while a dependency holds the partner. The fullgame parts stay open on #1429's follow-up.
+catch up while a dependency holds the partner. The fullgame parts moved to #1443.
 
 ### 2026-12-19 · maintainer · No effect at the partner's feet when it catches up
 **Decision:** Asked whether a catch up should show a marker at the partner's feet, the maintainer
