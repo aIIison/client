@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -412,8 +413,8 @@ namespace p2sr::tests {
 			for( demos::demo_moment_t& moment : moments )
 				moment.m_velocity.m_z = 0.0f;
 			// #965: the player's portal opens a portal gate: the same one of
-			// the pair, near the run's; the partner's own doesn't; nor does a
-			// portal a pickup or another kind.
+			// the pair, on its surface over the run's (#1464); the partner's own
+			// doesn't; nor does a portal a pickup or another kind.
 			gate_t portal     = door;
 			portal.m_kind     = gate_kind_t::portal;
 			portal.m_portal   = 2;
@@ -421,7 +422,7 @@ namespace p2sr::tests {
 			portal_placed_event_t placed{ };
 			placed.m_player      = 0;
 			placed.m_portal      = 1;
-			placed.m_position    = { 130.0f, 20.0f, 0.0f };
+			placed.m_position    = { 100.0f, 50.0f, 30.0f };
 			const bool player    = opens( portal, placed, 1 );
 			placed.m_portal      = 0;
 			const bool other_one = opens( portal, placed, 1 );
@@ -429,7 +430,7 @@ namespace p2sr::tests {
 			placed.m_player      = 1;
 			const bool own       = opens( portal, placed, 1 );
 			placed.m_player      = 0;
-			placed.m_position    = { 171.0f, 0.0f, 0.0f };
+			placed.m_position    = { 100.0f, 70.0f, 0.0f };
 			const bool far       = opens( portal, placed, 1 );
 			const bool kinds     = player && !other_one && !own && !far && !opens( door, placed, 1 ) &&
 			                   opens( "turret_2", gate_kind_t::pickup, "turret_2", "npc_portal_turret_floor", "Use" ) &&
@@ -1731,6 +1732,7 @@ namespace p2sr::tests {
 			gate_t portal       = named( "orange portal 1", gate_kind_t::portal );
 			portal.m_portal     = 1;
 			portal.m_position   = { -10242.6f, -544.0f, 56.0f };
+			portal.m_angles     = { 0.0f, 270.0f, 0.0f };
 			const bool function = moved_to( portal, "prop_portal", "NewLocation", "-10242.600 -544.000 56.000 0.000 270.000 0.000" ) &&
 			                      moved_to( portal, "prop_portal", "newlocation", "-10230 -544 60 0 270 0" ) &&
 			                      !moved_to( portal, "prop_portal", "NewLocation", "-10142.6 -544.0 56.0 0 270 0" ) &&
@@ -1976,6 +1978,95 @@ namespace p2sr::tests {
 			return waiting && released && goes;
 		}
 
+		// #1464: a player's portal does the run's portal's job when it is on
+		// its surface and over it, wherever the player's aim put it there.
+		bool test_portal_serves( ) {
+			using namespace recorded_partner;
+			// Flings: the wall the partner walks into (blue portal 2, facing
+			// +x), and a player's shot 60 units along it (#1464's report).
+			gate_t wall     = named( "blue portal 2", gate_kind_t::portal );
+			wall.m_portal   = 2;
+			wall.m_position = { -64.0f, -155.1f, 184.0f };
+			portal_placed_event_t placed{ };
+			placed.m_portal   = 1;
+			placed.m_position = { -64.0f, -95.0f, 184.0f };
+			const bool along  = opens( wall, placed, 1 );
+			const bool beside = !serves( wall, { -64.0f, -219.2f, 184.0f } ) && !serves( wall, { -20.0f, -155.1f, 184.0f } );
+			const bool above  = serves( wall, { -64.0f, -155.1f, 290.0f } ) && !serves( wall, { -64.0f, -155.1f, 296.1f } );
+			// Lasers: blue's first portal 2 (603), 108 units along the wall
+			// from the one the partner goes through (777), isn't it (#965).
+			gate_t lasers     = wall;
+			lasers.m_position = { -921.0f, -256.0f, -520.0f };
+			lasers.m_angles   = { 0.0f, 90.0f, 0.0f };
+			const bool first  = !serves( lasers, { -1029.0f, -256.0f, -520.0f } ) && serves( lasers, { -960.0f, -256.0f, -520.0f } );
+			// a floor portal (Flings' orange portal 1): on the floor over it,
+			// not on the wall beside it.
+			gate_t floor     = wall;
+			floor.m_position = { 704.0f, 1056.0f, 18.0f };
+			floor.m_angles   = { 270.0f, 97.9f, 0.0f };
+			const bool flat  = serves( floor, { 650.0f, 1100.0f, 18.5f } ) && !serves( floor, { 704.0f, 1056.0f, 74.0f } );
+			if( !( along && beside && above && first && flat ) )
+				std::printf( "    portal serves: along %d beside %d above %d first %d flat %d\n", along, beside, above, first, flat );
+			return along && beside && above && first && flat;
+		}
+
+		// every board run pair in P2SR_TEST_DEMOS (#1464): each D1 wait's own
+		// portal serves it, and a portal of the pair the runner moved away from
+		// before it (placed elsewhere first) doesn't open it early.
+		bool test_board_portal_waits( ) {
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::error_code   error;
+			if( folder.empty( ) || !std::filesystem::is_directory( folder, error ) ) {
+				std::printf( "    board portal waits: skipped (no P2SR_TEST_DEMOS)\n" );
+				return true;
+			}
+			std::vector< std::string > ids;
+			for( const auto& file : std::filesystem::directory_iterator( folder, error ) ) {
+				const std::string name = file.path( ).stem( ).string( );
+				if( name.rfind( "board_", 0 ) == 0 && file.path( ).extension( ) == ".dem" )
+					ids.push_back( name.substr( 6 ) );
+			}
+			bool ok = true;
+			int  waits{ };
+			for( const std::string& id : ids ) {
+				for( const std::string& other : ids ) {
+					std::string bytes, other_bytes;
+					if( id == other || !read_board_demo( folder, id.c_str( ), bytes ) || !read_board_demo( folder, other.c_str( ), other_bytes ) )
+						continue;
+					const auto*                     data       = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+					const auto*                     other_data = reinterpret_cast< const std::uint8_t* >( other_bytes.data( ) );
+					const robot_t                   robot      = demos::recorded_robot( data, bytes.size( ) );
+					const robot_t                   runner     = demos::recorded_robot( other_data, other_bytes.size( ) );
+					recorded_partner::replay_demo_t demo, theirs;
+					if( robot == runner || !recorded_partner::read_replay( data, bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, demo ) ||
+					    !recorded_partner::read_replay( other_data, other_bytes.size( ), runner == robot_t::orange ? 1 : 0, 0, theirs ) ||
+					    std::strcmp( demo.m_map, theirs.m_map ) != 0 )
+						continue;
+					recorded_partner::share_timer( other_data, other_bytes.size( ), demo );
+					if( !recorded_partner::share_gates( other_data, other_bytes.size( ), demo ) )
+						continue;
+					recorded_partner::build_track( demo, nullptr, nullptr, nullptr );
+					for( const recorded_partner::dependency_t& wait : demo.m_dependencies ) {
+						if( wait.m_kind != recorded_partner::dependency_kind_t::portal )
+							continue;
+						++waits;
+						const gate_t& gate = wait.m_gate;
+						bool          good = recorded_partner::serves( gate, gate.m_position );
+						for( const gate_t& before : demo.m_gates ) {
+							if( before.m_kind == gate_kind_t::portal && before.m_owner == gate.m_owner && before.m_portal == gate.m_portal && before.m_close == gate.m_open &&
+							    recorded_partner::apart( before.m_position, gate.m_position ) > recorded_partner::portal_width && recorded_partner::serves( gate, before.m_position ) )
+								good = false;
+						}
+						if( !good )
+							std::printf( "    board portal waits: %s (%s) %s at run tick %d\n", demo.m_map, id.c_str( ), gate.m_name, wait.m_tick );
+						ok = ok && good;
+					}
+				}
+			}
+			std::printf( "    board portal waits: %d portal waits over %zu board demos\n", waits, ids.size( ) );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner clock track meetings", test_track_meetings },
 		    { "partner clock runner opened", test_runner_opened },
@@ -2000,6 +2091,8 @@ namespace p2sr::tests {
 		    { "partner gates portal fallback", test_portal_fallback },
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		    { "partner gates portal moved opens", test_portal_moved_opens },
+		    { "partner gates portal serves", test_portal_serves },
+		    { "partner gates board portal waits", test_board_portal_waits },
 		    { "partner gates shot waits", test_shot_waits },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },

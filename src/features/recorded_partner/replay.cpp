@@ -575,9 +575,15 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
+	bool serves( const demos::gate_t& gate, const vector_t& position ) noexcept {
+		const view_basis_t axes = view_basis( gate.m_angles );
+		const vector_t     away{ position.m_x - gate.m_position.m_x, position.m_y - gate.m_position.m_y, position.m_z - gate.m_position.m_z };
+		return std::fabs( dot( away, axes.m_forward ) ) <= portal_surface_reach && std::fabs( dot( away, axes.m_left ) ) < portal_width &&
+		       std::fabs( dot( away, axes.m_up ) ) < portal_height;
+	}
+
 	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept {
-		return gate.m_kind == demos::gate_kind_t::portal && event.m_player != partner && event.m_portal + 1 == gate.m_portal &&
-		       apart( event.m_position, gate.m_position ) <= portal_reach;
+		return gate.m_kind == demos::gate_kind_t::portal && event.m_player != partner && event.m_portal + 1 == gate.m_portal && serves( gate, event.m_position );
 	}
 
 	bool moved_to( const demos::gate_t& gate, const char* class_name, const char* input, const char* parameter ) {
@@ -593,8 +599,7 @@ namespace p2sr::recorded_partner {
 				return false;
 			at = end;
 		}
-		const vector_t position{ static_cast< float >( place[ 0 ] ), static_cast< float >( place[ 1 ] ), static_cast< float >( place[ 2 ] ) };
-		return apart( position, gate.m_position ) <= portal_reach;
+		return serves( gate, { static_cast< float >( place[ 0 ] ), static_cast< float >( place[ 1 ] ), static_cast< float >( place[ 2 ] ) } );
 	}
 
 	std::int32_t hold_tick( const demos::gate_t& gate, const std::vector< demos::demo_moment_t >& moments ) noexcept {

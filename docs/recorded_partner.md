@@ -527,7 +527,11 @@ and the per-map `*.gates.json` lists.
   demo (`read_robot_track`) each gets the partner's arrival, the run's meeting (both in their
   boxes, plus the meeting's delay) and the runner's arrival. A track that ends before its exit
   box stands in it from its last command, in either timing.
-- **Dependencies:** D1 the runner's portals it went through; D2 a door, fizzler or mover on its
+- **Dependencies:** D1 the runner's portals it went through, each done once the runner's portal
+  of that pair is on the same surface over the run's (on its plane, the two openings
+  overlapping: less than 64 units across and 112 up and down apart), wherever on it the
+  runner's aim put it (#1464; before, only within 48 units of the run's exact spot, which a
+  player's own shot on Flings missed by 60); D2 a door, fizzler or mover on its
   path opened through the map's I/O from a button the runner pressed (the map's BSP read from the
   game install, read only); D3 twin levers the runner pressed first, and RP1's both-presses within
   their window; D4 an object the runner carried last before the partner's pickup. Without the map
@@ -566,6 +570,7 @@ Hidden game runs (Windows, 2026-12-19):
 | `partner_meet_late` (Lasers, blue held 300 at 470) | waited in airlock 1 from 679 to 937, stood 43 more for blue's run time; no portal wait after; finished 23.26 (WR 1097 + 300 ticks, within 2) |
 | `partner_meet_late_crusher` (blue held 300 at 60) | waited at the team door 594 to 912; finished 14.41 (564 + 300) |
 | `partner_meet_portals` (blue's portals 120 late) | waited 119 ticks before the crossing only; finished 20.26 (1097 + 120) |
+| `partner_flings_portals` (Flings, blue stops before its fling and fires both portals itself, the entry 60 units along the wall from the run's) | before #1464 it waited at 922 for good; now each portal opens its wait and it goes on after 122 ticks |
 | `partner_meet_catch_up` (blue undriven, put in airlock 1) | the portal cue, then caught up to airlock 1 with the fade and met there |
 | `partner_meet_early` (the partner held 30) | "Partner in 1.21", no wait at the meeting |
 | `partner_meet_strict` | no waits; at the exit on the recording's clock |

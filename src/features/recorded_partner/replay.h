@@ -503,10 +503,15 @@ namespace p2sr::recorded_partner {
 
 	// ---- the partner's clock (#1425, partner_clock.h) ------------------------------
 
-	// how near the run's a player's portal must land to be the one the
-	// partner goes through (D1), in units: a portal is 64 wide, and on Lasers
-	// blue's next pair lands 71 and 108 units from its first (#965).
+	// how near the run's place a portal must land to be the run's own, in
+	// units: a portal is 64 wide (#1004).
 	inline constexpr float portal_reach{ 48.0f };
+	// a portal's opening, in units: 64 wide, 112 tall.
+	inline constexpr float portal_width{ 64.0f };
+	inline constexpr float portal_height{ 112.0f };
+	// a portal this near another's plane is on its surface, in units: one on
+	// a surface beside it (a floor by a wall) is at least half a portal off.
+	inline constexpr float portal_surface_reach{ 8.0f };
 	// how near a gate's middle, in units, the run's path went through it.
 	inline constexpr float gate_reach{ 128.0f };
 	// waiting, the partner looks at the player when they are this near, in
@@ -550,12 +555,20 @@ namespace p2sr::recorded_partner {
 	// its string pool keeps the first spelling it saw, so Open arrives as
 	// open on a map that wrote open before (#1000).
 	bool opens( const char* gate, demos::gate_kind_t kind, const char* target, const char* class_name, const char* input, const char* parameter = "" ) noexcept;
+	// a portal at position does a portal gate's job for the partner (D1,
+	// #1464): it is on the run's portal's surface (within
+	// portal_surface_reach of its plane) and its opening overlaps the run's
+	// (less than a portal's width and height apart along that surface). the
+	// partner is put on its own path, so it crosses where the run did: what
+	// it needs is the runner's portal there, not at the run's exact spot. on
+	// Lasers blue's first portal 2, 108 units along the wall, isn't (#965).
+	bool serves( const demos::gate_t& gate, const vector_t& position ) noexcept;
+
 	// a portal placed in our game by the player (not the partner) that
-	// opens a portal gate: the same one of the pair, within portal_reach of
-	// the run's (#965).
+	// opens a portal gate: the same one of the pair, and it serves (#965).
 	bool opens( const demos::gate_t& gate, const portal_placed_event_t& event, std::int32_t partner ) noexcept;
 
-	// a portal moved to a portal gate's place, within portal_reach, by its
+	// a portal moved to a portal gate's place, where it serves, by its
 	// NewLocation input ("x y z pitch yaw roll"): the client places a portal
 	// of a run that way when its shot didn't land (#1007), with no
 	// portal_placed event, so a driven player's placed portal opens the
