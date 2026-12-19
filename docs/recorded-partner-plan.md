@@ -6,7 +6,7 @@ maintainer has tried it, as viewsnaps did. It has two parts, each with its own i
 "Tasks"):
 - **Part 1, the recorded partner** (RP1 to RP9): meeting points, the partner's clock, partner
   sets and a full AMC practice session. It replaces the waiting and skipping in
-  [recorded_partner_adaptive.md](recorded_partner_adaptive.md) (#955) and the Wait for me and
+  `recorded_partner_adaptive.md` (#955) and the Wait for me and
   Skip ahead to me parts of [recorded_partner.md](recorded_partner.md).
 - **Part 2, fullgame boards from speedrun.com** (FB1 to FB4): browse single player and coop
   fullgame boards in game, watch a run, and download a coop run's demos as a partner set. It
@@ -59,7 +59,7 @@ hub, the cutscenes or the level changes of a full run.
   - A level ends only when both robots are at its exit. Whoever is first waits there.
   - The airlocks between a level's rooms work the same way: their doors are team doors, whose
     proxies the client already sees (`team_door-team_proxy OnProxyRelay1` to `4`,
-    [recorded_partner_adaptive.md](recorded_partner_adaptive.md)).
+    `recorded_partner_adaptive.md`).
   - The entity class behind this (a both-teams trigger) is from memory, not from a page that
     loaded. RP1 confirms it from the maps themselves.
 - **Cutscenes and the hub:**

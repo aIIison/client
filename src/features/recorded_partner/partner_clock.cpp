@@ -198,8 +198,8 @@ namespace p2sr::recorded_partner {
 					first = index;
 				const demos::track_moment_t* theirs = moment_at( other, moment.m_tick );
 				if( theirs && in_box( one.m_runner_box, theirs->m_position ) ) {
-					both   = index;
-					came   = static_cast< std::size_t >( theirs - other.data( ) );
+					both = index;
+					came = static_cast< std::size_t >( theirs - other.data( ) );
 					break;
 				}
 			}

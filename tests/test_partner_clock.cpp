@@ -1760,10 +1760,10 @@ namespace p2sr::tests {
 			copy_text( meeting.m_name, "airlock_1" );
 			copy_text( meeting.m_target, "relay" );
 			copy_text( meeting.m_input, "Trigger" );
-			meeting.m_kind       = meetings::kind_t::airlock;
-			meeting.m_box        = { meetings::robot_t::any, { 36.0f, -50.0f, -10.0f }, { 60.0f, 50.0f, 50.0f } };
-			meeting.m_runner_box = meeting.m_box;
-			meeting.m_arrive     = arrive;
+			meeting.m_kind        = meetings::kind_t::airlock;
+			meeting.m_box         = { meetings::robot_t::any, { 36.0f, -50.0f, -10.0f }, { 60.0f, 50.0f, 50.0f } };
+			meeting.m_runner_box  = meeting.m_box;
+			meeting.m_arrive      = arrive;
 			meeting.m_meet        = meet;
 			meeting.m_runner_meet = -1;
 			return meeting;

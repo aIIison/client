@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · No effect at the partner's feet when it catches up
+**Decision:** Asked whether a catch up should show a marker at the partner's feet, the maintainer
+left it to the agents; the choice is none: the partner only fades out and back in.
+**Means:** #1425's catch up uses the fade alone. Settled alongside it: the meeting points ship
+with the client in `<core>/meetings/base`, without a fade source there is no catch up (fail
+closed), and when the partner stood at a meeting point first it stands on for the run's gap to the
+runner's arrival, so later dependencies line up.
+
 ### 2026-12-19 · maintainer · Recorded partner: challenge mode first, a client-only fade, no CI wait on its branch
 **Decision:** The recorded partner's challenge mode pieces come before the AMC campaign ones. Of
 the coop campaign engine needs (#1419), the partner fade (E5) is done first: a smooth fade of a
