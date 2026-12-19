@@ -351,11 +351,7 @@ namespace p2sr::practice {
 			else
 				std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded in %.0f ms", static_cast< unsigned >( done.m_slot ), done.m_ms );
 		}
-		// the automatic save at a meeting point is the test's line, never the player's.
-		if( done.m_slot == meeting_slot && !done.m_load && done.m_ok )
-			console_detail( "%s\n", line );
-		else
-			say( practice.m_instant_print, practice.m_instant_print_context, line );
+		say( practice.m_instant_print, practice.m_instant_print_context, line );
 	}
 
 	bool Practice::request_instant( bool load, std::size_t slot, print_fn_t print, void* context ) {
@@ -439,8 +435,11 @@ namespace p2sr::practice {
 				action_say( this, "[p2sr] meeting point loop stopped: the last meeting point couldn't load" );
 			return;
 		}
-		// past the exit there is nothing left to retry.
-		if( !exit && savestate_ready( meeting_slot, nullptr, nullptr ) && request_instant( false, meeting_slot, nullptr, nullptr ) )
+		// past the exit there is nothing left to retry. why a save didn't go
+		// is the test's line: the player asks Retry, which says it.
+		if( exit )
+			return;
+		if( savestate_ready( meeting_slot, &console_detail_line, nullptr ) && request_instant( false, meeting_slot, &console_detail_line, nullptr ) )
 			m_meet_tick = tick;
 	}
 
