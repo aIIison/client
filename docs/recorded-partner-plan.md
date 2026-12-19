@@ -1,10 +1,18 @@
 # Recorded partner for a full coop run: plan
 
-Status: proposed 2026-12-19, for the maintainer's review. Nothing here is built, and no issue is
-opened until the plan is approved. Once approved, it replaces the waiting and skipping in
-[recorded_partner_adaptive.md](recorded_partner_adaptive.md) (#955) and the Wait for me and Skip
-ahead to me parts of [recorded_partner.md](recorded_partner.md). The tasks below are issues
-RP1 to RP11; delete this file when the last one merges.
+Status: approved by the maintainer on 2026-12-19, with the answers in "Decisions on the open
+questions" below. The work goes on the `recorded-partner` branch and merges to main after the
+maintainer has tried it, as viewsnaps did. It has two parts, each with its own issues (see
+"Tasks"):
+- **Part 1, the recorded partner** (RP1 to RP9): meeting points, the partner's clock, partner
+  sets and a full AMC practice session. It replaces the waiting and skipping in
+  [recorded_partner_adaptive.md](recorded_partner_adaptive.md) (#955) and the Wait for me and
+  Skip ahead to me parts of [recorded_partner.md](recorded_partner.md).
+- **Part 2, fullgame boards from speedrun.com** (FB1 to FB4): browse single player and coop
+  fullgame boards in game, watch a run, and download a coop run's demos as a partner set. It
+  stands on its own and is useful without part 1.
+
+Delete this file when the last of these issues merges.
 
 ## Goal
 
@@ -112,7 +120,7 @@ covers a full run.
 | N2 | It meets the runner where the game makes both robots meet (exits, airlocks, the hub's course doors), whoever is first | That is how every coop run plays: the first one waits |
 | N3 | It waits for the runner's part when its run truly needed it (the runner's portal it goes through, the runner's button that opens its door), and never goes through something that isn't open | A real partner does, and the world stays believable |
 | N4 | Lateness stays local: being 3 s late in one room doesn't make the partner late for the rest of the level | A real partner meets you at the next airlock on time |
-| N5 | Start at any level of the run, or any hub visit | Runners drill single levels and courses |
+| N5 | Start at the run's start, any course's start or any level in a course | Runners drill single levels and courses |
 | N6 | Retry a section in a key press, from the last meeting point | The tight parts are short; a full level restart wastes time |
 | N7 | Feedback: how late or early the runner was at each meeting point and each thing the partner waited for | It plays the role of a partner's callouts |
 
@@ -256,7 +264,11 @@ covers a full run.
 - Between meeting points it waits only for **known dependencies**: those the map's logic and
   the recording's own record of who did what prove. It never goes through anything that isn't
   open.
+- When the partner can't get to a meeting point by itself, because it waits for something the
+  runner skipped, it **catches up** there on its own with a fade.
 - A full AMC is a chain of these tracks, one per level and hub visit, from one **partner set**.
+- For timing drills, **Strict** turns all of this off: the partner plays its recording on its own
+  clock and ignores the runner.
 
 ### Alternatives
 
@@ -283,8 +295,8 @@ They come from the map, not from the demo:
 - RP1 reads each AMC map's entity lump, which the client already parses (`demos::read_map_io`,
   #1146). It finds the triggers and logic that need both robots, each with its box and the
   outputs it fires.
-- The table ships as `src/features/triggers/base/<map>.meetings.json`, beside the trigger sets,
-  and is reviewed map by map.
+- The table ships as `src/features/meetings/base/<map>.meetings.json`, in its own folder like
+  the trigger sets' base files, and is reviewed map by map.
 - A map whose logic can't be read automatically gets its entries by hand in the same file.
 
 For each meeting point `m`, the partner's track holds:
@@ -315,7 +327,7 @@ The track has one anchor at a time: `(anchor_track, anchor_server)`.
   - If the runner was the late one, the partner has stood since `arrive(m)` and goes on at once.
   - Either way, from here on the partner is exactly as far behind the meeting as in its
     recording (N4).
-- **A savestate load** puts back the anchor and waits saved with it (RP8). A restart sets the
+- **A savestate load** puts back the anchor and waits saved with it (RP5). A restart sets the
   level-start anchor.
 
 ### Between meeting points: known dependencies only
@@ -336,13 +348,14 @@ today.
 
 **A dependency that never comes** (the runner took another route): the partner doesn't give up
 and walk through. After 10 s, a cue says what it waits for ("Partner waiting for your portal").
-The next meeting point still lines it up again, and Catch up (below) can move it there.
+Once the runner is inside the next meeting point, the partner catches up there by itself (below).
 
 **Removed** (RP5): `run_holds`' proximity and time-window holds (`gate_reach` door holds without a
 known opener, `depends_window`, `hold_after_open`, `gate_settle`), `hold_give_up`, `skip_hold`,
-`skip_landing`, `skip_ahead`, `m_skipped`, the Wait for me and Skip ahead to me rows and their
-help, the per-map `*.gates.json` lists (replaced by `*.meetings.json`), and
-`recorded_partner_adaptive.md`.
+`skip_landing`, `skip_ahead`, `m_skipped`, the Wait for me and Skip ahead to me settings, rows
+and help, the per-map `*.gates.json` lists (replaced by `*.meetings.json`), and
+`recorded_partner_adaptive.md`. Partner timing (Meeting points or Strict, below) takes the two
+rows' place.
 
 ### Early and late
 
@@ -352,23 +365,37 @@ help, the per-map `*.gates.json` lists (replaced by `*.meetings.json`), and
 | late for a dependency | the partner waits before it; the wait counts as late | the same |
 | early at a meeting point | the runner waits; the HUD counts down to the partner's `arrive(m)` ("Partner in 1.2") | the run's partner wasn't faster than that, so waiting is the faithful result |
 | early for a dependency | nothing; the partner comes at its time | its half is fixed (N1) |
-| far ahead, or the partner stuck on a dependency that never comes | Catch up, on a key bind | the runner decides; nothing jumps by itself |
+| at the next meeting point while the partner waits for a dependency the runner skipped | the partner catches up there by itself, with a fade | it could never get there otherwise; nothing it skipped matters to the runner any more |
 
 ### Catch up
 
-A practice bind, also a button on the pause menu's practice panel. It works only while the runner
-is inside the next meeting point's box and the partner hasn't reached it:
-- The partner goes to `arrive(m)`, as at the end of its segment:
+Automatic only; there is no bind or button. It happens only at a meeting point:
+- **When:** the runner has been inside the next meeting point's box for 1 s, and the partner is
+  stopped before it on a dependency (D1 to D4) that the runner has gone past. A partner that is
+  simply on its way is never moved: the runner waits for its `arrive(m)`, as in the table above.
+- **What:** the partner goes to `arrive(m)`, as at the end of its segment:
   - its own portals are put where they were at `arrive(m)` (today's `place_portal` through
     `NewLocation`);
   - what it carried then goes into its hands;
   - the dependencies it passes are done with.
-- Nothing it did earlier in the segment matters any more: the runner is already past it.
-- The move is shown as a short fade of the partner's model where the engine allows it (RP3),
-  otherwise as an instant move with a notice. It is never automatic.
+- **How it looks:** the partner's model fades out where it stands and fades in at `arrive(m)`
+  (RP3 finds how to fade a player's model, E5). Nothing pops: no instant move is ever shown. A
+  quiet notice says "Partner caught up".
 - **Why only to a meeting point:** that is the one place where the world the runner needs no
   longer depends on what the partner skipped. This is the condition today's skip tries to guess
   with `skip_lead` and pickup checks.
+
+### Strict
+
+**Partner timing** has two choices, in the Practice screen's partner rows, the Settings page
+and the full run's partner screen:
+- **Meeting points** (the default): everything above.
+- **Strict:** the partner ignores the runner. It plays its recording on its own clock from the
+  level's start (the level-start anchor only): no waits at meeting points or dependencies, no
+  lining up again and no catch up. It is for timing drills against the run's exact half. A
+  dependency the runner misses stays missed, and the partner goes through it as recorded (it is
+  placed, as today with waits off). The meeting point pills still show how early or late the
+  runner was.
 
 ### Cutscenes, level changes and the hub
 
@@ -377,7 +404,7 @@ is inside the next meeting point's box and the partner hasn't reached it:
     track is already loaded (RP4 preloads the whole set).
   - A track that ends before its exit box keeps the partner inside the box, at the nearest point
     to its last place. Challenge mode tracks end at the flags, so this is how they reach the exit
-    (RP7).
+    (RP5).
 - **Scripted sequences:**
   - While the game holds a player in a sequence (a camera view, or frozen; RP3 finds how to
     read that), the partner isn't placed. The game moves it.
@@ -387,20 +414,37 @@ is inside the next meeting point's box and the partner hasn't reached it:
 - **The hub:**
   - Each visit is its own track, keyed by visit (1 to 5), since the hub's state and route differ
     every time.
+  - The hub is played only in a full run started at Calibration, where the game's own coop
+    progress, after the same reset as a Solo Co-op run, gives each visit the run's state. It is
+    never a start point (see "Starting points").
   - The Hub 5 skip (`restart_level` at 73 ticks or more) restarts the visit's track at the
     restart and keeps its key.
 - **Calibration:** the run's start (`teleport_start.Enable`) is a meeting point. The partner set
   starts there.
+
+### Starting points
+
+A session starts at one of these, never in the middle of the hub:
+- **Calibration:** the whole run, through the hub and every course.
+- **A course's start:** its first level.
+- **Any level in a course.**
+
+A session started at a course or a level ends at that course's last exit, with the run-finished
+panel; the hub after it isn't played, because its state would depend on the player's own coop
+progress. The client sets no coop progress and writes nothing for a start: it starts a Solo Co-op
+session on the level as the pause menu's chamber list does today, so the game install and the
+player's files stay as they are.
 
 ### What the runner sees (N7)
 
 - **Meeting points:**
   - At each meeting point, a pill like a split: how much later or earlier the runner got there
     than the recording's runner did, in the shared time format.
-  - Arriving first: "Partner in 1.2", counting down.
+  - Arriving first: "Partner in 1.2", counting down (not in Strict).
   - Arriving late: no message, the pill says it.
 - **Dependencies:** the partner's wait at each one ("Waited 0.40 for your portal"), shown once
   the wait ends. Under 0.10 it isn't shown.
+- **Catch up:** the fade and "Partner caught up".
 - **The run-finished panel:**
   - challenge mode: today's "Recorded partner waited" row;
   - fullgame: a row per level, the time the partner waited there.
@@ -409,37 +453,42 @@ is inside the next meeting point's box and the partner hasn't reached it:
 
 ## A full AMC practice session, from the player's side
 
-1. **Practice screen**, Coop tab, **Full run with a recorded partner** (RP6):
-   - **Partner set:** the sets the client has, their runners and AMC time, and where each comes
-     from (yours, imported, boards).
+1. **Choosing a partner.** On the Full game screen, with Cooperative: All Main Courses picked:
+   - **Practise with a recorded partner** opens the partner screen (RP7);
+   - or, on the category's **Board** tab (FB4), **Practise with this run** on a run downloads its
+     demos and opens the partner screen with that run as the set.
+2. **The partner screen** (RP7):
+   - **Partner set:** the sets the client has, their runners and time, and where each comes from:
+     a speedrun.com run, an imported folder, or your own demos.
    - **You play:** Blue or Orange, as today.
-   - **Start at:** a list in route order (Calibration, Hub 1, Doors… Hub 5, Course 5's last
-     level), as course groups with level names, never map names. Only levels the set has are
-     offered.
+   - **Start at:** Calibration, each course's start, or any level in a course, in route order as
+     course groups with level names, never map names. Only levels the set has are offered.
+   - **Partner timing:** Meeting points or Strict.
    - **Start in practice.**
-2. **Starting a level:**
-   - The client starts a Solo Co-op campaign session, not challenge mode, on that level.
-   - It sets the coop progress the level or hub visit expects, in memory only (RP3).
-   - The partner's tracks are already read, and the fullgame timer runs per level as in an AMC
-     run.
-3. **Playing:**
-   - The partner plays its half: it waits at airlocks and exits when the runner is late, and
-     meets the runner there when the runner is early.
+3. **Starting:**
+   - At Calibration, the client starts a Solo Co-op campaign session after the same coop reset
+     as a Solo Co-op run.
+   - At a course or a level, it starts a Solo Co-op session on that level (RP6).
+   - The set's tracks are already read, and the fullgame timer runs per level as in an AMC run.
+4. **Playing:**
+   - The partner plays its half: it waits at airlocks and exits when the runner is late, meets
+     the runner there when the runner is early, and catches up when it could never get there.
    - Level changes are the game's own, and the next level's partner is ready at its spawn.
-   - The hub, cutscenes and the Hub 5 skip play as in a run.
-4. **Retrying** (RP8):
+   - In a full run, the hub, cutscenes and the Hub 5 skip play as in a run.
+5. **Retrying** (RP8):
    - **Retry from meeting point** (a bind, and the practice panel): loads the savestate the
      client took when the last meeting point was met, with the partner's anchor.
    - **Restart level:** as today, from the level's start.
    - **Loop segment:** today's segment loops get meeting points as their ends, so a tight
      section repeats by itself.
-5. **Choosing another level:** the pause menu's chamber list (today's `changelevel` that keeps
-   Solo Co-op) goes to any level of the set, with its partner.
-6. **The end:** the run-finished panel shows the levels' times against the set's own, and the
+6. **Choosing another level:** the pause menu's chamber list, as today; the session gives
+   whichever level of the set loads its partner.
+7. **The end:** the run-finished panel shows the levels' times against the set's own, and the
    partner's waits.
 
-Challenge mode chambers keep working: a chamber is a one-level set from its board run, with the
-same meeting points. That means the start, the airlocks and the flags in place of the exit.
+Challenge mode chambers keep working as today, from the Practice screen: a chamber is a
+one-level set from its board run, with the same meeting points. That means the start, the
+airlocks and the flags in place of the exit.
 
 ## Partner sets: format and sources
 
@@ -451,7 +500,8 @@ The set is a small JSON file in the client's user data folder (`partner_sets/<id
 the game folder:
 
 ```json
-{ "version": 1, "name": "AMC 2:41:07 (A & B)", "category": "coop_amc", "partner": "orange",
+{ "version": 1, "name": "AMC 25:00.150 (A & B)", "category": "coop_amc", "partner": "orange",
+  "source": { "kind": "speedrun", "run": "yow3q00z" },
   "tracks": [
     { "map": "mp_coop_start", "visit": 1, "demos": [ "amc_orange.dem", "amc_blue.dem" ] },
     { "map": "mp_coop_lobby_3", "visit": 1, "demos": [ "amc_orange_2.dem", "amc_blue_2.dem" ] } ] }
@@ -472,266 +522,435 @@ the game folder:
 
 | Source | What it gives | Fidelity | Notes |
 |---|---|---|---|
-| **Yours, recorded in Solo Co-op** (RP2, RP11) | both robots from one split-screen demo, if a split-screen demo has both slots' commands and views as the reader suggests (`demos::read_usercmds` keeps the slot) | exact, your own route | the Solo Co-op way (`p2sr_switch_robot`) records a whole AMC by one person |
-| **Yours, recorded with a partner online** | your demo has your robot; theirs has the partner's | exact | each player records their own demo, as the rules ask. The partner's demo is imported. Sharing it through the coop link is an open question |
-| **Built up over passes** (RP11) | play blue against a set, record; then play orange against your new blue | exact, and it improves as you do | the client offers "Make a set from this session's demos" after a practice run |
-| **Imported community demos** (RP4) | a folder of an AMC run's demos, both robots' or the host's alone | the partner's own demo is exact. From the host's demo alone, the partner's positions come from entity updates, with gaps where it was out of the host's view; its portals and presses are read the same way | speedrun.com links demos per run with no API to fetch them, so the player picks a folder. Top 10 runs link the host's demos; for AMC, both partners submit theirs for the top 50 [W1], [R2] |
-| **Challenge mode board runs** (today's) | one chamber each, mixed runners | exact for that chamber, a challenge mode route, ending at the flags | the per-chamber fallback; no calibration or hub |
+| **A speedrun.com run** (FB2, FB4, RP4) | the demos the run's submission links, downloaded into the user data folder (`run_demos/<run id>/`) | exact; both robots' own demos when both partners linked theirs, else the host's alone | the default source for AMC. Part 2 says which runs can be downloaded |
+| **Yours, recorded in Solo Co-op** (RP2, RP4) | both robots from one split-screen demo, if a split-screen demo has both slots' commands and views as the reader suggests (`demos::read_usercmds` keeps the slot) | exact, your own route | the Solo Co-op way (`p2sr_switch_robot`) records a whole AMC by one person. A Solo Co-op board run is the same kind of demo |
+| **Built up over passes** (RP4, RP7) | play blue against a set, record; then play orange against your new blue | exact, and it improves as you do | the partner screen offers your last practice session's demos as a set |
+| **An imported folder** (RP4, RP7) | a folder of a run's demos, both robots' or the host's alone | the partner's own demo is exact. From the host's demo alone, the partner's positions come from entity updates, with gaps where it was out of the host's view; its portals and presses are read the same way | the fallback when a run's demos can't be downloaded (an archive the client can't open, a host it doesn't know), and for a partner's demos from an online session |
+| **Challenge mode board runs** (today's) | one chamber each | exact for that chamber, a challenge mode route, ending at the flags | challenge mode only, as today. A full run never mixes them in |
 
 ### Run mode and rules
 
 - **Run mode:** the recorded partner is already `practice_only`, and so is everything here.
-  Outside Practice the partner stops (`on_mode`, `recorded_partner.cpp:369`).
+  Outside Practice the partner stops (`on_mode`, `recorded_partner.cpp:369`). Browsing the
+  fullgame boards and watching a run are allowed in every mode, like the challenge mode boards.
 - **Sets and comparisons:** a set's times can be a comparison in practice. Practice attempts
   with a partner are never PBs, as for any attempt that touched practice mode (`timer.h:615`).
 - **Rules:** the partner set uses no TAS, timescale or `ghost_sync`-like pause in a run. It is
   practice only, and the demos it records carry practice mode in their stamp like any other
   (`demo_stamps.h`).
-- **The game folder:** sets, caches and imported demos live in the user data folder. A player's
-  own `record` files stay where the game writes them, signed as today. Nothing else is written
-  there.
+- **The game folder:** sets, caches and downloaded or imported demos live in the user data
+  folder. A player's own `record` files stay where the game writes them, signed as today.
+  Nothing else is written there. A downloaded demo is played from the user data folder, as board
+  runs' demos are today.
 
 ## Engine and RE needs
 
 | Need | Label | What |
 |---|---|---|
-| E1. Both robots from a Solo Co-op demo | `needs-game` (one recording), then `headless` | record a split-screen session with both robots moving, and check that slot 1's commands and each packet's second command info are there and read |
-| E2. A player held by a sequence | `needs-re` `os:both` | how the server marks a player frozen or under a camera view (`m_fFlags` bits, the view entity), read through the existing data-map getter (`EngineBridge::server_entity`), and that placing such a player is skipped. Documented in `docs/re/coop_campaign.md` |
-| E3. Coop progress for a hub visit | `needs-re` `os:both` | where the game keeps which courses and levels are done for the hub, and how to set it for one session in memory only, never into the player's profile or the game folder. Today's reset goes through the lobby (2026-12-01), which is the model |
-| E4. The level change | `needs-re` `os:both` | what sends the coop level change after the exit's both-robots trigger, so that a placed partner standing in the box counts, and that a `restart_level` in the hub keeps the session's partner |
-| E5. A soft move for Catch up | `needs-re`, optional | whether the partner's model can fade (render alpha on a player) without changing what the game sends |
+| E1. Both robots from a Solo Co-op demo | `needs-game` (one recording), then `headless` | record a split-screen session with both robots moving, and check that slot 1's commands and each packet's second command info are there and read (RP2) |
+| E2. A player held by a sequence | `needs-re` `os:both` | how the server marks a player frozen or under a camera view (`m_fFlags` bits, the view entity), read through the existing data-map getter (`EngineBridge::server_entity`), and that placing such a player is skipped. Documented in `docs/re/coop_campaign.md` (RP3) |
+| E3. Coop progress for a hub visit | dropped | Starting points are course starts and levels only (decision of 2026-12-19), so nothing sets coop progress |
+| E4. The level change | `needs-re` `os:both` | what sends the coop level change after the exit's both-robots trigger, so that a placed partner standing in the box counts, and that a `restart_level` in the hub keeps the session's partner (RP3) |
+| E5. A fade for Catch up | `needs-re` `os:both`, required | how to fade the partner's model out and in (render alpha or render mode on a player) without changing what the game sends. Catch up has no other way to move without a pop (RP3) |
 
-E1 to E4 come before the waves that use them. Every signature or field gets its note in
+E1, E2, E4 and E5 come before the waves that use them. Every signature or field gets its note in
 `docs/re/`, per AGENTS.md. The feature code stays OS-free; the engine getters work on both OSes,
-or come with a linked `os:linux` port issue.
+with a linked `os:linux` port issue (RP3L).
+
+## Part 2: fullgame boards from speedrun.com
+
+The challenge mode browser has a Board tab for each chamber (#857, #1100). Part 2 gives the
+Full game screen the same for speedrun.com's fullgame boards: browse a category's runs, watch one,
+and, for coop, practise with one as the partner set. It reuses the challenge mode board's rows,
+panel and watch flow, and it is useful on its own, before part 1 lands.
+
+### What speedrun.com gives (read on 2026-12-19)
+
+- **The API** ([A1], [A2]): REST v1 at `https://www.speedrun.com/api/v1`, read-only and
+  anonymous, no key. Portal 2 is game `om1mw4d2` (abbreviation `portal_2`).
+- **The fullgame categories** the client already has (`fullgame.h`) map to:
+
+  | Client category | speedrun.com category | Variable = value |
+  |---|---|---|
+  | `sp` Single Player: No SLA | Single Player `jzd33ndn` | `9l7x7xzn` = `z196dyy1` (No SLA, the default) |
+  | `sp_sla` Single Player: SLA | Single Player `jzd33ndn` | `9l7x7xzn` = `p12r4mdl` |
+  | `coop_amc` Cooperative: All Main Courses | Cooperative Game `l9kv40kg` | `38dj54e8` = `mln3x8nq` (the default) |
+  | `coop_any` Cooperative: Any% | Cooperative Game `l9kv40kg` | `38dj54e8` = `81074vpl` |
+  | `coop_all` Cooperative: All Courses | Cooperative Game `l9kv40kg` | `38dj54e8` = `4lxwjer1` |
+  | `solo` Solo Co-op | Solo Co-op `prkl4wdn` (miscellaneous) | none; filter `e8mqoden` Dual Control |
+
+  Single Player also has a filter variable `r8rooe08` (Quicksaves). Chapters and courses are
+  level boards and stay out of this part.
+- **A board:** `/leaderboards/om1mw4d2/category/<cat>?var-<var>=<value>&top=<n>&embed=players`.
+  `/runs?game=…&category=…&status=verified` mixes the coop subcategories, so the board endpoint
+  is the one to use.
+- **A run:** `id`, `weblink`, `times.primary_t` (seconds), `date`, `players` (a coop run is one
+  run with both runners: a user with an id, or a guest by name), `videos.links[].uri`, and
+  `comment`, free text. `splits` was empty on all 40 runs read. Which runner played which robot is
+  written only in the comment ("Blue demos: … Orange demos: …"), so the client reads it from the
+  demos themselves.
+- **Demos are external links, never attached files.** Neither API v1 nor the site's own v2
+  (`GetRun`) has a file or attachment field; the demo links are written into the run's
+  `comment`. The rules allow only Google Drive and MediaFire for demos, zipped for MediaFire, and
+  ask both partners of an AMC run in the top 50 for theirs [R2], [R4].
+- **What could be downloaded** (the top 20 of AMC and of Single Player No SLA, checked by
+  fetching each link's first bytes without a login):
+  - AMC: 8 runs link every demo as one file (7 Google Drive, 1 Dropbox); 5 link one partner's
+    as a file and the other's as a Drive folder; 7 link Drive folders only. None had no link.
+  - Single Player: 10 files, 10 Drive folders, none missing.
+  - Archives are mostly `.zip`, some `.rar` and `.7z`; folders hold loose `.dem` files named the
+    way `sar_autorecord` names them, sometimes in `blue` and `orange` subfolders, often with VPKs
+    beside them.
+  - Google Drive: `drive.google.com/uc?export=download&id=<id>` redirects to
+    `drive.usercontent.google.com/download?id=<id>&export=download`. Files over about 25 MB get
+    a virus-scan warning page instead; adding `&confirm=t` returns the file. A public folder's
+    files can be listed through `drive.google.com/embeddedfolderview?id=<id>` with no login, but
+    that page is not an API and may change.
+  - Dropbox: `?dl=1` returns the file.
+- **Rate limit and terms** ([A3], [A1]): 100 requests a minute per IP; over it, HTTP 420. Clients
+  should send a descriptive `User-Agent`, use `embed` and pages of up to 200. Answers carry
+  `cache-control: public, max-age=300`. The data is licensed CC BY-NC 4.0, so the client names
+  speedrun.com and the runners wherever it shows a board or a run. speedrun.com's own terms page
+  couldn't be read by a tool; see "Still open".
+
+### How the client uses it
+
+- **One speedrun.com client** (FB1) on a worker thread, like `Leaderboard`: at most one request a
+  second (far under the limit), a `User-Agent` naming the client and its version, answers cached
+  in the user data folder (`cache/speedrun/`) for at least the 5 minutes the API asks, and never a
+  request from the game thread or per frame. Offline, it shows the last cached board with a quiet
+  note, as the challenge mode boards do.
+- **Run demos** (FB2): from a run's comment, the client finds links to Google Drive files and
+  folders, Dropbox and MediaFire, downloads them into `run_demos/<run id>/` in the user data
+  folder, opens `.zip` archives with the zip reader the update check already has (moved to
+  `util/`), keeps only `.dem` files, and sorts them by map and order from the demos themselves
+  and by robot from the demo's own player. It never runs or opens anything else, never writes
+  outside that folder, and caps the size of a download. A run whose demos are in a `.rar` or
+  `.7z`, behind an unknown host, or missing, says so on its row ("Demos in a .rar: extract them
+  and import the folder") and points to the fallbacks: an imported folder or your own demos.
+- **Watch** (FB3, FB4): plays the run's demos in order, one after another, and comes back to
+  the board at the end, as the challenge mode board's watch does for one demo.
+- **The Board tab** (FB4): on the Full game screen, for the selected fullgame category, the
+  challenge mode board's rows: place, runners (coop pairs in their robots' colours), time in the
+  shared format, date, and a quiet mark for the demos (downloadable, link only, none) and the
+  video. A row's actions are Watch, and for a coop category Practise with this run (shown once
+  part 1's partner screen provides it, RP7).
 
 ## Tasks
 
-Two open tasks never share a scope folder. Wave A runs in parallel; each later wave needs the
-tasks it names merged. Every task removes what it makes obsolete in the same PR, updates the wiki
-pages that name a changed row or screen (Practice-mode, Settings, Coop, Challenge-mode), and adds
-its decisions entry when the maintainer decides something on the way.
+Two open tasks never share a file. Where several tasks work in one folder, each names its own
+files. Every task may append its own lines to the registration lists: `src/*/sources.cmake`,
+the tests' CMake list, `src/core/feature_table.h`, the install calls in `src/core/client*.cpp`
+(not `client_run.cpp`, which #1415 has) and ui_sandbox's sample list. Every task removes what it
+makes obsolete in the same PR, updates the wiki pages that name a changed row or screen
+(Practice-mode, Settings, Coop, Challenge-mode, Fullgame), and adds its decisions entry when the
+maintainer decides something on the way. Every issue targets the `recorded-partner` branch.
 
-### Wave A
+Waves map to labels: wave A is `wave-1`, B `wave-2`, C `wave-3`. Wave A runs in parallel; a later
+task needs the tasks it names merged into `recorded-partner`.
+
+| Task | Issue | Wave | Depends on |
+|---|---|---|---|
+| RP1. Meeting points and both-robots logic from the maps | #1417 | A | none |
+| RP2. Both robots from one demo | #1418 | A | none |
+| RP3. Coop campaign engine needs (E2, E4, E5), Windows | #1419 | A | none |
+| RP3L. Linux port of RP3 | #1423 | A | RP3 |
+| RP4. Partner sets | #1424 | B | RP1, RP2 |
+| RP5. The partner's clock: meeting points, dependencies, catch up, Strict | #1425 | B | RP1, RP3 |
+| RP6. The full run session | #1427 | C | RP3, RP4, RP5 |
+| RP7. The partner screen | #1430 | C | RP4, RP6, FB4 |
+| RP8. Retry from a meeting point | #1428 | C | RP5 |
+| RP9. Sync feedback | #1429 | C | RP5 |
+| FB1. speedrun.com fullgame boards client | #1420 | A | none |
+| FB2. A run's demos: find, download, unpack, sort | #1421 | A | none |
+| FB3. Watch a list of demos in order | #1422 | A | none |
+| FB4. Board tab on the Full game screen | #1426 | B | FB1, FB2, FB3 |
+
+### Part 1, wave A
 
 **RP1. Meeting points and both-robots logic from the maps** · `headless` `os:both` `area:triggers`
 - **Goal:** for every AMC map (calibration, hub, courses 1 to 5) and every coop challenge mode
   chamber, list the meeting points and the both-robots logic. Each entry has its box, its kind
   (start, airlock, hub door, exit, sequence end, both-press), the output target and input that
   tells it was met, and the window of a both-press.
-- **Scope:**
-  - `src/features/triggers/meetings.*` (new);
-  - `src/features/triggers/base/<map>.meetings.json` (new);
-  - `scripts/triggers_base.ps1` (keep them on a rebuild);
-  - `tests/test_meetings.cpp`;
-  - `docs/re/coop_meetings.md`: per map, what was found and what was set by hand.
-- **Consumes / provides:** `demos::read_map_io` / `triggers::meetings_t`, `read_meetings(map)`.
+- **Scope:** `src/features/meetings/` (new, with `base/<map>.meetings.json`),
+  `scripts/meetings_base.ps1` (new), `tests/test_meetings.cpp` (new),
+  `docs/re/coop_meetings.md` (new).
+- **Consumes / provides:** `demos::read_map_io` / `meetings::meetings_t`, `read_meetings(map)`.
 - **Acceptance:**
   - Unit tests on entity-lump fixtures pass.
   - Every shipped file reads.
   - Lasers lists airlock 1 and the exit, and Fling Crushers lists its first door as a
     both-press with its window.
-  - The doc lists all 45 levels and hub visits with their counts.
+  - The doc lists all 45 levels and hub visits with their counts, and confirms or corrects the
+    two claims from memory (the both-robots trigger class, how many maps are tightly coupled).
 - **Verification:** `headless`. Map files are read from the player's game install, read-only;
   only the derived JSON is committed.
-- **Depends on:** none.
 
-**RP2. Both robots from one demo** · `headless` (+ one `needs-game` recording) `os:both` `area:features`
+**RP2. Both robots from one demo** · `headless` `needs-game` (one recording) `os:both` `area:features`
 - **Goal:**
   - Read both robots' commands and moments from a Solo Co-op split-screen demo (E1).
   - Read the other robot's moments, crouch, portals and presses from an online demo's entity
     updates, with the gaps marked.
-- **Scope:** `src/features/demos/` (readers only), `tests/test_demo_*.cpp`, `tests/data/` (a
-  small built demo), `docs/re/demo_playback.md`.
-- **Consumes / provides:** the demo readers / `demos::read_robot_track(data, robot)`.
+  - Tell which robot a demo's recording player is.
+- **Scope:** `src/features/demos/` (readers only), `tests/test_demo_robot_track.cpp` (new),
+  `tests/test_demo_files.h` (append builders), `docs/re/demo_playback.md`.
+- **Consumes / provides:** the demo readers / `demos::read_robot_track(data, robot)`,
+  `demos::recording_robot(data)`.
 - **Acceptance:**
   - Unit tests on built demos pass.
   - On a recorded Solo Co-op demo (local, not committed), both robots' paths match their
     `p2sr_status` positions within 1 unit.
   - On a board run's host demo, the guest's path matches the guest's own demo within 16 units
     outside the gaps.
-- **Depends on:** none.
 
-**RP3. Coop campaign engine needs (E2 to E5)** · `needs-re` `needs-game` `os:both` `area:engine`
-- **Goal:** the getters and events for a frozen or camera-held player, setting coop progress for
-  one session in memory, the exit's level change with a placed partner, and, if cheap, a
-  player's render alpha.
-- **Scope:**
-  - `src/engine/` (bridge, getters, per-OS signatures);
-  - `docs/re/coop_campaign.md`;
-  - `tests/game/coop_campaign_*.cfg`.
-- **Consumes / provides:** none / `EngineBridge::player_held`, `set_coop_progress` (or a
-  documented reason it can't be done safely), and the level change event in `core/events.h` if
-  it is new. A change to a frozen contract goes through a `contract` issue first.
+**RP3. Coop campaign engine needs (E2, E4, E5)** · `needs-re` `needs-game` `os:windows` `area:engine` `area:coop`
+- **Goal:** the getter for a frozen or camera-held player, the exit's level change with a placed
+  partner (and `restart_level` in the hub keeping it), and a fade of a player's model.
+- **Scope:** `src/engine/coop_campaign.*` (new), `src/engine/engine_bridge.*` (append getters),
+  `src/engine/engine_signatures.h` (append), `src/engine/signatures_windows.cpp`,
+  `docs/re/coop_campaign.md` (new), `tests/game/coop_campaign_*` (new).
+- **Consumes / provides:** none / `EngineBridge::player_held`, `set_player_fade` (or a
+  documented reason it can't be done, raised on the issue before going on, since Catch up needs
+  it), and the level change event in `core/events.h` if it is new. A change to a frozen contract
+  goes through a `contract` issue first.
 - **Acceptance:**
   - Hidden game runs on Windows show the held state during the Calibration intro and a hub
     sequence.
-  - A hub visit started with progress set shows the right course doors open.
+  - A placed partner standing in an exit box with the runner lets the level change; a
+    `restart_level` in the hub keeps the session.
+  - The partner's model fades out and in over 0.3 s in a hidden run (logged alpha), and the
+    game sends nothing new.
   - Nothing under the game folder changes: the test compares its file list before and after.
-  - Linux has the same notes, or a linked `os:linux` port issue.
-- **Depends on:** none.
 
-### Wave B
+**RP3L. Linux port of RP3** · `needs-re` `needs-game` `os:linux` `area:engine`
+- **Goal:** RP3's signatures and fields on Linux. Left for the Linux port owners, like the other
+  Linux ports.
+- **Scope:** `src/engine/signatures_linux.cpp` (RP3's entries), the Linux section of
+  `docs/re/coop_campaign.md` (after RP3 merges).
+- **Acceptance:** RP3's game tests pass on Linux.
+
+### Part 1, wave B
 
 **RP4. Partner sets** · `headless` `os:both` `area:features`
 - **Goal:** the set model, `(map, visit)` keys, the track cache, and building a set from a folder
-  of demos: order by the demos' maps and ticks, pair each robot's halves, find hub visits.
-  Preloading a whole set on the loader thread.
-- **Scope:** `src/features/partner_sets/` (new), `src/core/client*.cpp` (append: install),
-  `tests/test_partner_sets.cpp`.
+  of demos: order by the demos' maps and ticks, pair each robot's halves, find hub visits. The
+  folder can be a downloaded run (`run_demos/<run id>/`), an imported folder, or the player's own
+  Solo Co-op or practice demos. Preloading a whole set on the loader thread.
+- **Scope:** `src/features/partner_sets/` (new), `tests/test_partner_sets.cpp` (new); its install
+  appended in `src/core/client.cpp`.
 - **Consumes / provides:** RP2's readers, RP1's meetings / `PartnerSets`, `track_t` with
-  `arrive` and `meet` per meeting point and D1 to D4.
+  `arrive` and `meet` per meeting point and D1 to D4, `build_set(folder)`, `sets()`.
 - **Acceptance:**
-  - Unit tests: a folder of built demos makes the right ordered set.
+  - Unit tests: a folder of built demos makes the right ordered set; a folder with one robot's
+    demos makes a host-only set with its gaps.
   - A cache is rebuilt when a demo changes.
   - `meet(m)` agrees with the recording's trigger output tick within 2 ticks on Lasers' WR
     demos.
-- **Depends on:** RP1, RP2.
 
-**RP5. Meeting-point playback** · `needs-game` `os:windows` (Linux port linked) `area:features`
-- **Goal:** the anchor clock, waits at meeting points and D1 to D4, the dependency cue, and
-  re-anchoring when a meeting point is met. Remove everything listed under "Removed", for
-  challenge mode chambers first, with board runs as one-level sets.
+**RP5. The partner's clock: meeting points, dependencies, catch up, Strict** · `needs-game` `os:both` `area:features`
+- **Goal:** the anchor clock, waits at meeting points and D1 to D4, the dependency cue,
+  re-anchoring when a meeting point is met, the exit box for tracks that end early, automatic
+  Catch up with RP3's fade, Partner timing (Meeting points, the default, or Strict), the
+  partner's anchor and waits saved and loaded with any savestate, and the seams the session
+  needs (placement off while held, a track per `(map, visit)`). Challenge mode chambers first,
+  with board runs as one-level sets. Remove everything listed under "Removed".
 - **Scope:**
   - `src/features/recorded_partner/`;
-  - `tests/test_partner_*.cpp`;
-  - `tests/game/partner_meet_*.cfg`;
+  - `src/features/practice_screen/` and `src/ui/screens/practice/practice.rml` (the partner
+    rows only: the two rows go, Partner timing comes);
+  - `tests/test_partner_gates.cpp` (replaced by `tests/test_partner_clock.cpp`);
+  - `tests/game/partner_*` (the waiting and skipping tests go, `partner_meet_*` come);
   - the feature table's `recorded_partner` text (wording only);
-  - `docs/recorded_partner.md` (rewrite the waiting parts);
-  - deleting `docs/recorded_partner_adaptive.md`;
+  - `docs/recorded_partner.md` (rewrite the waiting parts), deleting
+    `docs/recorded_partner_adaptive.md`;
   - the wiki's Practice-mode and Settings pages.
+- **Consumes / provides:** RP1's meetings, RP3's held state and fade / `Replay` with
+  `anchor()`, `set_anchor()`, `set_placed(bool)`, `load_track(map, visit)`, and meeting events.
 - **Acceptance:** hidden game runs on Lasers and Laser Crusher, with the runner driven late in
   three ways:
   - held 5 s before airlock 1: the partner waits there, then plays every later step on the
     recording's time from the airlock (its exit arrival within 2 ticks of the recording's after
     the meeting);
   - its portals placed 2 s late: the partner waits only before the crossing;
-  - a route that never opens a dependency: a cue after 10 s, and no move through a closed door.
-  A test driving the runner early shows the countdown and no wait.
-- **Depends on:** RP1 (RP4 not needed: board runs as one-level sets).
+  - a route that never opens a dependency: a cue after 10 s, no move through a closed door, and
+    a catch up with the fade once the runner is in the next meeting point.
+  - A test driving the runner early shows the countdown and no wait.
+  - In Strict, the same late runs show no wait and the partner on the recording's clock.
+  - A savestate loaded after a wait puts the partner on the saved anchor.
 
-### Wave C
+### Part 1, wave C
 
-**RP6. AMC practice session** · `needs-game` `os:windows` `area:features`
-- **Goal:** the Practice screen's Full run with a recorded partner: set, You play, Start at in
-  route order. Starts a Solo Co-op campaign session at any level or hub visit, with progress set
-  (RP3) and the set preloaded (RP4). The pause menu's chamber list goes to any level of the set.
-- **Scope:**
-  - `src/features/practice_screen/`;
-  - `src/ui/screens/practice/`;
-  - `src/features/recorded_partner/session.*` (new: the set's session, split out of
-    `recorded_partner.cpp`);
-  - ui_sandbox samples;
-  - the wiki's Practice-mode page.
+**RP6. The full run session** · `needs-game` `os:both` `area:features` `area:coop`
+- **Goal:** a session that plays a partner set: start at Calibration (after the same coop reset
+  as a Solo Co-op run), at a course's start or at any level in a course, as a Solo Co-op session
+  on that level; preload the set (RP4); give each level that loads its track, keyed by hub visit;
+  no placement while a player is held, lining up at the sequence's end; the Hub 5 skip; a course
+  or level start ends at the course's last exit.
+- **Scope:** `src/features/partner_session/` (new), `tests/game/amc_session_*` (new); its install
+  appended in `src/core/client_engine.cpp`.
+- **Consumes / provides:** RP3, RP4, RP5 / `PartnerSession::start(set, robot, start_point)`,
+  `start_points(set)`.
 - **Acceptance:**
-  - ui_sandbox captures of the new card.
-  - Hidden runs starting at Doors, at Hub visit 3, and at Course 4's first level each start
+  - Hidden runs starting at Doors, at Course 4's start and at Course 4's third level each start
     with the partner on its track.
-  - A full Course 1 plays through its six levels with a driven runner.
-- **Depends on:** RP3, RP4, RP5.
+  - A hidden run from Calibration through Hub visit 1 into Doors: the partner isn't placed during
+    the intro, both reach each exit, and the levels change.
+  - The Hub 5 skip keeps the partner.
+  - A full Course 1 plays through its six levels with a driven runner and ends at its last exit.
+  - Nothing under the game folder changes.
 
-**RP7. Cutscenes, level changes and the hub** · `needs-game` `os:windows` `area:features`
-- **Goal:**
-  - No placement while a player is held by a sequence, and lining up at its end.
-  - The exit box for tracks that end early.
-  - Hub visits, and the Hub 5 skip.
-- **Scope:** `src/features/recorded_partner/` (not `session.*`), `tests/game/partner_amc_*.cfg`.
-- **Acceptance:** a hidden run from Calibration through Hub visit 1 into Doors with a driven
-  runner. The partner isn't placed during the intro, both reach each exit, and the levels
-  change. The Hub 5 skip keeps the partner.
-- **Depends on:** RP5, RP6 (they share the session's events).
+**RP7. The partner screen** · `headless` (ui_sandbox) `needs-game` `os:both` `area:ui`
+- **Goal:** the Full run with a recorded partner screen: Partner set (downloaded speedrun.com
+  runs, imported folders with an Import folder button, your own Solo Co-op and last practice
+  session demos), You play, Start at, Partner timing, Start in practice. It opens from the Full
+  game screen's coop categories and from the Board tab's Practise with this run (the actions FB4
+  leaves for it).
+- **Scope:** `src/features/partner_screen/` (new), `src/ui/screens/partner/` (new),
+  `tools/ui_sandbox/sample_partner.*` (new), the wiki's Practice-mode and Fullgame pages; FB4's
+  actions provided by an append in `src/core/client_menu.cpp`.
+- **Consumes / provides:** RP4, RP6, FB4's actions / the screen.
+- **Acceptance:**
+  - ui_sandbox captures of the screen, self-reviewed against the other screens, with fades and
+    no pops.
+  - A hidden run picks a downloaded run's set and starts at Course 1's start with the partner on
+    its track.
+  - A run with no downloadable demos offers Import folder and your own demos.
 
-**RP8. Retry from a meeting point** · `needs-game` `os:windows` `area:features`
-- **Goal:**
-  - An automatic instant savestate when a meeting point is met (both robots, #771).
-  - Retry from meeting point, as a bind and a practice panel button.
-  - The partner's anchor and waits saved and loaded with any savestate, which fixes today's
-    savestate case.
-  - Segment loops between meeting points.
-- **Scope:** `src/features/practice/`, the partner's savestate hook in
-  `src/features/recorded_partner/replay.*` (only the anchor save and load), the wiki's
-  Practice-mode page.
+**RP8. Retry from a meeting point** · `needs-game` `os:both` `area:features`
+- **Goal:** an automatic instant savestate when a meeting point is met (both robots, #771); Retry
+  from meeting point as a bind and a practice panel button; segment loops between meeting points.
+- **Scope:** `src/features/practice/`, `src/features/pause/` and `src/ui/screens/pause/` (the
+  practice panel's button only), `tests/game/meeting_retry*` (new), the wiki's Practice-mode page.
+- **Consumes / provides:** RP5's meeting events and saved anchor / the bind and button.
 - **Acceptance:**
   - A hidden run waits at airlock 1, retries from the level start's meeting point, and the
     partner waits again at the airlock.
-  - A savestate loaded after a wait puts the partner on the saved anchor.
-- **Depends on:** RP5. It shares `recorded_partner/` with RP7, so it goes after RP7 merges, or
-  the two agree on the one function.
+  - A segment loop between two meeting points repeats.
 
-**RP9. Sync feedback** · `headless` + ui_sandbox `os:both` `area:features`
-- **Goal:** the meeting point pills, the countdown, the dependency waits, the finish panel's
-  per-level waits, and meeting points as splits against the set's other robot.
-- **Scope:**
-  - `src/features/hud/` (one element);
-  - `src/features/cm/cm_finish*`;
-  - `src/features/fullgame/fullgame_hud.*`;
-  - `src/ui/`;
-  - ui_sandbox samples;
-  - the wiki's Timer and Coop pages.
+**RP9. Sync feedback** · `headless` (ui_sandbox) `os:both` `area:ui`
+- **Goal:** the meeting point pills, the countdown, the dependency waits, "Partner caught up",
+  the finish panel's per-level waits, and meeting points as splits against the set's other
+  robot.
+- **Scope:** `src/features/hud/partner_sync.*` (new element), `src/features/cm/cm_finish*`,
+  `src/ui/screens/cm_finish/`, `src/features/fullgame/fullgame_hud.*`,
+  `tools/ui_sandbox/sample_cm_finish.*`, `tests/test_partner_sync.cpp` (new), the wiki's Timer
+  and Coop pages.
 - **Acceptance:**
   - ui_sandbox captures in the shared formats, with fades and no pops.
   - Unit tests for the deltas.
-- **Depends on:** RP5.
 
-### Wave D
+### Part 2, wave A
 
-**RP10. Catch up** · `needs-game` `os:windows` `area:features`
-- **Goal:**
-  - The Catch up bind and button.
-  - The move to `arrive(m)`, with the end state of its portals and what it carries.
-  - The fade, if RP3 found one.
-- **Scope:** `src/features/recorded_partner/`, `tests/game/partner_catch_up.cfg`, the wiki.
-- **Acceptance:** a hidden run where the partner is held 10 s and the runner waits in airlock 1.
-  Catch up puts the partner there with its portals where the recording had them, and the
-  airlock opens.
-- **Depends on:** RP7, RP8.
-
-**RP11. Make a set from your own runs** · `needs-game` `os:windows` `area:features`
-- **Goal:**
-  - "Make a partner set" from a Solo Co-op session's demos (both robots) or a practice session's
-    demos (the robot you played) combined with an existing set.
-  - Name and pick sets on the Practice screen.
-  - Import a folder.
-- **Scope:** `src/features/partner_sets/`, `src/features/practice_screen/` (the picker rows only,
-  after RP6), the wiki's Practice-mode page.
+**FB1. speedrun.com fullgame boards client** · `headless` `os:both` `area:leaderboard`
+- **Goal:** read speedrun.com's fullgame boards for the client's fullgame categories (the table
+  above): a board's runs with their runners, times, dates, video links and comments, and one run
+  by id. One worker thread, one request a second at most, a `User-Agent` with the client's
+  version, answers cached in `cache/speedrun/` in the user data folder for at least 5 minutes,
+  stale answers shown offline with a note.
+- **Scope:** `src/features/speedrun/` (new), `tests/test_speedrun.cpp` (new, with recorded API
+  answers).
+- **Consumes / provides:** `os/http.h`, `util/json.h`, `util/job_queue.h` / `speedrun::Boards`
+  with `board(category)`, `run(id)`, `take_result()`.
 - **Acceptance:**
-  - A Solo Co-op Course 1 recorded in a hidden run becomes a set.
-  - Practising orange against it plays its blue.
-- **Depends on:** RP4, RP6.
+  - Unit tests on recorded answers: the AMC and No SLA boards parse with both coop runners,
+    guests included; a 420 answer backs off; a cached board is used within its time and when
+    offline.
+  - No request runs on the game thread (a test transport counts them).
 
-## Open questions
+**FB2. A run's demos: find, download, unpack, sort** · `headless` `os:both` `area:leaderboard`
+- **Goal:** from a run's comment, find its demo links (Google Drive files and folders, Dropbox,
+  MediaFire); download them into `run_demos/<run id>/` in the user data folder; open `.zip`
+  archives; keep only `.dem` files; sort them by map and order and by robot, read from the demos
+  themselves; report what couldn't be fetched and why.
+- **Scope:** `src/features/run_demos/` (new); `src/util/zip.*` (new: the update check's zip
+  reader, moved); `src/features/update_check/update_package.cpp` (uses it);
+  `tests/test_run_demos.cpp` (new).
+- **Consumes / provides:** `os/http.h`, the demo readers / `run_demos::fetch(run)`, progress,
+  cancel, and a result with the sorted demos or the reason.
+- **Acceptance:**
+  - Unit tests with a fake transport: a Drive file, a Drive file behind the virus-scan page, a
+    Drive folder listing, a Dropbox link, a `.rar` (reported, not opened), an unknown host
+    (reported, never fetched), a zip with a path outside its folder (refused), a download over
+    the size cap (stopped).
+  - Nothing is written outside `run_demos/<run id>/`.
 
-1. **Replace the two rows?** The plan removes Wait for me and Skip ahead to me. Waiting at
-   meeting points and known dependencies is always on, the HUD reports it, and Catch up is a
-   bind. Is an option to play strictly on the recording's clock (no waits, as with waits off
-   today) still wanted for timing drills?
-2. **Catch up:** a bind only, as proposed, or also automatic after the runner has waited some
-   seconds in a meeting point? Is a move of the partner's model acceptable when no fade is
-   possible?
-3. **Where sets come from first:**
-   - Own Solo Co-op recordings and a folder import are proposed.
-   - Should two client players in online coop be able to send each other their demos over the
-     coop link after a session? That sends files to another person.
-   - Should challenge mode board runs stay the per-chamber fallback inside a full run, with
-     mixed runners and challenge mode routes?
-4. **Starting at a hub visit** needs the coop progress set for the session (E3). If that can
-   only be done by writing the player's progress, should starting mid-run be limited to course
-   starts after the lobby's own reset?
-5. **A branch or main?** Like viewsnaps and perf-latency, should this go on its own branch and
-   merge after you test it?
-6. **The sources for the route section** are pages read on 2026-12-19. Two claims are from
-   memory and left for RP1 to confirm: the exit and airlocks use a both-robots trigger, and
-   about half the maps are tightly coupled.
+**FB3. Watch a list of demos in order** · `needs-game` `os:both` `area:features`
+- **Goal:** `boards::DemoWatch` plays a list of demos one after another, as one watch, and comes
+  back to its screen after the last, or when the player leaves.
+- **Scope:** `src/features/boards/demo_watch.*`, `tests/game/watch_demo_list*` (new).
+- **Consumes / provides:** the game's demo playback / `DemoWatch::play_list(paths, title)`.
+- **Acceptance:** a hidden run plays three of the client's own demos in order and comes back to
+  the Demos screen once; leaving in the second stops the list.
+
+### Part 2, wave B
+
+**FB4. Board tab on the Full game screen** · `headless` (ui_sandbox) `needs-game` `os:both` `area:ui` `area:leaderboard`
+- **Goal:** the Full game screen's Board tab for the selected fullgame category, with the
+  challenge mode board's rows and panel: place, runners, time, date, demos and video marks, a
+  "From speedrun.com" credit and a link to the run. Watch downloads the run's demos (FB2) and
+  plays them in order (FB3). For coop categories, two actions for part 1: Practise with this run
+  and Practise with a recorded partner, shown only when the client provides them.
+- **Scope:** `src/features/fullgame_screen/`, `src/ui/screens/fullgame/`,
+  `src/features/boards/board_panel.*`, `tools/ui_sandbox/sample_fullgame.*`,
+  `tests/game/fullgame_board*` (new), the wiki's Fullgame page; its wiring appended in
+  `src/core/client_screens.cpp`.
+- **Consumes / provides:** FB1, FB2, FB3, the board panel / the tab, and the two optional actions
+  in `fullgame_actions_t`.
+- **Acceptance:**
+  - ui_sandbox captures of the tab for AMC and No SLA, self-reviewed against the challenge mode
+    board, with fades and no pops.
+  - A hidden run opens the AMC board and watches a run with downloadable demos.
+  - A run without downloadable demos says why on its row.
+
+## Decisions on the open questions (2026-12-19)
+
+1. **Wait for me and Skip ahead to me** go. Partner timing has Meeting points, the default, and
+   Strict, where the partner ignores the runner and plays its recording on its own time.
+2. **Catch up** is automatic only, with no bind or button, and happens only at meeting points,
+   with a fade and never a pop.
+3. **Partner sources:**
+   - AMC sets come from speedrun.com: the client downloads a run's demos by itself (part 2).
+   - In-game fullgame boards for single player and coop fullgame categories, like the challenge
+     mode boards: browse runs, then practise with a coop run as the partner set, or watch it.
+   - Challenge mode keeps a board run per chamber, as today.
+   - When a run's demos can't be downloaded: an imported folder, or your own Solo Co-op demos.
+   - Downloaded demos live in the user data folder, never the game folder.
+   - Sharing demos over the coop link was not asked for and isn't planned.
+4. **Starting points:** Calibration, a course's start, or any level in a course; never the
+   middle of the hub. So nothing sets coop progress, and E3 is dropped.
+5. **Branch:** the work goes on `recorded-partner`, made from main, and merges after the
+   maintainer has tried it.
+6. **The two claims from memory** stay for RP1 to confirm.
+
+### Still open (not blocking)
+
+- **speedrun.com's terms of use** couldn't be read by a tool (the page renders in a browser
+  only). The API documentation allows anonymous reads within the rate limit, and the data is CC
+  BY-NC 4.0, so the client credits speedrun.com and the runners. The maintainer may want to
+  read the terms once in a browser; nothing here depends on more than the API's own
+  documentation.
+- **`.rar` and `.7z` archives** aren't opened: there is no reader in the client, and vendoring
+  one needs its own issue (and a licence check: unrar's licence isn't GPL compatible). Such runs
+  use the fallbacks for now.
+- **Google Drive folders** are listed through a page that isn't an API. If it changes, those runs
+  fall back to an imported folder until FB2 is updated.
 
 ## Sources
 
 - [S] speedrun.com categories, API: https://www.speedrun.com/api/v1/games/portal_2/categories.
   The rules page and the forum threads "Best way to practice Coop" and "How to set up Solo
   Co-op" refused automated reads.
+- [A1] https://github.com/speedruncomorg/api (README: read-only, anonymous; CC BY-NC 4.0)
+- [A2] https://www.speedrun.com/api/v1/games/om1mw4d2,
+  `/games/om1mw4d2/categories`, `/categories/<id>/variables`, `/leaderboards/om1mw4d2/category/<id>`,
+  `/runs/<id>`, and the v2 `GetRun`
+- [A3] https://raw.githubusercontent.com/speedruncomorg/api/master/throttling.md
 - [R1] https://raw.githubusercontent.com/p2sr/rules/main/content/index/06_games/00_portal-2.md
 - [R2] https://rules.portal2.sr/ and
   https://raw.githubusercontent.com/p2sr/rules/main/content/index/06_games/00_portal-2.cats
 - [R3] https://raw.githubusercontent.com/p2sr/rules/main/content/index/04_timing.md
+- [R4] https://github.com/p2sr/rules/blob/main/content/index/05_proof-standards.md
 - [W1] https://wiki.portal2.sr/Coop_Run
 - [W2] https://wiki.portal2.sr/List_of_Co-op_maps
 - [W3] https://wiki.portal2.sr/List_of_Tricks
