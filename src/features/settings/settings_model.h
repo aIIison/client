@@ -268,12 +268,12 @@ namespace p2sr::settings {
 		bool            colour( setting_id_t setting, rgba_t& out, bool& alpha ) const noexcept;
 		bool            set_colour( setting_id_t setting, const rgba_t& colour );
 
-		// a "#RRGGBB" colour row that has an alpha all the same: kept in its
-		// own whole-number setting (0 to 255) beside it, such as the
-		// crosshair's Colour and Opacity, or, with alpha null, in two more
-		// digits of its own, written only while it isn't solid. The picker's
-		// alpha strip and A field edit it. Settings by name, found when used.
-		// false for a full table.
+		// a "#RRGGBB" colour row that has an alpha all the same: with alpha
+		// null, in two more digits of its own, written only while it isn't
+		// solid (the crosshair's colours); otherwise in the whole-number
+		// setting (0 to 255) alpha names. The picker's alpha strip and A
+		// field edit it. Settings by name, found when used. false for a full
+		// table.
 		bool set_colour_alpha( const char* colour, const char* alpha );
 
 		// the bind editor: capture waits for the next key on one key setting;

@@ -356,9 +356,9 @@ namespace p2sr::settings {
 			return m_colours;
 		}
 
-		// a "#RRGGBB" colour row that has an alpha, in a setting of its own
-		// or in its digits (SettingsModel::set_colour_alpha), on the list and the game pages'
-		// rows. false for a full table.
+		// a "#RRGGBB" colour row that has an alpha, in its own digits or a
+		// setting beside it (SettingsModel::set_colour_alpha), on the list
+		// and the game pages' rows. false for a full table.
 		bool set_colour_alpha( const char* colour, const char* alpha ) {
 			return m_model.set_colour_alpha( colour, alpha ) && m_page_model.set_colour_alpha( colour, alpha );
 		}
