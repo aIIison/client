@@ -705,6 +705,14 @@
 	font-size: 13dp;
 }
 
+/* a stepper's - and +, beside a number: square, the sign centred. */
+.button.small.stepper {
+	width: 32dp;
+	padding: 0dp;
+	text-align: center;
+	font-size: 18dp;
+}
+
 .button.compact .kbd {
 	height: 18dp;
 	line-height: 16dp;
@@ -987,6 +995,10 @@
    Toggle: an on/off switch. Bind the state with data-class-on.
    <div class="toggle on"><div class="toggle-knob"/></div>
    .setting is the full row: a label, a description and the toggle.
+   The track and the knob are pictures with soft edges (shapes/, made by
+   scripts/toggle_shapes.py), tinted with image-color: RmlUi draws a
+   rounded background with hard edges, which stepped along the pill's
+   curves at every scale (#1404). Their colours below are image-colors.
    --------------------------------------------------------------------- */
 .toggle {
 	display: block;
@@ -994,10 +1006,10 @@
 	flex-shrink: 0;
 	width: 36dp;
 	height: 20dp;
-	border-radius: 10dp;
-	background-color: #2C3038;
+	decorator: image( shapes/toggle-track.tga fill );
+	image-color: #2C3038;
 	tab-index: auto;
-	transition: background-color 0.12s quadratic-out;
+	transition: image-color 0.12s quadratic-out;
 }
 
 /* the knob slides; only it moves, nothing around it lays out again. */
@@ -1007,13 +1019,13 @@
 	left: 3dp;
 	width: 14dp;
 	height: 14dp;
-	border-radius: 7dp;
-	background-color: #FFFFFF;
-	transition: left background-color 0.12s quadratic-out;
+	decorator: image( shapes/toggle-knob.tga fill );
+	image-color: #FFFFFF;
+	transition: left image-color 0.12s quadratic-out;
 }
 
 .toggle.on {
-	background-color: #5B9DFF;
+	image-color: #5B9DFF;
 }
 
 .toggle.on .toggle-knob {
@@ -1024,21 +1036,21 @@
 .toggle.is-hover,
 .setting:hover .toggle,
 .setting.is-hover .toggle {
-	background-color: #353A43;
+	image-color: #353A43;
 }
 
 .toggle.on:hover,
 .toggle.on.is-hover,
 .setting:hover .toggle.on,
 .setting.is-hover .toggle.on {
-	background-color: #78AFFF;
+	image-color: #78AFFF;
 }
 
 .toggle:active .toggle-knob,
 .toggle.is-active .toggle-knob,
 .setting:active .toggle-knob,
 .setting.is-active .toggle-knob {
-	background-color: #DADDE2;
+	image-color: #DADDE2;
 }
 
 .toggle.disabled,
@@ -1074,6 +1086,69 @@
 .setting-description {
 	font-size: 13dp;
 	color: #868C96;
+}
+
+/* ---------------------------------------------------------------------
+   Option rows: a floating panel's settings (the HUD layout editor's
+   element options), in the Settings rows' metrics so a panel reads like a
+   Settings page (#1404): a row is at least 44dp, 6dp above and below its
+   content, with a faint line under it; its label is 14dp, 16dp from its
+   control at the right; a group's .eyebrow heading has 20dp over it. A
+   control that doesn't fit beside its label goes under it, at the right.
+   <span class="eyebrow panel-option-heading">Look</span>
+   <div class="panel-option"><span class="panel-option-label">Background</span><div class="toggle on"><div class="toggle-knob"/></div></div>
+   A number is .panel-option-number: a .stepper on each side of a .text-field.number.
+   --------------------------------------------------------------------- */
+.panel-option-heading {
+	display: block;
+	margin: 20dp 0dp 4dp 0dp;
+}
+
+.panel-option {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8dp 16dp;
+	min-height: 44dp;
+	padding: 6dp 0dp;
+	box-sizing: border-box;
+	border-bottom: 1dp #FFFFFF0A;
+}
+
+.panel-option-label {
+	font-size: 14dp;
+	font-weight: 500;
+	color: #ECEDEF;
+	white-space: nowrap;
+}
+
+.panel-option > .toggle,
+.panel-option > .segmented,
+.panel-option > .panel-option-number {
+	margin-left: auto;
+}
+
+.panel-option-number {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+}
+
+/* room for a value with its unit ("1000 FPS"). */
+.panel-option-number .text-field.number {
+	width: 80dp;
+	padding: 8dp 6dp;
+}
+
+/* a choice's segments are a little narrower than elsewhere, so a three-way
+   choice fits beside its label in a panel; a short one ("1", "2") keeps a
+   square-ish segment. */
+.panel-option .segment {
+	min-width: 20dp;
+	padding: 0dp 10dp;
 }
 
 /* ---------------------------------------------------------------------

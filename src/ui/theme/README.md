@@ -14,6 +14,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
+| `shapes/` | The toggle's track and knob, white with soft edges at 2 px a dp, made by `scripts/toggle_shapes.py` (#1404) |
 | `browser.rcss` | Shared filters and list layout for the mode and demo browsers, the coop lobby and the pause menu's chamber list: the list beside the fixed-width detail panel |
 | `board.rcss` | The board's rows (`.board-row`), shared by the chamber panel's Board tab and the CM finish screen |
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
@@ -178,7 +179,9 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Icon button | `<icon-button class="button small icon-button" tip="…">` with an `img`; its label shows in the document's one shared `.icon-tip` on hover or keyboard focus (`ui/icon_button.h`); `.ghost` for a row's actions (a 24dp square, its 16dp icon centred, no fill until hovered, muted icon, accent when hovered, focused or `.on`; only the tint changes, never the size), set in `.icon-slot` boxes in an `.icon-slots` row so a missing action keeps its place |
 | Board row | One line per run, as the boards website: `.board-row` (`.you`, `.compared`, `.focused`, `.coop`), `.board-rank`, `.board-name` or `.board-players` (two `.board-player`, `.atlas`/`.pbody`, each a `.board-avatar`, name and Watch), `.board-buttons`, `.list-time` at the right; the list scrolls the whole board through a `row-window`, its rows placed in a `.board-rows` box, `.board-tool.jump` for My PB and WR (`board.rcss`) |
 | Detail panel | `.card.detail` beside a `.list` in a `.main` (`browser.rcss`): 680dp, at most 40% of the window; the list takes the rest |
-| Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
+| Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row. Track and knob are tinted pictures (`shapes/`, `image-color`), not rounded backgrounds: RmlUi draws those with hard edges, which stepped along a pill's curves (#1404) |
+| Option row | A floating panel's settings in the Settings rows' metrics (#1404): `.panel-option` (at least 44dp, 6dp above and below, a `#FFFFFF0A` line under it, 16dp between label and control, the control under the label when both don't fit), `.panel-option-label` (14dp/500), `.panel-option-heading` (an `.eyebrow`, 20dp over its group), `.panel-option-number` (a `.stepper` each side of an 80dp `.text-field.number`); the HUD layout editor's element options |
+| Stepper | `.button.small.stepper`: a number's `−` and `+`, 32dp square |
 | Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Table row | `.table` (`.roomy`, `.dense`; `<fit-table>` picks one), `.table-head`, `.table-row` (`.dense`); columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
 | Chapter tab | `.chapters`, `.chapter` |

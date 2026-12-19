@@ -756,14 +756,6 @@ place-slot {
 	margin-right: 10dp;
 }
 
-/* a stepper's - and +: square, the sign centred. */
-.stepper {
-	width: 32dp;
-	padding: 0dp;
-	text-align: center;
-	font-size: 18dp;
-}
-
 /* a row's icon button (#898): Reset, square like the steppers. Its name
    shows in a tip to its left while the mouse is over it; the hints under
    the list name its key. */

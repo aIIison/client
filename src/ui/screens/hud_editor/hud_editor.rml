@@ -367,8 +367,8 @@
 			top: 0dp;
 			bottom: 0dp;
 			left: 100%;
-			width: 360dp;
-			margin-left: -360dp;
+			width: 384dp;
+			margin-left: -384dp;
 			display: flex;
 			flex-direction: column;
 			justify-content: center;
@@ -381,8 +381,9 @@
 		}
 
 		/* wide enough for the longest label beside the widest control (a
-		   three-way choice, a number with its steps); a row that still
-		   doesn't fit puts its control under its label (.option). */
+		   three-way choice, a number with its steps) at the Settings rows'
+		   sizes (the theme's .panel-option, #1404); a row that still
+		   doesn't fit puts its control under its label. */
 		.options {
 			pointer-events: auto;
 			display: flex;
@@ -390,8 +391,8 @@
 			flex: 0 1 auto;
 			min-height: 0dp;
 			max-height: 100%;
-			width: 360dp;
-			padding: 14dp 16dp 16dp 16dp;
+			width: 384dp;
+			padding: 16dp 16dp 12dp 16dp;
 		}
 
 		/* the options under the element's name and actions, which stay:
@@ -425,77 +426,17 @@
 			margin-top: 2dp;
 		}
 
-		/* the selected element's own actions (#875), under its name. */
+		/* the selected element's own actions (#875), under its name. the
+		   head ends in a line, as a Settings page's heading does; the rows
+		   under it are the theme's .panel-option. */
 		.options-actions {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 6dp;
-			margin-top: 10dp;
-		}
-
-		.options-heading {
-			display: block;
+			gap: 8dp;
 			margin-top: 12dp;
-			padding-top: 10dp;
-			border-top: 1dp #FFFFFF1F;
-			margin-bottom: 2dp;
-		}
-
-		/* a label and its control; when both don't fit on one line the
-		   control goes under the label, at the right. */
-		.option {
-			display: flex;
-			flex-direction: row;
-			flex-wrap: wrap;
-			align-items: center;
-			justify-content: space-between;
-			gap: 6dp 12dp;
-			min-height: 38dp;
-		}
-
-		.option-label {
-			font-size: 13dp;
-			color: #C9CDD3;
-			white-space: nowrap;
-		}
-
-		.option > .toggle,
-		.option > .segmented,
-		.option > .option-number {
-			margin-left: auto;
-		}
-
-		.option-number {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 6dp;
-		}
-
-		.option-number .button {
-			width: 28dp;
-			padding: 0dp;
-			text-align: center;
-		}
-
-		.option-value {
-			width: 76dp;
-			height: 28dp;
-			padding: 4dp 6dp;
-		}
-
-		/* a choice (36dp) nearly fills a row: its row is taller, so the
-		   choice has room above and below it, under its label too when
-		   it wraps, and doesn't touch the row after it (#1405). */
-		.option.choice {
-			min-height: 46dp;
-			padding: 5dp 0dp;
-		}
-
-		.option .segmented.compact .segment {
-			min-width: 20dp;
-			text-align: center;
+			padding-bottom: 14dp;
+			border-bottom: 1dp #FFFFFF1F;
 		}
 
 		/* the options panel on the left moves past the open picker
@@ -507,7 +448,10 @@
 		/* the element picker: at the left edge's middle, a panel like the
 		   options one, which moves past it. the list is a window of
 		   ten rows of one height, so the panel keeps its size as the search
-		   and the scroll change what it shows. */
+		   and the scroll change what it shows. the track centres it by its
+		   flex, not a translate: half its height in a translate could be
+		   half a pixel, which blurred its text and its toggles' edges
+		   (#1404). */
 		.picker-track {
 			position: absolute;
 			z-index: 1;
@@ -515,17 +459,16 @@
 			top: 0dp;
 			bottom: 0dp;
 			width: 320dp;
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
 			pointer-events: none;
 		}
 
 		.picker {
-			position: absolute;
-			left: 0dp;
-			top: 50%;
-			transform: translateY(-50%);
 			pointer-events: auto;
 			width: 320dp;
-			padding: 14dp 16dp 16dp 16dp;
+			padding: 16dp;
 		}
 
 		.picker-head {
@@ -683,20 +626,20 @@
 			<div><keep-in-view data-attr-on="options_serial"/></div>
 			<div data-for="option : options">
 				<keep-in-view data-attrif-on="option.focused"/>
-				<span class="eyebrow options-heading" data-if="option.heading != ''">{{ option.heading }}</span>
-				<div class="option" number-row="" data-class-choice="option.type == 1" data-event-mousedown="option_focus(option.index)">
-					<span class="option-label">{{ option.label }}</span>
+				<span class="eyebrow panel-option-heading" data-if="option.heading != ''">{{ option.heading }}</span>
+				<div class="panel-option" number-row="" data-event-mousedown="option_focus(option.index)">
+					<span class="panel-option-label">{{ option.label }}</span>
 					<div class="toggle" data-if="option.type == 0" data-class-on="option.on" data-event-click="option_step(option.index, 1)"><div class="toggle-knob"/></div>
-					<div class="segmented compact" data-if="option.type == 1">
+					<div class="segmented" data-if="option.type == 1">
 						<div class="segment" data-class-selected="option.choice == 0" data-event-click="option_pick(option.index, 0)">{{ option.choice_0 }}</div>
 						<div class="segment" data-if="option.choice_count &gt; 1" data-class-selected="option.choice == 1" data-event-click="option_pick(option.index, 1)">{{ option.choice_1 }}</div>
 						<div class="segment" data-if="option.choice_count &gt; 2" data-class-selected="option.choice == 2" data-event-click="option_pick(option.index, 2)">{{ option.choice_2 }}</div>
 						<div class="segment" data-if="option.choice_count &gt; 3" data-class-selected="option.choice == 3" data-event-click="option_pick(option.index, 3)">{{ option.choice_3 }}</div>
 					</div>
-					<div class="option-number" data-if="option.type == 2">
-						<div class="button small compact" data-class-disabled="option.lowest" data-event-click="option_step(option.index, -1, ev.shift_key, ev.alt_key)">-</div>
-						<input type="text" class="text-field number option-value" data-attr-value="option.value" data-event-focus="option_focus(option.index)" data-event-commit="option_set(option.index, ev.value)" data-event-step="option_step(option.index, ev.direction, ev.shift_key, ev.alt_key)"/>
-						<div class="button small compact" data-class-disabled="option.highest" data-event-click="option_step(option.index, 1, ev.shift_key, ev.alt_key)">+</div>
+					<div class="panel-option-number" data-if="option.type == 2">
+						<div class="button small stepper" data-class-disabled="option.lowest" data-event-click="option_step(option.index, -1, ev.shift_key, ev.alt_key)">&#8722;</div>
+						<input type="text" class="text-field number" data-attr-value="option.value" data-event-focus="option_focus(option.index)" data-event-commit="option_set(option.index, ev.value)" data-event-step="option_step(option.index, ev.direction, ev.shift_key, ev.alt_key)"/>
+						<div class="button small stepper" data-class-disabled="option.highest" data-event-click="option_step(option.index, 1, ev.shift_key, ev.alt_key)">+</div>
 					</div>
 				</div>
 			</div>
