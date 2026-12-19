@@ -56,6 +56,11 @@ namespace p2sr::practice {
 	inline constexpr const char* loop_row_setting{ "tool_segment_loop" };
 	inline constexpr const char* bookmark_loop_row_setting{ "tool_loop_bookmarks" };  // #1212
 
+	// RP8 (#1428): the savestate taken when a recorded partner's meeting
+	// point is met, past the player's nine, which Retry from meeting point
+	// loads.
+	inline constexpr std::size_t meeting_slot{ bookmark_slots + 1 };
+
 	// #844: how long a coop host holds sv_cheats on after leaving practice,
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
 	inline constexpr float cheats_hold_seconds{ 2.0f };
@@ -120,6 +125,9 @@ namespace p2sr::practice {
 		const char* ( *m_host_problem )(void* context){ };
 		bool ( *m_ask_host )( void* context, const bookmark_t& bookmark ){ };
 		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles, const vector_t* velocity ){ };
+		// the restart key's path (#1428): Retry from meeting point before
+		// any was met goes back to the level's start. null: it can't.
+		bool ( *m_restart )( void* context ){ };
 	};
 
 	class Practice {
@@ -152,8 +160,10 @@ namespace p2sr::practice {
 		// to and from the practice timescale, restart the segment, or start
 		// and stop a loop between bookmarks 1 and 2 or the split zones from
 		// Settings, or (#547) ask for the entity slot's serial from Settings
-		// at its next removal (custom EHM, through p2sr_slot_serial). what it
-		// did is printed and toasted. false for an unknown action.
+		// at its next removal (custom EHM, through p2sr_slot_serial), or
+		// (#1428) retry from the last meeting point or loop between meeting
+		// points. what it did is printed and toasted. false for an unknown
+		// action.
 		bool action( const char* name );
 
 		// the host's half of a coop guest's bookmark (#1040): moves the
@@ -172,6 +182,16 @@ namespace p2sr::practice {
 
 		bool looping( ) const noexcept {
 			return m_loop.running( );
+		}
+
+		// RP8 (#1428): a recorded partner's meeting point was met at the
+		// server's tick (exit: the level's exit). an instant savestate of
+		// both robots goes to meeting_slot, except at the exit; while
+		// meeting points loop, the pass's time is shown and the last one is
+		// loaded again instead.
+		void meeting_met( bool exit, std::int32_t tick );
+		bool looping_meetings( ) const noexcept {
+			return m_meet_loop;
 		}
 
 		// which loop runs (#1212): one between split zones ends in a zone,
@@ -216,6 +236,9 @@ namespace p2sr::practice {
 		static void loop_bookmarks_action( void* context );
 		static void loop_splits_action( void* context );
 		static void slot_serial_action( void* context );
+		static void retry_meeting_action( void* context );
+		static void loop_meetings_action( void* context );
+		static void on_level_start( void* context, const level_start_event_t& event );
 		// an action's message: the console, and a toast the player sees.
 		static void action_say( void* context, const char* line );
 
@@ -235,6 +258,8 @@ namespace p2sr::practice {
 		// while there are no instant savestates.
 		bool savestate_ready( std::size_t slot, print_fn_t print, void* context );
 		bool request_instant( bool load, std::size_t slot, print_fn_t print, void* context );
+		// meeting_slot's savestate on this map, else the level's start.
+		bool retry_meeting( print_fn_t print, void* context );
 		// stop_control names the bind that ends the loop, for the player.
 		bool start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );
 		// the loop between the zone rules named start and end (or the
@@ -278,8 +303,10 @@ namespace p2sr::practice {
 			timer::timer_snapshot_t       m_timer;
 			triggers::Matcher::progress_t m_triggers;
 		};
-		std::array< instant_slot_t, bookmark_slots > m_instant_slots{ };
-		print_fn_t                                   m_instant_print{ };
-		void*                                        m_instant_print_context{ };
+		std::array< instant_slot_t, meeting_slot > m_instant_slots{ };  // and meeting_slot's
+		bool                                       m_meet_loop{ };      // a segment loops between meeting points (#1428)
+		std::int32_t                               m_meet_tick{ };      // the server tick the last meeting point was met at
+		print_fn_t                                 m_instant_print{ };
+		void*                                      m_instant_print_context{ };
 	};
 }

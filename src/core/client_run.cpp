@@ -251,6 +251,9 @@ namespace p2sr {
 		partner_sources.m_meetings_folder = meetings_folder.c_str( );
 		partner_sources.m_game_root       = root.c_str( );
 		partner_sources.m_fade            = member_callback< &Client::m_engine, &EngineBridge::set_player_fade >;
+		partner_sources.m_met             = []( void* context, bool exit, std::int32_t server_tick ) {
+            static_cast< Client* >( context )->m_practice_tools.meeting_met( exit, server_tick );
+		};
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		// p2sr_test_drive (#915): a player driven from a demo the way the
@@ -344,8 +347,11 @@ namespace p2sr {
 		tool_sources.m_teleport_guest = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
 			return static_cast< Client* >( client )->m_engine.teleport( 1, position, angles, velocity );
 		};
-		tool_sources.m_timer      = &m_timer;
-		tool_sources.m_triggers   = &m_triggers;
+		tool_sources.m_timer    = &m_timer;
+		tool_sources.m_triggers = &m_triggers;
+		tool_sources.m_restart  = []( void* client ) {
+            return static_cast< Client* >( client )->request_restart( false );
+		};
 		const bool practice_ready = m_practice_tools.install( tool_sources );
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops, feature_t::savestates } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;

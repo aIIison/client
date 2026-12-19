@@ -121,6 +121,10 @@ namespace p2sr::recorded_partner {
 		// fades a split-screen player's model on this client (Replay's
 		// catch up). optional: without it the partner never catches up.
 		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
+		// one of the partner's meeting points was met in our game at the
+		// server's tick (exit: the level's exit), in Strict too: Retry from
+		// meeting point's savestate (#1428). optional.
+		void ( *m_met )( void* context, bool exit, std::int32_t server_tick );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's
@@ -214,7 +218,8 @@ namespace p2sr::recorded_partner {
 		void         set_player_robot( robot_t robot );
 		demo_state_t demo( const char* map ) const;
 
-		// an instant savestate of slot (1 to 9) was saved or loaded: the
+		// an instant savestate of slot (1 to 10, the last Retry from meeting
+		// point's) was saved or loaded: the
 		// partner's clock and waits are kept with it, and put back.
 		void savestate_done( bool load, std::size_t slot, bool ok );
 
@@ -272,8 +277,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_cued{ -1 };       // the run tick of the wait that was said
 		std::int32_t m_countdown{ -1 };  // the meeting point whose countdown was said
 		// the clock as each savestate slot saw it, and its map.
-		clock_save_t m_saved[ 9 ]{ };
-		char         m_saved_map[ 9 ][ max_map_name ]{ };
+		clock_save_t m_saved[ 10 ]{ };
+		char         m_saved_map[ 10 ][ max_map_name ]{ };
 
 		// test mode (#931): the partner's view on the server, on the client
 		// and as the server sent it, against the run's, once a tick.

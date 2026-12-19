@@ -497,6 +497,14 @@ namespace p2sr {
 				copy_text( map, client.m_game_state.m_map );
 				return client.leave_map( ) && client.m_practice.open_after_leaving( map );
 			};
+			// Retry from meeting point (#1428): resumes, then takes its bind's path.
+			actions.m_partner_session = []( void* context ) {
+				return static_cast< const Client* >( context )->m_recorded_partner.armed( );
+			};
+			actions.m_retry_meeting = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.resume_game( ) && client.m_practice_tools.action( "retry_meeting" );
+			};
 			// Select chamber's panel is the CM browser's, with its actions (#491).
 			pause::PauseScreen::sources_t sources{ };
 			sources.m_ui              = &client.m_ui;
