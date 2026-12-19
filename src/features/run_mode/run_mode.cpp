@@ -20,7 +20,7 @@ namespace p2sr::run_mode {
 		    "Unverified plugins loaded: a server plugin such as SAR runs in the game",
 		    "Unverified mods loaded",
 		    "Unverified fixes on",
-		    "A modpack Run mode doesn't allow is still loaded",
+		    "Unverified modpack loaded: it changes files outside the allowed textures and isn't approved",
 		    "Test mode: started with -p2sr_test, whose commands move and drive players",
 		    "A development command was used in Run mode, or was on when it began",
 		    "A setting is outside the rules, or was in this run",
@@ -35,20 +35,11 @@ namespace p2sr::run_mode {
 
 		// what changes gameplay or can't be vouched for: the game's settings,
 		// on now or earlier in the run, a test run, development commands and
-		// settings outside the rules, and a modpack Run mode doesn't allow
-		// that is still mounted (#1338).
+		// settings outside the rules. a modpack Run mode doesn't allow only
+		// makes the run unverified (#1455).
 		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
 		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build ) |
-		                                            bit( reason_t::instant_savestates ) | bit( reason_t::modpacks );
-
-		// the feature values with the modpacks row left out: whether modpacks
-		// count depends on what is mounted, not on the row (#464).
-		feature_values_t without_modpacks( const feature_values_t& values ) noexcept {
-			feature_values_t others                                     = values;
-			others[ static_cast< std::size_t >( feature_t::modpacks ) ] = 0;
-			return others;
-		}
-
+		                                            bit( reason_t::instant_savestates );
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
@@ -79,7 +70,7 @@ namespace p2sr::run_mode {
 	                    const game_setup_t&     game ) noexcept {
 		// practice_only rows are never active in run mode, so in a run the
 		// strictest status is at most pending_approval.
-		const bool pending = strictest_run_status( without_modpacks( values ), available, mode ) == run_status_t::pending_approval;
+		const bool pending = strictest_run_status( values, available, mode ) == run_status_t::pending_approval;
 		// a setting outside the rules earlier in the run still marks it.
 		const std::uint32_t rules_earlier = game.m_rules_seen & ~game.m_rules;
 		std::uint32_t       reasons       = ( mode == run_mode_t::practice ? bit( reason_t::practice ) : 0u ) | ( game.m_cheats ? bit( reason_t::cheats ) : 0u ) |
@@ -105,17 +96,18 @@ namespace p2sr::run_mode {
 		} else if( reasons ) {
 			// one reason is named; several share the general word.
 			badge.m_level = badge_level_t::unverified;
-			badge.m_text  = reasons == bit( reason_t::fixes )     ? "Run \xC2\xB7 fixes not verified"
-			                : reasons == bit( reason_t::mods )    ? "Run \xC2\xB7 unverified mods"
-			                : reasons == bit( reason_t::plugins ) ? "Run \xC2\xB7 unverified plugins"
-			                                                      : "Run \xC2\xB7 unverified";
+			badge.m_text  = reasons == bit( reason_t::fixes )      ? "Run \xC2\xB7 fixes not verified"
+			                : reasons == bit( reason_t::mods )     ? "Run \xC2\xB7 unverified mods"
+			                : reasons == bit( reason_t::plugins )  ? "Run \xC2\xB7 unverified plugins"
+			                : reasons == bit( reason_t::modpacks ) ? "Run \xC2\xB7 unverified modpack"
+			                                                       : "Run \xC2\xB7 unverified";
 		}
 
 		return badge;
 	}
 
 	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) noexcept {
-		return strictest_run_status( without_modpacks( values ), available, mode );
+		return strictest_run_status( values, available, mode );
 	}
 
 	const char* reason_text( reason_t reason ) noexcept {

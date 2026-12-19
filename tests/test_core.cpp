@@ -215,9 +215,10 @@ namespace p2sr::tests {
 			if( feature_info( feature_t::no_viewmodel_shadow ).m_run_status != run_status_t::allowed || strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// modpacks load in runs too, awaiting approval.
+			// modpacks load in runs too, and are approved (#1455).
 			values[ static_cast< std::size_t >( feature_t::modpacks ) ] = 1;
-			if( !feature_active( feature_t::modpacks, 1, true, run_mode_t::run ) || strictest_run_status( values, available, run_mode_t::run ) != run_status_t::pending_approval )
+			if( feature_info( feature_t::modpacks ).m_run_status != run_status_t::allowed || !feature_active( feature_t::modpacks, 1, true, run_mode_t::run ) ||
+			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
 			// a row that failed to install doesn't count.

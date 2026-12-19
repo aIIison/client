@@ -24,6 +24,29 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Modpacks count as approved in Run mode
+**Decision:** the maintainer asked to implement the speedrun moderators' approval of the modpacks
+feature as it works now. The loader is allowed in Run mode, with every current restriction kept:
+a pack counts as allowed only if its manifest matches an approved pack or all its assets are on
+the texture allowlist, and demos keep recording the mounted packs. No individual pack is approved by this.
+The maintainer then changed the consequence for a pack that isn't allowed (it isn't approved and
+changes files outside the texture allowlist): it stays mounted and is used in Run mode, and the
+run is unverified, not not legal. It can still be finished and submits, shown as unverified with
+the modpacks reason, and the demo records every mounted pack with its hash. Such a pack's row
+on the Modpacks page, in every mode, gets a warning-colored line under it saying it isn't
+approved for runs and that runs using it may be banned (it still loads, so not the error red).
+The maintainer also decided that a pack with any `.phy` (collision) file is refused in Run mode
+only, approved or not: it isn't mounted there, so it isn't in the demo's pack list and doesn't
+touch the badge; in Practice it loads normally. They chose Run mode only over refusing it in
+every mode. The check is a `.phy` suffix test on the files the scan already lists.
+**Means:** #1455: the `modpacks` row is `allowed` (settings, status, demo feature record), the
+special cases that kept it out of the pending count in the badge and the pre-run check are
+gone; a disallowed pack no longer makes the badge not legal or stops attempts counting (the
+reason leaves `counting_reasons`, `run_mounts` is gone, the badge reads "Run · unverified
+modpack"); tests, `tests/game/modpacks_run_mode.cfg`, `docs/verification.md` and
+`docs/re/modpacks.md` updated. Page text in the Modpacks screen updated. Wiki: Mods-and-modpacks, What-counts-as-a-legal-run. Replaces the pending
+status from 2026-12-12 (#1110) for the row only.
+
 ### 2026-12-19 · maintainer · The raw mouse thread asks Windows whether the game is in front
 **Decision:** the maintainer reported that after an alt-tab back in the view didn't turn. The raw
 mouse thread now decides whether a batch of mouse movement reaches the game by
@@ -1572,7 +1595,7 @@ rendering fixes (`shadow_cache`, `multicore`, `flashlight_flush`, `occlusion_ski
 the group's row. `raw_mouse_thread` is on by default and allowed (proof in `docs/verification.md`),
 which replaces the 2026-12-14 entry's wait for the verifiers; `no_focus_sleep` is on by default,
 which replaces the 2026-12-02 default of off. Every other row on the page was already on and
-allowed (Newer DXVK since 2026-12-04); modpacks, on their own page, stay pending approval.
+allowed (Newer DXVK since 2026-12-04); modpacks, on their own page, were approved on 2026-12-19 (#1455).
 
 ### 2026-12-15 · maintainer · Lowest latency, every vendor path, on by default when measured
 **Decision:** The maintainer asked for the highest frame rate and the lowest input delay the
@@ -2391,7 +2414,7 @@ replaced decision appears only in its current form.
 
 ### Run mode and legality
 - Run mode allows exactly what the speedrun rules allow; each feature has a measured verdict, and a fix that would be practice-only is removed. [12-03](decisions-archive.md#2026-12-03--maintainer--every-feature-is-checked-against-the-speedrun-rules-with-measurements) (also 12-01)
-- All performance rows, Newer DXVK, no weapon sway, Prevent EHM, no gun shadow, Render scale and Intensity are allowed; only modpacks stay pending. [12-08](decisions-archive.md#2026-12-08--maintainer--render-scale-and-intensity-count-as-verified) (also 12-03, 12-04, 12-05)
+- All performance rows, Newer DXVK, no weapon sway, Prevent EHM, no gun shadow, Render scale and Intensity are allowed; modpacks too since 2026-12-19, the loader only, each pack still checked. [12-08](decisions-archive.md#2026-12-08--maintainer--render-scale-and-intensity-count-as-verified) (also 12-03, 12-04, 12-05)
 - The client as a whole isn't approved for submissions; unapproved fixes never stop a run counting. [12-03](decisions-archive.md#2026-12-03--maintainer--the-performance-fixes-are-allowed-in-runs) (also 12-01)
 - Only attempts legal throughout count and get saved or submitted; test runs never do. [12-01](decisions-archive.md#2026-12-01--maintainer--a-finished-chamber-ends-like-the-stock-game-and-only-legal-runs-count)
 - The badge reads cheats, timescale and plugins; the client starts in Run mode; cheats at any point keep the run not legal. [12-08](decisions-archive.md#2026-12-08--maintainer--a-run-that-had-cheats-on-stays-not-legal) (also 11-28)

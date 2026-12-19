@@ -20,7 +20,7 @@ namespace p2sr::cm {
 		    "a server plugin was loaded",
 		    "an unverified mod was loaded",
 		    "unverified fixes were on",
-		    "a modpack runs don't allow was loaded",
+		    "an unapproved modpack was loaded",
 		    "the game was started for a test",
 		    "a development command was used",
 		    "a setting was outside the rules",

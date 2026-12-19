@@ -42,6 +42,12 @@ namespace p2sr::modpacks {
 		// in one of its VPKs, or a VPK that can't be read. empty when every
 		// one is: it then loads in Run mode without approval.
 		std::string m_unlisted;
+		// the first collision file (physics_file) it supplies, in path order:
+		// Run mode never loads it, approved or not (#1455).
+		std::string m_physics_file;
+		// in Run mode, why it isn't mounted though it is on. set by
+		// Modpacks, not the scan.
+		std::string m_run_refusal;
 		// its content (#1013), read when it is mounted: every file's path
 		// and hash, their manifest_hash, and whether that is on the approved
 		// list; m_approval says why not. empty, and not approved, for a pack
@@ -50,10 +56,6 @@ namespace p2sr::modpacks {
 		std::string m_manifest_hash;
 		bool        m_approved{ };
 		std::string m_approval;
-		// in Run mode, why it isn't mounted though it is on: it isn't
-		// approved and supplies more than allowed textures (#1338). set by
-		// Modpacks, not the scan.
-		std::string m_run_refusal;
 	};
 
 	// a file the scan hashed, kept so the next scan hashes only what changed:
@@ -70,6 +72,14 @@ namespace p2sr::modpacks {
 	inline bool run_allowed( const pack_info_t& pack ) noexcept {
 		return pack.m_approved || pack.m_unlisted.empty( );
 	}
+
+	// shown with a switched-on modpack that isn't allowed: it still loads, in
+	// every mode, and a run using it is unverified (#1455).
+	inline bool run_warned( const pack_info_t& pack ) noexcept {
+		return pack.m_enabled && !run_allowed( pack );
+	}
+
+	constexpr const char* run_warning = "Not approved for runs. Runs using this pack may be banned.";
 
 	// what a scan asks for.
 	struct scan_job_t {

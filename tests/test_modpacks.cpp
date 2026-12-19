@@ -429,8 +429,8 @@ namespace p2sr::tests {
 		// the game's layout, mounted or not, and the files in its VPKs,
 		// together; a VPK that can't be read can't be vouched for. files at
 		// its top (a readme) aren't game content. each pack names its first
-		// other file; run_mounts keeps the allowed packs' mounts and an
-		// approved one's. a pack that gains another file is marked at the next
+		// other file; the mounts carry whether Run mode allows their pack
+		// (an approved one's too), and every one mounts. a pack that gains another file is marked at the next
 		// scan, a list-only read too.
 		bool test_run_allowed( ) {
 			const TempFolder folder{ "modpacks_run_allowed" };
@@ -471,19 +471,19 @@ namespace p2sr::tests {
 			     find( first, "vmt" ).m_unlisted == "materials/models/props/metal_box.vmt" && find( first, "unlisted" ).m_unlisted == "materials/other/wall.vtf" &&
 			     find( first, "packed" ).m_unlisted.empty( ) && find( first, "mixed" ).m_unlisted == "models/c.phy" && find( first, "stray" ).m_unlisted == "scripts/a.nut" &&
 			     find( first, "broken" ).m_unlisted == "bad.vpk" && !run_allowed( find( first, "broken" ) ) &&
-			     packs( first.m_mounts ) == "textures+,vmt,unlisted,packed+,mixed,";
+			     packs( first.m_mounts ) == "textures+,vmt,unlisted,packed+,mixed," && find( first, "mixed" ).m_physics_file == "models/c.phy" &&
+			     find( first, "textures" ).m_physics_file.empty( );
 			if( !ok )
 				return false;
 
-			// Run mode keeps the allowed packs; an approved one stays too.
+			// an approved pack is allowed as well.
 			std::vector< approved_file_t > files;
 			for( const manifest_file_t& file : find( first, "unlisted" ).m_manifest )
 				files.push_back( { file.m_path.c_str( ), file.m_hash.c_str( ) } );
 			const approved_pack_t list[]{ { "unlisted", files.data( ), files.size( ) }, { nullptr, nullptr, 0 } };
 			job.m_approved_list         = list;
 			const scan_result_t approve = scan( job );
-			ok                          = ok && packs( run_mounts( first.m_mounts ) ) == "textures+,packed+," && run_allowed( find( approve, "unlisted" ) ) &&
-			     packs( run_mounts( approve.m_mounts ) ) == "textures+,unlisted+,packed+,";
+			ok                          = ok && run_allowed( find( approve, "unlisted" ) ) && packs( approve.m_mounts ) == "textures+,vmt,unlisted+,packed+,mixed,";
 
 			// a mounted pack that gains another file is marked at the next scan.
 			job.m_approved_list        = nullptr;
@@ -860,16 +860,13 @@ namespace p2sr::tests {
 		}
 
 		// #1013: a change that only takes mounts out takes just those out, in
-		// a map at once for those that don't stream; Run mode keeps only the
-		// modpacks it allows (#1338): beta's here isn't.
+		// a map at once for those that don't stream.
 		bool test_removal( ) {
-			mount_t one        = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
-			mount_t two        = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
-			mount_t three      = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
-			three.m_streams    = true;
-			mount_t four       = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
-			one.m_run_allowed  = true;
-			four.m_run_allowed = true;
+			mount_t one                       = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
+			mount_t two                       = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
+			mount_t three                     = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
+			three.m_streams                   = true;
+			mount_t                      four = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
 			const std::vector< mount_t > all{ one, two, three, four };
 
 			const bool only = removal_only( all, { one, four } ) && removal_only( all, all ) && removal_only( all, { } ) && !removal_only( all, { four, one } ) &&
@@ -883,8 +880,7 @@ namespace p2sr::tests {
 			const std::vector< mount_t > now     = removal_now( all, { one, four } );
 			const bool                   partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) && same_mount( now[ 2 ], four ) &&
 			                     removal_now( { one }, { two } ).size( ) == 1;
-			const std::vector< mount_t > kept = run_mounts( all );
-			return only && out && middle && partial && kept.size( ) == 2 && same_mount( kept[ 0 ], one ) && same_mount( kept[ 1 ], four );
+			return only && out && middle && partial;
 		}
 
 		// #1013: a mounted modpack's manifest is every file in its folder
@@ -921,12 +917,11 @@ namespace p2sr::tests {
 			return ok && !edited.m_packs[ 0 ].m_approved && edited.m_packs[ 0 ].m_approval == "readme.txt differs from the approved version" && !edited.m_mounts[ 0 ].m_run_allowed;
 		}
 
-		// #1013, #1338, the whole path: Practice mounts every modpack; Run mode
-		// takes out the one that isn't approved and holds more than allowed
-		// textures at once, in a map with a restart, its sounds once no map is
-		// loaded; until then the run's badge names it (unapproved_mounted). it
-		// is listed as refused, and Practice mounts it again. an approved one
-		// and one of allowed textures only stay in Run mode.
+		// #1013, #1338, #1455, the whole path: every modpack stays mounted in
+		// Run mode, and the one that isn't approved and holds more than allowed
+		// textures is named by unapproved_mounted (the badge's unverified
+		// reason) and warned (run_warned), in Practice too. an approved
+		// one and one of allowed textures only aren't named.
 		bool test_run_mode_modpacks( ) {
 			const TempFolder folder{ "modpacks_run_mode" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/beta/materials/b.vmt", "beta" ) &&
@@ -940,45 +935,88 @@ namespace p2sr::tests {
 			if( !ok )
 				return false;
 
-			// Practice, in a map: both on and mounted, beta not approved.
+			// Practice, in a map: all on and mounted, beta not approved.
 			rig.m_modpacks.set_enabled( true );
 			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
-			// gamma before beta: nothing may stack behind beta's sounds in a map.
-			// the newest mount comes first, so beta is the one named.
 			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "gamma", true ) && rig.settle( ) &&
 			     rig.m_modpacks.set_pack_enabled( "beta", true ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
-			const bool        practice      = ok;
 			const std::size_t first_reloads = rig.reloads( );
 
-			// Run mode: beta's materials out at once with a restart, its sounds wait.
+			// Run mode: nothing is taken out or reloaded; beta is noted.
 			rig.m_modpacks.set_approved_only( true );
 			for( int frame = 0; frame < 10; ++frame )
 				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
-			const bool now = ok && rig.reloads( ) == first_reloads + 1 && rig.m_modpacks.busy( ) && rig.m_modpacks.unapproved_mounted( ) == "beta" &&
-			                 rig.m_modpacks.state_text( ).find( "Applies when you leave the map" ) != std::string::npos;
-			const auto beta = [ &rig ]( ) {
+			const bool kept = ok && rig.reloads( ) == first_reloads && !rig.m_modpacks.busy( ) && rig.m_modpacks.mounted( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
+			// beta is warned in Run mode and in Practice alike; alpha (approved) and gamma
+			// (allowed textures) never.
+			const auto warned = [ &rig ]( ) {
+				std::string names;
 				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
-					if( pack.m_name == "beta" )
-						return pack;
-				return pack_info_t{ };
+					if( run_warned( pack ) )
+						names += pack.m_name + ",";
+				return names;
 			};
-			const bool refused =
-			    beta( ).m_run_refusal == "Not loaded in Run mode: materials/b.vmt isn't an allowed texture and it isn't on the approved list. It loads in Practice mode.";
+			const bool note = warned( ) == "beta,";
 
-			// the menu: the sounds come out; alpha and gamma are left, both allowed.
-			rig.m_state     = { };
-			const bool menu = now && refused && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ).empty( ) && rig.m_modpacks.mounted( );
+			// a reload in Run mode keeps beta mounted.
+			const bool again = kept && note && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
 
-			// a reload in Run mode keeps beta out.
-			const bool kept = menu && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ).empty( ) && rig.m_modpacks.mounted( );
-
-			// Practice again: beta is back, no longer refused.
+			// Practice again: still mounted and still warned.
 			rig.m_modpacks.set_approved_only( false );
-			ok = kept && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta" && beta( ).m_run_refusal.empty( );
+			ok = again && rig.m_modpacks.unapproved_mounted( ) == "beta" && warned( ) == "beta,";
 			if( !ok )
-				std::printf( "    modpacks run mode: reloads %d, practice %d now %d refused %d (%s) menu %d kept %d, unapproved %s, %d reloads\n",
-				             static_cast< int >( first_reloads ), practice, now, refused, beta( ).m_run_refusal.c_str( ), menu,
-				             kept, rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
+				std::printf( "    modpacks run mode: reloads %d kept %d note %d again %d, unapproved %s, %d reloads\n", static_cast< int >( first_reloads ), kept, note, again,
+				             rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
+			rig.m_modpacks.remove( );
+			return ok;
+		}
+
+		// #1455: a modpack with a collision file isn't mounted in Run mode,
+		// approved or not, and loads again in Practice; its row says why in Run
+		// mode only. the other packs stay.
+		bool test_run_refuses_physics( ) {
+			const TempFolder folder{ "modpacks_physics" };
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/delta/models/d.mdl", "model" ) &&
+			          write_in( folder, "modpacks/delta/models/props/d.phy", "collision" );
+			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
+			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
+			reload_rig_t          rig;
+			rig.m_approved_list = list;
+			ok                  = ok && rig.install( folder.path( ) );
+			if( !ok )
+				return false;
+
+			const auto mounted = [ &rig ]( ) {
+				static std::string names;
+				names.clear( );
+				rig.m_modpacks.visit_mounted(
+				    []( void*, const std::string& name, const std::string& ) {
+					    names += name + ",";
+				    },
+				    nullptr );
+				return names;
+			};
+			const auto refusal = [ &rig ]( ) {
+				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
+					if( pack.m_name == "delta" )
+						return pack.m_run_refusal;
+				return std::string{ "missing" };
+			};
+
+			rig.m_modpacks.set_enabled( true );
+			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "delta", true ) && rig.settle( ) &&
+			     mounted( ) == "alpha,delta," && refusal( ).empty( );
+
+			// Run mode: delta is out, alpha stays, and the row says why.
+			rig.m_modpacks.set_approved_only( true );
+			ok = ok && rig.settle( ) && mounted( ) == "alpha," && refusal( ) == "Not loaded in Run mode: changes physics (models/props/d.phy). It loads in Practice mode.";
+
+			// a reload in Run mode keeps it out; Practice mounts it again.
+			ok = ok && rig.m_modpacks.reload( ) && rig.settle( ) && mounted( ) == "alpha,";
+			rig.m_modpacks.set_approved_only( false );
+			ok = ok && rig.settle( ) && mounted( ) == "alpha,delta," && refusal( ).empty( );
+			if( !ok )
+				std::printf( "    modpacks physics: mounted %s refusal %s\n", mounted( ).c_str( ), refusal( ).c_str( ) );
 			rig.m_modpacks.remove( );
 			return ok;
 		}
@@ -1086,6 +1124,7 @@ namespace p2sr::tests {
 		    { "modpacks scan and build", &test_scan },
 		    { "modpacks allowed textures", &test_allowed_textures },
 		    { "modpacks allowed in Run mode", &test_run_allowed },
+		    { "modpacks refuse physics in Run mode", &test_run_refuses_physics },
 		    { "modpacks file list", &test_file_list },
 		    { "modpacks texture reload rule", &test_texture_reload_rule },
 		    { "modpacks watch debounce", &test_watch_debounce },
