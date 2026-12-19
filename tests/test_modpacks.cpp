@@ -945,12 +945,6 @@ namespace p2sr::tests {
 			rig.m_modpacks.set_approved_only( true );
 			for( int frame = 0; frame < 10; ++frame )
 				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
-			const auto beta = [ &rig ]( ) {
-				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
-					if( pack.m_name == "beta" )
-						return pack;
-				return pack_info_t{ };
-			};
 			const bool kept = ok && rig.reloads( ) == first_reloads && !rig.m_modpacks.busy( ) && rig.m_modpacks.mounted( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
 			// beta is warned in Run mode and in Practice alike; alpha (approved) and gamma
 			// (allowed textures) never.
