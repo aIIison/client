@@ -780,6 +780,66 @@ namespace p2sr::tests {
 			return run && need && off && range && pressed;
 		}
 
+		// RP8 (#1428): a meeting point met (the level's start the first)
+		// takes the meeting's savestate, none at the exit; Retry from meeting
+		// point loads it, and says why not without one; a level start
+		// forgets the last attempt's; a loop between meeting points loads it
+		// again at the next one, with the pass's time.
+		bool test_practice_meeting_retry( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "mp_coop_laser_2" );
+			engine.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			engine.m_mode                      = run_mode_t::practice;
+			practice_sources_t sources         = fake_sources( engine, events, config );
+			sources.m_instant                  = []( void* context, bool load, std::size_t slot ) {
+                static_cast< fake_engine_t* >( context )->m_commands.emplace_back( ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
+                return true;
+			};
+			Practice practice;
+			if( !practice.install( sources ) )
+				return false;
+
+			// none yet: it says so.
+			events.dispatch( level_start_event_t{ "mp_coop_laser_2", 100 } );
+			practice.action( "retry_meeting" );
+			bool ok = engine.m_commands.empty( ) && !engine.m_toasts.empty( ) && engine.m_toasts.back( ).find( "no meeting point" ) != std::string::npos;
+			// the level's start, then airlock 1: its savestate; the exit takes none.
+			practice.meeting_met( false, 100 );
+			Practice::instant_done( &practice, instant_done_t{ false, meeting_slot, true, 40.0, 1024, "" } );
+			practice.meeting_met( false, 700 );
+			Practice::instant_done( &practice, instant_done_t{ false, meeting_slot, true, 40.0, 1024, "" } );
+			practice.meeting_met( true, 1400 );
+			practice.action( "retry_meeting" );
+			ok = ok && engine.m_commands == std::vector< std::string >{ "instant save 10", "instant save 10", "instant load 10" };
+			// run mode takes none.
+			engine.m_mode = run_mode_t::run;
+			practice.meeting_met( false, 800 );
+			engine.m_mode = run_mode_t::practice;
+			ok            = ok && engine.m_commands.size( ) == 3;
+
+			// the loop: back to airlock 1 at the next meeting, the pass timed.
+			engine.m_commands.clear( );
+			practice.action( "loop_meetings" );
+			practice.meeting_met( false, 1000 );
+			const bool loops = practice.looping_meetings( ) && engine.m_commands == std::vector< std::string >{ "instant load 10", "instant load 10" } &&
+			                   !engine.m_toasts.empty( ) && engine.m_toasts.back( ).find( "5.00" ) != std::string::npos;
+			practice.action( "loop_meetings" );
+			const bool stops = !practice.looping_meetings( );
+
+			// a level start forgets the last attempt's meeting.
+			engine.m_commands.clear( );
+			events.dispatch( level_start_event_t{ "mp_coop_laser_2", 100 } );
+			practice.action( "retry_meeting" );
+			ok = ok && engine.m_commands.empty( );
+			practice.remove( );
+			if( !( ok && loops && stops ) )
+				std::printf( "    meeting retry: ok %d loops %d stops %d (%zu commands, last toast %s)\n", ok, loops, stops, engine.m_commands.size( ),
+				             engine.m_toasts.empty( ) ? "none" : engine.m_toasts.back( ).c_str( ) );
+			return ok && loops && stops;
+		}
+
 		// a set of two entity rules around three zone rules, as a base set has them.
 		triggers::trigger_set_t zone_set( ) {
 			triggers::trigger_set_t set;
@@ -1378,6 +1438,12 @@ namespace p2sr::tests {
 			recorded_partner::sources_t sources         = rig.sources( events, config );
 			const std::string           meetings_folder = folder.path( );
 			sources.m_meetings_folder                   = meetings_folder.c_str( );
+			// #1428: the meetings met, as Retry from meeting point hears them.
+			static std::vector< std::int32_t > met;
+			met.clear( );
+			sources.m_met = []( void*, bool exit, std::int32_t server_tick ) {
+				met.push_back( exit ? -server_tick : server_tick );
+			};
 			recorded_partner::RecordedPartner partner;
 			if( !partner.install( sources ) )
 				return false;
@@ -1410,12 +1476,17 @@ namespace p2sr::tests {
 			play( 1061, 1099 );
 			events.dispatch( entity_input_event_t{ "airlock_relay", "logic_relay", "Trigger", "", 1100 } );
 			play( 1100, 1102 );
-			const bool goes = forward( 1103 ) == 175.0f;
+			const bool goes = forward( 1103 ) == 175.0f && met.size( ) == 2 && met.back( ) == 1100;  // the level's start, then airlock 1
+			// the meeting's own savestate (slot 10, #1428) keeps the clock too.
+			partner.savestate_done( false, 10, true );
 
 			// the savestate from the wait: waiting again.
 			partner.savestate_done( true, 1, true );
 			play( 1061, 1070 );
-			const bool kept = forward( 1070 ) == 0.0f;
+			bool kept = forward( 1070 ) == 0.0f;
+			partner.savestate_done( true, 10, true );
+			play( 1103, 1104 );
+			kept = kept && forward( 1104 ) == 175.0f;
 
 			// Strict, from the level's start: no wait.
 			config.set_text( timing, "strict" );
@@ -2163,6 +2234,7 @@ namespace p2sr::tests {
 		    { "practice bookmarks", test_bookmarks },
 		    { "practice tools savestates", test_practice_savestates },
 		    { "practice instant savestates", test_practice_instant_savestates },
+		    { "practice meeting retry", test_practice_meeting_retry },
 		    { "practice segment loop", test_segment_loop },
 		    { "practice restore", test_restore },
 		    { "practice tools bookmarks", test_practice_bookmarks },

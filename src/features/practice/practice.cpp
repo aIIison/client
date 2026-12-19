@@ -56,8 +56,9 @@ namespace p2sr::practice {
 		if( !sources.m_events || !sources.m_config || !sources.m_state || !sources.m_run || !sources.m_cvar || !sources.m_mode || !sources.m_row )
 			return false;
 
-		m_sources                = sources;
-		bool ok                  = m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this ) && m_sources.m_events->add_listener< map_loaded_event_t >( &on_map, this );
+		m_sources = sources;
+		bool ok   = m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this ) && m_sources.m_events->add_listener< map_loaded_event_t >( &on_map, this ) &&
+		          m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this );
 		m_slot_setting           = find_or_add( { bookmark_slot_setting, "client", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
 		                                          setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
 		m_savestate_slot_setting = find_or_add( { savestate_slot_setting, "client", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.",
@@ -125,6 +126,8 @@ namespace p2sr::practice {
 		    { "loop_bookmarks", &loop_bookmarks_action },
 		    { "loop_splits", &loop_splits_action },
 		    { "slot_serial", &slot_serial_action },
+		    { "retry_meeting", &retry_meeting_action },
+		    { "loop_meetings", &loop_meetings_action },
 		};
 		for( const named_action_t& entry : actions ) {
 			if( !name || std::strcmp( name, entry.m_name ) != 0 )
@@ -147,6 +150,7 @@ namespace p2sr::practice {
 		m_sources.m_events->remove_listeners( this );
 		m_listening_frame = false;
 		m_loop.stop( );
+		m_meet_loop = false;
 		m_bookmarks.clear( );
 		m_host_load_slot = 0;
 		m_installed      = false;
@@ -317,7 +321,7 @@ namespace p2sr::practice {
 
 	void Practice::instant_done( void* context, const instant_done_t& done ) {
 		auto& practice = *static_cast< Practice* >( context );
-		if( done.m_slot < 1 || done.m_slot > bookmark_slots )
+		if( done.m_slot < 1 || done.m_slot > practice.m_instant_slots.size( ) )
 			return;
 
 		instant_slot_t& kept = practice.m_instant_slots[ done.m_slot - 1 ];
@@ -333,13 +337,19 @@ namespace p2sr::practice {
 			kept.m_triggers = triggers::Matcher::progress_t{ };
 			if( practice.m_sources.m_triggers )
 				practice.m_sources.m_triggers->save_progress( kept.m_triggers );
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved (%u MB)", static_cast< unsigned >( done.m_slot ), static_cast< unsigned >( done.m_bytes >> 20 ) );
+			if( done.m_slot == meeting_slot )
+				std::snprintf( line, sizeof( line ), "[p2sr] practice: the meeting point's savestate was taken (%u MB)", static_cast< unsigned >( done.m_bytes >> 20 ) );
+			else
+				std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved (%u MB)", static_cast< unsigned >( done.m_slot ), static_cast< unsigned >( done.m_bytes >> 20 ) );
 		} else {
 			if( practice.m_sources.m_timer )
 				practice.m_sources.m_timer->restore_state( kept.m_timer );
 			if( practice.m_sources.m_triggers )
 				practice.m_sources.m_triggers->restore_progress( kept.m_triggers );
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded in %.0f ms", static_cast< unsigned >( done.m_slot ), done.m_ms );
+			if( done.m_slot == meeting_slot )
+				copy_text( line, "[p2sr] back at the last meeting point" );
+			else
+				std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded in %.0f ms", static_cast< unsigned >( done.m_slot ), done.m_ms );
 		}
 		say( practice.m_instant_print, practice.m_instant_print_context, line );
 	}
@@ -364,7 +374,7 @@ namespace p2sr::practice {
 	// savestates are instant ones or none (#1019): without them a save or
 	// load only says what they need.
 	bool Practice::savestate_ready( std::size_t slot, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::savestates, "savestates", print, context ) || slot < 1 || slot > bookmark_slots )
+		if( !allowed( feature_t::savestates, "savestates", print, context ) || slot < 1 || slot > m_instant_slots.size( ) )
 			return false;
 
 		const char* problem = !m_sources.m_instant          ? "savestates aren't in this game"
@@ -395,6 +405,42 @@ namespace p2sr::practice {
 			return false;
 		}
 		return request_instant( true, slot, print, context );
+	}
+
+	// RP8 (#1428): the last meeting point, the level's start the first, is
+	// meeting_slot's savestate on this map.
+	bool Practice::retry_meeting( print_fn_t print, void* context ) {
+		if( !savestate_ready( meeting_slot, print, context ) )
+			return false;
+		if( std::strcmp( m_instant_slots[ meeting_slot - 1 ].m_map, m_sources.m_state->m_map ) != 0 ) {
+			say( print, context, "[p2sr] Retry from meeting point: no meeting point with a recorded partner on this map yet" );
+			return false;
+		}
+		return request_instant( true, meeting_slot, print, context );
+	}
+
+	void Practice::meeting_met( bool exit, std::int32_t tick ) {
+		if( !m_installed || m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
+			return;
+		if( m_meet_loop ) {
+			// shown, so formatting it here is fine: once per pass.
+			char time[ 32 ], line[ 64 ];
+			timer::format_time( tick - m_meet_tick, time, sizeof( time ), m_sources.m_state->m_interval_per_tick );
+			std::snprintf( line, sizeof( line ), "Segment %s", time );
+			if( m_sources.m_toast )
+				m_sources.m_toast( m_sources.m_context, line );
+			console_detail( "[p2sr] segment: %s, from meeting point to meeting point\n", time );
+			m_meet_loop = retry_meeting( nullptr, nullptr );
+			if( !m_meet_loop )
+				action_say( this, "[p2sr] meeting point loop stopped: the last meeting point couldn't load" );
+			return;
+		}
+		// past the exit there is nothing left to retry. why a save didn't go
+		// is the test's line: the player asks Retry, which says it.
+		if( exit )
+			return;
+		if( savestate_ready( meeting_slot, &console_detail_line, nullptr ) && request_instant( false, meeting_slot, &console_detail_line, nullptr ) )
+			m_meet_tick = tick;
 	}
 
 	void Practice::savestate( int count, const char* const* arguments, print_fn_t print, void* context ) {
@@ -635,6 +681,14 @@ namespace p2sr::practice {
 			practice.stop_segment( );
 	}
 
+	// a savestate of an earlier attempt's meeting point goes (#1428); the
+	// partner's level start is the first of this one's.
+	void Practice::on_level_start( void* context, const level_start_event_t& event ) {
+		auto& practice                                          = *static_cast< Practice* >( context );
+		practice.m_meet_tick                                    = event.m_tick;
+		practice.m_instant_slots[ meeting_slot - 1 ].m_map[ 0 ] = '\0';
+	}
+
 	void Practice::on_mode( void* context, const mode_changed_event_t& event ) {
 		auto& practice = *static_cast< Practice* >( context );
 		if( event.m_mode != run_mode_t::run ) {
@@ -652,6 +706,7 @@ namespace p2sr::practice {
 
 		// run mode: nothing of the tools may stay.
 		practice.stop_segment( );
+		practice.m_meet_loop = false;
 		practice.restore( );
 	}
 
@@ -659,6 +714,9 @@ namespace p2sr::practice {
 	void Practice::on_map( void* context, const map_loaded_event_t& event ) {
 		auto& practice = *static_cast< Practice* >( context );
 		practice.stop_segment( );
+		// a reload of this map keeps a meeting point loop.
+		if( std::strcmp( practice.m_sources.m_state->m_map, event.m_map ? event.m_map : "" ) != 0 )
+			practice.m_meet_loop = false;
 		// another map drops the instant savestates; a reload of this one keeps them.
 		for( instant_slot_t& slot : practice.m_instant_slots )
 			if( std::strcmp( slot.m_map, event.m_map ? event.m_map : "" ) != 0 )
@@ -762,5 +820,30 @@ namespace p2sr::practice {
 		std::snprintf( line, sizeof( line ), "Entity slot %d gets serial %d when its entity is removed", static_cast< int >( slot ), static_cast< int >( serial ) );
 		if( practice.m_sources.m_toast )
 			practice.m_sources.m_toast( practice.m_sources.m_context, line );
+	}
+
+	void Practice::retry_meeting_action( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		if( practice.allowed( feature_t::savestates, "Retry from meeting point", &action_say, context ) )
+			practice.retry_meeting( &action_say, context );
+	}
+
+	// #1428: the segment from the last meeting point to the next, over and
+	// over, or the end of that loop.
+	void Practice::loop_meetings_action( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		if( practice.m_meet_loop ) {
+			practice.m_meet_loop = false;
+			action_say( context, "[p2sr] meeting point loop stopped" );
+			return;
+		}
+		if( !practice.allowed( feature_t::segment_loops, "segment loops", &action_say, context ) ||
+		    !practice.allowed( feature_t::savestates, "Retry from meeting point", &action_say, context ) )
+			return;
+		practice.stop_segment( );
+		if( !practice.retry_meeting( &action_say, context ) )
+			return;
+		practice.m_meet_loop = true;
+		action_say( context, "[p2sr] segment loops from the last meeting point to the next; Loop between meeting points ends it" );
 	}
 }

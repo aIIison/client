@@ -418,6 +418,9 @@ namespace p2sr::recorded_partner {
 			partner.stop( );
 			return;
 		}
+		// the level's start is the first meeting point (#1428).
+		if( partner.m_sources.m_met )
+			partner.m_sources.m_met( partner.m_sources.m_context, false, event.m_tick );
 		partner.name_partner( );
 	}
 
@@ -485,6 +488,12 @@ namespace p2sr::recorded_partner {
 		const char* parameter = event.m_parameter ? event.m_parameter : "";
 		partner.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick, parameter );
 		partner.m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
+		if( !partner.m_sources.m_met )
+			return;
+		for( const track_meeting_t& meeting : partner.m_replay.demo( ).m_meetings ) {
+			if( equal_without_case( event.m_target_name, meeting.m_target ) && equal_without_case( event.m_input_name, meeting.m_input ) )
+				partner.m_sources.m_met( partner.m_sources.m_context, meeting.m_kind == meetings::kind_t::exit, event.m_tick );
+		}
 	}
 
 	// where the partner's portals land, to compare with the run's; the

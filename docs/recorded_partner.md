@@ -552,6 +552,12 @@ and the per-map `*.gates.json` lists.
 - **Partner timing:** Meeting points (default) or Strict, on the Practice screen and in Settings.
   Strict waits nowhere but the exit box above.
 - **Savestates:** each slot keeps the clock and the waits and puts them back on load.
+- **Retry from meeting point** (RP8, #1428): at the level's start and at each meeting point met
+  after it (not the exit; in Strict too), Practice takes an instant savestate of both robots into
+  a tenth slot (`practice::meeting_slot`, past the player's nine), with the partner's clock. The
+  Retry from meeting point bind and the pause menu's entry (Practice mode with a partner) load
+  it; without Instant savestates they say what they need. **Loop between meeting points** loads
+  it again each time the next meeting point is met, with the pass's time as a toast.
 
 Hidden game runs (Windows, 2026-12-19):
 
@@ -564,6 +570,8 @@ Hidden game runs (Windows, 2026-12-19):
 | `partner_meet_early` (the partner held 30) | "Partner in 1.21", no wait at the meeting |
 | `partner_meet_strict` | no waits; at the exit on the recording's clock |
 | `partner_meet_savestate` | a load after the meeting put the partner back waiting in airlock 1 |
+| `meeting_retry` | waited in airlock 1 at 675; Retry loaded the level start's savestate (run tick 321 at server tick 96); waited in airlock 1 again at 675, then met at 933 and its savestate was taken |
+| `meeting_retry_loop` | from airlock 1 (met 933) to the team door (met 1440): two passes, 8.45 and 8.43 |
 
 ## Inputs in any case, both robots' halves, a ball taken in, and holds that give up (#1000)
 
