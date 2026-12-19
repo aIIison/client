@@ -212,6 +212,11 @@ namespace p2sr::game {
 		// IClientUnknown::GetClientAlphaProperty.
 		std::ptrdiff_t temp_model_die{ };
 		std::size_t    client_unknown_alpha_property_slot{ };
+		// in a client weapon: its world model's clone, the client-only
+		// entity that draws the gun another player holds
+		// (docs/re/coop_campaign.md). 0: not known on this OS, and a faded
+		// player's gun stays drawn.
+		std::ptrdiff_t weapon_clone{ };
 		// its IClientRenderable: where in it that part's vtable pointer is,
 		// how many slots that vtable has and how many words of type data
 		// stand in front of it, the slot of DrawModel and that of

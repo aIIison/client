@@ -1086,6 +1086,8 @@ namespace p2sr {
 		m_demo_player.remove( );
 		m_key_releases.remove( );
 		m_player_model.remove( );
+		reset_fades( );
+		m_fade_trace = false;
 		if( m_file_system && m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_demo_folder[ 0 ] = '\0';
@@ -1495,6 +1497,12 @@ namespace p2sr {
 		}
 
 		m_original_frame_stage_notify.load( std::memory_order_acquire )( self, stage );
+
+		// a faded model, set after the game's own render start: that sets the
+		// players' render mode back every frame (docs/re/coop_campaign.md).
+		// nothing while every model is shown.
+		if( stage == frame_render_start && bridge && !bridge->m_hooks_removed && ( bridge->m_player_fade.busy( ) || bridge->m_fade_trace ) )
+			bridge->fade_frame( );
 	}
 
 	// the game quits: client_shutdown lets the rest of the client (the

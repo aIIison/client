@@ -6,6 +6,7 @@
 #include "callback.h"
 #include "console_capture.h"
 #include "console_commands.h"
+#include "coop_campaign.h"
 #include "coop_logic.h"
 #include "demo_player.h"
 #include "player_model.h"
@@ -293,6 +294,16 @@ namespace p2sr {
 		void set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept {
 			m_demo_recorder_data.set_file_listener( listener );
 		}
+
+		// fades a player's (0 blue, 1 orange) model and the gun it holds out
+		// on this client, or back in, over player_fade_seconds (#1419,
+		// coop_campaign.h): only how this client draws them changes, never
+		// what the game sends, what the server has or what a demo records.
+		// false when the player isn't 0 or 1 or the client's render fields
+		// weren't found (p2sr_status says so). game thread only.
+		bool set_player_fade( std::int32_t player, bool shown ) noexcept;
+		// how much of a player's model this client shows: 1 whole, 0 unseen.
+		float player_fade( std::int32_t player ) const noexcept;
 
 		// the ghost's player model (#665, player_model.h), as the player in
 		// control looks; with no pose it goes. false when it can't be drawn
@@ -730,6 +741,7 @@ namespace p2sr {
 		static void P2SR_CDECL CoopAskCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugClientPlayerCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugFadeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ButtonCommand( const sdk::CCommand& command );
 		// coop level timing (#395): the game's transition commands, wrapped,
 		// and every ConVar change (coop_bridge.cpp).
@@ -835,6 +847,15 @@ namespace p2sr {
 		void  client_players( std::int32_t slot, player_state_t& player, player_state_t& partner );
 		void  on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
 		void* client_entity( std::int32_t index ) const noexcept;
+		// the players' fades right after the game's own render start, the
+		// faded entities given back when the hooks go, and p2sr_debug_fade's
+		// line for a player.
+		float          coop_seconds( ) const noexcept;
+		void           fade_frame( ) noexcept;
+		void           reset_fades( ) noexcept;
+		player_drawn_t player_drawn( std::int32_t player ) const noexcept;
+		player_drawn_t weapon_drawn( std::int32_t index ) const noexcept;
+		void           print_fade( std::int32_t player ) noexcept;
 		// runs act with the engine acting for a split-screen player (0, 1),
 		// then for the one before again (engine_bridge.cpp).
 		bool         act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ), void* context ) noexcept;
@@ -1028,6 +1049,8 @@ namespace p2sr {
 		sdk::IClientEntityList*               m_entity_list{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
 		client_fields_t                       m_client_fields;
+		PlayerFade                            m_player_fade;               // the players' models faded on this client (#1419)
+		bool                                  m_fade_trace{ };             // p2sr_debug_fade trace: one line per frame
 		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again
 		bool                                  m_guest_primed{ };           // the guest's portal count was read this level
 		std::int32_t                          m_guest_portals{ };          // the local player's portals placed, last seen
