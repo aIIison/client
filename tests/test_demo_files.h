@@ -345,4 +345,136 @@ namespace p2sr::tests {
 		std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
 		return write_file( path, text );
 	}
+
+	// a coop demo's start for the robot tracks (#1418): the server's info
+	// for two players, the recording player in slot, then the send tables
+	// of a world and a player whose origin, eye angles and flags the
+	// server sends (fields 0 to 3).
+	inline void add_robot_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
+		bit_writer_t info;
+		info.put( 8, 6 );
+		info.put( 0, 162 );
+		info.put( slot, 8 );
+		info.put( 2, 8 );
+		info.put_float( 1.0f / 60.0f );
+		info.put( 'w', 8 );
+		for( int text = 0; text < 4; ++text )
+			info.put_string( "" );
+		add_message_frame( bytes, 1, -1, { }, info );
+
+		bit_writer_t tables;
+		const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
+            tables.put( type, 5 );
+            tables.put_string( name );
+            tables.put( flags, 19 );
+            tables.put( 128, 8 );
+            tables.put_float( 0.0f );
+            tables.put_float( 1.0f );
+            tables.put( bits, 7 );
+		};
+		tables.put( 1, 1 );
+		tables.put( 0, 1 );
+		tables.put_string( "DT_World" );
+		tables.put( 1, 10 );
+		prop( 0, "m_nWorld", 1, 4 );
+		tables.put( 1, 1 );
+		tables.put( 0, 1 );
+		tables.put_string( "DT_Portal_Player" );
+		tables.put( 4, 10 );
+		prop( 2, "m_vecOrigin", 4, 0 );  // unscaled, as portalnonlocaldata's
+		prop( 1, "m_angEyeAngles[0]", 4, 0 );
+		prop( 1, "m_angEyeAngles[1]", 4, 0 );
+		prop( 0, "m_fFlags", 1, 10 );
+		tables.put( 0, 1 );
+		tables.put( 2, 16 );
+		tables.put( 0, 16 );
+		tables.put_string( "CWorld" );
+		tables.put_string( "DT_World" );
+		tables.put( 1, 16 );
+		tables.put_string( "CPortal_Player" );
+		tables.put_string( "DT_Portal_Player" );
+		add_frame( bytes, 6, 0 );
+		add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
+		bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
+	}
+
+	// one player entity's change in a robot packet: entering or changing
+	// its origin, eye angles and flags, or leaving the view.
+	struct robot_entity_t {
+		std::int32_t m_entity;  // 1 (blue) or 2 (orange)
+		bool         m_enters;
+		bool         m_leaves;
+		vector_t     m_origin;
+		float        m_pitch;
+		float        m_yaw;
+		std::int32_t m_flags;
+	};
+
+	// a packet on a server tick with both split-screen slots' views
+	// (origins at +4 of each command info) and the players' changes, in
+	// entity order.
+	inline void add_robot_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick, const vector_t& view, const vector_t& second_view,
+	                              const std::vector< robot_entity_t >& players ) {
+		bit_writer_t body;
+		body.put( 4, 6 );
+		body.put( server_tick, 32 );
+		body.put( 0, 32 );
+		bit_writer_t entities;
+		std::int32_t previous{ -1 };
+		for( const robot_entity_t& player : players ) {
+			entities.put( static_cast< std::uint32_t >( player.m_entity - previous - 1 ), 6 );
+			previous = player.m_entity;
+			if( player.m_leaves ) {
+				entities.put( 1, 1 );
+				entities.put( 0, 1 );  // not deleted
+				continue;
+			}
+			entities.put( 0, 1 );
+			entities.put( player.m_enters ? 1u : 0u, 1 );
+			if( player.m_enters ) {
+				entities.put( 1, 2 );  // class 1, the player
+				entities.put( 0, 10 );
+			}
+			entities.put( 1, 1 );  // the new way of numbering fields: 0, 1, 2, 3 in turn
+			entities.put( 1, 1 );
+			entities.put_float( player.m_origin.m_x );
+			entities.put_float( player.m_origin.m_y );
+			entities.put_float( player.m_origin.m_z );
+			entities.put( 1, 1 );
+			entities.put_float( player.m_pitch );
+			entities.put( 1, 1 );
+			entities.put_float( player.m_yaw );
+			entities.put( 1, 1 );
+			entities.put( static_cast< std::uint32_t >( player.m_flags ), 10 );
+			entities.put( 0, 2 );
+			entities.put( 127, 7 );
+			entities.put( 127, 7 );
+		}
+		if( !players.empty( ) ) {
+			body.put( 26, 6 );
+			body.put( 0, 11 );
+			body.put( 0, 2 );
+			body.put( static_cast< std::uint32_t >( players.size( ) ), 11 );
+			body.put( static_cast< std::uint32_t >( entities.m_bits ), 20 );
+			body.put( 0, 1 );
+			body.append( entities );
+		}
+		add_frame( bytes, 2, tick );
+		std::uint8_t info[ 2 * 76 ]{ };
+		std::memcpy( info + 4, &view, sizeof( view ) );
+		std::memcpy( info + 76 + 4, &second_view, sizeof( second_view ) );
+		bytes.insert( bytes.end( ), info, info + sizeof( info ) );
+		add_int( bytes, 1 );
+		add_int( bytes, 2 );
+		add_int( bytes, static_cast< std::int32_t >( body.m_bytes.size( ) ) );
+		bytes.insert( bytes.end( ), body.m_bytes.begin( ), body.m_bytes.end( ) );
+	}
+
+	// a user command of a split-screen slot with its number and tick_count
+	// only.
+	inline void add_slot_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint8_t slot, std::int32_t command_tick ) {
+		const std::size_t frame = bytes.size( );
+		add_tick_command( bytes, tick, command_tick );
+		bytes[ frame + 1 + sizeof( tick ) ] = slot;  // after the command byte and the tick
+	}
 }

@@ -1,0 +1,83 @@
+#pragma once
+
+#include "demo_presses.h"
+#include "demo_usercmds.h"
+#include "robot.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// one robot's path through a coop demo (#1418, docs/recorded-partner-plan.md,
+// RP2): where it was, where it looked and whether it crouched on each of the
+// run's ticks, the portals it fired and the buttons it pressed. a robot's
+// own demo, or either robot of a Solo Co-op (split-screen) demo, has its
+// commands and its exact view; the other robot of an online demo has only
+// what the server sent about it (its entity updates), with gaps where it was
+// out of the recording player's view. docs/re/demo_playback.md ("Both robots
+// from one demo") has what each holds. read on a loader thread, never per
+// frame.
+namespace p2sr::demos {
+	// where a track's moments come from.
+	enum class track_source_t : std::uint8_t {
+		none,
+		own,           // the recording player's view (the packets' first command info)
+		split_screen,  // the second split-screen player's view (the packets' second command info)
+		entities,      // the other player's entity updates: lower precision, with gaps
+	};
+
+	struct track_moment_t {
+		// the run's tick: the server's. a view's moment is on the tick after
+		// its player's last command before the packet (demo_moment_t::
+		// m_command_tick), an entity's on its packet's server tick.
+		std::int32_t m_tick;
+		vector_t     m_position;  // the feet
+		vector_t     m_angles;    // pitch, yaw, roll; roll is 0 from entities
+		bool         m_ducked;
+	};
+
+	// the robot unseen: from the last tick it was seen on to the tick it was
+	// seen again (-1 when it never was again). a track's moments don't say
+	// where it was in between.
+	struct track_gap_t {
+		std::int32_t m_from;
+		std::int32_t m_to;
+	};
+
+	// a portal the robot fired going up or down.
+	struct track_portal_t {
+		std::int32_t m_tick;  // the server's
+		std::int32_t m_portal;
+		bool         m_placed;    // false for gone
+		vector_t     m_position;  // zero when not sent
+		vector_t     m_angles;    // its facing; zero when not sent
+	};
+
+	struct robot_track_t {
+		robot_t                       m_robot{ robot_t::none };
+		track_source_t                m_source{ track_source_t::none };
+		std::vector< demo_usercmd_t > m_commands;  // its own commands; empty from entities
+		std::vector< track_moment_t > m_moments;   // by tick
+		std::vector< track_gap_t >    m_gaps;      // by tick; only from entities
+		std::vector< track_portal_t > m_portals;   // by tick
+		std::vector< press_change_t > m_presses;   // by tick: the buttons it went nearest to as they went down, and up again
+	};
+
+	// who recorded a demo: the robot of its player (none for single player)
+	// and whether both robots played on that one game (Solo Co-op: the
+	// second player's commands are in it too).
+	struct recording_t {
+		robot_t m_robot{ robot_t::none };
+		bool    m_split_screen{ };
+	};
+
+	// reads the whole demo: never per frame.
+	recording_t recording_robot( const std::uint8_t* bytes, std::size_t size );
+
+	// a coop demo's track of one robot. false for a single player demo, a
+	// robot it has nothing of, or one whose packets can't be read to the end
+	// (track then holds what was read).
+	bool read_robot_track( const std::uint8_t* bytes, std::size_t size, robot_t robot, robot_track_t& track );
+	bool read_robot_track_file( const std::string& path, robot_t robot, robot_track_t& track );
+}

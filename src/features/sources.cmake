@@ -20,6 +20,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_messages.cpp
   src/features/demos/demo_positions.cpp
   src/features/demos/demo_presses.cpp
+  src/features/demos/demo_robot_track.cpp
   src/features/demos/demo_runner.cpp
   src/features/demos/demo_signals.cpp
   src/features/demos/demo_signature.cpp
