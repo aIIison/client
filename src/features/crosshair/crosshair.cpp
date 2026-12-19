@@ -261,7 +261,7 @@ namespace p2sr::crosshair {
 			ok           = ok && add_setting( info ) != invalid_setting;
 		}
 		if( ok && migrate_settings( *sources.m_config ) )
-			console_detail( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
+			console_print( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
 		m_listening = sources.m_config->add_listener( &on_setting, this );
 		ok          = ok && m_listening && sources.m_events->add_listener< frame_event_t >( &on_frame, this ) &&
 		     sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) && sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );

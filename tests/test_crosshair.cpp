@@ -353,7 +353,7 @@ namespace p2sr::tests {
 			ok = ok && config.set_text( style, "dot" ) && !migrate_settings( config ) && std::strcmp( config.text( style ), "dot" ) == 0;
 
 			// a fresh setup: nothing changes but the version; a picture gone
-			// from the list stays as it was.
+			// from the list leaves the style as it was.
 			Config     fresh;
 			const auto fresh_add = [ & ]( const char* name, setting_type_t type, double value, const char* text = nullptr, const setting_choice_t* choices = nullptr,
 			                              std::size_t count = 0 ) {
@@ -370,8 +370,10 @@ namespace p2sr::tests {
 			const setting_id_t gone = fresh_add( picture_setting, setting_type_t::text, 0.0, shapes_choice );
 			fresh_add( quickhud_picture_setting, setting_type_t::text, 0.0, shapes_choice );
 			fresh_add( settings_version_setting, setting_type_t::integer, 0.0 );
-			ok = ok && fresh.set_text( gone, "missing" ) && migrate_settings( fresh ) && std::strcmp( fresh.text( fresh_style ), "classic" ) == 0 &&
-			     std::strcmp( fresh.text( fresh_mode ), "pixels" ) == 0;
+			// a setup already in the new settings (written by hand, without
+			// the version) keeps its values.
+			ok = ok && fresh.set_text( gone, "missing" ) && fresh.set_text( fresh_mode, "resolution" ) && migrate_settings( fresh ) &&
+			     std::strcmp( fresh.text( fresh_style ), "classic" ) == 0 && std::strcmp( fresh.text( fresh_mode ), "resolution" ) == 0;
 			return ok;
 		}
 

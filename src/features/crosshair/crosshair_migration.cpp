@@ -139,9 +139,11 @@ namespace p2sr::crosshair {
 		}
 
 		// the size mode and crosshair_scale's window height: one set scaled
-		// the custom crosshair too, as resolution mode does now.
+		// the custom crosshair too, as resolution mode does now. Each fold
+		// keeps the target's own value while the old ones are at their
+		// defaults, so a setup saved with the new settings stays as it is.
 		std::string size_mode( const value_t* values ) {
-			return values[ 1 ].m_number > 0.0 ? resolution_choice : pixels_choice;
+			return values[ 1 ].m_number > 0.0 ? std::string( resolution_choice ) : values[ 0 ].m_text;
 		}
 	}
 
