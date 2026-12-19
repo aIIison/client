@@ -122,6 +122,7 @@
 
 		.side-tabs {
 			align-self: flex-start;
+			width: 280dp;
 		}
 
 		.board-card {
@@ -160,13 +161,24 @@
 			color: #868C96;
 		}
 
+		/* why a run can't be watched, in a slot of its own (empty for one
+		   that can), so the names and times line up down the board. */
+		.board-why {
+			width: 220dp;
+			text-align: right;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
 		.board-date {
 			width: 76dp;
 			text-align: right;
 		}
 
-		.board-card .list-time {
-			width: 86dp;
+		/* a full game time ("1:02:03.45") is wider than a chamber's. */
+		.board-card .board-row .list-time {
+			flex: 0 0 86dp;
 			text-align: right;
 		}
 
@@ -289,7 +301,7 @@
 							<div class="board-player"><span class="board-name">{{ entry.runner }}</span></div>
 							<div class="board-player"><span class="board-name">{{ entry.partner }}</span></div>
 						</div>
-						<span class="board-why swap" data-class-hidden="entry.demos == 2">{{ entry.demos_note }}</span>
+						<span class="board-why">{{ entry.demos_note }}</span>
 						<span class="board-date">{{ entry.date }}</span>
 						<span class="mono list-time">{{ entry.time }}</span>
 						<div class="board-buttons icon-slots">
