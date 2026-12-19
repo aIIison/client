@@ -192,18 +192,34 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `MatchLobby::disconnect_reason` (prefix match without case), then
   `src/features/coop_lobby/partner_return.cpp: route_after_disconnect`.
 - **Signature (Windows / Linux):** n/a: an event name and key on an interface already in use,
-  no byte signature or slot. **Linux:** not checked in `engine.so` / `server_srv.so` (no Linux
-  binaries here); port issue #1388 checks that the same event and texts are there. Until then
-  Linux runs the same code: with no event, nothing changes and the main menu shows as before.
+  no byte signature or slot.
+- **Linux (#1388):** the same event, key and texts, so `MatchLobby::disconnect_reason` needs no
+  change. Checked in the installed `engine.so` (SHA-256
+  `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8`) and `server.so` (the
+  listen server a player's game loads, `portal2/bin/linux32/server.so`, SHA-256
+  `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f`; `server_srv.so` is the
+  dedicated server only):
+  - `0x4016c0` is the same function: it formats the reason, prints it when asked, skips a
+    leading `Disconnect: ` and posts `OnEngineDisconnectReason { reason "<text>" }` (framework
+    slot 10, then its slot 2). Its callers include `CL_ReadPackets` (`0x3b89e0`, profiled under
+    the name `CL_ReadPackets`), which passes `Connection to server timed out.` (`0x3b8d86`) and
+    `Server shutting down` (`0x3b8bc6`), and the server's disconnect message (`0x5249e0`,
+    `Disconnect: %s.`).
+  - A second copy, `0x401790`, posts the event with an empty reason; nothing references it
+    (no code or data reference), and an empty reason reads as `other` anyway.
+  - `server.so` has `disconnect "Partner disconnected"` at `0xd1be80`, referenced twice
+    (`0x55cd36`, `0x995dd5`), like the two references in `server.dll`.
 - **Matches:** one string each (`OnEngineDisconnectReason` in `engine.dll` at `0x10380230`, one
-  reference).
+  reference; in `engine.so` at `0x79202d`, referenced from the two functions above).
 - **How found:** the string in `engine.dll`, its one reference, its callers; the timeout and
-  shutdown strings' references; the server's string and its references.
+  shutdown strings' references; the server's string and its references. Linux: the same steps
+  in IDA (REA's Ghidra provider on Windows opens PE files only, so it can't load the ELF files).
 - **Evidence:** `research/rea/partner-left-1383-engine.evidence.json` (`ev_0788aa06f7b3`,
   callers `ev_514d2e04080e`, `CL_ReadPackets` `ev_d40c954e6c89`, the command and server message
   `ev_44ef20002eb8`), `research/rea/partner-left-1383-server.evidence.json` (`ev_ccf97ede5e8e`,
   `ev_be99f4bf67c6`).
-- **Confidence:** observed (static, Windows). **Status:** verified (Windows, static); the
+- **Confidence:** observed (static, Windows and Linux). **Status:** verified (Windows and
+  Linux, static); the
   command path is checked in game by `tests/game/coop_partner_left.cfg`; a real partner leaving
   needs two accounts.
 - **Risks:** a reason the game words differently is `other`: the main menu, as before. The
