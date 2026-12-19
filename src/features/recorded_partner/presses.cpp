@@ -15,10 +15,6 @@
 // close together, as in the run.
 namespace p2sr::recorded_partner {
 	namespace {
-		float apart( const vector_t& one, const vector_t& other ) noexcept {
-			return std::hypot( one.m_x - other.m_x, one.m_y - other.m_y, one.m_z - other.m_z );
-		}
-
 		// the tick of the player's last use (a command pressing it that the
 		// one before didn't) from earliest to latest; -1 for none.
 		std::int32_t last_use( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t earliest, std::int32_t latest ) noexcept {
@@ -120,11 +116,10 @@ namespace p2sr::recorded_partner {
 
 	void Replay::gate_moved( const char* name, std::int32_t server_tick ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || hold.m_opened >= 0 || std::strcmp( hold.m_gate.m_name, name ) != 0 )
+			if( hold.m_open || hold.m_ticks >= 0 || hold.m_meeting >= 0 || hold.m_opened >= 0 || std::strcmp( hold.m_wait.m_gate.m_name, name ) != 0 )
 				continue;
 			hold.m_opened = server_tick;
-			console_detail( "[p2sr] %s: %s started moving at server tick %d; the run waits for it at run tick %d, %d ticks after it opens\n", m_name, name, server_tick,
-			                hold.m_tick, hold.m_after );
+			console_detail( "[p2sr] %s: %s started moving at server tick %d; the run waits for it at run tick %d\n", m_name, name, server_tick, hold.m_wait.m_tick );
 		}
 	}
 
@@ -161,8 +156,8 @@ namespace p2sr::recorded_partner {
 
 	void Replay::watch_movers( std::int32_t tick, std::int32_t server_tick ) {
 		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_twin && !hold.m_open && hold.m_opened < 0 && tick >= hold.m_gate.m_open - pair_watch )
-				watch( hold.m_mover, hold.m_gate.m_name, server_tick );
+			if( hold.m_twin && !hold.m_open && hold.m_opened < 0 && tick >= hold.m_wait.m_gate.m_open - pair_watch )
+				watch( hold.m_mover, hold.m_wait.m_gate.m_name, server_tick );
 		}
 	}
 

@@ -15,7 +15,7 @@ int main( ) {
 	    config_tests,
 	    timer_tests,
 	    demos_tests,
-	    partner_gates_tests,
+	    partner_clock_tests,
 	    triggers_tests,
 	    restart_tests,
 	    practice_tests,

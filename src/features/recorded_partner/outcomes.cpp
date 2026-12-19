@@ -26,10 +26,6 @@ namespace p2sr::recorded_partner {
 		// moves on before the console line runs.
 		constexpr float object_reach{ 32.0f };
 
-		float apart( const vector_t& one, const vector_t& other ) noexcept {
-			return std::hypot( one.m_x - other.m_x, one.m_y - other.m_y, one.m_z - other.m_z );
-		}
-
 		vector_t raised( const vector_t& at, float height ) noexcept {
 			return { at.m_x, at.m_y, at.m_z + height };
 		}

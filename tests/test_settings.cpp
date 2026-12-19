@@ -568,7 +568,7 @@ namespace p2sr::tests {
 			bool            ok        = rows.install( config, client.sources( ) );
 			const auto      timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "", setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
 			const auto      noclip    = config.add( { "tool_noclip", "client", "Practice", "Noclip", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const auto      wait      = config.add( { "recorded_partner_wait", "client", "Practice", "Wait for me", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const auto      wait      = config.add( { "recorded_partner_pings", "client", "Practice", "Partner pings and taunts", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const auto      plain     = config.add( { "plain_number", "client", "Interface", "A number", "", setting_type_t::integer, 1.0, 0.0, 9.0, nullptr } );
 			rows.rows_added( );
 			SettingsModel model( config );

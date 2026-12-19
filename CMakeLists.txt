@@ -179,6 +179,8 @@ add_custom_command(TARGET p2sr_core POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens" "$<TARGET_FILE_DIR:p2sr_core>/ui/screens"
   # the shipped base trigger sets, installed into user data at startup.
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/triggers/base" "$<TARGET_FILE_DIR:p2sr_core>/triggers/base"
+  # the coop maps' meeting points, read where they ship (the recorded partner).
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/meetings/base" "$<TARGET_FILE_DIR:p2sr_core>/meetings/base"
   # the shipped base viewsnap routes, read where they ship.
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/viewsnaps/base" "$<TARGET_FILE_DIR:p2sr_core>/viewsnaps/base"
   VERBATIM
@@ -220,7 +222,7 @@ add_executable(p2sr_tests
   tests/test_config.cpp
   tests/test_timer.cpp
   tests/test_demos.cpp
-  tests/test_partner_gates.cpp
+  tests/test_partner_clock.cpp
   tests/test_triggers.cpp
   tests/test_restart.cpp
   tests/test_practice.cpp

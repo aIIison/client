@@ -138,14 +138,14 @@ if ($source -ne $target) {
         $file = Join-Path $source $name
         if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $target $name) -Force }
     }
-    # the UI documents, styles and fonts, the base trigger sets and viewsnap
-    # routes, the first-party mods (the LiveSplit bridge, #174), the newer
+    # the UI documents, styles and fonts, the base trigger sets, meeting
+    # points and viewsnap routes, the first-party mods (the LiveSplit bridge, #174), the newer
     # DXVK (#383) and the approved run saves (#398) sit next to the core; each
     # replaces the one an older install left. On Linux mods/, triggers/ and
     # viewsnaps/ may hold the player's own files (the client folder is the
     # data folder there), so only what the package has is replaced in them,
     # as install.sh does.
-    foreach ($name in 'ui', 'triggers', 'mods', 'viewsnaps', 'dxvk', 'saves') {
+    foreach ($name in 'ui', 'triggers', 'meetings', 'mods', 'viewsnaps', 'dxvk', 'saves') {
         $from = Join-Path $source $name
         if (-not (Test-Path -LiteralPath $from)) { continue }
         $to = Join-Path $target $name
