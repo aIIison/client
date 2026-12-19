@@ -51,6 +51,7 @@ int main( ) {
 	    livesplit_import_tests,
 	    viewsnaps_tests,
 	    meetings_tests,
+	    run_demos_tests,
 	    speedrun_tests,
 	    demo_robot_track_tests,
 	};

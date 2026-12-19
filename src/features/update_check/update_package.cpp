@@ -5,10 +5,8 @@
 #include "sha256.h"
 #include "shell.h"
 #include "text.h"
+#include "zip.h"
 
-#include <stb_image.h>
-
-#include <climits>
 #include <cstring>
 
 // the package side of an update (#1028): which addresses a package may come
@@ -18,58 +16,6 @@ namespace p2sr::update_check {
 	namespace {
 		// no file in a package comes near this; a bigger one is a broken archive.
 		constexpr std::uint32_t max_entry{ 256 * 1024 * 1024 };
-
-		std::uint32_t read_u16( const std::string& data, std::size_t at ) noexcept {
-			const auto* bytes = reinterpret_cast< const unsigned char* >( data.data( ) ) + at;
-
-			return static_cast< std::uint32_t >( bytes[ 0 ] | bytes[ 1 ] << 8 );
-		}
-
-		std::uint32_t read_u32( const std::string& data, std::size_t at ) noexcept {
-			const auto* bytes = reinterpret_cast< const unsigned char* >( data.data( ) ) + at;
-
-			return static_cast< std::uint32_t >( bytes[ 0 ] ) | static_cast< std::uint32_t >( bytes[ 1 ] ) << 8 | static_cast< std::uint32_t >( bytes[ 2 ] ) << 16 |
-			       static_cast< std::uint32_t >( bytes[ 3 ] ) << 24;
-		}
-
-		// raw deflate data into exactly size bytes; false unless it fills them.
-		bool inflate( const char* data, std::size_t length, std::string& out, std::uint32_t size ) {
-			out.assign( size, '\0' );
-			if( size == 0 )
-				return true;
-			if( length > INT_MAX || size > INT_MAX )
-				return false;
-
-			return stbi_zlib_decode_noheader_buffer( out.data( ), static_cast< int >( size ), data, static_cast< int >( length ) ) == static_cast< int >( size );
-		}
-
-		// a path inside a package made safe to join to a folder: '/'
-		// separators, no leading ./, nothing absolute, no . or .. parts, no
-		// drive letter or stream. false for anything that would leave it.
-		bool package_path( std::string path, std::string& out ) {
-			for( char& character : path ) {
-				if( character == '\\' )
-					character = '/';
-			}
-			while( path.compare( 0, 2, "./" ) == 0 )
-				path.erase( 0, 2 );
-			if( path.empty( ) || path[ 0 ] == '/' || path.find( ':' ) != std::string::npos )
-				return false;
-
-			std::size_t start = 0;
-			while( start <= path.size( ) ) {
-				std::size_t end = path.find( '/', start );
-				if( end == std::string::npos )
-					end = path.size( );
-				const std::string part = path.substr( start, end - start );
-				if( part == "." || part == ".." || ( part.empty( ) && end != path.size( ) ) )
-					return false;
-				start = end + 1;
-			}
-			out = path;
-
-			return true;
-		}
 
 		// an octal field of a tar header: digits, ended by a space or NUL.
 		std::uint64_t octal( const char* field, std::size_t size ) noexcept {
@@ -184,85 +130,28 @@ namespace p2sr::update_check {
 	}
 
 	bool read_zip( const std::string& archive, package_file_fn_t visit, void* context, std::string& problem ) {
-		// the end of central directory record: 22 bytes, then a comment of
-		// at most 64 KB.
-		constexpr std::uint32_t end_signature{ 0x06054b50 }, entry_signature{ 0x02014b50 }, local_signature{ 0x04034b50 };
-		if( archive.size( ) < 22 ) {
+		struct adapter_t {
+			package_file_fn_t m_visit;
+			void*             m_context;
+			package_file_t    m_file;
+		} adapter{ visit, context, {} };
+		const auto each = []( void* state, const zip::entry_t& entry ) {
+			auto& self               = *static_cast< adapter_t* >( state );
+			self.m_file.m_path       = entry.m_path;
+			self.m_file.m_data       = entry.m_data;
+			self.m_file.m_executable = false;
+			return self.m_visit( self.m_context, self.m_file );
+		};
+
+		if( zip::read( archive, each, &adapter, problem, max_entry ) )
+			return true;
+
+		// the player reads these as the package's problems.
+		if( problem == "it isn't a zip" )
 			problem = "the package isn't a zip";
-			return false;
-		}
-		std::size_t end = archive.size( ) - 22;
-		while( read_u32( archive, end ) != end_signature ) {
-			if( end == 0 || archive.size( ) - end > 22 + 0xFFFF ) {
-				problem = "the package isn't a zip";
-				return false;
-			}
-			--end;
-		}
-
-		const std::uint32_t count     = read_u16( archive, end + 10 );
-		std::size_t         at        = read_u32( archive, end + 16 );
-		const std::size_t   directory = at + read_u32( archive, end + 12 );
-		if( directory > end ) {
-			problem = "the package's zip directory is broken";
-			return false;
-		}
-
-		package_file_t file;
-		for( std::uint32_t index = 0; index < count; ++index ) {
-			if( at + 46 > directory || read_u32( archive, at ) != entry_signature ) {
-				problem = "the package's zip directory is broken";
-				return false;
-			}
-			const std::uint32_t flags  = read_u16( archive, at + 8 );
-			const std::uint32_t method = read_u16( archive, at + 10 );
-			const std::uint32_t crc    = read_u32( archive, at + 16 );
-			const std::uint32_t packed = read_u32( archive, at + 20 );
-			const std::uint32_t size   = read_u32( archive, at + 24 );
-			const std::size_t   name   = read_u16( archive, at + 28 );
-			const std::size_t   skip   = name + read_u16( archive, at + 30 ) + read_u16( archive, at + 32 );
-			const std::size_t   local  = read_u32( archive, at + 42 );
-			const std::string   path   = at + 46 + name <= directory ? archive.substr( at + 46, name ) : std::string{ };
-			at += 46 + skip;
-			if( path.empty( ) || at > directory ) {
-				problem = "the package's zip directory is broken";
-				return false;
-			}
-			// a folder's own entry: its files make it.
-			if( path.back( ) == '/' || path.back( ) == '\\' )
-				continue;
-
-			if( !package_path( path, file.m_path ) ) {
-				problem = "the package holds a path outside its folder: " + path;
-				return false;
-			}
-			if( ( flags & 1 ) || ( method != 0 && method != 8 ) || size > max_entry ) {
-				problem = "the package holds " + file.m_path + " in a form the client can't read";
-				return false;
-			}
-			if( local + 30 > archive.size( ) || read_u32( archive, local ) != local_signature ) {
-				problem = "the package's zip entries are broken";
-				return false;
-			}
-			const std::size_t data = local + 30 + read_u16( archive, local + 26 ) + read_u16( archive, local + 28 );
-			if( data + packed > archive.size( ) || ( method == 0 && packed != size ) ) {
-				problem = "the package's zip entries are broken";
-				return false;
-			}
-
-			const bool read = method == 0 ? ( file.m_data.assign( archive, data, size ), true ) : inflate( archive.data( ) + data, packed, file.m_data, size );
-			if( !read || crc32( file.m_data.data( ), file.m_data.size( ) ) != crc ) {
-				problem = "the package's " + file.m_path + " is damaged";
-				return false;
-			}
-			file.m_executable = false;
-			if( !visit( context, file ) ) {
-				problem = "the package's " + file.m_path + " couldn't be unpacked";
-				return false;
-			}
-		}
-
-		return true;
+		else if( problem.compare( 0, 7, "the zip" ) == 0 )
+			problem.replace( 0, 7, "the package" );
+		return false;
 	}
 
 	bool read_tar_gz( const std::string& archive, package_file_fn_t visit, void* context, std::string& problem ) {
@@ -277,7 +166,7 @@ namespace p2sr::update_check {
 		const unsigned char flags = bytes[ 3 ];
 		std::size_t         at    = 10;
 		if( flags & extra_flag )
-			at += 2 + read_u16( archive, at );
+			at += 2 + zip::u16_at( archive, at );
 		for( const unsigned char text_flag : { name_flag, comment_flag } ) {
 			if( !( flags & text_flag ) )
 				continue;
@@ -288,9 +177,9 @@ namespace p2sr::update_check {
 		if( flags & header_crc_flag )
 			at += 2;
 		const std::size_t   trailer = archive.size( ) - 8;
-		const std::uint32_t size    = read_u32( archive, trailer + 4 );
+		const std::uint32_t size    = zip::u32_at( archive, trailer + 4 );
 		std::string         tar;
-		if( at > trailer || size > max_entry * 2u || !inflate( archive.data( ) + at, trailer - at, tar, size ) || crc32( tar.data( ), tar.size( ) ) != read_u32( archive, trailer ) ) {
+		if( at > trailer || size > max_entry * 2u || !zip::inflate_raw( archive.data( ) + at, trailer - at, tar, size ) || crc32( tar.data( ), tar.size( ) ) != zip::u32_at( archive, trailer ) ) {
 			problem = "the package's .tar.gz is damaged";
 			return false;
 		}
@@ -335,7 +224,7 @@ namespace p2sr::update_check {
 				problem = "the package holds a link or device: " + path;
 				return false;
 			}
-			if( !package_path( path, file.m_path ) ) {
+			if( !zip::safe_path( path, file.m_path ) ) {
 				problem = "the package holds a path outside its folder: " + path;
 				return false;
 			}

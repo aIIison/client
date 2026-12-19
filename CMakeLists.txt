@@ -256,6 +256,7 @@ add_executable(p2sr_tests
   tests/test_livesplit_import.cpp
   tests/test_viewsnaps.cpp
   tests/test_meetings.cpp
+  tests/test_run_demos.cpp
   tests/test_speedrun.cpp
   tests/test_demo_robot_track.cpp
 )
