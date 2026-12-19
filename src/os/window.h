@@ -150,12 +150,20 @@ namespace p2sr::os {
 	// set. Only the running window changes, never a game file.
 	bool set_window_icon( void* window ) noexcept;
 
+	// what post_letter_key sends: a press and its release, or one of them
+	// (a key held, and the repeats a held key sends, #1400).
+	enum class key_post_t : std::uint8_t {
+		tap,
+		press,
+		release,
+	};
+
 	// for game tests only: a letter key's press and release (a to z) posted
 	// to the window the way the keyboard sends them, so a test shows a game
 	// bind running without the user's keyboard, cursor or focus (on Linux
 	// as SDL key events pushed into the game's SDL queue, #440). false for
 	// an invalid window or another character.
-	bool post_letter_key( void* window, char letter ) noexcept;
+	bool post_letter_key( void* window, char letter, key_post_t post = key_post_t::tap ) noexcept;
 
 	// SDL2, which owns the game's window on Linux, read without its headers:
 	// these take the raw bytes of an SDL_Event (56 bytes in SDL2's stable

@@ -7,6 +7,7 @@
 #include "screen_lines.h"
 #include "render_d3d9.h"
 #include "spsc_ring.h"
+#include "stale_keys.h"
 #include "test_pointer.h"
 #include "ui.h"
 #include "ui_event.h"
@@ -593,6 +594,7 @@ namespace p2sr {
 
 		SpscRing< os::input_event_t, input_capacity > m_input;  // the window thread to the frame
 		ParkedPointer                                 m_parked_pointer;
+		StaleKeys                                     m_stale_keys;
 		SpscRing< ui_event_t, event_capacity >        m_events;  // the frame to the game thread
 		UiSounds                                      m_sounds;
 

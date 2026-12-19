@@ -1474,8 +1474,11 @@ namespace p2sr {
 					return;
 				}
 			}
-			if( command.m_kind == ui_command_t::kind_t::open )
+			// the keys held now began before the screen showed (#1400).
+			if( command.m_kind == ui_command_t::kind_t::open ) {
 				m_open_screens.fetch_add( 1, std::memory_order_relaxed );
+				m_stale_keys.screen_opened( );
+			}
 			m_commands.push_back( std::move( command ) );
 		}
 		m_has_commands.store( true, std::memory_order_release );
@@ -1612,6 +1615,11 @@ namespace p2sr {
 		if( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::mouse_down )
 			m_sounds.note_press( ui_clock( ) );
 		const bool wanted = wants_input( );
+		// a key held since before the open screens showed acts on none of
+		// them (#1400); it was the UI's to swallow anyway, so the game loses
+		// nothing.
+		if( m_stale_keys.drop( event ) && wanted )
+			return true;
 		// with a screen open the shortcut waits for the frame, after any key capture.
 		if( !wanted && deliver_shortcut( event ) )
 			return true;

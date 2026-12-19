@@ -80,8 +80,14 @@ namespace p2sr::sandbox {
 				step.m_kind = kind_t::key;
 				step.m_key  = words.size( ) > 2 ? key_named( words[ 2 ] ) : os::key_t::unknown;
 				bool good   = step.m_key != os::key_t::unknown;
-				for( std::size_t at = 3; at < words.size( ); ++at )
+				for( std::size_t at = 3; at < words.size( ); ++at ) {
+					if( words[ at ] == "down" || words[ at ] == "up" ) {
+						step.m_press   = words[ at ] == "down";
+						step.m_release = words[ at ] == "up";
+						continue;
+					}
 					good = good && add_modifier( words[ at ], step.m_modifiers );
+				}
 				if( good )
 					return true;
 			} else if( what == "type" ) {
@@ -286,9 +292,13 @@ namespace p2sr::sandbox {
 				event.m_kind      = os::input_kind_t::key_down;
 				event.m_key       = step.m_key;
 				event.m_modifiers = step.m_modifiers;
-				events.push_back( event );
+				if( step.m_press )
+					events.push_back( event );
 				event.m_kind = os::input_kind_t::key_up;
-				m_pending.push_back( { frame + key_frames, event } );
+				if( step.m_release && step.m_press )
+					m_pending.push_back( { frame + key_frames, event } );
+				else if( step.m_release )
+					events.push_back( event );
 				break;
 			case kind_t::type:
 				// ASCII; one character every few frames, as typed.
