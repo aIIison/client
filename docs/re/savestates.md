@@ -70,7 +70,7 @@ go of. Now a load leaves the player's held input exactly as it was before it ("H
 the restore copies those bytes out first and back over the restored memory after
 (`kept_memory.h`, with the engine's frame clock). A key held through the load stays held, one held
 only at the save stays up, and each later release ends what its press started. Where that state
-isn't found (Linux for now, #1408), a load does what #801 did: the input system lets go of every
+isn't found, a load does what #801 did: the input system lets go of every
 button (`IInputSystem` slot 28, which posts a release event for each, so the engine's binds run
 their `-` side) and the bridge runs `-name` for each of the player's key buttons
 (`held_buttons.h`), as after a demo. A button whose kbutton_t wasn't found is let go of that way
@@ -181,7 +181,29 @@ all three as they are (`engine/held_input.cpp`), or none of them:
   call those two and the address is in client.dll's writable data. All 31 of `held_buttons.h`
   match (`+grenade1` and `+zoom_in` share one button). The bridge reads them before it wraps the
   client's button commands for coop (#428).
-- **Signature (Linux):** none yet (#1408); without them a load lets go of every key as before.
+- **Signature (Linux, #1408):** the same three layers, found with IDA 9 (idalib) in the December
+  2026 build (inputsystem.so `68637105028c5444`, engine.so `1825b391ab3ac1c9`, client.so
+  `4fac338d52f587c0`, first 16 of the SHA-256). All three modules are stripped, and engine.so and
+  client.so are built without PIC (absolute addresses, fixed by text relocations at load).
+  - `input_state_check` = `0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2
+    02 00 00 74 ? 69 54 24 0C 60 16 00 00 89 D8 89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00
+    00`, the start of `ResetInputState` (slot 28, `0x11ed0`; 1 match). It reads the state index at
+    `+0x99e`, counts 674 buttons (`0x2a2`), steps `0x1660` per state and reads the bits at `+0x9a0`:
+    two bytes later than on Windows, the same stride, size and count. The poll tick is at `+0x3668`.
+  - `key_states` = `0F B6 04 F5 ? ? ? ? 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1` in `Key_Event`
+    (`0x49cd90`, at `0x49ce47`; 1 match), the flags byte of key 0 as the operand at +4 (`0xbb7f04`).
+    The table is at `0xbb7f00`, found through `bind` (`0x49c520`, the `"\"%s\" is not bound"`
+    string), which reads the bind string at `0xbb7f00 + key * 8` and takes keys `0x72` to `0x2a1` as
+    joystick keys, as on Windows. It has 674 entries: the next variable starts at `0xbb9410` =
+    `0xbb7f00 + 674 * 8`.
+  - `kbutton_size` = 24. `KeyDown` (`0xb54e60`, the `"Three keys down"` message) indexes by the split
+    screen slot times 12. The `+forward` callback (`0xb55080`, from its `ConCommand` constructor
+    call at `0x6ebef9`) is `push in_forward (0x196d950); call KeyDown`, and `-forward` (`0xb55900`)
+    the same with `KeyUp` (`0xb556d0`). That is the shape `find_button_call` already reads, so
+    Linux needs no decode of its own (no GOT access: the module isn't PIC). The only immediate
+    before the `push` is `mov eax, ""`'s, whose next bytes aren't a call, so the scan can't
+    stop early. The buttons next to it (`0x196d938`, `0x196d968`) are pushed by callbacks of their
+    own, 24 bytes apart.
 - **How found:** `ResetInputState` (slot 28) → `0x100022f0` and the press handler `0x10002100`;
   `Key_Event` from docs/re/console.md; the `"+forward"` string in client.dll → its `ConCommand`
   constructor call (`0x106f22b1`: callback `0x101568f0`) → `KeyDown`, and xrefs of `KeyDown` and
