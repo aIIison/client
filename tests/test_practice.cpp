@@ -1448,9 +1448,10 @@ namespace p2sr::tests {
 			if( !partner.install( sources ) )
 				return false;
 			partner.set_enabled( true );
-			const setting_id_t timing   = config.find( recorded_partner::timing_setting );
-			const bool         defaults = timing != invalid_setting && std::strcmp( config.text( timing ), "meetings" ) == 0;
-			const bool         drives   = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+			const setting_id_t timing = config.find( recorded_partner::timing_setting );
+			// Strict is the default; this test drives Meeting points.
+			const bool defaults = timing != invalid_setting && std::strcmp( config.text( timing ), "strict" ) == 0 && config.set_text( timing, "meetings" );
+			const bool drives   = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
 
 			// the run starts at the server's 540: it waits at 564, our 1024.
 			game_state_t state{ };

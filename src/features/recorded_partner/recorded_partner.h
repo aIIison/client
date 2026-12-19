@@ -50,7 +50,7 @@
 namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
 	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
-	// Partner timing (#1425): "meetings" (the default) or "strict".
+	// Partner timing (#1425): "strict" (the default) or "meetings".
 	inline constexpr const char* timing_setting{ "recorded_partner_timing" };
 	// #1102: its Session settings row, which shows whether a partner plays
 	// and starts or stops one; only the row's place, never read.

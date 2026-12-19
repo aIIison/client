@@ -835,7 +835,7 @@ namespace p2sr::recorded_partner {
 		// one more dependency's wait, beside the track's (tests): gone with
 		// Strict or the demo.
 		void wait( const dependency_t& dependency );
-		// Partner timing (#1425): Meeting points (false, the default) waits
+		// Partner timing (#1425): Meeting points (false) waits
 		// at the track's meeting points and dependencies, re-anchored when a
 		// meeting point is met; Strict plays the track on the level-start
 		// anchor alone. a track that ends before its exit box stands in it

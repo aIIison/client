@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Strict is the default Partner timing, for now
+**Decision:** the recorded partner's Partner timing starts on Strict, where the partner plays
+its run on its own time; Meeting points stays available as the other choice. This holds for now
+and can be revisited.
+**Means:** `recorded_partner_timing` defaults to `strict` (`timing_setting_info`); the unit test,
+`docs/recorded_partner.md`, `docs/recorded-partner-plan.md`, the feature table text, the
+Meeting points game test notes and the wiki's Practice-mode and Settings pages say so. Replaces
+"Meeting points, the default" in the 2026-12-19 entries below.
+
 ### 2026-12-19 · maintainer · Retry from a meeting point: challenge mode first
 **Decision:** RP8 is done for coop challenge mode chambers only for now; its AMC campaign parts
 wait. Choices the agent made: the level's start counts as the first meeting point, so its
