@@ -195,8 +195,8 @@ namespace p2sr::sandbox {
 		sources.m_actions   = { &start_map, &load, nullptr, this };
 		// the Board tab: its cache in the throwaway folder; Watch says what
 		// the game would play.
-		sources.m_user_data          = m_folder.c_str( );
-		sources.m_user_agent         = "P2SR-Client/ui_sandbox";
+		sources.m_user_data           = m_folder.c_str( );
+		sources.m_user_agent          = "P2SR-Client/ui_sandbox";
 		sources.m_actions.m_play_demo = []( void*, const char* path, const char* title ) {
 			std::printf( "[ui_sandbox] would play %s (%s)\n", path, title );
 			return true;
@@ -280,10 +280,10 @@ namespace p2sr::sandbox {
 	}
 
 	os::http_response_t SampleFullgameMenu::board_answer( void*, const os::http_request_t& request ) {
-		const std::string url = request.m_url ? request.m_url : "";
-		const char*       name = url.find( "/category/l9kv40kg" ) != std::string::npos ? "board_coop_amc.json"
-		                         : url.find( "/category/jzd33ndn" ) != std::string::npos ? "board_sp.json"
-		                                                                                 : nullptr;
+		const std::string   url  = request.m_url ? request.m_url : "";
+		const char*         name = url.find( "/category/l9kv40kg" ) != std::string::npos   ? "board_coop_amc.json"
+		                           : url.find( "/category/jzd33ndn" ) != std::string::npos ? "board_sp.json"
+		                                                                                   : nullptr;
 		os::http_response_t response;
 		std::string         body;
 		if( name ) {

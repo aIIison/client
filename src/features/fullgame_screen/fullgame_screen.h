@@ -153,17 +153,17 @@ namespace p2sr::fullgame {
 
 	// the Board tab as the screen binds it.
 	struct board_view_t {
-		bool                                         m_offered;  // the category has a speedrun.com board
-		bool                                         m_loading;  // nothing to show yet
-		char                                         m_head[ 64 ];   // "100 runs from speedrun.com"
-		char                                         m_note[ 96 ];   // "Offline · last loaded 3 h ago"; empty when fresh
-		std::array< board_row_t, max_board_rows >    m_rows;
-		std::size_t                                  m_count;
-		bool                                         m_downloading;
-		std::int32_t                                 m_download_percent;  // 0 to 100; 0 while the size is unknown
-		char                                         m_download[ 128 ];  // "Downloading the run's demos · 45%", or why the last one failed
-		bool                                         m_can_practise_run;      // coop, and the client offers it
-		bool                                         m_can_practise_partner;
+		bool                                      m_offered;     // the category has a speedrun.com board
+		bool                                      m_loading;     // nothing to show yet
+		char                                      m_head[ 64 ];  // "100 runs from speedrun.com"
+		char                                      m_note[ 96 ];  // "Offline · last loaded 3 h ago"; empty when fresh
+		std::array< board_row_t, max_board_rows > m_rows;
+		std::size_t                               m_count;
+		bool                                      m_downloading;
+		std::int32_t                              m_download_percent;  // 0 to 100; 0 while the size is unknown
+		char                                      m_download[ 128 ];   // "Downloading the run's demos · 45%", or why the last one failed
+		bool                                      m_can_practise_run;  // coop, and the client offers it
+		bool                                      m_can_practise_partner;
 	};
 
 	class FullgameScreen {
@@ -339,18 +339,18 @@ namespace p2sr::fullgame {
 
 		// a run's demos, fetched on a thread of their own; m_fetch_done
 		// hands the result over to the game thread.
-		std::thread                m_fetch;
-		bool                       m_fetching{ };
-		after_fetch_t              m_after{ };
-		speedrun::run_t            m_fetch_run;
-		run_demos::result_t        m_fetch_result;
-		run_demos::transport_fn_t  m_demo_transport{ };
-		void*                      m_demo_transport_context{ };
-		std::atomic_bool           m_fetch_done{ };
-		std::atomic_bool           m_fetch_cancel{ };
+		std::thread                  m_fetch;
+		bool                         m_fetching{ };
+		after_fetch_t                m_after{ };
+		speedrun::run_t              m_fetch_run;
+		run_demos::result_t          m_fetch_result;
+		run_demos::transport_fn_t    m_demo_transport{ };
+		void*                        m_demo_transport_context{ };
+		std::atomic_bool             m_fetch_done{ };
+		std::atomic_bool             m_fetch_cancel{ };
 		std::atomic< std::uint64_t > m_fetch_bytes{ };
 		std::atomic< std::uint64_t > m_fetch_total{ };
-		std::int32_t               m_shown_percent{ -1 };
-		boards::DemoWatch          m_watch;  // the run's demos in order, then back here
+		std::int32_t                 m_shown_percent{ -1 };
+		boards::DemoWatch            m_watch;  // the run's demos in order, then back here
 	};
 }

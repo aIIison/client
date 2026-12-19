@@ -236,9 +236,9 @@ namespace p2sr::fullgame {
 			return false;
 
 		remove( );
-		m_sources   = sources;
-		m_saves     = sources.m_saves ? sources.m_saves : "";
-		m_run_saves = sources.m_run_saves ? sources.m_run_saves : "";
+		m_sources    = sources;
+		m_saves      = sources.m_saves ? sources.m_saves : "";
+		m_run_saves  = sources.m_run_saves ? sources.m_run_saves : "";
 		m_user_data  = sources.m_user_data ? sources.m_user_data : "";
 		m_user_agent = sources.m_user_agent ? sources.m_user_agent : "";
 		m_watch.install( { sources.m_events, &play_watched, &watch_back, this } );
@@ -656,12 +656,12 @@ namespace p2sr::fullgame {
 			m_speedrun.install( m_user_data.c_str( ) );
 		}
 
-		m_board_category  = category.m_id;
+		m_board_category = category.m_id;
 		m_runs.clear( );
-		m_board.m_count   = 0;
+		m_board.m_count     = 0;
 		m_board.m_head[ 0 ] = '\0';
-		m_board_request   = m_speedrun.board( category.m_id );
-		m_board.m_loading = m_board_request != speedrun::invalid_request;
+		m_board_request     = m_speedrun.board( category.m_id );
+		m_board.m_loading   = m_board_request != speedrun::invalid_request;
 		copy_text( m_board.m_note, m_board.m_loading ? "Loading the board\xE2\x80\xA6" : "The board couldn't load" );
 	}
 
@@ -768,9 +768,9 @@ namespace p2sr::fullgame {
 		m_fetch_cancel.store( false );
 		m_fetch_bytes.store( 0 );
 		m_fetch_total.store( 0 );
-		m_shown_percent           = -1;
-		m_fetching                = true;
-		m_board.m_downloading     = true;
+		m_shown_percent            = -1;
+		m_fetching                 = true;
+		m_board.m_downloading      = true;
 		m_board.m_download_percent = 0;
 		copy_text( m_board.m_download, "Downloading the run's demos" );
 
@@ -821,8 +821,8 @@ namespace p2sr::fullgame {
 	void FullgameScreen::finish_fetch( ) {
 		if( m_fetch.joinable( ) )
 			m_fetch.join( );
-		m_fetching            = false;
-		m_board.m_downloading = false;
+		m_fetching              = false;
+		m_board.m_downloading   = false;
 		m_board.m_download[ 0 ] = '\0';
 
 		const run_demos::result_t& result = m_fetch_result;

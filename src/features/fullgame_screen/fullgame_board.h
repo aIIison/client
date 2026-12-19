@@ -25,13 +25,13 @@ namespace p2sr::fullgame {
 	struct board_row_t {
 		std::int32_t m_run;  // into the board's runs
 		char         m_rank[ 8 ];
-		char         m_name[ 100 ];           // "i spider", "a & b" for coop
-		char         m_runners[ 2 ][ 48 ];    // coop: the two apart
-		bool         m_coop;                  // two runners
-		char         m_time[ 24 ];            // the shared format: "1:02:03.45"
-		char         m_date[ 16 ];            // "2024-05-01"; empty without one
-		std::int32_t m_demos;                 // demo_links_t
-		char         m_demos_note[ 96 ];      // why Watch is off; empty when downloadable
+		char         m_name[ 100 ];         // "i spider", "a & b" for coop
+		char         m_runners[ 2 ][ 48 ];  // coop: the two apart
+		bool         m_coop;                // two runners
+		char         m_time[ 24 ];          // the shared format: "1:02:03.45"
+		char         m_date[ 16 ];          // "2024-05-01"; empty without one
+		std::int32_t m_demos;               // demo_links_t
+		char         m_demos_note[ 96 ];    // why Watch is off; empty when downloadable
 		bool         m_has_video;
 	};
 
