@@ -13,9 +13,9 @@
 
 // ui_sandbox --modpacks: the Modpacks page in Settings over made-up modpacks
 // in a "user data" folder under the current folder (written once, so the
-// page names no real path): three in the load order, one refused for a
-// collision file, one switched off, and as in Run mode, one approved and
-// one not loaded as it isn't approved (#1013). Nothing mounts: the engine's
+// page names no real path): three in the load order, one not approved for
+// runs (a warning under its name, #1455), one switched off, and as in Run
+// mode, one approved (#1013). Nothing mounts: the engine's
 // mounts are a stand-in with no file system.
 namespace p2sr::sandbox {
 	class SampleModpacks {

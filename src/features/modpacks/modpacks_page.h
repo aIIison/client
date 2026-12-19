@@ -29,8 +29,9 @@ namespace p2sr::modpacks {
 		bool         m_first;
 		bool         m_last;
 		char         m_name[ 64 ];
-		char         m_detail[ 96 ];  // what it holds
-		char         m_error[ 256 ];  // why it, or part of it, isn't mounted
+		char         m_detail[ 96 ];   // what it holds
+		char         m_error[ 256 ];   // why it, or part of it, isn't mounted
+		char         m_warning[ 96 ];  // it is mounted, but not approved for runs
 	};
 
 	// the row for one modpack.

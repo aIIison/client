@@ -764,7 +764,7 @@ texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed 
 moderators' follow-up (#1338) replaced that: any modpack loads in Practice, and Run mode loads a
 modpack only when it is approved or every file it supplies is a texture on the rules' allowed
 list ([Allowed textures in Run mode](#allowed-textures-in-run-mode-1338)). One still mounted in
-Run mode makes the run not legal.
+Run mode makes the run unverified; it finishes and submits (#1455).
 
 - **Approved by content.** A modpack's manifest is every file in its folder (or the VPK that is
   the modpack, with its archives), each file's path as `normalize_path` spells it and its
@@ -783,20 +783,24 @@ Run mode makes the run not legal.
   takes mounts out takes just those out (`removal_only`, `leaving`), so in a loaded map what
   doesn't stream comes out at once (`removal_now`) and the level loads again (#503); what may
   stream a sound (a modpack's own VPK, its sounds' VPK) comes out once no map is loaded, as any
-  such change does. Back in Practice the scan mounts them again.
-- **In Run mode** a scan never plans such a modpack; the Modpacks page shows it as not loaded,
-  with the reason, and `p2sr_modpacks` prints it.
+  such change does.
+- **In Run mode** (#1455) a modpack with a collision file (`pack_info_t::m_physics_file`, the
+  scan's first `.phy`, `physics_file`) is never mounted (`run_mounts`, `mount_t::m_run_refused`),
+  approved or not; its row says "Not loaded in Run mode: changes physics (<file>). It loads in
+  Practice mode." Every other modpack stays mounted. A switched-on pack Run mode doesn't
+  allow (`run_warned`) gets the warning "Not approved for runs. Runs using this pack may be
+  banned." under its row on the Modpacks page and in `p2sr_modpacks`, in every mode.
 - **The badge checks what is mounted** (`Modpacks::unapproved_mounted`, the first mount Run mode
-  doesn't allow), every time the mounts change, whatever the steps above did: such a modpack
-  still mounted in Run mode (its sounds before the map is left) makes the run not legal
-  (#1338). The badge reads "Run · not legal", `p2sr_status` names it with the reason "A modpack
-  Run mode doesn't allow is still loaded", and the pre-run check's line "Modpack not allowed in
-  runs" says no attempt counts (it offers "Turn it off", which switches off every switched-on
-  pack Run mode doesn't allow). `run_mode::counting_reasons` keeps the reason, so the attempt
-  doesn't count and the challenge mode finish doesn't submit it to the boards ("a modpack runs
-  don't allow was loaded"). Allowed modpacks leave the badge alone. `Client::run_status( )`
-  follows the feature rows only. The `modpacks` row stays `pending_approval` in the table and
-  active in both modes; the badge never reads it (#464).
+  doesn't allow), every time the mounts change: such a modpack mounted in Run mode makes the
+  run unverified (#1455, replacing #1338's not legal). The badge reads "Run · unverified
+  modpack", `p2sr_status` names it with the reason "Unverified modpack loaded: ...", and the
+  pre-run check's line "Unverified modpack loaded" says the times still count (it offers "Turn it
+  off", which switches off every switched-on pack Run mode doesn't allow).
+  `run_mode::counting_reasons` leaves the reason out, so the attempt counts and the challenge
+  mode finish submits it; the demo's badge record (`0x25`) carries the reason. Allowed modpacks leave the badge alone. `Client::run_status( )`
+  follows the feature rows only. The moderators approved the loader as implemented (#1455), so
+  the `modpacks` row is `allowed` in the table and active in both modes; the badge reads what is
+  mounted, never the row (#464). No pack is approved by that: each pack is still checked as above.
 - **Demos record what is mounted.** Every demo file lists each mounted modpack, first wins, with
   its manifest hash (`mount_t::m_manifest_hash`, from the scan that mounted it) in the client's
   signed demo data: the list at the file's start and again whenever it changes
@@ -817,11 +821,9 @@ A VPK that can't be read can't be vouched for and counts as another file; files 
 top other than its VPKs (a readme) aren't game content and don't count. `pack_info_t::m_unlisted`
 is the first other file in path order, empty when there is none (`run_allowed`). A `.phy`
 (collision, #517, #1110) is one such file, so a pack that changes collision still needs
-approval. In Run mode `run_mounts` leaves out every mount of a pack it doesn't allow, and its row
-on the page and `p2sr_modpacks` say why ("Not loaded in Run mode: <file> isn't an allowed texture
-and <why it isn't approved>. It loads in Practice mode."). A mounted pack that gains another
-file (the folder watch, or Reload) is marked at the next scan, so in Run mode the same apply
-that takes any mount out unmounts it. The rules' 50 MB cap on custom content isn't checked.
+approval. In Run mode such a pack still mounts, and its row on the page and `p2sr_modpacks` say why
+(the warning above; `p2sr_modpacks` also names the first file and why it isn't approved). A mounted pack that gains another file (the folder
+watch, or Reload) is marked at the next scan. The rules' 50 MB cap on custom content isn't checked.
 Nothing of this needs the game: it is unit tested.
 
 ## The VPK format

@@ -39,8 +39,10 @@ namespace p2sr::modpacks {
 		bool m_streams{ };
 		// its modpack loads in Run mode (run_allowed) by the scan that made
 		// it (#1013, #1338): on the approved list, or only allowed textures.
-		// what Run mode keeps, and what its badge checks of what is mounted.
+		// what its badge checks of what is mounted (unverified otherwise).
 		bool m_run_allowed{ };
+		// its modpack has a collision file: Run mode doesn't mount it (#1455).
+		bool m_run_refused{ };
 		// that scan's manifest_hash of its modpack: what the demos record.
 		std::string                 m_manifest_hash;
 		std::vector< file_state_t > m_files;  // sorted by path
@@ -75,8 +77,8 @@ namespace p2sr::modpacks {
 	// removal_only( ).
 	std::vector< mount_t > removal_now( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
 
-	// what Run mode keeps (#1338): the mounts of the modpacks it allows
-	// (mount_t::m_run_allowed).
+	// what Run mode keeps (#1455): the mounts of the modpacks without a
+	// collision file (mount_t::m_run_refused).
 	std::vector< mount_t > run_mounts( const std::vector< mount_t >& mounts );
 
 	// every path whose file the game would read from somewhere else, or
@@ -129,6 +131,9 @@ namespace p2sr::modpacks {
 	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
 	// renderer's, e.g. .dx90.vtx), .ani or .phy (collision).
 	bool model_file( const std::string& path ) noexcept;
+
+	// a collision file (.phy): a modpack with one never loads in Run mode (#1455).
+	bool physics_file( const std::string& path ) noexcept;
 
 	// a sound's file under sound/: .wav or .mp3.
 	bool sound_file( const std::string& path ) noexcept;

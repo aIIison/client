@@ -24,8 +24,8 @@ namespace p2sr::tests {
 		}
 
 		// a run mode setup with every row installed, at its default. no row is
-		// pending approval since #769 but the modpacks, which have their own
-		// reason, so the fixes reason gives the line for what it can't name.
+		// pending approval (the modpacks were approved in #1455), so the fixes
+		// reason gives the line for what it can't name.
 		// the rules reason comes with fps_max at 1000 (#978).
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
@@ -176,21 +176,20 @@ namespace p2sr::tests {
 			line_t     lines[ preflight::max_lines ]{ };
 			const bool legal = lines_for( stock_setup( 0 ), lines ) == 0;
 
-			// a modpack Run mode doesn't allow is named, and keeps attempts
-			// from counting (#1338).
+			// a modpack Run mode doesn't allow is named; the attempt still
+			// counts (#1455).
 			preflight::setup_t setup = stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::cheats ) );
 			copy_text( setup.m_modpack, "textures" );
 			const std::size_t count = lines_for( setup, lines );
 			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) && text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
-			       text_is( lines[ 2 ].m_title, "Modpack not allowed in runs" ) && lines[ 2 ].m_counts &&
-			       text_is( lines[ 2 ].m_note, "textures isn't approved and changes more than the allowed textures, so no attempt counts." ) &&
+			       text_is( lines[ 2 ].m_title, "Unverified modpack loaded" ) && !lines[ 2 ].m_counts &&
+			       text_is( lines[ 2 ].m_note, "textures changes files outside the allowed textures and isn't approved. The run shows as unverified. Times still count." ) &&
 			       text_is( lines[ 3 ].m_title, "Unverified fixes on" ) && !lines[ 3 ].m_counts;
 		}
 
 		// "Unverified fixes on" splits into each pending row with its own
-		// switch, and a line for something it can't name. no row but the
-		// modpacks (which have their own reason) is pending now, so even
-		// with every row on it is the line it can't name.
+		// switch, and a line for something it can't name. no row is
+		// pending now, so even with every row on it is the line it can't name.
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
 			for( std::size_t index = 0; index < feature_count; ++index )
