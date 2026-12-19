@@ -5,6 +5,7 @@
 #include "files.h"
 #include "os.h"
 #include "p2sr_version.h"
+#include "relaunch.h"
 #include "text.h"
 #include "user_data.h"
 
@@ -108,10 +109,10 @@ namespace p2sr::boot {
 				return fail( "P2SR Client couldn't restart the game: " + waited + ". Close Portal 2, then start P2SR Client again." );
 			// the core's restart starts this again with the same arguments,
 			// kept apart by a character no argument holds (relaunch_linux.cpp).
-			std::string arguments;
+			std::string own_arguments;
 			for( std::size_t index = 0; index < command.size( ); ++index )
-				arguments += ( index ? "\x1f" : "" ) + command[ index ];
-			os::remember_boot( self, arguments );
+				own_arguments += ( index ? "\x1f" : "" ) + command[ index ];
+			os::remember_boot( self, own_arguments );
 
 			const std::string client_folder = folder_of( self );
 			const std::string core_path     = client_folder + "/" + core_name;
