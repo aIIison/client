@@ -502,15 +502,16 @@ namespace p2sr {
 
 		// the portal gun the local player holds (#774), as the client's
 		// networked fields show it: in single player and coop, host and
-		// guest; in split screen, the controlled robot's. the stock
-		// crosshair's portal indicators read the same fields.
+		// guest; in split screen, slot's robot (0 blue, 1 orange), so each
+		// view shows its own (#1399). the stock crosshair's portal
+		// indicators read the same fields.
 		struct portal_gun_t {
 			bool m_held;           // the active weapon is a portal gun
 			bool m_can_fire[ 2 ];  // blue (primary), orange (secondary)
 			bool m_placed[ 2 ];    // that portal is on a wall
 		};
 		// false, out cleared, outside a map or when the fields weren't found.
-		bool portal_gun( portal_gun_t& out ) const noexcept;
+		bool portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept;
 
 		// whether the game draws its own crosshair (#957, docs/re/crosshair.md):
 		// what the stock crosshair's ShouldDraw answered when the HUD last
@@ -865,6 +866,7 @@ namespace p2sr {
 		SceneDepth                          m_scene_depth;
 		std::uint64_t                       m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
 		std::uint8_t                        m_scene_view{ };                    // the views SceneFrame projected in it
+		std::uint8_t                        m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged (#1399)
 		std::uint32_t                       m_scene_views{ };                   // SceneDepth::views( ) at the last frame
 		std::uint32_t                       m_scene_quiet{ };                   // frames since a view reached it, up to 2
 		sdk::IVEngineClient*                m_engine_client{ };

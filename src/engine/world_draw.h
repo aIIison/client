@@ -59,6 +59,8 @@ namespace p2sr {
 	class WorldDraw {
 	public:
 		static constexpr std::size_t max_shapes{ 256 };
+		// a screen rect for every split-screen slot's view (#1399).
+		static constexpr std::uint8_t every_slot{ 0xFF };
 
 		// a box (centre, size, yaw, as a trigger zone): faces filled softly
 		// in its colour, those facing the camera lighter, and edges of a
@@ -91,8 +93,10 @@ namespace p2sr {
 		// corner in pixels from the screen's centre (the pixel at half the
 		// width and height, rounded down, as the game centres its
 		// crosshair), width and height in pixels, filled with colour and
-		// never hidden by the scene. drawn in the order added.
-		bool add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key = 0 ) noexcept;
+		// never hidden by the scene. drawn in the order added. slot keeps it
+		// to that split-screen slot's view (#1399); every_slot shows it in each.
+		bool add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key = 0,
+		                      std::uint8_t slot = every_slot ) noexcept;
 		// the layer's shapes go: drawn again before the next frame, they are
 		// replaced (keyed ones keep their fade); otherwise they fade out.
 		void clear( draw_layer_t layer ) noexcept;
@@ -124,6 +128,13 @@ namespace p2sr {
 		void frame_view( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area, std::uint8_t index, float screen_width, float screen_height,
 		                 double now ) noexcept;
 
+		// the split-screen slot (0, 1) whose view the next frame( ) or
+		// frame_view( ) projects: only its own screen rects and those for
+		// every slot show (#1399). 0 outside split screen.
+		void set_slot( std::uint8_t slot ) noexcept {
+			m_slot = slot;
+		}
+
 		// whether frame( ) has work: shapes to draw or fading, or a frame
 		// still showing.
 		bool busy( ) const noexcept {
@@ -154,6 +165,7 @@ namespace p2sr {
 			float         m_size_a;    // capsule: the radius; ribbon: the width at from; dot: the radius
 			float         m_size_b;    // ribbon: the width at to
 			std::uint32_t m_key;
+			std::uint8_t  m_slot;   // screen rect: the slot whose view shows it, or every_slot
 			float         m_shown;  // 0 to 1: how far it has faded in
 			float         m_tween;  // 0 to 1: how far from the from colours to its own
 			std::uint32_t m_from;
@@ -162,8 +174,9 @@ namespace p2sr {
 		};
 
 		// a new shape at the end of the list in these colours, matched with
-		// the cleared shape it replaces; null when the list is full.
-		shape_t* add( shape_kind_t kind, draw_layer_t layer, std::uint32_t key, std::uint32_t colour, std::uint32_t colour_b ) noexcept;
+		// the cleared shape it replaces (of the same slot); null when the list
+		// is full.
+		shape_t* add( shape_kind_t kind, draw_layer_t layer, std::uint32_t key, std::uint32_t colour, std::uint32_t colour_b, std::uint8_t slot = every_slot ) noexcept;
 		// moves the fades on by step (a fraction of the fade time) and
 		// drops the shapes that are gone.
 		void advance( float step ) noexcept;
@@ -181,6 +194,7 @@ namespace p2sr {
 		std::array< float, 2 >                                                 m_shade_amount{ };  // left, right: 0 to 1, how far dimmed
 		std::array< float, 2 >                                                 m_shade_width{ };   // left, right: the width now, in dp
 		bool                                                                   m_showing{ };       // the last published frame had triangles or labels
+		std::uint8_t                                                           m_slot{ };          // set_slot( )
 	};
 
 	// a box's twelve edges as world points (corner pairs), rotated by yaw

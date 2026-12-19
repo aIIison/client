@@ -720,16 +720,16 @@ namespace p2sr {
 	}
 
 	// the custom crosshair and portal indicator (#774): screen rects in the
-	// overlay, the held portal gun from the bridge, crosshair_scale's
+	// overlay, each split-screen robot's portal gun from the bridge (#1399), crosshair_scale's
 	// window height, and a live preview on the Crosshair section's heading.
 	void Client::install_crosshair( ) {
 		crosshair::crosshair_sources_t sources{ };
 		sources.m_events     = &m_events;
 		sources.m_config     = &m_config;
 		sources.m_draw       = m_screen_lines ? &m_engine.world_draw( ) : nullptr;
-		sources.m_portal_gun = []( void* context, crosshair::quickhud_state_t& out ) {
+		sources.m_portal_gun = []( void* context, std::int32_t slot, crosshair::quickhud_state_t& out ) {
 			EngineBridge::portal_gun_t gun{ };
-			if( !static_cast< Client* >( context )->m_engine.portal_gun( gun ) )
+			if( !static_cast< Client* >( context )->m_engine.portal_gun( slot, gun ) )
 				return false;
 			out.m_held          = gun.m_held;
 			out.m_can_fire[ 0 ] = gun.m_can_fire[ 0 ];
@@ -738,14 +738,15 @@ namespace p2sr {
 			out.m_placed[ 1 ]   = gun.m_placed[ 1 ];
 			return true;
 		};
-		sources.m_scale = []( void* context ) {
-			auto&         client = *static_cast< Client* >( context );
-			view_matrix_t matrix{ };
-			float         width{ }, height{ };
-			const int     lines = client.feature_active( feature_t::crosshair_scale ) ? client.m_features[ static_cast< std::size_t >( feature_t::crosshair_scale ) ] : 0;
-			if( lines <= 0 || !client.m_engine.view( matrix, width, height ) )
-				return 1.0f;
-			return crosshair_scale_for( lines, static_cast< int >( height ) );
+		sources.m_controlled_slot = member_callback< &Client::m_engine, &EngineBridge::controlled_slot >;
+		sources.m_scale           = []( void* context ) {
+            auto&         client = *static_cast< Client* >( context );
+            view_matrix_t matrix{ };
+            float         width{ }, height{ };
+            const int     lines = client.feature_active( feature_t::crosshair_scale ) ? client.m_features[ static_cast< std::size_t >( feature_t::crosshair_scale ) ] : 0;
+            if( lines <= 0 || !client.m_engine.view( matrix, width, height ) )
+                return 1.0f;
+            return crosshair_scale_for( lines, static_cast< int >( height ) );
 		};
 		sources.m_game_draws = []( void* context ) {
 			bool shown = true;

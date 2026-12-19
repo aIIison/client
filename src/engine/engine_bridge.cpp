@@ -762,6 +762,16 @@ namespace p2sr {
 		if( !frame )
 			return nullptr;
 
+		// the slot whose view this is, so the screen rects kept to a slot
+		// (each robot's portal indicator, #1399) show in their own view.
+		const std::uint8_t slot = view_slot( split_screen, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) );
+		bridge->m_world_draw.set_slot( slot );
+		if( split_screen && bridge->m_scene_view < 2 && bridge->m_logged_slots[ bridge->m_scene_view ] != slot ) {
+			// one line when a view's slot changes; the game tests read it.
+			bridge->m_logged_slots[ bridge->m_scene_view ] = slot;
+			console_detail( "[p2sr] world overlay: view %d draws split-screen slot %d at %.0f,%.0f %.0fx%.0f\n", static_cast< int >( bridge->m_scene_view ), static_cast< int >( slot ),
+			                static_cast< double >( area.m_x ), static_cast< double >( area.m_y ), static_cast< double >( area.m_width ), static_cast< double >( area.m_height ) );
+		}
 		if( split )
 			bridge->m_world_draw.frame_view( *frame, matrix, area, bridge->m_scene_view, width, height );
 		else
@@ -1267,6 +1277,8 @@ namespace p2sr {
 			float           width = 0, height = 0;
 			screen_frame_t* frame = !m_scene_depth.installed( ) || m_scene_quiet >= 2 ? m_screen_lines->begin( ) : nullptr;
 			if( frame && view( matrix, width, height ) ) {
+				// outside the views, split screen's is the controlled robot's.
+				m_world_draw.set_slot( view_slot( m_game_state->m_splitscreen, controlled_slot( ) ) );
 				m_world_draw.frame( *frame, matrix, width, height );
 				m_screen_lines->publish( frame );
 			} else if( frame ) {

@@ -294,6 +294,16 @@ namespace p2sr {
 		return true;
 	}
 
+	std::uint8_t view_slot( bool splitscreen, std::int32_t active_slot ) noexcept {
+		return splitscreen && active_slot == 1 ? 1 : 0;
+	}
+
+	std::int32_t slot_player( bool splitscreen, std::int32_t slot, std::int32_t local_player ) noexcept {
+		if( !splitscreen )
+			return local_player;
+		return slot == 1 ? 2 : 1;
+	}
+
 	bool parse_button_command( const char* name, std::size_t& index, bool& down ) noexcept {
 		if( !name || ( name[ 0 ] != '+' && name[ 0 ] != '-' ) )
 			return false;

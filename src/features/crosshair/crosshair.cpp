@@ -282,7 +282,7 @@ namespace p2sr::crosshair {
 			return;
 		m_crosshair = crosshair;
 		m_quickhud  = quickhud;
-		m_state     = { };
+		m_states    = { };
 		m_dirty     = true;
 	}
 
@@ -484,20 +484,37 @@ namespace p2sr::crosshair {
 			self->m_dirty = true;
 		}
 		if( quickhud ) {
+			// in split screen each robot's view shows its own gun (#1399).
+			const bool split = state.m_splitscreen;
+			if( split != self->m_split ) {
+				self->m_split       = split;
+				self->m_states[ 1 ] = { };
+				self->m_dirty       = true;
+			}
 			// hud_quickinfo 0: the game draws no brackets, so no side shows.
-			quickhud_state_t gun{ };
-			const bool       quickinfo = !self->m_sources.m_quickinfo || self->m_sources.m_quickinfo( self->m_sources.m_context );
-			if( !quickinfo || !self->m_sources.m_portal_gun( self->m_sources.m_context, gun ) )
-				gun = { };
-			if( gun != self->m_state ) {
-				self->m_state = gun;
-				self->m_dirty = true;
+			const bool        quickinfo = !self->m_sources.m_quickinfo || self->m_sources.m_quickinfo( self->m_sources.m_context );
+			const std::size_t slots     = split ? split_slots : 1;
+			for( std::size_t slot = 0; slot < slots; ++slot ) {
+				quickhud_state_t gun{ };
+				if( !quickinfo || !self->m_sources.m_portal_gun( self->m_sources.m_context, static_cast< std::int32_t >( slot ), gun ) )
+					gun = { };
+				if( gun == self->m_states[ slot ] )
+					continue;
+				self->m_states[ slot ] = gun;
+				self->m_dirty          = true;
 				// one line when the portals change; the game tests read it.
-				console_detail( "[p2sr] custom_quickhud: gun %s, blue %s, orange %s\n", gun.m_held ? "held" : "not held",
+				constexpr const char* slot_names[]{ "slot 0: ", "slot 1: " };
+				console_detail( "[p2sr] custom_quickhud: %sgun %s, blue %s, orange %s\n", split ? slot_names[ slot ] : "", gun.m_held ? "held" : "not held",
 				                !gun.m_can_fire[ 0 ] ? "can't fire" : gun.m_placed[ 0 ] ? "placed"
 				                                                                        : "not placed",
 				                !gun.m_can_fire[ 1 ] ? "can't fire" : gun.m_placed[ 1 ] ? "placed"
 				                                                                        : "not placed" );
+			}
+			// the pictures, one set in the screen's centre: the controlled robot's.
+			const std::int32_t controlled = split && self->m_sources.m_controlled_slot && self->m_sources.m_controlled_slot( self->m_sources.m_context ) == 1 ? 1 : 0;
+			if( controlled != self->m_picture_slot ) {
+				self->m_picture_slot = controlled;
+				self->m_dirty        = self->m_dirty || self->quickhud_pictures( );
 			}
 		}
 		if( self->m_dirty || !self->m_shown )
@@ -521,10 +538,10 @@ namespace p2sr::crosshair {
             row.m_width  = place.m_width;
             row.m_height = place.m_height;
 		};
-		const auto add_rects = [ & ]( ) {
+		const auto add_rects = [ & ]( std::uint8_t slot ) {
 			for( std::size_t index = 0; index < m_rects.m_count; ++index ) {
 				const rect_t& rect = m_rects.m_rects[ index ];
-				count += draw.add_screen_rect( draw_layer_t::crosshair, rect.m_x, rect.m_y, rect.m_width, rect.m_height, rect.m_colour, rect.m_key ) ? 1 : 0;
+				count += draw.add_screen_rect( draw_layer_t::crosshair, rect.m_x, rect.m_y, rect.m_width, rect.m_height, rect.m_colour, rect.m_key, slot ) ? 1 : 0;
 			}
 		};
 
@@ -536,20 +553,25 @@ namespace p2sr::crosshair {
 					add_row( m_picture, layers[ index ].m_place, layers[ index ].m_tint );
 			} else {
 				crosshair_rects( m_options, m_scale, m_rects );
-				add_rects( );
+				add_rects( WorldDraw::every_slot );
 			}
 		}
 		if( quickhud_drawn( ) ) {
 			if( quickhud_pictures( ) ) {
-				for( int side = 0; side < 2 && m_state.m_held; ++side ) {
-					if( !m_state.m_can_fire[ side ] )
+				const quickhud_state_t& state = m_states[ m_split ? static_cast< std::size_t >( m_picture_slot ) : 0 ];
+				for( int side = 0; side < 2 && state.m_held; ++side ) {
+					if( !state.m_can_fire[ side ] )
 						continue;
-					const picture_t& picture = m_set[ side ][ m_state.m_placed[ side ] ? 1 : 0 ];
+					const picture_t& picture = m_set[ side ][ state.m_placed[ side ] ? 1 : 0 ];
 					add_row( picture, side_place( side, picture.m_width, picture.m_height, m_scale ), 0xFFFFFFFFu );
 				}
 			} else {
-				quickhud_rects( m_quickhud_options, m_state, m_scale, m_rects );
-				add_rects( );
+				// in split screen each slot's, kept to its own view (#1399).
+				const std::size_t slots = m_split ? split_slots : 1;
+				for( std::size_t slot = 0; slot < slots; ++slot ) {
+					quickhud_rects( m_quickhud_options, m_states[ slot ], m_scale, m_rects );
+					add_rects( m_split ? static_cast< std::uint8_t >( slot ) : WorldDraw::every_slot );
+				}
 			}
 		}
 		show_rows( pictures );

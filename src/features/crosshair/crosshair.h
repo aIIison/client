@@ -36,6 +36,9 @@
 // and while both rows are off it does nothing but one branch. The portal
 // indicator can be hidden altogether (#953, hidden_setting): nothing of it is
 // drawn, the stock brackets are hidden too, and the portal gun isn't read.
+// In split screen (Solo Co-op) each robot's view shows its own portal gun
+// (#1399): the shapes are built for each slot and kept to its view; the
+// pictures, one set in the screen's centre, show the controlled robot's.
 // Game thread.
 namespace p2sr::crosshair {
 	// the options' settings.
@@ -70,6 +73,9 @@ namespace p2sr::crosshair {
 	// (#1375): what the first map had stays until the attempt ends.
 	inline constexpr const char* attempt_lock_note{ "Locked for the Run mode attempt: change it once the attempt ends" };
 
+	// split screen's slots, each with its own view and portal gun (#1399).
+	inline constexpr std::size_t split_slots{ 2 };
+
 	// the preview: side by side pixels, drawn at preview_scale.
 	inline constexpr std::int32_t preview_side{ 128 };
 	inline constexpr float        preview_scale{ 2.0f };
@@ -80,7 +86,12 @@ namespace p2sr::crosshair {
 		WorldDraw* m_draw;  // null: nothing can be drawn, install fails
 
 		// the held portal gun as the quickhud shows it; false: none held.
-		bool ( *m_portal_gun )( void* context, quickhud_state_t& out );
+		// slot: in split screen the robot of that slot (0, 1); otherwise
+		// the local player, whatever the slot.
+		bool ( *m_portal_gun )( void* context, std::int32_t slot, quickhud_state_t& out );
+		// in split screen the slot the keyboard and mouse play (0, 1), whose
+		// state the pictures show; null: 0.
+		std::int32_t ( *m_controlled_slot )( void* context );
 		// the scale crosshair_scale draws at on the window as it is now; 1 for stock.
 		float ( *m_scale )( void* context );
 		// the preview picture's source on the section's heading, "" for none;
@@ -219,21 +230,23 @@ namespace p2sr::crosshair {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
 		}
 
-		crosshair_sources_t m_sources{ };
-		bool                m_installed{ };
-		bool                m_listening{ };
-		bool                m_crosshair{ };
-		bool                m_quickhud{ };
-		bool                m_shown{ };            // shapes are in the layer
-		bool                m_game_draws{ true };  // as last asked, for its log line
-		bool                m_dirty{ };            // the shapes need building at the next frame
-		bool                m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
-		float               m_scale{ 1.0f };
-		crosshair_options_t m_options{ };
-		quickhud_options_t  m_quickhud_options{ };
-		quickhud_state_t    m_state{ };
-		rect_list_t         m_rects{ };
-		int                 m_preview{ -1 };  // which of the two preview names is shown; -1 none
+		crosshair_sources_t                         m_sources{ };
+		bool                                        m_installed{ };
+		bool                                        m_listening{ };
+		bool                                        m_crosshair{ };
+		bool                                        m_quickhud{ };
+		bool                                        m_shown{ };            // shapes are in the layer
+		bool                                        m_game_draws{ true };  // as last asked, for its log line
+		bool                                        m_dirty{ };            // the shapes need building at the next frame
+		bool                                        m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
+		float                                       m_scale{ 1.0f };
+		crosshair_options_t                         m_options{ };
+		quickhud_options_t                          m_quickhud_options{ };
+		bool                                        m_split{ };         // split screen: a quickhud for each slot's view (#1399)
+		std::int32_t                                m_picture_slot{ };  // split screen: the slot whose state the pictures show
+		std::array< quickhud_state_t, split_slots > m_states{ };        // each slot's; only the first outside split screen
+		rect_list_t                                 m_rects{ };
+		int                                         m_preview{ -1 };  // which of the two preview names is shown; -1 none
 
 		std::array< setting_id_t, option_count > m_settings{ };  // the options', to tell their changes from others'
 

@@ -112,7 +112,7 @@ namespace p2sr {
 		return hash ? hash : 1;
 	}
 
-	WorldDraw::shape_t* WorldDraw::add( shape_kind_t kind, draw_layer_t layer, std::uint32_t key, std::uint32_t colour, std::uint32_t colour_b ) noexcept {
+	WorldDraw::shape_t* WorldDraw::add( shape_kind_t kind, draw_layer_t layer, std::uint32_t key, std::uint32_t colour, std::uint32_t colour_b, std::uint8_t slot ) noexcept {
 		// a full list first lets go of the layer's cleared shapes, fading
 		// or not.
 		if( m_count >= max_shapes ) {
@@ -131,6 +131,7 @@ namespace p2sr {
 		shape.m_kind     = kind;
 		shape.m_layer    = layer;
 		shape.m_key      = key;
+		shape.m_slot     = slot;
 		shape.m_colour   = colour;
 		shape.m_colour_b = colour_b;
 		shape.m_from     = colour;
@@ -145,11 +146,11 @@ namespace p2sr {
 			std::size_t place = 0;
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				const shape_t& other = m_shapes[ index ];
-				place += !other.m_cleared && other.m_layer == layer && other.m_key == key && other.m_kind == kind ? 1 : 0;
+				place += !other.m_cleared && other.m_layer == layer && other.m_key == key && other.m_kind == kind && other.m_slot == slot ? 1 : 0;
 			}
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				const shape_t& old = m_shapes[ index ];
-				if( !old.m_cleared || old.m_layer != layer || old.m_key != key || old.m_kind != kind || place-- != 0 )
+				if( !old.m_cleared || old.m_layer != layer || old.m_key != key || old.m_kind != kind || old.m_slot != slot || place-- != 0 )
 					continue;
 
 				shape.m_shown = old.m_shown;
@@ -224,11 +225,11 @@ namespace p2sr {
 		return true;
 	}
 
-	bool WorldDraw::add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key ) noexcept {
+	bool WorldDraw::add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key, std::uint8_t slot ) noexcept {
 		if( !( width > 0.0f ) || !( height > 0.0f ) )
 			return false;
 
-		shape_t* shape = add( shape_kind_t::screen_rect, layer, key, colour, colour );
+		shape_t* shape = add( shape_kind_t::screen_rect, layer, key, colour, colour, slot );
 		if( !shape )
 			return false;
 
@@ -547,8 +548,9 @@ namespace p2sr {
 			}
 			case shape_kind_t::screen_rect: {
 				// whole pixels from the centre the game uses; depth 0, the
-				// near plane: nothing in the scene is in front of it.
-				if( !sink.room( 2 ) )
+				// near plane: nothing in the scene is in front of it. one
+				// kept to a slot shows in that slot's view only.
+				if( ( shape.m_slot != every_slot && shape.m_slot != m_slot ) || !sink.room( 2 ) )
 					break;
 				const float          left = std::floor( width * 0.5f ) + shape.m_a.m_x, top = std::floor( height * 0.5f ) + shape.m_a.m_y;
 				const float          right = left + shape.m_b.m_x, bottom = top + shape.m_b.m_y;

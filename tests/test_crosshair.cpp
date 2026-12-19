@@ -166,7 +166,9 @@ namespace p2sr::tests {
 			Config                       m_config;
 			game_state_t                 m_state{ };
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
-			quickhud_state_t             m_gun{ };
+			quickhud_state_t             m_gun{ };         // slot 0's, or the local player's
+			quickhud_state_t             m_second_gun{ };  // split screen's slot 1
+			unsigned                     m_slots_read{ };  // a bit for each slot read
 			bool                         m_game_draws{ true };
 			bool                         m_quickinfo{ true };
 			int                          m_gun_reads{ };
@@ -183,10 +185,11 @@ namespace p2sr::tests {
 				sources.m_events     = &m_events;
 				sources.m_config     = &m_config;
 				sources.m_draw       = m_draw.get( );
-				sources.m_portal_gun = []( void* context, quickhud_state_t& out ) {
+				sources.m_portal_gun = []( void* context, std::int32_t slot, quickhud_state_t& out ) {
 					auto* rig = static_cast< rig_t* >( context );
-					out       = rig->m_gun;
+					out       = slot == 1 ? rig->m_second_gun : rig->m_gun;
 					++rig->m_gun_reads;
+					rig->m_slots_read |= 1u << slot;
 					return true;
 				};
 				sources.m_game_draws = []( void* context ) {
@@ -336,6 +339,54 @@ namespace p2sr::tests {
 			rig->m_quickinfo = true;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == dotted;
+			rig->m_crosshair.remove( );
+			return ok;
+		}
+
+		// split screen (#1399): each robot's portal indicator comes from its
+		// own portal gun and shows in its own view only; the crosshair in
+		// both. Outside split screen one, from the local player, in any view.
+		bool test_split_quickhud( ) {
+			auto rig = std::make_unique< rig_t >( );
+			bool ok  = rig->install( );
+			copy_text( rig->m_state.m_map, "mp_coop_doors" );
+			rig->m_crosshair.set_enabled( true, true );
+			// blue's robot fires its first portal, orange's its second, both placed.
+			rig->m_gun                 = { true, { true, false }, { true, false } };
+			rig->m_second_gun          = { true, { false, true }, { false, true } };
+			rig->m_state.m_splitscreen = true;
+			rig->frame( );
+			ok = ok && rig->m_slots_read == 3u;
+
+			// a slot's view: whether it shows the blue side, the orange side.
+			auto       frame = std::make_unique< screen_frame_t >( );
+			double     now   = 0.0;
+			const auto sides = [ & ]( std::uint8_t slot, bool& blue, bool& orange ) {
+				rig->m_draw->set_slot( slot );
+				rig->m_draw->frame_view( *frame, view_matrix_t{ }, { 0, 0, 640, 720 }, slot, 1280, 720, now );
+				now += 0.2;
+				blue = orange = false;
+				for( std::size_t vertex = 0; vertex < frame->m_triangles * 3; ++vertex ) {
+					const std::uint32_t colour = frame->m_vertices[ vertex ].m_colour & 0xFFFFFFu;
+					blue                       = blue || colour == 0x40A0FFu;
+					orange                     = orange || colour == 0xFFA020u;
+				}
+				return frame->m_triangles;
+			};
+			bool blue{ }, orange{ };
+			for( int fade = 0; fade < 3; ++fade )
+				sides( 0, blue, orange );
+			const std::size_t first = sides( 0, blue, orange );
+			ok                      = ok && first > 8 && blue && !orange;
+			ok                      = ok && sides( 1, blue, orange ) == first && !blue && orange;
+
+			// one player: only the local player's gun, its side in any view.
+			rig->m_state.m_splitscreen = false;
+			rig->m_slots_read          = 0;
+			rig->m_gun.m_placed[ 0 ]   = false;  // a change, so it is read and built again
+			rig->frame( );
+			sides( 1, blue, orange );  // the slots' own fade out
+			ok = ok && rig->m_slots_read == 1u && sides( 1, blue, orange ) == first && blue && !orange;
 			rig->m_crosshair.remove( );
 			return ok;
 		}
@@ -652,6 +703,7 @@ namespace p2sr::tests {
 		    { "crosshair_options", test_crosshair_options },
 		    { "crosshair_feature", test_crosshair_feature },
 		    { "crosshair_game_draws", test_game_draws },
+		    { "crosshair_split_quickhud", test_split_quickhud },
 		    { "crosshair_quickhud_hidden", test_quickhud_hidden },
 		    { "crosshair_heading_image", test_heading_image },
 		    { "crosshair_png_decode", test_png_decode },
