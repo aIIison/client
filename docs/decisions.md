@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Leaving a demo asks first, and the demo pauses meanwhile
+**Decision:** Escape during demo playback no longer stops the demo at once: it asks whether to
+leave, through a confirmation in the client's own look, so a stray press doesn't lose the place
+in the demo. Cancelling goes on exactly where playback was, so the demo holds still while the
+question is open; the maintainer left that choice to the agent, which picked pausing.
+**Means:** #1401: Escape and the playback bar's Stop open "Leave the demo?" over the demo (it
+fades in and out and dims the demo; it shows even with the bar or the whole demo UI hidden).
+Leave (Enter or a click) stops the demo; Keep watching (Escape or a click) closes it and plays
+on from the same tick, or stays paused if the player had paused. A demo the question paused is
+unpaused as it stops, so the next one doesn't start paused. Other playback keys wait for the
+answer. `p2sr_playback stop` still stops at once for scripts; `p2sr_playback esc|enter` press
+those keys. Keyboard and mouse only, as for every screen (no controller support). The wiki's
+demo page says so.
+
 ### 2026-12-18 · maintainer · Viewsnaps: what a client may do with the mouse
 **Decision:** Anything the client does to raw mouse counts must behave exactly like a change of
 the mouse's DPI, where a different DPI on X and on Y counts too, since some mice offer it.

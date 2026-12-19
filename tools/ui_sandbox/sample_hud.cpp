@@ -2,6 +2,7 @@
 
 #include "hud/hud_share.h"
 #include "sandbox_common.h"
+#include "screen_input.h"
 #include "text.h"
 
 #include <chrono>
@@ -338,9 +339,10 @@ namespace p2sr::sandbox {
 		}
 		m_state.m_tick = 1000 + ( m_grow ? 288000 : 1080 );
 
-		m_clean   = layout == "clean";
+		m_clean   = layout == "clean" || layout == "leave-clean";
 		m_no_bar  = layout == "nobar";
-		m_demo    = m_clean || m_no_bar || layout == "demo";
+		m_leave   = layout == "leave" || layout == "leave-clean";
+		m_demo    = m_clean || m_no_bar || m_leave || layout == "demo";
 		m_present = layout == "present";
 		if( m_demo ) {
 			boards::PlaybackControls::sources_t playback{ };
@@ -397,6 +399,8 @@ namespace p2sr::sandbox {
 		}
 		if( m_no_bar && m_frame == 30 )
 			m_playback.set_bar_hidden( true );
+		if( m_leave && m_frame == 32 )
+			m_playback.key( ui_key::escape );
 		if( m_fullgame_run )
 			++m_state.m_tick;
 		// frames around 60 FPS with some jitter and a hitch every two seconds,

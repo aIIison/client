@@ -25,7 +25,10 @@ namespace p2sr::hud {
 // the HUD and notices) can fade out while the demo plays on (#717), or only
 // the bar (#805); the keys still work, and nothing is left in the bar's
 // place (#948). The HUD's elements at the bottom edge are lifted clear of
-// the bar only while it shows. Everything on the game thread.
+// the bar only while it shows. Escape and the bar's Stop ask "Leave the
+// demo?" first (#1401): the demo pauses under the question, Leave (Enter)
+// stops it and Keep watching (Escape) plays on from the same tick. Everything
+// on the game thread.
 namespace p2sr::boards {
 	// the speeds the controls step through.
 	inline constexpr float        playback_speeds[]{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
@@ -146,6 +149,11 @@ namespace p2sr::boards {
 			return m_clean || m_bar_hidden;
 		}
 
+		// "Leave the demo?" is open (#1401); it takes clicks whatever the bar does.
+		bool asking( ) const noexcept {
+			return m_asking;
+		}
+
 		bool paused( ) const noexcept {
 			return m_paused;
 		}
@@ -175,8 +183,15 @@ namespace p2sr::boards {
 		bool step( );
 		bool restart( );
 		bool set_speed( std::int32_t speed );
+		// stops the demo at once, answering an open question.
 		bool stop( );
 		bool switch_side( );
+
+		// "Leave the demo?" opens, pausing the demo if it plays; cancel_leave
+		// closes it and plays on if it paused it. false when it was already
+		// so or no demo shows.
+		bool ask_leave( );
+		bool cancel_leave( );
 
 		// the whole demo UI faded out, or back in.
 		bool set_clean( bool clean );
@@ -186,11 +201,14 @@ namespace p2sr::boards {
 		bool set_bar_hidden( bool hidden );
 
 		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame
-		// step, R back to the start, H the demo UI, C the bar, Escape stop.
+		// step, R back to the start, H the demo UI, C the bar, Escape asks
+		// "Leave the demo?". while it asks, only Enter (leave) and Escape
+		// (keep watching) act.
 		void key( std::int32_t key );
 
 		// p2sr_playback <control>: the same controls from the console, for
-		// the game tests. false for an unknown control.
+		// the game tests; esc and enter are those keys. false for an unknown
+		// control.
 		bool command( const char* control, const char* value );
 
 	private:
@@ -232,11 +250,13 @@ namespace p2sr::boards {
 		std::uint32_t m_boards_revision{ };
 		std::int32_t  m_switch_tick{ -1 };  // where the demo switched to goes on; -1: none
 		bool          m_switch_loading{ };  // the demo before it stopped
+		bool          m_resume{ };          // the question paused the demo: cancelling plays on
 
 		// bound values.
 		bool                                   m_paused{ };
 		bool                                   m_clean{ };
 		bool                                   m_bar_hidden{ };
+		bool                                   m_asking{ };  // "Leave the demo?" is open
 		std::int32_t                           m_speed{ normal_speed };
 		std::int32_t                           m_position{ };
 		bool                                   m_has_length{ };

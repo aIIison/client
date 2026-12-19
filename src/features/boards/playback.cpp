@@ -78,7 +78,7 @@ namespace p2sr::boards {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		bool bound = text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) && text( "length", m_length, sizeof( m_length ) ) &&
-		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) && ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
+		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) && ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "asking", &m_asking ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
 		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -120,6 +120,12 @@ namespace p2sr::boards {
 		} );
 		event( "stop", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->stop( );
+		} );
+		event( "ask_leave", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->ask_leave( );
+		} );
+		event( "cancel", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->cancel_leave( );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -309,10 +315,46 @@ namespace p2sr::boards {
 
 	bool PlaybackControls::stop( ) {
 		m_seek_frames = 0;
+		// the question's pause ends with it: the next demo doesn't start paused.
+		if( std::exchange( m_resume, false ) )
+			toggle_pause( );
+		if( std::exchange( m_asking, false ) )
+			publish( );
 		return run( "stopdemo" );
 	}
 
+	bool PlaybackControls::ask_leave( ) {
+		if( !m_showing || m_asking )
+			return false;
+
+		// the demo holds still under the question, so Keep watching goes on
+		// from the same tick.
+		m_asking = true;
+		m_resume = !m_paused && toggle_pause( );
+		publish( );
+		return true;
+	}
+
+	bool PlaybackControls::cancel_leave( ) {
+		if( !m_asking )
+			return false;
+
+		m_asking = false;
+		if( std::exchange( m_resume, false ) )
+			toggle_pause( );
+		publish( );
+		return true;
+	}
+
 	void PlaybackControls::key( std::int32_t key ) {
+		if( m_asking ) {
+			if( key == ui_key::escape )
+				cancel_leave( );
+			else if( key == ui_key::enter || key == ui_key::numpad_enter )
+				stop( );
+			return;
+		}
+
 		switch( key ) {
 		case ui_key::space:
 			toggle_pause( );
@@ -345,7 +387,7 @@ namespace p2sr::boards {
 			switch_side( );
 			break;
 		case ui_key::escape:
-			stop( );
+			ask_leave( );
 			break;
 		default:
 			break;
@@ -379,6 +421,13 @@ namespace p2sr::boards {
 			return set_bar_hidden( !m_bar_hidden );
 		if( std::strcmp( control, "side" ) == 0 )
 			return switch_side( );
+		// the keys of "Leave the demo?": true when one acted.
+		const bool escape = std::strcmp( control, "esc" ) == 0;
+		if( escape || std::strcmp( control, "enter" ) == 0 ) {
+			const bool asking = m_asking;
+			key( escape ? ui_key::escape : ui_key::enter );
+			return asking || m_asking;
+		}
 
 		return false;
 	}
@@ -408,6 +457,8 @@ namespace p2sr::boards {
 		m_last_tick   = state.m_tick;
 		m_seek_target = -1;
 		m_seek_frames = 0;
+		m_asking      = false;
+		m_resume      = false;
 		take_demo( );
 		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
 		// a speed left from another demo would carry over otherwise.
@@ -421,6 +472,8 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::hide( ) {
+		m_asking = false;
+		m_resume = false;
 		if( m_sources.m_ui ) {
 			set_clean( false );
 			set_bar_hidden( false );
