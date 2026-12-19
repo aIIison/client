@@ -52,6 +52,13 @@ namespace p2sr::game {
 			signatures.chat_type                    = "8CHudChat";
 			signatures.chat_printf_slot             = 25;
 			signatures.chat_start_message_mode_slot = 26;
+
+			// the boot screen's stages (#1226, #1233, docs/re/boot.md):
+			// libtier0.so's COM_TimestampedLog export, cdecl varargs as on
+			// Windows. The moved bytes: push esi; push ebx; sub esp, 0x414.
+			signatures.startup_stage_export       = "COM_TimestampedLog";
+			signatures.startup_stage_log          = "56 53 81 EC ? ? 00 00 80 3D ? ? ? ? 00 0F B6 05";
+			signatures.startup_stage_log_prologue = 8;
 			return signatures;
 		}
 
