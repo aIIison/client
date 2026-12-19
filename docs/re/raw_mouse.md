@@ -171,6 +171,14 @@ on.
   thread posts `WM_*BUTTON*`, `WM_XBUTTON*`, `WM_MOUSEWHEEL` and `WM_MOUSEHWHEEL` to the game's
   window as Windows would (the `MK_` mask, double clicks, swapped buttons, the wheel's screen
   coordinates). Before switching, it reads every report waiting under the old registration.
+- It adds a batch's deltas only while the game's window is Windows' foreground (#1391), and asks
+  `GetForegroundWindow` for every batch that moved. The hook's events only say when to look
+  again: a copy kept from them could stay "not in front" after an alt-tab back in, and then every
+  report was dropped while the game held the mouse (#1471). A batch that finds the copy wrong
+  corrects it and wakes the thread to fix the registration. The input system's own
+  `WM_ACTIVATEAPP` handling (in the window procedure `0x10002640`: a joystick poll timestamp on
+  activation, `ResetInputState` (slot 28, `0x10003420`) on deactivation) never touches the raw
+  input registration.
 - `GetRawInputBuffer` returns the 64-bit `RAWINPUT` layout in a WOW64 process (a 24-byte header,
   records aligned to 8); a native 32-bit process gets the 16-byte header (`for_each_raw_mouse`).
 - Stop (the row off, or the client's shutdown) puts the game's registration back exactly as it
