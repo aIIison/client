@@ -26,7 +26,14 @@ stays off on Linux and reports why (port issue linked from the PR).
   export is checked against `55 8B EC 81 EC ? ? 00 00 0F B6 05` before it is detoured; the
   detour copies the first 9 bytes (`push ebp; mov ebp, esp; sub esp, 0x41c`), which are position
   independent.
-- **Linux:** not done (port issue).
+- **Linux (#1233):** export `COM_TimestampedLog` of `bin/linux32/libtier0.so` (SHA-256
+  `071273d86d2e4c82efb25a3aff20f6cfd84022ee2b58c8ee82b75adb343205c3`, the installed build of
+  2026-12-18), `0x13310`, found by its dynamic symbol (`nm -D`) and read with `objdump`. The
+  library isn't position independent, so no PC thunk: the export starts `push esi; push ebx;
+  sub esp, 0x414` (8 bytes, moved by the detour), then `cmp byte [0x555d5], 0` and the same
+  `movzx` of the switch byte (`0x555d8`) as on Windows; with neither set it returns at once.
+  Checked against `56 53 81 EC ? ? 00 00 80 3D ? ? ? ? 00 0F B6 05` (the two absolute addresses
+  are relocated at load). Runtime evidence: see "Evidence on Linux" below.
 
 **What it is.** A cdecl varargs function, `void COM_TimestampedLog( const char* format, ... )`.
 REA's decompile shows it formats the message into a 1 KB stack buffer and, only while its own
