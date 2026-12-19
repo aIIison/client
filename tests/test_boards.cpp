@@ -1764,6 +1764,70 @@ namespace p2sr::tests {
 			return played && during && back && still && given_up && refused;
 		}
 
+		// #1475: a list goes on only after a demo played to its end, by the
+		// demo's own tick: a seek ahead to the end goes on, the player leaving
+		// halfway ends the list and brings the screen back.
+		bool test_demo_watch_list( ) {
+			struct list_log_t {
+				std::string  m_log;
+				std::int32_t m_tick{ };
+			} log;
+			Events            events;
+			boards::DemoWatch watch;
+			watch.install( { &events,
+			                 []( void* context, const char* path, const char* ) {
+				                 static_cast< list_log_t* >( context )->m_log += std::filesystem::u8path( path ).filename( ).u8string( ) + ";";
+				                 return true;
+			                 },
+			                 []( void* context ) {
+				                 static_cast< list_log_t* >( context )->m_log += "back;";
+			                 },
+			                 &log,
+			                 []( void* context ) {
+				                 return static_cast< list_log_t* >( context )->m_tick;
+			                 } } );
+
+			// a fullgame demo whose header counts -552 ticks plays 1750.
+			const TempFolder            folder{ "watch_list" };
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
+			add_packet( bytes, 2, 1750, { }, 4 );
+			add_frame( bytes, 7, -552 );
+			std::vector< std::string > paths;
+			for( const char* name : { "a.dem", "b.dem", "c.dem" } ) {
+				paths.push_back( folder.file( name ) );
+				if( !write_file( paths.back( ), std::string( bytes.begin( ), bytes.end( ) ) ) )
+					return false;
+			}
+
+			game_state_t state{ };
+			const auto   play = [ & ]( std::int32_t from, std::int32_t to ) {
+                copy_text( state.m_map, "sp_a1_intro6" );
+                state.m_demo_playback = true;
+                for( log.m_tick = from; log.m_tick <= to; log.m_tick += 50 )
+                    events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+                state.m_demo_playback = false;
+                state.m_map[ 0 ]      = '\0';
+                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+
+			if( !watch.play_list( paths, "Run" ) )
+				return false;
+			play( 0, 1750 );  // to its end: on to b
+			const bool next = watch.waiting( ) && watch.list_index( ) == 1 && log.m_log == "a.dem;b.dem;";
+			play( 0, 800 );  // left halfway: the list ends, back to the screen
+			const bool left = !watch.waiting( ) && log.m_log == "a.dem;b.dem;back;";
+			log.m_log.clear( );
+			if( !watch.play_list( paths, "Run" ) )
+				return false;
+			play( 1700, 1750 );  // a seek ahead to the end: on to b
+			const bool sought = watch.waiting( ) && watch.list_index( ) == 1 && log.m_log == "a.dem;b.dem;";
+			watch.cancel( );
+			if( !next || !left || !sought )
+				std::printf( "  watch list: %s\n", log.m_log.c_str( ) );
+			return next && left && sought;
+		}
+
 		// #277: the screen a watch brings back opens after the main menu,
 		// so it sits above it, even when the watch hears each frame first.
 		bool test_demo_watch_above_menu( ) {
@@ -3141,6 +3205,7 @@ namespace p2sr::tests {
 		    { "boards own zones replay the run's demo", test_boards_own_zones },
 		    { "boards demo watch", test_demo_watch },
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
+		    { "boards demo watch list", test_demo_watch_list },
 		    { "boards playback controls", test_playback_controls },
 		    { "boards playback aligned jumps", test_playback_aligned_jumps },
 		    { "boards playback leave question", test_playback_leave },

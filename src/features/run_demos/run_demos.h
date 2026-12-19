@@ -74,8 +74,9 @@ namespace p2sr::run_demos {
 	// a folder it can't make); the result says the rest.
 	bool fetch( const speedrun::run_t& run, const options_t& options, result_t& result );
 
-	// sorts demos into the run's order: by where their map is in the game,
-	// then by file name with numbers as numbers (sar_autorecord's x, x_2,
-	// x_10), then blue before orange.
+	// sorts demos into the run's order: a recording's numbered sequence
+	// (sar_autorecord's x, x_2 ... x_10, the client's 01_map, 02_map) by its
+	// numbers, hub visits and all; the sequences, and demos named neither
+	// way, by where their (first) map is in the game; blue before orange.
 	void sort_demos( std::vector< demo_t >& demos );
 }

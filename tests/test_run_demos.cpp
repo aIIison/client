@@ -316,17 +316,69 @@ namespace p2sr::tests {
 			return !fetch( run, options, result ) && !fetch( speedrun::run_t{ }, none, result ) && run_folder( folder.path( ), "a/b" ).empty( );
 		}
 
+		bool same_names( const std::vector< run_demos::demo_t >& demos, const std::vector< const char* >& names ) {
+			if( demos.size( ) != names.size( ) )
+				return false;
+			for( std::size_t index = 0; index < names.size( ); ++index ) {
+				if( demos[ index ].m_name != names[ index ] )
+					return false;
+			}
+			return true;
+		}
+
 		bool test_sort( ) {
-			std::vector< run_demos::demo_t > demos{
-			    { "", "mp_coop_doors_10.dem", "mp_coop_doors", robot_t::blue },
-			    { "", "mp_coop_doors_2.dem", "mp_coop_doors", robot_t::orange },
-			    { "", "mp_coop_doors_2.dem", "mp_coop_doors", robot_t::blue },
-			    { "", "x.dem", "mp_coop_start", robot_t::orange },
-			    { "", "y.dem", "unknown_map", robot_t::blue },
+			// a single player run (#1475): sar_autorecord's base demo first,
+			// then _2 ... _10 as numbers, and a map played twice in a row.
+			std::vector< run_demos::demo_t > single{
+			    { "", "fullgame_54-53-250_10.dem", "sp_a2_intro", robot_t::none },
+			    { "", "fullgame_54-53-250_2.dem", "sp_a1_intro2", robot_t::none },
+			    { "", "fullgame_54-53-250_7.dem", "sp_a1_intro6", robot_t::none },
+			    { "", "fullgame_54-53-250.dem", "sp_a1_intro1", robot_t::none },
+			    { "", "fullgame_54-53-250_6.dem", "sp_a1_intro6", robot_t::none },
+			    { "", "fullgame_54-53-250_100.dem", "sp_a4_finale4", robot_t::none },
+			    { "", "fullgame_54-53-250_9.dem", "sp_a1_wakeup", robot_t::none },
 			};
-			sort_demos( demos );
-			return demos[ 0 ].m_map == "mp_coop_start" && demos[ 1 ].m_name == "mp_coop_doors_2.dem" && demos[ 1 ].m_robot == robot_t::blue && demos[ 2 ].m_robot == robot_t::orange &&
-			       demos[ 3 ].m_name == "mp_coop_doors_10.dem" && demos[ 4 ].m_map == "unknown_map";
+			sort_demos( single );
+			if( !same_names( single, { "fullgame_54-53-250.dem", "fullgame_54-53-250_2.dem", "fullgame_54-53-250_6.dem", "fullgame_54-53-250_7.dem", "fullgame_54-53-250_9.dem",
+			                           "fullgame_54-53-250_10.dem", "fullgame_54-53-250_100.dem" } ) )
+				return false;
+
+			// a coop run, both robots' folders in one download: the hub visits
+			// stay between their courses, each level blue then orange.
+			std::vector< run_demos::demo_t > coop{
+			    { "", "coop_21 (2).dem", "mp_coop_lobby_3", robot_t::orange },
+			    { "", "coop_11.dem", "mp_coop_lobby_3", robot_t::blue },
+			    { "", "coop_2.dem", "mp_coop_lobby_3", robot_t::blue },
+			    { "", "coop_3.dem", "mp_coop_wall_intro", robot_t::blue },
+			    { "", "coop (2).dem", "mp_coop_start", robot_t::orange },
+			    { "", "coop.dem", "mp_coop_start", robot_t::blue },
+			    { "", "coop_12.dem", "mp_coop_tbeam_redirect", robot_t::blue },
+			    { "", "coop_21.dem", "mp_coop_lobby_3", robot_t::blue },
+			    { "", "coop_10.dem", "mp_coop_wall_5", robot_t::blue },
+			};
+			sort_demos( coop );
+			if( !same_names( coop, { "coop.dem", "coop (2).dem", "coop_2.dem", "coop_3.dem", "coop_10.dem", "coop_11.dem", "coop_12.dem", "coop_21.dem", "coop_21 (2).dem" } ) )
+				return false;
+
+			// the client's own run names number from the front.
+			std::vector< run_demos::demo_t > client{
+			    { "", "03_mp_coop_lobby_3.dem", "mp_coop_lobby_3", robot_t::blue },
+			    { "", "10_mp_coop_lobby_3.dem", "mp_coop_lobby_3", robot_t::blue },
+			    { "", "01_mp_coop_start.dem", "mp_coop_start", robot_t::blue },
+			    { "", "04_mp_coop_doors.dem", "mp_coop_doors", robot_t::blue },
+			};
+			sort_demos( client );
+			if( !same_names( client, { "01_mp_coop_start.dem", "03_mp_coop_lobby_3.dem", "04_mp_coop_doors.dem", "10_mp_coop_lobby_3.dem" } ) )
+				return false;
+
+			// names that say nothing of the order: the maps' place in the game.
+			std::vector< run_demos::demo_t > named{
+			    { "", "doors.dem", "mp_coop_doors", robot_t::blue },
+			    { "", "y.dem", "unknown_map", robot_t::blue },
+			    { "", "start.dem", "mp_coop_start", robot_t::orange },
+			};
+			sort_demos( named );
+			return same_names( named, { "start.dem", "doors.dem", "y.dem" } );
 		}
 
 		const test_t tests[]{
