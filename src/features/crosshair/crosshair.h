@@ -253,7 +253,7 @@ namespace p2sr::crosshair {
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
 		bool                m_split{ };                                 // split screen: a set for each slot's view (#1399, #1412)
-		bool                m_slot_draws[ split_slots ]{ true, true };  // split screen: whether each slot's HUD draws the crosshair
+		bool                m_slot_draws[ split_slots ]{ true, true };  // whether each slot's HUD draws the crosshair; only the first outside split screen
 		bool                m_views_shown[ split_slots ]{ };            // split screen: each slot's view is on the screen
 		std::int32_t        m_centres[ split_slots ][ 2 ]{ };           // split screen: each view's centre from the screen's
 		quickhud_state_t    m_states[ split_slots ]{ };                 // each slot's; only the first outside split screen
