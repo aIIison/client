@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Partner sync feedback: challenge mode first
+**Decision:** RP9's sync feedback is done for coop challenge mode chambers only for now: the HUD
+element and the run-finished panel. Its fullgame and AMC parts (the fullgame HUD, per-level waits
+over a full run) wait. Choices the agent made: the feedback is one practice-only HUD element,
+"Recorded partner", at the top centre; meeting points are named by kind ("Airlock", "Airlock 2",
+"Exit"), not by the map's logic names; the partner's waits sit as pills under the meeting point
+that followed them on the Splits tab, at most three a row.
+**Means:** #1429 replaces RP5's countdown, wait and catch up toasts with
+`hud/partner_sync_hud` and adds the Splits tab's meeting point rows; the countdown runs to the
+catch up while a dependency holds the partner. The fullgame parts moved to #1443.
+
 ### 2026-12-19 · maintainer · No effect at the partner's feet when it catches up
 **Decision:** Asked whether a catch up should show a marker at the partner's feet, the maintainer
 left it to the agents; the choice is none: the partner only fades out and back in.

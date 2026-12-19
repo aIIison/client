@@ -219,6 +219,9 @@ namespace p2sr {
 		partner_sources.m_toast = []( void* context, const char* text ) {
 			static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
 		};
+		partner_sources.m_sync = []( void* context, const partner_sync::event_t& event ) {
+			static_cast< Client* >( context )->m_partner_sync_hud.show( event );
+		};
 		// an orange partner's runner on the coop scoreboard (#855).
 		// the chat keeps the name-change lines this causes out of its feed (#989).
 		partner_sources.m_name = []( void* context, const char* name ) {
@@ -826,6 +829,9 @@ namespace p2sr {
 		input.m_coop_guest  = m_timer.following( );
 		// the recorded partner's wait for the player (#974).
 		input.m_partner_waited = m_recorded_partner.waited( );
+		// its meeting points and waits against the recording (#1429).
+		if( m_recorded_partner.armed( ) )
+			input.m_partner_sync = &m_partner_sync_hud.log( );
 
 		cm::finish_view_t view{ };
 		cm::build_finish( input, view );

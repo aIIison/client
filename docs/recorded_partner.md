@@ -536,8 +536,15 @@ and the per-map `*.gates.json` lists.
   input re-anchors it: at the run's meeting, or, when the partner stood there first, at the
   runner's arrival in the run, the partner standing on until its own (so the runner's later
   steps line up and the partner doesn't wait for them again).
-- **Cues:** after 10 s on a dependency, "Partner waiting for your portal" (or press, the way
-  open, the object). The runner in a meeting point before the partner gets one "Partner in 1.20".
+- **Cues** (#1429): the **Recorded partner** HUD element (`hud/partner_sync_hud`, practice
+  layout, top centre) shows each meeting point the runner gets to with their delta to the
+  recording's runner there ("Airlock -0.40", from the runner tracks' arrivals), and while the
+  runner waits there first "Partner in 1.20", counting down; when a dependency before the meeting
+  holds the partner, the count runs to its catch up (none without the fade). After 10 s on a
+  dependency, "Partner waits for your portal" (or press, the way open, the object); when the wait
+  ends, "Waited for your portal 0.40" (0.10 or more). Meeting points, the wait that ended and
+  "Partner caught up" fade after 3 s. The run-finished panel's Splits tab lists the meeting
+  points against the recording, the partner's waits before each as pills.
 - **Catch up:** waiting on a dependency with the runner in the next meeting point for 1 s, the
   partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there, fades in
   and waits for the meeting ("Partner caught up"). No effect at its feet. Without the fade there is

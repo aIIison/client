@@ -223,6 +223,7 @@ add_executable(p2sr_tests
   tests/test_timer.cpp
   tests/test_demos.cpp
   tests/test_partner_clock.cpp
+  tests/test_partner_sync.cpp
   tests/test_triggers.cpp
   tests/test_restart.cpp
   tests/test_practice.cpp

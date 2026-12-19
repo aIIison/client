@@ -1923,7 +1923,8 @@ namespace p2sr::tests {
 			replay.watch( runner );
 			replay.start( 1000 );
 			std::int32_t ticks{ };
-			const bool   early = replay.arriving( 1000, ticks ) == 0 && ticks == 50;
+			// the door holds it at 610 until the catch up puts it there (#1429).
+			const bool early = replay.arriving( 1000, ticks ) == 0 && ticks == 10 + catch_up_ticks + catch_up_fade_ticks;
 			rig.follow( 1000, 1069 );
 			const bool waiting = replay.player_tick( 1069 ) == 610 && rig.m_fades.empty( );
 			// 60 ticks after it began to wait with the runner there (our

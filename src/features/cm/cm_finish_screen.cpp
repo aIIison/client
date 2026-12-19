@@ -141,6 +141,7 @@ namespace p2sr::cm {
 		toggle( "boards_problem", &view.m_boards_problem );
 		toggle( "coop_guest", &view.m_coop_guest );
 		toggle( "partner_waited", &view.m_partner_waited );
+		toggle( "partner_orange", &view.m_partner_orange );
 		constexpr std::size_t own_fields = 8;
 		ui_field_t            split_fields[ own_fields + pill_field_count ]{
             { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
@@ -154,6 +155,25 @@ namespace p2sr::cm {
         };
 		pill_fields( offsetof( finish_split_t, m_blue ), offsetof( finish_split_t, m_orange ), split_fields + own_fields );
 		bound = bound && ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), view.m_splits, sizeof( finish_split_t ), &view.m_split_count );
+		// the meeting points with a recorded partner (#1429), the waits as wait0 to wait2.
+		static_assert( max_meeting_waits == 3, "the meeting rows bind three wait pills" );
+		const ui_field_t meeting_fields[]{
+		    { "name", ui_value_t::text, offsetof( finish_meeting_t, m_name ), sizeof( finish_meeting_t::m_name ) },
+		    { "time", ui_value_t::text, offsetof( finish_meeting_t, m_time ), sizeof( finish_meeting_t::m_time ) },
+		    { "recording", ui_value_t::text, offsetof( finish_meeting_t, m_recording ), sizeof( finish_meeting_t::m_recording ) },
+		    { "delta", ui_value_t::text, offsetof( finish_meeting_t, m_delta ), sizeof( finish_meeting_t::m_delta ) },
+		    { "compared", ui_value_t::toggle, offsetof( finish_meeting_t, m_compared ), 0 },
+		    { "ahead", ui_value_t::toggle, offsetof( finish_meeting_t, m_ahead ), 0 },
+		    { "behind", ui_value_t::toggle, offsetof( finish_meeting_t, m_behind ), 0 },
+		    { "wait0", ui_value_t::text, offsetof( finish_meeting_t, m_waits[ 0 ] ), sizeof( finish_meeting_t::m_waits[ 0 ] ) },
+		    { "wait1", ui_value_t::text, offsetof( finish_meeting_t, m_waits[ 1 ] ), sizeof( finish_meeting_t::m_waits[ 1 ] ) },
+		    { "wait2", ui_value_t::text, offsetof( finish_meeting_t, m_waits[ 2 ] ), sizeof( finish_meeting_t::m_waits[ 2 ] ) },
+		    { "has_wait0", ui_value_t::toggle, offsetof( finish_meeting_t, m_has_wait[ 0 ] ), 0 },
+		    { "has_wait1", ui_value_t::toggle, offsetof( finish_meeting_t, m_has_wait[ 1 ] ), 0 },
+		    { "has_wait2", ui_value_t::toggle, offsetof( finish_meeting_t, m_has_wait[ 2 ] ), 0 },
+		};
+		bound = bound && ui.bind_list( m_model, "meetings", meeting_fields, sizeof( meeting_fields ) / sizeof( meeting_fields[ 0 ] ), view.m_meetings, sizeof( finish_meeting_t ),
+		                               &view.m_meeting_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );

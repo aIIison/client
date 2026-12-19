@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
+#include "hud/partner_sync.h"
 #include "replay.h"
 #include "view_check.h"
 #include "robot.h"
@@ -121,6 +122,9 @@ namespace p2sr::recorded_partner {
 		// fades a split-screen player's model on this client (Replay's
 		// catch up). optional: without it the partner never catches up.
 		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
+		// the partner's sync with the runner for the HUD (#1429): meeting
+		// points, the countdown, waits and catch ups. optional.
+		void ( *m_sync )( void* context, const partner_sync::event_t& event );
 		// one of the partner's meeting points was met in our game at the
 		// server's tick (exit: the level's exit), in Strict too: Retry from
 		// meeting point's savestate (#1428). optional.
@@ -241,8 +245,10 @@ namespace p2sr::recorded_partner {
 		void         fetch( );
 		void         fetch_other( );
 		void         take_loaded( );
-		void         cue_wait( );
+		void         cue_wait( std::int32_t ours );
 		void         cue_arriving( std::int32_t server_tick );
+		void         cue_meeting( const game_state_t& state, std::int32_t ours );
+		void         sync( const partner_sync::event_t& event );
 		bool         is_strict( ) const noexcept;
 		void         name_partner( );
 		void         unname( );
@@ -275,7 +281,14 @@ namespace p2sr::recorded_partner {
 		bool         m_end_said{ };    // the time it waited was said this level
 		Replay       m_replay;
 		std::int32_t m_cued{ -1 };       // the run tick of the wait that was said
-		std::int32_t m_countdown{ -1 };  // the meeting point whose countdown was said
+		std::int32_t m_countdown{ -1 };  // the meeting point whose countdown shows
+		// the partner's sync (#1429): our server tick of the run's start, the
+		// dependency waited at (its run tick), the next meeting point the
+		// runner gets to, and a savestate load not yet said.
+		std::int32_t m_run_origin{ };
+		std::int32_t m_wait_tick{ -1 };
+		std::size_t  m_next_meeting{ };
+		bool         m_rewound{ };
 		// the clock as each savestate slot saw it, and its map.
 		clock_save_t m_saved[ 10 ]{ };
 		char         m_saved_map[ 10 ][ max_map_name ]{ };
