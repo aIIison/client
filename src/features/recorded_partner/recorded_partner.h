@@ -126,8 +126,9 @@ namespace p2sr::recorded_partner {
 		// points, the countdown, waits and catch ups. optional.
 		void ( *m_sync )( void* context, const partner_sync::event_t& event );
 		// one of the partner's meeting points was met in our game at the
-		// server's tick (exit: the level's exit), in Strict too: Retry from
-		// meeting point's savestate (#1428). optional.
+		// server's tick (exit: the level's exit), the level's start
+		// included, in Strict too: Retry from meeting point's savestate
+		// (#1428). optional.
 		void ( *m_met )( void* context, bool exit, std::int32_t server_tick );
 	};
 

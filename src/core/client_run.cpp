@@ -350,11 +350,8 @@ namespace p2sr {
 		tool_sources.m_teleport_guest = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
 			return static_cast< Client* >( client )->m_engine.teleport( 1, position, angles, velocity );
 		};
-		tool_sources.m_timer    = &m_timer;
-		tool_sources.m_triggers = &m_triggers;
-		tool_sources.m_restart  = []( void* client ) {
-            return static_cast< Client* >( client )->request_restart( false );
-		};
+		tool_sources.m_timer      = &m_timer;
+		tool_sources.m_triggers   = &m_triggers;
 		const bool practice_ready = m_practice_tools.install( tool_sources );
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops, feature_t::savestates } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;

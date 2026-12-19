@@ -411,19 +411,16 @@ namespace p2sr::practice {
 		return request_instant( true, slot, print, context );
 	}
 
-	// RP8 (#1428): the last meeting point is meeting_slot's savestate on
-	// this map; before one was met it is the level's start, which the
-	// restart key's path goes back to.
+	// RP8 (#1428): the last meeting point, the level's start the first, is
+	// meeting_slot's savestate on this map.
 	bool Practice::retry_meeting( print_fn_t print, void* context ) {
 		if( !savestate_ready( meeting_slot, print, context ) )
 			return false;
-		if( std::strcmp( m_instant_slots[ meeting_slot - 1 ].m_map, m_sources.m_state->m_map ) == 0 )
-			return request_instant( true, meeting_slot, print, context );
-		if( !m_sources.m_restart || !m_sources.m_restart( m_sources.m_context ) ) {
-			say( print, context, "[p2sr] Retry from meeting point: the level couldn't restart" );
+		if( std::strcmp( m_instant_slots[ meeting_slot - 1 ].m_map, m_sources.m_state->m_map ) != 0 ) {
+			say( print, context, "[p2sr] Retry from meeting point: no meeting point with a recorded partner on this map yet" );
 			return false;
 		}
-		return true;
+		return request_instant( true, meeting_slot, print, context );
 	}
 
 	void Practice::meeting_met( bool exit, std::int32_t tick ) {
@@ -685,8 +682,8 @@ namespace p2sr::practice {
 			practice.stop_segment( );
 	}
 
-	// the level's start is the first meeting point (#1428): a savestate of
-	// an earlier one goes.
+	// a savestate of an earlier attempt's meeting point goes (#1428); the
+	// partner's level start is the first of this one's.
 	void Practice::on_level_start( void* context, const level_start_event_t& event ) {
 		auto& practice                                          = *static_cast< Practice* >( context );
 		practice.m_meet_tick                                    = event.m_tick;
@@ -718,7 +715,7 @@ namespace p2sr::practice {
 	void Practice::on_map( void* context, const map_loaded_event_t& event ) {
 		auto& practice = *static_cast< Practice* >( context );
 		practice.stop_segment( );
-		// a meeting point loop's start may be this level's start, which reloads it.
+		// a reload of this map keeps a meeting point loop.
 		if( std::strcmp( practice.m_sources.m_state->m_map, event.m_map ? event.m_map : "" ) != 0 )
 			practice.m_meet_loop = false;
 		// another map drops the instant savestates; a reload of this one keeps them.

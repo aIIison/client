@@ -418,6 +418,9 @@ namespace p2sr::recorded_partner {
 			partner.stop( );
 			return;
 		}
+		// the level's start is the first meeting point (#1428).
+		if( partner.m_sources.m_met )
+			partner.m_sources.m_met( partner.m_sources.m_context, false, event.m_tick );
 		partner.name_partner( );
 	}
 

@@ -125,9 +125,6 @@ namespace p2sr::practice {
 		const char* ( *m_host_problem )(void* context){ };
 		bool ( *m_ask_host )( void* context, const bookmark_t& bookmark ){ };
 		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles, const vector_t* velocity ){ };
-		// the restart key's path (#1428): Retry from meeting point before
-		// any was met goes back to the level's start. null: it can't.
-		bool ( *m_restart )( void* context ){ };
 	};
 
 	class Practice {
@@ -258,7 +255,7 @@ namespace p2sr::practice {
 		// while there are no instant savestates.
 		bool savestate_ready( std::size_t slot, print_fn_t print, void* context );
 		bool request_instant( bool load, std::size_t slot, print_fn_t print, void* context );
-		// meeting_slot's savestate on this map, else the level's start.
+		// meeting_slot's savestate on this map; false, and why said, without one.
 		bool retry_meeting( print_fn_t print, void* context );
 		// stop_control names the bind that ends the loop, for the player.
 		bool start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );
