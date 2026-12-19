@@ -27,8 +27,8 @@ namespace p2sr::demos {
 		return name;
 	}
 
-	bool challenge_mode_demo( const char* map, const std::string& index_name ) noexcept {
-		return map && find_cm_map( map ) && index_name.find( '/' ) == std::string::npos;
+	bool challenge_mode_demo( const char* map, const std::string& index_name, bool board_run ) noexcept {
+		return map && find_cm_map( map ) && ( index_name.empty( ) ? board_run : index_name.find( '/' ) == std::string::npos );
 	}
 
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept {
@@ -112,15 +112,21 @@ namespace p2sr::demos {
 
 		demo_header_t     header{ };
 		const std::string name = index_name( path, m_sources.m_folder.c_str( ) );
+		const bool        read = read_header( path, header );
+		// a demo from outside the demo folder: its time and segments if the
+		// boards have it.
+		std::int32_t final_ticks = no_time;
+		m_segments.clear( );
+		if( read && name.empty( ) && m_sources.m_board_run )
+			final_ticks = m_sources.m_board_run( m_sources.m_context, path, m_segments );
 		// another demo plays: whatever was watched ends.
-		if( !read_header( path, header ) || !challenge_mode_demo( header.m_map, name ) ) {
+		if( !read || !challenge_mode_demo( header.m_map, name, final_ticks != no_time ) ) {
 			m_sources.m_timer->stop_watching( );
 			return false;
 		}
 
 		// one of the player's own demos: its attempt's time, from the index.
-		std::int32_t final_ticks = no_time;
-		const bool   reset       = !name.empty( ) && reset_demo( name.c_str( ) );
+		const bool reset = !name.empty( ) && reset_demo( name.c_str( ) );
 		if( !name.empty( ) && !reset && m_sources.m_store ) {
 			std::vector< demo_t > found( 64 );
 			std::size_t           count = m_sources.m_store->demos( header.m_map, found.data( ), found.size( ) );
@@ -136,10 +142,7 @@ namespace p2sr::demos {
 
 		const cm_map_t* chamber = find_cm_map( header.m_map );
 		m_game_root             = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
-		m_segments.clear( );
-		if( name.empty( ) && m_sources.m_board_run )
-			final_ticks = m_sources.m_board_run( m_sources.m_context, path, m_segments );
-		m_coop = name.empty( ) && final_ticks != no_time && chamber && chamber->m_mode == cm_mode_t::coop;
+		m_coop                  = name.empty( ) && final_ticks != no_time && chamber && chamber->m_mode == cm_mode_t::coop;
 
 		// the time runs from the first frame the timer follows, start_tick
 		// into the demo; the splits follow once read.
