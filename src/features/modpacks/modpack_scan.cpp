@@ -1,7 +1,7 @@
 #include "modpack_scan.h"
 
 #include "files.h"
-#include "sha256.h"
+#include "blake3.h"
 #include "text.h"
 #include "vpk.h"
 
@@ -322,10 +322,10 @@ namespace p2sr::modpacks {
 			return true;
 		}
 
-		// a file's SHA-256: the last scan's while its size and write time are
+		// a file's BLAKE3 hash, as hex: the last scan's while its size and write time are
 		// the same, else read now. kept in result for the next scan; empty
 		// when it can't be read.
-		std::string cached_sha256( const scan_job_t& job, const fs::path& file, scan_result_t& result ) {
+		std::string cached_hash( const scan_job_t& job, const fs::path& file, scan_result_t& result ) {
 			std::error_code           error;
 			const fs::directory_entry entry{ file, error };
 			hashed_file_t             hashed{ file.generic_u8string( ), entry.file_size( error ), write_stamp( entry, error ), {} };
@@ -336,18 +336,20 @@ namespace p2sr::modpacks {
 				return left.m_file < right;
 			} );
 			if( found != job.m_hashes.end( ) && found->m_file == hashed.m_file && found->m_size == hashed.m_size && found->m_stamp == hashed.m_stamp )
-				hashed.m_sha256 = found->m_sha256;
-			else if( !file_sha256( hashed.m_file, hashed.m_sha256 ) )
+				hashed.m_hash = found->m_hash;
+			else if( blake3_digest_t digest{ }; file_blake3( hashed.m_file, digest ) )
+				hashed.m_hash = blake3_hex( digest );
+			else
 				return { };
 
 			result.m_hashes.push_back( hashed );
-			return hashed.m_sha256;
+			return hashed.m_hash;
 		}
 
 		// a mounted modpack's manifest and whether it is approved (#1013).
 		void check_approval( const scan_job_t& job, const pack_files_t& files, pack_info_t& info, scan_result_t& result ) {
 			for( const auto& [ path, where ] : files.m_all )
-				info.m_manifest.push_back( { path, cached_sha256( job, where, result ) } );
+				info.m_manifest.push_back( { path, cached_hash( job, where, result ) } );
 			std::sort( info.m_manifest.begin( ), info.m_manifest.end( ), []( const manifest_file_t& left, const manifest_file_t& right ) {
 				return left.m_path < right.m_path;
 			} );

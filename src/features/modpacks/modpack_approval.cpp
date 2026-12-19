@@ -1,6 +1,6 @@
 #include "modpack_approval.h"
 
-#include "sha256.h"
+#include "blake3.h"
 
 #include <cctype>
 
@@ -8,7 +8,7 @@ namespace p2sr::modpacks {
 	namespace {
 		// what an approved modpack's file is, as a manifest file.
 		bool same_file( const approved_file_t& approved, const manifest_file_t& file ) noexcept {
-			return !file.m_sha256.empty( ) && file.m_path == approved.m_path && file.m_sha256 == approved.m_sha256;
+			return !file.m_hash.empty( ) && file.m_path == approved.m_path && file.m_hash == approved.m_hash;
 		}
 
 		bool same_files( const approved_pack_t& pack, const manifest_t& manifest ) noexcept {
@@ -35,7 +35,7 @@ namespace p2sr::modpacks {
 				if( file.m_path < want )
 					return file.m_path + " isn't in the approved version";
 				if( !same_file( pack.m_files[ approved ], file ) )
-					return file.m_path + ( file.m_sha256.empty( ) ? " couldn't be read" : " differs from the approved version" );
+					return file.m_path + ( file.m_hash.empty( ) ? " couldn't be read" : " differs from the approved version" );
 			}
 			if( approved < pack.m_count )
 				return std::string{ pack.m_files[ approved ].m_path } + " is missing from the approved version";
@@ -55,15 +55,15 @@ namespace p2sr::modpacks {
 	}
 
 	std::string manifest_hash( const manifest_t& manifest ) {
-		Sha256 hash;
+		Blake3 hash;
 		for( const manifest_file_t& file : manifest ) {
 			hash.update( file.m_path.data( ), file.m_path.size( ) );
 			hash.update( " ", 1 );
-			hash.update( file.m_sha256.data( ), file.m_sha256.size( ) );
+			hash.update( file.m_hash.data( ), file.m_hash.size( ) );
 			hash.update( "\n", 1 );
 		}
 
-		return sha256_hex( hash.finish( ) );
+		return blake3_hex( hash.finish( ) );
 	}
 
 	bool approved( const approved_pack_t* list, const std::string& name, const manifest_t& manifest, std::string& why ) {
@@ -88,7 +88,7 @@ namespace p2sr::modpacks {
 		lines.push_back( "// " + name + ", manifest " + manifest_hash( manifest ) );
 		lines.push_back( "constexpr approved_file_t " + array + "[]{" );
 		for( const manifest_file_t& file : manifest )
-			lines.push_back( "    { \"" + file.m_path + "\", \"" + file.m_sha256 + "\" }," );
+			lines.push_back( "    { \"" + file.m_path + "\", \"" + file.m_hash + "\" }," );
 		lines.push_back( "};" );
 		lines.push_back( "// in approved_list:" );
 		lines.push_back( "{ \"" + name + "\", " + array + ", std::size( " + array + " ) }," );

@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Modpack hashes are BLAKE3, without a format change
+**Decision:** modpack file and manifest hashes switch from SHA-256 to BLAKE3 (#1454) with no
+backward compatibility, since the client is still in pre-release. Choice the agent made: the demo
+stamp's `format_version` stays 1 and records `0x29`/`0x2A` keep their layout, so a beta demo's
+SHA-256 manifest digest simply reads as a BLAKE3 one that matches no current manifest.
+**Means:** manifests, approved list entries, the scan cache and the demo records carry BLAKE3;
+`docs/verification.md` and `docs/re/modpacks.md` say so.
+
 ### 2026-12-19 · maintainer · Strict is the default Partner timing, for now
 **Decision:** the recorded partner's Partner timing starts on Strict, where the partner plays
 its run on its own time; Meeting points stays available as the other choice. This holds for now

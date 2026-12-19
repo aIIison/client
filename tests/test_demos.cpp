@@ -2963,12 +2963,12 @@ namespace p2sr::tests {
 				if( entry.m_type == stamp::message_modpacks )
 					lists.push_back( &entry );
 			}
-			const std::string first_hash = sha256_hex( pack( "", 0x11 ).m_manifest );
+			const std::string first_hash = blake3_hex( pack( "", 0x11 ).m_manifest );
 			std::string       long_list;
 			for( int index = 0; index < 30; ++index )
-				long_list += ( index ? "; " : "" ) + std::string( 46, 'm' ) + std::to_string( 10 + index ) + " " + sha256_hex( pack( "", static_cast< std::uint8_t >( index ) ).m_manifest );
+				long_list += ( index ? "; " : "" ) + std::string( 46, 'm' ) + std::to_string( 10 + index ) + " " + blake3_hex( pack( "", static_cast< std::uint8_t >( index ) ).m_manifest );
 			const bool recorded = read && lists.size( ) == 4 && !lists[ 0 ]->m_change && lists[ 0 ]->m_value == "first " + first_hash && lists[ 1 ]->m_tick == 20 &&
-			                      lists[ 1 ]->m_change && lists[ 1 ]->m_value == "second " + sha256_hex( pack( "", 0x22 ).m_manifest ) + "; first " + first_hash &&
+			                      lists[ 1 ]->m_change && lists[ 1 ]->m_value == "second " + blake3_hex( pack( "", 0x22 ).m_manifest ) + "; first " + first_hash &&
 			                      lists[ 2 ]->m_tick == 25 && lists[ 2 ]->m_value == long_list && lists[ 3 ]->m_tick == 28 && lists[ 3 ]->m_value == "none";
 
 			// the report prints a line per modpack.

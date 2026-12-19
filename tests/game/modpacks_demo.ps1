@@ -3,7 +3,7 @@
 # tests/game/modpacks_demo.cfg through scripts/game_test.ps1 with two
 # modpacks of the test's own, then checks mpd.dem with the build's
 # demo_validator: it passes, lists mpd_a with the hash p2sr_modpacks printed
-# at its start, and both modpacks at the tick mpd_b was switched on. Exit
+# (the expected BLAKE3 of its manifest) at its start, and both modpacks at the tick mpd_b was switched on. Exit
 # code 0 when every check passed.
 #
 #   powershell -NoProfile -File tests/game/modpacks_demo.ps1
@@ -86,6 +86,10 @@ foreach ($line in $log) {
     $pack = $null
 }
 Test-Check 'p2sr_modpacks printed both manifest hashes' ($hashes.ContainsKey('mpd_a') -and $hashes.ContainsKey('mpd_b')) (($log -match 'mpd_|manifest') -join ' | ')
+# BLAKE3 of each manifest's one line, "materials/p2sr_test/<pack>.vmt <its BLAKE3>\n" (#1454),
+# worked out apart from the client.
+$expected = @{ mpd_a = 'ed497ad186adeec3bd60c7c8aec6cffde24d15b412e1fd5b26942125b5cfceb9'; mpd_b = '6856ed7741394464949486b0b14b963a90c144c3ee8a8c97c8e83b5572ce059f' }
+Test-Check 'the manifest hashes are the expected BLAKE3' ($hashes['mpd_a'] -eq $expected.mpd_a -and $hashes['mpd_b'] -eq $expected.mpd_b) "mpd_a $($hashes['mpd_a']), mpd_b $($hashes['mpd_b'])"
 
 $demo = Join-Path $copied 'mpd.dem'
 if (-not (Test-Path -LiteralPath $demo)) {

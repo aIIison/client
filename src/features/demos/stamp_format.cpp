@@ -219,17 +219,17 @@ namespace p2sr::demos::stamp {
 			}
 			case message_modpacks:
 			case message_modpacks_more: {
-				// "<name> <manifest SHA-256>" each, "; " between them (a
+				// "<name> <manifest BLAKE3 hash>" each, "; " between them (a
 				// modpack's name has no ';'), or "none".
 				std::uint8_t count{ };
 				if( !reader.byte( count ) )
 					return false;
 				for( std::uint8_t index = 0; index < count; ++index ) {
 					std::string     name;
-					sha256_digest_t digest{ };
+					blake3_digest_t digest{ };
 					if( !reader.text( name ) || name.empty( ) || !reader.bytes( digest.data( ), digest.size( ) ) )
 						return false;
-					entry.m_value += ( entry.m_value.empty( ) ? "" : "; " ) + name + " " + sha256_hex( digest );
+					entry.m_value += ( entry.m_value.empty( ) ? "" : "; " ) + name + " " + blake3_hex( digest );
 				}
 				entry.m_name = "modpacks";
 				if( entry.m_value.empty( ) )

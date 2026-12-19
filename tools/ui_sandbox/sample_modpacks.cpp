@@ -1,6 +1,6 @@
 #include "sample_modpacks.h"
 
-#include "sha256.h"
+#include "blake3.h"
 
 #include <filesystem>
 #include <fstream>
@@ -50,7 +50,9 @@ namespace p2sr::sandbox {
 		                                            { "materials/models/weapons/v_portalgun.vtf", "texture" },
 		                                            { "models/weapons/v_portalgun.mdl", "model" } };
 		for( std::size_t index = 0; index < 3; ++index ) {
-			m_hashes[ index ]         = sha256_hex( approved_files[ index ][ 1 ], std::char_traits< char >::length( approved_files[ index ][ 1 ] ) );
+			Blake3 hash;
+			hash.update( approved_files[ index ][ 1 ], std::char_traits< char >::length( approved_files[ index ][ 1 ] ) );
+			m_hashes[ index ]         = blake3_hex( hash.finish( ) );
 			m_approved_files[ index ] = { approved_files[ index ][ 0 ], m_hashes[ index ].c_str( ) };
 		}
 		m_approved[ 0 ] = { "HD portal gun", m_approved_files, 3 };
