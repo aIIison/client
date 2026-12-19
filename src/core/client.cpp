@@ -14,9 +14,11 @@
 #include "settings/settings_keys.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -377,6 +379,15 @@ namespace p2sr {
 			             // until the map unloads, in every mode (#1012), and for a
 			             // whole Run mode attempt (#1375).
 			             client.follow_crosshair_lock( true, true );
+			             // SAR's sar_load_delay (#1460): this runs inside the
+			             // engine's end of the load, so the next frame's game time
+			             // takes the wait in as SAR's does (docs/re/engine_events.md).
+			             // after follow_play, so a value by place holds already.
+			             if( client.feature_active( feature_t::load_delay ) ) {
+				             const int wait = client.m_features[ static_cast< std::size_t >( feature_t::load_delay ) ];
+				             console_detail( "[p2sr] load delay: waiting %d ms at the end of the load\n", wait );
+				             std::this_thread::sleep_for( std::chrono::milliseconds{ wait } );
+			             }
 		             },
 		             this ) &&
 		             m_events.add_listener< level_start_event_t >(

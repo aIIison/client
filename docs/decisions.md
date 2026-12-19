@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · A load delay like SAR's, for Bridge Testing runs
+**Decision:** the client gets SourceAutoRecord's `sar_load_delay`: a wait in milliseconds at the
+end of every load, which coop runners use in runs to set where Bridge Testing's ball cycle is
+when they start. SAR is the reference for what it does; none of its code is used.
+**Means:** #1460. The `load_delay` feature row (appended; 0 to 5000 ms, default 0) is a Load
+delay row in Settings > Performance > Loading, and the SAR import sets it from `sar_load_delay`.
+Run status `allowed`: p2sr/rules' `commands.csv` lists `sar_load_delay` as Functional with any
+value. The wait runs in the client's `map_loaded` listener, which REA shows sits inside the
+engine's end of the load (`CClientState::SetSignonState` state 6), so no new hook or signature
+was added; values by place apply first, so a delay for one map works. The row is unavailable
+when the bridge has no `map_loaded`. 5000 ms is the agent's cap, under the 5 s after which
+Windows marks a window as not responding.
+
 ### 2026-12-19 · maintainer · Modpack hashes are BLAKE3, without a format change
 **Decision:** modpack file and manifest hashes switch from SHA-256 to BLAKE3 (#1454) with no
 backward compatibility, since the client is still in pre-release. Choice the agent made: the demo

@@ -490,6 +490,9 @@ namespace p2sr::tests {
 			                   sar_cvar_value( *find_sar_cvar( "sar_force_fov" ), "20", fov_range, value ) && value == "45" &&
 			                   sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "1", { }, value ) && value == "all" &&
 			                   sar_cvar_value( *find_sar_cvar( "sar_fast_load_preset" ), "none", { }, value ) && value == "0" &&
+			                   // the load delay (#1460) keeps SAR's milliseconds, within the row's 0 to 5000.
+			                   sar_cvar_value( *find_sar_cvar( "sar_load_delay" ), "250", { 0.0, 5000.0, true }, value ) && value == "250" &&
+			                   sar_cvar_value( *find_sar_cvar( "sar_load_delay" ), "9000", { 0.0, 5000.0, true }, value ) && value == "5000" &&
 			                   !sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "0", { }, value );
 			if( !( ok && options && rows && skips && kinds ) )
 				dump( plan );
