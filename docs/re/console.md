@@ -408,7 +408,10 @@ moving.
   `research/rea/alias-1360.evidence.json`.
 - **Seen in game:** `tests/game/aliases.cfg` (Windows): `p2sr_debug_alias +p2sr_test_both`
   printed the value the script defined, `"+jump; +use"` with its newline; an unknown name
-  printed none.
+  printed none. On Linux (#1365, a hidden copy in WSL) it printed `"+jump; +use \n"`: the Linux
+  game puts a space after each argument, the last one too, before the newline. The space goes when
+  a value is split into commands (`trimmed`). An unknown name printed none, and `p2sr_status` had
+  no "aliases:" line.
 - **Confidence:** observed. **Status:** verified (Windows, static and in game; Linux, static and in game).
 - **Risks:** the walk reads only the head global and each entry's three fields; a name of 32
   bytes or more is never matched, as the game cuts names there.
