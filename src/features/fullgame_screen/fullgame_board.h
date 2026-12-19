@@ -1,9 +1,11 @@
 #pragma once
 
+#include "run_demos/run_demos.h"
 #include "speedrun/speedrun_board.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // the Full game screen's Board tab (#1426, docs/recorded-partner-plan.md,
@@ -44,6 +46,13 @@ namespace p2sr::fullgame {
 
 	// the board's rows, as many as capacity holds. returns the row count.
 	std::size_t build_board_rows( const std::vector< speedrun::run_t >& runs, board_row_t* rows, std::size_t capacity );
+
+	// what Watch plays of a run's sorted demos (run_demos::sort_demos): one
+	// robot's view through the run. a coop run often links both runners'
+	// demos, so each level would play twice; it keeps the first demo's
+	// robot, and the other robot's demo only for a level the first has
+	// none of. demos with no robot known are all kept.
+	std::vector< std::string > watch_paths( const std::vector< run_demos::demo_t >& demos );
 
 	// the line above the rows: "100 runs from speedrun.com", "No runs on
 	// this board yet".

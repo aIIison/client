@@ -838,13 +838,12 @@ namespace p2sr::fullgame {
 			std::snprintf( m_board.m_download, sizeof( m_board.m_download ), "%u demos; some of the run's links couldn't be fetched",
 			               static_cast< unsigned >( result.m_demos.size( ) ) );
 
-		std::vector< std::string > paths;
-		paths.reserve( result.m_demos.size( ) );
-		for( const run_demos::demo_t& demo : result.m_demos )
-			paths.push_back( demo.m_path );
-
 		const fullgame_actions_t& actions = m_sources.m_actions;
 		if( m_after == after_fetch_t::practise ) {
+			// the partner set takes every demo: both robots where the run has them.
+			std::vector< std::string > paths;
+			for( const run_demos::demo_t& demo : result.m_demos )
+				paths.push_back( demo.m_path );
 			if( !actions.m_practise_run || !actions.m_practise_run( actions.m_context, m_fetch_run.m_id.c_str( ), paths ) )
 				notice( "The recorded partner couldn't start with this run" );
 			return;
@@ -857,7 +856,7 @@ namespace p2sr::fullgame {
 			if( run && run->m_id == m_fetch_run.m_id )
 				title = run_title( m_board.m_rows[ row ] );
 		}
-		if( !m_watch.play_list( paths, title.c_str( ) ) )
+		if( !m_watch.play_list( watch_paths( result.m_demos ), title.c_str( ) ) )
 			notice( "The run's demos couldn't play" );
 	}
 

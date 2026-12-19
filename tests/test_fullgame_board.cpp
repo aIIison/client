@@ -89,10 +89,36 @@ namespace p2sr::tests {
 			return build_board_rows( runs, two, 2 ) == 2 && same( two[ 1 ].m_rank, "#2" ) && hundred && same( head, "No runs on this board yet" );
 		}
 
+		// a coop run with both runners' demos plays one robot's view; the
+		// other's demo fills a level the first robot has none of.
+		bool test_watch_paths( ) {
+			const auto demo = []( const char* path, const char* map, robot_t robot ) {
+				run_demos::demo_t made;
+				made.m_path  = path;
+				made.m_map   = map;
+				made.m_robot = robot;
+				return made;
+			};
+			const std::vector< run_demos::demo_t > both{
+			    demo( "a", "mp_coop_start", robot_t::blue ),
+			    demo( "b", "mp_coop_start", robot_t::orange ),
+			    demo( "c", "mp_coop_doors", robot_t::blue ),
+			    demo( "d", "mp_coop_doors", robot_t::orange ),
+			    demo( "e", "mp_coop_race_2", robot_t::orange ),
+			};
+			const std::vector< std::string > blue = watch_paths( both );
+			if( blue != std::vector< std::string >{ "a", "c", "e" } )
+				return false;
+
+			const std::vector< run_demos::demo_t > unknown{ demo( "x", "mp_coop_start", robot_t::none ), demo( "y", "mp_coop_doors", robot_t::none ) };
+			return watch_paths( unknown ).size( ) == 2 && watch_paths( { } ).empty( );
+		}
+
 		const test_t tests[]{
 		    { "fullgame board coop rows", test_coop_rows },
 		    { "fullgame board sp rows", test_sp_rows },
 		    { "fullgame board links and limits", test_links_and_limits },
+		    { "fullgame board watch paths", test_watch_paths },
 		};
 	}
 

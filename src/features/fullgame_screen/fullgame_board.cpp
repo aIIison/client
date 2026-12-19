@@ -63,6 +63,31 @@ namespace p2sr::fullgame {
 		return count;
 	}
 
+	std::vector< std::string > watch_paths( const std::vector< run_demos::demo_t >& demos ) {
+		robot_t followed = robot_t::none;
+		for( const run_demos::demo_t& demo : demos ) {
+			if( demo.m_robot != robot_t::none ) {
+				followed = demo.m_robot;
+				break;
+			}
+		}
+
+		std::vector< std::string > paths;
+		for( const run_demos::demo_t& demo : demos ) {
+			bool keep = followed == robot_t::none || demo.m_robot == robot_t::none || demo.m_robot == followed;
+			if( !keep ) {
+				// the other robot's demo stands in only where the followed
+				// robot has none on that map.
+				keep = true;
+				for( const run_demos::demo_t& other : demos )
+					keep = keep && !( other.m_robot == followed && other.m_map == demo.m_map );
+			}
+			if( keep )
+				paths.push_back( demo.m_path );
+		}
+		return paths;
+	}
+
 	void format_board_head( std::size_t count, char* buffer, std::size_t size ) noexcept {
 		if( count == 0 )
 			copy_text( buffer, size, "No runs on this board yet" );
