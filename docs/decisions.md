@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · The raw mouse thread asks Windows whether the game is in front
+**Decision:** the maintainer reported that after an alt-tab back in the view didn't turn. The raw
+mouse thread now decides whether a batch of mouse movement reaches the game by
+asking Windows for the foreground window at that moment, never from a copy kept by its foreground
+hook. The hook only tells it when to recheck whether Windows' legacy mouse messages stay off.
+**Means:** #1471: after an alt-tab back in, the view turns again; the copy could stay "not in
+front" and every report was dropped while the game held the mouse.
+
 ### 2026-12-19 · maintainer · The load delay is a coop session setting, never saved
 **Decision:** the Load delay row belongs with the coop session's own settings, not the
 Performance page, and it acts only in coop (online and Solo Co-op), never in single player.

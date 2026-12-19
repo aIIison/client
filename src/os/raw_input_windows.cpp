@@ -165,15 +165,24 @@ namespace p2sr::os {
 			} );
 			// the mouse moves the game only while its window is the user's
 			// foreground: reports that arrive while another window has it
-			// (RIDEV_INPUTSINK delivers them too) are read and dropped.
-			if( ( sum_x || sum_y ) && game_in_front( ) )
-				m_deltas->add( static_cast< std::int32_t >( sum_x ), static_cast< std::int32_t >( sum_y ) );
+			// (RIDEV_INPUTSINK delivers them too) are read and dropped. Windows
+			// is asked each time: the hook's last answer can be stale after an
+			// alt-tab back in, and then every report was dropped (#1471).
+			if( sum_x || sum_y ) {
+				const bool front = game_in_front( );
+				if( front )
+					m_deltas->add( static_cast< std::int32_t >( sum_x ), static_cast< std::int32_t >( sum_y ) );
+				// the registration follows on the next wake.
+				if( front != m_foreground ) {
+					m_foreground = front;
+					SetEvent( m_wake );
+				}
+			}
 			m_reports.fetch_add( reports, std::memory_order_relaxed );
 		}
 
-		// the foreground hook's answer, or Windows' own without the hook.
 		bool game_in_front( ) const noexcept {
-			return m_foreground_hook ? m_foreground : GetForegroundWindow( ) == m_game;
+			return GetForegroundWindow( ) == m_game;
 		}
 
 		void post_legacy( const raw_mouse_record_t& record ) noexcept {
@@ -243,12 +252,12 @@ namespace p2sr::os {
 				m_legacy_off.store( off, std::memory_order_relaxed );
 		}
 
-		static void CALLBACK ForegroundChanged( HWINEVENTHOOK, DWORD, HWND window, LONG, LONG, DWORD, DWORD ) {
+		static void CALLBACK ForegroundChanged( HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD ) {
 			impl_t* self = m_current;
 			if( !self )
 				return;
 
-			self->m_foreground = window == self->m_game;
+			self->m_foreground = self->game_in_front( );
 			self->update_registration( );
 		}
 
@@ -294,7 +303,7 @@ namespace p2sr::os {
 				return false;
 			}
 
-			m_foreground      = GetForegroundWindow( ) == m_game;
+			m_foreground      = game_in_front( );
 			m_foreground_hook = SetWinEventHook( EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, &ForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT );
 			return true;
 		}
