@@ -239,6 +239,47 @@ minute each. "Verified in game" below means the run printed the event or state d
   from its start again, a few ticks longer than its demo. A failed hook disables `demo_start`
   and `demo_stop` together, as before.
 
+### The end of a load: `CClientState::SetSignonState` state 6 and `map_loaded` (#1460)
+
+- **Module:** `engine.dll` (SHA-256 `a9c3aa41…d713f`, the build of 2026-12-19).
+- **Function:** `CClientState::SetSignonState` (`0x100adf90`), found from its own log string
+  `CClientState::SetSignonState: start %i` (one xref, `0x100adfcb`). After the base check
+  (`0x10068c20`, which stores the new state at `+0x68`) it switches on the state. State 6
+  (`SIGNONSTATE_FULL`) calls `CL_FullyConnected` (`0x10095f00`, named by its `ETWBegin` string),
+  sets the net channel's rate and timeout, then calls `CHostState::OnClientConnected`
+  (`0x101a7480` → `0x101a7220`, named by its VProf string), then marks the split-screen
+  players' states 6.
+- **`CL_FullyConnected`:** calls slot 6 of the client DLL global (`*DAT_105001d8 + 0x18`; state 5
+  calls its slot 5, `LevelInitPreEntity`, through the same global): `LevelInitPostEntity`, where
+  the bridge fires `map_loaded`. The rest is progress-bar and memory-stat work, the
+  `*** Map Load Complete` log, and one tick count (`0.25 s / interval` past the current tick, a
+  tick value, not a clock). `CHostState::OnClientConnected` only handles a pending
+  `mat_reloadallmaterials`, the `-vidmemstats` dump and a deferred call; none of it reads or
+  resets a wall clock or the host's frame time.
+- **Used by:** `load_delay` (#1460). SourceAutoRecord's `sar_load_delay` sleeps on the game
+  thread right after `CClientState::SetSignonState` returns for state 6 (its `Session::Changed`,
+  read as reference only). The client sleeps in its `map_loaded` listener instead, inside
+  `CL_FullyConnected`. Since nothing between the two points looks at real time, the next host
+  frame takes the same extra real time in either case. No new hook or signature.
+- **Signature (Windows / Linux):** n/a: the existing `LevelInitPostEntity` slot (above, and
+  [Linux](#linux)).
+- **How found:** REA (Ghidra) on the copied `engine.dll`: `search_strings` for `SignonState`,
+  `xrefs`, `procedure_pseudo_code` of the four functions above. Evidence:
+  `research/rea/load-delay-1460.evidence.json`.
+- **In the game (Windows, split screen, `tests/game/load_delay.cfg`):** at 0, Bridge Testing's
+  `ptemplate_ball_fake` got `ForceSpawn` at ticks 72, 376 and 676 and `level_start` came at tick
+  109. With 2000 ms, after `restart_level`: the client's frame log shows one gap of 2050 ms at the
+  end of the load (frame 669 at +763.6 ms, frame 670 at +2813.1 ms), then `ForceSpawn` at 72, 373
+  and 673 and `level_start` at 105. So the wait happens, and on one machine the whole game,
+  server included, waits with it: no ticks are made up afterwards and the ball's cycle stays at
+  the same place relative to the start (267 and 268 ticks). Where the wait moves the cycle is
+  online coop, where only the waiting player's game stops and the host's server, which started
+  the cycle at its own load, runs on. That is inferred, not measured: no two-game run was made.
+- **Confidence:** observed (statically for the order, in the game for the wait).
+  **Status:** verified in game (Windows, split screen); online coop and Linux not run.
+- **Risks:** a game update that moved `LevelInitPostEntity` out of state 6's handling would
+  change only when the wait happens, not whether: `map_loaded` still fires at each load.
+
 ### Recording a demo to a path: `IBaseClientDLL` slots 50 and 51, recorder slot 2
 
 - **Module:** `engine.dll` (the `record` command), `client.dll` (the two client slots).
