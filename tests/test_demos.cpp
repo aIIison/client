@@ -42,6 +42,29 @@ namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
+		// a fullgame demo that ended on a map change: its header counts -552
+		// ticks, its frames play 1750 (#1475).
+		bool test_playback_ticks( ) {
+			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_playback_ticks";
+			std::error_code error;
+			fs::remove_all( folder, error );
+			fs::create_directories( folder, error );
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
+			add_frame( bytes, 3, 0 );
+			add_packet( bytes, 2, 0, { }, 4 );
+			add_packet( bytes, 2, 1750, { }, 4 );
+			add_frame( bytes, 7, -552 );
+			const std::string           path  = ( folder / "fullgame_7.dem" ).u8string( );
+			const std::string           plain = ( folder / "plain.dem" ).u8string( );
+			std::vector< std::uint8_t > whole = demo_bytes( "sp_a1_intro6", 556 );
+			add_packet( whole, 2, 550, { }, 4 );
+			add_frame( whole, 7, 556 );
+			const bool ok = write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) && write_file( plain, std::string( whole.begin( ), whole.end( ) ) ) &&
+			                demos::playback_ticks( path ) == 1750 && demos::playback_ticks( plain ) == 556 && demos::playback_ticks( ( folder / "none.dem" ).u8string( ) ) == 0;
+			fs::remove_all( folder, error );
+			return ok;
+		}
+
 		bool test_header( ) {
 			const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
 			demos::demo_header_t              header{ };
@@ -3298,6 +3321,7 @@ namespace p2sr::tests {
 		    { "demos usercmds", test_usercmds },
 		    { "demos values", test_demo_values },
 		    { "demos header", test_header },
+		    { "demos playback ticks", test_playback_ticks },
 		    { "demos names", test_names },
 		    { "demos positions", test_positions },
 		    { "coop demo", test_coop_demo },

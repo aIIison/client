@@ -50,6 +50,13 @@ namespace p2sr::demos {
 	bool parse_header( const std::uint8_t* bytes, std::size_t size, demo_header_t& header ) noexcept;
 	bool read_header( const std::string& path, demo_header_t& header );
 
+	// how many ticks a demo plays: the header's count, or its last frame's
+	// tick when that is later: a demo that ended on a map change counts its
+	// stop on the next map's clock (negative in sar_autorecord's fullgame
+	// demos, #1475). 0 when the file isn't a demo. reads the whole file:
+	// once per demo played.
+	std::int32_t playback_ticks( const std::string& path );
+
 	// ---- names --------------------------------------------------------------------
 
 	// <yyyymmdd-hhmmss>_<time|reset>: when an attempt started, with the date

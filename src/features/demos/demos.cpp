@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "config.h"
 #include "demo_reader.h"
+#include "files.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -51,6 +52,24 @@ namespace p2sr::demos {
 			return false;
 
 		return parse_header( bytes, sizeof( bytes ), header );
+	}
+
+	std::int32_t playback_ticks( const std::string& path ) {
+		std::string bytes;
+		if( !read_file( path, bytes, 64 * 1024 * 1024 ) )
+			return 0;
+
+		const auto*   data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+		demo_header_t header{ };
+		if( !parse_header( data, bytes.size( ), header ) )
+			return 0;
+
+		std::int32_t last = std::max( header.m_ticks, 0 );
+		walk_frames( data, bytes.size( ), header_size, false, [ & ]( const frame_t& frame ) {
+			last = std::max( last, frame.m_tick );
+			return true;
+		} );
+		return last;
 	}
 
 	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {

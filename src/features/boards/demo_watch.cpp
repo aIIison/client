@@ -52,9 +52,8 @@ namespace p2sr::boards {
 				continue;
 
 			// its length, to tell its end from the player leaving it.
-			demos::demo_header_t header{ };
 			m_index = index;
-			m_ticks = demos::read_header( m_list[ index ], header ) && header.m_ticks > 0 ? header.m_ticks : 0;
+			m_ticks = demos::playback_ticks( m_list[ index ] );
 			return true;
 		}
 		return false;
