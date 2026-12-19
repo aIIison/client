@@ -11,7 +11,7 @@
       "boxes": [ { "robot": "any", "mins": [ 2112, -4096, -128 ], "maxs": [ 2368, -3776, 109.08 ] } ],
       "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
     { "name": "exit", "kind": "exit", "logic": "InstanceAuto45-coopman_exit_level",
-      "boxes": [ { "robot": "orange", "mins": [ 2367.98, -4608, -131.87 ], "maxs": [ 2395.98, -4584, -35.87 ] }, { "robot": "blue", "mins": [ 2084, -4608, -131.87 ], "maxs": [ 2112, -4584, -35.87 ] } ],
+      "boxes": [ { "robot": "orange", "mins": [ 2368, -4608, -131.87 ], "maxs": [ 2396, -4584, -35.87 ] }, { "robot": "blue", "mins": [ 2084, -4608, -131.87 ], "maxs": [ 2112, -4584, -35.87 ] } ],
       "met": { "target": "InstanceAuto45-blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

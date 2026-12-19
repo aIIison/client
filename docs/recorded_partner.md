@@ -571,6 +571,7 @@ Hidden game runs (Windows, 2026-12-19):
 | `partner_meet_strict` | no waits; at the exit on the recording's clock |
 | `partner_meet_savestate` | a load after the meeting put the partner back waiting in airlock 1 |
 | `meeting_retry` | waited in airlock 1 at 675; Retry loaded the level start's savestate (run tick 321 at server tick 96); waited in airlock 1 again at 675, then met at 933 and its savestate was taken |
+| `partner_flings` (Flings, #1458) | before: waited at the edge of airlock 2's unturned box (run tick 742), outside the game's trigger, for good; after: waited in airlock 2 at 748, met when blue came in at server tick 547, finished 12.96 (WR 12.98); on Strict 12.98, no waits |
 | `meeting_retry_loop` | from airlock 1 (met 933) to the team door (met 1440): two passes, 8.45 and 8.43 |
 
 ## Inputs in any case, both robots' halves, a ball taken in, and holds that give up (#1000)

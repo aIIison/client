@@ -53,7 +53,8 @@ namespace p2sr::demos {
 	// entity's value of key (any case); null when it has none.
 	const std::string* map_value( const map_io_entity_t& entity, const char* key ) noexcept;
 
-	// a brush model's box, around its entity's origin.
+	// a brush model's box, around its entity's origin and not yet turned by
+	// its angles.
 	struct map_model_t {
 		vector_t m_mins;
 		vector_t m_maxs;

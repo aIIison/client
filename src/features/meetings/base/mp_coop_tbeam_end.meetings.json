@@ -8,7 +8,7 @@
       "boxes": [ { "robot": "any", "mins": [ 128, 672, 640 ], "maxs": [ 496, 1120, 768 ] } ],
       "met": { "target": "airlock_2-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
     { "name": "airlock_0", "kind": "airlock", "logic": "airlock_0-coopman_airlock_success",
-      "boxes": [ { "robot": "any", "mins": [ 584, 728, -704 ], "maxs": [ 952, 1176, -576 ] } ],
+      "boxes": [ { "robot": "any", "mins": [ 544, 768, -704 ], "maxs": [ 992, 1136, -576 ] } ],
       "met": { "target": "airlock_0-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } }
   ],
   "not_meetings": [

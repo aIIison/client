@@ -3,12 +3,12 @@
   "map": "mp_coop_infinifling_train",
   "meetings": [
     { "name": "start", "kind": "start", "logic": "InstanceAuto24-coop_man_spawn_area",
-      "boxes": [ { "robot": "any", "mins": [ 336, -1936, 384 ], "maxs": [ 656, -1520, 496 ] } ] },
+      "boxes": [ { "robot": "any", "mins": [ 288, -1888, 384 ], "maxs": [ 704, -1568, 496 ] } ] },
     { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
       "boxes": [ { "robot": "any", "mins": [ 768, -736, 428.08 ], "maxs": [ 1024, -464, 629.08 ] } ],
       "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
     { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
-      "boxes": [ { "robot": "orange", "mins": [ 1023.98, 44, 382.13 ], "maxs": [ 1051.98, 68, 478.13 ] }, { "robot": "blue", "mins": [ 740, 44, 382.13 ], "maxs": [ 768, 68, 478.13 ] } ],
+      "boxes": [ { "robot": "orange", "mins": [ 1024, 44, 382.13 ], "maxs": [ 1052, 68, 478.13 ] }, { "robot": "blue", "mins": [ 740, 44, 382.13 ], "maxs": [ 768, 68, 478.13 ] } ],
       "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
   ],
   "not_meetings": [

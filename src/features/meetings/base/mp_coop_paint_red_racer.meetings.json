@@ -3,12 +3,12 @@
   "map": "mp_coop_paint_red_racer",
   "meetings": [
     { "name": "start", "kind": "start", "logic": "InstanceAuto34-coop_man_spawn_area",
-      "boxes": [ { "robot": "any", "mins": [ 256, -352, 128 ], "maxs": [ 640, 96, 240 ] } ] },
+      "boxes": [ { "robot": "any", "mins": [ 224, -320, 128 ], "maxs": [ 672, 64, 240 ] } ] },
     { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
       "boxes": [ { "robot": "any", "mins": [ -1472, 1408, 192 ], "maxs": [ -1024, 1728, 387.91 ] } ],
       "met": { "target": "@relay_exit_door_open", "input": "Trigger", "delay": 0 } },
     { "name": "exit", "kind": "exit", "logic": "coop_man_start_transition",
-      "boxes": [ { "robot": "blue", "mins": [ -1604, 2140, 112 ], "maxs": [ -1500, 2172, 272 ] }, { "robot": "orange", "mins": [ -996, 2148, 112 ], "maxs": [ -892, 2180, 272 ] } ],
+      "boxes": [ { "robot": "blue", "mins": [ -1568, 2104, 112 ], "maxs": [ -1536, 2208, 272 ] }, { "robot": "orange", "mins": [ -960, 2112, 112 ], "maxs": [ -928, 2216, 272 ] } ],
       "met": { "target": "timer_try_exit", "input": "Enable", "delay": 0 } }
   ],
   "not_meetings": [

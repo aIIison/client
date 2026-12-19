@@ -62,7 +62,8 @@ other keyvalue in `m_values`, for a lever's `speed` or a button's `Delay`):
    `OnTrigger`), `func_instance_io_proxy` (`OnProxyRelayN` → `OnProxyRelayN`) and
    `logic_coop_manager` (`SetState…True` → `OnChangeToAnyTrue`), up to 8 steps, adding the
    outputs' delays.
-2. Both halves from trigger boxes: a meeting at those boxes (one per robot when each robot has
+2. Both halves from trigger boxes (each the trigger's model turned by its `angles`,
+   [demo_entity_rules.md](demo_entity_rules.md#the-maps-entities-bsp)): a meeting at those boxes (one per robot when each robot has
    its own); its kind by the manager's name (above). Both halves from presses: a both-press
    with the presses' positions and the window. Anything else is **unclassified**.
 3. A manager nothing in the map's outputs sets (the spawn room's return-to-hub board,
