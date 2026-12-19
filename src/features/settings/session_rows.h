@@ -67,7 +67,7 @@ namespace p2sr::settings {
 	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
 	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
 	    { "Recorded partner", session_when::practice | session_when::coop_chamber, "The partner stops when the game restarts." },
-	    { "Coop", session_when::coop, nullptr },
+	    { "Coop", session_when::coop, "Load delay goes back to 0 when the game restarts or a single player map loads." },
 	    { trigger_section, session_when::practice, "These reset when the game restarts." },
 	    { "EHM", session_when::practice, "These reset when the game restarts." },
 	};
@@ -123,6 +123,8 @@ namespace p2sr::settings {
 	    { "recorded_partner_timing", "Recorded partner", true },
 	    { "recorded_partner_pings", "Recorded partner", true },
 	    { "coop_remote_view", "Coop", true, true },  // coop::RemoteView::setting
+	    // a coop session's own value, never saved (#1468); it waits only in coop.
+	    { "feature_load_delay", "Coop", false },
 	    { "feature_trigger_view", "Trigger tools", false },
 	    { "trigger_view_every_trigger", "Trigger tools", false },
 	    { "feature_prevent_ehm", "EHM", false },

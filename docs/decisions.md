@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · The load delay is a coop session setting, never saved
+**Decision:** the Load delay row belongs with the coop session's own settings, not the
+Performance page, and it acts only in coop (online and Solo Co-op), never in single player.
+Its value lasts for the session only: it starts at 0, and nothing writes it to settings.ini or
+the user data, so it has no values by place either.
+**Means:** #1468, replacing part of the #1460 entry below. The row is a stand-in row in the
+Session settings panel's Coop section (`session_rows.h`): 0 at every game start, back to 0 when a
+single player map loads (a coop session left for the menu keeps it until then, the agent's
+shortcut), and the start clears a value or places an older file saved. No values by place or
+binds for it. Choice the agent made: the SAR import skips `sar_load_delay` with a note that says
+where to set it, rather than setting it for the current session. Run status stays `allowed`.
+
 ### 2026-12-19 · maintainer · A runner's portal counts for the partner's wait anywhere over the run's
 **Decision:** the agent on #1464 found that the partner's wait for the runner's portal (D1) only
 ended for a portal within 48 units of the recording's exact spot, so a player's own shot on the
