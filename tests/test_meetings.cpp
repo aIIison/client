@@ -161,7 +161,7 @@ namespace p2sr::tests {
 )";
 
 		demos::map_io_t airlock_map( ) {
-			const std::vector< demos::map_model_t > models{ { { }, { } }, { { -10, -20, 0 }, { 10, 20, 100 } }, { { 100, 0, 0 }, { 150, 40, 80 } }, { { 200, 0, 0 }, { 250, 40, 80 } } };
+			const std::vector< demos::map_model_t > models{ { { }, {} }, { { -10, -20, 0 }, { 10, 20, 100 } }, { { 100, 0, 0 }, { 150, 40, 80 } }, { { 200, 0, 0 }, { 250, 40, 80 } } };
 			demos::map_io_t                         io;
 			demos::parse_map_io( airlock_lump, sizeof( airlock_lump ) - 1, models, io );
 			return io;
@@ -196,7 +196,7 @@ namespace p2sr::tests {
 			hand.m_meetings.push_back( { "together", kind_t::sequence_end, true, "collide", { }, { }, 0.0f, "", "", 0.0f, "the robots meet here" } );
 			hand.m_meetings.push_back( { "flags", kind_t::exit, true, "", { { robot_t::any, { 1, 2, 3 }, { 4, 5, 6 } } }, { }, 0.0f, "x", "Trigger", 0.0f, "" } );
 			hand.m_not_meetings.push_back( { "levers", "a test says so", true } );
-			meetings_t       handled;
+			meetings_t handled;
 			derive_meetings( airlock_map( ), "fixture", &hand, handled );
 			const meeting_t* together = find( handled, "together" );
 			const bool       hand_ok  = together && together->m_hand && together->m_kind == kind_t::sequence_end && together->m_boxes.size( ) == 1 && together->m_target == "door_open" &&
@@ -204,12 +204,12 @@ namespace p2sr::tests {
 			                     handled.m_meetings.back( ).m_kind == kind_t::exit;
 
 			// and the file round-trips.
-			meetings_t  read;
-			std::string error;
-			const std::string text      = write_meetings( handled );
-			const bool        round_ok  = read_meetings( text.data( ), text.size( ), read, error ) && write_meetings( read ) == text;
+			meetings_t        read;
+			std::string       error;
+			const std::string text     = write_meetings( handled );
+			const bool        round_ok = read_meetings( text.data( ), text.size( ), read, error ) && write_meetings( read ) == text;
 			meetings_t        broken;
-			const bool        refused   = !read_meetings( "{ \"version\": 1, \"map\": \"x\", \"meetings\": [ { \"name\": \"a\", \"kind\": \"door\" } ] }", 70, broken, error );
+			const bool        refused = !read_meetings( "{ \"version\": 1, \"map\": \"x\", \"meetings\": [ { \"name\": \"a\", \"kind\": \"door\" } ] }", 70, broken, error );
 
 			const bool ok = airlock_ok && exit_ok && levers_ok && counter_ok && others_ok && hand_ok && round_ok && refused;
 			if( !ok )
@@ -231,8 +231,8 @@ namespace p2sr::tests {
 				if( !ends_with( name, extension ) )
 					continue;
 				++files;
-				meetings_t  found;
-				std::string error;
+				meetings_t        found;
+				std::string       error;
 				const std::string text = read_text( entry.path( ).u8string( ) );
 				if( !read_meetings( text.data( ), text.size( ), found, error ) || found.m_map + extension != name ) {
 					std::printf( "  %s: %s\n", name.c_str( ), error.c_str( ) );
@@ -289,10 +289,10 @@ namespace p2sr::tests {
 			}
 
 			// Lasers: airlock 1 and the exit; Fling Crushers: its first door, both presses within 2 s.
-			meetings_t lasers, crushers;
-			std::string error;
+			meetings_t      lasers, crushers;
+			std::string     error;
 			demos::map_io_t io;
-			const bool lasers_ok = demos::read_map_io( demos::map_file( game, "mp_coop_laser_2" ), io ) && ( derive_meetings( io, "mp_coop_laser_2", nullptr, lasers ), true ) &&
+			const bool      lasers_ok = demos::read_map_io( demos::map_file( game, "mp_coop_laser_2" ), io ) && ( derive_meetings( io, "mp_coop_laser_2", nullptr, lasers ), true ) &&
 			                       find( lasers, "airlock_1" ) && find( lasers, "airlock_1" )->m_kind == kind_t::airlock && find( lasers, "exit" ) &&
 			                       find( lasers, "exit" )->m_boxes.size( ) == 2;
 			const bool crushers_ok = demos::read_map_io( demos::map_file( game, "mp_coop_fling_crushers" ), io ) &&

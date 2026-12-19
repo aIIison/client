@@ -13,7 +13,7 @@
 // meetings/base/<map>.meetings.json; entries a person decided are kept in
 // the same file as "hand". the file is read once a map, never per frame.
 namespace p2sr::meetings {
-	inline constexpr const char* extension{ ".meetings.json" };
+	inline constexpr const char*  extension{ ".meetings.json" };
 	inline constexpr std::int32_t version{ 1 };
 
 	enum class kind_t : std::uint8_t {
@@ -54,8 +54,8 @@ namespace p2sr::meetings {
 		kind_t      m_kind{ kind_t::airlock };
 		bool        m_hand{ };  // a person added it or chose its kind
 		std::string m_logic;    // the entity that waits for both (a logic_coop_manager, a math_counter)
-		// where the robots meet; for a both-press, where they stand to press.
-		std::vector< box_t > m_boxes;
+		// where the robots meet; a both-press has none, its presses say where.
+		std::vector< box_t >   m_boxes;
 		std::vector< press_t > m_presses;  // a both-press's halves
 		// a both-press: how long one half lasts, so the other must come within
 		// it (seconds); 0 when both must be held at once.
@@ -76,8 +76,8 @@ namespace p2sr::meetings {
 	};
 
 	struct meetings_t {
-		std::string                m_map;
-		std::vector< meeting_t >   m_meetings;
+		std::string              m_map;
+		std::vector< meeting_t > m_meetings;
 		// both-robots logic that isn't a meeting point, and logic the reader
 		// couldn't classify (each needs a hand entry or a hand verdict).
 		std::vector< other_t > m_not_meetings;

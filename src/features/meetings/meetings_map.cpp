@@ -30,7 +30,8 @@ namespace p2sr::meetings {
 			std::unordered_map< std::string, std::size_t >                m_named;  // lowercase name: its first entity
 			std::vector< std::size_t >                                    m_owner;  // each output's entity
 
-			explicit lump_t( const demos::map_io_t& io ) : m_io{ io }, m_owner( io.m_outputs.size( ) ) {
+			explicit lump_t( const demos::map_io_t& io )
+			    : m_io{ io }, m_owner( io.m_outputs.size( ) ) {
 				for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
 					const demos::map_io_entity_t& entity = io.m_entities[ index ];
 					if( !entity.m_target_name.empty( ) )
@@ -383,7 +384,7 @@ namespace p2sr::meetings {
 			}
 
 			// a player's hull is 32 units wide and 72 tall.
-			box_t box{ robot_t::any, { }, { } };
+			box_t box{ robot_t::any, { }, {} };
 			bool  any{ };
 			for( const demos::map_io_entity_t& entity : lump.m_io.m_entities ) {
 				const std::string* enabled = demos::map_value( entity, "Enabled" );
