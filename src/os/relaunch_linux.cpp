@@ -116,7 +116,7 @@ namespace p2sr::os {
 			// a session of its own: the game's process group can end without it.
 			setsid( );
 			execve( argv[ 0 ], argv.data( ), envp.data( ) );
-			const int error = errno;
+			const int                      error   = errno;
 			[[maybe_unused]] const ssize_t written = write( report[ 1 ], &error, sizeof( error ) );
 			_exit( 127 );
 		}

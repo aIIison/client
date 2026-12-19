@@ -151,8 +151,8 @@ namespace p2sr::boot {
 			}
 			add_default_switches( command, game_index );
 
-			// after a game with instant savestates (#1218): no dialog here
-			// yet, so it starts without them and the log says why (#1200).
+			// after a game with instant savestates (#1218): os::ask_two has
+			// no Linux dialog yet, so it starts without them and the log says why.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			const std::string preload = preload_with( core_path );
