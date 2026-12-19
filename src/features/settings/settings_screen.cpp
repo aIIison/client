@@ -48,6 +48,8 @@ namespace p2sr::settings {
 		    { "action_tip1", ui_value_t::text, offsetof( row_t, m_action_tip1 ), sizeof( row_t::m_action_tip1 ) },
 		    { "action_label0", ui_value_t::text, offsetof( row_t, m_action_label0 ), sizeof( row_t::m_action_label0 ) },
 		    { "action_label1", ui_value_t::text, offsetof( row_t, m_action_label1 ), sizeof( row_t::m_action_label1 ) },
+		    { "colour", ui_value_t::toggle, offsetof( row_t, m_colour ), 0 },
+		    { "swatch", ui_value_t::text, offsetof( row_t, m_swatch ), sizeof( row_t::m_swatch ) },
 		};
 
 		const ui_field_t page_fields[]{
@@ -122,6 +124,8 @@ namespace p2sr::settings {
 		// the place editor's "Everywhere else" is the row's own value.
 		if( static_cast< std::int32_t >( setting ) == screen->m_places.owner( ) )
 			screen->m_places.refresh( );
+		// the open picker shows its row's colour (its Reset, a bind).
+		screen->m_colours.refresh( );
 		if( !screen->m_ui.showing( screen_id ) ) {
 			screen->m_stale = true;
 			screen->publish_page_rows( );
@@ -387,9 +391,12 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::key( std::int32_t key, bool shift ) {
-		// a text field's keys are its own, but for Escape.
+		// a text field's keys are its own, but for Escape. The open colour
+		// picker takes every key but its fields' (Tab between them).
 		const bool field = key == m_field_key;
 		m_field_key      = -1;
+		if( m_colours.showing( ) )
+			return;
 		if( key != ui_key::escape ) {
 			if( !field && !m_model.capturing( ) && !m_values.showing( ) && !m_places.showing( ) && !m_search.searching( ) )
 				row_key( key, shift );
@@ -461,6 +468,9 @@ namespace p2sr::settings {
 			model.toggle( setting );
 		} else if( enter && info->m_type == setting_type_t::choice ) {
 			m_dropdown.open( static_cast< std::int32_t >( setting ) );
+			return false;
+		} else if( enter && model.colour_format( setting ) != colour_format_t::none ) {
+			m_colours.open( static_cast< std::int32_t >( setting ) );
 			return false;
 		} else if( enter && info->m_type == setting_type_t::key ) {
 			model.begin_capture( setting );
@@ -931,6 +941,22 @@ namespace p2sr::settings {
 		};
 		dropdown.m_context = this;
 
+		// a colour row's picker reads and stores through the model, as the
+		// rows' other controls do.
+		ColourPicker::source_t colours{ };
+		colours.m_read = []( void* context, std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha ) {
+			const SettingsModel& model   = static_cast< SettingsScreen* >( context )->m_model;
+			const auto           setting = static_cast< setting_id_t >( owner );
+			format                       = model.colour_format( setting );
+			return !model.locked( setting ) && model.colour( setting, colour, alpha );
+		};
+		colours.m_apply = []( void* context, std::int32_t owner, const rgba_t& colour ) {
+			auto* screen = static_cast< SettingsScreen* >( context );
+			screen->m_model.set_colour( static_cast< setting_id_t >( owner ), colour );
+			screen->publish( );
+		};
+		colours.m_context = this;
+
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.listed_count( ) ) &&
 		             m_ui.bind_list( m_handle, "page_rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_page_model.rows( ), sizeof( row_t ), m_page_model.listed_count( ) ) &&
 		             m_ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( section_t ),
@@ -941,7 +967,7 @@ namespace p2sr::settings {
 
 		             m_ui.bind_integer( m_handle, "highlight", &m_highlight ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             m_ui.bind_toggle( m_handle, "page_settling", &m_page_settling ) && m_ui.bind_integer( m_handle, "page_kept", &m_page_kept ) &&
-		             bind_navigation( m_handle ) && bind_search( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle ) &&
+		             bind_navigation( m_handle ) && bind_search( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_colours.bind( m_ui, m_handle, colours ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle ) &&
 		             m_places.bind( m_ui, m_handle );
 
 		// each event edits the model, then the screen shows the result.
@@ -1141,11 +1167,16 @@ namespace p2sr::settings {
 		m_model.cancel_capture( );
 		if( m_page_model.capturing( ) )
 			m_page_model.cancel_capture( );
+		close_popups( );
+		m_ui.close( screen_id );
+	}
+
+	void SettingsScreen::close_popups( ) {
 		m_dropdown.close( );
+		m_colours.close( );
 		m_menu.close( );
 		m_values.close( );
 		m_places.close( );
-		m_ui.close( screen_id );
 	}
 
 	void SettingsScreen::edit_values( setting_id_t setting, bind_kind_t kind ) {

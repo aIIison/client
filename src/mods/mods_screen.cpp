@@ -479,10 +479,7 @@ namespace p2sr::mods {
 
 		m_viewing = -1;
 		if( settings::SettingsScreen* settings = m_sources.m_settings ) {
-			settings->menu( ).close( );
-			settings->values( ).close( );
-			settings->places( ).close( );
-			settings->dropdown( ).close( );
+			settings->close_popups( );
 			settings->highlight_page_row( invalid_setting );
 			settings->focus_page_row( invalid_setting, false );
 		}

@@ -8,7 +8,9 @@
 // ui_text_hit::attribute (text selection, the console, #311), and the
 // screen's height and dp ratio to those inside an element carrying
 // ui_screen_size::attribute (a drag that sizes something, the console's
-// bottom edge, #1228). Only those events pay for the lookup; every other
+// bottom edge, #1228), and the mouse's place across an element carrying
+// ui_pointer_fraction::attribute to its mouse and drag events (the colour
+// picker, #1416). Only those events pay for the lookup; every other
 // event is made as RmlUi's default instancer makes it.
 namespace p2sr {
 	class MouseEvents final : public Rml::EventInstancer {

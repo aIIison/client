@@ -1668,6 +1668,18 @@ namespace p2sr {
 				}
 			}
 
+			// a text field in the capture (the colour picker's, #1416) takes
+			// its own keys while it has the focus, and a press outside ends
+			// its edit before the capture hears of it.
+			Rml::Element* focus = m_context->GetFocusElement( );
+			bool          typed = false;
+			for( Rml::Element* parent = focus && focus->GetTagName( ) == "input" ? focus : nullptr; parent && !typed; parent = parent->GetParentNode( ) )
+				typed = parent == element;
+			if( typed && capture.m_key_identifier != 0 )
+				return false;
+			if( typed && capture.m_button >= 0 )
+				focus->Blur( );
+
 			Rml::Dictionary parameters;
 			parameters[ "key_identifier" ] = capture.m_key_identifier;
 			parameters[ "button" ]         = capture.m_button;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "colour.h"
 #include "config.h"
 #include "settings_layout.h"
 #include "settings_search.h"
@@ -103,6 +104,10 @@ namespace p2sr::settings {
 		char         m_action_tip1[ 48 ];
 		char         m_action_label0[ 32 ];  // a text button's label; "" for an icon
 		char         m_action_label1[ 32 ];
+		// a colour row (SettingsModel::colour_format): its swatch's colour
+		// as "#RRGGBBAA", whatever the value's own format.
+		bool m_colour;
+		char m_swatch[ 12 ];
 	};
 
 	// where a game page shows one of its client sections: the part of the
@@ -249,6 +254,25 @@ namespace p2sr::settings {
 		const char* choice_label( setting_id_t setting, std::size_t index ) const noexcept;
 		std::size_t current_choice( setting_id_t setting ) const noexcept;
 		bool        choose( setting_id_t setting, std::size_t index );
+
+		// a colour row (#1416): a text setting whose default is a hex
+		// colour ("#RRGGBB" or "#RRGGBBAA", util/colour.h). Its row shows a
+		// swatch that opens the colour picker (ui/colour_picker.h) beside
+		// its hex field. colour_format is how its value is stored, none for
+		// any other setting. colour reads it (the default while the text
+		// isn't a colour) and says whether it has alpha: its own digits, or
+		// the setting paired with it (set_colour_alpha). set_colour writes it
+		// in its own format, upper case, and the paired alpha, as set_value
+		// does; false for no colour row, a locked one or no change.
+		colour_format_t colour_format( setting_id_t setting ) const noexcept;
+		bool            colour( setting_id_t setting, rgba_t& out, bool& alpha ) const noexcept;
+		bool            set_colour( setting_id_t setting, const rgba_t& colour );
+
+		// an opacity kept in its own whole-number setting (0 to 255) beside a
+		// colour row's (the crosshair's Colour and Opacity): the picker's
+		// alpha strip and A field edit it. Settings by name, found when
+		// used. false for a full table.
+		bool set_colour_alpha( const char* colour, const char* alpha );
 
 		// the bind editor: capture waits for the next key on one key setting;
 		// Escape cancels, anything else the engine can bind is taken.
@@ -466,6 +490,16 @@ namespace p2sr::settings {
 		std::array< row_tool_t, max_row_tools >      m_tools{ };
 		std::size_t                                  m_tool_count{ };
 		std::array< bool, max_row_tools >            m_tool_shown{ };  // each tool's m_shown at the last rebuild
+
+		// colours paired with their opacity setting (set_colour_alpha).
+		struct colour_alpha_t {
+			char m_colour[ 48 ];
+			char m_alpha[ 48 ];
+		};
+		static constexpr std::size_t                    max_colour_alphas{ 4 };
+		std::array< colour_alpha_t, max_colour_alphas > m_colour_alphas{ };
+		std::size_t                                     m_colour_alpha_count{ };
+		setting_id_t                                    paired_alpha( setting_id_t setting ) const noexcept;  // invalid_setting for none
 
 		// the tool row of a setting; null for none.
 		const row_tool_t* tool( setting_id_t setting ) const noexcept;

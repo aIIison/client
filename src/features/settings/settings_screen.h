@@ -1,5 +1,6 @@
 #pragma once
 
+#include "colour_picker.h"
 #include "config.h"
 #include "dropdown.h"
 #include "place_editor.h"
@@ -68,6 +69,11 @@ namespace p2sr::settings {
 
 		bool open( );
 		void close( );
+
+		// closes whatever a row opened over the rows: a dropdown, the colour
+		// picker, a row's menu, the value bar and the place editor. A page
+		// that shows the rows (show_page_rows) does it as it closes.
+		void close_popups( );
 
 		// a page after the settings list's pages in the navigation: its
 		// screen (the page's owner adds it to the Ui) opens in place of the
@@ -194,7 +200,8 @@ namespace p2sr::settings {
 		// their keys before they get here. The rows work by keyboard as the
 		// main menu does (#872): Up and Down (Home, End) move between rows,
 		// Left and Right change a value (shift: ten steps), Enter or Space
-		// switches a toggle, opens a choice or binds a key, Delete resets,
+		// switches a toggle, opens a choice or a colour's picker or binds a
+		// key, Delete resets,
 		// Shift+Enter opens the row's menu (Key & conditions, as a
 		// right-click does), and Page Up and Page Down go through the sections, then
 		// the pages.
@@ -344,6 +351,18 @@ namespace p2sr::settings {
 			return m_dropdown;
 		}
 
+		// the colour rows' picker (#1416); its owner is the setting.
+		ColourPicker& colours( ) noexcept {
+			return m_colours;
+		}
+
+		// a colour row's opacity in a setting of its own
+		// (SettingsModel::set_colour_alpha), on the list and the game pages'
+		// rows. false for a full table.
+		bool set_colour_alpha( const char* colour, const char* alpha ) {
+			return m_model.set_colour_alpha( colour, alpha ) && m_page_model.set_colour_alpha( colour, alpha );
+		}
+
 		// a number row's two values for a key (#662): the bar that asks for
 		// them, starting at the bind kind picked in the row's menu (#903),
 		// and what hands the bind on to the page that takes the key.
@@ -422,6 +441,7 @@ namespace p2sr::settings {
 		std::int32_t  m_page_hold{ };      // settle_page_rows calls left until it ends
 		std::int32_t  m_page_kept{ };      // bound: the page rows before it, which never wait
 		Dropdown      m_dropdown;
+		ColourPicker  m_colours;
 		RowMenu       m_menu;
 		ValueBind     m_values;
 		PlaceEditor   m_places;

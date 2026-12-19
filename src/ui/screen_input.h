@@ -68,7 +68,9 @@ namespace p2sr::ui_key {
 // mouse button and wheel notch to it as one event named event, instead of
 // letting RmlUi act on it (Space and Enter would click the focused button,
 // Tab move the focus, a click press what is under the cursor, the wheel
-// scroll). A click inside the element itself still reaches its buttons. The
+// scroll). A click inside the element itself still reaches its buttons, and
+// a text field inside it that has the focus takes its own keys (a press
+// outside ends its edit, then reaches the capture). The
 // event carries key_identifier (RmlUi's, 0 for none), button (0 left,
 // 1 right, 2 middle, 3 and 4 the side buttons, -1 for none) and wheel (-1 up,
 // 1 down, 0 for none):
@@ -103,6 +105,20 @@ namespace p2sr::ui_screen_size {
 	inline constexpr const char* attribute{ "screen-size" };
 	inline constexpr const char* height{ "screen_height" };
 	inline constexpr const char* dp{ "dp_ratio" };
+}
+
+// where in an element the mouse is, for a drag that picks a value from it
+// (the colour picker's square and strips, #1416): mouse events (as for
+// text-hit) and drag events inside an element that carries the attribute
+// carry fraction_x and fraction_y, the mouse's place across and down its
+// box from 0 to 1, held at its edges while a drag goes past them. Give
+// the element drag: drag in its style, so its drag events follow the mouse
+// out of it:
+//   <div pointer-fraction="" data-event-mousedown="pick(ev.fraction_x)" data-event-drag="pick(ev.fraction_x)"/>
+namespace p2sr::ui_pointer_fraction {
+	inline constexpr const char* attribute{ "pointer-fraction" };
+	inline constexpr const char* x{ "fraction_x" };
+	inline constexpr const char* y{ "fraction_y" };
 }
 
 namespace p2sr {

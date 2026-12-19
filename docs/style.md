@@ -290,7 +290,7 @@ They are recorded while you play and show up here."
 
 **Components.** Use the theme's classes instead of a screen-local copy: `.text-field` (with
 `.number` for a short number) for every input, `.empty-state` for empty lists, `.button`,
-`.dropdown`, `.toggle`, `.segment`. Focus and open states use the shared focus ring `#5B9DFF`.
+`.dropdown`, `.toggle`, `.segment`, and the `p2sr-colour-picker` template for every colour. Focus and open states use the shared focus ring `#5B9DFF`.
 A screen's own `<style>` only places things (width, margin, gap), it doesn't restyle a component.
 Sizes come from the theme's type scale (11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56 and
 its classes): screen titles are 26dp/600, section headings 22dp/600.
