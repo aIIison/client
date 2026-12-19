@@ -378,7 +378,7 @@ moving.
 ### Aliases (#1360)
 
 - **Module:** `engine.dll` (Windows), installed build SHA-256 `a9c3aa414a063df5…` (the same
-  file as #1016's notes); `engine.so` (Linux) not done: #1365.
+  file as #1016's notes); `engine.so` (Linux, #1365) SHA-256 `1825b391ab3ac1c9…` (December 2026 build).
 - **Function:** the `alias` command's callback (`Cmd_Alias_f`, `0x101585f0`, cdecl, takes the
   `CCommand`). With no argument it prints "Current alias commands:" (`0x1037eab0`, its only
   xref), then walks the list from the global at `0x10674524`, printing each entry's name
@@ -392,14 +392,23 @@ moving.
 - **Signature (Windows):** `alias_command`
   `55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35`,
   one match (`0x101585f0`); `xref_alias_list` 37, the operand of `mov esi, [0x10674524]`.
-- **Signature (Linux):** none yet (#1365); the bridge reports it in `p2sr_status` and a key bound
-  to an alias records only what its bind names, as before.
+- **Signature (Linux, #1365):** `alias_command`
+  `83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 8B 1D ? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24 50 68`,
+  one match (`0x3da020`), the listing branch of the callback (`0x3d9eb0`): `push "Current alias
+  commands:\n"; call ConMsg; mov ebx, [0xaa389c]`, then each entry's name (`lea eax, [ebx+4]`)
+  and value (`push [ebx+24h]`). `xref_alias_list` 15, the operand of that `mov ebx`. The function's
+  start (`push ebp; push edi; push esi; push ebx; sub esp, 41Ch`) is too common to sign, so the
+  signature starts where it reads the list. Defining an alias does what it does on Windows:
+  `strcmp` over the names from the head, else 40 bytes (`0x28`) linked in at the head, the name
+  copied with a 32-byte limit (names of 32 bytes or more are refused: "Alias name is too long"),
+  the value a copy ending in a newline at `+0x24`. Same layout. engine.so is stripped and built
+  without PIC, so the head is an absolute address in the code.
 - **How found:** REA (Ghidra 12.2): `search_strings` for "Current alias commands", `xrefs`,
   `procedure_assembly` of the function, `search_bytes` for the signature (unique). Evidence:
   `research/rea/alias-1360.evidence.json`.
 - **Seen in game:** `tests/game/aliases.cfg` (Windows): `p2sr_debug_alias +p2sr_test_both`
   printed the value the script defined, `"+jump; +use"` with its newline; an unknown name
   printed none.
-- **Confidence:** observed. **Status:** verified (Windows, static and in game).
+- **Confidence:** observed. **Status:** verified (Windows, static and in game; Linux, static and in game).
 - **Risks:** the walk reads only the head global and each entry's three fields; a name of 32
   bytes or more is never matched, as the game cuts names there.
