@@ -93,8 +93,10 @@ namespace p2sr {
 		// corner in pixels from the screen's centre (the pixel at half the
 		// width and height, rounded down, as the game centres its
 		// crosshair), width and height in pixels, filled with colour and
-		// never hidden by the scene. drawn in the order added. slot keeps it
-		// to that split-screen slot's view (#1399); every_slot shows it in each.
+		// never hidden by the scene; a fraction of a pixel drawn as the part
+		// of the pixel it covers (#1415, cover_spans). drawn in the order
+		// added. slot keeps it to that split-screen slot's view (#1399);
+		// every_slot shows it in each.
 		bool add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key = 0,
 		                      std::uint8_t slot = every_slot ) noexcept;
 		// the layer's shapes go: drawn again before the next frame, they are
@@ -251,6 +253,18 @@ namespace p2sr {
 
 	// a label's key when it was drawn without one: its text.
 	std::uint32_t text_key( const char* text ) noexcept;
+
+	// the pixels from one side of a screen rect to the other along one axis
+	// (#1415): a span of whole pixels and how much of each the rect covers,
+	// 0 to 1. at most three: the pixel it covers in part on each side and
+	// the whole ones between; one for a rect within one pixel, or on whole
+	// pixels. 0 for none.
+	struct cover_span_t {
+		float m_from;
+		float m_to;
+		float m_cover;
+	};
+	std::size_t cover_spans( float from, float to, cover_span_t ( &out )[ 3 ] ) noexcept;
 
 	// a split-screen view's centre, where screen rects are centred in it,
 	// in whole pixels from the screen's centre (#1412): x and y. false when

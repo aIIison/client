@@ -83,6 +83,22 @@ namespace p2sr::settings {
 	// for none.
 	std::size_t layout_page( const char* id ) noexcept;
 
+	// a client section's rows in groups (#1415): each group under a smaller
+	// heading, its rows in the order named; a row of the section that no
+	// group names follows them, under none. Rows are named by setting (a
+	// feature row's "feature_<row>").
+	struct row_group_t {
+		const char*        m_section;  // the shown section
+		const char*        m_label;
+		const char* const* m_rows;
+		std::size_t        m_count;
+	};
+
+	// the groups of a shown section, in order; 0 for a section without.
+	std::size_t row_groups( const char* section, const row_group_t*& groups ) noexcept;
+	// whether a group of the section names the setting.
+	bool grouped( const char* section, const char* name ) noexcept;
+
 	// the section a client row shows under: the Session settings panel's
 	// for a row only the panel shows (session_rows.h), the layout's for its
 	// name, then for its section, else its own section ("General" for none).

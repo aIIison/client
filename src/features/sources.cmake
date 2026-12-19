@@ -6,6 +6,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/chat/chat.cpp
   src/features/chat/chat_logic.cpp
   src/features/crosshair/crosshair.cpp
+  src/features/crosshair/crosshair_migration.cpp
   src/features/crosshair/crosshair_shapes.cpp
   src/features/crosshair/crosshair_pictures.cpp
   src/features/custom_actions/custom_actions.cpp

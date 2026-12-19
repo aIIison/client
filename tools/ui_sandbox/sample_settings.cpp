@@ -31,9 +31,16 @@ namespace p2sr::sandbox {
 		constexpr setting_choice_t starts[]{ { "new_game", "New game" }, { "container", "Container Ride save" }, { "vault", "Vault save" } };
 		constexpr setting_choice_t zones[]{ { "first", "First split" }, { "next", "Next split" } };
 		constexpr setting_choice_t robots[]{ { "blue", "Atlas (blue)" }, { "orange", "P-body (orange)" } };
-		constexpr setting_choice_t styles[]{ { "classic", "Classic" }, { "t", "T" }, { "dot", "Dot" } };
-		constexpr setting_choice_t pictures[]{ { "shapes", "Shapes" } };
-		constexpr setting_choice_t indicators[]{ { "brackets", "Brackets" }, { "bars", "Bars" }, { "squares", "Squares" } };
+		constexpr setting_choice_t styles[]{ { "classic", "Classic" },
+		                                     { "classic_dot", "Classic with a centre dot" },
+		                                     { "t", "T" },
+		                                     { "t_dot", "T with a centre dot" },
+		                                     { "dot", "Dot" },
+		                                     { "picture:ring", "ring (picture)" } };
+		constexpr setting_choice_t indicators[]{
+		    { "brackets", "Brackets" }, { "bars", "Bars" }, { "squares", "Squares" }, { "hidden", "Hidden (not even the game's)" }, { "pictures:pads", "pads (pictures)" } };
+		constexpr setting_choice_t size_modes[]{ { "pixels", "Pixels" }, { "resolution", "Scale with resolution" } };
+		constexpr setting_choice_t scalings[]{ { "smooth", "Smooth" }, { "point", "Point (crisp)" } };
 		constexpr setting_choice_t blocks[]{ { "all", "All" }, { "list", "The list" }, { "none", "None" } };
 
 		setting_info_t choice( const char* name, const char* section, const char* label, const char* description, const char* value, const setting_choice_t* choices, std::size_t count ) {
@@ -84,19 +91,24 @@ namespace p2sr::sandbox {
 		    recorded_partner::skip_setting_info( ),
 		    toggle( "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "Show triggers also draws every other trigger of the map, in grey, not only the ones your splits are tied to (Practice mode).", false ),
 		    toggle( "triggers_base_updates", "client", "Triggers", "Update the community trigger sets", "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.", true ),
-		    choice( "crosshair_picture", "Crosshair", "Crosshair picture", "A PNG picture from the crosshairs folder in place of the shapes, drawn at its own size in the colour, opacity and outline below. Open folder shows the folder.", "shapes", pictures, std::size( pictures ) ),
-		    choice( "crosshair_style", "Crosshair", "Crosshair style", "Four arms round a gap, the same without the top arm, or a dot.", "classic", styles, std::size( styles ) ),
-		    number( "crosshair_size", "Crosshair", "Arm length", "How long each arm of the crosshair is, in pixels.", setting_type_t::integer, 6.0, 0.0, 64.0 ),
-		    number( "crosshair_gap", "Crosshair", "Gap", "How far the arms keep from the centre, in pixels.", setting_type_t::integer, 3.0, 0.0, 64.0 ),
-		    number( "crosshair_thickness", "Crosshair", "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::integer, 2.0, 1.0, 16.0 ),
-		    number( "crosshair_outline", "Crosshair", "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none.", setting_type_t::integer, 1.0, 0.0, 4.0 ),
-		    text( "crosshair_colour", "Crosshair", "Colour", "The crosshair's colour as #RRGGBB, for example #00FF00 for green. It tints a picture too; white keeps the picture's own colours.", "#00FF00" ),
-		    number( "crosshair_alpha", "Crosshair", "Opacity", "How opaque the crosshair is, from 0 (unseen) to 255 (solid).", setting_type_t::integer, 255.0, 0.0, 255.0 ),
-		    toggle( "crosshair_centre_dot", "client", "Crosshair", "Centre dot", "A dot on the centre as well as the arms.", false ),
-		    toggle( "quickhud_hidden", "client", "Crosshair", "Hide the portal indicator", "No portal indicator at all: neither the game's brackets nor your own.", false ),
-		    choice( "quickhud_style", "Crosshair", "Portal indicator style", "How the portal indicator shows each portal: brackets like the game's, bars or squares. Filled while the portal is placed.", "brackets", indicators, std::size( indicators ) ),
-		    text( "quickhud_blue", "Crosshair", "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB.", "#40A0FF" ),
-		    text( "quickhud_orange", "Crosshair", "Orange portal colour", "The orange portal's side of the indicator, as #RRGGBB.", "#FFA020" ),
+		    // the Crosshair section as crosshair.cpp adds it (#1415).
+		    choice( "crosshair_style", "Crosshair", "Crosshair style",
+		            "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG picture from the crosshairs folder (Open folder shows it), drawn at its own size in the colour and outline below.",
+		            "classic", styles, std::size( styles ) ),
+		    number( "crosshair_size", "Crosshair", "Arm length", "How long each arm of the crosshair is, in pixels; fractions such as 2.5 are drawn smoothly.", setting_type_t::decimal, 6.0, 0.0, 64.0 ),
+		    number( "crosshair_gap", "Crosshair", "Gap", "How far the arms keep from the centre, in pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0 ),
+		    number( "crosshair_thickness", "Crosshair", "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::decimal, 2.0, 0.25, 16.0 ),
+		    number( "crosshair_outline", "Crosshair", "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A picture gets it too.", setting_type_t::decimal, 1.0, 0.0, 4.0 ),
+		    choice( "crosshair_size_mode", "Crosshair", "Size mode",
+		            "Pixels: the sizes are exact pixels on any window. Scale with resolution: they are pixels on a window as high as the row below (1080 while it is 0), and grow and shrink with your window, so the crosshair looks the same at any resolution.",
+		            "pixels", size_modes, std::size( size_modes ) ),
+		    choice( "crosshair_scaling", "Crosshair", "Scaling", "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every edge on a whole pixel and scales pictures pixel by pixel.", "smooth", scalings, std::size( scalings ) ),
+		    text( "crosshair_colour", "Crosshair", "Colour", "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF00 is green, #00FF0080 half-seen green. It tints a picture too; white keeps the picture's own colours.", "#00FF00" ),
+		    text( "quickhud_blue", "Crosshair", "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", "#40A0FF" ),
+		    text( "quickhud_orange", "Crosshair", "Orange portal colour", "The orange portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", "#FFA020" ),
+		    choice( "quickhud_style", "Crosshair", "Portal indicator style",
+		            "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder (a folder of blue_placed, blue_empty, orange_placed and orange_empty PNGs); or Hidden: no portal indicator at all, not even the game's brackets.",
+		            "brackets", indicators, std::size( indicators ) ),
 		    number( "demos_keep", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; a full game or chapter run's demos count as one. 0 keeps them all.", setting_type_t::integer, 100.0, 0.0, 100000.0 ),
 		    choice( "demo_commands_block", "Demos", "Block demo commands", "Stops commands a demo carries from changing your setup as it plays: the ones on the list, or all. Its input commands, and the ones coop timing needs, still run.", "all", blocks, std::size( blocks ) ),
 		    text( "demo_commands_blocked", "Demos", "Blocked demo commands", "Command names, or the start of names (m_ is every mouse setting), separated by commas. Used when Block demo commands is set to the list.", "m_,sensitivity,fov" ),

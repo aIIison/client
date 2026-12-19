@@ -6,12 +6,12 @@
 namespace p2sr::crosshair {
 	namespace {
 		// the quickhud's sizes at scale 1, in pixels.
-		constexpr std::int32_t quickhud_height{ 20 };    // a bracket's or bar's height
-		constexpr std::int32_t quickhud_thickness{ 2 };  // a bracket's lines
-		constexpr std::int32_t quickhud_tick{ 5 };       // a bracket's top and bottom
-		constexpr std::int32_t quickhud_bar{ 4 };        // a bar's width
-		constexpr std::int32_t quickhud_square{ 6 };     // a square's side
-		constexpr std::int32_t quickhud_border{ 1 };     // an outline's width
+		constexpr float quickhud_height{ 20.0f };    // a bracket's or bar's height
+		constexpr float quickhud_thickness{ 2.0f };  // a bracket's lines
+		constexpr float quickhud_tick{ 5.0f };       // a bracket's top and bottom
+		constexpr float quickhud_bar{ 4.0f };        // a bar's width
+		constexpr float quickhud_square{ 6.0f };     // a square's side
+		constexpr float quickhud_border{ 1.0f };     // an outline's width
 
 		// the keys of each part, apart for each side, the crosshair and the quickhud.
 		constexpr std::uint32_t crosshair_key{ 1 };
@@ -23,17 +23,21 @@ namespace p2sr::crosshair {
 			return colour >> 24;
 		}
 
-		void add_rect( rect_list_t& out, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height, std::uint32_t colour, std::uint32_t key ) noexcept {
-			if( width > 0 && height > 0 )
-				out.add( { static_cast< float >( x ), static_cast< float >( y ), static_cast< float >( width ), static_cast< float >( height ), colour, key } );
+		void add_rect( rect_list_t& out, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key ) noexcept {
+			if( width > 0.0f && height > 0.0f )
+				out.add( { x, y, width, height, colour, key } );
+		}
+
+		// half a length: whole pixels, rounded down, with Point scaling.
+		float half( float length, scaling_t scaling ) noexcept {
+			return scaling == scaling_t::point ? std::floor( length * 0.5f ) : length * 0.5f;
 		}
 
 		// a box's outline as four rects that don't overlap, so a colour
 		// with alpha is even all round.
-		void add_frame( rect_list_t& out, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height, std::int32_t border, std::uint32_t colour,
-		                std::uint32_t key ) noexcept {
-			border = std::min( { border, width / 2, height / 2 } );
-			if( border <= 0 ) {
+		void add_frame( rect_list_t& out, float x, float y, float width, float height, float border, scaling_t scaling, std::uint32_t colour, std::uint32_t key ) noexcept {
+			border = std::min( { border, half( width, scaling ), half( height, scaling ) } );
+			if( border <= 0.0f ) {
 				add_rect( out, x, y, width, height, colour, key );
 				return;
 			}
@@ -51,31 +55,44 @@ namespace p2sr::crosshair {
 		return true;
 	}
 
-	std::int32_t scaled_pixels( std::int32_t value, float scale, std::int32_t minimum ) noexcept {
-		if( value <= 0 )
+	std::int32_t scaled_pixels( float value, float scale, std::int32_t minimum ) noexcept {
+		if( !( value > 0.0f ) )
 			return 0;
-		const auto pixels = static_cast< std::int32_t >( std::lround( static_cast< float >( value ) * scale ) );
+		const auto pixels = static_cast< std::int32_t >( std::lround( value * scale ) );
 		return std::max( pixels, minimum );
+	}
+
+	float scaled_length( float value, float scale, scaling_t scaling, std::int32_t minimum ) noexcept {
+		if( !( value > 0.0f ) || !( scale > 0.0f ) )
+			return 0.0f;
+		return scaling == scaling_t::point ? static_cast< float >( scaled_pixels( value, scale, minimum ) ) : value * scale;
 	}
 
 	void crosshair_rects( const crosshair_options_t& options, float scale, rect_list_t& out ) noexcept {
 		out.m_count = 0;
 
-		const std::int32_t size      = scaled_pixels( options.m_size, scale );
-		const std::int32_t gap       = scaled_pixels( options.m_gap, scale, 0 );
-		const std::int32_t thickness = std::max( scaled_pixels( options.m_thickness, scale ), 1 );
-		const std::int32_t outline   = scaled_pixels( options.m_outline, scale );
+		const scaling_t scaling   = options.m_scaling;
+		const float     size      = scaled_length( options.m_size, scale, scaling );
+		const float     gap       = scaled_length( options.m_gap, scale, scaling, 0 );
+		const float     thickness = scaling == scaling_t::point ? std::max( scaled_length( options.m_thickness, scale, scaling ), 1.0f ) : scaled_length( options.m_thickness, scale, scaling );
+		const float     outline   = scaled_length( options.m_outline, scale, scaling );
+		if( !( thickness > 0.0f ) )
+			return;
 
-		// the centre block, thickness wide, on the centre pixel; the arms
-		// keep gap pixels from it on every side.
-		const std::int32_t near = -( thickness / 2 );
-		const std::int32_t far  = near + thickness;
+		// the centre block, thickness wide, on the centre pixel: round its
+		// middle when the thickness rounded up is odd, round its top-left
+		// corner when even, so whole sizes stay on whole pixels and a
+		// fraction below one stays inside the centre pixel; the arms keep
+		// gap pixels from it on every side.
+		const float middle = static_cast< std::int32_t >( std::ceil( thickness ) ) % 2 == 1 ? 0.5f : 0.0f;
+		const float near   = middle - thickness * 0.5f;
+		const float far    = near + thickness;
 
 		struct part_t {
-			std::int32_t m_x, m_y, m_width, m_height;
-			bool         m_shown;
+			float m_x, m_y, m_width, m_height;
+			bool  m_shown;
 		};
-		const bool   arms = options.m_style != crosshair_style_t::dot && size > 0;
+		const bool   arms = options.m_style != crosshair_style_t::dot && size > 0.0f;
 		const part_t parts[]{
 		    { near - gap - size, near, size, thickness, arms },                                                   // left
 		    { far + gap, near, size, thickness, arms },                                                           // right
@@ -86,7 +103,7 @@ namespace p2sr::crosshair {
 
 		// black, as opaque as the crosshair.
 		const std::uint32_t edge = options.m_colour & 0xFF000000u;
-		if( outline > 0 && alpha_of( options.m_colour ) != 0 ) {
+		if( outline > 0.0f && alpha_of( options.m_colour ) != 0 ) {
 			for( std::uint32_t index = 0; index < std::size( parts ); ++index ) {
 				const part_t& part = parts[ index ];
 				if( part.m_shown )
@@ -105,14 +122,15 @@ namespace p2sr::crosshair {
 		if( options.m_hidden || !state.m_held )
 			return;
 
-		const std::int32_t reach     = scaled_pixels( quickhud_reach, scale );
-		const std::int32_t height    = scaled_pixels( quickhud_height, scale );
-		const std::int32_t thickness = scaled_pixels( quickhud_thickness, scale );
-		const std::int32_t tick      = scaled_pixels( quickhud_tick, scale );
-		const std::int32_t bar       = scaled_pixels( quickhud_bar, scale );
-		const std::int32_t square    = scaled_pixels( quickhud_square, scale );
-		const std::int32_t border    = scaled_pixels( quickhud_border, scale );
-		const std::int32_t top       = -( height / 2 );
+		const scaling_t scaling   = options.m_scaling;
+		const float     reach     = scaled_length( quickhud_reach, scale, scaling );
+		const float     height    = scaled_length( quickhud_height, scale, scaling );
+		const float     thickness = scaled_length( quickhud_thickness, scale, scaling );
+		const float     tick      = scaled_length( quickhud_tick, scale, scaling );
+		const float     bar       = scaled_length( quickhud_bar, scale, scaling );
+		const float     square    = scaled_length( quickhud_square, scale, scaling );
+		const float     border    = scaled_length( quickhud_border, scale, scaling );
+		const float     top       = -half( height, scaling );
 
 		for( int side = 0; side < 2; ++side ) {
 			if( !state.m_can_fire[ side ] )
@@ -124,16 +142,16 @@ namespace p2sr::crosshair {
 			const std::uint32_t key    = quickhud_key + static_cast< std::uint32_t >( side ) * side_keys;
 			// a side's shape, width wide, from the centre pixel's side out:
 			// its left edge.
-			const auto from = [ & ]( std::int32_t width ) {
-				return left ? -reach - width : reach + 1;
+			const auto from = [ & ]( float width ) {
+				return left ? -reach - width : reach + 1.0f;
 			};
 
 			switch( options.m_style ) {
 			case quickhud_style_t::brackets: {
 				const std::uint32_t shown = placed ? colour : with_alpha( colour, static_cast< std::int32_t >( alpha_of( colour ) / 3 ) );
-				const std::int32_t  x     = from( thickness );
+				const float         x     = from( thickness );
 				// the ticks point in, toward the centre.
-				const std::int32_t tick_x = left ? x : x + thickness - tick;
+				const float tick_x = left ? x : x + thickness - tick;
 				add_rect( out, x, top, thickness, height, shown, key );
 				add_rect( out, tick_x, top, tick, thickness, shown, key + 1 );
 				add_rect( out, tick_x, top + height - thickness, tick, thickness, shown, key + 2 );
@@ -143,13 +161,13 @@ namespace p2sr::crosshair {
 				if( placed )
 					add_rect( out, from( bar ), top, bar, height, colour, key + 4 );
 				else
-					add_frame( out, from( bar ), top, bar, height, border, colour, key + 8 );
+					add_frame( out, from( bar ), top, bar, height, border, scaling, colour, key + 8 );
 				break;
 			case quickhud_style_t::squares:
 				if( placed )
-					add_rect( out, from( square ), -( square / 2 ), square, square, colour, key + 4 );
+					add_rect( out, from( square ), -half( square, scaling ), square, square, colour, key + 4 );
 				else
-					add_frame( out, from( square ), -( square / 2 ), square, square, border, colour, key + 8 );
+					add_frame( out, from( square ), -half( square, scaling ), square, square, border, scaling, colour, key + 8 );
 				break;
 			}
 		}
@@ -161,8 +179,10 @@ namespace p2sr::crosshair {
 		if( text[ 0 ] == '#' )
 			++text;
 
-		std::uint32_t value = 0;
-		for( int index = 0; index < 6; ++index ) {
+		std::uint32_t value  = 0;
+		int           digits = 0;
+		for( ; digits < 8 && text[ digits ] != '\0'; ++digits ) {
+			const int     index     = digits;
 			const char    character = text[ index ];
 			std::uint32_t digit{ };
 			if( character >= '0' && character <= '9' )
@@ -175,10 +195,11 @@ namespace p2sr::crosshair {
 				return false;
 			value = value << 4 | digit;
 		}
-		if( text[ 6 ] != '\0' )
+		if( text[ digits ] != '\0' || ( digits != 6 && digits != 8 ) )
 			return false;
 
-		out = 0xFF000000u | value;
+		// RRGGBBAA: the alpha moves to the top.
+		out = digits == 6 ? 0xFF000000u | value : ( value >> 8 ) | ( value << 24 );
 		return true;
 	}
 
@@ -193,17 +214,26 @@ namespace p2sr::crosshair {
 
 		const std::int32_t centre = side / 2;
 		for( std::size_t index = 0; index < rects.m_count; ++index ) {
-			const rect_t&      rect   = rects.m_rects[ index ];
-			const std::int32_t left   = std::max( static_cast< std::int32_t >( std::floor( rect.m_x ) ) + centre, 0 );
-			const std::int32_t top    = std::max( static_cast< std::int32_t >( std::floor( rect.m_y ) ) + centre, 0 );
-			const std::int32_t right  = std::min( static_cast< std::int32_t >( std::floor( rect.m_x + rect.m_width ) ) + centre, side );
-			const std::int32_t bottom = std::min( static_cast< std::int32_t >( std::floor( rect.m_y + rect.m_height ) ) + centre, side );
+			const rect_t&      rect = rects.m_rects[ index ];
+			const float        x0 = rect.m_x + static_cast< float >( centre ), y0 = rect.m_y + static_cast< float >( centre );
+			const float        x1 = x0 + rect.m_width, y1 = y0 + rect.m_height;
+			const std::int32_t left   = std::max( static_cast< std::int32_t >( std::floor( x0 ) ), 0 );
+			const std::int32_t top    = std::max( static_cast< std::int32_t >( std::floor( y0 ) ), 0 );
+			const std::int32_t right  = std::min( static_cast< std::int32_t >( std::ceil( x1 ) ), side );
+			const std::int32_t bottom = std::min( static_cast< std::int32_t >( std::ceil( y1 ) ), side );
+			// how much of the pixel at a whole coordinate the rect covers along one axis.
+			const auto covered = []( std::int32_t at, float from, float to ) {
+				return std::max( std::min( static_cast< float >( at + 1 ), to ) - std::max( static_cast< float >( at ), from ), 0.0f );
+			};
 
-			const float source_alpha = static_cast< float >( alpha_of( rect.m_colour ) ) / 255.0f;
+			const float rect_alpha = static_cast< float >( alpha_of( rect.m_colour ) ) / 255.0f;
 			const float source[ 3 ]{ static_cast< float >( rect.m_colour >> 16 & 0xFF ), static_cast< float >( rect.m_colour >> 8 & 0xFF ),
 			                         static_cast< float >( rect.m_colour & 0xFF ) };
 			for( std::int32_t y = top; y < bottom; ++y ) {
 				for( std::int32_t x = left; x < right; ++x ) {
+					const float source_alpha = rect_alpha * covered( x, x0, x1 ) * covered( y, y0, y1 );
+					if( source_alpha <= 0.0f )
+						continue;
 					std::uint8_t* pixel      = rgba + ( static_cast< std::size_t >( y ) * static_cast< std::size_t >( side ) + static_cast< std::size_t >( x ) ) * 4;
 					const float   dest_alpha = static_cast< float >( pixel[ 3 ] ) / 255.0f;
 					const float   alpha      = source_alpha + dest_alpha * ( 1.0f - source_alpha );

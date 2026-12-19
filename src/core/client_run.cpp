@@ -739,14 +739,16 @@ namespace p2sr {
 			out.m_placed[ 1 ]   = gun.m_placed[ 1 ];
 			return true;
 		};
+		// Scale with resolution (#1415): as on a window as high as the row,
+		// or 1080 lines while it is 0.
 		sources.m_scale = []( void* context ) {
 			auto&         client = *static_cast< Client* >( context );
 			view_matrix_t matrix{ };
 			float         width{ }, height{ };
 			const int     lines = client.feature_active( feature_t::crosshair_scale ) ? client.m_features[ static_cast< std::size_t >( feature_t::crosshair_scale ) ] : 0;
-			if( lines <= 0 || !client.m_engine.view( matrix, width, height ) )
+			if( !client.m_engine.view( matrix, width, height ) )
 				return 1.0f;
-			return crosshair_scale_for( lines, static_cast< int >( height ) );
+			return crosshair_scale_for( lines > 0 ? lines : static_cast< int >( crosshair::resolution_height ), static_cast< int >( height ) );
 		};
 		sources.m_game_draws = []( void* context, std::int32_t slot ) {
 			bool shown = true;

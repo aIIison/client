@@ -50,7 +50,8 @@ namespace p2sr::crosshair {
 			return true;
 		}
 
-		std::int32_t scaled( std::int32_t value, float scale ) noexcept {
+		// pictures stay on whole pixels: their size and place rounded.
+		std::int32_t scaled( float value, float scale ) noexcept {
 			return scaled_pixels( value, scale > 0.0f ? scale : 1.0f );
 		}
 	}
@@ -135,8 +136,8 @@ namespace p2sr::crosshair {
 	}
 
 	picture_place_t centred_place( std::int32_t width, std::int32_t height, float scale ) noexcept {
-		const std::int32_t shown_width  = scaled( width, scale );
-		const std::int32_t shown_height = scaled( height, scale );
+		const std::int32_t shown_width  = scaled( static_cast< float >( width ), scale );
+		const std::int32_t shown_height = scaled( static_cast< float >( height ), scale );
 		// the centre pixel (0 to 1) lies in the middle, or just right of and
 		// below it for an even size.
 		return { -( shown_width / 2 ), -( shown_height / 2 ), shown_width, shown_height };
@@ -144,8 +145,8 @@ namespace p2sr::crosshair {
 
 	picture_place_t side_place( int side, std::int32_t width, std::int32_t height, float scale ) noexcept {
 		const std::int32_t reach        = scaled( quickhud_reach, scale );
-		const std::int32_t shown_width  = scaled( width, scale );
-		const std::int32_t shown_height = scaled( height, scale );
+		const std::int32_t shown_width  = scaled( static_cast< float >( width ), scale );
+		const std::int32_t shown_height = scaled( static_cast< float >( height ), scale );
 		const std::int32_t left         = side == 0 ? -reach - shown_width : reach + 1;
 		return { left, -( shown_height / 2 ), shown_width, shown_height };
 	}

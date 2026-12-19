@@ -527,7 +527,7 @@ namespace p2sr {
 
 		const float offset[ 4 ]{ };
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
-		m_device->SetTexture( 0, reinterpret_cast< IDirect3DTexture9* >( texture ) );
+		m_device->SetTexture( 0, texture_of( texture ) );
 		m_device->SetPixelShader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 		m_textured = texture != 0;
 		if( !clip ) {
@@ -714,7 +714,7 @@ namespace p2sr {
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 
 		// the backdrop draws nothing until a capture succeeded.
-		IDirect3DTexture9* bound = reinterpret_cast< IDirect3DTexture9* >( texture );
+		IDirect3DTexture9* bound = texture_of( texture );
 		if( texture == backdrop_handle( ) ) {
 			if( !m_backdrop_ready )
 				return;
@@ -731,7 +731,17 @@ namespace p2sr {
 
 		m_device->SetStreamSource( 0, geometry->m_vertices.get( ), 0, sizeof( ui_vertex_t ) );
 		m_device->SetIndices( geometry->m_indices.get( ) );
+		// a picture drawn nearest pixel, then filtered again for the rest.
+		const bool nearest = textured && texture != backdrop_handle( ) && ( texture & nearest_bit ) != 0;
+		if( nearest ) {
+			m_device->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_POINT );
+			m_device->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_POINT );
+		}
 		m_device->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, geometry->m_vertex_count, 0, geometry->m_triangles );
+		if( nearest ) {
+			m_device->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR );
+			m_device->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR );
+		}
 
 		// a layer remembers where it was drawn on; under a transform the
 		// extent isn't known here, so it counts as everywhere.
@@ -765,9 +775,11 @@ namespace p2sr {
 
 		// a picture made at run time (ui_images.h).
 		image_t image;
-		if( find_ui_image( source.c_str( ), image ) ) {
-			texture_dimensions = { image.m_width, image.m_height };
-			return GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) }, texture_dimensions );
+		bool    nearest{ };
+		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
+			texture_dimensions               = { image.m_width, image.m_height };
+			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) }, texture_dimensions );
+			return texture && nearest ? texture | nearest_bit : texture;
 		}
 
 		Rml::FileInterface*   files = Rml::GetFileInterface( );
@@ -800,7 +812,7 @@ namespace p2sr {
 		// RmlUi may release its textures at process exit, after DXVK is gone.
 		// the backdrop's handle isn't a texture RmlUi owns.
 		if( texture && texture != backdrop_handle( ) && device_alive( ) )
-			reinterpret_cast< IDirect3DTexture9* >( texture )->Release( );
+			texture_of( texture )->Release( );
 	}
 
 	D3DMATRIX ui_transformed_projection( const float* transform, const D3DMATRIX& projection ) noexcept {

@@ -53,7 +53,9 @@ namespace p2sr::settings {
 		    { feature_t::hud, "HUD", "HUD" },
 		    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair" },
 		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator" },
-		    { feature_t::crosshair_scale, "Crosshair", "Crosshair size as on a window this high" },
+		    { feature_t::crosshair_scale, "Crosshair", "Window height",
+		      "Draws the game's crosshair, and yours with Scale with resolution, as big as on a window this many pixels high: 1080 keeps the 1080p look on any screen. 0 keeps "
+		      "the game's at its stock size; yours then scales as on a 1080 window." },
 		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. Practice mode and challenge mode runs can switch it off; a fullgame run keeps it on." },
 		    { feature_t::dialogue_mute, "Volume", "Mute dialogue", "Silences GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato, and keeps other sounds from ducking under them. Their lines still play on in silence: switching it off mid-line brings back the rest of the line." },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },

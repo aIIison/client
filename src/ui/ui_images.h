@@ -22,16 +22,18 @@ namespace p2sr {
 	bool ui_image_source( const char* name, char* buffer, std::size_t size ) noexcept;
 
 	// keep a copy of straight-alpha RGBA pixels (rows top first) under name,
-	// replacing a picture of the same name. any thread; never per frame: it
-	// allocates and locks. false for a bad name or size.
-	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba );
+	// replacing a picture of the same name. nearest: drawn scaled nearest
+	// pixel, crisp, instead of filtered (#1415). any thread; never per
+	// frame: it allocates and locks. false for a bad name or size.
+	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba, bool nearest = false );
 
 	// drop the picture, and the texture the renderer made of it.
 	void remove_ui_image( const char* name );
 
-	// the renderer: the picture a source names, premultiplied. false for a
-	// source that isn't a picture's, or one not added.
-	bool find_ui_image( const char* source, image_t& out );
+	// the renderer: the picture a source names, premultiplied, and whether
+	// it is drawn nearest pixel (nearest may be null). false for a source
+	// that isn't a picture's, or one not added.
+	bool find_ui_image( const char* source, image_t& out, bool* nearest = nullptr );
 
 	// how many pictures are kept, for the tests.
 	std::size_t ui_image_count( );

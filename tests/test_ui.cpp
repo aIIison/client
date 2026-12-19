@@ -313,8 +313,11 @@ namespace p2sr::tests {
 			                     !add_ui_image( "test-image", max_ui_image_side + 1, 1, half ) && !add_ui_image( "test-image", 2, 1, nullptr );
 			const bool added = add_ui_image( "test-image", 2, 1, half ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
 			                   image.m_width == 2 && image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 && image.m_pixels[ 3 ] == 128;
-			const bool replaced = add_ui_image( "test-image", 2, 1, red ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
-			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0;
+			// nearest pixel (#1415) goes with the picture, and with a new one.
+			bool       nearest{ true };
+			const bool smooth   = find_ui_image( "?p2sr/image/test-image", image, &nearest ) && !nearest;
+			const bool replaced = add_ui_image( "test-image", 2, 1, red, true ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image, &nearest ) &&
+			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0 && nearest && smooth;
 			const bool others = !find_ui_image( "?p2sr/image/other", image ) && !find_ui_image( "theme/icons/check.tga", image ) && !find_ui_image( nullptr, image );
 			remove_ui_image( "test-image" );
 			const bool removed = ui_image_count( ) == before && !find_ui_image( "?p2sr/image/test-image", image );
