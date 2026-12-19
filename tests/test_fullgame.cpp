@@ -406,6 +406,156 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// #1478: a fullgame run's demos playing back: the time carried from
+		// one demo to the next, a split where a new map's demo begins against
+		// the PB, none for the same map again, nothing stored or sent and no
+		// live run meanwhile. the HUD shows it, and nothing for a lone demo.
+		bool test_fullgame_watch( ) {
+			TempFolder            folder{ "fullgame_watch" };
+			rig_t                 rig;
+			Ui                    ui;
+			hud::HudRegistry      registry;
+			fullgame::FullgameHud element;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			registry.install( ui, nullptr );
+			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
+				return false;
+			registry.select( hud::layout_id_t::fullgame, 0.0, false );
+			std::size_t index = 0;
+			while( index < registry.count( ) && registry.element( index )->m_id != fullgame::FullgameHud::element_id )
+				++index;
+
+			// the PB: Container Ride at 100 ticks.
+			rig.load( "sp_a1_intro1", 100 );
+			rig.input( "camera_intro", "TeleportToView", "", 200 );
+			rig.level_end( 300 );
+			rig.load( "sp_a1_intro2", 1000 );
+			rig.level_end( 1050 );
+			rig.load( "sp_a4_finale4", 0 );
+			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			std::int32_t sent = 0;
+			rig.m_events.add_listener< timer_split_event_t >(
+			    []( void* context, const timer_split_event_t& ) {
+				    ++*static_cast< std::int32_t* >( context );
+			    },
+			    &sent );
+
+			// a lone demo has no run to show.
+			rig.m_state.m_demo_playback = true;
+			rig.frame( 50 );
+			const bool lone = index < registry.count( ) && !registry.drawn( index );
+
+			struct demos_t {
+				std::size_t  m_demo{ };
+				std::int32_t m_carried{ };
+				std::int32_t m_ticks{ };
+				bool         m_playing{ true };
+			} demos;
+			const auto poll = []( void* context, fullgame::watched_t& run ) {
+				const auto& played = *static_cast< demos_t* >( context );
+				run                = { played.m_demo, played.m_ticks - played.m_carried };
+				return played.m_playing;
+			};
+			// each demo counts its length: 600, 300, 1000.
+			if( !rig.m_timer.watch( poll, &demos, { 0, -1, 0, { { 0, 0, 600 }, { 600, 0, 300 }, { 900, 0, 1000 } } } ) )
+				return false;
+
+			// the first demo at 60 ticks; its start rule fires and starts nothing.
+			rig.load( "sp_a1_intro1", 0 );
+			demos.m_ticks = 60;
+			rig.frame( 60 );
+			const bool first = rig.m_timer.ticks( ) == 60 && rig.m_timer.split_count( ) == 0 && registry.drawn( index ) && std::strcmp( element.time_text( ), "1.00" ) == 0;
+			rig.input( "camera_intro", "TeleportToView", "", 70 );
+			const bool no_live = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.watching( );
+
+			// the next map's demo, the first's 600 ticks carried: a split there.
+			demos.m_demo    = 1;
+			demos.m_carried = 600;
+			demos.m_ticks   = 630;
+			rig.load( "sp_a1_intro2", 30 );
+			const bool second = rig.m_timer.ticks( ) == 630 && split_is( rig.m_timer, 0, "Container Ride", 600 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == 500 &&
+			                    std::strcmp( element.split_text( ), "Container Ride" ) == 0 && std::strcmp( element.time_text( ), "10.50" ) == 0;
+
+			// the same map in the next demo (a save load, a hub visit): no split.
+			demos.m_demo    = 2;
+			demos.m_carried = 900;
+			demos.m_ticks   = 950;
+			rig.load( "sp_a1_intro2", 50 );
+			const bool same = rig.m_timer.split_count( ) == 1 && rig.m_timer.ticks( ) == 950;
+
+			// the demos stopped: the watch ends; nothing stored, no split sent.
+			demos.m_playing             = false;
+			rig.m_state.m_demo_playback = false;
+			rig.m_state.m_map[ 0 ]      = '\0';
+			rig.frame( 0 );
+			const bool      stopped = !rig.m_timer.watching( ) && rig.m_timer.ticks( ) == 0 && rig.m_timer.split_count( ) == 0;
+			chamber_stats_t stats{ };
+			const bool      stored = rig.flush( folder.path( ) ) && rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 1 && sent == 0;
+
+			// a run that starts at Long Fall's time and ends on its second
+			// demo's tick 400, as its end rule fires there: the final split
+			// and time hold until a seek back before it, and a later demo
+			// splits no more.
+			demos                       = { };
+			rig.m_state.m_demo_playback = true;
+			if( !rig.m_timer.watch( poll, &demos, { fullgame::long_fall_ticks, 1, 400, { { 0, 0, 500 }, { 500, 0, 700 }, { 1200, 0, 1000 } } } ) )
+				return false;
+			rig.load( "sp_a1_intro1", 0 );
+			demos.m_ticks = 100;
+			rig.frame( 100 );
+			const bool from_fall = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 100;
+			demos                = { 1, 500, 800, true };
+			rig.load( "sp_a1_intro2", 300 );
+			demos.m_ticks = 899;
+			rig.frame( 399 );
+			const std::int32_t final_ticks = fullgame::long_fall_ticks + 900;
+			const bool         ended       = rig.m_timer.ticks( ) == final_ticks && split_is( rig.m_timer, 1, "Portal Carousel", final_ticks ) && rig.m_timer.split_count( ) == 2;
+			demos.m_ticks                  = 950;
+			rig.frame( 450 );
+			const bool held = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
+			demos.m_ticks   = 850;
+			rig.frame( 350 );
+			const bool back = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 850 && rig.m_timer.split_count( ) == 1;
+			demos           = { 2, 1200, 1250, true };
+			rig.load( "sp_a1_intro3", 50 );
+			const bool after = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
+			rig.m_timer.stop_watching( );
+
+			// a Vault save run timed by its timer's count (SP WR z0g5dney's
+			// first two demos): the first demo's 1404 ticks count 20041, the
+			// save's 18980 from the start input on its tick 343; the run ends
+			// on the board's time, a tick before the count's.
+			demos                       = { };
+			rig.m_state.m_demo_playback = true;
+			const fullgame::watch_bounds_t vault{ 0, 1, 2267, { { 0, 1404 - 20041, 20041 }, { 20041, 0, 2267 } } };
+			if( !rig.m_timer.watch( poll, &demos, vault ) )
+				return false;
+			rig.load( "sp_a1_intro1", 0 );
+			demos.m_ticks = 343;
+			rig.frame( 343 );
+			const bool at_start = rig.m_timer.ticks( ) == 18980;
+			demos               = { 1, 1404, 1404 + 100, true };
+			rig.load( "sp_a1_intro2", 100 );
+			const bool second_demo = rig.m_timer.ticks( ) == 20141;
+			demos.m_ticks          = 1404 + 2267;
+			rig.frame( 2167 );
+			const bool saved = second_demo && rig.m_timer.ticks( ) == 22308 && split_is( rig.m_timer, 0, "Container Ride", 20041 ) && split_is( rig.m_timer, 1, "Portal Carousel", 22308 );
+			rig.m_timer.stop_watching( );
+
+			element.remove( );
+			registry.remove( );
+			const bool ends = from_fall && ended && held && back && after && at_start && saved;
+			if( !( lone && first && no_live && second && same && stopped && stored && ends ) )
+				std::printf( "  lone=%d first=%d no_live=%d second=%d same=%d stopped=%d stored=%d fall=%d ended=%d held=%d back=%d after=%d vault=%d/%d ticks=%d time=%s\n", lone,
+				             first, no_live, second, same, stopped, stored, from_fall, ended, held, back, after, at_start, saved, static_cast< int >( rig.m_timer.ticks( ) ),
+				             element.time_text( ) );
+			return lone && first && no_live && second && same && stopped && stored && ends;
+		}
+
 		// per-chapter splits, loads counted without load removal, the timed
 		// menu of the SLA category, coop's two endings, and the switches.
 		bool test_fullgame_options( ) {
@@ -1286,6 +1436,7 @@ namespace p2sr::tests {
 		    { "fullgame category setting", test_fullgame_category_setting },
 		    { "fullgame events", test_fullgame_events },
 		    { "fullgame follow", test_fullgame_follow },
+		    { "fullgame watch", test_fullgame_watch },
 		};
 	}
 

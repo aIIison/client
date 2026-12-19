@@ -21,6 +21,8 @@ namespace p2sr::boards {
 			leave,    // and left it
 			press,    // a button went down (an unnamed one is known by where it is)
 			release,  // and came back up
+			portal,   // a portal was placed in a portal detector's box
+			movie,    // a logic_playmovie got its input: the server had the player play its movie
 		};
 
 		// one sender of an input: the entity (an index of the map's), and
@@ -98,6 +100,16 @@ namespace p2sr::boards {
 					const std::size_t button = named( name );
 					if( button < m_map.m_entities.size( ) && demos::is_button( m_map.m_entities[ button ].m_class_name ) ) {
 						sources.push_back( { source_kind_t::press, button, delay, false } );
+						return true;
+					}
+				}
+
+				// a movie played: the server has each player run its line, which
+				// the demo keeps (docs/re/coop.md, "The AMC intro").
+				if( !parameter && ( equal_without_case( input_name, "PlayMovieForAllPlayers" ) || equal_without_case( input_name, "PlayMovie" ) ) ) {
+					const std::size_t movie = named( name );
+					if( movie < m_map.m_entities.size( ) && equal_without_case( m_map.m_entities[ movie ].m_class_name, "logic_playmovie" ) ) {
+						sources.push_back( { source_kind_t::movie, movie, delay, false } );
 						return true;
 					}
 				}
@@ -182,6 +194,14 @@ namespace p2sr::boards {
 					return true;
 				}
 
+				// any portal placed in its box: the moon shot's (sp_a4_finale4).
+				if( equal_without_case( entity.m_class_name, "func_portal_detector" ) && entity.m_box ) {
+					if( !equal_without_case( fired, "OnStartTouchPortal" ) || entity.m_start_disabled )
+						return false;
+					sources.push_back( { source_kind_t::portal, index, delay, once } );
+					return true;
+				}
+
 				if( demos::is_button( entity.m_class_name ) ) {
 					if( equal_without_case( fired, "OnPressed" ) ) {
 						sources.push_back( { source_kind_t::press, index, delay, once } );
@@ -213,6 +233,25 @@ namespace p2sr::boards {
 		bool inside( const demos::map_io_entity_t& entity, const vector_t& feet ) noexcept {
 			return feet.m_x + hull_half > entity.m_mins.m_x && feet.m_x - hull_half < entity.m_maxs.m_x && feet.m_y + hull_half > entity.m_mins.m_y && feet.m_y - hull_half < entity.m_maxs.m_y &&
 			       feet.m_z + hull_height > entity.m_mins.m_z && feet.m_z < entity.m_maxs.m_z;
+		}
+
+		// a point in an entity's box.
+		bool contains( const demos::map_io_entity_t& entity, const vector_t& point ) noexcept {
+			return point.m_x >= entity.m_mins.m_x && point.m_x <= entity.m_maxs.m_x && point.m_y >= entity.m_mins.m_y && point.m_y <= entity.m_maxs.m_y && point.m_z >= entity.m_mins.m_z &&
+			       point.m_z <= entity.m_maxs.m_z;
+		}
+
+		// a movie's line names the logic_playmovie last ("playvideo_exitcommand_nointerrupt
+		// coop_outro end_movie vault-movie_outro").
+		bool plays_movie( const std::string& command, const std::string& name ) noexcept {
+			if( !starts_without_case( command.c_str( ), "playvideo_exitcommand" ) || name.empty( ) )
+				return false;
+			std::size_t end = command.size( );
+			while( end > 0 && ( command[ end - 1 ] == ' ' || command[ end - 1 ] == '\n' || command[ end - 1 ] == ';' ) )
+				--end;
+			const std::size_t space = end > 0 ? command.rfind( ' ', end - 1 ) : std::string::npos;
+			const std::size_t start = space == std::string::npos ? 0 : space + 1;
+			return end - start == name.size( ) && starts_without_case( command.c_str( ) + start, name.c_str( ), name.size( ) );
 		}
 
 		// the tick between two positions where the player's box crosses
@@ -282,6 +321,17 @@ namespace p2sr::boards {
 						ticks.push_back( index == 0 ? positions[ 0 ].m_tick : std::max( on, crossing( entity, positions[ index - 1 ], positions[ index ], entering ) ) );
 					}
 					was = is;
+				}
+			} else if( source.m_kind == source_kind_t::portal ) {
+				for( std::size_t index = 0; shows.m_gates && index < shows.m_gates->size( ); ++index ) {
+					const demos::gate_change_t& gate = ( *shows.m_gates )[ index ];
+					if( gate.m_kind == demos::gate_kind_t::portal && gate.m_prop == demos::gate_prop_t::activated && gate.m_value == 1 && contains( entity, gate.m_position ) )
+						ticks.push_back( shown_tick( shows, gate.m_tick ) );
+				}
+			} else if( source.m_kind == source_kind_t::movie ) {
+				for( std::size_t index = 0; shows.m_commands && index < shows.m_commands->size( ); ++index ) {
+					if( plays_movie( ( *shows.m_commands )[ index ].m_text, entity.m_target_name ) )
+						ticks.push_back( ( *shows.m_commands )[ index ].m_tick );
 				}
 			} else if( shows.m_presses ) {
 				const bool down = source.m_kind == source_kind_t::press;
@@ -386,5 +436,29 @@ namespace p2sr::boards {
 		std::stable_sort( events.begin( ), events.end( ), []( const triggers::replay_event_t& left, const triggers::replay_event_t& right ) {
 			return left.m_tick < right.m_tick;
 		} );
+	}
+
+	void demo_rule_events( const std::uint8_t* bytes, std::size_t size, const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set, const char* map,
+	                       const char* game_root, std::vector< judgement_t >& judged, std::vector< triggers::replay_event_t >& events ) {
+		events.clear( );
+		// the map's outputs say what the demo's entity data shows of the
+		// set's entity rules; a set of zones needs neither.
+		const bool      coop = demos::recorded_robot( bytes, size ) != robot_t::none;
+		demos::map_io_t io;
+		const bool      read = !triggers::replayable( set ) && game_root && demos::read_map_io( demos::map_file( game_root, map ), io );
+		judge_rules( read ? &io : nullptr, set, coop, judged );
+		if( !read )
+			return;
+
+		std::vector< demos::press_change_t >    presses;
+		std::vector< demos::gate_change_t >     gates;
+		std::vector< demos::server_tick_t >     ticks;
+		std::vector< demos::console_command_t > commands;
+		demos::read_presses( bytes, size, presses, true );
+		demos::read_gate_changes( bytes, size, demos::seen_by_blue, gates );
+		if( !coop )
+			demos::read_server_ticks( bytes, size, ticks );
+		demos::read_console_commands( bytes, size, commands );
+		rule_events( io, set, judged, { &positions, &presses, &gates, &ticks, coop, &commands }, events );
 	}
 }

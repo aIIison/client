@@ -1,6 +1,8 @@
 #include "demo_commands.h"
 
 #include "console.h"
+#include "demo_reader.h"
+#include "demos.h"
 
 #include <algorithm>
 #include <cctype>
@@ -202,5 +204,17 @@ namespace p2sr::demos {
 
 	const char* CommandBlock::filter_command( void* context, const char* line ) noexcept {
 		return static_cast< CommandBlock* >( context )->filter( line );
+	}
+
+	bool read_console_commands( const std::uint8_t* bytes, std::size_t size, std::vector< console_command_t >& commands ) {
+		commands.clear( );
+		demo_header_t header{ };
+		return parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			       if( frame.m_command == command_console && frame.m_body_size > 0 ) {
+				       const auto* text = reinterpret_cast< const char* >( frame.m_body );
+				       commands.push_back( { frame.m_tick, std::string( text, std::find( text, text + frame.m_body_size, '\0' ) ) } );
+			       }
+			       return true;
+		       } );
 	}
 }

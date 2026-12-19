@@ -146,6 +146,8 @@ namespace p2sr::fullgame {
 		// so a run's demo that did starts the next; null: the run stops after
 		// its first demo.
 		std::uint32_t ( *m_demo_ends )( void* context ){ };
+		// the demo player's tick, for a watched run's time (#1478); null: 0.
+		std::int32_t ( *m_demo_tick )( void* context ){ };
 		// a web page: a run's video or its speedrun.com page; null: no links.
 		bool ( *m_open_url )( void* context, const char* url ){ };
 		// coop only, the recorded partner (RP7): practise with a run's
@@ -185,12 +187,16 @@ namespace p2sr::fullgame {
 			const char*        m_run_saves;  // the bundled run saves' folder (#393, #398); null or empty: no save starts
 			fullgame_actions_t m_actions;
 			// the fullgame timer: Play and Practice end the run going as a
-			// reset, since the category starts again (#490). null: they don't.
+			// reset, since the category starts again (#490), and a run's
+			// demos played from the board show on it (#1478). null: neither.
 			Timer* m_timer{ };
 			// the Board tab's cache and downloads live in the user data
 			// folder; null or empty: no Board tab.
 			const char* m_user_data{ };
 			const char* m_user_agent{ };  // P2SR-Client/<version>
+			// the game's folder, whose maps judge where a watched run starts
+			// and ends (#1478); null: the demos' own start, and no end.
+			std::string ( *m_game_root )( ){ };
 		};
 
 		FullgameScreen( ) = default;
@@ -272,6 +278,11 @@ namespace p2sr::fullgame {
 		bool open_run( std::int32_t row );
 		bool practise_run( std::int32_t row );
 		bool practise_partner( );
+		// plays a run's demo files as one list, shown on the fullgame timer
+		// from and to bounds (watch_bounds, #1478): Watch's, and
+		// p2sr_fullgame_watch_list's for the game tests. false when none
+		// played.
+		bool watch_list( const std::vector< std::string >& paths, const char* title, const watch_bounds_t& bounds );
 		// stops a download going; what it fetched stays unplayed.
 		void cancel_download( );
 
@@ -310,6 +321,8 @@ namespace p2sr::fullgame {
 		void                   stop_fetch( );
 		static bool            play_watched( void* context, const char* path, const char* title );
 		static std::uint32_t   watch_ends( void* context );
+		static std::int32_t    watched_tick( void* context );
+		static bool            watched_run( void* context, watched_t& run );
 		static void            watch_back( void* context );
 
 		std::atomic_bool m_enabled{ true };
@@ -349,6 +362,10 @@ namespace p2sr::fullgame {
 		after_fetch_t                m_after{ };
 		speedrun::run_t              m_fetch_run;
 		run_demos::result_t          m_fetch_result;
+		std::string                  m_fetch_root;  // the game's folder, for the watch's bounds
+		const category_t*            m_fetch_category{ };
+		std::vector< std::string >   m_fetch_paths;  // what Watch plays
+		watch_bounds_t               m_fetch_bounds{ };
 		run_demos::transport_fn_t    m_demo_transport{ };
 		void*                        m_demo_transport_context{ };
 		std::atomic_bool             m_fetch_done{ };

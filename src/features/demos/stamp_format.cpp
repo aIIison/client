@@ -167,10 +167,10 @@ namespace p2sr::demos::stamp {
 			} );
 		}
 
-		// a run's splits as "name ticks, name ticks; total N".
-		bool speedrun_text( message_reader_t& reader, std::string& out ) {
+		// a run's splits: each segment's name and ticks to segment( ).
+		template < typename segment_fn_t >
+		bool speedrun_segments( message_reader_t& reader, segment_fn_t&& segment ) {
 			std::uint32_t splits{ };
-			std::int64_t  total{ };
 			if( !reader.u32( splits ) || splits > 4096 )
 				return false;
 			for( std::uint32_t split = 0; split < splits; ++split ) {
@@ -178,15 +178,25 @@ namespace p2sr::demos::stamp {
 				std::uint32_t segments{ };
 				if( !reader.text( name ) || !reader.u32( segments ) || segments > 4096 )
 					return false;
-				for( std::uint32_t segment = 0; segment < segments; ++segment ) {
+				for( std::uint32_t index = 0; index < segments; ++index ) {
 					std::string   segment_name;
 					std::uint32_t ticks{ };
 					if( !reader.text( segment_name ) || !reader.u32( ticks ) )
 						return false;
-					out += ( out.empty( ) ? "" : ", " ) + segment_name + " " + std::to_string( static_cast< std::int32_t >( ticks ) );
-					total += static_cast< std::int32_t >( ticks );
+					segment( segment_name, static_cast< std::int32_t >( ticks ) );
 				}
 			}
+			return true;
+		}
+
+		// a run's splits as "name ticks, name ticks; total N".
+		bool speedrun_text( message_reader_t& reader, std::string& out ) {
+			std::int64_t total{ };
+			if( !speedrun_segments( reader, [ & ]( const std::string& name, std::int32_t ticks ) {
+				    out += ( out.empty( ) ? "" : ", " ) + name + " " + std::to_string( ticks );
+				    total += ticks;
+			    } ) )
+				return false;
 			out += ( out.empty( ) ? "total " : "; total " ) + std::to_string( total ) + " ticks";
 
 			return true;
@@ -793,6 +803,36 @@ namespace p2sr::demos::stamp {
 		}
 
 		return read( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), report );
+	}
+
+	bool run_segments( const std::uint8_t* bytes, std::size_t size, std::vector< std::int32_t >& ticks ) {
+		ticks.clear( );
+		demo_header_t header{ };
+		bool          found{ };
+		if( !parse_header( bytes, size, header ) )
+			return false;
+		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			if( frame.m_command != command_custom_data || frame.m_number != 0 || frame.m_body_size <= cursor_bytes )
+				return true;
+			message_reader_t reader{ frame.m_body, frame.m_body_size, cursor_bytes };
+			std::uint8_t     id{ };
+			std::string      name;
+			std::uint8_t     version{ };
+			std::uint8_t     type{ };
+			reader.byte( id );
+			const bool legacy = id == message_speedrun;
+			const bool client = id == plugin_data_id && reader.short_text( name ) && name == client_name && reader.byte( version ) && version == format_version &&
+			                    reader.byte( type ) && type == message_speedrun;
+			std::vector< std::int32_t > read;
+			if( ( legacy || client ) && speedrun_segments( reader, [ & ]( const std::string&, std::int32_t segment ) {
+				    read.push_back( segment );
+			    } ) ) {
+				ticks = std::move( read );
+				found = true;
+			}
+			return true;
+		} );
+		return found;
 	}
 
 	bool hash_available( const plugin_entry_t& entry ) noexcept {

@@ -286,24 +286,9 @@ namespace p2sr::boards {
 				points[ index ].m_position = positions[ index ].m_origin;
 			}
 
-			// the map's outputs say what the demo's entity data shows of the
-			// set's entity rules; a set of zones needs neither.
 			std::vector< triggers::replay_event_t > events;
 			std::vector< judgement_t >              judged;
-			const bool                              coop = demos::recorded_robot( data, bytes.size( ) ) != robot_t::none;
-			demos::map_io_t                         io;
-			const bool                              read = !triggers::replayable( set ) && game_root && demos::read_map_io( demos::map_file( game_root, map ), io );
-			judge_rules( read ? &io : nullptr, set, coop, judged );
-			if( read ) {
-				std::vector< demos::press_change_t > presses;
-				std::vector< demos::gate_change_t >  gates;
-				std::vector< demos::server_tick_t >  ticks;
-				demos::read_presses( data, bytes.size( ), presses, true );
-				demos::read_gate_changes( data, bytes.size( ), demos::seen_by_blue, gates );
-				if( !coop )
-					demos::read_server_ticks( data, bytes.size( ), ticks );
-				rule_events( io, set, judged, { &positions, &presses, &gates, &ticks, coop }, events );
-			}
+			demo_rule_events( data, bytes.size( ), positions, set, map, game_root, judged, events );
 
 			const bool enough = judged_enough( set, judged );
 			if( enough )

@@ -44,7 +44,7 @@ namespace p2sr::fullgame {
 
 		if( !events.add_listener< frame_event_t >(
 		        []( void* context, const frame_event_t& event ) {
-			        static_cast< FullgameHud* >( context )->update( event.m_frame_time );
+			        static_cast< FullgameHud* >( context )->update( event.m_frame_time, event.m_state->m_demo_playback );
 		        },
 		        this ) ) {
 			remove( );
@@ -90,7 +90,7 @@ namespace p2sr::fullgame {
 		m_ui->dirty( m_model, name );
 	}
 
-	void FullgameHud::update( float frame_time ) {
+	void FullgameHud::update( float frame_time, bool playback ) {
 		if( !m_ui || !m_timer )
 			return;
 
@@ -101,9 +101,10 @@ namespace p2sr::fullgame {
 			push( "flash" );
 		}
 
-		// the layouts show it; while the timer is off it has nothing to show.
+		// the layouts show it; while the timer is off, or a demo plays that
+		// isn't a fullgame run's, it has nothing to show.
 		const Timer&       timer = *m_timer;
-		const std::int32_t held  = timer.enabled( ) ? 0 : 1;
+		const std::int32_t held  = timer.enabled( ) && ( !playback || timer.watching( ) ) ? 0 : 1;
 		if( held != m_held && m_registry ) {
 			m_registry->hold( element_id, held != 0 );
 			m_held = held;

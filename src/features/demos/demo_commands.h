@@ -54,6 +54,18 @@ namespace p2sr::demos {
 	// left out; out is the line as it is when none were (or it didn't fit).
 	std::size_t filter_command_line( command_block_t mode, const std::vector< std::string >& list, const char* line, char* out, std::size_t size ) noexcept;
 
+	// a command a demo carries and its tick: what the player typed and what
+	// the server had the player run (a movie's playvideo line, #1478).
+	struct console_command_t {
+		std::int32_t m_tick;
+		std::string  m_text;
+	};
+
+	// a demo's commands in file order. false for a file that isn't a
+	// Portal 2 demo or ends inside a frame (commands then holds those read
+	// before). reads the whole demo: on a reader thread.
+	bool read_console_commands( const std::uint8_t* bytes, std::size_t size, std::vector< console_command_t >& commands );
+
 	// the feature: its two settings in the Demos section, and the filter the
 	// engine's demo player calls. game thread only.
 	class CommandBlock {
