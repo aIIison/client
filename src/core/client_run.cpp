@@ -244,9 +244,13 @@ namespace p2sr {
 			partner_sources.m_client_view     = member_callback< &Client::m_engine, &EngineBridge::client_view >;
 			partner_sources.m_sent_eye_angles = member_callback< &Client::m_engine, &EngineBridge::sent_eye_angles >;
 		}
-		// the per-map gate lists ship with the trigger sets (#966).
-		const std::string gates_folder = core_folder( ) + "/triggers/base";
-		partner_sources.m_gates_folder = gates_folder.c_str( );
+		// the maps' meeting points ship beside the core (#1425); D2 reads the
+		// map's own file, read only.
+		const std::string meetings_folder = core_folder( ) + "/meetings/base";
+		const std::string root            = game_root( );
+		partner_sources.m_meetings_folder = meetings_folder.c_str( );
+		partner_sources.m_game_root       = root.c_str( );
+		partner_sources.m_fade            = member_callback< &Client::m_engine, &EngineBridge::set_player_fade >;
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		// p2sr_test_drive (#915): a player driven from a demo the way the
@@ -311,6 +315,7 @@ namespace p2sr {
 					owner.m_fixes.invalidate_render_caches( );
 				// the load let go of every held button, the partner view's too.
 				owner.m_remote_view.savestate_done( loaded, result.m_ok );
+				owner.m_recorded_partner.savestate_done( loaded, result.m_slot + 1, result.m_ok );
 				practice::Practice::instant_done( &owner.m_practice_tools, practice::instant_done_t{ loaded, result.m_slot + 1, result.m_ok, result.m_ms, result.m_bytes, result.m_error } );
 			};
 			if( slot < 1 || !self.m_engine.request_savestate( load ? savestate_op_t::load : savestate_op_t::save, slot - 1, done, client ) )

@@ -52,14 +52,6 @@ namespace p2sr::boards {
 			return equal_without_case( left, right.c_str( ) ) || prefix( left, right ) || prefix( right, left );
 		}
 
-		bool is_button( const std::string& class_name ) noexcept {
-			for( const char* button : { "prop_button", "prop_under_button", "prop_floor_button", "prop_floor_cube_button", "prop_floor_ball_button", "prop_under_floor_button" } ) {
-				if( equal_without_case( class_name, button ) )
-					return true;
-			}
-			return false;
-		}
-
 		// follows inputs back to what sends them.
 		class Senders {
 		public:
@@ -104,7 +96,7 @@ namespace p2sr::boards {
 				// a button used or pressed goes down, whoever did it.
 				if( !parameter && ( equal_without_case( input_name, "Use" ) || equal_without_case( input_name, "Press" ) ) ) {
 					const std::size_t button = named( name );
-					if( button < m_map.m_entities.size( ) && is_button( m_map.m_entities[ button ].m_class_name ) ) {
+					if( button < m_map.m_entities.size( ) && demos::is_button( m_map.m_entities[ button ].m_class_name ) ) {
 						sources.push_back( { source_kind_t::press, button, delay, false } );
 						return true;
 					}
@@ -190,7 +182,7 @@ namespace p2sr::boards {
 					return true;
 				}
 
-				if( is_button( entity.m_class_name ) ) {
+				if( demos::is_button( entity.m_class_name ) ) {
 					if( equal_without_case( fired, "OnPressed" ) ) {
 						sources.push_back( { source_kind_t::press, index, delay, once } );
 						return true;

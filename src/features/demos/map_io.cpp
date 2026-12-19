@@ -203,4 +203,12 @@ namespace p2sr::demos {
 
 		return { };
 	}
+
+	bool is_button( const std::string& class_name ) noexcept {
+		for( const char* button : { "prop_button", "prop_under_button", "prop_floor_button", "prop_floor_cube_button", "prop_floor_ball_button", "prop_under_floor_button" } ) {
+			if( equal_without_case( class_name, button ) )
+				return true;
+		}
+		return false;
+	}
 }

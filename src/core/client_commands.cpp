@@ -161,8 +161,8 @@ namespace p2sr {
 				                             g_client.m_test_drive.hold( slot, into, ticks );
 			                             } );
 		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
-		// partner waits that long there, behind the player, for it to skip
-		// ahead to them (tests/game/partner_skip_ahead.cfg, #967).
+		// partner waits that long there, so the player gets to a meeting
+		// point first (tests/game/partner_meet_early.cfg, #1425).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_partner_hold", "Make the recorded partner wait (test mode only): p2sr_test_partner_hold <ticks into the run> <ticks>.",
 			                             []( const sdk::CCommand& command ) {

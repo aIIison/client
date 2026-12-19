@@ -3,12 +3,10 @@
 #include "console.h"
 #include "text.h"
 #include "display_format.h"
-#include "files.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
 #include <iterator>
 
 namespace p2sr::recorded_partner {
@@ -20,6 +18,25 @@ namespace p2sr::recorded_partner {
 		    { "orange", "Blue (Atlas)" },
 		    { "blue", "Orange (P-body)" },
 		};
+		constexpr setting_choice_t timings[]{
+		    { "meetings", "Meeting points" },
+		    { "strict", "Strict" },
+		};
+
+		// what the cue says a dependency waits for.
+		const char* waits_for( const dependency_t& wait ) noexcept {
+			switch( wait.m_kind ) {
+			case dependency_kind_t::portal:
+				return "your portal";
+			case dependency_kind_t::door:
+				return wait.m_gate.m_kind == demos::gate_kind_t::fizzler ? "you to turn off the fizzler" : "you to open the way";
+			case dependency_kind_t::press:
+				return "your press";
+			case dependency_kind_t::object:
+				return "you to bring the object";
+			}
+			return "you";
+		}
 
 		// a map the partner can play: coop, and its name fits.
 		bool partner_map( const char* map ) noexcept {
@@ -29,39 +46,28 @@ namespace p2sr::recorded_partner {
 
 	replay_sources_t replay_sources( const sources_t& sources ) noexcept {
 		return { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context,
-		         sources.m_set_view, sources.m_place };
+		         sources.m_set_view, sources.m_place, sources.m_fade };
 	}
 
 	RecordedPartner::~RecordedPartner( ) {
 		remove( );
 	}
 
-	setting_info_t wait_setting_info( ) noexcept {
-		return { wait_setting,
-		         "client",
-		         "Practice",
-		         "Wait for me",
-		         "The recorded partner waits for you where its run needed you: at doors, airlocks, fizzlers and moving parts, for your portals and for what you pick up. "
-		         "Off, it keeps to its run's time.",
-		         setting_type_t::toggle,
-		         0.0,
-		         0.0,
-		         1.0,
-		         nullptr };
-	}
-
-	setting_info_t skip_setting_info( ) noexcept {
-		return { skip_setting,
-		         "client",
-		         "Practice",
-		         "Skip ahead to me",
-		         "When you wait at a door, fizzler or moving part the recorded partner hasn't got to, it skips ahead along its run to wait there, never past a closed gate. "
-		         "Works with Wait for me.",
-		         setting_type_t::toggle,
-		         0.0,
-		         0.0,
-		         1.0,
-		         nullptr };
+	setting_info_t timing_setting_info( ) noexcept {
+		setting_info_t info{ timing_setting,
+		                     "client",
+		                     "Practice",
+		                     "Partner timing",
+		                     "Meeting points: the recorded partner meets you at each airlock and at the exit, and waits only where its run needed you. "
+		                     "Strict: it plays its run on its own time and doesn't wait for you.",
+		                     setting_type_t::choice,
+		                     0.0,
+		                     0.0,
+		                     0.0,
+		                     "meetings" };
+		info.m_choices      = timings;
+		info.m_choice_count = std::size( timings );
+		return info;
 	}
 
 	setting_id_t RecordedPartner::find_or_add( const setting_info_t& info ) {
@@ -85,16 +91,15 @@ namespace p2sr::recorded_partner {
 		m_robot_setting      = find_or_add( robot );
 		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
 		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-		m_wait_setting       = find_or_add( wait_setting_info( ) );
-		m_skip_setting       = find_or_add( skip_setting_info( ) );
+		m_timing_setting     = find_or_add( timing_setting_info( ) );
 		m_row_setting        = find_or_add( { row_setting, "client", "Practice", "Recorded partner",
 		                                      "Replays a board run's partner as the other robot while on. Switching it on starts this coop chamber again with it.",
 		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		m_gates_folder       = sources.m_gates_folder ? sources.m_gates_folder : "";
+		m_track_files        = { sources.m_meetings_folder ? sources.m_meetings_folder : "", sources.m_game_root ? sources.m_game_root : "" };
 
 		Events&    events = *m_sources.m_events;
 		const bool ok     = m_robot_setting != invalid_setting && m_pings_setting != invalid_setting &&
-		                m_wait_setting != invalid_setting && m_skip_setting != invalid_setting && m_row_setting != invalid_setting &&
+		                m_timing_setting != invalid_setting && m_row_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
 		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
@@ -155,8 +160,7 @@ namespace p2sr::recorded_partner {
 		m_map[ 0 ] = '\0';
 		m_fetching = false;
 		m_demo_path.clear( );
-		m_map_gates.clear( );
-		m_cued = nullptr;
+		m_cued = m_countdown = -1;
 	}
 
 	bool RecordedPartner::run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept {
@@ -241,7 +245,7 @@ namespace p2sr::recorded_partner {
 
 		const bool usable = state == demo_state_t::ready && m_demo_path != path;
 		m_fetching        = false;
-		m_replay.load( m_demo_path, robot_slot( m_robot ), m_demo_ticks, usable ? std::string{ path } : std::string{ } );
+		m_replay.load( m_demo_path, robot_slot( m_robot ), m_demo_ticks, usable ? std::string{ path } : std::string{ }, m_track_files );
 		m_demo_path.clear( );
 	}
 
@@ -261,63 +265,66 @@ namespace p2sr::recorded_partner {
 		                                                                                                              : "placed by the run's time",
 		                m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
 		                demo.m_drops.size( ), m_demo_ticks );
-		read_map_gates( );
-		hold_at_gates( );
+		console_detail( "[p2sr] recorded_partner: its track has %zu meeting points and %zu dependencies\n", demo.m_meetings.size( ), demo.m_dependencies.size( ) );
+		for( const track_meeting_t& meeting : demo.m_meetings )
+			console_detail( "[p2sr] recorded_partner: meeting point %s: arrives at run tick %d, meets at %d%s; met by %s %s\n", meeting.m_name, meeting.m_arrive,
+			                meeting.m_meet, meeting.m_placed ? " (stands in its box from its last command)" : "", meeting.m_input, meeting.m_target );
+		for( const dependency_t& wait : demo.m_dependencies )
+			console_detail( "[p2sr] recorded_partner: waits at run tick %d for %s (%s)\n", wait.m_tick, waits_for( wait ), wait.m_gate.m_name );
+		m_replay.set_strict( is_strict( ) );
 		name_partner( );
 	}
 
-	// the map's gate list, when there is one: once a map, as its demo is
-	// taken.
-	void RecordedPartner::read_map_gates( ) {
-		m_map_gates.clear( );
-		if( m_gates_folder.empty( ) )
-			return;
-		const std::string path = m_gates_folder + "/" + m_map + map_gates_extension;
-		std::string       text, error;
-		std::error_code   missing;
-		if( !std::filesystem::is_regular_file( std::filesystem::u8path( path ), missing ) )
-			return;
-		if( !read_file( path, text ) || !recorded_partner::read_map_gates( text, m_map_gates, error ) ) {
-			console_print( "[p2sr] recorded_partner: the gate list %s couldn't be read (%s), so it isn't used\n", path.c_str( ), error.empty( ) ? "no access" : error.c_str( ) );
-			m_map_gates.clear( );
-			return;
-		}
-		console_detail( "[p2sr] recorded_partner: %zu gates from %s\n", m_map_gates.size( ), path.c_str( ) );
+	bool RecordedPartner::is_strict( ) const noexcept {
+		const char* timing = m_sources.m_config->text( m_timing_setting );
+		return timing && std::strcmp( timing, "strict" ) == 0;
 	}
 
-	// once a wait has gone on for wait_cue_ticks, a notice says what the
-	// partner waits for: once a wait.
+	// once a dependency's wait has gone on for wait_cue_ticks, a notice says
+	// what the partner waits for: once a wait. a meeting point's wait isn't
+	// said: the player knows where they meet.
 	void RecordedPartner::cue_wait( ) {
 		const replay_hold_t* hold = m_replay.waiting_at( );
-		if( !hold || hold == m_cued || hold->m_waited < wait_cue_ticks )
+		if( !hold || hold->m_meeting >= 0 || hold->m_ticks >= 0 || hold->m_wait.m_tick == m_cued || hold->m_waited < wait_cue_ticks )
 			return;
-		m_cued = hold;
-		char text[ 160 ];
-		wait_cue( hold->m_gate, m_map_gates, text, sizeof( text ) );
+		m_cued = hold->m_wait.m_tick;
+		char text[ 96 ];
+		std::snprintf( text, sizeof( text ), "Partner waiting for %s", waits_for( hold->m_wait ) );
 		say( text );
 	}
 
-	// the partner waits for the player where its run did (#963 to #965):
-	// at the gates the player opens, the player's portals its path went
-	// through, and before its own portal shots for what the player did
-	// just before (run_holds).
-	void RecordedPartner::hold_at_gates( ) {
-		m_cued  = nullptr;
-		m_waits = m_sources.m_config->toggle( m_wait_setting );
-		if( !m_waits ) {
-			console_detail( "[p2sr] recorded_partner: Wait for me is off, so it keeps to its run's time\n" );
+	// the player is at a meeting point before the partner: once a meeting,
+	// when the partner gets there.
+	void RecordedPartner::cue_arriving( std::int32_t server_tick ) {
+		std::int32_t       ticks{ };
+		const std::int32_t meeting = m_replay.arriving( server_tick, ticks );
+		if( meeting < 0 || meeting == m_countdown )
+			return;
+		m_countdown = meeting;
+		char time[ 32 ];
+		char text[ 64 ];
+		display::format_time( ticks, time, sizeof( time ) );
+		std::snprintf( text, sizeof( text ), "Partner in %s", time );
+		say( text );
+	}
+
+	void RecordedPartner::savestate_done( bool load, std::size_t slot, bool ok ) {
+		if( !ok || slot < 1 || slot > std::size( m_saved ) )
+			return;
+		clock_save_t& kept = m_saved[ slot - 1 ];
+		char*         map  = m_saved_map[ slot - 1 ];
+		if( !load ) {
+			if( armed( ) && m_replay.ready( ) ) {
+				m_replay.save_clock( kept );
+				copy_text( map, max_map_name, m_map );
+			} else {
+				kept = { };
+			}
 			return;
 		}
-		m_replay.hold_catches( );
-		const replay_demo_t&      demo = m_replay.demo( );
-		std::vector< run_hold_t > holds;
-		run_holds( demo, holds );
-		apply_map_gates( m_map_gates, demo, holds );
-		for( const run_hold_t& hold : holds ) {
-			m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
-			console_detail( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
-			                hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot or press" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,
-			                hold.m_gate.m_open );
+		if( armed( ) && m_replay.ready( ) && kept.m_kept && std::strcmp( map, m_map ) == 0 ) {
+			m_replay.load_clock( kept );
+			m_cued = m_countdown = -1;
 		}
 	}
 
@@ -348,7 +355,7 @@ namespace p2sr::recorded_partner {
 
 		partner.m_session_started = true;
 		partner.m_end_said        = false;
-		partner.m_cued            = nullptr;
+		partner.m_cued = partner.m_countdown = -1;
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		if( !partner.m_replay.start( event.m_tick ) ) {
@@ -452,14 +459,10 @@ namespace p2sr::recorded_partner {
 		if( m_sources.m_timer_ticks )
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
 		const Config& config = *m_sources.m_config;
-		// Wait for me turned on or off while it plays: the holds go, or come
-		// back for what is still ahead.
-		if( m_replay.ready( ) && config.toggle( m_wait_setting ) != m_waits ) {
-			m_replay.clear_holds( );
-			hold_at_gates( );
-		}
+		// Partner timing changed while it plays: its waits come or go.
+		if( m_replay.ready( ) )
+			m_replay.set_strict( is_strict( ) );
 		m_replay.watch( state.m_player );
-		m_replay.set_skip( config.toggle( m_skip_setting ) );
 		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.toggle( m_pings_setting ) );
 		if( did == follow_t::failed ) {
 			say( "The game refused to place the partner on its run, so there is no recorded partner" );
@@ -468,11 +471,12 @@ namespace p2sr::recorded_partner {
 		}
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 		cue_wait( );
+		cue_arriving( state.m_tick );
 		if( did == follow_t::ended ) {
 			say_end( "The recorded partner's run has ended" );
 			report_view( );
-		} else if( did == follow_t::skipped )
-			say( "Partner skipped ahead to you" );
+		} else if( did == follow_t::caught_up )
+			say( "Partner caught up" );
 	}
 
 	// test mode (#931), once a server tick while the run plays: the

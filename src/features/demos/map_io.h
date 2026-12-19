@@ -67,6 +67,9 @@ namespace p2sr::demos {
 	// model lumps are read. false for a file that isn't a Portal 2 map.
 	bool read_map_io( const std::string& path, map_io_t& map );
 
+	// a map class a player presses: a pedestal or a floor button.
+	bool is_button( const std::string& class_name ) noexcept;
+
 	// where the game keeps map (sp_a1_intro3): the first of the game's
 	// folders that has <folder>/maps/<map>.bsp under game_root (the folder
 	// holding bin); "" when none has it.

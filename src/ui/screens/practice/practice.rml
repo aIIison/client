@@ -15,9 +15,9 @@
 		(with_partner: 0 alone, 1 with the partner, #881), You play and the
 		partner's run (#857): its runners, time and demo (partner_state is
 		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
-		Retry download shows; partner_usable is off for 3 and 4), and Wait
-		for me (partner_wait, #966) and Skip ahead to me (partner_skip, #967),
-		each shown while the partner has its setting.
+		Retry download shows; partner_usable is off for 3 and 4), and Partner
+		timing (partner_strict, #1425), shown while the partner has its
+		setting.
 	-->
 	<style>
 		.col-file {
@@ -168,13 +168,12 @@
 						<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
 					</div>
 				</div>
-				<div class="setting swap" data-class-hidden="!partner_wait_offered" data-event-click="toggle_wait()">
-					<div class="setting-text"><span class="setting-label">Wait for me</span><span class="setting-description">The partner waits where its run needed you</span></div>
-					<div class="toggle" data-class-on="partner_wait"><div class="toggle-knob"/></div>
-				</div>
-				<div class="setting swap" data-class-hidden="!partner_skip_offered" data-event-click="toggle_skip()">
-					<div class="setting-text"><span class="setting-label">Skip ahead to me</span><span class="setting-description">When you wait at a gate it hasn't got to, the partner skips ahead</span></div>
-					<div class="toggle" data-class-on="partner_skip"><div class="toggle-knob"/></div>
+				<div class="setting swap" data-class-hidden="!partner_timing_offered">
+					<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Meet at airlocks and the exit, or play the run's exact time</span></div>
+					<div class="segmented">
+						<div class="segment" data-class-selected="!partner_strict" data-event-click="timing(0)">Meeting points</div>
+						<div class="segment" data-class-selected="partner_strict" data-event-click="timing(1)">Strict</div>
+					</div>
 				</div>
 				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
 				<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>

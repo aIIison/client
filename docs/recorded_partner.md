@@ -348,8 +348,7 @@ Settings > Practice > Recorded partner, as now, with:
 |---|---|---|---|
 | You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
 | Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
-| Wait for me | toggle | off | it waits for the player at gates, portals, pickups and catches; also on the Practice screen (#966) |
-| Skip ahead to me | toggle | off | it skips ahead along its run when the player waits for it at a gate ahead (#967) |
+| Partner timing | Meeting points / Strict | Meeting points | where it waits for the runner (#1425); also on the Practice screen |
 
 The pull-back distance and the pull-back notices went with the pull-backs (#1129).
 
@@ -498,11 +497,10 @@ In the game (Windows):
 - **No real network.** Solo Co-op runs both robots as local split-screen players, so neither has
   a latency or the prediction a guest has. A real one would mean a second game copy over a
   loopback with a fake lag: a test setup, not something to ship.
-- **The partner reacts only at gates so far.** It replays a run: if the player does something
+- **The partner reacts only at meeting points and dependencies.** It replays a run: if the player does something
   else (another portal, standing where the run's robot didn't, a late button), the partner's
-  inputs no longer fit. Placement keeps it on its path. With Wait for me on it waits for the player at doors,
-  airlocks, fizzlers and movers, for the player's portals it went through or shot after, and for
-  named objects the player took before its shots (below). An unnamed cube the player moves isn't
+  inputs no longer fit. Placement keeps it on its path. It waits only at meeting points and the
+  run's dependencies on the runner ("The partner's clock", below). An unnamed cube the player moves isn't
   waited for.
 - **Cubes and other props** the partner carries follow the inputs while in hand, and one left
   behind (by a teleport, or a pickup that didn't take) is put back in its hands (#1004); from
@@ -515,268 +513,50 @@ In the game (Windows):
   portals", below); it stays missed only when the partner has no portal of that pair to move.
 - **A guest's recorded positions** come every 3 or 4 ticks; in between, the path is filled in.
 
-## Waiting at the exit door (#963)
+## The partner's clock (#1425)
 
-The first step of [recorded_partner_adaptive.md](recorded_partner_adaptive.md). When the
-partner's demo is read, its run's gates come from both demos (#962). For the exit door
-(`@exit_door`), the run's **hold tick** is the last tick before the partner's path came within
-`gate_reach` (128 units) of the door after it opened. It is never earlier than
-`hold_after_open` (2) ticks after the opening, so a partner that opened the door itself does
-that again and doesn't wait for itself. The `Replay` holds there (`Replay::hold`) until the door
-opens in our game: the `entity_input` event of `@exit_door Open`.
+The partner waits only where a real partner would: at meeting points and at the run's known
+dependencies on the runner. Everything else plays on the recording's clock. The plan is
+[recorded-partner-plan.md](recorded-partner-plan.md) ("The partner's clock"); this pass covers
+challenge mode chambers. It replaced the guessed holds, Wait for me (#966), Skip ahead to me (#967)
+and the per-map `*.gates.json` lists.
 
-The partner waits until the door opened as long before as it had in the run when the partner got
-there, since a door takes about 48 ticks to open. On Laser Crusher that is 37 ticks. Then the run
-goes on from the hold tick. While it waits:
-- its clock stands still: the run's tick is `run_start + (server_tick - start_tick) - shift`, and
-  the shift grows by a tick each tick it waits;
-- its commands are still: no movement or buttons but a crouch, with the run's view there;
-- steering and pull-backs aim at the hold point with no speed;
-- its pings, taunts and drops wait too, as they go by the run's tick.
+- **The track** (`partner_clock.cpp`, built on the loader thread): the map's meeting points
+  (RP1's `meetings/base/<map>.meetings.json`, shipped to `<core>/meetings/base`) give each
+  airlock, team door, hub door and exit with a met input. From both robots' paths in the partner's
+  demo (`read_robot_track`) each gets the partner's arrival, the run's meeting (both in their
+  boxes, plus the meeting's delay) and the runner's arrival. A track that ends before its exit
+  box stands in it from its last command, in either timing.
+- **Dependencies:** D1 the runner's portals it went through; D2 a door, fizzler or mover on its
+  path opened through the map's I/O from a button the runner pressed (the map's BSP read from the
+  game install, read only); D3 twin levers the runner pressed first, and RP1's both-presses within
+  their window; D4 an object the runner carried last before the partner's pickup. Without the map
+  file or the runner's track, D2 and the meetings' runner times are left out (logged).
+- **The anchor:** `run tick = anchor_run + (server tick - anchor_server) - waited since`. A met
+  input re-anchors it: at the run's meeting, or, when the partner stood there first, at the
+  runner's arrival in the run, the partner standing on until its own (so the runner's later
+  steps line up and the partner doesn't wait for them again).
+- **Cues:** after 10 s on a dependency, "Partner waiting for your portal" (or press, the way
+  open, the object). The runner in a meeting point before the partner gets one "Partner in 1.20".
+- **Catch up:** waiting on a dependency with the runner in the next meeting point for 1 s, the
+  partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there, fades in
+  and waits for the meeting ("Partner caught up"). No effect at its feet. Without the fade there is
+  no catch up.
+- **Partner timing:** Meeting points (default) or Strict, on the Practice screen and in Settings.
+  Strict waits nowhere but the exit box above.
+- **Savestates:** each slot keeps the clock and the waits and puts them back on load.
 
-A restart waits again. A door that opens before the partner gets there isn't waited for, except
-for the lead above. The time waited (`Replay::waited`) is said when the partner's run ends, or at
-the chamber's finish when that comes first: "The recorded partner waited 3.00 for you".
+Hidden game runs (Windows, 2026-12-19):
 
-The test mode's `p2sr_test_drive_hold <player> <ticks into the run> <ticks>` makes a driven
-player wait the same way for a number of ticks: a player slower than the run. Hidden game runs
-(Windows):
-
-| Run | Door opened (our server tick) | Partner waited | Pull-backs while waiting | Run time |
-|---|---|---|---|---|
-| Laser Crusher, blue held 180 ticks at 400 into the run (`tests/game/partner_waits_laser_crusher.cfg`) | 791 | 180 ticks at run tick 922 | 0 | 744 ticks: the WR's 564 plus 180; every split +3.00 |
-| Laser Crusher, blue at the run's pace (`test_drive_laser_crusher.cfg`) | 611 (the run's 884) | 0 | | 564, the WR's, every split 0.00 |
-| Lasers, blue at the run's pace (`test_drive_coop.cfg`) | 1140 (the run's 1345) | none (opened before) | | 1096, as before |
-
-Before the lead was added, the partner went on as soon as `Open` came. It reached the door while
-it was still opening and was pulled back through it once.
-
-## Waiting at doors, airlocks, fizzlers and movers (#964)
-
-Step 3 waits at every gate the partner's run went through after it opened during the run: doors
-(the exit door and the airlocks' doors), fizzlers and movers such as Lasers' stairs. Portals are
-left to #965. A gate that opened before the run started isn't waited for. Each gate gets its own
-hold, from the same `hold_tick` rule. Each opens in our game on the inputs for its kind
-(`opens`):
-
-| Kind | Opening inputs in our game | Example |
-|---|---|---|
-| door | `Open` or `LockOpen` on the door or one of its entities (named `<gate>-...`), or `Disable` on its `func_brush` player block | `@exit_door Open`, Lasers' `@exit_door LockOpen` when the door opens straight from its lock, `airlock_1-door1-airlock_player_block Disable` |
-| fizzler | `Disable` | |
-| mover | `Open`, `Close` or `SetPosition` | `move_stairs1 Close` (its first move raises the stairs) |
-
-Only a gate's first opening after the level start counts. The airlock's door 1 is disabled again
-several times while it is open, and those later inputs don't move the opening.
-
-The partner then waits after the opening as long as the run did, but never more than
-`gate_settle` (40 ticks), as a door is open by then. On Lasers, orange got to airlock door 1 165
-ticks after it opened. Waiting that long in front of an open door would only look slow.
-
-Where the run's path was in the air at the hold tick, the partner waits at the last moment on the
-ground before it, if there was one since the opening. On the ground means going up or down no
-faster than `standing_speed` (4 units a second). Waiting in the air, it would fall off its run and
-be pulled back over and over. On Lasers, orange hops up to door 1 from 834, so it waits at 834,
-not 843. With 843 it was pulled back 7 times while waiting.
-
-Two holds at the same tick both wait: the run goes on once both gates are open.
-
-While it waits, the partner looks where the run looked there. When the other player comes within
-`idle_watch_reach` (512 units), it turns toward them, at most `idle_turn` (1.5 degrees) a tick.
-Its commands and its view both do this. When it goes on, a view that turned eases back to the
-run's over `idle_ease` (15 ticks).
-
-Hidden game runs (Windows):
-
-| Run | Gates opened (our server tick) | Partner waited | Pull-backs while waiting | Run time |
-|---|---|---|---|---|
-| Lasers, blue held 300 ticks at 200 into the run, before its portals for door 1's laser (`tests/game/partner_waits_lasers.cfg` before #965) | door 1 at 820, door 2 at 994, the stairs at 1342, the exit door at 1426 | 231 ticks at door 1 (run tick 834), 25 at door 2 (945), 0 at the stairs, 28 at the exit door; 4.73 s in all | 0 at the doors, 1 at the exit door | 1395 ticks: the WR's 1097 plus blue's 300 |
-| Lasers, blue at the run's pace (`test_drive_coop.cfg`) | all before the partner got there | none | | 1097, the WR's |
-| Laser Crusher, blue held 180 (`partner_waits_laser_crusher.cfg`) | exit door 793 | 180 at 922 | 0 | 744, as in #963 |
-
-Away from its holds, the partner on Lasers is pulled back where its run hops or rides the
-stairs, as before: 12 times in the held run and 9 at pace (7 in #963's). 4 of the held run's
-come right after door 1 (run ticks 839 to 913), where it hops on from standing still. The one
-pull-back at the exit door puts it back on its hold point. It never goes through a closed gate.
-
-A blue held later, after its portals for door 1 (780 into the run), doesn't make orange wait at the
-stairs. Lasers' stairs move when orange's own portal finishes the laser's path, after blue has
-taken turret 2 out of it. Held there, blue took the turret only after orange's portal, and the
-stairs never moved. The order of what the two robots do matters too, not only when gates open.
-#965 covers it (below).
-
-## Waiting for the player's portals and pickups (#965)
-
-Step 4 makes the partner wait for what the other robot did that its run needed. Two kinds of
-holds come from both demos of the run (`run_holds`), next to #964's gates:
-
-- **Through the player's portals.** Where the partner's run crossed a portal (a step faster than
-  `fastest`) and both ends were the other robot's portals, it waits before the crossing for each
-  of them. The gate is the portal up at that tick nearest the crossing's two ends. The hold goes at
-  `hold_tick` of the entry, but never after the crossing, with no wait after the opening.
-- **Before its own portal shots.** The partner's portal shot (the start of the button press
-  before its own portal opened) waits for the other robot's portals, and for the named objects it
-  picked up, in the `depends_window` (90 ticks) before it. It waits at the last moment on the ground
-  before the shot. After the opening it waits as long as the run did, up to `gate_settle`.
-
-A pickup comes from the other robot's carried object in the partner's own demo
-(`read_carried`'s `taken_t`, with the entity's `m_iName`). Only named objects count, as an unnamed
-cube can't be matched live. Live, a portal gate opens on a `portal_placed` of the player (not the
-partner) for the same one of the pair, within `portal_reach` (48 units) of the run's. A portal is
-64 wide. On Lasers, blue's second pair lands 71 and 108 units from its first, and a wider reach
-took the first pair for the second. A pickup opens on `Use` on the object.
-
-On Lasers (the WR, orange's half), `run_holds` finds:
-
-| Run tick | Hold | What it waits for | In the run |
-|---|---|---|---|
-| 649 | before its shot (portal 2 at 670) | blue portal 2 | 603 |
-| 779 | through blue's portals at 790 | blue portals 1 and 2 | 750, 777 |
-| 1164 | before its shot (portal 1 at 1167) | blue portal 1 | 1141 |
-| 1196 | through blue's portals at 1218 | blue portals 2 and 1 | 1175, 1141 |
-| 1287 | before its shot (portal 2 at 1289, which finishes the laser to the stairs) | blue taking `turret_2` | 1253 |
-
-It doesn't find blue's first portals at 554 and 603 as crossings: orange's run never went through
-them. The stairs case from #964 is covered by the 1287 hold. Orange fires its stairs portal only
-once blue has taken the turret out of the laser.
-
-Two fixes came with it. Both are in `Replay`:
-
-- **Crossings without pull-backs.** The run's packets come every few ticks, and the player's
-  moves every tick. Across a portal, a partner within `portal_slack` (64 units) of either side is
-  left to go through on its own. It used to be pulled back 588 to 735 units through the portal.
-- **Shots aim as in the run.** A command with a shot or use takes the run's view and ends the easing
-  back from the idle look. A portal fired right after a wait would otherwise land where the eased
-  view pointed.
-
-**Never in the player while waiting.** If the player is in the spot where the partner waits, the
-partner waits back along its run instead. That means within `player_clearance` (40 units) across
-and `player_height` (72) up or down, so a player standing over the spot counts too. It uses the
-latest moment of its run that is on the ground and clear of the player (`clear_spot`). It never
-goes back through a portal or more than `clear_back_reach` (256 units). It walks there at
-`clear_speed` (150 units a second), and walks back once the player is twice as far away. If it is
-already inside the player, it is put at the clear spot at once, because it can't walk out. None of
-this counts as a pull-back. Without it, in the Lasers run with blue held at 780, orange waited at
-1164 inside blue, which the test drive held in the air over orange's spot, and the server logged
-it as stuck. Now it waits 78 units back and the time is unchanged (1336).
-
-**Pull-back notices.** On Lasers a run showed 9 to 12 "Partner moved back to its run" notices.
-Now one shows only for a pull-back of `big_pull_back` (256 units) or more. Every pull-back still
-counts, and the end-of-run line says how many: "The recorded partner waited 5.00 for you and was
-moved back to its run 9 times". None of the runs below had a pull-back over 34 units, so none
-showed a notice.
-
-Hidden game runs (Windows):
-
-| Run | Partner waited | Pull-backs (largest) | Run time |
-|---|---|---|---|
-| Lasers, blue held 300 ticks at 290 into the run, after its first portals and before its second (`partner_waits_lasers.cfg`) | 271 ticks at 779 for blue portal 1, then 27 for blue portal 2, both placed live at 845 and 872; 2 at 1164 | 9 (22 units) | 1396: the WR's 1097 plus 299 |
-| Lasers, blue held 240 at 780, before its last room's portals and the turret (`partner_waits_lasers_portals.cfg`) | 240 at 1164 for blue portal 1; the stairs then move | 8 (18) | 1336: 1097 plus 239 |
-| Lasers, blue at the run's pace (`test_drive_coop.cfg`) | none (0 at 1164) | 5 (18); 9 before | 1096 |
-| Laser Crusher, blue held 180 (`partner_waits_laser_crusher.cfg`) | 180 at the exit door | 5 (34) | 744, as before |
-
-Held at 200 into the run instead, before its first portals, the test-driven blue misses one of
-them after its hold. The partner waits for the next portal blue places there, and the driven blue,
-which can't wait, leaves the airlock before orange comes, so door 2 never opens. A real player
-would wait in the airlock. One run in three on Lasers, held or not, also lost turret 2 to the
-laser after the test drive put it back on its path. It was killed, the stairs went down again and
-the run didn't finish. That happened once in #964's runs too: it is the test drive's turret, not
-the partner.
-
-## What the player sees and sets (#966)
-
-- **Wait for me** (`recorded_partner_wait`, off by default) is a row on the Practice screen's
-  Recorded partner part and in Settings > Practice > Recorded partner. Off, the partner gets no
-  holds and keeps to its run's time. Turning it off while a map plays ends a wait in progress.
-  Turning it on sets the holds again for what is still ahead. The Practice screen shows the row
-  while the partner has added the setting.
-- **The waiting cue.** After `wait_cue_ticks` (600, 10 s) of one wait, a notice says what the
-  partner waits for: "Partner waiting for airlock door 1". It shows once a wait, and again after
-  a restart. The name comes from the map's gate list, else from the gate:
-
-  | Gate | The cue says |
-  |---|---|
-  | `@exit_door` | the exit door |
-  | `airlock_<n>-door<m>` | airlock door m |
-  | another door, a fizzler, a mover | a door, a fizzler, a moving part |
-  | a portal of the player's | your portal |
-  | a pickup | you to pick up (its label, else something) |
-
-- **The time waited** is in the partner's end line, as since #963: "The run is done. The
-  recorded partner waited 12.00 for you and was moved back to its run 8 times". The run-finished
-  panel shows it too (#974): a "Recorded partner waited" row under Golds, in the shared time
-  format, only when the partner waited (`RecordedPartner::waited`, read when the panel opens).
-  Hidden game run (Windows, `tests/game/partner_finish_wait.cfg`): Laser Crusher with blue held
-  180 ticks at 400 into the run; the panel opened at 12.40 with "Recorded partner waited 3.00",
-  and the log's "run finished" line ends with it.
-- **Per-map gate lists** ship next to the trigger sets as
-  `src/features/triggers/base/<map>.gates.json`. They are copied with the folder to
-  `<core>/triggers/base/` and read once a map, when the partner's demo is taken (`map_gates.h`):
-
-  ```json
-  { "version": 1, "map": "mp_coop_laser_2", "gates": [
-      { "name": "move_stairs1", "label": "the stairs" },
-      { "name": "<a gate the demos show>", "skip": true },
-      { "name": "<an entity>", "kind": "door", "position": [ 0, 0, 0 ] },
-      { "name": "<an entity>", "input": "Press", "window": 60, "position": [ 0, 0, 0 ] } ] }
-  ```
-
-  A `label` names the gate in the cue. `skip` drops the demos' gate of that name, so there is no
-  wait there. A gate with a `kind` and a `position` is one the demos don't show. The partner
-  waits for it before its path first comes within `gate_reach`, from the run's start on, until
-  the entity gets its kind's opening input. A gate with an `input` instead (a door's hold unless
-  a `kind` is given) waits for that input on that entity: the player's half of something both
-  robots do (#1000, below). With a `window` (server ticks, up to `hold_give_up`) only an input
-  that recent when the partner gets there counts. Lasers' list names the stairs and the turret. Its
-  stairs order case needs no entry, because #965's hold before orange's shot covers it. The
-  shipped-sets test checks that every list reads. `scripts/triggers_base.ps1` keeps them when it
-  rebuilds the sets.
-
-Hidden game run (Windows, `tests/game/partner_wait_cue.cfg`): Lasers, with blue held 720 ticks at
-290 into the run. The log showed "2 gates from .../mp_coop_laser_2.gates.json". Orange waited 691
-ticks at run tick 779 for blue portal 1, and "Partner waiting for your portal" showed once, 10 s
-in. It then waited 27 for blue portal 2 and 2 at 1164. The run finished: "waited 12.00 for you and
-was moved back to its run 8 times".
-
-## Skipping ahead to the player (#967)
-
-**Skip ahead to me** (`recorded_partner_skip`, on by default since 2026-12-10) is a row on the Practice screen's
-Recorded partner part, under Wait for me, and in Settings > Practice > Recorded partner. It
-works with Wait for me: without holds there is no gate to skip to. Like the rest of the partner
-it is practice only.
-
-- **When.** The player waits at a gate ahead of the partner: the first door, fizzler or mover
-  hold after the partner's run tick that the player is within `skip_reach` (256 units) of, by
-  the gate's middle or the partner's spot there (`skip_hold`). Every hold before it must be done
-  with or have its gate open in our game; a closed one ends the search, so the partner never
-  skips past a closed gate. After `skip_after` (180 ticks, 3 s) of that the partner skips. The
-  player's wait counts on while the partner waits at a gate of its own, and the skip comes as
-  soon as that gate opens.
-- **Where to.** `skip_landing`: the hold's tick, or earlier, `skip_lead` (30 ticks) before the
-  first thing the partner does itself on the way: a shot or use (`syncs`), or the opening of a
-  door, fizzler or mover that no hold waits for (its own button may open it). Then back to the
-  last moment of the run on the ground. A skip that gains less than `skip_least` (60 ticks), or
-  lands within `skip_reach` of where the partner is, doesn't happen and is tried again
-  `skip_after` later. A skip that stops before its own shot plays the shot as in the run, and a
-  later skip goes on from there.
-- **How.** `Replay::skip_ahead`: the run's clock goes ahead by what it skipped (`skipped()`,
-  the opposite of the time waited, which stays as it was), the holds it passed are done with,
-  and the partner is put at the run's place there, still, with the run's view. It isn't a
-  pull-back. Its signals and drops on the way are passed over as after any jump. The notice says
-  "Partner skipped ahead to you"; the log line names the gate and the run ticks.
-- **Test mode.** `p2sr_test_partner_hold <ticks into the run> <ticks>` makes the partner stand
-  still, so the player gets ahead of it.
-
-Unit tests (`tests/test_partner_gates.cpp`): `test_skip_landing` (the gate the player waits at,
-only past open gates, the landing short of a use and of a gate no hold waits for, on the ground,
-and none for a short gain) and `test_skip_ahead` (off changes nothing; on, no skip while the
-partner waits at a closed door before the gate, then one skip as soon as it opens, to its spot,
-still, not a pull-back, the time waited unchanged).
-
-Hidden game run (Windows, `tests/game/partner_skip_ahead.cfg`): Lasers, blue held 600 ticks at 600
-into the run, by airlock 1's second door, and the partner held 400 at 390, after its last portal
-shot. Once the partner went on: "the other player waits at airlock_1-door2 ahead: it skips from
-run tick 712 to 945 (233 ticks)", the notice, no pull-back for it, and door 2 opened about a second
-later with both robots inside; the partner waited 63 ticks there and went on.
+| Test | What it showed |
+|---|---|
+| `partner_meet_late` (Lasers, blue held 300 at 470) | waited in airlock 1 from 679 to 937, stood 43 more for blue's run time; no portal wait after; finished 23.26 (WR 1097 + 300 ticks, within 2) |
+| `partner_meet_late_crusher` (blue held 300 at 60) | waited at the team door 594 to 912; finished 14.41 (564 + 300) |
+| `partner_meet_portals` (blue's portals 120 late) | waited 119 ticks before the crossing only; finished 20.26 (1097 + 120) |
+| `partner_meet_catch_up` (blue undriven, put in airlock 1) | the portal cue, then caught up to airlock 1 with the fade and met there |
+| `partner_meet_early` (the partner held 30) | "Partner in 1.21", no wait at the meeting |
+| `partner_meet_strict` | no waits; at the exit on the recording's clock |
+| `partner_meet_savestate` | a load after the meeting put the partner back waiting in airlock 1 |
 
 ## Inputs in any case, both robots' halves, a ball taken in, and holds that give up (#1000)
 
@@ -824,8 +604,8 @@ and the safety net under every hold.
   behind and never reached the socket. The door never opened, and the partner waited at 1553 for
   good. #1000 had a pull-back take what the partner held along; since #1004 the held sync does it
   for any object the run holds, pull-back or not ("The run's outcomes", below).
-- **The safety net.** A hold whose gate hasn't opened in our game lets go `hold_give_up` (3600
-  ticks, 60 s) past the run's own lead there (`m_after`). The log names it: "gives up waiting for
+- **The safety net** (gone since #1425: catch up at the next meeting point took its place). A
+  hold whose gate hasn't opened in our game let go 3600 ticks past the run's own lead there. The log names it: "gives up waiting for
   door transition_exit_doorway_1 at run tick 737: it didn't open in 3640 ticks". The partner then
   goes on with its run; past a door still closed, the pull-back moves it through.
 - **The other maps.** For the 10 coop maps with WR demos at hand (Doors, Buttons, Lasers, Laser
@@ -1569,9 +1349,6 @@ partner is `practice_only`).
 | this change | 374 | 4 + 1 | 1.33 average, 57.9 at most (a teleport step at 438) | 0.16 average | 0 of 15 |
 
 ## Build-out steps
-
-A partner that waits for the player at doors and the like, instead of replaying on the run's clock
-alone, is planned in [recorded_partner_adaptive.md](recorded_partner_adaptive.md) (#955).
 
 Each is an issue that links back to #848:
 
