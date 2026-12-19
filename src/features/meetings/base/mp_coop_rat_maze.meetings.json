@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "map": "mp_coop_rat_maze",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto7-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ -352, -896, -640 ], "maxs": [ -32, -480, -528 ] } ] },
+    { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ 929.99, -377.99, -705.87 ], "maxs": [ 957.99, -353.99, -609.87 ] }, { "robot": "blue", "mins": [ 929.99, -94.01, -705.87 ], "maxs": [ 957.99, -70.01, -609.87 ] } ],
+      "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "coop_man_give_taunt", "why": "grants a taunt; nothing waits for it", "hand": true },
+    { "logic": "InstanceAuto7-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

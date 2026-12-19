@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "map": "mp_coop_come_along",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto5-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ 384, -160, -320 ], "maxs": [ 704, 256, -208 ] } ] },
+    { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ -286.01, 641.99, -385.87 ], "maxs": [ -258.01, 665.99, -289.87 ] }, { "robot": "blue", "mins": [ -286.01, 358.01, -385.87 ], "maxs": [ -258.01, 382.01, -289.87 ] } ],
+      "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto5-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "map": "mp_coop_paint_rat_maze",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto10-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ -1456, 448, 256 ], "maxs": [ -1136, 864, 368 ] } ] },
+    { "name": "exit", "kind": "exit", "logic": "InstanceAuto8-coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ -348, 2344, 292.13 ], "maxs": [ -320, 2368, 388.13 ] }, { "robot": "blue", "mins": [ -64.02, 2344, 292.13 ], "maxs": [ -36.02, 2368, 388.13 ] } ],
+      "met": { "target": "InstanceAuto8-blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto10-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

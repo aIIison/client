@@ -204,8 +204,7 @@ namespace p2sr::settings {
 		    { "tool_recorded_partner", feature_t::recorded_partner },
 		    { "recorded_partner_robot", feature_t::recorded_partner },
 		    { "recorded_partner_pings", feature_t::recorded_partner },
-		    { "recorded_partner_wait", feature_t::recorded_partner },
-		    { "recorded_partner_skip", feature_t::recorded_partner },
+		    { "recorded_partner_timing", feature_t::recorded_partner },
 		};
 
 		// once under a Settings section with practice-only rows, in Run mode.

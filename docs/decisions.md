@@ -24,6 +24,57 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Strict is the default Partner timing, for now
+**Decision:** the recorded partner's Partner timing starts on Strict, where the partner plays
+its run on its own time; Meeting points stays available as the other choice. This holds for now
+and can be revisited.
+**Means:** `recorded_partner_timing` defaults to `strict` (`timing_setting_info`); the unit test,
+`docs/recorded_partner.md`, `docs/recorded-partner-plan.md`, the feature table text, the
+Meeting points game test notes and the wiki's Practice-mode and Settings pages say so. Replaces
+"Meeting points, the default" in the 2026-12-19 entries below.
+
+### 2026-12-19 · maintainer · Retry from a meeting point: challenge mode first
+**Decision:** RP8 is done for coop challenge mode chambers only for now; its AMC campaign parts
+wait. Choices the agent made: the level's start counts as the first meeting point, so its
+savestate is taken when the partner's level starts and a retry never restarts the level; the
+exit takes none, since nothing is left to retry there; Strict takes them too; the savestate goes
+to a tenth engine slot of its own, so the player's nine are never overwritten; the button is a
+pause menu entry shown only in Practice mode with a recorded partner, and the loop is its own
+bind, Loop between meeting points, beside the other loops.
+**Means:** #1428 adds `practice::meeting_slot`, `Practice::meeting_met`, the `retry_meeting` and
+`loop_meetings` actions and binds, `RecordedPartner`'s `m_met` source and the pause menu's Retry
+from meeting point; `savestates::slot_limit` is 10.
+
+### 2026-12-19 · maintainer · Partner sync feedback: challenge mode first
+**Decision:** RP9's sync feedback is done for coop challenge mode chambers only for now: the HUD
+element and the run-finished panel. Its fullgame and AMC parts (the fullgame HUD, per-level waits
+over a full run) wait. Choices the agent made: the feedback is one practice-only HUD element,
+"Recorded partner", at the top centre; meeting points are named by kind ("Airlock", "Airlock 2",
+"Exit"), not by the map's logic names; the partner's waits sit as pills under the meeting point
+that followed them on the Splits tab, at most three a row.
+**Means:** #1429 replaces RP5's countdown, wait and catch up toasts with
+`hud/partner_sync_hud` and adds the Splits tab's meeting point rows; the countdown runs to the
+catch up while a dependency holds the partner. The fullgame parts moved to #1443.
+
+### 2026-12-19 · maintainer · No effect at the partner's feet when it catches up
+**Decision:** Asked whether a catch up should show a marker at the partner's feet, the maintainer
+left it to the agents; the choice is none: the partner only fades out and back in.
+**Means:** #1425's catch up uses the fade alone. Settled alongside it: the meeting points ship
+with the client in `<core>/meetings/base`, without a fade source there is no catch up (fail
+closed), and when the partner stood at a meeting point first it stands on for the run's gap to the
+runner's arrival, so later dependencies line up.
+
+### 2026-12-19 · maintainer · Recorded partner: challenge mode first, a client-only fade, no CI wait on its branch
+**Decision:** The recorded partner's challenge mode pieces come before the AMC campaign ones. Of
+the coop campaign engine needs (#1419), the partner fade (E5) is done first: a smooth fade of a
+player's model that leaves what the game sends and what demos record unchanged, or, if no such
+fade exists, a report on the issue instead. The held player (E2) and the coop level change (E4)
+wait for the AMC work. A PR into a feature branch such as `recorded-partner` may merge once its
+local build, tests and format check pass, without waiting for CI.
+**Means:** #1419 stays open after the fade's PR for E2 and E4; the fade is
+`EngineBridge::set_player_fade` (docs/re/coop_campaign.md). PRs into `recorded-partner` merge on
+a passing local build; main still merges on passing CI.
+
 ### 2026-12-19 · maintainer · One colour picker for every colour row
 **Decision:** Every colour setting is picked the same way, through one shared theme component: a
 swatch on the row opens a popover with a saturation and value square, a hue strip and, where the

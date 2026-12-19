@@ -41,7 +41,7 @@ namespace p2sr::sandbox {
 				options.m_hud_coop        = variant == "coop";
 				options.m_hud_long        = variant == "long";
 				hud::layout_id_t layout{ };
-				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" || variant == "leave" || variant == "leave-clean" || variant == "present" || variant == "coop-splits" || variant == "coop-done" || variant == "coop-long" || variant == "viewsnap" )
+				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" || variant == "leave" || variant == "leave-clean" || variant == "present" || variant == "coop-splits" || variant == "coop-done" || variant == "coop-long" || variant == "viewsnap" || variant.rfind( "partner-", 0 ) == 0 )
 					options.m_hud_layout = variant;
 				if( options.m_hud_coop || options.m_hud_long || !options.m_hud_layout.empty( ) )
 					++index;
@@ -130,8 +130,10 @@ namespace p2sr::sandbox {
 				options.m_fullgame_menu = true;
 				// --fullgame-menu stats [many]: the stats card; many has 1000 attempts.
 				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244, #1255).
+				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426).
 				const std::string stage = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" )
+				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" || stage == "board" || stage == "board-sp" ||
+				    stage == "board-download" )
 					options.m_stats = arguments[ ++index ];
 				else if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;
@@ -242,7 +244,7 @@ namespace p2sr::sandbox {
 			else if( argument == "--cm-finish" ) {
 				options.m_cm_finish     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" || state == "splits" || state == "practice" || state == "browse" || state == "coop" ||
+				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" || state == "partner-splits" || state == "splits" || state == "practice" || state == "browse" || state == "coop" ||
 				    state == "splits-best" || state == "splits-wr" || state == "splits-run" || state == "splits-pick" )
 					options.m_cm_finish_state = arguments[ ++index ];
 			} else if( argument == "--coop-lobby" ) {

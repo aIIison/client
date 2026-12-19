@@ -29,7 +29,8 @@ namespace p2sr::tests {
 	test_table_t config_tests( ) noexcept;
 	test_table_t timer_tests( ) noexcept;
 	test_table_t demos_tests( ) noexcept;
-	test_table_t partner_gates_tests( ) noexcept;
+	test_table_t partner_clock_tests( ) noexcept;
+	test_table_t partner_sync_tests( ) noexcept;
 	test_table_t triggers_tests( ) noexcept;
 	test_table_t restart_tests( ) noexcept;
 	test_table_t practice_tests( ) noexcept;
@@ -64,4 +65,9 @@ namespace p2sr::tests {
 	test_table_t sar_import_tests( ) noexcept;
 	test_table_t livesplit_import_tests( ) noexcept;
 	test_table_t viewsnaps_tests( ) noexcept;
+	test_table_t meetings_tests( ) noexcept;
+	test_table_t run_demos_tests( ) noexcept;
+	test_table_t speedrun_tests( ) noexcept;
+	test_table_t fullgame_board_tests( ) noexcept;
+	test_table_t demo_robot_track_tests( ) noexcept;
 }

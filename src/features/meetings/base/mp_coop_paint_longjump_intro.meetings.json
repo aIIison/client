@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "map": "mp_coop_paint_longjump_intro",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto16-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ 32, -7584, 896 ], "maxs": [ 416, -7136, 1008 ] } ] },
+    { "name": "coopman_turret_door1", "kind": "both_press", "logic": "coopman_turret_door1",
+      "presses": [ { "entity": "lever1push_button_knob", "position": [ -510, -1720, 944 ] }, { "entity": "lever2push_button_knob", "position": [ -510, -1544, 944 ] } ], "window": 1.54,
+      "met": { "target": "snd_alarm", "input": "PlaySound", "delay": 0 } },
+    { "name": "vault", "kind": "airlock", "logic": "vault-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ -272, 512, 4 ], "maxs": [ 256, 848, 144 ] } ],
+      "met": { "target": "vault-relay_start_cameras", "input": "Trigger", "delay": 0 } },
+    { "name": "airlock_1", "kind": "airlock", "logic": "airlock_1-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ -184, -2920, 384 ], "maxs": [ 184, -2472, 512 ] } ],
+      "met": { "target": "airlock_1-airlock_barrier_2_kill_listeners", "input": "Trigger", "delay": 0 } },
+    { "name": "vault taunt", "kind": "exit", "hand": true, "logic": "vault-coopman_taunt",
+      "met": { "target": "vault-fade_to_movie", "input": "Fade", "delay": 0 },
+      "note": "both robots taunt at the vault's camera; then the outro plays (the course's and a full run's end). The camera, not a box, sees them." }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto16-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

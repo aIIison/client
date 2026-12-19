@@ -120,8 +120,7 @@ namespace p2sr::settings {
 	    { "tool_loop_bookmarks", "Segment loops", false },
 	    { "tool_recorded_partner", "Recorded partner", false },
 	    { "recorded_partner_robot", "Recorded partner", true },
-	    { "recorded_partner_wait", "Recorded partner", true },
-	    { "recorded_partner_skip", "Recorded partner", true },
+	    { "recorded_partner_timing", "Recorded partner", true },
 	    { "recorded_partner_pings", "Recorded partner", true },
 	    { "coop_remote_view", "Coop", true, true },  // coop::RemoteView::setting
 	    { "feature_trigger_view", "Trigger tools", false },

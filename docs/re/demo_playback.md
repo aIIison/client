@@ -572,3 +572,48 @@ The client blocks them the way SourceAutoRecord's `sar_demo_blacklist` does (stu
 - **Status:** Windows done; Linux with #553 (the filter is ready, the call site isn't known there).
 - **Risks:** a line longer than the client's 1 KiB buffer with a blocked statement in it is
   dropped whole rather than run in part; the engine's own buffer is 1 KiB, so this can't happen.
+
+### Both robots from one demo
+
+Issue #1418 (E1 and RP2 in `docs/recorded-partner-plan.md`): a coop demo's track of either robot,
+for partner sets (RP4) and a speedrun.com run's demos (FB2).
+
+- **Solo Co-op (split-screen):** both players play on one game, so the host's demo has both
+  slots. Each `dem_usercmd` frame's slot byte says whose command it is (0 blue, 1 orange), and
+  each packet's second command info (76 bytes after the first) holds the second player's view
+  origin at +4 and angles at +16, as the first holds the first player's. The server info's slot
+  is 0 of 2.
+  - **Checked in game (Windows):** a hidden `ss_map mp_coop_doors` run in Practice moved both
+    robots with `setpos` and `cmd2 setpos` and logged `getpos_exact` for both (scratch script,
+    not committed). The attempt's demo (484 commands in each slot, 477 packets) ended with blue at
+    (-9800, -1000, 416.031) and orange at (-9650, -1300, 433.000), the same as `getpos_exact`
+    (orange's z 432.99997). The view origin is the feet: `getpos`, the eye, is 64 higher.
+- **Online, the other robot:** the server sends each player's entity to the other with
+  `portalnonlocaldata.m_vecOrigin` as an xy vector and `m_vecOrigin[2]` apart, `m_angEyeAngles[0]`
+  and `[1]` (coop.md, "The player data table") and `m_fFlags`. Its moments are on each packet's
+  server tick. When the entity leaves the recording player's view (a packet entities leave without
+  delete), the track has a gap until it comes back; the baseline handed to a returning entity is
+  passed over once its origin is known, as for the gates.
+  - **Checked on board demos:** four world-record-class coop runs with both players' demos
+    (Doors, Buttons, Lasers, Flings; copied out of the board archive, not committed). Orange's
+    path from the host's demo against orange's own demo on the same ticks: 139 to 350 ticks each,
+    the rest equal to the unit; 2, 5, 4 and 15 ticks over 16 units, all in a few ticks after a
+    fast move (up to 30 units) or a portal crossing (one tick, 583 units on Lasers). A guest's own
+    demo records its client's predicted view, which the server corrects a few ticks later. Moving
+    the guest's ticks by one either way gives more misses, not fewer. None of these runs had a gap.
+- **Ticks:** a view's moment is on the tick after its player's last command before the packet
+  (`demo_moment_t::m_command_tick`, coop.md #852), an entity's on the packet's `NET_Tick`. Both
+  are the server's.
+- **Portals and buttons:** the robot's portals are the demo's portal changes (`demo_gates.h`) that
+  it fired (`m_hFiredByPlayer`, 1 blue, 2 orange). Buttons don't say who pressed them, so each one
+  going down counts for the robot nearer to it on that tick, and its coming up for the same robot.
+  A cube on a floor button counts for the nearer robot too; `recorded_partner` (`outcomes_from`)
+  judges those.
+- **Which robot recorded:** `recording_robot` reads the server info's slot from any sign-on
+  frame, and the split-screen flag from a slot-1 command. `recorded_robot` (`demo_positions.h`),
+  which stops at the first sign-on frame, said none for the Solo Co-op demo above; why wasn't
+  looked into (its callers read online board demos).
+- **Used by:** `src/features/demos/demo_robot_track.cpp`; `DemoEntities::on_leave`
+  (`demo_entities.h`) tells it an entity left the view.
+- **Confidence:** observed. **Status:** Windows checked (game and board demos); the format is the
+  same on Linux, not run there.

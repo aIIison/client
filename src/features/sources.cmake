@@ -21,6 +21,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_messages.cpp
   src/features/demos/demo_positions.cpp
   src/features/demos/demo_presses.cpp
+  src/features/demos/demo_robot_track.cpp
   src/features/demos/demo_runner.cpp
   src/features/demos/demo_signals.cpp
   src/features/demos/demo_signature.cpp
@@ -52,7 +53,15 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud_performance.cpp
   src/features/hud/hud_readouts.cpp
   src/features/hud/hud_share.cpp
+  src/features/hud/partner_sync.cpp
+  src/features/hud/partner_sync_hud.cpp
   src/features/hud/split_pills.cpp
+  src/features/meetings/meetings_file.cpp
+  src/features/meetings/meetings_map.cpp
+  src/features/run_demos/run_demos.cpp
+  src/features/run_demos/run_links.cpp
+  src/features/speedrun/speedrun_board.cpp
+  src/features/speedrun/speedrun_boards.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
   src/features/run_mode/run_mode.cpp
@@ -109,9 +118,10 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/cm/cm_finish_screen.cpp
   src/features/cm/cm_model.cpp
   src/features/cm/cm_screen.cpp
+  src/features/fullgame_screen/fullgame_board.cpp
   src/features/fullgame_screen/fullgame_screen.cpp
   src/features/practice_screen/practice_screen.cpp
-  src/features/recorded_partner/map_gates.cpp
+  src/features/recorded_partner/partner_clock.cpp
   src/features/recorded_partner/outcomes.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/presses.cpp

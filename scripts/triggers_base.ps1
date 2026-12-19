@@ -38,8 +38,7 @@ if ($LASTEXITCODE -ne 0) { throw "can't read the date of $Commit" }
 
 # a set upstream removed must not linger, so the folder starts empty.
 $out = Join-Path $repo 'src/features/triggers/base'
-# the recorded partner's per-map gate lists (<map>.gates.json, #966) live there too and stay.
-if (Test-Path -LiteralPath $out) { Get-ChildItem -LiteralPath $out -Filter '*.json' | Where-Object { $_.Name -notlike '*.gates.json' } | Remove-Item -Force }
+if (Test-Path -LiteralPath $out) { Get-ChildItem -LiteralPath $out -Filter '*.json' | Remove-Item -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
 & $tool $Checkout $Commit $committedAt $out
 if ($LASTEXITCODE -ne 0) { throw 'triggers_import failed' }

@@ -25,13 +25,23 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// one of the client's temporary models (docs/re/ghost.md).
-	class C_LocalTempEntity final : public Interface {
+	// the render modes of the public SDK's RenderMode_t that the client sets.
+	// the normal one ignores alpha; the see-through one doesn't.
+	inline constexpr int render_normal{ 0 };
+	inline constexpr int render_trans_texture{ 2 };
+
+	// any client entity, as the public SDK's IClientUnknown: a temporary
+	// model or a networked entity (docs/re/ghost.md, docs/re/coop_campaign.md).
+	class IClientUnknown : public Interface {
 	public:
 		IClientAlphaProperty* GetClientAlphaProperty( ) {
 			return call_virtual< IClientAlphaProperty* >( this, game::portal2_engine_signatures( ).client_unknown_alpha_property_slot );
 		}
+	};
 
+	// one of the client's temporary models (docs/re/ghost.md).
+	class C_LocalTempEntity final : public IClientUnknown {
+	public:
 		// when the game takes it away.
 		float& die( ) noexcept {
 			return field< float >( game::portal2_engine_signatures( ).temp_model_die );

@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-// a coop run's gates (#962, docs/recorded_partner_adaptive.md): the changes
+// a coop run's gates (#962, docs/recorded_partner.md): the changes
 // of the entities a partner's run may have waited for, read from a demo's
 // entity updates (demo_entities.h). doors and airlock doors (an animated
 // entity named "...door...": its sequence or playback rate), fizzlers (a

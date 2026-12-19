@@ -156,8 +156,11 @@ namespace p2sr::game {
 			signatures.base_entity_set_abs_origin   = "55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06";
 			signatures.base_entity_set_abs_velocity = "57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06";
 
-			// the server's global states (#1343): not found on Linux yet
-			// (#1356), so the coop reset keeps the dialogue flags there.
+			// the server's global states (#1343, #1356, docs/re/coop.md). the
+			// counter's pattern runs into the next function's start: an
+			// identical copy sits just before it.
+			signatures.global_entity_get_index   = "53 83 EC 18 8D 44 24 0E 83 EC 04 FF 74 24 24 68 ? ? ? ? 50 E8 ? ? ? ? 0F B7 4C 24 1A 83 C4 0C 66 83 F9 FF 74 ? 8B 15 ? ? ? ? 89 D0 83 E8 01 78";
+			signatures.global_entity_set_counter = "80 3D ? ? ? ? 01 8B 44 24 04 74 ? 85 C0 78 ? 3B 05 ? ? ? ? 7D ? 8B 15 ? ? ? ? 8D 04 40 8D 04 82 8B 54 24 08 89 50 08 C3 8D 76 00 8B 44 24 04 85 C0 78";
 
 			// vstdlib's CCvar keeps the command list's head at +0x30 on Linux
 			// too (docs/re/console.md, #287).

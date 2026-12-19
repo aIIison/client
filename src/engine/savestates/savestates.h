@@ -28,8 +28,9 @@ namespace p2sr::sdk {
 // ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates {
 
-	// the slots a savestate can be kept in.
-	inline constexpr std::size_t slot_limit{ 9 };
+	// the slots a savestate can be kept in: the player's nine, and the one
+	// Retry from meeting point takes (#1428).
+	inline constexpr std::size_t slot_limit{ 10 };
 
 	// the arena's address space, and the least it falls back to.
 	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };

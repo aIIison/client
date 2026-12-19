@@ -161,8 +161,8 @@ namespace p2sr {
 				                             g_client.m_test_drive.hold( slot, into, ticks );
 			                             } );
 		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
-		// partner waits that long there, behind the player, for it to skip
-		// ahead to them (tests/game/partner_skip_ahead.cfg, #967).
+		// partner waits that long there, so the player gets to a meeting
+		// point first (tests/game/partner_meet_early.cfg, #1425).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_partner_hold", "Make the recorded partner wait (test mode only): p2sr_test_partner_hold <ticks into the run> <ticks>.",
 			                             []( const sdk::CCommand& command ) {
@@ -450,6 +450,30 @@ namespace p2sr {
 			const std::string           path = file.is_absolute( ) ? file.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / file ).u8string( );
 			console_print( command.Arg( 1 )[ 0 ] && g_client.m_cm_watch.play( path.c_str( ), command.Arg( 1 ) ) ? "[p2sr] demo watch: playing %s\n" : "[p2sr] demo watch: %s couldn't play\n", command.Arg( 1 ) );
 		} );
+		// p2sr_demo_watch_list <file> <file>... or newest <count>: demos
+		// played one after another as one watch (#1422), for
+		// tests/game/watch_demo_list.cfg; newest takes the index's newest
+		// demos, oldest first.
+		client.m_engine.add_command( "p2sr_demo_watch_list", "Watch demos one after another: p2sr_demo_watch_list <file> <file>... (paths that aren't absolute in the user data folder) or newest <count>.", []( const sdk::CCommand& command ) {
+			std::vector< std::string > paths;
+			if( std::strcmp( command.Arg( 1 ), "newest" ) == 0 ) {
+				std::vector< demo_t > newest( static_cast< std::size_t >( std::clamp( std::atoi( command.Arg( 2 ) ), 1, 32 ) ) );
+				newest.resize( g_client.m_store.demos( nullptr, newest.data( ), newest.size( ) ) );
+				for( auto demo = newest.rbegin( ); demo != newest.rend( ); ++demo )
+					paths.push_back( g_client.m_demo_folder + "/" + demo->m_file );
+			}
+			const bool by_name = std::strcmp( command.Arg( 1 ), "newest" ) != 0;
+			for( int index = 1; by_name && index < command.ArgC( ); ++index ) {
+				const std::filesystem::path file = std::filesystem::u8path( command.Arg( index ) );
+				paths.push_back( file.is_absolute( ) ? file.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / file ).u8string( ) );
+			}
+			console_print( g_client.m_cm_watch.play_list( paths, "Demo list" ) ? "[p2sr] demo watch list: playing %zu demos\n" : "[p2sr] demo watch list: none of %zu played\n", paths.size( ) );
+		} );
+		// p2sr_demo_watch_state: where a list watch is, for the same tests.
+		client.m_engine.add_command( "p2sr_demo_watch_state", "Print the demo watch's state.", []( const sdk::CCommand& ) {
+			const boards::DemoWatch& watch = g_client.m_cm_watch;
+			console_print( "[p2sr] demo watch: waiting %d, demo %zu of %zu\n", watch.waiting( ) ? 1 : 0, watch.list_index( ) + ( watch.list_size( ) ? 1 : 0 ), watch.list_size( ) );
+		} );
 		// p2sr_options: the game options pages' reads and edits, for the
 		// game test (tests/game/options.cfg).
 		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
@@ -683,7 +707,7 @@ namespace p2sr {
 		} );
 		// p2sr_practice: the practice actions the Controls page binds to keys
 		// (#424), each with its slot from Settings and a toast.
-		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits|slot_serial.",
+		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits|slot_serial|retry_meeting|loop_meetings.",
 		                             []( const sdk::CCommand& command ) {
 			                             if( !g_client.m_practice_tools.action( command.Arg( 1 ) ) )
 				                             console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );

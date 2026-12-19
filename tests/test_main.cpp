@@ -15,7 +15,8 @@ int main( ) {
 	    config_tests,
 	    timer_tests,
 	    demos_tests,
-	    partner_gates_tests,
+	    partner_clock_tests,
+	    partner_sync_tests,
 	    triggers_tests,
 	    restart_tests,
 	    practice_tests,
@@ -50,6 +51,11 @@ int main( ) {
 	    sar_import_tests,
 	    livesplit_import_tests,
 	    viewsnaps_tests,
+	    meetings_tests,
+	    run_demos_tests,
+	    speedrun_tests,
+	    fullgame_board_tests,
+	    demo_robot_track_tests,
 	};
 
 	bool passed = true;

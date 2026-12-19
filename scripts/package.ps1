@@ -47,9 +47,9 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 foreach ($name in $boot, $core, 'version.txt') {
     Copy-Item -LiteralPath (Join-Path $BuildDirectory $name) -Destination $stage -Force
 }
-# the UI, the base trigger sets, the first-party mods (#174) and the base
-# viewsnap routes sit next to the core.
-foreach ($folder in 'ui', 'triggers', 'mods', 'viewsnaps') {
+# the UI, the base trigger sets, the coop maps' meeting points, the
+# first-party mods (#174) and the base viewsnap routes sit next to the core.
+foreach ($folder in 'ui', 'triggers', 'meetings', 'mods', 'viewsnaps') {
     $source = Join-Path $BuildDirectory $folder
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force

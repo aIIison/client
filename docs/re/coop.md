@@ -1164,7 +1164,7 @@ course). The script function behind `SetHaveSeenDLCTubesReveal` (`0x1034eba0`) i
 `GlobalEntity_SetCounter( GlobalEntity_GetIndex( "have_seen_dlc_tubes_reveal" ), 1 )` while the
 game rules exist: both are counters, and 0 means never.
 
-- **Module:** `server.dll` (Windows); `server.so` (Linux) not found yet: port issue #1356.
+- **Module:** `server.dll` (Windows); `server.so` (Linux, #1356, below).
 - **`GlobalEntity_GetIndex( const char* name )`**, cdecl, returns the index or -1: `0x10188350`.
   It looks the name up in the symbol table (`0x104cb1c0`, `this` `0x107fcaf4`), then walks the
   12-byte entries of the state list (`0x107fcb30`, count `0x107fcb3c`) from the end. Signature
@@ -1177,6 +1177,28 @@ game rules exist: both are counters, and 0 means never.
 - **How found:** the strings `glados_spoken_flags0` (`0x1066d2c4`) and
   `have_seen_dlc_tubes_reveal` (`0x1066b968`), their references in the game rules' constructor
   and the script function, and the calls there; each signature searched over the whole image.
+
+**Linux (#1356).** `portal2/bin/linux32/server.so` SHA-256
+`ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` (the installed build of
+2026-12-18), and the older `cf5326a7…` of `server_fixes.md`'s table, read in IDA (Hex-Rays) on
+the older one and byte-scanned over both. Same shapes as on Windows, GCC cdecl.
+- **How found:** `have_seen_dlc_tubes_reveal` is referenced by a 0x29-byte function (`0x55c130`
+  in the older build) that, when the game rules exist (`0x1223478`), pushes the name, calls
+  GetIndex, then pushes 1 and the index and calls SetCounter: the Windows script function.
+  `glados_spoken_flags0` is referenced by the game rules' constructor (`0x562330`) the same way.
+- **`GlobalEntity_GetIndex`**: `0x815d90` (older) / `0x815e00` (installed). Looks the name up in
+  the symbol table (`0x1298a0c`), returns -1 for an unknown name, then walks the 12-byte entries
+  (`0x1298a48`, count `0x1298a54`) from the end. Signature `53 83 EC 18 8D 44 24 0E 83 EC 04 FF
+  74 24 24 68 ? ? ? ? 50 E8 ? ? ? ? 0F B7 4C 24 1A 83 C4 0C 66 83 F9 FF 74 ? 8B 15 ? ? ? ? 89 D0
+  83 E8 01 78`, one match in each build.
+- **`GlobalEntity_SetCounter`**: `0x815c80` (older) / `0x815cf0` (installed). Stores the counter
+  at `+8` of the entry when the index is in range and updates aren't disabled (`0x1298a44`).
+  An identical copy of its body sits `0x70` bytes before it, followed by the add-to-counter
+  function (`31 C0` next); the one the script function calls is followed by a function that
+  starts `8B 44 24 04 85 C0 78`, so the signature runs into those bytes: `80 3D ? ? ? ? 01 8B 44
+  24 04 74 ? 85 C0 78 ? 3B 05 ? ? ? ? 7D ? 8B 15 ? ? ? ? 8D 04 40 8D 04 82 8B 54 24 08 89 50 08
+  C3 8D 76 00 8B 44 24 04 85 C0 78`, one match in each build. Both calls in the script function
+  were checked to land on these two addresses in each build.
 
 **Is a fresh session needed for Restart:** no. `matchmaking.dll` reads the session's
 `game/mp_coop_start` in three places only (the key `0x1003ffb0`): `0x10003840` sets it from the

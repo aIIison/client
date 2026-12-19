@@ -502,8 +502,11 @@ namespace p2sr::demos {
 				return false;
 
 			if( bits.bit( ) ) {  // leaves the view, maybe for good
-				if( bits.bit( ) )
+				const bool deleted = bits.bit( );
+				if( deleted )
 					m_entity_classes[ static_cast< std::size_t >( entity ) ] = -1;
+				if( m_leave )
+					m_leave( m_context, entity, deleted );
 				continue;
 			}
 			const bool entering = bits.bit( );

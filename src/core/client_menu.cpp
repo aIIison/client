@@ -8,6 +8,7 @@
 #include "os.h"
 #include "shell.h"
 #include "text.h"
+#include "version.h"
 
 #include <cstdio>
 #include <cstring>
@@ -435,6 +436,17 @@ namespace p2sr {
 			if( practice )
 				client.set_mode( run_mode_t::practice );
 			return client.m_preflight.start( { solo_coop_run, context, map, nullptr } );
+		};
+
+		// the Board tab (#1426): speedrun.com's fullgame boards, cached in
+		// the user data folder; a run's demos play through the client's
+		// playback, and the screen comes back after them. The recorded
+		// partner's actions come with the partner screen (RP7).
+		fullgame_sources.m_user_data           = m_user_data.c_str( );
+		fullgame_sources.m_user_agent          = user_agent( );
+		fullgame_sources.m_actions.m_play_demo = member_callback< &Client::play_demo >;
+		fullgame_sources.m_actions.m_open_url  = []( void*, const char* url ) {
+            return os::open_url( url );
 		};
 
 		// the bundled run saves (#398); the screen keeps its own copy.

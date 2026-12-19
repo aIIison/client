@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "map": "mp_coop_paint_crazy_box",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto76-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ -1584, -336, 544 ], "maxs": [ -1264, 80, 656 ] } ] },
+    { "name": "coopman_airlock_success", "kind": "airlock", "logic": "coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 2432, 1888, 1280 ], "maxs": [ 2688, 2176, 1453.08 ] } ],
+      "met": { "target": "both_players_in_rl", "input": "Trigger", "delay": 0 } },
+    { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 768, 704, 896 ], "maxs": [ 960, 960, 1069.08 ] } ],
+      "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto76-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}

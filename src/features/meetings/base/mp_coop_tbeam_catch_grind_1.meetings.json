@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "map": "mp_coop_tbeam_catch_grind_1",
+  "meetings": [
+    { "name": "start", "kind": "start", "logic": "InstanceAuto29-coop_man_spawn_area",
+      "boxes": [ { "robot": "any", "mins": [ -192, -3104, -576 ], "maxs": [ 128, -2688, -464 ] } ] },
+    { "name": "team_door", "kind": "airlock", "logic": "team_door-coopman_airlock_success",
+      "boxes": [ { "robot": "any", "mins": [ 736, -1984, -256 ], "maxs": [ 928, -1472, -80 ] } ],
+      "met": { "target": "team_door-exit_door-proxy", "input": "OnProxyRelay1", "delay": 0 } },
+    { "name": "exit", "kind": "exit", "logic": "coopman_exit_level",
+      "boxes": [ { "robot": "orange", "mins": [ 1417.99, -2009.99, -321.87 ], "maxs": [ 1445.99, -1985.99, -225.87 ] }, { "robot": "blue", "mins": [ 1417.99, -1726.01, -321.87 ], "maxs": [ 1445.99, -1702.01, -225.87 ] } ],
+      "met": { "target": "blue-proxy", "input": "OnProxyRelay2", "delay": 0 } }
+  ],
+  "not_meetings": [
+    { "logic": "InstanceAuto29-coopmanage_return_hub", "why": "nothing in the map's outputs sets its states" }
+  ],
+  "unclassified": []
+}
