@@ -101,7 +101,13 @@ namespace p2sr::hud {
 		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
 		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr, nullptr };
 
-		constexpr option_t position_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
+		// the position's point (#1405): the player's origin, at their feet,
+		// or their eye, the origin plus the view offset.
+		constexpr setting_choice_t position_point_choices[]{ { "origin", "Origin (feet)" }, { "eye", "Eye" } };
+		constexpr std::int32_t     point_eye{ 1 };
+		constexpr option_t         position_point{ "point", "Point", option_type_t::choice, 0, 0, 0, 0, position_point_choices, 2, nullptr, nullptr };
+
+		constexpr option_t position_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, position_point, readout_title, readout_labels, readout_layout };
 		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
 		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
 
@@ -189,6 +195,8 @@ namespace p2sr::hud {
 		constexpr std::size_t inputs_hold{ common_option_count + 4 };
 		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow
 		constexpr std::size_t readout_decimals_option{ common_option_count + readout_axes };
+		constexpr std::size_t position_readout{ 0 };
+		constexpr std::size_t position_point_option{ readout_decimals_option + 1 };
 
 		// the performance overlay's graphs in the "hud" model, in perf_value_t's
 		// order; its numbers are one row, "perf" (perf_row_t).
@@ -1475,10 +1483,14 @@ namespace p2sr::hud {
 		// it shows; at once in the editor's preview, where no frame does.
 		if( element >= first_readout && element < performance_element ) {
 			const std::size_t readout = element - first_readout;
-			if( before[ readout_decimals_option ] != view[ readout_decimals_option ] ) {
+			// the position's point too, its eye read at once.
+			const bool point = readout == position_readout && before[ position_point_option ] != view[ position_point_option ];
+			if( before[ readout_decimals_option ] != view[ readout_decimals_option ] || point ) {
 				for( readout_axis_t& axis : hud->m_readouts[ readout ] )
 					axis.m_steps = stale_reading;
 			}
+			if( point && view[ position_point_option ] == point_eye )
+				hud->read_eye( );
 			if( hud->m_preview )
 				hud->show_readout( readout, true );
 		}
@@ -1632,21 +1644,31 @@ namespace p2sr::hud {
 	void Hud::show_readout( std::size_t readout, bool force ) {
 		const option_values_t& view     = m_views[ first_readout + readout ];
 		const std::size_t      decimals = shown_decimals( static_cast< std::size_t >( view[ readout_decimals_option ] ), m_practice_mode ? run_mode_t::practice : run_mode_t::run );
-		const vector_t&        value    = m_readings[ readout ];
-		const float            axes[ readout_axes ]{ value.m_x, value.m_y, value.m_z };
+		vector_t               value    = m_readings[ readout ];
+		bool                   known    = m_reading_known;
+		// the position's eye: its origin plus the view offset, when known.
+		if( readout == position_readout && view[ position_point_option ] == point_eye ) {
+			value = { value.m_x + m_view_offset.m_x, value.m_y + m_view_offset.m_y, value.m_z + m_view_offset.m_z };
+			known = known && m_eye_known;
+		}
+		const float axes[ readout_axes ]{ value.m_x, value.m_y, value.m_z };
 		for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
 			if( !force && view[ readout_axis_option + axis ] == 0 )
 				continue;
 			// a value read afresh (an option changed) takes its width at once.
 			readout_axis_t& shown = m_readouts[ readout ][ axis ];
 			const bool      fresh = force || shown.m_steps == stale_reading;
-			if( !read_axis( shown, axes[ axis ], m_reading_known, decimals, force ) )
+			if( !read_axis( shown, axes[ axis ], known, decimals, force ) )
 				continue;
 			push( readout_names[ readout ][ axis ] );
 			if( fit_axis( shown, m_clock, fresh ) )
 				push( readout_width_lists[ readout ] );
 			m_widths_moved = true;
 		}
+	}
+
+	void Hud::read_eye( ) {
+		m_eye_known = m_sources.m_view_offset && m_sources.m_view_offset( m_sources.m_view_offset_context, m_view_offset );
 	}
 
 	void Hud::format_splits( char* line, std::size_t size ) const noexcept {
@@ -1818,7 +1840,9 @@ namespace p2sr::hud {
 				m_reset_row_count = 2;
 			}
 			// the readouts and the performance overlay's parts, hidden ones
-			// too: the editor can show them.
+			// too: the editor can show them; the position's eye as it is now.
+			if( m_views[ first_readout + position_readout ][ position_point_option ] == point_eye )
+				read_eye( );
 			for( std::size_t readout = 0; readout < readout_count; ++readout )
 				show_readout( readout, true );
 			push_performance( m_performance.refresh( performance_view( m_views[ performance_element ] ), true ) );
@@ -1968,10 +1992,14 @@ namespace p2sr::hud {
 		}
 
 		// readouts: only those shown, and only an axis that reads differently.
+		// the position's eye is read only while it shows it (#1405).
 		m_readings = { player.m_position, player.m_angles, player.m_velocity };
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
-			if( m_registry.visible( m_readout_index[ readout ] ) )
-				show_readout( readout, false );
+			if( !m_registry.visible( m_readout_index[ readout ] ) )
+				continue;
+			if( readout == position_readout && m_views[ first_readout + readout ][ position_point_option ] == point_eye )
+				read_eye( );
+			show_readout( readout, false );
 		}
 
 		update_movement( player, state.m_tick );

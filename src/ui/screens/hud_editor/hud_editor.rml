@@ -485,6 +485,14 @@
 			padding: 4dp 6dp;
 		}
 
+		/* a choice (36dp) nearly fills a row: its row is taller, so the
+		   choice has room above and below it, under its label too when
+		   it wraps, and doesn't touch the row after it (#1405). */
+		.option.choice {
+			min-height: 46dp;
+			padding: 5dp 0dp;
+		}
+
 		.option .segmented.compact .segment {
 			min-width: 20dp;
 			text-align: center;
@@ -676,7 +684,7 @@
 			<div data-for="option : options">
 				<keep-in-view data-attrif-on="option.focused"/>
 				<span class="eyebrow options-heading" data-if="option.heading != ''">{{ option.heading }}</span>
-				<div class="option" number-row="" data-event-mousedown="option_focus(option.index)">
+				<div class="option" number-row="" data-class-choice="option.type == 1" data-event-mousedown="option_focus(option.index)">
 					<span class="option-label">{{ option.label }}</span>
 					<div class="toggle" data-if="option.type == 0" data-class-on="option.on" data-event-click="option_step(option.index, 1)"><div class="toggle-knob"/></div>
 					<div class="segmented compact" data-if="option.type == 1">

@@ -208,6 +208,11 @@ namespace p2sr::sandbox {
 		sources.m_latency         = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) {
             return static_cast< const SampleHud* >( context )->sample_latency( delay, render, out, max );
 		};
+		// the position's eye (#1405): a standing player's view offset.
+		sources.m_view_offset = []( void*, vector_t& offset ) {
+			offset = { 0.0f, 0.0f, 64.0f };
+			return true;
+		};
 		// the fullgame timer's element joins the HUD as in the client; the
 		// layouts decide where it shows.
 		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||

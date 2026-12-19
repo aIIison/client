@@ -88,6 +88,7 @@ namespace p2sr {
 			fields.m_active_weapon  = recv_prop_offset( player->m_pRecvTable, "m_hActiveWeapon" );
 			fields.m_eye_pitch      = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[0]" );
 			fields.m_eye_yaw        = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[1]" );
+			fields.m_view_offset    = recv_prop_offset( player->m_pRecvTable, "m_vecViewOffset[0]" );
 		}
 		fields.m_portalgun = find_client_class( classes, "CWeaponPortalgun" );
 		if( fields.m_portalgun ) {
@@ -103,6 +104,8 @@ namespace p2sr {
 			add_problem( "coop guest: the client's player position fields weren't found; the HUD's speed and zone splits stay empty as a guest" );
 		if( !fields.m_other_origin.known( ) )
 			add_problem( "coop guest: the client's partner position field wasn't found; the partner's zone rules are off as a guest" );
+		if( !fields.m_view_offset.known( ) )
+			add_problem( "coop guest: the client's view offset field wasn't found; the HUD's position shows no eye as a guest or in a demo" );
 		install_client_buttons( );
 		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
 		if( fields.m_base_animating ) {

@@ -155,6 +155,9 @@ namespace p2sr {
                 auto& client = *static_cast< Client* >( context );
                 return client.m_playback.own_demo( ) ? client.m_demo_values.at( client.m_demo_start_engine.playback_tick( ) ) : player_state_t{ };
 			};
+			// the position's eye (#1405): the view offset of the player it shows.
+			sources.m_view_offset         = member_callback< &Client::m_engine, &EngineBridge::player_view_offset >;
+			sources.m_view_offset_context = &client;
 			// the performance overlay's latencies (#1207): the frame trace's
 			// input delay and the Vulkan layer's render time, timed only
 			// while the overlay shows them.

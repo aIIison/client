@@ -1770,6 +1770,41 @@ namespace p2sr {
 		return view_from_matrix( matrix, eye, angles );
 	}
 
+	bool EngineBridge::player_view_offset( vector_t& offset ) noexcept {
+		if( m_hooks_removed || !m_game_state || !m_engine_client )
+			return false;
+
+		// the same player as the game state's (update_game_state): the
+		// client's entity where the server's isn't read, and a demo's
+		// recording player, the client's local one while it plays.
+		const game_state_t& state = *m_game_state;
+		if( state.m_demo_playback || m_client_view_slot >= 0 || ( state.m_coop_role == coop_role_t::guest && !m_server_active ) ) {
+			const std::int32_t local  = m_client_view_slot >= 0 ? m_client_view_slot + 1 : m_engine_client->GetLocalPlayer( );
+			void*              entity = m_client_fields.m_view_offset.known( ) ? client_entity( local ) : nullptr;
+			if( !entity )
+				return false;
+			offset = m_client_fields.m_view_offset.of( entity );
+			return true;
+		}
+
+		sdk::CBasePlayer* entity = m_server_active ? player_entity( state.m_splitscreen ? controlled_slot( ) : 0 ) : nullptr;
+		if( !entity )
+			return false;
+
+		// every player is the same class: its data description names the field.
+		if( !m_view_offset_looked ) {
+			m_view_offset_looked = true;
+			if( game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot )
+				m_view_offset = field_offset( entity->GetDataDescMap( ), "m_vecViewOffset", sdk::field_type_t::vector_type );
+			if( !m_view_offset.known( ) )
+				add_problem( "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );
+		}
+		if( !m_view_offset.known( ) )
+			return false;
+		offset = m_view_offset.of( entity );
+		return true;
+	}
+
 	// a batch of user commands reaches a player before the server runs them
 	// (docs/re/input_hud.md); their buttons wait for the next snapshot.
 	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused ) {

@@ -449,6 +449,12 @@ namespace p2sr::hud {
 		// may be null: the performance overlay's latencies stay unknown.
 		latency_fn_t m_latency{ };
 		void*        m_latency_context{ };
+		// the view offset (the eye less the origin) of the player whose
+		// values the HUD shows (EngineBridge::player_view_offset, #1405), read
+		// only while the position element shows and points at the eye. false
+		// or null: the eye isn't known, and the element shows no values.
+		bool ( *m_view_offset )( void* context, vector_t& offset ){ };
+		void* m_view_offset_context{ };
 		// the user data folder, where hud_layouts.json is; null: the layouts
 		// are never written.
 		const char* m_user_data{ };
@@ -665,6 +671,8 @@ namespace p2sr::hud {
 		// differently, or every axis with force (the editor's preview, where
 		// the picker can turn any element on).
 		void show_readout( std::size_t readout, bool force );
+		// the view offset again, for a position element pointing at the eye (#1405).
+		void read_eye( );
 
 		// the performance overlay: one frame while it shows (every part in
 		// the editor's preview), and the values Performance says changed.
@@ -813,6 +821,8 @@ namespace p2sr::hud {
 		std::array< readout_t, readout_count >   m_readouts{ };
 		std::array< vector_t, readout_count >    m_readings{ };
 		bool                                     m_reading_known{ };
+		vector_t                                 m_view_offset{ };  // the position's eye less its origin, read only while it shows the eye
+		bool                                     m_eye_known{ };
 		std::array< std::size_t, readout_count > m_readout_index{ };
 
 		// the performance overlay, its index in the registry, and whether it
