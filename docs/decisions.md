@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Fullgame demo playback: run order, leaving, no CM for fullgame runs
+**Decision:** a fullgame run's demos (SP and coop, played from the Full game board) play in the
+order the run recorded them, hub visits included, read from the demos' names and, where the names
+don't say, their headers; never from download or folder order. Leaving playback (any exit path)
+ends the whole list and leaves the player where they left; only a demo that played to its end
+starts the next. A run that wasn't recorded in challenge mode gets no challenge mode timer or
+behaviour in playback: whether it is one comes from what the demo or run records, not from its
+map alone. Such a run should show the fullgame timer instead.
+**Means:** #1475 (PR #1477) fixes the order, the seek bar, the list's end and the CM detection;
+the fullgame timer HUD during playback doesn't exist yet and is #1478.
+
 ### 2026-12-19 · maintainer · Modpacks count as approved in Run mode
 **Decision:** the maintainer asked to implement the speedrun moderators' approval of the modpacks
 feature as it works now. The loader is allowed in Run mode, with every current restriction kept:
