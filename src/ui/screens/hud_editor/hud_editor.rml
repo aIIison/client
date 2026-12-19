@@ -382,8 +382,8 @@
 
 		/* wide enough for the longest label beside the widest control (a
 		   three-way choice, a number with its steps) at the Settings rows'
-		   sizes (the theme's .panel-option, #1404); a row that still doesn't fit
-		   puts its control under its label. */
+		   sizes (the theme's .panel-option, #1404); a row that still
+		   doesn't fit puts its control under its label. */
 		.options {
 			pointer-events: auto;
 			display: flex;
@@ -426,9 +426,9 @@
 			margin-top: 2dp;
 		}
 
-		/* the selected element's own actions (#875), under its name. */
-		/* the head ends in a line, as a Settings page's heading does; the
-		   rows under it are the theme's .panel-option. */
+		/* the selected element's own actions (#875), under its name. the
+		   head ends in a line, as a Settings page's heading does; the rows
+		   under it are the theme's .panel-option. */
 		.options-actions {
 			display: flex;
 			flex-direction: row;
@@ -448,10 +448,10 @@
 		/* the element picker: at the left edge's middle, a panel like the
 		   options one, which moves past it. the list is a window of
 		   ten rows of one height, so the panel keeps its size as the search
-		   and the scroll change what it shows. */
-		/* the track centres the picker by its flex, not a translate: half
-		   its height in a translate could be half a pixel, which blurred
-		   its text and its toggles' edges (#1404). */
+		   and the scroll change what it shows. the track centres it by its
+		   flex, not a translate: half its height in a translate could be
+		   half a pixel, which blurred its text and its toggles' edges
+		   (#1404). */
 		.picker-track {
 			position: absolute;
 			z-index: 1;
@@ -468,7 +468,7 @@
 		.picker {
 			pointer-events: auto;
 			width: 320dp;
-			padding: 16dp 16dp 16dp 16dp;
+			padding: 16dp;
 		}
 
 		.picker-head {
