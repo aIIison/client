@@ -35,10 +35,11 @@
 // only the bar half a second in, so the HUD goes back down (#948); clean
 // hides the demo UI half a second in, with a notice up, so only the game is
 // left; leave asks "Leave the demo?" half a second in (#1401), and
-// leave-clean asks it over the hidden demo UI. --hud coop-long (#1127) runs a coop chamber whose trigger set has
-// long split names and splits the PB never reached. The performance
-// overlay's latencies (#1207) are sample readings: an input delay to the
-// screen and a render time every 16 frames, as with Reflex; --hud present
+// leave-clean asks it over the hidden demo UI. --hud coop-long (#1127) runs
+// a coop chamber whose trigger set has long split names and splits the PB
+// never reached. The performance overlay's latencies (#1207) are sample
+// readings: an input delay to the screen and a render time every 16 frames,
+// as with Reflex; --hud present
 // gives an input delay to the present alone, as without the client's
 // Vulkan layer, and no render time.
 namespace p2sr::sandbox {

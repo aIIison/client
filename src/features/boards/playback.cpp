@@ -169,11 +169,11 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::switch_side( ) {
-		return m_side[ 0 ] && m_switch_tick < 0 && m_sources.m_switch_side && m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
+		return !m_asking && m_side[ 0 ] && m_switch_tick < 0 && m_sources.m_switch_side && m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
 	}
 
 	bool PlaybackControls::set_clean( bool clean ) {
-		if( !m_showing || clean == m_clean )
+		if( !m_showing || m_asking || clean == m_clean )
 			return false;
 
 		m_clean = clean;
@@ -188,7 +188,7 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::set_bar_hidden( bool hidden ) {
-		if( !m_showing || hidden == m_bar_hidden )
+		if( !m_showing || m_asking || hidden == m_bar_hidden )
 			return false;
 
 		m_bar_hidden = hidden;
@@ -218,6 +218,10 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::toggle_pause( ) {
+		return !m_asking && flip_pause( );
+	}
+
+	bool PlaybackControls::flip_pause( ) {
 		if( !run( "demo_togglepause" ) )
 			return false;
 
@@ -231,6 +235,9 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::seek( std::int32_t ticks ) {
+		if( m_asking )
+			return false;
+
 		// a demo that plays its ticks in pairs lands only on its aligned
 		// ticks (#1130): the step goes to one, as an absolute seek.
 		if( seek_parity( ) >= 0 )
@@ -247,7 +254,7 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::seek_to( std::int32_t tick ) {
-		return jump( tick, tick - m_position, m_paused );
+		return !m_asking && jump( tick, tick - m_position, m_paused );
 	}
 
 	bool PlaybackControls::jump( std::int32_t target, std::int32_t direction, bool pause ) {
@@ -284,6 +291,9 @@ namespace p2sr::boards {
 	bool PlaybackControls::step( ) {
 		// one tick on, paused: the engine's own frame step; in a demo that
 		// plays its ticks in pairs, on to the next aligned tick (#1130).
+		if( m_asking )
+			return false;
+
 		char command[ 64 ];
 		format_seek_command( 1, true, true, command, sizeof( command ) );
 		if( seek_parity( ) >= 0 ? !jump( m_position + 1, 1, true ) : !run( command ) )
@@ -299,7 +309,7 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::set_speed( std::int32_t speed ) {
-		if( speed < 0 || speed >= speed_count )
+		if( m_asking || speed < 0 || speed >= speed_count )
 			return false;
 
 		char command[ 64 ];
@@ -316,21 +326,24 @@ namespace p2sr::boards {
 	bool PlaybackControls::stop( ) {
 		m_seek_frames = 0;
 		// the question's pause ends with it: the next demo doesn't start paused.
+		m_asking  = false;
+		m_leaving = true;
 		if( std::exchange( m_resume, false ) )
-			toggle_pause( );
-		if( std::exchange( m_asking, false ) )
-			publish( );
+			flip_pause( );
+		publish( );
 		return run( "stopdemo" );
 	}
 
 	bool PlaybackControls::ask_leave( ) {
-		if( !m_showing || m_asking )
+		// a demo already told to stop asks nothing more: Enter on a focused
+		// Stop clicks it too, after the key left.
+		if( !m_showing || m_asking || m_leaving )
 			return false;
 
 		// the demo holds still under the question, so Keep watching goes on
 		// from the same tick.
+		m_resume = !m_paused && flip_pause( );
 		m_asking = true;
-		m_resume = !m_paused && toggle_pause( );
 		publish( );
 		return true;
 	}
@@ -341,7 +354,7 @@ namespace p2sr::boards {
 
 		m_asking = false;
 		if( std::exchange( m_resume, false ) )
-			toggle_pause( );
+			flip_pause( );
 		publish( );
 		return true;
 	}
@@ -459,6 +472,7 @@ namespace p2sr::boards {
 		m_seek_frames = 0;
 		m_asking      = false;
 		m_resume      = false;
+		m_leaving     = false;
 		take_demo( );
 		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
 		// a speed left from another demo would carry over otherwise.
@@ -472,8 +486,9 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::hide( ) {
-		m_asking = false;
-		m_resume = false;
+		m_asking  = false;
+		m_resume  = false;
+		m_leaving = false;
 		if( m_sources.m_ui ) {
 			set_clean( false );
 			set_bar_hidden( false );
@@ -536,6 +551,8 @@ namespace p2sr::boards {
 		}
 		// the demo switched to started: on to the moment the other one was at.
 		if( playing && controls->m_switch_tick >= 0 ) {
+			if( controls->m_asking )
+				return;
 			const bool settled = !controls->m_sources.m_demo_tick || controls->m_sources.m_demo_tick( controls->m_sources.m_context ) >= switch_settle_ticks;
 			if( ( controls->m_switch_loading && settled ) || controls->m_seek_frames == 0 )
 				controls->seek_to( std::exchange( controls->m_switch_tick, -1 ) );

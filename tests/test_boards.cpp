@@ -2114,17 +2114,29 @@ namespace p2sr::tests {
 			controls.key( ui_key::escape );
 			controls.key( ui_key::enter );
 			const bool left_paused = !controls.asking( ) && commands == "stopdemo;";
-			controls.key( ui_key::space );
+			// the stopped demo asks nothing more (Enter on a focused Stop clicks
+			// it after the key), and the bar's controls wait under the question.
+			const bool no_ask_again = !controls.ask_leave( ) && !controls.asking( );
+			state.m_demo_playback   = false;
+			frame( );
+			state.m_demo_playback = true;
+			frame( );
 			commands.clear( );
 			const bool console_ask = controls.command( "esc", "" ) && controls.asking( ) && controls.paused( );
-			const bool left        = controls.command( "enter", "" ) && !controls.asking( ) && !controls.paused( ) && commands == "demo_togglepause;demo_togglepause;stopdemo;" &&
+			const bool held        = !controls.toggle_pause( ) && !controls.seek( 60 ) && !controls.seek_to( 0 ) && !controls.step( ) && !controls.set_speed( 0 ) && !controls.set_clean( true ) &&
+			                  !controls.set_bar_hidden( true ) && controls.paused( ) && commands == "demo_togglepause;";
+			const bool left = controls.command( "enter", "" ) && !controls.asking( ) && !controls.paused( ) && commands == "demo_togglepause;demo_togglepause;stopdemo;" &&
 			                  !controls.command( "enter", "" );
 
 			// the question closes with the demo, and a new demo starts without it.
-			controls.ask_leave( );
 			state.m_demo_playback = false;
 			frame( );
-			const bool closed     = !controls.asking( ) && !controls.showing( );
+			state.m_demo_playback = true;
+			frame( );
+			const bool reasked    = controls.ask_leave( ) && controls.asking( );
+			state.m_demo_playback = false;
+			frame( );
+			const bool closed     = reasked && !controls.asking( ) && !controls.showing( );
 			state.m_demo_playback = true;
 			frame( );
 			const bool fresh = controls.showing( ) && !controls.asking( ) && !controls.paused( );
@@ -2136,7 +2148,7 @@ namespace p2sr::tests {
 			                    page.find( "data-event-click=\"stop()\">Leave" ) != std::string::npos && page.find( "data-event-click=\"cancel()\">Keep watching" ) != std::string::npos;
 
 			controls.remove( );
-			return idle && asked && waited && kept && paused_ask && paused_kept && left_paused && console_ask && left && closed && fresh && dialog;
+			return idle && asked && waited && kept && paused_ask && paused_kept && left_paused && no_ask_again && console_ask && held && left && closed && fresh && dialog;
 		}
 
 		// a chamber's first answer counts as out until it is in, or too late;

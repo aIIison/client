@@ -175,7 +175,9 @@ namespace p2sr::boards {
 			return m_has_length;
 		}
 
-		// the controls; false before the engine takes commands.
+		// the controls; false before the engine takes commands, and while
+		// "Leave the demo?" asks: a key or a click that reaches a control
+		// under it (Enter or Space on a focused bar button) waits too.
 		bool toggle_pause( );
 		bool seek( std::int32_t ticks );
 		bool seek_to( std::int32_t tick );
@@ -213,6 +215,8 @@ namespace p2sr::boards {
 
 	private:
 		bool run( const char* command );
+		// demo_togglepause, question or not.
+		bool flip_pause( );
 		void show( const game_state_t& state );
 		void hide( );
 		void update( std::int32_t tick );
@@ -251,6 +255,7 @@ namespace p2sr::boards {
 		std::int32_t  m_switch_tick{ -1 };  // where the demo switched to goes on; -1: none
 		bool          m_switch_loading{ };  // the demo before it stopped
 		bool          m_resume{ };          // the question paused the demo: cancelling plays on
+		bool          m_leaving{ };         // stop ran: the demo is on its way out
 
 		// bound values.
 		bool                                   m_paused{ };
