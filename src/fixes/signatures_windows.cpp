@@ -91,6 +91,7 @@ namespace p2sr::game {
 			// push edi; mov edi, ecx; call [ThreadInMainThread]: 9 bytes, none relative.
 			signatures.materials_force_single_threaded          = "57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00";
 			signatures.materials_force_single_threaded_prologue = 9;
+			signatures.materials_cache_used_slot                = 78;
 
 			signatures.thread_module          = "kernel32.dll";
 			signatures.tls_get_value_export   = "TlsGetValue";

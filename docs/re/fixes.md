@@ -1319,6 +1319,50 @@ the next frame.
 - **Risks:** a game update moves it; the ring then fails closed (it doesn't install without the detour)
   and is listed in `p2sr_status`.
 
+### materials_cache_used_slot (#1462)
+
+- **Module:** `bin/materialsystem.dll` (SHA-256 `80f5257f…5624`); the caller in `portal2/bin/client.dll`
+  (`64350581…8a8f`).
+- **Function:** IMaterialSystem::CacheUsedMaterials, vtable slot 78 (`0x10010320`, the entry before
+  `ReloadTextures`, slot 79, `0x1000d920`). It calls the current render context's slot 226 (`+0x388`),
+  precaches every material with a reference count above 0, and when `mat_forcemanagedtextureintohardware`
+  (ConVar at `0x1010b820`, default 1) is set, tail-calls the texture manager's slot 27 (`0x10044fa0`).
+  That binds every texture the manager lists to the `engine/preloadtexture` material's `$basetexture`
+  (`0x1003f120`) and draws a quad with it; with `mat_queue_mode 2` each bind is a queued
+  `CMaterialVar::SetTextureValue` (`CMaterialVar` slot 15, `0x1001b2a0`), which takes a reference on the
+  texture (`CTexture` slot 10) when the render thread runs it.
+- **The crash (#1462):** client.dll's `FrameStageNotify` (call at `0x100d6aa6`) calls `0x100d0cf0`, which
+  calls slot 78 whenever its flag `0x109a922a` is set; three string-table change callbacks set it
+  (`0x100d1553`, `0x100d1576`, `0x100d84c1`). A demo started inside a level asks the server for a full
+  update. On Bridge Testing in split screen that update deletes a vgui screen's panel, which closes its
+  Bink video (`media/insert_disk`) on the main thread: the video material's release is queued. In the same
+  frame the string tables change and CacheUsedMaterials queues a bind of every listed texture, the video's
+  three planes included. The render thread then runs the release, which frees the planes (`CTexture`
+  destructor `0x10033c80`), and next the bind of a freed plane, which calls through what the freed memory
+  now holds (`eip 0x01400001`). The engine's own `ReloadMaterials( nullptr )` (slot 80) calls
+  `ForceSingleThreaded` before its CacheUsedMaterials, so its pass never races the queue; the client's
+  call doesn't.
+- **Used by:** `src/fixes/material_cache_flush.cpp`: the slot is replaced; on the main thread the hook calls
+  `ForceSingleThreaded` (the `materials_force_single_threaded` signature above, found before the
+  frame-queue ring detours it) and then the original. ForceSingleThreaded returns at once when the mode is
+  already single-threaded, so loads and `ReloadMaterials` pay nothing; queued mode resumes from the next
+  EndFrame, as after a save.
+- **Signature (Windows):** n/a, interface slot `materials_cache_used_slot = 78`.
+- **Signature (Linux):** not ported: the material cache flush reports "not ported" (#1466).
+- **How found:** the crash dumps (render-thread pool worker, `materialsystem+0x1b32b` in slot 15 from the
+  queue thunk `+0x24d8e`), then Frida on the hidden game: the Bink open and close stacks, the client's
+  CacheUsedMaterials call 11 ms after the close in the same frame, the queued destructor of the three
+  planes, then the bind of the freed one. A run with the fix installed logged the client's call with mode 2
+  and no crash in two recorded split-screen starts of the map.
+- **Evidence:** REA (Ghidra 12.2): CacheUsedMaterials' pseudocode
+  `ev_76bca4d112029b9ce22002f160eeead3838f51ba310aac3bca09b1d415c40af0`, the texture manager's preload
+  `ev_1e566312df052a00ef0b6245a79ed7b86c4daf48b58bdfe6087a91760fbd5595`, client.dll's caller `0x100d0cf0`
+  `ev_a8c1ed78da928e686ffdd977728b7b2f1a679b93b2de7e8bf83c00ed97c6ada6`; the Frida sessions are in
+  `research/rea/material-cache-flush-1462.evidence.json` (gitignored).
+- **Confidence:** `observed`. **Status:** `verified` on Windows (`tests/game/load_delay.cfg`).
+- **Risks:** a game update moves the slot; the install checks the entry lies in materialsystem and fails
+  closed otherwise, listed in `p2sr_status`.
+
 ### thread_module
 
 - **Module:** `kernel32.dll` (Windows); Linux: `ld-linux.so.2` (the dynamic linker, the game's `PT_INTERP`).

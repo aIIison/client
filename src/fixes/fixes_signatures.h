@@ -152,6 +152,9 @@ namespace p2sr::game {
 		// drain the ring first. the prologue is the byte count the detour moves.
 		const char* materials_force_single_threaded{ };
 		std::size_t materials_force_single_threaded_prologue{ };
+		// IMaterialSystem::CacheUsedMaterials' vtable slot; the material cache
+		// flush runs ForceSingleThreaded before it (#1462). 0: not ported.
+		std::size_t materials_cache_used_slot{ };
 
 		// the engine keeps the material system's current render context in a
 		// thread-local slot it allocated from the OS; queued frames switches it
