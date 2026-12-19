@@ -33,8 +33,9 @@ namespace p2sr::recorded_partner {
 		char             m_input[ 48 ];
 		std::int32_t     m_arrive;
 		std::int32_t     m_meet;
-		std::int32_t     m_runner_meet;  // the runner's arrival plus the delay; -1 unknown
-		bool             m_placed;       // stands at m_place, not on its path
+		std::int32_t     m_runner_meet;    // the runner's arrival plus the delay; -1 unknown
+		std::int32_t     m_runner_arrive;  // the runner's arrival in their box (#1429); -1 unknown
+		bool             m_placed;         // stands at m_place, not on its path
 		vector_t         m_place;
 	};
 

@@ -110,6 +110,38 @@ namespace p2sr::cm {
 		return -1;
 	}
 
+	void partner_meetings( const partner_sync::log_t& log, finish_view_t& view ) noexcept {
+		view.m_partner_orange = log.m_orange;
+		view.m_meeting_count  = std::min( log.m_meeting_count, partner_sync::max_meetings );
+		for( std::size_t index = 0; index < view.m_meeting_count; ++index ) {
+			const partner_sync::meeting_row_t& meeting = log.m_meetings[ index ];
+			finish_meeting_t&                  row     = view.m_meetings[ index ];
+			std::int64_t                       centiseconds{ };
+			copy_text( row.m_name, meeting.m_name );
+			display::format_time( meeting.m_ticks, row.m_time, sizeof( row.m_time ) );
+			display::format_time( meeting.m_reference, row.m_recording, sizeof( row.m_recording ) );
+			row.m_compared = display::format_gap( meeting.m_ticks, meeting.m_reference, row.m_delta, sizeof( row.m_delta ), row.m_behind );
+			row.m_ahead    = row.m_compared && timer::delta_centiseconds( meeting.m_ticks, meeting.m_reference, centiseconds ) && centiseconds < 0;
+		}
+		// each wait under the first meeting point the runner got to after it ended.
+		for( std::size_t index = 0; view.m_meeting_count > 0 && index < log.m_wait_count; ++index ) {
+			const partner_sync::wait_row_t& wait = log.m_waits[ index ];
+			std::size_t                     at   = 0;
+			while( at + 1 < view.m_meeting_count && log.m_meetings[ at ].m_ticks < wait.m_at )
+				++at;
+			finish_meeting_t& row = view.m_meetings[ at ];
+			for( std::size_t pill = 0; pill < max_meeting_waits; ++pill ) {
+				if( row.m_has_wait[ pill ] )
+					continue;
+				char time[ 16 ];
+				display::format_time( wait.m_ticks, time, sizeof( time ) );
+				std::snprintf( row.m_waits[ pill ], sizeof( row.m_waits[ pill ] ), "%s %s", partner_sync::wait_name( wait.m_wait ), time );
+				row.m_has_wait[ pill ] = true;
+				break;
+			}
+		}
+	}
+
 	void build_finish( const finish_input_t& input, finish_view_t& view ) {
 		view              = { };
 		view.m_index      = input.m_map ? map_index( input.m_map ) : -1;
@@ -119,6 +151,8 @@ namespace p2sr::cm {
 		view.m_partner_waited = input.m_partner_waited > 0;
 		if( view.m_partner_waited )
 			display::format_time( input.m_partner_waited, view.m_partner_wait, sizeof( view.m_partner_wait ) );
+		if( input.m_partner_sync )
+			partner_meetings( *input.m_partner_sync, view );
 		if( view.m_index >= 0 ) {
 			format_eyebrow( view.m_index, view.m_eyebrow, sizeof( view.m_eyebrow ) );
 			copy_text( view.m_name, cm_maps[ view.m_index ].m_name );
