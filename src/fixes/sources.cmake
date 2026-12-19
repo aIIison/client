@@ -17,6 +17,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/load_screen_delays.cpp
   src/fixes/load_trace.cpp
   src/fixes/load_uncap.cpp
+  src/fixes/material_cache_flush.cpp
   src/fixes/no_focus_sleep.cpp
   src/fixes/occlusion_skip.cpp
   src/fixes/plugin_block.cpp

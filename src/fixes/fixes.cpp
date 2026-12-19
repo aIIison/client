@@ -254,6 +254,10 @@ namespace p2sr {
 		else
 			require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
 			                                                                       "shadow_depth_reuse: not ported to this OS yet" ) );
+		// before queued frames, whose detour changes the bytes ForceSingleThreaded is found by.
+		require( m_material_cache_flush.install( m_modules, m_interfaces ),
+		         names.materials_cache_used_slot ? "material_cache_flush: CacheUsedMaterials or ForceSingleThreaded wasn't found on this build; a material released in the frame it runs can crash the render thread"
+		                                         : "material_cache_flush: not ported to this OS yet" );
 		require( m_queued_frames.install( m_modules, m_interfaces ),
 		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet" ) );
 
@@ -353,6 +357,7 @@ namespace p2sr {
 		m_flashlight_buckets.remove( );
 		m_xinput_throttle.remove( );
 		m_occlusion_skip.remove( );
+		m_material_cache_flush.remove( );
 		m_queued_frames.remove( );
 		m_vgui_screen_shadow_skip.remove( );
 		m_shadow_depth_reuse.remove( );

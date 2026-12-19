@@ -22,6 +22,7 @@
 #include "load_screen_delays.h"
 #include "load_trace.h"
 #include "load_uncap.h"
+#include "material_cache_flush.h"
 #include "no_focus_sleep.h"
 #include "occlusion_skip.h"
 #include "partner_view.h"
@@ -256,6 +257,7 @@ namespace p2sr {
 		OcclusionSkip        m_occlusion_skip;
 		VguiScreenShadowSkip m_vgui_screen_shadow_skip;
 		QueuedFrames         m_queued_frames;
+		MaterialCacheFlush   m_material_cache_flush;
 		ShadowDepthReuse     m_shadow_depth_reuse;
 		PartnerView          m_partner_view;
 
