@@ -296,14 +296,19 @@ namespace p2sr {
 				const bool started = recorder.start( g_client.m_user_data + "/logs/" + name, fps, seconds );
 				console_print( started ? "[p2sr] test record: logs/%s at %.0f fps\n" : "[p2sr] test record: %s not started (a recording is still being written, or the fps or seconds are wrong)\n", name, fps );
 			} );
-		// p2sr_test_key <letter>: a press and release of a letter key posted
-		// to the game's window, so a game test shows a game bind running
-		// (tests/game/binds.cfg, #424) without anyone's keyboard or focus.
+		// p2sr_test_key <letter> [down|up]: a press and release of a letter
+		// key posted to the game's window, so a game test shows a game bind
+		// running (tests/game/binds.cfg, #424) without anyone's keyboard or
+		// focus; down or up sends only that half: a key held, and its
+		// repeats (tests/game/held_keys_restart.cfg, #1400).
 		if( client.m_test_mode )
-			client.m_engine.add_command( "p2sr_test_key", "Press and let go of a letter key in the game's window (test mode only): p2sr_test_key <a-z>.", []( const sdk::CCommand& command ) {
-				const char* key = command.Arg( 1 );
-				const bool  ok  = key[ 0 ] && !key[ 1 ] && os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ] );
-				console_print( ok ? "[p2sr] test key: %s pressed\n" : "[p2sr] test key: %s couldn't be pressed (one letter, a to z)\n", key );
+			client.m_engine.add_command( "p2sr_test_key", "Press and let go of a letter key in the game's window (test mode only): p2sr_test_key <a-z> [down|up].", []( const sdk::CCommand& command ) {
+				const char*          key  = command.Arg( 1 );
+				const char*          half = command.Arg( 2 );
+				const os::key_post_t post = std::strcmp( half, "down" ) == 0 ? os::key_post_t::press : std::strcmp( half, "up" ) == 0 ? os::key_post_t::release
+				                                                                                                                      : os::key_post_t::tap;
+				const bool           ok   = key[ 0 ] && !key[ 1 ] && ( !half[ 0 ] || post != os::key_post_t::tap ) && os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ], post );
+				console_print( ok ? "[p2sr] test key: %s %s\n" : "[p2sr] test key: %s %s couldn't be sent (one letter, a to z; down, up or nothing)\n", key, half[ 0 ] ? half : "pressed" );
 			} );
 		// p2sr_test_remap <hold|toggle|press> <key> <+action>: a custom action
 		// with one "Key does..." step, for the game tests (tests/game/key_remap.cfg,

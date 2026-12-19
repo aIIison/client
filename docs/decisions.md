@@ -38,6 +38,20 @@ answer. `p2sr_playback stop` still stops at once for scripts; `p2sr_playback esc
 those keys. Keyboard and mouse only, as for every screen (no controller support). The wiki's
 demo page says so.
 
+### 2026-12-19 · maintainer · A key held into a screen does nothing there until pressed again
+**Decision:** A screen's key actions act only on a press that began while that screen showed. A
+key already down when a screen opens (W held from a chamber's end into the CM finish screen, whose
+W watches the demo; Enter that opens the next screen) is ignored by it until let go. This is done
+once, in the shared UI input layer, for every screen. The game's own key state is untouched: a
++forward held through the escape menu, its Restart and the load still drives the player from the
+first frame.
+**Means:** #1400 adds `src/ui/stale_keys.h`: `UiBackend::push_input` notes every key, every
+screen opening marks the keys held then as stale, and while a screen is open a stale key's
+repeats and the text they type are dropped (they never reached the game while a screen was open
+anyway); a release or a lost focus clears it. `p2sr_test_key` gains `down` and `up`, and the
+`ui_sandbox` timeline's `key` step takes them too, for `tests/game/held_keys_restart.cfg` and the
+sandbox check.
+
 ### 2026-12-18 · maintainer · Viewsnaps: what a client may do with the mouse
 **Decision:** Anything the client does to raw mouse counts must behave exactly like a change of
 the mouse's DPI, where a different DPI on X and on Y counts too, since some mice offer it.

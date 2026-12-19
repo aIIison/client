@@ -2173,6 +2173,78 @@ namespace p2sr::tests {
 			       route_input( kind_t::mouse_move, true ) == input_route_t::queue && route_input( kind_t::mouse_down, true ) == input_route_t::queue;
 		}
 
+		// #1400: a key held when a screen opens acts on it only once let go
+		// and pressed again; its repeats and their text are dropped. A key
+		// pressed while the screen shows keeps repeating into it.
+		bool test_stale_keys_screens( ) {
+			using kind_t     = os::input_kind_t;
+			const auto event = []( kind_t kind, os::key_t key = os::key_t::unknown ) {
+				os::input_event_t made{ };
+				made.m_kind = kind;
+				made.m_key  = key;
+				return made;
+			};
+			StaleKeys keys;
+
+			// W walks in the map, then the CM finish screen opens.
+			const bool walked = !keys.drop( event( kind_t::key_down, os::key_t::w ) ) && !keys.drop( event( kind_t::key_down, os::key_t::w ) );
+			keys.screen_opened( );
+			const bool held_into = keys.drop( event( kind_t::key_down, os::key_t::w ) ) && keys.drop( event( kind_t::text ) ) && keys.drop( event( kind_t::key_down, os::key_t::w ) );
+
+			// Down pressed on the screen repeats into it; W stays stale.
+			const bool fresh = !keys.drop( event( kind_t::key_down, os::key_t::down ) ) && !keys.drop( event( kind_t::key_down, os::key_t::down ) ) &&
+			                   keys.drop( event( kind_t::key_down, os::key_t::w ) );
+
+			// let go and pressed again: W watches the demo, and types.
+			const bool again = !keys.drop( event( kind_t::key_up, os::key_t::w ) ) && !keys.drop( event( kind_t::key_down, os::key_t::w ) ) && !keys.drop( event( kind_t::text ) ) &&
+			                   !keys.drop( event( kind_t::key_down, os::key_t::w ) );
+
+			// Enter pressed on one screen opens the next: stale there.
+			// (Down, still held from the screen before, too.)
+			const bool enter_down = !keys.drop( event( kind_t::key_down, os::key_t::enter ) );
+			keys.screen_opened( );
+			const bool next = enter_down && keys.drop( event( kind_t::key_down, os::key_t::enter ) ) && keys.drop( event( kind_t::key_down, os::key_t::down ) );
+
+			// a lost focus lets every key go: the next press is new.
+			keys.screen_opened( );
+			const bool focus = keys.drop( event( kind_t::key_down, os::key_t::down ) ) && !keys.drop( event( kind_t::focus_lost ) ) &&
+			                   !keys.drop( event( kind_t::key_down, os::key_t::down ) ) && !keys.drop( event( kind_t::key_down, os::key_t::enter ) );
+
+			// keys with no name are never stale.
+			keys.screen_opened( );
+			const bool unnamed = !keys.drop( event( kind_t::key_down ) ) && !keys.drop( event( kind_t::text ) );
+
+			return walked && held_into && fresh && again && next && focus && unnamed;
+		}
+
+		// #1400, what must stay: the game's own key state. A key held through
+		// the escape menu, its Restart and the load's screens is only the
+		// UI's to ignore: with no screen open its repeats still go to the
+		// game, and its release reaches the game whatever is open, so the
+		// +forward it holds drives the player from the first frame after.
+		bool test_stale_keys_game( ) {
+			using kind_t = os::input_kind_t;
+			StaleKeys         keys;
+			os::input_event_t w{ };
+			w.m_kind = kind_t::key_down;
+			w.m_key  = os::key_t::w;
+
+			// pressed in the map: the game's, as before.
+			const bool pressed = !keys.drop( w ) && route_input( kind_t::key_down, false ) == input_route_t::game;
+			// the escape menu, then the loading screen: stale to both.
+			keys.screen_opened( );
+			keys.screen_opened( );
+			const bool in_menus = keys.drop( w );
+			// the load is over and no screen is open: the repeats go to the
+			// game again (push_input drops a stale key only while one is).
+			const bool after = route_input( kind_t::key_down, false ) == input_route_t::game;
+			// the release reaches the game from any screen.
+			w.m_kind            = kind_t::key_up;
+			const bool released = !keys.drop( w ) && os::always_reaches_game( kind_t::key_up ) && !os::always_reaches_game( kind_t::key_down );
+
+			return pressed && in_menus && after && released;
+		}
+
 		// a config like a real one: two client sections, a mod registered
 		// before the second client section, every type.
 		void add_settings_fixture( Config& config ) {
@@ -4094,6 +4166,8 @@ namespace p2sr::tests {
 		    { "settings keys", test_settings_keys },
 		    { "settings capture keys", test_capture_keys },
 		    { "parked pointer", test_parked_pointer },
+		    { "held keys don't act on the next screen", test_stale_keys_screens },
+		    { "held keys stay the game's", test_stale_keys_game },
 		    { "settings sections", test_settings_sections },
 		    { "settings layout", test_settings_layout },
 		    { "scroll spy", test_scroll_spy },

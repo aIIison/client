@@ -4,6 +4,8 @@
 #include "sample_coop_lobby.h"
 #include "text.h"
 
+#include <cstdio>
+
 namespace p2sr::sandbox {
 	namespace {
 		// about a second at 60 fps.
@@ -20,6 +22,8 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleCmFinish::say( void* context, const char* text ) {
+		// printed too, for a --timeline check of which keys acted (#1400).
+		std::printf( "cm finish: %s\n", text );
 		static_cast< SampleCmFinish* >( context )->m_ui.toast( text, toast_t::success );
 		return true;
 	}

@@ -157,7 +157,7 @@ namespace p2sr::os {
 		return true;
 	}
 
-	bool post_letter_key( void* window, char letter ) noexcept {
+	bool post_letter_key( void* window, char letter, key_post_t post ) noexcept {
 		if( !window || letter < 'a' || letter > 'z' || !load_sdl( ) || !g_sdl.m_push_event )
 			return false;
 
@@ -180,7 +180,7 @@ namespace p2sr::os {
             std::memcpy( event + 20, &keycode, sizeof( keycode ) );
             return g_sdl.m_push_event( event ) == 1;
 		};
-		return window_id != 0 && push( 0x300, 1 ) && push( 0x301, 0 );
+		return window_id != 0 && ( post == key_post_t::release || push( 0x300, 1 ) ) && ( post == key_post_t::press || push( 0x301, 0 ) );
 	}
 
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {

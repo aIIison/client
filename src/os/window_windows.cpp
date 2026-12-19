@@ -292,7 +292,7 @@ namespace p2sr::os {
 		return true;
 	}
 
-	bool post_letter_key( void* window, char letter ) noexcept {
+	bool post_letter_key( void* window, char letter, key_post_t post ) noexcept {
 		if( !window || letter < 'a' || letter > 'z' )
 			return false;
 
@@ -301,7 +301,8 @@ namespace p2sr::os {
 		const WPARAM key  = static_cast< WPARAM >( letter - 'a' + 'A' );
 		const LPARAM down = 1 | static_cast< LPARAM >( MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC ) << 16 );
 		const LPARAM up   = down | static_cast< LPARAM >( 0xC0000000u );
-		return PostMessageW( static_cast< HWND >( window ), WM_KEYDOWN, key, down ) && PostMessageW( static_cast< HWND >( window ), WM_KEYUP, key, up );
+		return ( post == key_post_t::release || PostMessageW( static_cast< HWND >( window ), WM_KEYDOWN, key, down ) ) &&
+		       ( post == key_post_t::press || PostMessageW( static_cast< HWND >( window ), WM_KEYUP, key, up ) );
 	}
 
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {

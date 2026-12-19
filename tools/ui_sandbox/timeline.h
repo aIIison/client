@@ -23,7 +23,8 @@
 //   key <name> [shift|ctrl|alt]    press and let go: a-z, 0-9, f1-f12, up, down,
 //                                  left, right, home, end, page_up, page_down,
 //                                  insert, delete, backspace, tab, enter,
-//                                  escape, space, grave
+//                                  escape, space, grave; with down or up only
+//                                  that half (a held key and its repeats)
 //   type <text>                    the text, a character every 3 frames
 //   probe <screen> <action>        UiBackend::request_probe: clicks the
 //                                  element with that action without the pointer
@@ -55,12 +56,14 @@ namespace p2sr::sandbox {
 		std::int32_t  m_frames{ };  // glide and drag: how long
 		float         m_x{ };       // a target in pixels
 		float         m_y{ };
-		std::string   m_screen;        // a target `@<screen> <name>`, or probe's screen
-		std::string   m_name;          // its name, probe's action or the text typed
-		std::int32_t  m_button{ };     // 0 left, 1 right, 2 middle
-		float         m_wheel{ };      // notches
-		os::key_t     m_key{ };        // key
-		std::uint32_t m_modifiers{ };  // key and drag: os::modifier_* bits
+		std::string   m_screen;         // a target `@<screen> <name>`, or probe's screen
+		std::string   m_name;           // its name, probe's action or the text typed
+		std::int32_t  m_button{ };      // 0 left, 1 right, 2 middle
+		float         m_wheel{ };       // notches
+		os::key_t     m_key{ };         // key
+		std::uint32_t m_modifiers{ };   // key and drag: os::modifier_* bits
+		bool          m_press{ true };  // key: its press, its release or both
+		bool          m_release{ true };
 	};
 
 	// the steps of a timeline file's text, sorted by frame; false with the
