@@ -106,23 +106,26 @@ namespace p2sr {
 		m_cvar        = nullptr;
 	}
 
-	bool CommandWrap::install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept {
-		remove( );
-		if( !cvar || !name || !callback )
-			return false;
-
-		auto* command = static_cast< con_command_t* >( cvar->FindCommand( name ) );
+	con_command_t* code_command( sdk::ICvar* cvar, const char* name ) noexcept {
+		auto* command = cvar && name ? static_cast< con_command_t* >( cvar->FindCommand( name ) ) : nullptr;
 		if( !command )
-			return false;
+			return nullptr;
 
 		// only a command that takes a CCommand, no callback interface, and
 		// whose callback is in executable memory: a ConVar's VMT at that
 		// offset is in read-only data.
-		constexpr std::uint8_t callback_interface{ 0x04 };
-		if( !( command->m_callback_flags & con_command_t::new_callback ) || ( command->m_callback_flags & callback_interface ) || !command->m_callback )
-			return false;
+		if( !( command->m_callback_flags & con_command_t::new_callback ) || ( command->m_callback_flags & con_command_t::callback_interface ) || !command->m_callback )
+			return nullptr;
 		os::region_t region{ };
 		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) || !os::executable( region.m_protection ) )
+			return nullptr;
+		return command;
+	}
+
+	bool CommandWrap::install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept {
+		remove( );
+		con_command_t* const command = callback ? code_command( cvar, name ) : nullptr;
+		if( !command )
 			return false;
 
 		m_command           = command;

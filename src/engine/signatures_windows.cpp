@@ -245,6 +245,16 @@ namespace p2sr::game {
 			signatures.engine_type                       = ".?AVCEngine@@";
 			signatures.engine_frame_timing               = 0x10;
 			signatures.engine_frame_timing_size          = 0x1c;
+			signatures.input_state_check                 = "0F B6 93 9A 09 00 00 8B 8B 64 36 00 00 69 D2 60 16 00 00 8D 84 1A 9C 09 00 00";
+			signatures.input_state_buttons               = 0x99c;
+			signatures.input_state_stride                = 0x1660;
+			signatures.input_state_count                 = 2;
+			signatures.input_state_button_bytes          = 0x58;
+			signatures.key_states                        = "8A 04 F5 ? ? ? ? 8A D0 C0 EA 03 80 E2 01 3A D1";
+			signatures.xref_key_states                   = 3;
+			signatures.key_state_stride                  = 8;
+			signatures.key_state_count                   = 674;
+			signatures.kbutton_size                      = 24;
 			signatures.audio_module                      = "vaudio_miles.dll";
 			signatures.audio_type                        = ".?AVCVAudio@@";
 			signatures.audio_create_decoder_slot         = 1;

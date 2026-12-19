@@ -341,6 +341,11 @@ namespace p2sr {
 				add_problem( problem );
 		}
 		install_server( );
+		// what a savestate load keeps held (#1402), read from the client's
+		// button commands before install_coop wraps them.
+		auto* const input_system = m_modules.m_input_system ? static_cast< sdk::IInputSystem* >( sdk::InterfaceFactory{ m_modules.m_input_system }.get( sdk::IInputSystem::version ) ) : nullptr;
+		const char* held_problem{ };
+		m_held_input.find( m_modules, *m_signatures, cvar( ), input_system, held_problem );
 		install_coop( );
 		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
 			const char* problem{ };
@@ -356,8 +361,10 @@ namespace p2sr {
 		}
 
 		// instant savestates, when the client hooked the engine as it loaded.
-		auto* const input_system = m_modules.m_input_system ? static_cast< sdk::IInputSystem* >( sdk::InterfaceFactory{ m_modules.m_input_system }.get( sdk::IInputSystem::version ) ) : nullptr;
-		m_savestates.connect( m_commands, savestates::engine_t{ file_system( ), m_interfaces.base_client( ), m_interfaces.engine_sound( ), input_system } );
+		if( m_savestates.connect( m_commands, savestates::engine_t{ file_system( ), m_interfaces.base_client( ), m_interfaces.engine_sound( ), input_system,
+		                                                            m_held_input.spans( ), m_held_input.span_count( ) } ) &&
+		    !savestates::keeps_held_input( ) )
+			add_problem( held_problem ? held_problem : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
 
 		update_availability( );
 		set_state( bridge_state_t::running );
@@ -842,10 +849,16 @@ namespace p2sr {
 	}
 
 	std::size_t EngineBridge::release_buttons( ) {
+		return release_buttons( false );
+	}
+
+	std::size_t EngineBridge::release_buttons( bool unkept_only ) {
 		std::size_t released{ };
 		char        line[ 32 ];
-		for( const char* name : held_buttons ) {
-			std::snprintf( line, sizeof( line ), "-%s", name );
+		for( std::size_t index = 0; index < held_button_count; ++index ) {
+			if( unkept_only && m_held_input.kept( index ) )
+				continue;
+			std::snprintf( line, sizeof( line ), "-%s", held_buttons[ index ] );
 			released += run_command( line ) ? 1 : 0;
 		}
 		return released;
@@ -1304,9 +1317,9 @@ namespace p2sr {
 		} else if( done.m_ok ) {
 			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
-			// the game's memory holds the buttons as they were at the save
-			// (#801): the client's ClearStates only resets the mouse.
-			release_buttons( );
+			// the load kept the held keys as they are (#1402); a button it
+			// couldn't keep is as it was at the save, so it goes up (#801).
+			release_buttons( savestates::keeps_held_input( ) );
 			// the players as the last tick left them aren't there any more: a
 			// zone they stood in would fire again.
 			if( m_server_globals )

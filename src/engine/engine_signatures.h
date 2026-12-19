@@ -459,6 +459,26 @@ namespace p2sr::game {
 		const char*    engine_type{ };
 		std::ptrdiff_t engine_frame_timing{ };
 		std::size_t    engine_frame_timing_size{ };
+		// the player's held input, which a load leaves as it is (#1402,
+		// docs/re/savestates.md "Held keys"). null input_state_check or
+		// key_states: not known on this OS, and a load lets go of every key.
+		// inputsystem: input_state_check is code that reads CInputSystem's
+		// input states at exactly these offsets; each of the input_state_count
+		// states, input_state_stride apart from input_state_buttons, starts
+		// with input_state_button_bytes of held-button bits.
+		const char*    input_state_check{ };
+		std::ptrdiff_t input_state_buttons{ };
+		std::size_t    input_state_stride{ };
+		std::size_t    input_state_count{ };
+		std::size_t    input_state_button_bytes{ };
+		// engine: the key table's flags byte of key 0 is the operand at
+		// xref_key_states; key_state_count keys, key_state_stride apart.
+		const char*    key_states{ };
+		std::ptrdiff_t xref_key_states{ };
+		std::size_t    key_state_stride{ };
+		std::size_t    key_state_count{ };
+		// client: a kbutton_t, one per split screen player.
+		std::size_t kbutton_size{ };
 		// the MP3 decoders (vaudio_miles' CVAudio) and Bink videos a savestate
 		// keeps alive. -1: the decoder functions pop nothing to check.
 		const char* audio_module{ };

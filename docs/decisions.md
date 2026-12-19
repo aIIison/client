@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · A savestate or bookmark load keeps the keys held now
+**Decision:** When a savestate or a bookmark is loaded, the keys the player holds at that moment
+stay held, so movement carries on from the loaded state. Whatever was held when it was saved is
+not brought back. Practice only, like both tools; Run mode is unchanged.
+**Means:** #1402. A savestate load keeps the input system's held-button bits, the engine's key
+table flags and the client's kbutton_t as they were before the load (`engine/held_input.cpp`,
+docs/re/savestates.md "Held keys"); where they aren't found (Linux until #1408) it lets go of
+every key as #801 did. A bookmark stores no key state, so held keys already carried through its
+teleport; the game test now checks both.
+
 ### 2026-12-19 · maintainer · Position HUD: origin or eye, origin by default
 **Decision:** The Position HUD element can show either the player's origin (their feet) or their
 eye position; the origin stays the default.

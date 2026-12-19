@@ -62,14 +62,20 @@ back the bridge's level and timer tracking, the timer's attempt and the split tr
 players again (else a zone they stood in fires again), drops the render caches and makes the
 ghost's model anew.
 
-**Keys after a load (#801).** The input system's and the client's button state are game memory,
-so a load brought back the keys as they were at the save. The input system takes a press only for
-a button whose bit is clear, so the key that saved (still down then) swallowed its next press, and
-a button held then stayed held. After a load the input system lets go of every button
-(`IInputSystem` slot 28, which posts a release event for each, so the engine's binds run their
-`-` side), and the bridge runs `-name` for each of the player's key buttons (`held_buttons.h`),
-as after a demo. The client's `IN_ClearStates` (`client_clear_input_slot`) still runs; it only
-resets the mouse. **Evidence:** IDA (idalib) on copies of `bin/inputsystem.dll` (`8ee9c170…`),
+**Keys after a load (#801, #1402).** The input system's, the engine's and the client's button
+state are game memory, so a plain load brings back the keys as they were at the save. The input
+system takes a press only for a button whose bit is clear, so the key that saved (still down then)
+swallowed its next press, and a button held then stayed held; a key held through the load was let
+go of. Now a load leaves the player's held input exactly as it was before it ("Held keys" below):
+the restore copies those bytes out first and back over the restored memory after
+(`kept_memory.h`, with the engine's frame clock). A key held through the load stays held, one held
+only at the save stays up, and each later release ends what its press started. Where that state
+isn't found (Linux for now, #1408), a load does what #801 did: the input system lets go of every
+button (`IInputSystem` slot 28, which posts a release event for each, so the engine's binds run
+their `-` side) and the bridge runs `-name` for each of the player's key buttons
+(`held_buttons.h`), as after a demo. A button whose kbutton_t wasn't found is let go of that way
+too. The client's `IN_ClearStates` (`client_clear_input_slot`) runs either way; it only resets the
+mouse. **Evidence (#801):** IDA (idalib) on copies of `bin/inputsystem.dll` (`8ee9c170…`),
 `bin/linux32/inputsystem.so` and `portal2/bin/client.dll` (`1b22a500…`): the press handler
 `0x10002100` posts only when the bit is clear, the release `0x100021b0` only when it is set.
 
@@ -149,6 +155,50 @@ Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in ch
 - **Status:** verified in game on Windows (`tests/game/cm_savestates.ps1`).
 - **Risks:** a game update that changes `IMemAlloc` leaves the feature off: the check of the popped
   bytes fails before anything is patched, and `p2sr_status` says why.
+
+### Held keys
+
+Issue #1402: a load keeps the keys held at that moment. Three layers hold a key, and a load keeps
+all three as they are (`engine/held_input.cpp`), or none of them:
+
+| Field | Module | What is there |
+|---|---|---|
+| `input_state_check`, `input_state_*` | inputsystem | `CInputSystem` has two input states, `0x1660` apart from `+0x99c`; the byte at `+0x99a` picks the one events go to (1 while slot 12, `PollInputState` `0x10003540`, pumps messages, then 0). Each starts with `0x58` bytes of held-button bits (674 buttons), then the press and release ticks, the analog values and the event list (a heap vector, so not kept). Only the bits are kept |
+| `key_states`, `xref_key_states`, `key_state_*` | engine | the key table at `0x1068ece8`: 674 entries of 8 bytes, the bind string and then the flags byte (`0x1068ecec + key * 8`) whose bit 3 says the key is down and low three bits name the handler that took its press (docs/re/console.md, "Key releases"). Only the flags bytes are kept; the binds stay the savestate's |
+| `kbutton_size` | client | each `+name` / `-name` command's callback pushes its `kbutton_t` and calls `KeyDown` (`0x10155710`) or `KeyUp` (`0x101557a0`). `KeyDown` indexes the button by the active split screen slot times 12 (`down[ 2 ]`, `state`), so a `kbutton_t` is 24 bytes; the buttons sit 24 bytes apart (`in_forward` `0x109e6ba8`) |
+
+- **Signature (Windows):** `input_state_check` =
+  `0F B6 93 9A 09 00 00 8B 8B 64 36 00 00 69 D2 60 16 00 00 8D 84 1A 9C 09 00 00`, in the release
+  loop `0x100022f0` that `ResetInputState` calls (1 match in inputsystem.dll). It reads the
+  input state index (`+0x99a`), the poll tick (`+0x3664`), the state size (`0x1660`) and the bits
+  (`+0x99c`) at exactly the offsets kept, so a build that moves them doesn't match. `key_states` =
+  `8A 04 F5 ? ? ? ? 8A D0 C0 EA 03 80 E2 01 3A D1` in `Key_Event` (`0x101a8530`, at `0x101a85cc`,
+  1 match in engine.dll); the flags byte of key 0 is the operand at +3. The table has 674 entries:
+  `0x101a7dc0` counts the bound keys from `0x1068ece8` to `0x10690200`. The kbutton_t needs no
+  signature: `find_button_call` reads the first `push imm32` followed by a `call` in each
+  command's callback (the command found through `ICvar`); `+forward` and `-forward` give `KeyDown`
+  and `KeyUp`, and a button is kept only when its `+` and `-` callbacks push the same address,
+  call those two and the address is in client.dll's writable data. All 31 of `held_buttons.h`
+  match (`+grenade1` and `+zoom_in` share one button). The bridge reads them before it wraps the
+  client's button commands for coop (#428).
+- **Signature (Linux):** none yet (#1408); without them a load lets go of every key as before.
+- **How found:** `ResetInputState` (slot 28) → `0x100022f0` and the press handler `0x10002100`;
+  `Key_Event` from docs/re/console.md; the `"+forward"` string in client.dll → its `ConCommand`
+  constructor call (`0x106f22b1`: callback `0x101568f0`) → `KeyDown`, and xrefs of `KeyDown` and
+  `KeyUp` for the other buttons.
+- **Binaries:** inputsystem.dll `1f7315aa…`, engine.dll `a9c3aa41…`, client.dll `643505815f0d6da5…`
+  (Ghidra 12.2 through REA). Evidence bundles: `research/rea/held-keys-1402-inputsystem.evidence.json`
+  (`ev_96793883…` `0x100022f0`, `ev_6ddeffe1…` `0x10002100`, `ev_d01e3181…` `0x10003540`,
+  `ev_f474c055…` the check's one match), `research/rea/held-keys-1402-engine.evidence.json`
+  (`ev_7d8b0283…` `Key_Event`, `ev_24fa3f93…` `0x101a8490`, `ev_1548cf54…` the one match,
+  `ev_69b5cd00…` `0x101a7dc0`) and `research/rea/held-keys-1402-client.evidence.json`
+  (`ev_ed9e09ec…` `+forward`, `ev_77368ce4…` `-forward`, `ev_a0174e34…` `KeyDown`).
+- **Status:** verified in game on Windows with console commands (`tests/game/savestate_held_keys.ps1`):
+  `+forward` held through a load walks on with `buttons=0x8`, `+duck` held only at the save is up,
+  `+forward` held only at the save leaves the player standing. A real key held through a load (the
+  input system and key table layers) needs a person: the test runner can't press keys.
+- **Risks:** a build that moves any of it fails the checks and a load lets go of every key, as
+  `p2sr_status` says. Kept bytes are plain flags and integers, no pointers.
 
 ## Linux
 
