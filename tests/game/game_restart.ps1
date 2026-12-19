@@ -20,8 +20,11 @@
 #   -BackToRuns:  start 2 restarts for runs instead of quitting, and start 3
 #                 is that restart's: on the map's start in run mode, without
 #                 instant savestates (the launch that asks isn't run then).
-# Windows only for now (the relaunch is, #1019): the starts stay on a desktop
-# of their own (the default), which the p2sr.exe a restart starts inherits.
+# On Windows the starts stay on a desktop of their own (the default), which
+# the p2sr.exe a restart starts inherits. On Linux (#1200) they run under the
+# headless compositor game_test.ps1 uses, which the p2sr a restart starts
+# inherits too; there is no cover window there, so the game quits after the
+# core's 3 s wait for one.
 # Exit code 0 when every check holds, 2 when it can't run.
 #
 #   powershell -File tests/game/game_restart.ps1 [-Splitscreen] [-BackToRuns]
@@ -36,12 +39,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
-if (-not $onWindows) { Write-Host 'the restart is Windows only for now'; exit 2 }
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 
-if (-not $Build) { $Build = Join-Path $repo 'build/vs2022-x86/Release' }
-$boot = (Resolve-Path -LiteralPath (Join-Path $Build 'p2sr.exe')).Path
+if (-not $Build) { $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86/Release' } }
+$boot = (Resolve-Path -LiteralPath (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }))).Path
 if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.'; exit 2 } }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
@@ -72,9 +74,14 @@ $answer = @{ P2SR_INSTANT_ANSWER = 'without' }
 $markFile = Join-Path $data 'instant_savestates_ran'
 
 # every p2sr.exe of this build: the restarts' too. The build is this
-# checkout's own, so none of them is the player's.
+# checkout's own, so none of them is the player's. On Linux p2sr execs the
+# game, so its processes are the ones with this test's own data folder on
+# their command line.
 function Get-BuildProcesses {
-    @(Get-CimInstance Win32_Process -Filter "Name = 'p2sr.exe'" | Where-Object { $_.ExecutablePath -eq $boot } | ForEach-Object { [int]$_.ProcessId })
+    if ($onWindows) {
+        return @(Get-CimInstance Win32_Process -Filter "Name = 'p2sr.exe'" | Where-Object { $_.ExecutablePath -eq $boot } | ForEach-Object { [int]$_.ProcessId })
+    }
+    @(& pgrep -f -- "p2sr_data $data" | ForEach-Object { [int]$_ })
 }
 if ((Get-BuildProcesses).Count) { Write-Host "a p2sr.exe of $Build runs already"; exit 2 }
 
@@ -90,9 +97,12 @@ try {
     $split = if ($Splitscreen) { ', split screen' } else { '' }
     $marks = @('instant savestates: this start without them \(the last game ran without them\)', 'restart: p2sr.exe \(process \d+\) starts the game again with',
         'instant savestates: this start as the restart''s resume file says \(a restart never asks\)', "restart: resumed $map in practice mode$split, instant savestates on",
-        'restart: the switching screen is in; its frame is saved for the cover', 'restart: the cover shows; this game quits',
-        'restart: the cover window shows the last frame of the game before', 'restart: the boot screen is on screen; the cover window closed',
-        'restart: the players are back where they were')
+        'restart: the switching screen is in; its frame is saved for the cover', 'restart: the players are back where they were')
+    $marks += if ($onWindows) {
+        @('restart: the cover shows; this game quits', 'restart: the cover window shows the last frame of the game before', 'restart: the boot screen is on screen; the cover window closed')
+    } else {
+        @('restart: no cover after 3 s; this game quits')
+    }
     if ($BackToRuns) { $marks += "restart: resumed $map in run mode$split, instant savestates off" }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $test = Join-Path $logs 'test.log'

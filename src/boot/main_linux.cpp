@@ -5,6 +5,7 @@
 #include "files.h"
 #include "os.h"
 #include "p2sr_version.h"
+#include "relaunch.h"
 #include "text.h"
 #include "user_data.h"
 
@@ -100,6 +101,19 @@ namespace p2sr::boot {
 				line += ( line.empty( ) ? "" : " " ) + argument;
 			write_log( "[p2sr] command: %s", line.c_str( ) );
 
+			// a restart from the game (#1200): the game it replaces still
+			// holds the core, the game's files and Steam's launch until it has
+			// exited.
+			std::string waited;
+			if( !os::wait_for_previous_game( 120000, waited ) )
+				return fail( "P2SR Client couldn't restart the game: " + waited + ". Close Portal 2, then start P2SR Client again." );
+			// the core's restart starts this again with the same arguments,
+			// kept apart by a character no argument holds (relaunch_linux.cpp).
+			std::string own_arguments;
+			for( std::size_t index = 0; index < command.size( ); ++index )
+				own_arguments += ( index ? "\x1f" : "" ) + command[ index ];
+			os::remember_boot( self, own_arguments );
+
 			const std::string client_folder = folder_of( self );
 			const std::string core_path     = client_folder + "/" + core_name;
 
@@ -137,8 +151,8 @@ namespace p2sr::boot {
 			}
 			add_default_switches( command, game_index );
 
-			// after a game with instant savestates (#1218): no dialog here
-			// yet, so it starts without them and the log says why (#1200).
+			// after a game with instant savestates (#1218): os::ask_two has
+			// no Linux dialog yet, so it starts without them and the log says why.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			const std::string preload = preload_with( core_path );
