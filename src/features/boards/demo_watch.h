@@ -66,6 +66,14 @@ namespace p2sr::boards {
 			return m_list.size( );
 		}
 
+		// a list's run time in demo ticks (#1478): the demos before the one
+		// that plays, each by its length, and that one's ticks played so far,
+		// never past its length.
+		std::int32_t carried_ticks( ) const noexcept {
+			return m_carried;
+		}
+		std::int32_t list_ticks( ) const noexcept;
+
 		// another demo takes over from the one that plays: the wait starts anew.
 		void keep( ) noexcept;
 
@@ -102,5 +110,6 @@ namespace p2sr::boards {
 		std::size_t                m_index{ };
 		std::int32_t               m_ticks{ };  // 0: not known
 		std::int32_t               m_last_tick{ };
+		std::int32_t               m_carried{ };  // the lengths of the demos before it
 	};
 }

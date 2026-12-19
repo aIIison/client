@@ -362,6 +362,8 @@ namespace p2sr::fullgame {
 	void FullgameScreen::remove( ) {
 		stop_fetch( );
 		m_watch.remove( );
+		if( m_sources.m_timer )
+			m_sources.m_timer->stop_watching( );
 		m_speedrun.remove( );
 		m_board_request = speedrun::invalid_request;
 		m_board_category.clear( );
@@ -856,8 +858,13 @@ namespace p2sr::fullgame {
 			if( run && run->m_id == m_fetch_run.m_id )
 				title = run_title( m_board.m_rows[ row ] );
 		}
-		if( !m_watch.play_list( watch_paths( result.m_demos ), title.c_str( ) ) )
+		if( !m_watch.play_list( watch_paths( result.m_demos ), title.c_str( ) ) ) {
 			notice( "The run's demos couldn't play" );
+			return;
+		}
+		// the fullgame timer shows the run as its demos play (#1478).
+		if( m_sources.m_timer )
+			m_sources.m_timer->watch( &watched_run, this );
 	}
 
 	void FullgameScreen::cancel_download( ) {
@@ -886,6 +893,12 @@ namespace p2sr::fullgame {
 	std::int32_t FullgameScreen::watched_tick( void* context ) {
 		const fullgame_actions_t& actions = static_cast< FullgameScreen* >( context )->m_sources.m_actions;
 		return actions.m_demo_tick ? actions.m_demo_tick( actions.m_context ) : 0;
+	}
+
+	bool FullgameScreen::watched_run( void* context, watched_t& run ) {
+		const boards::DemoWatch& watch = static_cast< FullgameScreen* >( context )->m_watch;
+		run                            = { watch.carried_ticks( ), watch.list_ticks( ) };
+		return watch.waiting( ) && watch.list_size( ) > 0;
 	}
 
 	// back from the run's demos: the screen, on the board it played from.

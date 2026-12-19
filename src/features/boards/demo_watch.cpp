@@ -2,6 +2,7 @@
 
 #include "demos/demos.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace p2sr::boards {
@@ -33,8 +34,9 @@ namespace p2sr::boards {
 		if( paths.empty( ) || !m_sources.m_play )
 			return false;
 
-		m_list  = paths;
-		m_title = title ? title : "";
+		m_list    = paths;
+		m_title   = title ? title : "";
+		m_carried = 0;
 		if( !play_from( 0 ) ) {
 			m_list.clear( );
 			return false;
@@ -83,6 +85,11 @@ namespace p2sr::boards {
 		m_index = 0;
 	}
 
+	std::int32_t DemoWatch::list_ticks( ) const noexcept {
+		const std::int32_t tick = m_ticks > 0 ? std::min( m_last_tick, m_ticks ) : m_last_tick;
+		return m_carried + std::max( tick, 0 );
+	}
+
 	// the demo's own tick against its length: game ticks seen miss a seek
 	// ahead and a start skipped to (#1475). one that can't be told counts as
 	// left: the list ends rather than skip on.
@@ -117,9 +124,13 @@ namespace p2sr::boards {
 		const bool menu_before = watch->m_at_menu;
 		watch->m_at_menu       = at_menu;
 		const bool ended       = at_menu && menu_before && watch->m_played;
-		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->played_out( ) && watch->play_from( watch->m_index + 1 ) ) {
-			watch->keep( );
-			return;
+		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->played_out( ) ) {
+			const std::int32_t played = watch->m_ticks;
+			if( watch->play_from( watch->m_index + 1 ) ) {
+				watch->m_carried += played;
+				watch->keep( );
+				return;
+			}
 		}
 		if( ended || ++watch->m_idle_frames > start_frames ) {
 			watch->cancel( );

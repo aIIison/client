@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · The fullgame timer shows a fullgame run's demos as they play
+**Decision:** while a fullgame run's demos play from the Full game board, the HUD shows the
+existing fullgame timer element, not a second one: the run's time so far, carried across the demos
+already played (each by its length) plus the demo player's own tick in the one that plays, and a
+split on each map change against the player's PB and golds for the category. Nothing of it is
+stored or sent as a timer event. A challenge mode demo keeps the CM timer; a lone demo that is
+neither shows no run timer.
+**Means:** #1478. Loads add nothing (the rules time a run by its demos); in a demo the coop level
+events don't fire, so a coop level counts its whole demo, as the live timer does without them. A
+save start's time isn't known from the demos, so the time starts as a new game's.
+
 ### 2026-12-19 · maintainer · Fullgame demo playback: run order, leaving, no CM for fullgame runs
 **Decision:** a fullgame run's demos (SP and coop, played from the Full game board) play in the
 order the run recorded them, hub visits included, read from the demos' names and, where the names

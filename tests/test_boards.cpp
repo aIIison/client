@@ -1815,17 +1815,27 @@ namespace p2sr::tests {
 				return false;
 			play( 0, 1750 );  // to its end: on to b
 			const bool next = watch.waiting( ) && watch.list_index( ) == 1 && log.m_log == "a.dem;b.dem;";
+			// #1478: the run's time carries a's 1750 ticks into b, b's own
+			// never below 0 or past its length.
+			const auto at = [ & ]( std::int32_t tick ) {
+				copy_text( state.m_map, "sp_a1_intro6" );
+				state.m_demo_playback = true;
+				log.m_tick            = tick;
+				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+				return watch.list_ticks( );
+			};
+			const bool carried = watch.carried_ticks( ) == 1750 && at( 800 ) == 2550 && at( -20 ) == 1750 && at( 1900 ) == 3500;
 			play( 0, 800 );  // left halfway: the list ends, back to the screen
 			const bool left = !watch.waiting( ) && log.m_log == "a.dem;b.dem;back;";
 			log.m_log.clear( );
 			if( !watch.play_list( paths, "Run" ) )
 				return false;
 			play( 1700, 1750 );  // a seek ahead to the end: on to b
-			const bool sought = watch.waiting( ) && watch.list_index( ) == 1 && log.m_log == "a.dem;b.dem;";
+			const bool sought = watch.waiting( ) && watch.list_index( ) == 1 && log.m_log == "a.dem;b.dem;" && watch.carried_ticks( ) == 1750;
 			watch.cancel( );
-			if( !next || !left || !sought )
-				std::printf( "  watch list: %s\n", log.m_log.c_str( ) );
-			return next && left && sought;
+			if( !next || !carried || !left || !sought )
+				std::printf( "  watch list: %s carried=%d ticks=%d\n", log.m_log.c_str( ), carried, static_cast< int >( watch.list_ticks( ) ) );
+			return next && carried && left && sought;
 		}
 
 		// #277: the screen a watch brings back opens after the main menu,

@@ -13,7 +13,8 @@
 // (ui/screens/fullgame/fullgame.rml) and data model ("fullgame"),
 // registered with the HUD so the layouts show and place it like the others
 // (#336): shown in the fullgame layout, hidden in the challenge mode and
-// practice ones by default, and held hidden while the timer is off. Its
+// practice ones by default, and held hidden while the timer is off or a
+// demo that isn't a watched fullgame run plays. Its
 // options show or hide the sum of best and the highlight.
 // Pushes a value only when it changed; nothing allocates per frame.
 namespace p2sr::fullgame {
@@ -32,8 +33,9 @@ namespace p2sr::fullgame {
 		void remove( );
 
 		// once per frame, from the frame event; frame_time, in seconds, runs
-		// the gold highlight.
-		void update( float frame_time = 0.0f );
+		// the gold highlight. during demo playback (playback) it shows only a
+		// watched fullgame run (Timer::watch, #1478): a lone demo has no run.
+		void update( float frame_time = 0.0f, bool playback = false );
 
 		// what the element shows, for tests and tools.
 		const char* time_text( ) const noexcept {

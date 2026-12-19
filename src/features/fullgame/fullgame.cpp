@@ -304,6 +304,8 @@ namespace p2sr::fullgame {
 		m_end_pending  = false;
 		m_resumed      = false;
 		m_transitioned = false;
+		m_watching     = false;
+		m_watch_poll   = nullptr;
 	}
 
 	void Timer::on_setting( void* context, setting_id_t setting ) {
@@ -424,18 +426,22 @@ namespace p2sr::fullgame {
 			return;
 		}
 
-		// the autosplitter: a new map ends the split, or a new chapter does.
+		map_split( m_map, at );
+	}
+
+	// the autosplitter: a new map ends the split, or a new chapter does.
+	void Timer::map_split( const char* map, std::int32_t ticks ) {
 		if( m_chapter_splits ) {
-			const std::uint8_t chapter = map_chapter( m_map );
+			const std::uint8_t chapter = map_chapter( map );
 			if( chapter == 0 || chapter == m_segment_chapter )
 				return;
 
-			segment_split( at );
+			segment_split( ticks );
 			m_segment_chapter = chapter;
 		} else {
-			segment_split( at );
+			segment_split( ticks );
 		}
-		copy_text( m_segment_map, m_map );
+		copy_text( m_segment_map, map );
 	}
 
 	// the player's spawn comes a tick after the level starts and sets its
@@ -591,6 +597,10 @@ namespace p2sr::fullgame {
 		m_challenge_mode = state.m_challenge_mode;
 		m_coop           = state.m_coop_role != coop_role_t::none;
 		m_guest          = state.m_coop_role == coop_role_t::guest;
+		if( m_watching ) {
+			follow_watch( state );
+			return;
+		}
 		if( m_state != timer::timer_state_t::running )
 			return;
 
@@ -667,7 +677,7 @@ namespace p2sr::fullgame {
 		// over is the reset key's, and coming back to the first map from
 		// another one ends the run (on_map_loaded). a followed run starts
 		// and ends with the host's.
-		if( m_state == timer::timer_state_t::running || !m_enabled.load( std::memory_order_relaxed ) )
+		if( m_state == timer::timer_state_t::running || m_watching || !m_enabled.load( std::memory_order_relaxed ) )
 			return;
 
 		m_following   = false;
@@ -696,25 +706,83 @@ namespace p2sr::fullgame {
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
 
-		// the comparison comes from the store's cache: read once here, never per tick.
-		m_pb_ticks       = no_time;
-		m_pb_split_count = 0;
-		m_gold_count     = 0;
-		if( Store* store = m_sources.m_store ) {
-			char key[ max_store_category ];
-			store_category( *m_category, key, sizeof( key ), m_run_setup );
-			chamber_stats_t stats{ };
-			if( store->chamber( m_category->m_first_map, key, stats ) )
-				m_pb_ticks = stats.m_pb_ticks;
-			m_pb_split_count = store->pb_splits( m_category->m_first_map, key, m_pb_splits.data( ), m_pb_splits.size( ) );
-			m_gold_count     = store->gold_splits( m_category->m_first_map, key, m_golds.data( ), m_golds.size( ) );
-		}
+		load_comparison( m_run_setup );
 
 		if( m_sources.m_events ) {
 			char key[ max_store_category ];
 			store_category( *m_category, key, sizeof( key ), m_run_setup );
 			m_sources.m_events->dispatch( timer_start_event_t{ timer_kind_t::fullgame, m_category->m_first_map, key, tick } );
 		}
+	}
+
+	// the comparison comes from the store's cache: read once as a run
+	// starts, never per tick.
+	void Timer::load_comparison( const chapter_setup_t& setup ) {
+		m_pb_ticks       = no_time;
+		m_pb_split_count = 0;
+		m_gold_count     = 0;
+		if( Store* store = m_sources.m_store ) {
+			char key[ max_store_category ];
+			store_category( *m_category, key, sizeof( key ), setup );
+			chamber_stats_t stats{ };
+			if( store->chamber( m_category->m_first_map, key, stats ) )
+				m_pb_ticks = stats.m_pb_ticks;
+			m_pb_split_count = store->pb_splits( m_category->m_first_map, key, m_pb_splits.data( ), m_pb_splits.size( ) );
+			m_gold_count     = store->gold_splits( m_category->m_first_map, key, m_golds.data( ), m_golds.size( ) );
+		}
+	}
+
+	bool Timer::watch( watched_poll_fn_t poll, void* context ) {
+		if( !installed( ) || !poll || !m_enabled.load( std::memory_order_relaxed ) )
+			return false;
+
+		if( m_state == timer::timer_state_t::running ) {
+			m_following = false;
+			end( attempt_result_t::reset, m_ticks );
+		}
+		m_state          = timer::timer_state_t::idle;
+		m_watching       = true;
+		m_watch_poll     = poll;
+		m_watch_context  = context;
+		m_watch_map[ 0 ] = '\0';
+		m_split_count    = 0;
+		m_ticks          = start_ticks( *m_category, start_choices[ 0 ] );
+		load_comparison( setup( ) );
+		return true;
+	}
+
+	void Timer::stop_watching( ) {
+		if( !m_watching )
+			return;
+
+		m_watching    = false;
+		m_watch_poll  = nullptr;
+		m_ticks       = 0;
+		m_split_count = 0;
+	}
+
+	// the watched run while a demo shows: a new map splits where its demo
+	// begins, as the live run splits on a map change.
+	void Timer::follow_watch( const game_state_t& state ) {
+		watched_t run{ };
+		if( !m_watch_poll( m_watch_context, run ) ) {
+			stop_watching( );
+			return;
+		}
+		if( !state.m_demo_playback || state.m_loading || !state.m_map[ 0 ] )
+			return;
+
+		const std::int32_t start = start_ticks( *m_category, start_choices[ 0 ] );
+		if( std::strcmp( m_watch_map, state.m_map ) != 0 ) {
+			if( m_watch_map[ 0 ] ) {
+				map_split( state.m_map, start + run.m_carried );
+			} else {
+				copy_text( m_segment_map, state.m_map );
+				m_segment_chapter = map_chapter( state.m_map );
+			}
+			copy_text( m_watch_map, state.m_map );
+		}
+		m_ticks = start + run.m_ticks;
 	}
 
 	void Timer::give_setup( ) {
@@ -853,8 +921,9 @@ namespace p2sr::fullgame {
 		live.m_new_gold     = timer::is_gold( live.m_segment, live.m_gold );
 		++m_split_count;
 
-		// fullgame splits come from map or chapter changes, never from split triggers.
-		if( m_sources.m_events )
+		// fullgame splits come from map or chapter changes, never from split
+		// triggers. a watched run's are never sent.
+		if( m_sources.m_events && !m_watching )
 			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::fullgame, live.m_split.m_name, static_cast< std::int32_t >( m_split_count - 1 ), ticks, live.m_segment, false } );
 	}
 

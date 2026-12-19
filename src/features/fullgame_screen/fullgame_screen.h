@@ -184,7 +184,8 @@ namespace p2sr::fullgame {
 			const char*        m_run_saves;  // the bundled run saves' folder (#393, #398); null or empty: no save starts
 			fullgame_actions_t m_actions;
 			// the fullgame timer: Play and Practice end the run going as a
-			// reset, since the category starts again (#490). null: they don't.
+			// reset, since the category starts again (#490), and a run's
+			// demos played from the board show on it (#1478). null: neither.
 			Timer* m_timer{ };
 			// the Board tab's cache and downloads live in the user data
 			// folder; null or empty: no Board tab.
@@ -309,6 +310,7 @@ namespace p2sr::fullgame {
 		void                   stop_fetch( );
 		static bool            play_watched( void* context, const char* path, const char* title );
 		static std::int32_t    watched_tick( void* context );
+		static bool            watched_run( void* context, watched_t& run );
 		static void            watch_back( void* context );
 
 		std::atomic_bool m_enabled{ true };
