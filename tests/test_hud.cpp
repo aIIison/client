@@ -665,6 +665,11 @@ namespace p2sr::tests {
 			bool          m_latency_delay{ };
 			bool          m_latency_render{ };
 
+			// the view offset the engine would give (#1405), and how often it was read.
+			vector_t      m_view_offset{ 0.0f, 0.0f, 64.0f };
+			bool          m_view_offset_known{ true };
+			std::uint32_t m_view_offset_reads{ };
+
 			~editor_rig_t( ) {
 				m_editor.remove( );
 				m_hud.remove( );
@@ -692,6 +697,13 @@ namespace p2sr::tests {
                     return 1;
 				};
 				sources.m_latency_context = this;
+				sources.m_view_offset     = []( void* context, vector_t& offset ) {
+                    auto* rig = static_cast< editor_rig_t* >( context );
+                    ++rig->m_view_offset_reads;
+                    offset = rig->m_view_offset;
+                    return rig->m_view_offset_known;
+				};
+				sources.m_view_offset_context = this;
 				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
 					return false;
 
@@ -2568,8 +2580,13 @@ namespace p2sr::tests {
 					const std::size_t option = table.find( axes[ readout ][ axis ] );
 					ok                       = ok && option == hud::common_option_count + axis && values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
 				}
-				ok = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 && values[ table.find( "labels" ) ] == 1 &&
-				     values[ table.find( "layout" ) ] == 0 && table.count( ) == hud::common_option_count + 7;
+				// the position alone has a point (#1405), its origin by default.
+				const std::size_t point = table.find( "point" );
+				ok                      = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 && values[ table.find( "labels" ) ] == 1 &&
+				     values[ table.find( "layout" ) ] == 0 &&
+				     ( readout == 0 ? point < table.count( ) && table.at( point )->m_type == hud::option_type_t::choice && values[ point ] == 0 &&
+				                          table.count( ) == hud::common_option_count + 8
+				                    : point >= table.count( ) && table.count( ) == hud::common_option_count + 7 );
 			}
 
 			// a decimals choice is saved by its id.
@@ -2638,6 +2655,58 @@ namespace p2sr::tests {
 				std::printf( "hidden=%d formatted=%d (%s %s %s) still=%d one=%d whole=%d quiet=%d\n", hidden, formatted, hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ),
 				             hud.readout_text( 0, 2 ), still, one, whole, quiet );
 			return hidden && formatted && still && one && whole && quiet;
+		}
+
+		// the position shows the origin by default and never asks for the
+		// view offset then; pointed at the eye it shows the origin plus the
+		// view offset, read while it shows, an em dash where the eye isn't
+		// known, and the choice is saved by its id (#1405).
+		bool test_readout_eye( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::Hud&         hud      = rig.m_hud;
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_state.m_player.m_known    = true;
+			rig.m_state.m_player.m_position = { 100.0f, -200.5f, 0.03125f };
+			const std::size_t position      = rig.find( "position" );
+			const bool        shown         = registry.set_visible( position, true );
+			rig.settle( );
+			const bool origin = shown && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 && rig.m_view_offset_reads == 0;
+
+			// the eye: the point changed reads it at once, then each frame it shows.
+			const std::size_t point = registry.options( position ).find( "point" );
+			const bool        set   = registry.set_value( position, point, 1 );
+			const bool        read  = rig.m_view_offset_reads == 1;
+			rig.frame( );
+			const bool eye = set && read && std::strcmp( hud.readout_text( 0, 0 ), "100.00" ) == 0 && std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
+			                 std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && rig.m_view_offset_reads == 2;
+			const bool saved = std::strstr( stored_text( registry, "cm", "position" ).c_str( ), "point=eye" ) != nullptr;
+
+			// ducked: the offset follows; unknown: an em dash.
+			rig.m_view_offset.m_z = 28.0f;
+			rig.frame( );
+			const bool ducked       = std::strcmp( hud.readout_text( 0, 2 ), "28.03" ) == 0;
+			rig.m_view_offset_known = false;
+			rig.frame( );
+			const bool unknown = std::strcmp( hud.readout_text( 0, 2 ), "\xE2\x80\x94" ) == 0;
+
+			// hidden: no reads; back to the origin: none either.
+			rig.m_view_offset_known    = true;
+			const std::uint32_t reads  = rig.m_view_offset_reads;
+			const bool          hidden = registry.set_visible( position, false );
+			rig.settle( );
+			const bool no_hidden = hidden && rig.m_view_offset_reads == reads;
+			const bool back      = registry.set_visible( position, true ) && registry.set_value( position, point, 0 );
+			rig.settle( );
+			const bool feet = back && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 && rig.m_view_offset_reads == reads;
+
+			if( !( origin && eye && saved && ducked && unknown && no_hidden && feet ) )
+				std::printf( "origin=%d eye=%d (%s %u) saved=%d ducked=%d unknown=%d no_hidden=%d feet=%d (%s %u)\n", origin, eye, hud.readout_text( 0, 2 ), rig.m_view_offset_reads, saved,
+				             ducked, unknown, no_hidden, feet, hud.readout_text( 0, 2 ), rig.m_view_offset_reads );
+			return origin && eye && saved && ducked && unknown && no_hidden && feet;
 		}
 
 		// the editor's preview shows every readout, hidden ones too, and an
@@ -3718,6 +3787,7 @@ namespace p2sr::tests {
 		    { "readout_format", test_readout_format },
 		    { "readout_options", test_readout_options },
 		    { "readout_cost", test_readout_cost },
+		    { "readout_eye", test_readout_eye },
 		    { "readout_run_mode", test_readout_run_mode },
 		    { "readout_preview", test_readout_preview },
 		    { "perf_stats", test_perf_stats },

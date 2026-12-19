@@ -801,18 +801,20 @@ namespace p2sr {
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
 		} );
 		// p2sr_hud_values: the HUD's timer, speed and lit keys in a line, then
-		// the performance overlay's frame rate and latencies (#1207), for the
-		// game tests (tests/game/coop_guest_hud.cfg, #428; hud_latency.cfg).
-		client.m_engine.add_command( "p2sr_hud_values", "Print what the HUD shows: shown, time, delta, comparison, speed, the lit keys and the performance overlay's numbers.", []( const sdk::CCommand& ) {
+		// the performance overlay's frame rate and latencies (#1207) and the
+		// position element's axes (#1405), for the game tests
+		// (tests/game/coop_guest_hud.cfg, #428; hud_latency.cfg; position_eye.cfg).
+		client.m_engine.add_command( "p2sr_hud_values", "Print what the HUD shows: shown, time, delta, comparison, speed, the lit keys, the performance overlay's numbers and the position.", []( const sdk::CCommand& ) {
 			const hud::Hud&         hud         = g_client.m_hud;
 			const hud::Performance& performance = hud.performance( );
 			char                    keys[ hud::Hud::key_count + 1 ]{ };
 			for( std::size_t index = 0; index < hud::Hud::key_count; ++index )
 				keys[ index ] = hud.key( index ) ? "FLBRJDPS"[ index ] : '-';
-			console_print( "[p2sr] hud values: shown %d, time %s, delta %s, %s, speed %d, keys %s; performance fps %s, input to %s %s ms, 1%% high %s ms, render %s ms\n", hud.visible( ) ? 1 : 0,
+			console_print( "[p2sr] hud values: shown %d, time %s, delta %s, %s, speed %d, keys %s; performance fps %s, input to %s %s ms, 1%% high %s ms, render %s ms; position %s %s %s\n", hud.visible( ) ? 1 : 0,
 			               hud.time_text( ), hud.delta_text( )[ 0 ] ? hud.delta_text( ) : "none", hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "no comparison", hud.speed( ), keys,
 			               performance.text( hud::perf_value_t::fps ), performance.row( ).m_to_screen ? "screen" : "present", performance.text( hud::perf_value_t::delay ),
-			               performance.text( hud::perf_value_t::delay_high ), performance.row( ).m_render_known ? performance.text( hud::perf_value_t::render ) : "none" );
+			               performance.text( hud::perf_value_t::delay_high ), performance.row( ).m_render_known ? performance.text( hud::perf_value_t::render ) : "none",
+			               hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ), hud.readout_text( 0, 2 ) );
 		} );
 		// p2sr_menu: what the main menu's Continue card and Recent PBs show,
 		// for the game tests (tests/game/menu_board_pb.cfg).

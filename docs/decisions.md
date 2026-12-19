@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · Position HUD: origin or eye, origin by default
+**Decision:** The Position HUD element can show either the player's origin (their feet) or their
+eye position; the origin stays the default.
+**Means:** #1405 gives the element a "Point" choice (Origin (feet) / Eye), stored per HUD layout
+like its other options. The eye is the origin plus the player's view offset, read through
+`EngineBridge::player_view_offset` only while the element shows and points at the eye, for the
+same player the HUD shows (docs/re/view_offset.md). The wiki's HUD page lists the row.
+
 ### 2026-12-19 · maintainer · In split screen each robot's view shows its own portal indicator
 **Decision:** In Solo Co-op, and any split screen, each robot's view draws the portal indicator
 from that robot's own portal gun, not from the robot the keyboard controls. The maintainer asked

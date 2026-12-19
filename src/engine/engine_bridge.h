@@ -425,6 +425,13 @@ namespace p2sr {
 		// screen shows, the client's own smoothing included. the same players
 		// as set_view_angles.
 		bool drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept;
+		// the view offset (the eye less the origin) of the player the game
+		// state shows as m_player (#1405, docs/re/view_offset.md): the
+		// server's m_vecViewOffset for a player it runs, the client's
+		// networked one for a coop guest, a slot read the guest's way
+		// (p2sr_debug_client_player) or a demo's recording player. false when
+		// not known. read only when asked, nothing per tick. game thread only.
+		bool player_view_offset( vector_t& offset ) noexcept;
 
 		// the ticks the challenge mode timer has counted this attempt, as of
 		// the last server tick; -1 when it isn't running or isn't known.
@@ -783,6 +790,7 @@ namespace p2sr {
 			sdk::entity_field_t< std::uint32_t > m_flags;             // CPortal_Player m_fFlags
 			sdk::entity_field_t< float >         m_eye_pitch;         // CPortal_Player m_angEyeAngles[0] (#931)
 			sdk::entity_field_t< float >         m_eye_yaw;           // CPortal_Player m_angEyeAngles[1]
+			sdk::entity_field_t< vector_t >      m_view_offset;       // CPortal_Player m_vecViewOffset[0], the local player's (#1405)
 			// the portal gun the player holds (#774, docs/re/crosshair.md)
 			const sdk::client_class_t*           m_portalgun{ };     // CWeaponPortalgun
 			sdk::entity_field_t< std::uint32_t > m_active_weapon;    // CPortal_Player m_hActiveWeapon
@@ -941,7 +949,9 @@ namespace p2sr {
 		player_state_t                        m_server_players[ 2 ]{ };
 		bool                                  m_alive[ 2 ]{ };
 		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
-		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
+		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;           // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
+		sdk::entity_field_t< vector_t >       m_view_offset;            // the player's m_vecViewOffset (#1405); unknown until looked for
+		bool                                  m_view_offset_looked{ };  // looked for once, with the first player asked about
 		using set_vector_fn_t = void( P2SR_THISCALL* )( void* self, const vector_t& value );
 		set_vector_fn_t m_set_abs_origin{ };    // CBaseEntity::SetAbsOrigin; null when not found
 		set_vector_fn_t m_set_abs_velocity{ };  // CBaseEntity::SetAbsVelocity; null when not found
