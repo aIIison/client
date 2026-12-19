@@ -39,7 +39,9 @@ namespace p2sr::tests {
 		// a zip of stored entries.
 		std::string make_zip( const std::vector< std::pair< std::string, std::string > >& files ) {
 			std::string out, directory;
-			for( const auto& [ path, data ] : files ) {
+			for( const auto& file : files ) {
+				const std::string&  path   = file.first;
+				const std::string&  data   = file.second;
 				const std::uint32_t crc    = crc32( data.data( ), data.size( ) );
 				const std::uint32_t offset = static_cast< std::uint32_t >( out.size( ) );
 				const auto          fields = [ & ]( std::string& to ) {
