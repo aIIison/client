@@ -23,6 +23,7 @@ namespace p2sr::modpacks {
 		    { "name", ui_value_t::text, offsetof( page_row_t, m_name ), sizeof( page_row_t::m_name ) },
 		    { "detail", ui_value_t::text, offsetof( page_row_t, m_detail ), sizeof( page_row_t::m_detail ) },
 		    { "error", ui_value_t::text, offsetof( page_row_t, m_error ), sizeof( page_row_t::m_error ) },
+		    { "warning", ui_value_t::text, offsetof( page_row_t, m_warning ), sizeof( page_row_t::m_warning ) },
 		};
 
 		// a row event's first argument: the row's index.
@@ -58,8 +59,10 @@ namespace p2sr::modpacks {
 		append_count( detail, pack.m_vpks, "VPK", "VPKs" );
 		append_count( detail, pack.m_unused, "other file not loaded", "other files not loaded" );
 		copy_text( row.m_detail, detail.empty( ) ? "Empty: nothing in the game's layout" : detail.c_str( ) );
-		// one Run mode leaves out (#1338): that is the reason to show.
-		copy_text( row.m_error, !pack.m_run_note.empty( ) ? pack.m_run_note : pack.m_error );
+		copy_text( row.m_error, pack.m_error );
+		// a switched-on one that isn't allowed still loads, in every mode (#1455).
+		if( run_warned( pack ) )
+			copy_text( row.m_warning, run_warning );
 	}
 
 	ModpacksPage::~ModpacksPage( ) {

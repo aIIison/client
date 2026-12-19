@@ -50,10 +50,6 @@ namespace p2sr::modpacks {
 		std::string m_manifest_hash;
 		bool        m_approved{ };
 		std::string m_approval;
-		// in Run mode, why it isn't mounted though it is on: it isn't
-		// approved and supplies more than allowed textures (#1338). set by
-		// Modpacks, not the scan.
-		std::string m_run_note;
 	};
 
 	// a file the scan hashed, kept so the next scan hashes only what changed:
@@ -70,6 +66,14 @@ namespace p2sr::modpacks {
 	inline bool run_allowed( const pack_info_t& pack ) noexcept {
 		return pack.m_approved || pack.m_unlisted.empty( );
 	}
+
+	// shown with a switched-on modpack that isn't allowed: it still loads, in
+	// every mode, and a run using it is unverified (#1455).
+	inline bool run_warned( const pack_info_t& pack ) noexcept {
+		return pack.m_enabled && !run_allowed( pack );
+	}
+
+	constexpr const char* run_warning = "Not approved for runs. Runs using this pack may be banned.";
 
 	// what a scan asks for.
 	struct scan_job_t {

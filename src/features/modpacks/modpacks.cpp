@@ -170,7 +170,6 @@ namespace p2sr::modpacks {
 		if( !m_installed )
 			return;
 
-		mark_run_notes( );
 		changed( );
 	}
 
@@ -203,14 +202,6 @@ namespace p2sr::modpacks {
 		}
 
 		return false;
-	}
-
-	void Modpacks::mark_run_notes( ) {
-		for( pack_info_t& pack : m_packs ) {
-			pack.m_run_note.clear( );
-			if( m_approved_only && pack.m_enabled && !run_allowed( pack ) && !pack.m_approval.empty( ) )
-				pack.m_run_note = "Unverified in Run mode: " + pack.m_unlisted + " isn't an allowed texture and " + pack.m_approval + ". It still loads, and the run shows as unverified.";
-		}
 	}
 
 	bool Modpacks::reload( ) {
@@ -307,8 +298,8 @@ namespace p2sr::modpacks {
 				std::snprintf( line, sizeof( line ), "    not only allowed textures: %s", pack.m_unlisted.c_str( ) );
 				print( context, line );
 			}
-			if( !pack.m_run_note.empty( ) ) {
-				std::snprintf( line, sizeof( line ), "    %s", pack.m_run_note.c_str( ) );
+			if( run_warned( pack ) ) {
+				std::snprintf( line, sizeof( line ), "    %s", run_warning );
 				print( context, line );
 			}
 			// its content, once it was read for a mount (#1013).
@@ -409,7 +400,6 @@ namespace p2sr::modpacks {
 		m_order      = std::move( order );
 		m_packs      = std::move( result.m_packs );
 		m_generation = std::max( m_generation, result.m_generation );
-		mark_run_notes( );
 		save_order( );
 		update_watch( );
 

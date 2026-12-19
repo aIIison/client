@@ -784,8 +784,9 @@ Run mode makes the run unverified; it finishes and submits (#1455).
   doesn't stream comes out at once (`removal_now`) and the level loads again (#503); what may
   stream a sound (a modpack's own VPK, its sounds' VPK) comes out once no map is loaded, as any
   such change does.
-- **In Run mode** (#1455) every modpack stays mounted: `set_approved_only` only marks the
-  Modpacks page row and `p2sr_modpacks` with the reason it is unverified.
+- **In Run mode** (#1455) every modpack stays mounted. A switched-on pack Run mode doesn't
+  allow (`run_warned`) gets the warning "Not approved for runs. Runs using this pack may be
+  banned." under its row on the Modpacks page and in `p2sr_modpacks`, in every mode.
 - **The badge checks what is mounted** (`Modpacks::unapproved_mounted`, the first mount Run mode
   doesn't allow), every time the mounts change: such a modpack mounted in Run mode makes the
   run unverified (#1455, replacing #1338's not legal). The badge reads "Run · unverified
@@ -818,8 +819,7 @@ top other than its VPKs (a readme) aren't game content and don't count. `pack_in
 is the first other file in path order, empty when there is none (`run_allowed`). A `.phy`
 (collision, #517, #1110) is one such file, so a pack that changes collision still needs
 approval. In Run mode such a pack still mounts, and its row on the page and `p2sr_modpacks` say why
-("Unverified in Run mode: <file> isn't an allowed texture and <why it isn't approved>. It still
-loads, and the run shows as unverified."). A mounted pack that gains another file (the folder
+(the warning above; `p2sr_modpacks` also names the first file and why it isn't approved). A mounted pack that gains another file (the folder
 watch, or Reload) is marked at the next scan. The rules' 50 MB cap on custom content isn't checked.
 Nothing of this needs the game: it is unit tested.
 

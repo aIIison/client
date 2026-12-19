@@ -32,13 +32,18 @@ the texture allowlist, and demos keep recording the mounted packs. No individual
 The maintainer then changed the consequence for a pack that isn't allowed (it isn't approved and
 changes files outside the texture allowlist): it stays mounted and is used in Run mode, and the
 run is unverified, not not legal. It can still be finished and submits, shown as unverified with
-the modpacks reason, and the demo records every mounted pack with its hash.
+the modpacks reason, and the demo records every mounted pack with its hash. Such a pack's row
+on the Modpacks page, in every mode, gets a warning-colored line under it saying it isn't
+approved for runs and that runs using it may be banned (it still loads, so not the error red).
+The maintainer also asked that a pack the code's physics or gameplay check flags is refused in
+every mode, with no override; the modpack code has no such check (its `.phy` refusal went with
+#1338), so that part was left out and no classifier was written.
 **Means:** #1455: the `modpacks` row is `allowed` (settings, status, demo feature record), the
 special cases that kept it out of the pending count in the badge and the pre-run check are
 gone; a disallowed pack no longer makes the badge not legal or stops attempts counting (the
 reason leaves `counting_reasons`, `run_mounts` is gone, the badge reads "Run · unverified
 modpack"); tests, `tests/game/modpacks_run_mode.cfg`, `docs/verification.md` and
-`docs/re/modpacks.md` updated. Wiki: Mods-and-modpacks, What-counts-as-a-legal-run. Replaces the pending
+`docs/re/modpacks.md` updated. Page text in the Modpacks screen updated. Wiki: Mods-and-modpacks, What-counts-as-a-legal-run. Replaces the pending
 status from 2026-12-12 (#1110) for the row only.
 
 ### 2026-12-19 · maintainer · The raw mouse thread asks Windows whether the game is in front

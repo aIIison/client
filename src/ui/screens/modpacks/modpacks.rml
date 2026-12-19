@@ -30,6 +30,10 @@
 			color: #FF5C5C;
 		}
 
+		.modpack-warning {
+			color: #F2C14E;
+		}
+
 		.modpack-place {
 			width: 28dp;
 			flex-shrink: 0;
@@ -93,6 +97,7 @@
 								<div class="setting-label"><keep-in-view data-attrif-on="focus == pack.index + 1 &amp;&amp; focus_shown"/>{{ pack.name }}</div>
 								<div class="setting-description">{{ pack.detail }}</div>
 								<div class="modpack-error reveal" data-class-hidden="pack.error == ''">{{ pack.error }}</div>
+								<div class="modpack-error modpack-warning reveal" data-class-hidden="pack.warning == ''">{{ pack.warning }}</div>
 							</div>
 							<div class="setting-controls">
 								<icon-button class="button small icon-button ghost" data-class-disabled="pack.first" data-event-click="up(pack.index)" tip="Move up (Shift+Up)"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
@@ -126,7 +131,7 @@
 					<div class="setting">
 						<div class="setting-text">
 							<div class="setting-label">In runs</div>
-							<div class="setting-description">Every modpack loads in Practice mode. Run mode loads one only if the moderators approved it or it changes nothing but textures on the speedrun rules' allowed list (.vtf files such as the portal gun's or the cubes'). Any other is taken out when you switch to Run mode, and none of your times count while one is still loaded.</div>
+							<div class="setting-description">Every modpack loads in Practice and in Run mode. A run stays verified only if each loaded modpack was approved by the moderators or changes nothing but textures on the speedrun rules' allowed list (.vtf files such as the portal gun's or the cubes'). Any other shows a warning under its name and makes the run unverified; the run still counts.</div>
 						</div>
 					</div>
 				</div>

@@ -919,7 +919,7 @@ namespace p2sr::tests {
 		// #1013, #1338, #1455, the whole path: every modpack stays mounted in
 		// Run mode, and the one that isn't approved and holds more than allowed
 		// textures is named by unapproved_mounted (the badge's unverified
-		// reason) and listed with a note; Practice lists no note. an approved
+		// reason) and warned (run_warned), in Practice too. an approved
 		// one and one of allowed textures only aren't named.
 		bool test_run_mode_modpacks( ) {
 			const TempFolder folder{ "modpacks_run_mode" };
@@ -952,18 +952,26 @@ namespace p2sr::tests {
 				return pack_info_t{ };
 			};
 			const bool kept = ok && rig.reloads( ) == first_reloads && !rig.m_modpacks.busy( ) && rig.m_modpacks.mounted( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
-			const bool note =
-			    beta( ).m_run_note == "Unverified in Run mode: materials/b.vmt isn't an allowed texture and it isn't on the approved list. It still loads, and the run shows as unverified.";
+			// beta is warned in Run mode and in Practice alike; alpha (approved) and gamma
+			// (allowed textures) never.
+			const auto warned = [ &rig ]( ) {
+				std::string names;
+				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
+					if( run_warned( pack ) )
+						names += pack.m_name + ",";
+				return names;
+			};
+			const bool note = warned( ) == "beta,";
 
 			// a reload in Run mode keeps beta mounted.
 			const bool again = kept && note && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
 
-			// Practice again: no note.
+			// Practice again: still mounted and still warned.
 			rig.m_modpacks.set_approved_only( false );
-			ok = again && rig.m_modpacks.unapproved_mounted( ) == "beta" && beta( ).m_run_note.empty( );
+			ok = again && rig.m_modpacks.unapproved_mounted( ) == "beta" && warned( ) == "beta,";
 			if( !ok )
-				std::printf( "    modpacks run mode: reloads %d kept %d note %d (%s) again %d, unapproved %s, %d reloads\n", static_cast< int >( first_reloads ), kept, note,
-				             beta( ).m_run_note.c_str( ), again, rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
+				std::printf( "    modpacks run mode: reloads %d kept %d note %d again %d, unapproved %s, %d reloads\n", static_cast< int >( first_reloads ), kept, note, again,
+				             rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
 			rig.m_modpacks.remove( );
 			return ok;
 		}
