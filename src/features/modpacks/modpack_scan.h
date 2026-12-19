@@ -42,6 +42,12 @@ namespace p2sr::modpacks {
 		// in one of its VPKs, or a VPK that can't be read. empty when every
 		// one is: it then loads in Run mode without approval.
 		std::string m_unlisted;
+		// the first collision file (physics_file) it supplies, in path order:
+		// Run mode never loads it, approved or not (#1455).
+		std::string m_physics_file;
+		// in Run mode, why it isn't mounted though it is on. set by
+		// Modpacks, not the scan.
+		std::string m_run_refusal;
 		// its content (#1013), read when it is mounted: every file's path
 		// and hash, their manifest_hash, and whether that is on the approved
 		// list; m_approval says why not. empty, and not approved, for a pack

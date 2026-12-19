@@ -170,6 +170,22 @@ namespace p2sr::modpacks {
 		if( !m_installed )
 			return;
 
+		mark_run_refusals( );
+		if( m_enabled ) {
+			// the player's own switch: it applies at once and loads the map
+			// again, never held for a run's timer.
+			m_quiet_reload = false;
+			m_held         = false;
+			m_load_seen    = false;
+			if( !on ) {
+				reload( );
+				return;
+			}
+
+			std::vector< mount_t > kept = run_mounts( m_plan_pending ? m_plan : m_mounted );
+			if( kept.size( ) != ( m_plan_pending ? m_plan : m_mounted ).size( ) )
+				set_plan( std::move( kept ) );
+		}
 		changed( );
 	}
 
@@ -202,6 +218,14 @@ namespace p2sr::modpacks {
 		}
 
 		return false;
+	}
+
+	void Modpacks::mark_run_refusals( ) {
+		for( pack_info_t& pack : m_packs ) {
+			pack.m_run_refusal.clear( );
+			if( m_approved_only && pack.m_enabled && !pack.m_physics_file.empty( ) )
+				pack.m_run_refusal = "Not loaded in Run mode: changes physics (" + pack.m_physics_file + "). It loads in Practice mode.";
+		}
 	}
 
 	bool Modpacks::reload( ) {
@@ -298,7 +322,11 @@ namespace p2sr::modpacks {
 				std::snprintf( line, sizeof( line ), "    not only allowed textures: %s", pack.m_unlisted.c_str( ) );
 				print( context, line );
 			}
-			if( run_warned( pack ) ) {
+			if( !pack.m_run_refusal.empty( ) ) {
+				std::snprintf( line, sizeof( line ), "    %s", pack.m_run_refusal.c_str( ) );
+				print( context, line );
+			}
+			if( run_warned( pack ) && pack.m_run_refusal.empty( ) ) {
 				std::snprintf( line, sizeof( line ), "    %s", run_warning );
 				print( context, line );
 			}
@@ -314,7 +342,7 @@ namespace p2sr::modpacks {
 			print( context, line );
 		}
 		if( m_approved_only )
-			print( context, "  Run mode: a modpack that isn't approved and holds more than allowed textures makes the run unverified" );
+			print( context, "  Run mode: a modpack with a collision file isn't loaded; one that isn't approved and holds more than allowed textures makes the run unverified" );
 	}
 
 	void Modpacks::on_frame( void* context, const frame_event_t& event ) {
@@ -400,6 +428,7 @@ namespace p2sr::modpacks {
 		m_order      = std::move( order );
 		m_packs      = std::move( result.m_packs );
 		m_generation = std::max( m_generation, result.m_generation );
+		mark_run_refusals( );
 		save_order( );
 		update_watch( );
 
@@ -413,7 +442,7 @@ namespace p2sr::modpacks {
 		if( !result.m_error.empty( ) ) {
 			m_state = "The modpacks couldn't be read: " + result.m_error;
 		} else if( m_enabled && !m_job.m_list_only ) {
-			set_plan( std::move( result.m_mounts ) );
+			set_plan( m_approved_only ? run_mounts( result.m_mounts ) : std::move( result.m_mounts ) );
 		}
 		changed( );
 	}

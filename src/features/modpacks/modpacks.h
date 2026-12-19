@@ -106,7 +106,9 @@ namespace p2sr::modpacks {
 
 		// Run mode (#1013, #1338, #1455): every modpack stays mounted, but one
 		// that isn't approved and supplies a file that isn't an allowed texture
-		// (run_allowed) makes the run unverified.
+		// (run_allowed) makes the run unverified. one with a collision file
+		// (physics_file) is not mounted, approved or not (#1455): on, it comes
+		// out as any removal does; off, the mounts return.
 		void set_approved_only( bool on );
 
 		bool approved_only( ) const noexcept {
@@ -212,6 +214,8 @@ namespace p2sr::modpacks {
 		// in a loaded map, takes out now what of a removal can come out
 		// (removal_now) and leaves the rest planned (#1013).
 		void take_out_now( AssetMounts& mounts, const game_state_t& state );
+		// each switched-on modpack's m_run_refusal, from the mode and its files.
+		void mark_run_refusals( );
 		void save_order( );
 		void listen( );
 		void changed( );

@@ -78,6 +78,14 @@ namespace p2sr::modpacks {
 		return now;
 	}
 
+	std::vector< mount_t > run_mounts( const std::vector< mount_t >& mounts ) {
+		std::vector< mount_t > kept;
+		for( const mount_t& mount : mounts )
+			if( !mount.m_run_refused )
+				kept.push_back( mount );
+		return kept;
+	}
+
 	std::vector< std::string > changed_paths( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) {
 		const auto old_winners = winners( before );
 		const auto new_winners = winners( after );
@@ -158,6 +166,10 @@ namespace p2sr::modpacks {
 	bool model_file( const std::string& path ) noexcept {
 		return in_folder( path, "models/" ) &&
 		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
+	}
+
+	bool physics_file( const std::string& path ) noexcept {
+		return ends_with( path, ".phy" );
 	}
 
 	bool sound_file( const std::string& path ) noexcept {

@@ -471,7 +471,8 @@ namespace p2sr::tests {
 			     find( first, "vmt" ).m_unlisted == "materials/models/props/metal_box.vmt" && find( first, "unlisted" ).m_unlisted == "materials/other/wall.vtf" &&
 			     find( first, "packed" ).m_unlisted.empty( ) && find( first, "mixed" ).m_unlisted == "models/c.phy" && find( first, "stray" ).m_unlisted == "scripts/a.nut" &&
 			     find( first, "broken" ).m_unlisted == "bad.vpk" && !run_allowed( find( first, "broken" ) ) &&
-			     packs( first.m_mounts ) == "textures+,vmt,unlisted,packed+,mixed,";
+			     packs( first.m_mounts ) == "textures+,vmt,unlisted,packed+,mixed," && find( first, "mixed" ).m_physics_file == "models/c.phy" &&
+			     find( first, "textures" ).m_physics_file.empty( );
 			if( !ok )
 				return false;
 
@@ -970,6 +971,56 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #1455: a modpack with a collision file isn't mounted in Run mode,
+		// approved or not, and loads again in Practice; its row says why in Run
+		// mode only. the other packs stay.
+		bool test_run_refuses_physics( ) {
+			const TempFolder folder{ "modpacks_physics" };
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/delta/models/d.mdl", "model" ) &&
+			          write_in( folder, "modpacks/delta/models/props/d.phy", "collision" );
+			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
+			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
+			reload_rig_t          rig;
+			rig.m_approved_list = list;
+			ok                  = ok && rig.install( folder.path( ) );
+			if( !ok )
+				return false;
+
+			const auto mounted = [ &rig ]( ) {
+				static std::string names;
+				names.clear( );
+				rig.m_modpacks.visit_mounted(
+				    []( void*, const std::string& name, const std::string& ) {
+					    names += name + ",";
+				    },
+				    nullptr );
+				return names;
+			};
+			const auto refusal = [ &rig ]( ) {
+				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
+					if( pack.m_name == "delta" )
+						return pack.m_run_refusal;
+				return std::string{ "missing" };
+			};
+
+			rig.m_modpacks.set_enabled( true );
+			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "delta", true ) && rig.settle( ) &&
+			     mounted( ) == "alpha,delta," && refusal( ).empty( );
+
+			// Run mode: delta is out, alpha stays, and the row says why.
+			rig.m_modpacks.set_approved_only( true );
+			ok = ok && rig.settle( ) && mounted( ) == "alpha," && refusal( ) == "Not loaded in Run mode: changes physics (models/props/d.phy). It loads in Practice mode.";
+
+			// a reload in Run mode keeps it out; Practice mounts it again.
+			ok = ok && rig.m_modpacks.reload( ) && rig.settle( ) && mounted( ) == "alpha,";
+			rig.m_modpacks.set_approved_only( false );
+			ok = ok && rig.settle( ) && mounted( ) == "alpha,delta," && refusal( ).empty( );
+			if( !ok )
+				std::printf( "    modpacks physics: mounted %s refusal %s\n", mounted( ).c_str( ), refusal( ).c_str( ) );
+			rig.m_modpacks.remove( );
+			return ok;
+		}
+
 		// one apply that changes several files restarts the level once, in a
 		// map only; an apply that changed nothing restarts nothing.
 		bool test_apply_reloads_level( ) {
@@ -1073,6 +1124,7 @@ namespace p2sr::tests {
 		    { "modpacks scan and build", &test_scan },
 		    { "modpacks allowed textures", &test_allowed_textures },
 		    { "modpacks allowed in Run mode", &test_run_allowed },
+		    { "modpacks refuse physics in Run mode", &test_run_refuses_physics },
 		    { "modpacks file list", &test_file_list },
 		    { "modpacks texture reload rule", &test_texture_reload_rule },
 		    { "modpacks watch debounce", &test_watch_debounce },

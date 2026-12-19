@@ -35,9 +35,10 @@ run is unverified, not not legal. It can still be finished and submits, shown as
 the modpacks reason, and the demo records every mounted pack with its hash. Such a pack's row
 on the Modpacks page, in every mode, gets a warning-colored line under it saying it isn't
 approved for runs and that runs using it may be banned (it still loads, so not the error red).
-The maintainer also asked that a pack the code's physics or gameplay check flags is refused in
-every mode, with no override; the modpack code has no such check (its `.phy` refusal went with
-#1338), so that part was left out and no classifier was written.
+The maintainer also decided that a pack with any `.phy` (collision) file is refused in Run mode
+only, approved or not: it isn't mounted there, so it isn't in the demo's pack list and doesn't
+touch the badge; in Practice it loads normally. They chose Run mode only over refusing it in
+every mode. The check is a `.phy` suffix test on the files the scan already lists.
 **Means:** #1455: the `modpacks` row is `allowed` (settings, status, demo feature record), the
 special cases that kept it out of the pending count in the badge and the pre-run check are
 gone; a disallowed pack no longer makes the badge not legal or stops attempts counting (the

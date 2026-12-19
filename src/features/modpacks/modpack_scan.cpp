@@ -129,6 +129,8 @@ namespace p2sr::modpacks {
 		void note_file( pack_info_t& info, const std::string& path ) {
 			if( !allowed_texture( path ) && ( info.m_unlisted.empty( ) || path < info.m_unlisted ) )
 				info.m_unlisted = path;
+			if( physics_file( path ) && ( info.m_physics_file.empty( ) || path < info.m_physics_file ) )
+				info.m_physics_file = path;
 		}
 
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
@@ -569,6 +571,7 @@ namespace p2sr::modpacks {
 			}
 			for( std::size_t index = first_mount; index < result.m_mounts.size( ); ++index ) {
 				result.m_mounts[ index ].m_run_allowed   = run_allowed( info );
+				result.m_mounts[ index ].m_run_refused   = !info.m_physics_file.empty( );
 				result.m_mounts[ index ].m_manifest_hash = info.m_manifest_hash;
 			}
 			result.m_packs.push_back( std::move( info ) );

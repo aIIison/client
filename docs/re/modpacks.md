@@ -784,7 +784,10 @@ Run mode makes the run unverified; it finishes and submits (#1455).
   doesn't stream comes out at once (`removal_now`) and the level loads again (#503); what may
   stream a sound (a modpack's own VPK, its sounds' VPK) comes out once no map is loaded, as any
   such change does.
-- **In Run mode** (#1455) every modpack stays mounted. A switched-on pack Run mode doesn't
+- **In Run mode** (#1455) a modpack with a collision file (`pack_info_t::m_physics_file`, the
+  scan's first `.phy`, `physics_file`) is never mounted (`run_mounts`, `mount_t::m_run_refused`),
+  approved or not; its row says "Not loaded in Run mode: changes physics (<file>). It loads in
+  Practice mode." Every other modpack stays mounted. A switched-on pack Run mode doesn't
   allow (`run_warned`) gets the warning "Not approved for runs. Runs using this pack may be
   banned." under its row on the Modpacks page and in `p2sr_modpacks`, in every mode.
 - **The badge checks what is mounted** (`Modpacks::unapproved_mounted`, the first mount Run mode
