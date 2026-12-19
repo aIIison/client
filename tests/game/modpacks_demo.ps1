@@ -83,7 +83,6 @@ foreach ($line in $log) {
     if ($named.Success) { $pack = $named.Groups[1].Value; continue }
     $manifest = [regex]::Match($line, '^\s*manifest ([0-9a-f]{64}),')
     if ($manifest.Success -and $pack) { $hashes[$pack] = $manifest.Groups[1].Value }
-    $pack = $null
 }
 Test-Check 'p2sr_modpacks printed both manifest hashes' ($hashes.ContainsKey('mpd_a') -and $hashes.ContainsKey('mpd_b')) (($log -match 'mpd_|manifest') -join ' | ')
 # BLAKE3 of each manifest's one line, "materials/p2sr_test/<pack>.vmt <its BLAKE3>\n" (#1454),
