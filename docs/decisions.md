@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-19 · maintainer · A plan for practising a whole coop run with a recorded partner
+**Decision:** The maintainer finds the recorded partner's waiting and skipping still poor, and
+the real aim is practising a full All Main Courses run alone against a recorded partner. The
+waiting and skipping design is to be redone from research into how coop runs actually sync and
+what runners need, not patched piece by piece. A written plan comes first, and no implementation
+issues are opened until the maintainer has reviewed it.
+**Means:** `docs/recorded-partner-plan.md` (meeting points from the maps, a partner clock that
+lines up again at each one, partner sets for a full run, tasks RP1 to RP11, open questions).
+`docs/recorded_partner_adaptive.md` and the Wait for me and Skip ahead to me rows stay until the
+plan is approved and RP5 replaces them.
+
 ### 2026-12-19 · maintainer · Panels' settings rows match the Settings pages
 **Decision:** A floating panel that lists settings (the HUD layout editor's element options) uses
 the same row metrics as the Settings pages instead of its own denser ones, and the shared toggle
