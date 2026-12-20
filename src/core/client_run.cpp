@@ -732,8 +732,13 @@ namespace p2sr {
 
 	// the custom crosshair and portal indicator (#774): screen rects in the
 	// overlay, the held portal gun from the bridge (each split-screen
-	// robot's, #1399, and each view's centre, #1412), crosshair_scale's window height, and a live preview
+	// robot's, #1399, and each view's centre, #1412), the window's height, and a live preview
 	// on the Crosshair section's heading.
+	void Client::update_stock_crosshair( ) {
+		m_fixes.stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ),
+		                         m_crosshair.resolution( ) ? static_cast< int >( crosshair::resolution_height ) : 0 );
+	}
+
 	void Client::install_crosshair( ) {
 		crosshair::crosshair_sources_t sources{ };
 		sources.m_events     = &m_events;
@@ -750,16 +755,11 @@ namespace p2sr {
 			out.m_placed[ 1 ]   = gun.m_placed[ 1 ];
 			return true;
 		};
-		// Scale with resolution (#1415): as on a window as high as the row,
-		// or 1080 lines while it is 0.
-		sources.m_scale = []( void* context ) {
-			auto&         client = *static_cast< Client* >( context );
+		// Scale with resolution (#1415, #1484) scales with the window's height.
+		sources.m_window_height = []( void* context ) {
 			view_matrix_t matrix{ };
 			float         width{ }, height{ };
-			const int     lines = client.feature_active( feature_t::crosshair_scale ) ? client.m_features[ static_cast< std::size_t >( feature_t::crosshair_scale ) ] : 0;
-			if( !client.m_engine.view( matrix, width, height ) )
-				return 1.0f;
-			return crosshair_scale_for( lines > 0 ? lines : static_cast< int >( crosshair::resolution_height ), static_cast< int >( height ) );
+			return static_cast< Client* >( context )->m_engine.view( matrix, width, height ) ? height : 0.0f;
 		};
 		sources.m_game_draws = []( void* context, std::int32_t slot ) {
 			bool shown = true;
@@ -781,10 +781,10 @@ namespace p2sr {
 		sources.m_settings_open = []( void* context ) {
 			return static_cast< Client* >( context )->m_ui.showing( settings::SettingsScreen::screen_id );
 		};
-		// hiding the portal indicator (#953) hides the stock brackets too.
-		sources.m_brackets_changed = []( void* context ) {
-			auto& client = *static_cast< Client* >( context );
-			client.m_fixes.hide_stock_crosshair( client.m_crosshair.drawing_crosshair( ), client.m_crosshair.hiding_brackets( ) );
+		// hiding the portal indicator (#953) hides the stock brackets too, and
+		// Scale with resolution sizes the stock crosshair too (#1484).
+		sources.m_stock_changed = []( void* context ) {
+			static_cast< Client* >( context )->update_stock_crosshair( );
 		};
 		sources.m_controlled_slot = member_callback< &Client::m_engine, &EngineBridge::controlled_slot >;
 		sources.m_view_centre     = member_callback< &Client::m_engine, &EngineBridge::split_view_centre >;

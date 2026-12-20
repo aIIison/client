@@ -13,7 +13,7 @@
 // each change at its tick (stamp::message_setting), and for a setting whose
 // value draws files, each file's name and BLAKE3 (stamp::message_picture).
 // The rows that turn them on (custom_crosshair, custom_quickhud,
-// crosshair_scale) are feature rows, recorded with the others. Which settings
+// crosshair_pixels) are feature rows, recorded with the others. Which settings
 // and how a value maps to files is the caller's (core, which knows the
 // crosshair); this only reads the Config. Game thread; the disk is read only
 // for a picture, at a file's start or when its setting changes.

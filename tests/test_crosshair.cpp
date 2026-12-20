@@ -16,6 +16,7 @@
 #include "world_draw.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -204,8 +205,8 @@ namespace p2sr::tests {
 			std::int32_t                 m_controlled{ };
 			bool                         m_quickinfo{ true };
 			int                          m_gun_reads{ };
-			int                          m_brackets_changes{ };
-			float                        m_scale{ 1.0f };
+			int                          m_stock_changes{ };
+			float                        m_height{ 1080.0f };
 			std::string                  m_preview;
 			int                          m_previews{ };
 			Ui*                          m_ui{ };
@@ -240,11 +241,11 @@ namespace p2sr::tests {
 				sources.m_quickinfo = []( void* context ) {
 					return static_cast< rig_t* >( context )->m_quickinfo;
 				};
-				sources.m_brackets_changed = []( void* context ) {
-					++static_cast< rig_t* >( context )->m_brackets_changes;
+				sources.m_stock_changed = []( void* context ) {
+					++static_cast< rig_t* >( context )->m_stock_changes;
 				};
-				sources.m_scale = []( void* context ) {
-					return static_cast< rig_t* >( context )->m_scale;
+				sources.m_window_height = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_height;
 				};
 				sources.m_set_preview = []( void* context, const char* source ) {
 					auto* rig      = static_cast< rig_t* >( context );
@@ -282,15 +283,27 @@ namespace p2sr::tests {
 			const quickhud_options_t hud = quickhud_options( config );
 			ok                           = ok && options.m_style == crosshair_style_t::t_shape && options.m_colour == 0x8000FF00u && options.m_centre_dot && hud.m_style == quickhud_style_t::squares &&
 			     hud.m_blue == 0xFF40A0FFu && hud.m_orange == 0xFFFFA020u && options.m_thickness == 0.5f && options.m_scaling == scaling_t::point && hud.m_scaling == scaling_t::point;
-			// the styles' other choices: a picture, a picture set, hidden; the size mode.
-			ok = ok && !resolution_mode( config ) && config.set_text( config.find( size_mode_setting ), resolution_choice ) && resolution_mode( config ) &&
-			     config.set_text( config.find( quickhud_style_setting ), hidden_choice ) && quickhud_options( config ).m_hidden && std::strcmp( chosen_picture( config ), "" ) == 0;
+			// the styles' other choices: a picture, a picture set, hidden; Scale
+			// with resolution, which tells the stock crosshair (#1484).
+			const int changes = rig->m_stock_changes;
+			ok = ok && !resolution_mode( config ) && !rig->m_crosshair.resolution( ) && config.set_toggle( config.find( resolution_setting ), true ) && resolution_mode( config ) &&
+			     rig->m_crosshair.resolution( ) && rig->m_stock_changes == changes + 1 && config.set_text( config.find( quickhud_style_setting ), hidden_choice ) &&
+			     quickhud_options( config ).m_hidden && std::strcmp( chosen_picture( config ), "" ) == 0;
+			// the hidden choice reads just Hidden; the thickness starts at a step (#1484).
+			const setting_info_t* indicator = config.info( config.find( quickhud_style_setting ) );
+			const setting_info_t* thickness = config.info( config.find( thickness_setting ) );
+			ok = ok && indicator && std::strcmp( indicator->m_choices[ 3 ].m_id, hidden_choice ) == 0 && std::strcmp( indicator->m_choices[ 3 ].m_label, "Hidden" ) == 0 &&
+			     thickness && thickness->m_minimum == 0.5;
+			// a picture's size is the crosshair size row's, 0 without it.
+			ok = ok && crosshair_options( config ).m_pixels == 0.0f &&
+			     config.add( { pixels_row, "client", section, "Crosshair size", "", setting_type_t::integer, 21.0, 0.0, 256.0, nullptr } ) != invalid_setting &&
+			     crosshair_options( config ).m_pixels == 21.0f;
 			// every row's description fits its row whole.
 			for( setting_id_t setting = 0; setting < config.count( ); ++setting )
 				ok = ok && std::strlen( config.info( setting )->m_description ) < sizeof( settings::row_t::m_description );
 			// the old settings are hidden.
 			const setting_info_t* dot = config.info( config.find( centre_dot_setting ) );
-			ok                        = ok && dot && dot->m_store == setting_store_t::state && config.integer( config.find( settings_version_setting ) ) == 1;
+			ok                        = ok && dot && dot->m_store == setting_store_t::state && config.integer( config.find( settings_version_setting ) ) == settings_version;
 
 			// a fresh Config without them: the defaults.
 			Config empty;
@@ -299,83 +312,123 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the settings before #1415 fold into the new set once, values by
-		// place included: the centre dot and the picture into the style, the
-		// opacity into the colour, hidden and the picture set into the
-		// portal indicator's style, crosshair_scale into the size mode. The
-		// old ones are reset after; whole sizes need nothing.
+		// Scale with resolution's math (#1484): off, exact pixels; on, times
+		// the window's height over 1080; an unknown height keeps them exact.
+		// The thickness snaps to its 0.5 steps, one step at least.
+		bool test_resolution_scale( ) {
+			bool ok = resolution_scale( false, 1440.0f ) == 1.0f && resolution_scale( true, 1080.0f ) == 1.0f && std::fabs( resolution_scale( true, 1440.0f ) - 4.0f / 3.0f ) < 1e-6f &&
+			          resolution_scale( true, 720.0f ) == 2.0f / 3.0f && resolution_scale( true, 0.0f ) == 1.0f;
+			ok      = ok && snapped_thickness( 0.25 ) == 0.5f && snapped_thickness( 0.0 ) == 0.5f && snapped_thickness( 0.75 ) == 1.0f && snapped_thickness( 1.2 ) == 1.0f &&
+			     snapped_thickness( 1.3 ) == 1.5f && snapped_thickness( 2.0 ) == 2.0f && snapped_thickness( 16.0 ) == 16.0f;
+			return ok;
+		}
+
+		// the settings before #1415 and #1484 fold into the new set once,
+		// values by place included: the centre dot and the picture into the
+		// style, the opacity into the colour, hidden and the picture set into
+		// the portal indicator's style, the thickness onto its steps, the size
+		// mode and the window height into Scale with resolution, and the
+		// window height or a picture's width into the crosshair size, the
+		// same look. The old ones are reset after.
 		bool test_settings_migration( ) {
 			constexpr setting_choice_t styles[]{ { "classic", "" }, { "classic_dot", "" }, { "t", "" }, { "t_dot", "" }, { "dot", "" }, { "picture:ring", "" } };
 			constexpr setting_choice_t indicators[]{ { "brackets", "" }, { "bars", "" }, { "squares", "" }, { "hidden", "" }, { "pictures:pads", "" } };
-			constexpr setting_choice_t modes[]{ { "pixels", "" }, { "resolution", "" } };
-			Config                     config;
-			const auto                 add = [ & ]( const char* name, setting_type_t type, double value, double maximum, const char* text = nullptr, const setting_choice_t* choices = nullptr,
-                                    std::size_t count = 0 ) {
-                return config.add( { name, "client", section, name, "", type, value, 0.0, maximum, text, choices, count } );
+			// "ring" is 64 pixels wide; any other picture can't be read.
+			const auto widths = []( void*, const char* name ) {
+				return std::strcmp( name, "ring" ) == 0 ? 64 : 0;
 			};
-			const setting_id_t style    = add( style_setting, setting_type_t::choice, 0.0, 0.0, "classic", styles, std::size( styles ) );
-			const setting_id_t colour   = add( colour_setting, setting_type_t::text, 0.0, 0.0, "#FFFFFF" );
-			const setting_id_t hud      = add( quickhud_style_setting, setting_type_t::choice, 0.0, 0.0, "brackets", indicators, std::size( indicators ) );
-			const setting_id_t mode     = add( size_mode_setting, setting_type_t::choice, 0.0, 0.0, "pixels", modes, std::size( modes ) );
-			const setting_id_t size     = add( size_setting, setting_type_t::decimal, 6.0, 64.0 );
-			const setting_id_t scale    = add( scale_row, setting_type_t::integer, 0.0, 4320.0 );
-			const setting_id_t alpha    = add( alpha_setting, setting_type_t::integer, 255.0, 255.0 );
-			const setting_id_t dot      = add( centre_dot_setting, setting_type_t::toggle, 0.0, 0.0 );
-			const setting_id_t hidden   = add( hidden_setting, setting_type_t::toggle, 0.0, 0.0 );
-			const setting_id_t picture  = add( picture_setting, setting_type_t::text, 0.0, 0.0, shapes_choice );
-			const setting_id_t pictures = add( quickhud_picture_setting, setting_type_t::text, 0.0, 0.0, shapes_choice );
-			const setting_id_t version  = add( settings_version_setting, setting_type_t::integer, 0.0, 1000.0 );
-
-			// t with the dot, half opaque red; the dot off in coop, a picture
-			// in fullgame; the picture set, but hidden in coop; scaled for 1080.
-			const setting_variant_t dot_places[]{ { "coop", 0.0, nullptr } };
-			const setting_variant_t picture_places[]{ { "fullgame", 0.0, "ring" } };
-			const setting_variant_t hidden_places[]{ { "coop", 1.0, nullptr } };
-			bool                    ok = config.set_text( style, "t" ) && config.set_toggle( dot, true ) && config.set_variants( dot, dot_places, 1 ) &&
-			          config.set_variants( picture, picture_places, 1 ) && config.set_text( colour, "#FF0000" ) && config.set_integer( alpha, 128 ) &&
-			          config.set_text( pictures, "pads" ) && config.set_variants( hidden, hidden_places, 1 ) && config.set_integer( scale, 1080 ) && config.set_decimal( size, 9.0f );
-
-			ok            = ok && migrate_settings( config ) && config.integer( version ) == settings_version;
-			const auto at = [ & ]( setting_id_t setting, const char* place ) {
+			const auto add_to = []( Config& config, const char* name, setting_type_t type, double value, double minimum, double maximum, const char* text = nullptr,
+			                        const setting_choice_t* choices = nullptr, std::size_t count = 0 ) {
+				return config.add( { name, "client", section, name, "", type, value, minimum, maximum, text, choices, count } );
+			};
+			// every setting the folds name, in its own Config.
+			struct settings_t {
+				setting_id_t style, colour, hud, size, thickness, resolution, pixels, old_thickness, mode, scale, alpha, dot, hidden, picture, pictures, version;
+			};
+			const auto add_all = [ & ]( Config& config ) {
+				return settings_t{ add_to( config, style_setting, setting_type_t::choice, 0.0, 0.0, 0.0, "classic", styles, std::size( styles ) ),
+				                   add_to( config, colour_setting, setting_type_t::text, 0.0, 0.0, 0.0, "#FFFFFF" ),
+				                   add_to( config, quickhud_style_setting, setting_type_t::choice, 0.0, 0.0, 0.0, "brackets", indicators, std::size( indicators ) ),
+				                   add_to( config, size_setting, setting_type_t::decimal, 6.0, 0.0, 64.0 ),
+				                   add_to( config, thickness_setting, setting_type_t::decimal, 2.0, 0.5, 16.0 ),
+				                   add_to( config, resolution_setting, setting_type_t::toggle, 0.0, 0.0, 0.0 ),
+				                   add_to( config, pixels_row, setting_type_t::integer, 21.0, 0.0, 256.0 ),
+				                   add_to( config, old_thickness_setting, setting_type_t::decimal, 2.0, 0.25, 16.0 ),
+				                   add_to( config, size_mode_setting, setting_type_t::text, 0.0, 0.0, 0.0 ),
+				                   add_to( config, scale_row, setting_type_t::integer, 0.0, 0.0, 4320.0 ),
+				                   add_to( config, alpha_setting, setting_type_t::integer, 255.0, 0.0, 255.0 ),
+				                   add_to( config, centre_dot_setting, setting_type_t::toggle, 0.0, 0.0, 0.0 ),
+				                   add_to( config, hidden_setting, setting_type_t::toggle, 0.0, 0.0, 0.0 ),
+				                   add_to( config, picture_setting, setting_type_t::text, 0.0, 0.0, 0.0, shapes_choice ),
+				                   add_to( config, quickhud_picture_setting, setting_type_t::text, 0.0, 0.0, 0.0, shapes_choice ),
+				                   add_to( config, settings_version_setting, setting_type_t::integer, 0.0, 0.0, 1000.0 ) };
+			};
+			const auto at = [ & ]( const Config& config, setting_id_t setting, const char* place ) {
+				const setting_type_t type    = config.info( setting )->m_type;
+				const bool           numbers = type != setting_type_t::text && type != setting_type_t::choice;
 				for( std::size_t index = 0; index < config.variant_count( setting ); ++index ) {
 					setting_variant_t variant{ };
 					if( config.variant( setting, index, variant ) && std::strcmp( variant.m_place, place ) == 0 )
-						return std::string( variant.m_text ? variant.m_text : "" );
+						return numbers ? std::to_string( variant.m_value ) : std::string( variant.m_text ? variant.m_text : "" );
 				}
 				return std::string( "(none)" );
 			};
-			ok = ok && std::strcmp( config.text( style ), "t_dot" ) == 0 && at( style, "coop" ) == "t" && at( style, "fullgame" ) == "picture:ring" &&
-			     std::strcmp( config.text( colour ), "#FF000080" ) == 0 && config.variant_count( colour ) == 0 && std::strcmp( config.text( hud ), "pictures:pads" ) == 0 &&
-			     at( hud, "coop" ) == "hidden" && std::strcmp( config.text( mode ), "resolution" ) == 0 && config.integer( scale ) == 1080 && config.decimal( size ) == 9.0f;
+
+			// t with the dot, half opaque red; the dot off in coop, a picture
+			// in fullgame; the picture set, but hidden in coop; the thinnest
+			// thickness, 0.75 in coop; Pixels with a 720 window height, 1080 in
+			// Wakeup.
+			Config                  config;
+			const settings_t        old = add_all( config );
+			const setting_variant_t dot_places[]{ { "coop", 0.0, nullptr } };
+			const setting_variant_t picture_places[]{ { "fullgame", 0.0, "ring" } };
+			const setting_variant_t hidden_places[]{ { "coop", 1.0, nullptr } };
+			const setting_variant_t thickness_places[]{ { "coop", 0.75, nullptr } };
+			const setting_variant_t scale_places[]{ { "sp_a1_wakeup", 1080.0, nullptr } };
+			bool ok = config.set_text( old.style, "t" ) && config.set_toggle( old.dot, true ) && config.set_variants( old.dot, dot_places, 1 ) &&
+			          config.set_variants( old.picture, picture_places, 1 ) && config.set_text( old.colour, "#FF0000" ) && config.set_integer( old.alpha, 128 ) &&
+			          config.set_text( old.pictures, "pads" ) && config.set_variants( old.hidden, hidden_places, 1 ) && config.set_decimal( old.size, 9.0f ) &&
+			          config.set_decimal( old.old_thickness, 0.25f ) && config.set_variants( old.old_thickness, thickness_places, 1 ) && config.set_text( old.mode, "pixels" ) &&
+			          config.set_integer( old.scale, 720 ) && config.set_variants( old.scale, scale_places, 1 );
+
+			ok = ok && migrate_settings( config, widths, nullptr ) && config.integer( old.version ) == settings_version;
+			ok = ok && std::strcmp( config.text( old.style ), "t_dot" ) == 0 && at( config, old.style, "coop" ) == "t" && at( config, old.style, "fullgame" ) == "picture:ring" &&
+			     std::strcmp( config.text( old.colour ), "#FF000080" ) == 0 && config.variant_count( old.colour ) == 0 && std::strcmp( config.text( old.hud ), "pictures:pads" ) == 0 &&
+			     at( config, old.hud, "coop" ) == "hidden" && config.decimal( old.size ) == 9.0f;
+			// the thickness on its steps.
+			ok = ok && config.decimal( old.thickness ) == 0.5f && at( config, old.thickness, "coop" ) == std::to_string( 1.0 );
+			// a window height scaled with the window: Scale with resolution, the
+			// stock 21 pixels times 1080 over 720, round(31.5); 21 in Wakeup; the
+			// 64 pixel picture times 1080 over 720 in fullgame.
+			ok = ok && config.toggle( old.resolution ) && at( config, old.resolution, "sp_a1_wakeup" ) == std::to_string( 1.0 ) && config.integer( old.pixels ) == 32 &&
+			     at( config, old.pixels, "sp_a1_wakeup" ) == std::to_string( 21.0 ) && at( config, old.pixels, "coop" ) == std::to_string( 32.0 ) &&
+			     at( config, old.pixels, "fullgame" ) == std::to_string( 96.0 );
 			// the old ones are back at their defaults, without places.
-			ok = ok && config.integer( alpha ) == 255 && !config.toggle( dot ) && config.variant_count( dot ) == 0 && config.variant_count( picture ) == 0 &&
-			     std::strcmp( config.text( pictures ), shapes_choice ) == 0 && config.variant_count( hidden ) == 0;
+			ok = ok && config.integer( old.alpha ) == 255 && !config.toggle( old.dot ) && config.variant_count( old.dot ) == 0 && config.variant_count( old.picture ) == 0 &&
+			     std::strcmp( config.text( old.pictures ), shapes_choice ) == 0 && config.variant_count( old.hidden ) == 0 && config.decimal( old.old_thickness ) == 2.0f &&
+			     config.variant_count( old.old_thickness ) == 0 && config.integer( old.scale ) == 0 && config.variant_count( old.scale ) == 0 && config.text( old.mode )[ 0 ] == '\0';
 
 			// once only: a second run changes nothing.
-			ok = ok && config.set_text( style, "dot" ) && !migrate_settings( config ) && std::strcmp( config.text( style ), "dot" ) == 0;
+			ok = ok && config.set_text( old.style, "dot" ) && !migrate_settings( config, widths, nullptr ) && std::strcmp( config.text( old.style ), "dot" ) == 0;
 
-			// a fresh setup: nothing changes but the version; a picture gone
-			// from the list leaves the style as it was.
-			Config     fresh;
-			const auto fresh_add = [ & ]( const char* name, setting_type_t type, double value, const char* text = nullptr, const setting_choice_t* choices = nullptr,
-			                              std::size_t count = 0 ) {
-				return fresh.add( { name, "client", section, name, "", type, value, 0.0, 4320.0, text, choices, count } );
-			};
-			const setting_id_t fresh_style = fresh_add( style_setting, setting_type_t::choice, 0.0, "classic", styles, std::size( styles ) );
-			fresh_add( colour_setting, setting_type_t::text, 0.0, "#FFFFFF" );
-			fresh_add( quickhud_style_setting, setting_type_t::choice, 0.0, "brackets", indicators, std::size( indicators ) );
-			const setting_id_t fresh_mode = fresh_add( size_mode_setting, setting_type_t::choice, 0.0, "pixels", modes, std::size( modes ) );
-			fresh_add( scale_row, setting_type_t::integer, 0.0 );
-			fresh_add( alpha_setting, setting_type_t::integer, 255.0 );
-			fresh_add( centre_dot_setting, setting_type_t::toggle, 0.0 );
-			fresh_add( hidden_setting, setting_type_t::toggle, 0.0 );
-			const setting_id_t gone = fresh_add( picture_setting, setting_type_t::text, 0.0, shapes_choice );
-			fresh_add( quickhud_picture_setting, setting_type_t::text, 0.0, shapes_choice );
-			fresh_add( settings_version_setting, setting_type_t::integer, 0.0 );
-			// a setup already in the new settings (written by hand, without
-			// the version) keeps its values.
-			ok = ok && fresh.set_text( gone, "missing" ) && fresh.set_text( fresh_mode, "resolution" ) && migrate_settings( fresh ) &&
-			     std::strcmp( fresh.text( fresh_style ), "classic" ) == 0 && std::strcmp( fresh.text( fresh_mode ), "resolution" ) == 0;
+			// a fresh setup: the stock size and exact pixels stay; a picture gone
+			// from the list leaves the style as it was. A setup already in the
+			// new settings (written by hand, without the version) keeps its
+			// values, a thickness off the steps snapped.
+			Config           fresh;
+			const settings_t now = add_all( fresh );
+			ok = ok && fresh.set_text( now.picture, "missing" ) && fresh.set_decimal( now.thickness, 1.3f ) && migrate_settings( fresh ) &&
+			     std::strcmp( fresh.text( now.style ), "classic" ) == 0 && !fresh.toggle( now.resolution ) && fresh.integer( now.pixels ) == 21 && fresh.decimal( now.thickness ) == 1.5f;
+
+			// Scale with resolution without a window height: on, the stock size
+			// kept; a 64 pixel picture drawn as it was, 64 pixels of 1080.
+			Config           scaled;
+			const settings_t mode = add_all( scaled );
+			ok = ok && scaled.set_text( mode.mode, "resolution" ) && scaled.set_text( mode.picture, "ring" ) && migrate_settings( scaled, widths, nullptr ) &&
+			     scaled.toggle( mode.resolution ) && std::strcmp( scaled.text( mode.style ), "picture:ring" ) == 0 && scaled.integer( mode.pixels ) == 64;
+			Config           stock;
+			const settings_t kept = add_all( stock );
+			ok = ok && stock.set_text( kept.mode, "resolution" ) && migrate_settings( stock ) && stock.toggle( kept.resolution ) && stock.integer( kept.pixels ) == 21;
 			return ok;
 		}
 
@@ -586,10 +639,10 @@ namespace p2sr::tests {
 			rig->m_gun = state;
 			rig->m_crosshair.set_enabled( false, true );
 			rig->frame( );
-			ok = ok && rig->m_draw->count( ) != 0 && rig->m_gun_reads == 1 && rig->m_crosshair.hiding_brackets( ) && rig->m_brackets_changes == 0;
+			ok = ok && rig->m_draw->count( ) != 0 && rig->m_gun_reads == 1 && rig->m_crosshair.hiding_brackets( ) && rig->m_stock_changes == 0;
 
 			// hidden: the shapes go, and then nothing is read or drawn.
-			ok = ok && config.set_text( hidden, hidden_choice ) && quickhud_options( config ).m_hidden && rig->m_brackets_changes == 0;
+			ok = ok && config.set_text( hidden, hidden_choice ) && quickhud_options( config ).m_hidden && rig->m_stock_changes == 0;
 			rig->frame( );
 			const int reads = rig->m_gun_reads;
 			for( int frame = 0; frame < 5; ++frame )
@@ -605,8 +658,8 @@ namespace p2sr::tests {
 			// with the portal indicator's row off, the brackets stay hidden;
 			// showing it again brings them back, and says so.
 			rig->m_crosshair.set_enabled( false, false );
-			ok = ok && rig->m_crosshair.hiding_brackets( ) && config.set_text( hidden, "brackets" ) && !rig->m_crosshair.hiding_brackets( ) && rig->m_brackets_changes == 1;
-			ok = ok && config.set_text( hidden, hidden_choice ) && rig->m_brackets_changes == 2;
+			ok = ok && rig->m_crosshair.hiding_brackets( ) && config.set_text( hidden, "brackets" ) && !rig->m_crosshair.hiding_brackets( ) && rig->m_stock_changes == 1;
+			ok = ok && config.set_text( hidden, hidden_choice ) && rig->m_stock_changes == 2;
 			rig->m_crosshair.remove( );
 			return ok && !rig->m_crosshair.hiding_brackets( );
 		}
@@ -639,7 +692,7 @@ namespace p2sr::tests {
 					listed += std::string( row.m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) ? "" : "# " ) + row.m_label + "|";
 			}
 			ok = ok && listed ==
-			               "# Shape|Crosshair style|# Size|Size mode|Arm length|Gap|Thickness|Outline|Scaling|# Colour|Colour|# Portal indicator|Portal indicator style|"
+			               "# Shape|Crosshair style|# Size|Scale with resolution|Arm length|Gap|Thickness|Outline|Scaling|# Colour|Colour|# Portal indicator|Portal indicator style|"
 			               "Blue portal colour|Orange portal colour|";
 			if( !ok )
 				std::printf( "  crosshair rows: %s\n", listed.c_str( ) );
@@ -820,6 +873,13 @@ namespace p2sr::tests {
 			options.m_outline = 1;
 			options.m_colour  = 0x0000FF00u;
 			ok                = ok && crosshair_picture_layers( 5, 5, options, 1.0f, layers ) == 1;
+			// drawn as many pixels across as the size row (#1484), the height
+			// kept in proportion, then scaled; 0 keeps its own size.
+			options.m_pixels = 10.0f;
+			ok = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 && layers[ 0 ].m_place.m_width == 10 && layers[ 0 ].m_place.m_height == 6 &&
+			     crosshair_picture_layers( 5, 3, options, 1.5f, layers ) == 1 && layers[ 0 ].m_place.m_width == 15 && layers[ 0 ].m_place.m_height == 9;
+			options.m_pixels = 0.0f;
+			ok               = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 && layers[ 0 ].m_place.m_width == 5;
 
 			// a white pixel tinted half-opaque green; a grey one takes half the colour.
 			const std::vector< std::uint8_t > white{ 255, 255, 255, 255 };
@@ -987,6 +1047,7 @@ namespace p2sr::tests {
 		    { "crosshair_picture_tint", test_picture_tint },
 		    { "crosshair_picture_settings", test_picture_settings },
 		    { "crosshair_settings_migration", test_settings_migration },
+		    { "crosshair_resolution_scale", test_resolution_scale },
 		};
 	}
 

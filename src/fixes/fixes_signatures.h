@@ -331,7 +331,7 @@ namespace p2sr::game {
 		std::size_t    splitscreen_layout_prologue{ };
 		std::ptrdiff_t xref_splitscreen_full_rect{ };
 
-		// crosshair_scale (#773, docs/re/crosshair.md): the quickinfo panel's
+		// crosshair_pixels (#773, docs/re/crosshair.md): the quickinfo panel's
 		// ApplySchemeSettings (one vtable slot), and the stores of its
 		// crosshair sizes, whose displacements are the fields' offsets: the
 		// dots' distance from the centre, the brackets' x and y offsets and

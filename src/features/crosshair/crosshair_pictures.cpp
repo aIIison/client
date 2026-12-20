@@ -152,7 +152,8 @@ namespace p2sr::crosshair {
 	}
 
 	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options, float scale, picture_layer_t* out ) noexcept {
-		const picture_place_t place   = centred_place( width, height, scale );
+		const float           across  = options.m_pixels > 0.0f && width > 0 ? options.m_pixels / static_cast< float >( width ) : 1.0f;
+		const picture_place_t place   = centred_place( width, height, ( scale > 0.0f ? scale : 1.0f ) * across );
 		const std::int32_t    outline = scaled_pixels( options.m_outline, scale > 0.0f ? scale : 1.0f );
 		std::size_t           count   = 0;
 		if( outline > 0 && ( options.m_colour >> 24 ) != 0 ) {

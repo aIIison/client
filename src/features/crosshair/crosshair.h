@@ -21,11 +21,11 @@
 // (Fixes::hide_stock_crosshair) while these draw. The options are settings
 // in the Crosshair section, in groups (#1415, settings_layout.h), whose
 // heading shows a live preview. Sizes are pixels and may be fractions of
-// one, drawn smoothly or, with Point scaling, on whole pixels; the size
-// mode keeps them as they are (Pixels) or scales them with the window's
-// height (Scale with resolution: as on a window as high as crosshair_scale's
-// row, resolution_height while it is 0). Either can be a picture instead
-// (#781, crosshair_pictures.h), chosen in its style: a PNG file or a picture
+// one, drawn smoothly or, with Point scaling, on whole pixels; the Scale
+// with resolution toggle (#1484) keeps them as they are (screen pixels) or
+// makes them pixels of a resolution_height window, scaled with the window's
+// height. Either can be a picture instead (#781, crosshair_pictures.h),
+// chosen in its style: a PNG file or a picture
 // set from <user data>/crosshairs, drawn by a HUD document
 // (screens/crosshair/crosshair_pictures.rml) centred on the screen, nearest
 // pixel with Point scaling. A crosshair picture takes the colour, opacity
@@ -59,9 +59,9 @@ namespace p2sr::crosshair {
 	inline constexpr const char* style_setting{ "crosshair_style" };
 	inline constexpr const char* size_setting{ "crosshair_size" };
 	inline constexpr const char* gap_setting{ "crosshair_gap" };
-	inline constexpr const char* thickness_setting{ "crosshair_thickness" };
+	inline constexpr const char* thickness_setting{ "crosshair_line_thickness" };
 	inline constexpr const char* outline_setting{ "crosshair_outline" };
-	inline constexpr const char* size_mode_setting{ "crosshair_size_mode" };
+	inline constexpr const char* resolution_setting{ "crosshair_resolution_scale" };
 	inline constexpr const char* scaling_setting{ "crosshair_scaling" };
 	inline constexpr const char* colour_setting{ "crosshair_colour" };
 	inline constexpr const char* quickhud_style_setting{ "quickhud_style" };
@@ -75,19 +75,25 @@ namespace p2sr::crosshair {
 	inline constexpr const char* picture_prefix{ "picture:" };
 	inline constexpr const char* set_prefix{ "pictures:" };
 	inline constexpr const char* hidden_choice{ "hidden" };
-	inline constexpr const char* pixels_choice{ "pixels" };
-	inline constexpr const char* resolution_choice{ "resolution" };
 	inline constexpr const char* smooth_choice{ "smooth" };
 	inline constexpr const char* point_choice{ "point" };
 
-	// Scale with resolution: the sizes are pixels on a window this high
-	// while crosshair_scale's row is 0.
+	// Scale with resolution: the sizes are pixels of a window this high.
 	inline constexpr float resolution_height{ 1080.0f };
-	// crosshair_scale's row, as a setting.
-	inline constexpr const char* scale_row{ "feature_crosshair_scale" };
+	// thickness moves in these steps, from one up (#1484).
+	inline constexpr float thickness_step{ 0.5f };
+	// crosshair_pixels' row, as a setting: a crosshair picture is drawn this
+	// many pixels across (#1484), as the stock crosshair is.
+	inline constexpr const char* pixels_row{ "feature_crosshair_pixels" };
 
-	// the settings before #1415, kept hidden only to be folded into the ones
-	// above (crosshair_migration.h), and the version that folding is at.
+	// the settings before #1415 and #1484, kept hidden only to be folded into
+	// the ones above (crosshair_migration.h), and the version that folding is
+	// at. The size mode's choice that scaled, and the row that was a window
+	// height.
+	inline constexpr const char* old_thickness_setting{ "crosshair_thickness" };
+	inline constexpr const char* size_mode_setting{ "crosshair_size_mode" };
+	inline constexpr const char* resolution_choice{ "resolution" };
+	inline constexpr const char* scale_row{ "feature_crosshair_scale" };
 	inline constexpr const char* alpha_setting{ "crosshair_alpha" };
 	inline constexpr const char* centre_dot_setting{ "crosshair_centre_dot" };
 	inline constexpr const char* hidden_setting{ "quickhud_hidden" };
@@ -131,10 +137,9 @@ namespace p2sr::crosshair {
 		// in pixels from the screen's centre, where its pictures go (#1412).
 		// null, or no view known: the controlled slot's, at the centre.
 		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
-		// Scale with resolution's scale on the window as it is now: its
-		// height over crosshair_scale's row, or over resolution_height while
-		// the row is 0; 1 when it isn't known. Read only in that size mode.
-		float ( *m_scale )( void* context );
+		// the window's height in pixels now; 0 when it isn't known. Read only
+		// with Scale with resolution on.
+		float ( *m_window_height )( void* context );
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
@@ -150,8 +155,9 @@ namespace p2sr::crosshair {
 		// whether the settings screen is open; null: the lists are scanned
 		// only at install and by open_folder.
 		bool ( *m_settings_open )( void* context );
-		// hiding_brackets changed with a setting; null: nobody is told.
-		void ( *m_brackets_changed )( void* context );
+		// hiding_brackets or resolution changed with a setting; null: nobody
+		// is told.
+		void ( *m_stock_changed )( void* context );
 		void* m_context;
 
 		// draws the pictures and shows the toasts; null: no pictures, the
@@ -168,8 +174,15 @@ namespace p2sr::crosshair {
 	// the shapes.
 	const char* chosen_picture( const Config& config ) noexcept;
 	const char* chosen_set( const Config& config ) noexcept;
-	// whether the size mode is Scale with resolution.
+	// whether Scale with resolution is on.
 	bool resolution_mode( const Config& config ) noexcept;
+	// the scale the sizes are drawn at on a window height pixels high: 1
+	// with Scale with resolution off, else height over resolution_height
+	// (1 for a height that isn't known). Pure, for the tests.
+	float resolution_scale( bool resolution, float height ) noexcept;
+	// a thickness on thickness_step's grid, the nearest step, one step at
+	// least. Pure, for the tests.
+	float snapped_thickness( double thickness ) noexcept;
 
 	class Crosshair {
 	public:
@@ -212,6 +225,11 @@ namespace p2sr::crosshair {
 		// their place, or is hidden altogether.
 		bool hiding_brackets( ) const noexcept {
 			return m_installed && ( m_quickhud || m_quickhud_options.m_hidden );
+		}
+		// whether Scale with resolution is on: the stock crosshair's size row
+		// is in 1080p pixels too.
+		bool resolution( ) const noexcept {
+			return m_resolution;
 		}
 
 		// a picture as the HUD document draws it (a row of its list): its
@@ -302,7 +320,7 @@ namespace p2sr::crosshair {
 		bool                m_dirty{ };            // the shapes need building at the next frame
 		bool                m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
 		float               m_scale{ 1.0f };
-		bool                m_resolution{ };  // the size mode is Scale with resolution
+		bool                m_resolution{ };  // Scale with resolution is on
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
 		bool                m_split{ };                                 // split screen: a set for each slot's view (#1399, #1412)
@@ -313,7 +331,7 @@ namespace p2sr::crosshair {
 		rect_list_t         m_rects{ };
 		int                 m_preview{ -1 };  // which of the two preview names is shown; -1 none
 
-		std::array< setting_id_t, option_count > m_settings{ };  // the options', to tell their changes from others'
+		std::array< setting_id_t, option_count + 1 > m_settings{ };  // the options' and the size row's, to tell their changes from others'
 
 		// the pictures: the folder, the lists the choices point into (a
 		// shapes entry first, then the names, then a null id), and what is

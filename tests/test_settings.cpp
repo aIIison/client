@@ -424,30 +424,22 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #788: the crosshair size row's - and + walk common window heights,
-		// from any value and however many steps a press asks for, and stop
-		// at the list's ends; other number rows by their own policy (#1172).
-		bool test_window_height_steps( ) {
+		// #1484: the crosshair size row's - and + move one pixel, and the
+		// crosshair thickness half a pixel; other number rows by their own
+		// policy (#1172).
+		bool test_row_steps( ) {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
 			bool            ok = rows.install( config, client.sources( ) );
 			SettingsModel   model( config );
-			const auto      size  = config.find( "feature_crosshair_scale" );
+			const auto      size  = config.find( "feature_crosshair_pixels" );
 			const auto      rate  = config.find( "feature_partner_view_fps" );
 			const auto      value = [ & ]( setting_id_t setting ) {
                 return config.saved( setting );
 			};
-			ok = ok && model.step( size, 1.0 ) && value( size ) == 480.0 && model.step( size, 1.0 ) && value( size ) == 720.0 && model.step( size, 10.0 ) &&
-			     value( size ) == 768.0 && model.step( size, -0.1 ) && value( size ) == 720.0;
-			// a value typed between two heights goes to the nearest one each way.
-			ok = ok && model.set_value( size, "1000" ) && model.step( size, 1.0 ) && value( size ) == 1080.0 && model.set_value( size, "1000" ) &&
-			     model.step( size, -1.0 ) && value( size ) == 900.0;
-			// the ends hold.
-			ok = ok && model.set_value( size, "4320" ) && ( model.step( size, 1.0 ), value( size ) == 4320.0 ) && model.set_value( size, "0" ) &&
-			     ( model.step( size, -1.0 ), value( size ) == 0.0 );
-
-			ok = ok && row_steps( "feature_crosshair_scale" ).m_values == window_heights && row_steps( "feature_crosshair_scale" ).m_count == std::size( window_heights );
+			ok = ok && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 && model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
+			ok = ok && row_steps( "crosshair_line_thickness" ).m_rule == step_rule_t::fixed && row_steps( "crosshair_line_thickness" ).m_size == 0.5;
 			// #1172: a rate row walks the frame rates, its range's ends
 			// included; a row not named steps automatically, by its value's size.
 			ok = ok && row_steps( "feature_partner_view_fps" ).m_values == frame_rates && model.set_value( rate, "120" ) && model.step( rate, 1.0 ) && value( rate ) == 144.0 &&
@@ -687,16 +679,16 @@ namespace p2sr::tests {
 			FeatureSettings rows;
 			bool            ok    = rows.install( config, client.sources( ) );
 			const auto      size  = config.add( { "test_size", "client", "Crosshair", "Size", "", setting_type_t::integer, 6.0, 0.0, 64.0, nullptr } );
-			const auto      scale = config.find( "feature_crosshair_scale" );
+			const auto      scale = config.find( "feature_crosshair_pixels" );
 			const auto      ghost = config.find( "feature_pb_ghost" );
 			rows.rows_added( );
 			ok = ok && rows.set_places( size, one_place( only_in::anywhere, 18.0, { "sp_a1_wakeup" } ) ) &&
-			     rows.set_places( scale, one_place( only_in::anywhere, 1080.0, { "sp_a1_intro1" } ) ) && rows.set_places( ghost, one_place( only_in::anywhere, 1.0, { "sp_a1_wakeup" } ) );
+			     rows.set_places( scale, one_place( only_in::anywhere, 48.0, { "sp_a1_intro1" } ) ) && rows.set_places( ghost, one_place( only_in::anywhere, 1.0, { "sp_a1_wakeup" } ) );
 
 			// holding needs a locked section.
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro1" );
 			rows.hold_section_places( );
-			ok = ok && !rows.section_places_held( ) && config.integer( size ) == 6 && client.value( feature_t::crosshair_scale ) == 1080;
+			ok = ok && !rows.section_places_held( ) && config.integer( size ) == 6 && client.value( feature_t::crosshair_pixels ) == 48;
 
 			// the attempt's transition: the Crosshair rows keep the first map's.
 			rows.lock_section( "Crosshair", "locked" );
@@ -704,12 +696,12 @@ namespace p2sr::tests {
 			const auto menu   = rows.set_context( possible_conditions( { } ), "" );
 			const auto wakeup = rows.set_context( in_level( false, false, false, false, false ), "sp_a1_wakeup" );
 			ok                = ok && rows.section_places_held( ) && menu.empty( ) && wakeup.size( ) == 1 && wakeup[ 0 ].m_setting == ghost && client.value( feature_t::pb_ghost ) == 1 &&
-			     config.integer( size ) == 6 && rows.acting( size ) == 6.0 && !rows.holding_here( size ) && client.value( feature_t::crosshair_scale ) == 1080 && rows.acting( scale ) == 1080.0 &&
-			     rows.holding_here( scale ) && rows.holding_here( scale )->m_value == 1080.0;
+			     config.integer( size ) == 6 && rows.acting( size ) == 6.0 && !rows.holding_here( size ) && client.value( feature_t::crosshair_pixels ) == 48 && rows.acting( scale ) == 48.0 &&
+			     rows.holding_here( scale ) && rows.holding_here( scale )->m_value == 48.0;
 
 			// let go: Wakeup's size comes and the first map's scale goes.
 			const auto released = rows.release_section_places( );
-			ok                  = ok && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 && client.value( feature_t::crosshair_scale ) == 0 &&
+			ok                  = ok && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 && client.value( feature_t::crosshair_pixels ) == 21 &&
 			     rows.release_section_places( ).empty( );
 			rows.lock_section( nullptr, nullptr );
 			rows.remove( );
@@ -1871,7 +1863,7 @@ namespace p2sr::tests {
 		    { "settings row toggle bind", test_toggle_bind },
 		    { "settings tool rows", test_tool_rows },
 		    { "settings practice-only rows", test_practice_only_rows },
-		    { "settings window height steps", test_window_height_steps },
+		    { "settings row steps", test_row_steps },
 		    { "settings row plain rows", test_plain_rows },
 		    { "settings section places held", test_section_places_held },
 		    { "settings row places saved", test_places_saved },

@@ -338,7 +338,7 @@ namespace p2sr {
 		// the console, and the pictures they draw (#1020).
 		stamp_sources.m_settings.m_config  = &m_config;
 		stamp_sources.m_settings.m_names   = { crosshair::style_setting, crosshair::size_setting, crosshair::gap_setting, crosshair::thickness_setting,
-		                                       crosshair::outline_setting, crosshair::size_mode_setting, crosshair::scaling_setting, crosshair::colour_setting,
+		                                       crosshair::outline_setting, crosshair::resolution_setting, crosshair::scaling_setting, crosshair::colour_setting,
 		                                       crosshair::quickhud_style_setting, crosshair::blue_setting, crosshair::orange_setting };
 		stamp_sources.m_settings.m_context = this;
 		// the picture a style chooses (#1415: the styles name them).

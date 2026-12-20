@@ -5,7 +5,9 @@
 #include "shell.h"
 #include "ui_images.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -28,12 +30,7 @@ namespace p2sr::crosshair {
 		    { "brackets", "Brackets" },
 		    { "bars", "Bars" },
 		    { "squares", "Squares" },
-		    { hidden_choice, "Hidden (not even the game's)" },
-		};
-
-		constexpr setting_choice_t size_modes[]{
-		    { pixels_choice, "Pixels" },
-		    { resolution_choice, "Scale with resolution" },
+		    { hidden_choice, "Hidden" },
 		};
 
 		constexpr setting_choice_t scalings[]{
@@ -59,12 +56,12 @@ namespace p2sr::crosshair {
 		    { size_setting, "client", section, "Arm length", "How long each arm of the crosshair is, in pixels; fractions such as 2.5 are drawn smoothly.", setting_type_t::decimal,
 		      6.0, 0.0, 64.0, nullptr },
 		    { gap_setting, "client", section, "Gap", "How far the arms keep from the centre, in pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0, nullptr },
-		    { thickness_setting, "client", section, "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::decimal, 2.0, 0.25, 16.0, nullptr },
+		    { thickness_setting, "client", section, "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::decimal, 2.0, thickness_step, 16.0, nullptr },
 		    { outline_setting, "client", section, "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A picture gets it too.",
 		      setting_type_t::decimal, 1.0, 0.0, 4.0, nullptr },
-		    { size_mode_setting, "client", section, "Size mode",
-		      "Pixels: exact pixels on any window. Scale with resolution: pixels on a window as high as Window height (1080 while it is 0), so it looks the same at any resolution.",
-		      setting_type_t::choice, 0.0, 0.0, 0.0, pixels_choice, size_modes, std::size( size_modes ) },
+		    { resolution_setting, "client", section, "Scale with resolution",
+		      "Off: every size here is exact screen pixels. On: every size is in 1080p pixels, scaled with the window's height, so it looks the same at any resolution.",
+		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
 		    { scaling_setting, "client", section, "Scaling",
 		      "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every edge on a whole pixel and scales pictures pixel by pixel.",
 		      setting_type_t::choice, 0.0, 0.0, 0.0, smooth_choice, scalings, std::size( scalings ) },
@@ -77,10 +74,14 @@ namespace p2sr::crosshair {
 		      0.0, default_orange },
 		};
 
-		// the settings before #1415, hidden: only folded into the ones above
-		// (crosshair_migration.h), then reset. The pictures as text, so a
-		// picture no longer in the folder still reads.
+		// the settings before #1415 and #1484, hidden: only folded into the
+		// ones above (crosshair_migration.h), then reset. The pictures and the
+		// size mode as text, so a value no longer offered still reads; the
+		// thickness and the window height in their old ranges.
 		const setting_info_t old_settings[]{
+		    { old_thickness_setting, "client", section, "Thickness", "Folded into the thickness, in its steps.", setting_type_t::decimal, 2.0, 0.25, 16.0, nullptr },
+		    { size_mode_setting, "client", section, "Size mode", "Folded into Scale with resolution.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr },
+		    { scale_row, "client", section, "Window height", "Folded into the crosshair size.", setting_type_t::integer, 0.0, 0.0, 4320.0, nullptr },
 		    { alpha_setting, "client", section, "Opacity", "Folded into the colour.", setting_type_t::integer, 255.0, 0.0, 255.0, nullptr },
 		    { centre_dot_setting, "client", section, "Centre dot", "Folded into the style.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
 		    { hidden_setting, "client", section, "Hide the portal indicator", "Folded into the portal indicator style.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
@@ -144,6 +145,8 @@ namespace p2sr::crosshair {
 		options.m_outline    = decimal_or( config, outline_setting, options.m_outline );
 		options.m_colour     = colour_or( config, colour_setting, default_colour );
 		options.m_scaling    = scaling_of( config );
+		const setting_id_t pixels = config.find( pixels_row );
+		options.m_pixels          = pixels == invalid_setting ? 0.0f : static_cast< float >( config.integer( pixels ) );
 		return options;
 	}
 
@@ -171,7 +174,16 @@ namespace p2sr::crosshair {
 	}
 
 	bool resolution_mode( const Config& config ) noexcept {
-		return std::strcmp( text_or( config, size_mode_setting, pixels_choice ), resolution_choice ) == 0;
+		const setting_id_t setting = config.find( resolution_setting );
+		return setting != invalid_setting && config.toggle( setting );
+	}
+
+	float resolution_scale( bool resolution, float height ) noexcept {
+		return resolution && height > 0.0f ? height / resolution_height : 1.0f;
+	}
+
+	float snapped_thickness( double thickness ) noexcept {
+		return thickness_step * static_cast< float >( std::max( 1.0, std::round( thickness / thickness_step ) ) );
 	}
 
 	Crosshair::~Crosshair( ) {
@@ -205,7 +217,7 @@ namespace p2sr::crosshair {
 	}
 
 	bool Crosshair::install( const crosshair_sources_t& sources ) {
-		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_draw || !sources.m_portal_gun || !sources.m_scale )
+		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_draw || !sources.m_portal_gun || !sources.m_window_height )
 			return false;
 
 		m_sources = sources;
@@ -235,7 +247,7 @@ namespace p2sr::crosshair {
 		                                    "client",
 		                                    section,
 		                                    "Portal indicator style",
-		                                    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder; or Hidden: none at all, not even the game's.",
+		                                    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder; or Hidden, which hides the game's too.",
 		                                    setting_type_t::choice,
 		                                    0.0,
 		                                    0.0,
@@ -255,12 +267,20 @@ namespace p2sr::crosshair {
 		add( quickhud_info );
 		for( const setting_info_t& info : option_settings )
 			add( info );
+		// the size row sizes a crosshair picture; the client adds it first.
+		m_settings[ slot ] = sources.m_config->find( pixels_row );
 		// the old settings, hidden, folded in once (#1415).
 		for( setting_info_t info : old_settings ) {
 			info.m_store = setting_store_t::state;
 			ok           = ok && add_setting( info ) != invalid_setting;
 		}
-		if( ok && migrate_settings( *sources.m_config ) )
+		// a crosshair picture keeps the width it was drawn at (#1484).
+		const auto picture_width = []( void* context, const char* name ) {
+			const auto& folder = static_cast< const Crosshair* >( context )->m_folder;
+			image_t     image{ };
+			return folder.empty( ) || load_picture( folder + "/" + name + ".png", image ) != picture_error_t::none ? 0 : image.m_width;
+		};
+		if( ok && migrate_settings( *sources.m_config, picture_width, this ) )
 			console_print( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
 		m_listening = sources.m_config->add_listener( &on_setting, this );
 		ok          = ok && m_listening && sources.m_events->add_listener< frame_event_t >( &on_frame, this ) &&
@@ -486,11 +506,12 @@ namespace p2sr::crosshair {
 		auto* self = static_cast< Crosshair* >( context );
 		for( const setting_id_t option : self->m_settings ) {
 			if( option == setting ) {
-				const bool hiding = self->hiding_brackets( );
-				const bool hidden = self->m_quickhud_options.m_hidden;
+				const bool hiding     = self->hiding_brackets( );
+				const bool hidden     = self->m_quickhud_options.m_hidden;
+				const bool resolution = self->m_resolution;
 				self->read_options( );
-				if( self->hiding_brackets( ) != hiding && self->m_sources.m_brackets_changed )
-					self->m_sources.m_brackets_changed( self->m_sources.m_context );
+				if( ( self->hiding_brackets( ) != hiding || self->m_resolution != resolution ) && self->m_sources.m_stock_changed )
+					self->m_sources.m_stock_changed( self->m_sources.m_context );
 				// one line when it is hidden or shown; the game tests read it.
 				if( self->m_quickhud_options.m_hidden != hidden )
 					console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n", self->m_quickhud_options.m_hidden ? "hidden" : "shown" );
@@ -570,8 +591,8 @@ namespace p2sr::crosshair {
 			return;
 		}
 
-		// Pixels: the sizes as they are; Scale with resolution: with the window.
-		const float scale = self->m_resolution ? self->m_sources.m_scale( self->m_sources.m_context ) : 1.0f;
+		// the sizes as they are, or with Scale with resolution with the window.
+		const float scale = resolution_scale( self->m_resolution, self->m_resolution ? self->m_sources.m_window_height( self->m_sources.m_context ) : 0.0f );
 		if( scale != self->m_scale ) {
 			self->m_scale = scale;
 			self->m_dirty = true;

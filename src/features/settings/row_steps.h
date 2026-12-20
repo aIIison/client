@@ -9,10 +9,6 @@
 // Settings, Game options and custom actions' steps all read it, so a row
 // steps the same wherever it shows.
 namespace p2sr::settings {
-	// the window heights the crosshair size row's - and + walk (#788): 0
-	// (stock), then common screen heights.
-	inline constexpr double window_heights[]{ 0, 480, 720, 768, 900, 1080, 1200, 1440, 1600, 2160, 2880, 4320 };
-
 	// the demo cache sizes, in MB, its row walks: powers of two.
 	inline constexpr double cache_sizes[]{ 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536 };
 

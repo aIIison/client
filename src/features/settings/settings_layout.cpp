@@ -53,8 +53,8 @@ namespace p2sr::settings {
 		// colour, and the portal indicator; the live preview stays on the
 		// section's heading.
 		constexpr const char* shape_rows[]{ "feature_custom_crosshair", "crosshair_style" };
-		constexpr const char* size_rows[]{ "crosshair_size_mode", "feature_crosshair_scale", "crosshair_size", "crosshair_gap", "crosshair_thickness", "crosshair_outline",
-		                                   "crosshair_scaling" };
+		constexpr const char* size_rows[]{ "crosshair_resolution_scale", "feature_crosshair_pixels", "crosshair_size", "crosshair_gap", "crosshair_line_thickness",
+		                                   "crosshair_outline", "crosshair_scaling" };
 		constexpr const char* colour_rows[]{ "crosshair_colour" };
 		constexpr const char* indicator_rows[]{ "feature_custom_quickhud", "quickhud_style", "quickhud_blue", "quickhud_orange" };
 
