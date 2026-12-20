@@ -26,8 +26,8 @@ namespace p2sr::demos {
 		fizzler,
 		mover,
 		portal,
-		pickup,   // an object the other robot picked up (#965), from demo_carried.h; never a change
-		catches,  // an object the player catches in flight (#1026), from demo_carried.h; never a change
+		pickup,     // an object the other robot picked up (#965), from demo_carried.h; never a change
+		catches,    // an object the player catches in flight (#1026), from demo_carried.h; never a change
 		projector,  // a named CBaseProjector or CPropTractorBeamProjector (a bridge or a funnel) switched on or off
 		sprayer,    // a named CPaintSprayer (a gel sprayer) switched on or off
 	};

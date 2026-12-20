@@ -6,12 +6,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 // docs/recorded-partner-plan.md, "Links": each kind's Found rule, in the
 // plan's order.
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr float ticks_per_second{ 60.0f };
+		constexpr float        ticks_per_second{ 60.0f };
 		constexpr std::int32_t none{ -1 };
 
 		std::int32_t seconds_ticks( float seconds ) noexcept {
@@ -93,7 +94,7 @@ namespace p2sr::recorded_partner {
 		// the first tick a track's hull is in a trigger's box; -1 never.
 		template < typename moment_t >
 		std::int32_t first_in( const std::vector< moment_t >& moments, const demos::map_io_entity_t& trigger ) noexcept {
-			const volume_t volume{ true, trigger.m_mins, trigger.m_maxs, { } };
+			const volume_t volume{ true, trigger.m_mins, trigger.m_maxs, {} };
 			return first_meet( moments, volume, std::numeric_limits< std::int32_t >::min( ), -1 );
 		}
 
@@ -202,9 +203,9 @@ namespace p2sr::recorded_partner {
 		// ---- 1 and 2: portals --------------------------------------------------
 
 		void portal_links( replay_demo_t& demo, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
-			const std::int32_t own   = portal_owner( demo.m_robot );
-			const std::int32_t other = own == 1 ? 2 : own == 2 ? 1
-			                                                   : 0;
+			const std::int32_t                  own   = portal_owner( demo.m_robot );
+			const std::int32_t                  other = own == 1 ? 2 : own == 2 ? 1
+			                                                                    : 0;
 			const std::vector< demos::gate_t >& gates = demo.m_gates;
 
 			// 1: the partner through the runner's portals.
@@ -238,7 +239,7 @@ namespace p2sr::recorded_partner {
 				const demos::gate_t* exit  = portal_near( gates, own, from.m_tick, to.m_position );
 				if( !entry || !exit || entry == exit )
 					continue;
-				const auto pair = std::minmax( entry, exit );
+				const std::pair< const demos::gate_t*, const demos::gate_t* > pair{ std::min( entry, exit ), std::max( entry, exit ) };
 				if( std::find( used.begin( ), used.end( ), pair ) != used.end( ) )
 					continue;
 				used.push_back( pair );
@@ -339,11 +340,11 @@ namespace p2sr::recorded_partner {
 					// 5: a timed gate the partner opens for the runner.
 					if( gate.m_open < q || gate.m_open > q + settle_cap || gate.m_close < 0 )
 						continue;
-					const bool ended_by_partner = std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
-						return std::abs( one.m_tick - gate.m_close ) <= outcome_late;
-					} );
-					const std::int32_t           k     = ended_by_partner ? none : first_meet( runner->m_moments, volume, gate.m_open, gate.m_close );
-					const demos::track_moment_t* there = moment_at( runner->m_moments, q );
+					const bool                   ended_by_partner = std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
+                        return std::abs( one.m_tick - gate.m_close ) <= outcome_late;
+                    } );
+					const std::int32_t           k                = ended_by_partner ? none : first_meet( runner->m_moments, volume, gate.m_open, gate.m_close );
+					const demos::track_moment_t* there            = moment_at( runner->m_moments, q );
 					if( k < 0 || !there )
 						continue;
 					link_t link       = make( link_kind_t::gate, link_side_t::ready, gate.m_open, k );
@@ -402,8 +403,8 @@ namespace p2sr::recorded_partner {
 			}
 			const auto group_button = [ & ]( const char* name ) {
 				return !equal_without_case( name, outcome.m_name ) && std::any_of( group.m_presses.begin( ), group.m_presses.end( ), [ & ]( const meetings::press_t& press ) {
-					       return equal_without_case( press.m_entity, name );
-				       } );
+					return equal_without_case( press.m_entity, name );
+				} );
 			};
 			const demos::press_change_t* chosen = nullptr;
 			for( std::size_t index = 0; index < runner.m_presses.size( ); ++index ) {
@@ -544,8 +545,8 @@ namespace p2sr::recorded_partner {
 				const demos::track_ground_t& ground = runner.m_grounds[ index ];
 				if( ground.m_entity != partner_entity || ground.m_tick <= demo.m_run_start )
 					continue;
-				const std::int32_t k    = ground.m_tick;
-				const std::int32_t off  = index + 1 < runner.m_grounds.size( ) ? runner.m_grounds[ index + 1 ].m_tick : std::numeric_limits< std::int32_t >::max( );
+				const std::int32_t k   = ground.m_tick;
+				const std::int32_t off = index + 1 < runner.m_grounds.size( ) ? runner.m_grounds[ index + 1 ].m_tick : std::numeric_limits< std::int32_t >::max( );
 				path_t             stood{ };
 				if( !path_at( demo.m_moments, k, stood ) )
 					continue;
