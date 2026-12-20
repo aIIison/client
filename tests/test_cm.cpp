@@ -294,6 +294,7 @@ namespace p2sr::tests {
 			std::string      m_log;
 			feature_values_t m_values{ };
 			bool             m_partner{ };
+			std::size_t      m_run_modes{ };  // Play's switches to Run mode (#1485)
 
 			cm::cm_actions_t actions( ) {
 				cm::cm_actions_t out{ };
@@ -308,6 +309,9 @@ namespace p2sr::tests {
 				};
 				out.m_partner = []( void* context ) {
 					return static_cast< cm_actions_log_t* >( context )->m_partner;
+				};
+				out.m_run_mode = []( void* context ) {
+					++static_cast< cm_actions_log_t* >( context )->m_run_modes;
 				};
 				// auto_restart isn't installed: it can't be switched on.
 				out.m_feature = []( void* context, feature_t which, bool& available ) {
@@ -380,10 +384,10 @@ namespace p2sr::tests {
 			const bool coop = screen.row_count( ) == 6 && screen.selected( ) == 60;
 			screen.select_chamber( 1 );
 
-			// Enter plays and Continue remembers; G toggles the ghost; a row
+			// Enter plays in Run mode (#1485) and Continue remembers; G toggles the ghost; a row
 			// that can't switch stays off; Practice; no Watch without #102.
 			screen.key( 72 );
-			const bool remembered = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0;
+			const bool remembered = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0 && log.m_run_modes == 1;
 			screen.key( 18 );
 			const bool ghost = screen.panel( ).toggle_value( cm::toggle_t::pb_ghost );
 			screen.panel( ).toggle( cm::toggle_t::auto_restart );
@@ -417,17 +421,19 @@ namespace p2sr::tests {
 			screen.key( 81 );
 			const bool escaped = !screen.showing( ) && !ui.showing( cm::CmScreen::screen_id );
 
-			// the console's play selects the chamber, open or not; a coop
+			// the console's play (and a session's next chamber) selects the
+			// chamber, open or not, in the mode the player is in; a coop
 			// chamber says it needs a partner and never asks to start until
 			// there is one (#168), and single player chambers don't care.
-			const std::size_t asked = log.m_log.size( );
-			const bool        alone = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 && screen.selected( ) == 60 && screen.needs_partner( ) && !screen.practice( ) &&
+			const std::size_t run_modes = log.m_run_modes;
+			const std::size_t asked     = log.m_log.size( );
+			const bool        alone     = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 && screen.selected( ) == 60 && screen.needs_partner( ) && !screen.practice( ) &&
 			                   log.m_log.size( ) == asked;
 			log.m_partner        = true;
 			const bool partnered = screen.play_map( "mp_coop_doors" ) && !screen.needs_partner( ) && log.m_log.find( "play:mp_coop_doors" ) == asked;
 			log.m_partner        = false;
 			const bool single    = screen.play_map( "sp_a1_intro2" ) && !screen.needs_partner( );
-			const bool console   = alone && partnered && single && !screen.play_map( "nope" );
+			const bool console   = alone && partnered && single && !screen.play_map( "nope" ) && log.m_run_modes == run_modes;
 
 			screen.remove( );
 			return opened && closed && once && down && top && next && back && searched && coop && remembered && ghost && switches && practiced && log.m_log.find( expected ) == 0 &&

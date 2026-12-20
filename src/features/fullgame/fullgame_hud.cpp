@@ -116,6 +116,8 @@ namespace p2sr::fullgame {
 			m_last_category = &timer.category( );
 			copy_text( m_category, m_last_category->m_name );
 			push( "category" );
+			// the splits and the sum of best are read again: the new category's (#1485).
+			m_last_splits = static_cast< std::size_t >( -1 );
 		}
 		if( timer.ticks( ) != m_last_ticks ) {
 			m_last_ticks = timer.ticks( );

@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Full game screen like challenge mode; Play always means Run mode
+**Decision:** the Full game screen shows a category the way the challenge mode screen shows a
+chamber: one card with the category's numbers, its attempt stats and its board behind tabs, and no
+separate Category tab, Board tab or Stats button. The fullgame timer HUD always shows the selected
+category's sum of best, never one left over from another category. Every Play button that sits
+beside a Practice button starts in Run mode, whatever mode the player was in, through the client's
+one mode switch (its coop check and the run badge); Practice still starts in practice mode, and
+Continue keeps the player's mode.
+**Means:** #1485 (PR #1488): the Full game card reuses the chamber panel's layout and style sheet,
+its stats sit on Your runs and the S key is gone; the timer reloads its comparison when the
+category changes and the HUD reads the sum of best again; the challenge mode and Full game screens'
+Play call one shared Run-mode switch in the client, while a session's next chamber, the finish
+panel's Play, the pause menu's Load chamber and the coop lobby's Start keep the session's mode.
+Wiki pages Fullgame and Challenge-mode updated.
+
 ### 2026-12-20 · maintainer · Crosshair sizes: one size in pixels and one Scale with resolution toggle
 **Decision:** the crosshair's size settings should read as plain pixel numbers plus a single switch.
 The thickness moves in half-pixel steps, from 0.5. The size mode choice becomes one toggle, Scale

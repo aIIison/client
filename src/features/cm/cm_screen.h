@@ -79,7 +79,8 @@ namespace p2sr::cm {
 		void select_chamber( std::int32_t index );
 		void search( const char* text );
 
-		// the selected chamber's actions.
+		// the selected chamber's actions. Play switches to Run mode first
+		// (m_run_mode, #1485); Practice to practice mode.
 		bool play( );
 		bool practice( );
 		bool watch( );
@@ -94,7 +95,8 @@ namespace p2sr::cm {
 			return m_sources.m_actions;
 		}
 
-		// p2sr_cm_play: select the map and play it, open or not.
+		// p2sr_cm_play and a session's next chamber: select the map and
+		// start it, open or not, in the mode the player is in.
 		bool play_map( const char* map );
 
 		std::size_t chapter( ) const noexcept {
@@ -139,6 +141,9 @@ namespace p2sr::cm {
 		}
 
 	private:
+		// start the selected chamber in the mode the player is in.
+		bool start_selected( );
+
 		// the table and summary when the store, chapter or search changed;
 		// the panel and toggles always.
 		void refresh( );

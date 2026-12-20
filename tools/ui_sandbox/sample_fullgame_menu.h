@@ -15,11 +15,11 @@
 // save folders (in a temp folder, deleted on exit) with a few Single Player
 // runs split by chapter and a Container Ride save but no Vault save. Play,
 // Practice and Continue say what the game would do. Its resets reached a
-// few chapters each, which the stats card's reset map shows (#614).
+// few chapters each, which the runs page's stats show in their reset map (#614).
 // --fullgame-menu livesplit opens the LiveSplit import's review over two
 // made-up splits files with their histories instead (livesplit-one: the
 // first only; livesplit-start: before a file is in it); imported shows the
-// screen's stats card after Import (#1244, #1255). --fullgame-menu board
+// screen's runs page and its stats after Import (#1244, #1255). --fullgame-menu board
 // shows the Board tab on Cooperative: All Main Courses, board-sp on Single
 // Player (No SLA), with speedrun.com's recorded answers from
 // tests/fixtures/speedrun; board-download is the coop board with a run's
@@ -32,8 +32,8 @@ namespace p2sr::sandbox {
 		SampleFullgameMenu( const SampleFullgameMenu& )            = delete;
 		SampleFullgameMenu& operator=( const SampleFullgameMenu& ) = delete;
 
-		// badge: the --badge state the tag shows; stats: "stats" opens the
-		// stats card, "many" too with 1000 attempts; "livesplit" and
+		// badge: the --badge state the tag shows; stats: "stats" gives the
+		// runs page its stats, "many" with 1000 attempts; "livesplit" and
 		// "livesplit", "livesplit-one", "livesplit-start" and "imported" the
 		// LiveSplit import; empty: none of them.
 		bool start( const std::string& badge, const std::string& stats );
