@@ -157,11 +157,13 @@ namespace p2sr::recorded_partner {
 	// meetings and entities (null: no kinds 3 to 7 and 11), the runner's robot track
 	// (null: no kinds 2, 4, 5, 7, 9; kind 3 without the runner's presses) and
 	// the partner's own (its ground entity for kinds 9 and 11; null: no contact
-	// with the partner on the runner or in the air, and no gel). gel links
-	// only in a map with an info_paint_sprayer. sorted by m_block,
+	// with the partner on the runner or in the air, and no gel), and the
+	// runner as the partner's own demo saw it (null: runner is that), for the
+	// runner's place under the partner from the packets its ground came in.
+	// gel links only in a map with an info_paint_sprayer. sorted by m_block,
 	// committed links by m_used. allocates: the loader thread's.
 	void build_links( replay_demo_t& demo, const meetings::meetings_t* meetings, const demos::map_io_t* io, const demos::robot_track_t* runner,
-	                  const demos::robot_track_t* partner = nullptr );
+	                  const demos::robot_track_t* partner = nullptr, const demos::robot_track_t* seen = nullptr );
 
 	// ---- shared with the partner's clock (partner_clock.cpp) ----------------------
 

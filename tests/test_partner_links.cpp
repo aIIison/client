@@ -583,7 +583,17 @@ namespace p2sr::tests {
 				if( link.m_kind == link_kind_t::contact && link.m_side == link_side_t::wait )
 					waits.push_back( link.m_used );
 			}
-			const bool partner_side = waits == std::vector< std::int32_t >{ 200, 591 };
+			bool partner_side = waits == std::vector< std::int32_t >{ 200, 591 };
+
+			// #1516: the place on the runner comes from the packets the ground
+			// came in (the partner's demo), not the runner's own late ones.
+			replay_demo_t        seen_demo = partner_demo( );
+			demos::robot_track_t seen      = runner_track( );
+			walk( seen_demo, 1, 800, { }, { } );
+			walk( seen, 1, 800, { 30.0f, 0.0f, 0.0f }, { 30.0f, 0.0f, 0.0f } );
+			build_links( seen_demo, nullptr, nullptr, &runner, &partner, &seen );
+			const link_t* on = find_link( seen_demo, link_kind_t::contact, link_side_t::wait );
+			partner_side     = partner_side && on && on->m_used == 200 && on->m_place.m_x == 30.0f;
 
 			// the runner on the partner from 700 to 720; the partner moves
 			// away at 730.

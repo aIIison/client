@@ -534,7 +534,8 @@ namespace p2sr::recorded_partner {
 			       std::fabs( one.m_z - other.m_z ) < hull_height;
 		}
 
-		void contact_links( replay_demo_t& demo, const demos::robot_track_t& runner, const demos::robot_track_t* partner, std::vector< link_t >& out ) {
+		void contact_links( replay_demo_t& demo, const demos::robot_track_t& runner, const demos::robot_track_t* partner, const demos::robot_track_t* seen,
+		                    std::vector< link_t >& out ) {
 			const std::int32_t runner_entity  = portal_owner( runner.m_robot );
 			const std::int32_t partner_entity = portal_owner( demo.m_robot );
 
@@ -551,8 +552,11 @@ namespace p2sr::recorded_partner {
 				const demos::track_moment_t* theirs = moment_at( runner.m_moments, tick );
 				const bool                   now_on = ground == runner_entity && theirs;
 				if( now_on && !on ) {
-					link_t link  = make( link_kind_t::contact, link_side_t::wait, tick, tick );
-					link.m_place = theirs->m_position;
+					// the runner's place from the packets the ground came in: a
+					// guest's own show it some ticks late (Advanced Polarity).
+					const demos::track_moment_t* under = seen ? moment_at( seen->m_moments, tick ) : nullptr;
+					link_t                       link  = make( link_kind_t::contact, link_side_t::wait, tick, tick );
+					link.m_place                       = ( under ? under : theirs )->m_position;
 					finish( demo, link, tick );
 					out.push_back( link );
 				}
@@ -853,7 +857,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	void build_links( replay_demo_t& demo, const meetings::meetings_t* meetings, const demos::map_io_t* io, const demos::robot_track_t* runner,
-	                  const demos::robot_track_t* partner ) {
+	                  const demos::robot_track_t* partner, const demos::robot_track_t* seen ) {
 		std::vector< link_t >& out = demo.m_links;
 		out.clear( );
 		portal_links( demo, runner, out );
@@ -866,7 +870,7 @@ namespace p2sr::recorded_partner {
 		}
 		object_links( demo, out );
 		if( runner )
-			contact_links( demo, *runner, partner, out );
+			contact_links( demo, *runner, partner, seen, out );
 		carrier_links( demo, out );
 		if( io && partner )
 			gel_links( demo, *io, *partner, out );
