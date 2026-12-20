@@ -563,8 +563,8 @@ namespace p2sr::recorded_partner {
 	// a laser thinks every portal_laser_normal_update, 0.05 s: 3 ticks
 	// (docs/re/lasers.md). on the run's strike its think saw what the run's
 	// tick before had done; ours sees the track's tick before its think. in
-	// the phase_lead ticks before a strike on what the run held, once it
-	// holds it, a track
+	// the phase_lead ticks before a strike on what the run held, once ours
+	// is in its hands, a track
 	// whose tick before the strike won't play just before our laser's think
 	// plays at phase_rate until it does: at most 6 ticks to come 2 ticks
 	// later (#1529).

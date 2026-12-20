@@ -592,9 +592,11 @@ namespace p2sr::recorded_partner {
 			const demos::laser_strike_t& strike = m_demo.m_strikes[ index ];
 			if( track < static_cast< double >( strike.m_tick - phase_lead ) || track >= static_cast< double >( strike.m_tick - 1 ) || !strike.m_name[ 0 ] )
 				continue;
-			// only once it holds it: slowing before its pickup misses a catch in flight.
+			// only once ours is in its hands: slowing before misses a catch in flight.
 			if( std::none_of( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& span ) {
-				    return span.m_from <= track && strike.m_tick <= span.m_to;
+				    server_entity_t ours{ };
+				    return span.m_from <= strike.m_tick && strike.m_tick <= span.m_to && span.m_ours >= 0 &&
+				           m_sources.m_entity( m_sources.m_context, span.m_ours, ours ) && in_hands( ours );
 			    } ) )
 				continue;
 			watch( m_lasers[ index ], strike.m_name, m_last_tick );

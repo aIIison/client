@@ -679,8 +679,8 @@ Each server tick, in order:
    which of its ticks the beam is traced on. The demos' strikes (`m_vEndPoint` changes in a
    packet one tick after the one before, `demos::read_laser_strikes`, from both demos) within
    `laser_reach` (48 units) of what the run held name the ticks `T` it mattered. In the
-   `phase_lead` (60) track ticks before each `T`, from the run's pickup of what it held on (a
-   slow-down before it missed Turret Ninja's catch in flight), our same-named laser's `m_nNextThinkTick` gives
+   `phase_lead` (60) track ticks before each `T`, once our object is in the partner's hands (a
+   slow-down before that missed Turret Ninja's catch in flight), our same-named laser's `m_nNextThinkTick` gives
    the track tick played just before its next think; if that isn't `T - 1 (mod 3)` the rate is at
    most 2/3 until it is: at most 2 ticks later, and nothing slows when the phase already holds.
    Turret Ninja: the orange partner's cube lit turret_1 but missed turret_2 (whose explosion is

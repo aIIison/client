@@ -402,8 +402,13 @@ namespace p2sr::tests {
 			std::int64_t                   m_value{ };
 			player_state_t                 m_runner{ };
 
-			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ) ) {
+			// holds: the partner keeps what it holds in its hands (m_move, a no-op).
+			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
 				recorded_partner::replay_sources_t sources{ };
+				if( holds )
+					sources.m_move = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+						return true;
+					};
 				sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
 					auto& rig            = *static_cast< hold_rig_t* >( context );
 					rig.m_source         = source;
@@ -2160,7 +2165,7 @@ namespace p2sr::tests {
 		// on the run's. the run's laser struck at 680, so its think saw what
 		// the run's tick 679 had done: whatever our laser's phase, the track
 		// plays 679 just before one of its thinks, at most 2 ticks later,
-		// and on time up to the run's pickup.
+		// and on time up to ours in its hands.
 		bool test_clock_laser_phase( ) {
 			using namespace recorded_partner;
 			bool ok = true;
@@ -2169,24 +2174,32 @@ namespace p2sr::tests {
 				demos::laser_strike_t strike{ 680, 9, { }, {} };
 				copy_text( strike.m_name, "laser" );
 				demo.m_strikes.push_back( strike );
-				// held from 640: none of it slows before (a catch in flight).
-				demos::demo_moment_t in_hand{ };
-				in_hand.m_tick = 640;
-				demo.m_held    = { { 50, 640, 700, { in_hand } } };
-				hold_rig_t rig( demo );
-				rig.m_entities[ 9 ]         = { };
-				rig.m_entities[ 9 ].m_class = "env_portal_laser";
-				rig.m_entities[ 9 ].m_name  = "laser";
-				rig.m_field                 = "m_nNextThinkTick";
+				// held from 640, ours in its hands from 660: none of it slows
+				// before (a catch in flight).
+				demos::demo_moment_t picked{ }, dropped{ };
+				picked.m_tick      = 640;
+				picked.m_position  = { 40.0f, 0.0f, eye_height };
+				dropped.m_tick     = 700;
+				dropped.m_position = { 100.0f, 0.0f, eye_height };
+				demo.m_held        = { { 50, 640, 700, { picked, dropped } } };
+				hold_rig_t rig( demo, true );
+				rig.m_entities[ 50 ]         = { };
+				rig.m_entities[ 50 ].m_class = "prop_weighted_cube";
+				rig.m_entities[ 9 ]          = { };
+				rig.m_entities[ 9 ].m_class  = "env_portal_laser";
+				rig.m_entities[ 9 ].m_name   = "laser";
+				rig.m_field                  = "m_nNextThinkTick";
 				rig.m_replay.start( 1000 );
 				bool on_think = false;
 				for( std::int32_t tick = 1000; tick <= 1090; ++tick ) {
 					// the think after this tick's, on the laser's phase.
-					rig.m_value = tick + 1 + ( ( phase - ( tick + 1 ) ) % 3 + 3 ) % 3;
+					rig.m_value                     = tick + 1 + ( ( phase - ( tick + 1 ) ) % 3 + 3 ) % 3;
+					const float x                   = static_cast< float >( std::floor( rig.m_replay.track( ) ) - 600.0 );
+					rig.m_entities[ 50 ].m_position = { tick < 1060 ? x + 500.0f : x, 0.0f, eye_height };
 					rig.follow( tick, tick );
 					if( ( tick + 1 ) % 3 == phase && std::floor( rig.m_replay.track( ) ) == 679.0 )
 						on_think = true;
-					if( tick == 1040 && rig.m_replay.track( ) != 640.0 )
+					if( tick == 1060 && rig.m_replay.track( ) != 660.0 )
 						on_think = false;
 				}
 				// 90 ticks played from 600, less what it slowed.
