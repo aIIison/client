@@ -1,0 +1,718 @@
+#include "demos/demo_robot_track.h"
+#include "files.h"
+#include "meetings/meetings.h"
+#include "recorded_partner/partner_links.h"
+#include "recorded_partner/replay.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+#include "user_data.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+// a partner track's links (#1496, docs/recorded-partner-plan.md, "Links"):
+// each kind's rule on demos built here, then the world record demos.
+namespace p2sr::tests {
+	namespace {
+		using namespace recorded_partner;
+		using demos::gate_kind_t;
+		using demos::gate_t;
+
+		// ---- building a run ---------------------------------------------------------
+
+		// orange plays the partner (its portals are player 2's), blue the runner.
+		replay_demo_t partner_demo( ) {
+			replay_demo_t demo;
+			demo.m_robot     = robot_t::orange;
+			demo.m_run_start = 0;
+			return demo;
+		}
+
+		demos::robot_track_t runner_track( ) {
+			demos::robot_track_t track;
+			track.m_robot = robot_t::blue;
+			return track;
+		}
+
+		// one moment a tick from first to last, from one place to another.
+		void walk( replay_demo_t& demo, std::int32_t first, std::int32_t last, const vector_t& from, const vector_t& to ) {
+			for( std::int32_t tick = first; tick <= last; ++tick ) {
+				const float    part = last > first ? static_cast< float >( tick - first ) / static_cast< float >( last - first ) : 0.0f;
+				const vector_t at{ from.m_x + ( to.m_x - from.m_x ) * part, from.m_y + ( to.m_y - from.m_y ) * part, from.m_z + ( to.m_z - from.m_z ) * part };
+				demo.m_moments.push_back( { tick, at, { }, { }, 0u, 0u, tick } );
+			}
+		}
+
+		void walk( demos::robot_track_t& track, std::int32_t first, std::int32_t last, const vector_t& from, const vector_t& to ) {
+			for( std::int32_t tick = first; tick <= last; ++tick ) {
+				const float part = last > first ? static_cast< float >( tick - first ) / static_cast< float >( last - first ) : 0.0f;
+				track.m_moments.push_back( { tick, { from.m_x + ( to.m_x - from.m_x ) * part, from.m_y + ( to.m_y - from.m_y ) * part, from.m_z + ( to.m_z - from.m_z ) * part }, { }, false } );
+			}
+		}
+
+		partner_outcome_t outcome( std::int32_t tick, outcome_kind_t kind, const char* name, std::int32_t entity = -1, const vector_t& at = { } ) {
+			partner_outcome_t one{ };
+			one.m_tick     = tick;
+			one.m_kind     = kind;
+			one.m_entity   = entity;
+			one.m_position = at;
+			copy_text( one.m_name, sizeof( one.m_name ), name );
+			return one;
+		}
+
+		gate_t gate( const char* name, gate_kind_t kind, std::int32_t open, std::int32_t close, const vector_t& at, std::int32_t owner = 0 ) {
+			gate_t one{ };
+			copy_text( one.m_name, sizeof( one.m_name ), name );
+			one.m_kind     = kind;
+			one.m_open     = open;
+			one.m_close    = close;
+			one.m_position = at;
+			one.m_owner    = owner;
+			one.m_angles   = { 0.0f, 90.0f, 0.0f };
+			return one;
+		}
+
+		struct output_t {
+			const char* m_output;
+			const char* m_target;
+			const char* m_input;
+		};
+
+		void add_entity( demos::map_io_t& io, const char* class_name, const char* name, const vector_t& origin, std::initializer_list< output_t > outputs = { } ) {
+			demos::map_io_entity_t entity;
+			entity.m_class_name   = class_name;
+			entity.m_target_name  = name;
+			entity.m_origin       = origin;
+			entity.m_first_output = io.m_outputs.size( );
+			for( const output_t& output : outputs ) {
+				demos::map_io_output_t one;
+				one.m_output = output.m_output;
+				one.m_target = output.m_target;
+				one.m_input  = output.m_input;
+				io.m_outputs.push_back( one );
+			}
+			entity.m_output_count = outputs.size( );
+			io.m_entities.push_back( entity );
+		}
+
+		demos::press_change_t press( std::int32_t tick, bool down, const char* name, std::int32_t entity = 9 ) {
+			demos::press_change_t one{ };
+			one.m_tick   = tick;
+			one.m_entity = entity;
+			one.m_down   = down;
+			copy_text( one.m_name, sizeof( one.m_name ), name );
+			return one;
+		}
+
+		std::size_t count( const replay_demo_t& demo, link_kind_t kind, link_side_t side ) {
+			return static_cast< std::size_t >( std::count_if( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == kind && link.m_side == side;
+			} ) );
+		}
+
+		const link_t* find_link( const replay_demo_t& demo, link_kind_t kind, link_side_t side ) {
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind == kind && link.m_side == side )
+					return &link;
+			}
+			return nullptr;
+		}
+
+		void print_links( const char* what, const replay_demo_t& demo ) {
+			std::printf( "    %s (%s, run start %d):\n", what, demo.m_map, demo.m_run_start );
+			for( const link_t& link : demo.m_links ) {
+				std::printf( "      %s %s p %d c/k %d e %d b %d loiter %d lag %d", link_kind_name( link.m_kind ), link_side_name( link.m_side ), link.m_made, link.m_used, link.m_end,
+				             link.m_block, link.m_loiter, link.m_lag );
+				if( link.m_kind == link_kind_t::portal )
+					std::printf( " %s (%d) -> %s (%d)", link.m_gates[ 0 ].m_name, link.m_gates[ 0 ].m_open, link.m_gates[ 1 ].m_name, link.m_gates[ 1 ].m_open );
+				else if( link.m_kind == link_kind_t::gate )
+					std::printf( " %s %s", demos::gate_kind_name( link.m_gates[ 0 ].m_kind ), link.m_gates[ 0 ].m_name );
+				else if( link.m_kind == link_kind_t::join && link.m_meeting >= 0 )
+					std::printf( " %s", demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ].m_name );
+				else if( link.m_kind == link_kind_t::press )
+					std::printf( " %s", link.m_target );
+				std::printf( "\n" );
+			}
+		}
+
+		// ---- the rules ------------------------------------------------------------------
+
+		bool test_grounded( ) {
+			replay_demo_t standing = partner_demo( );
+			walk( standing, 0, 10, { }, { 100.0f, 0.0f, 0.0f } );
+			// a bunny hop: falling, then rising again between two moments.
+			replay_demo_t hop = partner_demo( );
+			for( const float z : { 40.0f, 20.0f, 8.0f, 12.0f, 40.0f } )
+				hop.m_moments.push_back( { static_cast< std::int32_t >( hop.m_moments.size( ) ), { 0.0f, 0.0f, z }, { }, { }, 0u, 0u, 0 } );
+			replay_demo_t air = partner_demo( );
+			for( const float z : { 0.0f, 50.0f, 90.0f, 120.0f } )
+				air.m_moments.push_back( { static_cast< std::int32_t >( air.m_moments.size( ) ), { 0.0f, 0.0f, z }, { }, { }, 0u, 0u, 0 } );
+
+			const bool stands = grounded( standing.m_moments, 5 );
+			const bool lands  = grounded( hop.m_moments, 3 ) && !grounded( hop.m_moments, 2 );
+			const bool flies  = !grounded( air.m_moments, 2 );
+			if( !( stands && lands && flies ) )
+				std::printf( "    grounded: stands %d lands %d flies %d\n", stands, lands, flies );
+			return stands && lands && flies;
+		}
+
+		// stands from 0 to 147 (148 already rises), jumps from 149 to 170,
+		// stands again after.
+		replay_demo_t jumping_demo( ) {
+			replay_demo_t demo = partner_demo( );
+			walk( demo, 0, 148, { }, { 148.0f, 0.0f, 0.0f } );
+			for( std::int32_t tick = 149; tick <= 170; ++tick ) {
+				const float up = static_cast< float >( ( tick - 148 ) * ( 171 - tick ) );
+				demo.m_moments.push_back( { tick, { static_cast< float >( tick ), 0.0f, up }, { }, { }, 0u, 0u, tick } );
+			}
+			walk( demo, 171, 200, { 171.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
+			return demo;
+		}
+
+		bool test_block_tick( ) {
+			replay_demo_t demo = jumping_demo( );
+			demo.m_outcomes.push_back( outcome( 120, outcome_kind_t::portal, "orange portal 1" ) );
+			const std::int32_t before_jump = block_tick( demo, 160 );
+			demo.m_outcomes.push_back( outcome( 146, outcome_kind_t::portal, "orange portal 2" ) );
+			const std::int32_t after_outcome = block_tick( demo, 160 );
+			demo.m_outcomes.push_back( outcome( 147, outcome_kind_t::portal, "orange portal 1" ) );
+			const std::int32_t committed = block_tick( demo, 160 );
+
+			const bool ok = before_jump == 147 && after_outcome == 147 && committed == -1;
+			if( !ok )
+				std::printf( "    block tick: %d %d %d\n", before_jump, after_outcome, committed );
+			return ok;
+		}
+
+		bool test_portal_links( ) {
+			const vector_t entry{ 0.0f, 0.0f, 0.0f }, exit{ 2000.0f, 0.0f, 0.0f };
+
+			// the partner through the runner's pair: one link, p the later placement.
+			replay_demo_t wait = partner_demo( );
+			wait.m_gates.push_back( gate( "blue portal 1", gate_kind_t::portal, 100, -1, entry, 1 ) );
+			wait.m_gates.push_back( gate( "blue portal 2", gate_kind_t::portal, 120, -1, exit, 1 ) );
+			walk( wait, 1, 130, { -200.0f, 0.0f, 0.0f }, entry );
+			walk( wait, 131, 140, exit, { 2100.0f, 0.0f, 0.0f } );
+			build_links( wait, nullptr, nullptr, nullptr );
+			const link_t* used  = find_link( wait, link_kind_t::portal, link_side_t::wait );
+			const bool    waits = count( wait, link_kind_t::portal, link_side_t::wait ) == 1 && used && used->m_made == 120 && used->m_used == 130 &&
+			                   std::strcmp( used->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 && std::strcmp( used->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 &&
+			                   used->m_block == 129 && used->m_lag == 0;
+
+			// the runner through the partner's pair twice: one hold, from the
+			// first trip to the pair's first close.
+			replay_demo_t hold = partner_demo( );
+			hold.m_gates.push_back( gate( "orange portal 1", gate_kind_t::portal, 100, 200, entry, 2 ) );
+			hold.m_gates.push_back( gate( "orange portal 2", gate_kind_t::portal, 110, 180, exit, 2 ) );
+			walk( hold, 1, 250, { -500.0f, 500.0f, 0.0f }, { -500.0f, 600.0f, 0.0f } );
+			demos::robot_track_t runner = runner_track( );
+			walk( runner, 1, 150, { -100.0f, 0.0f, 0.0f }, entry );
+			walk( runner, 151, 159, exit, exit );
+			walk( runner, 160, 160, entry, entry );
+			walk( runner, 161, 170, exit, exit );
+			build_links( hold, nullptr, nullptr, &runner );
+			const link_t* held  = find_link( hold, link_kind_t::portal, link_side_t::hold );
+			const bool    holds = count( hold, link_kind_t::portal, link_side_t::hold ) == 1 && held && held->m_used == 150 && held->m_end == 180 && held->m_lag == 30 &&
+			                   held->m_block == 179;
+
+			// a pair that never closes holds nothing.
+			hold.m_gates[ 0 ].m_close = hold.m_gates[ 1 ].m_close = -1;
+			build_links( hold, nullptr, nullptr, &runner );
+			const bool unclosed = count( hold, link_kind_t::portal, link_side_t::hold ) == 0;
+
+			if( !( waits && holds && unclosed ) ) {
+				std::printf( "    portal links: wait %d hold %d unclosed %d\n", waits, holds, unclosed );
+				print_links( "wait", wait );
+			}
+			return waits && holds && unclosed;
+		}
+
+		// a door at x 1000 the partner walks into at 250, opened at 200.
+		replay_demo_t door_demo( ) {
+			replay_demo_t demo = partner_demo( );
+			demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 200, -1, { 1000.0f, 0.0f, 0.0f } ) );
+			walk( demo, 1, 300, { 0.0f, 0.0f, 0.0f }, { 1200.0f, 0.0f, 0.0f } );
+			return demo;
+		}
+
+		bool gate_waits( replay_demo_t demo, const demos::map_io_t& io, const demos::robot_track_t& runner ) {
+			const meetings::meetings_t meetings;
+			build_links( demo, &meetings, &io, &runner );
+			return count( demo, link_kind_t::gate, link_side_t::wait ) == 1;
+		}
+
+		bool test_gate_wait( ) {
+			const meetings::meetings_t meetings;
+			demos::map_io_t            buttoned;
+			add_entity( buttoned, "prop_floor_button", "btn", { 500.0f, 500.0f, 0.0f }, { { "OnPressed", "relay", "Trigger" } } );
+			add_entity( buttoned, "logic_relay", "relay", { }, { { "OnTrigger", "door_a-*", "Open" } } );
+			add_entity( buttoned, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
+
+			// the runner's button opened it: a link, its lag the swing capped.
+			demos::robot_track_t runner = runner_track( );
+			runner.m_presses.push_back( press( 190, true, "btn" ) );
+			replay_demo_t by_runner = door_demo( );
+			build_links( by_runner, &meetings, &buttoned, &runner );
+			const link_t* door        = find_link( by_runner, link_kind_t::gate, link_side_t::wait );
+			const bool    runners     = door && door->m_made == 200 && door->m_used > 200 && door->m_lag == std::min( door->m_block - 200, settle_cap );
+			const bool    capped_once = gate_waits( door_demo( ), buttoned, runner );
+
+			// the partner's own press was the last, after the runner's: no
+			// link. within outcome_late of the runner's, the runner's wins.
+			demos::robot_track_t earlier = runner_track( );
+			earlier.m_presses.push_back( press( 150, true, "btn" ) );
+			replay_demo_t own = door_demo( );
+			own.m_outcomes.push_back( outcome( 195, outcome_kind_t::press, "btn", 9 ) );
+			const bool partners = !gate_waits( own, buttoned, earlier ) && gate_waits( own, buttoned, runner );
+
+			// a trigger only the partner entered.
+			demos::map_io_t triggered;
+			add_entity( triggered, "trigger_once", "zone", { }, { { "OnStartTouch", "door_a-*", "Open" } } );
+			triggered.m_entities.back( ).m_box  = true;
+			triggered.m_entities.back( ).m_mins = { 100.0f, -50.0f, 0.0f };
+			triggered.m_entities.back( ).m_maxs = { 200.0f, 50.0f, 50.0f };
+			add_entity( triggered, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
+			const bool trigger = !gate_waits( door_demo( ), triggered, runner_track( ) );
+
+			// nothing behind it (a laser catcher, a timer): a link.
+			demos::map_io_t bare;
+			add_entity( bare, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
+			const bool nobody = gate_waits( door_demo( ), bare, runner_track( ) );
+
+			// a join's met input leads to it: the join's.
+			replay_demo_t   joined = door_demo( );
+			track_meeting_t meeting{ };
+			copy_text( meeting.m_name, sizeof( meeting.m_name ), "airlock" );
+			copy_text( meeting.m_target, sizeof( meeting.m_target ), "relay" );
+			meeting.m_kind   = meetings::kind_t::airlock;
+			meeting.m_box    = { meetings::robot_t::any, { 2000.0f, 2000.0f, 0.0f }, { 2100.0f, 2100.0f, 100.0f } };
+			meeting.m_arrive = meeting.m_meet = 5000;
+			joined.m_meetings.push_back( meeting );
+			const bool join = !gate_waits( joined, buttoned, runner );
+
+			const bool ok = runners && capped_once && partners && trigger && nobody && join;
+			if( !ok )
+				std::printf( "    gate wait: runner's %d %d partner's %d trigger %d nobody %d join %d\n", runners, capped_once, partners, trigger, nobody, join );
+			return ok;
+		}
+
+		bool test_gate_hold_and_ready( ) {
+			const meetings::meetings_t meetings;
+			demos::map_io_t            io;
+			add_entity( io, "prop_floor_button", "plate", { 0.0f, 0.0f, 0.0f }, { { "OnPressed", "door_a-*", "Open" } } );
+			add_entity( io, "prop_button", "pedestal", { 0.0f, 0.0f, 0.0f }, { { "OnPressed", "door_b-*", "Open" } } );
+			add_entity( io, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
+			add_entity( io, "prop_dynamic", "door_b-door_lower", { 1000.0f, 1000.0f, 0.0f } );
+
+			// the partner stands on the plate from 100 to 202 while the runner
+			// passes the door it holds open at 150.
+			replay_demo_t hold = partner_demo( );
+			walk( hold, 1, 300, { }, { } );
+			hold.m_gates.push_back( gate( "door_a", gate_kind_t::door, 120, 210, { 1000.0f, 0.0f, 0.0f } ) );
+			hold.m_outcomes.push_back( outcome( 100, outcome_kind_t::press, "plate", 9 ) );
+			hold.m_outcomes.push_back( outcome( 202, outcome_kind_t::release, "plate", 9 ) );
+			hold.m_presses.push_back( press( 100, true, "plate" ) );
+			hold.m_presses.push_back( press( 200, false, "plate" ) );
+			demos::robot_track_t passes = runner_track( );
+			walk( passes, 1, 250, { 0.0f, 0.0f, 0.0f }, { 2000.0f, 0.0f, 0.0f } );
+			build_links( hold, &meetings, &io, &passes );
+			const link_t*        held  = find_link( hold, link_kind_t::gate, link_side_t::hold );
+			const bool           holds = held && held->m_end == 202 && held->m_used > 100 && held->m_used <= 202 && held->m_lag == 202 - held->m_used && held->m_block > 100;
+			demos::robot_track_t away  = runner_track( );
+			walk( away, 1, 250, { 0.0f, 5000.0f, 0.0f }, { 0.0f, 5000.0f, 0.0f } );
+			build_links( hold, &meetings, &io, &away );
+			const bool no_pass = count( hold, link_kind_t::gate, link_side_t::hold ) == 0;
+
+			// the partner uses a timed pedestal at 100: the door opens at 110 and
+			// closes by itself at 300; the runner passes it at about 200.
+			replay_demo_t ready = partner_demo( );
+			walk( ready, 1, 350, { }, { } );
+			ready.m_gates.push_back( gate( "door_b", gate_kind_t::door, 110, 300, { 1000.0f, 1000.0f, 0.0f } ) );
+			ready.m_outcomes.push_back( outcome( 100, outcome_kind_t::use, "pedestal", 8 ) );
+			demos::robot_track_t comes = runner_track( );
+			walk( comes, 1, 300, { 1000.0f, -1000.0f, 0.0f }, { 1000.0f, 2000.0f, 0.0f } );
+			build_links( ready, &meetings, &io, &comes );
+			const link_t* timed   = find_link( ready, link_kind_t::gate, link_side_t::ready );
+			const bool    readies = timed && timed->m_used >= 110 && timed->m_used < 300 && timed->m_block >= 0 && timed->m_block < 100 && timed->m_reach > 0.0f && timed->m_lag == 0;
+			// closed by the partner's own outcome: not timed.
+			ready.m_outcomes.push_back( outcome( 298, outcome_kind_t::use, "pedestal", 8 ) );
+			build_links( ready, &meetings, &io, &comes );
+			const bool not_timed = count( ready, link_kind_t::gate, link_side_t::ready ) == 0;
+
+			const bool ok = holds && no_pass && readies && not_timed;
+			if( !ok ) {
+				std::printf( "    gate hold and ready: hold %d no pass %d ready %d not timed %d\n", holds, no_pass, readies, not_timed );
+				print_links( "hold", hold );
+			}
+			return ok;
+		}
+
+		bool test_join( ) {
+			const meetings::meetings_t meetings;
+			const demos::map_io_t      io;
+			replay_demo_t              demo = partner_demo( );
+			walk( demo, 1, 299, { }, { 990.0f, 0.0f, 0.0f } );
+			walk( demo, 300, 340, { 1000.0f, 0.0f, 0.0f }, { 1040.0f, 0.0f, 0.0f } );
+			walk( demo, 341, 400, { 1040.0f, 0.0f, 0.0f }, { 1040.0f, 0.0f, 0.0f } );
+			walk( demo, 401, 450, { 1300.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } );
+			demo.m_outcomes.push_back( outcome( 360, outcome_kind_t::portal, "orange portal 1" ) );
+			track_meeting_t meeting{ };
+			copy_text( meeting.m_name, sizeof( meeting.m_name ), "airlock" );
+			meeting.m_kind   = meetings::kind_t::airlock;
+			meeting.m_box    = { meetings::robot_t::any, { 1000.0f, -100.0f, 0.0f }, { 1100.0f, 100.0f, 100.0f } };
+			meeting.m_arrive = 300;
+			meeting.m_meet   = 350;
+			demo.m_meetings.push_back( meeting );
+			build_links( demo, &meetings, &io, nullptr );
+			const link_t* join = find_link( demo, link_kind_t::join, link_side_t::wait );
+			// b: the last grounded tick in the box after the outcome at 360;
+			// the partner stood still there from 341: that is its loitering.
+			const bool ok = join && join->m_made == 350 && join->m_used == 401 && join->m_block == 400 && join->m_loiter == 361 && join->m_lag == 50;
+			if( !ok )
+				print_links( "join", demo );
+			return ok;
+		}
+
+		bool test_press( ) {
+			demos::map_io_t      io;
+			meetings::meetings_t meetings;
+			meetings::meeting_t  group;
+			group.m_kind    = meetings::kind_t::both_press;
+			group.m_logic   = "manager";
+			group.m_window  = 1.0f;
+			group.m_presses = { { "b1", {} }, { "b2", { 500.0f, 0.0f, 0.0f } } };
+			meetings.m_meetings.push_back( group );
+
+			replay_demo_t demo = partner_demo( );
+			walk( demo, 1, 600, { }, { } );
+			demo.m_outcomes.push_back( outcome( 500, outcome_kind_t::use, "b1", 8 ) );
+			// the runner's button down at the partner's press: a link before it.
+			demos::robot_track_t first = runner_track( );
+			walk( first, 1, 600, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
+			first.m_presses.push_back( press( 490, true, "b2" ) );
+			first.m_presses.push_back( press( 600, false, "b2" ) );
+			build_links( demo, &meetings, &io, &first );
+			const link_t* down  = find_link( demo, link_kind_t::press, link_side_t::wait );
+			const bool    waits = down && down->m_used == 500 && down->m_made == 490 && down->m_block >= 0 && down->m_block < 500 && std::strcmp( down->m_target, "manager" ) == 0;
+
+			// the runner pressing after, within the window: the distance kept.
+			demos::robot_track_t after = runner_track( );
+			walk( after, 1, 600, { 300.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
+			after.m_presses.push_back( press( 540, true, "b2" ) );
+			build_links( demo, &meetings, &io, &after );
+			const link_t* later   = find_link( demo, link_kind_t::press, link_side_t::wait );
+			const bool    follows = later && later->m_made == 540 && later->m_reach > 0.0f;
+
+			// long before, and up again: the group didn't fire.
+			demos::robot_track_t early = runner_track( );
+			walk( early, 1, 600, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
+			early.m_presses.push_back( press( 300, true, "b2" ) );
+			early.m_presses.push_back( press( 310, false, "b2" ) );
+			build_links( demo, &meetings, &io, &early );
+			const bool unfired = count( demo, link_kind_t::press, link_side_t::wait ) == 0;
+
+			const bool ok = waits && follows && unfired;
+			if( !ok )
+				std::printf( "    press: waits %d follows %d unfired %d\n", waits, follows, unfired );
+			return ok;
+		}
+
+		bool test_object( ) {
+			replay_demo_t demo = partner_demo( );
+			walk( demo, 1, 500, { }, { 500.0f, 0.0f, 0.0f } );
+			partner_held_t held{ };
+			held.m_entity = 7;
+			held.m_from   = 400;
+			held.m_to     = 450;
+			held.m_path.push_back( { 400, { 400.0f, 0.0f, 0.0f }, { }, { }, 0u, 0u, 400 } );
+			demo.m_held.push_back( held );
+			build_links( demo, nullptr, nullptr, nullptr );
+			const bool none = count( demo, link_kind_t::object, link_side_t::wait ) == 0;
+
+			demos::taken_t taken{ };
+			taken.m_entity = 7;
+			taken.m_tick   = 300;
+			demo.m_taken.push_back( taken );
+			build_links( demo, nullptr, nullptr, nullptr );
+			const link_t* brought = find_link( demo, link_kind_t::object, link_side_t::wait );
+			const bool    ok      = none && brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399;
+			if( !ok )
+				print_links( "object", demo );
+			return ok;
+		}
+
+		bool test_contact( ) {
+			// standing on the runner from 200; side by side on the ground at
+			// 400; touching in the air at 600.
+			replay_demo_t demo = partner_demo( );
+			walk( demo, 1, 800, { }, { } );
+			demos::robot_track_t partner = runner_track( );
+			partner.m_robot              = robot_t::orange;
+			partner.m_grounds            = { { 1, 0 }, { 200, 1 }, { 250, 0 }, { 590, -1 }, { 620, 0 } };
+			demos::robot_track_t runner  = runner_track( );
+			walk( runner, 1, 380, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
+			walk( runner, 381, 420, { 20.0f, 0.0f, 0.0f }, { 20.0f, 0.0f, 0.0f } );
+			walk( runner, 421, 590, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
+			walk( runner, 591, 800, { 20.0f, 0.0f, 0.0f }, { 20.0f, 0.0f, 0.0f } );
+			build_links( demo, nullptr, nullptr, &runner, &partner );
+			std::vector< std::int32_t > waits;
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind == link_kind_t::contact && link.m_side == link_side_t::wait )
+					waits.push_back( link.m_used );
+			}
+			const bool partner_side = waits == std::vector< std::int32_t >{ 200, 591 };
+
+			// the runner on the partner from 700 to 720; the partner moves
+			// away at 730.
+			replay_demo_t held = partner_demo( );
+			walk( held, 1, 729, { }, { } );
+			walk( held, 730, 800, { 100.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
+			demos::robot_track_t rider = runner_track( );
+			walk( rider, 1, 800, { 0.0f, 0.0f, 72.0f }, { 0.0f, 0.0f, 72.0f } );
+			rider.m_grounds = { { 1, 0 }, { 700, 2 }, { 720, 0 } };
+			build_links( held, nullptr, nullptr, &rider, nullptr );
+			const link_t* hold  = find_link( held, link_kind_t::contact, link_side_t::hold );
+			const bool    rides = hold && hold->m_used == 700 && hold->m_end == 730 && hold->m_lag == 30;
+			const bool    ok    = partner_side && rides;
+			if( !ok ) {
+				std::printf( "    contact: partner side %d rides %d\n", partner_side, rides );
+				print_links( "contact", demo );
+			}
+			return ok;
+		}
+
+		bool test_gate_values( ) {
+			// a door's sequence values while open, a fizzler's disabled 1, and
+			// every gate's entity.
+			std::vector< demos::gate_change_t > changes;
+			const auto                          change = [ & ]( std::int32_t tick, std::int32_t entity, gate_kind_t kind, demos::gate_prop_t prop, std::int64_t value, const char* name ) {
+                demos::gate_change_t one{ };
+                one.m_tick   = tick;
+                one.m_entity = entity;
+                one.m_kind   = kind;
+                one.m_prop   = prop;
+                one.m_value  = value;
+                copy_text( one.m_name, sizeof( one.m_name ), name );
+                changes.push_back( one );
+			};
+			change( 100, 40, gate_kind_t::door, demos::gate_prop_t::sequence, 3, "door_a-door_lower" );
+			change( 101, 41, gate_kind_t::door, demos::gate_prop_t::sequence, 4, "door_a-door_upper" );
+			change( 150, 50, gate_kind_t::fizzler, demos::gate_prop_t::disabled, 1, "fizz" );
+			change( 160, 60, gate_kind_t::projector, demos::gate_prop_t::enabled, 1, "bridge" );
+			change( 200, 40, gate_kind_t::door, demos::gate_prop_t::sequence, 1, "door_a-door_lower" );
+			const std::vector< gate_t > gates = demos::gates_from( changes );
+			const bool                  ok    = gates.size( ) == 3 && gates[ 0 ].m_entity == 40 && gates[ 0 ].m_prop == demos::gate_prop_t::sequence && gates[ 0 ].m_value_count == 2 &&
+			                gates[ 0 ].m_values[ 0 ] == 3 && gates[ 0 ].m_values[ 1 ] == 4 && gates[ 0 ].m_close == 200 && gates[ 1 ].m_entity == 50 && gates[ 1 ].m_value_count == 1 &&
+			                gates[ 1 ].m_values[ 0 ] == 1 && gates[ 2 ].m_kind == gate_kind_t::projector && gates[ 2 ].m_prop == demos::gate_prop_t::enabled;
+			if( !ok )
+				std::printf( "    gate values: %zu gates\n", gates.size( ) );
+			return ok;
+		}
+
+		// ---- the world record demos -----------------------------------------------------
+
+		const std::uint8_t* bytes_of( const std::string& text ) noexcept {
+			return reinterpret_cast< const std::uint8_t* >( text.data( ) );
+		}
+
+		// a board pair read as Replay::load reads it, with its track and links
+		// built; other "" for a run with only the partner's demo.
+		bool board_links( const char* id, const char* other, replay_demo_t& demo, demos::robot_track_t& runner, demos::robot_track_t& partner ) {
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			const std::string game   = os::environment_variable( "P2SR_TEST_GAME" );
+			std::string       bytes, other_bytes;
+			if( folder.empty( ) || game.empty( ) || !read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 ) )
+				return false;
+			const robot_t robot  = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
+			const robot_t theirs = robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+			if( !read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, demo ) ||
+			    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, partner ) || !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), theirs, runner ) )
+				return false;
+			if( other[ 0 ] && read_file( folder + "/board_" + other + ".dem", other_bytes, 64u << 20 ) ) {
+				demos::robot_track_t own;
+				share_timer( bytes_of( other_bytes ), other_bytes.size( ), demo );
+				if( share_gates( bytes_of( other_bytes ), other_bytes.size( ), demo ) && demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), theirs, own ) ) {
+					demos::continue_track( own, runner );
+					runner = std::move( own );
+				}
+				share_outcomes( bytes_of( other_bytes ), other_bytes.size( ), demo );
+			}
+			meetings::meetings_t meetings;
+			demos::map_io_t      io;
+			std::string          error;
+			const bool           has_meetings = meetings::read_meetings( fixture_path( "../src/features/meetings/base" ), demo.m_map, meetings, error );
+			const bool           has_io       = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
+			build_track( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner );
+			build_links( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner, &partner );
+			return has_meetings && has_io;
+		}
+
+		// ticks of a guest's demo may be off by its packet step.
+		bool near_tick( std::int32_t tick, std::int32_t wanted ) noexcept {
+			return std::abs( tick - wanted ) <= outcome_late;
+		}
+
+		const link_t* portal_link( const replay_demo_t& demo, link_side_t side, std::int32_t used ) {
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind == link_kind_t::portal && link.m_side == side && near_tick( link.m_used, used ) )
+					return &link;
+			}
+			return nullptr;
+		}
+
+		bool has_join( const replay_demo_t& demo, const char* name ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == link_kind_t::join && std::strcmp( demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ].m_name, name ) == 0;
+			} );
+		}
+
+		bool hold_is( const link_t* hold, std::int32_t k, std::int32_t e, std::int32_t lag ) {
+			return hold && near_tick( hold->m_used, k ) && near_tick( hold->m_end, e ) && std::abs( hold->m_lag - lag ) <= 2 * outcome_late;
+		}
+
+		bool contact_near( const replay_demo_t& demo, link_side_t side, std::int32_t from, std::int32_t to ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == link_kind_t::contact && link.m_side == side && link.m_used >= from && link.m_used <= to;
+			} );
+		}
+
+		struct pair_t {
+			const char* m_name;
+			const char* m_partner;
+			const char* m_runner;
+			bool ( *m_check )( const replay_demo_t& demo, const demos::robot_track_t& runner, const demos::robot_track_t& partner );
+		};
+
+		bool laser_crusher( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind == link_kind_t::portal )
+					return false;
+			}
+			for( const link_t& link : demo.m_links ) {
+				const track_meeting_t* meeting = link.m_kind == link_kind_t::join ? &demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ] : nullptr;
+				path_t                 at{ };
+				if( meeting && std::strcmp( meeting->m_name, "team_door" ) == 0 && link.m_block > 876 && path_at( demo.m_moments, link.m_block, at ) &&
+				    in_box( meeting->m_box, at.m_position ) )
+					return true;
+			}
+			return false;
+		}
+
+		bool flings( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			const link_t* wait    = portal_link( demo, link_side_t::wait, 928 );
+			const bool    through = wait && wait->m_made == 921 && wait->m_used == 928 && std::strcmp( wait->m_gates[ 0 ].m_name, "blue portal 2" ) == 0 &&
+			                     wait->m_gates[ 0 ].m_open == 893 && std::strcmp( wait->m_gates[ 1 ].m_name, "blue portal 1" ) == 0 && wait->m_gates[ 1 ].m_open == 921;
+			// both walking to the exit, side by side: no contact.
+			return hold_is( portal_link( demo, link_side_t::hold, 619 ), 619, 709, 90 ) && has_join( demo, "airlock_2" ) && through &&
+			       !contact_near( demo, link_side_t::wait, 1085, 1108 );
+		}
+
+		bool flings_other_way( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return portal_link( demo, link_side_t::wait, 618 ) && hold_is( portal_link( demo, link_side_t::hold, 929 ), 929, 979, 50 );
+		}
+
+		bool bridge_testing( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			const link_t* wait = portal_link( demo, link_side_t::wait, 1708 );
+			return wait && near_tick( wait->m_made, 1703 ) && count( demo, link_kind_t::portal, link_side_t::hold ) == 1 &&
+			       hold_is( portal_link( demo, link_side_t::hold, 2235 ), 2235, 2471, 236 );
+		}
+
+		bool fling_crushers( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			const link_t* wait = portal_link( demo, link_side_t::wait, 958 );
+			// transition_exit_doorway_1 (687) follows orange's own press;
+			// transition_exit_doorway_2 (966) orange's use at 968, within
+			// outcome_late: neither is a gate link. side by side at the exit: no contact.
+			const bool doors = std::none_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == link_kind_t::gate && std::strncmp( link.m_gates[ 0 ].m_name, "transition_exit_doorway", 23 ) == 0;
+			} );
+			return wait && near_tick( wait->m_made, 941 ) && has_join( demo, "team_door" ) && doors && !contact_near( demo, link_side_t::wait, 1186, 1210 );
+		}
+
+		bool buttons( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return hold_is( portal_link( demo, link_side_t::hold, 755 ), 755, 954, 199 ) && has_join( demo, "entry_airlock" ) &&
+			       !contact_near( demo, link_side_t::wait, 1324, 1348 );
+		}
+
+		// orange stands on blue at 1244.
+		bool come_along( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& partner ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == link_kind_t::contact && near_tick( link.m_used, 1244 ) && demos::ground_at( partner, link.m_used ) == 1;
+			} );
+		}
+
+		// blue lands on orange at 1121 and stays there to the end: orange
+		// never moves away, so nothing is held. orange touches blue in the
+		// air at 1082.
+		bool laser_funnel( const replay_demo_t& demo, const demos::robot_track_t& runner, const demos::robot_track_t& partner ) {
+			const link_t* bump = nullptr;
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind == link_kind_t::contact && link.m_side == link_side_t::wait && near_tick( link.m_used, 1082 ) )
+					bump = &link;
+			}
+			return demos::ground_at( runner, 1121 ) == 2 && count( demo, link_kind_t::contact, link_side_t::hold ) == 0 && bump &&
+			       demos::ground_at( partner, bump->m_used ) < 0;
+		}
+
+		// the touch at 664 has orange in the air, the one at 956 has it
+		// standing on a ledge (an entity, not blue).
+		bool multifling( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& partner ) {
+			return contact_near( demo, link_side_t::wait, 658, 670 ) && demos::ground_at( partner, 664 ) < 0 && !contact_near( demo, link_side_t::wait, 950, 966 ) &&
+			       demos::ground_at( partner, 958 ) > 2;
+		}
+
+		bool test_world_records( ) {
+			constexpr pair_t pairs[]{
+			    { "Laser Crusher", "156179", "156180", laser_crusher },
+			    { "Flings", "131850", "131849", flings },
+			    { "Flings, blue", "131849", "131850", flings_other_way },
+			    { "Bridge Testing", "129453", "129454", bridge_testing },
+			    { "Fling Crushers", "124194", "124195", fling_crushers },
+			    { "Buttons", "111780", "111781", buttons },
+			    { "Come Along", "126673", "", come_along },
+			    { "Laser + Funnel", "187336", "187335", laser_funnel },
+			    { "Multifling", "139388", "139389", multifling },
+			};
+			bool ok = true;
+			int  ran{ };
+			for( const pair_t& pair : pairs ) {
+				replay_demo_t        demo;
+				demos::robot_track_t runner, partner;
+				if( !board_links( pair.m_partner, pair.m_runner, demo, runner, partner ) ) {
+					std::printf( "    world record links: %s skipped (no P2SR_TEST_DEMOS demos or P2SR_TEST_GAME map)\n", pair.m_name );
+					continue;
+				}
+				++ran;
+				const bool right = pair.m_check( demo, runner, partner );
+				if( !right )
+					print_links( pair.m_name, demo );
+				ok = ok && right;
+			}
+			std::printf( "    world record links: %d of %zu pairs ran\n", ran, sizeof( pairs ) / sizeof( pairs[ 0 ] ) );
+			return ok;
+		}
+
+		constexpr test_t tests[]{
+		    { "partner links grounded", test_grounded },
+		    { "partner links block tick", test_block_tick },
+		    { "partner links portals", test_portal_links },
+		    { "partner links gate wait", test_gate_wait },
+		    { "partner links gate hold and ready", test_gate_hold_and_ready },
+		    { "partner links join", test_join },
+		    { "partner links press", test_press },
+		    { "partner links object", test_object },
+		    { "partner links contact", test_contact },
+		    { "partner links gate values", test_gate_values },
+		    { "partner links world records", test_world_records },
+		};
+	}
+
+	// partner link tests go here, in this file only.
+	test_table_t partner_links_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

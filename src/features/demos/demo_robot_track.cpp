@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <memory>
 
@@ -36,6 +37,7 @@ namespace p2sr::demos {
 			std::int64_t    m_flags{ };
 			bool            m_ducked{ };
 			bool            m_in_view{ };
+			std::int32_t    m_ground{ -1 };  // m_hGroundEntity's index; -1 for none
 		};
 
 		// a view's moment before the packet's tick is known.
@@ -89,6 +91,8 @@ namespace p2sr::demos {
 				player->m_flags = value.m_integer;
 			else if( std::strcmp( name, "m_bDucked" ) == 0 )
 				player->m_ducked = value.m_integer != 0;
+			else if( std::strcmp( name, "m_hGroundEntity" ) == 0 )
+				player->m_ground = static_cast< std::uint64_t >( value.m_integer ) == no_handle ? -1 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
 		}
 
 		void on_leave( void* context, std::int32_t entity, bool deleted ) {
@@ -206,6 +210,9 @@ namespace p2sr::demos {
                             gaps.back( ).m_to = tick;
                         const track_moment_t moment{ tick, position, { player.m_pitch, player.m_yaw, 0.0f }, player.m_ducked || ( player.m_flags & flag_ducking ) != 0 };
                         add_moment( both.m_tracks[ index ].m_moments, moment );
+                        std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
+                        if( grounds.empty( ) || grounds.back( ).m_entity != player.m_ground )
+                            grounds.push_back( { tick, player.m_ground } );
                         seen[ index ]       = true;
                         seen_until[ index ] = tick;
                     }
@@ -293,6 +300,31 @@ namespace p2sr::demos {
 			}
 			position = std::prev( after )->m_position;
 			return true;
+		}
+	}
+
+	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept {
+		const auto after = std::upper_bound( track.m_grounds.begin( ), track.m_grounds.end( ), tick, []( std::int32_t wanted, const track_ground_t& one ) {
+			return wanted < one.m_tick;
+		} );
+		return after == track.m_grounds.begin( ) ? -1 : std::prev( after )->m_entity;
+	}
+
+	void continue_track( robot_track_t& track, const robot_track_t& seen ) {
+		const std::int32_t end   = track.m_moments.empty( ) ? std::numeric_limits< std::int32_t >::min( ) : track.m_moments.back( ).m_tick;
+		const auto         after = [ end ]( const auto& one ) {
+            return one.m_tick > end;
+		};
+		const auto add = [ & ]( auto& to, const auto& from ) {
+			std::copy_if( from.begin( ), from.end( ), std::back_inserter( to ), after );
+		};
+		add( track.m_moments, seen.m_moments );
+		add( track.m_portals, seen.m_portals );
+		add( track.m_presses, seen.m_presses );
+		add( track.m_grounds, seen.m_grounds );
+		for( const track_gap_t& gap : seen.m_gaps ) {
+			if( gap.m_to < 0 || gap.m_to > end )
+				track.m_gaps.push_back( { std::max( gap.m_from, end ), gap.m_to } );
 		}
 	}
 

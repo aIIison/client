@@ -579,6 +579,52 @@ Hidden game runs (Windows, 2026-12-19):
 | `partner_flings` (Flings, #1458) | before: waited at the edge of airlock 2's unturned box (run tick 742), outside the game's trigger, for good; after: waited in airlock 2 at 748, met when blue came in at server tick 547, finished 12.96 (WR 12.98); on Strict 12.98, no waits |
 | `meeting_retry_loop` | from airlock 1 (met 933) to the team door (met 1440): two passes, 8.45 and 8.43 |
 
+## Links (#1496, AT2)
+
+A link is a moment in the recording where one robot used something the other one made. The
+links are read once per track, on the loader thread: `build_links` in `partner_links.{h,cpp}`,
+called by `Replay::load` after `build_track`. They go into `replay_demo_t::m_links`, sorted by
+block tick (committed links by their use). Nothing plays them yet: that is AT3. The rules are
+in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
+
+- **Each link** has `m_made` (`p`), `m_used` (`c`, or the runner's first use `k`), `m_end` (`e`,
+  holds only), `m_block` (`b`, or -1 for a committed link), `m_loiter` and `m_lag`, plus what its
+  live check needs: the portal pair or the gate, with its volume (`m_volume`), the join's index,
+  the press group's logic and window, and a place with the recording's distance to it.
+- **Block tick** (`block_tick`): the last grounded tick (`grounded`) of the partner before the
+  limit, from one past its last outcome before that limit and never before the run's start.
+- **Kinds:** 1 and 2, portals: a step faster than `fastest` between two portals of the other
+  robot's, one hold per placement, and no hold without a close. 3, a gate the partner meets after
+  it opened, unless a join's met input leads to it or the last activation of its buttons and
+  triggers was the partner's (the runner's wins a tie within `outcome_late`). 4, a floor button
+  the partner stands on while the runner passes. 5, a timed gate the partner opens. 6, joins,
+  standing in the box. 7, press groups from the meetings file and twin levers. 8, objects the
+  runner brought. 9, contact, from `m_hGroundEntity`: the partner on the runner, the runner on the
+  partner (a hold until the partner moves away), and touches in the air.
+- **Data added for them:** `demos::gate_t` keeps `m_entity` for every kind, plus the prop of
+  its opening change and the values that prop had while the gate was open (`m_prop`,
+  `m_values`, `m_value_count`). Projectors (`m_bEnabled`) and gel sprayers (`m_bActive`) are
+  gates. `robot_track_t::m_grounds` holds what each robot stood on, and `continue_track` carries
+  a runner's own demo on with what the partner's demo saw after the runner's demo ended.
+- **Sources:** the runner's track comes from the runner's own demo when it belongs to the same
+  run, else from the partner's demo, where it has gaps. The partner's ground comes from its own
+  demo. Kinds 3 to 7 need the map's file and its meetings file.
+
+Checked on the world record demos (`tests/test_partner_links.cpp`, with `P2SR_TEST_DEMOS` and
+`P2SR_TEST_GAME`, 2026-12-20, Windows):
+
+| Pair (partner, runner) | Links found |
+|---|---|
+| Laser Crusher (156179, 156180) | join `team_door`, `b` 944, inside the box after the shot at 876; no portal link |
+| Flings (131850, 131849) | portal hold `k` 619, `e` 709, lag 90; join `airlock_2`; portal wait blue 2 (893) to blue 1 (921), `p` 921, `c` 928 |
+| Flings (131849, 131850) | portal wait `c` 618; portal hold `k` 929, `e` 979, lag 50 |
+| Bridge Testing (129453, 129454) | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, lag 236 |
+| Fling Crushers (124194, 124195) | portal wait `p` 941, `c` 958; join `team_door`; no gate link for either `transition_exit_doorway`. No press link: the runner never pressed `button_fling_2`, because orange's own presses of `button_fling_1` (682 and 688) opened the first door |
+| Buttons (111780, 111781) | portal hold `k` 755, `e` 954, lag 199; join `entry_airlock`. The `race_buttons` press group waits for #1417's meetings entry |
+| Come Along (126673, no runner demo) | contact: orange on blue at 1244 |
+| Laser + Funnel (187336, 187335) | blue on orange from 1121 (blue's own demo ends at 1110; the rest comes from orange's demo). There is no hold, because orange doesn't move away before its track ends. A touch in the air at 1080 |
+| Multifling (139388, 139389) | a touch in the air at 663; none at 956, where orange stands on a ledge |
+
 ## Inputs in any case, both robots' halves, a ball taken in, and holds that give up (#1000)
 
 Two holds the maintainer found waiting for good, a third found while checking the other maps,

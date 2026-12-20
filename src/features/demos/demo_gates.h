@@ -12,8 +12,9 @@
 // entity updates (demo_entities.h). doors and airlock doors (an animated
 // entity named "...door...": its sequence or playback rate), fizzlers (a
 // named CTriggerPortalCleanser turned on or off), moving parts (a named
-// CFuncMoveLinear or CBaseDoor) and portals (placed or gone, and who fired
-// them). a demo has only what its player's client had in view. an entity
+// CFuncMoveLinear or CBaseDoor), portals (placed or gone, and who fired
+// them), and named bridge and funnel projectors and gel sprayers switched on
+// or off (#1496). a demo has only what its player's client had in view. an entity
 // that comes back into view is handed its class's baseline first, which the
 // server's update doesn't override when the client kept the entity's own
 // state: those values are passed over for an entity seen before. a change is
@@ -25,8 +26,10 @@ namespace p2sr::demos {
 		fizzler,
 		mover,
 		portal,
-		pickup,   // an object the other robot picked up (#965), from demo_carried.h; never a change
-		catches,  // an object the player catches in flight (#1026), from demo_carried.h; never a change
+		pickup,     // an object the other robot picked up (#965), from demo_carried.h; never a change
+		catches,    // an object the player catches in flight (#1026), from demo_carried.h; never a change
+		projector,  // a named CBaseProjector or CPropTractorBeamProjector (a bridge or a funnel) switched on or off
+		sprayer,    // a named CPaintSprayer (a gel sprayer) switched on or off
 	};
 
 	enum class gate_prop_t : std::uint8_t {
@@ -35,7 +38,10 @@ namespace p2sr::demos {
 		disabled,       // m_bDisabled: a fizzler off (1) or on (0)
 		movement,       // m_movementType: a moving part's
 		activated,      // m_bActivated: a portal placed (1) or gone (0); placed again elsewhere is 1 again
+		enabled,        // m_bEnabled: a projector on (1) or off (0)
+		active,         // m_bActive: a gel sprayer on (1) or off (0)
 	};
+	inline constexpr std::size_t gate_prop_count{ 7 };
 
 	// which demo of a coop run saw a change.
 	inline constexpr std::uint8_t seen_by_blue{ 1u << 0 };
@@ -89,9 +95,9 @@ namespace p2sr::demos {
 			entity_origin_t m_origin{ };
 			std::int32_t    m_owner{ };
 			std::int32_t    m_portal{ 1 };
-			std::int64_t    m_values[ 5 ]{ };  // the last value of each gate_prop_t
-			std::uint8_t    m_known{ };        // which of them are known
-			std::int64_t    m_pending[ 5 ]{ };
+			std::int64_t    m_values[ gate_prop_count ]{ };  // the last value of each gate_prop_t
+			std::uint8_t    m_known{ };                      // which of them are known
+			std::int64_t    m_pending[ gate_prop_count ]{ };
 			std::uint8_t    m_sent{ };      // which of them this packet sent
 			bool            m_touched{ };   // by this packet
 			bool            m_seen{ };      // in an earlier packet
@@ -127,7 +133,15 @@ namespace p2sr::demos {
 		std::int32_t m_owner;     // a portal's: who fired it, 1 (blue) or 2 (orange); 0 for the rest
 		std::int32_t m_portal;    // a portal's: 1 or 2 (m_bIsPortal2); 0 for the rest
 		std::uint8_t m_seen;      // seen_by_blue, seen_by_orange: whose demos had its opening
-		std::int32_t m_entity;    // a portal's entity index in the run (#1007); -1 for the rest
+		std::int32_t m_entity;    // the entity index in the run of its opening change (#1007, #1496)
+		// the prop of its opening change and the values that prop had while
+		// it was open (#1496), at most four: a door's m_nSequence, or its
+		// m_flPlaybackRate when that opened it; a fizzler's m_bDisabled 1, a
+		// mover's m_movementType, a portal's m_bActivated 1, a projector's
+		// m_bEnabled 1, a sprayer's m_bActive 1.
+		gate_prop_t  m_prop;
+		std::int64_t m_values[ 4 ];
+		std::int32_t m_value_count;
 	};
 
 	// the gates in a run's changes (merged or one demo's), in opening order.
@@ -136,6 +150,6 @@ namespace p2sr::demos {
 	// placed, and a moving part opens each time it starts moving.
 	std::vector< gate_t > gates_from( const std::vector< gate_change_t >& changes );
 
-	// a gate's kind as a word: door, fizzler, mover, portal.
+	// a gate's kind as a word: door, fizzler, mover, portal, projector, sprayer.
 	const char* gate_kind_name( gate_kind_t kind ) noexcept;
 }

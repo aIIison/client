@@ -14,49 +14,10 @@
 // meetings, catch up and savestates.
 namespace p2sr::recorded_partner {
 	namespace {
-		// faster than the game lets a player move (sv_maxvelocity on each
-		// axis): a portal, not a speed.
-		constexpr float fastest{ 6100.0f };
 		constexpr float ticks_per_second{ 60.0f };
-		// a standing player's half width and height around its feet.
-		constexpr float hull_half{ 16.0f };
-		constexpr float hull_height{ 72.0f };
-		// how far an input is followed back to its buttons.
-		constexpr int max_depth{ 8 };
-		// an unnamed button of the map is the runner's press this near.
-		constexpr float button_reach{ 32.0f };
 
 		std::int32_t delay_ticks( float seconds ) noexcept {
 			return seconds > 0.0f ? static_cast< std::int32_t >( std::ceil( seconds * ticks_per_second - 0.01f ) ) : 0;
-		}
-
-		// owner's portal up at tick nearest to at, within gate_reach; null
-		// for none.
-		const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick, const vector_t& at ) noexcept {
-			const demos::gate_t* nearest = nullptr;
-			float                best    = gate_reach;
-			for( const demos::gate_t& gate : gates ) {
-				if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != owner || gate.m_open > tick || ( gate.m_close >= 0 && gate.m_close <= tick ) )
-					continue;
-				const float away = apart( gate.m_position, at );
-				if( away <= best ) {
-					best    = away;
-					nearest = &gate;
-				}
-			}
-			return nearest;
-		}
-
-		// the robot's moment at or before tick, null before the first or in
-		// a gap of the track.
-		const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept {
-			auto at = std::upper_bound( moments.begin( ), moments.end( ), tick, []( std::int32_t wanted, const demos::track_moment_t& one ) {
-				return wanted < one.m_tick;
-			} );
-			if( at == moments.begin( ) )
-				return nullptr;
-			--at;
-			return tick - at->m_tick <= max_moment_gap ? &*at : nullptr;
 		}
 
 		// the meeting's box for a robot: its own, else one for either.
@@ -73,23 +34,6 @@ namespace p2sr::recorded_partner {
 			if( any )
 				box = *any;
 			return any != nullptr;
-		}
-
-		const demos::map_io_entity_t* named( const demos::map_io_t& io, const char* name ) noexcept {
-			for( const demos::map_io_entity_t& entity : io.m_entities ) {
-				if( equal_without_case( entity.m_target_name, name ) )
-					return &entity;
-			}
-			return nullptr;
-		}
-
-		// an output's target names the entity (a target may end in '*').
-		bool targets( const std::string& target, const std::string& name ) noexcept {
-			if( target.empty( ) || name.empty( ) )
-				return false;
-			if( target.back( ) == '*' )
-				return starts_without_case( name.c_str( ), target.c_str( ), target.size( ) - 1 );
-			return equal_without_case( target, name.c_str( ) );
 		}
 
 		// the buttons behind the entity at index: its own, when it is one, or
@@ -120,8 +64,7 @@ namespace p2sr::recorded_partner {
 			return std::any_of( presses.begin( ), presses.end( ), [ & ]( const demos::press_change_t& press ) {
 				if( !press.m_down || press.m_tick >= before )
 					return false;
-				return button.m_target_name.empty( ) || !press.m_name[ 0 ] ? apart( button.m_origin, press.m_position ) <= button_reach
-				                                                           : equal_without_case( button.m_target_name, press.m_name );
+				return same_button( button, press.m_name, press.m_position );
 			} );
 		}
 

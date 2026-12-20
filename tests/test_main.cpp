@@ -56,6 +56,7 @@ int main( ) {
 	    speedrun_tests,
 	    fullgame_board_tests,
 	    demo_robot_track_tests,
+	    partner_links_tests,
 	};
 
 	bool passed = true;

@@ -54,6 +54,13 @@ namespace p2sr::demos {
 		vector_t     m_angles;    // its facing; zero when not sent
 	};
 
+	// what the robot stands on from a tick on (#1496): its m_hGroundEntity,
+	// an entity index (the other robot's is 1 or 2), -1 for nothing.
+	struct track_ground_t {
+		std::int32_t m_tick;  // the server's
+		std::int32_t m_entity;
+	};
+
 	struct robot_track_t {
 		robot_t                       m_robot{ robot_t::none };
 		track_source_t                m_source{ track_source_t::none };
@@ -62,7 +69,18 @@ namespace p2sr::demos {
 		std::vector< track_gap_t >    m_gaps;      // by tick; only from entities
 		std::vector< track_portal_t > m_portals;   // by tick
 		std::vector< press_change_t > m_presses;   // by tick: the buttons it went nearest to as they went down, and up again
+		std::vector< track_ground_t > m_grounds;   // by tick: each change of what it stands on, while in view
 	};
+
+	// what a track's robot stood on at a tick: -1 for nothing, or before
+	// the first known.
+	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept;
+
+	// a robot's track from its own demo goes on with what another demo of
+	// the same run saw of it after its last moment (#1496): an own demo can
+	// stop before the run's end. its moments, gaps, portals, presses and
+	// grounds from then on are added.
+	void continue_track( robot_track_t& track, const robot_track_t& seen );
 
 	// who recorded a demo: the robot of its player (none for single player)
 	// and whether both robots played on that one game (Solo Co-op: the
