@@ -611,8 +611,9 @@ or rides). AT5 adds it; nothing else depends on it.
   so it stands at its last landing, 612, 23 ticks before the recording's portal (an on-time
   runner holds it that long). With the runner held 300 ticks before its shot, blue stood 225
   ticks in Vault Entrance and 254 in Propulsion Retrieval, and both runs finished.
-  Not covered: an unnamed button's outcome can't be listened for or done for the partner
-  (`find_script` finds by name), so it is logged as missed though the press happened.
+  An unnamed button's outcome is listened for and done for the partner like a named one:
+  `find_script` takes ours at the run's index (a map's entity has the same one in every game
+  of it) when it stands where the run's did.
 - *Live:* the source ran: our sprayer's `m_bActive` set (`server_entity_field`) while the
   runner's live pair serves the recording's places (as kind 1; no pair of the runner's: the
   sprayer alone). Or, as a fast pass, `EngineBridge::paint_at( place, power )`, the gel on the

@@ -64,8 +64,8 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the VScript expression for our entity of an outcome: the button
-		// named as in the run nearest its place, or the object of class
-		// nearest at.
+		// named as in the run nearest its place (an unnamed one by index),
+		// or the object of class nearest at.
 		bool find_script( const partner_outcome_t& outcome, const char* class_name, const vector_t& at, char* text, std::size_t size ) {
 			int written{ };
 			if( outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ) {
@@ -73,6 +73,13 @@ namespace p2sr::recorded_partner {
 					return false;
 				written = std::snprintf( text, size, R"(Entities.FindByClassnameNearest("%s",Vector(%.2f,%.2f,%.2f),%.0f))", class_name, static_cast< double >( at.m_x ),
 				                         static_cast< double >( at.m_y ), static_cast< double >( at.m_z ), static_cast< double >( object_reach ) );
+			} else if( !outcome.m_name[ 0 ] ) {
+				// an unnamed button (#1521): ours at the run's index (a map's
+				// entity has the same in every game of it), when it stands
+				// where the run's did.
+				written = std::snprintf( text, size, R"((function(e){return e&&(e.GetOrigin()-Vector(%.2f,%.2f,%.2f)).Length()<=%.0f?e:null})(EntIndexToHScript(%d)))",
+				                         static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
+				                         static_cast< double >( outcome.m_position.m_z ), static_cast< double >( object_reach ), outcome.m_entity );
 			} else {
 				if( !plain( outcome.m_name ) )
 					return false;
