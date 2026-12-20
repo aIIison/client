@@ -1091,9 +1091,9 @@ namespace p2sr::recorded_partner {
 		std::int32_t                m_waited{ };  // server ticks stood since the level's start
 		bool                        m_looked_up{ };
 		bool                        m_keep_rest{ };
-		std::int32_t                m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };  // live_portal's, by slot and portal
-		std::int32_t                m_portals_looked{ -1 };                         // the server tick they were last looked for
-		vector_t                    m_runner_before{ };                             // the other player at the last follow
+		std::int32_t                m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };         // live_portal's, by slot and portal
+		std::int32_t                m_portals_looked[ 2 ][ 2 ]{ { -1, -1 }, { -1, -1 } };  // the server tick each was last looked for: one shared timer starved the others
+		vector_t                    m_runner_before{ };                                    // the other player at the last follow
 		bool                        m_runner_before_known{ };
 		bool                        m_exact{ };       // Exact playback, this level
 		bool                        m_trips_wait{ };  // set_trips_wait

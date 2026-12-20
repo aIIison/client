@@ -1737,6 +1737,23 @@ namespace p2sr::tests {
 			return stands && lagging && goes && after;
 		}
 
+		// #1516: a gate wait is watched from its p, and one whose check holds
+		// and is old enough by the time the track gets there doesn't slow it
+		// (Turret Walls' @exit_door, opened on time, lag 43).
+		bool test_clock_aging( ) {
+			using namespace recorded_partner;
+			link_t door = link_at( link_kind_t::gate, link_side_t::wait );
+			door.m_made = 610;
+			door.m_lag  = 40;
+			hold_rig_t rig( linked_run( { door } ) );
+			door_world( rig, 1 );
+			rig.m_replay.start( 1000 );
+			const bool on = on_time( rig, 1000, 1060 ) && rig.m_replay.link_states( )[ 0 ].m_free && rig.m_replay.waited( ) == 0;
+			if( !on )
+				std::printf( "    clock aging: %.2f since %d\n", rig.m_replay.track( ), rig.m_replay.link_states( )[ 0 ].m_since );
+			return on;
+		}
+
 		// a free link is passed at rate 1; on time its loitering plays as
 		// recorded, and late (a 30 tick hold at 610) the loitering takes the
 		// lateness back up to its block, never past the recording's time.
@@ -1849,9 +1866,27 @@ namespace p2sr::tests {
 			moved.m_entities[ 20 ].m_position = entry;
 			moved.follow( 1031, 1060 );
 			const bool back = off && state.m_since == 1031 && state.m_free;
-			if( !( through && before && back && drive_goes ) )
-				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d) drive %d (%d)\n", through, waits, before, back, off, drive_goes, drive_waits );
-			return through && before && back && drive_goes;
+			// #1516: the portal's placement before, overlapping the pair's
+			// place, isn't the pair (Cooperative Bridges' orange portal 1).
+			portal.m_lag               = 0;
+			portal.m_gates[ 0 ].m_open = 640;
+			replay_demo_t replaced     = linked_run( { portal } );
+			gate_t        earlier      = portal.m_gates[ 0 ];
+			earlier.m_open             = 500;
+			earlier.m_position         = { 100.0f, 50.0f, 50.0f };
+			replaced.m_gates           = { earlier, portal.m_gates[ 0 ] };
+			hold_rig_t old_place( replaced );
+			portal_world( old_place, { 100.0f, 48.0f, 50.0f }, exit, true );
+			old_place.m_replay.start( 1000 );
+			old_place.follow( 1000, 1150 );
+			const bool kept_off                   = old_place.m_replay.track( ) == 650.0;
+			old_place.m_entities[ 20 ].m_position = entry;
+			old_place.follow( 1151, 1151 );
+			const bool replaced_goes = kept_off && old_place.m_replay.track( ) == 651.0;
+			if( !( through && before && back && drive_goes && replaced_goes ) )
+				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d) drive %d (%d) replaced %d (%d)\n", through, waits, before, back, off, drive_goes,
+				             drive_waits, replaced_goes, kept_off );
+			return through && before && back && drive_goes && replaced_goes;
 		}
 
 		// portal hold: its next shot (the block at 660) waits for the
@@ -2132,6 +2167,7 @@ namespace p2sr::tests {
 		    { "partner clock track meetings", test_track_meetings },
 		    { "partner clock on time", test_clock_on_time },
 		    { "partner clock unfree link", test_clock_unfree },
+		    { "partner clock aging link", test_clock_aging },
 		    { "partner clock free and committed links", test_clock_free_and_committed },
 		    { "partner clock portal wait", test_clock_portal_wait },
 		    { "partner clock portal hold", test_clock_portal_hold },
