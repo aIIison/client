@@ -197,12 +197,18 @@ namespace p2sr::recorded_partner {
 			if( link.m_side == link_side_t::hold )
 				from = std::max( from, link.m_used );
 			link.m_block = block_tick( demo, limit, from );
-			// in the air from its last ground on, and the runner's portals
-			// stood only well after it left it (more than a packet step):
-			// a jump it trusted them for, committed (Bridge Repulsion's
-			// orange, #1516).
-			const bool pair = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
-			if( pair && link.m_side == link_side_t::wait && link.m_block >= 0 && link.m_block + outcome_late < link.m_made )
+			// in the air from its last ground on, and what it flies into (the
+			// runner's portals, a bridge, a moving part) came only well after
+			// it left it (more than a packet step): a jump it trusted it for,
+			// committed (Bridge Repulsion's orange, #1516; Propulsion
+			// Retrieval's orange over the panels blue's button turns, which
+			// move at 864, 32 ticks after it left the ground). a door or a
+			// fizzler keeps its block: it never passes one our game hasn't
+			// opened.
+			const demos::gate_kind_t gate    = link.m_gates[ 0 ].m_kind;
+			const bool               trusted = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier ||
+			                     ( link.m_kind == link_kind_t::gate && ( gate == demos::gate_kind_t::mover || gate == demos::gate_kind_t::projector ) );
+			if( trusted && link.m_side == link_side_t::wait && link.m_block >= 0 && link.m_block + outcome_late < link.m_made )
 				link.m_block = none;
 			link.m_loiter = loiter_from( demo, link.m_block, lowest( demo, limit, from ) );
 			if( link.m_side == link_side_t::hold )
@@ -294,6 +300,21 @@ namespace p2sr::recorded_partner {
 			return none;
 		}
 
+		// a door's sequences up to c, when the partner met it, so open then:
+		// gates_from takes a door's next sequence for its closing, and an
+		// open idle after the opening animation isn't one (Propulsion
+		// Crushers' @exit_door: open 1 at 1202, 2 at 1310, the partner
+		// through at 1381).
+		void values_until( const replay_demo_t& demo, demos::gate_t& gate, std::int32_t c ) noexcept {
+			for( const demos::gate_change_t& change : demo.m_gate_changes ) {
+				const std::int64_t* begin = gate.m_values;
+				const std::int64_t* end   = begin + gate.m_value_count;
+				if( change.m_entity == gate.m_entity && change.m_prop == demos::gate_prop_t::sequence && change.m_prop == gate.m_prop && change.m_tick > gate.m_open &&
+				    change.m_tick <= c && gate.m_value_count < 4 && std::find( begin, end, change.m_value ) == end )
+					gate.m_values[ gate.m_value_count++ ] = change.m_value;
+			}
+		}
+
 		void gate_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			std::vector< activation_t > found;
 			for( const demos::gate_t& gate : demo.m_gates ) {
@@ -327,6 +348,7 @@ namespace p2sr::recorded_partner {
 						link_t link       = make( link_kind_t::gate, link_side_t::wait, gate.m_open, c );
 						link.m_gates[ 0 ] = gate;
 						link.m_volume     = volume;
+						values_until( demo, link.m_gates[ 0 ], c );
 						finish( demo, link, c );
 						out.push_back( link );
 					}

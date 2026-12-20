@@ -356,10 +356,10 @@ where `lo` is one past the partner's last outcome before `limit`. `limit` is `c`
   in the air, past its last own action, when the production came (a blind timed trick).
   `m_block` is -1: the partner doesn't wait, as a real partner who has jumped can't. If the
   link isn't free at `c`, it is counted as missed (feedback) and the placed partner plays on.
-- **Committed, too:** a portal or carrier wait whose block tick comes more than `outcome_late`
-  (a guest's packet step, 6) before `p`. The partner was in the air from `b` to `c` (`b` is the
-  last grounded tick before `c`) and left the ground before the runner's portals stood,
-  trusting them to come in time: it was in the air when the production came. Standing at `b`
+- **Committed, too:** a portal or carrier wait, or a gate wait on a moving part or a projector,
+  whose block tick comes more than `outcome_late` (a guest's packet step, 6) before `p`. The
+  partner was in the air from `b` to `c` (`b` is the last grounded tick before `c`) and left the
+  ground before the runner's portals stood, trusting them to come in time: it was in the air when the production came. Standing at `b`
   would make it late by `p - b` behind a runner on time, every time (#1516). Bridge Repulsion's
   orange is in the air from 613 for blue's portal of 649 and through it at 658; standing at its
   block put it 12 ticks late, and blue's pair was gone when it reached the bridge at 676.
@@ -367,7 +367,11 @@ where `lo` is one past the partner's last outcome before `limit`. `limit` is `c`
   a test drive it stood there, came late to orange's bridges, and orange's holds waited for
   uses that came too late. Within a packet step (Bridge Testing's orange: ground at 1702,
   blue's portal 1703) the moments can't say which came first, and the partner waits. A gate
-  wait keeps its block: the partner never passes a gate our game hasn't opened.
+  wait on a moving part or a bridge is the same jump: Propulsion Retrieval's orange leaves the
+  ground at 832 over the panels blue's button turns, which move at 864 and catch it at 882.
+  Standing at 832 made the driven runner 35 ticks late, the panels turned under it and their hurt
+  trigger killed it. A door or fizzler wait keeps its block: the partner never passes a door our
+  game hasn't opened.
 - **Why no deadlock.** A blocked partner stands at the earliest unfree link's `b`. Every
   outcome of its recording before that link's consumption is at or before `b`, so it has
   happened in our game. Whatever the recording's runner needed from the partner before making
@@ -438,7 +442,10 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
 - *Live:* the gate's own state, the same way the demo saw it. Our entity is the one at the
   recording's index when its name matches, else the one of that name (looked up once a level).
   - door: `EngineBridge::server_entity_field( index, "m_nSequence" )` is one of the values the
-    recording's door had from `m_open` until it closed;
+    recording's door had from `m_open` until it closed or, when later, until `c`: the partner went
+    through, so it was open. A door's open animation can go on to an open idle that the demo
+    reader takes for its closing (Propulsion Crushers' `@exit_door`: 1 at 1202, 2 at 1310, blue
+    through at 1381; standing for 1 alone, the drive stood for good);
   - fizzler: `m_bDisabled` is 1;
   - moving part: it has left its rest place (today's `watched_t`);
   - bridge, funnel or laser projector (`CBaseProjector` and its children): `m_bEnabled` is the

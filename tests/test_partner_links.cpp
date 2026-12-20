@@ -852,6 +852,16 @@ namespace p2sr::tests {
 			       demos::ground_at( partner, 958 ) > 2;
 		}
 
+		// blue passes @exit_door at 1381; the door opened at 1202 (sequence 1)
+		// and went on to its open idle (2) at 1310, which isn't its closing.
+		bool speed_fling_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				const demos::gate_t& door = link.m_gates[ 0 ];
+				return link.m_kind == link_kind_t::gate && std::strcmp( door.m_name, "@exit_door" ) == 0 && door.m_value_count == 2 && door.m_values[ 0 ] == 1 &&
+				       door.m_values[ 1 ] == 2;
+			} );
+		}
+
 		bool test_world_records( ) {
 			constexpr pair_t pairs[]{
 			    { "Laser Crusher", "156179", "156180", laser_crusher },
@@ -870,6 +880,7 @@ namespace p2sr::tests {
 			    { "Wall Intro", "158705", "158704", wall_intro },
 			    { "Turret Walls", "106472", "106471", turret_walls },
 			    { "Catapult Wall Intro", "144537", "144538", catapult_wall_intro },
+			    { "Speed Fling, blue", "144628", "144627", speed_fling_blue },
 			};
 			bool ok = true;
 			int  ran{ };
