@@ -356,6 +356,18 @@ where `lo` is one past the partner's last outcome before `limit`. `limit` is `c`
   in the air, past its last own action, when the production came (a blind timed trick).
   `m_block` is -1: the partner doesn't wait, as a real partner who has jumped can't. If the
   link isn't free at `c`, it is counted as missed (feedback) and the placed partner plays on.
+- **Committed, too:** a portal or carrier wait whose block tick comes more than `outcome_late`
+  (a guest's packet step, 6) before `p`. The partner was in the air from `b` to `c` (`b` is the
+  last grounded tick before `c`) and left the ground before the runner's portals stood,
+  trusting them to come in time: it was in the air when the production came. Standing at `b`
+  would make it late by `p - b` behind a runner on time, every time (#1516). Bridge Repulsion's
+  orange is in the air from 613 for blue's portal of 649 and through it at 658; standing at its
+  block put it 12 ticks late, and blue's pair was gone when it reached the bridge at 676.
+  Cooperative Bridges' blue leaves the ground at 768 for orange's pair of 790; as the runner of
+  a test drive it stood there, came late to orange's bridges, and orange's holds waited for
+  uses that came too late. Within a packet step (Bridge Testing's orange: ground at 1702,
+  blue's portal 1703) the moments can't say which came first, and the partner waits. A gate
+  wait keeps its block: the partner never passes a gate our game hasn't opened.
 - **Why no deadlock.** A blocked partner stands at the earliest unfree link's `b`. Every
   outcome of its recording before that link's consumption is at or before `b`, so it has
   happened in our game. Whatever the recording's runner needed from the partner before making

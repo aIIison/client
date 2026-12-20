@@ -313,7 +313,7 @@ namespace p2sr::recorded_partner {
 		bool           m_echoed{ };        // what was done was heard back (relay_heard)
 		bool           m_missed{ };        // neither: it couldn't be done
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
-		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
+		bool           m_misplaced{ };     // due on the run's tick: our shot put the portal elsewhere (#1009), or a teleport left the object behind (#1515)
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -1043,6 +1043,7 @@ namespace p2sr::recorded_partner {
 		vector_t      m_player_at{ };        // where the player was at the last server tick
 		bool          m_ended{ };
 		std::uint32_t m_jumps{ };   // placements further than jump_reach
+		bool          m_jumped{ };  // the last placement was one, not yet seen by hold_objects
 		bool          m_failed{ };  // a placement was refused, said once per set_sources
 		// the last placement was on its run's place, and how far the game's
 		// tick had it from its run's next one (report_off).

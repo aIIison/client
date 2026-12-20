@@ -215,6 +215,19 @@ namespace p2sr::tests {
 			const bool after_trip = count( twice, link_kind_t::portal, link_side_t::wait ) == 2 && twice.m_links.back( ).m_used == 140 &&
 			                        twice.m_links.back( ).m_block == -1;
 
+			// in the air from 101, before the pair stood (120): committed
+			// (#1516). a pair up within a packet step of its take-off waits.
+			replay_demo_t trusted = wait;
+			trusted.m_moments.clear( );
+			walk( trusted, 1, 100, { -200.0f, 0.0f, -1000.0f }, { -200.0f, 0.0f, -1000.0f } );
+			walk( trusted, 101, 130, { -200.0f, 0.0f, -1000.0f }, entry );
+			walk( trusted, 131, 140, exit, { 2100.0f, 0.0f, 0.0f } );
+			build_links( trusted, nullptr, nullptr, nullptr );
+			const bool blind = trusted.m_links.size( ) == 1 && trusted.m_links[ 0 ].m_made == 120 && trusted.m_links[ 0 ].m_block == -1;
+			trusted.m_gates[ 1 ].m_open = 105;
+			build_links( trusted, nullptr, nullptr, nullptr );
+			const bool blind_jump = blind && trusted.m_links.size( ) == 1 && trusted.m_links[ 0 ].m_block == 100;
+
 			// the runner through the partner's pair twice: one hold, from the
 			// first trip to the pair's first close.
 			replay_demo_t hold = partner_demo( );
@@ -246,13 +259,13 @@ namespace p2sr::tests {
 			build_links( hold, nullptr, nullptr, &runner );
 			const bool unclosed = count( hold, link_kind_t::portal, link_side_t::hold ) == 0;
 
-			if( !( waits && after_trip && holds && committed && unclosed ) ) {
-				std::printf( "    portal links: wait %d after trip %d hold %d committed %d unclosed %d\n", waits, after_trip, holds, committed, unclosed );
+			if( !( waits && after_trip && blind_jump && holds && committed && unclosed ) ) {
+				std::printf( "    portal links: wait %d after trip %d blind jump %d hold %d committed %d unclosed %d\n", waits, after_trip, blind_jump, holds, committed, unclosed );
 				print_links( "twice", twice );
 				print_links( "wait", wait );
 				print_links( "jumped", jumped );
 			}
-			return waits && after_trip && holds && committed && unclosed;
+			return waits && after_trip && blind_jump && holds && committed && unclosed;
 		}
 
 		demos::carrier_use_t carried( std::int32_t tick, std::int32_t player, std::int32_t source, std::int32_t projector = 30,
@@ -723,8 +736,21 @@ namespace p2sr::tests {
 
 		bool bridge_testing( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
 			const link_t* wait = portal_link( demo, link_side_t::wait, 1708 );
-			return wait && near_tick( wait->m_made, 1703 ) && count( demo, link_kind_t::portal, link_side_t::hold ) == 1 &&
+			// ground at 1702, blue's portal 1703: within a packet step, so it waits.
+			return wait && near_tick( wait->m_made, 1703 ) && wait->m_block >= 0 && count( demo, link_kind_t::portal, link_side_t::hold ) == 1 &&
 			       hold_is( portal_link( demo, link_side_t::hold, 2235 ), 2235, 2471, 236 );
+		}
+
+		// orange in the air from 613 to blue's pair of 649, through it at
+		// 658: committed (#1516); its wait on blue's bridge at 676 stands.
+		bool bridge_repulsion( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			const link_t* trip   = portal_link( demo, link_side_t::wait, 658 );
+			const link_t* bridge = nullptr;
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::wait && near_tick( link.m_used, 676 ) )
+					bridge = &link;
+			}
+			return trip && near_tick( trip->m_made, 649 ) && trip->m_block == -1 && bridge && bridge->m_block >= 0;
 		}
 
 		// a carrier link of a side used near a tick.
@@ -755,8 +781,11 @@ namespace p2sr::tests {
 			return carrier_link( demo, link_side_t::wait, 1065 ) && carrier_link( demo, link_side_t::wait, 1119 ) && count( demo, link_kind_t::carrier, link_side_t::wait ) == 3;
 		}
 
+		// blue off the ground at 768 for orange's pair of 790, through it at
+		// 793: committed (#1516).
 		bool wall_intro( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return carrier_link( demo, link_side_t::wait, 819 ) && carrier_link( demo, link_side_t::wait, 867 ) && carrier_link( demo, link_side_t::wait, 1239 ) &&
+			const link_t* trip = portal_link( demo, link_side_t::wait, 793 );
+			return trip && trip->m_block == -1 && carrier_link( demo, link_side_t::wait, 819 ) && carrier_link( demo, link_side_t::wait, 867 ) && carrier_link( demo, link_side_t::wait, 1239 ) &&
 			       count( demo, link_kind_t::carrier, link_side_t::hold ) == 0;
 		}
 
@@ -818,6 +847,7 @@ namespace p2sr::tests {
 			    { "Flings", "131850", "131849", flings },
 			    { "Flings, blue", "131849", "131850", flings_other_way },
 			    { "Bridge Testing", "129453", "129454", bridge_testing },
+			    { "Bridge Repulsion", "63893", "63892", bridge_repulsion },
 			    { "Fling Crushers", "124194", "124195", fling_crushers },
 			    { "Buttons", "111780", "111781", buttons },
 			    { "Come Along", "126673", "", come_along },

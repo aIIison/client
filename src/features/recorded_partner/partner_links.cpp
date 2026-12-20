@@ -196,7 +196,14 @@ namespace p2sr::recorded_partner {
 			// still waits for the runner going into the pair, #1026).
 			if( link.m_side == link_side_t::hold )
 				from = std::max( from, link.m_used );
-			link.m_block  = block_tick( demo, limit, from );
+			link.m_block = block_tick( demo, limit, from );
+			// in the air from its last ground on, and the runner's portals
+			// stood only well after it left it (more than a packet step):
+			// a jump it trusted them for, committed (Bridge Repulsion's
+			// orange, #1516).
+			const bool pair = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
+			if( pair && link.m_side == link_side_t::wait && link.m_block >= 0 && link.m_block + outcome_late < link.m_made )
+				link.m_block = none;
 			link.m_loiter = loiter_from( demo, link.m_block, lowest( demo, limit, from ) );
 			if( link.m_side == link_side_t::hold )
 				link.m_lag = link.m_end - link.m_used;

@@ -854,6 +854,7 @@ namespace p2sr::recorded_partner {
 		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
 		m_placed = m_jumps = 0;
+		m_jumped          = false;
 		m_holds.clear( );
 		m_states.clear( );
 		m_live.clear( );
@@ -954,6 +955,7 @@ namespace p2sr::recorded_partner {
 		if( !m_sources.m_teleport( m_sources.m_context, m_slot, &to, nullptr, &path.m_velocity ) )
 			return false;
 		++m_jumps;
+		m_jumped = true;
 		console_detail( "[p2sr] %s: placed %.0f units away by a teleport at run tick %d, %u so far\n", m_name, static_cast< double >( away ), at, m_jumps );
 		return true;
 	}

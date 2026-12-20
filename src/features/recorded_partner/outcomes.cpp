@@ -698,6 +698,8 @@ namespace p2sr::recorded_partner {
 	// it is put there. from the pickup's turn to be done (outcome_late) to
 	// held_grace past the run's drop.
 	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
+		const bool jumped = m_jumped;
+		m_jumped          = false;
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
 		for( partner_held_t& held : m_demo.m_held ) {
@@ -733,9 +735,17 @@ namespace p2sr::recorded_partner {
 				held.m_off = 0;
 				continue;
 			}
-			if( ++held.m_off < held_grace )
+			// a teleport placed it across a portal our game didn't take it
+			// through: what it held stayed behind for sure, and the game won't
+			// drop it as the run's portal did, so its drop is due on the run's
+			// tick (Bridge Testing's ball at 1531, #1515).
+			if( !jumped && ++held.m_off < held_grace )
 				continue;
 			held.m_off = 0;
+			for( partner_outcome_t& outcome : m_demo.m_outcomes ) {
+				if( jumped && outcome.m_kind == outcome_kind_t::drop && outcome.m_entity == held.m_entity && std::abs( outcome.m_tick - held.m_to ) <= outcome_late )
+					outcome.m_misplaced = true;
+			}
 			if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, nullptr, &player.m_velocity ) )
 				console_detail( "[p2sr] %s: what it holds (ours %d, the run's %d) was %.0f units from its hands at run tick %d; it is put back there (%.1f %.1f %.1f)\n", m_name,
 				                held.m_ours, held.m_entity, static_cast< double >( away ), tick, static_cast< double >( expected.m_x ), static_cast< double >( expected.m_y ),
