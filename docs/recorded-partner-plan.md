@@ -6,7 +6,7 @@ timing now adapts to what its run really depended on ("The design: adaptive timi
 to AT5). The work goes on the `recorded-partner` branch and merges to main after the
 maintainer has tried it, as viewsnaps did. It has two parts, each with its own issues (see
 "Tasks"):
-- **Part 1, the recorded partner** (RP1 to RP9, AT1 to AT5): adaptive timing from the
+- **Part 1, the recorded partner** (RP1 to RP9, AT1 to AT6): adaptive timing from the
   recording's links, meeting points as the map's joins, partner sets and a full AMC practice
   session. It replaces the waiting and skipping in
   `recorded_partner_adaptive.md` (#955) and the Wait for me and
@@ -258,8 +258,9 @@ covers a full run.
 ## The design: adaptive timing
 
 Decided on 2026-12-20 (decisions.md, "Partner timing adapts to real dependencies"). It replaces
-the meeting point clock of RP5 (#1425, #1440), its Strict mode and the D1 to D4 waits. Tasks AT1
-to AT5 build it.
+the meeting point clock of RP5 (#1425, #1440) and the D1 to D4 waits. Strict stays as the
+second choice, renamed Exact playback ("Settings"). Tasks AT1
+to AT6 build it.
 
 **In short:**
 - The partner plays its track on its recorded time. It is never stopped because of where it is.
@@ -272,8 +273,10 @@ to AT5 build it.
   through. If yes, it plays on without slowing. If no, it slows to a stop there and stands.
 - The partner never re-enacts the recording's own standing around for its old partner: a
   stretch of loitering before a block tick is skipped once the link is free.
-- There is one mode. Strict and Meeting points go; a runner who plays the recording's half on
-  time sees the recording's partner tick for tick, because no link ever blocks.
+- This is the **Adapts to you** choice of Partner timing, the default. A runner who plays the
+  recording's half on time sees the recording's partner tick for tick, because no link ever
+  blocks. The other choice, **Exact playback**, never looks at links at all ("Settings").
+  Meeting points as a mode goes.
 - Meeting points stay as the map's facts: they give the join links, the retry savestates, the
   sync pills and splits, and the places Catch up goes to.
 
@@ -304,7 +307,7 @@ Two failures, both read from the code and the world record demos (`board_<id>.de
 | Option | Verdict |
 |---|---|
 | Inputs alone, on the run's clock (#797 to #853) | rejected: drifts within seconds (#1108, #1129) |
-| Placement on one clock, no waits (the old Strict) | kept as the base of playback; alone it walks through closed doors |
+| Placement on one clock, no waits (the old Strict) | kept as the base of playback and as the **Exact playback** choice: a runner who wants to learn the recording's own timing needs a partner that never moves from it |
 | Guessed holds and skips on one shifted clock (#955) | rejected: per-map rules, piled-up lateness |
 | Waits at the map's meeting points plus D1 to D4 (RP5) | **rejected** on 2026-12-20: it stops the partner at places, so it can stop it before something the runner needs (Laser Crusher), and its matches were events and colours (Flings) |
 | A script per map | rejected: an author per map |
@@ -424,7 +427,12 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
   - door: `EngineBridge::server_entity_field( index, "m_nSequence" )` is one of the values the
     recording's door had from `m_open` until it closed;
   - fizzler: `m_bDisabled` is 1;
-  - moving part: it has left its rest place (today's `watched_t`).
+  - moving part: it has left its rest place (today's `watched_t`);
+  - bridge, funnel or laser projector (`CBaseProjector` and its children): `m_bEnabled` is the
+    value the recording's had; gel sprayer (`CPaintSprayer`): `m_bActive` likewise. Both are
+    networked, so `demos::gates_from` reads them like a fizzler's `m_bDisabled`. For these two
+    `c` is the first tick the partner uses what they make: stands on the bridge or rides the
+    funnel (kind 10's test, without a portal), or makes a gel move (kind 11).
 - *Why:* the rule is "never pass a gate our game hasn't opened", and it reads what the gate
   is, not which input a map happened to use (`opens`' name list goes).
 
@@ -452,40 +460,88 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
 - *Live:* the meeting's `m_target` got `m_input` (the `entity_input` event) since the level
   started. This one is an event because it happens once; it is kept with savestates.
 
-**7. Press, wait** (the partner's half of a both-robots press).
-- *Found and live:* as today (D3): the map's `both_press` meetings and twin levers
-  (`press_pairs`); the block tick is before the partner's own press; free while the logic has
-  heard the runner's half within the meeting's window.
+**7. Press, wait** (the partner's part of a press that needs every robot's).
+- *Found:* a **press group** is a logic entity that fires only when all its inputs are true
+  (`logic_coop_manager`, `logic_branch_listener`) with the buttons whose outputs set those
+  inputs true and false again. RP1 lists each as a `both_press` meeting with every button in
+  `presses` (two or more), and twin levers stay (`press_pairs`). A link is a partner press of
+  a group button at `q` when the group fired at or after `q` and the recording's runner
+  pressed another of its buttons. The block tick is before `q`.
+- *Live:* when the recording's runner had its button down at `q`: free while our logic has
+  heard the runner's part and not its undoing (today's D3). When the recording's runner
+  pressed after `q` (the partner goes first and the button comes up on a timer): free when
+  the runner is no farther from that next button of its own than the recording's runner was
+  at `q`, plus `hull_half` (kind 5's rule). No window is tuned: the map's own timers decide
+  whether the group fires.
 
 **8. Object, wait** (the partner takes what the runner brought).
 - *Found and live:* as today (D4): an object the runner carried last before the partner's
   pickup; free when our object is within `match_reach` of the recording's place. Catches of
   objects on the world's clock (`flight_start`, #1032) stay as they are.
 
-**9. Contact** (one robot stands on the other).
-- *Found:* a run of ticks where the upper robot is grounded, the hulls overlap across (both
-  axes under 32 apart) and its feet are 36 to 72 above the lower one's.
-  - partner on runner, wait: `c` is the run's first tick; live: the runner is within
-    `hull_half` across and 18 up or down of the recording's runner at `c`.
-  - runner on partner, hold: `k` is the run's first tick, `e` the first tick after it the
+**9. Contact** (one robot stands on the other, or they meet in the air).
+- *Found, standing:* the demo's own `m_hGroundEntity` of a robot is the other robot (networked
+  for both players in either demo; no geometry is guessed).
+  - partner on runner, wait: `c` is the first tick of the stretch; live: the runner is within
+    `hull_half` across and `hull_half` up or down of the recording's runner at `c`.
+  - runner on partner, hold: `k` is the stretch's first tick, `e` the first tick after it the
     partner is more than `hull_half` from where it stood; live: the same test between our two
     robots.
-- A bump in the air (Faith Plate Abuse) is not a link: the partner keeps its time and the
-  runner times the fling to it, as in a run.
+- *Found, a bump:* a stretch of ticks where the two hulls touch (under `hull_half * 2` apart on
+  both axes across, under `hull_height` up or down) while the partner has no ground entity and
+  no funnel (`m_hTractorBeam`). `c` is the stretch's first tick, and the block tick is the
+  last grounded tick before it, so the partner never stops in the air.
+  - *Live:* the runner is no farther from the recording's runner's place at `c` than the
+    recording's runner was at the block tick, plus `hull_half` (the ready rule of kind 5: the
+    partner starts its jump or fling when the runner is as far along its own as it was).
+  - Every touch in the air is a link, whether or not it changed the partner's flight: the
+    recording can't tell a bump that carried the partner from one that didn't, and waiting for
+    the runner to be in place is right in both cases.
+- Two robots walking side by side touch on the ground with neither standing on the other:
+  not a link.
 
-**10. Carrier, wait** (a light bridge or funnel through the runner's portals that the partner
-walks or rides). AT5 adds it; nothing else depends on it.
-- *Found:* `demos::read_carriers` lists each projected bridge or funnel stretch the demos saw,
-  with its ticks and its own collision box. A stretch is the runner's when it starts in the
-  opening of one of the runner's open portals (`serves`, with the stretch's start as the
-  place) and the stretch before it ends in the opening of the runner's other portal. `c` is
-  the first tick the partner's hull meets the stretch's box.
-- *Live:* as kind 1, with those two gates. Lag as for a gate (a bridge takes time to reach).
+**10. Carrier** (a light bridge or funnel through a robot's portals that the other stands on
+or rides). AT5 adds it; nothing else depends on it.
+- *Found:* all from networked fields, no boxes. A robot **uses** a bridge on a tick its
+  `m_hGroundEntity` is a `CProjectedWallEntity`, and a funnel on a tick its `m_hTractorBeam`
+  is a `CTrigger_TractorBeam` that a `CProjectedTractorBeamEntity` names in
+  `m_hTractorBeamTrigger`. The projected entity's `m_hSourcePortal` is the portal it comes
+  out of (none for the stretch from the projector itself). The carrier is the other robot's
+  when that portal is one of the other robot's.
+  - wait (the partner on the runner's): `p` is the later `m_open` of the runner's two portal
+    gates, `c` the first tick of the use.
+  - hold (the runner on the partner's): `k` is the first tick of the runner's use for that
+    placement of the pair, `e` the earlier `m_close` of the partner's two gates after `k`. No
+    close, no link.
+- *Live:* wait: as kind 1 with those two gates (a linked pair of the runner's serving both
+  places, either colour); lag as for a gate, since a bridge takes time to reach. Hold: the
+  runner's ground entity is a projected bridge, or its funnel a projected funnel's, whose
+  `m_hSourcePortal` is one of the partner's live portals (`server_entity_field`).
+
+**11. Gel** (the partner's move needs gel that the runner brought). AT6 adds it.
+- *What is certain.* Gel reaches a surface from a sprayer, straight or through portals. A
+  sprayer a robot switches is a gate (kind 3, `m_bActive`). Gel through the partner's own
+  portals needs nothing: the placed partner's portals are real in our game. What is left is
+  gel the runner's portals carried.
+- *Found:* a **gel move** of the partner, in a map with an `info_paint_sprayer`:
+  - speed gel: six or more ticks in a row on the ground (`m_hGroundEntity` set, no funnel)
+    with the speed across above 280 and not falling. Checked on 94 demos of a full run: it
+    fires only in the three speed gel chambers.
+  - bounce gel: an upward gain of speed that nothing else explains: no jump key, no portal
+    trip (`m_iEntityPortalledNetworkMessageCount` unchanged), not in a `trigger_catapult` or
+    `trigger_push` box, no funnel, not on the other robot. The 94 demos show this rule is
+    **not yet exact** (unexplained gains of 240 and 480 in chambers without gel), so AT6 starts
+    by naming those causes; until its test passes on every demo without a sprayer, bounce gel
+    links are not built.
+  `c` is the move's first tick, its place the partner's feet there.
+- *Live:* `EngineBridge::paint_at( place, power )`, the gel on the surface under the place,
+  equals the kind the move needs. AT6 finds the engine's own paint query with REA; no hook.
+- *Fail closed:* without `paint_at` no gel link is built, `p2sr_status` says so, and the
+  placed partner keeps its path as in Exact playback.
 
 **What is not a link, and why.** Anything the partner made itself or the world does on its own
-clock. Lasers need no kind: a laser door is a gate with no button behind it (kind 3). Gel is
-not an entity a demo records, so nothing can be read about it; the placed partner keeps its
-path. Faith plates are the world's.
+clock. Lasers need no kind: a laser door is a gate with no button behind it (kind 3). Faith
+plates are the world's.
 
 ### Every mechanic, by kind
 
@@ -498,15 +554,16 @@ path. Faith plates are the world's.
 | Floor button the partner stands on while the runner passes | 4 |
 | Timed pedestal button the partner presses for the runner | 5 |
 | Airlocks, team doors, hub doors, the exit, a held sequence's end | 6 |
-| Two buttons within a window, twin levers | 7 |
+| Two or more buttons that must be down together or within their timers, twin levers | 7 |
 | Cube, sphere, turret hand-offs and catches | 8, and today's catch alignment |
 | Laser into a catcher that opens a door | 3 (no button behind it: state only) |
 | Fizzler that goes off | 3 |
 | Moving stairs, panels, platforms | 3 |
-| One robot as the other's platform | 9 |
-| Bridge or funnel through the runner's portals | 10 |
+| One robot as the other's platform; a bump or boost in the air | 9 |
+| Bridge or funnel through the other robot's portals | 10 (wait and hold) |
+| Bridge, funnel, laser or gel sprayer the runner switches on | 3 (`m_bEnabled`, `m_bActive`) |
+| Gel the runner's portals carry to where the partner uses it | 11 |
 | Faith plates, crushers, droppers, GLaDOS's lines | none: the world's clock |
-| Gel | none: not recorded |
 
 ### The partner's clock
 
@@ -587,10 +644,25 @@ your portal" once.
 
 ### Settings
 
-- The **Partner timing** row, its `recorded_partner_timing` setting, Strict and the name
-  "Meeting points" as a mode go, from the Practice screen, Settings, the session rows, the
-  help, the feature table text and the wiki. A saved value is ignored.
-- No new setting.
+The **Partner timing** row stays (Practice screen, Settings, the session rows), setting
+`recorded_partner_timing`, with two choices:
+
+| Choice | Value | What the partner does |
+|---|---|---|
+| **Adapts to you** (default) | `adaptive` | everything in this section |
+| **Exact playback** | `strict` (today's value, kept) | plays its run on its own clock from the start: `m_track` advances one per tick, no link is built into a wait or a hold, nothing is skipped, no Catch up. Its portals, presses and pickups still happen in our game at their recorded ticks. At the track's end it stands in the exit box (`m_placed`, as today) |
+
+- Row help, the only text a player needs: "Adapts to you: the partner waits where its run
+  needed you, and keeps what you still need. Exact playback: the partner repeats its run tick
+  for tick and never waits."
+- A saved `meetings` reads as `adaptive`; a saved `strict` stays. The default changes from
+  `strict` to `adaptive`.
+- Exact playback is today's Strict with nothing added or taken, so its code path is the base
+  of both: Adapts to you is that path plus the links. Changing the row while the partner
+  plays takes effect at the next level start.
+- Why two modes: adapting changes when the partner acts, and a runner drilling the exact
+  timing of a record needs it not to. Why no time warp: "Alternatives".
+- The name "Meeting points" as a mode and the word "Strict" go from every text.
 
 ### Data, and where it lives
 
@@ -604,8 +676,19 @@ your portal" once.
 | `replay_demo_t::m_links` (by `m_block`, committed ones by `m_used`) | `replay.h` | `build_links` | `Replay` |
 | `link_state_t { m_since, m_free, m_blocked (server ticks), m_missed }` | `partner_clock.h` | `Replay`, per tick | `Replay`, sync HUD, `clock_save_t` |
 | `EngineBridge::server_entity_field( index, name, value )` | `src/engine/` (AT1) | the entity's data map, as `portal_fields` reads its fields | `replay_sources_t::m_field` |
+| A robot's ground entity, funnel and portal trips per tick; projected bridges' and funnels' `m_hSourcePortal` | `demos::robot_track_t` (new fields), `demo_carriers.*` (AT5) | the demo readers (`m_hGroundEntity`, `m_hTractorBeam`, `m_iEntityPortalledNetworkMessageCount`) | kinds 9, 10, 11 |
+| `EngineBridge::paint_at( place, power )` | `src/engine/` (AT6) | the engine's paint query, by REA | kind 11 |
 | The runner's and the partner's live portals | `linked_portal`, `server_entity` (exist) | engine | kinds 1, 2, 10 |
 | The runner's live position | `m_watched` (exists) | `Replay::watch` | kinds 2, 4, 5, 9 |
+
+Data map fields `server_entity_field` reads, confirmed with REA on 2026-12-20 in the Windows
+`server.dll` (the name's string and the field type in the class's static data map table;
+`docs/re/entity_fields.md` in AT1 carries the note): `m_nSequence` integer (5),
+`m_flPlaybackRate` float (1), `m_bDisabled` boolean (6), `m_bEnabled` boolean (6), `m_bActive`
+boolean (6). Handles (`m_hGroundEntity`, `m_hTractorBeam`, `m_hSourcePortal`) are type 13 in
+the public SDK and are confirmed the same way by AT1. Linux: no `server.so` was at hand; the
+same search there (the name string, then the 4 bytes before each pointer to it in the data
+map tables) is AT1's Linux step, and a wrong type fails closed.
 
 `link_t` also holds what its check needs: two `demos::gate_t` (entry and exit, or the gate), the
 join's index, the press's target, input and window, the object's or contact's place, and for
@@ -636,10 +719,14 @@ From `src/features/recorded_partner/`: `dependency_t`, `dependency_kind_t`, `bui
 D1 to D4, `runner_opened`, `opens` (both forms) and `moved_to`, `hold_tick`, `replay_hold_t`
 and the hold list with `make_waits`, `wait`, `insert_hold`, `hold_at`, `waiting_at`,
 `held_tick`, `gate_opened`'s hold matching, `Replay::portal`'s hold matching, `met`'s anchor
-change, `m_anchor_run`, `m_shift`, `set_strict` and `m_strict`. `Replay::hold( tick, ticks )`
-stays for tests as a link freed after that many blocked ticks. The Partner timing setting and
-row (above). `tests/game/partner_meet_strict.cfg`. In the docs: the Strict and Meeting points
-wording in `docs/recorded_partner.md` and on the wiki's Practice-mode and Settings pages.
+change, `m_anchor_run`, `m_shift`. `Replay::hold( tick, ticks )` stays for tests as a link
+freed after that many blocked ticks. The `meetings` value and the words "Meeting points" (as
+a mode) and "Strict". In the docs: that wording in `docs/recorded_partner.md` and on the
+wiki's Practice-mode and Settings pages.
+
+Kept and renamed: `set_strict` and `m_strict` become `set_exact` and `m_exact` (Exact
+playback); `tests/game/partner_meet_strict.cfg` becomes `partner_exact.cfg` and asserts no
+blocked tick and no link state with the runner held back.
 
 Kept: placement and outcomes, `track_meetings`, `serves`, `press_pairs`, catch alignment,
 Catch up and its fade, clock savestates, the sync HUD, Retry and Loop.
@@ -694,7 +781,26 @@ client's demo cache). AT2's tests assert these.
 | Flings (blue 131849, orange 131850) | blue through orange's pair at 618; orange through blue's pair (893, 921) at 929, blue shoots portal 2 again at 979 | portal wait `c` 618; portal hold `k` 929, `e` 979, lag 50 |
 | Bridge Testing (orange 129453, blue 129454) | orange through blue portal 1 (1663) to blue portal 2 (1703) at 1708; blue through orange's pair (2119, 2169) at 2235 and 2353, pair closes 2471; blue through the next pair at 2579, never closed | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, lag 236 |
 | Fling Crushers (orange 124194, blue 124195) | both press at 682 (window 2 s); orange through blue portal 2 (842) to blue portal 1 (941) at 958; team door arrive 1123, met 1138 | press before 682; portal wait `p` 941, `c` 958; join `team_door` |
-| Buttons (orange 111780, blue 111781) | blue through orange's pair (669, 748) at 755, pair closes 954; entry airlock 823; blue presses `race_buttons` at 1023 and 1104, orange uses its own 17 and 14 ticks later | portal hold `k` 755, `e` 954, lag 199; join `entry_airlock`. The timer buttons are not in the map's meetings file as a both-press: RP1 (#1417) must list them or say why not |
+| Buttons (orange 111780, blue 111781) | blue through orange's pair (669, 748) at 755, pair closes 954; entry airlock 823; blue presses `race_buttons` at 1023 and 1104, orange uses its own 17 and 14 ticks later | portal hold `k` 755, `e` 954, lag 199; join `entry_airlock`; a press group of four (below) |
+
+More checks, same day, same readers, plus the 94 demos of one full run by both robots (the
+client's `run_demos`, every coop chamber):
+
+| Rule | What the demos show |
+|---|---|
+| Door, who opened it (kind 3) | Fling Crushers: `transition_exit_doorway_1` opens 687, the last activation behind it is the both-press at 681/682, so it is the press link's, not a gate link. `transition_exit_doorway_2` opens 966 and the fizzlers `crusher_7-trigger_hurt*` go off 975 with orange's `use button_timer` reported at 968: within `outcome_late`, orange's. `@exit_door` opens 1135, the team door's met input 1138: the join's. Flings: `airlock_2-door1` opens 799 after the join's met 766. Buttons: `paneldoor` 774, `entry_airlock-door1` 860 after arrive 823. In every case the last activation before the opening names the right robot, and an outcome can be reported up to `outcome_late` after its effect |
+| Press group (kind 7) | Buttons' map: four `prop_button`s named `race_buttons`, each setting its `timer_N_branch` to 1 on `OnPressed` and 0 on `OnButtonReset`, and a nameless `logic_branch_listener` whose `OnAllTrue` drops the cube. RP1 saw only `logic_coop_manager` pairs, so the meetings file has no entry. The group rule above covers it; #1417 adds listeners to RP1 and the entry to `mp_coop_race_2.meetings.json` |
+| Standing on the other robot (kind 9) | `m_hGroundEntity` names the other player: Come Along (126673) orange on blue at 1244 and 1256; Laser + Funnel (187336) blue on orange at 1121; in the full run, Fling Crushers and Catapult 2 |
+| Touching in the air (kind 9) | hull touches away from the exit walk: Multifling (139388) 664 to 667 and 956 to 960, Turret Ball 784 to 787, Laser + Funnel 1082 to 1088, Paint Come Along 632 to 642; AT2's test asserts which have the partner off the ground. Touches on the ground beside each other (Flings 1091 to 1102, Fling Crushers 1192 to 1204, Buttons 1330 to 1342: both walking to the exit) are not links. Whether a touch in the air changed the flight was not measured, which is why every one is a link |
+| Bridge through the other's portals (kind 10) | `m_hGroundEntity` is a `CProjectedWallEntity` whose `m_hSourcePortal` is the other robot's: Wall Block (111165) blue at 650 on orange's (a hold when orange is the partner), orange at 1063 on blue's; Turret Walls (106472) orange at 1165; Catapult 2 (84831) orange at 714, blue at 1065 and 1119; Wall Intro (158704) blue at 819, 867, 1239. On a robot's own portals' bridge (Catapult Wall Intro) there is no link |
+| Funnel through portals (kind 10) | a robot's `m_hTractorBeam` is set, and a `CTrigger_TractorBeam` has `m_bFromPortal` 1, in the same full run demos (`mp_coop_tbeam_redirect`, `_drill`, `_laser_1`, `_polarity2`, `_polarity3`, `_maze`, `_end`). The board demos alone had no funnel through a portal. That the stretch a robot rides is the one from the portal was not matched tick by tick: AT5's funnel test |
+| Gel is used (kind 11) | the full run bounces with its falling speed mirrored (Paint Redirect 829: -843 to 843; Long Jump Intro 1475: -599 to 599) and runs on the ground at up to 1137 across (Speed Fling, Speed Catch, Long Jump Intro), so gel decides moves and must be covered |
+| Gel, what the demo says | nothing directly: `m_PaintedPowerType`, `m_bBouncedThisFrame`, `m_fBouncedTime` and `m_flMaxspeed` of the players never change in any demo, and the only game event in the demos is `player_team`. So a gel move is found from the motion. The speed rule fires in the three speed gel chambers and nowhere else in 94 demos. The bounce rule also fires in chambers without gel (gains of 240 and 480 on the ground near faith plates, and others), so it is not exact yet: AT6's first job |
+
+**Not validated here, and where it is:** the bounce gel rule and the live `paint_at` query
+(AT6, with REA and the game), the funnel stretch match (AT5), and the Linux field types (AT1). Everything else above was read
+from real demos or the real map.
+
 
 ## A full AMC practice session, from the player's side
 
@@ -906,8 +1012,9 @@ task needs the tasks it names merged into `recorded-partner`.
 | AT1. Engine: an entity's field by name | #1495 | A | none |
 | AT2. Links from the recording | #1496 | A | none |
 | AT3. The adaptive clock | #1497 | B | AT1, AT2 |
-| AT4. One mode: settings, feedback words, docs, wiki | #1498 | C | AT3 |
-| AT5. Carriers: bridges and funnels through the runner's portals | #1499 | C | AT3 |
+| AT4. Two choices: feedback words, docs, wiki | #1498 | C | AT3 |
+| AT5. Carriers: bridges and funnels through the other robot's portals | #1499 | C | AT3 |
+| AT6. Gel the runner brings | #1503 | C | AT3, AT5 |
 | RP6. The full run session | #1427 | C | RP3, RP4, RP5 |
 | RP7. The partner screen | #1430 | C | RP4, RP6, FB4 |
 | RP8. Retry from a meeting point | #1428 | C | RP5 |
@@ -1001,7 +1108,7 @@ task needs the tasks it names merged into `recorded-partner`.
 
 **RP5. The partner's clock** · merged for challenge mode (#1425, #1440)
 - Its placement seams, exit box, Catch up with the fade and clock savestates stay. Its anchor
-  clock, meeting point waits, D1 to D4 and Strict are replaced by AT2 to AT4. The campaign part
+  clock, meeting point waits, D1 to D4 and Strict as the default are replaced by AT2 to AT4. The campaign part
   is RP5b (#1446), after AT3.
 
 ### Part 1, wave C
@@ -1065,10 +1172,10 @@ task needs the tasks it names merged into `recorded-partner`.
   - ui_sandbox captures in the shared formats, with fades and no pops.
   - Unit tests for the deltas.
 
-### Adaptive timing (AT1 to AT5)
+### Adaptive timing (AT1 to AT6)
 
 The issues hold the full acceptance lists; the design section above is the spec. AT1 and AT2
-run in parallel, then AT3, then AT4 and AT5 in parallel.
+run in parallel, then AT3, then AT4 and AT5 in parallel, then AT6.
 
 **AT1. Engine: an entity's field by name** (#1495) · `needs-game` `os:both` `area:engine`
 - **Goal:** `EngineBridge::server_entity_field( index, field, value )`, from the entity's data
@@ -1091,29 +1198,46 @@ run in parallel, then AT3, then AT4 and AT5 in parallel.
 **AT3. The adaptive clock** (#1497) · `needs-game` `os:both` `area:features` `area:coop`
 - **Goal:** `m_track`, `link_state_t`, the live checks, the slow-down, loitering skipped, holds,
   Catch up and savestates on links; everything under "Removed" removed; the Partner timing
-  setting and row gone.
+  row with its two choices, Adapts to you (default) and Exact playback.
 - **Scope:** `src/features/recorded_partner/`, the Partner timing row and setting in
   `src/features/settings/`, `src/features/practice_screen/` and `practice.rml`,
   `tests/test_partner_clock.cpp`, `tests/game/partner_*`.
 - **Acceptance:** unit tests for every rule of "The partner's clock"; hidden runs: Laser
   Crusher with the runner held 300 ticks at 870 (orange shoots at 876, stands in the box, both
   finish), Flings with the runner's portal buttons exchanged (no blocked tick), Flings with the
-  portals already standing, Flings with the runner late through orange's portals.
+  portals already standing, Flings with the runner late through orange's portals; Exact
+  playback with the runner held 300 ticks on Laser Crusher: no blocked tick, the partner's
+  ticks equal the recording's.
 
-**AT4. One mode: feedback words, docs, wiki** (#1498) · `headless` `os:both` `area:ui`
+**AT4. Two choices: feedback words, docs, wiki** (#1498) · `headless` `os:both` `area:ui`
 - **Goal:** the cue, wait pills and missed notice by link kind; `docs/recorded_partner.md` and
-  the wiki's Practice-mode, Settings and Coop pages rewritten for the one mode.
+  the wiki's Practice-mode, Settings and Coop pages rewritten for Adapts to you and Exact playback.
 - **Scope:** `src/features/hud/partner_sync.*`, its ui_sandbox sample,
   `tests/test_partner_sync.cpp`, `docs/recorded_partner.md`, the wiki.
-- **Acceptance:** unit tests of the texts, self-reviewed ui_sandbox captures, no player-facing
-  text naming Strict, Meeting points as a mode or Partner timing.
+- **Acceptance:** unit tests of the texts, self-reviewed ui_sandbox captures, the row's two
+  choices and help as in "Settings", no player-facing text naming Strict or Meeting points as
+  a mode.
 
 **AT5. Carriers** (#1499) · `headless` `needs-game` `os:both` `area:features`
-- **Goal:** kind 10: `demos::read_carriers` and the carrier link.
-- **Scope:** `src/features/demos/demo_carriers.*` (new), `partner_links.*` (kind 10),
-  `docs/re/demo_carriers.md`, `tests/game/partner_links_carrier.cfg`.
-- **Acceptance:** the reader's note with dumps from a bridge map and a funnel map, unit tests,
-  and a hidden run with the runner's portals 300 ticks late.
+- **Goal:** kind 10, wait and hold, from `m_hGroundEntity`, `m_hTractorBeam` and the projected
+  entities' `m_hSourcePortal`; the robot track's ground entity, funnel and portal trip fields
+  (kind 9 reads them too).
+- **Scope:** `src/features/demos/demo_carriers.*` (new), `demo_robot_track.*` (the new
+  fields), `partner_links.*` (kind 10), `docs/re/demo_carriers.md`,
+  `tests/game/partner_links_carrier.cfg`.
+- **Acceptance:** unit tests asserting the bridge rows of "Checked against the world record
+  demos" (Wall Block 650 and 1063, Catapult 2 714, 1065, 1119, Wall Intro 819), a funnel case
+  from a full run's demo, and a hidden run with the runner's portals 300 ticks late.
+
+**AT6. Gel the runner brings** (#1503) · `needs-re` `needs-game` `os:both` `area:engine` `area:features`
+- **Goal:** kind 11: `EngineBridge::paint_at`, the gel move rules, the link.
+- **Scope:** `src/engine/` (the getter, its signatures for both OSes, `docs/re/paint.md`),
+  `partner_links.*` (kind 11), `tests/test_partner_links.cpp`, `tests/game/partner_links_gel.cfg`.
+- **Acceptance:** the bounce rule made exact first: a test over the cached demos with zero
+  gel moves in every map without a sprayer and the listed ones found (Paint Redirect 829,
+  Long Jump Intro 1475, the three speed chambers); `paint_at` read in a hidden run on painted
+  and bare floor; a hidden run where the runner's gel portal is 300 ticks late. Until the
+  first passes, bounce links stay off and `p2sr_status` says so.
 
 ### Part 2, wave A
 
@@ -1180,8 +1304,9 @@ run in parallel, then AT3, then AT4 and AT5 in parallel.
 
 ## Decisions on the open questions (2026-12-19)
 
-1. **Wait for me and Skip ahead to me** go. Since 2026-12-20 so do Partner timing, Meeting
-   points as a mode and Strict: there is one adaptive mode ("The design: adaptive timing").
+1. **Wait for me and Skip ahead to me** go. Since 2026-12-20 so does Meeting points as a mode.
+   Partner timing keeps two choices: Adapts to you (default, "The design: adaptive timing")
+   and Exact playback (the old Strict, renamed).
 2. **Catch up** is automatic only, with no bind or button, and happens only at joins (meeting
    points), with a fade and never a pop.
 3. **Partner sources:**
