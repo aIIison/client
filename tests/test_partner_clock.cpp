@@ -1048,7 +1048,11 @@ namespace p2sr::tests {
 				partner.m_known    = true;
 				partner.m_position = world.m_partner;
 				replay.follow( tick, partner, false );
-				if( distance( world.m_ball, socket ) < 128.0f )
+				// the run's ball was in the socket by 1531 and the door opened
+				// at 1535, a tick before the runner was at it: ours is put
+				// back at the socket at once after the teleport, in front of
+				// the partner along its view (#1515).
+				if( distance( world.m_ball, socket ) < 48.0f && replay.player_tick( tick ) <= 1531 )
 					door_open = true;
 				if( went_on < 0 && replay.player_tick( tick ) > 1565 )
 					went_on = tick;

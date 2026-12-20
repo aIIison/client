@@ -273,7 +273,7 @@ namespace p2sr::recorded_partner {
 	// how high a player's eye is above its feet, standing.
 	inline constexpr float eye_height{ 64.0f };
 	// where an object the run's player at then held at object is held by a
-	// player at to: the same distance in front of its eye, along its view.
+	// player at to: the same distance from its eye, along its view.
 	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept;
 
 	// an object made during the run (a dropper's cube) has no places in
@@ -1043,6 +1043,7 @@ namespace p2sr::recorded_partner {
 		vector_t      m_player_at{ };        // where the player was at the last server tick
 		bool          m_ended{ };
 		std::uint32_t m_jumps{ };   // placements further than jump_reach
+		bool          m_jumped{ };  // the last placement was one, not yet seen by hold_objects
 		bool          m_failed{ };  // a placement was refused, said once per set_sources
 		// the last placement was on its run's place, and how far the game's
 		// tick had it from its run's next one (report_off).

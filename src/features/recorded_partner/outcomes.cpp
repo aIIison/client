@@ -695,9 +695,11 @@ namespace p2sr::recorded_partner {
 	// the run's was, as seen from the player (held through a portal, far
 	// off). one away from there for held_grace ticks in a row was left
 	// behind, by a teleport through a portal or a pickup that didn't take:
-	// it is put there. from the pickup's turn to be done (outcome_late) to
-	// held_grace past the run's drop.
+	// it is put there, at once after a teleport. from the pickup's turn to
+	// be done (outcome_late) to held_grace past the run's drop.
 	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
+		const bool jumped = m_jumped;
+		m_jumped          = false;
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
 		for( partner_held_t& held : m_demo.m_held ) {
@@ -733,7 +735,9 @@ namespace p2sr::recorded_partner {
 				held.m_off = 0;
 				continue;
 			}
-			if( ++held.m_off < held_grace )
+			// right after a teleport it stayed behind for sure: put back at
+			// once (Bridge Testing's ball through orange's pair, #1515).
+			if( !jumped && ++held.m_off < held_grace )
 				continue;
 			held.m_off = 0;
 			if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, nullptr, &player.m_velocity ) )
