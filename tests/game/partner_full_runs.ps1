@@ -112,6 +112,8 @@ $runs = @(
     @{ Map = 'mp_coop_paint_rat_maze'; Name = 'Gel Maze'; Blue = '183767'; Orange = '183768'; Seconds = 45 }
     @{ Map = 'mp_coop_paint_crazy_box'; Name = 'Crazier Box'; Blue = '145511'; Orange = '145512'; Seconds = 49 }
 )
+# -File passes a list as one string (-Maps a,b).
+$Maps = @($Maps | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if ($Maps.Count -gt 0) { $runs = @($runs | Where-Object { $Maps -contains $_.Map -or $Maps -contains $_.Name }) }
 
 function Get-All([string[]]$lines, [string]$pattern) {
