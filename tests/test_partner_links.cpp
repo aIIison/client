@@ -879,6 +879,39 @@ namespace p2sr::tests {
 			} );
 		}
 
+		// every gel link of the partner waits on the sprayer, with the runner's
+		// pair its stream went through ("": none of the runner's), from made on.
+		bool gel_from( const replay_demo_t& demo, const char* sprayer, const char* entry, const char* exit, std::int32_t made ) {
+			std::size_t gels{ };
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind != link_kind_t::gel )
+					continue;
+				++gels;
+				if( std::strcmp( link.m_source.m_name, sprayer ) != 0 || std::strcmp( link.m_gates[ 0 ].m_name, entry ) != 0 || std::strcmp( link.m_gates[ 1 ].m_name, exit ) != 0 ||
+				    ( made >= 0 && link.m_made != made ) )
+					return false;
+			}
+			return gels > 0;
+		}
+
+		// the speed gel blue runs on came through orange's floor portal under
+		// paint_speed_2 (on 1788) and out of its wall portal (1776).
+		bool vault_entrance_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return gel_from( demo, "paint_speed_2", "orange portal 2", "orange portal 1", 1788 );
+		}
+
+		// paint_sprayer2 (on 672) into orange's floor portal, out of its wall
+		// portal (727), then through blue's own pair.
+		bool speed_catch_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return gel_from( demo, "paint_sprayer2", "orange portal 2", "orange portal 1", 727 );
+		}
+
+		// the three speed runs on gel paint_sprayer1 sprays through blue's own
+		// portals: the sprayer alone.
+		bool speed_fling_blue_gel( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return gel_from( demo, "paint_sprayer1", "", "", 612 );
+		}
+
 		bool test_world_records( ) {
 			constexpr pair_t pairs[]{
 			    { "Laser Crusher", "156179", "156180", laser_crusher },
@@ -900,6 +933,9 @@ namespace p2sr::tests {
 			    { "Speed Fling, blue", "144628", "144627", speed_fling_blue },
 			    { "Speed Catch", "151102", "151101", speed_catch_orange },
 			    { "Catapult Catch", "56452", "56453", catapult_catch_orange },
+			    { "Vault Entrance, blue", "175094", "175095", vault_entrance_blue },
+			    { "Speed Catch, blue", "151101", "151102", speed_catch_blue },
+			    { "Speed Fling, blue gel", "144628", "144627", speed_fling_blue_gel },
 			};
 			bool ok = true;
 			int  ran{ };
@@ -956,8 +992,8 @@ namespace p2sr::tests {
 				     ok;
 				build_links( demo, nullptr, &sprayed, nullptr, &track );
 				ok = expect_true( demo.m_links.size( ) == 1 && demo.m_links[ 0 ].m_kind == link_kind_t::gel && demo.m_links[ 0 ].m_power == bounce_gel &&
-				                      demo.m_links[ 0 ].m_side == link_side_t::wait,
-				                  "a bounce in a map with a sprayer waits for the gel" ) &&
+				                      demo.m_links[ 0 ].m_side == link_side_t::wait && !demo.m_links[ 0 ].m_source.m_name[ 0 ],
+				                  "a bounce in a map with a sprayer waits for the gel, with no sprayer switched on: at its place" ) &&
 				     ok;
 				demos::map_io_t bare;
 				demo.m_links.clear( );
@@ -986,6 +1022,42 @@ namespace p2sr::tests {
 				std::vector< gel_move_t > moves;
 				gel_moves( demo.m_moments, track, sprayed, 0, moves );
 				ok = expect_true( moves.size( ) == 1 && moves[ 0 ].m_power == speed_gel && moves[ 0 ].m_tick == 1, "a run faster than walking is a speed gel move" ) && ok;
+			}
+
+			// its source (#1521): speed gel switched on at 10 straight down onto
+			// blue's (the runner's) floor portal, out of its wall portal placed
+			// at 12; orange's own portal by blue's and a bounce sprayer switched
+			// on later don't count. The link waits on the sprayer and blue's
+			// pair, made when the last of them stood.
+			{
+				replay_demo_t        demo = partner_demo( );
+				demos::robot_track_t track;
+				walk( demo, 40, 70, { 0.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
+				track.m_grounds = { { 0, 0 } };
+				demos::map_io_t io;
+				add_entity( io, "info_paint_sprayer", "speed", { 500.0f, 0.0f, 400.0f } );
+				io.m_entities.back( ).m_values = { { "angles", "90 0 0" }, { "PaintType", "2" } };
+				add_entity( io, "info_paint_sprayer", "bounce", { 500.0f, 0.0f, 400.0f } );
+				io.m_entities.back( ).m_values = { { "angles", "90 0 0" } };
+				gate_t floor                   = gate( "blue portal 1", gate_kind_t::portal, 5, -1, { 500.0f, 4.0f, 0.0f }, 1 );
+				gate_t wall                    = gate( "blue portal 2", gate_kind_t::portal, 12, -1, { -200.0f, 0.0f, 64.0f }, 1 );
+				gate_t ours                    = gate( "orange portal 1", gate_kind_t::portal, 3, -1, { 500.0f, -4.0f, 0.0f }, 2 );
+				floor.m_portal = ours.m_portal = 1;
+				wall.m_portal                  = 2;
+				demo.m_gates                   = { ours, floor, gate( "speed", gate_kind_t::sprayer, 10, 30, { 500.0f, 0.0f, 400.0f } ), wall, gate( "bounce", gate_kind_t::sprayer, 20, -1, { 500.0f, 0.0f, 400.0f } ) };
+				build_links( demo, nullptr, &io, nullptr, &track );
+				const link_t* link = find_link( demo, link_kind_t::gel, link_side_t::wait );
+				ok                 = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 && std::strcmp( link->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
+				                                      std::strcmp( link->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 && link->m_made == 12 && link->m_lag == link->m_block - 12,
+				                                  "a speed run waits on its sprayer and the runner's pair its stream went through" ) &&
+				     ok;
+				// the floor portal off the stream: the sprayer alone.
+				demo.m_gates[ 1 ].m_position = { 700.0f, 0.0f, 0.0f };
+				build_links( demo, nullptr, &io, nullptr, &track );
+				link = find_link( demo, link_kind_t::gel, link_side_t::wait );
+				ok   = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 && !link->m_gates[ 0 ].m_name[ 0 ] && link->m_made == 10,
+				                    "a stream through no portal of the runner's waits on the sprayer alone" ) &&
+				     ok;
 			}
 			return ok;
 		}

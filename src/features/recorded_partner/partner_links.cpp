@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 
@@ -213,7 +214,8 @@ namespace p2sr::recorded_partner {
 			link.m_loiter = loiter_from( demo, link.m_block, lowest( demo, limit, from ) );
 			if( link.m_side == link_side_t::hold )
 				link.m_lag = link.m_end - link.m_used;
-			else if( link.m_side == link_side_t::wait && ( link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::carrier ) )
+			else if( link.m_side == link_side_t::wait &&
+			         ( link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::carrier || link.m_kind == link_kind_t::gel ) )
 				link.m_lag = std::min( std::max( link.m_block - link.m_made, 0 ), settle_cap );
 			else
 				link.m_lag = 0;
@@ -797,6 +799,72 @@ namespace p2sr::recorded_partner {
 			return flying >= 2;
 		}
 
+		// a map sprayer of a name, any of them (a name may be on two) that test
+		// holds for.
+		template < typename test_t >
+		bool any_sprayer( const demos::map_io_t& io, const char* name, test_t test ) {
+			return std::any_of( io.m_entities.begin( ), io.m_entities.end( ), [ & ]( const demos::map_io_entity_t& entity ) {
+				return equal_without_case( entity.m_class_name, "info_paint_sprayer" ) && equal_without_case( entity.m_target_name, name ) && test( entity );
+			} );
+		}
+
+		// a sprayer's gel: its PaintType, bounce when unset.
+		std::int32_t sprayer_power( const demos::map_io_entity_t& sprayer ) noexcept {
+			const std::string* type = demos::map_value( sprayer, "PaintType" );
+			return type ? std::atoi( type->c_str( ) ) : bounce_gel;
+		}
+
+		// a place in a sprayer's stream: ahead of it, within gate_reach of the
+		// line it aims along.
+		// shortcut: a straight line; blobs fall, so a portal far under the arc of a sprayer aimed across is missed. Follow the arc when a map needs it.
+		bool in_stream( const demos::map_io_entity_t& sprayer, const vector_t& place ) noexcept {
+			constexpr float    radians = 3.14159265f / 180.0f;
+			const std::string* angles  = demos::map_value( sprayer, "angles" );
+			char*              yaw_text{ };
+			const float        pitch = angles ? std::strtof( angles->c_str( ), &yaw_text ) : 0.0f;
+			const float        yaw   = angles ? std::strtof( yaw_text, nullptr ) : 0.0f;
+			const vector_t     aim{ std::cos( pitch * radians ) * std::cos( yaw * radians ), std::cos( pitch * radians ) * std::sin( yaw * radians ), -std::sin( pitch * radians ) };
+			const vector_t&    from  = sprayer.m_origin;
+			const float        ahead = ( place.m_x - from.m_x ) * aim.m_x + ( place.m_y - from.m_y ) * aim.m_y + ( place.m_z - from.m_z ) * aim.m_z;
+			return ahead > 0.0f && apart( place, { from.m_x + aim.m_x * ahead, from.m_y + aim.m_y * ahead, from.m_z + aim.m_z * ahead } ) <= gate_reach;
+		}
+
+		// a gel move's source: the last sprayer of its gel switched on before
+		// it, and the runner's pair its stream went in through while it ran,
+		// the one standing last before it ended or the move came.
+		void gel_source( const replay_demo_t& demo, const demos::map_io_t& io, const gel_move_t& move, link_t& link ) {
+			const auto its_gel = [ & ]( const demos::map_io_entity_t& sprayer ) {
+				return sprayer_power( sprayer ) == move.m_power;
+			};
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				if( gate.m_kind == demos::gate_kind_t::sprayer && gate.m_open < move.m_tick && any_sprayer( io, gate.m_name, its_gel ) )
+					link.m_source = gate;
+			}
+			const demos::gate_t& source = link.m_source;
+			if( !source.m_name[ 0 ] )
+				return;
+			link.m_made                = source.m_open;
+			const std::int32_t   own   = portal_owner( demo.m_robot );
+			const std::int32_t   other = own == 1 ? 2 : own == 2 ? 1
+			                                                     : 0;
+			const std::int32_t   end   = source.m_close < 0 || source.m_close > move.m_tick ? move.m_tick : source.m_close;
+			const demos::gate_t* entry = nullptr;
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				const auto aims_at = [ & ]( const demos::map_io_entity_t& sprayer ) {
+					return in_stream( sprayer, gate.m_position );
+				};
+				if( gate.m_kind == demos::gate_kind_t::portal && other != 0 && gate.m_owner == other && gate.m_open < end && ( gate.m_close < 0 || gate.m_close > source.m_open ) &&
+				    any_sprayer( io, source.m_name, aims_at ) )
+					entry = &gate;
+			}
+			const demos::gate_t* exit = entry ? paired( demo.m_gates, *entry, ( entry->m_close < 0 || entry->m_close > end ? end : entry->m_close ) - 1 ) : nullptr;
+			if( !exit )
+				return;
+			link.m_gates[ 0 ] = *entry;
+			link.m_gates[ 1 ] = *exit;
+			link.m_made       = std::max( { source.m_open, entry->m_open, exit->m_open } );
+		}
+
 		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, std::vector< link_t >& out ) {
 			const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
 				return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
@@ -809,6 +877,7 @@ namespace p2sr::recorded_partner {
 				link_t link  = make( link_kind_t::gel, link_side_t::wait, move.m_tick, move.m_tick );
 				link.m_place = move.m_place;
 				link.m_power = move.m_power;
+				gel_source( demo, io, move, link );
 				finish( demo, link, move.m_tick );
 				out.push_back( link );
 			}
