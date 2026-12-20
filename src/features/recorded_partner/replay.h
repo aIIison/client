@@ -983,7 +983,7 @@ namespace p2sr::recorded_partner {
 		// (a state), or the runner used it (a use, kept).
 		bool passes( std::size_t index );
 		// player slot's two live portals serve the link's entry and exit
-		// gates, either way round.
+		// gates, either way round; a link without an exit, its entry alone.
 		bool portals_serve( std::int32_t slot, const link_t& link );
 		// the runner went from one of a link's two portal places to the
 		// other since the last tick (ran server ticks).

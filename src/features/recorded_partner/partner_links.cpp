@@ -205,9 +205,9 @@ namespace p2sr::recorded_partner {
 			// Retrieval's orange over the panels blue's button turns, which
 			// move at 864, 32 ticks after it left the ground). a door or a
 			// fizzler keeps its block: it never passes one our game hasn't
-			// opened.
+			// opened, and a single portal isn't flown into (pressed_source).
 			const demos::gate_kind_t gate    = link.m_gates[ 0 ].m_kind;
-			const bool               trusted = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier ||
+			const bool               trusted = ( link.m_kind == link_kind_t::portal && link.m_gates[ 1 ].m_name[ 0 ] ) || link.m_kind == link_kind_t::carrier ||
 			                     ( link.m_kind == link_kind_t::gate && ( gate == demos::gate_kind_t::mover || gate == demos::gate_kind_t::projector ) );
 			if( trusted && link.m_side == link_side_t::wait && link.m_block >= 0 && link.m_block + outcome_late < link.m_made )
 				link.m_block = none;
@@ -865,7 +865,41 @@ namespace p2sr::recorded_partner {
 			link.m_made       = std::max( { source.m_open, entry->m_open, exit->m_open } );
 		}
 
-		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, std::vector< link_t >& out ) {
+		// 1 before the partner's own press of a button that switched a gel
+		// link's sprayer on: the stream's portal the runner placed first,
+		// alone (#1521). the sprayer runs for a while only, so pressed before
+		// the runner got that far, its gel misses the pair for good. when the
+		// recording's portal came after the block, the runner as near it as
+		// the recording's then frees it too (kind 5's rule), or an on-time
+		// runner would hold the partner up.
+		void pressed_source( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& runner, const link_t& gel, std::vector< link_t >& out ) {
+			const demos::gate_t& source = gel.m_source;
+			if( !gel.m_gates[ 1 ].m_name[ 0 ] )
+				return;
+			const demos::gate_t&             first   = gel.m_gates[ 0 ].m_open <= gel.m_gates[ 1 ].m_open ? gel.m_gates[ 0 ] : gel.m_gates[ 1 ];
+			const std::vector< std::size_t > sources = behind( io, source );
+			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
+				const std::int32_t q = outcome.m_tick;
+				if( !partner_presses( outcome ) || q > source.m_open || q < source.m_open - settle_cap || !leads_to( io, sources, outcome.m_name, outcome.m_position ) )
+					continue;
+				const bool known = std::any_of( out.begin( ), out.end( ), [ & ]( const link_t& one ) {
+					return one.m_kind == link_kind_t::portal && one.m_used == q && one.m_gates[ 0 ].m_entity == first.m_entity && one.m_gates[ 0 ].m_open == first.m_open;
+				} );
+				if( known )
+					continue;
+				link_t link       = make( link_kind_t::portal, link_side_t::wait, first.m_open, q );
+				link.m_gates[ 0 ] = first;
+				finish( demo, link, q );
+				const demos::track_moment_t* there = link.m_block >= 0 && link.m_made > link.m_block ? moment_at( runner.m_moments, link.m_block ) : nullptr;
+				if( there ) {
+					link.m_place = first.m_position;
+					link.m_reach = apart( there->m_position, first.m_position );
+				}
+				out.push_back( link );
+			}
+		}
+
+		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
 				return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
 			} );
@@ -880,6 +914,8 @@ namespace p2sr::recorded_partner {
 				gel_source( demo, io, move, link );
 				finish( demo, link, move.m_tick );
 				out.push_back( link );
+				if( runner )
+					pressed_source( demo, io, *runner, link, out );
 			}
 		}
 	}
@@ -983,7 +1019,7 @@ namespace p2sr::recorded_partner {
 			contact_links( demo, *runner, partner, seen, out );
 		carrier_links( demo, out );
 		if( io && partner )
-			gel_links( demo, *io, *partner, out );
+			gel_links( demo, *io, *partner, runner, out );
 		std::stable_sort( out.begin( ), out.end( ), []( const link_t& left, const link_t& right ) {
 			return ( left.m_block >= 0 ? left.m_block : left.m_used ) < ( right.m_block >= 0 ? right.m_block : right.m_used );
 		} );

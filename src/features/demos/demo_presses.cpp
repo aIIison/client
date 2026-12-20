@@ -10,10 +10,6 @@
 namespace p2sr::demos {
 	namespace {
 		struct reading_t {
-			explicit reading_t( bool unnamed )
-			    : m_tracker( unnamed ) {
-			}
-
 			DemoEntities                   m_entities;
 			PressTracker                   m_tracker;
 			std::vector< press_change_t >* m_changes{ };
@@ -31,8 +27,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool press_kind( const char* class_name, const char* name, press_kind_t& kind, bool unnamed ) noexcept {
-		if( !name || ( !name[ 0 ] && !unnamed ) || names_door( name ) )
+	bool press_kind( const char* class_name, const char* name, press_kind_t& kind ) noexcept {
+		if( !name || names_door( name ) )
 			return false;
 		if( std::strcmp( class_name, "CPropFloorButton" ) == 0 )
 			kind = press_kind_t::touch;
@@ -75,7 +71,7 @@ namespace p2sr::demos {
 				entity.m_known = true;
 			} else if( entity.m_sent && ( entity.m_pending != entity.m_rest ) != entity.m_down ) {
 				entity.m_down = !entity.m_down;
-				if( press_kind( entity.m_class, entity.m_name, kind, m_unnamed ) ) {
+				if( press_kind( entity.m_class, entity.m_name, kind ) ) {
 					press_change_t change{ };
 					change.m_tick   = tick;
 					change.m_entity = index;
@@ -93,9 +89,9 @@ namespace p2sr::demos {
 		m_in_packet.clear( );
 	}
 
-	bool read_presses( const std::uint8_t* bytes, std::size_t size, std::vector< press_change_t >& changes, bool unnamed ) {
+	bool read_presses( const std::uint8_t* bytes, std::size_t size, std::vector< press_change_t >& changes ) {
 		changes.clear( );
-		auto reading       = std::make_unique< reading_t >( unnamed );
+		auto reading       = std::make_unique< reading_t >( );
 		reading->m_changes = &changes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 		const bool walked = walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
