@@ -868,11 +868,10 @@ namespace p2sr::recorded_partner {
 		// 1 before the partner's own press of a button that switched a gel
 		// link's sprayer on: the stream's portal the runner placed first,
 		// alone (#1521). the sprayer runs for a while only, so pressed before
-		// the runner got that far, its gel misses the pair for good. when the
-		// recording's portal came after the block, the runner as near it as
-		// the recording's then frees it too (kind 5's rule), or an on-time
-		// runner would hold the partner up.
-		void pressed_source( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& runner, const link_t& gel, std::vector< link_t >& out ) {
+		// the runner got that far, its gel misses the pair for good. the
+		// portal itself, not the runner's place: it is shot from afar
+		// (Propulsion Retrieval's orange walks away from it as it shoots).
+		void pressed_source( const replay_demo_t& demo, const demos::map_io_t& io, const link_t& gel, std::vector< link_t >& out ) {
 			const demos::gate_t& source = gel.m_source;
 			if( !gel.m_gates[ 1 ].m_name[ 0 ] )
 				return;
@@ -890,16 +889,11 @@ namespace p2sr::recorded_partner {
 				link_t link       = make( link_kind_t::portal, link_side_t::wait, first.m_open, q );
 				link.m_gates[ 0 ] = first;
 				finish( demo, link, q );
-				const demos::track_moment_t* there = link.m_block >= 0 && link.m_made > link.m_block ? moment_at( runner.m_moments, link.m_block ) : nullptr;
-				if( there ) {
-					link.m_place = first.m_position;
-					link.m_reach = apart( there->m_position, first.m_position );
-				}
 				out.push_back( link );
 			}
 		}
 
-		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
+		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, std::vector< link_t >& out ) {
 			const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
 				return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
 			} );
@@ -914,8 +908,7 @@ namespace p2sr::recorded_partner {
 				gel_source( demo, io, move, link );
 				finish( demo, link, move.m_tick );
 				out.push_back( link );
-				if( runner )
-					pressed_source( demo, io, *runner, link, out );
+				pressed_source( demo, io, link, out );
 			}
 		}
 	}
@@ -1019,7 +1012,7 @@ namespace p2sr::recorded_partner {
 			contact_links( demo, *runner, partner, seen, out );
 		carrier_links( demo, out );
 		if( io && partner )
-			gel_links( demo, *io, *partner, runner, out );
+			gel_links( demo, *io, *partner, out );
 		std::stable_sort( out.begin( ), out.end( ), []( const link_t& left, const link_t& right ) {
 			return ( left.m_block >= 0 ? left.m_block : left.m_used ) < ( right.m_block >= 0 ? right.m_block : right.m_used );
 		} );

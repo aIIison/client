@@ -315,9 +315,7 @@ namespace p2sr::recorded_partner {
 		};
 		switch( link.m_kind ) {
 		case link_kind_t::portal:
-			if( link.m_side != link_side_t::wait )
-				return runner_went_through( link, m_last_tick - m_track_tick );
-			return portals_serve( 1 - m_slot, link ) || ( link.m_reach >= 0.0f && near( link.m_place, link.m_reach ) );
+			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_went_through( link, m_last_tick - m_track_tick );
 		case link_kind_t::gate: {
 			if( link.m_side == link_side_t::hold )
 				return runner && meets( link.m_volume, at );
