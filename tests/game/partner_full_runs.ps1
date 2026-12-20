@@ -7,7 +7,7 @@
 #   demo, the recorded partner orange from the guest's;
 # - partner blue (You play: Orange): the test drive plays orange (player 1)
 #   from the guest's demo, the partner blue from the host's.
-# Wait for me and Skip ahead off, the defaults; no cheats, and the player
+# No cheats, and the player
 # does nothing of its own. Each run waits the WR's time and some, then reads
 # the game's console.log: the chamber's finish and time, the partner's
 # outcomes (landed, done for it, missed and which), the teleports among its

@@ -246,8 +246,10 @@ namespace p2sr::sandbox {
 
 		// --hud partner-*: a recorded partner (orange) in practice (#1429).
 		// early: the runner at the airlock 0.40 ahead of the recording's,
-		// the partner 2.00 away and counting down; wait: the partner waits
-		// for the runner's portal; late: the runner 0.40 behind at the
+		// the partner 2.00 away and counting down; wait, door, join, hold:
+		// the partner waits for the runner's portal, the door, the runner or
+		// the runner to come through; missed: it didn't wait for the
+		// portal; late: the runner 0.40 behind at the
 		// airlock after the partner waited 0.50 for their portal; caught:
 		// the partner waited, then caught up at the airlock. each timed row
 		// fades after show_seconds.
@@ -261,6 +263,14 @@ namespace p2sr::sandbox {
 				m_partner_sync_hud.show( { kind_t::arriving, 0, nullptr, m_partner_countdown } );
 			} else if( layout == "partner-wait" ) {
 				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::portal } );
+			} else if( layout == "partner-door" ) {
+				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::door } );
+			} else if( layout == "partner-join" ) {
+				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::join } );
+			} else if( layout == "partner-hold" ) {
+				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::come_through } );
+			} else if( layout == "partner-missed" ) {
+				m_partner_sync_hud.show( { kind_t::missed, 0, nullptr, 0, 0, wait_t::portal } );
 			} else if( layout == "partner-late" ) {
 				m_partner_sync_hud.show( { kind_t::waited, 0, nullptr, 30, 150, wait_t::portal } );
 				m_partner_sync_hud.show( { kind_t::meeting, 0, "Airlock", 260, 236 } );
