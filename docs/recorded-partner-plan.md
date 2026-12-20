@@ -578,16 +578,39 @@ or rides). AT5 adds it; nothing else depends on it.
     robots) it fires only in gel chambers: Paint Come Along 904, Paint Redirect 829 (blue) and
     860 (orange), Long Jump Intro 1475, Bridge Gels (139238) 822. The speed rule fires only in the three speed
     gel chambers. A wall bounce (sideways) is not found, so it gets no link.
-- *Live:* `EngineBridge::paint_at( place, power )`, the gel on the surface under the place,
-  equals the kind the move needs. AT6 found the engine's own paint query with REA; no hook
-  (docs/re/paint.md). Measured in hidden runs (AT6): gel from a pipe reads right
-  (Propulsion Crushers' places read bare at the start, speed later, and its three links
-  passed). The gel a runner brings doesn't land where the recording's did, though. In
-  Vault Entrance the driven runner switched the sprayer on and placed its pair within 5
-  units of the WR's, and no gel came to the partner's place or its path. Propulsion
-  Retrieval was the same. A point check there stands forever, so **gel links are built but
-  not waited for** (unreadable, with a detail line) until they wait on the gel's source:
-  the sprayer having run with the runner's pair where the recording's was (#1521).
+- *Source* (#1521): the gel a runner brings doesn't land where the recording's did. In Vault
+  Entrance the driven runner switched the sprayer on and placed its pair within 5 units of the
+  WR's, and no gel came to the partner's place or its path; Propulsion Retrieval was the same.
+  Gel blobs don't land the same way twice, so the link waits on what brought the gel: the last
+  sprayer of the move's gel (the map's `PaintType`, bounce when unset) switched on before `c`
+  (kind 7 gate, `m_bActive`), and the runner's portal in its stream while it ran (ahead of the
+  sprayer, within `gate_reach` of the line its `angles` aim along; the last one placed before the
+  sprayer stopped or `c`) with that portal's pair then. `p` is when the last of them stood; the
+  lag is as for a gate. Read from the world record demos: Vault Entrance blue, `paint_speed_2`
+  (on 1788) down into orange's floor portal and out of its wall portal; Propulsion Retrieval
+  blue, `paint_sprayer2` (on 672) into orange's floor portal, out of its wall portal (727), then
+  through blue's own pair; Propulsion Crushers blue, `paint_sprayer1` through blue's own
+  portals: the sprayer alone. Gel through the partner's own portals needs nothing more.
+  Not covered yet: the partner may start the sprayer itself, and its recording doesn't show it.
+  In both Vault Entrance and Propulsion Retrieval, blue presses the sprayer's `prop_under_button`.
+  In game, `OnPressed` has blue as `!activator`. In Propulsion Retrieval blue walks over it at
+  650, 22 ticks before `m_bActive`; it has no `use` key and the press isn't among blue's
+  outcomes. With the runner's gel portals 300 ticks late, blue sprays before they stand, no gel
+  comes, and blue stands at the gel link with the gel cue. It goes on once a runner presses the
+  button again with the pair up. A kind 1 wait before the sprayer comes on, for the runner's
+  portals in the stream, was tried (#1521) and dropped: without the press's tick it can't stand
+  before the press (at `m_open` - `outcome_late` Retrieval had already pressed, and Vault
+  Entrance's press didn't come again after the wait). It needs the press as a partner outcome
+  first.
+- *Live:* the source ran: our sprayer's `m_bActive` set (`server_entity_field`) while the
+  runner's live pair serves the recording's places (as kind 1; no pair of the runner's: the
+  sprayer alone). Or, as a fast pass, `EngineBridge::paint_at( place, power )`, the gel on the
+  surface under the place, equals the kind the move needs (AT6 found the engine's own paint
+  query with REA; no hook, docs/re/paint.md). Kept once seen, and watched from the level's start,
+  not only near the block tick: the sprayer runs on the runner's clock, often long before the
+  partner comes. A move with no sprayer switched on before it (gel from a pipe on from the
+  start) waits on `paint_at` alone; pipe gel reads right (Propulsion Crushers' places read bare
+  at the start, speed later).
 - *Fail closed:* without `paint_at` (Linux until #1518) gel links are not waited for either,
   as an unreadable gate: `p2sr_status` says so, and the placed partner keeps its path as in
   Exact playback.
@@ -630,7 +653,8 @@ Each server tick, in order:
    on-time runner's door has it by the time the partner comes near: Turret Walls'
    `@exit_door` otherwise held the robot 43 ticks in the turrets' fire, #1516): run its live
    check. Pairs stay watched near their block: watched from `p`, Cooperative Bridges' driven
-   blue went on early and its partner stood for good at its carrier hold. `m_since` becomes this server tick when the check first passes, and -1
+   blue went on early and its partner stood for good at its carrier hold. `m_since` becomes this
+   server tick when the check first passes, and -1
    again when a state check stops passing (events and uses stay).
 2. **Free.** A link is free once `m_since >= 0` and `server_tick - m_since >= m_lag`. Free is
    kept; a freed link is never looked at again.
@@ -861,8 +885,7 @@ client's `run_demos`, every coop chamber):
 | Gel is used (kind 11) | the full run bounces with its falling speed mirrored (Paint Redirect 829: -843 to 843; Long Jump Intro 1475: -599 to 599) and runs on the ground at up to 1137 across (Speed Fling, Speed Catch, Long Jump Intro), so gel decides moves and must be covered |
 | Gel, what the demo says | nothing directly: `m_PaintedPowerType`, `m_bBouncedThisFrame`, `m_fBouncedTime` and `m_flMaxspeed` of the players never change in any demo, and the only game event in the demos is `player_team`. So a gel move is found from the motion. The speed rule fires in the three speed gel chambers and nowhere else in 94 demos. The bounce rule, made exact in AT6 (kind 11), fires only in gel chambers: its test asserts zero gel moves in every board demo of a map without a sprayer |
 
-**Not validated here, and where it is:** a gel link's live check for gel the runner brings
-(#1521), the live `paint_at` query on Linux (#1518) and the Linux field types (AT1). Everything else above was read
+**Not validated here, and where it is:** the live `paint_at` query on Linux (#1518) and the Linux field types (AT1). Everything else above was read
 from real demos or the real map.
 
 

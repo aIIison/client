@@ -1063,8 +1063,9 @@ namespace p2sr::tests {
 				if( went_on < 0 && replay.player_tick( tick ) > 1565 )
 					went_on = tick;
 			}
-			// put where the run's was while it held it, then along the view.
-			const bool carried = before > 500.0f && world.m_teleports == 1 && world.m_moves > 1 && door_open && went_on > 0 && went_on - ticks( 1565 ) < 120;
+			// left to the game's hold while it held it (#1524), and put back once,
+			// at once after the teleport left it behind.
+			const bool carried = before > 500.0f && world.m_teleports == 1 && world.m_moves == 1 && door_open && went_on > 0 && went_on - ticks( 1565 ) < 120;
 			if( !carried )
 				std::printf( "    bridge testing ball: %.0f before, %d teleports, %d moves, the ball %.0f from the socket, door %d, went on %d\n", static_cast< double >( before ),
 				             world.m_teleports, world.m_moves, static_cast< double >( distance( world.m_ball, socket ) ), door_open, went_on );

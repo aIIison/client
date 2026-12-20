@@ -153,16 +153,23 @@ namespace p2sr::recorded_partner {
 		}
 
 		// a gate wait reads the gate's own entity; a press of twin levers its
-		// mover (the runner's lever).
+		// mover (the runner's lever); a gel link its source's sprayer.
 		bool reads_entity( const link_t& link ) noexcept {
 			return ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait ) ||
-			       ( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && link.m_gates[ 0 ].m_name[ 0 ] );
+			       ( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && link.m_gates[ 0 ].m_name[ 0 ] ) ||
+			       ( link.m_kind == link_kind_t::gel && link.m_source.m_name[ 0 ] );
 		}
 
-		// a use (holds) or an event (joins, a press group's logic heard) is
-		// kept once seen; a state is read again each tick.
+		// the gate whose entity a link reads (reads_entity).
+		const demos::gate_t& read_gate( const link_t& link ) noexcept {
+			return link.m_kind == link_kind_t::gel ? link.m_source : link.m_gates[ 0 ];
+		}
+
+		// a use (holds) or an event (joins, a press group's logic heard, a gel
+		// link's source having run) is kept once seen; a state is read again
+		// each tick.
 		bool kept( const link_t& link ) noexcept {
-			return link.m_side == link_side_t::hold || link.m_kind == link_kind_t::join ||
+			return link.m_side == link_side_t::hold || link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::gel ||
 			       ( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] );
 		}
 
@@ -174,6 +181,8 @@ namespace p2sr::recorded_partner {
 	// what a link is about, for the log: its gate's name, its press
 	// group's logic, its meeting point's name, or nothing.
 	const char* Replay::link_name( const link_t& link ) const noexcept {
+		if( link.m_source.m_name[ 0 ] )
+			return link.m_source.m_name;
 		if( link.m_gates[ 0 ].m_name[ 0 ] )
 			return link.m_gates[ 0 ].m_name;
 		if( link.m_target[ 0 ] )
@@ -357,6 +366,14 @@ namespace p2sr::recorded_partner {
 		case link_kind_t::carrier:
 			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_on_partner_bridge( );
 		case link_kind_t::gel: {
+			// its source ran: the sprayer on with the runner's pair where the
+			// recording's was (none of the runner's: the sprayer alone). gel
+			// blobs land elsewhere each run, so not the gel at the place; that
+			// only as a fast pass, when it is there already.
+			std::int64_t active{ };
+			if( link.m_source.m_name[ 0 ] && m_sources.m_field && m_sources.m_field( m_sources.m_context, live.m_entity.m_index, "m_bActive", active ) && active != 0 &&
+			    ( !link.m_gates[ 0 ].m_name[ 0 ] || portals_serve( 1 - m_slot, link ) ) )
+				return true;
 			std::int32_t power{ };
 			return m_sources.m_paint && m_sources.m_paint( m_sources.m_context, link.m_place, power ) && power == link.m_power;
 		}
@@ -369,7 +386,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t&        link = m_demo.m_links[ index ];
 			link_live_t&         live = m_live[ index ];
-			const demos::gate_t& gate = link.m_gates[ 0 ];
+			const demos::gate_t& gate = read_gate( link );
 			const watched_t      was  = live.m_entity;
 			live                      = { };
 			const char*  why          = nullptr;
@@ -383,11 +400,6 @@ namespace p2sr::recorded_partner {
 				why = "the game hasn't the runner's ground entity";
 			} else if( link.m_kind == link_kind_t::gel && ( !m_sources.m_paint || !m_sources.m_paint( m_sources.m_context, link.m_place, power ) ) ) {
 				why = "the game's gel can't be read";
-			} else if( link.m_kind == link_kind_t::gel ) {
-				// shortcut: gel blobs land elsewhere each run, so the gel a runner
-				// brings may never be at the recorded place; waited for once the
-				// link waits on the gel's source (#1521).
-				why = "the gel the runner brings doesn't land where the recording's did (#1521)";
 			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !gate.m_name[ 0 ] && !link.m_target[ 0 ] ) {
 				why = "its press group's logic has no name to hear";
 			} else if( reads_entity( link ) && m_sources.m_entity ) {
@@ -458,7 +470,10 @@ namespace p2sr::recorded_partner {
 				// @exit_door, in the turrets' fire).
 				const bool made = link.m_side == link_side_t::wait && link.m_kind == link_kind_t::gate && link.m_lag > 0 &&
 				                  track >= static_cast< double >( link.m_made );
-				if( near || stands || made ) {
+				// a gel link's sprayer runs on the runner's clock, maybe long
+				// before the partner comes near: watched from the start.
+				const bool sprays = link.m_kind == link_kind_t::gel;
+				if( near || stands || made || sprays ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )
 							state.m_since = server_tick;
