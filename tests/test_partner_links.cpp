@@ -894,16 +894,27 @@ namespace p2sr::tests {
 			return gels > 0;
 		}
 
-		// the speed gel blue runs on came through orange's floor portal under
-		// paint_speed_2 (on 1788) and out of its wall portal (1776).
-		bool vault_entrance_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return gel_from( demo, "paint_speed_2", "orange portal 2", "orange portal 1", 1788 );
+		// a portal wait before a sprayer comes on, for the runner's portals in
+		// its stream then ("": a portal alone).
+		bool stream_wait( const replay_demo_t& demo, std::int32_t used, const char* entry, const char* exit ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && link.m_used == used && link.m_block >= 0 && link.m_block < used &&
+				       std::strcmp( link.m_gates[ 0 ].m_name, entry ) == 0 && std::strcmp( link.m_gates[ 1 ].m_name, exit ) == 0;
+			} );
 		}
 
-		// paint_sprayer2 (on 672) into orange's floor portal, out of its wall
-		// portal (727), then through blue's own pair.
+		// the speed gel blue runs on came through orange's floor portal under
+		// paint_speed_2 (on 1788, blue presses its button) and out of its wall
+		// portal (1776): blue waits for that pair before it presses.
+		bool vault_entrance_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return gel_from( demo, "paint_speed_2", "orange portal 2", "orange portal 1", 1788 ) && stream_wait( demo, 1788, "orange portal 2", "orange portal 1" );
+		}
+
+		// paint_sprayer2 (on 672, blue presses its button) into orange's floor
+		// portal, out of its wall portal (727), then through blue's own pair;
+		// as it came on only the floor portal stood.
 		bool speed_catch_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return gel_from( demo, "paint_sprayer2", "orange portal 2", "orange portal 1", 727 );
+			return gel_from( demo, "paint_sprayer2", "orange portal 2", "orange portal 1", 727 ) && stream_wait( demo, 672, "orange portal 2", "" );
 		}
 
 		// the three speed runs on gel paint_sprayer1 sprays through blue's own
@@ -1051,11 +1062,19 @@ namespace p2sr::tests {
 				                                      std::strcmp( link->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 && link->m_made == 12 && link->m_lag == link->m_block - 12,
 				                                  "a speed run waits on its sprayer and the runner's pair its stream went through" ) &&
 				     ok;
+				// and before the sprayer comes on (10), for the floor portal that
+				// stood alone then.
+				const link_t* before = find_link( demo, link_kind_t::portal, link_side_t::wait );
+				ok                   = expect_true( before && before->m_used == 10 && before->m_made == 5 && std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
+				                                        !before->m_gates[ 1 ].m_name[ 0 ] && count( demo, link_kind_t::portal, link_side_t::wait ) == 1,
+				                                    "the partner waits for the runner's portal in the stream before the sprayer comes on" ) &&
+				     ok;
 				// the floor portal off the stream: the sprayer alone.
 				demo.m_gates[ 1 ].m_position = { 700.0f, 0.0f, 0.0f };
 				build_links( demo, nullptr, &io, nullptr, &track );
 				link = find_link( demo, link_kind_t::gel, link_side_t::wait );
-				ok   = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 && !link->m_gates[ 0 ].m_name[ 0 ] && link->m_made == 10,
+				ok   = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 && !link->m_gates[ 0 ].m_name[ 0 ] && link->m_made == 10 &&
+				                        !find_link( demo, link_kind_t::portal, link_side_t::wait ),
 				                    "a stream through no portal of the runner's waits on the sprayer alone" ) &&
 				     ok;
 			}

@@ -263,15 +263,19 @@ namespace p2sr::recorded_partner {
 		return index;
 	}
 
+	// a pair, or one portal when m_gates[ 1 ] has no name (a gel wait's
+	// portal that stood alone as its sprayer came on).
 	bool Replay::portals_serve( std::int32_t slot, const link_t& link ) {
-		server_entity_t    one{ }, two{ };
-		const std::int32_t first = live_portal( slot, 1, m_last_tick ), second = live_portal( slot, 2, m_last_tick );
-		if( first < 0 || second < 0 || !m_sources.m_entity( m_sources.m_context, first, one ) || !m_sources.m_entity( m_sources.m_context, second, two ) ||
-		    !one.m_placed || !two.m_placed )
-			return false;
-		const demos::gate_t& entry = link.m_gates[ 0 ];
-		const demos::gate_t& exit  = link.m_gates[ 1 ];
-		return ( serves( entry, one.m_position ) && serves( exit, two.m_position ) ) || ( serves( entry, two.m_position ) && serves( exit, one.m_position ) );
+		server_entity_t      one{ }, two{ };
+		const std::int32_t   first = live_portal( slot, 1, m_last_tick ), second = live_portal( slot, 2, m_last_tick );
+		const bool           has_one = first >= 0 && m_sources.m_entity( m_sources.m_context, first, one ) && one.m_placed;
+		const bool           has_two = second >= 0 && m_sources.m_entity( m_sources.m_context, second, two ) && two.m_placed;
+		const demos::gate_t& entry   = link.m_gates[ 0 ];
+		const demos::gate_t& exit    = link.m_gates[ 1 ];
+		if( !exit.m_name[ 0 ] )
+			return ( has_one && serves( entry, one.m_position ) ) || ( has_two && serves( entry, two.m_position ) );
+		return has_one && has_two &&
+		       ( ( serves( entry, one.m_position ) && serves( exit, two.m_position ) ) || ( serves( entry, two.m_position ) && serves( exit, one.m_position ) ) );
 	}
 
 	bool Replay::runner_on_partner_bridge( ) {

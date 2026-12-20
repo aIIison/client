@@ -591,6 +591,14 @@ or rides). AT5 adds it; nothing else depends on it.
   blue, `paint_sprayer2` (on 672) into orange's floor portal, out of its wall portal (727), then
   through blue's own pair; Propulsion Crushers blue, `paint_sprayer1` through blue's own
   portals: the sprayer alone. Gel through the partner's own portals needs nothing more.
+  The partner may switch the sprayer itself: in both Vault Entrance and Propulsion Retrieval
+  blue presses its button (seen in game, `OnPressed` with blue as `!activator`; the press is not
+  among blue's outcomes). Waiting only at `c`, a late runner's portals came after the spray, no
+  gel came, and the partner stood for good. So a source with the runner's portals in its stream
+  also gets a kind 1 wait before the sprayer comes on (`c` = its `m_open`), for the runner's
+  portal in the stream then and that portal's pair if it had one (a portal alone checks that
+  one: Propulsion Retrieval's wall portal came during the spray, at 727). They stood before the
+  sprayer in the recording, so a runner on time never stops it there.
 - *Live:* the source ran: our sprayer's `m_bActive` set (`server_entity_field`) while the
   runner's live pair serves the recording's places (as kind 1; no pair of the runner's: the
   sprayer alone). Or, as a fast pass, `EngineBridge::paint_at( place, power )`, the gel on the

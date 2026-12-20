@@ -88,7 +88,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_block;   // b; -1 committed
 		std::int32_t m_loiter;  // the first tick of the loitering before b; b when there is none
 		std::int32_t m_lag;     // server ticks the live event must be old before b may play
-		// what its check needs: a portal link's entry and exit, a gate link's
+		// what its check needs: a portal link's entry and exit (no exit: the
+		// runner's portal alone in a gel sprayer's stream), a gate link's
 		// gate (in m_gates[ 0 ]), a press with the runner's mover (twin
 		// levers), an object's place; the join's index into m_meetings
 		// (-1 for the rest); a press group's logic and window; the place the

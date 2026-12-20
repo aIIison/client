@@ -829,6 +829,24 @@ namespace p2sr::recorded_partner {
 			return ahead > 0.0f && apart( place, { from.m_x + aim.m_x * ahead, from.m_y + aim.m_y * ahead, from.m_z + aim.m_z * ahead } ) <= gate_reach;
 		}
 
+		// the runner's portal in a sprayer's stream, open from before until
+		// to and after from; the last placed. null for none.
+		const demos::gate_t* stream_portal( const replay_demo_t& demo, const demos::map_io_t& io, const demos::gate_t& source, std::int32_t from, std::int32_t to ) {
+			const std::int32_t   own   = portal_owner( demo.m_robot );
+			const std::int32_t   other = own == 1 ? 2 : own == 2 ? 1
+			                                                     : 0;
+			const demos::gate_t* found = nullptr;
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				const auto aims_at = [ & ]( const demos::map_io_entity_t& sprayer ) {
+					return in_stream( sprayer, gate.m_position );
+				};
+				if( gate.m_kind == demos::gate_kind_t::portal && other != 0 && gate.m_owner == other && gate.m_open < to && ( gate.m_close < 0 || gate.m_close > from ) &&
+				    any_sprayer( io, source.m_name, aims_at ) )
+					found = &gate;
+			}
+			return found;
+		}
+
 		// a gel move's source: the last sprayer of its gel switched on before
 		// it, and the runner's pair its stream went in through while it ran,
 		// the one standing last before it ended or the move came.
@@ -844,20 +862,9 @@ namespace p2sr::recorded_partner {
 			if( !source.m_name[ 0 ] )
 				return;
 			link.m_made                = source.m_open;
-			const std::int32_t   own   = portal_owner( demo.m_robot );
-			const std::int32_t   other = own == 1 ? 2 : own == 2 ? 1
-			                                                     : 0;
 			const std::int32_t   end   = source.m_close < 0 || source.m_close > move.m_tick ? move.m_tick : source.m_close;
-			const demos::gate_t* entry = nullptr;
-			for( const demos::gate_t& gate : demo.m_gates ) {
-				const auto aims_at = [ & ]( const demos::map_io_entity_t& sprayer ) {
-					return in_stream( sprayer, gate.m_position );
-				};
-				if( gate.m_kind == demos::gate_kind_t::portal && other != 0 && gate.m_owner == other && gate.m_open < end && ( gate.m_close < 0 || gate.m_close > source.m_open ) &&
-				    any_sprayer( io, source.m_name, aims_at ) )
-					entry = &gate;
-			}
-			const demos::gate_t* exit = entry ? paired( demo.m_gates, *entry, ( entry->m_close < 0 || entry->m_close > end ? end : entry->m_close ) - 1 ) : nullptr;
+			const demos::gate_t* entry = stream_portal( demo, io, source, source.m_open, end );
+			const demos::gate_t* exit  = entry ? paired( demo.m_gates, *entry, ( entry->m_close < 0 || entry->m_close > end ? end : entry->m_close ) - 1 ) : nullptr;
 			if( !exit )
 				return;
 			link.m_gates[ 0 ] = *entry;
@@ -880,6 +887,29 @@ namespace p2sr::recorded_partner {
 				gel_source( demo, io, move, link );
 				finish( demo, link, move.m_tick );
 				out.push_back( link );
+
+				// the runner's portals in the stream as the sprayer came on: the
+				// partner may switch it itself (Vault Entrance's and Propulsion
+				// Retrieval's blue press its button), so it waits for them before,
+				// as kind 1 does, or it sprays them before they stand. once a source.
+				const demos::gate_t& source = link.m_source;
+				const demos::gate_t* stood  = source.m_name[ 0 ] ? stream_portal( demo, io, source, source.m_open, source.m_open + 1 ) : nullptr;
+				const bool           done   = std::any_of( out.begin( ), out.end( ), [ & ]( const link_t& one ) {
+                    return one.m_kind == link_kind_t::portal && one.m_used == source.m_open && stood && std::strcmp( one.m_gates[ 0 ].m_name, stood->m_name ) == 0;
+                } );
+				if( !stood || done )
+					continue;
+				link_t wait       = make( link_kind_t::portal, link_side_t::wait, stood->m_open, source.m_open );
+				wait.m_gates[ 0 ] = *stood;
+				if( const demos::gate_t* other_end = paired( demo.m_gates, *stood, source.m_open ) ) {
+					wait.m_gates[ 1 ] = *other_end;
+					wait.m_made       = std::max( stood->m_open, other_end->m_open );
+				}
+				// its block before the press, which shows in m_bActive up to an
+				// outcome_late after (Vault Entrance: blue lands on its spot at
+				// 1786, the sprayer is on at 1788; standing at 1787 it had pressed).
+				finish( demo, wait, source.m_open - outcome_late );
+				out.push_back( wait );
 			}
 		}
 	}
