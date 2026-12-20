@@ -275,4 +275,35 @@ namespace p2sr {
 	// game runs windowed, and whether that window has no border (only ever
 	// true while windowed). false while the size isn't set.
 	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept;
+
+	// ---- a server entity's data map field by name (#1495) -----------------------
+
+	// where a named field of one class's data map sits and what type it is,
+	// looked up once and kept, so the recorded partner can read a gate's own
+	// state (docs/re/entity_fields.md). a field the map doesn't have is kept
+	// too, so it isn't looked for again. game thread only.
+	class entity_field_cache_t {
+	public:
+		// the field called name in map or its base maps, when it has a type
+		// entity_field_value reads: from the cache, or looked up and kept.
+		// false for none. never allocates; once the cache is full, or for a
+		// name too long to keep, it looks the field up every time.
+		bool find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type, std::ptrdiff_t& offset ) noexcept;
+
+	private:
+		struct slot_t {
+			const sdk::datamap_t* m_map;
+			char                  m_name[ 64 ];
+			sdk::field_type_t     m_type;  // void_type when map has no such field
+			std::ptrdiff_t        m_offset;
+		};
+		static constexpr std::size_t capacity{ 64 };
+		slot_t                       m_slots[ capacity ]{ };
+		std::size_t                  m_used{ };
+	};
+
+	// the field of type at offset in entity as a whole number: an integer,
+	// boolean, short or character widened, a float rounded (as a demo gate's
+	// value). false for a null entity or any other type.
+	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept;
 }

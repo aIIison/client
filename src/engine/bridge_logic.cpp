@@ -1,5 +1,6 @@
 #include "bridge_logic.h"
 
+#include "map_entities.h"
 #include "text.h"
 
 #include <cmath>
@@ -322,5 +323,76 @@ namespace p2sr {
 		windowed                  = ( flags & sdk::MaterialSystemConfig::flag_windowed ) != 0;
 		borderless                = windowed && ( flags & sdk::MaterialSystemConfig::flag_no_window_border ) != 0;
 		return true;
+	}
+
+	bool entity_field_cache_t::find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type, std::ptrdiff_t& offset ) noexcept {
+		if( !map || !name )
+			return false;
+		const std::size_t length = std::strlen( name );
+		for( std::size_t index = 0; index < m_used; ++index ) {
+			const slot_t& slot = m_slots[ index ];
+			if( slot.m_map == map && std::strcmp( slot.m_name, name ) == 0 ) {
+				type   = slot.m_type;
+				offset = slot.m_offset;
+				return type != sdk::field_type_t::void_type;
+			}
+		}
+
+		// field_offset matches the name and the type together, so each type
+		// read is asked for in turn; a field has one, so at most one answers.
+		constexpr sdk::field_type_t readable[]{ sdk::field_type_t::integer_type, sdk::field_type_t::boolean_type, sdk::field_type_t::short_type,
+		                                        sdk::field_type_t::character_type, sdk::field_type_t::float_type };
+		type   = sdk::field_type_t::void_type;
+		offset = -1;
+		for( const sdk::field_type_t candidate : readable ) {
+			offset = field_offset( map, name, candidate );
+			if( offset >= 0 ) {
+				type = candidate;
+				break;
+			}
+		}
+
+		if( m_used < capacity && length < sizeof( slot_t::m_name ) ) {
+			slot_t& slot = m_slots[ m_used++ ];
+			slot.m_map   = map;
+			std::memcpy( slot.m_name, name, length + 1 );
+			slot.m_type   = type;
+			slot.m_offset = offset;
+		}
+		return type != sdk::field_type_t::void_type;
+	}
+
+	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept {
+		if( !entity || offset < 0 )
+			return false;
+		const std::uint8_t* at = static_cast< const std::uint8_t* >( entity ) + offset;
+		switch( type ) {
+		case sdk::field_type_t::integer_type: {
+			std::int32_t read;
+			std::memcpy( &read, at, sizeof( read ) );
+			value = read;
+			return true;
+		}
+		case sdk::field_type_t::short_type: {
+			std::int16_t read;
+			std::memcpy( &read, at, sizeof( read ) );
+			value = read;
+			return true;
+		}
+		case sdk::field_type_t::boolean_type:
+			value = *at != 0 ? 1 : 0;
+			return true;
+		case sdk::field_type_t::character_type:
+			value = *at;
+			return true;
+		case sdk::field_type_t::float_type: {
+			float read;
+			std::memcpy( &read, at, sizeof( read ) );
+			value = static_cast< std::int64_t >( std::llround( read ) );
+			return true;
+		}
+		default:
+			return false;
+		}
 	}
 }

@@ -688,6 +688,20 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::server_entity_field( std::int32_t index, const char* field, std::int64_t& value ) const noexcept {
+		const sdk::server_globals_t* globals = m_server_globals;
+		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest || !field || !m_signatures ||
+		    m_signatures->base_entity_get_data_desc_map_slot == 0 )
+			return false;
+		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
+		if( !entity )
+			return false;
+
+		sdk::field_type_t type{ };
+		std::ptrdiff_t    offset{ };
+		return m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) && entity_field_value( entity, type, offset, value );
+	}
+
 	// a portal's pair and number, a portal gun's pair and a player's weapon
 	// (#1026, docs/re/portal_placement.md): the fields are found by name in
 	// the class's data map, once, on both OSes.
