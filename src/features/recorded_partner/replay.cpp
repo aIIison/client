@@ -753,6 +753,8 @@ namespace p2sr::recorded_partner {
 		m_rate                                     = 1.0;
 		m_stop                                     = 0.0;
 		m_waited                                   = 0;
+		m_dead                                     = false;
+		m_lived                                    = false;
 		m_blocked_link                             = -1;
 		m_looked_up                                = false;
 		m_keep_rest                                = false;
@@ -912,6 +914,8 @@ namespace p2sr::recorded_partner {
 		m_track_tick   = -1;
 		m_rate         = 1.0;
 		m_waited       = 0;
+		m_dead         = false;
+		m_lived        = false;
 		m_blocked_link = -1;
 		m_catch_from = m_catch_at = -1;
 	}

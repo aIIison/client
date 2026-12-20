@@ -698,9 +698,11 @@ plates are the world's.
 Each server tick, in order:
 1. **Watch.** For each link that is not free and whose `m_block` is within `ramp_ticks` (30)
    ahead of `m_track` or behind it, for each hold or ready link whose production stands, and
-   for each gate wait with `m_lag > 0` from its `p` on (its lag is the gate's age, so an
-   on-time runner's door has it by the time the partner comes near: Turret Walls'
-   `@exit_door` otherwise held the robot 43 ticks in the turrets' fire, #1516): run its live
+   for each gate or carrier wait with `m_lag > 0` from its `p` on (its lag is the gate's or the
+   bridge's age, so an on-time runner's door or bridge has it by the time the partner comes
+   near: Turret Walls' `@exit_door` otherwise held the robot 43 ticks in the turrets' fire,
+   #1516, and its carrier wait on blue's bridge, watched only from 30 ticks before its block,
+   held it 30 ticks, #1541): run its live
    check. Pairs stay watched near their block: watched from `p`, Cooperative Bridges' driven
    blue went on early and its partner stood for good at its carrier hold. `m_since` becomes this
    server tick when the check first passes, and -1
@@ -765,7 +767,7 @@ Each server tick, in order:
 | needs the partner's thing later than the recording | a hold keeps it until the runner has used it: the partner goes on the tick the runner is through its portals; for a door it holds or a bridge, the recording's margin after the use began |
 | and the partner both need the same thing (a door the runner opens for both) | the partner's link is its own; the runner's passing is not looked at |
 | dies and respawns | link states stay; state checks read the world as it is |
-| leaves the partner standing where the game kills it (a turret, #1516) | the recording never died, so nothing of the death is played: once the game respawns it, the next tick puts the partner back at its track's place (a teleport), with its clock and link states as they were |
+| leaves the partner where the game kills it (a turret, #1516) | the recording never died, so nothing of the death is played: from the death (its `m_lifeState` no longer alive, after it first lived) its clock stands, and once the game respawns it the next tick puts the partner back at the track's place where it died (a teleport), with its link states as they were. Played on while dead, it passed the triggers on its way without touching them and came back past them: Turret Walls' orange, killed by the turrets in about one run in three with the exact drive, came back in its exit box past the finish's trigger and the run never finished (#1541). The test drive's player is the same |
 
 ### Loads, restarts, savestates, Retry and Loop
 
@@ -896,8 +898,10 @@ Catch up and its fade, clock savestates, the sync HUD, Retry and Loop.
   - While the game holds a player in a sequence (a camera view, or frozen; RP3 finds how to
     read that), the partner isn't placed. The game moves it.
   - The sequence's end is a join (RP1).
-  - Course intros and GLaDOS's lines run on the world's clock from the level's start, which
-    the track's start already matches.
+  - Course intros, GLaDOS's lines and spawn timers (droppers) run on the world's clock from the
+    map's spawn. The track's start does **not** match it: the track starts with our timer, and
+    the world is off the run's by how much later the run's timer started after the spawn than
+    ours did ("The exact drive after AT9").
 - **The hub:**
   - Each visit is its own track, keyed by visit (1 to 5), since the hub's state and route differ
     every time.
@@ -1069,6 +1073,52 @@ Three kinds of player, all hidden runs through `scripts/game_test.ps1` (AT8):
 causes 1 and 2); the session's own log (the recordings were read instead); trip counting and lag
 0 for portal pairs (the prototype ran `b - k`); any chamber other than Flings and Vertical
 Flings, and blue as the partner on Flings, with the corrected rules; Linux.
+
+#### The exact drive after AT9 (#1541)
+
+AT9's exact runs (orange as the partner) left two chambers unfinished and short stands at doors.
+Read from hidden runs with each robot's health logged every 0.25 s, and from the runs' logs.
+
+- **Turret Walls: a death.** Orange is shot to 10 hp in the last turret corridor in two runs out
+  of three and killed in the third (the WR's orange finished on 10 hp; the turrets' spread is
+  random). Killed, it was still placed along its track: its body went through the finish's
+  trigger dead, so it didn't count, and after the respawn it was put back in its exit box, past
+  that trigger, and the run never finished. Fixed in the clock: from the death its clock stands,
+  and the respawn puts it back where it died ("Early, late, different, never"). Killed on purpose
+  in the corridor, the run finishes (WR + 189, the respawn's time). Unrelated, it also stood 30
+  ticks at its carrier wait on blue's bridge (lag 60, watched only from 30 ticks before its
+  block): carrier waits are now watched from `p` like gate waits (step 1), and it no longer
+  stands there.
+- **Catapult Catch: the world's clock.** Both games count server ticks from the map's spawn: the
+  dropper's cube (the map's `logic_auto` fires the dropper 5 s after the spawn) lay at the
+  partner's place on server tick 501 in the run and on 499 in ours. But the run's timer started
+  on server tick 298 and ours on about 112 (99 to 170 over runs: our own load), so on the track
+  the cube comes about 186 ticks later than the run's 501. The partner waits for it (kind 8, as a
+  player would) and then comes to blue's portal 2 too late: the exact drive's blue moves it on
+  the record's tick 648. A runner on the record's pace can't get the cube on the record's tick in
+  our game either, so no drive that never waits finishes this chamber, and nothing in the
+  partner can bring the world's clock back without holding our player's start (the run's own
+  start came after its guest had loaded). Not fixed; a player who keeps the portal for the late
+  partner finishes. Holding the start until the world matches the run's is a product choice left
+  to the maintainer.
+- **Short stands at doors.** The doors were not late. Our door read open one tick before the
+  demo shows it: Vertical Flings' `@exit_door` (demo 1175, ours 1174), Turret Walls' `@exit_door`
+  (1361, 1360). The stand comes from the
+  recording: the partner's block tick is before the opening (Vertical Flings 1172, Turret Walls
+  1352, Propulsion Retrieval 882, Bridge Testing's `camera_door_4` 2032 against 2033). The
+  recorded partner left the ground before the door opened, trusting the runner to open it, and
+  a door wait keeps its block ("A door or fizzler wait keeps its block"), so the partner stands
+  the gap behind a runner exactly on time (Vertical Flings 2, Turret Walls 8, Propulsion
+  Retrieval 6 of its 8). The rest is a door or panel later in
+  our game: Bridge Testing's `camera_door_4` opens 4 ticks late after the partner's own lever
+  press at 2002 didn't move the lever and was pressed again at 2007; `camera_door_7` and
+  Propulsion Retrieval's panels `rot_door_floor_2` and `_3` read open or moving 2 ticks after the
+  demo's tick (not found why; not a constant: Vertical Flings' door reads a tick early). Not changed:
+  letting the partner leave a closed door's block (committing such waits, or the ready rule of
+  kind 5 on the runner's place) is a rule change against "never passes a door our game hasn't
+  opened", left to the maintainer. The test still counts these stands.
+- **Vertical Flings blue, late:** "stood for good" was its stand in the exit box in a run that
+  finished; the test no longer counts that stand when the run finished.
 
 ## A full AMC practice session, from the player's side
 

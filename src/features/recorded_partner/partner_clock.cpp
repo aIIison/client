@@ -473,12 +473,13 @@ namespace p2sr::recorded_partner {
 				// lands, a few ticks before the recording's.
 				const bool pair   = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
 				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made ) - ( pair ? ramp_ticks : 0 );
-				// a gate wait's lag is the gate's age: watched from the
-				// recording's p, or a door that opened well before the
-				// partner came near holds it in the open (Turret Walls'
-				// @exit_door, in the turrets' fire).
-				const bool made = link.m_side == link_side_t::wait && link.m_kind == link_kind_t::gate && link.m_lag > 0 &&
-				                  track >= static_cast< double >( link.m_made );
+				// a gate or carrier wait's lag is the gate's or bridge's age:
+				// watched from the recording's p, or a door that opened, or a
+				// bridge that stood, well before the partner came near holds
+				// it in the open (Turret Walls' @exit_door and its bridge out of
+				// blue's portals, in the turrets' fire).
+				const bool made = link.m_side == link_side_t::wait && ( link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::carrier ) &&
+				                  link.m_lag > 0 && track >= static_cast< double >( link.m_made );
 				// a gel link's sprayer runs on the runner's clock, maybe long
 				// before the partner comes near: watched from the start.
 				const bool sprays = link.m_kind == link_kind_t::gel || single( link );
@@ -533,6 +534,22 @@ namespace p2sr::recorded_partner {
 		const double away  = stops ? stop - m_into : no_stop;
 		// full speed up to its block tick, and standing there (AT9).
 		m_rate = stops && away <= 0.0 ? 0.0 : 1.0;
+		// killed (a turret, #1516): the recording never died, so its clock
+		// stands until the game respawns it, and the next placement puts it
+		// back where it died. played on dead, it would pass the triggers on
+		// its way without touching them and come back past them.
+		// not before it first lives: the game spawns it after our timer starts.
+		std::int64_t life{ };
+		const bool   read = m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_lifeState", life );
+		m_lived           = m_lived || ( read && life == 0 );
+		const bool dead   = m_lived && read && life != 0;
+		if( dead != m_dead )
+			console_detail( dead ? "[p2sr] %s: killed at track tick %.1f; it stands there until the game respawns it\n"
+			                     : "[p2sr] %s: respawned; it goes on from track tick %.1f, where it was killed\n",
+			                m_name, track );
+		m_dead = dead;
+		if( dead )
+			m_rate = 0.0;
 		// Exact playback stands in a placed exit box from the track's end.
 		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
 			                        return meeting.m_placed;
@@ -547,8 +564,9 @@ namespace p2sr::recorded_partner {
 			m_stop = std::min( m_stop, static_cast< double >( m_last_command ) - start );
 
 		// 5: play.
-		m_into              = std::min( m_into + m_rate * static_cast< double >( ran ), std::max( m_stop, m_into ) );
-		const bool standing = m_rate <= 0.0 && ran > 0;
+		m_into = std::min( m_into + m_rate * static_cast< double >( ran ), std::max( m_stop, m_into ) );
+		// dead isn't a wait for the runner.
+		const bool standing = m_rate <= 0.0 && ran > 0 && !dead;
 		if( standing ) {
 			m_waited += ran;
 			if( link != no_link ) {

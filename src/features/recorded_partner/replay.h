@@ -1113,6 +1113,8 @@ namespace p2sr::recorded_partner {
 		std::vector< test_hold_t >  m_holds;   // the tests' holds
 		std::int32_t                m_blocked_link{ -1 };
 		std::int32_t                m_waited{ };  // server ticks stood since the level's start
+		bool                        m_dead{ };    // the game killed it: its clock stands until it respawns
+		bool                        m_lived{ };   // alive since the track's start (it spawns after our timer starts)
 		bool                        m_looked_up{ };
 		bool                        m_keep_rest{ };
 		std::int32_t                m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };         // live_portal's, by slot and portal

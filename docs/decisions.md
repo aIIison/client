@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Exact-drive failures after AT9 are fixed at their cause
+**Decision:** the chambers the exact drive (a player who plays the record and never waits) left
+unfinished, Turret Walls and Catapult Catch, are fixed at their cause; for Turret Walls, first
+find out whether a robot dies and whether the run can still finish after a respawn, and if not,
+that is the bug. The short stands at doors are explained: a constant offset in how doors are read
+or timed is fixed, the game's own variance is shown with evidence. The test's false "stood for
+good" is fixed. Root causes only, no per-map cases, no timeouts, no faked events; where a case
+proves the plan wrong, the plan is corrected. Separate fixes go in separate PRs, merged by the
+maintainer as they come.
+**Means:** #1541. A killed partner (or driven player) stands from its death until it respawns;
+carrier waits are watched from `p`; the plan's "The exact drive after AT9" records the findings,
+and the claim that the track's start matches the world's clock is corrected.
+
 ### 2026-12-20 · maintainer · The partner goes on once the player has used its part
 **Decision:** after playing a fling chamber against the recorded partner with Adapts to you, the
 maintainer found the partner stopping next to them right after they had come through its
