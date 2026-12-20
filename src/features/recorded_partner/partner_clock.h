@@ -37,12 +37,14 @@ namespace p2sr::recorded_partner {
 	// one link of the track in our game (Replay, per server tick): when its
 	// live check first passed (an event's tick; -1 not passing), whether it
 	// is free (kept once it is), the server ticks the partner stood at it,
-	// and a committed link that wasn't free at its use.
+	// a committed link that wasn't free at its use, and a portal hold's
+	// trips of the runner through the pair so far.
 	struct link_state_t {
 		std::int32_t m_since{ -1 };
 		bool         m_free{ };
 		std::int32_t m_blocked{ };
 		bool         m_missed{ };
+		std::int32_t m_trips{ };
 	};
 
 	// the robot a box counts for, in the meetings' terms.
