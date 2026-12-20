@@ -190,6 +190,12 @@ namespace p2sr::recorded_partner {
 		// the block tick, loitering and lag of a link: block before limit
 		// from at least from; lag as its kind says.
 		void finish( const replay_demo_t& demo, link_t& link, std::int32_t limit, std::int32_t from = std::numeric_limits< std::int32_t >::min( ) ) noexcept {
+			// a hold stands from its use on: standing before it would make the
+			// partner late behind a runner on time. a partner in the air from
+			// the use to the end had jumped before it: committed (its shot
+			// still waits for the runner going into the pair, #1026).
+			if( link.m_side == link_side_t::hold )
+				from = std::max( from, link.m_used );
 			link.m_block  = block_tick( demo, limit, from );
 			link.m_loiter = loiter_from( demo, link.m_block, lowest( demo, limit, from ) );
 			if( link.m_side == link_side_t::hold )
