@@ -77,7 +77,7 @@ namespace p2sr::crosshair {
 				ids.push_back( config.find( sources[ index ] ) );
 			if( std::find( ids.begin( ), ids.end( ), invalid_setting ) != ids.end( ) )
 				return;
-			const setting_info_t& info = *config.info( ids[ 0 ] );
+			const setting_info_t& info    = *config.info( ids[ 0 ] );
 			const bool            is_text = stores_text( info );
 
 			// every place any of them has a value at, once.
@@ -123,7 +123,7 @@ namespace p2sr::crosshair {
 		}
 
 		value_t number_value( double number ) {
-			return { number, { } };
+			return { number, {} };
 		}
 
 		bool is( const std::string& text, const char* what ) noexcept {

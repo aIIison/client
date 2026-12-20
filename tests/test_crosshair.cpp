@@ -286,13 +286,13 @@ namespace p2sr::tests {
 			// the styles' other choices: a picture, a picture set, hidden; Scale
 			// with resolution, which tells the stock crosshair (#1484).
 			const int changes = rig->m_stock_changes;
-			ok = ok && !resolution_mode( config ) && !rig->m_crosshair.resolution( ) && config.set_toggle( config.find( resolution_setting ), true ) && resolution_mode( config ) &&
+			ok                = ok && !resolution_mode( config ) && !rig->m_crosshair.resolution( ) && config.set_toggle( config.find( resolution_setting ), true ) && resolution_mode( config ) &&
 			     rig->m_crosshair.resolution( ) && rig->m_stock_changes == changes + 1 && config.set_text( config.find( quickhud_style_setting ), hidden_choice ) &&
 			     quickhud_options( config ).m_hidden && std::strcmp( chosen_picture( config ), "" ) == 0;
 			// the hidden choice reads just Hidden; the thickness starts at a step (#1484).
 			const setting_info_t* indicator = config.info( config.find( quickhud_style_setting ) );
 			const setting_info_t* thickness = config.info( config.find( thickness_setting ) );
-			ok = ok && indicator && std::strcmp( indicator->m_choices[ 3 ].m_id, hidden_choice ) == 0 && std::strcmp( indicator->m_choices[ 3 ].m_label, "Hidden" ) == 0 &&
+			ok                              = ok && indicator && std::strcmp( indicator->m_choices[ 3 ].m_id, hidden_choice ) == 0 && std::strcmp( indicator->m_choices[ 3 ].m_label, "Hidden" ) == 0 &&
 			     thickness && thickness->m_minimum == 0.5;
 			// a picture's size is the crosshair size row's, 0 without it.
 			ok = ok && crosshair_options( config ).m_pixels == 0.0f &&
@@ -318,7 +318,7 @@ namespace p2sr::tests {
 		bool test_resolution_scale( ) {
 			bool ok = resolution_scale( false, 1440.0f ) == 1.0f && resolution_scale( true, 1080.0f ) == 1.0f && std::fabs( resolution_scale( true, 1440.0f ) - 4.0f / 3.0f ) < 1e-6f &&
 			          resolution_scale( true, 720.0f ) == 2.0f / 3.0f && resolution_scale( true, 0.0f ) == 1.0f;
-			ok      = ok && snapped_thickness( 0.25 ) == 0.5f && snapped_thickness( 0.0 ) == 0.5f && snapped_thickness( 0.75 ) == 1.0f && snapped_thickness( 1.2 ) == 1.0f &&
+			ok = ok && snapped_thickness( 0.25 ) == 0.5f && snapped_thickness( 0.0 ) == 0.5f && snapped_thickness( 0.75 ) == 1.0f && snapped_thickness( 1.2 ) == 1.0f &&
 			     snapped_thickness( 1.3 ) == 1.5f && snapped_thickness( 2.0 ) == 2.0f && snapped_thickness( 16.0 ) == 16.0f;
 			return ok;
 		}
@@ -385,7 +385,7 @@ namespace p2sr::tests {
 			const setting_variant_t hidden_places[]{ { "coop", 1.0, nullptr } };
 			const setting_variant_t thickness_places[]{ { "coop", 0.75, nullptr } };
 			const setting_variant_t scale_places[]{ { "sp_a1_wakeup", 1080.0, nullptr } };
-			bool ok = config.set_text( old.style, "t" ) && config.set_toggle( old.dot, true ) && config.set_variants( old.dot, dot_places, 1 ) &&
+			bool                    ok = config.set_text( old.style, "t" ) && config.set_toggle( old.dot, true ) && config.set_variants( old.dot, dot_places, 1 ) &&
 			          config.set_variants( old.picture, picture_places, 1 ) && config.set_text( old.colour, "#FF0000" ) && config.set_integer( old.alpha, 128 ) &&
 			          config.set_text( old.pictures, "pads" ) && config.set_variants( old.hidden, hidden_places, 1 ) && config.set_decimal( old.size, 9.0f ) &&
 			          config.set_decimal( old.old_thickness, 0.25f ) && config.set_variants( old.old_thickness, thickness_places, 1 ) && config.set_text( old.mode, "pixels" ) &&
@@ -417,18 +417,18 @@ namespace p2sr::tests {
 			// values, a thickness off the steps snapped.
 			Config           fresh;
 			const settings_t now = add_all( fresh );
-			ok = ok && fresh.set_text( now.picture, "missing" ) && fresh.set_decimal( now.thickness, 1.3f ) && migrate_settings( fresh ) &&
+			ok                   = ok && fresh.set_text( now.picture, "missing" ) && fresh.set_decimal( now.thickness, 1.3f ) && migrate_settings( fresh ) &&
 			     std::strcmp( fresh.text( now.style ), "classic" ) == 0 && !fresh.toggle( now.resolution ) && fresh.integer( now.pixels ) == 21 && fresh.decimal( now.thickness ) == 1.5f;
 
 			// Scale with resolution without a window height: on, the stock size
 			// kept; a 64 pixel picture drawn as it was, 64 pixels of 1080.
 			Config           scaled;
 			const settings_t mode = add_all( scaled );
-			ok = ok && scaled.set_text( mode.mode, "resolution" ) && scaled.set_text( mode.picture, "ring" ) && migrate_settings( scaled, widths, nullptr ) &&
+			ok                    = ok && scaled.set_text( mode.mode, "resolution" ) && scaled.set_text( mode.picture, "ring" ) && migrate_settings( scaled, widths, nullptr ) &&
 			     scaled.toggle( mode.resolution ) && std::strcmp( scaled.text( mode.style ), "picture:ring" ) == 0 && scaled.integer( mode.pixels ) == 64;
 			Config           stock;
 			const settings_t kept = add_all( stock );
-			ok = ok && stock.set_text( kept.mode, "resolution" ) && migrate_settings( stock ) && stock.toggle( kept.resolution ) && stock.integer( kept.pixels ) == 21;
+			ok                    = ok && stock.set_text( kept.mode, "resolution" ) && migrate_settings( stock ) && stock.toggle( kept.resolution ) && stock.integer( kept.pixels ) == 21;
 			return ok;
 		}
 
@@ -876,7 +876,7 @@ namespace p2sr::tests {
 			// drawn as many pixels across as the size row (#1484), the height
 			// kept in proportion, then scaled; 0 keeps its own size.
 			options.m_pixels = 10.0f;
-			ok = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 && layers[ 0 ].m_place.m_width == 10 && layers[ 0 ].m_place.m_height == 6 &&
+			ok               = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 && layers[ 0 ].m_place.m_width == 10 && layers[ 0 ].m_place.m_height == 6 &&
 			     crosshair_picture_layers( 5, 3, options, 1.5f, layers ) == 1 && layers[ 0 ].m_place.m_width == 15 && layers[ 0 ].m_place.m_height == 9;
 			options.m_pixels = 0.0f;
 			ok               = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 && layers[ 0 ].m_place.m_width == 5;

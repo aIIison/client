@@ -134,17 +134,17 @@ namespace p2sr::crosshair {
 	crosshair_options_t crosshair_options( const Config& config ) noexcept {
 		crosshair_options_t options{ };
 		// a picture's style draws the picture; the shapes under it aren't drawn.
-		const char* style    = text_or( config, style_setting, "classic" );
-		options.m_style      = std::strcmp( style, "t" ) == 0 || std::strcmp( style, "t_dot" ) == 0 ? crosshair_style_t::t_shape
-		                       : std::strcmp( style, "dot" ) == 0                                   ? crosshair_style_t::dot
-		                                                                                            : crosshair_style_t::classic;
-		options.m_centre_dot = std::strcmp( style, "classic_dot" ) == 0 || std::strcmp( style, "t_dot" ) == 0;
-		options.m_size       = decimal_or( config, size_setting, options.m_size );
-		options.m_gap        = decimal_or( config, gap_setting, options.m_gap );
-		options.m_thickness  = decimal_or( config, thickness_setting, options.m_thickness );
-		options.m_outline    = decimal_or( config, outline_setting, options.m_outline );
-		options.m_colour     = colour_or( config, colour_setting, default_colour );
-		options.m_scaling    = scaling_of( config );
+		const char* style         = text_or( config, style_setting, "classic" );
+		options.m_style           = std::strcmp( style, "t" ) == 0 || std::strcmp( style, "t_dot" ) == 0 ? crosshair_style_t::t_shape
+		                            : std::strcmp( style, "dot" ) == 0                                   ? crosshair_style_t::dot
+		                                                                                                 : crosshair_style_t::classic;
+		options.m_centre_dot      = std::strcmp( style, "classic_dot" ) == 0 || std::strcmp( style, "t_dot" ) == 0;
+		options.m_size            = decimal_or( config, size_setting, options.m_size );
+		options.m_gap             = decimal_or( config, gap_setting, options.m_gap );
+		options.m_thickness       = decimal_or( config, thickness_setting, options.m_thickness );
+		options.m_outline         = decimal_or( config, outline_setting, options.m_outline );
+		options.m_colour          = colour_or( config, colour_setting, default_colour );
+		options.m_scaling         = scaling_of( config );
 		const setting_id_t pixels = config.find( pixels_row );
 		options.m_pixels          = pixels == invalid_setting ? 0.0f : static_cast< float >( config.integer( pixels ) );
 		return options;
