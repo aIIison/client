@@ -377,6 +377,11 @@ namespace p2sr::recorded_partner {
 				why = "the game hasn't the runner's ground entity";
 			} else if( link.m_kind == link_kind_t::gel && ( !m_sources.m_paint || !m_sources.m_paint( m_sources.m_context, link.m_place, power ) ) ) {
 				why = "the game's gel can't be read";
+			} else if( link.m_kind == link_kind_t::gel ) {
+				// shortcut: gel blobs land elsewhere each run, so the gel a runner
+				// brings may never be at the recorded place; waited for once the
+				// link waits on the gel's source (#1521).
+				why = "the gel the runner brings doesn't land where the recording's did (#1521)";
 			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !gate.m_name[ 0 ] && !link.m_target[ 0 ] ) {
 				why = "its press group's logic has no name to hear";
 			} else if( reads_entity( link ) && m_sources.m_entity ) {

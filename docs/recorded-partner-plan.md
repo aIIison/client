@@ -562,9 +562,17 @@ or rides). AT5 adds it; nothing else depends on it.
     860 (orange), Long Jump Intro 1475, Bridge Gels (139238) 822. The speed rule fires only in the three speed
     gel chambers. A wall bounce (sideways) is not found, so it gets no link.
 - *Live:* `EngineBridge::paint_at( place, power )`, the gel on the surface under the place,
-  equals the kind the move needs. AT6 finds the engine's own paint query with REA; no hook.
-- *Fail closed:* without `paint_at` (Linux until #1518) gel links are built but never waited
-  for, as an unreadable gate: `p2sr_status` says so, and the placed partner keeps its path as in
+  equals the kind the move needs. AT6 found the engine's own paint query with REA; no hook
+  (docs/re/paint.md). Measured in hidden runs (AT6): gel from a pipe reads right
+  (Propulsion Crushers' places read bare at the start, speed later, and its three links
+  passed). The gel a runner brings doesn't land where the recording's did, though. In
+  Vault Entrance the driven runner switched the sprayer on and placed its pair within 5
+  units of the WR's, and no gel came to the partner's place or its path. Propulsion
+  Retrieval was the same. A point check there stands forever, so **gel links are built but
+  not waited for** (unreadable, with a detail line) until they wait on the gel's source:
+  the sprayer having run with the runner's pair where the recording's was (#1521).
+- *Fail closed:* without `paint_at` (Linux until #1518) gel links are not waited for either,
+  as an unreadable gate: `p2sr_status` says so, and the placed partner keeps its path as in
   Exact playback.
 
 **What is not a link, and why.** Anything the partner made itself or the world does on its own
@@ -828,8 +836,8 @@ client's `run_demos`, every coop chamber):
 | Gel is used (kind 11) | the full run bounces with its falling speed mirrored (Paint Redirect 829: -843 to 843; Long Jump Intro 1475: -599 to 599) and runs on the ground at up to 1137 across (Speed Fling, Speed Catch, Long Jump Intro), so gel decides moves and must be covered |
 | Gel, what the demo says | nothing directly: `m_PaintedPowerType`, `m_bBouncedThisFrame`, `m_fBouncedTime` and `m_flMaxspeed` of the players never change in any demo, and the only game event in the demos is `player_team`. So a gel move is found from the motion. The speed rule fires in the three speed gel chambers and nowhere else in 94 demos. The bounce rule, made exact in AT6 (kind 11), fires only in gel chambers: its test asserts zero gel moves in every board demo of a map without a sprayer |
 
-**Not validated here, and where it is:** the live `paint_at` query on Linux (#1518) and the
-Linux field types (AT1). Everything else above was read
+**Not validated here, and where it is:** a gel link's live check for gel the runner brings
+(#1521), the live `paint_at` query on Linux (#1518) and the Linux field types (AT1). Everything else above was read
 from real demos or the real map.
 
 
