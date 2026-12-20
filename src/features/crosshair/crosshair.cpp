@@ -247,7 +247,7 @@ namespace p2sr::crosshair {
 		                                    "client",
 		                                    section,
 		                                    "Portal indicator style",
-		                                    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder; or Hidden, which hides the game's too.",
+		                                    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set; or Hidden, which hides the game's too. Needs Custom portal indicator on.",
 		                                    setting_type_t::choice,
 		                                    0.0,
 		                                    0.0,
@@ -507,14 +507,14 @@ namespace p2sr::crosshair {
 		for( const setting_id_t option : self->m_settings ) {
 			if( option == setting ) {
 				const bool hiding     = self->hiding_brackets( );
-				const bool hidden     = self->m_quickhud_options.m_hidden;
+				const bool hidden     = self->quickhud_hidden( );
 				const bool resolution = self->m_resolution;
 				self->read_options( );
 				if( ( self->hiding_brackets( ) != hiding || self->m_resolution != resolution ) && self->m_sources.m_stock_changed )
 					self->m_sources.m_stock_changed( self->m_sources.m_context );
 				// one line when it is hidden or shown; the game tests read it.
-				if( self->m_quickhud_options.m_hidden != hidden )
-					console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n", self->m_quickhud_options.m_hidden ? "hidden" : "shown" );
+				if( self->quickhud_hidden( ) != hidden )
+					console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n", self->quickhud_hidden( ) ? "hidden" : "shown" );
 				self->load_pictures( true );
 				self->m_dirty = true;
 				self->build_preview( );

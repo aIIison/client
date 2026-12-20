@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Hidden portal indicator needs Custom portal indicator on
+**Decision:** the portal indicator style Hidden counts only while the Custom portal indicator
+row is on. With the row off the game's own brackets show, whatever the style says. The
+crosshair preview in Settings follows the Scaling setting like the in-game crosshair: nearest
+pixel with Point, smooth with Smooth.
+**Means:** crosshair.h `hiding_brackets` no longer looks at the style; the "hidden/shown" detail
+line reports the effective state; tests and `tests/game/quickhud_hidden_start.cfg` updated.
+
 ### 2026-12-20 · maintainer · Moving through a fullgame run's demos while they play
 **Decision:** while a fullgame run's demos play from the boards, single player or coop, the
 playback bar offers Previous and Next demo, each with a key and a bind in the key binds settings,
