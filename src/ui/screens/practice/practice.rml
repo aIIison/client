@@ -169,10 +169,10 @@
 					</div>
 				</div>
 				<div class="setting swap" data-class-hidden="!partner_timing_offered">
-					<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Adapts to you: the partner waits where its run needed you, and keeps what you still need. Exact playback: the partner repeats its run tick for tick and never waits.</span></div>
+					<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Adaptive waits where the run needed you. Exact never waits.</span></div>
 					<div class="segmented">
-						<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adapts to you</div>
-						<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact playback</div>
+						<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adaptive</div>
+						<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact</div>
 					</div>
 				</div>
 				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>

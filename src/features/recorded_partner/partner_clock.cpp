@@ -550,7 +550,7 @@ namespace p2sr::recorded_partner {
 		m_dead = dead;
 		if( dead )
 			m_rate = 0.0;
-		// Exact playback stands in a placed exit box from the track's end.
+		// Exact stands in a placed exit box from the track's end.
 		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
 			                        return meeting.m_placed;
 		                        } );
@@ -668,7 +668,7 @@ namespace p2sr::recorded_partner {
 	// standing at a link, with the runner in the next meeting point for
 	// catch_up_ticks: the partner fades out, is put at its arrival there with
 	// what that brings (its portals, what it carries, the links before it
-	// freed), and fades in. never without the fade, never in Exact playback.
+	// freed), and fades in. never without the fade, never in Exact.
 	bool Replay::catch_up( std::int32_t server_tick, std::int32_t tick ) {
 		const auto next_meeting = [ & ]( ) -> const track_meeting_t* {
 			for( const track_meeting_t& meeting : m_demo.m_meetings ) {

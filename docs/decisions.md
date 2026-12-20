@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · Partner timing reads Adaptive / Exact; setting rows grow to fit
+**Decision:** the two Partner timing choices are called Adaptive and Exact wherever a player sees
+them, with a one-line description, and the saved values stay `adaptive` and `strict`. A setting
+row whose description wraps grows to fit it instead of overlapping the row below; the fix sits in
+the shared theme, not in per-row nudges.
+**Means:** `.setting` in `src/ui/theme/components.rcss` has a minimum height instead of a fixed
+one; the Practice screen, the Settings row, `docs/recorded_partner.md`, code comments and the
+wiki's Practice-mode, Settings and Coop pages use the new names.
+
 ### 2026-12-20 · maintainer · Door waits commit; Catapult Catch's start isn't held
 **Decision:** a door wait the recorded partner left the ground for before the door opened is
 committed by the existing rule for portal, carrier and moving-part waits; no new rule. The run's

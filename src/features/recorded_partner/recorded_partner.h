@@ -58,8 +58,8 @@ namespace p2sr::recorded_partner {
 	inline constexpr const char* row_setting{ "tool_recorded_partner" };
 
 	// Partner timing (#1497), the Settings row and the Practice screen's:
-	// Adapts to you, where the partner waits where its run needed the
-	// player and keeps what they still need, or Exact playback, where it
+	// Adaptive, where the partner waits where its run needed the
+	// player and keeps what they still need, or Exact, where it
 	// repeats its run tick for tick.
 	setting_info_t timing_setting_info( ) noexcept;
 
@@ -129,7 +129,7 @@ namespace p2sr::recorded_partner {
 		void ( *m_sync )( void* context, const partner_sync::event_t& event );
 		// one of the partner's meeting points was met in our game at the
 		// server's tick (exit: the level's exit), the level's start
-		// included, in Exact playback too: Retry from meeting point's
+		// included, in Exact too: Retry from meeting point's
 		// savestate (#1428). optional.
 		void ( *m_met )( void* context, bool exit, std::int32_t server_tick );
 		// a server entity's data map field (EngineBridge::server_entity_field),
