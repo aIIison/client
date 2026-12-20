@@ -48,7 +48,7 @@ namespace p2sr::recorded_partner {
 		press,    // 7: the partner's part of a press that needs every robot's
 		object,   // 8: what the runner brought
 		contact,  // 9: one robot on the other, or a touch in the air
-		carrier,  // 10 (AT5)
+		carrier,  // 10: a bridge or funnel out of the other robot's portals
 	};
 
 	// wait: the runner made it, the partner uses it. hold: the partner made
@@ -101,6 +101,7 @@ namespace p2sr::recorded_partner {
 		vector_t      m_place;
 		float         m_reach;
 		volume_t      m_volume;  // a gate link's gate's (kinds 3, 4, 5)
+		bool          m_funnel;  // a carrier's: a funnel, not a bridge
 	};
 
 	// the link's kind as a word: portal, gate, join, press, object, contact, carrier.
@@ -120,8 +121,8 @@ namespace p2sr::recorded_partner {
 	// none: the link is committed.
 	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit, std::int32_t from = std::numeric_limits< std::int32_t >::min( ) ) noexcept;
 
-	// a track's links (m_links), from its demo (moments, gates, outcomes,
-	// presses, held, taken and m_meetings, so after build_track), the map's
+	// a track's links (m_links), from its demo (moments, gates, carriers,
+	// outcomes, presses, held, taken and m_meetings, so after build_track), the map's
 	// meetings and entities (null: no kinds 3 to 7), the runner's robot track
 	// (null: no kinds 2, 4, 5, 7, 9; kind 3 without the runner's presses) and
 	// the partner's own (its ground entity for kind 9; null: no contact

@@ -304,6 +304,7 @@ namespace p2sr {
 
 	// the field of type at offset in entity as a whole number: an integer,
 	// boolean, short or character widened, a float rounded (as a demo gate's
-	// value). false for a null entity or any other type.
+	// value), an entity handle as its entity's index (-1 for none, #1499).
+	// false for a null entity or any other type.
 	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept;
 }

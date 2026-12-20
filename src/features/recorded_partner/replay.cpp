@@ -504,6 +504,7 @@ namespace p2sr::recorded_partner {
 		held_from( carried, demo.m_held );
 		demos::read_gate_changes( data, size, seen_by( demo.m_robot ), demo.m_gate_changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
+		demos::read_carriers( data, size, demo.m_carriers );
 		demos::read_presses( data, size, demo.m_presses );
 		outcomes_from( demo, nullptr, demo.m_outcomes );
 		return !demo.m_commands.empty( ) && !demo.m_moments.empty( ) && demo.m_run_start >= 0;
@@ -538,12 +539,17 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::server_tick_t > ticks;
 		demos::read_server_ticks( other, size, ticks );
 		std::vector< demos::gate_change_t > changes;
+		const robot_t                       robot = demos::recorded_robot( other, size );
 		if( ticks.empty( ) || demo.m_last_server < 0 || !same_run( ticks.back( ).m_server, demo.m_last_server ) ||
-		    !demos::read_gate_changes( other, size, seen_by( demos::recorded_robot( other, size ) ), changes ) )
+		    !demos::read_gate_changes( other, size, seen_by( robot ), changes ) )
 			return false;
 
 		demos::merge_changes( demo.m_gate_changes, changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
+		// its own robot's bridges and funnels, which its demo always has in view.
+		std::vector< demos::carrier_use_t > carriers;
+		if( demos::read_carriers( other, size, carriers ) )
+			demos::take_carriers( demo.m_carriers, carriers, portal_owner( robot ) );
 		return true;
 	}
 

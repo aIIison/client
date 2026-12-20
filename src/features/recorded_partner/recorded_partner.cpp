@@ -24,7 +24,7 @@ namespace p2sr::recorded_partner {
 		};
 
 		// what the cue says a link waits for; false for a link it doesn't
-		// say (a carrier's and a gel's words wait for AT5 and AT6 to build them).
+		// say (a gel's words wait for AT6 to build it).
 		bool sync_wait( const link_t& link, partner_sync::wait_t& wait ) noexcept {
 			if( link.m_side == link_side_t::hold ) {
 				wait = partner_sync::wait_t::come_through;
@@ -54,7 +54,8 @@ namespace p2sr::recorded_partner {
 				wait = partner_sync::wait_t::contact;
 				return true;
 			case link_kind_t::carrier:
-				break;
+				wait = link.m_funnel ? partner_sync::wait_t::funnel : partner_sync::wait_t::bridge;
+				return true;
 			}
 			return false;
 		}

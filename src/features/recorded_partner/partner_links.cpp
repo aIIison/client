@@ -190,11 +190,17 @@ namespace p2sr::recorded_partner {
 		// the block tick, loitering and lag of a link: block before limit
 		// from at least from; lag as its kind says.
 		void finish( const replay_demo_t& demo, link_t& link, std::int32_t limit, std::int32_t from = std::numeric_limits< std::int32_t >::min( ) ) noexcept {
+			// a hold stands from its use on: standing before it would make the
+			// partner late behind a runner on time. a partner in the air from
+			// the use to the end had jumped before it: committed (its shot
+			// still waits for the runner going into the pair, #1026).
+			if( link.m_side == link_side_t::hold )
+				from = std::max( from, link.m_used );
 			link.m_block  = block_tick( demo, limit, from );
 			link.m_loiter = loiter_from( demo, link.m_block, lowest( demo, limit, from ) );
 			if( link.m_side == link_side_t::hold )
 				link.m_lag = link.m_end - link.m_used;
-			else if( link.m_side == link_side_t::wait && ( link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::join ) )
+			else if( link.m_side == link_side_t::wait && ( link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::carrier ) )
 				link.m_lag = std::min( std::max( link.m_block - link.m_made, 0 ), settle_cap );
 			else
 				link.m_lag = 0;
@@ -208,7 +214,10 @@ namespace p2sr::recorded_partner {
 			                                                                    : 0;
 			const std::vector< demos::gate_t >& gates = demo.m_gates;
 
-			// 1: the partner through the runner's portals.
+			// 1: the partner through the runner's portals. its block is after
+			// its trip before: the runner's next pair may wait on that trip (a
+			// hold of theirs), so standing before it would stand for good.
+			std::int32_t trip_before = std::numeric_limits< std::int32_t >::min( );
 			for( std::size_t index = 1; other != 0 && index < demo.m_moments.size( ); ++index ) {
 				const demos::demo_moment_t& from = demo.m_moments[ index - 1 ];
 				const demos::demo_moment_t& to   = demo.m_moments[ index ];
@@ -221,8 +230,9 @@ namespace p2sr::recorded_partner {
 				link_t link       = make( link_kind_t::portal, link_side_t::wait, std::max( entry->m_open, exit->m_open ), from.m_tick );
 				link.m_gates[ 0 ] = *entry;
 				link.m_gates[ 1 ] = *exit;
-				finish( demo, link, link.m_used );
+				finish( demo, link, link.m_used, trip_before );
 				out.push_back( link );
+				trip_before = to.m_tick;
 			}
 
 			// 2: the runner through the partner's portals, once a placement.
@@ -263,7 +273,18 @@ namespace p2sr::recorded_partner {
 		// ---- 3, 4, 5: gates ----------------------------------------------------
 
 		bool waited_gate( demos::gate_kind_t kind ) noexcept {
-			return kind == demos::gate_kind_t::door || kind == demos::gate_kind_t::fizzler || kind == demos::gate_kind_t::mover;
+			return kind == demos::gate_kind_t::door || kind == demos::gate_kind_t::fizzler || kind == demos::gate_kind_t::mover || kind == demos::gate_kind_t::projector;
+		}
+
+		// a bridge or funnel projector's: the first tick from its opening the
+		// partner used what it projects, before it closed; -1 for none.
+		std::int32_t first_carried( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {
+			const std::int32_t own = portal_owner( demo.m_robot );
+			for( const demos::carrier_use_t& use : demo.m_carriers ) {
+				if( use.m_player == own && use.m_projector == gate.m_entity && use.m_tick >= gate.m_open && ( gate.m_close < 0 || use.m_tick < gate.m_close ) )
+					return use.m_tick;
+			}
+			return none;
 		}
 
 		void gate_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
@@ -274,8 +295,11 @@ namespace p2sr::recorded_partner {
 				const std::vector< std::size_t > sources = behind( io, gate );
 				const volume_t                   volume  = volume_of( gate, &io );
 
-				// 3: the partner meets a gate it didn't open after it opened.
-				const std::int32_t c = gate.m_open > demo.m_run_start ? first_meet( demo.m_moments, volume, gate.m_open, -1 ) : none;
+				// 3: the partner meets a gate it didn't open after it opened, or
+				// uses the bridge or funnel of a projector switched on.
+				const bool         projector = gate.m_kind == demos::gate_kind_t::projector;
+				const std::int32_t c         = gate.m_open <= demo.m_run_start ? none : projector ? first_carried( demo, gate )
+				                                                                                  : first_meet( demo.m_moments, volume, gate.m_open, -1 );
 				if( c >= 0 ) {
 					// a join's met input leads to it: the join's.
 					const bool joins = std::any_of( demo.m_meetings.begin( ), demo.m_meetings.end( ), [ & ]( const track_meeting_t& meeting ) {
@@ -301,7 +325,7 @@ namespace p2sr::recorded_partner {
 					}
 				}
 
-				if( !runner )
+				if( !runner || projector )
 					continue;
 				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 					const std::int32_t q = outcome.m_tick;
@@ -527,7 +551,7 @@ namespace p2sr::recorded_partner {
 				}
 				on = now_on;
 
-				const bool now_bumping = theirs && ground < 0 && touch( at.m_position, theirs->m_position );
+				const bool now_bumping = theirs && ground < 0 && demos::funnel_at( *partner, tick ) < 0 && touch( at.m_position, theirs->m_position );
 				if( now_bumping && !bumping ) {
 					link_t link  = make( link_kind_t::contact, link_side_t::wait, tick, tick );
 					link.m_place = theirs->m_position;
@@ -562,6 +586,75 @@ namespace p2sr::recorded_partner {
 				link_t link  = make( link_kind_t::contact, link_side_t::hold, k, k );
 				link.m_end   = e;
 				link.m_place = stood.m_position;
+				finish( demo, link, e );
+				out.push_back( link );
+			}
+		}
+
+		// ---- 10: carriers --------------------------------------------------------------
+
+		// a portal gate of an entity, open at a tick; null for none.
+		const demos::gate_t* portal_gate( const std::vector< demos::gate_t >& gates, std::int32_t entity, std::int32_t tick ) noexcept {
+			for( const demos::gate_t& gate : gates ) {
+				if( gate.m_kind == demos::gate_kind_t::portal && gate.m_entity == entity && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick ) )
+					return &gate;
+			}
+			return nullptr;
+		}
+
+		// the other portal of a portal's owner, open at a tick; null for none.
+		const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one, std::int32_t tick ) noexcept {
+			for( const demos::gate_t& gate : gates ) {
+				if( gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == one.m_owner && gate.m_portal != one.m_portal && gate.m_open <= tick &&
+				    ( gate.m_close < 0 || gate.m_close > tick ) )
+					return &gate;
+			}
+			return nullptr;
+		}
+
+		// a bridge or funnel out of the other robot's portals: the partner on
+		// the runner's waits for the runner's pair; the runner on the
+		// partner's holds the partner's pair, once a placement.
+		void carrier_links( replay_demo_t& demo, std::vector< link_t >& out ) {
+			const std::int32_t                                                     own   = portal_owner( demo.m_robot );
+			const std::int32_t                                                     other = own == 1 ? 2 : own == 2 ? 1
+			                                                                                                       : 0;
+			std::vector< std::pair< const demos::gate_t*, const demos::gate_t* > > used;
+			for( const demos::carrier_use_t& use : demo.m_carriers ) {
+				if( other == 0 || use.m_source < 0 || use.m_tick <= demo.m_run_start )
+					continue;
+				const demos::gate_t* exit  = portal_gate( demo.m_gates, use.m_source, use.m_tick );
+				const demos::gate_t* entry = exit ? paired( demo.m_gates, *exit, use.m_tick ) : nullptr;
+				if( !entry )
+					continue;
+				if( use.m_player == own && exit->m_owner == other ) {
+					link_t link       = make( link_kind_t::carrier, link_side_t::wait, std::max( entry->m_open, exit->m_open ), use.m_tick );
+					link.m_gates[ 0 ] = *entry;
+					link.m_gates[ 1 ] = *exit;
+					link.m_funnel     = use.m_kind == demos::carrier_kind_t::funnel;
+					finish( demo, link, link.m_used );
+					out.push_back( link );
+					continue;
+				}
+				if( use.m_player != other || exit->m_owner != own )
+					continue;
+				const std::pair< const demos::gate_t*, const demos::gate_t* > pair{ std::min( entry, exit ), std::max( entry, exit ) };
+				if( std::find( used.begin( ), used.end( ), pair ) != used.end( ) )
+					continue;
+				used.push_back( pair );
+				const std::int32_t k = use.m_tick;
+				std::int32_t       e = none;
+				for( const demos::gate_t* gate : { entry, exit } ) {
+					if( gate->m_close >= k && ( e < 0 || gate->m_close < e ) )
+						e = gate->m_close;
+				}
+				if( e < 0 )
+					continue;
+				link_t link       = make( link_kind_t::carrier, link_side_t::hold, std::max( entry->m_open, exit->m_open ), k );
+				link.m_end        = e;
+				link.m_gates[ 0 ] = *entry;
+				link.m_gates[ 1 ] = *exit;
+				link.m_funnel     = use.m_kind == demos::carrier_kind_t::funnel;
 				finish( demo, link, e );
 				out.push_back( link );
 			}
@@ -634,6 +727,7 @@ namespace p2sr::recorded_partner {
 		object_links( demo, out );
 		if( runner )
 			contact_links( demo, *runner, partner, out );
+		carrier_links( demo, out );
 		std::stable_sort( out.begin( ), out.end( ), []( const link_t& left, const link_t& right ) {
 			return ( left.m_block >= 0 ? left.m_block : left.m_used ) < ( right.m_block >= 0 ? right.m_block : right.m_used );
 		} );

@@ -1789,7 +1789,7 @@ namespace p2sr::tests {
 
 		// portal wait: the runner's portals with the numbers exchanged free
 		// it at once; standing from before, it never slows; one moved off
-		// the opening starts over.
+		// the opening starts over; the test drive's trip waits for them.
 		bool test_clock_portal_wait( ) {
 			using namespace recorded_partner;
 			const vector_t entry{ 100.0f, 0.0f, 50.0f }, exit{ 300.0f, 0.0f, 50.0f };
@@ -1808,6 +1808,19 @@ namespace p2sr::tests {
 			swapped.follow( 1151, 1151 );
 			const bool through = waits && swapped.m_replay.track( ) == 651.0;
 
+			// the test drive plays exact, but its trip waits in the air for the pair.
+			hold_rig_t drive( linked_run( { portal } ) );
+			drive.m_replay.set_exact( true );
+			drive.m_replay.set_trips_wait( true );
+			portal_world( drive, exit, entry, false );
+			drive.m_replay.start( 1000 );
+			drive.follow( 1000, 1150 );
+			const bool drive_waits = drive.m_replay.track( ) == 650.0;
+			for( std::int32_t index : { 20, 21 } )
+				drive.m_entities[ static_cast< std::size_t >( index ) ].m_placed = true;
+			drive.follow( 1151, 1152 );
+			const bool drive_goes = drive_waits && drive.m_replay.track( ) > 650.0;
+
 			hold_rig_t standing( linked_run( { portal } ) );
 			portal_world( standing, entry, exit, true );
 			standing.m_replay.start( 1000 );
@@ -1825,9 +1838,9 @@ namespace p2sr::tests {
 			moved.m_entities[ 20 ].m_position = entry;
 			moved.follow( 1031, 1060 );
 			const bool back = off && state.m_since == 1031 && state.m_free;
-			if( !( through && before && back ) )
-				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d)\n", through, waits, before, back, off );
-			return through && before && back;
+			if( !( through && before && back && drive_goes ) )
+				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d) drive %d (%d)\n", through, waits, before, back, off, drive_goes, drive_waits );
+			return through && before && back && drive_goes;
 		}
 
 		// portal hold: its next shot (the block at 660) waits for the
@@ -1839,6 +1852,9 @@ namespace p2sr::tests {
 			hold.m_used = 630;
 			hold.m_end  = 634;
 			hold.m_lag  = 4;
+			// the partner's pair where the recording had it.
+			hold.m_gates[ 0 ].m_position = { 0.0f, 500.0f, 0.0f };
+			hold.m_gates[ 1 ].m_position = { 1000.0f, 500.0f, 0.0f };
 			hold_rig_t rig( linked_run( { hold } ) );
 			portal_world( rig, { }, { }, true );
 			rig.m_runner.m_position = { 0.0f, 500.0f, 0.0f };
