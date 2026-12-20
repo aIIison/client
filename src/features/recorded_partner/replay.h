@@ -72,7 +72,8 @@ namespace p2sr::recorded_partner {
 	// run's path (#1129): exact on a moment; between two (a guest's demo has
 	// one every 3 or 4 ticks) a curve through both with the velocity at each
 	// (moment_velocity), the velocity in between going from one to the
-	// other. across a portal (a step faster than a player can move) each side
+	// other. across a portal (a step faster than a player can move, or one
+	// marked m_portal) each side
 	// goes on with its own velocity, the near one up to half the step, with
 	// m_portal. the angles of the moment before. the first moment before the first, the last after the
 	// last, the moment before past a gap; false without any.
@@ -87,6 +88,11 @@ namespace p2sr::recorded_partner {
 	// across the moments either side, or the one step on one side next to a
 	// portal, a gap or an end; the moment's own with neither.
 	vector_t moment_velocity( const std::vector< demos::demo_moment_t >& moments, std::size_t index ) noexcept;
+	// marks the robot's portal trips (its own track's m_trips) on its
+	// moments: the fastest step within max_step of each is m_portal. a
+	// guest's moments are 3 ticks apart, so a trip between near portals
+	// isn't faster than a player can move (Turret Walls, #1516).
+	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips ) noexcept;
 	// leaving the ground, the run's velocity barely rises for a tick or two,
 	// and the game finding the player a little above the floor and not
 	// rising fast puts it back down: the rise it makes since before is taken

@@ -995,10 +995,18 @@ namespace p2sr::tests {
 			std::vector< demos::demo_moment_t > portal;
 			portal.push_back( { 10, { 0.0f, 0.0f, 0.0f }, { 120.0f, 0.0f, 0.0f }, { 0.0f, 90.0f, 0.0f }, 0, 0, 0 } );
 			portal.push_back( { 13, { 900.0f, 0.0f, 0.0f }, { 120.0f, 0.0f, 0.0f }, { }, 0, 0, 0 } );
-			const bool crossed = path_at( portal, 10, path ) && path.m_portal && path.m_position.m_x == 0.0f && path_at( portal, 11, path ) && path.m_portal &&
+			bool       crossed = path_at( portal, 10, path ) && path.m_portal && path.m_position.m_x == 0.0f && path_at( portal, 11, path ) && path.m_portal &&
 			                     std::fabs( path.m_position.m_x - 2.0f ) < 0.001f && path.m_velocity.m_x == 120.0f && path.m_angles.m_y == 90.0f &&
 			                     path_at( portal, 12, path ) && path.m_portal && std::fabs( path.m_position.m_x - 898.0f ) < 0.001f && path_at( portal, 13, path ) &&
 			                     !path.m_portal && path.m_position.m_x == 900.0f;
+			// #1516: a trip between near portals is no faster than a player
+			// can move; the robot's own trip count marks it.
+			std::vector< demos::demo_moment_t > near_trip;
+			near_trip.push_back( { 10, { 0.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
+			near_trip.push_back( { 13, { 0.0f, 0.0f, 255.0f }, { }, { }, 0, 0, 0 } );
+			const bool unmarked = path_at( near_trip, 11, path ) && !path.m_portal;
+			mark_trips( near_trip, { 14 } );
+			crossed = crossed && unmarked && near_trip[ 1 ].m_portal && path_at( near_trip, 11, path ) && path.m_portal && path.m_position.m_z == 0.0f;
 			// a guest's moments every 3 ticks of a jump (z = 300 t - 300 t²,
 			// t in seconds): the curve through them with each one's velocity
 			// is the jump itself, not straight lines between them.

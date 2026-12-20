@@ -446,7 +446,11 @@ namespace p2sr::recorded_partner {
 				// lands, a few ticks before the recording's.
 				const bool pair   = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
 				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made ) - ( pair ? ramp_ticks : 0 );
-				if( near || stands ) {
+				// a wait's lag is its production's age: watched from the
+				// recording's p, not from when the partner comes near, or an
+				// on-time runner's door or pair makes it late (Turret Walls).
+				const bool made = link.m_side == link_side_t::wait && link.m_lag > 0 && track >= static_cast< double >( link.m_made );
+				if( near || stands || made ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )
 							state.m_since = server_tick;
@@ -497,8 +501,12 @@ namespace p2sr::recorded_partner {
 		const double away  = stops ? stop - m_into : no_stop;
 		m_rate             = !stops || away >= ramp_ticks ? 1.0 : away <= 0.0 ? 0.0
 		                                                                      : std::max( away / ramp_ticks, slowest_rate );
-		// Exact playback, and a test hold, stop without slowing.
-		if( m_exact || held != no_link )
+		// Exact playback, a test hold, and a track's end before a placed exit
+		// box stop without slowing: its last command touches the flags as
+		// recorded, then it is put in the box (Double Lift).
+		const bool placed_exit = stops && link != no_link && m_demo.m_links[ link ].m_kind == link_kind_t::join && m_demo.m_links[ link ].m_meeting >= 0 &&
+		                         m_demo.m_meetings[ static_cast< std::size_t >( m_demo.m_links[ link ].m_meeting ) ].m_placed;
+		if( m_exact || held != no_link || placed_exit )
 			m_rate = stops && away <= 0.0 ? 0.0 : 1.0;
 		// Exact playback stands in a placed exit box from the track's end.
 		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
