@@ -15,9 +15,10 @@ the field is found by name in the entity's data map, which the server keeps for 
   `datamap_t`. The `typedescription_t` array of that map and of each base map in turn is searched
   for the name (`field_offset`, `src/engine/map_entities.cpp`, #402). A field inside an embedded
   structure isn't searched.
-- **Types read:** integer (5), boolean (6), short (7), character (8, unsigned) and float (1,
-  rounded with `llround`, as a demo gate's value). Every other type is refused (vectors, strings,
-  handles, times, ticks), as is an unknown name.
+- **Types read:** integer (5), boolean (6), short (7), character (8, unsigned), float (1,
+  rounded with `llround`, as a demo gate's value) and entity handle (13, #1499: the entity's
+  index, its low 16 bits, or -1 for an empty handle, 0xffffffff). Every other type is refused
+  (vectors, strings, times, ticks), as is an unknown name.
 - **Cost:** each (data map, name) pair is looked up once and kept in a fixed table of 64 entries
   (`entity_field_cache_t`, `src/engine/bridge_logic.cpp`), unknown names included. A later call is
   a short compare over that table and one read. No call allocates. Until something calls the
@@ -36,6 +37,8 @@ Portal 2 entity it is read on, with a type the getter reads.
 | `m_nSequence` | `CBaseAnimating` | `prop_testchamber_door` | the animation sequence |
 | `m_flPlaybackRate` | `CBaseAnimating` | `prop_testchamber_door` | 0 still, 1 forwards, -1 backwards |
 | `m_bDisabled` | `CBaseTrigger` | `trigger_portal_cleanser` | 1 while the fizzler is off |
+| `m_hGroundEntity` | `CBaseEntity` | `player` | what the player stands on: 0 the world, -1 in the air (#1499) |
+| `m_hSourcePortal` | Portal 2's `CProjectedWallEntity` | `projected_wall_entity` | the portal a bridge stretch comes out of; -1 from the emitter (#1499, docs/re/demo_carriers.md) |
 
 **A test chamber door doesn't change sequence.** On `mp_coop_laser_crusher` both `@exit_door`
 entities (indices 120 and 266, `prop_testchamber_door`) keep `m_nSequence = 1` shut, opening and
@@ -50,7 +53,8 @@ reads 0 at rest, 1 after `ent_fire @exit_door open`, and -1 after `close`. A doo
 ## Evidence
 
 - Unit test `entity_field` (`tests/test_engine.cpp`): a fake entity with a two-level data map
-  returns an integer, a boolean (from the base map) and a float rounded (2.6 to 3). It returns
+  returns an integer, a boolean (from the base map), a float rounded (2.6 to 3) and two
+  handles (0x0003012a to 298, 0xffffffff to -1). It returns
   false for an unknown name (twice, so the cached miss is checked too), for a vector field, for a
   null entity and for a null map or name.
 - Hidden game run, Windows, December 2026 build (`tests/game/entity_field.cfg`, Solo Co-op

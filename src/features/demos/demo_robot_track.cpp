@@ -232,7 +232,7 @@ namespace p2sr::demos {
                             funnels.push_back( { tick, player.m_funnel } );
                         if( player.m_trip )
                             both.m_tracks[ index ].m_trips.push_back( tick );
-                        player.m_trip = false;
+                        player.m_trip       = false;
                         seen[ index ]       = true;
                         seen_until[ index ] = tick;
                     }

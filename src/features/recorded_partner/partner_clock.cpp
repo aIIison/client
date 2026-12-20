@@ -219,7 +219,8 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; ( !m_exact || m_trips_wait ) && index < m_demo.m_links.size( ); ++index ) {
 			const link_t&      one   = m_demo.m_links[ index ];
 			const bool         trip  = m_exact && one.m_kind == link_kind_t::portal && one.m_side == link_side_t::wait;
-			const std::int32_t block = trip ? one.m_used : m_exact ? -1 : one.m_block;
+			const std::int32_t block = trip ? one.m_used : m_exact ? -1
+			                                                       : one.m_block;
 			if( block < 0 || m_states[ index ].m_free || m_live[ index ].m_unreadable || static_cast< double >( block ) < track - 1e-6 || block >= stop )
 				continue;
 			stop = block;
@@ -355,7 +356,7 @@ namespace p2sr::recorded_partner {
 			const demos::gate_t& gate = link.m_gates[ 0 ];
 			const watched_t      was  = live.m_entity;
 			live                      = { };
-			const char* why           = nullptr;
+			const char*  why          = nullptr;
 			std::int64_t ground{ };
 			if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::hold && link.m_funnel ) {
 				// shortcut: the player's funnel is in its embedded m_PortalLocal, which server_entity_field doesn't read; read it there to hold funnels.
@@ -421,7 +422,7 @@ namespace p2sr::recorded_partner {
 				link_state_t& state = m_states[ index ];
 				if( state.m_free || m_live[ index ].m_unreadable )
 					continue;
-				const bool near   = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
+				const bool near = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
 				// a hold on the partner's portals is watched a ramp before its
 				// pair stands: the runner may go through as the partner's shot
 				// lands, a few ticks before the recording's.

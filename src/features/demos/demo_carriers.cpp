@@ -125,7 +125,7 @@ namespace p2sr::demos {
 					if( uses && was.m_kind == now.m_kind && was.m_projected == now.m_projected && was.m_source == now.m_source )
 						continue;
 					out[ static_cast< std::size_t >( open ) ].m_until = tick;
-					open                                               = -1;
+					open                                              = -1;
 				}
 				if( uses ) {
 					open = static_cast< std::ptrdiff_t >( out.size( ) );

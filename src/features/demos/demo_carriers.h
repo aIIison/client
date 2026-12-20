@@ -21,9 +21,9 @@ namespace p2sr::demos {
 
 	// one stretch of ticks a robot used the same projected stretch.
 	struct carrier_use_t {
-		std::int32_t   m_tick;       // the server's tick of its first packet
-		std::int32_t   m_until;      // of the first packet it no longer did; -1 to the demo's end
-		std::int32_t   m_player;     // the robot's entity: 1 blue, 2 orange
+		std::int32_t   m_tick;    // the server's tick of its first packet
+		std::int32_t   m_until;   // of the first packet it no longer did; -1 to the demo's end
+		std::int32_t   m_player;  // the robot's entity: 1 blue, 2 orange
 		carrier_kind_t m_kind;
 		std::int32_t   m_projected;  // the projected stretch's entity index
 		std::int32_t   m_projector;  // its m_hOwnerEntity; -1 not known

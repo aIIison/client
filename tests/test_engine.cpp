@@ -2051,8 +2051,8 @@ namespace p2sr::tests {
 			                   read( entity, "m_flPlaybackRate", rate ) && rate == 3;
 			std::int64_t ground = 0, source = 0;
 			const bool   handles = read( entity, "m_hGroundEntity", ground ) && ground == 298 && read( entity, "m_hSourcePortal", source ) && source == -1;
-			const bool kept    = read( entity, "m_nSequence", again ) && again == -7;  // from the cache
-			const bool refused = !read( entity, "m_nope", other ) && !read( entity, "m_nope", other ) && !read( entity, "m_vecOrigin", other ) &&
+			const bool   kept    = read( entity, "m_nSequence", again ) && again == -7;  // from the cache
+			const bool   refused = !read( entity, "m_nope", other ) && !read( entity, "m_nope", other ) && !read( entity, "m_vecOrigin", other ) &&
 			                     !read( nullptr, "m_nSequence", other );
 			field_type_t   type{ };
 			std::ptrdiff_t offset{ };

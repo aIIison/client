@@ -294,7 +294,7 @@ namespace p2sr::tests {
 			// bridge after that, not its meeting the projector.
 			const meetings::meetings_t meetings;
 			demos::map_io_t            io;
-			replay_demo_t              switched = carrier_demo( );
+			replay_demo_t              switched  = carrier_demo( );
 			gate_t                     projector = gate( "bridge", gate_kind_t::projector, 200, -1, { -450.0f, 0.0f, 0.0f } );
 			projector.m_entity                   = 30;
 			switched.m_gates.push_back( projector );
