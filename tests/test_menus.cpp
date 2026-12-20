@@ -278,6 +278,11 @@ namespace p2sr::tests {
 		// what the fullgame actions were asked.
 		struct fullgame_log_t {
 			std::string m_log;
+			std::size_t m_run_modes{ };  // Play's switches to Run mode (#1485)
+
+			static void run_mode( void* context ) {
+				++static_cast< fullgame_log_t* >( context )->m_run_modes;
+			}
 
 			static bool start( void* context, const char* map, bool practice ) {
 				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
@@ -337,14 +342,15 @@ namespace p2sr::tests {
 				m_category = m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
 				m_start    = m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_start } );
 				fullgame::FullgameScreen::sources_t sources{ };
-				sources.m_ui        = &m_ui;
-				sources.m_store     = &m_store.m_store;
-				sources.m_config    = &m_config;
-				sources.m_events    = &m_events;
-				sources.m_saves     = m_saves.path( );
-				sources.m_run_saves = m_run_saves.path( );
-				sources.m_actions   = { &fullgame_log_t::start, &fullgame_log_t::load, lobby ? &fullgame_log_t::lobby : nullptr, &m_log, &fullgame_log_t::splitscreen };
-				sources.m_timer     = m_screen_timer;
+				sources.m_ui                 = &m_ui;
+				sources.m_store              = &m_store.m_store;
+				sources.m_config             = &m_config;
+				sources.m_events             = &m_events;
+				sources.m_saves              = m_saves.path( );
+				sources.m_run_saves          = m_run_saves.path( );
+				sources.m_actions            = { &fullgame_log_t::start, &fullgame_log_t::load, lobby ? &fullgame_log_t::lobby : nullptr, &m_log, &fullgame_log_t::splitscreen };
+				sources.m_actions.m_run_mode = &fullgame_log_t::run_mode;
+				sources.m_timer              = m_screen_timer;
 				return m_store.fill( ) && m_screen.install( sources );
 			}
 
@@ -424,8 +430,9 @@ namespace p2sr::tests {
 			return single && chapter && card && !screen.showing( );
 		}
 
-		// Play on Single Player with each start: the map or the save, never
-		// switching to practice; Practice switches first; a save the client
+		// Play on Single Player with each start: the map or the save, in Run
+		// mode whatever the mode was (#1485); Practice switches to practice
+		// first; Continue keeps the mode; a save the client
 		// doesn't have can't be chosen and doesn't start; a chapter starts
 		// its first map as a run; Solo Co-op starts a splitscreen game on
 		// its map (#401).
@@ -439,7 +446,7 @@ namespace p2sr::tests {
 			std::ofstream{ std::filesystem::u8path( fixture.m_run_saves.file( "p2sr_containerride.sav" ) ) } << "save";
 			screen.open( );
 
-			const bool new_game = screen.play( ) && screen.practice( ) && fixture.take( ) == "start sp_a1_intro1;practice sp_a1_intro1;";
+			const bool new_game = screen.play( ) && screen.practice( ) && fixture.take( ) == "start sp_a1_intro1;practice sp_a1_intro1;" && fixture.m_log.m_run_modes == 1;
 			screen.key( 72 );  // Enter: Play
 			const bool enter = fixture.take( ) == "start sp_a1_intro1;";
 
@@ -470,7 +477,13 @@ namespace p2sr::tests {
 			screen.select_category( static_cast< std::int32_t >( category( "solo_c1" ) - fullgame::categories ) );
 			const bool solo_course = screen.play( ) && fixture.take( ) == "splitscreen mp_coop_doors;";
 
-			return new_game && enter && container && refused && missing && vault && chapter && chapter_one && solo && solo_course;
+			// Continue loads the newest save in the mode the player is in.
+			const std::size_t run_modes = fixture.m_log.m_run_modes;
+			std::ofstream{ std::filesystem::u8path( fixture.m_saves.file( "autosave.sav" ) ) } << "save";
+			screen.open( );
+			const bool kept = screen.resume( ) && fixture.take( ) == "load autosave;" && fixture.m_log.m_run_modes == run_modes;
+
+			return new_game && enter && container && refused && missing && vault && chapter && chapter_one && solo && solo_course && kept;
 		}
 
 		// Play and Practice from each run save while a run of it goes, on the

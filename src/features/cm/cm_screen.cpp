@@ -411,6 +411,14 @@ namespace p2sr::cm {
 
 	bool CmScreen::play( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
+		if( m_selected >= 0 && actions.m_run_mode )
+			actions.m_run_mode( actions.m_context );
+
+		return start_selected( );
+	}
+
+	bool CmScreen::start_selected( ) {
+		const cm_actions_t& actions = m_sources.m_actions;
 		if( m_selected < 0 )
 			return false;
 
@@ -466,7 +474,7 @@ namespace p2sr::cm {
 		m_selected    = index;
 		refresh( );
 
-		return play( );
+		return start_selected( );
 	}
 
 	void CmScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {

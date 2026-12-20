@@ -28,7 +28,7 @@
 // of best and attempts, single player's start choice (a new game or one of
 // the client's run saves), Play, Practice, Stats (the category's attempt
 // stats, #614, in place of the side's cards) and Continue (the game's
-// newest save). Play starts a timed run of the category in the current mode,
+// newest save). Play starts a timed run of the category in Run mode (#1485),
 // ending a run going as a reset; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
 // starting the map. A category with a speedrun.com fullgame board has a
@@ -155,6 +155,9 @@ namespace p2sr::fullgame {
 		// null: not offered.
 		bool ( *m_practise_run )( void* context, const char* run_id, const std::vector< std::string >& demos ){ };
 		bool ( *m_practise_partner )( void* context ){ };
+		// Play switches to Run mode first, whatever the mode was (#1485),
+		// through the client's mode switch; null keeps the mode.
+		void ( *m_run_mode )( void* context ){ };
 	};
 
 	// the Board tab as the screen binds it.

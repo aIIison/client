@@ -592,6 +592,10 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::play( ) {
+		const fullgame_actions_t& actions = m_sources.m_actions;
+		if( actions.m_run_mode )
+			actions.m_run_mode( actions.m_context );
+
 		return launch( false );
 	}
 
