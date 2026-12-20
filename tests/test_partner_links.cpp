@@ -223,7 +223,7 @@ namespace p2sr::tests {
 			walk( trusted, 101, 130, { -200.0f, 0.0f, -1000.0f }, entry );
 			walk( trusted, 131, 140, exit, { 2100.0f, 0.0f, 0.0f } );
 			build_links( trusted, nullptr, nullptr, nullptr );
-			const bool blind = trusted.m_links.size( ) == 1 && trusted.m_links[ 0 ].m_made == 120 && trusted.m_links[ 0 ].m_block == -1;
+			const bool blind            = trusted.m_links.size( ) == 1 && trusted.m_links[ 0 ].m_made == 120 && trusted.m_links[ 0 ].m_block == -1;
 			trusted.m_gates[ 1 ].m_open = 105;
 			build_links( trusted, nullptr, nullptr, nullptr );
 			const bool blind_jump = blind && trusted.m_links.size( ) == 1 && trusted.m_links[ 0 ].m_block == 100;

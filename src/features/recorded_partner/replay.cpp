@@ -440,14 +440,14 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	// the game holds an object along the view: only its distance from the
+	// eye is the run's. a moment's angles can be past a portal its position
+	// isn't yet (Bridge Testing's orange at 1527, #1515), so the run's view
+	// at then isn't used.
 	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept {
-		const view_basis_t from = view_basis( then.m_angles );
-		const vector_t     offset{ object.m_x - then.m_position.m_x, object.m_y - then.m_position.m_y, object.m_z - then.m_position.m_z - eye_height };
-		const float        forward = dot( offset, from.m_forward ), left = dot( offset, from.m_left ), up = dot( offset, from.m_up );
-		const view_basis_t at = view_basis( to.m_angles );
-		return { to.m_position.m_x + forward * at.m_forward.m_x + left * at.m_left.m_x + up * at.m_up.m_x,
-		         to.m_position.m_y + forward * at.m_forward.m_y + left * at.m_left.m_y + up * at.m_up.m_y,
-		         to.m_position.m_z + eye_height + forward * at.m_forward.m_z + left * at.m_left.m_z + up * at.m_up.m_z };
+		const float    distance = apart( object, { then.m_position.m_x, then.m_position.m_y, then.m_position.m_z + eye_height } );
+		const vector_t forward  = view_basis( to.m_angles ).m_forward;
+		return { to.m_position.m_x + distance * forward.m_x, to.m_position.m_y + distance * forward.m_y, to.m_position.m_z + eye_height + distance * forward.m_z };
 	}
 
 	std::int32_t match_entity( std::int32_t recorded, const vector_t& position, entity_fn_t entity, void* context, float reach ) {
@@ -854,7 +854,7 @@ namespace p2sr::recorded_partner {
 		m_outcomes_reported                                          = false;
 		m_ended                                                      = false;
 		m_placed = m_jumps = 0;
-		m_jumped          = false;
+		m_jumped           = false;
 		m_holds.clear( );
 		m_states.clear( );
 		m_live.clear( );

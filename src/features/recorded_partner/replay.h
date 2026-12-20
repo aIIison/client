@@ -273,7 +273,7 @@ namespace p2sr::recorded_partner {
 	// how high a player's eye is above its feet, standing.
 	inline constexpr float eye_height{ 64.0f };
 	// where an object the run's player at then held at object is held by a
-	// player at to: the same distance in front of its eye, along its view.
+	// player at to: the same distance from its eye, along its view.
 	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept;
 
 	// an object made during the run (a dropper's cube) has no places in
@@ -313,7 +313,7 @@ namespace p2sr::recorded_partner {
 		bool           m_echoed{ };        // what was done was heard back (relay_heard)
 		bool           m_missed{ };        // neither: it couldn't be done
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
-		bool           m_misplaced{ };     // due on the run's tick: our shot put the portal elsewhere (#1009), or a teleport left the object behind (#1515)
+		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
