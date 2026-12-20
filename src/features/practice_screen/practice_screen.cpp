@@ -332,7 +332,7 @@ namespace p2sr::practice {
 		const setting_id_t timing = m_sources.m_config ? m_sources.m_config->find( recorded_partner::timing_setting ) : invalid_setting;
 		const char*        chosen = timing != invalid_setting ? m_sources.m_config->text( timing ) : nullptr;
 		m_timing_offered          = timing != invalid_setting;
-		m_partner_exact          = chosen && std::strcmp( chosen, "strict" ) == 0;
+		m_partner_exact           = chosen && std::strcmp( chosen, "strict" ) == 0;
 	}
 
 	void PracticeScreen::publish( ) {

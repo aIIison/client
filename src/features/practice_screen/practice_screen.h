@@ -234,7 +234,7 @@ namespace p2sr::practice {
 		std::int32_t                                       m_with_partner{ };    // the start choice: 1 with a recorded partner
 		bool                                               m_partner_usable{ };  // its demo isn't missing or failed
 		bool                                               m_timing_offered{ };  // the partner's Partner timing setting is there
-		bool                                               m_partner_exact{ };  // and Exact playback
+		bool                                               m_partner_exact{ };   // and Exact playback
 		char                                               m_partner_time[ 16 ]{ };
 		char                                               m_partner_demo[ 64 ]{ };
 		bool                                               m_challenge{ };  // the Challenge mode switch

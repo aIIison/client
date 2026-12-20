@@ -171,6 +171,18 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	// what a link is about, for the log: its gate's name, its press
+	// group's logic, its meeting point's name, or nothing.
+	const char* Replay::link_name( const link_t& link ) const noexcept {
+		if( link.m_gates[ 0 ].m_name[ 0 ] )
+			return link.m_gates[ 0 ].m_name;
+		if( link.m_target[ 0 ] )
+			return link.m_target;
+		if( link.m_meeting >= 0 && static_cast< std::size_t >( link.m_meeting ) < m_demo.m_meetings.size( ) )
+			return m_demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ].m_name;
+		return "";
+	}
+
 	std::int32_t Replay::run_tick( std::int32_t server_tick ) const noexcept {
 		return static_cast< std::int32_t >( std::floor( track_at( server_tick ) ) );
 	}
@@ -188,7 +200,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::hold( std::int32_t tick, std::int32_t ticks ) {
-		m_holds.push_back( { tick, ticks, { } } );
+		m_holds.push_back( { tick, ticks, {} } );
 	}
 
 	bool Replay::met( std::size_t meeting ) const noexcept {
@@ -362,7 +374,7 @@ namespace p2sr::recorded_partner {
 				continue;
 			live.m_unreadable = true;
 			console_detail( "[p2sr] %s: its %s %s link at track tick %d (%s) can't be read in this game, so it isn't waited for: %s\n", m_name, link_kind_name( link.m_kind ),
-			                link_side_name( link.m_side ), link.m_block, gate.m_name[ 0 ] ? gate.m_name : link.m_target, why );
+			                link_side_name( link.m_side ), link.m_block, link_name( link ), why );
 		}
 	}
 
@@ -383,7 +395,7 @@ namespace p2sr::recorded_partner {
 				link_state_t& state = m_states[ index ];
 				if( state.m_free || m_live[ index ].m_unreadable )
 					continue;
-				const bool near   = link.m_block >= 0 && static_cast< double >( link.m_block ) - track <= ramp_ticks;
+				const bool near   = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
 				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made );
 				if( near || stands ) {
 					if( kept( link ) ) {
@@ -427,18 +439,20 @@ namespace p2sr::recorded_partner {
 		}
 
 		// 4: the rate, from the first link it may not pass.
-		double      stop{ };
-		std::size_t link{ }, held{ };
-		const bool  stops = next_stop( stop, link, held );
-		const double away = stops ? stop - m_into : no_stop;
-		m_rate            = !stops || away >= ramp_ticks ? 1.0 : away <= 0.0 ? 0.0 : std::max( away / ramp_ticks, slowest_rate );
-		if( m_exact )
+		double       stop{ };
+		std::size_t  link{ }, held{ };
+		const bool   stops = next_stop( stop, link, held );
+		const double away  = stops ? stop - m_into : no_stop;
+		m_rate             = !stops || away >= ramp_ticks ? 1.0 : away <= 0.0 ? 0.0
+		                                                                      : std::max( away / ramp_ticks, slowest_rate );
+		// Exact playback, and a test hold, stop without slowing.
+		if( m_exact || held != no_link )
 			m_rate = stops && away <= 0.0 ? 0.0 : 1.0;
 		// Exact playback stands in a placed exit box from the track's end.
 		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
 			                        return meeting.m_placed;
 		                        } );
-		m_stop = stops ? stop : no_stop;
+		m_stop                = stops ? stop : no_stop;
 		if( placed_end )
 			m_stop = std::min( m_stop, static_cast< double >( m_last_command ) - start );
 
@@ -451,8 +465,7 @@ namespace p2sr::recorded_partner {
 				if( m_states[ link ].m_blocked == 0 ) {
 					const link_t& blocked = m_demo.m_links[ link ];
 					console_detail( "[p2sr] %s: stands at track tick %d (server tick %d) for its %s %s link (%s)\n", m_name, blocked.m_block, server_tick,
-					                link_kind_name( blocked.m_kind ), link_side_name( blocked.m_side ),
-					                blocked.m_gates[ 0 ].m_name[ 0 ] ? blocked.m_gates[ 0 ].m_name : blocked.m_target );
+					                link_kind_name( blocked.m_kind ), link_side_name( blocked.m_side ), link_name( blocked ) );
 				}
 				m_states[ link ].m_blocked += ran;
 			} else if( held != no_link ) {
@@ -478,11 +491,11 @@ namespace p2sr::recorded_partner {
 				                link_side_name( committed.m_side ), committed.m_used );
 		}
 
-		m_track_tick                                           = server_tick;
+		m_track_tick                                                              = server_tick;
 		m_ring[ static_cast< std::size_t >( server_tick ) % track_history ]       = m_into;
 		m_ring_ticks[ static_cast< std::size_t >( server_tick ) % track_history ] = server_tick;
-		m_runner_before                                        = m_watched.m_position;
-		m_runner_before_known                                  = m_watched.m_known;
+		m_runner_before                                                           = m_watched.m_position;
+		m_runner_before_known                                                     = m_watched.m_known;
 	}
 
 	std::int32_t Replay::arriving( std::int32_t server_tick, std::int32_t& ticks ) const noexcept {

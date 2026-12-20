@@ -313,7 +313,7 @@ namespace p2sr::recorded_partner {
 		}
 		if( blocked < 0 )
 			return;
-		m_wait_link              = blocked;
+		m_wait_link             = blocked;
 		const link_state_t& now = states[ static_cast< std::size_t >( blocked ) ];
 		if( blocked == m_cued || now.m_blocked < cue_after || !sync_wait( links[ static_cast< std::size_t >( blocked ) ], wait ) )
 			return;

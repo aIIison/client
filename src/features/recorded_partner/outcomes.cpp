@@ -562,8 +562,8 @@ namespace p2sr::recorded_partner {
 	// (#1007, #1026). without one to find, or without a way to run the
 	// line, it is missed.
 	void Replay::place_portal( partner_outcome_t& outcome, std::int32_t server_tick ) {
-		const char*             name     = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
-		own_portal_t&           ours     = m_own_portals[ outcome.m_portal == 2 ? 1 : 0 ];
+		const char*   name = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
+		own_portal_t& ours = m_own_portals[ outcome.m_portal == 2 ? 1 : 0 ];
 		// with its portal buttons exchanged, the run's portal 1 is its 2.
 		const std::int32_t      linked   = linked_portal( m_sources.m_entity, m_sources.m_context, m_slot, m_swap_portals ? 3 - outcome.m_portal : outcome.m_portal );
 		const portal_fallback_t fallback = portal_fallback( outcome, ours, linked );
@@ -654,7 +654,8 @@ namespace p2sr::recorded_partner {
 			           equal_without_case( target, link.m_target ) ) {
 				// the runner's part, or its undoing: the partner's own comes after the link.
 				const bool undone = std::strstr( input, "Subtract" ) || std::strstr( input, "False" );
-				state.m_since     = undone ? -1 : state.m_since < 0 ? server_tick : state.m_since;
+				state.m_since     = undone ? -1 : state.m_since < 0 ? server_tick
+				                                                    : state.m_since;
 			}
 		}
 

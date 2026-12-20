@@ -446,7 +446,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::taken_t >        m_taken;     // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
-		std::vector< demos::gate_t >         m_gates;         // on the server's clock, like m_run_start
+		std::vector< demos::gate_t >         m_gates;     // on the server's clock, like m_run_start
 		std::vector< track_meeting_t >       m_meetings;  // its meeting points, by arrival (build_track)
 		std::vector< link_t >                m_links;     // by block tick (build_links, partner_links.h)
 		std::int32_t                         m_run_start{ -1 };
@@ -965,7 +965,8 @@ namespace p2sr::recorded_partner {
 		// our entities the links read, looked up at the level's start and
 		// after a savestate load (a mover's rest kept from the level's
 		// start); a link that can't be read is never waited for.
-		void look_up( bool keep_rest );
+		void        look_up( bool keep_rest );
+		const char* link_name( const link_t& link ) const noexcept;
 		// follow's idle view while it stands at a track tick (standing).
 		void idle( bool standing, std::int32_t tick, const player_state_t& player );
 		// the run's view, or the idle view while waiting and easing back.
@@ -1032,61 +1033,61 @@ namespace p2sr::recorded_partner {
 		bool          m_failed{ };  // a placement was refused, said once per set_sources
 		// the last placement was on its run's place, and how far the game's
 		// tick had it from its run's next one (report_off).
-		bool                         m_placed_known{ };
-		double                       m_off_total{ };
-		std::uint32_t                m_off_ticks{ };
-		std::uint32_t                m_off_trips{ };  // portal trips the game made it since its placement
-		float                        m_off_most{ };
-		std::int32_t                 m_off_at{ };
-		std::uint32_t                m_placed{ };
-		std::vector< press_pair_t >  m_pairs;
+		bool                        m_placed_known{ };
+		double                      m_off_total{ };
+		std::uint32_t               m_off_ticks{ };
+		std::uint32_t               m_off_trips{ };  // portal trips the game made it since its placement
+		float                       m_off_most{ };
+		std::int32_t                m_off_at{ };
+		std::uint32_t               m_placed{ };
+		std::vector< press_pair_t > m_pairs;
 		// the clock (partner_clock.cpp): the track's ticks into the run at
 		// server tick m_track_tick (-1: not followed since the start), its
 		// rate there and the first link it may not pass (into the run); the
 		// track at the last track_history server ticks, for command_for.
-		double                       m_into{ };
-		std::int32_t                 m_track_tick{ -1 };
-		double                       m_rate{ 1.0 };
-		double                       m_stop{ };
-		double                       m_ring[ track_history ]{ };
-		std::int32_t                 m_ring_ticks[ track_history ]{ };
-		std::vector< link_state_t >  m_states;  // one for each of m_demo.m_links
-		std::vector< link_live_t >   m_live;    // and what its check found of our game
-		std::vector< test_hold_t >   m_holds;   // the tests' holds
-		std::int32_t                 m_blocked_link{ -1 };
-		std::int32_t                 m_waited{ };  // server ticks stood since the level's start
-		bool                         m_looked_up{ };
-		bool                         m_keep_rest{ };
-		std::int32_t                 m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };  // live_portal's, by slot and portal
-		std::int32_t                 m_portals_looked{ -1 };                         // the server tick they were last looked for
-		vector_t                     m_runner_before{ };                             // the other player at the last follow
-		bool                         m_runner_before_known{ };
-		bool                         m_exact{ };       // Exact playback, this level
-		bool                         m_exact_next{ };  // from the next level start
-		bool                         m_swap_portals{ };
-		std::int32_t                 m_catch_from{ -1 };   // the server tick the runner was first seen in the next meeting point
-		std::int32_t                 m_catch_at{ -1 };     // the server tick the faded partner is moved at; -1 not fading
-		bool                         m_fade_said{ };       // no fade: said once
-		player_state_t               m_watched{ };         // the other player (watch)
-		bool                         m_gives_way{ true };  // placed clear of them
-		vector_t                     m_idle_run{ };        // the run's view where it stands
-		vector_t                     m_idle_now{ };        // the view while standing
-		bool                         m_idling{ };
-		std::int32_t                 m_idle_easing{ };  // ticks left easing back to the run's view
-		std::size_t                  m_next_signal{ };
-		std::int32_t                 m_signal_tick{ -1 };  // the run's tick signals were played to
-		std::size_t                  m_next_drop{ };
-		std::int32_t                 m_drop_tick{ -1 };  // the run's tick drops were placed to
-		std::size_t                  m_next_outcome{ };
-		std::int32_t                 m_outcome_tick{ -1 };  // the run's tick outcomes were followed to
-		std::vector< std::int32_t >  m_relayed;             // the run's entities whose relay is set up since the level started
-		std::int32_t                 m_heard_tick{ -1 };    // the server tick and entity (2 x index + down) last heard from the relay
-		std::int32_t                 m_heard_key{ -1 };
-		std::uint32_t                m_outcomes_landed{ };
-		std::uint32_t                m_outcomes_delivered{ };
-		std::uint32_t                m_outcomes_missed{ };
-		bool                         m_outcomes_reported{ };
-		own_portal_t                 m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
+		double                      m_into{ };
+		std::int32_t                m_track_tick{ -1 };
+		double                      m_rate{ 1.0 };
+		double                      m_stop{ };
+		double                      m_ring[ track_history ]{ };
+		std::int32_t                m_ring_ticks[ track_history ]{ };
+		std::vector< link_state_t > m_states;  // one for each of m_demo.m_links
+		std::vector< link_live_t >  m_live;    // and what its check found of our game
+		std::vector< test_hold_t >  m_holds;   // the tests' holds
+		std::int32_t                m_blocked_link{ -1 };
+		std::int32_t                m_waited{ };  // server ticks stood since the level's start
+		bool                        m_looked_up{ };
+		bool                        m_keep_rest{ };
+		std::int32_t                m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };  // live_portal's, by slot and portal
+		std::int32_t                m_portals_looked{ -1 };                         // the server tick they were last looked for
+		vector_t                    m_runner_before{ };                             // the other player at the last follow
+		bool                        m_runner_before_known{ };
+		bool                        m_exact{ };       // Exact playback, this level
+		bool                        m_exact_next{ };  // from the next level start
+		bool                        m_swap_portals{ };
+		std::int32_t                m_catch_from{ -1 };   // the server tick the runner was first seen in the next meeting point
+		std::int32_t                m_catch_at{ -1 };     // the server tick the faded partner is moved at; -1 not fading
+		bool                        m_fade_said{ };       // no fade: said once
+		player_state_t              m_watched{ };         // the other player (watch)
+		bool                        m_gives_way{ true };  // placed clear of them
+		vector_t                    m_idle_run{ };        // the run's view where it stands
+		vector_t                    m_idle_now{ };        // the view while standing
+		bool                        m_idling{ };
+		std::int32_t                m_idle_easing{ };  // ticks left easing back to the run's view
+		std::size_t                 m_next_signal{ };
+		std::int32_t                m_signal_tick{ -1 };  // the run's tick signals were played to
+		std::size_t                 m_next_drop{ };
+		std::int32_t                m_drop_tick{ -1 };  // the run's tick drops were placed to
+		std::size_t                 m_next_outcome{ };
+		std::int32_t                m_outcome_tick{ -1 };  // the run's tick outcomes were followed to
+		std::vector< std::int32_t > m_relayed;             // the run's entities whose relay is set up since the level started
+		std::int32_t                m_heard_tick{ -1 };    // the server tick and entity (2 x index + down) last heard from the relay
+		std::int32_t                m_heard_key{ -1 };
+		std::uint32_t               m_outcomes_landed{ };
+		std::uint32_t               m_outcomes_delivered{ };
+		std::uint32_t               m_outcomes_missed{ };
+		bool                        m_outcomes_reported{ };
+		own_portal_t                m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
 		// a shot waiting for the other player to be through its pair
 		// (going_into): the run's tick of its command, the command, and the
 		// run's tick it is fired at (-1 still waiting); the run's tick last

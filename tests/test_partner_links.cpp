@@ -547,7 +547,8 @@ namespace p2sr::tests {
 			std::string          error;
 			const bool           has_meetings = meetings::read_meetings( fixture_path( "../src/features/meetings/base" ), demo.m_map, meetings, error );
 			const bool           has_io       = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
-			build_track( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner );
+			if( has_meetings )
+				build_track( demo, meetings, &runner );
 			build_links( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner, &partner );
 			return has_meetings && has_io;
 		}
