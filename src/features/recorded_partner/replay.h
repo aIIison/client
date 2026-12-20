@@ -6,6 +6,7 @@
 #include "demos/demo_carriers.h"
 #include "demos/demo_gates.h"
 #include "demos/demo_lag.h"
+#include "demos/demo_lasers.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_presses.h"
 #include "demos/demo_runner.h"
@@ -278,6 +279,15 @@ namespace p2sr::recorded_partner {
 	// the spans the demo's player held something, in pickup order.
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held );
 
+	// a laser's beam end this near what the run held is on it (#1529):
+	// a reflection cube's middle is 27 units from where a beam meets it.
+	inline constexpr float laser_reach{ 48.0f };
+	// the strikes, by tick, whose beam end was on what the run held then
+	// (laser_reach): what the run's held object turned on those ticks
+	// happened on its laser's thinks (Turret Ninja's reflection cube, whose
+	// beam burns turret_1 on one think and turret_2 on the next).
+	void strikes_on_held( std::vector< demos::laser_strike_t >& strikes, const std::vector< partner_held_t >& held );
+
 	// how high a player's eye is above its feet, standing.
 	inline constexpr float eye_height{ 64.0f };
 	// where an object the run's player at then held at object is held by a
@@ -465,6 +475,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::gate_change_t >  m_gate_changes;
 		std::vector< demos::gate_t >         m_gates;     // on the server's clock, like m_run_start
 		std::vector< demos::carrier_use_t >  m_carriers;  // both robots' bridges and funnels (#1499), by tick
+		std::vector< demos::laser_strike_t > m_strikes;   // both demos' lasers' strikes (#1529); on what it held, once loaded (strikes_on_held)
 		std::vector< track_meeting_t >       m_meetings;  // its meeting points, by arrival (build_track)
 		std::vector< link_t >                m_links;     // by block tick (build_links, partner_links.h)
 		std::int32_t                         m_run_start{ -1 };
@@ -501,8 +512,9 @@ namespace p2sr::recorded_partner {
 	// the same from the other demo's bytes.
 	bool share_timer( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 	// the other robot's demo of the same run adds what it saw to the gates
-	// (#962): its view had what this one's didn't; and its robot's bridges
-	// and funnels (#1499). false, and the gates as they were, for a demo of
+	// (#962): its view had what this one's didn't; its robot's bridges
+	// and funnels (#1499); and its lasers' strikes (#1529): a host's packets
+	// come every tick, a guest's don't. false, and the gates as they were, for a demo of
 	// another run or one whose entities can't be read.
 	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 
@@ -548,6 +560,17 @@ namespace p2sr::recorded_partner {
 	// slowing into a link, the partner plays at least this part of a tick a
 	// server tick.
 	inline constexpr double slowest_rate{ 0.1 };
+	// a laser thinks every portal_laser_normal_update, 0.05 s: 3 ticks
+	// (docs/re/lasers.md). on the run's strike its think saw what the run's
+	// tick before had done; ours sees the track's tick before its think. in
+	// the phase_lead ticks before a strike on what the run held, once ours
+	// is in its hands, a track
+	// whose tick before the strike won't play just before our laser's think
+	// plays at phase_rate until it does: at most 6 ticks to come 2 ticks
+	// later (#1529).
+	inline constexpr std::int64_t laser_think_ticks{ 3 };
+	inline constexpr std::int32_t phase_lead{ 60 };
+	inline constexpr double       phase_rate{ 2.0 / 3.0 };
 
 	// how far apart two places are, in units.
 	inline float apart( const vector_t& one, const vector_t& other ) noexcept {
@@ -971,6 +994,9 @@ namespace p2sr::recorded_partner {
 		// in "The partner's clock" order: watch, free, skip loitering, rate,
 		// play.
 		void advance( std::int32_t server_tick );
+		// the track, before a strike on what the run held, won't play the
+		// tick before the strike as our laser thinks (phase_lead).
+		bool off_phase( double track );
 		// the track's tick, with its fraction, at a server tick: as played,
 		// or as it plays on at the rate it has.
 		double track_at( std::int32_t server_tick ) const noexcept;
@@ -1086,6 +1112,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t                m_ring_ticks[ track_history ]{ };
 		std::vector< link_state_t > m_states;  // one for each of m_demo.m_links
 		std::vector< link_live_t >  m_live;    // and what its check found of our game
+		std::vector< watched_t >    m_lasers;  // our laser of each of m_demo.m_strikes
 		std::vector< test_hold_t >  m_holds;   // the tests' holds
 		std::int32_t                m_blocked_link{ -1 };
 		std::int32_t                m_waited{ };  // server ticks stood since the level's start

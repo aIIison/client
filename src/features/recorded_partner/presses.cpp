@@ -125,7 +125,7 @@ namespace p2sr::recorded_partner {
 				}
 			}
 			if( watched.m_index < 0 ) {
-				console_detail( "[p2sr] %s: nothing of ours is named %s, a mover it watches\n", m_name, name );
+				console_detail( "[p2sr] %s: nothing of ours is named %s, which it watches\n", m_name, name );
 				return;
 			}
 		}

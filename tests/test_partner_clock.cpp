@@ -402,8 +402,13 @@ namespace p2sr::tests {
 			std::int64_t                   m_value{ };
 			player_state_t                 m_runner{ };
 
-			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ) ) {
+			// holds: the partner keeps what it holds in its hands (m_move, a no-op).
+			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
 				recorded_partner::replay_sources_t sources{ };
+				if( holds )
+					sources.m_move = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+						return true;
+					};
 				sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
 					auto& rig            = *static_cast< hold_rig_t* >( context );
 					rig.m_source         = source;
@@ -2134,6 +2139,86 @@ namespace p2sr::tests {
 			return exact && played && stands && kept;
 		}
 
+		// #1529: Turret Ninja's world record (97171 the blue host, 97172 the
+		// orange guest), from P2SR_TEST_DEMOS: orange holds the
+		// reflection cube in turretLaser_laser_2's beam, which strikes it on
+		// the laser's thinks at 1007 and 1010 (the host's packets, one a
+		// tick); the guest's own come 5 ticks apart and say none.
+		bool test_world_record_laser_strikes( ) {
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       probe;
+			if( folder.empty( ) || !read_board_demo( folder, "97172", probe ) ) {
+				std::printf( "    world record laser strikes: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
+				return true;
+			}
+			recorded_partner::replay_demo_t orange;
+			const bool                      read = replay_of( folder, "97172", "97171", 1, orange );
+			recorded_partner::strikes_on_held( orange.m_strikes, orange.m_held );
+			const auto& strikes = orange.m_strikes;
+			const bool  ok      = read && strikes.size( ) >= 2 && strikes[ 0 ].m_tick == 1007 && strikes[ 1 ].m_tick == 1010 &&
+			                std::all_of( strikes.begin( ), strikes.end( ), []( const demos::laser_strike_t& strike ) {
+				                return std::strcmp( strike.m_name, "turretLaser_laser_2" ) == 0;
+			                } );
+			if( !ok ) {
+				std::printf( "    world record laser strikes: read %d, %zu on what orange held\n", read ? 1 : 0, strikes.size( ) );
+				for( const demos::laser_strike_t& strike : strikes )
+					std::printf( "      %d %s %.1f %.1f %.1f\n", strike.m_tick, strike.m_name, static_cast< double >( strike.m_end.m_x ), static_cast< double >( strike.m_end.m_y ),
+					             static_cast< double >( strike.m_end.m_z ) );
+			}
+			return ok;
+		}
+
+		// #1529: a strike on what the run held comes on our laser's think as
+		// on the run's. the run's laser struck at 680, so its think saw what
+		// the run's tick 679 had done: whatever our laser's phase, the track
+		// plays 679 just before one of its thinks, at most 2 ticks later,
+		// and on time up to ours in its hands.
+		bool test_clock_laser_phase( ) {
+			using namespace recorded_partner;
+			bool ok = true;
+			for( std::int32_t phase = 0; phase < static_cast< std::int32_t >( laser_think_ticks ); ++phase ) {
+				replay_demo_t         demo = walking_run( );
+				demos::laser_strike_t strike{ 680, 9, { }, {} };
+				copy_text( strike.m_name, "laser" );
+				demo.m_strikes.push_back( strike );
+				// held from 640, ours in its hands from 660: none of it slows
+				// before (a catch in flight).
+				demos::demo_moment_t picked{ }, dropped{ };
+				picked.m_tick      = 640;
+				picked.m_position  = { 40.0f, 0.0f, eye_height };
+				dropped.m_tick     = 700;
+				dropped.m_position = { 100.0f, 0.0f, eye_height };
+				demo.m_held        = { { 50, 640, 700, { picked, dropped } } };
+				hold_rig_t rig( demo, true );
+				rig.m_entities[ 50 ]         = { };
+				rig.m_entities[ 50 ].m_class = "prop_weighted_cube";
+				rig.m_entities[ 9 ]          = { };
+				rig.m_entities[ 9 ].m_class  = "env_portal_laser";
+				rig.m_entities[ 9 ].m_name   = "laser";
+				rig.m_field                  = "m_nNextThinkTick";
+				rig.m_replay.start( 1000 );
+				bool on_think = false;
+				for( std::int32_t tick = 1000; tick <= 1090; ++tick ) {
+					// the think after this tick's, on the laser's phase.
+					rig.m_value                     = tick + 1 + ( ( phase - ( tick + 1 ) ) % 3 + 3 ) % 3;
+					const float x                   = static_cast< float >( std::floor( rig.m_replay.track( ) ) - 600.0 );
+					rig.m_entities[ 50 ].m_position = { tick < 1060 ? x + 500.0f : x, 0.0f, eye_height };
+					rig.follow( tick, tick );
+					if( ( tick + 1 ) % 3 == phase && std::floor( rig.m_replay.track( ) ) == 679.0 )
+						on_think = true;
+					if( tick == 1060 && rig.m_replay.track( ) != 660.0 )
+						on_think = false;
+				}
+				// 90 ticks played from 600, less what it slowed.
+				const double late = 690.0 - rig.m_replay.track( );
+				if( !on_think || late < 0.0 || late > 2.0 + 1e-9 ) {
+					std::printf( "    laser phase %d: on its think %d, %.2f ticks later\n", phase, on_think ? 1 : 0, late );
+					ok = false;
+				}
+			}
+			return ok;
+		}
+
 		// nothing on the per tick path allocates: 1000 ticks standing at a link.
 		bool test_clock_no_allocation( ) {
 			using namespace recorded_partner;
@@ -2166,6 +2251,8 @@ namespace p2sr::tests {
 		    { "partner clock catch up and savestates", test_clock_catch_up_and_savestates },
 		    { "partner clock exact playback", test_clock_exact },
 		    { "partner clock no allocation", test_clock_no_allocation },
+		    { "partner clock laser phase", test_clock_laser_phase },
+		    { "partner gates world record laser strikes", test_world_record_laser_strikes },
 		    { "partner gates door changes", test_door_changes },
 		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
 		    { "partner gates portals", test_portals },
