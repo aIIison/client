@@ -1066,7 +1066,8 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 16dp;
-	height: 40dp;
+	/* at least one row tall, taller when the description wraps. */
+	min-height: 40dp;
 	padding: 0dp 4dp;
 	tab-index: auto;
 }

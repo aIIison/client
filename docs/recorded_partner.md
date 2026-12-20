@@ -348,7 +348,7 @@ Settings > Practice > Recorded partner, as now, with:
 |---|---|---|---|
 | You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
 | Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
-| Partner timing | Adapts to you / Exact playback | Adapts to you | whether the partner waits where its run needed you (#1498); also on the Practice screen |
+| Partner timing | Adaptive / Exact | Adaptive | whether the partner waits where its run needed you (#1498); also on the Practice screen |
 
 The pull-back distance and the pull-back notices went with the pull-backs (#1129).
 
@@ -500,7 +500,7 @@ In the game (Windows):
 - **The partner reacts only at links.** It replays a run: if the player does something
   else (another portal, standing where the run's robot didn't, a late button), the partner's
   inputs no longer fit. Placement keeps it on its path. It waits only at the run's links to the
-  runner ("The partner's clock", below), and in Exact playback never. An unnamed cube the player
+  runner ("The partner's clock", below), and in Exact never. An unnamed cube the player
   moves isn't waited for.
 - **Cubes and other props** the partner carries follow the inputs while in hand, and one left
   behind (by a teleport, or a pickup that didn't take) is put back in its hands (#1004); from
@@ -520,7 +520,7 @@ the run, one robot used something the other one made ("Links", below). The plan 
 [recorded-partner-plan.md](recorded-partner-plan.md) ("The design: adaptive timing").
 
 - **Partner timing** (Practice screen and Settings, `recorded_partner_timing`), two choices:
-  - **Adapts to you** (default, `adaptive`): at a link's block tick the partner looks at our
+  - **Adaptive** (default, `adaptive`): at a link's block tick the partner looks at our
     game (is the runner's portal where it serves, is the door open, has the runner come through).
     If yes it plays on; if no it stops there and stands until it is. It never slows down before a
     link (#1536).
@@ -528,11 +528,11 @@ the run, one robot used something the other one made ("Links", below). The plan 
     A late runner makes the partner late by exactly its wait, and it takes that back wherever
     its recording loitered for its old partner. A partner the game kills (a turret) stands from
     its death until it respawns, then goes on from where it died (#1541).
-  - **Exact playback** (`strict`, the saved value): the partner plays its run on its own clock
+  - **Exact** (`strict`, the saved value): the partner plays its run on its own clock
     from the start and never looks at links. No wait pill, cue or Catch up shows. At the track's
     end it stands in the exit box.
   - Changing the row while the partner plays takes effect at the next level start. A saved
-    `meetings` reads as Adapts to you.
+    `meetings` reads as Adaptive.
 - **Feedback** (#1429, #1498): the **Recorded partner** HUD element (`hud/partner_sync_hud`,
   practice layout, top centre), rows that fade in and out:
   - each meeting point the runner gets to, with their delta to the recording's runner there
@@ -554,7 +554,7 @@ the run, one robot used something the other one made ("Links", below). The plan 
 - **Catch up:** with the runner in the next meeting point for 1 s while the partner stands at a
   link, the partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there,
   fades in and waits for the meeting ("Partner caught up"). No effect at its feet. Without the
-  fade there is no catch up, and never in Exact playback.
+  fade there is no catch up, and never in Exact.
 - **Savestates:** each slot keeps the clock and the link states and puts them back on load.
 - **No automatic savestates** (since 2026-12-21): Retry from meeting point and Loop between
   meeting points (RP8, #1428) are gone; meeting points take no savestate of their own.

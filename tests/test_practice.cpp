@@ -1371,7 +1371,7 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// #1497: Adapts to you (the default, and what a saved Meeting points
+		// #1497: Adaptive (the default, and what a saved Meeting points
 		// reads as): the partner plays to its join link in a meeting point
 		// and stands there until the meeting's met input comes, then plays
 		// on; a savestate loaded after puts the standing clock back; Exact
@@ -1441,7 +1441,7 @@ namespace p2sr::tests {
 			play( 1246, 1247 );
 			kept = kept && forward( 1247 ) == 175.0f;
 
-			// Exact playback, from the level's start: no wait.
+			// Exact, from the level's start: no wait.
 			config.set_text( timing, "strict" );
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
 			play( 2001, 2060 );

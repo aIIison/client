@@ -19,8 +19,8 @@ namespace p2sr::recorded_partner {
 		    { "blue", "Orange (P-body)" },
 		};
 		constexpr setting_choice_t timings[]{
-		    { "adaptive", "Adapts to you" },
-		    { "strict", "Exact playback" },
+		    { "adaptive", "Adaptive" },
+		    { "strict", "Exact" },
 		};
 
 		// what the cue says a link waits for; false for a link it doesn't
@@ -83,8 +83,7 @@ namespace p2sr::recorded_partner {
 		                     "client",
 		                     "Practice",
 		                     "Partner timing",
-		                     "Adapts to you: the partner waits where its run needed you, and keeps what you still need. "
-		                     "Exact playback: the partner repeats its run tick for tick and never waits.",
+		                     "Adaptive waits where the run needed you. Exact never waits.",
 		                     setting_type_t::choice,
 		                     0.0,
 		                     0.0,

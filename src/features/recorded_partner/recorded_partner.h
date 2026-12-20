@@ -58,8 +58,8 @@ namespace p2sr::recorded_partner {
 	inline constexpr const char* row_setting{ "tool_recorded_partner" };
 
 	// Partner timing (#1497), the Settings row and the Practice screen's:
-	// Adapts to you, where the partner waits where its run needed the
-	// player and keeps what they still need, or Exact playback, where it
+	// Adaptive, where the partner waits where its run needed the
+	// player and keeps what they still need, or Exact, where it
 	// repeats its run tick for tick.
 	setting_info_t timing_setting_info( ) noexcept;
 
