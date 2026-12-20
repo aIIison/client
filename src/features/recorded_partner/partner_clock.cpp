@@ -169,13 +169,6 @@ namespace p2sr::recorded_partner {
 		bool mover( const demos::gate_t& gate ) noexcept {
 			return gate.m_kind == demos::gate_kind_t::mover || gate.m_prop == demos::gate_prop_t::movement;
 		}
-
-		// shortcut: the ball of gate_reach around the gate stands in for its
-		// map box until AT2 gives link_t the gate's volume (partner_links.h).
-		bool meets_gate( const demos::gate_t& gate, const vector_t& feet ) noexcept {
-			const vector_t middle{ feet.m_x, feet.m_y, feet.m_z + 0.5f * hull_height };
-			return apart( middle, gate.m_position ) <= gate_reach;
-		}
 	}
 
 	std::int32_t Replay::run_tick( std::int32_t server_tick ) const noexcept {
@@ -260,7 +253,7 @@ namespace p2sr::recorded_partner {
 			return false;
 		const vector_t& from = m_runner_before;
 		const vector_t& to   = m_watched.m_position;
-		if( apart( from, to ) * ticks_per_second < fastest * static_cast< float >( std::max( ran, 1 ) ) )
+		if( !trip( 0, from, std::max( ran, 1 ), to ) )
 			return false;
 		const auto by = [ & ]( const vector_t& place, const vector_t& portal ) {
 			return apart( place, portal ) <= gate_reach;
@@ -281,7 +274,7 @@ namespace p2sr::recorded_partner {
 			return link.m_side == link_side_t::wait ? runner_portals_serve( link ) : runner_went_through( m_last_tick - m_track_tick );
 		case link_kind_t::gate: {
 			if( link.m_side == link_side_t::hold )
-				return runner && meets_gate( link.m_gates[ 0 ], at );
+				return runner && meets( link.m_volume, at );
 			if( link.m_side == link_side_t::ready )
 				return near( link.m_place, link.m_reach );
 			const demos::gate_t& gate = link.m_gates[ 0 ];
