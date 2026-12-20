@@ -33,7 +33,8 @@
 // ending a run going as a reset; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
 // starting the map. A category with a speedrun.com fullgame board has a
-// Board tab (#1426): its top runs, Watch downloads a run's demos (FB2) and
+// Board tab (#1426): its runs, a page more as the list nears its end
+// (#1510); Watch downloads a run's demos (FB2) and
 // plays them in order (FB3), and the screen comes back after. What it does
 // to the game goes through
 // fullgame_actions_t, which the client provides. Built when it opens; while
@@ -161,19 +162,33 @@ namespace p2sr::fullgame {
 		void ( *m_run_mode )( void* context ){ };
 	};
 
+	// the board list's row window (ui/row_window.h), bound as board_window.
+	struct board_window_t {
+		std::int32_t m_first;     // the first row bound
+		std::int32_t m_total;     // the rows the list is tall: the runs, and the loading row while it shows
+		std::int32_t m_capacity;  // the rows bound at once
+		std::int32_t m_jump;      // the row the list last scrolled to
+		std::int32_t m_serial;    // bumped to scroll there
+	};
+
 	// the Board tab as the screen binds it.
 	struct board_view_t {
-		bool                                      m_offered;     // the category has a speedrun.com board
-		bool                                      m_loading;     // nothing to show yet
-		char                                      m_head[ 64 ];  // "100 runs from speedrun.com"
-		char                                      m_note[ 96 ];  // "Offline · last loaded 3 h ago"; empty when fresh
-		std::array< board_row_t, max_board_rows > m_rows;
-		std::size_t                               m_count;
-		bool                                      m_downloading;
-		std::int32_t                              m_download_percent;  // 0 to 100; 0 while the size is unknown
-		char                                      m_download[ 128 ];   // "Downloading the run's demos · 45%", or why the last one failed
-		bool                                      m_can_practise_run;  // coop, and the client offers it
-		bool                                      m_can_practise_partner;
+		bool                                         m_offered;     // the category has a speedrun.com board
+		bool                                         m_loading;     // nothing to show yet
+		char                                         m_head[ 64 ];  // "100 runs from speedrun.com"
+		char                                         m_note[ 96 ];  // "Offline · last loaded 3 h ago"; empty when fresh
+		std::array< board_row_t, board_window_rows > m_rows;        // the runs from the window's first on, by row_window_slot
+		std::size_t                                  m_count;
+		// the row under the runs while the next page loads (#1510); it stays
+		// at its row while it fades out.
+		bool         m_more;
+		bool         m_more_failed;  // the page couldn't load: Retry
+		std::int32_t m_more_row;
+		bool         m_downloading;
+		std::int32_t m_download_percent;  // 0 to 100; 0 while the size is unknown
+		char         m_download[ 128 ];   // "Downloading the run's demos · 45%", or why the last one failed
+		bool         m_can_practise_run;  // coop, and the client offers it
+		bool         m_can_practise_partner;
 	};
 
 	class FullgameScreen {
@@ -268,10 +283,28 @@ namespace p2sr::fullgame {
 			return m_board;
 		}
 
-		// a row's run: Watch downloads its demos and plays them in order,
-		// then the screen comes back; Video and the run's page open in the
-		// browser; the practise actions as fullgame_actions_t says. false,
-		// with a notice, when it can't.
+		// the board's runs held, and where its pages are.
+		std::size_t board_runs( ) const noexcept {
+			return m_runs.size( );
+		}
+
+		const board_pages_t& board_pages( ) const noexcept {
+			return m_pages;
+		}
+
+		// the list's row window bound from first on, as it scrolled; the
+		// next page loads as it nears the end (#1510).
+		void scroll_board( std::int32_t first );
+		// the list scrolls to a run's row (centred).
+		void jump_board( std::int32_t row );
+		// asks the page that failed again.
+		void retry_board( );
+
+		// a row's run (a row is its index in the board's runs): Watch
+		// downloads its demos and plays them in order, then the screen comes
+		// back; Video and the run's page open in the browser; the practise
+		// actions as fullgame_actions_t says. false, with a notice, when it
+		// can't.
 		bool watch_run( std::int32_t row );
 		bool watch_video( std::int32_t row );
 		bool open_run( std::int32_t row );
@@ -318,6 +351,9 @@ namespace p2sr::fullgame {
 		const speedrun::run_t* row_run( std::int32_t row ) const noexcept;
 		void                   request_board( );
 		bool                   poll_board( );
+		void                   ask_page( std::int32_t top );
+		void                   show_more( );
+		void                   publish_rows( );
 		bool                   start_fetch( std::int32_t row, after_fetch_t after );
 		bool                   poll_fetch( );
 		void                   finish_fetch( );
@@ -354,6 +390,9 @@ namespace p2sr::fullgame {
 		speedrun::request_id_t           m_board_request{ speedrun::invalid_request };
 		std::string                      m_board_category;  // the client category of m_runs or the request
 		std::vector< speedrun::run_t >   m_runs;
+		board_pages_t                    m_pages{ };
+		board_window_t                   m_window{ };
+		std::size_t                      m_window_count{ 1 };
 		std::string                      m_user_data;
 		std::string                      m_user_agent;
 

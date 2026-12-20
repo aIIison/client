@@ -21,6 +21,29 @@ namespace p2sr::sandbox {
 		// the release a development build offers in the sample (#1054).
 		constexpr const char* sample_offer{ "0.5.0-beta.2" };
 
+		// one line per flag, in the order parse reads them. A plain argument is the .rml document.
+		constexpr const char* usage{
+		    "usage: ui_sandbox [flags] [document.rml]   (no flag hides the window: use --hidden or --screenshot)\n"
+		    "  -h, --help                  this text\n"
+		    "  --hidden                    off-screen window that is never shown (implied by --screenshot, --record)\n"
+		    "  --screenshot FILE.png       write a PNG after --wait seconds, then exit\n"
+		    "  --record DIR                render a clip into DIR (--frames N, --fps F, --warmup N, --frame-times)\n"
+		    "  --timeline FILE             script for --record\n"
+		    "  --wait S, --width W, --height H   capture delay and window size\n"
+		    "  --game DIR                  Portal 2 folder (Linux; also P2SR_GAME)\n"
+		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section NAME|keys LIST|menu NAME|row NAME\n"
+		    "  --hud [layout|coop|long]    the HUD; --hud-editor [state]; --hud-option A B C; --hud-element DOC\n"
+		    "  --badge STATE               run badge: legal|fixes|modpacks|mods|both|plugins|cheats|...\n"
+		    "  --compare pb|best|wr        what the HUD splits compare against\n"
+		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], --sar-import [state])\n"
+		    "  --menu, --in-map, --invite, --import-offer [nosar], --available, --dropdown\n"
+		    "  --mods [id], --modpacks, --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
+		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish [state]\n"
+		    "  --practice [partner [state] [orange]], --demos, --coop-lobby [screen], --session [practice] [place]\n"
+		    "  --pause [chambers|swap|swap-off], --preflight, --chapter N, --options [video|audio|controls], --gpu nvidia|amd [off|on|boost]\n"
+		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], --toasts [one|long|stack]\n"
+		    "  --stylesheet FILE, --unstyle, --switch N, --probe A B\n" };
+
 		// --record: the time of the frame being made, the UI's clock too.
 		double g_record_seconds{ };
 
@@ -33,7 +56,9 @@ namespace p2sr::sandbox {
 		options_t options;
 		for( int index = 1; index < count; ++index ) {
 			const std::string argument = arguments[ index ];
-			if( argument == "--hidden" )
+			if( argument == "--help" || argument == "-h" )
+				options.m_help = true;
+			else if( argument == "--hidden" )
 				options.m_hidden = true;
 			else if( argument == "--hud" ) {
 				options.m_hud             = true;
@@ -132,10 +157,10 @@ namespace p2sr::sandbox {
 				options.m_fullgame_menu = true;
 				// --fullgame-menu stats [many]: the runs page's stats; many has 1000 attempts.
 				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244, #1255).
-				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426).
+				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426);
+				// board-long | board-more | board-more-failed: its pages (#1510).
 				const std::string stage = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" || stage == "board" || stage == "board-sp" ||
-				    stage == "board-download" )
+				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" || stage.rfind( "board", 0 ) == 0 )
 					options.m_stats = arguments[ ++index ];
 				else if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;
@@ -314,7 +339,10 @@ namespace p2sr::sandbox {
 				options.m_width = std::atoi( arguments[ ++index ] );
 			else if( argument == "--height" && index + 1 < count )
 				options.m_height = std::atoi( arguments[ ++index ] );
-			else
+			else if( argument[ 0 ] == '-' ) {
+				if( options.m_unknown.empty( ) )
+					options.m_unknown = argument;
+			} else
 				options.m_document = argument;
 		}
 
@@ -327,6 +355,16 @@ namespace p2sr::sandbox {
 		if( !options.m_screenshot.empty( ) || !options.m_record.empty( ) )
 			options.m_hidden = true;
 		return options;
+	}
+
+	bool exit_for_usage( const options_t& options, int& exit_code ) {
+		if( !options.m_help && options.m_unknown.empty( ) )
+			return false;
+		if( !options.m_unknown.empty( ) )
+			std::fprintf( stderr, "ui_sandbox: unknown flag, or a flag missing its value: %s\n\n", options.m_unknown.c_str( ) );
+		std::fputs( usage, options.m_help ? stdout : stderr );
+		exit_code = options.m_help ? 0 : 2;
+		return true;
 	}
 
 	run_mode::badge_t sample_badge( const std::string& state, run_mode_t mode ) {
@@ -897,6 +935,8 @@ namespace p2sr::sandbox {
 			m_pause.frame( );
 		if( m_options.m_cm )
 			m_cm.frame( );
+		if( m_options.m_fullgame_menu )
+			m_fullgame_menu.frame( );
 		if( m_options.m_demos )
 			m_demos.frame( );
 		if( m_options.m_cm_finish )

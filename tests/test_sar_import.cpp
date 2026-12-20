@@ -69,7 +69,7 @@ namespace p2sr::tests {
 				};
 				bool ok = rows.install( config, sources );
 				ok      = ok && config.add( { "fullbright", "client", "Video", "Fullbright", "Lights every surface.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok      = ok && config.add( { "fullbright_brightness", "client", "Video", "Fullbright brightness", "How bright.", setting_type_t::decimal, 0.1, 0.0, 1.0, nullptr } ) != invalid_setting;
+				ok      = ok && config.add( { "fullbright_brightness", "client", "Video", "Fullbright brightness", "How bright.", setting_type_t::decimal, 0.05, 0.0, 1.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "slow_walk", "client", "Movement", "Slow walk", "Walks slowly.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "slow_walk_speed", "client", "Movement", "Slow walk speed", "How fast.", setting_type_t::integer, 84.0, 0.0, 175.0, nullptr } ) != invalid_setting;
 				ok      = ok && config.add( { "demo_commands_block", "client", "Demos", "Block demo commands", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "all", demo_blocks, std::size( demo_blocks ) } ) !=
@@ -345,14 +345,14 @@ namespace p2sr::tests {
 			                   useswap->m_action.m_steps[ 0 ].m_kind == step_kind_t::key_remap && useswap->m_action.m_steps[ 0 ].m_row == "MWHEELUP" &&
 			                   useswap->m_action.m_steps[ 0 ].m_value == "+use" && action_of( plan, "Toggle duck" );
 
-			// its settings: the SAR rows it sets, fullbright_amount, the slow
+			// its settings: the SAR rows it sets, fullbright_amount (srconfigs' 0.1, now off the default), the slow
 			// walk speed in the bind; its own machinery collapses to one line.
 			// srconfigs' defaults for its svars change nothing; the rows the
 			// client has on already (Keep partners, Auto demos) stay as they are.
-			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "slow_walk_speed", "50" ) &&
+			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) && changed( plan, "slow_walk_speed", "50" ) && changed( plan, "fullbright_brightness", "0.1" ) &&
 			                      changed( plan, "viewsnap_divider", "400" ) && changed( plan, "viewsnap_route_sp_a3_crazy_box", "viewsnap_crazy_box=hard" ) &&
 			                      bound( plan, "V", "p2sr_viewsnap next" ) && bound( plan, "N", "p2sr_viewsnap prev" ) && bound( plan, "M", "p2sr_viewsnap reset" ) && skipped( plan, "viewsnap_enable_on_load" ) && !skipped( plan, "viewsnap_next" ) &&
-			                      plan.m_settings.size( ) == 5 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
+			                      plan.m_settings.size( ) == 6 && skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
 			// applied, the rows and binds are there; Undo puts them back.
 			const setting_id_t divider = bench->config.find( "viewsnap_divider" );
 			applied_t          result;

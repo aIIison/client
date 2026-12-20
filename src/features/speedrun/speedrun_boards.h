@@ -38,6 +38,7 @@ namespace p2sr::speedrun {
 		request_t            m_request{ };
 		status_t             m_status{ };
 		std::string          m_key;            // the client category or the run id asked for
+		std::int32_t         m_top{ };         // board: the places asked for
 		std::int64_t         m_fetched_at{ };  // unix seconds of the answer used; 0 for none
 		std::vector< run_t > m_runs;           // board: by place
 		run_t                m_run;            // run
@@ -86,8 +87,9 @@ namespace p2sr::speedrun {
 		}
 
 		// queue a request; invalid_request when not installed, for a category
-		// with no speedrun.com board (board_key) or for a bad run id.
-		request_id_t board( const char* client_category );
+		// with no speedrun.com board (board_key) or for a bad run id. a
+		// board's top places, each depth cached on its own.
+		request_id_t board( const char* client_category, std::int32_t top = board_top );
 		request_id_t run( const char* run_id );
 
 		// the next finished request, oldest first. game thread; never waits:
@@ -104,9 +106,10 @@ namespace p2sr::speedrun {
 			request_id_t m_id;
 			request_t    m_request;
 			std::string  m_key;
+			std::int32_t m_top;
 		};
 
-		request_id_t queue( request_t request, const char* key );
+		request_id_t queue( request_t request, const char* key, std::int32_t top = 0 );
 		void         work( );
 		result_t     process( const job_t& job );
 		bool         parse( request_t request, const std::string& body, result_t& result ) const;

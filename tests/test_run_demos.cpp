@@ -1,5 +1,6 @@
 #include "files.h"
 #include "http.h"
+#include "run_demos/ordered_pool.h"
 #include "run_demos/run_demos.h"
 #include "run_demos/run_links.h"
 #include "test_demo_files.h"
@@ -8,9 +9,12 @@
 
 #include <atomic>
 #include <filesystem>
+#include <chrono>
 #include <map>
+#include <mutex>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace p2sr::tests {
@@ -100,14 +104,19 @@ namespace p2sr::tests {
 			       id + R"("><input type="hidden" name="export" value="download"><input type="hidden" name="confirm" value="t"><input type="hidden" name="uuid" value="57f6a17d"></form></body></html>)";
 		}
 
+		// a folder's files are asked for from several threads at once.
 		struct fake_web_t {
 			std::map< std::string, std::string > m_pages;
 			std::vector< std::string >           m_asked;
+			std::mutex                           m_mutex;
 		};
 
 		os::http_response_t fake_transport( void* context, const os::http_request_t& request ) {
 			auto& web = *static_cast< fake_web_t* >( context );
-			web.m_asked.push_back( request.m_url );
+			{
+				const std::lock_guard lock{ web.m_mutex };
+				web.m_asked.push_back( request.m_url );
+			}
 
 			os::http_response_t response;
 			const auto          page = web.m_pages.find( request.m_url );
@@ -201,8 +210,7 @@ namespace p2sr::tests {
 			return drive_file_url( id );
 		}
 
-		fake_web_t run_web( ) {
-			fake_web_t web;
+		void run_web( fake_web_t& web ) {
 			// a Drive file: a demo itself.
 			web.m_pages[ drive( file_id ) ] = coop_demo( "mp_coop_doors", 0 );
 			// a Drive file behind the virus-scan page: a zip of demos.
@@ -220,12 +228,12 @@ namespace p2sr::tests {
 			web.m_pages[ "https://www.mediafire.com/file/abc123/fling.dem/file" ] =
 			    R"(<html><a class="input popsok" aria-label="Download file" href="https://download1234.mediafire.com/xyz/abc123/fling.dem" id="downloadButton">Download</a></html>)";
 			web.m_pages[ "https://download1234.mediafire.com/xyz/abc123/fling.dem" ] = coop_demo( "mp_coop_fling_3", 1 );
-			return web;
 		}
 
 		bool test_fetch_run( ) {
-			TempFolder      folder{ "run_demos" };
-			fake_web_t      web = run_web( );
+			TempFolder folder{ "run_demos" };
+			fake_web_t web;
+			run_web( web );
 			speedrun::run_t run;
 			run.m_id      = "yow3q00z";
 			run.m_comment = std::string{ "Blue: https://drive.google.com/file/d/" } + file_id + "/view and https://drive.google.com/file/d/" + big_id +
@@ -316,6 +324,123 @@ namespace p2sr::tests {
 			return !fetch( run, options, result ) && !fetch( speedrun::run_t{ }, none, result ) && run_folder( folder.path( ), "a/b" ).empty( );
 		}
 
+		// a folder of many files: downloaded side by side, kept in the
+		// folder's order, the progress counting files; a progress that says
+		// stop cancels the rest.
+		bool test_fetch_folder( ) {
+			TempFolder                                           folder{ "run_demos" };
+			fake_web_t                                           web;
+			std::vector< std::pair< std::string, std::string > > files;
+			for( int index = 0; index < 20; ++index ) {
+				const std::string id = "1folderfile" + std::to_string( 100 + index );
+				files.push_back( { id, "coop.dem" } );
+				web.m_pages[ drive( id.c_str( ) ) ] = coop_demo( "mp_coop_doors", static_cast< std::uint32_t >( index % 2 ) );
+			}
+			web.m_pages[ drive_folder_url( folder_id ) ] = folder_view( files, { } );
+
+			speedrun::run_t run;
+			run.m_id      = "yow3q00z";
+			run.m_comment = std::string{ "https://drive.google.com/drive/folders/" } + folder_id;
+			struct seen_t {
+				std::vector< std::uint64_t > m_done;
+				std::uint64_t                m_stop_at{ };
+			} seen;
+			options_t options;
+			options.m_user_data         = folder.path( );
+			options.m_transport         = fake_transport;
+			options.m_transport_context = &web;
+			options.m_progress          = []( void* context, std::uint64_t received, std::uint64_t total ) {
+                auto& seen = *static_cast< seen_t* >( context );
+                seen.m_done.push_back( received * 100 + total );
+                return received != seen.m_stop_at;
+			};
+			options.m_progress_context = &seen;
+
+			result_t result;
+			if( !fetch( run, options, result ) || result.m_status != status_t::ok || result.m_demos.size( ) != 20 || seen.m_done.size( ) != 20 )
+				return false;
+			for( std::size_t index = 0; index < 20; ++index ) {
+				if( seen.m_done[ index ] != ( index + 1 ) * 100 + 20 )
+					return false;
+			}
+			// one name twice over: the copies are numbered in the folder's
+			// order, which alternates the robots.
+			for( const run_demos::demo_t& demo : result.m_demos ) {
+				std::uint32_t copy = 1;
+				if( demo.m_name != "coop.dem" )
+					copy = static_cast< std::uint32_t >( std::stoul( demo.m_name.substr( 6 ) ) );
+				if( demo.m_robot != ( copy % 2 ? robot_t::blue : robot_t::orange ) )
+					return false;
+			}
+
+			seen.m_done.clear( );
+			seen.m_stop_at = 3;
+			return fetch( run, options, result ) && result.m_status == status_t::cancelled && seen.m_done.size( ) == 3;
+		}
+
+		// --- the ordered pool ---
+
+		struct pool_test_t {
+			std::size_t                m_count{ 16 };
+			std::size_t                m_fail{ ~std::size_t{} };  // the job whose work fails
+			std::size_t                m_stop{ ~std::size_t{} };  // the job whose done says stop
+			std::atomic< std::size_t > m_running{ }, m_most{ }, m_started{ };
+			std::vector< std::size_t > m_done;
+		};
+
+		bool pool_work( void* context, std::size_t index ) {
+			auto&             test    = *static_cast< pool_test_t* >( context );
+			const std::size_t running = ++test.m_running;
+			++test.m_started;
+			for( std::size_t most = test.m_most; running > most && !test.m_most.compare_exchange_weak( most, running ); ) {
+			}
+			// the early jobs finish last.
+			std::this_thread::sleep_for( std::chrono::milliseconds( ( test.m_count - index ) % 5 ) );
+			--test.m_running;
+			return index != test.m_fail;
+		}
+
+		bool pool_done( void* context, std::size_t index ) {
+			auto& test = *static_cast< pool_test_t* >( context );
+			test.m_done.push_back( index );
+			return index != test.m_stop;
+		}
+
+		bool done_in_order( const pool_test_t& test, std::size_t count ) {
+			if( test.m_done.size( ) != count )
+				return false;
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( test.m_done[ index ] != index )
+					return false;
+			}
+			return true;
+		}
+
+		bool test_pool( ) {
+			// every job, done in order, never more than width at once.
+			pool_test_t all;
+			if( !run_ordered( all.m_count, 4, pool_work, pool_done, &all ) || !done_in_order( all, 16 ) || all.m_most > 4 || all.m_started != 16 )
+				return false;
+
+			// a failed job: the ones before it done, it and later ones not,
+			// nothing started past the window.
+			pool_test_t failed;
+			failed.m_fail = 5;
+			if( run_ordered( failed.m_count, 4, pool_work, pool_done, &failed ) || !done_in_order( failed, 5 ) || failed.m_started > 5 + 4 )
+				return false;
+
+			// done says stop (a cancel): the same.
+			pool_test_t stopped;
+			stopped.m_stop = 2;
+			if( run_ordered( stopped.m_count, 4, pool_work, pool_done, &stopped ) || !done_in_order( stopped, 3 ) || stopped.m_started > 2 + 4 )
+				return false;
+
+			// nothing to do, or one thread.
+			pool_test_t none, one;
+			return run_ordered( 0, 4, pool_work, pool_done, &none ) && none.m_done.empty( ) && run_ordered( one.m_count, 1, pool_work, pool_done, &one ) && done_in_order( one, 16 ) &&
+			       one.m_most == 1;
+		}
+
 		bool same_names( const std::vector< run_demos::demo_t >& demos, const std::vector< const char* >& names ) {
 			if( demos.size( ) != names.size( ) )
 				return false;
@@ -385,6 +510,8 @@ namespace p2sr::tests {
 		    { "run demos links", test_links },
 		    { "run demos fetch", test_fetch_run },
 		    { "run demos limits", test_fetch_limits },
+		    { "run demos folder", test_fetch_folder },
+		    { "run demos pool", test_pool },
 		    { "run demos sort", test_sort },
 		};
 	}

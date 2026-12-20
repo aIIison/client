@@ -134,7 +134,7 @@ their way.
   any helper) never show a window on the user's desktop, never take the focus, and never read,
   move or capture their mouse or keyboard. On Windows `game_test.ps1` and `bench.ps1` run the game
   on a desktop of its own that is never shown, and end it if a window of it ever reaches the
-  user's desktop or foreground; `ui_sandbox` captures use `--hidden` (implied by `--screenshot` and `--record`).
+  user's desktop or foreground; `ui_sandbox` captures use `--hidden` (implied by `--screenshot` and `--record`); `ui_sandbox --help` lists its flags, and an unknown flag errors out without a window.
   `-SameDesktop` is only for a check that truly needs exclusive fullscreen or an unfocused game.
   Anything new that starts a process or opens a window follows the same rule.
 - **Keep it lean.** Test just enough to show the change works: unit tests, plus one hidden game

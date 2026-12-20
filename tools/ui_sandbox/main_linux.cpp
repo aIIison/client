@@ -71,6 +71,8 @@ namespace {
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 	sandbox::options_t options = sandbox::parse( count, arguments );
+	if( int exit_code; sandbox::exit_for_usage( options, exit_code ) )
+		return exit_code;
 	if( options.m_game.empty( ) ) {
 		const char* game = std::getenv( "P2SR_GAME" );
 		const char* home = std::getenv( "HOME" );
