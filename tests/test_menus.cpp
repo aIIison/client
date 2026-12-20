@@ -404,30 +404,28 @@ namespace p2sr::tests {
 			return opened && greyed && chapters && chapter && courses && edges && closed && resumable && left;
 		}
 
-		// the stats card (#614): the selected category's stats from the
-		// store, following the selection; Escape closes the card, then the screen.
+		// the stats (#614), on the card's runs page (#1485): the selected
+		// category's stats from the store as the screen opens, following the
+		// selection; Escape closes the screen.
 		bool test_fullgame_stats( ) {
 			fullgame_screen_t fixture;
 			if( !fixture.install( ) || !fixture.m_screen.open( ) )
 				return false;
 
 			fullgame::FullgameScreen& screen = fixture.m_screen;
-			screen.show_stats( true );
-			char median[ 16 ]{ };
+			char                      median[ 16 ]{ };
 			display::format_time( 10300, median, sizeof( median ) );
 			const attempts::stats_view_t& stats  = screen.stats( );
-			const bool                    single = screen.stats_shown( ) && text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
+			const bool                    single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
 			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
 			// a chapter's runs are kept under its setups (#402), as the card says.
 			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
 			const bool chapter = text_is( stats.m_attempts, std::to_string( screen.view( ).m_attempts ).c_str( ) );
 
-			screen.key( 81 );  // Escape: the card
-			const bool card = !screen.stats_shown( ) && screen.showing( );
 			screen.key( 81 );  // Escape: the screen
 
-			return single && chapter && card && !screen.showing( );
+			return single && chapter && !screen.showing( );
 		}
 
 		// Play on Single Player with each start: the map or the save, in Run

@@ -26,9 +26,10 @@
 // the Full game screen the main menu opens: speedrun.com's categories in
 // three groups (Full game, Chapters, Courses), the selected one's PB, sum
 // of best and attempts, single player's start choice (a new game or one of
-// the client's run saves), Play, Practice, Stats (the category's attempt
-// stats, #614, in place of the side's cards) and Continue (the game's
-// newest save). Play starts a timed run of the category in Run mode (#1485),
+// the client's run saves), Play, Practice and Continue (the game's newest
+// save), on one card like the challenge mode browser's chamber panel
+// (#1485): Your runs (the numbers and the category's attempt stats, #614)
+// and Board. Play starts a timed run of the category in Run mode (#1485),
 // ending a run going as a reset; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
 // starting the map. A category with a speedrun.com fullgame board has a
@@ -238,20 +239,15 @@ namespace p2sr::fullgame {
 		bool next_start( );
 
 		// the selected category from its start (a map, a run save or the
-		// coop lobby): Play as a timed run in the current mode, Practice in
-		// practice mode.
+		// coop lobby): Play as a timed run in Run mode (#1485), Practice in
+		// practice mode. Continue loads the newest save in the mode the
+		// player is in.
 		bool play( );
 		bool practice( );
 		bool resume( );
 
-		// the selected category's attempt stats, in place of the side's
-		// cards; they follow the selection while shown.
-		void show_stats( bool shown );
-
-		bool stats_shown( ) const noexcept {
-			return m_stats_shown;
-		}
-
+		// the selected category's attempt stats, on the card's runs page
+		// (#1485); they follow the selection while it shows.
 		const attempts::stats_view_t& stats( ) const noexcept {
 			return m_stats.view( );
 		}
@@ -341,8 +337,7 @@ namespace p2sr::fullgame {
 
 		// bound values.
 		menu_view_t         m_view{ };
-		bool                m_stats_shown{ };
-		attempts::StatsView m_stats;  // read only while shown
+		attempts::StatsView m_stats;  // read only while the runs page shows
 		screen_badge_t      m_badge;
 		ChamberBackdrop     m_backdrop;  // the picture of the selected category's chapter
 

@@ -220,8 +220,6 @@ namespace p2sr::sandbox {
 			return start_import( stats );
 		if( stats == "board" || stats == "board-sp" || stats == "board-download" )
 			return start_board( stats );
-		if( !stats.empty( ) )
-			m_screen.show_stats( true );
 		return true;
 	}
 
@@ -366,7 +364,7 @@ namespace p2sr::sandbox {
 		if( stage == "livesplit-one" )
 			return true;
 
-		// Import, then the screen's stats card once the store's worker wrote it.
+		// Import, then the screen's runs page and its stats once the store's worker wrote it.
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
 		if( !m_import.apply( ) )
 			return false;
@@ -376,10 +374,7 @@ namespace p2sr::sandbox {
 		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( category.m_first_map, "fullgame:sp", chamber ) || chamber.m_attempts == 0 ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 		m_screen.close( );
-		if( !m_screen.open( ) )
-			return false;
-		m_screen.show_stats( true );
-		return true;
+		return m_screen.open( );
 	}
 
 	bool SampleFullgameMenu::start_map( void* context, const char* map, bool practice ) {

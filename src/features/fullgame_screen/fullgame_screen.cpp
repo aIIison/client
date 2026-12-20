@@ -268,7 +268,7 @@ namespace p2sr::fullgame {
 		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
 		                   &view.m_category_count ) &&
 		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count ) &&
-		             ui.bind_toggle( m_model, "stats_shown", &m_stats_shown ) && m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model );
+		             m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model );
 
 		board_view_t& board = m_board;
 		bound               = bound && ui.bind_toggle( m_model, "board_shown", &m_board_shown ) && ui.bind_toggle( m_model, "board_offered", &board.m_offered ) &&
@@ -309,15 +309,7 @@ namespace p2sr::fullgame {
 		event( "back", []( void* context, const char* const*, std::size_t ) {
 			static_cast< FullgameScreen* >( context )->close( );
 		} );
-		event( "stats", []( void* context, const char* const*, std::size_t ) {
-			auto* screen = static_cast< FullgameScreen* >( context );
-			screen->show_stats( !screen->m_stats_shown );
-		} );
-		// the stats card's Close; named so it sounds as going back.
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< FullgameScreen* >( context )->show_stats( false );
-		} );
-		// the Board tab: board(0) the category's card, board(1) the board.
+		// the card's tabs: board(0) the category's runs, board(1) its board.
 		event( "board", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t shown{ };
 			if( argument_number( arguments, count, shown ) )
@@ -378,10 +370,9 @@ namespace p2sr::fullgame {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
-		m_model       = invalid_model;
-		m_open        = false;
-		m_installed   = false;
-		m_stats_shown = false;
+		m_model     = invalid_model;
+		m_open      = false;
+		m_installed = false;
 		m_stats.unbind( );
 		m_sources = { };
 	}
@@ -429,8 +420,7 @@ namespace p2sr::fullgame {
 	// closing never waits on the network.
 	void FullgameScreen::close( ) {
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
-		m_open        = false;
-		m_stats_shown = false;
+		m_open = false;
 		if( m_fetching )
 			m_fetch_cancel.store( true, std::memory_order_relaxed );
 	}
@@ -451,9 +441,9 @@ namespace p2sr::fullgame {
 			};
 			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view, on( betsrighter_setting ), on( fly_setting ) );
 
-			// the stats are read only while their card shows, under the key
-			// the category's runs are kept under.
-			if( m_stats_shown ) {
+			// the stats are read only while the runs page shows, under the
+			// key the category's runs are kept under.
+			if( !m_board_shown ) {
 				char key[ max_store_category ]{ };
 				store_category( category, key, sizeof( key ), chapter_setup( category, on( betsrighter_setting ), on( fly_setting ) ) );
 				m_stats.show( category.m_first_map, key );
@@ -617,16 +607,6 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
-	void FullgameScreen::show_stats( bool shown ) {
-		if( shown == m_stats_shown )
-			return;
-
-		m_stats_shown = shown;
-		if( shown )
-			m_board_shown = false;
-		refresh( );
-	}
-
 	// the board is asked for again each time the tab shows: the boards'
 	// cache answers at once while it is fresh.
 	void FullgameScreen::show_board( bool shown ) {
@@ -634,10 +614,8 @@ namespace p2sr::fullgame {
 			return;
 
 		m_board_shown = shown;
-		if( shown ) {
-			m_stats_shown = false;
+		if( shown )
 			m_board_category.clear( );
-		}
 		refresh( );
 	}
 
@@ -961,24 +939,20 @@ namespace p2sr::fullgame {
 			resume( );
 			break;
 		case ui_key::tab:
-			if( m_view.m_start_choice && !m_stats_shown )
+			if( m_view.m_start_choice )
 				next_start( );
 			break;
 		case ui_key::escape:
-			// a download first, then the stats card or the board, then the screen.
+			// a download first, then the board, then the screen.
 			if( m_fetching )
 				cancel_download( );
-			else if( m_stats_shown )
-				show_stats( false );
 			else if( m_board_shown )
 				show_board( false );
 			else
 				close( );
 			break;
 		default:
-			if( ui_key::character( key ) == 's' )
-				show_stats( !m_stats_shown );
-			else if( ui_key::character( key ) == 'b' )
+			if( ui_key::character( key ) == 'b' )
 				show_board( !m_board_shown );
 			break;
 		}
