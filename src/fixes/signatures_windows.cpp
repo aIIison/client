@@ -244,7 +244,7 @@ namespace p2sr::game {
 			signatures.splitscreen_layout_prologue = 6;
 			signatures.xref_splitscreen_full_rect  = 0x12;
 
-			// crosshair_scale (#773): CHUDQuickInfo::ApplySchemeSettings
+			// crosshair_pixels (#773): CHUDQuickInfo::ApplySchemeSettings
 			// through its stores of the crosshair sizes (10, 6, 10, 1.0f).
 			signatures.crosshair_apply_scheme       = "55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86";
 			signatures.xref_crosshair_dot_gap       = 0x20;

@@ -792,14 +792,14 @@ namespace p2sr::tests {
 		bool test_client_crosshair_attempt( ) {
 			const TempFolder temp{ "client_crosshair_attempt" };
 			skip_trigger_update( temp.path( ) );
-			write_file( temp.file( settings_file_name ), "version = 3\nfeature_crosshair_scale = 720\nfeature_crosshair_scale @ sp_a1_wakeup = 1080\n" );
+			write_file( temp.file( settings_file_name ), "version = 3\nfeature_crosshair_pixels = 32\nfeature_crosshair_pixels @ sp_a1_wakeup = 48\n" );
 			Client client;
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
 			Config&            config = client.config( );
-			const setting_id_t scale  = config.find( "feature_crosshair_scale" );
-			bool               ok     = config.integer( scale ) == 720 && config.variant_count( scale ) == 1 && client.feature( feature_t::crosshair_scale ) == 720;
+			const setting_id_t scale  = config.find( "feature_crosshair_pixels" );
+			bool               ok     = config.integer( scale ) == 32 && config.variant_count( scale ) == 1 && client.feature( feature_t::crosshair_pixels ) == 32;
 
 			Events&      events = client.events( );
 			game_state_t state{ };
@@ -830,26 +830,26 @@ namespace p2sr::tests {
 			load( "sp_a1_intro1", 100 );
 			events.dispatch( entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 200 } );
 			at( 260 );
-			ok = ok && running( ) && client.feature( feature_t::crosshair_scale ) == 720;
+			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32;
 			end( 300 );
-			ok = ok && !client.set_feature( feature_t::crosshair_scale, 0 );
+			ok = ok && !client.set_feature( feature_t::crosshair_pixels, 0 );
 			load( "sp_a1_wakeup", 400 );
-			ok = ok && running( ) && client.feature( feature_t::crosshair_scale ) == 720 && !client.set_feature( feature_t::crosshair_scale, 0 );
+			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32 && !client.set_feature( feature_t::crosshair_pixels, 0 );
 
 			// left to the menu, still in the attempt; coming back to its first
 			// map ends it as a reset, and the rows are free after that map.
 			end( 500 );
-			ok = ok && running( ) && client.feature( feature_t::crosshair_scale ) == 720 && !client.set_feature( feature_t::crosshair_scale, 0 );
+			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32 && !client.set_feature( feature_t::crosshair_pixels, 0 );
 			load( "sp_a1_intro1", 600 );
 			ok = ok && !running( );
 			end( 700 );
-			ok = ok && client.set_feature( feature_t::crosshair_scale, 0 ) && config.set_integer( scale, 720 );
+			ok = ok && client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 );
 
 			// outside an attempt Wakeup's value comes in.
 			load( "sp_a1_wakeup", 800 );
-			ok = ok && client.feature( feature_t::crosshair_scale ) == 1080;
+			ok = ok && client.feature( feature_t::crosshair_pixels ) == 48;
 			end( 900 );
-			ok = ok && client.feature( feature_t::crosshair_scale ) == 720;
+			ok = ok && client.feature( feature_t::crosshair_pixels ) == 32;
 			client.shutdown( );
 			return ok;
 		}

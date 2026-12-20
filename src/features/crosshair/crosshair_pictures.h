@@ -11,10 +11,11 @@
 // the custom crosshair's and quickhud's pictures (#781): PNG files the
 // player puts in <user data>/crosshairs. A crosshair picture is one file
 // there; a quickhud picture set is a folder there holding one picture per
-// side and per state (set_files). The pictures are drawn at their pixel
-// size, scaled like the shapes by crosshair_scale's window height: the
-// crosshair centred, each quickhud side as far from the centre as the
-// shapes' sides. Scanning and loading touch the disk and run only when a
+// side and per state (set_files). A crosshair picture is drawn as many
+// pixels across as crosshair_pixels' row (#1484; its own width while the
+// row is 0), a quickhud picture at its own size, both then scaled like the
+// shapes by Scale with resolution: the crosshair centred, each quickhud
+// side as far from the centre as the shapes' sides. Scanning and loading touch the disk and run only when a
 // choice or the folder changes, never per frame. Plain functions, for the
 // tests.
 namespace p2sr::crosshair {
@@ -105,7 +106,7 @@ namespace p2sr::crosshair {
 	inline constexpr std::size_t max_picture_layers{ 9 };
 
 	// a crosshair picture width by height at scale as the options draw it
-	// (#952), into out (max_picture_layers of them), in drawing order: with
+	// (#952), options.m_pixels across (its own width while it is 0), into out (max_picture_layers of them), in drawing order: with
 	// an outline, eight black copies, as opaque as the crosshair, moved the
 	// outline's width each way, as the shapes' outline; then the picture,
 	// centred and tinted by the crosshair's colour and opacity, so a white

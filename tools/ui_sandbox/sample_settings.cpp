@@ -38,8 +38,7 @@ namespace p2sr::sandbox {
 		                                     { "dot", "Dot" },
 		                                     { "picture:ring", "ring (picture)" } };
 		constexpr setting_choice_t indicators[]{
-		    { "brackets", "Brackets" }, { "bars", "Bars" }, { "squares", "Squares" }, { "hidden", "Hidden (not even the game's)" }, { "pictures:pads", "pads (pictures)" } };
-		constexpr setting_choice_t size_modes[]{ { "pixels", "Pixels" }, { "resolution", "Scale with resolution" } };
+		    { "brackets", "Brackets" }, { "bars", "Bars" }, { "squares", "Squares" }, { "hidden", "Hidden" }, { "pictures:pads", "pads (pictures)" } };
 		constexpr setting_choice_t scalings[]{ { "smooth", "Smooth" }, { "point", "Point (crisp)" } };
 		constexpr setting_choice_t blocks[]{ { "all", "All" }, { "list", "The list" }, { "none", "None" } };
 
@@ -96,17 +95,16 @@ namespace p2sr::sandbox {
 		            "classic", styles, std::size( styles ) ),
 		    number( "crosshair_size", "Crosshair", "Arm length", "How long each arm of the crosshair is, in pixels; fractions such as 2.5 are drawn smoothly.", setting_type_t::decimal, 6.0, 0.0, 64.0 ),
 		    number( "crosshair_gap", "Crosshair", "Gap", "How far the arms keep from the centre, in pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0 ),
-		    number( "crosshair_thickness", "Crosshair", "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::decimal, 2.0, 0.25, 16.0 ),
+		    number( "crosshair_line_thickness", "Crosshair", "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::decimal, 2.0, 0.5, 16.0 ),
 		    number( "crosshair_outline", "Crosshair", "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A picture gets it too.", setting_type_t::decimal, 1.0, 0.0, 4.0 ),
-		    choice( "crosshair_size_mode", "Crosshair", "Size mode",
-		            "Pixels: exact pixels on any window. Scale with resolution: pixels on a window as high as Window height (1080 while it is 0), so it looks the same at any resolution.",
-		            "pixels", size_modes, std::size( size_modes ) ),
+		    toggle( "crosshair_resolution_scale", "client", "Crosshair", "Scale with resolution",
+		            "Off: every size here is exact screen pixels. On: every size is in 1080p pixels, scaled with the window's height, so it looks the same at any resolution.", false ),
 		    choice( "crosshair_scaling", "Crosshair", "Scaling", "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every edge on a whole pixel and scales pictures pixel by pixel.", "smooth", scalings, std::size( scalings ) ),
 		    text( "crosshair_colour", "Crosshair", "Colour", "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF0080 is half-seen green. It tints a picture; white keeps the picture's own colours.", "#00FF00" ),
 		    text( "quickhud_blue", "Crosshair", "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", "#40A0FF" ),
 		    text( "quickhud_orange", "Crosshair", "Orange portal colour", "The orange portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", "#FFA020" ),
 		    choice( "quickhud_style", "Crosshair", "Portal indicator style",
-		            "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder; or Hidden: none at all, not even the game's.",
+		            "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set from the crosshairs folder; or Hidden, which hides the game's too.",
 		            "brackets", indicators, std::size( indicators ) ),
 		    number( "demos_keep", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; a full game or chapter run's demos count as one. 0 keeps them all.", setting_type_t::integer, 100.0, 0.0, 100000.0 ),
 		    choice( "demo_commands_block", "Demos", "Block demo commands", "Stops commands a demo carries from changing your setup as it plays: the ones on the list, or all. Its input commands, and the ones coop timing needs, still run.", "all", blocks, std::size( blocks ) ),

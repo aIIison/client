@@ -5,7 +5,7 @@
 	     features/crosshair/crosshair.h). The element has no size: its
 	     top-left corner sits on the screen's centre, and each picture is
 	     placed from there in whole pixels, at the size the feature works out
-	     (crosshair_scale's window height scales it), multiplied by its
+	     (crosshair_pixels' size and Scale with resolution), multiplied by its
 	     colour: the crosshair's colour and opacity, black for its outline
 	     (#952). A changed colour tweens. -->
 	<style>

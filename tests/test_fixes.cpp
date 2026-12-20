@@ -2186,17 +2186,25 @@ namespace p2sr::tests {
 		// #773: the size math (a 1440p window drawn as at 1080p is 4/3 as
 		// big; 0 is stock), the signatures against client.dll build 23973718
 		// and the Linux client.so with their size fields' offsets
-		// (docs/re/crosshair.md), and the row: off by default, a window
-		// height up to 4320, allowed in runs, a fix, and listed in the settings.
+		// (docs/re/crosshair.md), and the row (#1484): the stock 21 pixels
+		// across by default, up to 256, allowed in runs, a fix, and listed in
+		// the settings. Its pixels are screen pixels, or with Scale with
+		// resolution 1080p pixels times the window's height over 1080.
 		bool test_crosshair_scale( ) {
-			bool ok = crosshair_scale_for( 0, 1440 ) == 1.0f && crosshair_scale_for( 1080, 0 ) == 1.0f && crosshair_scale_for( -5, 1440 ) == 1.0f &&
-			          crosshair_scale_for( 1080, 1080 ) == 1.0f && std::fabs( crosshair_scale_for( 1080, 1440 ) - 4.0f / 3.0f ) < 1e-6f &&
-			          crosshair_scale_for( 1440, 720 ) == 0.5f;
+			// 0 and the stock size: the stock scale; screen pixels as they are.
+			bool ok = crosshair_scale_for( 0, 21, 0, 1440 ) == 1.0f && crosshair_scale_for( -5, 21, 1080, 1440 ) == 1.0f && crosshair_scale_for( 21, 21, 0, 1440 ) == 1.0f &&
+			          crosshair_scale_for( 42, 21, 0, 1440 ) == 2.0f && crosshair_scale_for( 21, 0, 0, 1440 ) == 1.0f;
+			// 1080p pixels: times the height over 1080; an unknown height counts as 1080.
+			ok = ok && crosshair_scale_for( 21, 21, 1080, 1080 ) == 1.0f && std::fabs( crosshair_scale_for( 21, 21, 1080, 1440 ) - 4.0f / 3.0f ) < 1e-6f &&
+			     crosshair_scale_for( 42, 21, 1080, 540 ) == 1.0f && crosshair_scale_for( 42, 21, 1080, 0 ) == 2.0f;
 			const crosshair_sizes_t stock{ 10, 6, 10, 1.0f };
-			const crosshair_sizes_t big  = scaled_crosshair( stock, crosshair_scale_for( 1080, 1440 ) );
+			const crosshair_sizes_t big  = scaled_crosshair( stock, crosshair_scale_for( 21, 21, 1080, 1440 ) );
 			ok                           = ok && big.m_dot_gap == 13 && big.m_bracket_x == 8 && big.m_bracket_y == 13 && std::fabs( big.m_bracket_scale - 4.0f / 3.0f ) < 1e-6f;
 			const crosshair_sizes_t same = scaled_crosshair( stock, 1.0f );
 			ok                           = ok && same.m_dot_gap == 10 && same.m_bracket_x == 6 && same.m_bracket_y == 10 && same.m_bracket_scale == 1.0f;
+			// an odd size draws the dots exactly that many pixels across.
+			const crosshair_sizes_t odd = scaled_crosshair( stock, crosshair_scale_for( 31, 21, 0, 1080 ) );
+			ok                          = ok && 2 * odd.m_dot_gap + 1 == 31;
 
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 			// the field at an xref offset of the recorded bytes.
@@ -2227,9 +2235,10 @@ namespace p2sr::tests {
 			if( on_windows == on_linux )
 				return false;
 
-			const auto& row = feature_info( feature_t::crosshair_scale );
-			return ok && row.m_default == 0 && row.m_maximum == 4320 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
-			       fixes_row( static_cast< std::size_t >( feature_t::crosshair_scale ) ) && settings::FeatureSettings::listed( feature_t::crosshair_scale );
+			const auto& row = feature_info( feature_t::crosshair_pixels );
+			return ok && row.m_default == 2 * stock.m_dot_gap + 1 && row.m_maximum == 256 && row.m_run_status == run_status_t::allowed &&
+			       row.m_group == feature_group_t::client && fixes_row( static_cast< std::size_t >( feature_t::crosshair_pixels ) ) &&
+			       settings::FeatureSettings::listed( feature_t::crosshair_pixels );
 		}
 
 		// #774: the stock crosshair's dots helper (CHUDQuickInfo, Windows

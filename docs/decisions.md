@@ -24,6 +24,28 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Crosshair sizes: one size in pixels and one Scale with resolution toggle
+**Decision:** the crosshair's size settings should read as plain pixel numbers plus a single switch.
+The thickness moves in half-pixel steps, from 0.5. The size mode choice becomes one toggle, Scale
+with resolution: off, every size is exact screen pixels; on, every size is in 1080p pixels and
+scales with the window's height. The Window height row is replaced by a size: how many pixels
+across the game's crosshair and a crosshair picture are drawn, by default the stock crosshair's
+own extent so nothing changes until a player sets it. The custom shapes keep their own arm length,
+gap and thickness, which follow the same toggle. The portal indicator's hidden choice is just
+called Hidden. Saved setups keep their look.
+**Means:** #1484: the feature row `crosshair_scale` (a window height) is replaced by
+`crosshair_pixels` (pixels across, default 21: the stock dots sit 10 pixels each way of the centre
+pixel; 0 leaves the game's crosshair alone), so demos recorded before keep meaning a window height.
+The thickness and size mode settings get new names (`crosshair_line_thickness`,
+`crosshair_resolution_scale`) because the Config drops a saved value out of a setting's range, and
+0.25 must snap to 0.5 rather than reset. The old names are folded in once
+(`crosshair_migration.h`, settings version 2, values by place included): the size mode's Scale with
+resolution, or a window height, turns the toggle on; a window height H becomes round(21 × 1080 / H),
+the same look in 1080p pixels (the task's "× H / 1080" read as the same look, which is the
+inverse); a crosshair picture's width, scaled as it was drawn, becomes the size; 0 keeps the stock
+size; the thickness snaps to the nearest half pixel. A picture is drawn that many pixels across
+(its width; the height in proportion). The wiki's Crosshair page lists the new rows.
+
 ### 2026-12-20 · maintainer · Playback: lists end on any exit; the bar reaches the end
 **Decision:** a run's demo list goes on only when a demo played to its own end; every way a player
 can leave (the playback controls, the pause menu's exit, console disconnect or stopdemo, a map,

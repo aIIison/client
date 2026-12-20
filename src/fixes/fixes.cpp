@@ -215,7 +215,7 @@ namespace p2sr {
 		         "ss_fullscreen_active: the client's split-screen layout wasn't found on this build; split screen shows both robots" );
 		// the crosshair's sizes (#773).
 		require( m_crosshair_scale.install( m_modules, m_interfaces ),
-		         "crosshair_scale: the crosshair panel's sizes weren't found on this build; the crosshair keeps its stock size" );
+		         "crosshair_pixels: the crosshair panel's sizes weren't found on this build; the crosshair keeps its stock size" );
 		// the stock dots under a custom crosshair (#774).
 		require( m_stock_dots.install( m_modules ), "custom_crosshair: the stock crosshair's dots weren't found on this build; they show under a custom crosshair" );
 
@@ -440,7 +440,7 @@ namespace p2sr {
 			return m_coop_spawn.installed( );
 		case feature_t::ss_fullscreen_active:
 			return m_splitscreen_fullscreen.installed( );
-		case feature_t::crosshair_scale:
+		case feature_t::crosshair_pixels:
 			return m_crosshair_scale.installed( );
 		default:
 			return false;
@@ -512,12 +512,13 @@ namespace p2sr {
 			if( sdk::IVEngineClient* engine_client = m_interfaces.engine_client( ) )
 				engine_client->ExecuteClientCmd( SplitscreenFullscreen::relayout_command );
 		}
-		m_crosshair_scale.set_lines( value( values, feature_t::crosshair_scale ) );
+		m_crosshair_scale.set_pixels( value( values, feature_t::crosshair_pixels ) );
 	}
 
-	void Fixes::hide_stock_crosshair( bool dots, bool brackets ) {
-		m_stock_dots.set_hidden( dots );
-		m_crosshair_scale.set_hide_brackets( brackets );
+	void Fixes::stock_crosshair( bool hide_dots, bool hide_brackets, int reference_height ) {
+		m_stock_dots.set_hidden( hide_dots );
+		m_crosshair_scale.set_hide_brackets( hide_brackets );
+		m_crosshair_scale.set_reference_height( reference_height );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
