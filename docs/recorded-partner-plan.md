@@ -499,9 +499,16 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
 **6. Join, wait** (airlock, hub door, sequence end, exit).
 - *Found:* for each `track_meeting_t` (unchanged: `m_arrive`, `m_meet`): `p = m_meet`; `c` is
   the first tick after `m_meet` the partner is out of its box, or one past the track's end.
+  When earlier, `c` is the first tick from the meet (and the door's opening) on that the
+  partner's hull meets a door the join's met input leads to (kind 3's volume), provided it
+  stood on ground in the box before that (#1546). A box ends at its door, and the hull is in
+  the box until it is a half width past it: Cooperative Polarity's `team_door` box ends at
+  y -1808, where `@exit_door` stands, and the box's last grounded tick (820, feet at y -1816)
+  stood orange halfway through the closed door whenever the player came late. With the door,
+  `c` is 769 and `b` 766, in the box, clear of the door.
   `b` is the last grounded tick in `[max(lo, m_arrive), c)`, so the partner stands **inside**
-  the box, after everything it did there. An exit's `b` is the track's last tick (a track that
-  ends at the flags stands in the exit box as today, `m_placed`).
+  the box, after everything it did there and before its door. An exit's `b` is the track's last
+  tick (a track that ends at the flags stands in the exit box as today, `m_placed`).
 - *Live:* the meeting's `m_target` got `m_input` (the `entity_input` event) since the level
   started. This one is an event because it happens once; it is kept with savestates.
 
@@ -553,7 +560,11 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
     recording can't tell a bump that carried the partner from one that didn't, and waiting for
     the runner to be in place is right in both cases.
 - Two robots walking side by side touch on the ground with neither standing on the other:
-  not a link.
+  not a link. That includes a strafe pressed against the other robot: the placed partner
+  plays it on its recorded path whether or not the player is there, so its run doesn't need
+  the player for it (Cooperative Polarity's orange walks through `@exit_door` from 795 to 851
+  pressed against blue's side, 32 units apart, both on the world; #1546). A partner standing on
+  the runner does need it, and waits for it there, as above.
 
 **10. Carrier** (a light bridge or funnel through a robot's portals that the other stands on
 or rides). AT5 adds it; nothing else depends on it.

@@ -750,6 +750,22 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// orange walks through @exit_door (on the team door box's edge) beside
+		// blue after the meet: it stands in the box with its hull clear of
+		// the door, not halfway through it (#1546).
+		bool cooperative_polarity( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			const auto door = std::find_if( demo.m_gates.begin( ), demo.m_gates.end( ), []( const demos::gate_t& gate ) {
+				return std::strcmp( gate.m_name, "@exit_door" ) == 0;
+			} );
+			for( const link_t& link : demo.m_links ) {
+				const track_meeting_t* meeting = link.m_kind == link_kind_t::join ? &demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ] : nullptr;
+				path_t                 at{ };
+				if( door != demo.m_gates.end( ) && meeting && std::strcmp( meeting->m_name, "team_door" ) == 0 && path_at( demo.m_moments, link.m_block, at ) )
+					return in_box( meeting->m_box, at.m_position ) && !meets( { false, { }, { }, door->m_position }, at.m_position );
+			}
+			return false;
+		}
+
 		bool flings( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
 			const link_t* wait    = portal_link( demo, link_side_t::wait, 928 );
 			const bool    through = wait && wait->m_made == 921 && wait->m_used == 928 && std::strcmp( wait->m_gates[ 0 ].m_name, "blue portal 2" ) == 0 &&
@@ -948,6 +964,7 @@ namespace p2sr::tests {
 		bool test_world_records( ) {
 			constexpr pair_t pairs[]{
 			    { "Laser Crusher", "156179", "156180", laser_crusher },
+			    { "Cooperative Polarity", "85112", "85113", cooperative_polarity },
 			    { "Flings", "131850", "131849", flings },
 			    { "Flings, blue", "131849", "131850", flings_other_way },
 			    { "Vertical Flings", "95164", "95163", vertical_flings },

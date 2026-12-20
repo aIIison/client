@@ -361,6 +361,13 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
+		// the join's met input leads to the gate (sources: behind( io, gate )).
+		bool opens( const demos::map_io_t& io, const demos::gate_t& gate, const std::vector< std::size_t >& sources, const track_meeting_t& meeting ) noexcept {
+			const demos::map_io_entity_t* target = named( io, meeting.m_target );
+			return target && ( is_gate_entity( gate, *target ) ||
+			                   std::find( sources.begin( ), sources.end( ), static_cast< std::size_t >( target - io.m_entities.data( ) ) ) != sources.end( ) );
+		}
+
 		void gate_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			std::vector< activation_t > found;
 			for( const demos::gate_t& gate : demo.m_gates ) {
@@ -377,9 +384,7 @@ namespace p2sr::recorded_partner {
 				if( c >= 0 ) {
 					// a join's met input leads to it: the join's.
 					const bool joins = std::any_of( demo.m_meetings.begin( ), demo.m_meetings.end( ), [ & ]( const track_meeting_t& meeting ) {
-						const demos::map_io_entity_t* target = named( io, meeting.m_target );
-						return target && ( is_gate_entity( gate, *target ) ||
-						                   std::find( sources.begin( ), sources.end( ), static_cast< std::size_t >( target - io.m_entities.data( ) ) ) != sources.end( ) );
+						return opens( io, gate, sources, meeting );
 					} );
 					// who opened it: the last activation of its sources, the
 					// runner's in a tie. not the partner's own.
@@ -459,7 +464,7 @@ namespace p2sr::recorded_partner {
 
 		// ---- 6: joins ----------------------------------------------------------------
 
-		void join_links( replay_demo_t& demo, std::vector< link_t >& out ) {
+		void join_links( replay_demo_t& demo, const demos::map_io_t* io, std::vector< link_t >& out ) {
 			const std::int32_t last = demo.m_commands.empty( ) ? demo.m_run_start : demo.m_commands.back( ).m_tick;
 			for( std::size_t index = 0; index < demo.m_meetings.size( ); ++index ) {
 				const track_meeting_t& meeting = demo.m_meetings[ index ];
@@ -469,6 +474,19 @@ namespace p2sr::recorded_partner {
 						c = moment.m_tick;
 						break;
 					}
+				}
+				// the partner meets a door the join opens before it leaves the box:
+				// it uses the join there, and stands before the door, not with its
+				// hull through one our game hasn't opened (Cooperative Polarity's
+				// @exit_door on the box's edge, #1546). not when it stood on no
+				// ground in the box before it.
+				for( std::size_t gate = 0; io && gate < demo.m_gates.size( ); ++gate ) {
+					const demos::gate_t& door = demo.m_gates[ gate ];
+					if( door.m_kind != demos::gate_kind_t::door || door.m_open <= demo.m_run_start || !opens( *io, door, behind( *io, door ), meeting ) )
+						continue;
+					const std::int32_t meets = first_meet( demo.m_moments, volume_of( door, io ), std::max( door.m_open, meeting.m_meet ), c );
+					if( meets >= 0 && block_tick( demo, meets, meeting.m_arrive ) >= 0 )
+						c = meets;
 				}
 				link_t link    = make( link_kind_t::join, link_side_t::wait, meeting.m_meet, c );
 				link.m_meeting = static_cast< std::int32_t >( index );
@@ -1053,8 +1071,8 @@ namespace p2sr::recorded_partner {
 		std::vector< link_t >& out = demo.m_links;
 		out.clear( );
 		portal_links( demo, runner, out );
-		// kind 6 needs the track's meetings; 3, 4, 5 and 7 the map's entities too.
-		join_links( demo, out );
+		// kind 6 needs the track's meetings, and the map's entities for its doors; 3, 4, 5 and 7 them too.
+		join_links( demo, io, out );
 		if( meetings && io ) {
 			gate_links( demo, *io, runner, out );
 			if( runner )
