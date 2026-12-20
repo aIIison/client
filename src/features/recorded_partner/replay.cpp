@@ -129,7 +129,9 @@ namespace p2sr::recorded_partner {
 					fastest_step = index;
 				}
 			}
-			if( fastest_step > 0 )
+			// the count also goes up for the other robot's trips (Buttons):
+			// only a step no player makes on foot is the robot's own.
+			if( fastest_step > 0 && most > jump_reach )
 				moments[ fastest_step ].m_portal = true;
 		}
 	}

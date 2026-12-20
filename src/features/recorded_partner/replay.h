@@ -89,7 +89,8 @@ namespace p2sr::recorded_partner {
 	// portal, a gap or an end; the moment's own with neither.
 	vector_t moment_velocity( const std::vector< demos::demo_moment_t >& moments, std::size_t index ) noexcept;
 	// marks the robot's portal trips (its own track's m_trips) on its
-	// moments: the fastest step within max_step of each is m_portal. a
+	// moments: the fastest step within max_step of each is m_portal, when it
+	// is longer than jump_reach a tick. a
 	// guest's moments are 3 ticks apart, so a trip between near portals
 	// isn't faster than a player can move (Turret Walls, #1516).
 	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips ) noexcept;
