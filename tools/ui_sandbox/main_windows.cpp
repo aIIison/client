@@ -71,7 +71,9 @@ namespace {
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 	const sandbox::options_t options = sandbox::parse( count, arguments );
-	sandbox::Sandbox         sandbox( options );
+	if( int exit_code; sandbox::exit_for_usage( options, exit_code ) )
+		return exit_code;
+	sandbox::Sandbox sandbox( options );
 
 	WNDCLASSW window_class{ };
 	window_class.lpfnWndProc   = window_procedure;

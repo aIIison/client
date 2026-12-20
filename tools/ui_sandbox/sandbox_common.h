@@ -70,6 +70,8 @@ namespace p2sr::sandbox {
 		std::int32_t m_width{ 1600 };
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
+		bool         m_help{ };  // --help, -h
+		std::string  m_unknown;  // the first flag the sandbox doesn't know (or that lacks its value)
 		bool         m_hud{ };
 		bool         m_invite{ };          // --invite: --menu and --pause show a friend's coop invite (#816)
 		int          m_import_offer{ };    // --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
@@ -169,6 +171,10 @@ namespace p2sr::sandbox {
 
 	// the command line; anything that isn't an option is the document.
 	options_t parse( int count, char** arguments );
+
+	// --help or an unknown flag: prints the usage (and the error) and gives the
+	// exit code; call it right after parse, before any window exists.
+	bool exit_for_usage( const options_t& options, int& exit_code );
 
 	// --badge: the run badge in this mode from made-up inputs, one per state:
 	// legal (also for an empty or unknown state), fixes, modpacks, mods, both, plugins
