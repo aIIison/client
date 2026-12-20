@@ -89,7 +89,41 @@ namespace p2sr::tests {
 			return rows && behind && ahead && missing && pills && none;
 		}
 
+		// the plan's words, by wait: the cue and status line, the pill of a
+		// wait that ended (only the hold reads otherwise) and the finish row's name.
+		bool test_words( ) {
+			const struct {
+				wait_t      m_wait;
+				const char* m_cue;
+				const char* m_pill;
+				const char* m_name;
+			} words[]{
+			    { wait_t::portal, "for your portal", "for your portal", "Portal" },
+			    { wait_t::door, "for the door", "for the door", "Door" },
+			    { wait_t::fizzler, "for the fizzler", "for the fizzler", "Fizzler" },
+			    { wait_t::press, "for your press", "for your press", "Press" },
+			    { wait_t::object, "for the cube", "for the cube", "Object" },
+			    { wait_t::join, "for you", "for you", "Join" },
+			    { wait_t::contact, "for you to get in place", "for you to get in place", "Position" },
+			    { wait_t::come_through, "for you to come through", "to let you through", "Hold" },
+			    { wait_t::pass, "for you to pass", "for you to pass", "Pass" },
+			    { wait_t::bridge, "for your bridge", "for your bridge", "Bridge" },
+			    { wait_t::funnel, "for your funnel", "for your funnel", "Funnel" },
+			    { wait_t::gel, "for the gel", "for the gel", "Gel" },
+			};
+			bool ok = true;
+			for( const auto& word : words ) {
+				const bool same = std::strcmp( partner_sync::waits_for( word.m_wait ), word.m_cue ) == 0 && std::strcmp( partner_sync::waited_for( word.m_wait ), word.m_pill ) == 0 &&
+				                  std::strcmp( partner_sync::wait_name( word.m_wait ), word.m_name ) == 0;
+				if( !same )
+					std::printf( "    words: %s\n", word.m_name );
+				ok = ok && same;
+			}
+			return ok;
+		}
+
 		constexpr test_t tests[]{
+		    { "partner sync words", test_words },
 		    { "partner sync meeting label", test_meeting_label },
 		    { "partner sync log", test_log },
 		    { "partner sync finish rows", test_finish_rows },

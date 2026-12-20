@@ -348,7 +348,7 @@ Settings > Practice > Recorded partner, as now, with:
 |---|---|---|---|
 | You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
 | Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
-| Partner timing | Meeting points / Strict | Strict | where it waits for the runner (#1425); also on the Practice screen |
+| Partner timing | Adapts to you / Exact playback | Adapts to you | whether the partner waits where its run needed you (#1498); also on the Practice screen |
 
 The pull-back distance and the pull-back notices went with the pull-backs (#1129).
 
@@ -497,11 +497,11 @@ In the game (Windows):
 - **No real network.** Solo Co-op runs both robots as local split-screen players, so neither has
   a latency or the prediction a guest has. A real one would mean a second game copy over a
   loopback with a fake lag: a test setup, not something to ship.
-- **The partner reacts only at meeting points and dependencies.** It replays a run: if the player does something
+- **The partner reacts only at links.** It replays a run: if the player does something
   else (another portal, standing where the run's robot didn't, a late button), the partner's
-  inputs no longer fit. Placement keeps it on its path. It waits only at meeting points and the
-  run's dependencies on the runner ("The partner's clock", below). An unnamed cube the player moves isn't
-  waited for.
+  inputs no longer fit. Placement keeps it on its path. It waits only at the run's links to the
+  runner ("The partner's clock", below), and in Exact playback never. An unnamed cube the player
+  moves isn't waited for.
 - **Cubes and other props** the partner carries follow the inputs while in hand, and one left
   behind (by a teleport, or a pickup that didn't take) is put back in its hands (#1004); from
   the drop to their rest they are put on the run's path (#914). An object the run's partner never
@@ -513,78 +513,61 @@ In the game (Windows):
   portals", below); it stays missed only when the partner has no portal of that pair to move.
 - **A guest's recorded positions** come every 3 or 4 ticks; in between, the path is filled in.
 
-## The partner's clock (#1425)
+## The partner's clock (#1425, #1497, #1498)
 
-The partner waits only where a real partner would: at meeting points and at the run's known
-dependencies on the runner. Everything else plays on the recording's clock. The plan is
-[recorded-partner-plan.md](recorded-partner-plan.md) ("The partner's clock"); this pass covers
-challenge mode chambers. It replaced the guessed holds, Wait for me (#966), Skip ahead to me (#967)
-and the per-map `*.gates.json` lists.
+The partner plays its track on its recorded time and stops only at a **link**: a moment where, in
+the run, one robot used something the other one made ("Links", below). The plan is
+[recorded-partner-plan.md](recorded-partner-plan.md) ("The design: adaptive timing").
 
-- **The track** (`partner_clock.cpp`, built on the loader thread): the map's meeting points
-  (RP1's `meetings/base/<map>.meetings.json`, shipped to `<core>/meetings/base`) give each
-  airlock, team door, hub door and exit with a met input. From both robots' paths in the partner's
-  demo (`read_robot_track`) each gets the partner's arrival, the run's meeting (both in their
-  boxes, plus the meeting's delay) and the runner's arrival. A track that ends before its exit
-  box stands in it from its last command, in either timing.
-- **Dependencies:** D1 the runner's portals it went through, each done once the runner's portal
-  of that pair is on the same surface over the run's (on its plane, the two openings
-  overlapping: less than 64 units across and 112 up and down apart), wherever on it the
-  runner's aim put it (#1464; before, only within 48 units of the run's exact spot, which a
-  player's own shot on Flings missed by 60); D2 a door, fizzler or mover on its
-  path opened through the map's I/O from a button the runner pressed (the map's BSP read from the
-  game install, read only); D3 twin levers the runner pressed first, and RP1's both-presses within
-  their window; D4 an object the runner carried last before the partner's pickup. Without the map
-  file or the runner's track, D2 and the meetings' runner times are left out (logged).
-- **The anchor:** `run tick = anchor_run + (server tick - anchor_server) - waited since`. A met
-  input re-anchors it: at the run's meeting, or, when the partner stood there first, at the
-  runner's arrival in the run, the partner standing on until its own (so the runner's later
-  steps line up and the partner doesn't wait for them again).
-- **Cues** (#1429): the **Recorded partner** HUD element (`hud/partner_sync_hud`, practice
-  layout, top centre) shows each meeting point the runner gets to with their delta to the
-  recording's runner there ("Airlock -0.40", from the runner tracks' arrivals), and while the
-  runner waits there first "Partner in 1.20", counting down; when a dependency before the meeting
-  holds the partner, the count runs to its catch up (none without the fade). After 10 s on a
-  dependency, "Partner waits for your portal" (or press, the way open, the object); when the wait
-  ends, "Waited for your portal 0.40" (0.10 or more). Meeting points, the wait that ended and
-  "Partner caught up" fade after 3 s. The run-finished panel's Splits tab lists the meeting
-  points against the recording, the partner's waits before each as pills.
-- **Catch up:** waiting on a dependency with the runner in the next meeting point for 1 s, the
-  partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there, fades in
-  and waits for the meeting ("Partner caught up"). No effect at its feet. Without the fade there is
-  no catch up.
-- **Partner timing:** Strict (default) or Meeting points, on the Practice screen and in Settings.
-  Strict waits nowhere but the exit box above.
-- **Savestates:** each slot keeps the clock and the waits and puts them back on load.
+- **Partner timing** (Practice screen and Settings, `recorded_partner_timing`), two choices:
+  - **Adapts to you** (default, `adaptive`): at a link's block tick the partner looks at our
+    game (is the runner's portal where it serves, is the door open, has the runner come through).
+    If yes it plays on without slowing; if no it slows to a stop there and stands until it is.
+    A runner who plays the recording's half on time sees the recording's partner tick for tick.
+    A late runner makes the partner late by exactly its wait, and it takes that back wherever
+    its recording loitered for its old partner.
+  - **Exact playback** (`strict`, the saved value): the partner plays its run on its own clock
+    from the start and never looks at links. No wait pill, cue or Catch up shows. At the track's
+    end it stands in the exit box.
+  - Changing the row while the partner plays takes effect at the next level start. A saved
+    `meetings` reads as Adapts to you.
+- **Feedback** (#1429, #1498): the **Recorded partner** HUD element (`hud/partner_sync_hud`,
+  practice layout, top centre), rows that fade in and out:
+  - each meeting point the runner gets to, with their delta to the recording's runner there
+    ("Airlock -0.40"), and while the runner is there first "Partner in 1.20", counting down;
+  - after 10 s at a link, "Partner waiting" and what for: "for your portal", "for the door", "for
+    the fizzler", "for your press", "for the cube", "for you" (a meeting point), "for you to get
+    in place", "for you to come through" (the partner holds something open), "for you to pass",
+    and, once the carrier and gel links exist, "for your bridge", "for your funnel", "for the gel";
+  - when the wait ends (0.10 or more), "Waited 0.40 for your portal" (a hold reads "to let you
+    through");
+  - once, for a committed link that wasn't there when the partner used it (a blind timed trick,
+    so the partner can't wait), "Partner didn't wait for your portal";
+  - "Partner caught up". Meeting points, the wait that ended, the missed notice and the catch up
+    fade after 3 s. The status line says the same ("Partner waiting for your portal").
+
+  The run-finished panel's Splits tab lists the meeting points against the recording, the
+  partner's waits before each as pills (Portal, Door, Fizzler, Press, Object, Join, Position,
+  Hold, Pass, Bridge, Funnel, Gel).
+- **Catch up:** with the runner in the next meeting point for 1 s while the partner stands at a
+  link, the partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there,
+  fades in and waits for the meeting ("Partner caught up"). No effect at its feet. Without the
+  fade there is no catch up, and never in Exact playback.
+- **Savestates:** each slot keeps the clock and the link states and puts them back on load.
 - **Retry from meeting point** (RP8, #1428): at the level's start and at each meeting point met
-  after it (not the exit; in Strict too), Practice takes an instant savestate of both robots into
-  a tenth slot (`practice::meeting_slot`, past the player's nine), with the partner's clock. The
-  Retry from meeting point bind and the pause menu's entry (Practice mode with a partner) load
-  it; without Instant savestates they say what they need. **Loop between meeting points** loads
-  it again each time the next meeting point is met, with the pass's time as a toast.
-
-Hidden game runs (Windows, 2026-12-19):
-
-| Test | What it showed |
-|---|---|
-| `partner_meet_late` (Lasers, blue held 300 at 470) | waited in airlock 1 from 679 to 937, stood 43 more for blue's run time; no portal wait after; finished 23.26 (WR 1097 + 300 ticks, within 2) |
-| `partner_meet_late_crusher` (blue held 300 at 60) | waited at the team door 594 to 912; finished 14.41 (564 + 300) |
-| `partner_meet_portals` (blue's portals 120 late) | waited 119 ticks before the crossing only; finished 20.26 (1097 + 120) |
-| `partner_flings_portals` (Flings, blue stops before its fling and fires both portals itself, the entry 60 units along the wall from the run's) | before #1464 it waited at 922 for good; now each portal opens its wait and it goes on after 122 ticks |
-| `partner_meet_catch_up` (blue undriven, put in airlock 1) | the portal cue, then caught up to airlock 1 with the fade and met there |
-| `partner_meet_early` (the partner held 30) | "Partner in 1.21", no wait at the meeting |
-| `partner_meet_strict` | no waits; at the exit on the recording's clock |
-| `partner_meet_savestate` | a load after the meeting put the partner back waiting in airlock 1 |
-| `meeting_retry` | waited in airlock 1 at 675; Retry loaded the level start's savestate (run tick 321 at server tick 96); waited in airlock 1 again at 675, then met at 933 and its savestate was taken |
-| `partner_flings` (Flings, #1458) | before: waited at the edge of airlock 2's unturned box (run tick 742), outside the game's trigger, for good; after: waited in airlock 2 at 748, met when blue came in at server tick 547, finished 12.96 (WR 12.98); on Strict 12.98, no waits |
-| `meeting_retry_loop` | from airlock 1 (met 933) to the team door (met 1440): two passes, 8.45 and 8.43 |
+  after it (not the exit; in Exact playback too), Practice takes an instant savestate of both
+  robots into a tenth slot (`practice::meeting_slot`, past the player's nine), with the
+  partner's clock. The Retry from meeting point bind and the pause menu's entry (Practice mode
+  with a partner) load it; without Instant savestates they say what they need. **Loop between
+  meeting points** loads it again each time the next meeting point is met, with the pass's time
+  as a toast.
 
 ## Links (#1496, AT2)
 
 A link is a moment in the recording where one robot used something the other one made. The
 links are read once per track, on the loader thread: `build_links` in `partner_links.{h,cpp}`,
 called by `Replay::load` after `build_track`. They go into `replay_demo_t::m_links`, sorted by
-block tick (committed links by their use). Nothing plays them yet: that is AT3. The rules are
+block tick (committed links by their use). The partner's clock plays them (AT3). The rules are
 in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
 
 - **Each link** has `m_made` (`p`), `m_used` (`c`, or the runner's first use `k`), `m_end` (`e`,
@@ -651,7 +634,7 @@ and the safety net under every hold.
   A replay lands one of them (a guest's positions come every 3 or 4 ticks, and the slide down the
   wall doesn't repeat), so the counter stays at 1. The player's half, `button_fling_2`, only
   counts within 2 s of the partner's press, which comes at the run's moment with nothing waiting
-  for it. With Wait for me on, then, the partner waited at the door's hold (737) for good. #1000
+  for it. The partner then waited at the door's hold (737) for good. #1000
   had the partner wait for the player's half through an input gate in the map's gate list; #1004
   removed it, as the partner's own double press now lands ("The run's outcomes", below), and the
   player presses nothing. No other coop map has this counter (a scan of the 55 coop
@@ -687,7 +670,7 @@ with `SetAnimation open` in `test_hold_tick`, and, from the WR demos (`P2SR_TEST
 without them), `test_wall_repulsion_doors` and `test_bridge_testing_ball` (since #1004 the held
 sync's). The Fling Crushers checks are #1004's.
 
-Hidden game runs (Windows, all with Wait for me on, blue replaying the WR's host half):
+Hidden game runs (Windows, blue replaying the WR's host half):
 - `tests/game/partner_wall_repulsion.cfg`: airlock 1's second door opened at server tick 666
   (`open`), and the exit door at 1110 (`SetAnimation open`). The partner waited 0 ticks at both
   and finished the run. Without the fix it stood in the airlock with the door open.
@@ -783,7 +766,7 @@ relay's parameter); from the WR demos (`P2SR_TEST_DEMOS`, skipped without them)
 replay hearing only the first does `PressOut` and `PressIn` for the rest) and
 `test_bridge_testing_ball` (the held sync puts the ball back past the wall).
 
-Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats, the
+Hidden game runs (Windows, blue replaying the WR's host half, no cheats, the
 player pressing nothing):
 - `tests/game/partner_fling_crushers.cfg`: the relay heard the partner's own first press of
   `button_fling_1` (run tick 684, server 423: `button_timer_1` Press, `counter_startdoor` Add)
@@ -870,7 +853,7 @@ unplaced, missed), the console lines, the sync's side at a portal crossing (Door
 played replays: a portal landing 60 units off is moved, one never placed is found beside its
 pair, and one with no portal of the pair is missed with nothing run.
 
-Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats), one
+Hidden game runs (Windows, blue replaying the WR's host half, no cheats), one
 game per map. "Before" is the partner's portals whose own shot didn't land (each was missed
 before #1007); "after" is what is still missed:
 
@@ -902,7 +885,7 @@ before #1007); "after" is what is still missed:
 
 Each of the ten maps of the world record coop runs, played whole in a hidden game twice: the
 partner as orange (blue driven by the test drive from the host's demo) and the partner as blue
-(orange driven from the guest's demo, the robots switched), with Wait for me and Skip ahead on.
+(orange driven from the guest's demo, the robots switched).
 `tests/game/partner_full_runs.ps1` plays them, one game per map and side, and writes the table
 below from each game's log (`-Maps` and `-Sides` pick rows; `-Debug` adds the map's events,
 the portals and portal guns at the start and the end, the drive's log and a picture).
@@ -971,7 +954,7 @@ server ticks the partner waited at holds for the driven player.
 | Wall Repulsion | blue | yes | 1058 (1055) | 4 / 0 / 0 | 2 | 1 | 0 | 3 | 12 | yes |
 
 The waits of 1 to 12 ticks are the partner holding for a portal or press of the driven player
-that came a few ticks later in our game than in the run (Wait for me doing its job); the run
+that came a few ticks later in our game than in the run; the run
 times stay within 8 ticks of the WR. No hold gave up in any row.
 
 **What isn't clean, and why** (not fixed in #1009; #1026 below takes each up):
@@ -984,13 +967,11 @@ times stay within 8 ticks of the WR. No hold gave up in any row.
   portal can be up to two ticks late, and its commands' lag (3 ticks) is one figure for the whole
   run. The same happens with either robot as the partner. A fix would hold the partner's shot
   while the other player is going into its pair.
-- **Vertical Flings blue 1103: a skip ahead outran a falling cube.** The driven orange stands at
-  the exit door from about run tick 1008, as it did in the run, and Skip ahead (on in these
-  runs) moved the partner from 1008 to 1072. Its second race button press at 957 made the
+- **Vertical Flings blue 1103: a skip outran a falling cube.** The driven orange stands at
+  the exit door from about run tick 1008, as it did in the run, and a skip moved the partner from 1008 to 1072. Its second race button press at 957 made the
   dropper's cube; 64 ticks of the world's time were skipped, so at 1103 our cube was still
   788 units up in the dropper and the pickup missed. Its drop (1173) and the ball button's press
-  (1175) were done for it, and the chamber finished on the WR's time. With Skip ahead off it
-  wouldn't skip.
+  (1175) were done for it, and the chamber finished on the WR's time.
 - **Fling Crushers orange 963: a hard sync across a portal.** The run jumps into blue's wall
   portal between 958 and 960 while pressing use; our partner, hard synced to its run at 951, 954
   and 958 for those presses (each 1 to 2 units), stays at the near side, and the sync for the
@@ -1022,7 +1003,7 @@ update (6), `test_pickup_comes_later` and `match_entity`'s own index farther awa
 The rows #1009 left unclean, taken up one by one; the runner and its table are #1009's.
 
 **What was wrong, and the fix for each:**
-1. **Vertical Flings blue 1103: Skip ahead outran a falling cube.** A skip moves the partner's
+1. **Vertical Flings blue 1103: a skip outran a falling cube.** A skip moves the partner's
    run ahead, but the world's clock doesn't skip: the dropper's cube the run picks up at 1103
    was still falling until 1102 (the run took it as it landed), so after a skip from 1008 our
    cube was still in the dropper. The demo now keeps, for each pickup, the last packet that moved
@@ -1065,8 +1046,8 @@ The rows #1009 left unclean, taken up one by one; the runner and its table are #
    (`demos::carried_t::m_coming`); a pickup whose object flew `catch_travel` (256) units or more,
    far from the player, is a catch, and the replay waits, standing, at the last moment on the ground
    between 90 and 30 ticks before it until one of our objects is within `catch_reach` (48) of
-   where the run's was there (`catch_hold`, a hold of kind `catches` that Wait for me's toggle
-   doesn't clear; it gives up after `catch_give_up`, 600, ticks). Orange waits 177 ticks there
+   where the run's was there (`catch_hold`, a hold of kind `catches` that no setting
+   clears; it gives up after `catch_give_up`, 600, ticks). Orange waits 177 ticks there
    and catches the next ball. The first ball (`ball_training`, rolling off its conveyor at 1507)
    is a catch too and is in step with ours: its wait ends at once.
 
@@ -1238,7 +1219,6 @@ movement off and on (#1118) and a placement that keeps interpolation (#1120).
 | Its inputs | none: no commands | the run's commands every tick | the run's commands every tick: with the movement scaled to 0 they still give its view, shots and uses (`CGameMovement::ProcessMovement` is the only reader of the value, and scales only the frame time) |
 | A step over a portal | `SetOrigin` past 64 units | a pull-back, or left to cross on its own within the portal slack | a teleport when the step is longer than any run goes in a tick (`fastest`), counted and logged |
 | Portals, pickups, buttons | placed or fired directly, 2 ticks early, retried | the run's outcomes (#1004, #1007): its own shots and uses, else done for it | unchanged |
-| Waiting for the player | never | Wait for me and Skip ahead to me, opt-in | unchanged, opt-in |
 | Our timer's start moving the run's start | n/a (it plays from its own clock) | only the start tick moved: the newest command's tick, the last sync and shot ticks, and the signal, drop and outcome cursors kept the old start's values | the timeline starts again from the timer's tick (`start`), every clock and cursor fresh |
 | Near the finish | placed at the host's snapshot positions | its run | its run |
 
@@ -1256,8 +1236,7 @@ movement off and on (#1118) and a placement that keeps interpolation (#1120).
    caught up. `timer_started` now restarts the timeline.
 
 The other suspects from the investigation didn't show in these runs. The guest's command lag and
-the outcomes' schedule gave no misses, and no object was matched wrong. Catch holds only exist with
-Wait for me on.
+the outcomes' schedule gave no misses, and no object was matched wrong.
 
 ### Before and after (2026-12-12)
 
@@ -1277,7 +1256,7 @@ playback was moved back 15 times in three runs, the placed one never. At Lasers'
 same portal step was teleported twice: the position the replay reads was a tick old after the
 first one. It goes to the same place, so nothing shows.
 
-**Limits.** The runs used Wait for me and Skip ahead off, the defaults. Linux wasn't run in game.
+**Limits.** Linux wasn't run in game.
 The near-finish host snapshots p2-practice uses aren't copied; no run here needed them.
 
 ## 1:1 with p2-practice (#1129)
@@ -1300,9 +1279,7 @@ stays off and `p2sr_status` says why; a placement the game refuses mid-run stops
 | A long step | a teleport past 64 units | a teleport past the fastest step a run makes (about 100 units a tick) | a teleport past 64 units a tick (`jump_reach`) |
 | Before a shot or use | nothing: it is on its run | put on its run first (a hard sync), even when a unit off | nothing: it is on its run |
 | No placement in this game | n/a | steering and pull-backs, with two settings | off, the reason in `p2sr_status` |
-| Waiting for a ball in flight | never waits | always, even with Wait for me off | only with Wait for me on |
 | The test drive's player | n/a | steered (it got no placement) | placed as the partner is |
-| Wait for me, Skip ahead to me | never waits | opt-in | opt-in, unchanged (checked in game below) |
 
 ### What stays different
 
@@ -1337,8 +1314,7 @@ stays off and `p2sr_status` says why; a placement the game refuses mid-run stops
 
 Hidden game runs, partner orange, `partner_full_runs.ps1 -Seconds 120` on Windows, from the
 world records' board demos (Doors 184545/184544, Lasers 67590/67591, Infinifling 160256/160257),
-the same for both builds. "Before" is `main` at bc2a8d7c, "after" this change. Wait for me and Skip
-ahead to me off, the defaults.
+the same for both builds. "Before" is `main` at bc2a8d7c, "after" this change.
 
 | Chamber | WR | Finished before / after | Placement teleports before / after | Hard syncs before / after | Pull-backs before / after (partner, driven player) | Outcomes landed + done for it, before / after | Off where placed a tick before, after |
 |---|---|---|---|---|---|---|---|
@@ -1353,16 +1329,6 @@ had the partner from its last placement a tick later; it grows with its speed (t
 flings), about one tick of its own velocity, and stays under 64 units, so it never teleports for
 it. A portal it was placed into takes it through by itself (the portal trips). #1139 found where
 that tick came from and replaced this measure (below).
-
-**Wait for me and Skip ahead to me** still work placed (one hidden run each, Windows). On Lasers
-with Wait for me on (`tests/game/partner_waits_lasers.cfg`, the driven blue held 300 ticks before
-its portals) the partner waited for blue's portals, 271 and 27 ticks, then for nothing else, and
-the chamber finished in 1397 ticks, the record's 1097 plus the 300. With Skip ahead to me on too
-(`partner_skip_ahead.cfg`) the partner, held 400 ticks at 716, skipped from 717 to 945 while blue
-waited at airlock door 2, and the door opened. Both test scripts now turn their rows on themselves
-(Wait for me is off by default since 2026-12-12, and Settings rows of practice tools can't be
-toggled outside Practice since #1102), and the skip's hold moved past the partner's pickup at
-713, which a skip may not pass (#1026).
 
 ## The game's movement stays on (#1139)
 

@@ -24,10 +24,16 @@ namespace p2sr::recorded_partner {
 		};
 
 		// what the cue says a link waits for; false for a link it doesn't
-		// say (a join, a contact, a hold: AT4's words).
+		// say (a carrier's and a gel's words wait for AT5 and AT6 to build them).
 		bool sync_wait( const link_t& link, partner_sync::wait_t& wait ) noexcept {
-			if( link.m_side != link_side_t::wait )
-				return false;
+			if( link.m_side == link_side_t::hold ) {
+				wait = partner_sync::wait_t::come_through;
+				return true;
+			}
+			if( link.m_side == link_side_t::ready ) {
+				wait = partner_sync::wait_t::pass;
+				return true;
+			}
 			switch( link.m_kind ) {
 			case link_kind_t::portal:
 				wait = partner_sync::wait_t::portal;
@@ -42,7 +48,11 @@ namespace p2sr::recorded_partner {
 				wait = partner_sync::wait_t::object;
 				return true;
 			case link_kind_t::join:
+				wait = partner_sync::wait_t::join;
+				return true;
 			case link_kind_t::contact:
+				wait = partner_sync::wait_t::contact;
+				return true;
 			case link_kind_t::carrier:
 				break;
 			}
@@ -172,6 +182,7 @@ namespace p2sr::recorded_partner {
 		m_fetching = false;
 		m_demo_path.clear( );
 		m_cued = m_countdown = m_wait_link = -1;
+		m_told.clear( );
 	}
 
 	bool RecordedPartner::run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept {
@@ -311,6 +322,16 @@ namespace p2sr::recorded_partner {
 				sync( { partner_sync::kind_t::waited, 0, nullptr, states[ ended ].m_blocked, ours, wait } );
 			m_wait_link = -1;
 		}
+		// a committed link that wasn't there when the partner used it: said once.
+		if( m_told.size( ) != links.size( ) )
+			m_told.assign( links.size( ), 0 );
+		for( std::size_t index = 0; index < links.size( ); ++index ) {
+			if( states[ index ].m_missed && !m_told[ index ] && sync_wait( links[ index ], wait ) ) {
+				m_told[ index ] = 1;
+				console_print( "[p2sr] recorded_partner: Partner didn't wait %s\n", partner_sync::waits_for( wait ) );
+				sync( { partner_sync::kind_t::missed, 0, nullptr, 0, 0, wait } );
+			}
+		}
 		if( blocked < 0 )
 			return;
 		m_wait_link             = blocked;
@@ -318,7 +339,7 @@ namespace p2sr::recorded_partner {
 		if( blocked == m_cued || now.m_blocked < cue_after || !sync_wait( links[ static_cast< std::size_t >( blocked ) ], wait ) )
 			return;
 		m_cued = blocked;
-		console_print( "[p2sr] recorded_partner: Partner waiting for %s\n", partner_sync::waits_for( wait ) );
+		console_print( "[p2sr] recorded_partner: Partner waiting %s\n", partner_sync::waits_for( wait ) );
 		sync( { partner_sync::kind_t::waiting, 0, nullptr, 0, 0, wait } );
 	}
 
@@ -382,7 +403,8 @@ namespace p2sr::recorded_partner {
 		if( armed( ) && m_replay.ready( ) && kept.m_kept && std::strcmp( map, m_map ) == 0 ) {
 			m_replay.load_clock( kept );
 			m_cued = m_countdown = m_wait_link = -1;
-			m_rewound                          = true;
+			m_told.clear( );
+			m_rewound = true;
 		}
 	}
 
@@ -414,9 +436,10 @@ namespace p2sr::recorded_partner {
 		partner.m_session_started = true;
 		partner.m_end_said        = false;
 		partner.m_cued = partner.m_countdown = partner.m_wait_link = -1;
-		partner.m_run_origin                                       = event.m_tick;
-		partner.m_next_meeting                                     = 0;
-		partner.m_rewound                                          = false;
+		partner.m_told.clear( );
+		partner.m_run_origin   = event.m_tick;
+		partner.m_next_meeting = 0;
+		partner.m_rewound      = false;
 		partner.sync( { partner_sync::kind_t::level, 0, nullptr, 0, 0, { }, partner.m_robot == robot_t::orange } );
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
