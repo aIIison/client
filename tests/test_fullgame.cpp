@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -340,6 +341,54 @@ namespace p2sr::tests {
 				             element.split_text( ), element.sum_of_best_text( ) );
 
 			return empty && first && faded && finished && second && slower && options;
+		}
+
+		// the HUD's sum of best is the selected category's (#1485): after
+		// Cooperative: All Main Courses, Single Player shows its own, before
+		// its run starts, and the coop one comes back with its category.
+		bool test_fullgame_hud_category( ) {
+			TempFolder            folder{ "fullgame_hud_category" };
+			rig_t                 rig;
+			Ui                    ui;
+			hud::HudRegistry      registry;
+			fullgame::FullgameHud element;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			// a finished run of each: Single Player in 3.00, AMC in 9.00.
+			for( const auto& [ id, ticks ] : { std::pair{ "sp", 180 }, std::pair{ "coop_amc", 540 } } ) {
+				const fullgame::category_t& category = *fullgame::find_category( id, false );
+				attempt_t                   attempt{ };
+				std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", category.m_first_map );
+				fullgame::store_category( category, attempt.m_category, sizeof( attempt.m_category ) );
+				attempt.m_result     = attempt_result_t::finished;
+				attempt.m_ticks      = ticks;
+				attempt.m_started_at = 1;
+				const split_t split{ "End", ticks };
+				rig.m_store.record_attempt( attempt, &split, 1 );
+			}
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+			registry.install( ui, nullptr );
+			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
+				return false;
+
+			rig.m_timer.set_category( "coop_amc", false );
+			rig.frame( 1 );
+			const bool coop = std::strcmp( element.sum_of_best_text( ), "9.00" ) == 0;
+			rig.m_timer.set_category( "sp", false );
+			rig.frame( 2 );
+			const bool single = std::strcmp( element.sum_of_best_text( ), "3.00" ) == 0;
+			rig.m_timer.set_category( "coop_amc", false );
+			rig.frame( 3 );
+			const bool back = std::strcmp( element.sum_of_best_text( ), "9.00" ) == 0;
+
+			element.remove( );
+			registry.remove( );
+			if( !( coop && single && back ) )
+				std::printf( "  coop=%d single=%d back=%d sum=%s\n", coop, single, back, element.sum_of_best_text( ) );
+
+			return coop && single && back;
 		}
 
 		// what a mod sees of the fullgame timer (#169): its start, map splits
@@ -1419,6 +1468,7 @@ namespace p2sr::tests {
 		    { "fullgame chapter setup timer", test_chapter_setup_timer },
 		    { "fullgame names", test_fullgame_names },
 		    { "fullgame hud gold", test_fullgame_hud_gold },
+		    { "fullgame hud category", test_fullgame_hud_category },
 		    { "fullgame practice golds", test_fullgame_practice_golds },
 		    { "fullgame legality", test_fullgame_legality },
 		    { "fullgame coop rules", test_fullgame_coop_rules },
