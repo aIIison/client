@@ -556,13 +556,8 @@ the run, one robot used something the other one made ("Links", below). The plan 
   fades in and waits for the meeting ("Partner caught up"). No effect at its feet. Without the
   fade there is no catch up, and never in Exact.
 - **Savestates:** each slot keeps the clock and the link states and puts them back on load.
-- **Retry from meeting point** (RP8, #1428): at the level's start and at each meeting point met
-  after it (not the exit; in Exact too), Practice takes an instant savestate of both
-  robots into a tenth slot (`practice::meeting_slot`, past the player's nine), with the
-  partner's clock. The Retry from meeting point bind and the pause menu's entry (Practice mode
-  with a partner) load it; without Instant savestates they say what they need. **Loop between
-  meeting points** loads it again each time the next meeting point is met, with the pass's time
-  as a toast.
+- **No automatic savestates** (since 2026-12-21): Retry from meeting point and Loop between
+  meeting points (RP8, #1428) are gone; meeting points take no savestate of their own.
 
 ## Links (#1496, AT2)
 

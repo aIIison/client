@@ -280,7 +280,7 @@ once that task is merged.
   recording's half on time sees the recording's partner tick for tick, because no link ever
   blocks. The other choice, **Exact playback**, never looks at links at all ("Settings").
   Meeting points as a mode goes.
-- Meeting points stay as the map's facts: they give the join links, the retry savestates, the
+- Meeting points stay as the map's facts: they give the join links, the
   sync pills and splits, and the places Catch up goes to.
 
 ### Why the meeting point clock was wrong
@@ -776,8 +776,6 @@ Each server tick, in order:
 - **A savestate** saves `m_track` and the link states (`clock_save_t`); a load puts them back.
   State checks then read the loaded world by themselves; the kept ones (a join met, the
   runner's use of a hold, a heard press) come from the save.
-- **Retry from meeting point** and **Loop between meeting points** (#1428) load the savestate
-  taken when the join was met, so they get the same.
 - **A level change:** a new track with its own links.
 - **Portal and gate entity indices** are looked up at the level's start and after a savestate
   load, never per tick.
@@ -1150,11 +1148,9 @@ Read from hidden runs with each robot's health logged every 0.25 s, and from the
    - Level changes are the game's own, and the next level's partner is ready at its spawn.
    - In a full run, the hub, cutscenes and the Hub 5 skip play as in a run.
 5. **Retrying** (RP8):
-   - **Retry from meeting point** (a bind, and the practice panel): loads the savestate the
-     client took when the last meeting point was met, with the partner's clock.
    - **Restart level:** as today, from the level's start.
-   - **Loop segment:** today's segment loops get meeting points as their ends, so a tight
-     section repeats by itself.
+   - The player's own savestates and segment loops, as today. No automatic savestate at
+     meeting points (removed on 2026-12-21).
 6. **Choosing another level:** the pause menu's chamber list, as today; the session gives
    whichever level of the set loads its partner.
 7. **The end:** the run-finished panel shows the levels' times against the set's own, and the
@@ -1340,7 +1336,7 @@ task needs the tasks it names merged into `recorded-partner`.
 | AT6. Gel the runner brings | #1503 | C | AT3, AT5 |
 | RP6. The full run session | #1427 | C | RP3, RP4, RP5 |
 | RP7. The partner screen | #1430 | C | RP4, RP6, FB4 |
-| RP8. Retry from a meeting point | #1428 | C | RP5 |
+| RP8. Retry from a meeting point (removed 2026-12-21) | #1428 | C | RP5 |
 | RP9. Sync feedback | #1429 | C | RP5 |
 | FB1. speedrun.com fullgame boards client | #1420 | A | none |
 | FB2. A run's demos: find, download, unpack, sort | #1421 | A | none |
@@ -1473,6 +1469,8 @@ task needs the tasks it names merged into `recorded-partner`.
   - A run with no downloadable demos offers Import folder and your own demos.
 
 **RP8. Retry from a meeting point** · `needs-game` `os:both` `area:features`
+- **Removed on 2026-12-21:** the maintainer saw no use for automatic savestates at meeting
+  points; the pause entry, the two binds and their savestate slot went. Kept below as history.
 - **Goal:** an automatic instant savestate when a meeting point is met (both robots, #771); Retry
   from meeting point as a bind and a practice panel button; segment loops between meeting points.
 - **Scope:** `src/features/practice/`, `src/features/pause/` and `src/ui/screens/pause/` (the

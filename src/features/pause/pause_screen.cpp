@@ -12,7 +12,7 @@
 namespace p2sr::pause {
 	namespace {
 		// the entries as the menu shows them, top to bottom.
-		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::retry_meeting, entry_t::select_chamber, entry_t::swap_host, entry_t::settings,
+		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::select_chamber, entry_t::swap_host, entry_t::settings,
 		                           entry_t::session_settings, entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
 		static_assert( sizeof( shown ) / sizeof( shown[ 0 ] ) == static_cast< std::size_t >( entry_t::count ), "every entry is shown once" );
 
@@ -139,7 +139,7 @@ namespace p2sr::pause {
 			return false;
 
 		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_integer( m_model, "confirm", &m_confirm ) &&
-		             ui.bind_toggle( m_model, "confirm_switch", &m_confirm_switch ) && ui.bind_toggle( m_model, "retry_shown", &m_retry_shown ) && m_badge.bind( ui, m_model ) &&
+		             ui.bind_toggle( m_model, "confirm_switch", &m_confirm_switch ) && m_badge.bind( ui, m_model ) &&
 		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) && ui.bind_text( m_model, "map", m_view.m_map, sizeof( m_view.m_map ) ) &&
 		             ui.bind_text( m_model, "detail", m_view.m_detail, sizeof( m_view.m_detail ) ) && ui.bind_toggle( m_model, "can_restart", &m_view.m_can_restart ) &&
 		             ui.bind_toggle( m_model, "restart_run", &m_view.m_restart_run ) &&
@@ -253,7 +253,6 @@ namespace p2sr::pause {
 		if( m_to_practice )
 			copy_text( m_view.m_select_note, "Back to the Practice screen" );
 		read_swap( );
-		read_retry( );
 		m_focus          = static_cast< std::int32_t >( entry_t::resume );
 		m_picking        = false;
 		m_confirm        = -1;
@@ -294,8 +293,7 @@ namespace p2sr::pause {
 	void PauseScreen::set_focus( std::int32_t focus ) {
 		const bool off = ( focus == static_cast< std::int32_t >( entry_t::restart ) && !m_view.m_can_restart ) ||
 		                 ( focus == static_cast< std::int32_t >( entry_t::select_chamber ) && !m_view.m_can_select ) ||
-		                 ( focus == static_cast< std::int32_t >( entry_t::swap_host ) && !m_swap.m_can_act ) ||
-		                 ( focus == static_cast< std::int32_t >( entry_t::retry_meeting ) && !m_retry_shown );
+		                 ( focus == static_cast< std::int32_t >( entry_t::swap_host ) && !m_swap.m_can_act );
 		if( focus < 0 || focus > last_entry || off )
 			return;
 
@@ -508,13 +506,6 @@ namespace p2sr::pause {
 			if( !actions.m_restart || !actions.m_restart( context ) )
 				notice( m_view.m_restart_run ? "The run couldn't restart" : "The chamber couldn't restart" );
 			break;
-		case entry_t::retry_meeting:
-			if( !m_retry_shown )
-				break;
-			close( );
-			if( !actions.m_retry_meeting || !actions.m_retry_meeting( context ) )
-				notice( "Couldn't go back to the last meeting point" );
-			break;
 		case entry_t::select_chamber:
 			if( !m_view.m_can_select ) {
 				notice( m_view.m_select_note );
@@ -618,7 +609,6 @@ namespace p2sr::pause {
 		screen->m_mode           = event.m_mode == run_mode_t::run ? 0 : 1;
 		screen->m_confirm_switch = false;
 		screen->m_panel.set_practice( event.m_mode == run_mode_t::practice );
-		screen->read_retry( );
 		if( screen->picking( ) )
 			screen->m_panel.select( screen->m_picked );
 		screen->publish( );
@@ -647,13 +637,6 @@ namespace p2sr::pause {
 			screen->m_panel.tick( event.m_frame_time );
 		if( changed || swap )
 			screen->publish( );
-	}
-
-	void PauseScreen::read_retry( ) {
-		const pause_actions_t& actions = m_sources.m_actions;
-		m_retry_shown                  = m_mode == 1 && actions.m_partner_session && actions.m_partner_session( actions.m_context );
-		if( m_focus == static_cast< std::int32_t >( entry_t::retry_meeting ) && !m_retry_shown )
-			m_focus = static_cast< std::int32_t >( entry_t::resume );
 	}
 
 	bool PauseScreen::read_swap( ) {
