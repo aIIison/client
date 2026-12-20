@@ -12,7 +12,8 @@ namespace p2sr::speedrun {
 	inline constexpr const char* game_id{ "om1mw4d2" };
 	inline constexpr const char* api_base{ "https://www.speedrun.com/api/v1" };
 
-	// how many runs of a board are asked for: the board's top, in one page.
+	// the runs of one page of a board. speedrun.com's leaderboard answer has
+	// no offset, so the next page is the board asked again this much deeper.
 	inline constexpr std::int32_t board_top{ 100 };
 
 	// one runner: a speedrun.com user, or a guest known only by name.
@@ -51,8 +52,9 @@ namespace p2sr::speedrun {
 	// whether text can be a speedrun.com id: 1 to 16 letters and digits.
 	bool valid_id( const char* text ) noexcept;
 
-	// the request URLs; empty for an unknown category or a bad id.
-	std::string board_url( const char* client_category );
+	// the request URLs; empty for an unknown category or a bad id. top is
+	// the places asked for, from the first.
+	std::string board_url( const char* client_category, std::int32_t top = board_top );
 	std::string run_url( const char* run_id );
 
 	// a board answer (/leaderboards/...?embed=players) and a run answer

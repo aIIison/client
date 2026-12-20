@@ -136,12 +136,12 @@ namespace p2sr::speedrun {
 		return size > 0;
 	}
 
-	std::string board_url( const char* client_category ) {
+	std::string board_url( const char* client_category, std::int32_t top ) {
 		const board_key_t* key = board_key( client_category );
-		if( !key )
+		if( !key || top <= 0 )
 			return { };
 
-		std::string url = std::string{ api_base } + "/leaderboards/" + game_id + "/category/" + key->m_category + "?top=" + std::to_string( board_top ) + "&embed=players";
+		std::string url = std::string{ api_base } + "/leaderboards/" + game_id + "/category/" + key->m_category + "?top=" + std::to_string( top ) + "&embed=players";
 		if( key->m_variable )
 			url += std::string{ "&var-" } + key->m_variable + "=" + key->m_value;
 		return url;

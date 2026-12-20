@@ -157,10 +157,10 @@ namespace p2sr::sandbox {
 				options.m_fullgame_menu = true;
 				// --fullgame-menu stats [many]: the runs page's stats; many has 1000 attempts.
 				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244, #1255).
-				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426).
+				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426);
+				// board-long | board-more | board-more-failed: its pages (#1510).
 				const std::string stage = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" || stage == "board" || stage == "board-sp" ||
-				    stage == "board-download" )
+				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" || stage.rfind( "board", 0 ) == 0 )
 					options.m_stats = arguments[ ++index ];
 				else if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;
@@ -935,6 +935,8 @@ namespace p2sr::sandbox {
 			m_pause.frame( );
 		if( m_options.m_cm )
 			m_cm.frame( );
+		if( m_options.m_fullgame_menu )
+			m_fullgame_menu.frame( );
 		if( m_options.m_demos )
 			m_demos.frame( );
 		if( m_options.m_cm_finish )

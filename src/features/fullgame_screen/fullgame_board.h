@@ -14,8 +14,24 @@
 // challenge mode board's look. Portable and UI-free, so the tests check it
 // with the recorded answers.
 namespace p2sr::fullgame {
-	// the runs shown: the board's top, which is all the client asks for.
-	inline constexpr std::size_t max_board_rows{ static_cast< std::size_t >( speedrun::board_top ) };
+	// the rows bound at once: the list's row window (ui/row_window.h), the
+	// rows in view and spare rows on both sides.
+	inline constexpr std::size_t board_window_rows{ 24 };
+
+	// the board's pages (#1510): the list loads the next one as its window
+	// comes within this many rows of the end.
+	inline constexpr std::int32_t board_page_margin{ static_cast< std::int32_t >( board_window_rows ) };
+
+	// where the board's pages are. speedrun.com's leaderboard answer has no
+	// offset: a page is the board asked again board_top places deeper, and
+	// its runs past the last place held are appended, so the rows held keep
+	// their places.
+	struct board_pages_t {
+		std::int32_t m_top;     // the places held: the last page answered's top
+		bool         m_asking;  // a page is out
+		bool         m_failed;  // the last page couldn't load; retry_page asks it again
+		bool         m_ended;   // the board has no more runs
+	};
 
 	// what a run's demos are to the client.
 	enum class demo_links_t : std::int32_t {
@@ -45,8 +61,26 @@ namespace p2sr::fullgame {
 	// one run as a row; index is its place in the board's runs.
 	board_row_t board_row( const speedrun::run_t& run, std::int32_t index );
 
-	// the board's rows, as many as capacity holds. returns the row count.
-	std::size_t build_board_rows( const std::vector< speedrun::run_t >& runs, board_row_t* rows, std::size_t capacity );
+	// the rows of a window of capacity runs from first on, each in its
+	// row_window_slot. a slot that holds its run already isn't formatted
+	// again; a new board starts with every slot's m_run at -1. returns the
+	// rows bound.
+	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows, std::size_t capacity );
+
+	// the top to ask the next page for, now that the list's window ends at
+	// window_end (one past its last row) of held rows; 0 for none: a page
+	// is out, the last one failed, the board ended or the window is far
+	// from the end. the caller asks it and sets m_asking.
+	std::int32_t next_page( const board_pages_t& pages, std::size_t held, std::int32_t window_end ) noexcept;
+
+	// a page's answer: runs is the board to the page's top, or null when it
+	// couldn't load. appends the runs past held's last place and returns how
+	// many; the board ends with a page shorter than its top or one that adds
+	// nothing.
+	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs, std::vector< speedrun::run_t >& held );
+
+	// Retry: the failed page's top, to ask again; 0 when none failed.
+	std::int32_t retry_page( board_pages_t& pages ) noexcept;
 
 	// what Watch plays of a run's sorted demos (run_demos::sort_demos): one
 	// robot's view through the run. a coop run often links both runners'

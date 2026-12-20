@@ -5,12 +5,15 @@
 #include "demos/stamp_format.h"
 #include "display_format.h"
 #include "files.h"
+#include "row_window.h"
 #include "run_demos/run_links.h"
 #include "store.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <utility>
 
 namespace p2sr::fullgame {
 	namespace {
@@ -186,11 +189,46 @@ namespace p2sr::fullgame {
 		return row;
 	}
 
-	std::size_t build_board_rows( const std::vector< speedrun::run_t >& runs, board_row_t* rows, std::size_t capacity ) {
-		std::size_t count = 0;
-		for( ; count < runs.size( ) && count < capacity; ++count )
-			rows[ count ] = board_row( runs[ count ], static_cast< std::int32_t >( count ) );
+	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows, std::size_t capacity ) {
+		const auto        total = static_cast< std::int32_t >( runs.size( ) );
+		const std::size_t count = runs.size( ) < capacity ? runs.size( ) : capacity;
+		first                   = std::clamp( first, 0, total - static_cast< std::int32_t >( count ) );
+		for( std::int32_t run = first; run < first + static_cast< std::int32_t >( count ); ++run ) {
+			board_row_t& row = rows[ row_window_slot( run, static_cast< std::int32_t >( capacity ) ) ];
+			if( row.m_run != run )
+				row = board_row( runs[ static_cast< std::size_t >( run ) ], run );
+		}
 		return count;
+	}
+
+	std::int32_t next_page( const board_pages_t& pages, std::size_t held, std::int32_t window_end ) noexcept {
+		if( pages.m_asking || pages.m_failed || pages.m_ended || window_end + board_page_margin < static_cast< std::int32_t >( held ) )
+			return 0;
+		return pages.m_top + speedrun::board_top;
+	}
+
+	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs, std::vector< speedrun::run_t >& held ) {
+		pages.m_asking = false;
+		pages.m_failed = !runs;
+		if( !runs )
+			return 0;
+
+		pages.m_top += speedrun::board_top;
+		const std::int32_t last   = held.empty( ) ? 0 : held.back( ).m_place;
+		const std::size_t  before = held.size( );
+		for( speedrun::run_t& run : *runs ) {
+			if( run.m_place > last )
+				held.push_back( std::move( run ) );
+		}
+		pages.m_ended = runs->size( ) < static_cast< std::size_t >( pages.m_top ) || held.size( ) == before;
+		return held.size( ) - before;
+	}
+
+	std::int32_t retry_page( board_pages_t& pages ) noexcept {
+		if( !pages.m_failed || pages.m_asking )
+			return 0;
+		pages.m_failed = false;
+		return pages.m_top + speedrun::board_top;
 	}
 
 	std::vector< std::string > watch_paths( const std::vector< run_demos::demo_t >& demos ) {
