@@ -458,6 +458,12 @@ namespace p2sr::tests {
 			ok                       = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" ) && rig->m_previews == previews + 1 && rig->m_preview != before;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) >= 10;
+			// the preview follows Scaling: nearest pixel with Point, filtered with Smooth.
+			image_t image{ };
+			bool    nearest{ };
+			ok = ok && find_ui_image( rig->m_preview.c_str( ), image, &nearest ) && !nearest;
+			ok = ok && rig->m_config.set_text( rig->m_config.find( scaling_setting ), point_choice ) && find_ui_image( rig->m_preview.c_str( ), image, &nearest ) && nearest;
+			ok = ok && rig->m_config.set_text( rig->m_config.find( scaling_setting ), smooth_choice ) && find_ui_image( rig->m_preview.c_str( ), image, &nearest ) && !nearest;
 
 			// the quickhud too: the gun's portals.
 			rig->m_crosshair.set_enabled( true, true );
@@ -613,7 +619,7 @@ namespace p2sr::tests {
 		}
 
 		// a hidden portal indicator (#953): no shapes and no portal gun read
-		// per frame, the stock brackets hidden even with its row off, and
+		// per frame, the stock brackets hidden only with its row on, and
 		// whoever hides them told when that changes.
 		bool test_quickhud_hidden( ) {
 			quickhud_options_t options{ };
@@ -655,11 +661,14 @@ namespace p2sr::tests {
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 8 && rig->m_gun_reads == reads;
 
-			// with the portal indicator's row off, the brackets stay hidden;
-			// showing it again brings them back, and says so.
+			// Hidden counts only with the portal indicator's row on: with it off the
+			// stock brackets show, whatever the style says, and nobody is told.
 			rig->m_crosshair.set_enabled( false, false );
-			ok = ok && rig->m_crosshair.hiding_brackets( ) && config.set_text( hidden, "brackets" ) && !rig->m_crosshair.hiding_brackets( ) && rig->m_stock_changes == 1;
-			ok = ok && config.set_text( hidden, hidden_choice ) && rig->m_stock_changes == 2;
+			ok = ok && !rig->m_crosshair.hiding_brackets( ) && !rig->m_crosshair.quickhud_hidden( ) && config.set_text( hidden, "brackets" ) && config.set_text( hidden, hidden_choice ) &&
+			     !rig->m_crosshair.hiding_brackets( ) && rig->m_stock_changes == 0;
+			// the row on again: hidden hides the brackets.
+			rig->m_crosshair.set_enabled( false, true );
+			ok = ok && rig->m_crosshair.hiding_brackets( ) && rig->m_crosshair.quickhud_hidden( );
 			rig->m_crosshair.remove( );
 			return ok && !rig->m_crosshair.hiding_brackets( );
 		}

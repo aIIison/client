@@ -39,8 +39,9 @@
 // portals change: per frame it reads the scale and, with the quickhud on,
 // the portal gun, and while both rows are off it does nothing but one
 // branch. The portal indicator can be hidden altogether (#953, its style
-// hidden_choice): nothing of it is drawn, the stock brackets are hidden too,
-// and the portal gun isn't read. The settings before #1415 are folded into
+// hidden_choice), only while Custom portal indicator is on: nothing of it is
+// drawn, the stock brackets are hidden too, and the portal gun isn't read.
+// With the row off the stock brackets show whatever the style says. The settings before #1415 are folded into
 // these once, at install (crosshair_migration.h).
 // In split screen (Solo Co-op) everything is per view (#1399, #1412): each
 // robot's view draws its own crosshair and portal indicator, shapes or
@@ -222,9 +223,14 @@ namespace p2sr::crosshair {
 			return m_installed && quickhud_drawn( );
 		}
 		// whether the stock brackets are hidden: the portal indicator draws in
-		// their place, or is hidden altogether.
+		// their place, or is hidden altogether. Only with the row on.
 		bool hiding_brackets( ) const noexcept {
-			return m_installed && ( m_quickhud || m_quickhud_options.m_hidden );
+			return m_installed && m_quickhud;
+		}
+		// whether the portal indicator is hidden altogether: the Hidden style
+		// counts only while Custom portal indicator is on.
+		bool quickhud_hidden( ) const noexcept {
+			return m_quickhud && m_quickhud_options.m_hidden;
 		}
 		// whether Scale with resolution is on: the stock crosshair's size row
 		// is in 1080p pixels too.
@@ -304,7 +310,7 @@ namespace p2sr::crosshair {
 			return m_picture.m_source[ 0 ] != '\0';
 		}
 		bool quickhud_drawn( ) const noexcept {
-			return m_quickhud && !m_quickhud_options.m_hidden;
+			return m_quickhud && !quickhud_hidden( );
 		}
 		bool quickhud_pictures( ) const noexcept {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
