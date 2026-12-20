@@ -216,8 +216,10 @@ namespace p2sr::recorded_partner {
 		const double track = static_cast< double >( m_demo.m_run_start ) + m_into;
 		double       stop  = no_stop;
 		link = held = no_link;
-		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ); ++index ) {
-			const std::int32_t block = m_demo.m_links[ index ].m_block;
+		for( std::size_t index = 0; ( !m_exact || m_trips_wait ) && index < m_demo.m_links.size( ); ++index ) {
+			const link_t&      one   = m_demo.m_links[ index ];
+			const bool         trip  = m_exact && one.m_kind == link_kind_t::portal && one.m_side == link_side_t::wait;
+			const std::int32_t block = trip ? one.m_used : m_exact ? -1 : one.m_block;
 			if( block < 0 || m_states[ index ].m_free || m_live[ index ].m_unreadable || static_cast< double >( block ) < track - 1e-6 || block >= stop )
 				continue;
 			stop = block;
@@ -266,20 +268,22 @@ namespace p2sr::recorded_partner {
 		return source == live_portal( m_slot, 1, m_last_tick ) || source == live_portal( m_slot, 2, m_last_tick );
 	}
 
-	bool Replay::runner_went_through( std::int32_t ran ) {
-		server_entity_t    one{ }, two{ };
-		const std::int32_t first = live_portal( m_slot, 1, m_last_tick ), second = live_portal( m_slot, 2, m_last_tick );
-		if( !m_watched.m_known || !m_runner_before_known || first < 0 || second < 0 || !m_sources.m_entity( m_sources.m_context, first, one ) ||
-		    !m_sources.m_entity( m_sources.m_context, second, two ) || !one.m_placed || !two.m_placed )
+	// the places the recording had the pair, not our live portals: a shot
+	// that lands a tick after the runner went through still counts, and a
+	// trip through the pair before it doesn't.
+	bool Replay::runner_went_through( const link_t& link, std::int32_t ran ) {
+		if( !m_watched.m_known || !m_runner_before_known )
 			return false;
 		const vector_t& from = m_runner_before;
 		const vector_t& to   = m_watched.m_position;
 		if( !trip( 0, from, std::max( ran, 1 ), to ) )
 			return false;
-		const auto by = [ & ]( const vector_t& place, const vector_t& portal ) {
-			return apart( place, portal ) <= gate_reach;
+		const auto by = [ & ]( const vector_t& place, const demos::gate_t& gate ) {
+			return apart( place, gate.m_position ) <= gate_reach;
 		};
-		return ( by( from, one.m_position ) && by( to, two.m_position ) ) || ( by( from, two.m_position ) && by( to, one.m_position ) );
+		const demos::gate_t& one = link.m_gates[ 0 ];
+		const demos::gate_t& two = link.m_gates[ 1 ];
+		return ( by( from, one ) && by( to, two ) ) || ( by( from, two ) && by( to, one ) );
 	}
 
 	bool Replay::passes( std::size_t index ) {
@@ -292,7 +296,7 @@ namespace p2sr::recorded_partner {
 		};
 		switch( link.m_kind ) {
 		case link_kind_t::portal:
-			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_went_through( m_last_tick - m_track_tick );
+			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_went_through( link, m_last_tick - m_track_tick );
 		case link_kind_t::gate: {
 			if( link.m_side == link_side_t::hold )
 				return runner && meets( link.m_volume, at );
@@ -401,6 +405,14 @@ namespace p2sr::recorded_partner {
 		const double       start = static_cast< double >( m_demo.m_run_start );
 		double             track = start + m_into;
 
+		// set_trips_wait: in the air before the trip until the pair serves.
+		for( std::size_t index = 0; m_exact && m_trips_wait && index < m_demo.m_links.size( ); ++index ) {
+			const link_t& link = m_demo.m_links[ index ];
+			if( link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && !m_states[ index ].m_free &&
+			    std::fabs( static_cast< double >( link.m_used ) - track ) <= ramp_ticks && passes( index ) )
+				m_states[ index ].m_free = true;
+		}
+
 		if( !m_exact ) {
 			// 1, 2: watch the links near the track and the holds whose
 			// production stands; free those whose check is old enough.
@@ -410,10 +422,11 @@ namespace p2sr::recorded_partner {
 				if( state.m_free || m_live[ index ].m_unreadable )
 					continue;
 				const bool near   = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
-				// a hold on the partner's portals stands once its pair does in our
-				// game: a shot lands a few ticks before or after the recording's.
+				// a hold on the partner's portals is watched a ramp before its
+				// pair stands: the runner may go through as the partner's shot
+				// lands, a few ticks before the recording's.
 				const bool pair   = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
-				const bool stands = link.m_side != link_side_t::wait && ( pair ? portals_serve( m_slot, link ) : track >= static_cast< double >( link.m_made ) );
+				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made ) - ( pair ? ramp_ticks : 0 );
 				if( near || stands ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )
@@ -484,7 +497,7 @@ namespace p2sr::recorded_partner {
 			if( link != no_link ) {
 				if( m_states[ link ].m_blocked == 0 ) {
 					const link_t& blocked = m_demo.m_links[ link ];
-					console_detail( "[p2sr] %s: stands at track tick %d (server tick %d) for its %s %s link (%s)\n", m_name, blocked.m_block, server_tick,
+					console_detail( "[p2sr] %s: stands at track tick %d (server tick %d) for its %s %s link (%s)\n", m_name, blocked.m_block >= 0 ? blocked.m_block : blocked.m_used, server_tick,
 					                link_kind_name( blocked.m_kind ), link_side_name( blocked.m_side ), link_name( blocked ) );
 				}
 				m_states[ link ].m_blocked += ran;

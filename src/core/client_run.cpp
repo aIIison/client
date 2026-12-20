@@ -272,7 +272,6 @@ namespace p2sr {
 			drive_sources.m_timer_ticks   = partner_sources.m_timer_ticks;
 			drive_sources.m_partner_slot  = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
 			drive_sources.m_partner_clock = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
-			drive_sources.m_files         = { meetings_folder, root };
 			require( m_test_drive.install( drive_sources ), "p2sr_test_drive couldn't start: no room for its event listeners" );
 		}
 

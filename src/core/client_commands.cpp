@@ -171,13 +171,6 @@ namespace p2sr {
 			                             []( const sdk::CCommand& command ) {
 				                             g_client.m_test_drive.swap_portals( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
 			                             } );
-		// p2sr_test_drive_adaptive <0|1>: the driven players play like a
-		// runner, waiting on their run's links (tests/game/partner_full_runs.ps1, #1499).
-		if( client.m_test_mode )
-			client.m_engine.add_command( "p2sr_test_drive_adaptive", "Drive the players on the adaptive clock (test mode only): p2sr_test_drive_adaptive <0|1>.",
-			                             []( const sdk::CCommand& command ) {
-				                             g_client.m_test_drive.adapt( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
-			                             } );
 		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
 		// partner stands that long there, so the player gets ahead of it
 		// (tests/game/partner_links_flings_standing.cfg, #1497).

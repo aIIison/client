@@ -208,7 +208,10 @@ namespace p2sr::recorded_partner {
 			                                                                    : 0;
 			const std::vector< demos::gate_t >& gates = demo.m_gates;
 
-			// 1: the partner through the runner's portals.
+			// 1: the partner through the runner's portals. its block is after
+			// its trip before: the runner's next pair may wait on that trip (a
+			// hold of theirs), so standing before it would stand for good.
+			std::int32_t trip_before = std::numeric_limits< std::int32_t >::min( );
 			for( std::size_t index = 1; other != 0 && index < demo.m_moments.size( ); ++index ) {
 				const demos::demo_moment_t& from = demo.m_moments[ index - 1 ];
 				const demos::demo_moment_t& to   = demo.m_moments[ index ];
@@ -221,8 +224,9 @@ namespace p2sr::recorded_partner {
 				link_t link       = make( link_kind_t::portal, link_side_t::wait, std::max( entry->m_open, exit->m_open ), from.m_tick );
 				link.m_gates[ 0 ] = *entry;
 				link.m_gates[ 1 ] = *exit;
-				finish( demo, link, link.m_used );
+				finish( demo, link, link.m_used, trip_before );
 				out.push_back( link );
+				trip_before = to.m_tick;
 			}
 
 			// 2: the runner through the partner's portals, once a placement.

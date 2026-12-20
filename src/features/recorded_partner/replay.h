@@ -826,6 +826,12 @@ namespace p2sr::recorded_partner {
 		// its own clock, one track tick a server tick, and looks at no link.
 		// a track that ends before its exit box stands in it either way.
 		// takes effect at the next level start.
+		// exact playback whose trips through the other player's portals wait
+		// for that pair (the test drive's): a person falling in a portal
+		// loop goes on looping until the shot lands.
+		void set_trips_wait( bool wait ) noexcept {
+			m_trips_wait = wait;
+		}
 		void set_exact( bool exact ) noexcept {
 			m_exact_next = exact;
 		}
@@ -956,13 +962,12 @@ namespace p2sr::recorded_partner {
 		// a link's live check against our game: its production is there now
 		// (a state), or the runner used it (a use, kept).
 		bool passes( std::size_t index );
-		// the runner's portals serve a portal link's entry and exit, either
-		// way round; the runner went through the partner's live portals
-		// since the last tick (ran server ticks).
 		// player slot's two live portals serve the link's entry and exit
 		// gates, either way round.
 		bool portals_serve( std::int32_t slot, const link_t& link );
-		bool runner_went_through( std::int32_t ran );
+		// the runner went from one of a link's two portal places to the
+		// other since the last tick (ran server ticks).
+		bool runner_went_through( const link_t& link, std::int32_t ran );
 		// the runner stands on a bridge out of one of the partner's live
 		// portals (its m_hGroundEntity's m_hSourcePortal, #1499).
 		bool runner_on_partner_bridge( );
@@ -1070,6 +1075,7 @@ namespace p2sr::recorded_partner {
 		vector_t                    m_runner_before{ };                             // the other player at the last follow
 		bool                        m_runner_before_known{ };
 		bool                        m_exact{ };       // Exact playback, this level
+		bool                        m_trips_wait{ };  // set_trips_wait
 		bool                        m_exact_next{ };  // from the next level start
 		bool                        m_swap_portals{ };
 		std::int32_t                m_catch_from{ -1 };   // the server tick the runner was first seen in the next meeting point
