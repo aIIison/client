@@ -691,15 +691,20 @@ namespace p2sr::recorded_partner {
 			m_load_ok = read_file( path, bytes, max_demo_bytes ) &&
 			            read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, final_ticks, m_load );
 			// the partner's own robot (its ground, #1496), and the runner's: from
-			// the runner's own demo of the same run, else as the partner's saw it.
+			// the runner's own demo of the same run, then as the partner's saw it.
 			const robot_t        theirs = m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
 			demos::robot_track_t runner, partner;
 			const bool           has_partner = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load.m_robot, partner );
 			bool                 has_runner  = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, runner );
 			if( m_load_ok && !other.empty( ) && read_file( other, bytes, max_demo_bytes ) ) {
 				share_timer( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
-				if( share_gates( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load ) )
-					has_runner = demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, runner );
+				demos::robot_track_t own;
+				if( share_gates( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load ) &&
+				    demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, own ) ) {
+					demos::continue_track( own, runner );
+					runner     = std::move( own );
+					has_runner = true;
+				}
 				share_outcomes( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
 			}
 			meetings::meetings_t meetings;

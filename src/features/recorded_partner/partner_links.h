@@ -60,6 +60,23 @@ namespace p2sr::recorded_partner {
 		ready,
 	};
 
+	// the place a gate is met in: its map box (m_box, m_mins and m_maxs in
+	// the world) when the map's entity of that name is a brush, else the
+	// ball of gate_reach around m_center.
+	struct volume_t {
+		bool     m_box;
+		vector_t m_mins;
+		vector_t m_maxs;
+		vector_t m_center;
+	};
+
+	// a standing hull at feet meets the volume.
+	bool meets( const volume_t& volume, const vector_t& feet ) noexcept;
+
+	// a step from one place at a tick to another at a later tick faster
+	// than fastest: a portal trip.
+	bool trip( std::int32_t from_tick, const vector_t& from, std::int32_t to_tick, const vector_t& to ) noexcept;
+
 	// one link, on the track's ticks.
 	struct link_t {
 		link_kind_t  m_kind;
@@ -83,6 +100,7 @@ namespace p2sr::recorded_partner {
 		float         m_window;
 		vector_t      m_place;
 		float         m_reach;
+		volume_t      m_volume;  // a gate link's gate's (kinds 3, 4, 5)
 	};
 
 	// the link's kind as a word: portal, gate, join, press, object, contact, carrier.

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <memory>
 
@@ -307,6 +308,24 @@ namespace p2sr::demos {
 			return wanted < one.m_tick;
 		} );
 		return after == track.m_grounds.begin( ) ? -1 : std::prev( after )->m_entity;
+	}
+
+	void continue_track( robot_track_t& track, const robot_track_t& seen ) {
+		const std::int32_t end   = track.m_moments.empty( ) ? std::numeric_limits< std::int32_t >::min( ) : track.m_moments.back( ).m_tick;
+		const auto         after = [ end ]( const auto& one ) {
+            return one.m_tick > end;
+		};
+		const auto add = [ & ]( auto& to, const auto& from ) {
+			std::copy_if( from.begin( ), from.end( ), std::back_inserter( to ), after );
+		};
+		add( track.m_moments, seen.m_moments );
+		add( track.m_portals, seen.m_portals );
+		add( track.m_presses, seen.m_presses );
+		add( track.m_grounds, seen.m_grounds );
+		for( const track_gap_t& gap : seen.m_gaps ) {
+			if( gap.m_to < 0 || gap.m_to > end )
+				track.m_gaps.push_back( { std::max( gap.m_from, end ), gap.m_to } );
+		}
 	}
 
 	recording_t recording_robot( const std::uint8_t* bytes, std::size_t size ) {

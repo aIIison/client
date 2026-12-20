@@ -76,6 +76,12 @@ namespace p2sr::demos {
 	// the first known.
 	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept;
 
+	// a robot's track from its own demo goes on with what another demo of
+	// the same run saw of it after its last moment (#1496): an own demo can
+	// stop before the run's end. its moments, gaps, portals, presses and
+	// grounds from then on are added.
+	void continue_track( robot_track_t& track, const robot_track_t& seen );
+
 	// who recorded a demo: the robot of its player (none for single player)
 	// and whether both robots played on that one game (Solo Co-op: the
 	// second player's commands are in it too).

@@ -18,38 +18,13 @@ namespace p2sr::recorded_partner {
 			return static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) );
 		}
 
-		// the place a gate is met in: its map box when the map's entity of
-		// that name is a brush, else the ball of gate_reach around it.
-		struct volume_t {
-			bool     m_box;
-			vector_t m_mins;
-			vector_t m_maxs;
-			vector_t m_center;
-		};
-
+		// a gate's volume: its map box when the map's entity of that name is
+		// a brush, else the ball of gate_reach around it.
 		volume_t volume_of( const demos::gate_t& gate, const demos::map_io_t* io ) noexcept {
 			const demos::map_io_entity_t* entity = io ? named( *io, gate.m_name ) : nullptr;
 			if( entity && entity->m_box )
 				return { true, entity->m_mins, entity->m_maxs, gate.m_position };
 			return { false, { }, { }, gate.m_position };
-		}
-
-		// a standing hull at feet meets the volume.
-		bool meets( const volume_t& volume, const vector_t& feet ) noexcept {
-			const vector_t low{ feet.m_x - hull_half, feet.m_y - hull_half, feet.m_z };
-			const vector_t high{ feet.m_x + hull_half, feet.m_y + hull_half, feet.m_z + hull_height };
-			if( volume.m_box )
-				return low.m_x <= volume.m_maxs.m_x && high.m_x >= volume.m_mins.m_x && low.m_y <= volume.m_maxs.m_y && high.m_y >= volume.m_mins.m_y &&
-				       low.m_z <= volume.m_maxs.m_z && high.m_z >= volume.m_mins.m_z;
-			const vector_t nearest{ std::clamp( volume.m_center.m_x, low.m_x, high.m_x ), std::clamp( volume.m_center.m_y, low.m_y, high.m_y ),
-			                        std::clamp( volume.m_center.m_z, low.m_z, high.m_z ) };
-			return apart( nearest, volume.m_center ) <= gate_reach;
-		}
-
-		// a step of moments faster than a robot can move: a portal trip.
-		template < typename moment_t >
-		bool trip( const moment_t& from, const moment_t& to ) noexcept {
-			return to.m_tick > from.m_tick && apart( from.m_position, to.m_position ) * ticks_per_second >= fastest * static_cast< float >( to.m_tick - from.m_tick );
 		}
 
 		// the first tick from from on (to before until, -1: no end) that a
@@ -236,7 +211,7 @@ namespace p2sr::recorded_partner {
 			for( std::size_t index = 1; other != 0 && index < demo.m_moments.size( ); ++index ) {
 				const demos::demo_moment_t& from = demo.m_moments[ index - 1 ];
 				const demos::demo_moment_t& to   = demo.m_moments[ index ];
-				if( from.m_tick <= demo.m_run_start || !trip( from, to ) )
+				if( from.m_tick <= demo.m_run_start || !trip( from.m_tick, from.m_position, to.m_tick, to.m_position ) )
 					continue;
 				const demos::gate_t* entry = portal_near( gates, other, from.m_tick, from.m_position );
 				const demos::gate_t* exit  = portal_near( gates, other, from.m_tick, to.m_position );
@@ -257,7 +232,7 @@ namespace p2sr::recorded_partner {
 			for( std::size_t index = 1; index < moments.size( ); ++index ) {
 				const demos::track_moment_t& from = moments[ index - 1 ];
 				const demos::track_moment_t& to   = moments[ index ];
-				if( from.m_tick <= demo.m_run_start || !trip( from, to ) )
+				if( from.m_tick <= demo.m_run_start || !trip( from.m_tick, from.m_position, to.m_tick, to.m_position ) )
 					continue;
 				const demos::gate_t* entry = portal_near( gates, own, from.m_tick, from.m_position );
 				const demos::gate_t* exit  = portal_near( gates, own, from.m_tick, to.m_position );
@@ -319,6 +294,7 @@ namespace p2sr::recorded_partner {
 					if( !joins && ( found.empty( ) || runners ) ) {
 						link_t link       = make( link_kind_t::gate, link_side_t::wait, gate.m_open, c );
 						link.m_gates[ 0 ] = gate;
+						link.m_volume     = volume;
 						finish( demo, link, c );
 						out.push_back( link );
 					}
@@ -353,6 +329,7 @@ namespace p2sr::recorded_partner {
 							link_t link       = make( link_kind_t::gate, link_side_t::hold, gate.m_open, k );
 							link.m_end        = e;
 							link.m_gates[ 0 ] = gate;
+							link.m_volume     = volume;
 							finish( demo, link, e );
 							out.push_back( link );
 						}
@@ -371,6 +348,7 @@ namespace p2sr::recorded_partner {
 						continue;
 					link_t link       = make( link_kind_t::gate, link_side_t::ready, gate.m_open, k );
 					link.m_gates[ 0 ] = gate;
+					link.m_volume     = volume;
 					link.m_place      = gate.m_position;
 					link.m_reach      = apart( there->m_position, gate.m_position );
 					finish( demo, link, q );
@@ -528,27 +506,31 @@ namespace p2sr::recorded_partner {
 			const std::int32_t runner_entity  = portal_owner( runner.m_robot );
 			const std::int32_t partner_entity = portal_owner( demo.m_robot );
 
-			// the partner on the runner: a wait from the stretch's first tick.
-			bool on{ }, bumping{ };
-			for( std::size_t index = 0; partner && index < demo.m_moments.size( ); ++index ) {
-				const demos::demo_moment_t&  moment = demo.m_moments[ index ];
-				const std::int32_t           ground = demos::ground_at( *partner, moment.m_tick );
-				const demos::track_moment_t* theirs = moment_at( runner.m_moments, moment.m_tick );
-				const bool                   now_on = moment.m_tick > demo.m_run_start && ground == runner_entity && theirs;
+			// the partner on the runner: a wait from the stretch's first tick;
+			// and a touch in the air, a wait for the runner to be as far along.
+			// tick by tick: a guest's moments are 3 or 4 ticks apart.
+			const std::int32_t first = demo.m_moments.empty( ) ? 0 : std::max( demo.m_moments.front( ).m_tick, demo.m_run_start + 1 );
+			const std::int32_t last  = demo.m_moments.empty( ) ? -1 : demo.m_moments.back( ).m_tick;
+			bool               on{ }, bumping{ };
+			for( std::int32_t tick = first; partner && tick <= last; ++tick ) {
+				path_t at{ };
+				path_at( demo.m_moments, tick, at );
+				const std::int32_t           ground = demos::ground_at( *partner, tick );
+				const demos::track_moment_t* theirs = moment_at( runner.m_moments, tick );
+				const bool                   now_on = ground == runner_entity && theirs;
 				if( now_on && !on ) {
-					link_t link  = make( link_kind_t::contact, link_side_t::wait, moment.m_tick, moment.m_tick );
+					link_t link  = make( link_kind_t::contact, link_side_t::wait, tick, tick );
 					link.m_place = theirs->m_position;
-					finish( demo, link, moment.m_tick );
+					finish( demo, link, tick );
 					out.push_back( link );
 				}
 				on = now_on;
 
-				// a touch in the air: a wait for the runner to be as far along.
-				const bool now_bumping = moment.m_tick > demo.m_run_start && theirs && ground < 0 && touch( moment.m_position, theirs->m_position );
+				const bool now_bumping = theirs && ground < 0 && touch( at.m_position, theirs->m_position );
 				if( now_bumping && !bumping ) {
-					link_t link  = make( link_kind_t::contact, link_side_t::wait, moment.m_tick, moment.m_tick );
+					link_t link  = make( link_kind_t::contact, link_side_t::wait, tick, tick );
 					link.m_place = theirs->m_position;
-					finish( demo, link, moment.m_tick );
+					finish( demo, link, tick );
 					const demos::track_moment_t* before = link.m_block >= 0 ? moment_at( runner.m_moments, link.m_block ) : nullptr;
 					link.m_reach                        = before ? apart( before->m_position, theirs->m_position ) : -1.0f;
 					out.push_back( link );
@@ -697,6 +679,21 @@ namespace p2sr::recorded_partner {
 		if( target.back( ) == '*' )
 			return starts_without_case( name.c_str( ), target.c_str( ), target.size( ) - 1 );
 		return equal_without_case( target, name.c_str( ) );
+	}
+
+	bool meets( const volume_t& volume, const vector_t& feet ) noexcept {
+		const vector_t low{ feet.m_x - hull_half, feet.m_y - hull_half, feet.m_z };
+		const vector_t high{ feet.m_x + hull_half, feet.m_y + hull_half, feet.m_z + hull_height };
+		if( volume.m_box )
+			return low.m_x <= volume.m_maxs.m_x && high.m_x >= volume.m_mins.m_x && low.m_y <= volume.m_maxs.m_y && high.m_y >= volume.m_mins.m_y &&
+			       low.m_z <= volume.m_maxs.m_z && high.m_z >= volume.m_mins.m_z;
+		const vector_t nearest{ std::clamp( volume.m_center.m_x, low.m_x, high.m_x ), std::clamp( volume.m_center.m_y, low.m_y, high.m_y ),
+		                        std::clamp( volume.m_center.m_z, low.m_z, high.m_z ) };
+		return apart( nearest, volume.m_center ) <= gate_reach;
+	}
+
+	bool trip( std::int32_t from_tick, const vector_t& from, std::int32_t to_tick, const vector_t& to ) noexcept {
+		return to_tick > from_tick && apart( from, to ) * ticks_per_second >= fastest * static_cast< float >( to_tick - from_tick );
 	}
 
 	bool same_button( const demos::map_io_entity_t& button, const char* name, const vector_t& position ) noexcept {
