@@ -1,0 +1,105 @@
+#!/usr/bin/env pwsh
+# The recorded partner against a player that is not placed (#1535): no test
+# drive, the game's own physics, moved only by p2sr_test_teleport, so a rule
+# that only works when the player repeats the recording fails here. Each
+# scenario is a .cfg next to this script, run hidden through
+# scripts/game_test.ps1 with a user data folder of its own that holds
+# Vertical Flings' world record board demos in demo_cache, the partner
+# orange. The script then checks the scenario's lines in logs/console.log
+# and exits 1 when one is missing or off:
+# - partner_off_recording_vertical_flings.cfg: orange stands at its portal
+#   hold before its shot at 864, goes on within 60 ticks of the player's trip
+#   through the pair, then stands for @exit_door at 1172; the player put into
+#   the exit's box there has it catch up;
+# - partner_off_recording_absent.cfg: orange stands at its first portal hold
+#   (780) and goes on once the player is dropped through the pair.
+# Each run's log stays in <Out>/<scenario>.log.
+#
+#   pwsh tests/game/partner_off_recording.ps1 -Demos <folder of board_<id>.dem>
+param(
+    # the folder with the board demos; P2SR_TEST_DEMOS by default.
+    [string]$Demos = $env:P2SR_TEST_DEMOS,
+    [string]$Out = '',
+    [string]$Build = '',
+    [string]$Game = ''
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
+if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) { Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2 }
+if (-not $Out) { $Out = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-partner-off-recording-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+
+# Vertical Flings' WR (as in partner_full_runs.ps1): blue the host's demo, orange the guest's.
+$boards = @('95163', '95164')
+$failed = $false
+
+# the first line at or after $from that matches: its index and match, or $null.
+function Find-Line([string[]]$lines, [string]$pattern, [int]$from) {
+    for ($index = [math]::Max($from, 0); $index -lt $lines.Count; $index++) {
+        $match = [regex]::Match($lines[$index], $pattern)
+        if ($match.Success) { return @{ Index = $index; Match = $match } }
+    }
+    return $null
+}
+function Test-Check([string]$name, [bool]$ok, [string]$detail) {
+    Write-Host "  $(if ($ok) { 'pass' } else { 'FAIL' }): $name$(if ($detail) { " ($detail)" })"
+    if (-not $ok) { $script:failed = $true }
+}
+
+foreach ($scenario in @('vertical_flings', 'absent')) {
+    $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
+    foreach ($id in $boards) { Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache') }
+    Write-TestSettings $data "recorded_partner_robot = `"orange`"`n"
+    $arguments = @{ Script = (Join-Path $PSScriptRoot "partner_off_recording_$scenario.cfg"); DataFolder = $data; TimeoutSeconds = 300 }
+    if ($Build) { $arguments.Build = $Build }
+    if ($Game) { $arguments.Game = $Game }
+    Write-Host "== $scenario"
+    & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | Out-Null
+    $ran = $LASTEXITCODE -eq 0
+    $console = Join-Path $data 'logs/console.log'
+    $lines = if (Test-Path -LiteralPath $console) { @(Get-Content -LiteralPath $console -Encoding UTF8) } else { @() }
+    $lines | Where-Object { $_ -match 'recorded_partner|test teleport|run finished' } | Set-Content -LiteralPath (Join-Path $Out "$scenario.log") -Encoding UTF8
+    Test-Check 'the run ended with its script' $ran ''
+
+    if ($scenario -eq 'vertical_flings') {
+        $stand = Find-Line $lines 'recorded_partner: stands at track tick (\d+) \(server tick (\d+)\) for its portal hold link' 0
+        while ($stand -and [int]$stand.Match.Groups[1].Value -le 793) { $stand = Find-Line $lines 'recorded_partner: stands at track tick (\d+) \(server tick (\d+)\) for its portal hold link' ($stand.Index + 1) }
+        $tick = if ($stand) { [int]$stand.Match.Groups[1].Value } else { -1 }
+        Test-Check 'stands at its portal hold before its shot at 864' ($tick -gt 793 -and $tick -lt 864) "track tick $tick"
+
+        # the trip: the first jump of over 64 units between two frames once the player is at the floor portal.
+        $trip = -1
+        $at = $null
+        foreach ($line in $lines) {
+            $frame = [regex]::Match($line, 'event frame frame=\d+ .*? tick=(\d+) pos=(\S+) (\S+) (\S+)')
+            if (-not $frame.Success) { continue }
+            $x = [double]::Parse($frame.Groups[2].Value, [Globalization.CultureInfo]::InvariantCulture)
+            $y = [double]::Parse($frame.Groups[3].Value, [Globalization.CultureInfo]::InvariantCulture)
+            $z = [double]::Parse($frame.Groups[4].Value, [Globalization.CultureInfo]::InvariantCulture)
+            if ($at -and [math]::Sqrt(($x - $at[0]) * ($x - $at[0]) + ($y - $at[1]) * ($y - $at[1]) + ($z - $at[2]) * ($z - $at[2])) -gt 64) { $trip = [int]$frame.Groups[1].Value; break }
+            if ($at -or [math]::Abs($x - 160) + [math]::Abs($y + 96) -lt 64) { $at = @($x, $y, $z) }
+        }
+        Test-Check 'the player went through the floor portal' ($trip -ge 0) "server tick $trip"
+
+        $on = if ($stand) { Find-Line $lines "recorded_partner: goes on from track tick $tick after (\d+) ticks standing" $stand.Index } else { $null }
+        $goes = if ($on) { [int]$stand.Match.Groups[2].Value + [int]$on.Match.Groups[1].Value } else { -1 }
+        Test-Check 'goes on within 60 ticks of the trip' ($on -and $trip -ge 0 -and $goes -ge $trip - 1 -and $goes -le $trip + 60) "server tick $goes"
+
+        $door = if ($on) { Find-Line $lines 'recorded_partner: stands at track tick 1172 \(server tick \d+\) for its gate wait link \(@exit_door' $on.Index } else { $null }
+        Test-Check 'then stands at 1172 for @exit_door' ($null -ne $door) ''
+        $caught = if ($door) { Find-Line $lines 'recorded_partner: caught up from track tick 1172 to meeting point exit' $door.Index } else { $null }
+        Test-Check 'the player in the exit box: caught up' ($null -ne $caught) ''
+    } else {
+        $stand = Find-Line $lines 'recorded_partner: stands at track tick 780 \(server tick \d+\) for its portal hold link' 0
+        Test-Check 'stands at 780 for its portal hold' ($null -ne $stand) ''
+        $on = if ($stand) { Find-Line $lines 'recorded_partner: goes on from track tick 780 after (\d+) ticks standing' $stand.Index } else { $null }
+        Test-Check 'goes on once the player came through' ($null -ne $on) $(if ($on) { "after $($on.Match.Groups[1].Value) ticks" })
+    }
+    Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host "logs in $Out"
+if ($failed) { exit 1 }

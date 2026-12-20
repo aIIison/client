@@ -8,9 +8,17 @@
 # - partner blue (You play: Orange): the test drive plays orange (player 1)
 #   from the guest's demo, the partner blue from the host's.
 # Partner timing Adapts to you, the default; no cheats, and the player
-# does nothing of its own. The driven player plays like a runner on the
-# WR's route: on the same clock, it waits where its run needed the partner
-# (p2sr_test_drive_adaptive). Each run waits the WR's time and some, then reads
+# does nothing of its own (#1535):
+# - -Drive exact (the default): the driven player plays the WR's half on its
+#   own clock and never waits. Adapts to you must then match the recording:
+#   the run fails when the partner stood at all or finished more than
+#   outcome_late (6) ticks behind the WR (the Behind column);
+# - -Drive adaptive: the driven player waits where its run needed the
+#   partner (p2sr_test_drive_adaptive 1), as the sweeps before #1535 did;
+# - -Late <ticks>: the exact drive waits that long 30 ticks into the run, so
+#   the player is late for everything by as much. The run fails when it
+#   doesn't finish, the partner stood for good or an outcome was missed.
+# The script exits 1 when a run failed. Each run waits the WR's time and some, then reads
 # the game's console.log: the chamber's finish and time, the partner's
 # outcomes (landed, done for it, missed and which), the teleports among its
 # placements (#1108) and how far it was each tick from where it was placed
@@ -22,6 +30,7 @@
 #
 #   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
+#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_fling_3 -Sides orange -Late 120
 # -Debug also keeps the game's portal events and inputs on portals
 # (p2sr_debug_events) and lists the prop_portals a second in and at the
 # end; at the end also both players' places and a picture of the player's
@@ -38,6 +47,8 @@ param(
     [int]$Seconds = 0,
     [string]$Build = '',
     [string]$Game = '',
+    [ValidateSet('exact', 'adaptive')][string]$Drive = 'exact',
+    [int]$Late = 0,
     [switch]$Debug
 )
 
@@ -123,7 +134,10 @@ foreach ($run in $runs) {
         foreach ($id in @($run.Blue, $run.Orange)) { Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache') }
         Write-TestSettings $data "recorded_partner_robot = `"$side`"`n"
         # the driven player is the other robot, from its own half of the run.
-        $driven = if ($side -eq 'orange') { "0 demo_cache/board_$($run.Blue).dem" } else { "1 demo_cache/board_$($run.Orange).dem" }
+        $slot = if ($side -eq 'orange') { 0 } else { 1 }
+        $driven = "$slot demo_cache/board_$(if ($slot -eq 0) { $run.Blue } else { $run.Orange }).dem"
+        $hold = if ($Late -gt 0) { "p2sr_test_drive_hold $slot 30 $Late" } else { '' }
+        $seconds = $(if ($Seconds -gt 0) { $Seconds } else { $run.Seconds }) + [math]::Ceiling($Late / 60)
         $script = Join-Path $data 'partner_full_run.cfg'
         $debugOn = if ($Debug) { 'p2sr_debug_events 1' } else { '' }
         $portals = if ($Debug) { 'cmd1 script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString()+" team "+p.GetTeam()+" owner "+p.GetOwner())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}'+"`n"+'cmd1 script {::p2sr_g<-function(p){if(p)printl("[p2sr] test: weapon_portalgun "+p.entindex()+" owner "+p.GetOwner()+" parent "+p.GetMoveParent())||::p2sr_g(Entities.FindByClassname(p,"weapon_portalgun"))}} {p2sr_g(Entities.FindByClassname(null,"weapon_portalgun"))}' } else { '' }
@@ -132,8 +146,9 @@ foreach ($run in $runs) {
 p2sr_wait 30
 engine_no_focus_sleep 0
 fps_max 0
-p2sr_test_drive_adaptive 1
+p2sr_test_drive_adaptive $(if ($Drive -eq 'adaptive') { 1 } else { 0 })
 p2sr_test_drive $driven
+$hold
 p2sr_wait 10
 p2sr_practice_partner $($run.Map)
 p2sr_wait_event map_loaded 180
@@ -141,7 +156,7 @@ p2sr_wait_event level_start 60
 p2sr_feature ss_fullscreen_active 0
 $debugOn
 $(if ($Debug) { "p2sr_wait_seconds 1`n$portals" })
-p2sr_wait_seconds $(if ($Seconds -gt 0) { $Seconds } else { $run.Seconds })
+p2sr_wait_seconds $seconds
 $portals
 $(if ($Debug) { "p2sr_debug_drive`np2sr_test_capture $label" })
 p2sr_wait 2
@@ -178,12 +193,24 @@ p2sr_pass
         $counts = if ($outcomes.Count) { $outcomes[-1] } else { $null }
         # a run without outcomes reports none.
         $none = if ($plays.Count) { '0' } else { '?' }
+        $behind = if ($time -ge 0 -and $wr -ge 0) { $time - $wr } else { $null }
+        $fails = @()
+        if ($time -lt 0) { $fails += 'no finish' }
+        if ($Late -gt 0) {
+            if ($forGood.Count) { $fails += 'stood for good' }
+            if ($counts -and [int]$counts.Groups[4].Value -gt 0) { $fails += 'missed' }
+        } elseif ($Drive -eq 'exact') {
+            if ($stood.Count) { $fails += 'stood' }
+            if ($null -ne $behind -and $behind -gt 6) { $fails += 'behind' }
+        }
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
+            Result    = if ($fails.Count) { 'FAIL: ' + ($fails -join ', ') } else { 'pass' }
             Finished  = if ($time -ge 0) { 'yes' } else { 'no' }
             Time      = if ($time -ge 0) { "$time" } else { '-' }
             WR        = if ($wr -ge 0) { "$wr" } else { '?' }
+            Behind    = if ($null -ne $behind) { "$behind" } else { '-' }
             Outcomes  = if ($counts) { $counts.Groups[1].Value } else { $none }
             Landed    = if ($counts) { $counts.Groups[2].Value } else { $none }
             DoneForIt = if ($counts) { $counts.Groups[3].Value } else { $none }
@@ -213,3 +240,4 @@ $table += $rows | ForEach-Object { '| ' + (($_.PSObject.Properties.Value) -join 
 $table | Set-Content -LiteralPath (Join-Path $Out 'table.md') -Encoding UTF8
 $table | ForEach-Object { Write-Host $_ }
 Write-Host "logs in $Out"
+if (@($rows | Where-Object { $_.Result -ne 'pass' }).Count) { exit 1 }
