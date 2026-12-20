@@ -709,7 +709,11 @@ namespace p2sr::recorded_partner {
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
 		for( partner_held_t& held : m_demo.m_held ) {
-			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick : held.m_to + held_grace;
+			// with a known path, up to the run's drop: from there the drop
+			// plays its way (place_drops); a guessed one holds until ours drops.
+			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick
+			                          : held.m_guessed                                             ? held.m_to + held_grace
+			                                                                                       : held.m_to;
 			if( tick <= held.m_from + outcome_late || tick > last || held.m_ours == -1 )
 				continue;
 			// the run's last packet in hand up to the tick.
@@ -720,8 +724,8 @@ namespace p2sr::recorded_partner {
 			if( point->m_tick > tick || !path_at( m_demo.m_moments, point->m_tick, then ) || !path_at( m_demo.m_moments, tick, now ) ||
 			    !path_at( held.m_path, tick, object ) )
 				continue;
-			const bool known = !held.m_guessed && !jumped && !now.m_portal && !object.m_portal && tick <= held.m_path.back( ).m_tick;
-			now.m_position   = player.m_position;
+			const bool known        = !held.m_guessed && !jumped && !now.m_portal && !object.m_portal && tick <= held.m_path.back( ).m_tick;
+			now.m_position          = player.m_position;
 			const vector_t expected = known ? object.m_position : held_in_front( then, point->m_position, now );
 			if( held.m_ours == -2 ) {
 				held.m_ours = match_entity( held.m_entity, expected, m_sources.m_entity, m_sources.m_context );

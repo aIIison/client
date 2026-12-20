@@ -431,7 +431,7 @@ namespace p2sr::recorded_partner {
 		held.clear( );
 		for( const demos::carried_t& one : carried ) {
 			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), {} };
-			span.m_moved  = one.m_moved;
+			span.m_moved   = one.m_moved;
 			span.m_coming  = one.m_coming;
 			span.m_guessed = one.m_guessed;
 			copy_text( span.m_name, sizeof( span.m_name ), one.m_name );

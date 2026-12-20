@@ -494,10 +494,20 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
   at `q`, plus `hull_half` (kind 5's rule). No window is tuned: the map's own timers decide
   whether the group fires.
 
-**8. Object, wait** (the partner takes what the runner brought).
+**8. Object, wait** (the partner takes what the runner or the world brought).
 - *Found and live:* as today (D4): an object the runner carried last before the partner's
   pickup; free when our object is within `match_reach` of the recording's place. Catches of
   objects on the world's clock (`flight_start`, #1032) stay as they are.
+- *Found, brought by the world:* an object no runner carried that moved on its own before the
+  pickup (`m_coming`) and isn't a catch, and that came within `match_reach` of where the partner
+  took it at least `catch_lead` (30) ticks before. `p` is that tick; live as above. A dropper on
+  a timer from the map's spawn runs on our game's clock, which is off the run's by how long each
+  game took to load: Catapult Catch's cube lay at the dropper's foot from the run's 507, in a
+  test drive about 60 ticks later. Without the wait orange grabbed the cube still falling in the
+  dropper, which the dropper then dissolved; with it, it waits for the cube as a player does
+  (51 ticks in a test drive) and picks it up. One still falling into the
+  partner's hands (Propulsion Retrieval's at 1000) comes within reach later than that and stays
+  a pickup put in place (#1009).
 
 **9. Contact** (one robot stands on the other, or they meet in the air).
 - *Found, standing:* the demo's own `m_hGroundEntity` of a robot is the other robot (networked

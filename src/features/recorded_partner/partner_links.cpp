@@ -538,7 +538,26 @@ namespace p2sr::recorded_partner {
 				const bool ours_since = std::any_of( demo.m_held.begin( ), demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
 					return one.m_entity == held.m_entity && one.m_from > brought && one.m_from < held.m_from;
 				} );
-				if( brought < 0 || ours_since )
+				if( ours_since )
+					continue;
+				// or the world brought it on its own clock (a dropper on a
+				// timer from the map's spawn, which our game runs off the run's
+				// start by its own load) and it lay where the partner took it
+				// for catch_lead ticks: Catapult Catch's cube, at the run's
+				// 507 and in a test drive at 626.
+				std::int32_t tick{ };
+				vector_t     place{ };
+				if( brought < 0 && !catch_hold( demo, held, tick, place ) ) {
+					for( const demos::demo_moment_t& point : held.m_coming ) {
+						if( apart( point.m_position, held.m_path.front( ).m_position ) <= match_reach ) {
+							brought = point.m_tick;
+							break;
+						}
+					}
+					if( brought > held.m_from - catch_lead )
+						brought = none;
+				}
+				if( brought < 0 )
 					continue;
 				link_t link  = make( link_kind_t::object, link_side_t::wait, brought, held.m_from );
 				link.m_place = held.m_path.front( ).m_position;
