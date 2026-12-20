@@ -3,7 +3,7 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present | partner-early | partner-wait | partner-late | partner-caught] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
+//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present | partner-early | partner-wait | partner-door | partner-join | partner-hold | partner-missed | partner-late | partner-caught] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
 //
 // --hidden never shows the window (--screenshot and --record imply it); --screenshot saves the back buffer, as a
 // PNG for a name ending in .png and a BMP otherwise, after half a second, or
@@ -71,7 +71,9 @@ namespace {
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 	const sandbox::options_t options = sandbox::parse( count, arguments );
-	sandbox::Sandbox         sandbox( options );
+	if( int exit_code; sandbox::exit_for_usage( options, exit_code ) )
+		return exit_code;
+	sandbox::Sandbox sandbox( options );
 
 	WNDCLASSW window_class{ };
 	window_class.lpfnWndProc   = window_procedure;

@@ -8,17 +8,35 @@ namespace p2sr::partner_sync {
 	const char* waits_for( wait_t wait ) noexcept {
 		switch( wait ) {
 		case wait_t::portal:
-			return "your portal";
+			return "for your portal";
 		case wait_t::door:
-			return "you to open the way";
+			return "for the door";
 		case wait_t::fizzler:
-			return "you to turn off the fizzler";
+			return "for the fizzler";
 		case wait_t::press:
-			return "your press";
+			return "for your press";
 		case wait_t::object:
-			return "you to bring the object";
+			return "for the cube";
+		case wait_t::join:
+			return "for you";
+		case wait_t::contact:
+			return "for you to get in place";
+		case wait_t::come_through:
+			return "for you to come through";
+		case wait_t::pass:
+			return "for you to pass";
+		case wait_t::bridge:
+			return "for your bridge";
+		case wait_t::funnel:
+			return "for your funnel";
+		case wait_t::gel:
+			return "for the gel";
 		}
-		return "you";
+		return "for you";
+	}
+
+	const char* waited_for( wait_t wait ) noexcept {
+		return wait == wait_t::come_through ? "to let you through" : waits_for( wait );
 	}
 
 	const char* wait_name( wait_t wait ) noexcept {
@@ -33,6 +51,20 @@ namespace p2sr::partner_sync {
 			return "Press";
 		case wait_t::object:
 			return "Object";
+		case wait_t::join:
+			return "Join";
+		case wait_t::contact:
+			return "Position";
+		case wait_t::come_through:
+			return "Hold";
+		case wait_t::pass:
+			return "Pass";
+		case wait_t::bridge:
+			return "Bridge";
+		case wait_t::funnel:
+			return "Funnel";
+		case wait_t::gel:
+			return "Gel";
 		}
 		return "Wait";
 	}

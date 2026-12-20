@@ -3,7 +3,7 @@
 // game's own DXVK-native (bin/linux32/libdxvk_d3d9.so, loaded from the game
 // folder, never copied) and the SDL2 the game uses, from the Steam runtime.
 //
-//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present | partner-early | partner-wait | partner-late | partner-caught] | --settings [section] | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
+//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present | partner-early | partner-wait | partner-door | partner-join | partner-hold | partner-missed | partner-late | partner-caught] | --settings [section] | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
 //              [--hidden] [--screenshot out.png] [--wait seconds]
 //
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like
@@ -71,6 +71,8 @@ namespace {
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 	sandbox::options_t options = sandbox::parse( count, arguments );
+	if( int exit_code; sandbox::exit_for_usage( options, exit_code ) )
+		return exit_code;
 	if( options.m_game.empty( ) ) {
 		const char* game = std::getenv( "P2SR_GAME" );
 		const char* home = std::getenv( "HOME" );

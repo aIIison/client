@@ -116,19 +116,19 @@ namespace p2sr::speedrun {
 		m_clock_context = context;
 	}
 
-	request_id_t Boards::board( const char* client_category ) {
-		return board_key( client_category ) ? queue( request_t::board, client_category ) : invalid_request;
+	request_id_t Boards::board( const char* client_category, std::int32_t top ) {
+		return board_key( client_category ) && top > 0 ? queue( request_t::board, client_category, top ) : invalid_request;
 	}
 
 	request_id_t Boards::run( const char* run_id ) {
 		return valid_id( run_id ) ? queue( request_t::run, run_id ) : invalid_request;
 	}
 
-	request_id_t Boards::queue( request_t request, const char* key ) {
+	request_id_t Boards::queue( request_t request, const char* key, std::int32_t top ) {
 		if( !m_installed )
 			return invalid_request;
 
-		job_t job{ invalid_request, request, key };
+		job_t job{ invalid_request, request, key, top };
 		{
 			const std::lock_guard lock{ m_mutex };
 			job.m_id = m_next_id++;
@@ -202,10 +202,13 @@ namespace p2sr::speedrun {
 		result.m_id      = job.m_id;
 		result.m_request = job.m_request;
 		result.m_key     = job.m_key;
+		result.m_top     = job.m_top;
 
+		// the first page keeps the cache name it always had.
 		const bool        board = job.m_request == request_t::board;
-		const std::string path  = m_cache_folder + ( board ? "/board_" : "/run_" ) + job.m_key + ".json";
-		const std::string url   = board ? board_url( job.m_key.c_str( ) ) : run_url( job.m_key.c_str( ) );
+		const std::string depth = board && job.m_top != board_top ? "_" + std::to_string( job.m_top ) : std::string{ };
+		const std::string path  = m_cache_folder + ( board ? "/board_" : "/run_" ) + job.m_key + depth + ".json";
+		const std::string url   = board ? board_url( job.m_key.c_str( ), job.m_top ) : run_url( job.m_key.c_str( ) );
 
 		// a fresh cached answer means no request at all.
 		std::string  cached;

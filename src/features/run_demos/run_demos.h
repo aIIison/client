@@ -31,7 +31,8 @@ namespace p2sr::run_demos {
 		void*                   m_transport_context{ };
 		const std::atomic_bool* m_cancel{ };  // set from any thread to stop
 		// the running download: bytes so far and the size the server
-		// announced (0 when unknown); false cancels.
+		// announced (0 when unknown); for a Drive folder, its files done
+		// and its file count. false cancels.
 		os::http_progress_fn_t m_progress{ };
 		void*                  m_progress_context{ };
 		std::uint64_t          m_max_download{ default_max_download };

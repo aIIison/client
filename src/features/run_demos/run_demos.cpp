@@ -5,6 +5,7 @@
 #include "files.h"
 #include "game_maps.h"
 #include "http_body.h"
+#include "ordered_pool.h"
 #include "zip.h"
 
 #include <algorithm>
@@ -28,6 +29,11 @@ namespace p2sr::run_demos {
 
 		// how many demos one run may bring; a full coop run has about 120.
 		constexpr std::size_t max_demos{ 2000 };
+
+		// a Drive folder's files downloading at once: Drive answers each in
+		// about half a second, so one at a time a 300 demo run took minutes.
+		// each one waiting holds its file in memory.
+		constexpr std::size_t folder_downloads{ 6 };
 
 		std::string path_text( const fs::path& path ) {
 			const auto text = path.generic_u8string( );
@@ -144,10 +150,10 @@ namespace p2sr::run_demos {
 			void link( const link_t& link ) {
 				switch( link.m_host ) {
 				case host_t::drive_file:
-					drive_file( link.m_url, link.m_id, { } );
+					drive_file( link.m_url, link.m_id );
 					break;
 				case host_t::drive_folder:
-					drive_folder( link.m_url, link.m_id, 0 );
+					drive_folder( link.m_url, link.m_id );
 					break;
 				case host_t::dropbox:
 					dropbox( link.m_url );
@@ -164,7 +170,7 @@ namespace p2sr::run_demos {
 			}
 
 			bool cancelled( ) const noexcept {
-				return m_cancelled || ( m_options.m_cancel && m_options.m_cancel->load( std::memory_order_relaxed ) );
+				return m_cancelled.load( std::memory_order_relaxed ) || ( m_options.m_cancel && m_options.m_cancel->load( std::memory_order_relaxed ) );
 			}
 
 		private:
@@ -187,7 +193,7 @@ namespace p2sr::run_demos {
 				request.m_timeout_ms       = request_timeout_ms;
 				request.m_sink             = http_body_sink;
 				request.m_sink_context     = &received;
-				request.m_progress         = m_options.m_progress;
+				request.m_progress         = m_counting_files ? nullptr : m_options.m_progress;
 				request.m_progress_context = m_options.m_progress_context;
 				request.m_cancel           = m_options.m_cancel;
 
@@ -204,13 +210,19 @@ namespace p2sr::run_demos {
 				return got_t::ok;
 			}
 
-			// a download that didn't come, in the player's words; false when
-			// it stops the fetch.
-			void missed( const std::string& link, got_t got ) {
+			// why a download didn't come, in the player's words; null when it
+			// was cancelled.
+			static const char* missed_reason( got_t got ) {
 				if( got == got_t::too_big )
-					problem( link, "The download is too big to open here: download it and import the folder" );
-				else if( got == got_t::failed )
-					problem( link, "The download didn't come: the link may be gone or private" );
+					return "The download is too big to open here: download it and import the folder";
+				if( got == got_t::failed )
+					return "The download didn't come: the link may be gone or private";
+				return nullptr;
+			}
+
+			void missed( const std::string& link, got_t got ) {
+				if( const char* reason = missed_reason( got ) )
+					problem( link, reason );
 			}
 
 			// a downloaded file: a demo or a zip of demos is kept.
@@ -280,34 +292,29 @@ namespace p2sr::run_demos {
 				return true;
 			}
 
-			void drive_file( const std::string& link, const std::string& id, std::string name ) {
-				if( const char* reason = archive_reason( name, kind_t::other ) ) {
-					problem( link, reason );
-					return;
-				}
+			// a Drive file's bytes, through the virus-scan page when there is
+			// one; null, or why they didn't come. name is the folder's, empty
+			// for a file linked alone, and becomes the file's. it touches only
+			// its arguments, so several run at once.
+			const char* drive_download( const std::string& id, std::string& name, std::string& body ) {
+				if( const char* reason = archive_reason( name, kind_t::other ) )
+					return reason;
 
-				std::string body;
-				got_t       got = get( drive_file_url( id ), body );
-				if( got != got_t::ok ) {
-					missed( link, got );
-					return;
-				}
+				got_t got = get( drive_file_url( id ), body );
+				if( got != got_t::ok )
+					return missed_reason( got );
 
 				// a file too big for Drive's virus scan comes as a page that
 				// asks first; its form leads to the file.
 				if( sniff( body ) == kind_t::page && body.find( "id=\"download-form\"" ) != std::string::npos ) {
 					const std::size_t form   = body.find( "id=\"download-form\"" );
 					const std::string action = between( body, form, "action=\"", "\"" );
-					if( action != "https://drive.usercontent.google.com/download" ) {
-						problem( link, "The link opens a page, not a file: it may be private" );
-						return;
-					}
+					if( action != "https://drive.usercontent.google.com/download" )
+						return "The link opens a page, not a file: it may be private";
 					if( name.empty( ) )
 						name = html_text( between( body, body.find( "uc-name-size" ), "\">", "</a>" ) );
-					if( const char* reason = archive_reason( name, kind_t::other ) ) {
-						problem( link, reason );
-						return;
-					}
+					if( const char* reason = archive_reason( name, kind_t::other ) )
+						return reason;
 
 					std::string url = action + "?";
 					for( const char* field : { "id", "export", "confirm", "uuid" } ) {
@@ -316,17 +323,74 @@ namespace p2sr::run_demos {
 							url += std::string{ url.back( ) == '?' ? "" : "&" } + field + "=" + value;
 					}
 					got = get( url, body );
-					if( got != got_t::ok ) {
-						missed( link, got );
-						return;
-					}
+					if( got != got_t::ok )
+						return missed_reason( got );
 				}
-				take( link, name.empty( ) ? id : name, body );
+				if( name.empty( ) )
+					name = id;
+				return nullptr;
+			}
+
+			void drive_file( const std::string& link, const std::string& id ) {
+				std::string name, body;
+				const char* reason = drive_download( id, name, body );
+				if( cancelled( ) )
+					return;
+				if( reason )
+					problem( link, reason );
+				else
+					take( link, name, body );
+			}
+
+			// a Drive folder's file: listed, then downloaded beside others.
+			struct drive_entry_t {
+				std::string m_id;
+				std::string m_name;
+				std::string m_body;
+				const char* m_reason{ };
+			};
+
+			// a folder's files, sub folders and all, listed first; then
+			// downloaded a few at once and taken in the folder's order. the
+			// progress counts files: bytes of several files at once would jump.
+			void drive_folder( const std::string& link, const std::string& id ) {
+				m_counting_files = true;
+				std::vector< drive_entry_t > files;
+				list_drive_folder( link, id, 0, files );
+
+				struct pool_t {
+					Fetcher&                      m_self;
+					const std::string&            m_link;
+					std::vector< drive_entry_t >& m_files;
+				} pool{ *this, link, files };
+				const auto work = []( void* context, std::size_t index ) {
+					auto&          pool  = *static_cast< pool_t* >( context );
+					drive_entry_t& entry = pool.m_files[ index ];
+					entry.m_reason       = pool.m_self.drive_download( entry.m_id, entry.m_name, entry.m_body );
+					return !pool.m_self.cancelled( );
+				};
+				const auto done = []( void* context, std::size_t index ) {
+					auto&          pool  = *static_cast< pool_t* >( context );
+					Fetcher&       self  = pool.m_self;
+					drive_entry_t& entry = pool.m_files[ index ];
+					if( entry.m_reason )
+						self.problem( pool.m_link, entry.m_reason );
+					else
+						self.take( pool.m_link, entry.m_name, entry.m_body );
+					entry.m_body             = { };
+					const options_t& options = self.m_options;
+					if( options.m_progress && !options.m_progress( options.m_progress_context, index + 1, pool.m_files.size( ) ) )
+						self.m_cancelled.store( true, std::memory_order_relaxed );
+					return !self.cancelled( );
+				};
+				if( !cancelled( ) )
+					run_ordered( files.size( ), folder_downloads, work, done, &pool );
+				m_counting_files = false;
 			}
 
 			// a public folder's view lists its files and folders; it is a
 			// page, not an API, so anything unexpected is a problem, not a crash.
-			void drive_folder( const std::string& link, const std::string& id, int depth ) {
+			void list_drive_folder( const std::string& link, const std::string& id, int depth, std::vector< drive_entry_t >& files ) {
 				std::string page;
 				const got_t got = get( drive_folder_url( id ), page );
 				if( got != got_t::ok ) {
@@ -350,9 +414,9 @@ namespace p2sr::run_demos {
 					entries = true;
 					if( entry.find( "/drive/folders/" ) != std::string::npos ) {
 						if( depth + 1 < max_folder_depth )
-							drive_folder( link, child, depth + 1 );
+							list_drive_folder( link, child, depth + 1, files );
 					} else if( has_extension( name, ".dem" ) || has_extension( name, ".zip" ) || archive_reason( name, kind_t::other ) ) {
-						drive_file( link, child, name );
+						files.push_back( { child, name, { }, nullptr } );
 					}
 				}
 				if( !entries && depth == 0 )
@@ -409,7 +473,8 @@ namespace p2sr::run_demos {
 			const options_t& m_options;
 			std::string      m_folder;
 			result_t&        m_result;
-			bool             m_cancelled{ };
+			std::atomic_bool m_cancelled{ };
+			bool             m_counting_files{ };  // set before a folder's downloads start, read by them
 		};
 
 		std::size_t game_order( const std::string& map ) {

@@ -11,17 +11,28 @@
 // meeting points and waits for the run-finished panel (cm/cm_finish.h).
 // Portable and UI-free, so the tests check it directly. Nothing allocates.
 namespace p2sr::partner_sync {
-	// what a link's wait was for (recorded_partner's link_kind_t, wait side).
+	// what a link's wait was for (recorded_partner's link_kind_t and side).
 	enum class wait_t : std::uint8_t {
 		portal,
 		door,
 		fizzler,
 		press,
 		object,
+		join,          // the runner at the meeting point
+		contact,       // the runner in place for a stand or a bump
+		come_through,  // the runner through what the partner holds open
+		pass,          // the runner at what the partner opens for a moment
+		bridge,
+		funnel,
+		gel,
 	};
 
-	// the wait as the HUD says it: "your portal", "you to open the way".
+	// the wait as the cue and the status line say it, after "Partner
+	// waiting": "for your portal", "for the door", "for you to come through".
 	const char* waits_for( wait_t wait ) noexcept;
+	// the same for the pill of a wait that ended, after "Waited 0.40": only
+	// the hold reads otherwise ("to let you through").
+	const char* waited_for( wait_t wait ) noexcept;
 	// as a finish row's pill: "Portal", "Door".
 	const char* wait_name( wait_t wait ) noexcept;
 
@@ -38,6 +49,7 @@ namespace p2sr::partner_sync {
 		meeting,    // the runner got to meeting point m_index: m_name, our run's time m_ticks, the recording runner's m_reference (no_time unknown)
 		arriving,   // the runner is at a meeting point first: m_ticks until the partner gets there, -1 when it can't say; m_index -1: no longer
 		waiting,    // the partner has waited on m_wait a while; m_index -1: no longer
+		missed,     // a committed link of m_wait wasn't there when the partner used it: it didn't wait
 		waited,     // a wait on m_wait of m_ticks ended at our run's time m_reference
 		caught_up,  // the partner caught up at the next meeting point
 		rewind,     // a savestate took our run back to m_ticks: what came after goes

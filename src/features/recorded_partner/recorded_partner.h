@@ -290,10 +290,11 @@ namespace p2sr::recorded_partner {
 		// the partner's sync (#1429): our server tick of the run's start, the
 		// link it stands at, the next meeting point the runner gets to, and a
 		// savestate load not yet said.
-		std::int32_t m_run_origin{ };
-		std::int32_t m_wait_link{ -1 };
-		std::size_t  m_next_meeting{ };
-		bool         m_rewound{ };
+		std::int32_t        m_run_origin{ };
+		std::int32_t        m_wait_link{ -1 };
+		std::vector< char > m_told;  // per link: its missed notice was said
+		std::size_t         m_next_meeting{ };
+		bool                m_rewound{ };
 		// the clock as each savestate slot saw it, and its map.
 		clock_save_t m_saved[ 10 ]{ };
 		char         m_saved_map[ 10 ][ max_map_name ]{ };

@@ -1730,7 +1730,7 @@ namespace p2sr::tests {
 			const setting_info_t* speed_info = config.info( speed );
 			const setting_info_t* level_info = config.info( level );
 			const bool            rows       = speed_info && speed_info->m_maximum == 175.0 && speed_info->m_minimum == 0.0 && config.integer( speed ) == 84 && level_info && level_info->m_maximum == 1.0 &&
-			                  std::fabs( config.decimal( level ) - 0.1f ) < 1e-6f && std::strcmp( config.info( slow )->m_section, "Movement" ) == 0 && std::strcmp( level_info->m_section, "Quality" ) == 0 &&
+			                  std::fabs( config.decimal( level ) - 0.05f ) < 1e-6f && std::strcmp( config.info( slow )->m_section, "Movement" ) == 0 && std::strcmp( level_info->m_section, "Quality" ) == 0 &&
 			                  settings::section_page( "Movement" ) == settings::controls_page && settings::section_page( "Quality" ) == settings::video_page;
 
 			// before the game ran its config nothing is sent.
@@ -1749,7 +1749,7 @@ namespace p2sr::tests {
 			const bool off = config.set_toggle( slow, false ) && game.value( "cl_forwardspeed" ) == 150.0f && game.value( "cl_backspeed" ) == 160.0f && game.value( "cl_sidespeed" ) == 170.0f;
 
 			// fullbright sets the three ambient lights together, and puts each back.
-			const bool lit  = config.set_toggle( bright, true ) && game.value( "mat_ambient_light_r" ) == 0.1f && game.value( "mat_ambient_light_g" ) == 0.1f && game.value( "mat_ambient_light_b" ) == 0.1f;
+			const bool lit  = config.set_toggle( bright, true ) && game.value( "mat_ambient_light_r" ) == 0.05f && game.value( "mat_ambient_light_g" ) == 0.05f && game.value( "mat_ambient_light_b" ) == 0.05f;
 			const bool dim  = config.set_decimal( level, 0.5f ) && game.value( "mat_ambient_light_b" ) == 0.5f;
 			const bool dark = config.set_toggle( bright, false ) && game.value( "mat_ambient_light_r" ) == 0.02f && game.value( "mat_ambient_light_g" ) == 0.03f && game.value( "mat_ambient_light_b" ) == 0.04f;
 

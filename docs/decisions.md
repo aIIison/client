@@ -66,6 +66,27 @@ and meeting points kept as joins, retry points and splits. Issues #1495 to #1499
 Partner timing" and the waiting parts of "Strict partner timing replaces Wait for me and Skip
 ahead to me" (2026-12-19); the `serves` rule of #1464 stays, now for either portal of the pair.
 
+### 2026-12-20 · maintainer · The Full game board scrolls through the whole speedrun.com board
+**Decision:** the Full game screen's Board tab no longer stops at the first 100 runs. When the
+player scrolls near the end of the list, the next page of the board loads in the background and is
+added under the runs already shown, page by page until the board ends. Only one page is asked at a
+time and none twice; a quiet row under the runs says a page is loading, fading in and out, and turns
+into a Retry when the page fails; once the board ends there is no extra row. Rows already shown keep
+their places. The pages stay in memory as long as the board did before. The challenge mode boards
+are not from speedrun.com and are unchanged.
+**Means:** #1510. speedrun.com's leaderboard endpoint ignores offset and max and has no
+pagination links, so a page is the board asked again 100 places deeper (`top`) and only the runs
+past the last place held are added; each depth is cached on its own. The Board tab binds its rows
+through the shared row window like the challenge mode board, and the row window binds again when a
+list grows under a still view.
+
+### 2026-12-20 · maintainer · Fullbright in Session settings, default brightness 0.05
+**Decision:** Fullbright and its brightness also show in the pause menu's Session settings, in the Run section, as the same
+setting as in Settings (shared rows, saved as before, no copy; the brightness shows only while Fullbright is on). Its run
+status and rules don't change. The default brightness is 0.05 instead of 0.1; a value a player saved stays.
+**Means:** #1493. Two shared rows in `session_rows.h`, `fullbright_default` in `cvar_rows.h`, the tests that named 0.1,
+the wiki's Session settings page. Replaces the default named in the 2026-12-12 slow walk and fullbright entry.
+
 ### 2026-12-20 · maintainer · Hidden portal indicator needs Custom portal indicator on
 **Decision:** the portal indicator style Hidden counts only while the Custom portal indicator
 row is on. With the row off the game's own brackets show, whatever the style says. The
