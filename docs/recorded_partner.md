@@ -741,6 +741,14 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
   object near its hands, or not) counts as landed. Its echo through the relay is swallowed. A
   portal is placed for it since #1007 ("The run's portals", below). One passed over by a skip or
   a savestate jump is missed; going back in time, the outcomes come again.
+- **A shot the demo lost.** A portal with no command of the run recorded in the 4 ticks up to its
+  moment (`shot_span`, `lost_shot`) lost the command that fired it, and the commands replayed
+  around it (the last one kept, its button held, its view old) can't land it. It is placed on the
+  run's tick, as a misplaced one, not `outcome_late` after it. Cooperative Bridges' orange (guest
+  demo 158704) recorded no command from 787 to 796, and its portal 2 opened at 792: placed at 798,
+  blue's jump into the pair at 793 came out of orange's old portal 2, the drive's portal hold
+  never saw blue go through and stood for good (#1524). It is the only one among the 426 portals
+  of the 108 cached board demos.
 - **The held sync** replaces #1000's pull-back carry: while the run holds an object, the game's
   own hold carries ours, and it is put back where the run's was (`EngineBridge::move_entity`)
   when away more than 128 units (`held_reach`) for 4 ticks in a row (`held_grace`), at once right

@@ -322,6 +322,7 @@ namespace p2sr::recorded_partner {
 		bool           m_missed{ };        // neither: it couldn't be done
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
 		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
+		bool           m_unshot{ };        // a portal whose shot the demo lost (lost_shot)
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -336,6 +337,13 @@ namespace p2sr::recorded_partner {
 	// floor portal, landed 687 units off; placed 8 ticks late, blue came out
 	// of it after orange's next shot had moved the pair).
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept;
+	// a portal with no command of the run recorded in the shot_span ticks up
+	// to its tick: the demo lost the command that fired it (a guest's lag
+	// spike: Cooperative Bridges' orange has none from 787 to 796, and its
+	// portal of 792 came 6 ticks late, after blue's jump into the pair, #1524).
+	// no shot can land it, so it is placed on its tick, as a misplaced one.
+	inline constexpr std::int32_t shot_span{ 4 };
+	bool                          lost_shot( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t tick ) noexcept;
 	// the run's ticks before an outcome its entity is set up to say when it
 	// happens in our game (Replay's relay).
 	inline constexpr std::int32_t outcome_arm{ 30 };

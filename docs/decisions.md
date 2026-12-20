@@ -24,7 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
-### 2026-12-20 � maintainer � Recorded partner finishes every coop chamber on both sides
+### 2026-12-20 · maintainer · Catapult Catch and Cooperative Bridges
+**Decision:** fix the remaining Catapult Catch (both sides) and Cooperative Bridges (blue as the
+partner) stalls at their cause. The test drive plays like a runner on the record's route. The
+proposed rule "a hold the other robot was placed past counts as used" is checked against that
+before it is adopted.
+**Means:** #1524 found both causes upstream of the proposed rule, so the rule isn't added. A held
+object is no longer moved each tick: that turned Catapult Catch's cube into the fizzler, and it
+revises "objects the partner holds sit exactly where the recording had them each tick" in the
+entry below. A portal whose shot the demo lost is placed on its tick (Cooperative Bridges' orange
+at 792), so blue goes through the real pair and the drive sees it. `docs/recorded_partner.md`.
+
+### 2026-12-20 · maintainer · Recorded partner finishes every coop chamber on both sides
 **Decision:** the recorded partner has to finish every coop challenge mode chamber's world
 record pair with either robot as the partner, under Adapts to you. Each stall is fixed where it
 starts (the link, its live check, the drive or the plan), never per map and never by faking a
