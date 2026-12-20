@@ -317,7 +317,7 @@ namespace p2sr::tests {
 		// The thickness snaps to its 0.5 steps, one step at least.
 		bool test_resolution_scale( ) {
 			bool ok = resolution_scale( false, 1440.0f ) == 1.0f && resolution_scale( true, 1080.0f ) == 1.0f && std::fabs( resolution_scale( true, 1440.0f ) - 4.0f / 3.0f ) < 1e-6f &&
-			          resolution_scale( true, 720.0f ) == 2.0f / 3.0f && resolution_scale( true, 0.0f ) == 1.0f;
+			          std::fabs( resolution_scale( true, 720.0f ) - 2.0f / 3.0f ) < 1e-6f && resolution_scale( true, 0.0f ) == 1.0f;
 			ok = ok && snapped_thickness( 0.25 ) == 0.5f && snapped_thickness( 0.0 ) == 0.5f && snapped_thickness( 0.75 ) == 1.0f && snapped_thickness( 1.2 ) == 1.0f &&
 			     snapped_thickness( 1.3 ) == 1.5f && snapped_thickness( 2.0 ) == 2.0f && snapped_thickness( 16.0 ) == 16.0f;
 			return ok;
