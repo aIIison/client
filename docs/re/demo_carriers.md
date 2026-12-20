@@ -71,8 +71,12 @@ classes; none committed.
   change during the run, so no kind 3 projector link was found in real data; the unit test
   `partner links carriers` covers it with a built demo.
 - **Live.** The bridge hold reads the runner's `m_hGroundEntity` and that bridge's
-  `m_hSourcePortal` on the server (handles, docs/re/entity_fields.md). A game run on
-  `mp_coop_wall_5` read `m_hGroundEntity` 0 (the world) standing and -1 in the air. The
+  `m_hSourcePortal` on the server (handles, docs/re/entity_fields.md). Hidden game runs
+  (Windows, December 2026): on `mp_coop_wall_5` `m_hGroundEntity` read 0 (the world) standing
+  and -1 in the air; on `mp_coop_wall_block` (`tests/game/partner_links_carrier.cfg`) the
+  emitter's stretches 1158 and 1160 read `m_hSourcePortal` -1 and stretch 1173 read 260, a
+  portal; on `mp_coop_turret_walls` the clock read orange's ground 35 (a bridge) whose source,
+  191, was blue's live portal, and freed that carrier hold. The
   player's `m_hTractorBeam` sits in the embedded `m_PortalLocal`, which the field getter
   doesn't search, so a funnel hold can't be checked live: like every link the game can't
   read, it isn't waited for, and the console says why (`console_details`), until a getter
