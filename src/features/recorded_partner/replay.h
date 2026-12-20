@@ -959,8 +959,13 @@ namespace p2sr::recorded_partner {
 		// the runner's portals serve a portal link's entry and exit, either
 		// way round; the runner went through the partner's live portals
 		// since the last tick (ran server ticks).
-		bool runner_portals_serve( const link_t& link );
+		// player slot's two live portals serve the link's entry and exit
+		// gates, either way round.
+		bool portals_serve( std::int32_t slot, const link_t& link );
 		bool runner_went_through( std::int32_t ran );
+		// the runner stands on a bridge out of one of the partner's live
+		// portals (its m_hGroundEntity's m_hSourcePortal, #1499).
+		bool runner_on_partner_bridge( );
 		// one of a player's (0, 1) live portals (1, 2), looked up once a
 		// level; -1 for none.
 		std::int32_t live_portal( std::int32_t slot, std::int32_t portal, std::int32_t server_tick );

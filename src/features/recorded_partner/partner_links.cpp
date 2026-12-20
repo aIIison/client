@@ -621,6 +621,7 @@ namespace p2sr::recorded_partner {
 					link_t link       = make( link_kind_t::carrier, link_side_t::wait, std::max( entry->m_open, exit->m_open ), use.m_tick );
 					link.m_gates[ 0 ] = *entry;
 					link.m_gates[ 1 ] = *exit;
+					link.m_funnel     = use.m_kind == demos::carrier_kind_t::funnel;
 					finish( demo, link, link.m_used );
 					out.push_back( link );
 					continue;

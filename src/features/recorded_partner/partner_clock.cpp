@@ -245,16 +245,25 @@ namespace p2sr::recorded_partner {
 		return index;
 	}
 
-	bool Replay::runner_portals_serve( const link_t& link ) {
-		const std::int32_t runner = 1 - m_slot;
+	bool Replay::portals_serve( std::int32_t slot, const link_t& link ) {
 		server_entity_t    one{ }, two{ };
-		const std::int32_t first = live_portal( runner, 1, m_last_tick ), second = live_portal( runner, 2, m_last_tick );
+		const std::int32_t first = live_portal( slot, 1, m_last_tick ), second = live_portal( slot, 2, m_last_tick );
 		if( first < 0 || second < 0 || !m_sources.m_entity( m_sources.m_context, first, one ) || !m_sources.m_entity( m_sources.m_context, second, two ) ||
 		    !one.m_placed || !two.m_placed )
 			return false;
 		const demos::gate_t& entry = link.m_gates[ 0 ];
 		const demos::gate_t& exit  = link.m_gates[ 1 ];
 		return ( serves( entry, one.m_position ) && serves( exit, two.m_position ) ) || ( serves( entry, two.m_position ) && serves( exit, one.m_position ) );
+	}
+
+	bool Replay::runner_on_partner_bridge( ) {
+		// the runner's ground entity, and the portal that bridge comes out of.
+		std::int64_t       ground{ -1 }, source{ -1 };
+		const std::int32_t runner = 2 - m_slot;
+		if( !m_sources.m_field || !m_sources.m_field( m_sources.m_context, runner, "m_hGroundEntity", ground ) || ground < 0 ||
+		    !m_sources.m_field( m_sources.m_context, static_cast< std::int32_t >( ground ), "m_hSourcePortal", source ) || source < 0 )
+			return false;
+		return source == live_portal( m_slot, 1, m_last_tick ) || source == live_portal( m_slot, 2, m_last_tick );
 	}
 
 	bool Replay::runner_went_through( std::int32_t ran ) {
@@ -283,7 +292,7 @@ namespace p2sr::recorded_partner {
 		};
 		switch( link.m_kind ) {
 		case link_kind_t::portal:
-			return link.m_side == link_side_t::wait ? runner_portals_serve( link ) : runner_went_through( m_last_tick - m_track_tick );
+			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_went_through( m_last_tick - m_track_tick );
 		case link_kind_t::gate: {
 			if( link.m_side == link_side_t::hold )
 				return runner && meets( link.m_volume, at );
@@ -329,7 +338,7 @@ namespace p2sr::recorded_partner {
 			       std::fabs( at.m_z - link.m_place.m_z ) <= hull_half;
 		}
 		case link_kind_t::carrier:
-			break;
+			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_on_partner_bridge( );
 		}
 		return false;
 	}
@@ -343,8 +352,13 @@ namespace p2sr::recorded_partner {
 			const watched_t      was  = live.m_entity;
 			live                      = { };
 			const char* why           = nullptr;
-			if( link.m_kind == link_kind_t::carrier ) {
-				why = "carriers come with AT5";
+			std::int64_t ground{ };
+			if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::hold && link.m_funnel ) {
+				// shortcut: the player's funnel is in its embedded m_PortalLocal, which server_entity_field doesn't read; read it there to hold funnels.
+				why = "the funnel the runner rides can't be read";
+			} else if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::hold &&
+			           ( !m_sources.m_field || !m_sources.m_field( m_sources.m_context, 2 - m_slot, "m_hGroundEntity", ground ) ) ) {
+				why = "the game hasn't the runner's ground entity";
 			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !gate.m_name[ 0 ] && !link.m_target[ 0 ] ) {
 				why = "its press group's logic has no name to hear";
 			} else if( reads_entity( link ) && m_sources.m_entity ) {
@@ -396,7 +410,10 @@ namespace p2sr::recorded_partner {
 				if( state.m_free || m_live[ index ].m_unreadable )
 					continue;
 				const bool near   = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
-				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made );
+				// a hold on the partner's portals stands once its pair does in our
+				// game: a shot lands a few ticks before or after the recording's.
+				const bool pair   = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
+				const bool stands = link.m_side != link_side_t::wait && ( pair ? portals_serve( m_slot, link ) : track >= static_cast< double >( link.m_made ) );
 				if( near || stands ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )

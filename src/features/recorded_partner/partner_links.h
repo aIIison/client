@@ -101,7 +101,7 @@ namespace p2sr::recorded_partner {
 		vector_t      m_place;
 		float         m_reach;
 		volume_t      m_volume;  // a gate link's gate's (kinds 3, 4, 5)
-		bool          m_funnel;  // a carrier hold's: the runner rode a funnel, not a bridge
+		bool          m_funnel;  // a carrier's: a funnel, not a bridge
 	};
 
 	// the link's kind as a word: portal, gate, join, press, object, contact, carrier.
