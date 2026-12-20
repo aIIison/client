@@ -826,9 +826,9 @@ namespace p2sr::recorded_partner {
 		// its own clock, one track tick a server tick, and looks at no link.
 		// a track that ends before its exit box stands in it either way.
 		// takes effect at the next level start.
-		// exact playback whose trips through the other player's portals wait
-		// for that pair (the test drive's): a person falling in a portal
-		// loop goes on looping until the shot lands.
+		// trips through the other player's portals wait in the air for that
+		// pair where the clock wouldn't stand (the test drive's): a person
+		// falling in a portal loop goes on looping until the shot lands.
 		void set_trips_wait( bool wait ) noexcept {
 			m_trips_wait = wait;
 		}
@@ -959,6 +959,7 @@ namespace p2sr::recorded_partner {
 		// its block tick into the run, the link (its index; no_link for a
 		// test's hold, which is held_at), none: false.
 		bool next_stop( double& into, std::size_t& link, std::size_t& held ) const noexcept;
+		bool trip_stop( const link_t& link ) const noexcept;
 		// a link's live check against our game: its production is there now
 		// (a state), or the runner used it (a use, kept).
 		bool passes( std::size_t index );

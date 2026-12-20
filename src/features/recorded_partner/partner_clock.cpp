@@ -212,13 +212,19 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
+	// set_trips_wait: a portal wait it doesn't stand for at its block (exact
+	// playback, or committed) stops it in the air at the trip instead.
+	bool Replay::trip_stop( const link_t& link ) const noexcept {
+		return m_trips_wait && link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && ( m_exact || link.m_block < 0 );
+	}
+
 	bool Replay::next_stop( double& into, std::size_t& link, std::size_t& held ) const noexcept {
 		const double track = static_cast< double >( m_demo.m_run_start ) + m_into;
 		double       stop  = no_stop;
 		link = held = no_link;
 		for( std::size_t index = 0; ( !m_exact || m_trips_wait ) && index < m_demo.m_links.size( ); ++index ) {
 			const link_t&      one   = m_demo.m_links[ index ];
-			const bool         trip  = m_exact && one.m_kind == link_kind_t::portal && one.m_side == link_side_t::wait;
+			const bool         trip  = trip_stop( one );
 			const std::int32_t block = trip ? one.m_used : m_exact ? -1
 			                                                       : one.m_block;
 			if( block < 0 || m_states[ index ].m_free || m_live[ index ].m_unreadable || static_cast< double >( block ) < track - 1e-6 || block >= stop )
@@ -407,9 +413,9 @@ namespace p2sr::recorded_partner {
 		double             track = start + m_into;
 
 		// set_trips_wait: in the air before the trip until the pair serves.
-		for( std::size_t index = 0; m_exact && m_trips_wait && index < m_demo.m_links.size( ); ++index ) {
+		for( std::size_t index = 0; m_trips_wait && index < m_demo.m_links.size( ); ++index ) {
 			const link_t& link = m_demo.m_links[ index ];
-			if( link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && !m_states[ index ].m_free &&
+			if( trip_stop( link ) && !m_states[ index ].m_free &&
 			    std::fabs( static_cast< double >( link.m_used ) - track ) <= ramp_ticks && passes( index ) )
 				m_states[ index ].m_free = true;
 		}
@@ -515,7 +521,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ); ++index ) {
 			const link_t& committed = m_demo.m_links[ index ];
 			link_state_t& state     = m_states[ index ];
-			if( committed.m_block >= 0 || state.m_free || m_live[ index ].m_unreadable || now < static_cast< double >( committed.m_used ) )
+			if( committed.m_block >= 0 || state.m_free || m_live[ index ].m_unreadable || now < static_cast< double >( committed.m_used ) || trip_stop( committed ) )
 				continue;
 			const bool there = kept( committed ) ? state.m_since >= 0 || passes( index ) : passes( index );
 			state.m_free     = true;

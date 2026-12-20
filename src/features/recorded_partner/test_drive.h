@@ -117,6 +117,9 @@ namespace p2sr::recorded_partner {
 		// clock on a map (false while it plays none there).
 		std::int32_t ( *m_partner_slot )( void* context );
 		bool ( *m_partner_clock )( void* context, const char* map, std::int32_t& run_start, std::int32_t& last_command );
+		// the meeting points and map files an adapting drive's links come
+		// from (adapt( ), #1499).
+		track_files_t m_files;
 	};
 
 	class TestDrive {
@@ -142,6 +145,12 @@ namespace p2sr::recorded_partner {
 		// the driven players' two portal buttons exchanged (#1497): each
 		// recorded shot fires the other portal of the pair.
 		void swap_portals( bool swap );
+
+		// the driven players play like a runner (#1499): on the adaptive
+		// clock, waiting where their run needed the other robot (a door it
+		// opens, its portals), instead of on their run's own clock (Exact
+		// playback, the default). for the drives started after it.
+		void adapt( bool adapt );
 
 		// every drive stops, and the players get their own controls back.
 		void stop( );
@@ -207,6 +216,7 @@ namespace p2sr::recorded_partner {
 
 		test_drive_sources_t m_sources{ };
 		bool                 m_installed{ };
+		bool                 m_adapt{ };
 		drive_t              m_drives[ 2 ];
 	};
 }

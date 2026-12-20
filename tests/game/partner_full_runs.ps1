@@ -8,7 +8,9 @@
 # - partner blue (You play: Orange): the test drive plays orange (player 1)
 #   from the guest's demo, the partner blue from the host's.
 # Partner timing Adapts to you, the default; no cheats, and the player
-# does nothing of its own. Each run waits the WR's time and some, then reads
+# does nothing of its own. The driven player plays like a runner on the
+# WR's route: on the same clock, it waits where its run needed the partner
+# (p2sr_test_drive_adaptive). Each run waits the WR's time and some, then reads
 # the game's console.log: the chamber's finish and time, the partner's
 # outcomes (landed, done for it, missed and which), the teleports among its
 # placements (#1108) and how far it was each tick from where it was placed
@@ -130,6 +132,7 @@ foreach ($run in $runs) {
 p2sr_wait 30
 engine_no_focus_sleep 0
 fps_max 0
+p2sr_test_drive_adaptive 1
 p2sr_test_drive $driven
 p2sr_wait 10
 p2sr_practice_partner $($run.Map)
