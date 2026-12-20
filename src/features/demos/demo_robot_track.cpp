@@ -38,6 +38,9 @@ namespace p2sr::demos {
 			bool            m_ducked{ };
 			bool            m_in_view{ };
 			std::int32_t    m_ground{ -1 };  // m_hGroundEntity's index; -1 for none
+			std::int32_t    m_funnel{ -1 };  // m_hTractorBeam's index; -1 for none
+			std::int64_t    m_portalled{ };  // m_iEntityPortalledNetworkMessageCount
+			bool            m_trip{ };       // it went up in this packet
 		};
 
 		// a view's moment before the packet's tick is known.
@@ -53,6 +56,11 @@ namespace p2sr::demos {
 			std::int32_t m_server_tick{ -1 };  // this packet's
 			bool         m_failed{ };
 		};
+
+		// a handle prop's entity index; -1 for none.
+		std::int32_t handle_entity( const prop_value_t& value ) noexcept {
+			return static_cast< std::uint64_t >( value.m_integer ) == no_handle ? -1 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+		}
 
 		player_t* player_of( reading_t& reading, std::int32_t entity ) noexcept {
 			return entity == 1 || entity == 2 ? &reading.m_players[ entity - 1 ] : nullptr;
@@ -92,7 +100,13 @@ namespace p2sr::demos {
 			else if( std::strcmp( name, "m_bDucked" ) == 0 )
 				player->m_ducked = value.m_integer != 0;
 			else if( std::strcmp( name, "m_hGroundEntity" ) == 0 )
-				player->m_ground = static_cast< std::uint64_t >( value.m_integer ) == no_handle ? -1 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+				player->m_ground = handle_entity( value );
+			else if( std::strcmp( name, "m_hTractorBeam" ) == 0 )
+				player->m_funnel = handle_entity( value );
+			else if( std::strcmp( name, "m_iEntityPortalledNetworkMessageCount" ) == 0 ) {
+				player->m_trip      = player->m_trip || value.m_integer > player->m_portalled;
+				player->m_portalled = value.m_integer;
+			}
 		}
 
 		void on_leave( void* context, std::int32_t entity, bool deleted ) {
@@ -213,6 +227,12 @@ namespace p2sr::demos {
                         std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
                         if( grounds.empty( ) || grounds.back( ).m_entity != player.m_ground )
                             grounds.push_back( { tick, player.m_ground } );
+                        std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
+                        if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
+                            funnels.push_back( { tick, player.m_funnel } );
+                        if( player.m_trip )
+                            both.m_tracks[ index ].m_trips.push_back( tick );
+                        player.m_trip = false;
                         seen[ index ]       = true;
                         seen_until[ index ] = tick;
                     }
@@ -303,11 +323,21 @@ namespace p2sr::demos {
 		}
 	}
 
+	namespace {
+		std::int32_t entity_at( const std::vector< track_ground_t >& changes, std::int32_t tick ) noexcept {
+			const auto after = std::upper_bound( changes.begin( ), changes.end( ), tick, []( std::int32_t wanted, const track_ground_t& one ) {
+				return wanted < one.m_tick;
+			} );
+			return after == changes.begin( ) ? -1 : std::prev( after )->m_entity;
+		}
+	}
+
 	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept {
-		const auto after = std::upper_bound( track.m_grounds.begin( ), track.m_grounds.end( ), tick, []( std::int32_t wanted, const track_ground_t& one ) {
-			return wanted < one.m_tick;
-		} );
-		return after == track.m_grounds.begin( ) ? -1 : std::prev( after )->m_entity;
+		return entity_at( track.m_grounds, tick );
+	}
+
+	std::int32_t funnel_at( const robot_track_t& track, std::int32_t tick ) noexcept {
+		return entity_at( track.m_funnels, tick );
 	}
 
 	void continue_track( robot_track_t& track, const robot_track_t& seen ) {
@@ -322,6 +352,10 @@ namespace p2sr::demos {
 		add( track.m_portals, seen.m_portals );
 		add( track.m_presses, seen.m_presses );
 		add( track.m_grounds, seen.m_grounds );
+		add( track.m_funnels, seen.m_funnels );
+		std::copy_if( seen.m_trips.begin( ), seen.m_trips.end( ), std::back_inserter( track.m_trips ), [ end ]( std::int32_t tick ) {
+			return tick > end;
+		} );
 		for( const track_gap_t& gap : seen.m_gaps ) {
 			if( gap.m_to < 0 || gap.m_to > end )
 				track.m_gaps.push_back( { std::max( gap.m_from, end ), gap.m_to } );

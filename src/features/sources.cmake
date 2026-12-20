@@ -14,6 +14,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/custom_actions/key_remaps.cpp
   src/features/custom_actions/step_rows.cpp
   src/features/demos/demo_carried.cpp
+  src/features/demos/demo_carriers.cpp
   src/features/demos/demo_commands.cpp
   src/features/demos/demo_entities.cpp
   src/features/demos/demo_gates.cpp

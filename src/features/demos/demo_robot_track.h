@@ -70,16 +70,20 @@ namespace p2sr::demos {
 		std::vector< track_portal_t > m_portals;   // by tick
 		std::vector< press_change_t > m_presses;   // by tick: the buttons it went nearest to as they went down, and up again
 		std::vector< track_ground_t > m_grounds;   // by tick: each change of what it stands on, while in view
+		std::vector< track_ground_t > m_funnels;   // by tick: each change of the funnel it rides (m_hTractorBeam, a trigger), while in view (#1499)
+		std::vector< std::int32_t >   m_trips;     // the ticks its m_iEntityPortalledNetworkMessageCount went up: a portal trip (#1499)
 	};
 
 	// what a track's robot stood on at a tick: -1 for nothing, or before
 	// the first known.
 	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept;
+	// and the funnel's trigger it rode then: -1 for none.
+	std::int32_t funnel_at( const robot_track_t& track, std::int32_t tick ) noexcept;
 
 	// a robot's track from its own demo goes on with what another demo of
 	// the same run saw of it after its last moment (#1496): an own demo can
-	// stop before the run's end. its moments, gaps, portals, presses and
-	// grounds from then on are added.
+	// stop before the run's end. its moments, gaps, portals, presses,
+	// grounds, funnels and trips from then on are added.
 	void continue_track( robot_track_t& track, const robot_track_t& seen );
 
 	// who recorded a demo: the robot of its player (none for single player)

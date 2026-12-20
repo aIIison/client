@@ -3,6 +3,7 @@
 #include "bridge_logic.h"
 #include "callback.h"
 #include "demos/demo_carried.h"
+#include "demos/demo_carriers.h"
 #include "demos/demo_gates.h"
 #include "demos/demo_lag.h"
 #include "demos/demo_positions.h"
@@ -447,6 +448,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
 		std::vector< demos::gate_t >         m_gates;     // on the server's clock, like m_run_start
+		std::vector< demos::carrier_use_t >  m_carriers;  // both robots' bridges and funnels (#1499), by tick
 		std::vector< track_meeting_t >       m_meetings;  // its meeting points, by arrival (build_track)
 		std::vector< link_t >                m_links;     // by block tick (build_links, partner_links.h)
 		std::int32_t                         m_run_start{ -1 };
@@ -483,9 +485,9 @@ namespace p2sr::recorded_partner {
 	// the same from the other demo's bytes.
 	bool share_timer( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 	// the other robot's demo of the same run adds what it saw to the gates
-	// (#962): its view had what this one's didn't. false, and the gates as
-	// they were, for a demo of another run or one whose entities can't be
-	// read.
+	// (#962): its view had what this one's didn't; and its robot's bridges
+	// and funnels (#1499). false, and the gates as they were, for a demo of
+	// another run or one whose entities can't be read.
 	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 
 	// what the run's player did to the world (#1004), by tick, from the
