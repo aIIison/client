@@ -557,9 +557,6 @@ namespace p2sr::recorded_partner {
 	// the catch up's fade out, in server ticks, before the partner is moved
 	// (engine player_fade_seconds, 0.3 s, and a tick to spare).
 	inline constexpr std::int32_t catch_up_fade_ticks{ 19 };
-	// slowing into a link, the partner plays at least this part of a tick a
-	// server tick.
-	inline constexpr double slowest_rate{ 0.1 };
 	// a laser thinks every portal_laser_normal_update, 0.05 s: 3 ticks
 	// (docs/re/lasers.md). on the run's strike its think saw what the run's
 	// tick before had done; ours sees the track's tick before its think. in

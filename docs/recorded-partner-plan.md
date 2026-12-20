@@ -315,7 +315,7 @@ Two failures, both read from the code and the world record demos (`board_<id>.de
 | Waits at the map's meeting points plus D1 to D4 (RP5) | **rejected** on 2026-12-20: it stops the partner at places, so it can stop it before something the runner needs (Laser Crusher), and its matches were events and colours (Flings) |
 | A script per map | rejected: an author per map |
 | Links from the recording's own cause and effect, checked against the game's state (**chosen**) | no per-map data beyond the meetings files, no deadlock by construction (below) |
-| A general time warp (the partner faster or slower between links) | rejected: nothing needs it. A recorded partner can't honestly be faster than its run, and a slower one only makes the runner wait. The two cases that matter are covered: the slow-down into a block tick, and skipping the recording's loitering |
+| A general time warp (the partner faster or slower between links) | rejected: nothing needs it. A recorded partner can't honestly be faster than its run, and a slower one only makes the runner wait. The two cases that matter are covered: standing at a block tick, and skipping the recording's loitering |
 
 ### Words
 

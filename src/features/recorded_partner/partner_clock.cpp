@@ -245,11 +245,6 @@ namespace p2sr::recorded_partner {
 			                                                       : one.m_block;
 			if( block < 0 || m_states[ index ].m_free || m_live[ index ].m_unreadable || static_cast< double >( block ) < track - 1e-6 || block >= stop )
 				continue;
-			// its check holds and is old enough by the time the track gets
-			// there: no reason to slow for it.
-			const std::int32_t since = m_states[ index ].m_since;
-			if( !trip && since >= 0 && static_cast< double >( since + one.m_lag - m_last_tick ) <= static_cast< double >( block ) - track )
-				continue;
 			stop = block;
 			link = index;
 		}
@@ -536,15 +531,8 @@ namespace p2sr::recorded_partner {
 		std::size_t  link{ }, held{ };
 		const bool   stops = next_stop( stop, link, held );
 		const double away  = stops ? stop - m_into : no_stop;
-		m_rate             = !stops || away >= ramp_ticks ? 1.0 : away <= 0.0 ? 0.0
-		                                                                      : std::max( away / ramp_ticks, slowest_rate );
-		// Exact playback, a test hold, and a track's end before a placed exit
-		// box stop without slowing: its last command touches the flags as
-		// recorded, then it is put in the box (Double Lift).
-		const bool placed_exit = stops && link != no_link && m_demo.m_links[ link ].m_kind == link_kind_t::join && m_demo.m_links[ link ].m_meeting >= 0 &&
-		                         m_demo.m_meetings[ static_cast< std::size_t >( m_demo.m_links[ link ].m_meeting ) ].m_placed;
-		if( m_exact || held != no_link || placed_exit )
-			m_rate = stops && away <= 0.0 ? 0.0 : 1.0;
+		// full speed up to its block tick, and standing there (AT9).
+		m_rate = stops && away <= 0.0 ? 0.0 : 1.0;
 		// Exact playback stands in a placed exit box from the track's end.
 		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
 			                        return meeting.m_placed;
