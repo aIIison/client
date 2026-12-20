@@ -1738,6 +1738,23 @@ namespace p2sr::tests {
 			return stands && lagging && goes && after;
 		}
 
+		// #1516: a gate wait is watched from its p, and one whose check holds
+		// and is old enough by the time the track gets there doesn't slow it
+		// (Turret Walls' @exit_door, opened on time, lag 43).
+		bool test_clock_aging( ) {
+			using namespace recorded_partner;
+			link_t door = link_at( link_kind_t::gate, link_side_t::wait );
+			door.m_made = 610;
+			door.m_lag  = 40;
+			hold_rig_t rig( linked_run( { door } ) );
+			door_world( rig, 1 );
+			rig.m_replay.start( 1000 );
+			const bool on = on_time( rig, 1000, 1060 ) && rig.m_replay.link_states( )[ 0 ].m_free && rig.m_replay.waited( ) == 0;
+			if( !on )
+				std::printf( "    clock aging: %.2f since %d\n", rig.m_replay.track( ), rig.m_replay.link_states( )[ 0 ].m_since );
+			return on;
+		}
+
 		// a free link is passed at rate 1; on time its loitering plays as
 		// recorded, and late (a 30 tick hold at 610) the loitering takes the
 		// lateness back up to its block, never past the recording's time.
@@ -2133,6 +2150,7 @@ namespace p2sr::tests {
 		    { "partner clock track meetings", test_track_meetings },
 		    { "partner clock on time", test_clock_on_time },
 		    { "partner clock unfree link", test_clock_unfree },
+		    { "partner clock aging link", test_clock_aging },
 		    { "partner clock free and committed links", test_clock_free_and_committed },
 		    { "partner clock portal wait", test_clock_portal_wait },
 		    { "partner clock portal hold", test_clock_portal_hold },

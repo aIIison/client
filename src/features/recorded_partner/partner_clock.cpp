@@ -238,6 +238,11 @@ namespace p2sr::recorded_partner {
 			                                                       : one.m_block;
 			if( block < 0 || m_states[ index ].m_free || m_live[ index ].m_unreadable || static_cast< double >( block ) < track - 1e-6 || block >= stop )
 				continue;
+			// its check holds and is old enough by the time the track gets
+			// there: no reason to slow for it.
+			const std::int32_t since = m_states[ index ].m_since;
+			if( !trip && since >= 0 && static_cast< double >( since + one.m_lag - m_last_tick ) <= static_cast< double >( block ) - track )
+				continue;
 			stop = block;
 			link = index;
 		}
@@ -256,9 +261,10 @@ namespace p2sr::recorded_partner {
 	std::int32_t Replay::live_portal( std::int32_t slot, std::int32_t portal, std::int32_t server_tick ) {
 		std::int32_t& index = m_portals[ slot ][ portal - 1 ];
 		// none yet (no portal gun): looked for again once a second.
-		if( index == -2 || ( index < 0 && server_tick - m_portals_looked >= 60 ) ) {
-			index            = linked_portal( m_sources.m_entity, m_sources.m_context, slot, portal );
-			m_portals_looked = server_tick;
+		std::int32_t& looked = m_portals_looked[ slot ][ portal - 1 ];
+		if( index == -2 || ( index < 0 && server_tick - looked >= 60 ) ) {
+			index  = linked_portal( m_sources.m_entity, m_sources.m_context, slot, portal );
+			looked = server_tick;
 		}
 		return index;
 	}
@@ -458,10 +464,16 @@ namespace p2sr::recorded_partner {
 				// lands, a few ticks before the recording's.
 				const bool pair   = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
 				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made ) - ( pair ? ramp_ticks : 0 );
+				// a gate wait's lag is the gate's age: watched from the
+				// recording's p, or a door that opened well before the
+				// partner came near holds it in the open (Turret Walls'
+				// @exit_door, in the turrets' fire).
+				const bool made = link.m_side == link_side_t::wait && link.m_kind == link_kind_t::gate && link.m_lag > 0 &&
+				                  track >= static_cast< double >( link.m_made );
 				// a gel link's sprayer runs on the runner's clock, maybe long
 				// before the partner comes near: watched from the start.
 				const bool sprays = link.m_kind == link_kind_t::gel;
-				if( near || stands || sprays ) {
+				if( near || stands || made || sprays ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )
 							state.m_since = server_tick;

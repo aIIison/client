@@ -648,8 +648,13 @@ plates are the world's.
 
 Each server tick, in order:
 1. **Watch.** For each link that is not free and whose `m_block` is within `ramp_ticks` (30)
-   ahead of `m_track` or behind it, and for each hold or ready link whose production stands:
-   run its live check. `m_since` becomes this server tick when the check first passes, and -1
+   ahead of `m_track` or behind it, for each hold or ready link whose production stands, and
+   for each gate wait with `m_lag > 0` from its `p` on (its lag is the gate's age, so an
+   on-time runner's door has it by the time the partner comes near: Turret Walls'
+   `@exit_door` otherwise held the robot 43 ticks in the turrets' fire, #1516): run its live
+   check. Pairs stay watched near their block: watched from `p`, Cooperative Bridges' driven
+   blue went on early and its partner stood for good at its carrier hold. `m_since` becomes this
+   server tick when the check first passes, and -1
    again when a state check stops passing (events and uses stay).
 2. **Free.** A link is free once `m_since >= 0` and `server_tick - m_since >= m_lag`. Free is
    kept; a freed link is never looked at again.
@@ -660,7 +665,8 @@ Each server tick, in order:
    recording. A runner on time never sees a skip, so the partner is tick for tick. The places
    are within 32 units, and the pose eases over `idle_ease`, so nothing pops.
 4. **Rate.** Let `d = m_block - m_track` for the first unfree link at or ahead of `m_track`
-   with `m_block >= 0`. `d <= 0`: rate 0, and the partner stands with today's idle look
+   with `m_block >= 0` whose check doesn't already hold with `m_since + m_lag` within `d`
+   server ticks (one that will be free when the track gets there doesn't slow it). `d <= 0`: rate 0, and the partner stands with today's idle look
    (`Replay::idle`). `0 < d < ramp_ticks`: rate `max(d / ramp_ticks, 0.1)`, never past
    `m_block`. Else rate 1. The exit join of a track that ends at the flags (`m_placed`) is
    the exception: rate 1 up to it, and its last command runs with the recording's velocity
