@@ -249,6 +249,59 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a nameless logic_branch_listener whose branches two self-resetting buttons set and
+		// clear is a both-press named by its first OnAllTrue target, with no window, met by the
+		// relay the map starts its response with (Buttons' race_buttons).
+		bool test_press_group( ) {
+			constexpr char    lump[] = R"({
+"classname" "prop_button"
+"targetname" "race_buttons"
+"origin" "1 2 3"
+"Delay" "8"
+"OnPressed" "branch_1,SetValue,1,0,-1"
+"OnButtonReset" "branch_1,SetValue,0,0,-1"
+}
+{
+"classname" "prop_button"
+"targetname" "race_buttons"
+"origin" "4 5 6"
+"Delay" "8"
+"OnPressed" "branch_2,SetValue,1,0,-1"
+"OnButtonReset" "branch_2,SetValue,0,0,-1"
+}
+{
+"classname" "logic_branch"
+"targetname" "branch_1"
+}
+{
+"classname" "logic_branch"
+"targetname" "branch_2"
+}
+{
+"classname" "logic_branch_listener"
+"Branch01" "branch_1"
+"Branch02" "branch_2"
+"OnAllTrue" "race_buttons,Lock,,0,1"
+"OnAllTrue" "dropper-proxy,OnProxyRelay1,,0,1"
+}
+{
+"classname" "func_instance_io_proxy"
+"targetname" "dropper-proxy"
+}
+)";
+			demos::map_io_t   io;
+			meetings_t        found, round;
+			std::string       error;
+			const std::string text  = ( demos::parse_map_io( lump, sizeof( lump ) - 1, { }, io ), derive_meetings( io, "press_group", nullptr, found ), write_meetings( found ) );
+			const meeting_t*  group = find( found, "race_buttons" );
+			const bool        ok    = group && group->m_kind == kind_t::both_press && group->m_presses.size( ) == 2 && group->m_window < 0.0f && group->m_target == "dropper-proxy" &&
+			                group->m_input == "OnProxyRelay1" && found.m_unclassified.empty( ) && text.find( "\"window\"" ) == std::string::npos &&
+			                read_meetings( text.data( ), text.size( ), round, error ) && write_meetings( round ) == text;
+			if( !ok )
+				std::printf( "  press group %d, %s\n", group != nullptr, error.c_str( ) );
+			return ok;
+		}
+
 		// every shipped file reads, is a coop map's and covers every coop
 		// challenge mode chamber with nothing left unclassified.
 		bool test_shipped( ) {
@@ -338,6 +391,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "meetings read from an entity lump", test_fixture },
 		    { "meetings boxes of turned brush entities", test_turned_box },
+		    { "meetings press group of a branch listener", test_press_group },
 		    { "meetings shipped files", test_shipped },
 		    { "meetings shipped files match the installed maps", test_installed_maps },
 		};

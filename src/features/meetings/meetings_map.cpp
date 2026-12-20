@@ -21,6 +21,8 @@ namespace p2sr::meetings {
 			std::size_t m_entity{ };
 			std::string m_output;
 			float       m_delay{ };
+			// what the entity at the end sent it (a branch's SetValue 1 or 0); a relay in between doesn't change it.
+			std::string m_parameter;
 		};
 
 		struct lump_t {
@@ -85,8 +87,8 @@ namespace p2sr::meetings {
 			return { };
 		}
 
-		void trace( const lump_t& lump, const std::string& name, const std::string& input, float delay, int depth, std::vector< std::size_t >& seen,
-		            std::vector< source_t >& out ) {
+		void trace( const lump_t& lump, const std::string& name, const std::string& input, const std::string& parameter, float delay, int depth,
+		            std::vector< std::size_t >& seen, std::vector< source_t >& out ) {
 			const auto found = lump.m_incoming.find( lump_t::key( name, input ) );
 			if( found == lump.m_incoming.end( ) )
 				return;
@@ -99,19 +101,20 @@ namespace p2sr::meetings {
 				const demos::map_io_entity_t& entity = lump.m_io.m_entities[ from ];
 				const float                   at     = delay + output.m_delay;
 				const auto                    inputs = inputs_firing( entity, output.m_output );
+				const std::string&            sent   = depth == 0 ? output.m_parameter : parameter;
 				if( is_trigger( entity ) || is_press( entity ) || inputs.empty( ) || entity.m_target_name.empty( ) || depth >= max_depth ) {
-					out.push_back( { from, output.m_output, at } );
+					out.push_back( { from, output.m_output, at, sent } );
 					continue;
 				}
 				for( const char* relayed : inputs )
-					trace( lump, entity.m_target_name, relayed, at, depth + 1, seen, out );
+					trace( lump, entity.m_target_name, relayed, sent, at, depth + 1, seen, out );
 			}
 		}
 
 		std::vector< source_t > sources( const lump_t& lump, const std::string& name, const char* input ) {
 			std::vector< std::size_t > seen;
 			std::vector< source_t >    out;
-			trace( lump, name, input, 0.0f, 0, seen, out );
+			trace( lump, name, input, std::string{ }, 0.0f, 0, seen, out );
 			return out;
 		}
 
@@ -194,16 +197,21 @@ namespace p2sr::meetings {
 		}
 
 		// the output of the logic that tells it was met: the earliest one to
-		// an entity of the map, other than the logic itself, that isn't a Kill.
-		void choose_met( const lump_t& lump, const demos::map_io_entity_t& logic, const char* fired, meeting_t& meeting ) {
+		// an entity of the map, other than the logic itself, that isn't a Kill;
+		// with reaction, one to a relay or proxy (how a map's response is
+		// started) before the rest.
+		void choose_met( const lump_t& lump, const demos::map_io_entity_t& logic, const char* fired, meeting_t& meeting, bool reaction = false ) {
 			const demos::map_io_output_t* best{ };
 			int                           best_rank{ };
 			for( std::size_t index = logic.m_first_output; index < logic.m_first_output + logic.m_output_count; ++index ) {
 				const demos::map_io_output_t& output = lump.m_io.m_outputs[ index ];
 				if( !equal_without_case( output.m_output, fired ) || output.m_times == 0 )
 					continue;
-				const bool exists = lump.named( output.m_target ) && !equal_without_case( output.m_target, logic.m_target_name.c_str( ) );
-				const int  rank   = exists ? ( equal_without_case( output.m_input, "Kill" ) ? 1 : 2 ) : 0;
+				const demos::map_io_entity_t* target = lump.named( output.m_target );
+				const bool                    exists = target && !equal_without_case( output.m_target, logic.m_target_name.c_str( ) );
+				int                           rank   = exists ? ( equal_without_case( output.m_input, "Kill" ) ? 1 : 2 ) : 0;
+				if( reaction && rank == 2 && ( is_class( *target, "logic_relay" ) || is_class( *target, "func_instance_io_proxy" ) ) )
+					rank = 3;
 				if( !best || rank > best_rank || ( rank == best_rank && output.m_delay < best->m_delay ) ) {
 					best      = &output;
 					best_rank = rank;
@@ -314,6 +322,42 @@ namespace p2sr::meetings {
 			const std::string other = first_other( is_trigger );
 			candidate.m_why         = "a half comes from " + ( other.empty( ) ? first_other( is_press ) : other );
 			return candidate;
+		}
+
+		// a logic_branch_listener (nameless in the map, so named by its first
+		// OnAllTrue target) whose every logic_branch a press sets to 1 and back
+		// to 0: it fires once all the presses are down at once, a both-press.
+		// a press that resets itself leaves the window out: the map's timers
+		// decide. any other listener (a dropper's, a laser's) isn't one.
+		bool read_branch_listener( const lump_t& lump, const demos::map_io_entity_t& listener, candidate_t& candidate ) {
+			meeting_t& meeting = candidate.m_meeting;
+			meeting.m_logic    = listener.m_target_name;
+			for( std::size_t index = listener.m_first_output; meeting.m_logic.empty( ) && index < listener.m_first_output + listener.m_output_count; ++index ) {
+				if( equal_without_case( lump.m_io.m_outputs[ index ].m_output, "OnAllTrue" ) )
+					meeting.m_logic = lump.m_io.m_outputs[ index ].m_target;
+			}
+			meeting.m_name   = short_name( meeting.m_logic );
+			meeting.m_kind   = kind_t::both_press;
+			meeting.m_window = -1.0f;
+			choose_met( lump, listener, "OnAllTrue", meeting, true );
+
+			for( const auto& [ key, branch ] : listener.m_values ) {
+				if( !starts_without_case( key.c_str( ), "Branch" ) )
+					continue;
+				const std::vector< source_t > set = sources( lump, branch, "SetValue" );
+				if( set.empty( ) )
+					return false;
+				for( const source_t& source : set ) {
+					if( !is_press( lump.m_io.m_entities[ source.m_entity ] ) )
+						return false;
+					if( source.m_parameter == "1" )
+						add_press( lump, source, meeting.m_presses );
+					else if( equal_without_case( source.m_output, "OnUnPressed" ) )
+						meeting.m_window = 0.0f;  // held: both down at once
+				}
+			}
+			candidate.m_known = meeting.m_presses.size( ) >= 2;
+			return candidate.m_known;
 		}
 
 		// a counter that two presses each add to and take back from after a
@@ -464,12 +508,16 @@ namespace p2sr::meetings {
 			out.m_meetings.push_back( std::move( start ) );
 
 		for( const demos::map_io_entity_t& entity : io.m_entities ) {
-			if( entity.m_target_name.empty( ) )
-				continue;
 			candidate_t candidate;
+			// the map leaves a branch listener nameless
+			if( entity.m_target_name.empty( ) && !is_class( entity, "logic_branch_listener" ) )
+				continue;
 			if( is_class( entity, "logic_coop_manager" ) && fires( lump, entity, "OnChangeToAllTrue" ) )
 				candidate = read_coop_manager( lump, entity );
-			else if( !is_class( entity, "math_counter" ) || !fires( lump, entity, "OnHitMax" ) || !read_counter( lump, entity, candidate ) )
+			else if( is_class( entity, "logic_branch_listener" ) && fires( lump, entity, "OnAllTrue" ) ) {
+				if( !read_branch_listener( lump, entity, candidate ) )
+					continue;
+			} else if( !is_class( entity, "math_counter" ) || !fires( lump, entity, "OnHitMax" ) || !read_counter( lump, entity, candidate ) )
 				continue;
 			take( candidate );
 		}

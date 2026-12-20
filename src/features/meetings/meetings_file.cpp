@@ -74,7 +74,7 @@ namespace p2sr::meetings {
 					meeting.m_presses.push_back( press );
 				}
 			}
-			meeting.m_window = static_cast< float >( json::number( entry, "window" ) );
+			meeting.m_window = static_cast< float >( json::number( entry, "window", -1.0 ) );
 
 			if( const json::value_t* met = json::member( entry, "met" ) ) {
 				meeting.m_target = json::text( *met, "target" );
@@ -191,7 +191,7 @@ namespace p2sr::meetings {
 					       vector_text( meeting.m_presses[ press ].m_position ) + " }";
 				out += " ]";
 			}
-			if( meeting.m_kind == kind_t::both_press )
+			if( meeting.m_kind == kind_t::both_press && meeting.m_window >= 0.0f )  // none when the map's timers decide
 				out += ", \"window\": " + decimal( meeting.m_window );
 			if( !meeting.m_target.empty( ) )
 				out += ",\n      \"met\": { \"target\": " + json::quoted( meeting.m_target ) + ", \"input\": " + json::quoted( meeting.m_input ) + ", \"delay\": " + decimal( meeting.m_delay ) +

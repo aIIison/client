@@ -58,7 +58,8 @@ namespace p2sr::meetings {
 		std::vector< box_t >   m_boxes;
 		std::vector< press_t > m_presses;  // a both-press's halves
 		// a both-press: how long one half lasts, so the other must come within
-		// it (seconds); 0 when both must be held at once.
+		// it (seconds); 0 when both must be held at once; -1 when the buttons
+		// reset themselves and the map's own timers decide.
 		float m_window{ };
 		// met: m_target gets m_input, m_delay seconds after both were there
 		// (the entity_input event, by name). empty for the start.
