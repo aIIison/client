@@ -250,9 +250,8 @@ namespace p2sr {
 		// the maps' meeting points ship beside the core (#1425); D2 reads the
 		// map's own file, read only.
 		const std::string meetings_folder = core_folder( ) + "/meetings/base";
-		const std::string root            = game_root( );
 		partner_sources.m_meetings_folder = meetings_folder.c_str( );
-		partner_sources.m_game_root       = root.c_str( );
+		partner_sources.m_game_root       = &Client::game_root;
 		partner_sources.m_fade            = member_callback< &Client::m_engine, &EngineBridge::set_player_fade >;
 		partner_sources.m_field           = member_callback< &Client::m_engine, &EngineBridge::server_entity_field >;
 		partner_sources.m_paint           = member_callback< &Client::m_engine, &EngineBridge::paint_at >;
@@ -273,7 +272,8 @@ namespace p2sr {
 			drive_sources.m_timer_ticks   = partner_sources.m_timer_ticks;
 			drive_sources.m_partner_slot  = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
 			drive_sources.m_partner_clock = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
-			drive_sources.m_files         = { meetings_folder, root };
+			drive_sources.m_files         = { meetings_folder, {} };
+			drive_sources.m_game_root     = &Client::game_root;
 			require( m_test_drive.install( drive_sources ), "p2sr_test_drive couldn't start: no room for its event listeners" );
 		}
 

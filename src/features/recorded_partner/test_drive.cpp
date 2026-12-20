@@ -105,8 +105,11 @@ namespace p2sr::recorded_partner {
 			return false;
 		}
 
-		drive_t& drive = m_drives[ slot ];
-		drive.m_replay.load( path, slot, run_ticks, { }, m_adapt ? m_sources.m_files : track_files_t{ } );
+		drive_t&      drive = m_drives[ slot ];
+		track_files_t files = m_adapt ? m_sources.m_files : track_files_t{ };
+		if( m_adapt && m_sources.m_game_root )
+			files.m_game_root = m_sources.m_game_root( );
+		drive.m_replay.load( path, slot, run_ticks, { }, files );
 		drive.m_run_ticks = run_ticks;
 		drive.m_shared    = false;
 		drive.m_checked   = -1;

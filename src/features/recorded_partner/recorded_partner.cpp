@@ -120,7 +120,7 @@ namespace p2sr::recorded_partner {
 		m_row_setting        = find_or_add( { row_setting, "client", "Practice", "Recorded partner",
 		                                      "Replays a board run's partner as the other robot while on. Switching it on starts this coop chamber again with it.",
 		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-		m_track_files        = { sources.m_meetings_folder ? sources.m_meetings_folder : "", sources.m_game_root ? sources.m_game_root : "" };
+		m_track_files        = { sources.m_meetings_folder ? sources.m_meetings_folder : "", "" };
 
 		Events&    events = *m_sources.m_events;
 		const bool ok     = m_robot_setting != invalid_setting && m_pings_setting != invalid_setting &&
@@ -276,6 +276,8 @@ namespace p2sr::recorded_partner {
 
 		const bool usable = state == demo_state_t::ready && m_demo_path != path;
 		m_fetching        = false;
+		if( m_sources.m_game_root )
+			m_track_files.m_game_root = m_sources.m_game_root( );
 		m_replay.load( m_demo_path, robot_slot( m_robot ), m_demo_ticks, usable ? std::string{ path } : std::string{ }, m_track_files );
 		m_demo_path.clear( );
 	}

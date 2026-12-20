@@ -116,10 +116,11 @@ namespace p2sr::recorded_partner {
 		bool ( *m_client_view )( void* context, std::int32_t player, vector_t& angles );
 		bool ( *m_sent_eye_angles )( void* context, std::int32_t player, vector_t& angles );
 		// the folder of the maps' meeting points (meetings/base, #1425) and
-		// the game's root, whose maps are read for the links (read only).
-		// optional: without them the track has no gate, join or press links.
+		// the game's root, whose maps are read for the links (read only),
+		// asked at each load: the client starts before the engine is loaded.
+		// optional: without them the track has no gate, join, press or gel links.
 		const char* m_meetings_folder;
-		const char* m_game_root;
+		std::string ( *m_game_root )( );
 		// fades a split-screen player's model on this client (Replay's
 		// catch up). optional: without it the partner never catches up.
 		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
