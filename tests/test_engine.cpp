@@ -2053,9 +2053,9 @@ namespace p2sr::tests {
 			                   read( entity, "m_flPlaybackRate", rate ) && rate == 3;
 			std::int64_t ground = 0, source = 0;
 			const bool   handles = read( entity, "m_hGroundEntity", ground ) && ground == 298 && read( entity, "m_hSourcePortal", source ) && source == -1;
-			std::int64_t think = 0;
-			const bool   tick  = read( entity, "m_nNextThinkTick", think ) && think == 647;  // a tick (#1529)
-			const bool   kept  = read( entity, "m_nSequence", again ) && again == -7;  // from the cache
+			std::int64_t think   = 0;
+			const bool   tick    = read( entity, "m_nNextThinkTick", think ) && think == 647;  // a tick (#1529)
+			const bool   kept    = read( entity, "m_nSequence", again ) && again == -7;        // from the cache
 			const bool   refused = !read( entity, "m_nope", other ) && !read( entity, "m_nope", other ) && !read( entity, "m_vecOrigin", other ) &&
 			                     !read( nullptr, "m_nSequence", other );
 			field_type_t   type{ };

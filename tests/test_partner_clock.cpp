@@ -2166,7 +2166,7 @@ namespace p2sr::tests {
 			bool ok = true;
 			for( std::int32_t phase = 0; phase < static_cast< std::int32_t >( laser_think_ticks ); ++phase ) {
 				replay_demo_t         demo = walking_run( );
-				demos::laser_strike_t strike{ 680, 9, { }, { } };
+				demos::laser_strike_t strike{ 680, 9, { }, {} };
 				copy_text( strike.m_name, "laser" );
 				demo.m_strikes.push_back( strike );
 				// held from 640: none of it slows before (a catch in flight).

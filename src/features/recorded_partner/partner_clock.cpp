@@ -541,7 +541,7 @@ namespace p2sr::recorded_partner {
 			m_rate = phase_rate;
 			console_detail( "[p2sr] %s: slows at track tick %.1f to strike on its laser's think\n", m_name, track );
 		}
-		m_stop                = stops ? stop : no_stop;
+		m_stop = stops ? stop : no_stop;
 		if( placed_end )
 			m_stop = std::min( m_stop, static_cast< double >( m_last_command ) - start );
 

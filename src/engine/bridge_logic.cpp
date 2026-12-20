@@ -341,8 +341,8 @@ namespace p2sr {
 
 		// field_offset matches the name and the type together, so each type
 		// read is asked for in turn; a field has one, so at most one answers.
-		constexpr sdk::field_type_t readable[]{ sdk::field_type_t::integer_type,   sdk::field_type_t::boolean_type, sdk::field_type_t::short_type,
-		                                        sdk::field_type_t::character_type, sdk::field_type_t::float_type,   sdk::field_type_t::ehandle_type,
+		constexpr sdk::field_type_t readable[]{ sdk::field_type_t::integer_type, sdk::field_type_t::boolean_type, sdk::field_type_t::short_type,
+		                                        sdk::field_type_t::character_type, sdk::field_type_t::float_type, sdk::field_type_t::ehandle_type,
 		                                        sdk::field_type_t::tick_type };
 		type   = sdk::field_type_t::void_type;
 		offset = -1;

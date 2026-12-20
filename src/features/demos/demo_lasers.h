@@ -15,9 +15,9 @@
 // on a loader thread, never per frame.
 namespace p2sr::demos {
 	struct laser_strike_t {
-		std::int32_t m_tick;    // the server's tick of the packet
-		std::int32_t m_entity;  // the laser's index
-		vector_t     m_end;     // its beam's end then
+		std::int32_t m_tick;        // the server's tick of the packet
+		std::int32_t m_entity;      // the laser's index
+		vector_t     m_end;         // its beam's end then
 		char         m_name[ 96 ];  // its targetname; empty for none
 	};
 

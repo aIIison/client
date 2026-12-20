@@ -53,7 +53,7 @@ namespace p2sr::demos {
 				if( !laser.m_laser )
 					continue;
 				if( laser.m_moved && tick >= 0 && tick == reading.m_last + 1 ) {
-					laser_strike_t strike{ tick, static_cast< std::int32_t >( index ), laser.m_end, { } };
+					laser_strike_t strike{ tick, static_cast< std::int32_t >( index ), laser.m_end, {} };
 					copy_text( strike.m_name, laser.m_name );
 					reading.m_out->push_back( strike );
 				}
