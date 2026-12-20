@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Moving through a fullgame run's demos while they play
+**Decision:** while a fullgame run's demos play from the boards, single player or coop, the
+playback bar offers Previous and Next demo, each with a key and a bind in the key binds settings,
+and a map selector: the run's maps in order, each with the split the fullgame timer shows for it,
+every demo of a map that has several listed under it in recorded order, the playing one marked, and
+any of them playable with a click. Navigation uses the run's one demo list and the timer's one split
+calculation. Picking a demo is a separate intent: it is neither leaving (the list goes on) nor the
+demo's own end (nothing chains). The timer at the picked demo's start shows the run's time up to it.
+**Means:** #1486 adds `DemoWatch::jump`, a replay of the watched run's splits to any demo in
+`fullgame::Timer`, the selector in the playback screen and the binds `p2sr_playback previous|next`.
+
 ### 2026-12-20 · maintainer · Crosshair sizes: one size in pixels and one Scale with resolution toggle
 **Decision:** the crosshair's size settings should read as plain pixel numbers plus a single switch.
 The thickness moves in half-pixel steps, from 0.5. The size mode choice becomes one toggle, Scale

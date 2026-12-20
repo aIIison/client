@@ -168,7 +168,7 @@
 				<div class="button small" data-event-click="step()">Frame<span class="kbd">F</span></div>
 				<div class="row controls swap" data-class-hidden="!has_list">
 					<div class="button small" data-class-disabled="!has_previous" data-event-click="previous()">Previous<span class="kbd">P</span></div>
-					<div class="button small" data-class-selected="maps_shown" data-event-click="maps()">Maps<span class="kbd">M</span></div>
+					<div class="button small" data-event-click="maps()">Maps<span class="kbd">M</span></div>
 					<div class="button small" data-class-disabled="!has_next" data-event-click="next()">Next<span class="kbd">N</span></div>
 				</div>
 			</div>
