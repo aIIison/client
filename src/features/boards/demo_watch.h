@@ -63,6 +63,13 @@ namespace p2sr::boards {
 			return m_list.size( );
 		}
 
+		// the player picks the list's demo index (Previous, Next, the map
+		// selector, #1486): its own intent, neither the engine's end nor
+		// leaving. the demo it replaces stops without moving the list on or
+		// ending it, and list_index turns to index once that demo is gone.
+		// false when no list plays or index didn't play.
+		bool jump( std::size_t index );
+
 		// another demo takes over from the one that plays: the wait starts anew.
 		void keep( ) noexcept;
 
@@ -79,7 +86,11 @@ namespace p2sr::boards {
 
 		// plays the list's demos from index on until one plays; false when
 		// none did.
-		bool play_from( std::size_t index );
+		bool          play_from( std::size_t index );
+		bool          play_at( std::size_t index );
+		std::uint32_t demo_ends( ) const {
+			return m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
+		}
 		bool listen( );
 
 		sources_t    m_sources{ };
@@ -94,5 +105,8 @@ namespace p2sr::boards {
 		std::string                m_title;
 		std::size_t                m_index{ };
 		std::uint32_t              m_ends{ };
+		std::size_t                m_jump{ no_jump };  // the demo jumped to, while the one before still plays
+
+		static constexpr std::size_t no_jump = static_cast< std::size_t >( -1 );
 	};
 }

@@ -10,7 +10,10 @@
 		With the bar or the whole demo UI hidden nothing is left on screen
 		(#948); its key brings it back where it was. asking: Escape or Stop
 		asked "Leave the demo?" (#1401), over the paused demo, whatever the
-		bar does; Leave stops it, Keep watching plays on.
+		bar does; Leave stops it, Keep watching plays on. has_list: the demo
+		plays in a fullgame run's list (#1486): Previous, Next and Maps show,
+		and maps_shown opens the map selector over the bar, its rows a map
+		each with its split, and its demos under it when it has several.
 	-->
 	<style>
 		body {
@@ -86,6 +89,27 @@
 			color: #ECEDEF;
 		}
 
+		/* the map selector, over the bar's right end. */
+		.maps {
+			align-self: flex-end;
+			width: 440dp;
+			max-height: 55%;
+			margin: 0dp 48dp 12dp 0dp;
+			padding: 8dp 0dp;
+			flex-shrink: 1;
+		}
+
+		.maps-list {
+			min-height: 0dp;
+			overflow-y: auto;
+			flex: 0 1 auto;
+		}
+
+		.table-row.demo-row .col-name {
+			padding-left: 20dp;
+			color: #B4B9C1;
+		}
+
 		/* the question covers the demo, dimmed, and takes every click. */
 		.leave-layer {
 			position: absolute;
@@ -113,6 +137,15 @@
 </head>
 <body template="p2sr-screen" data-model="playback" data-event-keydown="key(ev.key_identifier)">
 	<div class="spacer"/>
+	<div class="column maps tool-panel reveal" data-class-hidden="!maps_shown || clean || bar_hidden">
+		<div class="table-head"><span class="col-name">Map</span><span class="col-time">Split</span></div>
+		<div class="table dense maps-list">
+			<div class="table-row dense" data-for="row : rows" data-class-selected="row.current" data-class-demo-row="!row.map" data-event-click="play_demo(row.demo)">
+				<span class="col-name"><keep-in-view data-attrif-on="maps_shown &amp;&amp; row.current"/>{{ row.name }}</span>
+				<span class="col-time" data-class-lead="row.map">{{ row.time }}</span>
+			</div>
+		</div>
+	</div>
 	<div class="column bar tool-panel reveal footer" data-class-hidden="clean || bar_hidden">
 		<div class="row spread">
 			<span class="title">{{ title }}</span>
@@ -133,6 +166,11 @@
 				<div class="button small primary" data-event-click="pause()"><span>{{ paused ? 'Play' : 'Pause' }}</span><span class="kbd on-accent">Space</span></div>
 				<div class="button small" data-event-click="seek(1)">+5 s<span class="kbd">→</span></div>
 				<div class="button small" data-event-click="step()">Frame<span class="kbd">F</span></div>
+				<div class="row controls swap" data-class-hidden="!has_list">
+					<div class="button small" data-class-disabled="!has_previous" data-event-click="previous()">Previous<span class="kbd">P</span></div>
+					<div class="button small" data-class-selected="maps_shown" data-event-click="maps()">Maps<span class="kbd">M</span></div>
+					<div class="button small" data-class-disabled="!has_next" data-event-click="next()">Next<span class="kbd">N</span></div>
+				</div>
 			</div>
 			<div class="row controls">
 				<div class="button small" data-event-click="speed(-1)">Slower<span class="kbd">↓</span></div>

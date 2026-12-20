@@ -1,6 +1,7 @@
 #include "demo_watch.h"
 
 #include <cstdio>
+#include <utility>
 
 namespace p2sr::boards {
 	DemoWatch::~DemoWatch( ) {
@@ -44,16 +45,30 @@ namespace p2sr::boards {
 
 	bool DemoWatch::play_from( std::size_t index ) {
 		for( ; index < m_list.size( ); ++index ) {
-			char title[ 160 ];
-			std::snprintf( title, sizeof( title ), "%s %zu/%zu", m_title.c_str( ), index + 1, m_list.size( ) );
-			if( !m_sources.m_play( m_sources.m_context, m_list[ index ].c_str( ), title ) )
+			if( !play_at( index ) )
 				continue;
 
 			m_index = index;
-			m_ends  = m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
+			m_ends  = demo_ends( );
 			return true;
 		}
 		return false;
+	}
+
+	bool DemoWatch::play_at( std::size_t index ) {
+		char title[ 160 ];
+		std::snprintf( title, sizeof( title ), "%s %zu/%zu", m_title.c_str( ), index + 1, m_list.size( ) );
+		return m_sources.m_play( m_sources.m_context, m_list[ index ].c_str( ), title );
+	}
+
+	bool DemoWatch::jump( std::size_t index ) {
+		if( !m_waiting || index >= m_list.size( ) || !play_at( index ) )
+			return false;
+
+		m_jump = index;
+		m_ends = demo_ends( );
+		keep( );
+		return true;
 	}
 
 	bool DemoWatch::listen( ) {
@@ -77,6 +92,7 @@ namespace p2sr::boards {
 		m_waiting = false;
 		m_list.clear( );
 		m_index = 0;
+		m_jump  = no_jump;
 	}
 
 	// back once the demo played and the game is at its menu; a demo that
@@ -88,10 +104,18 @@ namespace p2sr::boards {
 	// the next one instead; any other stop (stopdemo, a disconnect from the
 	// pause menu or the console, a map, quit) ends the list (#1475, #1480).
 	// the demo's own tick can't tell: a coop level's demo ends paused, its
-	// tick short of its length.
+	// tick short of its length. a jump's demo (jump( )) takes over once the
+	// one before is gone: its stop is neither an end nor leaving, and the
+	// wait starts anew for the demo picked.
 	void DemoWatch::on_frame( void* context, const frame_event_t& event ) {
 		auto*               watch = static_cast< DemoWatch* >( context );
 		const game_state_t& state = *event.m_state;
+		if( watch->m_jump != no_jump ) {
+			if( state.m_demo_playback && !state.m_loading )
+				return;
+			watch->m_index = std::exchange( watch->m_jump, no_jump );
+			watch->keep( );
+		}
 		if( state.m_demo_playback ) {
 			watch->m_played      = true;
 			watch->m_idle_frames = 0;

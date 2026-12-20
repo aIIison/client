@@ -546,12 +546,37 @@ namespace p2sr::tests {
 			const bool saved = second_demo && rig.m_timer.ticks( ) == 22308 && split_is( rig.m_timer, 0, "Container Ride", 20041 ) && split_is( rig.m_timer, 1, "Portal Carousel", 22308 );
 			rig.m_timer.stop_watching( );
 
+			// #1486: a jump to any demo: the run's time there is its count up
+			// to that demo, and its splits those before it, as if the demos
+			// before had played; each demo's split is known from the start.
+			demos                       = { };
+			rig.m_state.m_demo_playback = true;
+			const fullgame::watch_bounds_t jumps{ 0, 3, 500, { { 0, 0, 600, "sp_a1_intro1" }, { 600, 0, 300, "sp_a1_intro2" }, { 900, 0, 200, "sp_a1_intro2" }, { 1100, 0, 1000, "sp_a1_intro3" } } };
+			if( !rig.m_timer.watch( poll, &demos, jumps ) )
+				return false;
+			const bool each = rig.m_timer.watched_split( 0 ) == 600 && rig.m_timer.watched_split( 1 ) == no_time && rig.m_timer.watched_split( 2 ) == 1100 &&
+			                  rig.m_timer.watched_split( 3 ) == 1600 && rig.m_timer.split_count( ) == 0;
+			rig.load( "sp_a1_intro1", 0 );
+			demos.m_ticks = 60;
+			rig.frame( 60 );
+			demos = { 3, 1100, 1130, true };
+			rig.load( "sp_a1_intro3", 30 );
+			const bool forward = rig.m_timer.ticks( ) == 1130 && rig.m_timer.split_count( ) == 2 && split_is( rig.m_timer, 0, "Container Ride", 600 ) &&
+			                     split_is( rig.m_timer, 1, "Portal Carousel", 1100 );
+			demos.m_ticks = 1700;
+			rig.frame( 600 );
+			const bool finished = rig.m_timer.ticks( ) == 1600 && split_is( rig.m_timer, 2, "Portal Gun", 1600 );
+			demos               = { 1, 600, 610, true };
+			rig.load( "sp_a1_intro2", 10 );
+			const bool jumped_back = rig.m_timer.ticks( ) == 610 && rig.m_timer.split_count( ) == 1 && split_is( rig.m_timer, 0, "Container Ride", 600 );
+			rig.m_timer.stop_watching( );
+
 			element.remove( );
 			registry.remove( );
-			const bool ends = from_fall && ended && held && back && after && at_start && saved;
+			const bool ends = from_fall && ended && held && back && after && at_start && saved && each && forward && finished && jumped_back;
 			if( !( lone && first && no_live && second && same && stopped && stored && ends ) )
-				std::printf( "  lone=%d first=%d no_live=%d second=%d same=%d stopped=%d stored=%d fall=%d ended=%d held=%d back=%d after=%d vault=%d/%d ticks=%d time=%s\n", lone,
-				             first, no_live, second, same, stopped, stored, from_fall, ended, held, back, after, at_start, saved, static_cast< int >( rig.m_timer.ticks( ) ),
+				std::printf( "  lone=%d first=%d no_live=%d second=%d same=%d stopped=%d stored=%d fall=%d ended=%d held=%d back=%d after=%d vault=%d/%d jumps=%d%d%d%d ticks=%d time=%s\n", lone,
+				             first, no_live, second, same, stopped, stored, from_fall, ended, held, back, after, at_start, saved, each, forward, finished, jumped_back, static_cast< int >( rig.m_timer.ticks( ) ),
 				             element.time_text( ) );
 			return lone && first && no_live && second && same && stopped && stored && ends;
 		}

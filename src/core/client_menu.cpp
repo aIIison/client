@@ -156,6 +156,26 @@ namespace p2sr {
 		playback_sources.m_switch_side     = member_callback< &Client::m_boards, &boards::Boards::switch_side >;
 		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
 		playback_sources.m_demo_ends       = member_callback< &Client::m_engine, &EngineBridge::demo_ends >;
+		// a fullgame run's demos from the board: its maps, splits and jumps (#1486).
+		playback_sources.m_list = []( void* context, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) -> std::size_t {
+			auto&                           client = *static_cast< Client* >( context );
+			const boards::DemoWatch&        watch  = client.m_fullgame_menu.watch( );
+			const fullgame::Timer&          timer  = client.m_fullgame;
+			const fullgame::watch_bounds_t& bounds = timer.watched_bounds( );
+			if( !watch.waiting( ) || !timer.watching( ) || watch.list_size( ) != bounds.m_times.size( ) )
+				return 0;
+			const std::size_t count = std::min( capacity, bounds.m_times.size( ) );
+			for( std::size_t demo = 0; demo < count; ++demo ) {
+				fullgame::map_split_name( bounds.m_times[ demo ].m_map.c_str( ), demos[ demo ].m_map, sizeof( demos[ demo ].m_map ) );
+				demos[ demo ].m_ticks = bounds.m_times[ demo ].m_ticks;
+				demos[ demo ].m_split = timer.watched_split( demo );
+			}
+			current = watch.list_index( );
+			return count;
+		};
+		playback_sources.m_list_play = []( void* context, std::size_t index ) {
+			return static_cast< Client* >( context )->m_fullgame_menu.watch( ).jump( index );
+		};
 		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
 
 		static constexpr auto start_partner = []( void* context, const char* map ) {
