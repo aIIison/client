@@ -622,7 +622,9 @@ Each server tick, in order:
 4. **Rate.** Let `d = m_block - m_track` for the first unfree link at or ahead of `m_track`
    with `m_block >= 0`. `d <= 0`: rate 0, and the partner stands with today's idle look
    (`Replay::idle`). `0 < d < ramp_ticks`: rate `max(d / ramp_ticks, 0.1)`, never past
-   `m_block`. Else rate 1. So an unfree link slows the partner to a stop over half a second,
+   `m_block`. Else rate 1. The exit join of a track that ends at the flags (`m_placed`) is
+   the exception: rate 1 up to it, and its last command runs with the recording's velocity
+   (it touches the flags, Double Lift, #1516) before the partner stands in its box. So an unfree link slows the partner to a stop over half a second,
    and a free one is passed at full speed. When a blocked link frees, the rate is 1 at once and
    the idle look eases out as today.
 5. **Play.** `m_track += rate`. The partner is placed at `path_at( moments, m_track )` (the
@@ -652,6 +654,7 @@ Each server tick, in order:
 | needs the partner's thing later than the recording | a hold keeps it until the runner has used it (plus the recording's own margin) |
 | and the partner both need the same thing (a door the runner opens for both) | the partner's link is its own; the runner's passing is not looked at |
 | dies and respawns | link states stay; state checks read the world as it is |
+| leaves the partner standing where the game kills it (a turret, #1516) | the recording never died, so nothing of the death is played: once the game respawns it, the next tick puts the partner back at its track's place (a teleport), with its clock and link states as they were |
 
 ### Loads, restarts, savestates, Retry and Loop
 

@@ -51,7 +51,7 @@ namespace p2sr::recorded_partner {
 		// along (neither a portal nor a gap).
 		bool drawn_step( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
 			const std::int32_t ticks = to.m_tick - from.m_tick;
-			return ticks > 0 && ticks <= max_moment_gap && apart( to.m_position, from.m_position ) * ticks_per_second < fastest * static_cast< float >( ticks );
+			return ticks > 0 && ticks <= max_moment_gap && !to.m_portal && apart( to.m_position, from.m_position ) * ticks_per_second < fastest * static_cast< float >( ticks );
 		}
 
 		// the velocity of the step between two moments.
@@ -111,6 +111,29 @@ namespace p2sr::recorded_partner {
 		if( before )
 			return step_velocity( moments[ index - 1 ], moment );
 		return moment.m_velocity;
+	}
+
+	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips ) noexcept {
+		for( const std::int32_t trip : trips ) {
+			// the trip's tick is its entity packet's, a tick or so from the moments'.
+			std::size_t fastest_step = 0;
+			float       most         = 0.0f;
+			for( std::size_t index = 1; index < moments.size( ); ++index ) {
+				const demos::demo_moment_t& from = moments[ index - 1 ];
+				const demos::demo_moment_t& to   = moments[ index ];
+				if( to.m_tick < trip - max_step || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
+					continue;
+				const float speed = apart( to.m_position, from.m_position ) / static_cast< float >( to.m_tick - from.m_tick );
+				if( speed > most ) {
+					most         = speed;
+					fastest_step = index;
+				}
+			}
+			// the count also goes up for the other robot's trips (Buttons):
+			// only a step no player makes on foot is the robot's own.
+			if( fastest_step > 0 && most > jump_reach )
+				moments[ fastest_step ].m_portal = true;
+		}
 	}
 
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept {
@@ -626,7 +649,7 @@ namespace p2sr::recorded_partner {
 			// the partner's own robot (its ground, #1496), and the runner's: from
 			// the runner's own demo of the same run, then as the partner's saw it.
 			const robot_t        theirs = m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
-			demos::robot_track_t runner, partner;
+			demos::robot_track_t runner, partner, seen;
 			const bool           has_partner = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load.m_robot, partner );
 			bool                 has_runner  = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, runner );
 			if( m_load_ok && !other.empty( ) && read_file( other, bytes, max_demo_bytes ) ) {
@@ -635,6 +658,7 @@ namespace p2sr::recorded_partner {
 				if( share_gates( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load ) &&
 				    demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, own ) ) {
 					demos::continue_track( own, runner );
+					seen       = std::move( runner );
 					runner     = std::move( own );
 					has_runner = true;
 				}
@@ -651,8 +675,11 @@ namespace p2sr::recorded_partner {
 				if( has_meetings )
 					build_track( m_load, meetings, has_runner ? &runner : nullptr );
 			}
+			if( has_partner )
+				mark_trips( m_load.m_moments, partner.m_trips );
 			if( m_load_ok )
-				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr );
+				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr,
+				             seen.m_moments.empty( ) ? nullptr : &seen );
 			m_loaded.store( true, std::memory_order_release );
 		} );
 	}
@@ -908,12 +935,17 @@ namespace p2sr::recorded_partner {
 			return follow_t::none;
 		idle( standing, tick, player );
 		if( standing ) {
-			path.m_velocity = { };
-			// a track that ended before its exit box stands in it.
+			// a track that ended before its exit box runs its last command as
+			// recorded (it touches its flags, Double Lift), then stands in it.
+			bool last_step = false;
 			for( const track_meeting_t& meeting : m_demo.m_meetings ) {
-				if( meeting.m_placed && tick >= meeting.m_arrive )
+				if( meeting.m_placed && at >= meeting.m_arrive )
 					path.m_position = meeting.m_place;
+				else if( meeting.m_placed && tick >= meeting.m_arrive )
+					last_step = true;
 			}
+			if( !last_step )
+				path.m_velocity = { };
 		} else {
 			const auto rate = static_cast< float >( m_rate );
 			path.m_velocity = { path.m_velocity.m_x * rate, path.m_velocity.m_y * rate, path.m_velocity.m_z * rate };
