@@ -698,9 +698,11 @@ plates are the world's.
 Each server tick, in order:
 1. **Watch.** For each link that is not free and whose `m_block` is within `ramp_ticks` (30)
    ahead of `m_track` or behind it, for each hold or ready link whose production stands, and
-   for each gate wait with `m_lag > 0` from its `p` on (its lag is the gate's age, so an
-   on-time runner's door has it by the time the partner comes near: Turret Walls'
-   `@exit_door` otherwise held the robot 43 ticks in the turrets' fire, #1516): run its live
+   for each gate or carrier wait with `m_lag > 0` from its `p` on (its lag is the gate's or the
+   bridge's age, so an on-time runner's door or bridge has it by the time the partner comes
+   near: Turret Walls' `@exit_door` otherwise held the robot 43 ticks in the turrets' fire,
+   #1516, and its carrier wait on blue's bridge, watched only from 30 ticks before its block,
+   held it 30 ticks, #1541): run its live
    check. Pairs stay watched near their block: watched from `p`, Cooperative Bridges' driven
    blue went on early and its partner stood for good at its carrier hold. `m_since` becomes this
    server tick when the check first passes, and -1
@@ -765,7 +767,7 @@ Each server tick, in order:
 | needs the partner's thing later than the recording | a hold keeps it until the runner has used it: the partner goes on the tick the runner is through its portals; for a door it holds or a bridge, the recording's margin after the use began |
 | and the partner both need the same thing (a door the runner opens for both) | the partner's link is its own; the runner's passing is not looked at |
 | dies and respawns | link states stay; state checks read the world as it is |
-| leaves the partner standing where the game kills it (a turret, #1516) | the recording never died, so nothing of the death is played: once the game respawns it, the next tick puts the partner back at its track's place (a teleport), with its clock and link states as they were |
+| leaves the partner where the game kills it (a turret, #1516) | the recording never died, so nothing of the death is played: from the death (its `m_lifeState` no longer alive, after it first lived) its clock stands, and once the game respawns it the next tick puts the partner back at the track's place where it died (a teleport), with its link states as they were. Played on while dead, it passed the triggers on its way without touching them and came back past them: Turret Walls' orange, killed by the turrets in about one run in three with the exact drive, came back in its exit box past the finish's trigger and the run never finished (#1541). The test drive's player is the same |
 
 ### Loads, restarts, savestates, Retry and Loop
 

@@ -526,7 +526,8 @@ the run, one robot used something the other one made ("Links", below). The plan 
     link (#1536).
     A runner who plays the recording's half on time sees the recording's partner tick for tick.
     A late runner makes the partner late by exactly its wait, and it takes that back wherever
-    its recording loitered for its old partner.
+    its recording loitered for its old partner. A partner the game kills (a turret) stands from
+    its death until it respawns, then goes on from where it died (#1541).
   - **Exact playback** (`strict`, the saved value): the partner plays its run on its own clock
     from the start and never looks at links. No wait pill, cue or Catch up shows. At the track's
     end it stands in the exit box.
