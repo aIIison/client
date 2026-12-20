@@ -605,12 +605,26 @@ or rides). AT5 adds it; nothing else depends on it.
   on one portal** stands before it: the runner's portal of the stream's pair placed first,
   alone (`m_gates[ 1 ]` empty; live, either of the runner's portals serving it). The sprayer
   runs for a while only, so pressed before the runner got that far its gel misses the pair for
-  good. It waits for the portal itself, not for the runner's place: the runner shoots it from
-  afar (Retrieval's orange walks away from it as it shoots). It isn't committed when the
-  partner is in the air (it doesn't fly into it): Retrieval's blue hops and presses in the air,
-  so it stands at its last landing, 612, 23 ticks before the recording's portal (an on-time
-  runner holds it that long). With the runner held 300 ticks before its shot, blue stood 225
-  ticks in Vault Entrance and 254 in Propulsion Retrieval, and both runs finished.
+  good. It isn't committed when the partner is in the air (it doesn't fly into it): Retrieval's
+  blue hops and presses in the air, so it stands at its last landing, 612.
+  *How long it may wait* (#1531): the press doesn't need the portal, only that the pair stands
+  while the sprayer runs. The map stops the sprayer on a timer after the press: Retrieval's
+  button starts `paint_sprayer2` and stops it 2.5 s later (on 672 to 822 in the recording),
+  Vault Entrance's `relay_paint_start_2` 1.3 s later (1788 to 1866). The recording's `m_close`
+  is that timer, so a sprayer that never stops gets no wait. When the recording's portal came
+  after the block (Retrieval: 635 against 612, which would hold the partner 23 ticks behind an
+  on-time runner), the link is free too once the runner stands within `path_reach` (64) of its
+  recorded place at the block minus half of what the stream outlasted the pair
+  (`( m_close - p ) / 2`, Retrieval (822 - 727) / 2 = 47: its place at 565). It is the
+  runner's place on its path, not its distance to the portal, which it shoots from afar
+  (Retrieval's orange walks away from it). The link is kept once free and watched from the
+  start, since the runner passes that place long before the block. Vault Entrance's portal
+  came at the block, so it waits on the portal alone, which costs an on-time runner nothing.
+  Measured with the runner held 300 ticks: in Vault Entrance from 1739, blue stood 231 ticks
+  and the run finished. In Retrieval from 532 (150 into the run), blue stood 168 and the run
+  finished. Held from 622 (240 into the run, after the runner's place at 565 and 10 ticks
+  after blue's block), blue sprays before the pair and stands at the gel link for good. No
+  rule can catch that runner without costing an on-time one: at the block the two are alike.
   An unnamed button's outcome is listened for and done for the partner like a named one:
   `find_script` takes ours at the run's index (a map's entity has the same one in every game
   of it) when it stands where the run's did.
