@@ -1,6 +1,9 @@
 #pragma once
 
 #include "config.h"
+#include "crosshair/crosshair.h"
+#include "events.h"
+#include "world_draw.h"
 #include "pointer_cursor.h"
 #include "run_mode/run_mode.h"
 #include "sample_cm.h"
@@ -84,6 +87,7 @@ namespace p2sr::sandbox {
 		bool                       m_settings{ };
 		std::string                m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
 		std::int32_t               m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
+		std::string                m_scaling;                   // --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows (#1490)
 		bool                       m_in_map{ };                 // --in-map: --settings as while a map is loaded, the Crosshair section locked (#1012)
 		std::int32_t               m_switch_page{ -2 };         // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
 
@@ -268,6 +272,9 @@ namespace p2sr::sandbox {
 		settings::FeatureSettings m_feature_settings;          // the feature rows, over made-up feature states
 		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values (#1079)
 		settings::SettingsScreen  m_settings;
+		Events                    m_crosshair_events;  // --scaling: the Crosshair feature over the sample rows
+		WorldDraw                 m_crosshair_draw;
+		crosshair::Crosshair      m_crosshair;
 		settings::SessionPanel    m_session;
 		bool                      m_session_switched{ };  // Switch to Practice was pressed (#1219)
 		// the menu sounds' settings (#584): the sandbox logs each sound

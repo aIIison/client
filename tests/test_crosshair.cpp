@@ -458,6 +458,17 @@ namespace p2sr::tests {
 			ok                       = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" ) && rig->m_previews == previews + 1 && rig->m_preview != before;
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) >= 10;
+			// the preview follows Scaling: nearest pixel with Point, filtered with Smooth.
+			image_t image{ };
+			bool    nearest{ };
+			ok = ok && find_ui_image( rig->m_preview.c_str( ), image, &nearest ) && !nearest;
+			ok = ok && rig->m_config.set_text( rig->m_config.find( scaling_setting ), point_choice ) && find_ui_image( rig->m_preview.c_str( ), image, &nearest ) && nearest;
+			ok = ok && rig->m_config.set_text( rig->m_config.find( scaling_setting ), smooth_choice ) && find_ui_image( rig->m_preview.c_str( ), image, &nearest ) && !nearest;
+
+			// the quickhud too: the gun's portals.
+			rig->m_crosshair.set_enabled( true, true );
+			rig->m_gun.m_held          = true;
+			rig->m_gun.m_can_fire[ 0 ] = rig->m_gun.m_can_fire[ 1 ] = true;
 			rig->frame( );
 			ok = ok && rig->m_crosshair.drawing_quickhud( ) && rig->m_draw->count( ) >= 16;
 

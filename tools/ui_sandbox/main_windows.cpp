@@ -11,6 +11,8 @@
 // it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
 // settings screen over a fake config (sample_settings.cpp) instead; --menu
 // the main menu over a sample store (sample_menu.cpp). With --settings,
+// --scaling smooth|point runs the real Crosshair feature over its rows, so the
+// preview under the heading shows with that Scaling (#1490);
 // --in-map shows it as while a map is loaded, the Crosshair section locked
 // (#1012); --switch <page> opens a Settings page (-1 the list) two frames before
 // --screenshot, and --probe <screen> <action> (repeatable) runs the UI probe,

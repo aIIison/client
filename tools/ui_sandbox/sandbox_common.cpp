@@ -53,6 +53,8 @@ namespace p2sr::sandbox {
 					options.m_settings_subsection = std::atoi( arguments[ ++index ] );
 			} else if( argument == "--in-map" )
 				options.m_in_map = true;
+			else if( argument == "--scaling" && index + 1 < count )
+				options.m_scaling = arguments[ ++index ];
 			else if( argument == "--menu" )
 				options.m_menu = true;
 			else if( argument == "--invite" )
@@ -602,6 +604,20 @@ namespace p2sr::sandbox {
 			if( m_options.m_sar_import && !m_sar_import.start( m_options.m_sar_import_state, m_options.m_sar_import_query ) )
 				std::printf( "the SAR setup import's review couldn't start\n" );
 			show_by_place( );
+			// --scaling: the real Crosshair feature over the sample rows, so the preview under the heading is built by it.
+			if( !m_options.m_scaling.empty( ) ) {
+				crosshair::crosshair_sources_t sources{ };
+				sources.m_events        = &m_crosshair_events;
+				sources.m_config        = &m_config;
+				sources.m_draw          = &m_crosshair_draw;
+				sources.m_portal_gun    = []( void*, std::int32_t, crosshair::quickhud_state_t& ) { return false; };
+				sources.m_window_height = []( void* ) { return 0.0f; };
+				sources.m_set_preview   = []( void* context, const char* source ) { static_cast< Sandbox* >( context )->m_settings.set_heading_image( crosshair::section, source ); };
+				sources.m_context       = this;
+				sources.m_ui            = &m_ui;
+				if( !m_config.set_text( m_config.find( crosshair::scaling_setting ), m_options.m_scaling.c_str( ) ) || !m_crosshair.install( sources ) )
+					std::printf( "the Crosshair feature couldn't start with --scaling %s\n", m_options.m_scaling.c_str( ) );
+			}
 			// the pages load ahead as in the client (Client::preload_frame, #946).
 			m_game_options.fill( );
 			for( std::size_t index = 0; index < m_settings.page_count( ); ++index )

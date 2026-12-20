@@ -751,7 +751,8 @@ namespace p2sr::crosshair {
 		char        source[ 64 ]{ };
 		// the name not shown: its old texture goes with it.
 		remove_ui_image( name );
-		if( !add_ui_image( name, preview_side, preview_side, pixels.data( ) ) || !ui_image_source( name, source, sizeof( source ) ) )
+		// Point scaling draws it nearest pixel, like the game's own crosshair.
+		if( !add_ui_image( name, preview_side, preview_side, pixels.data( ), m_options.m_scaling == scaling_t::point ) || !ui_image_source( name, source, sizeof( source ) ) )
 			return;
 		m_sources.m_set_preview( m_sources.m_context, source );
 		m_preview = next;
