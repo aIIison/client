@@ -608,11 +608,9 @@ plates are the world's.
 
 Each server tick, in order:
 1. **Watch.** For each link that is not free and whose `m_block` is within `ramp_ticks` (30)
-   ahead of `m_track` or behind it, for each hold or ready link whose production stands, and
-   for each wait with `m_lag > 0` from its `p` on (its lag is the production's age, so an
-   on-time runner's door or pair has it by the time the partner comes near, #1516): run its
-   live check. `m_since` becomes this server tick when the check first passes, and -1 again
-   when a state check stops passing (events and uses stay).
+   ahead of `m_track` or behind it, and for each hold or ready link whose production stands:
+   run its live check. `m_since` becomes this server tick when the check first passes, and -1
+   again when a state check stops passing (events and uses stay).
 2. **Free.** A link is free once `m_since >= 0` and `server_tick - m_since >= m_lag`. Free is
    kept; a freed link is never looked at again.
 3. **Skip loitering.** If the next link ahead is free and `m_track` is in
