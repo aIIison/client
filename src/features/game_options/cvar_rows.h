@@ -26,7 +26,7 @@ namespace p2sr::game_options {
 	// the rules' limit and the game's own speed: slow walk can only go slower.
 	inline constexpr int   slow_walk_normal{ 175 };
 	inline constexpr int   slow_walk_default{ 84 };
-	inline constexpr float fullbright_default{ 0.1f };
+	inline constexpr float fullbright_default{ 0.05f };
 
 	// whether Run mode lets the funnel row act (#1212): a challenge mode run
 	// may switch the funnel off, by the maintainer's ruling; a fullgame run
