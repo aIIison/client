@@ -6,6 +6,36 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.9
+
+**New**
+- Coop challenge mode with a recorded partner: the partner's clock, meeting points (Strict timing
+  by default), a sync card, retry from a meeting point, loop and finish splits.
+- Load delay is a coop session setting; it is never saved and returns to 0 when a session starts
+  or ends.
+- Full game board playback: a run's demos play in run order with a seek bar, Previous / Next, a
+  Maps list and the fullgame timer.
+- Crosshair: one pixel size with a Scale with resolution toggle, thickness in 0.5 steps, and a
+  Hidden option.
+
+**Changed**
+- Modpacks are allowed in Run mode. A pack that isn't approved makes the run unverified, with a
+  warning; packs with .phy files are refused in Run mode. Modpack hashes are now BLAKE3.
+- The Full game screen is one card like challenge mode, with stats; the HUD shows the sum of your
+  best per category, and Play always starts in Run mode.
+- Crosshair Hidden works only with the custom portal indicator on; its preview follows Scaling.
+- Linux: one-click restarts, the alias list, and a run's demos recording through loads.
+
+**Fixed**
+- The recorded partner meets at Flings' airlock and no longer waits once a runner's portal is
+  anywhere over the run's end.
+- Split-screen Bridge Testing no longer crashes.
+- The view turns again after an alt-tab back into the game.
+- The AMC intro is skipped on the coop start map.
+- Playback: leaving ends it, runs that aren't challenge mode aren't treated as such, and lists go
+  on after a paused end.
+- Known limit: on Linux a fullgame demo list stops after one demo for now (#1483).
+
 ## 0.1.0-beta.8
 
 **New**
