@@ -115,7 +115,7 @@ namespace p2sr {
 		} );
 
 		// the challenge mode browser opens from the menu and follows its row.
-		// Play starts the chamber the way Continue does; Practice switches
+		// Play starts the chamber the way Continue does, in Run mode (#1485); Practice switches
 		// the mode first, visibly. the boards fill WR, gap, rank and the
 		// Board tab; Watch PB demo and a board run's Watch play through the
 		// browser's watch flow, which opens the browser again at the end.
@@ -187,8 +187,17 @@ namespace p2sr {
 			return client.m_recorded_partner.installed( ) && client.feature_available( feature_t::recorded_partner ) && client.feature( feature_t::recorded_partner ) != 0;
 		};
 
+		// every screen's Play (the challenge mode browser's and the Full game
+		// screen's) starts in Run mode, whatever the mode was, through the
+		// mode switch with its coop check and the badge (#1485); Practice
+		// switches to practice mode, and Continue keeps the mode.
+		static constexpr auto play_in_run_mode = []( void* context ) {
+			static_cast< Client* >( context )->set_mode( run_mode_t::run );
+		};
+
 		cm::cm_actions_t cm_actions{ };
-		cm_actions.m_context = this;
+		cm_actions.m_context  = this;
+		cm_actions.m_run_mode = play_in_run_mode;
 		// a chamber started here comes back here (#988).
 		cm_actions.m_play = []( void* context, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
@@ -384,7 +393,7 @@ namespace p2sr {
 		         "the run-finished panel couldn't start: the UI refused its document or data" );
 
 		// the Fullgame and Practice screens follow the menu's row too. Play
-		// starts the category's run from its start: its first map, out of
+		// starts the category's run in Run mode (#1485) from its start: its first map, out of
 		// challenge mode, so the fullgame timer's start rule fires, or a
 		// run save in the client folder's saves/ (#398), which the save redirect
 		// serves; Practice switches to practice mode first. Both end the
@@ -448,6 +457,8 @@ namespace p2sr {
 			                               return true;
 		                               },
 		                               this };
+
+		fullgame_sources.m_actions.m_run_mode = play_in_run_mode;
 
 		// Solo Co-op (#401): a splitscreen game of its own on the category's map.
 		fullgame_sources.m_actions.m_splitscreen = []( void* context, const char* map, bool practice ) {

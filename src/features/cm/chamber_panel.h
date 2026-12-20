@@ -107,6 +107,9 @@ namespace p2sr::cm {
 		// a runner's Steam picture (MatchLobby::avatar), for the board's
 		// rows (#1091); null leaves the neutral squares.
 		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out ){ };
+		// Play switches to Run mode first, whatever the mode was (#1485),
+		// through the client's mode switch; null keeps the mode.
+		void ( *m_run_mode )( void* context ){ };
 	};
 
 	// the panel's toggles, in the order the template shows them.

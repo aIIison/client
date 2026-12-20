@@ -8,6 +8,7 @@
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<link type="text/rcss" href="../attempt_stats/attempt_stats.rcss"/>
 	<link type="text/rcss" href="../../theme/board.rcss"/>
+	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The Full game screen (task 3.2, #397), bound to the 'fullgame_menu' data
 		model from features/fullgame_screen. group is the selected category's
@@ -15,17 +16,22 @@
 		list; category is the selected category's index (categories[].index);
 		start is the chosen start (starts[].index), shown for single player's
 		full game and chapter 1. The picture of the selected category's chapter
-		sits behind it all (backdrop, #243). Stats shows the selected
-		category's attempt stats (the p2sr-attempt-stats template, #614) in
-		place of the category card while stats_shown.
-		The Board tab (#1426), offered while board_offered (the category has
-		a speedrun.com fullgame board), shows that board while board_shown,
-		in the challenge mode board's rows (theme/board.rcss): board_rows are
-		its top runs (place, runners, time, date), each with Watch while its
-		demos can be downloaded (row.demos 2), else why not (row.demos_note),
-		its video and its speedrun.com page; a coop category adds the
-		recorded partner's two actions when the client offers them.
-		downloading and download say how a run's demos are coming along.
+		sits behind it all (backdrop, #243).
+		The selected category is one card (#1485), laid out as the challenge
+		mode browser's chamber panel and styled by its sheet
+		(chamber_panel.rcss): its title, the Your runs and Board tabs, a body
+		that scrolls, the start choice in view above the buttons, then Play,
+		Practice and Continue. Your runs shows the PB, sum of best and
+		attempts, then the category's attempt stats (the p2sr-attempt-stats
+		template, #614). Board (#1426), offered while board_offered (the
+		category has a speedrun.com fullgame board) and shown while
+		board_shown, folds those numbers into one line and lists the board in
+		the challenge mode board's rows (theme/board.rcss): board_rows are its
+		top runs (place, runners, time, date), each with Watch while its demos
+		can be downloaded (row.demos 2), else why not (row.demos_note), its
+		video and its speedrun.com page; a coop category adds the recorded
+		partner's two actions when the client offers them. downloading and
+		download say how a run's demos are coming along.
 	-->
 	<style>
 		.main {
@@ -33,16 +39,12 @@
 			padding-bottom: 28dp;
 		}
 
-		/* the categories at a fixed width, the category's card filling the
-		   rest (#1087). A long category name ends in an ellipsis (the card
-		   shows it whole). */
-		.main {
-			gap: 40dp;
-		}
-
+		/* the categories fill the room beside the card, which is every
+		   browser's detail width (theme/browser.rcss). A long category name
+		   ends in an ellipsis (the card shows it whole). */
 		.picker {
-			flex: 0 1 560dp;
-			min-width: 400dp;
+			flex: 1 1 0dp;
+			min-width: 0dp;
 			gap: 16dp;
 			min-height: 0dp;
 		}
@@ -63,97 +65,14 @@
 			white-space: nowrap;
 		}
 
-		.side {
-			flex: 1 1 0dp;
-			min-height: 0dp;
-		}
-
-		/* the stats card fills the column and its stats scroll, so a long
-		   reset map stays inside the screen. */
-		.stats-card {
-			flex: 1 1 0dp;
-			min-height: 0dp;
-		}
-
-		.stats-body {
-			flex: 1 1 0dp;
-			min-height: 0dp;
-			overflow-y: auto;
-			margin-right: -18dp;
-			padding-right: 18dp;
-		}
-
-		.save {
-			gap: 16dp;
-			padding-top: 22dp;
-			border-top: 1dp #FFFFFF1F;
-		}
-
-		.stats {
-			gap: 40dp;
-			align-items: flex-end;
-		}
-
-		.starts {
-			gap: 10dp;
-		}
-
-		.starts .segmented {
-			align-self: flex-start;
-		}
-
-		.actions {
-			gap: 10dp;
-		}
-
-		.actions .button {
-			flex: 1 1 0dp;
-		}
-
 		.note {
 			font-size: 13dp;
 			color: #868C96;
+			padding: 0dp 9dp;
 		}
 
-		/* the Board tab: the card above the category's or the board's. */
-		.side {
-			gap: 12dp;
-		}
-
-		.side-tabs {
-			align-self: flex-start;
-			width: 280dp;
-		}
-
-		.board-card {
-			flex: 1 1 0dp;
-			min-height: 0dp;
-			gap: 10dp;
-		}
-
-		.board-card .board-list {
-			flex: 1 1 0dp;
-			min-height: 0dp;
-			overflow-y: auto;
-			gap: 2dp;
-			margin-right: -18dp;
-			padding-right: 18dp;
-		}
-
-		.board-card .board-row {
-			flex-shrink: 0;
-		}
-
-		.board-line {
-			font-size: 13dp;
-			color: #9BA1AB;
-		}
-
-		.session-line {
-			font-size: 13dp;
-			color: #B4B9C1;
-		}
-
+		/* why a run can't be watched, in a slot of its own (empty for one
+		   that can), so the names and times line up down the board. */
 		.board-why,
 		.board-date {
 			flex-shrink: 0;
@@ -161,10 +80,8 @@
 			color: #868C96;
 		}
 
-		/* why a run can't be watched, in a slot of its own (empty for one
-		   that can), so the names and times line up down the board. */
 		.board-why {
-			width: 220dp;
+			width: 120dp;
 			text-align: right;
 			overflow: hidden;
 			text-overflow: ellipsis;
@@ -176,30 +93,23 @@
 			text-align: right;
 		}
 
+		.board-list {
+			gap: 2dp;
+			margin-right: -18dp;
+			padding-right: 18dp;
+		}
+
+		.board-list .board-row {
+			flex-shrink: 0;
+		}
+
 		/* a full game time ("1:02:03.45") is wider than a chamber's. */
-		.board-card .board-row .list-time {
+		.board-row .list-time {
 			flex: 0 0 86dp;
 			text-align: right;
 		}
 
-		.download {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 12dp;
-		}
-
-		.download-bar {
-			flex: 1 1 0dp;
-			height: 6dp;
-			border-radius: 3dp;
-			background-color: #2C3038;
-		}
-
 		.download-fill {
-			height: 6dp;
-			border-radius: 3dp;
-			background-color: #5B9DFF;
 			transition: width 0.2s quadratic-out;
 		}
 
@@ -207,6 +117,13 @@
 			align-items: center;
 			padding-top: 10dp;
 			border-top: 1dp #FFFFFF12;
+		}
+
+		/* the save Continue loads, above the buttons. */
+		.save-line {
+			flex-shrink: 0;
+			font-size: 13dp;
+			color: #B4B9C1;
 		}
 	</style>
 </head>
@@ -243,90 +160,90 @@
 			</div>
 		</div>
 
-		<div class="column side">
-			<div class="segmented tabs side-tabs swap" data-class-hidden="!board_offered || stats_shown">
-				<div class="segment" data-class-selected="!board_shown" data-event-click="board(0)">Category</div>
-				<div class="segment" data-class-selected="board_shown" data-event-click="board(1)">Board</div>
+		<div class="card detail">
+			<div class="column" style="gap: 4dp; min-width: 0dp;">
+				<span class="eyebrow">{{ group == 0 ? 'Full game' : group == 1 ? 'Chapter' : 'Course' }}</span>
+				<span class="card-title detail-name">{{ name }}</span>
 			</div>
-			<div class="card swap" data-class-hidden="stats_shown || board_shown">
-				<div class="card-head">
-					<span class="card-title">{{ name }}</span>
-				</div>
-				<div class="row stats">
-					<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div></div>
-					<div class="stat small"><div class="stat-label">Sum of best</div><div class="stat-value" data-class-empty="!has_sum_of_best">{{ sum_of_best }}</div></div>
-					<div class="stat small"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
-				</div>
-				<div class="column starts swap" data-class-hidden="!start_choice">
-					<span class="eyebrow">Start</span>
-					<div class="segmented">
-						<div class="segment" data-for="choice : starts" data-class-selected="choice.index == start" data-class-disabled="!choice.available" data-event-click="start(choice.index)">{{ choice.name }}</div>
-					</div>
-					<span class="note swap" data-class-hidden="!has_start_note">{{ start_note }}</span>
-				</div>
-				<div class="row actions">
-					<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
-					<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
-					<div class="button" data-event-click="stats()">Stats<span class="kbd">S</span></div>
-				</div>
-				<div class="row spread save">
-					<div class="card-head">
-						<span class="body-s text-4">Latest save in this mode</span>
-						<span class="body">{{ continue }}</span>
-					</div>
-					<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
-				</div>
+			<div class="segmented tabs panel-tabs">
+				<div class="segment" data-class-selected="!board_shown" data-event-click="board(0)">Your runs</div>
+				<div class="segment swap" data-class-hidden="!board_offered" data-class-selected="board_shown" data-event-click="board(1)">Board</div>
 			</div>
 
-			<div class="card board-card swap" data-class-hidden="!board_shown">
-				<div class="row spread" style="align-items: flex-start;">
-					<div class="card-head">
-						<span class="eyebrow">Board</span>
-						<span class="card-title">{{ name }}</span>
+			<div class="detail-body">
+				<div class="pb-summary swap" data-class-hidden="board_shown">
+					<div class="pb-numbers">
+						<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div></div>
+						<div class="row pb-board">
+							<div class="stat small"><div class="stat-label">Sum of best</div><div class="stat-value" data-class-empty="!has_sum_of_best">{{ sum_of_best }}</div></div>
+							<div class="stat small"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
+						</div>
 					</div>
-					<span class="caption text-5">{{ board_note }}</span>
 				</div>
-				<span class="session-line swap" data-class-hidden="board_loading || board_head == ''">{{ board_head }}</span>
+
+				<div class="pb-compact swap" data-class-hidden="!board_shown">
+					<span class="compact-stat"><span class="compact-label">PB</span><span class="mono compact-value" data-class-empty="!has_pb">{{ pb }}</span></span>
+					<span class="compact-stat"><span class="compact-label">Sum of best</span><span class="mono compact-value" data-class-empty="!has_sum_of_best">{{ sum_of_best }}</span></span>
+					<span class="compact-stat"><span class="compact-label">Attempts</span><span class="mono compact-value">{{ attempts }}</span></span>
+				</div>
+
 				<div class="download swap" data-class-hidden="!downloading">
 					<span class="board-line">{{ download }}</span>
 					<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
 					<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
 				</div>
 				<span class="board-line swap" data-class-hidden="downloading || download == ''">{{ download }}</span>
-				<div class="column board-list">
-					<div data-for="entry : board_rows" class="board-row" data-class-coop="entry.coop">
-						<span class="mono board-rank">{{ entry.rank }}</span>
-						<div class="board-player solo swap" data-class-hidden="entry.coop"><span class="board-name">{{ entry.name }}</span></div>
-						<div class="board-players swap" data-class-hidden="!entry.coop">
-							<div class="board-player"><span class="board-name">{{ entry.runner }}</span></div>
-							<div class="board-player"><span class="board-name">{{ entry.partner }}</span></div>
-						</div>
-						<span class="board-why">{{ entry.demos_note }}</span>
-						<span class="board-date">{{ entry.date }}</span>
-						<span class="mono list-time">{{ entry.time }}</span>
-						<div class="board-buttons icon-slots">
-							<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="watch_run(it_index)" tip="Watch the run's demos"><img src="../../theme/icons/demo.tga"/></icon-button></div>
-							<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_video" data-event-click="watch_video(it_index)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
-							<div class="icon-slot swap" data-class-hidden="!can_practise_run"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="practise_run(it_index)" tip="Practise with this run"><img src="../../theme/icons/target.tga"/></icon-button></div>
-							<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-event-click="open_run(it_index)" tip="The run on speedrun.com"><img src="../../theme/icons/export.tga"/></icon-button></div>
+
+				<div class="board swap" data-class-hidden="!board_shown">
+					<div class="row spread board-head">
+						<span class="session-line">{{ board_loading ? '' : board_head }}</span>
+						<span class="caption text-5">{{ board_note }}</span>
+					</div>
+					<div class="column board-list">
+						<div data-for="entry : board_rows" class="board-row" data-class-coop="entry.coop">
+							<span class="mono board-rank">{{ entry.rank }}</span>
+							<div class="board-player solo swap" data-class-hidden="entry.coop"><span class="board-name">{{ entry.name }}</span></div>
+							<div class="board-players swap" data-class-hidden="!entry.coop">
+								<div class="board-player"><span class="board-name">{{ entry.runner }}</span></div>
+								<div class="board-player"><span class="board-name">{{ entry.partner }}</span></div>
+							</div>
+							<span class="board-why">{{ entry.demos_note }}</span>
+							<span class="board-date">{{ entry.date }}</span>
+							<span class="mono list-time">{{ entry.time }}</span>
+							<div class="board-buttons icon-slots">
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="watch_run(it_index)" tip="Watch the run's demos"><img src="../../theme/icons/demo.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_video" data-event-click="watch_video(it_index)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
+								<div class="icon-slot swap" data-class-hidden="!can_practise_run"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="practise_run(it_index)" tip="Practise with this run"><img src="../../theme/icons/target.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-event-click="open_run(it_index)" tip="The run on speedrun.com"><img src="../../theme/icons/export.tga"/></icon-button></div>
+							</div>
 						</div>
 					</div>
+					<div class="row spread board-foot">
+						<span class="caption text-5">From speedrun.com</span>
+						<div class="button small swap" data-class-hidden="!can_practise_partner" data-event-click="practise_partner()"><img src="../../theme/icons/target.tga"/>Practise with a recorded partner</div>
+					</div>
 				</div>
-				<div class="row spread board-foot">
-					<span class="caption text-5">From speedrun.com</span>
-					<div class="button small swap" data-class-hidden="!can_practise_partner" data-event-click="practise_partner()"><img src="../../theme/icons/target.tga"/>Practise with a recorded partner</div>
+
+				<div class="panel-stats swap" data-class-hidden="board_shown">
+					<span class="session-line">All attempts</span>
+					<template src="p2sr-attempt-stats"/>
 				</div>
 			</div>
 
-			<div class="card stats-card swap" data-class-hidden="!stats_shown">
-				<div class="row spread" style="align-items: flex-start;">
-					<div class="card-head">
-						<span class="eyebrow">Attempt stats</span>
-						<span class="card-title">{{ name }}</span>
+			<div class="run-settings swap" data-class-hidden="!start_choice">
+				<div class="run-compare">
+					<span class="run-label">Start</span>
+					<div class="segmented">
+						<div class="segment" data-for="choice : starts" data-class-selected="choice.index == start" data-class-disabled="!choice.available" data-event-click="start(choice.index)">{{ choice.name }}</div>
 					</div>
-					<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				</div>
-				<div class="stats-body"><template src="p2sr-attempt-stats"/></div>
+				<span class="note swap" data-class-hidden="!has_start_note">{{ start_note }}</span>
+			</div>
+			<span class="save-line">Latest save in this mode · {{ continue }}</span>
+			<div class="row actions">
+				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
+				<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
+				<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
 			</div>
 		</div>
 	</div>
@@ -338,9 +255,8 @@
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
 			<span class="hint"><span class="kbd">P</span>Practice</span>
 			<span class="hint"><span class="kbd">C</span>Continue</span>
-			<span class="hint"><span class="kbd">S</span>Stats</span>
 			<span class="hint swap" data-class-hidden="!board_offered"><span class="kbd">B</span>Board</span>
-			<span class="hint swap" data-class-hidden="!start_choice || stats_shown"><span class="kbd">Tab</span>Start</span>
+			<span class="hint swap" data-class-hidden="!start_choice"><span class="kbd">Tab</span>Start</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

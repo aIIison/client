@@ -360,8 +360,13 @@ namespace p2sr::fullgame {
 			return true;
 		if( category != m_category && m_state == timer::timer_state_t::running )
 			end( attempt_result_t::reset, m_ticks );
-		m_category = category;
+		// the comparison (PB splits, golds, the sum of best) is the new
+		// category's from now on, not the last run's category's (#1485).
+		const bool changed = category != m_category;
+		m_category         = category;
 		apply_rules( );
+		if( changed && !m_watching )
+			load_comparison( setup( ) );
 		return true;
 	}
 

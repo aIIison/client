@@ -128,7 +128,7 @@ namespace p2sr::sandbox {
 				}
 			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
-				// --fullgame-menu stats [many]: the stats card; many has 1000 attempts.
+				// --fullgame-menu stats [many]: the runs page's stats; many has 1000 attempts.
 				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244, #1255).
 				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426).
 				const std::string stage = index + 1 < count ? arguments[ index + 1 ] : "";
