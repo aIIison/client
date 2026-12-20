@@ -1884,32 +1884,41 @@ namespace p2sr::tests {
 			return through && before && back && drive_goes;
 		}
 
-		// portal hold: its next shot (the block at 660) waits for the
-		// runner's trip through its portals plus e - k.
+		// portal hold (AT7): its next shot (the block at 660) waits for the
+		// runner's m_uses-th trip through its portals, either way, and goes on
+		// that tick (lag 0).
 		bool test_clock_portal_hold( ) {
 			using namespace recorded_partner;
-			link_t hold = link_at( link_kind_t::portal, link_side_t::hold, 660 );
-			hold.m_made = 610;
-			hold.m_used = 630;
-			hold.m_end  = 634;
-			hold.m_lag  = 4;
-			// the partner's pair where the recording had it.
-			hold.m_gates[ 0 ].m_position = { 0.0f, 500.0f, 0.0f };
-			hold.m_gates[ 1 ].m_position = { 1000.0f, 500.0f, 0.0f };
-			hold_rig_t rig( linked_run( { hold } ) );
-			portal_world( rig, { }, { }, true );
-			rig.m_runner.m_position = { 0.0f, 500.0f, 0.0f };
-			rig.m_replay.start( 1000 );
-			rig.follow( 1000, 1199 );
-			const bool waits        = rig.m_replay.track( ) == 660.0;
-			rig.m_runner.m_position = { 1000.0f, 500.0f, 0.0f };
-			rig.follow( 1200, 1203 );
-			const bool lag = rig.m_replay.track( ) == 660.0 && rig.m_replay.link_states( )[ 0 ].m_since == 1200;
-			rig.follow( 1204, 1204 );
-			const bool goes = rig.m_replay.track( ) == 661.0;
-			if( !( waits && lag && goes ) )
-				std::printf( "    clock portal hold: waits %d lag %d goes %d (%.2f)\n", waits, lag, goes, rig.m_replay.track( ) );
-			return waits && lag && goes;
+			bool ok = true;
+			for( const std::int32_t uses : { 1, 2 } ) {
+				link_t hold = link_at( link_kind_t::portal, link_side_t::hold, 660 );
+				hold.m_made = 610;
+				hold.m_used = 630;
+				hold.m_end  = 664;
+				hold.m_lag  = 0;
+				hold.m_uses = uses;
+				// the partner's pair where the recording had it.
+				hold.m_gates[ 0 ].m_position = { 0.0f, 500.0f, 0.0f };
+				hold.m_gates[ 1 ].m_position = { 1000.0f, 500.0f, 0.0f };
+				auto rig                     = std::make_unique< hold_rig_t >( linked_run( { hold } ) );
+				portal_world( *rig, { }, { }, true );
+				rig->m_runner.m_position = { 0.0f, 500.0f, 0.0f };
+				rig->m_replay.start( 1000 );
+				rig->follow( 1000, 1199 );
+				const bool waits         = rig->m_replay.track( ) == 660.0;
+				rig->m_runner.m_position = { 1000.0f, 500.0f, 0.0f };
+				rig->follow( 1200, 1200 );
+				const bool first = rig->m_replay.link_states( )[ 0 ].m_free == ( uses == 1 );
+				rig->follow( 1201, 1209 );
+				const bool after         = uses == 1 ? rig->m_replay.track( ) > 660.0 : rig->m_replay.track( ) == 660.0;
+				rig->m_runner.m_position = { 0.0f, 500.0f, 0.0f };
+				rig->follow( 1210, 1210 );
+				const bool second = rig->m_replay.link_states( )[ 0 ].m_free;
+				if( !( waits && first && after && second ) )
+					std::printf( "    clock portal hold, %d uses: waits %d first %d after %d second %d (%.2f)\n", uses, waits, first, after, second, rig->m_replay.track( ) );
+				ok = ok && waits && first && after && second;
+			}
+			return ok;
 		}
 
 		// the partner stands at the link's 650 until free( ) at our 1151,

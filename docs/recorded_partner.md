@@ -571,11 +571,19 @@ block tick (committed links by their use). The partner's clock plays them (AT3).
 in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
 
 - **Each link** has `m_made` (`p`), `m_used` (`c`, or the runner's first use `k`), `m_end` (`e`,
-  holds only), `m_block` (`b`, or -1 for a committed link), `m_loiter` and `m_lag`, plus what its
-  live check needs: the portal pair or the gate, with its volume (`m_volume`), the join's index,
+  holds only), `m_block` (`b`, or -1 for a committed link), `m_loiter`, `m_lag` and, for a portal
+  hold, `m_uses` (the recording's runner's trips through the pair up to `b`), plus what its live
+  check needs: the portal pair or the gate, with its volume (`m_volume`), the join's index,
   the press group's logic and window, and a place with the recording's distance to it.
 - **Block tick** (`block_tick`): the last grounded tick (`grounded`) of the partner before the
   limit, from one past its last outcome before that limit and never before the run's start.
+- **Holds** (AT7, #1534): a hold's limit is the partner's act that ends what it holds: for a
+  portal or carrier pair ended by a new shot, that shot's command tick (the last press of the
+  closing portal's button in `[e - outcome_early - shot_span, e]`); otherwise, and for a gate
+  hold, `e - outcome_early`. A contact hold's limit stays `e`. A portal hold has lag 0 and is free
+  on the runner's `m_uses`-th trip through the pair; the other holds' lag is `b - k`. A hold with
+  no grounded tick between the runner's use and its limit is not a link, so a hold is never
+  committed and never missed.
 - **Kinds:** 1 and 2, portals: a step faster than `fastest` between two portals of the other
   robot's, one hold per placement, and no hold without a close. 3, a gate the partner meets after
   it opened, unless a join's met input leads to it or the last activation of its buttons and
@@ -599,11 +607,12 @@ Checked on the world record demos (`tests/test_partner_links.cpp`, with `P2SR_TE
 | Pair (partner, runner) | Links found |
 |---|---|
 | Laser Crusher (156179, 156180) | join `team_door`, `b` 944, inside the box after the shot at 876; no portal link |
-| Flings (131850, 131849) | portal hold `k` 619, `e` 709, lag 90; join `airlock_2`; portal wait blue 2 (893) to blue 1 (921), `p` 921, `c` 928 |
-| Flings (131849, 131850) | portal wait `c` 618; portal hold `k` 929, `e` 979, lag 50 |
-| Bridge Testing (129453, 129454) | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, lag 236 |
+| Flings (131850, 131849) | portal hold `k` 619, `e` 709, `b` 685, one trip, lag 0; join `airlock_2`; portal wait blue 2 (893) to blue 1 (921), `p` 921, `c` 928 |
+| Flings (131849, 131850) | portal wait `c` 618; portal hold `k` 929, `e` 979, `b` 972, lag 0 |
+| Vertical Flings (95164, 95163) | portal holds `k` 765, `b` 780 and `k` 836, `b` 862 (orange's shot that ends the pair is commanded at 863); no link for blue's trip at 793, where orange is in the air |
+| Bridge Testing (129453, 129454) | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, `b` 2452, two trips (2235 and 2353), lag 0 |
 | Fling Crushers (124194, 124195) | portal wait `p` 941, `c` 958; join `team_door`; no gate link for either `transition_exit_doorway`. No press link: the runner never pressed `button_fling_2`, because orange's own presses of `button_fling_1` (682 and 688) opened the first door |
-| Buttons (111780, 111781) | portal hold `k` 755, `e` 954, lag 199; join `entry_airlock`. The `race_buttons` press group waits for #1417's meetings entry |
+| Buttons (111780, 111781) | portal hold `k` 755, `e` 954, `b` 919, lag 0; join `entry_airlock`. The `race_buttons` press group waits for #1417's meetings entry |
 | Come Along (126673, no runner demo) | contact: orange on blue at 1244 |
 | Laser + Funnel (187336, 187335) | blue on orange from 1121 (blue's own demo ends at 1110; the rest comes from orange's demo). There is no hold, because orange doesn't move away before its track ends. A touch in the air at 1080 |
 | Multifling (139388, 139389) | a touch in the air at 663; none at 956, where orange stands on a ledge |
