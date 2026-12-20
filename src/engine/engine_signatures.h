@@ -147,6 +147,11 @@ namespace p2sr::game {
 		// copyable). picks the matching hook.
 		bool accept_input_variant_by_pointer{ };
 
+		// IVEngineServer::SphereTracePaintSurface, the gel on the world's
+		// surfaces in a ball (docs/re/paint.md); 0 where it isn't known yet
+		// (Linux, #1518): EngineBridge::paint_at then reads nothing.
+		std::size_t engine_server_sphere_trace_paint_surface_slot{ };
+
 		// IServerUnknown::GetBaseEntity. GCC puts a destructor pair in front
 		// of it, so it is one slot later on Linux.
 		std::size_t server_unknown_get_base_entity_slot{ };

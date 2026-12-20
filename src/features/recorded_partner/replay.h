@@ -718,6 +718,9 @@ namespace p2sr::recorded_partner {
 		// EngineBridge::server_entity_field): optional; without it a gate
 		// link that reads a field is never waited for.
 		bool ( *m_field )( void* context, std::int32_t index, const char* field, std::int64_t& value );
+		// the gel under a place (AT6, EngineBridge::paint_at): optional;
+		// without it a gel link is never waited for.
+		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
 	};
 
 	// where a track's meeting points (the folder of <map>.meetings.json)

@@ -130,6 +130,9 @@ namespace p2sr::game {
 			signatures.portal_is_secondary    = 0x504;
 			signatures.portal_placed_position = 0x530;
 
+			// the gel on a surface: docs/re/paint.md (#1503).
+			signatures.engine_server_sphere_trace_paint_surface_slot = 131;
+
 			// the map triggers' entity fields: docs/re/map_triggers.md (#429).
 			signatures.base_entity_get_data_desc_map_slot = 11;
 			signatures.entity_abs_angles                  = 0x1d8;

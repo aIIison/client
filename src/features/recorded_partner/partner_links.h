@@ -49,6 +49,7 @@ namespace p2sr::recorded_partner {
 		object,   // 8: what the runner brought
 		contact,  // 9: one robot on the other, or a touch in the air
 		carrier,  // 10: a bridge or funnel out of the other robot's portals
+		gel,      // 11: gel under a move of the partner's
 	};
 
 	// wait: the runner made it, the partner uses it. hold: the partner made
@@ -102,9 +103,39 @@ namespace p2sr::recorded_partner {
 		float         m_reach;
 		volume_t      m_volume;  // a gate link's gate's (kinds 3, 4, 5)
 		bool          m_funnel;  // a carrier's: a funnel, not a bridge
+		std::int32_t  m_power;   // a gel link's: the gel its move needs (gel_move_t)
 	};
 
-	// the link's kind as a word: portal, gate, join, press, object, contact, carrier.
+	// the engine's paint powers (EngineBridge::paint_at): the gel a move needs.
+	inline constexpr std::int32_t bounce_gel{ 0 };
+	inline constexpr std::int32_t speed_gel{ 2 };
+
+	// a move of a robot that only gel makes (kind 11): its first tick, the
+	// robot's feet on the gel, and which gel.
+	struct gel_move_t {
+		std::int32_t m_tick;
+		vector_t     m_place;
+		std::int32_t m_power;
+	};
+
+	// a robot's gel moves after from, read from the motion of its own
+	// demo's moments and its robot track (docs/recorded-partner-plan.md,
+	// kind 11), whatever the map: the motion alone says it.
+	// - speed: six or more moments in a row standing (not on a robot, no
+	//   funnel) faster across than gel_speed and not slowing;
+	// - bounce: a rise bounce_gain faster than the fastest of the last
+	//   gel_look ticks, then flying up; no jump key, portal trip, funnel,
+	//   trigger_catapult or trigger_push box, or robot under it. the
+	//   fastest before, not the last, because a robot standing up in the
+	//   air drops its feet 18 units for one moment; the flight after,
+	//   because a step up a ledge rises a moment on the ground.
+	// shortcut: a wall bounce (sideways) isn't found, no demo had one to measure; add a
+	// rule when a chamber's partner waits on one.
+	// allocates: the loader thread's.
+	void gel_moves( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, const demos::map_io_t& io, std::int32_t from,
+	                std::vector< gel_move_t >& out );
+
+	// the link's kind as a word: portal, gate, join, press, object, contact, carrier, gel.
 	const char* link_kind_name( link_kind_t kind ) noexcept;
 	// its side as a word: wait, hold, ready.
 	const char* link_side_name( link_side_t side ) noexcept;
@@ -123,10 +154,11 @@ namespace p2sr::recorded_partner {
 
 	// a track's links (m_links), from its demo (moments, gates, carriers,
 	// outcomes, presses, held, taken and m_meetings, so after build_track), the map's
-	// meetings and entities (null: no kinds 3 to 7), the runner's robot track
+	// meetings and entities (null: no kinds 3 to 7 and 11), the runner's robot track
 	// (null: no kinds 2, 4, 5, 7, 9; kind 3 without the runner's presses) and
-	// the partner's own (its ground entity for kind 9; null: no contact
-	// with the partner on the runner or in the air). sorted by m_block,
+	// the partner's own (its ground entity for kinds 9 and 11; null: no contact
+	// with the partner on the runner or in the air, and no gel). gel links
+	// only in a map with an info_paint_sprayer. sorted by m_block,
 	// committed links by m_used. allocates: the loader thread's.
 	void build_links( replay_demo_t& demo, const meetings::meetings_t* meetings, const demos::map_io_t* io, const demos::robot_track_t* runner,
 	                  const demos::robot_track_t* partner = nullptr );
