@@ -271,6 +271,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t                        m_moved{ -1 };    // the run's last tick it moved before the pickup (carried_t::m_moved)
 		std::vector< demos::demo_moment_t > m_coming{ };      // caught in flight: its places before the pickup (carried_t::m_coming)
 		char                                m_name[ 64 ]{ };  // its m_iName (carried_t::m_name)
+		bool                                m_guessed{ };     // its path is a guess (carried_t::m_guessed)
 		bool                                m_flown{ };       // ours was put on its flight this level (Replay::fly)
 	};
 

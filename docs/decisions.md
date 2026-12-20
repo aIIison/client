@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Recorded partner finishes every coop chamber on both sides
+**Decision:** the recorded partner has to finish every coop challenge mode chamber's world
+record pair with either robot as the partner, under Adapts to you. Each stall is fixed where it
+starts (the link, its live check, the drive or the plan), never per map and never by faking a
+game event; a drive fix counts only when a real runner on the record's route gives the partner
+the same thing. Objects the partner holds sit exactly where the recording had them each tick.
+Gel waits stay off for now (#1521).
+**Means:** `docs/recorded-partner-plan.md` is corrected wherever a chamber proves it wrong; the
+sweep over all 48 pairs, both sides, is the check.
+
 ### 2026-12-20 Â· maintainer Â· Partner timing keeps two choices; gel and bumps adapt too
 **Decision:** two corrections to the entry below. First, Partner timing stays as a row with two
 choices: the adaptive mode as the default, and a second one that doesn't adapt at all (the
