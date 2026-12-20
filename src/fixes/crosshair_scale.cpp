@@ -1,6 +1,7 @@
 #include "crosshair_scale.h"
 
 #include "console.h"
+#include "feature_table.h"
 #include "fixes_signatures.h"
 
 #include <cmath>
@@ -10,10 +11,18 @@ namespace p2sr {
 
 	CrosshairScale* CrosshairScale::m_instance{ };
 
-	float crosshair_scale_for( int lines, int screen_height ) noexcept {
-		if( lines <= 0 || screen_height <= 0 )
+	namespace {
+		// the stock crosshair's extent, the row's default (feature_table.h).
+		constexpr int stock_extent = feature_table[ static_cast< std::size_t >( feature_t::crosshair_pixels ) ].m_default;
+	}
+
+	float crosshair_scale_for( int pixels, int stock_pixels, int reference_height, int screen_height ) noexcept {
+		if( pixels <= 0 || stock_pixels <= 0 )
 			return 1.0f;
-		return static_cast< float >( screen_height ) / static_cast< float >( lines );
+		const float scale = static_cast< float >( pixels ) / static_cast< float >( stock_pixels );
+		if( reference_height <= 0 || screen_height <= 0 )
+			return scale;
+		return scale * static_cast< float >( screen_height ) / static_cast< float >( reference_height );
 	}
 
 	crosshair_sizes_t scaled_crosshair( const crosshair_sizes_t& stock, float scale ) noexcept {
@@ -72,9 +81,16 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void CrosshairScale::set_lines( int lines ) {
-		if( m_lines.exchange( lines, std::memory_order_relaxed ) != lines )
+	void CrosshairScale::set_pixels( int pixels ) {
+		if( m_pixels.exchange( pixels, std::memory_order_relaxed ) != pixels )
 			refresh( );
+	}
+
+	void CrosshairScale::set_reference_height( int height ) {
+		if( m_reference == height )
+			return;
+		m_reference = height;
+		refresh( );
 	}
 
 	void CrosshairScale::set_hide_brackets( bool hide ) {
@@ -96,10 +112,14 @@ namespace p2sr {
 		}
 		// the HUD was built before the slot was replaced: the game applies
 		// its scheme again, and the panels come through ApplySchemeSettings.
-		if( !written && ( lines( ) > 0 || m_hide_brackets ) && m_interfaces ) {
+		if( !written && ( resized( ) || m_hide_brackets ) && m_interfaces ) {
 			if( sdk::IVEngineClient* engine_client = m_interfaces->engine_client( ) )
 				engine_client->ExecuteClientCmd( reload_command );
 		}
+	}
+
+	bool CrosshairScale::resized( ) const noexcept {
+		return pixels( ) > 0 && ( pixels( ) != stock_extent || m_reference > 0 );
 	}
 
 	CrosshairScale::panel_t* CrosshairScale::remember( void* panel ) noexcept {
@@ -136,7 +156,7 @@ namespace p2sr {
 		if( sdk::IVEngineClient* engine_client = m_interfaces ? m_interfaces->engine_client( ) : nullptr )
 			engine_client->GetScreenSize( width, height );
 
-		const float       scale = crosshair_scale_for( lines( ), height );
+		const float       scale = crosshair_scale_for( pixels( ), stock_extent, m_reference, height );
 		crosshair_sizes_t sizes = scaled_crosshair( panel.m_stock, scale );
 		if( m_hide_brackets )
 			sizes.m_bracket_scale = 0.0f;
@@ -145,7 +165,8 @@ namespace p2sr {
 		// one line when the drawn scale changes; the game tests read it.
 		if( m_reported != scale ) {
 			m_reported = scale;
-			console_detail( "[p2sr] crosshair_scale: drawn at %.3fx on a %d px high window (dots %d px from the centre)\n", scale, height, sizes.m_dot_gap );
+			console_detail( "[p2sr] crosshair_pixels: drawn at %.3fx on a %d px high window (dots %d px from the centre, %d px across)\n", scale, height, sizes.m_dot_gap,
+			                2 * sizes.m_dot_gap + 1 );
 		}
 	}
 
@@ -161,7 +182,7 @@ namespace p2sr {
 		if( !panel )
 			return;
 		panel->m_stock = crosshair->load( self );
-		if( crosshair->lines( ) > 0 || crosshair->m_hide_brackets )
+		if( crosshair->resized( ) || crosshair->m_hide_brackets )
 			crosshair->write( *panel );
 	}
 

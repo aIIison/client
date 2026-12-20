@@ -63,6 +63,7 @@ namespace p2sr::crosshair {
 		bool              m_centre_dot{ };      // a dot on the centre too (always, in the dot style)
 		std::uint32_t     m_colour{ 0xFFFFFFFFu };
 		scaling_t         m_scaling{ scaling_t::smooth };
+		float             m_pixels{ };  // a crosshair picture's width (#1484); 0: its own
 	};
 
 	enum class quickhud_style_t : std::uint8_t {

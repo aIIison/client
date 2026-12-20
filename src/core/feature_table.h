@@ -120,8 +120,8 @@ namespace p2sr {
 		coop_spawn_fix,
 		// split-screen coop shows the controlled robot on the whole screen (#772, appended row)
 		ss_fullscreen_active,
-		// the crosshair drawn as on a window of a chosen height (#773, appended row)
-		crosshair_scale,
+		// the game's crosshair drawn a chosen number of pixels across (#773, #1484, appended row)
+		crosshair_pixels,
 		// a custom crosshair and portal indicator in place of the stock ones (#774, appended rows)
 		custom_crosshair,
 		custom_quickhud,
@@ -222,7 +222,8 @@ namespace p2sr {
 	    { "frametime_uncap", 1, 1, "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and physics don't run ahead of real time", run_status_t::allowed, feature_group_t::client },
 	    { "coop_spawn_fix", 1, 1, "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the partner's demo starts, with no pause screen", run_status_t::allowed, feature_group_t::client },
 	    { "ss_fullscreen_active", 1, 1, "in split-screen coop (Solo Co-op), show only the robot you control, on the whole screen; the Switch robot key switches the view with the controls", run_status_t::allowed, feature_group_t::client },
-	    { "crosshair_scale", 0, 4320, "draw the crosshair as big as it is on a window this many pixels high, e.g. 1080 for the 1080p look on a 1440p screen (0 = the stock size, the same pixels on every window)", run_status_t::allowed, feature_group_t::client },
+	    // 21: the stock dots' extent, 10 pixels each way of the centre pixel (docs/re/crosshair.md).
+	    { "crosshair_pixels", 21, 256, "draw the game's crosshair, and a crosshair picture, this many pixels across, in 1080p pixels while the crosshair scales with resolution; 21 is the stock size (0 = the game's own size, untouched)", run_status_t::allowed, feature_group_t::client },
 	    { "custom_crosshair", 0, 1, "draw your own crosshair in place of the game's dots: its style, size, gap, thickness, outline, colour and opacity are set in the Crosshair section", run_status_t::allowed, feature_group_t::client },
 	    { "custom_quickhud", 0, 1, "draw your own portal indicator in place of the game's brackets: a side for each portal, filled while it is placed, in a style and colours set in the Crosshair section", run_status_t::allowed, feature_group_t::client },
 	    { "recorded_partner", 1, 1, "practise a coop map with a recorded partner from the Practice screen: in Solo Co-op the other robot replays a board run's partner from its demo, on the run's own time or meeting you at airlocks and the exit", run_status_t::practice_only, feature_group_t::practice },

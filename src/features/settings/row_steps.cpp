@@ -13,12 +13,12 @@ namespace p2sr::settings {
 		// every row whose automatic steps don't suit it.
 		constexpr row_policy_t row_policies[]{
 		    // Settings
-		    { "feature_crosshair_scale", listed_steps( window_heights ) },
+		    { "feature_crosshair_pixels", fixed_steps( 1.0 ) },
 		    { "feature_partner_view_fps", listed_steps( frame_rates ) },
 		    { "feature_shadow_depth_fps", listed_steps( frame_rates ) },
 		    { "crosshair_size", fixed_steps( 0.5 ) },
 		    { "crosshair_gap", fixed_steps( 0.5 ) },
-		    { "crosshair_thickness", fixed_steps( 0.25 ) },
+		    { "crosshair_line_thickness", fixed_steps( 0.5 ) },
 		    { "crosshair_outline", fixed_steps( 0.25 ) },
 		    { "slow_walk_speed", fixed_steps( 5.0 ) },
 		    { "leaderboard_demo_cache_mb", listed_steps( cache_sizes ) },

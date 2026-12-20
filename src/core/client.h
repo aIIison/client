@@ -372,6 +372,10 @@ namespace p2sr {
 		void install_run_mode( );
 		void install_trigger_tools( );
 		void install_crosshair( );
+		// the stock crosshair as the custom one leaves it (#774): its dots and
+		// brackets hidden under the custom ones, its size row in 1080p pixels
+		// with Scale with resolution (#1484).
+		void update_stock_crosshair( );
 
 		// client_run.cpp: a map finished loading: its trigger set is read.
 		void map_loaded( const char* map );

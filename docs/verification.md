@@ -90,7 +90,7 @@ mirrors one:
 | `sar_hud_precision`, `sar_hud_velocity_precision` | 0 to 2 | HUD readouts show at most 2 decimals in Run mode, whatever the layout says (#596, `hud_readouts.h`); the timer shows hundredths |
 | `sar_force_fov` | 45 to 140 | the held FOV is `cl_fov` itself (`hold_fov`), checked above; the Video page's field stops at 45 and 140 |
 | `sar_force_viewmodel_fov` | any | `cl_viewmodelfov`, held by `hold_viewmodel_fov` |
-| `sar_crosshair_*`, `sar_quickhud_*` | a set a category moderator approves; the crosshair may not change during the run | `crosshair_scale`, `custom_crosshair`, `custom_quickhud`: allowed rows (#580). Every crosshair and portal indicator setting is locked while a map is loaded, in every mode, and changes only from the main menu (#1012, `tests/game/crosshair_map_lock.cfg`). The badge can't know which setups a moderator approved, and doesn't say so yet: a new badge reason touches the CM finish screen, which other work has open; see #995 |
+| `sar_crosshair_*`, `sar_quickhud_*` | a set a category moderator approves; the crosshair may not change during the run | `crosshair_pixels`, `custom_crosshair`, `custom_quickhud`: allowed rows (#580). Every crosshair and portal indicator setting is locked while a map is loaded, in every mode, and changes only from the main menu (#1012, `tests/game/crosshair_map_lock.cfg`). The badge can't know which setups a moderator approved, and doesn't say so yet: a new badge reason touches the CM finish screen, which other work has open; see #995 |
 | `ghost_type` 0, 1 or 4; `ghost_prop_model` banned | | the client's ghost (`pb_ghost`) is always the player model or its figure; there is no type or model to choose |
 | `sar_hud_*` (allowed HUDs) | as the game's | the HUD rows above (R-hud) |
 
@@ -353,14 +353,18 @@ its name, with its format version; a name binds to one library for the session.
 
 *Client settings outside the console* (#1020). The crosshair and portal indicator are set in
 the client's Settings, so the demo's console variables don't show them. Every file records
-each of their options (`crosshair_style`, `_size`, `_gap`, `_thickness`, `_outline`, `_size_mode`,
-`_scaling`, `_colour`, `quickhud_style`, `_blue`, `_orange`; since #1415 the styles name a
-picture or picture set, the colours carry the opacity, and the sizes may be fractions) at its
+each of their options (`crosshair_style`, `_size`, `_gap`, `_line_thickness`, `_outline`,
+`_resolution_scale`, `_scaling`, `_colour`, `quickhud_style`, `_blue`, `_orange`; since #1415 the
+styles name a picture or picture set, the colours carry the opacity, and the sizes may be
+fractions) at its
 start and each change at its tick, as the client applies it; a picture crosshair's file (under
 `crosshair_style`), or each of a picture set's four files (under `quickhud_style`), goes in with
 its BLAKE3, read as the file starts. Demos recorded before #1415 name the older settings
-(`crosshair_alpha`, `_centre_dot`, `quickhud_hidden`, `crosshair_picture`, `quickhud_picture`). Since #1012 they can't change while a map is loaded, so within a
-demo they normally stay as they were at its start; a recording still writes any change it sees. The rows that turn them on (`custom_crosshair`, `custom_quickhud`, `crosshair_scale`)
+(`crosshair_alpha`, `_centre_dot`, `quickhud_hidden`, `crosshair_picture`, `quickhud_picture`), and
+demos recorded before #1484 `crosshair_thickness` (in 0.25 steps) and `crosshair_size_mode`
+(`pixels` or `resolution`). Since #1012 they can't change while a map is loaded, so within a
+demo they normally stay as they were at its start; a recording still writes any change it sees. The rows that turn them on (`custom_crosshair`, `custom_quickhud`, and `crosshair_pixels`, the
+crosshair's size in pixels across, which was `crosshair_scale`, a window height, before #1484)
 are feature rows (`0x23`). The rules' other limits on settings fall on console variables (`0x02`)
 or feature rows, and the HUD's decimals are capped by Run mode itself (#596), so nothing else
 the rules cover is kept outside the console. `p2sr_demo_settings` prints what a demo starting
@@ -502,7 +506,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed (off by default since #1180) |
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
 | `coop_spawn_fix` | R-coop | coop timing: orange's respawn and drop change ticks | `test_fixes.cpp` (respawn on server tick + 6, one command per tick, 71-tick drop), `tests/game/coop_spawn.cfg` (#624), the PR's hand test with a partner | the same respawn and drop every attempt, not faster | allowed (maintainer, 2026-12-03) |
-| `crosshair_scale` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_scale.cfg` (#773) | the crosshair as big, next to the window, as on a window of the chosen height | allowed |
+| `crosshair_pixels` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_pixels.cfg` (#773, #1484) | the game's crosshair, and a crosshair picture, drawn the chosen number of pixels across (21 is stock), in 1080p pixels with Scale with resolution | allowed |
 | `custom_crosshair`, `custom_quickhud` | R-hud | none; draws the crosshair and portal indicator only, from the game's own state | `test_crosshair.cpp`, `test_fixes.cpp`, `tests/game/custom_crosshair.cfg`, `tests/game/custom_quickhud.cfg` (#774), `tests/game/crosshair_pictures.cfg` (#781) | the crosshair and portal indicator in the player's style | allowed |
 | `dialogue_mute` | R-cmd (srconfigs' `snd_setmixer <group>VO vol 0.01` and `snd_disable_mixer_duck 1`) | a scene or trigger that waits on a voice line changes | `test_engine.cpp`, `test_fixes.cpp`, `tests/game/dialogue_mute.cfg` (#1060): sp_a1_intro1's two announcer scenes start and end at the same times with the row off and on | the lines play on at volume 0 and only voice ducking stops; srconfigs' route plays them at 1% and stops every duck and layer, so the effect isn't the same | allowed (maintainer, 2026-12-14) |
 | `viewsnaps` | R-cmd (`sensitivity` and `m_yaw` non-NaN, `m_customaccel` and `m_rawinput` any, `sar_dpi_scale` any: all Functional), R-misc (scripting: one key press, Functional values only, no delay, no Action command) | a snap that moves the view by itself; a load that arms in a fullgame run; values left changed | `test_viewsnaps.cpp` (every srconfigs snap lands within 0.0001°, values finite, kept values exact, the auto divider per axis, the divider the same however reads split the hand), `tests/game/viewsnaps.ps1` (#1286) | a key sets sensitivity, `m_yaw`, `m_customaccel 0`, `m_rawinput 1` and the raw mouse read's count divider, which does what a mouse DPI change does, X and Y apart (see "Viewsnaps" below); the client never sets the view, `setang` or `+left`/`+right`; a load arms only in challenge mode, and only with Arm at a challenge mode load on; Reset mouse and a crash put the values back as their own text | allowed (#1396: the divider is held to a mouse DPI change; verifiers haven't ruled on a per-axis one) |

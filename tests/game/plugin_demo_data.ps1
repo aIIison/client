@@ -130,7 +130,7 @@ $stop = Join-Path $copied 'pdd_stop.dem'
 if (Test-Path -LiteralPath $stop) {
     $report = @(& $validator --allow-development --report $stop)
     $detail = (@($report -match 'crosshair|quickhud') | Select-Object -First 8) -join ' | '
-    $names = 'crosshair_style', 'crosshair_size', 'crosshair_gap', 'crosshair_thickness', 'crosshair_outline', 'crosshair_size_mode', 'crosshair_scaling',
+    $names = 'crosshair_style', 'crosshair_size', 'crosshair_gap', 'crosshair_line_thickness', 'crosshair_outline', 'crosshair_resolution_scale', 'crosshair_scaling',
         'crosshair_colour', 'quickhud_style', 'quickhud_blue', 'quickhud_orange'
     $missing = @($names | Where-Object { @($report -match "^  report: start, tick \d+: $_ = ").Count -ne 1 })
     Test-Check 'pdd_stop.dem has every crosshair and portal indicator setting at the start' ($missing.Count -eq 0) ("missing: " + ($missing -join ', ') + " | $detail")

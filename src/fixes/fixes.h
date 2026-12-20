@@ -61,7 +61,7 @@ namespace p2sr {
 	// stock_cm_timer (#492), the viewmodel rows (#546) and
 	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563),
 	// frametime_uncap (#579), coop_spawn_fix (#624) and
-	// ss_fullscreen_active (#772), crosshair_scale (#773), dialogue_mute (#1060), the angle decay rows (#1285), fixes
+	// ss_fullscreen_active (#772), crosshair_pixels (#773), dialogue_mute (#1060), the angle decay rows (#1285), fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -73,7 +73,7 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
 		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
 		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) || index == static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ||
-		       index == static_cast< std::size_t >( feature_t::crosshair_scale ) || index == static_cast< std::size_t >( feature_t::dialogue_mute ) ||
+		       index == static_cast< std::size_t >( feature_t::crosshair_pixels ) || index == static_cast< std::size_t >( feature_t::dialogue_mute ) ||
 		       index == static_cast< std::size_t >( feature_t::no_minor_angle_decay ) || index == static_cast< std::size_t >( feature_t::no_small_angle_decay );
 	}
 
@@ -191,8 +191,9 @@ namespace p2sr {
 
 		// the stock crosshair's parts a custom one (#774) draws in place of:
 		// its dots while a custom crosshair is on, its portal brackets while
-		// a custom quickhud is.
-		void hide_stock_crosshair( bool dots, bool brackets );
+		// a custom quickhud is; and the window height crosshair_pixels'
+		// pixels are of (Scale with resolution, #1484; 0: screen pixels).
+		void stock_crosshair( bool hide_dots, bool hide_brackets, int reference_height );
 
 		// install failures, fixed strings, for p2sr_status.
 		std::size_t problem_count( ) const noexcept {
@@ -309,7 +310,7 @@ namespace p2sr {
 		// split-screen coop shows the controlled robot on the whole screen (#772).
 		SplitscreenFullscreen m_splitscreen_fullscreen;
 
-		// the crosshair drawn as on a window of a chosen height (#773).
+		// the crosshair drawn a chosen number of pixels across (#773, #1484).
 		CrosshairScale m_crosshair_scale;
 		// the stock dots, hidden under a custom crosshair (#774).
 		StockCrosshairDots m_stock_dots;

@@ -75,7 +75,7 @@ def main():
     # the styles name the picture and the picture set (#1415).
     chosen = f'crosshair_style = "picture:white"\ncrosshair_colour = "{tint}"\n' if tint else 'crosshair_style = "picture:ring"\nquickhud_style = "pictures:pads"\n'
     if resolution:
-        chosen += 'crosshair_size_mode = "resolution"\ncrosshair_scaling = "point"\n'
+        chosen += 'crosshair_resolution_scale = on\ncrosshair_scaling = "point"\n'
     # settings.ini wins over a config.ini an earlier run left; state.ini holds nothing here.
     (folder / "settings.ini").write_text("version = 3\ngame_options.fps_max = 60\n" + chosen, encoding="utf-8")
     (folder / "state.ini").write_text("version = 1\n", encoding="utf-8")

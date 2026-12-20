@@ -1,7 +1,7 @@
 # Crosshair
 
-Issue #773: the `crosshair_scale` fix draws the game's crosshair as it looks on a window of a
-chosen height. Issue #774: the custom crosshair and quickhud hide the stock dots and brackets and
+Issue #773: the `crosshair_pixels` fix (`crosshair_scale` before #1484) draws the game's
+crosshair a chosen number of pixels across. Issue #774: the custom crosshair and quickhud hide the stock dots and brackets and
 read the portal gun's state. Format: [README](README.md). Read with IDA 9 (idalib) on copies of the shipped
 binaries.
 
@@ -61,18 +61,21 @@ binaries.
     OSes);
   - `inferred`: on Linux, which 10 is the dot gap and which the y offset (both are 10, so
     swapping them changes nothing);
-  - the drawn size is checked in game by `tests/game/crosshair_scale.cfg`.
+  - the drawn size is checked in game by `tests/game/crosshair_pixels.cfg`.
 
 ### The fix
 
-`crosshair_scale` replaces the vtable slot. After the game's ApplySchemeSettings it keeps the
-sizes the game set as the panel's stock ones and, while the row is a window height N, writes them
-scaled by the window height over N:
+`crosshair_pixels` replaces the vtable slot. After the game's ApplySchemeSettings it keeps the
+sizes the game set as the panel's stock ones. The stock dots span 21 pixels (the dot gap of 10
+each way of the centre pixel), the row's default; while the row is a size N other than that, or
+Scale with resolution is on (#1484), it writes them scaled by N / 21, and with Scale with
+resolution also by the window height over 1080:
 - the dot gap and the bracket offsets rounded to whole pixels;
 - the bracket scale as a float.
 
-A change of the row rewrites the panels already seen (one per split-screen slot). The HUD is built
-before the slot is replaced, so while no panel has been seen, a non-zero row or hidden brackets run
+A change of the row or the toggle rewrites the panels already seen (one per split-screen slot).
+The HUD is built before the slot is replaced, so while no panel has been seen, sizes other than
+the stock ones or hidden brackets run
 `hud_reloadscheme` to bring the panels through: on the change, and when the fix installs, for a
 value set before then (a saved setting at start-up, #1001). The dots stay 1 pixel each.
 
@@ -96,7 +99,7 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
 ### Hiding the brackets
 
 The custom quickhud sets the bracket scale (the table above) to 0 through the same
-ApplySchemeSettings slot `crosshair_scale` replaces, so the brackets are drawn 0 pixels big.
+ApplySchemeSettings slot `crosshair_pixels` replaces, so the brackets are drawn 0 pixels big.
 The dots don't use the scale. Checked in `tests/game/custom_quickhud.cfg`.
 
 ### The portal gun's state
