@@ -6,7 +6,7 @@ timing now adapts to what its run really depended on ("The design: adaptive timi
 to AT5). The work goes on the `recorded-partner` branch and merges to main after the
 maintainer has tried it, as viewsnaps did. It has two parts, each with its own issues (see
 "Tasks"):
-- **Part 1, the recorded partner** (RP1 to RP9, AT1 to AT6): adaptive timing from the
+- **Part 1, the recorded partner** (RP1 to RP9, AT1 to AT9): adaptive timing from the
   recording's links, meeting points as the map's joins, partner sets and a full AMC practice
   session. It replaces the waiting and skipping in
   `recorded_partner_adaptive.md` (#955) and the Wait for me and
@@ -260,7 +260,9 @@ covers a full run.
 Decided on 2026-12-20 (decisions.md, "Partner timing adapts to real dependencies"). It replaces
 the meeting point clock of RP5 (#1425, #1440) and the D1 to D4 waits. Strict stays as the
 second choice, renamed Exact playback ("Settings"). Tasks AT1
-to AT6 build it.
+to AT6 built it. AT7 to AT9 correct its holds, its slow-down and its tests, after the review of
+2026-12-20 ("Review after hand play"); where a rule below says AT7 or AT9, the code follows it
+once that task is merged.
 
 **In short:**
 - The partner plays its track on its recorded time. It is never stopped because of where it is.
@@ -270,7 +272,7 @@ to AT6 build it.
   the thing (or would take away what the runner still needs).
 - At a block tick the partner looks at **our game's state**, not at remembered events: are the
   runner's portals where they serve, is the door open, is the cube there, has the runner gone
-  through. If yes, it plays on without slowing. If no, it slows to a stop there and stands.
+  through. If yes, it plays on. If no, it stands there.
 - The partner never re-enacts the recording's own standing around for its old partner while it
   is late: once the link is free, a stretch of loitering before a block tick is skipped, but
   only as far as the recording's own time. On time, it loiters as recorded.
@@ -348,8 +350,15 @@ A link is found offline and never changes. Every link has:
 | `m_lag` | server ticks the live event must be old before `b` may play |
 
 **The block tick** is `block_tick(limit)`: the last grounded tick `t` with `lo <= t < limit`,
-where `lo` is one past the partner's last outcome before `limit`. `limit` is `c` for a wait,
-`e` for a hold, the partner's own outcome for ready and press.
+where `lo` is one past the partner's last outcome before `limit`. `limit` is `c` for a wait and
+the partner's own outcome for ready and press. For a hold it is the partner's **act that ends
+the production** (AT7), not `e`, the tick the demo shows it ended: for a portal or carrier pair
+ended by a new shot, the command tick of that shot (the last press of the closing portal's
+button in the partner's commands in `[e - outcome_early - shot_span, e]`); otherwise, and for a
+gate hold, `e - outcome_early`. The demo shows the end a packet after the act, and in our game
+the outcome lands up to `outcome_early` before `e`: a block tick between the act and `e` stands
+the partner just after it ended what it holds, for good (Vertical Flings, 865 against the shot
+at 864, "Review after hand play").
 - It is the latest safe place: the partner has done everything it did before the consumption,
   and it stands on ground.
 - **Committed:** when there is no grounded tick in that range, the recorded partner was already
@@ -372,11 +381,16 @@ where `lo` is one past the partner's last outcome before `limit`. `limit` is `c`
   Standing at 832 made the driven runner 35 ticks late, the panels turned under it and their hurt
   trigger killed it. A door or fizzler wait keeps its block: the partner never passes a door our
   game hasn't opened.
+- **A hold is never committed (AT7).** A hold with no grounded tick between the runner's use
+  and the limit is not a link: the recorded partner was in the air until it ended the thing, so
+  there is nothing to hold and nothing to report. (As a committed link it could only show
+  "Partner didn't wait for you to come through", and did so on world record pace: Vertical
+  Flings, the trip at 793.)
 - **Why no deadlock.** A blocked partner stands at the earliest unfree link's `b`. Every
   outcome of its recording before that link's consumption is at or before `b`, so it has
   happened in our game. Whatever the recording's runner needed from the partner before making
   its production is therefore there. And a hold never blocks before the partner's last outcome
-  ahead of `e`. So a runner who plays the recording's route can always make the next thing. A
+  ahead of `e`, nor after the act that ends it (AT7). So a runner who plays the recording's route can always make the next thing. A
   runner on another route is the Catch up case.
 
 **Loitering:** `m_loiter` is the earliest tick `s >= lo` such that the partner's place stays
@@ -387,8 +401,16 @@ within `loiter_reach` (32, a hull's width) of its place at `b` for all of `[s, b
   `b - p` ticks after the gate opened; a door needs time to swing. The cap (60 ticks) bounds the
   case where the recorded partner came long after the opening.
 - wait on a portal, object or contact, and ready: 0.
-- hold: `e - k`, uncapped: the runner gets the time from its first use to the end that the
-  recording's runner had (it may need a second trip, as on Bridge Testing).
+- hold (AT7): a hold is free when the runner's use is over, and never later than the recording
+  had it. A portal trip has no length, so a portal hold has lag 0 and counts trips instead: it
+  is free once the runner has made `m_uses` trips through the pair, the number the recording's
+  runner made up to `b` (one nearly everywhere; two on Bridge Testing when `b` is after the
+  second). A gate or carrier hold's use lasts (a doorway crossed, a bridge walked), and the game
+  doesn't say when it is over: its lag is `b - k`, the recording's own margin from the use's
+  start to the partner's last standing place.
+  Before AT7 the lag was `e - k` for every hold. The block tick is before `e`, so that held the
+  partner `e - b` ticks at its block behind a runner exactly on time, and as long after a late
+  runner's use (Flings: the partner came in 21 ticks behind a runner exactly on the record).
 
 #### The kinds, how each is found, and how it is checked live
 
@@ -416,10 +438,11 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
 - *Found:* the same step test on the runner's moments against the partner's portal gates.
   `k` is the first such step for that placement of the pair. `e` is the earlier `m_close` of
   the two gates after `k` (a new shot, a fizzler it walks through, anything). No close, no
-  link. Later trips through the same placement add nothing.
+  link. Later trips through the same placement add no link; those up to `b` are counted in
+  `m_uses` (AT7).
 - *Live:* from the tick the partner's pair stands in our game, watch the runner's position:
   a step faster than `fastest` from within `gate_reach` of one of the partner's live portals
-  to within `gate_reach` of the other is the use.
+  to within `gate_reach` of the other is a use; the `m_uses`th frees the link on that tick.
 
 **3. Gate, wait** (a door, fizzler or moving part on the partner's path).
 - *Found:* for each opening of a gate after the run's start (`m_open > run_start`): `c` is the
@@ -690,15 +713,18 @@ Each server tick, in order:
    level's start): the skip takes back lateness and never puts the partner ahead of its
    recording. A runner on time never sees a skip, so the partner is tick for tick. The places
    are within 32 units, and the pose eases over `idle_ease`, so nothing pops.
-4. **Rate.** Let `d = m_block - m_track` for the first unfree link at or ahead of `m_track`
-   with `m_block >= 0` whose check doesn't already hold with `m_since + m_lag` within `d`
-   server ticks (one that will be free when the track gets there doesn't slow it). `d <= 0`: rate 0, and the partner stands with today's idle look
-   (`Replay::idle`). `0 < d < ramp_ticks`: rate `max(d / ramp_ticks, 0.1)`, never past
-   `m_block`. Else rate 1. The exit join of a track that ends at the flags (`m_placed`) is
-   the exception: rate 1 up to it, and its last command runs with the recording's velocity
-   (it touches the flags, Double Lift, #1516) before the partner stands in its box. So an unfree link slows the partner to a stop over half a second,
-   and a free one is passed at full speed. When a blocked link frees, the rate is 1 at once and
-   the idle look eases out as today.
+4. **Rate.** 0 while the first unfree link at or ahead of `m_track` with `m_block >= 0` has
+   `m_block <= m_track`: the partner stands on the ground there with today's idle look
+   (`Replay::idle`, which eases the pose). Else 1, and never past `m_block`. When a blocked link
+   frees, the rate is 1 at once and the idle look eases out as today. The last command of a
+   track that ends at the flags (`m_placed`) runs with the recording's velocity (it touches the
+   flags, Double Lift, #1516) before the partner stands in its box.
+   There is no slow-down before a block tick (AT9). Until AT9 the rate fell to
+   `max(d / ramp_ticks, 0.1)` over the last 30 ticks before an unfree link. A link is also
+   unfree there when the recording's own runner made or used the thing inside those 30 ticks,
+   so the slow-down cost a runner on the record's pace about 22 ticks on Vertical Flings (847
+   against 823 with the holds already corrected; 825 without it), and it is what made the partner drift in slow motion in front
+   of the player on Flings.
    **Laser phase (#1529).** A laser traces its beam only on its think, every
    `portal_laser_normal_update` (0.05 s, 3 ticks, docs/re/lasers.md), so what a laser does
    through something the partner holds (a reflection cube's beam burning turrets) depends on
@@ -731,12 +757,12 @@ Each server tick, in order:
 | The runner… | What happens |
 |---|---|
 | makes it earlier than the recording | the check passes when the partner gets near; no slow-down. Its loitering there is skipped only as far as the partner is late; it is never ahead of its recording |
-| makes it later | the partner slows, stands at the block tick, and goes on `m_lag` after it is there |
+| makes it later | the partner stands at the block tick and goes on once it is there (a door or a bridge: `m_lag` after) |
 | makes it differently but so that it serves (another colour, another spot on the same opening, a button pressed by a cube) | the same as made: the state is what counts |
 | makes it elsewhere, or never | the partner stands; the cue after 10 s; Catch up once the runner is in the next join |
 | does something the recording didn't | nothing: there is no link for it. If it undoes the partner's work, the outcomes are done again as today |
 | is at a join first | the runner waits; "Partner in 1.2" counts down to the partner's `m_arrive` as today |
-| needs the partner's thing later than the recording | a hold keeps it until the runner has used it (plus the recording's own margin) |
+| needs the partner's thing later than the recording | a hold keeps it until the runner has used it: the partner goes on the tick the runner is through its portals; for a door it holds or a bridge, the recording's margin after the use began |
 | and the partner both need the same thing (a door the runner opens for both) | the partner's link is its own; the runner's passing is not looked at |
 | dies and respawns | link states stay; state checks read the world as it is |
 | leaves the partner standing where the game kills it (a turret, #1516) | the recording never died, so nothing of the death is played: once the game respawns it, the next tick puts the partner back at its track's place (a teleport), with its clock and link states as they were |
@@ -824,7 +850,7 @@ ready the recording's distance.
 Constants, all in `partner_links.h` or already in `replay.h`, none per map: `fastest`,
 `gate_reach`, `portal_surface_reach`, `portal_width`, `portal_height`, `standing_speed`,
 `match_reach`, `outcome_late`, `hull_half`, `hull_height`, `idle_ease`, `catch_up_ticks`
-(exist); `ramp_ticks` 30, `settle_cap` 60, `loiter_reach` 32, `cue_after` 600 (new).
+(exist); `ramp_ticks` 30 (how near its block tick a link is watched), `settle_cap` 60, `loiter_reach` 32, `cue_after` 600 (new).
 
 ### Fail closed, and performance
 
@@ -904,11 +930,12 @@ client's demo cache). AT2's tests assert these.
 | Chamber (partner, runner) | What the recording shows | Links |
 |---|---|---|
 | Laser Crusher (orange 156179, blue 156180) | orange in the team door box 868, shoots portal 2 at 876; blue through orange's portals 884; met 887; orange's pair never closes | join `team_door` with `876 < b`, `b` inside the box; no portal hold; no portal wait |
-| Flings (orange 131850, blue 131849) | blue through orange's pair (placed 509, 545) at 619, pair closes 709; airlock 2 arrive 748, met 766; orange through blue portal 2 (893) to blue portal 1 (921) at 928 | portal hold `k` 619, `e` 709, lag 90; join `airlock_2`; portal wait `p` 921, `c` 928, either colour |
-| Flings (blue 131849, orange 131850) | blue through orange's pair at 618; orange through blue's pair (893, 921) at 929, blue shoots portal 2 again at 979 | portal wait `c` 618; portal hold `k` 929, `e` 979, lag 50 |
-| Bridge Testing (orange 129453, blue 129454) | orange through blue portal 1 (1663) to blue portal 2 (1703) at 1708; blue through orange's pair (2119, 2169) at 2235 and 2353, pair closes 2471; blue through the next pair at 2579, never closed | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, lag 236 |
+| Flings (orange 131850, blue 131849) | blue through orange's pair (placed 509, 545) at 619, pair closes 709; airlock 2 arrive 748, met 766; orange through blue portal 2 (893) to blue portal 1 (921) at 928 | portal hold `k` 619, `e` 709, `b` 685, one trip, lag 0 (AT7; lag 90 before); join `airlock_2`; portal wait `p` 921, `c` 928, either colour |
+| Flings (blue 131849, orange 131850) | blue through orange's pair at 618; orange through blue's pair (893, 921) at 929, blue shoots portal 2 again at 979 | portal wait `c` 618; portal hold `k` 929, `e` 979, lag 0 (AT7) |
+| Bridge Testing (orange 129453, blue 129454) | orange through blue portal 1 (1663) to blue portal 2 (1703) at 1708; blue through orange's pair (2119, 2169) at 2235 and 2353, pair closes 2471; blue through the next pair at 2579, never closed | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, its trips counted up to `b`, lag 0 (AT7) |
 | Fling Crushers (orange 124194, blue 124195) | both press at 682 (window 2 s); orange through blue portal 2 (842) to blue portal 1 (941) at 958; team door arrive 1123, met 1138 | press before 682; portal wait `p` 941, `c` 958; join `team_door` |
-| Buttons (orange 111780, blue 111781) | blue through orange's pair (669, 748) at 755, pair closes 954; entry airlock 823; blue presses `race_buttons` at 1023 and 1104, orange uses its own 17 and 14 ticks later | portal hold `k` 755, `e` 954, lag 199; join `entry_airlock`; a press group of four (below) |
+| Buttons (orange 111780, blue 111781) | blue through orange's pair (669, 748) at 755, pair closes 954; entry airlock 823; blue presses `race_buttons` at 1023 and 1104, orange uses its own 17 and 14 ticks later | portal hold `k` 755, `e` 954, lag 0 (AT7); join `entry_airlock`; a press group of four (below) |
+| Vertical Flings (orange 95164, blue 95163; run start 419) | blue through orange's pairs at 765, 793 and 836; orange moves a portal at 783, 835 and 867 (the demo's ticks; the shots' commands are about 3 earlier); `@exit_door` opens 1175; exit 1276 | portal hold `k` 765, `b` 780; no link for 793 (orange is in the air until its shot); portal hold `k` 836 with `b` before the shot's command (862 in the review's prototype; 865, after the shot, before AT7); gate wait `@exit_door`, `b` 1172; join `exit` |
 
 More checks, same day, same readers, plus the 94 demos of one full run by both robots (the
 client's `run_demos`, every coop chamber):
@@ -927,6 +954,118 @@ client's `run_demos`, every coop chamber):
 **Not validated here, and where it is:** the live `paint_at` query on Linux (#1518) and the Linux field types (AT1). Everything else above was read
 from real demos or the real map.
 
+
+### Review after hand play (2026-12-20)
+
+**What was seen.** Playing a fling chamber as blue against the recorded orange, Adapts to you:
+right after the player had come through orange's portals, orange stopped in front of them. The
+expectation was that it goes on and waits where both robots are needed (decisions.md, "The
+partner goes on once the player has used its part").
+
+**Which chamber.** The report named Vertical Flings. The maintainer's own recordings of that
+session are four attempts of Flings (the chamber with the airlock; Vertical Flings has none), so
+both were reproduced. All runs hidden, build 075f6f80, with both board demos.
+
+**Flings, what the recordings show.** Orange's portal hold link: `k` 619, `e` 709, `b` 685,
+lag 90. The player went through orange's pair 7 to 9 ticks after the record's blue. The link was
+free only 90 ticks later, so orange slowed from track tick 655 (the 30 ticks before its block),
+drifted through its landing in slow motion for about a second, right where the player lands, and
+fizzled its portals about 30 ticks late. Nothing the player could have done avoids it: with a
+runner exactly on the record the link is free at 709 and the block is 685, and the sweep's run
+finished on 800 against the record's 779.
+
+**Vertical Flings, reproduced with a player that is not placed** (the game's own physics, moved
+by `p2sr_test_teleport`). Orange's links: portal hold `p` 751, `k` 765, `e` 783, `b` 780; a
+committed portal hold `k` 793; portal hold `p` 835, `k` 836, `e` 867, `b` 865; gate wait
+`@exit_door`, `b` 1172.
+- The player dropped into orange's first pair at about the record's pace lands on the floor
+  before orange's floor portal comes (782), and steps off. Orange shoots portal 2 to (352 64) at
+  833, shoots it back to the ceiling at run tick 864, and then stands at 865 "for you to come
+  through", for good. It waits for a trip through a pair it has just ended itself: the live check
+  wants a step between the two places the recording's pair had, and that pair no longer exists.
+  The block tick is after the shot because the limit was `e`, the demo's tick for the new
+  portal (867), while the shot's command is at 863 and lands in our game at 864.
+- The 30 ticks in which the check could pass at all (834 to 864) ask the player to be as fast as
+  the record there.
+- The player absent: orange stands at 780 and goes on when the player comes through. That hold
+  is right.
+- On the record's own pace, the committed hold at 793 shows "Partner didn't wait for you to come
+  through" in every sweep run.
+
+**The causes, as a class.** Not one link: every hold, and the last 30 ticks before every block.
+1. *The hold's lag counted to the end* (`e - k`) while the block tick is before the end. Every
+   hold stood the partner `e - b` ticks behind a runner on time, and `e - k` after a late
+   runner's use (`e - k`: Flings 90, Buttons 199, Bridge Testing 236 ticks).
+2. *The hold's block tick could come after the partner's own ending act.* Then the partner ends
+   the thing and waits for its use.
+3. *A committed hold* can't hold anything. It only produced a false notice.
+4. *The slow-down* started whenever a link was unfree 30 ticks before its block, also when the
+   recording's own runner made or used the thing inside those 30 ticks. On the record's pace the
+   partner lost about 22 ticks on Vertical Flings.
+5. *The tests couldn't see any of it.* The sweep's driven player is a second replay placed on
+   the record's path that waits for the partner itself: it is never late on its own, never off
+   the path, and when the partner is slow it politely waits, so the run still "finishes". The
+   late test for Flings even asserted the stall ("until blue has come through and the run's 90
+   ticks after").
+
+**Verdict.** The base of the design holds: the partner plays its recording, stops only at a link,
+and reads our game's state there. Waits (the player's portals, doors, cube, press) and joins are
+what the maintainer's model asks for: something only the player can give, or a place the game
+needs both. The hold half was specified wrong in the three ways above, the slow-down made the
+partner slower than its own recording, and the method of testing rewarded both. The corrected
+rules are in "Links" (limit, "A hold is never committed", Lag), kind 2 and step 4 of the clock;
+each replaces a rule, none is added for a map. A prototype of them (limit at the shot, lag
+`b - k`, no slow-down; not merged) gave: Flings on 779 (779); Vertical Flings on 825 (823), and
+in the scenario above orange stood at 862, before its shot, went on when the player was put
+through the pair, shot, and stood at `@exit_door`.
+
+**Against the maintainer's model** (the partner does its own run and waits only where the game
+needs both robots, or for something only the player can give), what the design still does
+differently, and why:
+
+| Where | What it does | Kept? |
+|---|---|---|
+| Holds (kinds 2, 4, 10) | the partner stands although it needs nothing, so it doesn't take away what the player is about to use | **Kept, corrected.** Without holds the partner shoots its portals away on the record's clock and nobody slower than the record gets through them. After AT7 the player sees a hold only when they are later than the partner's last standing place, and it ends the tick they are through. Deleting portal and carrier holds instead is the one product choice left open: simpler, but practice then only works at the record's pace |
+| The lag of a gate, join, carrier or gel wait (`b - p`, at most a second) | the partner goes on up to a second after the door is open | Kept: a door swings, a bridge travels. It costs an on-time runner nothing |
+| Checks that want the player near a recorded place (kind 5 ready, kind 7 press-after, kind 9 contact, the gel portal's `path_reach`, #1531) | they pass only for a player on the recording's line | Not changed here and not trusted: AT8's tests measure them. A player elsewhere gets the cue and Catch up at the next join |
+| Checks on geometry (kind 1 `serves`, kind 8, 10, 11) | the player's portal or cube has to serve the partner's recorded path | Inherent: the partner is placed on that path |
+| Committed waits (jumps the recording trusted) | the partner doesn't adapt at all | Inherent: a partner in the air can't wait |
+| After a link frees | the rhythm is the recording's again, so what the partner does next can still be too early for a slower player (the floor portal of Vertical Flings comes at 782 whether the player is falling yet or not) | Inherent to a recording; the next hold catches it where the game allows |
+
+**The rules added overnight (#1516 and after).** Two were patches on the slow-down and go with it
+(AT9): the Rate clause for a link that will be free in time, and the exit join's rate exception.
+The others ("Committed, too", gate waits watched from `p`, pairs watched near their block, the
+gel portal's `path_reach`) describe real facts of the recordings, but they were measured with the
+adaptive drive, behind a partner the lag and the slow-down had already made late. They stay, and
+no further rule of that kind is added before AT8's tests exist and AT9's sweep is read.
+
+#### Testing off the recording
+
+Three kinds of player, all hidden runs through `scripts/game_test.ps1` (AT8):
+- **Exact:** the driven player plays the record and never waits (`p2sr_test_drive_adaptive 0`).
+  Adapts to you must then equal Exact playback: the partner never stands, and the run ends within
+  `outcome_late` of the record. This is the test "a runner on time sees the recording tick for
+  tick" always claimed and never had.
+- **Late:** the exact drive held N ticks near the start (`p2sr_test_drive_hold <slot> 30 120`):
+  a player 2 s behind the record everywhere. Every chamber finishes, no stand for good, nothing
+  missed.
+- **Not placed:** no drive. The player is the game's own, moved by `p2sr_test_teleport`, and the
+  log is checked. The Vertical Flings scenario above, orange recorded, in seconds after
+  `level_start`: 5.3 `p2sr_test_teleport 608 64 60 0` (above orange's first floor portal);
+  6.7 `p2sr_test_teleport 576 280 -150 0` (off the floor); 15.7
+  `p2sr_test_teleport 160 -96 -150 0` (onto the floor portal). Expected lines: "stands at track
+  tick … for its portal hold link", then "goes on from track tick …", then "stands at track tick
+  1172 … for its gate wait link (@exit_door)". Dropped at 9 s instead of 5.3 it is the absent
+  player: "stands at track tick 780", then "goes on".
+- Other colour: `p2sr_test_drive_swap_portals` (exists). Another spot on the same surface: the
+  game's `portal_place` cheat command is to be tried first (not verified); a test command is
+  asked for only if it can't. Another order: the player in the next join's box while the partner
+  stands (Catch up).
+
+**Not verified in this review:** which of the two chambers the report meant (both fail, for
+causes 1 and 2); the session's own log (the recordings were read instead); trip counting and lag
+0 for portal pairs (the prototype ran `b - k`); any chamber other than Flings and Vertical
+Flings, and blue as the partner on Flings, with the corrected rules; Linux.
 
 ## A full AMC practice session, from the player's side
 
@@ -1364,6 +1503,42 @@ run in parallel, then AT3, then AT4 and AT5 in parallel, then AT6.
   Long Jump Intro 1475, the three speed chambers); `paint_at` read in a hidden run on painted
   and bare floor; a hidden run where the runner's gel portal is 300 ticks late. Until the
   first passes, bounce links stay off and `p2sr_status` says so.
+
+### Adaptive timing, after the review (AT7 to AT9)
+
+"Review after hand play (2026-12-20)" is the reason; "Links", kind 2 and "The partner's clock"
+hold the rules. AT7 and AT8 run in parallel (different folders), then AT9. PRs go into the
+`recorded-partner` branch.
+
+**AT7. A hold ends with the runner's use** (#1534) · `needs-game` `os:both` `area:features`
+- **Goal:** the hold's limit at the partner's ending act, lag 0 with trips counted for a portal
+  pair and `b - k` for a gate or carrier hold, and no committed holds.
+- **Scope:** `partner_links.*`, `partner_clock.cpp` (the portal hold's check only),
+  `src/features/hud/partner_sync.*` (a text nothing shows any more), `tests/test_partner_links.cpp`,
+  `tests/test_partner_clock.cpp`, `tests/test_partner_sync.cpp`.
+- **Acceptance:** unit tests on the board demos (Vertical Flings 765/780, 836 before the shot,
+  nothing for 793; Flings 619/685, lag 0; every hold `b <` limit `<= e`, lag `<= b - k`); hidden
+  runs: Flings with the exact drive on time (no stand at the hold, 779 within 2) and held 120
+  ticks before its trip (orange goes on within 2 ticks of the trip); the Vertical Flings scenario.
+
+**AT8. Game tests off the recording** (#1535) · `needs-game` `os:both` `area:features`
+- **Goal:** the three players of "Testing off the recording" as kept tests.
+- **Scope:** `tests/game/partner_full_runs.ps1` (`-Drive exact|adaptive`, `-Late <ticks>`, a
+  "Behind" column), `tests/game/partner_off_recording.ps1` and its scenarios (new),
+  `tests/game/partner_links_flings_late.cfg` (its expectation). Nothing under `src/`.
+- **Acceptance:** the exact run fails when the partner stood or ended more than `outcome_late`
+  behind the record; the late run fails on no finish, a stand for good or a missed outcome; the
+  unplaced scenarios check the log and exit non-zero on a failed expectation; the PR says what
+  each shows before AT7 (the reproduction).
+
+**AT9. No slow-down before a block tick** (#1536) · `needs-game` `os:both` `area:features` · after AT7 and AT8
+- **Goal:** rate 0 or 1 (step 4); the two patches on the slow-down deleted with it.
+- **Scope:** `partner_clock.cpp` (the rate), `replay.h` (`slowest_rate`),
+  `tests/test_partner_clock.cpp`.
+- **Acceptance:** unit tests of the rate; AT8's sweeps over every board pair on both sides:
+  exact, the partner never stands and no run ends more than 6 ticks behind the record; late by
+  120, every run finishes with no stand for good. A chamber failing only when late gets its own
+  issue, naming the link and the check.
 
 ### Part 2, wave A
 

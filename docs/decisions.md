@@ -24,7 +24,24 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
-### 2026-12-20 � maintainer � Turret Ninja with orange as the partner (#1529)
+### 2026-12-20 · maintainer · The partner goes on once the player has used its part
+**Decision:** after playing a fling chamber against the recorded partner with Adapts to you, the
+maintainer found the partner stopping next to them right after they had come through its
+portals. What they expect: the partner plays its own run and waits only where the game needs
+both robots, or for something only the player can provide; a player who did their part never
+sees it stop for them. They questioned whether the approach as a whole holds up and asked for
+the cause, a judgement of the design against a real player rather than the test drive, and a
+revised plan if one is needed, preferring rules deleted over rules added. The review only plans;
+other agents implement.
+**Means:** the plan has the review ("Review after hand play (2026-12-20)"). The base of the
+design stays. Its holds change (a hold's block tick is before the partner's own ending act, it is
+free when the runner's use is over, and committed holds and their notice go), the slow-down
+before a block tick goes, and the tests get a player who plays the record exactly, one who is
+late and one who isn't placed on the record's path. Tasks AT7 (#1534), AT8 (#1535) and AT9
+(#1536). Keeping holds at all is the review's proposal: the plan names deleting them as the one
+choice left to the maintainer.
+
+### 2026-12-20 · maintainer · Turret Ninja with orange as the partner (#1529)
 **Decision:** the recorded partner has to finish Turret Ninja on both sides, fixed at the cause:
 no per-map case and no game event faked for the partner (never kill a turret for it). The cause
 was found by logging both the run and the demo tick by tick first. A turret that kills a robot
