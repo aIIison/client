@@ -34,6 +34,9 @@ namespace p2sr::recorded_partner {
 	// loitering: the partner's place stays this near its place at the block
 	// tick (a hull's width).
 	inline constexpr float loiter_reach{ 32.0f };
+	// a runner this near (plus hull_half) its recorded place has got that
+	// far on its path (the wait before a sprayer press, #1531).
+	inline constexpr float path_reach{ 64.0f };
 	// a link blocked this many server ticks (10 s) says what it waits for.
 	inline constexpr std::int32_t cue_after{ 600 };
 	// how far an input is followed back to its buttons and triggers.

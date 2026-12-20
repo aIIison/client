@@ -868,12 +868,19 @@ namespace p2sr::recorded_partner {
 		// 1 before the partner's own press of a button that switched a gel
 		// link's sprayer on: the stream's portal the runner placed first,
 		// alone (#1521). the sprayer runs for a while only, so pressed before
-		// the runner got that far, its gel misses the pair for good. the
-		// portal itself, not the runner's place: it is shot from afar
-		// (Propulsion Retrieval's orange walks away from it as it shoots).
-		void pressed_source( const replay_demo_t& demo, const demos::map_io_t& io, const link_t& gel, std::vector< link_t >& out ) {
+		// the runner got that far, its gel misses the pair for good (#1531:
+		// the map's timer stops it, 2.5 s after Propulsion Retrieval's press,
+		// 1.3 s after Vault Entrance's; the recording's close is that timer).
+		// a sprayer that never stops needs no wait. when the recording's
+		// portal came after the block, an on-time runner would hold the
+		// partner up, so the runner on its recorded path at the block minus
+		// half the time the stream outlasted the pair frees it too: that late,
+		// the pair still stands while the sprayer runs (the place, not the
+		// distance to the portal: it is shot from afar, and Retrieval's
+		// orange walks away from it).
+		void pressed_source( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner, const link_t& gel, std::vector< link_t >& out ) {
 			const demos::gate_t& source = gel.m_source;
-			if( !gel.m_gates[ 1 ].m_name[ 0 ] )
+			if( !gel.m_gates[ 1 ].m_name[ 0 ] || source.m_close < 0 )
 				return;
 			const demos::gate_t&             first   = gel.m_gates[ 0 ].m_open <= gel.m_gates[ 1 ].m_open ? gel.m_gates[ 0 ] : gel.m_gates[ 1 ];
 			const std::vector< std::size_t > sources = behind( io, source );
@@ -889,11 +896,17 @@ namespace p2sr::recorded_partner {
 				link_t link       = make( link_kind_t::portal, link_side_t::wait, first.m_open, q );
 				link.m_gates[ 0 ] = first;
 				finish( demo, link, q );
+				const std::int32_t           late  = ( source.m_close - gel.m_made ) / 2;
+				const demos::track_moment_t* there = runner && link.m_block >= 0 && first.m_open > link.m_block ? moment_at( runner->m_moments, link.m_block - late ) : nullptr;
+				if( there && there->m_tick > demo.m_run_start ) {
+					link.m_place = there->m_position;
+					link.m_reach = path_reach;
+				}
 				out.push_back( link );
 			}
 		}
 
-		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, std::vector< link_t >& out ) {
+		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
 				return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
 			} );
@@ -908,7 +921,7 @@ namespace p2sr::recorded_partner {
 				gel_source( demo, io, move, link );
 				finish( demo, link, move.m_tick );
 				out.push_back( link );
-				pressed_source( demo, io, link, out );
+				pressed_source( demo, io, runner, link, out );
 			}
 		}
 	}
@@ -1012,7 +1025,7 @@ namespace p2sr::recorded_partner {
 			contact_links( demo, *runner, partner, seen, out );
 		carrier_links( demo, out );
 		if( io && partner )
-			gel_links( demo, *io, *partner, out );
+			gel_links( demo, *io, *partner, runner, out );
 		std::stable_sort( out.begin( ), out.end( ), []( const link_t& left, const link_t& right ) {
 			return ( left.m_block >= 0 ? left.m_block : left.m_used ) < ( right.m_block >= 0 ? right.m_block : right.m_used );
 		} );
