@@ -1,11 +1,14 @@
 # Recorded partner for a full coop run: plan
 
 Status: approved by the maintainer on 2026-12-19, with the answers in "Decisions on the open
-questions" below. The work goes on the `recorded-partner` branch and merges to main after the
+questions" below. On 2026-12-20 the maintainer rejected the meeting point clock: the partner's
+timing now adapts to what its run really depended on ("The design: adaptive timing", tasks AT1
+to AT5). The work goes on the `recorded-partner` branch and merges to main after the
 maintainer has tried it, as viewsnaps did. It has two parts, each with its own issues (see
 "Tasks"):
-- **Part 1, the recorded partner** (RP1 to RP9): meeting points, the partner's clock, partner
-  sets and a full AMC practice session. It replaces the waiting and skipping in
+- **Part 1, the recorded partner** (RP1 to RP9, AT1 to AT5): adaptive timing from the
+  recording's links, meeting points as the map's joins, partner sets and a full AMC practice
+  session. It replaces the waiting and skipping in
   `recorded_partner_adaptive.md` (#955) and the Wait for me and
   Skip ahead to me parts of [recorded_partner.md](recorded_partner.md).
 - **Part 2, fullgame boards from speedrun.com** (FB1 to FB4): browse single player and coop
@@ -19,8 +22,9 @@ Delete this file when the last of these issues merges.
 A runner practises a whole Cooperative: All Main Courses (AMC) run alone. The other robot is a
 recorded partner that plays its half of a real run, from the Calibration Course through the hub
 and courses 1 to 5. It behaves the way a consistent real partner does: it keeps to its own timing
-where the run doesn't depend on the runner, it waits where the game makes both robots meet, and
-it never runs through a door that isn't open. The runner can start at any level, retry any
+where the run doesn't depend on the runner, it waits where its next move needs the runner's part
+or the game makes both robots meet, it keeps what the runner still needs, and it never runs
+through a door that isn't open. The runner can start at any level, retry any
 section, and see where they were late against the partner.
 
 Today's partner (`src/features/recorded_partner/`) is built for one challenge mode chamber. It
@@ -251,166 +255,409 @@ covers a full run.
 - Pings and taunts (#856).
 - The Practice and Board UI (#857, #1100).
 
-## The design: meeting points
+## The design: adaptive timing
+
+Decided on 2026-12-20 (decisions.md, "Partner timing adapts to real dependencies"). It replaces
+the meeting point clock of RP5 (#1425, #1440), its Strict mode and the D1 to D4 waits. Tasks AT1
+to AT5 build it.
 
 **In short:**
-- The partner plays a per-level track and keeps its recorded timing, like a consistent real
-  partner.
-- It meets the runner at the **meeting points** the map itself defines: the level's start, its
-  airlocks and team doors, the hub's course doors and the exit. Whoever is first waits there, as
-  in a real run.
-- When the game's own both-robots trigger fires, the partner's clock lines up with its
-  recording again, so lateness never carries past a meeting point.
-- Between meeting points it waits only for **known dependencies**: those the map's logic and
-  the recording's own record of who did what prove. It never goes through anything that isn't
-  open.
-- When the partner can't get to a meeting point by itself, because it waits for something the
-  runner skipped, it **catches up** there on its own with a fade.
-- A full AMC is a chain of these tracks, one per level and hub visit, from one **partner set**.
-- For timing drills, **Strict** turns all of this off: the partner plays its recording on its own
-  clock and ignores the runner.
+- The partner plays its track on its recorded time. It is never stopped because of where it is.
+- It stops only at a **link**: a moment where, in the recording, one robot used something the
+  other one made. Links are read from the recording of both robots, once, when the track is
+  built. Each link has one **block tick**, the last safe moment before the partner would use
+  the thing (or would take away what the runner still needs).
+- At a block tick the partner looks at **our game's state**, not at remembered events: are the
+  runner's portals where they serve, is the door open, is the cube there, has the runner gone
+  through. If yes, it plays on without slowing. If no, it slows to a stop there and stands.
+- The partner never re-enacts the recording's own standing around for its old partner: a
+  stretch of loitering before a block tick is skipped once the link is free.
+- There is one mode. Strict and Meeting points go; a runner who plays the recording's half on
+  time sees the recording's partner tick for tick, because no link ever blocks.
+- Meeting points stay as the map's facts: they give the join links, the retry savestates, the
+  sync pills and splits, and the places Catch up goes to.
+
+### Why the meeting point clock was wrong
+
+Two failures, both read from the code and the world record demos (`board_<id>.dem`):
+
+- **Laser Crusher** (orange 156179, blue 156180; run start 384). Orange enters the team door's
+  box at tick 868. At 876, standing in the box, it shoots orange portal 2 at (1920 -1376 56).
+  Blue comes through orange's portals at 884 and is in the box at 885; the door opens at 885.
+  The old clock stopped orange at `arrive` (868) until the meeting was met. So orange never
+  got to 876, blue had no portal to come through, and the meeting was never met. The cause is
+  the rule itself: it froze the partner at a place, before things it did there that the runner
+  needed.
+- **Flings** (orange 131850, blue 131849; run start 331). Orange goes through blue's portals at
+  928: in at blue portal 2 (placed 893 at (-64 -155 184)), out at blue portal 1 (placed 921 at
+  (318 -384 704)). The old wait ended only on a `portal_placed` event whose portal number
+  equalled the recording's (`opens`, `event.m_portal + 1 == gate.m_portal`) and whose place
+  `serves` the recording's. So a runner who shot the same two walls with the other button of
+  the portal gun was never heard, and a portal that already stood there before the event
+  listener looked (after a restart of the waits, a retry or a loaded savestate) was never seen.
+  The recording's entry is the secondary portal, which a runner often shoots as the primary.
+  The causes are in the rule: it matched a colour the game doesn't care about, and it latched
+  events where it should have read the state.
 
 ### Alternatives
 
-| Option | Fidelity | Use to a runner | Cost | Verdict |
-|---|---|---|---|---|
-| Inputs alone, on the run's clock (#797 to #853) | drifts within seconds; shots miss | low | done and replaced | rejected: #1108 and #1129 measured it |
-| Placement on one clock per level, no waits (today, waits off) | exact while the runner matches the run | good for drilling the run's exact timing; breaks as soon as the runner is late (closed doors, missing portals) | done | kept as the base of playback, not as the whole answer |
-| Placement plus guessed holds and skips on one shifted clock (today, waits on) | depends on per-map rules | late runners pile up delay; skips rarely help | high, and grows with every map | **rejected**: see above |
-| Every partner action set off by a world event (a full event script per map) | high where scripted | high | an author per map, 45 maps; breaks on route changes | rejected as the main model. The map-derived dependencies below are the part of it that pays |
-| A partner that finds its own way (navigation, AI) | not a real run | low | very high | rejected |
-| Segment recordings with meeting points, each segment on its own clock (**chosen**) | exact within a segment; meeting points are where real runs sync anyway | high: N1 to N7 | moderate. Uses the map's entity lump (already read, #1146) and today's playback | **chosen** |
-| SAR-style ghosts or `ghost_sync` | the partner doesn't touch the world | none for coop work | n/a | rejected; reference only |
+| Option | Verdict |
+|---|---|
+| Inputs alone, on the run's clock (#797 to #853) | rejected: drifts within seconds (#1108, #1129) |
+| Placement on one clock, no waits (the old Strict) | kept as the base of playback; alone it walks through closed doors |
+| Guessed holds and skips on one shifted clock (#955) | rejected: per-map rules, piled-up lateness |
+| Waits at the map's meeting points plus D1 to D4 (RP5) | **rejected** on 2026-12-20: it stops the partner at places, so it can stop it before something the runner needs (Laser Crusher), and its matches were events and colours (Flings) |
+| A script per map | rejected: an author per map |
+| Links from the recording's own cause and effect, checked against the game's state (**chosen**) | no per-map data beyond the meetings files, no deadlock by construction (below) |
+| A general time warp (the partner faster or slower between links) | rejected: nothing needs it. A recorded partner can't honestly be faster than its run, and a slower one only makes the runner wait. The two cases that matter are covered: the slow-down into a block tick, and skipping the recording's loitering |
 
-### Meeting points
+### Words
 
-A **meeting point** is a place both robots must reach before the game goes on:
-- the level's start;
-- every airlock or team door;
-- each of the hub's course entrances;
-- the level's exit;
-- the end of a scripted sequence that holds both players (a course intro, a hub cutscene).
+- **Track tick:** a tick of the partner's recording (the server's tick in the run).
+- **Server tick:** a tick of our game.
+- **Outcome:** something the partner did to the world in the recording (`partner_outcome_t`:
+  press, release, use, pickup, drop, portal). Outcomes land in our game as today (#1004).
+- **Production:** something a robot makes that the other can use: a portal pair, a pressed
+  button, an open gate, an object in a place, its own body in a place.
+- **Consumption:** the moment the other robot uses it.
+- **Gate:** a door, fizzler or moving part the demos saw change (`demos::gate_t`).
+- **Join:** a meeting point of the map (`meetings::meeting_t`): airlock, exit, hub door,
+  sequence end.
+- **Grounded tick:** a moment of the partner's track where it stands or lands:
+  `|velocity.z| <= standing_speed`, or the velocity's z of the moment before is below 0 and
+  this one's is 0 or more (a bunny hop's landing between two moments). Velocities come from
+  `moment_velocity`.
 
-They come from the map, not from the demo:
-- RP1 reads each AMC map's entity lump, which the client already parses (`demos::read_map_io`,
-  #1146). It finds the triggers and logic that need both robots, each with its box and the
-  outputs it fires.
-- The table ships as `src/features/meetings/base/<map>.meetings.json`, in its own folder like
-  the trigger sets' base files, and is reviewed map by map.
-- A map whose logic can't be read automatically gets its entries by hand in the same file.
+### Links
 
-For each meeting point `m`, the partner's track holds:
-- `arrive(m)`: the track tick at which the partner's recorded path entered `m`'s box and stayed
-  inside;
-- `meet(m)`: the track tick at which both recorded robots were inside, plus the trigger's own
-  delay. That is when the game went on in the recording. It comes from both robots' positions
-  in the track (see "Partner sets").
+A link is found offline and never changes. Every link has:
 
-Live, `m` is met when its trigger's output reaches its target. The client already hears that as
-the target's `entity_input` event, by name. The box is only for showing it and for Catch up.
+| Field | Meaning |
+|---|---|
+| `m_kind` | portal, gate, join, press, object, contact, carrier |
+| `m_side` | `wait`: the runner made it, the partner uses it. `hold`: the partner made it, the runner uses it, and the partner would end it. `ready`: the partner makes something that ends by itself |
+| `m_made` | track tick the production was complete in the recording (`p`) |
+| `m_used` | track tick of the consumption in the recording (`c` for a wait; the runner's first use `k` for a hold or ready) |
+| `m_end` | hold only: the track tick the partner ends its production (`e`) |
+| `m_block` | the block tick (`b`); -1 for a committed link (below) |
+| `m_loiter` | first tick of the loitering before `b`; `b` when there is none |
+| `m_lag` | server ticks the live event must be old before `b` may play |
+
+**The block tick** is `block_tick(limit)`: the last grounded tick `t` with `lo <= t < limit`,
+where `lo` is one past the partner's last outcome before `limit`. `limit` is `c` for a wait,
+`e` for a hold, the partner's own outcome for ready and press.
+- It is the latest safe place: the partner has done everything it did before the consumption,
+  and it stands on ground.
+- **Committed:** when there is no grounded tick in that range, the recorded partner was already
+  in the air, past its last own action, when the production came (a blind timed trick).
+  `m_block` is -1: the partner doesn't wait, as a real partner who has jumped can't. If the
+  link isn't free at `c`, it is counted as missed (feedback) and the placed partner plays on.
+- **Why no deadlock.** A blocked partner stands at the earliest unfree link's `b`. Every
+  outcome of its recording before that link's consumption is at or before `b`, so it has
+  happened in our game. Whatever the recording's runner needed from the partner before making
+  its production is therefore there. And a hold never blocks before the partner's last outcome
+  ahead of `e`. So a runner who plays the recording's route can always make the next thing. A
+  runner on another route is the Catch up case.
+
+**Loitering:** `m_loiter` is the earliest tick `s >= lo` such that the partner's place stays
+within `loiter_reach` (32, a hull's width) of its place at `b` for all of `[s, b]`.
+
+**Lag** says how old the live event must be:
+- wait on a gate or join: `min(max(b - p, 0), settle_cap)`. The recorded partner moved on
+  `b - p` ticks after the gate opened; a door needs time to swing. The cap (60 ticks) bounds the
+  case where the recorded partner came long after the opening.
+- wait on a portal, object or contact, and ready: 0.
+- hold: `e - k`, uncapped: the runner gets the time from its first use to the end that the
+  recording's runner had (it may need a second trip, as on Bridge Testing).
+
+#### The kinds, how each is found, and how it is checked live
+
+"Runner" below is the other robot of the recording when found, and our player when checked.
+All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 tall.
+
+**1. Portal, wait** (the partner goes through the runner's portals).
+- *Found:* a step of the partner's moments faster than `fastest` per tick, from within
+  `gate_reach` of one of the runner's open portal gates (entry) to within `gate_reach` of
+  another of the runner's (exit), `entry != exit` (today's #965 check). `p` is the later of
+  the two gates' `m_open`, `c` the step's first tick. One link holds both gates.
+- *Live:* read the runner's two `prop_portal`s (`linked_portal` for portal 1 and 2 of its slot,
+  then `server_entity`). The link's production is there when both are placed and, for one of
+  the two ways to pair them, one `serves` the entry gate and the other the exit gate.
+  `serves` is today's: within `portal_surface_reach` of the recording's plane, the centres less
+  than `portal_width` apart across and `portal_height` apart up and down (decision of
+  2026-12-19, #1464). **Which of the two portals is which doesn't matter**, and it is the
+  state that counts: a portal shot long before is there, a portal moved away is not.
+- *Why this is right in general:* the placed partner walks its own path. What it needs is a
+  linked pair of the runner's with an opening over each end of its crossing. The game links a
+  pair by owner, not by colour.
+
+**2. Portal, hold** (the runner goes through the partner's portals).
+- *Found:* the same step test on the runner's moments against the partner's portal gates.
+  `k` is the first such step for that placement of the pair. `e` is the earlier `m_close` of
+  the two gates after `k` (a new shot, a fizzler it walks through, anything). No close, no
+  link. Later trips through the same placement add nothing.
+- *Live:* from the tick the partner's pair stands in our game, watch the runner's position:
+  a step faster than `fastest` from within `gate_reach` of one of the partner's live portals
+  to within `gate_reach` of the other is the use.
+
+**3. Gate, wait** (a door, fizzler or moving part on the partner's path).
+- *Found:* for each opening of a gate after the run's start (`m_open > run_start`): `c` is the
+  first tick at or after `m_open` the partner's hull meets the gate. The gate's volume is its
+  map box when the map's entity of that name is a brush (`map_io_entity_t::m_box`), else the
+  ball of `gate_reach` (128, a test chamber door's width) around `m_position`. No such tick, no
+  link.
+  - Not a link when a join's met input leads to the gate in the map's outputs (the join link
+    covers it).
+  - Not a link when the partner opened it itself. *Who opened it* is the **last activation
+    before `m_open`** among the gate's sources. The sources are every button and every trigger
+    with a box from which the map's outputs lead to the gate, through any inputs
+    (`buttons_behind`, widened to triggers; a visited list, the same `max_depth`). A button's
+    activation is its `press_change_t` going down, the runner's when it is in the runner's
+    robot track's presses, the partner's when a partner outcome names it. A trigger's is the
+    first tick a robot's hull is in its box. Ticks within `outcome_late` of each other count
+    as the same moment, and the runner's wins a tie.
+  - A gate with sources but none activated, or with no button or trigger behind it at all (a
+    laser catcher, a timer), is a link: nobody's body or press opens it, so waiting for its
+    state can't block the partner from its own part.
+- *Live:* the gate's own state, the same way the demo saw it. Our entity is the one at the
+  recording's index when its name matches, else the one of that name (looked up once a level).
+  - door: `EngineBridge::server_entity_field( index, "m_nSequence" )` is one of the values the
+    recording's door had from `m_open` until it closed;
+  - fizzler: `m_bDisabled` is 1;
+  - moving part: it has left its rest place (today's `watched_t`).
+- *Why:* the rule is "never pass a gate our game hasn't opened", and it reads what the gate
+  is, not which input a map happened to use (`opens`' name list goes).
+
+**4. Gate, hold** (the runner passes a gate the partner holds open).
+- *Found:* a partner `press` outcome at `q` whose button comes up again with a partner
+  `release` or `pickup` outcome (within `outcome_late` of the button's up change) at `e`; a
+  gate the button leads to that opened in `[q, e]`; the runner's hull meets that gate at
+  `k` in `[q, e]`.
+- *Live:* the runner's hull meets the same gate volume.
+
+**5. Gate, ready** (the partner opens something that closes by itself).
+- *Found:* a partner `use` outcome at `q`; a gate it leads to that opened within `settle_cap`
+  after `q` and closed again at a tick with no partner outcome within `outcome_late`; the
+  runner's hull met the gate at `k` while it was open. The block tick is before `q`.
+- *Live:* the runner is no farther from the gate's `m_position` than the recording's runner
+  was at `q`, plus `hull_half`.
+- *Why:* a real partner presses a timed button when the other is in place, not on a clock.
+
+**6. Join, wait** (airlock, hub door, sequence end, exit).
+- *Found:* for each `track_meeting_t` (unchanged: `m_arrive`, `m_meet`): `p = m_meet`; `c` is
+  the first tick after `m_meet` the partner is out of its box, or one past the track's end.
+  `b` is the last grounded tick in `[max(lo, m_arrive), c)`, so the partner stands **inside**
+  the box, after everything it did there. An exit's `b` is the track's last tick (a track that
+  ends at the flags stands in the exit box as today, `m_placed`).
+- *Live:* the meeting's `m_target` got `m_input` (the `entity_input` event) since the level
+  started. This one is an event because it happens once; it is kept with savestates.
+
+**7. Press, wait** (the partner's half of a both-robots press).
+- *Found and live:* as today (D3): the map's `both_press` meetings and twin levers
+  (`press_pairs`); the block tick is before the partner's own press; free while the logic has
+  heard the runner's half within the meeting's window.
+
+**8. Object, wait** (the partner takes what the runner brought).
+- *Found and live:* as today (D4): an object the runner carried last before the partner's
+  pickup; free when our object is within `match_reach` of the recording's place. Catches of
+  objects on the world's clock (`flight_start`, #1032) stay as they are.
+
+**9. Contact** (one robot stands on the other).
+- *Found:* a run of ticks where the upper robot is grounded, the hulls overlap across (both
+  axes under 32 apart) and its feet are 36 to 72 above the lower one's.
+  - partner on runner, wait: `c` is the run's first tick; live: the runner is within
+    `hull_half` across and 18 up or down of the recording's runner at `c`.
+  - runner on partner, hold: `k` is the run's first tick, `e` the first tick after it the
+    partner is more than `hull_half` from where it stood; live: the same test between our two
+    robots.
+- A bump in the air (Faith Plate Abuse) is not a link: the partner keeps its time and the
+  runner times the fling to it, as in a run.
+
+**10. Carrier, wait** (a light bridge or funnel through the runner's portals that the partner
+walks or rides). AT5 adds it; nothing else depends on it.
+- *Found:* `demos::read_carriers` lists each projected bridge or funnel stretch the demos saw,
+  with its ticks and its own collision box. A stretch is the runner's when it starts in the
+  opening of one of the runner's open portals (`serves`, with the stretch's start as the
+  place) and the stretch before it ends in the opening of the runner's other portal. `c` is
+  the first tick the partner's hull meets the stretch's box.
+- *Live:* as kind 1, with those two gates. Lag as for a gate (a bridge takes time to reach).
+
+**What is not a link, and why.** Anything the partner made itself or the world does on its own
+clock. Lasers need no kind: a laser door is a gate with no button behind it (kind 3). Gel is
+not an entity a demo records, so nothing can be read about it; the placed partner keeps its
+path. Faith plates are the world's.
+
+### Every mechanic, by kind
+
+| Mechanic | Covered by |
+|---|---|
+| The runner's portals the partner goes through | 1 |
+| The partner's portals the runner goes through, then the partner shoots again or fizzles them | 2 |
+| Floor button, pedestal, lever the runner works for the partner's door | 3 |
+| Cube or sphere the runner puts on a button | 3 (the button's press is the runner's) |
+| Floor button the partner stands on while the runner passes | 4 |
+| Timed pedestal button the partner presses for the runner | 5 |
+| Airlocks, team doors, hub doors, the exit, a held sequence's end | 6 |
+| Two buttons within a window, twin levers | 7 |
+| Cube, sphere, turret hand-offs and catches | 8, and today's catch alignment |
+| Laser into a catcher that opens a door | 3 (no button behind it: state only) |
+| Fizzler that goes off | 3 |
+| Moving stairs, panels, platforms | 3 |
+| One robot as the other's platform | 9 |
+| Bridge or funnel through the runner's portals | 10 |
+| Faith plates, crushers, droppers, GLaDOS's lines | none: the world's clock |
+| Gel | none: not recorded |
 
 ### The partner's clock
 
-The track has one anchor at a time: `(anchor_track, anchor_server)`.
+`Replay` keeps one track position, `m_track` (a `double`, in track ticks), and one
+`link_state_t` per link. Nothing else: the anchor, `m_shift` and the hold list go.
 
-    track_tick = anchor_track + (server_tick - anchor_server) - waited_since_anchor
+Each server tick, in order:
+1. **Watch.** For each link that is not free and whose `m_block` is within `ramp_ticks` (30)
+   ahead of `m_track` or behind it, and for each hold or ready link whose production stands:
+   run its live check. `m_since` becomes this server tick when the check first passes, and -1
+   again when a state check stops passing (events and uses stay).
+2. **Free.** A link is free once `m_since >= 0` and `server_tick - m_since >= m_lag`. Free is
+   kept; a freed link is never looked at again.
+3. **Skip loitering.** If the next link ahead is free and `m_track` is in
+   `[m_loiter, m_block)`, `m_track` becomes `m_block`. The places are within 32 units, and the
+   pose eases over `idle_ease`, so nothing pops.
+4. **Rate.** Let `d = m_block - m_track` for the first unfree link at or ahead of `m_track`
+   with `m_block >= 0`. `d <= 0`: rate 0, and the partner stands with today's idle look
+   (`Replay::idle`). `0 < d < ramp_ticks`: rate `max(d / ramp_ticks, 0.1)`, never past
+   `m_block`. Else rate 1. So an unfree link slows the partner to a stop over half a second,
+   and a free one is passed at full speed. When a blocked link frees, the rate is 1 at once and
+   the idle look eases out as today.
+5. **Play.** `m_track += rate`. The partner is placed at `path_at( moments, m_track )` (the
+   `double` form). Every whole track tick passed runs its commands, outcomes, signals and drops
+   once, in order, as today.
 
-- **The level's start** sets the anchor to the track's start, and our level start's server tick.
-- **Reaching a meeting point first.** The partner plays up to `arrive(m)` and stands there,
-  inside the box, with today's idle look (`Replay::idle`). Its clock stays at `arrive(m)` until
-  `m` is met.
-- **When `m` is met** in our game at server tick `S`, the anchor becomes `(meet(m), S)` and
-  `waited_since_anchor` goes back to 0.
-  - If the partner was the late one, it is already at or near `arrive(m)`. It goes on from
-    `meet(m)`, skipping only the recording's own wait for its old partner. That is a few ticks of
-    standing, eased over `idle_ease`. No teleport.
-  - If the runner was the late one, the partner has stood since `arrive(m)` and goes on at once.
-  - Either way, from here on the partner is exactly as far behind the meeting as in its
-    recording (N4).
-- **A savestate load** puts back the anchor and waits saved with it (RP5). A restart sets the
-  level-start anchor.
+- **The level's start:** `m_track` is the run's start; every link state is cleared.
+- **A committed link** (`m_block == -1`) never slows the partner. At `m_used` it is marked
+  missed if its check doesn't pass.
+- **The cue:** a link blocked for `cue_after` (600 server ticks) shows what the partner waits
+  for, by kind: "Partner waiting for your portal", "… for the door", "… for you", "… for your
+  press", "… for the cube", "… for you to come through", "… for you to pass".
+- **Lateness stays local (N4):** a late runner makes the partner late by exactly its wait.
+  The partner takes it back wherever its recording loitered for its old partner, which is
+  where a real partner has slack too.
 
-### Between meeting points: known dependencies only
+### Early, late, different, never
 
-Inside a segment the partner keeps its recorded time (N1). It waits only where one of these
-holds, each found once when the track is built and never guessed from timing:
+| The runner… | What happens |
+|---|---|
+| makes it earlier than the recording | the check passes when the partner gets near; no slow-down, and its loitering there is skipped |
+| makes it later | the partner slows, stands at the block tick, and goes on `m_lag` after it is there |
+| makes it differently but so that it serves (another colour, another spot on the same opening, a button pressed by a cube) | the same as made: the state is what counts |
+| makes it elsewhere, or never | the partner stands; the cue after 10 s; Catch up once the runner is in the next join |
+| does something the recording didn't | nothing: there is no link for it. If it undoes the partner's work, the outcomes are done again as today |
+| is at a join first | the runner waits; "Partner in 1.2" counts down to the partner's `m_arrive` as today |
+| needs the partner's thing later than the recording | a hold keeps it until the runner has used it (plus the recording's own margin) |
+| and the partner both need the same thing (a door the runner opens for both) | the partner's link is its own; the runner's passing is not looked at |
+| dies and respawns | link states stay; state checks read the world as it is |
 
-| Dependency | Known from | The partner waits | Until |
-|---|---|---|---|
-| D1. It goes through the runner's portals | the track: a step too fast to walk, from one of the other robot's portals to the other (#965's crossing check) | just before the crossing | both of the runner's portals are on the recording's surfaces over its portals (#1464: on the plane, the openings overlapping) |
-| D2. A door, fizzler or mover on its path that the runner opened | the map's I/O chain from a button or trigger to that entity (as `demo_rules.cpp` follows senders), and which robot worked that button in the recording (`outcomes_from`'s presses) | at the last moment on the ground before its path reaches the entity | the entity gets the input that chain sends |
-| D3. Its half of a both-robots press | the map's both-players logic, from RP1 (Fling Crushers' first door) | before its own press | the runner's half came within the logic's own window |
-| D4. An object the runner brings it | the track: an object the other robot carried last, before the partner takes it | where it waits for it in the recording | the object is within reach (today's catch rule) |
+### Loads, restarts, savestates, Retry and Loop
 
-Everything else, including a door that the partner opens itself or that opens on the world's
-clock, is never waited for. If the partner's own press doesn't land, the run's outcomes do it, as
-today.
-
-**A dependency that never comes** (the runner took another route): the partner doesn't give up
-and walk through. After 10 s, a cue says what it waits for ("Partner waiting for your portal").
-Once the runner is inside the next meeting point, the partner catches up there by itself (below).
-
-**Removed** (RP5): `run_holds`' proximity and time-window holds (`gate_reach` door holds without a
-known opener, `depends_window`, `hold_after_open`, `gate_settle`), `hold_give_up`, `skip_hold`,
-`skip_landing`, `skip_ahead`, `m_skipped`, the Wait for me and Skip ahead to me settings, rows
-and help, the per-map `*.gates.json` lists (replaced by `*.meetings.json`), and
-`recorded_partner_adaptive.md`. Partner timing (Meeting points or Strict, below) takes the two
-rows' place.
-
-### Early and late
-
-| The runner is… | What happens | Why |
-|---|---|---|
-| late at a meeting point | the partner waits inside it; the HUD shows its wait growing | what a real partner does |
-| late for a dependency | the partner waits before it; the wait counts as late | the same |
-| early at a meeting point | the runner waits; the HUD counts down to the partner's `arrive(m)` ("Partner in 1.2") | the run's partner wasn't faster than that, so waiting is the faithful result |
-| early for a dependency | nothing; the partner comes at its time | its half is fixed (N1) |
-| at the next meeting point while the partner waits for a dependency the runner skipped | the partner catches up there by itself, with a fade | it could never get there otherwise; nothing it skipped matters to the runner any more |
+- **Level start or restart:** `Replay::start` clears `m_track` and every `link_state_t`.
+- **A savestate** saves `m_track` and the link states (`clock_save_t`); a load puts them back.
+  State checks then read the loaded world by themselves; the kept ones (a join met, the
+  runner's use of a hold, a heard press) come from the save.
+- **Retry from meeting point** and **Loop between meeting points** (#1428) load the savestate
+  taken when the join was met, so they get the same.
+- **A level change:** a new track with its own links.
+- **Portal and gate entity indices** are looked up at the level's start and after a savestate
+  load, never per tick.
 
 ### Catch up
 
-Automatic only; there is no bind or button. It happens only at a meeting point:
-- **When:** the runner has been inside the next meeting point's box for 1 s, and the partner is
-  stopped before it on a dependency (D1 to D4) that the runner has gone past. A partner that is
-  simply on its way is never moved: the runner waits for its `arrive(m)`, as in the table above.
-- **What:** the partner goes to `arrive(m)`, as at the end of its segment:
-  - its own portals are put where they were at `arrive(m)` (today's `place_portal` through
-    `NewLocation`);
-  - what it carried then goes into its hands;
-  - the dependencies it passes are done with.
-- **How it looks:** the partner's model fades out where it stands and fades in at `arrive(m)`
-  (RP3 finds how to fade a player's model, E5). Nothing pops: no instant move is ever shown. A
-  quiet notice says "Partner caught up".
-- **Why only to a meeting point:** that is the one place where the world the runner needs no
-  longer depends on what the partner skipped. This is the condition today's skip tries to guess
-  with `skip_lead` and pickup checks.
+As decided on 2026-12-19, restated on links: automatic, only at a join, with the fade.
+- **When:** the partner has been blocked (rate 0) on a link, `m_track` is before the next
+  join's `m_arrive`, and the runner has been in that join's box for `catch_up_ticks` (1 s).
+- **What:** the partner fades out, `m_track` becomes that join's `m_arrive`, every link with
+  `m_block` before it is freed, its portals and what it carries are put as at that tick
+  (today's code), and it fades in. Without a fade source there is no catch up.
 
-### Strict
+### What the runner sees (N7)
 
-**Partner timing** has two choices, in the Practice screen's partner rows, the Settings page
-and the full run's partner screen:
-- **Meeting points:** everything above.
-- **Strict** (the default for now, decisions.md 2026-12-19): the partner ignores the runner. It plays its recording on its own clock from the
-  level's start (the level-start anchor only): no waits at meeting points or dependencies, no
-  lining up again and no catch up. It is for timing drills against the run's exact half. A
-  dependency the runner misses stays missed, and the partner goes through it as recorded (it is
-  placed, as today with waits off). The meeting point pills still show how early or late the
-  runner was.
+Unchanged from #1429 except for the words: the join pills and splits, the countdown, "Partner
+caught up", and the wait pills, now one per link kind ("Waited 0.40 for your portal", "… for
+the door", "… to let you through"). A missed committed link shows "Partner didn't wait for
+your portal" once.
+
+### Settings
+
+- The **Partner timing** row, its `recorded_partner_timing` setting, Strict and the name
+  "Meeting points" as a mode go, from the Practice screen, Settings, the session rows, the
+  help, the feature table text and the wiki. A saved value is ignored.
+- No new setting.
+
+### Data, and where it lives
+
+| Thing | Where | Made by | Used by |
+|---|---|---|---|
+| Both robots' moments, portals, presses, gates, outcomes, held and taken objects | `replay_demo_t`, `demos::robot_track_t` (exist) | the demo readers, loader thread | `build_links` |
+| The map's outputs and boxes | `demos::map_io_t` (exists) | `demos::read_map_io` | `build_links` |
+| Joins | `meetings::meetings_t`, `track_meeting_t` (exist, unchanged) | `track_meetings` | `build_links`, sync HUD, Retry |
+| A gate's entity index and the values it had while open | `demos::gate_t::m_entity` (now for every kind), new `m_values[ 4 ]`, `m_value_count`, `m_prop` | `demos::gates_from` | kind 3's live check |
+| `link_t`, `link_kind_t`, `link_side_t`, `block_tick`, `build_links( demo, meetings, io, runner )` | `src/features/recorded_partner/partner_links.{h,cpp}` (new) | loader thread | `Replay` |
+| `replay_demo_t::m_links` (by `m_block`, committed ones by `m_used`) | `replay.h` | `build_links` | `Replay` |
+| `link_state_t { m_since, m_free, m_blocked (server ticks), m_missed }` | `partner_clock.h` | `Replay`, per tick | `Replay`, sync HUD, `clock_save_t` |
+| `EngineBridge::server_entity_field( index, name, value )` | `src/engine/` (AT1) | the entity's data map, as `portal_fields` reads its fields | `replay_sources_t::m_field` |
+| The runner's and the partner's live portals | `linked_portal`, `server_entity` (exist) | engine | kinds 1, 2, 10 |
+| The runner's live position | `m_watched` (exists) | `Replay::watch` | kinds 2, 4, 5, 9 |
+
+`link_t` also holds what its check needs: two `demos::gate_t` (entry and exit, or the gate), the
+join's index, the press's target, input and window, the object's or contact's place, and for
+ready the recording's distance.
+
+Constants, all in `partner_links.h` or already in `replay.h`, none per map: `fastest`,
+`gate_reach`, `portal_surface_reach`, `portal_width`, `portal_height`, `standing_speed`,
+`match_reach`, `outcome_late`, `hull_half`, `hull_height`, `idle_ease`, `catch_up_ticks`
+(exist); `ramp_ticks` 30, `settle_cap` 60, `loiter_reach` 32, `cue_after` 600 (new).
+
+### Fail closed, and performance
+
+- **No map file or no meetings file:** kinds 3 to 7 can't be built. The partner plays with the
+  kinds it has, and `p2sr_status` says which are missing and why.
+- **Only the partner's demo** (no demo of the runner's): the runner's moments come from
+  entity updates with gaps. A link whose evidence falls in a gap isn't found; `p2sr_status`
+  gives the track as partial.
+- **A field the game doesn't have** (`server_entity_field` false): that gate's link is marked
+  unreadable at the level's start, is never waited for, and is listed in `p2sr_status`.
+- **Per tick:** no allocation, lock, disk or formatting. At most the links within
+  `ramp_ticks` of the track and the standing holds are checked, each with one or two entity
+  reads. Links, states and indices are sized when the track is taken. With the partner off,
+  nothing runs.
+
+### Removed
+
+From `src/features/recorded_partner/`: `dependency_t`, `dependency_kind_t`, `build_track`'s
+D1 to D4, `runner_opened`, `opens` (both forms) and `moved_to`, `hold_tick`, `replay_hold_t`
+and the hold list with `make_waits`, `wait`, `insert_hold`, `hold_at`, `waiting_at`,
+`held_tick`, `gate_opened`'s hold matching, `Replay::portal`'s hold matching, `met`'s anchor
+change, `m_anchor_run`, `m_shift`, `set_strict` and `m_strict`. `Replay::hold( tick, ticks )`
+stays for tests as a link freed after that many blocked ticks. The Partner timing setting and
+row (above). `tests/game/partner_meet_strict.cfg`. In the docs: the Strict and Meeting points
+wording in `docs/recorded_partner.md` and on the wiki's Practice-mode and Settings pages.
+
+Kept: placement and outcomes, `track_meetings`, `serves`, `press_pairs`, catch alignment,
+Catch up and its fade, clock savestates, the sync HUD, Retry and Loop.
 
 ### Cutscenes, level changes and the hub
 
 - **Level changes:**
-  - The exit is a meeting point. When it is met, the game changes level, and the next level's
-    track is already loaded (RP4 preloads the whole set).
-  - A track that ends before its exit box keeps the partner inside the box, at the nearest point
-    to its last place. Challenge mode tracks end at the flags, so this is how they reach the exit
-    (RP5).
+  - The exit is a join. When it is met, the game changes level, and the next level's track is
+    already loaded (RP4 preloads the whole set).
+  - A track that ends before its exit box keeps the partner inside the box, at the nearest
+    point to its last place. Challenge mode tracks end at the flags, so this is how they reach
+    the exit.
 - **Scripted sequences:**
   - While the game holds a player in a sequence (a camera view, or frozen; RP3 finds how to
     read that), the partner isn't placed. The game moves it.
-  - The sequence's end is a meeting point (RP1), and the partner lines up again there.
-  - Course intros and GLaDOS's lines run on the world's clock from the level's start, so the
-    level-start anchor already matches them.
+  - The sequence's end is a join (RP1).
+  - Course intros and GLaDOS's lines run on the world's clock from the level's start, which
+    the track's start already matches.
 - **The hub:**
   - Each visit is its own track, keyed by visit (1 to 5), since the hub's state and route differ
     every time.
@@ -419,7 +666,7 @@ and the full run's partner screen:
     never a start point (see "Starting points").
   - The Hub 5 skip (`restart_level` at 73 ticks or more) restarts the visit's track at the
     restart and keeps its key.
-- **Calibration:** the run's start (`teleport_start.Enable`) is a meeting point. The partner set
+- **Calibration:** the run's start (`teleport_start.Enable`) is a join. The partner set
   starts there.
 
 ### Starting points
@@ -435,21 +682,19 @@ progress. The client sets no coop progress and writes nothing for a start: it st
 session on the level as the pause menu's chamber list does today, so the game install and the
 player's files stay as they are.
 
-### What the runner sees (N7)
+### Checked against the world record demos
 
-- **Meeting points:**
-  - At each meeting point, a pill like a split: how much later or earlier the runner got there
-    than the recording's runner did, in the shared time format.
-  - Arriving first: "Partner in 1.2", counting down (not in Strict).
-  - Arriving late: no message, the pill says it.
-- **Dependencies:** the partner's wait at each one ("Waited 0.40 for your portal"), shown once
-  the wait ends. Under 0.10 it isn't shown.
-- **Catch up:** the fade and "Partner caught up".
-- **The run-finished panel:**
-  - challenge mode: today's "Recorded partner waited" row;
-  - fullgame: a row per level, the time the partner waited there.
-- **Splits:** meeting points can be used as splits, compared against the partner set's other
-  robot (RP9).
+Read on 2026-12-20 from the board demos with the client's own readers (`P2SR_TEST_DEMOS`, the
+client's demo cache). AT2's tests assert these.
+
+| Chamber (partner, runner) | What the recording shows | Links |
+|---|---|---|
+| Laser Crusher (orange 156179, blue 156180) | orange in the team door box 868, shoots portal 2 at 876; blue through orange's portals 884; met 887; orange's pair never closes | join `team_door` with `876 < b`, `b` inside the box; no portal hold; no portal wait |
+| Flings (orange 131850, blue 131849) | blue through orange's pair (placed 509, 545) at 619, pair closes 709; airlock 2 arrive 748, met 766; orange through blue portal 2 (893) to blue portal 1 (921) at 928 | portal hold `k` 619, `e` 709, lag 90; join `airlock_2`; portal wait `p` 921, `c` 928, either colour |
+| Flings (blue 131849, orange 131850) | blue through orange's pair at 618; orange through blue's pair (893, 921) at 929, blue shoots portal 2 again at 979 | portal wait `c` 618; portal hold `k` 929, `e` 979, lag 50 |
+| Bridge Testing (orange 129453, blue 129454) | orange through blue portal 1 (1663) to blue portal 2 (1703) at 1708; blue through orange's pair (2119, 2169) at 2235 and 2353, pair closes 2471; blue through the next pair at 2579, never closed | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, lag 236 |
+| Fling Crushers (orange 124194, blue 124195) | both press at 682 (window 2 s); orange through blue portal 2 (842) to blue portal 1 (941) at 958; team door arrive 1123, met 1138 | press before 682; portal wait `p` 941, `c` 958; join `team_door` |
+| Buttons (orange 111780, blue 111781) | blue through orange's pair (669, 748) at 755, pair closes 954; entry airlock 823; blue presses `race_buttons` at 1023 and 1104, orange uses its own 17 and 14 ticks later | portal hold `k` 755, `e` 954, lag 199; join `entry_airlock`. The timer buttons are not in the map's meetings file as a both-press: RP1 (#1417) must list them or say why not |
 
 ## A full AMC practice session, from the player's side
 
@@ -463,7 +708,6 @@ player's files stay as they are.
    - **You play:** Blue or Orange, as today.
    - **Start at:** Calibration, each course's start, or any level in a course, in route order as
      course groups with level names, never map names. Only levels the set has are offered.
-   - **Partner timing:** Meeting points or Strict.
    - **Start in practice.**
 3. **Starting:**
    - At Calibration, the client starts a Solo Co-op campaign session after the same coop reset
@@ -471,13 +715,14 @@ player's files stay as they are.
    - At a course or a level, it starts a Solo Co-op session on that level (RP6).
    - The set's tracks are already read, and the fullgame timer runs per level as in an AMC run.
 4. **Playing:**
-   - The partner plays its half: it waits at airlocks and exits when the runner is late, meets
-     the runner there when the runner is early, and catches up when it could never get there.
+   - The partner plays its half: it waits where its next move needs the runner (a portal, a
+     door, an airlock, the exit), keeps its portals and buttons until the runner has used them,
+     and catches up when it could never get there.
    - Level changes are the game's own, and the next level's partner is ready at its spawn.
    - In a full run, the hub, cutscenes and the Hub 5 skip play as in a run.
 5. **Retrying** (RP8):
    - **Retry from meeting point** (a bind, and the practice panel): loads the savestate the
-     client took when the last meeting point was met, with the partner's anchor.
+     client took when the last meeting point was met, with the partner's clock.
    - **Restart level:** as today, from the level's start.
    - **Loop segment:** today's segment loops get meeting points as their ends, so a tight
      section repeats by itself.
@@ -487,7 +732,7 @@ player's files stay as they are.
    partner's waits.
 
 Challenge mode chambers keep working as today, from the Practice screen: a chamber is a
-one-level set from its board run, with the same meeting points. That means the start, the
+one-level set from its board run, with the same links and joins. That means the start, the
 airlocks and the flags in place of the exit.
 
 ## Partner sets: format and sources
@@ -511,9 +756,9 @@ the game folder:
   changed.
 - **The track** is what the client reads from them on the loader thread:
   - the partner's commands and moments;
-  - the other robot's moments (for `meet(m)` and D1);
+  - the other robot's moments, portals and presses (for the links);
   - portals, presses, carried objects and signals;
-  - the meeting points' `arrive` and `meet` ticks, and the dependencies D1 to D4.
+  - the joins' `m_arrive` and `m_meet` ticks, and the links.
 - **The cache.** The track is kept as a binary file next to the set, rebuilt when a demo or the
   reader's version changes. Reading 45 demos is then done once.
 - **Per frame**, the partner only reads the track, as today.
@@ -656,7 +901,13 @@ task needs the tasks it names merged into `recorded-partner`.
 | RP3. Coop campaign engine needs (E2, E4, E5), Windows | #1419 | A | none |
 | RP3L. Linux port of RP3 | #1423 | A | RP3 |
 | RP4. Partner sets | #1424 | B | RP1, RP2 |
-| RP5. The partner's clock: meeting points, dependencies, catch up, Strict | #1425 | B | RP1, RP3 |
+| RP5. The partner's clock (challenge mode part merged; replaced by AT2 to AT4) | #1425 | B | RP1, RP3 |
+| RP5b. The partner's clock for the campaign | #1446 | C | RP1, RP3, RP6, AT3 |
+| AT1. Engine: an entity's field by name | #1495 | A | none |
+| AT2. Links from the recording | #1496 | A | none |
+| AT3. The adaptive clock | #1497 | B | AT1, AT2 |
+| AT4. One mode: settings, feedback words, docs, wiki | #1498 | C | AT3 |
+| AT5. Carriers: bridges and funnels through the runner's portals | #1499 | C | AT3 |
 | RP6. The full run session | #1427 | C | RP3, RP4, RP5 |
 | RP7. The partner screen | #1430 | C | RP4, RP6, FB4 |
 | RP8. Retry from a meeting point | #1428 | C | RP5 |
@@ -740,7 +991,7 @@ task needs the tasks it names merged into `recorded-partner`.
 - **Scope:** `src/features/partner_sets/` (new), `tests/test_partner_sets.cpp` (new); its install
   appended in `src/core/client.cpp`.
 - **Consumes / provides:** RP2's readers, RP1's meetings / `PartnerSets`, `track_t` with
-  `arrive` and `meet` per meeting point and D1 to D4, `build_set(folder)`, `sets()`.
+  `m_arrive` and `m_meet` per join and the links, `build_set(folder)`, `sets()`.
 - **Acceptance:**
   - Unit tests: a folder of built demos makes the right ordered set; a folder with one robot's
     demos makes a host-only set with its gaps.
@@ -748,36 +999,10 @@ task needs the tasks it names merged into `recorded-partner`.
   - `meet(m)` agrees with the recording's trigger output tick within 2 ticks on Lasers' WR
     demos.
 
-**RP5. The partner's clock: meeting points, dependencies, catch up, Strict** · `needs-game` `os:both` `area:features`
-- **Goal:** the anchor clock, waits at meeting points and D1 to D4, the dependency cue,
-  re-anchoring when a meeting point is met, the exit box for tracks that end early, automatic
-  Catch up with RP3's fade, Partner timing (Meeting points or Strict, the default), the
-  partner's anchor and waits saved and loaded with any savestate, and the seams the session
-  needs (placement off while held, a track per `(map, visit)`). Challenge mode chambers first,
-  with board runs as one-level sets. Remove everything listed under "Removed".
-- **Scope:**
-  - `src/features/recorded_partner/`;
-  - `src/features/practice_screen/` and `src/ui/screens/practice/practice.rml` (the partner
-    rows only: the two rows go, Partner timing comes);
-  - `tests/test_partner_gates.cpp` (replaced by `tests/test_partner_clock.cpp`);
-  - `tests/game/partner_*` (the waiting and skipping tests go, `partner_meet_*` come);
-  - the feature table's `recorded_partner` text (wording only);
-  - `docs/recorded_partner.md` (rewrite the waiting parts), deleting
-    `docs/recorded_partner_adaptive.md`;
-  - the wiki's Practice-mode and Settings pages.
-- **Consumes / provides:** RP1's meetings, RP3's held state and fade / `Replay` with
-  `anchor()`, `set_anchor()`, `set_placed(bool)`, `load_track(map, visit)`, and meeting events.
-- **Acceptance:** hidden game runs on Lasers and Laser Crusher, with the runner driven late in
-  three ways:
-  - held 5 s before airlock 1: the partner waits there, then plays every later step on the
-    recording's time from the airlock (its exit arrival within 2 ticks of the recording's after
-    the meeting);
-  - its portals placed 2 s late: the partner waits only before the crossing;
-  - a route that never opens a dependency: a cue after 10 s, no move through a closed door, and
-    a catch up with the fade once the runner is in the next meeting point.
-  - A test driving the runner early shows the countdown and no wait.
-  - In Strict, the same late runs show no wait and the partner on the recording's clock.
-  - A savestate loaded after a wait puts the partner on the saved anchor.
+**RP5. The partner's clock** · merged for challenge mode (#1425, #1440)
+- Its placement seams, exit box, Catch up with the fade and clock savestates stay. Its anchor
+  clock, meeting point waits, D1 to D4 and Strict are replaced by AT2 to AT4. The campaign part
+  is RP5b (#1446), after AT3.
 
 ### Part 1, wave C
 
@@ -803,7 +1028,7 @@ task needs the tasks it names merged into `recorded-partner`.
 **RP7. The partner screen** · `headless` (ui_sandbox) `needs-game` `os:both` `area:ui`
 - **Goal:** the Full run with a recorded partner screen: Partner set (downloaded speedrun.com
   runs, imported folders with an Import folder button, your own Solo Co-op and last practice
-  session demos), You play, Start at, Partner timing, Start in practice. It opens from the Full
+  session demos), You play, Start at, Start in practice. It opens from the Full
   game screen's coop categories and from the Board tab's Practise with this run (the actions FB4
   leaves for it).
 - **Scope:** `src/features/partner_screen/` (new), `src/ui/screens/partner/` (new),
@@ -822,7 +1047,7 @@ task needs the tasks it names merged into `recorded-partner`.
   from meeting point as a bind and a practice panel button; segment loops between meeting points.
 - **Scope:** `src/features/practice/`, `src/features/pause/` and `src/ui/screens/pause/` (the
   practice panel's button only), `tests/game/meeting_retry*` (new), the wiki's Practice-mode page.
-- **Consumes / provides:** RP5's meeting events and saved anchor / the bind and button.
+- **Consumes / provides:** the joins' met events and the saved clock / the bind and button.
 - **Acceptance:**
   - A hidden run waits at airlock 1, retries from the level start's meeting point, and the
     partner waits again at the airlock.
@@ -839,6 +1064,56 @@ task needs the tasks it names merged into `recorded-partner`.
 - **Acceptance:**
   - ui_sandbox captures in the shared formats, with fades and no pops.
   - Unit tests for the deltas.
+
+### Adaptive timing (AT1 to AT5)
+
+The issues hold the full acceptance lists; the design section above is the spec. AT1 and AT2
+run in parallel, then AT3, then AT4 and AT5 in parallel.
+
+**AT1. Engine: an entity's field by name** (#1495) · `needs-game` `os:both` `area:engine`
+- **Goal:** `EngineBridge::server_entity_field( index, field, value )`, from the entity's data
+  map, no hook and no signature.
+- **Scope:** `src/engine/engine_bridge.*` (append), `tests/test_engine.cpp` (append),
+  `tests/game/entity_field.cfg`, `docs/re/entity_fields.md`.
+- **Acceptance:** unit test on a fake data map; a hidden run reads `@exit_door`'s
+  `m_nSequence` changing on Laser Crusher and a fizzler's `m_bDisabled` on Flings.
+
+**AT2. Links from the recording** (#1496) · `headless` `os:both` `area:features`
+- **Goal:** `build_links`: kinds 1 to 9 with their block ticks, loitering and lag.
+- **Scope:** `src/features/recorded_partner/partner_links.*` (new), `replay.h` (`m_links`
+  only), `src/features/demos/demo_gates.*` (`m_entity` for every kind, the open values),
+  `tests/test_partner_links.cpp` (new).
+- **Acceptance:** a unit test per rule and counter-example, and the table "Checked against the
+  world record demos" asserted on the board demos: Laser Crusher's join after the shot at 876,
+  Flings' portal hold (619, 709) and portal wait (921, 928), Bridge Testing, Fling Crushers,
+  Buttons.
+
+**AT3. The adaptive clock** (#1497) · `needs-game` `os:both` `area:features` `area:coop`
+- **Goal:** `m_track`, `link_state_t`, the live checks, the slow-down, loitering skipped, holds,
+  Catch up and savestates on links; everything under "Removed" removed; the Partner timing
+  setting and row gone.
+- **Scope:** `src/features/recorded_partner/`, the Partner timing row and setting in
+  `src/features/settings/`, `src/features/practice_screen/` and `practice.rml`,
+  `tests/test_partner_clock.cpp`, `tests/game/partner_*`.
+- **Acceptance:** unit tests for every rule of "The partner's clock"; hidden runs: Laser
+  Crusher with the runner held 300 ticks at 870 (orange shoots at 876, stands in the box, both
+  finish), Flings with the runner's portal buttons exchanged (no blocked tick), Flings with the
+  portals already standing, Flings with the runner late through orange's portals.
+
+**AT4. One mode: feedback words, docs, wiki** (#1498) · `headless` `os:both` `area:ui`
+- **Goal:** the cue, wait pills and missed notice by link kind; `docs/recorded_partner.md` and
+  the wiki's Practice-mode, Settings and Coop pages rewritten for the one mode.
+- **Scope:** `src/features/hud/partner_sync.*`, its ui_sandbox sample,
+  `tests/test_partner_sync.cpp`, `docs/recorded_partner.md`, the wiki.
+- **Acceptance:** unit tests of the texts, self-reviewed ui_sandbox captures, no player-facing
+  text naming Strict, Meeting points as a mode or Partner timing.
+
+**AT5. Carriers** (#1499) · `headless` `needs-game` `os:both` `area:features`
+- **Goal:** kind 10: `demos::read_carriers` and the carrier link.
+- **Scope:** `src/features/demos/demo_carriers.*` (new), `partner_links.*` (kind 10),
+  `docs/re/demo_carriers.md`, `tests/game/partner_links_carrier.cfg`.
+- **Acceptance:** the reader's note with dumps from a bridge map and a funnel map, unit tests,
+  and a hidden run with the runner's portals 300 ticks late.
 
 ### Part 2, wave A
 
@@ -905,11 +1180,10 @@ task needs the tasks it names merged into `recorded-partner`.
 
 ## Decisions on the open questions (2026-12-19)
 
-1. **Wait for me and Skip ahead to me** go. Partner timing has Meeting points and Strict, where the
-   partner ignores the runner and plays its recording on its own time. Strict is the default
-   for now (decisions.md, "Strict is the default Partner timing").
-2. **Catch up** is automatic only, with no bind or button, and happens only at meeting points,
-   with a fade and never a pop.
+1. **Wait for me and Skip ahead to me** go. Since 2026-12-20 so do Partner timing, Meeting
+   points as a mode and Strict: there is one adaptive mode ("The design: adaptive timing").
+2. **Catch up** is automatic only, with no bind or button, and happens only at joins (meeting
+   points), with a fade and never a pop.
 3. **Partner sources:**
    - AMC sets come from speedrun.com: the client downloads a run's demos by itself (part 2).
    - In-game fullgame boards for single player and coop fullgame categories, like the challenge

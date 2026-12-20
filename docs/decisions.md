@@ -24,6 +24,28 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Partner timing adapts to real dependencies
+**Decision:** the recorded partner's timing is wrong at the root: it waits at places the map
+defines, whether or not its next move needs the runner, which deadlocks Laser Crusher and leaves
+it waiting on Flings after the runner has shot. Wherever the partner's move depends on the
+runner it must adapt, from one coherent rule and not from fixes added case by case. The design
+has to be final: no per-map lists or tolerances, nothing "for now", and exact enough that
+implementing it leaves no design choice open. All recorded partner work goes on the
+`recorded-partner` branch, and its PRs merge without waiting for CI. The open partner issues
+the rework replaces are closed or rewritten, never deleted. Choices the planning agent made,
+following the maintainer's wish for one mode that works: Strict, Meeting points as a mode and
+the Partner timing row go; a general time warp is left out, with only a slow-down into a wait
+and a skip of the recording's own loitering; gel and bumps in the air are not waited for,
+since no demo records the first and a run times the second.
+**Means:** `docs/recorded-partner-plan.md`, "The design: adaptive timing": links read from both
+robots' recording (who used what of whom), each with a block tick after the partner's last own
+action, checked against the game's state (the runner's portals in either colour, a gate's own
+field, the object, the runner's place), holds for what the runner still needs from the partner,
+and meeting points kept as joins, retry points and splits. Issues #1495 to #1499 (AT1 to AT5);
+#1446, #1430, #1424, #1427, #1443 and #1417 rewritten to match. Replaces "Strict is the default
+Partner timing" and the waiting parts of "Strict partner timing replaces Wait for me and Skip
+ahead to me" (2026-12-19); the `serves` rule of #1464 stays, now for either portal of the pair.
+
 ### 2026-12-20 · maintainer · Hidden portal indicator needs Custom portal indicator on
 **Decision:** the portal indicator style Hidden counts only while the Custom portal indicator
 row is on. With the row off the game's own brackets show, whatever the style says. The
