@@ -271,8 +271,9 @@ to AT6 build it.
 - At a block tick the partner looks at **our game's state**, not at remembered events: are the
   runner's portals where they serve, is the door open, is the cube there, has the runner gone
   through. If yes, it plays on without slowing. If no, it slows to a stop there and stands.
-- The partner never re-enacts the recording's own standing around for its old partner: a
-  stretch of loitering before a block tick is skipped once the link is free.
+- The partner never re-enacts the recording's own standing around for its old partner while it
+  is late: once the link is free, a stretch of loitering before a block tick is skipped, but
+  only as far as the recording's own time. On time, it loiters as recorded.
 - This is the **Adapts to you** choice of Partner timing, the default. A runner who plays the
   recording's half on time sees the recording's partner tick for tick, because no link ever
   blocks. The other choice, **Exact playback**, never looks at links at all ("Settings").
@@ -578,8 +579,11 @@ Each server tick, in order:
 2. **Free.** A link is free once `m_since >= 0` and `server_tick - m_since >= m_lag`. Free is
    kept; a freed link is never looked at again.
 3. **Skip loitering.** If the next link ahead is free and `m_track` is in
-   `[m_loiter, m_block)`, `m_track` becomes `m_block`. The places are within 32 units, and the
-   pose eases over `idle_ease`, so nothing pops.
+   `[m_loiter, m_block)`, `m_track` becomes `min(m_block, on_time)`, where `on_time` is the
+   track tick the recording's clock gives (the run's start plus the server ticks since the
+   level's start): the skip takes back lateness and never puts the partner ahead of its
+   recording. A runner on time never sees a skip, so the partner is tick for tick. The places
+   are within 32 units, and the pose eases over `idle_ease`, so nothing pops.
 4. **Rate.** Let `d = m_block - m_track` for the first unfree link at or ahead of `m_track`
    with `m_block >= 0`. `d <= 0`: rate 0, and the partner stands with today's idle look
    (`Replay::idle`). `0 < d < ramp_ticks`: rate `max(d / ramp_ticks, 0.1)`, never past
@@ -604,7 +608,7 @@ Each server tick, in order:
 
 | The runner… | What happens |
 |---|---|
-| makes it earlier than the recording | the check passes when the partner gets near; no slow-down, and its loitering there is skipped |
+| makes it earlier than the recording | the check passes when the partner gets near; no slow-down. Its loitering there is skipped only as far as the partner is late; it is never ahead of its recording |
 | makes it later | the partner slows, stands at the block tick, and goes on `m_lag` after it is there |
 | makes it differently but so that it serves (another colour, another spot on the same opening, a button pressed by a cube) | the same as made: the state is what counts |
 | makes it elsewhere, or never | the partner stands; the cue after 10 s; Catch up once the runner is in the next join |

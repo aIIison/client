@@ -1663,10 +1663,14 @@ namespace p2sr::tests {
 		}
 
 		// a runner on the recording's time: the track is the old run tick on
-		// every server tick, the link free before it gets there.
+		// every server tick, the link free before it gets there, freed
+		// partway through its loitering (630 to 650) and that loitering
+		// played, not skipped.
 		bool test_clock_on_time( ) {
 			using namespace recorded_partner;
-			hold_rig_t rig( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
+			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
+			door.m_loiter = 630;
+			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 1 );
 			const bool started = rig.m_replay.start( 1000 );
 			const bool on      = on_time( rig, 1000, 1090 ) && rig.m_replay.waited( ) == 0 && rig.m_replay.link_states( )[ 0 ].m_free;
@@ -1722,7 +1726,9 @@ namespace p2sr::tests {
 			return stands && lagging && goes && after;
 		}
 
-		// a free link is passed at rate 1, the loitering before it skipped;
+		// a free link is passed at rate 1; on time its loitering plays as
+		// recorded, and late (a 30 tick hold at 610) the loitering takes the
+		// lateness back up to its block, never past the recording's time.
 		// a committed one never slows it, and is missed when not there.
 		bool test_clock_free_and_committed( ) {
 			using namespace recorded_partner;
@@ -1731,18 +1737,28 @@ namespace p2sr::tests {
 			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 1 );
 			rig.m_replay.start( 1000 );
-			const bool rate = on_time( rig, 1000, 1030 );
-			rig.follow( 1031, 1031 );
-			const bool skipped = rate && rig.m_replay.track( ) == 651.0 && rig.m_replay.waited( ) == 0;
+			const bool rate = on_time( rig, 1000, 1080 ) && rig.m_replay.waited( ) == 0;
 
-			hold_rig_t late( linked_run( { link_at( link_kind_t::gate, link_side_t::wait, -1 ) } ) );
-			door_world( late, 0 );
+			hold_rig_t late( linked_run( { door } ) );
+			door_world( late, 1 );
+			late.m_replay.hold( 610, 30 );
 			late.m_replay.start( 1000 );
-			const link_state_t& state     = late.m_replay.link_states( )[ 0 ];
-			const bool          committed = on_time( late, 1000, 1070 ) && state.m_free && state.m_missed && late.m_replay.waited( ) == 0;
-			if( !( skipped && committed ) )
-				std::printf( "    clock free and committed: skipped %d (%.1f) committed %d\n", skipped, rig.m_replay.track( ), committed );
-			return skipped && committed;
+			late.follow( 1000, 1060 );
+			const bool behind = late.m_replay.track( ) == 630.0;
+			late.follow( 1061, 1061 );
+			const bool skipped = rate && behind && late.m_replay.track( ) == 651.0;
+			late.follow( 1062, 1100 );
+			const bool kept_late = skipped && late.m_replay.track( ) == 690.0;
+
+			hold_rig_t missed( linked_run( { link_at( link_kind_t::gate, link_side_t::wait, -1 ) } ) );
+			door_world( missed, 0 );
+			missed.m_replay.start( 1000 );
+			const link_state_t& state     = missed.m_replay.link_states( )[ 0 ];
+			const bool          committed = on_time( missed, 1000, 1070 ) && state.m_free && state.m_missed && missed.m_replay.waited( ) == 0;
+			if( !( kept_late && committed ) )
+				std::printf( "    clock free and committed: on time %d behind %d skipped %d kept late %d (%.1f) committed %d\n", rate, behind, skipped, kept_late,
+				             late.m_replay.track( ), committed );
+			return kept_late && committed;
 		}
 
 		// the runner's portal gun at entity 10 (pair 7), its portals 20 (1)

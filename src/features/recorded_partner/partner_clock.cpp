@@ -413,7 +413,9 @@ namespace p2sr::recorded_partner {
 				}
 			}
 
-			// 3: the recording's loitering before the next link, once it is free.
+			// 3: the recording's loitering before the next link, once it is
+			// free, skipped only to take back lateness: never past the
+			// recording's time (into on time before this tick plays).
 			std::int32_t next = -1;
 			for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 				const std::int32_t block = m_demo.m_links[ index ].m_block;
@@ -428,13 +430,14 @@ namespace p2sr::recorded_partner {
 				free   = free && m_states[ index ].m_free;
 				loiter = std::max( loiter, m_demo.m_links[ index ].m_loiter );
 			}
-			const bool holds_before = std::any_of( m_holds.begin( ), m_holds.end( ), [ & ]( const test_hold_t& hold ) {
-				return !hold.m_state.m_free && hold.m_tick >= track && hold.m_tick <= next;
-			} );
-			if( next >= 0 && free && !holds_before && track >= static_cast< double >( loiter ) ) {
-				console_detail( "[p2sr] %s: skips its recording's loitering from track tick %.1f to %d\n", m_name, track, next );
-				m_into = static_cast< double >( next ) - start;
-				track  = next;
+			const bool   holds_before = std::any_of( m_holds.begin( ), m_holds.end( ), [ & ]( const test_hold_t& hold ) {
+                return !hold.m_state.m_free && hold.m_tick >= track && hold.m_tick <= next;
+            } );
+			const double on_time      = std::min( static_cast< double >( next ) - start, static_cast< double >( m_track_tick - m_start_tick ) );
+			if( next >= 0 && free && !holds_before && track >= static_cast< double >( loiter ) && on_time > m_into ) {
+				console_detail( "[p2sr] %s: skips its recording's loitering from track tick %.1f to %.1f\n", m_name, track, start + on_time );
+				m_into = on_time;
+				track  = start + on_time;
 			}
 		}
 
