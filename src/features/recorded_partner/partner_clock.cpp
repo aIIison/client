@@ -168,8 +168,15 @@ namespace p2sr::recorded_partner {
 		// a use (holds) or an event (joins, a press group's logic heard, a gel
 		// link's source having run) is kept once seen; a state is read again
 		// each tick.
+		// a wait on one portal of the runner's (before a sprayer press,
+		// partner_links' pressed_source): kept once seen, and watched from the
+		// start, since the runner passes its place long before the block.
+		bool single( const link_t& link ) noexcept {
+			return link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && !link.m_gates[ 1 ].m_name[ 0 ];
+		}
+
 		bool kept( const link_t& link ) noexcept {
-			return link.m_side == link_side_t::hold || link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::gel ||
+			return link.m_side == link_side_t::hold || link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::gel || single( link ) ||
 			       ( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] );
 		}
 
@@ -321,7 +328,9 @@ namespace p2sr::recorded_partner {
 		};
 		switch( link.m_kind ) {
 		case link_kind_t::portal:
-			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_went_through( link, m_last_tick - m_track_tick );
+			if( link.m_side != link_side_t::wait )
+				return runner_went_through( link, m_last_tick - m_track_tick );
+			return portals_serve( 1 - m_slot, link ) || ( link.m_reach >= 0.0f && near( link.m_place, link.m_reach ) );
 		case link_kind_t::gate: {
 			if( link.m_side == link_side_t::hold )
 				return runner && meets( link.m_volume, at );
@@ -475,7 +484,7 @@ namespace p2sr::recorded_partner {
 				                  track >= static_cast< double >( link.m_made );
 				// a gel link's sprayer runs on the runner's clock, maybe long
 				// before the partner comes near: watched from the start.
-				const bool sprays = link.m_kind == link_kind_t::gel;
+				const bool sprays = link.m_kind == link_kind_t::gel || single( link );
 				if( near || stands || made || sprays ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )

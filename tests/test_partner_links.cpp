@@ -1060,37 +1060,47 @@ namespace p2sr::tests {
 				     ok;
 			}
 
-			// the partner's own press of the sprayer's unnamed button at 8, as
+			// the partner's own press of the sprayer's unnamed button at 108, as
 			// Vault Entrance's blue (#1521): before it, a portal wait on blue's
-			// floor portal alone, the stream's first, even when it came after
-			// the block.
+			// floor portal alone, the stream's first. placed after the block
+			// (#1531), the runner on its recorded path at the block minus half of
+			// what the stream outlasted the pair (160 - 112) frees it too; a
+			// sprayer that never stops needs no wait.
 			{
 				replay_demo_t        demo = partner_demo( );
-				demos::robot_track_t track;
-				walk( demo, 0, 39, { }, { } );
-				walk( demo, 40, 70, { 0.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
+				demos::robot_track_t track, runner = runner_track( );
+				walk( demo, 0, 139, { }, { } );
+				walk( demo, 140, 170, { 0.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
+				walk( runner, 0, 170, { 800.0f, 0.0f, 0.0f }, { 600.0f, 0.0f, 0.0f } );
 				track.m_grounds = { { 0, 0 } };
 				demos::map_io_t io;
 				add_entity( io, "info_paint_sprayer", "speed", { 500.0f, 0.0f, 400.0f } );
 				io.m_entities.back( ).m_values = { { "angles", "90 0 0" }, { "PaintType", "2" } };
 				add_entity( io, "prop_under_button", "", { 100.0f, 0.0f, 0.0f }, { { "OnPressed", "speed", "Start" } } );
-				gate_t floor   = gate( "blue portal 1", gate_kind_t::portal, 5, -1, { 500.0f, 4.0f, 0.0f }, 1 );
-				gate_t wall    = gate( "blue portal 2", gate_kind_t::portal, 12, -1, { -200.0f, 0.0f, 64.0f }, 1 );
+				gate_t floor   = gate( "blue portal 1", gate_kind_t::portal, 105, -1, { 500.0f, 4.0f, 0.0f }, 1 );
+				gate_t wall    = gate( "blue portal 2", gate_kind_t::portal, 112, -1, { -200.0f, 0.0f, 64.0f }, 1 );
 				floor.m_portal = 1;
 				wall.m_portal  = 2;
-				demo.m_gates   = { floor, gate( "speed", gate_kind_t::sprayer, 10, 30, { 500.0f, 0.0f, 400.0f } ), wall };
-				demo.m_outcomes.push_back( outcome( 8, outcome_kind_t::use, "", 7, { 100.0f, 0.0f, 0.0f } ) );
-				build_links( demo, nullptr, &io, nullptr, &track );
+				demo.m_gates   = { floor, gate( "speed", gate_kind_t::sprayer, 110, 160, { 500.0f, 0.0f, 400.0f } ), wall };
+				demo.m_outcomes.push_back( outcome( 108, outcome_kind_t::use, "", 7, { 100.0f, 0.0f, 0.0f } ) );
+				build_links( demo, nullptr, &io, &runner, &track );
 				const link_t* before = find_link( demo, link_kind_t::portal, link_side_t::wait );
-				ok                   = expect_true( before && before->m_used == 8 && std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
-				                                        !before->m_gates[ 1 ].m_name[ 0 ] && before->m_made == 5 && before->m_block >= 0 && before->m_block < 8,
+				ok                   = expect_true( before && before->m_used == 108 && std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
+				                                        !before->m_gates[ 1 ].m_name[ 0 ] && before->m_made == 105 && before->m_block >= 0 && before->m_block < 108 &&
+				                                        before->m_reach < 0.0f,
 				                                    "the partner's press of the sprayer's button waits on the runner's first portal of the stream" ) &&
 				     ok;
-				demo.m_gates[ 0 ].m_open = 9;
-				build_links( demo, nullptr, &io, nullptr, &track );
-				before = find_link( demo, link_kind_t::portal, link_side_t::wait );
-				ok     = expect_true( before && before->m_made == 9 && before->m_block >= 0 && before->m_block < 8, "a portal placed after the block still stops it" ) &&
+				demo.m_gates[ 0 ].m_open = 109;
+				build_links( demo, nullptr, &io, &runner, &track );
+				before                     = find_link( demo, link_kind_t::portal, link_side_t::wait );
+				const std::int32_t at      = before ? before->m_block - 24 : 0;
+				const float        on_path = 800.0f - 200.0f * static_cast< float >( at ) / 170.0f;
+				ok                         = expect_true( before && before->m_made == 109 && before->m_reach == path_reach && std::fabs( before->m_place.m_x - on_path ) < 1.0f,
+				                                          "a portal placed after the block: the runner that far on its path frees it too" ) &&
 				     ok;
+				demo.m_gates[ 1 ].m_close = -1;
+				build_links( demo, nullptr, &io, &runner, &track );
+				ok = expect_true( !find_link( demo, link_kind_t::portal, link_side_t::wait ), "a sprayer that never stops needs no wait before its press" ) && ok;
 			}
 			return ok;
 		}
