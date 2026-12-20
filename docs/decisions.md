@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · No automatic savestates at meeting points
+**Decision:** the client takes no savestate by itself when a recorded partner's meeting point is
+met, so Retry from meeting point and Loop between meeting points are taken out, pause menu entry
+and binds included. Meeting points themselves stay for the HUD's sync, the run-finished splits
+and the partner's clock. Reverses "Retry from a meeting point: challenge mode first"
+(2026-12-19).
+**Means:** `practice::meeting_slot`, `Practice::meeting_met`, the `retry_meeting` and
+`loop_meetings` actions, `RecordedPartner`'s `m_met` source and the pause entry are deleted;
+`savestates::slot_limit` is back to 9. A key still bound to a removed action only prints that
+the action doesn't exist. `docs/recorded_partner.md`, the plan's RP8 and the wiki updated.
+
 ### 2026-12-20 · maintainer · Door waits commit; Catapult Catch's start isn't held
 **Decision:** a door wait the recorded partner left the ground for before the door opened is
 committed by the existing rule for portal, carrier and moving-part waits; no new rule. The run's

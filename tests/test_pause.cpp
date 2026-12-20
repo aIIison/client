@@ -110,8 +110,6 @@ namespace p2sr::tests {
 			bool m_practice{ };
 			// the Session settings panel beside the menu (#1212).
 			settings::SessionPanel* m_panel{ };
-			// a recorded partner plays (#1428).
-			bool m_partner{ };
 		};
 
 		bool log_action( void* context, const char* name ) {
@@ -175,12 +173,6 @@ namespace p2sr::tests {
 				};
 				actions.m_back_to_practice = []( void* context ) {
 					return log_action( context, "practice" );
-				};
-				actions.m_partner_session = []( void* context ) {
-					return static_cast< const log_t* >( context )->m_partner;
-				};
-				actions.m_retry_meeting = []( void* context ) {
-					return log_action( context, "retry" );
 				};
 				actions.m_clicked = []( void* context ) {
 					if( settings::SessionPanel* panel = static_cast< log_t* >( context )->m_panel )
@@ -697,37 +689,6 @@ namespace p2sr::tests {
 			return hidden && nothing && focus_swap && next && acted && running && refused;
 		}
 
-		// Retry from meeting point (#1428): only in Practice mode with a
-		// recorded partner, after Restart; it closes the menu and retries.
-		bool test_screen_retry_meeting( ) {
-			rig_t rig;
-			if( !rig.start( ) )
-				return false;
-
-			pause::PauseScreen& screen = rig.m_screen;
-			copy_text( rig.m_state.m_map, "mp_coop_laser_2" );
-			rig.m_log.m_partner = true;
-			screen.open( );
-			screen.key( ui_key::down );
-			screen.key( ui_key::down );
-			const bool run_hidden = screen.focus( ) == pause::entry_t::select_chamber;
-
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			screen.key( ui_key::up );
-			const bool shown = screen.focus( ) == pause::entry_t::retry_meeting;
-			screen.key( ui_key::enter );
-			const bool retried = !screen.showing( ) && rig.m_log.m_log == "retry;";
-
-			// without a partner it never shows.
-			rig.m_log.m_partner = false;
-			screen.open( );
-			screen.key( ui_key::down );
-			screen.key( ui_key::down );
-			const bool partner_hidden = screen.focus( ) == pause::entry_t::select_chamber;
-			screen.remove( );
-			return run_hidden && shown && retried && partner_hidden;
-		}
-
 		// the takeover waits for the client module (never loaded in a test)
 		// and hooks nothing until then; without the signature it doesn't install.
 		bool test_takeover( ) {
@@ -819,7 +780,6 @@ namespace p2sr::tests {
 		    { "pause select chamber panel", &test_screen_select_panel },
 		    { "pause select chamber panel keys", &test_screen_select_panel_keys },
 		    { "pause host swap entries", &test_screen_swap },
-		    { "pause retry from meeting point", &test_screen_retry_meeting },
 		    { "pause asks before leaving a run", &test_screen_confirm },
 		    { "pause takeover waits for the client", &test_takeover },
 		};

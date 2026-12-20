@@ -46,7 +46,6 @@ namespace p2sr::pause {
 		select_chamber,
 		swap_host,         // press Swap host: ask, agree or withdraw (#783)
 		session_settings,  // the Session settings panel (#1079): the in-play tools, and the trigger editor
-		retry_meeting,     // Retry from meeting point (#1428): a recorded partner plays in Practice mode
 		count
 	};
 
@@ -101,11 +100,6 @@ namespace p2sr::pause {
 		// in place of this list. null or false: the list.
 		bool ( *m_practice_session )( void* context ){ };
 		bool ( *m_back_to_practice )( void* context ){ };
-		// a recorded partner plays (#1428): in Practice mode Retry from
-		// meeting point shows after Restart, and goes back to where both
-		// robots last met (m_retry_meeting, after resuming). null: never.
-		bool ( *m_partner_session )( void* context ){ };
-		bool ( *m_retry_meeting )( void* context ){ };
 	};
 
 	// the header: where the player is, and whether Restart and Select
@@ -268,8 +262,6 @@ namespace p2sr::pause {
 		void close_picker( );
 		void step_chamber( std::int32_t step );
 		void step_chapter( std::int32_t step );
-		// Retry from meeting point shows: Practice mode with a partner.
-		void read_retry( );
 		// reads the swap's entry; true when it changed.
 		bool read_swap( );
 		// the entry leaves a going run: its first press asks; true when it
@@ -297,7 +289,6 @@ namespace p2sr::pause {
 		std::int32_t      m_confirm{ -1 };      // bound: the entry asking "Leave the run?"; -1 none
 		bool              m_to_practice{ };     // Select chamber goes back to the Practice screen (#988)
 		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
-		bool              m_retry_shown{ };     // bound: Retry from meeting point shows
 		screen_badge_t    m_badge;
 
 		// the chamber list's bound values.
