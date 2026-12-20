@@ -11,7 +11,7 @@
 // meeting points and waits for the run-finished panel (cm/cm_finish.h).
 // Portable and UI-free, so the tests check it directly. Nothing allocates.
 namespace p2sr::partner_sync {
-	// what a dependency's wait was for (recorded_partner's dependency_t).
+	// what a link's wait was for (recorded_partner's link_kind_t, wait side).
 	enum class wait_t : std::uint8_t {
 		portal,
 		door,

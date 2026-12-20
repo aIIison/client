@@ -124,7 +124,7 @@ namespace p2sr::practice {
 		             ui.bind_toggle( m_model, "player_orange", &m_player_orange ) && ui.bind_toggle( m_model, "partner_timed", &m_partner_timed ) &&
 		             ui.bind_toggle( m_model, "partner_known", &m_partner_known ) &&
 		             ui.bind_integer( m_model, "partner_state", &m_partner_state ) && ui.bind_integer( m_model, "with_partner", &m_with_partner ) &&
-		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) && ui.bind_toggle( m_model, "partner_strict", &m_partner_strict ) &&
+		             ui.bind_toggle( m_model, "partner_usable", &m_partner_usable ) && ui.bind_toggle( m_model, "partner_exact", &m_partner_exact ) &&
 		             ui.bind_toggle( m_model, "partner_timing_offered", &m_timing_offered ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "sp_chapters", tab_fields, 2, m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_single_player_count ) &&
@@ -167,9 +167,9 @@ namespace p2sr::practice {
 				static_cast< PracticeScreen* >( context )->set_player_robot( orange != 0 ? robot_t::orange : robot_t::blue );
 		} );
 		event( "timing", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t strict{ };
-			if( argument_number( arguments, count, strict ) )
-				static_cast< PracticeScreen* >( context )->set_partner_strict( strict != 0 );
+			std::int32_t exact{ };
+			if( argument_number( arguments, count, exact ) )
+				static_cast< PracticeScreen* >( context )->set_partner_exact( exact != 0 );
 		} );
 		event( "toggle_challenge", []( void* context, const char* const*, std::size_t ) {
 			auto* screen = static_cast< PracticeScreen* >( context );
@@ -332,7 +332,7 @@ namespace p2sr::practice {
 		const setting_id_t timing = m_sources.m_config ? m_sources.m_config->find( recorded_partner::timing_setting ) : invalid_setting;
 		const char*        chosen = timing != invalid_setting ? m_sources.m_config->text( timing ) : nullptr;
 		m_timing_offered          = timing != invalid_setting;
-		m_partner_strict          = chosen && std::strcmp( chosen, "strict" ) == 0;
+		m_partner_exact          = chosen && std::strcmp( chosen, "strict" ) == 0;
 	}
 
 	void PracticeScreen::publish( ) {
@@ -440,14 +440,14 @@ namespace p2sr::practice {
 		return true;
 	}
 
-	void PracticeScreen::set_partner_strict( bool strict ) {
+	void PracticeScreen::set_partner_exact( bool exact ) {
 		Config* config = m_sources.m_config;
 		if( !config || m_partner == 0 )
 			return;
 		const setting_id_t setting = config->find( recorded_partner::timing_setting );
 		if( setting == invalid_setting )
 			return;
-		config->set_text( setting, strict ? "strict" : "meetings" );
+		config->set_text( setting, exact ? "strict" : "adaptive" );
 		build_partner( );
 		publish( );
 	}
