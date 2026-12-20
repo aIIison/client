@@ -1747,6 +1747,8 @@ namespace p2sr::tests {
 			return stands && lagging && goes && after;
 		}
 
+		void portal_world( hold_rig_t& rig, const vector_t& one, const vector_t& two, bool placed );
+
 		// #1516: a gate wait is watched from its p, and one whose check holds
 		// and is old enough by the time the track gets there doesn't slow it
 		// (Turret Walls' @exit_door, opened on time, lag 43).
@@ -1759,9 +1761,47 @@ namespace p2sr::tests {
 			door_world( rig, 1 );
 			rig.m_replay.start( 1000 );
 			const bool on = on_time( rig, 1000, 1060 ) && rig.m_replay.link_states( )[ 0 ].m_free && rig.m_replay.waited( ) == 0;
-			if( !on )
-				std::printf( "    clock aging: %.2f since %d\n", rig.m_replay.track( ), rig.m_replay.link_states( )[ 0 ].m_since );
-			return on;
+
+			// a carrier wait the same: the runner's bridge stood from 610 (Turret
+			// Walls' blue portal 1, 30 ticks in the turrets' fire before).
+			const vector_t entry{ 100.0f, 0.0f, 50.0f }, exit{ 300.0f, 0.0f, 50.0f };
+			link_t         bridge          = link_at( link_kind_t::carrier, link_side_t::wait );
+			bridge.m_made                  = 610;
+			bridge.m_lag                   = 40;
+			bridge.m_gates[ 0 ]            = named( "blue portal 1", gate_kind_t::portal );
+			bridge.m_gates[ 1 ]            = named( "blue portal 2", gate_kind_t::portal );
+			bridge.m_gates[ 0 ].m_position = entry;
+			bridge.m_gates[ 1 ].m_position = exit;
+			hold_rig_t carrier( linked_run( { bridge } ) );
+			portal_world( carrier, entry, exit, true );
+			carrier.m_replay.start( 1000 );
+			const bool carried = on_time( carrier, 1000, 1060 ) && carrier.m_replay.link_states( )[ 0 ].m_free && carrier.m_replay.waited( ) == 0;
+			if( !( on && carried ) )
+				std::printf( "    clock aging: %.2f since %d, carrier %.2f since %d\n", rig.m_replay.track( ), rig.m_replay.link_states( )[ 0 ].m_since,
+				             carrier.m_replay.track( ), carrier.m_replay.link_states( )[ 0 ].m_since );
+			return on && carried;
+		}
+
+		// killed (Turret Walls' turrets): its clock stands from the death until
+		// the game respawns it, and it isn't counted as a wait.
+		bool test_clock_dead( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			rig.m_entities[ 1 ].m_class = "player";
+			rig.m_field                 = "m_lifeState";
+			rig.m_runner.m_known        = true;
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1020 );
+			const double alive = rig.m_replay.track( );
+			rig.m_value        = 2;
+			rig.follow( 1021, 1060 );
+			const bool stood = rig.m_replay.track( ) == alive && rig.m_replay.waited( ) == 0;
+			rig.m_value      = 0;
+			rig.follow( 1061, 1061 );
+			const bool goes = stood && rig.m_replay.track( ) == alive + 1.0;
+			if( !goes )
+				std::printf( "    clock dead: stood %d (%.2f against %.2f) goes %d\n", stood, rig.m_replay.track( ), alive, goes );
+			return goes;
 		}
 
 		// a free link is passed at rate 1; on time its loitering plays as
@@ -2249,6 +2289,7 @@ namespace p2sr::tests {
 		    { "partner clock on time", test_clock_on_time },
 		    { "partner clock unfree link", test_clock_unfree },
 		    { "partner clock aging link", test_clock_aging },
+		    { "partner clock dead", test_clock_dead },
 		    { "partner clock free and committed links", test_clock_free_and_committed },
 		    { "partner clock portal wait", test_clock_portal_wait },
 		    { "partner clock portal hold", test_clock_portal_hold },
