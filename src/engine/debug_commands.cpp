@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 // the p2sr_debug_* console commands: checks for the world drawing, the
 // events, the game options and the coop code, run by hand or by the test
@@ -100,6 +101,50 @@ namespace p2sr {
 			describe( event, line, sizeof( line ) );
 			console_print( "[p2sr] event %s %s\n", event_name( event_payload_t::type ), line );
 		}
+	}
+
+	// prints one field of a server entity through server_entity_field
+	// (#1495): the entity at an index, or every one whose name or class
+	// matches.
+	void P2SR_CDECL EngineBridge::DebugEntityFieldCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || !bridge->development_allowed( "p2sr_debug_entity_field" ) )
+			return;
+		if( command.ArgC( ) != 3 ) {
+			console_print( "[p2sr] usage: p2sr_debug_entity_field <index, name or class> <field>\n" );
+			return;
+		}
+
+		const char* wanted = command.Arg( 1 );
+		const char* field  = command.Arg( 2 );
+		auto        print  = [ & ]( std::int32_t index, const char* class_name ) {
+            std::int64_t value = 0;
+            if( bridge->server_entity_field( index, field, value ) )
+                console_print( "[p2sr] p2sr_debug_entity_field: %s (%d, %s) %s = %lld\n", wanted, index, class_name, field, static_cast< long long >( value ) );
+            else
+                console_print( "[p2sr] p2sr_debug_entity_field: %s (%d, %s) %s unreadable\n", wanted, index, class_name, field );
+		};
+
+		char*              end   = nullptr;
+		const std::int32_t index = static_cast< std::int32_t >( std::strtol( wanted, &end, 10 ) );
+		if( end != wanted && *end == '\0' ) {
+			server_entity_t entity{ };
+			print( index, bridge->server_entity( index, entity ) ? entity.m_class : "no entity" );
+			return;
+		}
+
+		const sdk::server_globals_t* globals = bridge->m_server_globals;
+		const std::int32_t           count   = globals ? globals->maxEntities : 0;
+		bool                         found   = false;
+		for( std::int32_t at = 0; at < count; ++at ) {
+			server_entity_t entity{ };
+			if( bridge->server_entity( at, entity ) && ( ( entity.m_name && std::strcmp( entity.m_name, wanted ) == 0 ) || std::strcmp( entity.m_class, wanted ) == 0 ) ) {
+				print( at, entity.m_class );
+				found = true;
+			}
+		}
+		if( !found )
+			console_print( "[p2sr] p2sr_debug_entity_field: no entity %s\n", wanted );
 	}
 
 	bool EngineBridge::development_allowed( const char* command ) const {
@@ -367,6 +412,9 @@ namespace p2sr {
 		m_commands.add( "p2sr_debug_project", "Project a point in front of the player to the screen and cast the screen centre back (world drawing check).", &DebugProjectCommand );
 		m_commands.add( "p2sr_debug_binds", "Print every key binding the engine holds, by key code (checks the game options' binds).", &DebugBindsCommand );
 		m_commands.add( "p2sr_debug_alias", "Print what an alias runs, as the client reads the game's alias list: p2sr_debug_alias <name>.", &DebugAliasCommand );
+		m_commands.add( "p2sr_debug_entity_field",
+		                "Print a server entity's data map field as the recorded partner reads it: p2sr_debug_entity_field <index, name or class> <field> (every match).",
+		                &DebugEntityFieldCommand );
 		m_commands.add( "p2sr_debug_video_mode", "Print the video mode the material system holds (checks the game options' display mode).", &DebugVideoModeCommand );
 		m_commands.add( "p2sr_debug_drive", "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk forward. Needs sv_cheats 1.",
 		                &DebugDriveCommand );

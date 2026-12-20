@@ -408,6 +408,16 @@ namespace p2sr {
 		// their data maps. game thread only.
 		bool server_entity( std::int32_t index, server_entity_t& entity ) const noexcept;
 
+		// the value of the field called field in the data map (base classes
+		// included) of the server entity at index (#1495,
+		// docs/re/entity_fields.md): an integer, boolean, short or character
+		// widened, a float rounded to a whole number. false for no entity, no
+		// such field, a field of another type, or a server that doesn't run in
+		// this process (a coop guest). no hook and no signature. game thread
+		// only; each class's field is looked up once and kept, so a call never
+		// allocates or searches.
+		bool server_entity_field( std::int32_t index, const char* field, std::int64_t& value ) const noexcept;
+
 		// moves one of the server's entities as ent_teleport does
 		// (CBaseEntity::Teleport, which moves a physics object too): null
 		// arguments keep that part. false as teleport. it changes gameplay:
@@ -741,6 +751,7 @@ namespace p2sr {
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugEntityFieldCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
@@ -1023,11 +1034,12 @@ namespace p2sr {
 			bool                                m_looked{ };
 			sdk::entity_field_t< std::uint8_t > m_linkage;  // CWeaponPortalgun m_iPortalLinkageGroupID
 		};
-		void                    portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
-		mutable portal_fields_t m_portal_fields;
-		mutable gun_fields_t    m_gun_fields;
-		bool                    m_flags_touched[ 2 ]{ };
-		std::uint32_t           m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
+		void                         portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
+		mutable portal_fields_t      m_portal_fields;
+		mutable gun_fields_t         m_gun_fields;
+		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's (#1495)
+		bool                         m_flags_touched[ 2 ]{ };
+		std::uint32_t                m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		struct command_source_t {
 			command_source_fn_t m_source;
 			void*               m_context;
