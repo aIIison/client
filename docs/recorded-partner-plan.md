@@ -1542,6 +1542,12 @@ hold the rules. AT7 and AT8 run in parallel (different folders), then AT9. PRs g
   exact, the partner never stands and no run ends more than 6 ticks behind the record; late by
   120, every run finishes with no stand for good. A chamber failing only when late gets its own
   issue, naming the link and the check.
+- **Measured** (#1540, Windows, hidden, exact drive unless named; before AT9 in brackets): Flings
+  779 both sides, Vertical Flings blue 823, orange 825 with a 2-tick stand at `@exit_door` (the
+  driven blue's `race_button_1` lands 3 ticks late; [825 slowing]); `-Late 120` Flings 898 / 899,
+  Vertical Flings 945 / 943. Orange partner: Laser Crusher 564 (565), Turret Ninja 796 (795),
+  Bridge Testing 1988 with 7 ticks at two gate waits [1992], Propulsion Retrieval 903 [932];
+  Turret Walls and Catapult Catch don't finish, as before AT9. The full sweep is deferred.
 
 ### Part 2, wave A
 
