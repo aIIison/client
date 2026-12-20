@@ -673,6 +673,19 @@ Each server tick, in order:
    (it touches the flags, Double Lift, #1516) before the partner stands in its box. So an unfree link slows the partner to a stop over half a second,
    and a free one is passed at full speed. When a blocked link frees, the rate is 1 at once and
    the idle look eases out as today.
+   **Laser phase (#1529).** A laser traces its beam only on its think, every
+   `portal_laser_normal_update` (0.05 s, 3 ticks, docs/re/lasers.md), so what a laser does
+   through something the partner holds (a reflection cube's beam burning turrets) depends on
+   which of its ticks the beam is traced on. The demos' strikes (`m_vEndPoint` changes in a
+   packet one tick after the one before, `demos::read_laser_strikes`, from both demos) within
+   `laser_reach` (48 units) of what the run held name the ticks `T` it mattered. In the
+   `phase_lead` (60) track ticks before each `T`, from the run's pickup of what it held on (a
+   slow-down before it missed Turret Ninja's catch in flight), our same-named laser's `m_nNextThinkTick` gives
+   the track tick played just before its next think; if that isn't `T - 1 (mod 3)` the rate is at
+   most 2/3 until it is: at most 2 ticks later, and nothing slows when the phase already holds.
+   Turret Ninja: the orange partner's cube lit turret_1 but missed turret_2 (whose explosion is
+   the second half of `counter_kill_all_turrets`) whenever the track ran a tick off the WR's
+   phase. Exact playback doesn't slow.
 5. **Play.** `m_track += rate`. The partner is placed at `path_at( moments, m_track )` (the
    `double` form). Every whole track tick passed runs its commands, outcomes, signals and drops
    once, in order, as today.

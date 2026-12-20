@@ -2026,8 +2026,9 @@ namespace p2sr::tests {
 		bool test_entity_field( ) {
 			using sdk::field_type_t;
 			const sdk::typedescription_t root_fields[]{ data_field( "m_bDisabled", field_type_t::boolean_type, 0x10 ),
-			                                            data_field( "m_vecOrigin", field_type_t::vector_type, 0x20 ) };
-			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
+			                                            data_field( "m_vecOrigin", field_type_t::vector_type, 0x20 ),
+			                                            data_field( "m_nNextThinkTick", field_type_t::tick_type, 0x30 ) };
+			const sdk::datamap_t         root{ root_fields, 3, "CBaseEntity", nullptr };
 			const sdk::typedescription_t own_fields[]{ data_field( "m_nSequence", field_type_t::integer_type, 0x40 ),
 			                                           data_field( "m_flPlaybackRate", field_type_t::float_type, 0x44 ),
 			                                           data_field( "m_hGroundEntity", field_type_t::ehandle_type, 0x48 ),
@@ -2035,6 +2036,7 @@ namespace p2sr::tests {
 			const sdk::datamap_t         own{ own_fields, 4, "CBaseAnimating", &root };
 			std::uint8_t                 entity[ 0x60 ]{ };
 			put( entity, 0x10, std::uint8_t{ 1 } );
+			put( entity, 0x30, std::int32_t{ 647 } );
 			put( entity, 0x40, std::int32_t{ -7 } );
 			put( entity, 0x44, 2.6f );
 			put( entity, 0x48, std::uint32_t{ 0x0003012a } );  // serial 3, entity 298 (#1499)
@@ -2051,13 +2053,15 @@ namespace p2sr::tests {
 			                   read( entity, "m_flPlaybackRate", rate ) && rate == 3;
 			std::int64_t ground = 0, source = 0;
 			const bool   handles = read( entity, "m_hGroundEntity", ground ) && ground == 298 && read( entity, "m_hSourcePortal", source ) && source == -1;
-			const bool   kept    = read( entity, "m_nSequence", again ) && again == -7;  // from the cache
+			std::int64_t think = 0;
+			const bool   tick  = read( entity, "m_nNextThinkTick", think ) && think == 647;  // a tick (#1529)
+			const bool   kept  = read( entity, "m_nSequence", again ) && again == -7;  // from the cache
 			const bool   refused = !read( entity, "m_nope", other ) && !read( entity, "m_nope", other ) && !read( entity, "m_vecOrigin", other ) &&
 			                     !read( nullptr, "m_nSequence", other );
 			field_type_t   type{ };
 			std::ptrdiff_t offset{ };
 			const bool     empty = !cache.find( nullptr, "m_nSequence", type, offset ) && !cache.find( &own, nullptr, type, offset );
-			return found && handles && kept && refused && empty;
+			return found && handles && tick && kept && refused && empty;
 		}
 
 		// #653: a field inside an embedded structure, from the entity's start.

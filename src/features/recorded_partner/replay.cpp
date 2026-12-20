@@ -444,6 +444,21 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	void strikes_on_held( std::vector< demos::laser_strike_t >& strikes, const std::vector< partner_held_t >& held ) {
+		strikes.erase( std::remove_if( strikes.begin( ), strikes.end( ),
+		                               [ & ]( const demos::laser_strike_t& strike ) {
+			                               return std::none_of( held.begin( ), held.end( ), [ & ]( const partner_held_t& span ) {
+				                               path_t object{ };
+				                               return !span.m_guessed && strike.m_tick >= span.m_from && strike.m_tick <= span.m_to &&
+				                                      path_at( span.m_path, strike.m_tick, object ) && apart( object.m_position, strike.m_end ) <= laser_reach;
+			                               } );
+		                               } ),
+		               strikes.end( ) );
+		std::stable_sort( strikes.begin( ), strikes.end( ), []( const demos::laser_strike_t& left, const demos::laser_strike_t& right ) {
+			return left.m_tick < right.m_tick;
+		} );
+	}
+
 	namespace {
 		struct view_basis_t {
 			vector_t m_forward;
@@ -529,6 +544,7 @@ namespace p2sr::recorded_partner {
 		demos::read_gate_changes( data, size, seen_by( demo.m_robot ), demo.m_gate_changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
 		demos::read_carriers( data, size, demo.m_carriers );
+		demos::read_laser_strikes( data, size, demo.m_strikes );
 		demos::read_presses( data, size, demo.m_presses );
 		outcomes_from( demo, nullptr, demo.m_outcomes );
 		return !demo.m_commands.empty( ) && !demo.m_moments.empty( ) && demo.m_run_start >= 0;
@@ -574,6 +590,9 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::carrier_use_t > carriers;
 		if( demos::read_carriers( other, size, carriers ) )
 			demos::take_carriers( demo.m_carriers, carriers, portal_owner( robot ) );
+		std::vector< demos::laser_strike_t > strikes;
+		demos::read_laser_strikes( other, size, strikes );
+		demo.m_strikes.insert( demo.m_strikes.end( ), strikes.begin( ), strikes.end( ) );
 		return true;
 	}
 
@@ -679,6 +698,8 @@ namespace p2sr::recorded_partner {
 			}
 			if( has_partner )
 				mark_trips( m_load.m_moments, partner.m_trips );
+			if( m_load_ok )
+				strikes_on_held( m_load.m_strikes, m_load.m_held );
 			if( m_load_ok )
 				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr,
 				             seen.m_moments.empty( ) ? nullptr : &seen );

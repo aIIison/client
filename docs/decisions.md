@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Turret Ninja with orange as the partner (#1529)
+**Decision:** the recorded partner has to finish Turret Ninja on both sides, fixed at the cause:
+no per-map case and no game event faked for the partner (never kill a turret for it). The cause
+was found by logging both the run and the demo tick by tick first. A turret that kills a robot
+on its run (Turret Walls) is only reported here unless it has the same cause.
+**Changes:** the partner's clock keeps a laser's think phase before a strike on what the run held
+(plan, "The partner's clock", step 4); `server_entity_field` reads tick fields.
+
 ### 2026-12-20 Â· maintainer Â· Catapult Catch and Cooperative Bridges
 **Decision:** fix the remaining Catapult Catch (both sides) and Cooperative Bridges (blue as the
 partner) stalls at their cause. The test drive plays like a runner on the record's route. The

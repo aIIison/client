@@ -383,6 +383,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::look_up( bool keep_rest ) {
 		m_portals[ 0 ][ 0 ] = m_portals[ 0 ][ 1 ] = m_portals[ 1 ][ 0 ] = m_portals[ 1 ][ 1 ] = -2;
+		m_lasers.assign( m_demo.m_strikes.size( ), { } );
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t&        link = m_demo.m_links[ index ];
 			link_live_t&         live = m_live[ index ];
@@ -535,6 +536,11 @@ namespace p2sr::recorded_partner {
 		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
 			                        return meeting.m_placed;
 		                        } );
+		// a strike on what the run held comes on our laser's think as on the run's.
+		if( !m_exact && m_rate > phase_rate && off_phase( track ) ) {
+			m_rate = phase_rate;
+			console_detail( "[p2sr] %s: slows at track tick %.1f to strike on its laser's think\n", m_name, track );
+		}
 		m_stop                = stops ? stop : no_stop;
 		if( placed_end )
 			m_stop = std::min( m_stop, static_cast< double >( m_last_command ) - start );
@@ -579,6 +585,28 @@ namespace p2sr::recorded_partner {
 		m_ring_ticks[ static_cast< std::size_t >( server_tick ) % track_history ] = server_tick;
 		m_runner_before                                                           = m_watched.m_position;
 		m_runner_before_known                                                     = m_watched.m_known;
+	}
+
+	bool Replay::off_phase( double track ) {
+		for( std::size_t index = 0; m_sources.m_field && index < m_demo.m_strikes.size( ) && index < m_lasers.size( ); ++index ) {
+			const demos::laser_strike_t& strike = m_demo.m_strikes[ index ];
+			if( track < static_cast< double >( strike.m_tick - phase_lead ) || track >= static_cast< double >( strike.m_tick - 1 ) || !strike.m_name[ 0 ] )
+				continue;
+			// only once it holds it: slowing before its pickup misses a catch in flight.
+			if( std::none_of( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& span ) {
+				    return span.m_from <= track && strike.m_tick <= span.m_to;
+			    } ) )
+				continue;
+			watch( m_lasers[ index ], strike.m_name, m_last_tick );
+			// the server tick of its next think, after the last tick played.
+			std::int64_t next{ };
+			if( m_lasers[ index ].m_index < 0 || !m_sources.m_field( m_sources.m_context, m_lasers[ index ].m_index, "m_nNextThinkTick", next ) || next <= m_track_tick )
+				continue;
+			// the track's tick played just before that think, playing on.
+			const std::int64_t before = static_cast< std::int64_t >( std::floor( track ) ) + next - 1 - m_track_tick;
+			return ( ( before - ( strike.m_tick - 1 ) ) % laser_think_ticks + laser_think_ticks ) % laser_think_ticks != 0;
+		}
+		return false;
 	}
 
 	std::int32_t Replay::arriving( std::int32_t server_tick, std::int32_t& ticks ) const noexcept {
