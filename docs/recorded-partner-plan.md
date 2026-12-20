@@ -365,8 +365,8 @@ at 864, "Review after hand play").
   in the air, past its last own action, when the production came (a blind timed trick).
   `m_block` is -1: the partner doesn't wait, as a real partner who has jumped can't. If the
   link isn't free at `c`, it is counted as missed (feedback) and the placed partner plays on.
-- **Committed, too:** a portal or carrier wait, or a gate wait on a moving part or a projector,
-  whose block tick comes more than `outcome_late` (a guest's packet step, 6) before `p`. The
+- **Committed, too:** a portal or carrier wait, or a gate wait on a moving part, a projector or
+  a door, whose block tick comes more than `outcome_late` (a guest's packet step, 6) before `p`. The
   partner was in the air from `b` to `c` (`b` is the last grounded tick before `c`) and left the
   ground before the runner's portals stood, trusting them to come in time: it was in the air when the production came. Standing at `b`
   would make it late by `p - b` behind a runner on time, every time (#1516). Bridge Repulsion's
@@ -379,8 +379,9 @@ at 864, "Review after hand play").
   wait on a moving part or a bridge is the same jump: Propulsion Retrieval's orange leaves the
   ground at 832 over the panels blue's button turns, which move at 864 and catch it at 882.
   Standing at 832 made the driven runner 35 ticks late, the panels turned under it and their hurt
-  trigger killed it. A door or fizzler wait keeps its block: the partner never passes a door our
-  game hasn't opened.
+  trigger killed it. A door is the same (#1541): Turret Walls' orange leaves the ground at 1352
+  over the turrets toward `@exit_door`, which opens at 1361; standing at 1352 held it 8 ticks behind
+  a runner exactly on time. A fizzler wait keeps its block.
 - **A hold is never committed (AT7).** A hold with no grounded tick between the runner's use
   and the limit is not a link: the recorded partner was in the air until it ended the thing, so
   there is nothing to hold and nothing to report. (As a committed link it could only show
@@ -1098,25 +1099,29 @@ Read from hidden runs with each robot's health logged every 0.25 s, and from the
   the record's tick 648. A runner on the record's pace can't get the cube on the record's tick in
   our game either, so no drive that never waits finishes this chamber, and nothing in the
   partner can bring the world's clock back without holding our player's start (the run's own
-  start came after its guest had loaded). Not fixed; a player who keeps the portal for the late
-  partner finishes. Holding the start until the world matches the run's is a product choice left
-  to the maintainer.
+  start came after its guest had loaded). Not the harness: a player's session in our client
+  starts through the same `p2sr_practice_partner` path, its timer on server tick 93 to 118 in
+  every run, while the world records' own timers start on 282 (Turret Walls), 298, 331 (Flings),
+  384 (Laser Crusher) and 419 (Vertical Flings): an online session's timer starts once its
+  guest has loaded, so real runs start at different map times. Kind 8 covers the cube: the
+  partner waits for it and takes it. What is left is the runner's: blue's portal 2 is needed
+  ~186 ticks later than on the record, and a runner who never waits moves it away. The start is
+  not held (maintainer, 2026-12-20); a player who keeps the portal finishes.
 - **Short stands at doors.** The doors were not late. Our door read open one tick before the
   demo shows it: Vertical Flings' `@exit_door` (demo 1175, ours 1174), Turret Walls' `@exit_door`
   (1361, 1360). The stand comes from the
   recording: the partner's block tick is before the opening (Vertical Flings 1172, Turret Walls
   1352, Propulsion Retrieval 882, Bridge Testing's `camera_door_4` 2032 against 2033). The
   recorded partner left the ground before the door opened, trusting the runner to open it, and
-  a door wait keeps its block ("A door or fizzler wait keeps its block"), so the partner stands
-  the gap behind a runner exactly on time (Vertical Flings 2, Turret Walls 8, Propulsion
+  a door wait kept its block, so the partner stood the gap behind a runner exactly on time (Vertical Flings 2, Turret Walls 8, Propulsion
   Retrieval 6 of its 8). The rest is a door or panel later in
   our game: Bridge Testing's `camera_door_4` opens 4 ticks late after the partner's own lever
   press at 2002 didn't move the lever and was pressed again at 2007; `camera_door_7` and
   Propulsion Retrieval's panels `rot_door_floor_2` and `_3` read open or moving 2 ticks after the
-  demo's tick (not found why; not a constant: Vertical Flings' door reads a tick early). Not changed:
-  letting the partner leave a closed door's block (committing such waits, or the ready rule of
-  kind 5 on the runner's place) is a rule change against "never passes a door our game hasn't
-  opened", left to the maintainer. The test still counts these stands.
+  demo's tick (not found why; not a constant: Vertical Flings' door reads a tick early; the 4
+  ticks are the game's own and stay). Door waits are now committed like the others ("Committed,
+  too"): Turret Walls' (9 ticks) no longer stands. Those within a packet step (Vertical Flings 3,
+  Propulsion Retrieval 6, Bridge Testing 1) still wait, by the same rule.
 - **Vertical Flings blue, late:** "stood for good" was its stand in the exit box in a run that
   finished; the test no longer counts that stand when the run finished.
 
