@@ -853,6 +853,12 @@ namespace p2sr::tests {
 			const bool off = misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 - outcome_early ) && misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late ) &&
 			                 !misplaced( second, 1, { 200.0f, 40.0f, 64.0f }, 640 ) && !misplaced( second, 0, { 260.0f, 0.0f, 64.0f }, 640 ) &&
 			                 !misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late + 1 ) && !misplaced( first, 1, { 260.0f, 0.0f, 64.0f }, 620 );
+			// a portal whose shot the demo lost (no command from 787 to 796,
+			// Cooperative Bridges' orange, #1524): placed on its tick.
+			std::vector< demos::demo_usercmd_t > commands( 2 );
+			commands[ 0 ].m_tick = 786;
+			commands[ 1 ].m_tick = 797;
+			const bool lost      = lost_shot( commands, 792 ) && !lost_shot( commands, 786 + shot_span ) && !lost_shot( commands, 797 ) && !lost_shot( { }, 792 );
 
 			// played: the first lands by its own shot, the second lands 60
 			// units off and is placed for it at once.
@@ -922,11 +928,11 @@ namespace p2sr::tests {
 			follow( pair, start, start + 60 );
 			const std::vector< std::string >& lines        = linked_world.m_outcomes.m_lines;
 			const bool                        found_linked = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 && lines.size( ) == 1 && lines[ 0 ].find( "prop_portal\"),947)" ) != std::string::npos;
-			const bool                        good         = decided && commanded && linked && linked_none && off && played && missed && found_linked;
+			const bool                        good         = decided && commanded && linked && linked_none && off && lost && played && missed && found_linked;
 			if( !good )
-				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d off %d played %d (landed %d delivered %d, %zu moves) missed %d linked "
+				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d off %d lost %d played %d (landed %d delivered %d, %zu moves) missed %d linked "
 				             "played %d\n",
-				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, off, played, one.m_landed, two.m_delivered, moves, missed,
+				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, off, lost, played, one.m_landed, two.m_delivered, moves, missed,
 				             found_linked );
 			return good;
 		}

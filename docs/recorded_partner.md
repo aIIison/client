@@ -741,20 +741,33 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
   object near its hands, or not) counts as landed. Its echo through the relay is swallowed. A
   portal is placed for it since #1007 ("The run's portals", below). One passed over by a skip or
   a savestate jump is missed; going back in time, the outcomes come again.
-- **The held sync** replaces #1000's pull-back carry: while the run holds an object, ours is
-  put where the run's was, with its angles and velocity, every tick (`EngineBridge::move_entity`),
-  from the pickup's turn to 4 ticks past the run's drop. The game's own hold trails the run's by
-  5 to 25 units, and a reflection cube that far off sends the laser past what the run's hit
-  (Turret Ninja's second turret, #1516). Where the recording can't say where it was, it is held
-  as seen from the partner (`held_in_front`): across a teleport (the partner's or the object's
-  step through a portal, and the placement before), past its last packet in hand, and for an
-  object made during the run, whose path is a guess from the holder's view. There it is put back
-  when away more than 128 units (`held_reach`) for 4 ticks in a row (`held_grace`), at once
-  right after a placement teleport. "As seen from the partner" keeps only its distance from the
-  eye, along the player's view, as the game holds it: a guest's moment can have its angles past
-  a portal while its position isn't yet (Bridge Testing's orange at 1527), and turning the run's
-  offset by those angles put the ball behind the wall. Bridge Testing's ball, left behind by the
-  teleport through orange's pair at 1529, is put back at the socket on the next tick (#1515).
+- **A shot the demo lost.** A portal with no command of the run recorded in the 4 ticks up to its
+  moment (`shot_span`, `lost_shot`) lost the command that fired it, and the commands replayed
+  around it (the last one kept, its button held, its view old) can't land it. It is placed on the
+  run's tick, as a misplaced one, not `outcome_late` after it. Cooperative Bridges' orange (guest
+  demo 158704) recorded no command from 787 to 796, and its portal 2 opened at 792: placed at 798,
+  blue's jump into the pair at 793 came out of orange's old portal 2, the drive's portal hold
+  never saw blue go through and stood for good (#1524). It is the only one among the 426 portals
+  of the 108 cached board demos.
+- **The held sync** replaces #1000's pull-back carry: while the run holds an object, the game's
+  own hold carries ours, and it is put back where the run's was (`EngineBridge::move_entity`)
+  when away more than 128 units (`held_reach`) for 4 ticks in a row (`held_grace`), at once right
+  after a placement teleport, from the pickup's turn to the run's drop (4 ticks past it for a
+  guessed path). Where the recording knows the object's place, that is where it goes back, with
+  its angles and velocity. It isn't moved while the hold has it: #1523 moved it to the run's place
+  every tick, and after each move the game's hold turned it with the player's view instead of as
+  what it touched turned it. Catapult Catch's cube came 55 degrees off the run's in a tick, its
+  bounds reached the fizzler 26 units beside it at the run's 608, and it was fizzled (moving only
+  its position did the same). Left alone it stays within 9 units of the run's place, turned as the
+  run's, and orange carries it past the fizzler's end as the record does (#1524). Where the
+  recording can't say where it was, it is held as seen from the partner (`held_in_front`): across
+  a teleport (the partner's or the object's step through a portal, and the placement before),
+  past its last packet in hand, and for an object made during the run, whose path is a guess from
+  the holder's view. "As seen from the partner" keeps only its distance from the eye, along the
+  player's view, as the game holds it: a guest's moment can have its angles past a portal while
+  its position isn't yet (Bridge Testing's orange at 1527), and turning the run's offset by those
+  angles put the ball behind the wall. Bridge Testing's ball, left behind by the teleport through
+  orange's pair at 1529, is put back at the socket on the next tick (#1515).
 - **The log** names each one ("its press of button_fling_1 (run tick 682) happened in our game at
   run tick 684", "its press of button_fling_1 at run tick 688 didn't happen in our game by run
   tick 694, so it is done for it") and, at the run's end, "of its run's N outcomes, A happened in
