@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // the fullgame timer: one run across many maps, started and ended by its
@@ -335,10 +336,12 @@ namespace p2sr::fullgame {
 	// counted it: the run's time before the demo, then the demo's ticks past
 	// m_skip, up to m_ticks. m_skip is below 0 where the rules count more
 	// than the demo holds (a save start's time, a cutscene's fixed one).
+	// m_map is the demo's map, from its header; empty when unknown.
 	struct demo_time_t {
 		std::int32_t m_before{ };
 		std::int32_t m_skip{ };
 		std::int32_t m_ticks{ };
+		std::string  m_map{ };
 	};
 
 	// a watched run's time through its demos (fullgame_screen's
@@ -560,6 +563,18 @@ namespace p2sr::fullgame {
 			return m_watching;
 		}
 
+		// the watched run's bounds, and the split that ends in its demo (the
+		// run's time there, as the HUD shows it once passed): no_time for a
+		// demo no split ends in, such as one followed by another of its map
+		// (#1486). a jump to any demo shows the run's time and splits up to
+		// it, as if the demos before it had played.
+		const watch_bounds_t& watched_bounds( ) const noexcept {
+			return m_watch_bounds;
+		}
+		std::int32_t watched_split( std::size_t demo ) const noexcept {
+			return demo < m_watch_splits.size( ) ? m_watch_splits[ demo ] : no_time;
+		}
+
 		// for tests and tools: what the matchers call when a rule fires.
 		void start( std::int32_t tick );
 		void end_rule( std::size_t index, std::int32_t tick );
@@ -611,6 +626,8 @@ namespace p2sr::fullgame {
 		void         map_split( const char* map, std::int32_t ticks );
 		void         load_comparison( const chapter_setup_t& setup );
 		void         follow_watch( const game_state_t& state );
+		void         watch_map( const char* map, std::int32_t ticks, bool split );
+		void         replay_watch( std::size_t demo );
 		std::int32_t elapsed( std::int32_t tick ) const noexcept;
 		std::int32_t extra_ticks( ) const noexcept;
 		bool         coop_events( ) const noexcept;
@@ -697,13 +714,15 @@ namespace p2sr::fullgame {
 		// a watched run (watch( )): its poll, bounds, the map of the demo that
 		// played last, and the list's time at the run's end once its demo
 		// played (no_time before) and whether it is past it.
-		bool              m_watching{ };
-		watched_poll_fn_t m_watch_poll{ };
-		void*             m_watch_context{ };
-		watch_bounds_t    m_watch_bounds{ };
-		char              m_watch_map[ max_store_map ]{ };
-		std::int32_t      m_watch_end{ no_time };
-		bool              m_watch_ended{ };
+		bool                        m_watching{ };
+		watched_poll_fn_t           m_watch_poll{ };
+		void*                       m_watch_context{ };
+		watch_bounds_t              m_watch_bounds{ };
+		char                        m_watch_map[ max_store_map ]{ };
+		std::int32_t                m_watch_end{ no_time };
+		bool                        m_watch_ended{ };
+		std::size_t                 m_watch_demo{ };  // the list's demo that played last
+		std::vector< std::int32_t > m_watch_splits;   // watched_split's, per demo
 
 		// the comparison, loaded from the store when a run starts.
 		std::int32_t                            m_pb_ticks{ no_time };

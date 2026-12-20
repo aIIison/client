@@ -745,17 +745,27 @@ namespace p2sr::fullgame {
 			m_following = false;
 			end( attempt_result_t::reset, m_ticks );
 		}
-		m_state          = timer::timer_state_t::idle;
-		m_watching       = true;
-		m_watch_poll     = poll;
-		m_watch_context  = context;
-		m_watch_bounds   = bounds;
+		m_state         = timer::timer_state_t::idle;
+		m_watching      = true;
+		m_watch_poll    = poll;
+		m_watch_context = context;
+		m_watch_bounds  = bounds;
+		m_ticks         = 0;
+		load_comparison( setup( ) );
+
+		// every demo's split, from a replay through them all and the end's (#1486).
+		m_watch_splits.assign( bounds.m_times.size( ), no_time );
+		replay_watch( bounds.m_times.size( ) );
+		const std::size_t splits = m_split_count;
+		if( m_watch_end != no_time )
+			segment_split( bounds.m_start_ticks + m_watch_end );
+		if( m_split_count > splits )
+			m_watch_splits[ static_cast< std::size_t >( bounds.m_end_demo ) ] = m_splits[ m_split_count - 1 ].m_split.m_ticks;
 		m_watch_map[ 0 ] = '\0';
 		m_watch_end      = no_time;
 		m_watch_ended    = false;
+		m_watch_demo     = static_cast< std::size_t >( -1 );  // so demo 0 comes next
 		m_split_count    = 0;
-		m_ticks          = 0;
-		load_comparison( setup( ) );
 		return true;
 	}
 
@@ -782,6 +792,11 @@ namespace p2sr::fullgame {
 		if( !state.m_demo_playback || state.m_loading || !state.m_map[ 0 ] )
 			return;
 
+		// a jump (#1486) to any demo but the next: the splits before it.
+		if( run.m_demo != m_watch_demo && run.m_demo != m_watch_demo + 1 )
+			replay_watch( run.m_demo );
+		m_watch_demo = run.m_demo;
+
 		// the run's time where the demo begins (carried) and now (ticks).
 		const watch_bounds_t& bounds  = m_watch_bounds;
 		const std::int32_t    at      = bounds.m_start_ticks;  // the run's time at the list's tick 0
@@ -796,15 +811,8 @@ namespace p2sr::fullgame {
 			m_watch_end = carried + bounds.m_end_tick;
 		const bool ended = m_watch_end != no_time && ticks >= m_watch_end - timer::watch_end_ticks;
 
-		if( std::strcmp( m_watch_map, state.m_map ) != 0 ) {
-			if( !m_watch_map[ 0 ] ) {
-				copy_text( m_segment_map, state.m_map );
-				m_segment_chapter = map_chapter( state.m_map );
-			} else if( !ended ) {
-				map_split( state.m_map, at + carried );
-			}
-			copy_text( m_watch_map, state.m_map );
-		}
+		if( std::strcmp( m_watch_map, state.m_map ) != 0 )
+			watch_map( state.m_map, at + carried, !ended );
 		if( ended != m_watch_ended ) {
 			m_watch_ended = ended;
 			if( ended )
@@ -813,6 +821,39 @@ namespace p2sr::fullgame {
 				--m_split_count;
 		}
 		m_ticks = at + ( ended ? m_watch_end : ticks );
+	}
+
+	// the watched run moves on to map: its first map starts the first
+	// segment, a later one splits at ticks when split says.
+	void Timer::watch_map( const char* map, std::int32_t ticks, bool split ) {
+		if( !m_watch_map[ 0 ] ) {
+			copy_text( m_segment_map, map );
+			m_segment_chapter = map_chapter( map );
+		} else if( split ) {
+			map_split( map, ticks );
+		}
+		copy_text( m_watch_map, map );
+	}
+
+	// the watched run's splits up to demo's start, from the demos' maps, as
+	// they split when played in order, and its end when demo is past it.
+	// each split's time goes to the demo it ends in (watched_split).
+	void Timer::replay_watch( std::size_t demo ) {
+		const watch_bounds_t& bounds = m_watch_bounds;
+		const std::size_t     end    = bounds.m_end_demo >= 0 ? static_cast< std::size_t >( bounds.m_end_demo ) : bounds.m_times.size( );
+		m_split_count                = 0;
+		m_watch_map[ 0 ]             = '\0';
+		m_watch_ended                = false;
+		m_watch_end                  = demo > end && end < bounds.m_times.size( ) ? bounds.m_times[ end ].m_before + bounds.m_end_tick : no_time;
+		for( std::size_t at = 0; at <= demo && at <= end && at < bounds.m_times.size( ); ++at ) {
+			const demo_time_t& time = bounds.m_times[ at ];
+			if( time.m_map.empty( ) || time.m_map == m_watch_map )
+				continue;
+			const std::size_t splits = m_split_count;
+			watch_map( time.m_map.c_str( ), bounds.m_start_ticks + time.m_before, true );
+			if( m_split_count > splits && at - 1 < m_watch_splits.size( ) )
+				m_watch_splits[ at - 1 ] = m_splits[ m_split_count - 1 ].m_split.m_ticks;
+		}
 	}
 
 	void Timer::give_setup( ) {

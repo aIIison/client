@@ -376,7 +376,8 @@ namespace p2sr::sandbox {
 		m_clean   = layout == "clean" || layout == "leave-clean";
 		m_no_bar  = layout == "nobar";
 		m_leave   = layout == "leave" || layout == "leave-clean";
-		m_demo    = m_clean || m_no_bar || m_leave || layout == "demo";
+		m_maps    = layout == "maps";
+		m_demo    = m_clean || m_no_bar || m_leave || m_maps || layout == "demo";
 		m_present = layout == "present";
 		if( m_demo ) {
 			boards::PlaybackControls::sources_t playback{ };
@@ -386,7 +387,34 @@ namespace p2sr::sandbox {
 			playback.m_command = []( void*, const char* ) {
 				return true;
 			};
-			m_playback.set_demo( nullptr, "Portal Carousel" );
+			// a single player run's first maps, Portal Gun in three demos (two
+			// reloads), its second playing.
+			if( m_maps ) {
+				playback.m_list = []( void*, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) {
+					static constexpr boards::list_demo_t run[]{
+					    { "Container Ride", 1404, 21090 },
+					    { "Portal Carousel", 1578, 22668 },
+					    { "Portal Gun", 812, no_time },
+					    { "Portal Gun", 240, no_time },
+					    { "Portal Gun", 1131, 24851 },
+					    { "Smooth Jazz", 1820, 26671 },
+					    { "Cube Momentum", 1702, 28373 },
+					    { "Future Starter", 2190, no_time },
+					    { "Future Starter", 1514, 32077 },
+					    { "Secret Panel", 1650, 33727 },
+					    { "Wakeup", 3801, 37528 },
+					    { "Incinerator", 2433, 39961 },
+					};
+					const std::size_t count = std::min( capacity, sizeof( run ) / sizeof( run[ 0 ] ) );
+					std::copy( run, run + count, demos );
+					current = 3;
+					return count;
+				};
+				playback.m_list_play = []( void*, std::size_t ) {
+					return true;
+				};
+			}
+			m_playback.set_demo( nullptr, m_maps ? "Run 4/12" : "Portal Carousel" );
 			m_state.m_demo_playback  = true;
 			m_state.m_demo_recording = false;
 			if( !m_playback.install( playback ) )
@@ -435,6 +463,8 @@ namespace p2sr::sandbox {
 			m_playback.set_bar_hidden( true );
 		if( m_leave && m_frame == 32 )
 			m_playback.key( ui_key::escape );
+		if( m_maps && m_frame == 20 )
+			m_playback.key( ui_key::m );
 		if( m_fullgame_run )
 			++m_state.m_tick;
 		// --hud partner-early: the countdown goes on a tick a frame, then the partner is there.

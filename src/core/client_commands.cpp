@@ -401,7 +401,7 @@ namespace p2sr {
 		// playback controls and the CM browser's watch flow, for the game
 		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"
 		// prints what the controls show, with the game's tick.
-		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|hide|bar|stop|esc|enter|state.", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|hide|bar|previous|next|demo <index>|maps|stop|esc|enter|state.", []( const sdk::CCommand& command ) {
 			const boards::PlaybackControls& playback = g_client.m_playback;
 			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
 				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s, HUD lift %.2f; game tick %d, demo %s, loading %s; %s, leave question %s\n", playback.showing( ) ? "showing" : "hidden",
@@ -487,10 +487,12 @@ namespace p2sr {
 			console_print( "[p2sr] fullgame watch list: starts at %d ticks, ends on demo %d tick %d\n", static_cast< int >( bounds.m_start_ticks ), static_cast< int >( bounds.m_end_demo ), static_cast< int >( bounds.m_end_tick ) );
 			console_print( g_client.m_fullgame_menu.watch_list( paths, "Run", bounds ) ? "[p2sr] fullgame watch list: playing %zu demos\n" : "[p2sr] fullgame watch list: none of %zu played\n", paths.size( ) );
 		} );
-		// p2sr_demo_watch_state: where a list watch is, for the same tests.
-		client.m_engine.add_command( "p2sr_demo_watch_state", "Print the demo watch's state.", []( const sdk::CCommand& ) {
-			const boards::DemoWatch& watch = g_client.m_cm_watch;
-			console_print( "[p2sr] demo watch: waiting %d, demo %zu of %zu\n", watch.waiting( ) ? 1 : 0, watch.list_index( ) + ( watch.list_size( ) ? 1 : 0 ), watch.list_size( ) );
+		// p2sr_demo_watch_state: where a list watch is, the CM browser's and
+		// the Full game board's, for the same tests.
+		client.m_engine.add_command( "p2sr_demo_watch_state", "Print the demo watches' state.", []( const sdk::CCommand& ) {
+			for( const boards::DemoWatch* watch : { &g_client.m_cm_watch, &g_client.m_fullgame_menu.watch( ) } )
+				console_print( "[p2sr] %s watch: waiting %d, demo %zu of %zu\n", watch == &g_client.m_cm_watch ? "demo" : "fullgame", watch->waiting( ) ? 1 : 0,
+				               watch->list_index( ) + ( watch->list_size( ) ? 1 : 0 ), watch->list_size( ) );
 		} );
 		// p2sr_options: the game options pages' reads and edits, for the
 		// game test (tests/game/options.cfg).

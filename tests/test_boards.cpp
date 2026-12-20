@@ -1822,6 +1822,92 @@ namespace p2sr::tests {
 			return next && left && untold;
 		}
 
+		// #1486: a jump to another demo of the list is its own intent: the
+		// demo it replaces stops without ending the list or moving it on,
+		// list_index turns once that demo is gone, and the demo picked goes on
+		// to the next at the engine's end as any other.
+		bool test_demo_watch_jump( ) {
+			struct list_log_t {
+				std::string   m_log;
+				std::uint32_t m_ends{ };
+			} log;
+			Events            events;
+			boards::DemoWatch watch;
+			watch.install( { &events,
+			                 []( void* context, const char* path, const char* ) {
+				                 static_cast< list_log_t* >( context )->m_log += std::filesystem::u8path( path ).filename( ).u8string( ) + ";";
+				                 return true;
+			                 },
+			                 []( void* context ) {
+				                 static_cast< list_log_t* >( context )->m_log += "back;";
+			                 },
+			                 &log,
+			                 []( void* context ) {
+				                 return static_cast< list_log_t* >( context )->m_ends;
+			                 } } );
+
+			game_state_t state{ };
+			const auto   frame = [ & ]( bool playing, bool loading ) {
+                copy_text( state.m_map, playing || loading ? "sp_a1_intro1" : "" );
+                state.m_demo_playback = playing;
+                state.m_loading       = loading;
+                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+
+			const std::vector< std::string > paths{ "/x/a.dem", "/x/b.dem", "/x/c.dem", "/x/d.dem" };
+			if( !watch.play_list( paths, "Run" ) )
+				return false;
+			frame( true, false );
+			// forward to c: a still plays a frame, then stops at the menu, then c loads.
+			const bool picked = watch.jump( 2 ) && log.m_log == "a.dem;c.dem;";
+			frame( true, false );
+			const bool before = watch.list_index( ) == 0;
+			frame( false, false );
+			frame( false, false );
+			frame( false, true );
+			frame( true, false );
+			const bool forward = watch.waiting( ) && watch.list_index( ) == 2 && log.m_log == "a.dem;c.dem;";
+			// back to b, straight into its load: then b plays to its end, on to c.
+			const bool back_picked = watch.jump( 1 );
+			frame( false, true );
+			frame( true, false );
+			const bool back = back_picked && watch.list_index( ) == 1;
+			log.m_ends += 2;
+			frame( false, false );
+			frame( false, false );
+			const bool chained = watch.waiting( ) && watch.list_index( ) == 2 && log.m_log == "a.dem;c.dem;b.dem;c.dem;";
+			// past the list, or without one, nothing plays.
+			const bool refused = !watch.jump( 4 ) && ( watch.cancel( ), !watch.jump( 0 ) );
+			if( !picked || !before || !forward || !back || !chained || !refused )
+				std::printf( "  watch jump: %d %d %d %d %d %d %s\n", picked, before, forward, back, chained, refused, log.m_log.c_str( ) );
+			return picked && before && forward && back && chained && refused;
+		}
+
+		// #1486: the map selector's rows: a map a row, with the split that
+		// ends in it; a map with several demos lists each under it, in order.
+		bool test_playback_list_rows( ) {
+			const boards::list_demo_t demos[]{
+			    { "Container Ride", 600, 600 },
+			    { "Portal Carousel", 300, no_time },
+			    { "Portal Carousel", 200, 1100 },
+			    { "Portal Gun", 1000, no_time },
+			};
+			boards::list_row_t rows[ 8 ]{ };
+			const std::size_t  count = boards::list_rows( demos, 4, 2, rows, 8 );
+			const auto         is    = [ & ]( std::size_t row, std::int32_t demo, bool map, bool current, const char* name, const char* time ) {
+                return rows[ row ].m_demo == demo && rows[ row ].m_map == map && rows[ row ].m_current == current && std::strcmp( rows[ row ].m_name, name ) == 0 &&
+                       std::strcmp( rows[ row ].m_time, time ) == 0;
+			};
+			const bool listed = count == 5 && is( 0, 0, true, false, "Container Ride", "10.00" ) && is( 1, 1, true, false, "Portal Carousel", "18.33" ) &&
+			                    is( 2, 1, false, false, "Demo 1", "5.00" ) && is( 3, 2, false, true, "Demo 2", "3.33" ) && is( 4, 3, true, false, "Portal Gun", "" );
+			// a map's single demo is its row; rows past the room are left out.
+			const bool single = boards::list_rows( demos, 4, 3, rows, 3 ) == 3 && is( 0, 0, true, false, "Container Ride", "10.00" ) && is( 2, 1, false, false, "Demo 1", "5.00" ) &&
+			                    boards::list_rows( demos, 1, 0, rows, 8 ) == 1 && rows[ 0 ].m_current;
+			if( !listed || !single )
+				std::printf( "  list rows: %zu, %s %s / %s %s\n", count, rows[ 0 ].m_name, rows[ 0 ].m_time, rows[ 1 ].m_name, rows[ 1 ].m_time );
+			return listed && single;
+		}
+
 		// #277: the screen a watch brings back opens after the main menu,
 		// so it sits above it, even when the watch hears each frame first.
 		bool test_demo_watch_above_menu( ) {
@@ -3318,6 +3404,8 @@ namespace p2sr::tests {
 		    { "boards demo watch", test_demo_watch },
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards demo watch list", test_demo_watch_list },
+		    { "boards demo watch jump", test_demo_watch_jump },
+		    { "boards playback list rows", test_playback_list_rows },
 		    { "boards playback controls", test_playback_controls },
 		    { "boards playback full at its end", test_playback_full_at_end },
 		    { "boards playback aligned jumps", test_playback_aligned_jumps },

@@ -60,6 +60,33 @@ namespace p2sr::boards {
 	// total 0 is unknown and leaves only the lower bound.
 	std::int32_t playback_position( std::int32_t tick, std::int32_t base, std::int32_t total ) noexcept;
 
+	// a demo of the list the playing one is in (a fullgame run's, #1486),
+	// for Previous, Next and the map selector.
+	struct list_demo_t {
+		char         m_map[ 64 ];  // its map as the player knows it
+		std::int32_t m_ticks;      // what it adds to the run's time
+		std::int32_t m_split;      // the run's split that ends in it; no_time for none
+	};
+
+	// one row of the map selector: a map, or one of its demos, under it,
+	// when it has several.
+	struct list_row_t {
+		std::int32_t m_demo;     // the demo a click plays: a map's first, or this one
+		bool         m_map;      // a map's row; else a demo's
+		bool         m_current;  // the playing demo's row
+		char         m_name[ 64 ];
+		char         m_time[ 16 ];  // a map's split (empty when none ends in it), a demo's length
+	};
+
+	inline constexpr std::size_t max_list_demos{ 256 };
+	inline constexpr std::size_t max_list_rows{ max_list_demos * 3 / 2 };
+
+	// the map selector's rows: one per map in the list's order (a run of its
+	// demos on one map), with the last split that ends in them; under a map
+	// with several demos, one row each, in order. current marks the playing
+	// demo. how many rows were written.
+	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows, std::size_t capacity ) noexcept;
+
 	class PlaybackControls {
 	public:
 		static constexpr const char* screen_id  = "playback";
@@ -98,6 +125,12 @@ namespace p2sr::boards {
 			// demo_ends): one that did shows its whole length as it goes. null:
 			// the bar stays where the demo's last frame left it.
 			std::uint32_t ( *m_demo_ends )( void* context ){ };
+			// the list the demo plays in (a fullgame run's, #1486), asked for
+			// when a demo shows: up to capacity demos in order, current the one
+			// that plays; 0 for none, and Previous, Next and the maps don't show.
+			std::size_t ( *m_list )( void* context, list_demo_t* demos, std::size_t capacity, std::size_t& current ){ };
+			// plays the list's demo index in place of the one that plays.
+			bool ( *m_list_play )( void* context, std::size_t index ){ };
 		};
 
 		// one step of the seek bar, as RML binds it.
@@ -193,6 +226,22 @@ namespace p2sr::boards {
 		bool stop( );
 		bool switch_side( );
 
+		// the list's demo before or after the playing one, or demo; the map
+		// selector opens or closes (it closes when a demo is picked).
+		bool previous_demo( );
+		bool next_demo( );
+		bool play_demo( std::int32_t demo );
+		bool show_maps( bool shown );
+
+		bool maps_shown( ) const noexcept {
+			return m_maps_shown;
+		}
+
+		const list_row_t* rows( std::size_t& count ) const noexcept {
+			count = m_row_count;
+			return m_rows.data( );
+		}
+
 		// "Leave the demo?" opens, pausing the demo if it plays; cancel_leave
 		// closes it and plays on if it paused it. false when it was already
 		// so or no demo shows.
@@ -207,9 +256,10 @@ namespace p2sr::boards {
 		bool set_bar_hidden( bool hidden );
 
 		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame
-		// step, R back to the start, H the demo UI, C the bar, Escape asks
-		// "Leave the demo?". while it asks, only Enter (leave) and Escape
-		// (keep watching) act.
+		// step, R back to the start, H the demo UI, C the bar, P and N the
+		// list's previous and next demo, M its maps, Escape asks "Leave the
+		// demo?" (or closes the maps). while it asks, only Enter (leave) and
+		// Escape (keep watching) act.
 		void key( std::int32_t key );
 
 		// p2sr_playback <control>: the same controls from the console, for
@@ -236,6 +286,7 @@ namespace p2sr::boards {
 		void         publish( );
 		void         read_side( );
 		void         take_demo( );
+		void         read_list( );
 		void         bar_changed( );
 
 		static void on_frame( void* context, const frame_event_t& event );
@@ -281,5 +332,17 @@ namespace p2sr::boards {
 		char                                   m_speed_text[ 16 ]{ };
 		std::array< segment_t, seek_segments > m_segments{ };
 		std::size_t                            m_segment_count{ seek_segments };
+
+		// the list the demo plays in: its demos, the one that plays, and the
+		// map selector's rows.
+		std::array< list_demo_t, max_list_demos > m_list{ };
+		std::size_t                               m_list_count{ };
+		std::size_t                               m_list_current{ };
+		std::array< list_row_t, max_list_rows >   m_rows{ };
+		std::size_t                               m_row_count{ };
+		bool                                      m_has_list{ };
+		bool                                      m_has_previous{ };
+		bool                                      m_has_next{ };
+		bool                                      m_maps_shown{ };
 	};
 }

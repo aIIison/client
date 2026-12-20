@@ -69,25 +69,27 @@ namespace p2sr::fullgame {
 	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths, const std::string& game_root, std::int32_t board_ticks ) {
 		watch_bounds_t              bounds{ };
 		std::vector< std::int32_t > lengths;
-		for( const std::string& path : paths )
-			lengths.push_back( demos::playback_ticks( path ) );
-		if( timer_times( paths, lengths, board_ticks, bounds ) )
-			return bounds;
-
-		// without the count each demo counts its length.
-		std::int32_t before{ };
-		for( const std::int32_t length : lengths ) {
-			bounds.m_times.push_back( { before, 0, length } );
-			before += length;
-		}
-		bounds.m_start_ticks = start_ticks( category, start_choices[ 0 ] );
-
-		std::vector< std::string > maps( paths.size( ) );
+		std::vector< std::string >  maps( paths.size( ) );
 		for( std::size_t demo = 0; demo < paths.size( ); ++demo ) {
+			lengths.push_back( demos::playback_ticks( paths[ demo ] ) );
 			demos::demo_header_t header{ };
 			if( demos::read_header( paths[ demo ], header ) )
 				maps[ demo ] = header.m_map;
 		}
+		if( timer_times( paths, lengths, board_ticks, bounds ) ) {
+			for( std::size_t demo = 0; demo < paths.size( ); ++demo )
+				bounds.m_times[ demo ].m_map = maps[ demo ];
+			return bounds;
+		}
+
+		// without the count each demo counts its length.
+		std::int32_t before{ };
+		for( std::size_t demo = 0; demo < paths.size( ); ++demo ) {
+			bounds.m_times.push_back( { before, 0, lengths[ demo ], maps[ demo ] } );
+			before += lengths[ demo ];
+		}
+		bounds.m_start_ticks = start_ticks( category, start_choices[ 0 ] );
+
 		std::string bytes;
 		std::size_t loaded = paths.size( );
 		const auto  fired  = [ & ]( std::size_t demo, const rule_t& rule ) {

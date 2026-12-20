@@ -20,6 +20,14 @@ namespace p2sr::boards {
 		    { "played", ui_value_t::toggle, offsetof( PlaybackControls::segment_t, m_played ), 0 },
 		};
 
+		const ui_field_t row_fields[]{
+		    { "demo", ui_value_t::integer, offsetof( list_row_t, m_demo ), 0 },
+		    { "map", ui_value_t::toggle, offsetof( list_row_t, m_map ), 0 },
+		    { "current", ui_value_t::toggle, offsetof( list_row_t, m_current ), 0 },
+		    { "name", ui_value_t::text, offsetof( list_row_t, m_name ), sizeof( list_row_t::m_name ) },
+		    { "time", ui_value_t::text, offsetof( list_row_t, m_time ), sizeof( list_row_t::m_time ) },
+		};
+
 		// hides the notices while the demo UI is hidden.
 		constexpr const char* clean_style_id = "playback_clean";
 		constexpr const char* clean_style    = "screens/playback/clean.rcss";
@@ -56,6 +64,33 @@ namespace p2sr::boards {
 		return total > 0 && position > total ? total : position;
 	}
 
+	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows, std::size_t capacity ) noexcept {
+		std::size_t written = 0;
+		for( std::size_t first = 0; first < count && written < capacity; ) {
+			std::size_t  last  = first;
+			std::int32_t split = demos[ first ].m_split;
+			while( last + 1 < count && std::strcmp( demos[ last + 1 ].m_map, demos[ first ].m_map ) == 0 ) {
+				++last;
+				if( demos[ last ].m_split != no_time )
+					split = demos[ last ].m_split;
+			}
+			const bool  several = last > first;
+			list_row_t& map     = rows[ written++ ];
+			map                 = { static_cast< std::int32_t >( first ), true, !several && first == current, { }, {} };
+			copy_text( map.m_name, demos[ first ].m_map );
+			if( split != no_time )
+				timer::format_time( split, map.m_time, sizeof( map.m_time ) );
+			for( std::size_t demo = first; several && demo <= last && written < capacity; ++demo ) {
+				list_row_t& row = rows[ written++ ];
+				row             = { static_cast< std::int32_t >( demo ), false, demo == current, { }, {} };
+				std::snprintf( row.m_name, sizeof( row.m_name ), "Demo %zu", demo - first + 1 );
+				timer::format_time( demos[ demo ].m_ticks, row.m_time, sizeof( row.m_time ) );
+			}
+			first = last + 1;
+		}
+		return written;
+	}
+
 	PlaybackControls::~PlaybackControls( ) {
 		remove( );
 	}
@@ -79,7 +114,10 @@ namespace p2sr::boards {
 		};
 		bool bound = text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) && text( "length", m_length, sizeof( m_length ) ) &&
 		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) && ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "asking", &m_asking ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
-		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count );
+		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count ) &&
+		             ui.bind_toggle( m_model, "has_list", &m_has_list ) && ui.bind_toggle( m_model, "has_previous", &m_has_previous ) && ui.bind_toggle( m_model, "has_next", &m_has_next ) &&
+		             ui.bind_toggle( m_model, "maps_shown", &m_maps_shown ) &&
+		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( list_row_t ), &m_row_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -111,6 +149,21 @@ namespace p2sr::boards {
 		} );
 		event( "side", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->switch_side( );
+		} );
+		event( "previous", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->previous_demo( );
+		} );
+		event( "next", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->next_demo( );
+		} );
+		event( "play_demo", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t demo{ };
+			if( argument_number( arguments, count, demo ) )
+				static_cast< PlaybackControls* >( context )->play_demo( demo );
+		} );
+		event( "maps", []( void* context, const char* const*, std::size_t ) {
+			auto* controls = static_cast< PlaybackControls* >( context );
+			controls->show_maps( !controls->m_maps_shown );
 		} );
 		event( "hide", []( void* context, const char* const*, std::size_t ) {
 			static_cast< PlaybackControls* >( context )->set_clean( true );
@@ -333,6 +386,38 @@ namespace p2sr::boards {
 		return run( "stopdemo" );
 	}
 
+	bool PlaybackControls::previous_demo( ) {
+		return m_has_previous && play_demo( static_cast< std::int32_t >( m_list_current ) - 1 );
+	}
+
+	bool PlaybackControls::next_demo( ) {
+		return m_has_next && play_demo( static_cast< std::int32_t >( m_list_current ) + 1 );
+	}
+
+	// the list plays demo in place of this one (DemoWatch::jump): the demo
+	// picked loads, and no seek or side switch carries over to it.
+	bool PlaybackControls::play_demo( std::int32_t demo ) {
+		if( m_asking || !m_has_list || demo < 0 || static_cast< std::size_t >( demo ) >= m_list_count || !m_sources.m_list_play ||
+		    !m_sources.m_list_play( m_sources.m_context, static_cast< std::size_t >( demo ) ) )
+			return false;
+
+		m_seek_frames = 0;
+		m_seek_target = -1;
+		m_switch_tick = -1;
+		m_maps_shown  = false;
+		publish( );
+		return true;
+	}
+
+	bool PlaybackControls::show_maps( bool shown ) {
+		if( !m_showing || m_asking || ( shown && !m_has_list ) || shown == m_maps_shown )
+			return false;
+
+		m_maps_shown = shown;
+		publish( );
+		return true;
+	}
+
 	bool PlaybackControls::ask_leave( ) {
 		// a demo already told to stop asks nothing more: Enter on a focused
 		// Stop clicks it too, after the key left.
@@ -398,8 +483,18 @@ namespace p2sr::boards {
 		case ui_key::b:
 			switch_side( );
 			break;
+		case ui_key::p:
+			previous_demo( );
+			break;
+		case ui_key::n:
+			next_demo( );
+			break;
+		case ui_key::m:
+			show_maps( !m_maps_shown );
+			break;
 		case ui_key::escape:
-			ask_leave( );
+			if( !show_maps( false ) )
+				ask_leave( );
 			break;
 		default:
 			break;
@@ -433,6 +528,14 @@ namespace p2sr::boards {
 			return set_bar_hidden( !m_bar_hidden );
 		if( std::strcmp( control, "side" ) == 0 )
 			return switch_side( );
+		if( std::strcmp( control, "previous" ) == 0 )
+			return previous_demo( );
+		if( std::strcmp( control, "next" ) == 0 )
+			return next_demo( );
+		if( std::strcmp( control, "demo" ) == 0 )
+			return numeric && play_demo( number );
+		if( std::strcmp( control, "maps" ) == 0 )
+			return show_maps( !m_maps_shown );
 		// the keys of "Leave the demo?": true when one acted.
 		const bool escape = std::strcmp( control, "esc" ) == 0;
 		if( escape || std::strcmp( control, "enter" ) == 0 ) {
@@ -458,6 +561,20 @@ namespace p2sr::boards {
 		else
 			m_length[ 0 ] = '\0';
 		read_side( );
+		read_list( );
+	}
+
+	// the list the demo plays in, read as the demo shows: a demo picked or
+	// the next one in turn shows a new current.
+	void PlaybackControls::read_list( ) {
+		m_list_current = 0;
+		m_list_count   = m_sources.m_list ? std::min( m_sources.m_list( m_sources.m_context, m_list.data( ), m_list.size( ), m_list_current ), m_list.size( ) ) : 0;
+		m_has_list     = m_list_count > 1 && m_list_current < m_list_count;
+		m_has_previous = m_has_list && m_list_current > 0;
+		m_has_next     = m_has_list && m_list_current + 1 < m_list_count;
+		m_row_count    = m_has_list ? list_rows( m_list.data( ), m_list_count, m_list_current, m_rows.data( ), m_rows.size( ) ) : 0;
+		m_maps_shown   = m_maps_shown && m_has_list;
+		publish( );
 	}
 
 	// a demo started playing: the controls open at normal speed.

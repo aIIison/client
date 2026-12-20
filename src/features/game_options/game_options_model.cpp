@@ -152,6 +152,8 @@ namespace p2sr::game_options {
 		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Route editor", "Opens the viewsnap route editor over the game, or hides it.", "p2sr_viewsnap edit", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide UI", "While a demo plays: hide the playback bar, the HUD and notices, or show them again.", "p2sr_playback hide", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide playback bar", "While a demo plays: hide only the playback bar and keep the HUD, or show the bar again.", "p2sr_playback bar", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Previous demo", "While a fullgame run's demos play: go back to the run's demo before this one.", "p2sr_playback previous", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Next demo", "While a fullgame run's demos play: skip to the run's next demo.", "p2sr_playback next", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Trigger editor", "Practice mode: open the split trigger editor on this map.", "p2sr_trigger edit", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Drop a split zone", "Practice mode: drop a split zone where you stand, for the trigger editor.", "p2sr_trigger zone", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, false, 0, false, nullptr, 0 },

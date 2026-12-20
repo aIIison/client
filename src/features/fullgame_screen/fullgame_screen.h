@@ -282,6 +282,10 @@ namespace p2sr::fullgame {
 		// p2sr_fullgame_watch_list's for the game tests. false when none
 		// played.
 		bool watch_list( const std::vector< std::string >& paths, const char* title, const watch_bounds_t& bounds );
+		// the list that plays: the playback controls' Previous, Next and maps (#1486).
+		boards::DemoWatch& watch( ) noexcept {
+			return m_watch;
+		}
 		// stops a download going; what it fetched stays unplayed.
 		void cancel_download( );
 
