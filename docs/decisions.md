@@ -24,6 +24,26 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Partner timing keeps two choices; gel and bumps adapt too
+**Decision:** two corrections to the entry below. First, Partner timing stays as a row with two
+choices: the adaptive mode as the default, and a second one that doesn't adapt at all (the
+partner's run on its own clock: no waits, no links, nothing held for the runner). The choices
+are named so a player understands them without the docs. Second, the rule "wherever the
+partner's move depends on the runner, it adapts" has no exceptions by mechanic: gel and bumps
+in the air are covered unless real demos show they never decide a move. Rules the first plan
+hadn't checked against real data are checked, and what was checked is written into the plan.
+**Means:** `docs/recorded-partner-plan.md`: the choices are **Adapts to you** (`adaptive`,
+default) and **Exact playback** (today's Strict, value `strict` kept, renamed in every text; a
+saved `meetings` reads as `adaptive`). Contact (kind 9) now covers touches in the air and reads
+the demos' ground entity; carriers (kind 10) have a wait and a hold and read the projected
+entities' source portal; projectors and sprayers the runner switches are gates; a press group
+of any size replaces the two-button rule (Buttons' four timer buttons); gel is kind 11
+(#1503, AT6). The demos show gel does decide moves, so it is covered; its bounce rule and the
+engine's gel query are the parts not validated yet and stay off until AT6 proves them. The
+field types of #1495 were confirmed with REA in the Windows server. Issues #1495 to #1499,
+#1417 and #1430 updated. Replaces, in the entry below, "Strict … and the Partner timing row go"
+and "gel and bumps in the air are not waited for".
+
 ### 2026-12-20 · maintainer · Partner timing adapts to real dependencies
 **Decision:** the recorded partner's timing is wrong at the root: it waits at places the map
 defines, whether or not its next move needs the runner, which deadlocks Laser Crusher and leaves
