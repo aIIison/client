@@ -736,6 +736,13 @@ namespace p2sr::recorded_partner {
 				if( gap <= 0 )
 					continue;
 				const float fall = ( last - speed ) / static_cast< float >( gap );
+				// the moment after may still rise: velocities are from the
+				// moments around, so a bounce between two shows in both.
+				if( at == index + 1 && speed > last && demos::ground_at( track, moments[ at ].m_tick ) < 0 ) {
+					last = speed;
+					tick = moments[ at ].m_tick;
+					continue;
+				}
 				if( demos::ground_at( track, moments[ at ].m_tick ) >= 0 || speed <= 0.0f || fall < 5.0f || fall > 15.0f )
 					return false;
 				++flying;

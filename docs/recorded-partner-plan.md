@@ -546,7 +546,9 @@ or rides). AT5 adds it; nothing else depends on it.
     after `c`, no funnel, not in a `trigger_catapult` or `trigger_push` box, not standing on
     the other robot at `a`; the jump key in the last 3 moments only with a rise of 300 or
     more (a jump alone is 222, a jump off bounce gel goes higher); then 2 or more moments
-    within 8 ticks off the ground, rising, and slowing by 5 to 15 a tick (gravity, 10). The
+    within 8 ticks off the ground, rising, and slowing by 5 to 15 a tick (gravity, 10), the
+    first of them allowed to rise still (a moment's velocity is from the moments around it,
+    so a bounce between two shows in both: Come Along 904). The
     place is the feet at `a`. The false gains it rules out, named from the demos:
     - a step up a ledge: 4 or 8 units in a tick (a gain of 240 or 480) with the robot still
       on the ground: the flight after rules it out.
@@ -556,8 +558,8 @@ or rides). AT5 adds it; nothing else depends on it.
       5 ticks before, not the last moment, it isn't a gain.
     - a guest's frozen moments at a map's end (0 to 300, then 0 with no ground): the flight.
     Over the 94 demos of a full run and every chamber's world record board demos (both
-    robots) it fires only in gel chambers: Paint Redirect 829 (blue) and 860 (orange), Long
-    Jump Intro 1475, Bridge Gels (139238) 822. The speed rule fires only in the three speed
+    robots) it fires only in gel chambers: Paint Come Along 904, Paint Redirect 829 (blue) and
+    860 (orange), Long Jump Intro 1475, Bridge Gels (139238) 822. The speed rule fires only in the three speed
     gel chambers. A wall bounce (sideways) is not found, so it gets no link.
 - *Live:* `EngineBridge::paint_at( place, power )`, the gel on the surface under the place,
   equals the kind the move needs. AT6 finds the engine's own paint query with REA; no hook.
