@@ -7,10 +7,10 @@
 #   demo, the recorded partner orange from the guest's;
 # - partner blue (You play: Orange): the test drive plays orange (player 1)
 #   from the guest's demo, the partner blue from the host's.
-# Partner timing Adapts to you, the default; no cheats, and the player
+# Partner timing Adaptive, the default; no cheats, and the player
 # does nothing of its own (#1535):
 # - -Drive exact (the default): the driven player plays the WR's half on its
-#   own clock and never waits. Adapts to you must then match the recording:
+#   own clock and never waits. Adaptive must then match the recording:
 #   the run fails when the partner stood at all or finished more than
 #   outcome_late (6) ticks behind the WR (the Behind column);
 # - -Drive adaptive: the driven player waits where its run needed the

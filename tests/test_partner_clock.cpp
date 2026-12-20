@@ -2154,7 +2154,7 @@ namespace p2sr::tests {
 			return early && caught && loaded && cleared;
 		}
 
-		// Exact playback: the track plays one tick a tick whatever the links
+		// Exact: the track plays one tick a tick whatever the links
 		// and the runner do, no link's state touched, no loitering skipped,
 		// no catch up; signals at their ticks; after the end it stands in the
 		// exit box. the choice takes effect at the next start.
@@ -2305,7 +2305,7 @@ namespace p2sr::tests {
 		    { "partner clock gate wait", test_clock_gate_wait },
 		    { "partner clock link kinds", test_clock_link_kinds },
 		    { "partner clock catch up and savestates", test_clock_catch_up_and_savestates },
-		    { "partner clock exact playback", test_clock_exact },
+		    { "partner clock exact", test_clock_exact },
 		    { "partner clock no allocation", test_clock_no_allocation },
 		    { "partner clock laser phase", test_clock_laser_phase },
 		    { "partner gates world record laser strikes", test_world_record_laser_strikes },

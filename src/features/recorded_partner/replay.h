@@ -860,8 +860,8 @@ namespace p2sr::recorded_partner {
 		// that is freed after that long blocked. kept in both choices of
 		// Partner timing; each level start stands again.
 		void hold( std::int32_t tick, std::int32_t ticks );
-		// Partner timing (#1497): Adapts to you (false) plays the track's
-		// links against our game's state; Exact playback (true) plays it on
+		// Partner timing (#1497): Adaptive (false) plays the track's
+		// links against our game's state; Exact (true) plays it on
 		// its own clock, one track tick a server tick, and looks at no link.
 		// a track that ends before its exit box stands in it either way.
 		// takes effect at the next level start.
@@ -916,7 +916,7 @@ namespace p2sr::recorded_partner {
 		// point the partner hasn't got to: the meeting's index and the server
 		// ticks until the partner's arrival there, through a catch up when a
 		// link before it holds the partner (ticks -1: it can't catch up); -1
-		// otherwise, or in Exact playback.
+		// otherwise, or in Exact.
 		std::int32_t arriving( std::int32_t server_tick, std::int32_t& ticks ) const noexcept;
 		// the meeting point's join link was heard in our game since the level
 		// started (or its savestate's).
@@ -1121,7 +1121,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t                m_portals_looked[ 2 ][ 2 ]{ { -1, -1 }, { -1, -1 } };  // the server tick each was last looked for: one shared timer starved the others
 		vector_t                    m_runner_before{ };                                    // the other player at the last follow
 		bool                        m_runner_before_known{ };
-		bool                        m_exact{ };       // Exact playback, this level
+		bool                        m_exact{ };       // Exact, this level
 		bool                        m_trips_wait{ };  // set_trips_wait
 		bool                        m_exact_next{ };  // from the next level start
 		bool                        m_swap_portals{ };

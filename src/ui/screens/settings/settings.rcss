@@ -617,7 +617,6 @@ place-slot {
    takes RmlUi's focus or its Enter: the screen's keys act on the
    keyboard's row, so nothing is pressed twice. */
 .setting {
-	height: auto;
 	min-height: 44dp;
 	padding: 6dp 10dp 6dp 12dp;
 	border-bottom: 1dp #FFFFFF0A;
