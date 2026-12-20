@@ -522,7 +522,8 @@ the run, one robot used something the other one made ("Links", below). The plan 
 - **Partner timing** (Practice screen and Settings, `recorded_partner_timing`), two choices:
   - **Adapts to you** (default, `adaptive`): at a link's block tick the partner looks at our
     game (is the runner's portal where it serves, is the door open, has the runner come through).
-    If yes it plays on without slowing; if no it slows to a stop there and stands until it is.
+    If yes it plays on; if no it stops there and stands until it is. It never slows down before a
+    link (#1536).
     A runner who plays the recording's half on time sees the recording's partner tick for tick.
     A late runner makes the partner late by exactly its wait, and it takes that back wherever
     its recording loitered for its old partner.

@@ -1703,9 +1703,9 @@ namespace p2sr::tests {
 			return started && on;
 		}
 
-		// an unfree link: the rate falls over ramp_ticks, never past its
-		// block; it goes on m_lag after its check first passes, and a check
-		// that stops passing starts over.
+		// an unfree link (AT9): full speed up to its block and standing on
+		// it, never past; it goes on m_lag after its check first passes, at
+		// full speed on that tick, and a check that stops passing starts over.
 		bool test_clock_unfree( ) {
 			using namespace recorded_partner;
 			link_t door = link_at( link_kind_t::gate, link_side_t::wait );
@@ -1713,17 +1713,14 @@ namespace p2sr::tests {
 			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 0 );
 			rig.m_replay.start( 1000 );
-			double before = 600.0, step = 1.0;
-			bool   ramp = true, slowed = false;
+			bool full = true, still = true;
 			for( std::int32_t tick = 1000; tick <= 1150; ++tick ) {
 				rig.follow( tick, tick );
-				const double now = rig.m_replay.track( ), moved = now - before;
-				ramp   = ramp && now <= 650.0 && moved <= step + 1e-9 && ( before < 620.0 || now >= 650.0 || moved >= slowest_rate - 1e-9 );
-				slowed = slowed || ( moved < 1.0 && before >= 620.0 && before < 622.0 );
-				step   = tick > 1000 ? moved : step;
-				before = now;
+				const double now = rig.m_replay.track( );
+				full             = full && ( tick > 1050 || now == 600.0 + ( tick - 1000 ) );
+				still            = still && ( tick < 1050 || now == 650.0 );
 			}
-			const bool stands = ramp && slowed && rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0 && rig.m_replay.waited( ) > 0;
+			const bool stands = full && still && rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0 && rig.m_replay.waited( ) > 0;
 			rig.m_value       = 1;
 			rig.follow( 1151, 1155 );
 			const bool lagging = rig.m_replay.track( ) == 650.0;
@@ -1745,7 +1742,7 @@ namespace p2sr::tests {
 			again.follow( 1160, 1160 );
 			const bool after = over && again.m_replay.track( ) == 651.0;
 			if( !( stands && lagging && goes && after ) )
-				std::printf( "    clock unfree: stands %d (ramp %d slowed %d %.2f) lagging %d goes %d after %d (%d %.2f)\n", stands, ramp, slowed, rig.m_replay.track( ), lagging,
+				std::printf( "    clock unfree: stands %d (full %d still %d %.2f) lagging %d goes %d after %d (%d %.2f)\n", stands, full, still, rig.m_replay.track( ), lagging,
 				             goes, after, reset, again.m_replay.track( ) );
 			return stands && lagging && goes && after;
 		}

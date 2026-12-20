@@ -315,7 +315,7 @@ Two failures, both read from the code and the world record demos (`board_<id>.de
 | Waits at the map's meeting points plus D1 to D4 (RP5) | **rejected** on 2026-12-20: it stops the partner at places, so it can stop it before something the runner needs (Laser Crusher), and its matches were events and colours (Flings) |
 | A script per map | rejected: an author per map |
 | Links from the recording's own cause and effect, checked against the game's state (**chosen**) | no per-map data beyond the meetings files, no deadlock by construction (below) |
-| A general time warp (the partner faster or slower between links) | rejected: nothing needs it. A recorded partner can't honestly be faster than its run, and a slower one only makes the runner wait. The two cases that matter are covered: the slow-down into a block tick, and skipping the recording's loitering |
+| A general time warp (the partner faster or slower between links) | rejected: nothing needs it. A recorded partner can't honestly be faster than its run, and a slower one only makes the runner wait. The two cases that matter are covered: standing at a block tick, and skipping the recording's loitering |
 
 ### Words
 
@@ -1542,6 +1542,12 @@ hold the rules. AT7 and AT8 run in parallel (different folders), then AT9. PRs g
   exact, the partner never stands and no run ends more than 6 ticks behind the record; late by
   120, every run finishes with no stand for good. A chamber failing only when late gets its own
   issue, naming the link and the check.
+- **Measured** (#1540, Windows, hidden, exact drive unless named; before AT9 in brackets): Flings
+  779 both sides, Vertical Flings blue 823, orange 825 with a 2-tick stand at `@exit_door` (the
+  driven blue's `race_button_1` lands 3 ticks late; [825 slowing]); `-Late 120` Flings 898 / 899,
+  Vertical Flings 945 / 943. Orange partner: Laser Crusher 564 (565), Turret Ninja 796 (795),
+  Bridge Testing 1988 with 7 ticks at two gate waits [1992], Propulsion Retrieval 903 [932];
+  Turret Walls and Catapult Catch don't finish, as before AT9. The full sweep is deferred.
 
 ### Part 2, wave A
 
