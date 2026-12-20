@@ -538,8 +538,11 @@ namespace p2sr::recorded_partner {
 		// stands until the game respawns it, and the next placement puts it
 		// back where it died. played on dead, it would pass the triggers on
 		// its way without touching them and come back past them.
+		// not before it first lives: the game spawns it after our timer starts.
 		std::int64_t life{ };
-		const bool   dead = m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_lifeState", life ) && life != 0;
+		const bool   read = m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_lifeState", life );
+		m_lived           = m_lived || ( read && life == 0 );
+		const bool dead   = m_lived && read && life != 0;
 		if( dead != m_dead )
 			console_detail( dead ? "[p2sr] %s: killed at track tick %.1f; it stands there until the game respawns it\n"
 			                     : "[p2sr] %s: respawned; it goes on from track tick %.1f, where it was killed\n",

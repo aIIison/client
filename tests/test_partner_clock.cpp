@@ -1799,9 +1799,18 @@ namespace p2sr::tests {
 			rig.m_value      = 0;
 			rig.follow( 1061, 1061 );
 			const bool goes = stood && rig.m_replay.track( ) == alive + 1.0;
-			if( !goes )
-				std::printf( "    clock dead: stood %d (%.2f against %.2f) goes %d\n", stood, rig.m_replay.track( ), alive, goes );
-			return goes;
+
+			// not yet spawned when our timer starts: it plays on as before.
+			hold_rig_t spawning;
+			spawning.m_entities[ 1 ].m_class = "player";
+			spawning.m_field                 = "m_lifeState";
+			spawning.m_value                 = 2;
+			spawning.m_runner.m_known        = true;
+			spawning.m_replay.start( 1000 );
+			const bool plays = on_time( spawning, 1000, 1020 );
+			if( !( goes && plays ) )
+				std::printf( "    clock dead: stood %d (%.2f against %.2f) goes %d plays %d\n", stood, rig.m_replay.track( ), alive, goes, plays );
+			return goes && plays;
 		}
 
 		// a free link is passed at rate 1; on time its loitering plays as
