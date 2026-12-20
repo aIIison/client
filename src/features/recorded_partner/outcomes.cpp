@@ -691,18 +691,20 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// while the run holds an object, ours is where the run's was, with its
-	// angles, each tick: the game's own hold trails it by 5 to 25 units, and
-	// a reflection cube that far off sends the laser past what the run's hit
-	// (Turret Ninja's second turret, #1516). where the recording can't say
-	// where it was, across a teleport (the player's or the object's step
-	// through a portal, or the placement before) and past its last packet in
-	// hand, or when its path is a guess (made during the run), it is held
-	// along the player's view at the run's distance from the eye, and put
-	// back there once it was left behind: at once after a
-	// teleport (Bridge Testing's ball, #1515), else after held_grace ticks
-	// (a pickup that didn't take). from the pickup's turn to be done
-	// (outcome_late) to held_grace past the run's drop.
+	// while the run holds an object, the game's own hold carries ours as the
+	// run's carried it, and it is put back where the run's was once it was
+	// left behind: at once after a teleport (Bridge Testing's ball, #1515),
+	// else after held_grace ticks (a pickup that didn't take). it isn't moved
+	// while held: moved each tick, the hold turns it with the player's view,
+	// not as what it touches turns it, and Catapult Catch's cube came 55
+	// degrees off the run's and its bounds reached the fizzler beside it
+	// (#1524); left alone it stays within 9 units of the run's place, turned
+	// as the run's. where the recording can't say where it was, across a
+	// teleport (the player's or the object's step through a portal, or the
+	// placement before) and past its last packet in hand, or when its path is
+	// a guess (made during the run), it is put along the player's view at the
+	// run's distance from the eye. from the pickup's turn to be done
+	// (outcome_late) to the run's drop, or held_grace past it for a guess.
 	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
 		const bool jumped = m_jumped;
 		m_jumped          = false;
@@ -743,14 +745,6 @@ namespace p2sr::recorded_partner {
 				continue;
 			}
 			const float away = apart( ours.m_position, expected );
-			if( known ) {
-				held.m_off = 0;
-				m_sources.m_move( m_sources.m_context, held.m_ours, &object.m_position, &object.m_angles, &object.m_velocity );
-				if( away > held_reach )
-					console_detail( "[p2sr] %s: what it holds (ours %d, the run's %d) was %.0f units from the run's place at run tick %d; it is put there\n", m_name,
-					                held.m_ours, held.m_entity, static_cast< double >( away ), tick );
-				continue;
-			}
 			if( away <= held_reach ) {
 				held.m_off = 0;
 				continue;
@@ -758,7 +752,7 @@ namespace p2sr::recorded_partner {
 			if( !jumped && ++held.m_off < held_grace )
 				continue;
 			held.m_off = 0;
-			if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, nullptr, &player.m_velocity ) )
+			if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, known ? &object.m_angles : nullptr, known ? &object.m_velocity : &player.m_velocity ) )
 				console_detail( "[p2sr] %s: what it holds (ours %d, the run's %d) was %.0f units from its hands at run tick %d; it is put back there (%.1f %.1f %.1f)\n", m_name,
 				                held.m_ours, held.m_entity, static_cast< double >( away ), tick, static_cast< double >( expected.m_x ), static_cast< double >( expected.m_y ),
 				                static_cast< double >( expected.m_z ) );
