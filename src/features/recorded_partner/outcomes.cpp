@@ -64,8 +64,8 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the VScript expression for our entity of an outcome: the button
-		// named as in the run nearest its place, or the object of class
-		// nearest at.
+		// named as in the run nearest its place (an unnamed one by index),
+		// or the object of class nearest at.
 		bool find_script( const partner_outcome_t& outcome, const char* class_name, const vector_t& at, char* text, std::size_t size ) {
 			int written{ };
 			if( outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ) {
@@ -73,6 +73,13 @@ namespace p2sr::recorded_partner {
 					return false;
 				written = std::snprintf( text, size, R"(Entities.FindByClassnameNearest("%s",Vector(%.2f,%.2f,%.2f),%.0f))", class_name, static_cast< double >( at.m_x ),
 				                         static_cast< double >( at.m_y ), static_cast< double >( at.m_z ), static_cast< double >( object_reach ) );
+			} else if( !outcome.m_name[ 0 ] ) {
+				// an unnamed button (#1521): ours at the run's index (a map's
+				// entity has the same in every game of it), when it stands
+				// where the run's did.
+				written = std::snprintf( text, size, R"((function(e){return e&&(e.GetOrigin()-Vector(%.2f,%.2f,%.2f)).Length()<=%.0f?e:null})(EntIndexToHScript(%d)))",
+				                         static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
+				                         static_cast< double >( outcome.m_position.m_z ), static_cast< double >( object_reach ), outcome.m_entity );
 			} else {
 				if( !plain( outcome.m_name ) )
 					return false;
@@ -81,6 +88,13 @@ namespace p2sr::recorded_partner {
 				                         static_cast< double >( outcome.m_position.m_z ) );
 			}
 			return written > 0 && static_cast< std::size_t >( written ) < size;
+		}
+
+		// its name in the log: the entity's, else what it is.
+		const char* label( const partner_outcome_t& outcome ) noexcept {
+			if( outcome.m_name[ 0 ] )
+				return outcome.m_name;
+			return outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ? "an object" : "an unnamed button";
 		}
 
 		bool settled( const partner_outcome_t& outcome ) noexcept {
@@ -490,21 +504,21 @@ namespace p2sr::recorded_partner {
 			return;
 		m_relayed.push_back( outcome.m_entity );
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
-		console_detail( "[p2sr] %s: listens for what %s (the run's entity %d) does in our game\n", m_name, object ? found.m_class : outcome.m_name, outcome.m_entity );
+		console_detail( "[p2sr] %s: listens for what %s (the run's entity %d) does in our game\n", m_name, object ? found.m_class : label( outcome ), outcome.m_entity );
 	}
 
 	void Replay::land( partner_outcome_t& outcome, std::int32_t server_tick, const char* how ) {
 		outcome.m_landed = server_tick;
 		++m_outcomes_landed;
 		console_detail( "[p2sr] %s: its %s of %s (run tick %d) happened in our game at run tick %d%s\n", m_name, outcome_kind_name( outcome.m_kind ),
-		                outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, run_tick( server_tick ), how );
+		                label( outcome ), outcome.m_tick, run_tick( server_tick ), how );
 	}
 
 	// it didn't happen in our game: done for the player as the run's player
 	// did it: a portal placed for it (place_portal), and an object in hand
 	// (or not) already is.
 	void Replay::deliver( partner_outcome_t& outcome, std::int32_t server_tick ) {
-		const char* name = outcome.m_name[ 0 ] ? outcome.m_name : "an object";
+		const char* name = label( outcome );
 		const auto  miss = [ & ]( const char* why ) {
             outcome.m_missed = true;
             ++m_outcomes_missed;
@@ -633,7 +647,7 @@ namespace p2sr::recorded_partner {
 				outcome.m_missed = true;
 				++m_outcomes_missed;
 				console_detail( "[p2sr] %s: its %s of %s at run tick %d is passed over (run tick %d)\n", m_name, outcome_kind_name( outcome.m_kind ),
-				                outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, tick );
+				                label( outcome ), outcome.m_tick, tick );
 				continue;
 			}
 			deliver( outcome, server_tick );

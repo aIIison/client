@@ -454,7 +454,7 @@ namespace p2sr::boards {
 		std::vector< demos::gate_change_t >     gates;
 		std::vector< demos::server_tick_t >     ticks;
 		std::vector< demos::console_command_t > commands;
-		demos::read_presses( bytes, size, presses, true );
+		demos::read_presses( bytes, size, presses );
 		demos::read_gate_changes( bytes, size, demos::seen_by_blue, gates );
 		if( !coop )
 			demos::read_server_ticks( bytes, size, ticks );

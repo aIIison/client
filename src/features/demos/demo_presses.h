@@ -8,7 +8,7 @@
 #include <vector>
 
 // the buttons of a coop run going down and up (#1004), read from a demo's
-// entity updates (demo_entities.h): each named button's animation
+// entity updates (demo_entities.h): each button's animation
 // (m_nSequence) leaving the one it rests in, and coming back to it. a
 // floor button (CPropFloorButton, also on walls) is pressed by touch; a
 // pedestal or wall button (prop_button and the like, CBaseAnimating or
@@ -33,20 +33,15 @@ namespace p2sr::demos {
 		vector_t     m_position;    // where it was then; zero when not sent
 	};
 
-	// the kind of button an entity of a server class with a targetname is;
-	// false for none (doors, unnamed entities and every other class).
-	// unnamed: an entity without a name counts too (#1146), told apart by
-	// where it is.
-	bool press_kind( const char* class_name, const char* name, press_kind_t& kind, bool unnamed = false ) noexcept;
+	// the kind of button an entity of a server class is; false for none
+	// (doors and every other class). an unnamed one counts too (#1146,
+	// #1521: Vault Entrance's sprayer buttons), told apart by where it is.
+	bool press_kind( const char* class_name, const char* name, press_kind_t& kind ) noexcept;
 
 	// follows the buttons' animations through a demo's packets. the parts
 	// are fed by the reader (read_presses) and by the tests.
 	class PressTracker {
 	public:
-		explicit PressTracker( bool unnamed = false ) noexcept
-		    : m_unnamed( unnamed ) {
-		}
-
 		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value, bool from_baseline );
 		// the packet on a server tick is read: its changes go to changes.
 		void packet( std::int32_t tick, std::vector< press_change_t >& changes );
@@ -66,11 +61,9 @@ namespace p2sr::demos {
 		};
 		std::unordered_map< std::int32_t, entity_t > m_entities;
 		std::vector< std::int32_t >                  m_in_packet;
-		bool                                         m_unnamed{ };
 	};
 
 	// a demo's button changes in tick order. false when the demo's entities
 	// can't be read to the end (changes then holds those read before).
-	// unnamed: unnamed buttons' too (press_kind).
-	bool read_presses( const std::uint8_t* bytes, std::size_t size, std::vector< press_change_t >& changes, bool unnamed = false );
+	bool read_presses( const std::uint8_t* bytes, std::size_t size, std::vector< press_change_t >& changes );
 }

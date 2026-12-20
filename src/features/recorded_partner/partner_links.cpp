@@ -205,9 +205,9 @@ namespace p2sr::recorded_partner {
 			// Retrieval's orange over the panels blue's button turns, which
 			// move at 864, 32 ticks after it left the ground). a door or a
 			// fizzler keeps its block: it never passes one our game hasn't
-			// opened.
+			// opened, and a single portal isn't flown into (pressed_source).
 			const demos::gate_kind_t gate    = link.m_gates[ 0 ].m_kind;
-			const bool               trusted = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier ||
+			const bool               trusted = ( link.m_kind == link_kind_t::portal && link.m_gates[ 1 ].m_name[ 0 ] ) || link.m_kind == link_kind_t::carrier ||
 			                     ( link.m_kind == link_kind_t::gate && ( gate == demos::gate_kind_t::mover || gate == demos::gate_kind_t::projector ) );
 			if( trusted && link.m_side == link_side_t::wait && link.m_block >= 0 && link.m_block + outcome_late < link.m_made )
 				link.m_block = none;
@@ -865,6 +865,34 @@ namespace p2sr::recorded_partner {
 			link.m_made       = std::max( { source.m_open, entry->m_open, exit->m_open } );
 		}
 
+		// 1 before the partner's own press of a button that switched a gel
+		// link's sprayer on: the stream's portal the runner placed first,
+		// alone (#1521). the sprayer runs for a while only, so pressed before
+		// the runner got that far, its gel misses the pair for good. the
+		// portal itself, not the runner's place: it is shot from afar
+		// (Propulsion Retrieval's orange walks away from it as it shoots).
+		void pressed_source( const replay_demo_t& demo, const demos::map_io_t& io, const link_t& gel, std::vector< link_t >& out ) {
+			const demos::gate_t& source = gel.m_source;
+			if( !gel.m_gates[ 1 ].m_name[ 0 ] )
+				return;
+			const demos::gate_t&             first   = gel.m_gates[ 0 ].m_open <= gel.m_gates[ 1 ].m_open ? gel.m_gates[ 0 ] : gel.m_gates[ 1 ];
+			const std::vector< std::size_t > sources = behind( io, source );
+			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
+				const std::int32_t q = outcome.m_tick;
+				if( !partner_presses( outcome ) || q > source.m_open || q < source.m_open - settle_cap || !leads_to( io, sources, outcome.m_name, outcome.m_position ) )
+					continue;
+				const bool known = std::any_of( out.begin( ), out.end( ), [ & ]( const link_t& one ) {
+					return one.m_kind == link_kind_t::portal && one.m_used == q && one.m_gates[ 0 ].m_entity == first.m_entity && one.m_gates[ 0 ].m_open == first.m_open;
+				} );
+				if( known )
+					continue;
+				link_t link       = make( link_kind_t::portal, link_side_t::wait, first.m_open, q );
+				link.m_gates[ 0 ] = first;
+				finish( demo, link, q );
+				out.push_back( link );
+			}
+		}
+
 		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, std::vector< link_t >& out ) {
 			const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
 				return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
@@ -880,6 +908,7 @@ namespace p2sr::recorded_partner {
 				gel_source( demo, io, move, link );
 				finish( demo, link, move.m_tick );
 				out.push_back( link );
+				pressed_source( demo, io, link, out );
 			}
 		}
 	}

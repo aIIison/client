@@ -538,6 +538,12 @@ namespace p2sr::tests {
 			partner_outcome_t bad = press;
 			copy_text( bad.m_name, sizeof( bad.m_name ), "a\"b" );
 			const bool refused = !relay_command( bad, 1, nullptr, at, quoted ) && !deliver_command( bad, 1, nullptr, at, quoted );
+			// an unnamed button (#1521): ours at the run's index, where the run's stood.
+			partner_outcome_t unnamed = press;
+			unnamed.m_name[ 0 ]       = '\0';
+			std::string by_index;
+			const bool  indexed = relay_command( unnamed, 1, nullptr, at, by_index ) && has( by_index, "EntIndexToHScript(110)" ) &&
+			                     has( by_index, "Vector(4040.00,-470.50,160.00)" );
 
 			const auto delivers = [ & ]( outcome_kind_t kind, const char* part ) {
 				partner_outcome_t one = kind == outcome_kind_t::pickup || kind == outcome_kind_t::drop ? pickup : press;
@@ -558,9 +564,10 @@ namespace p2sr::tests {
 			                   !relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110 1 2", slot, entity, down ) &&
 			                   !relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110", slot, entity, down ) &&
 			                   !relay_heard( "p2sr_outcome", "FireUser4", nullptr, slot, entity, down );
-			if( !( relays && refused && delivered && heard ) )
-				std::printf( "    outcome commands: relays %d (%s) refused %d delivered %d (%s) heard %d\n", relays, relay.c_str( ), refused, delivered, line.c_str( ), heard );
-			return relays && refused && delivered && heard;
+			if( !( relays && refused && indexed && delivered && heard ) )
+				std::printf( "    outcome commands: relays %d (%s) refused %d indexed %d (%s) delivered %d (%s) heard %d\n", relays, relay.c_str( ), refused, indexed,
+				             by_index.c_str( ), delivered, line.c_str( ), heard );
+			return relays && refused && indexed && delivered && heard;
 		}
 
 		// #1004, the ten coop world records with board demos
