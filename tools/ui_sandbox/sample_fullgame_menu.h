@@ -23,7 +23,10 @@
 // shows the Board tab on Cooperative: All Main Courses, board-sp on Single
 // Player (No SLA), with speedrun.com's recorded answers from
 // tests/fixtures/speedrun; board-download is the coop board with a run's
-// demos downloading (#1426).
+// demos downloading (#1426). board-long, board-more and board-more-failed
+// page through a made-up Single Player board of long_board_runs runs (#1510):
+// scrolled to its end with every page in, with the second page loading for
+// three seconds, and with it failed.
 namespace p2sr::sandbox {
 	class SampleFullgameMenu {
 	public:
@@ -38,6 +41,9 @@ namespace p2sr::sandbox {
 		// LiveSplit import; empty: none of them.
 		bool start( const std::string& badge, const std::string& stats );
 
+		// the screen's frame, as the game sends it: the board's pages come in.
+		void frame( );
+
 	private:
 		static bool start_map( void* context, const char* map, bool practice );
 		static bool load( void* context, const char* save, bool practice );
@@ -45,8 +51,9 @@ namespace p2sr::sandbox {
 		bool        start_import( const std::string& stage );
 		bool        start_board( const std::string& stage );
 
-		// speedrun.com's answers from the test fixtures; a demo download
-		// that stays at 45% until it is cancelled.
+		// speedrun.com's answers from the test fixtures, or the made-up long
+		// board's pages; a demo download that stays at 45% until it is
+		// cancelled.
 		static os::http_response_t board_answer( void* context, const os::http_request_t& request );
 		static os::http_response_t demo_answer( void* context, const os::http_request_t& request );
 
@@ -59,6 +66,7 @@ namespace p2sr::sandbox {
 		std::string                       m_folder;
 		std::string                       m_saves;
 		std::string                       m_run_saves;
+		std::string                       m_stage;  // the --fullgame-menu stage
 		game_state_t                      m_state{ };
 	};
 }

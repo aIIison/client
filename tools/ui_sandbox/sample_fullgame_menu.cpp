@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <iterator>
@@ -38,6 +39,26 @@ namespace p2sr::sandbox {
 		// chapters 1 and 3. --fullgame-menu stats many has 1000 attempts.
 		constexpr std::size_t reached[]{ 0, 2, 0, 1, 2, 0, 3, 2, 0, 5, 1, 2, 0, 7, 2 };
 		constexpr std::size_t many_resets = 997;
+
+		// the made-up board the pages scroll through (#1510).
+		constexpr std::int32_t long_board_runs = 250;
+
+		// speedrun.com's answer for a board's top places of the made-up
+		// board: guests with made-up names, every third run with demos on Drive.
+		std::string long_board_answer( std::int32_t top ) {
+			static const char* const names[]{ "moonlit", "tachyon", "brightlane", "kestrel", "quietfox", "ember", "lumen", "orbit", "sable", "wren" };
+			std::string              runs;
+			for( std::int32_t place = 1; place <= std::min( top, long_board_runs ); ++place ) {
+				char run[ 768 ];
+				std::snprintf( run, sizeof( run ),
+				               "%s{\"place\":%d,\"run\":{\"id\":\"sandbox%d\",\"weblink\":\"https://www.speedrun.com/portal_2/runs/sandbox%d\",\"comment\":\"%s\",\"date\":\"2025-%02d-%02d\","
+				               "\"times\":{\"primary_t\":%.3f},\"players\":[{\"rel\":\"guest\",\"name\":\"%s%d\"}]}}",
+				               place > 1 ? "," : "", place, place, place, place % 3 == 0 ? "demos: https://drive.google.com/drive/folders/1sAnDb0xS4mPl3dEm0sF0lDeR1d2345" : "", 1 + place % 12, 1 + place % 28,
+				               3294.5 + place * 4.137, names[ place % 10 ], place );
+				runs += run;
+			}
+			return "{\"data\":{\"runs\":[" + runs + "],\"players\":{\"data\":[]}}}";
+		}
 
 		std::int32_t ticks( double seconds ) {
 			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
@@ -205,7 +226,8 @@ namespace p2sr::sandbox {
 			std::printf( "[ui_sandbox] would open %s\n", url );
 			return true;
 		};
-		m_screen.set_board_transport( &board_answer, nullptr );
+		m_stage = stats;
+		m_screen.set_board_transport( &board_answer, this );
 		m_screen.set_demo_transport( &demo_answer, nullptr );
 		if( !m_screen.install( sources ) )
 			return false;
@@ -218,9 +240,14 @@ namespace p2sr::sandbox {
 
 		if( stats == "livesplit" || stats == "livesplit-one" || stats == "livesplit-start" || stats == "imported" )
 			return start_import( stats );
-		if( stats == "board" || stats == "board-sp" || stats == "board-download" )
+		if( stats.rfind( "board", 0 ) == 0 )
 			return start_board( stats );
 		return true;
+	}
+
+	void SampleFullgameMenu::frame( ) {
+		// at the menu.
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 	}
 
 	bool SampleFullgameMenu::add_runs( const std::string& stats ) {
@@ -277,13 +304,36 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	os::http_response_t SampleFullgameMenu::board_answer( void*, const os::http_request_t& request ) {
+	os::http_response_t SampleFullgameMenu::board_answer( void* context, const os::http_request_t& request ) {
 		const std::string   url  = request.m_url ? request.m_url : "";
 		const char*         name = url.find( "/category/l9kv40kg" ) != std::string::npos   ? "board_coop_amc.json"
 		                           : url.find( "/category/jzd33ndn" ) != std::string::npos ? "board_sp.json"
 		                                                                                   : nullptr;
 		os::http_response_t response;
 		std::string         body;
+
+		// the made-up long board: its second page comes after three seconds
+		// (board-more), or fails (board-more-failed).
+		const std::string& stage  = static_cast< SampleFullgameMenu* >( context )->m_stage;
+		const std::size_t  top    = url.find( "top=" );
+		const std::int32_t places = top != std::string::npos ? std::atoi( url.c_str( ) + top + 4 ) : 0;
+		if( stage == "board-long" || stage.rfind( "board-more", 0 ) == 0 ) {
+			const auto late = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 3 };
+			while( places > 100 && stage == "board-more" && std::chrono::steady_clock::now( ) < late ) {
+				if( request.m_cancel && request.m_cancel->load( ) ) {
+					response.m_status = os::http_status_t::cancelled;
+					return response;
+				}
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
+			}
+			if( places > 100 && stage == "board-more-failed" ) {
+				response.m_status = os::http_status_t::http_error;
+				response.m_code   = 500;
+				return response;
+			}
+			body = long_board_answer( places );
+			name = nullptr;
+		}
 		if( name ) {
 			const auto    file = std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" / "fixtures" / "speedrun" / name;
 			std::ifstream in{ file, std::ios::binary };
@@ -314,7 +364,8 @@ namespace p2sr::sandbox {
 	// the Board tab on a coop or single player category, once its board
 	// is in: the screen picks up the answer on its frames.
 	bool SampleFullgameMenu::start_board( const std::string& stage ) {
-		const char* category = stage == "board-sp" ? "sp" : "coop_amc";
+		const bool  long_board = stage == "board-long" || stage.rfind( "board-more", 0 ) == 0;
+		const char* category   = stage == "board-sp" || long_board ? "sp" : "coop_amc";
 		for( std::size_t index = 0; index < fullgame::category_count; ++index ) {
 			if( std::strcmp( fullgame::categories[ index ].m_id, category ) == 0 )
 				m_screen.select_category( static_cast< std::int32_t >( index ) );
@@ -327,6 +378,20 @@ namespace p2sr::sandbox {
 		}
 		if( m_screen.board( ).m_loading || m_screen.board( ).m_count == 0 )
 			return false;
+
+		// scrolled to the last run, which asks the next page: until the board
+		// ends (board-long), or the second page is out (board-more) or failed.
+		const auto pages_deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
+		for( std::uint64_t frame = 2000; long_board && std::chrono::steady_clock::now( ) < pages_deadline; ++frame ) {
+			const fullgame::board_pages_t& pages = m_screen.board_pages( );
+			if( !pages.m_asking ) {
+				m_screen.jump_board( static_cast< std::int32_t >( m_screen.board_runs( ) ) - 1 );
+				if( pages.m_ended || pages.m_failed || stage == "board-more" )
+					break;
+			}
+			m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+		}
 
 		if( stage == "board-download" ) {
 			if( !m_screen.watch_run( 0 ) )

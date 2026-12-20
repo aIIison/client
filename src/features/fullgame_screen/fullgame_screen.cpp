@@ -2,10 +2,12 @@
 
 #include "game_maps.h"
 #include "display_format.h"
+#include "row_window.h"
 #include "screen_input.h"
 #include "text.h"
 #include "ticks.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -40,6 +42,14 @@ namespace p2sr::fullgame {
 		    { "demos", ui_value_t::integer, offsetof( board_row_t, m_demos ), 0 },
 		    { "demos_note", ui_value_t::text, offsetof( board_row_t, m_demos_note ), sizeof( board_row_t::m_demos_note ) },
 		    { "has_video", ui_value_t::toggle, offsetof( board_row_t, m_has_video ), 0 },
+		};
+
+		const ui_field_t window_fields[]{
+		    { "first", ui_value_t::integer, offsetof( board_window_t, m_first ), 0 },
+		    { "total", ui_value_t::integer, offsetof( board_window_t, m_total ), 0 },
+		    { "capacity", ui_value_t::integer, offsetof( board_window_t, m_capacity ), 0 },
+		    { "jump", ui_value_t::integer, offsetof( board_window_t, m_jump ), 0 },
+		    { "serial", ui_value_t::integer, offsetof( board_window_t, m_serial ), 0 },
 		};
 
 		// the row's runners and time, which name a watched run on the
@@ -277,7 +287,10 @@ namespace p2sr::fullgame {
 		        ui.bind_integer( m_model, "download_percent", &board.m_download_percent ) && text( "download", board.m_download, sizeof( board.m_download ) ) &&
 		        ui.bind_toggle( m_model, "can_practise_run", &board.m_can_practise_run ) &&
 		        ui.bind_toggle( m_model, "can_practise_partner", &board.m_can_practise_partner ) &&
-		        list( "board_rows", board_fields, sizeof( board_fields ) / sizeof( board_fields[ 0 ] ), board.m_rows.data( ), sizeof( board_row_t ), &board.m_count );
+		        list( "board_rows", board_fields, sizeof( board_fields ) / sizeof( board_fields[ 0 ] ), board.m_rows.data( ), sizeof( board_row_t ), &board.m_count ) &&
+		        list( "board_window", window_fields, sizeof( window_fields ) / sizeof( window_fields[ 0 ] ), &m_window, sizeof( board_window_t ), &m_window_count ) &&
+		        ui.bind_toggle( m_model, "board_more", &board.m_more ) && ui.bind_toggle( m_model, "board_more_failed", &board.m_more_failed ) &&
+		        ui.bind_integer( m_model, "board_more_row", &board.m_more_row );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -335,6 +348,14 @@ namespace p2sr::fullgame {
 			if( argument_number( arguments, count, row ) )
 				static_cast< FullgameScreen* >( context )->practise_run( row );
 		} );
+		event( "scroll_board", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t first{ };
+			if( argument_number( arguments, count, first ) )
+				static_cast< FullgameScreen* >( context )->scroll_board( first );
+		} );
+		event( "retry_board", []( void* context, const char* const*, std::size_t ) {
+			static_cast< FullgameScreen* >( context )->retry_board( );
+		} );
 		event( "practise_partner", []( void* context, const char* const*, std::size_t ) {
 			static_cast< FullgameScreen* >( context )->practise_partner( );
 		} );
@@ -362,6 +383,8 @@ namespace p2sr::fullgame {
 		m_board_request = speedrun::invalid_request;
 		m_board_category.clear( );
 		m_runs.clear( );
+		m_pages       = { };
+		m_window      = { };
 		m_board       = { };
 		m_board_shown = false;
 		if( m_sources.m_events )
@@ -642,13 +665,79 @@ namespace p2sr::fullgame {
 			m_speedrun.install( m_user_data.c_str( ) );
 		}
 
+		// a new board: no slot holds a run, and the list starts at the top.
 		m_board_category = category.m_id;
 		m_runs.clear( );
+		m_pages = { };
+		for( board_row_t& row : m_board.m_rows )
+			row.m_run = -1;
 		m_board.m_count     = 0;
 		m_board.m_head[ 0 ] = '\0';
-		m_board_request     = m_speedrun.board( category.m_id );
-		m_board.m_loading   = m_board_request != speedrun::invalid_request;
+		m_window.m_first    = 0;
+		m_window.m_capacity = static_cast< std::int32_t >( board_window_rows );
+		m_window.m_jump     = 0;
+		++m_window.m_serial;
+		ask_page( speedrun::board_top );
+		m_board.m_loading = m_pages.m_asking;
 		copy_text( m_board.m_note, m_board.m_loading ? "Loading the board\xE2\x80\xA6" : "The board couldn't load" );
+		show_more( );
+	}
+
+	void FullgameScreen::ask_page( std::int32_t top ) {
+		m_board_request  = m_speedrun.board( m_board_category.c_str( ), top );
+		m_pages.m_asking = m_board_request != speedrun::invalid_request;
+		m_pages.m_failed = !m_pages.m_asking;
+	}
+
+	// the loading row under the runs: while a page after the first is out
+	// or failed. it keeps its row while it fades out under the new runs.
+	void FullgameScreen::show_more( ) {
+		const bool more = !m_runs.empty( ) && ( m_pages.m_asking || m_pages.m_failed );
+		if( more && !m_board.m_more )
+			m_board.m_more_row = static_cast< std::int32_t >( m_runs.size( ) );
+		m_board.m_more        = more;
+		m_board.m_more_failed = m_pages.m_failed;
+		m_window.m_total      = static_cast< std::int32_t >( m_runs.size( ) ) + ( more ? 1 : 0 );
+	}
+
+	void FullgameScreen::scroll_board( std::int32_t first ) {
+		const auto total = static_cast< std::int32_t >( m_runs.size( ) );
+		if( total == 0 )
+			return;
+
+		m_window.m_first = std::clamp( first, 0, std::max( 0, total - m_window.m_capacity ) );
+		m_board.m_count  = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ), m_board.m_rows.size( ) );
+		if( const std::int32_t top = next_page( m_pages, m_runs.size( ), m_window.m_first + static_cast< std::int32_t >( m_board.m_count ) ) )
+			ask_page( top );
+		show_more( );
+		publish_rows( );
+	}
+
+	void FullgameScreen::jump_board( std::int32_t row ) {
+		const auto total = static_cast< std::int32_t >( m_runs.size( ) );
+		if( row < 0 || row >= total )
+			return;
+
+		m_window.m_jump = row;
+		++m_window.m_serial;
+		scroll_board( row_window_around( total, m_window.m_capacity, row ) );
+	}
+
+	void FullgameScreen::retry_board( ) {
+		if( const std::int32_t top = retry_page( m_pages ) )
+			ask_page( top );
+		show_more( );
+		publish_rows( );
+	}
+
+	// a scroll changes the rows, the window and the loading row only: the
+	// rest of the screen's model isn't read again.
+	void FullgameScreen::publish_rows( ) {
+		if( !m_sources.m_ui || m_model == invalid_model )
+			return;
+
+		for( const char* name : { "board_rows", "board_window", "board_more", "board_more_failed", "board_more_row" } )
+			m_sources.m_ui->dirty( m_model, name );
 	}
 
 	// the answer to the board asked for; older answers are dropped.
@@ -662,13 +751,20 @@ namespace p2sr::fullgame {
 			if( result.m_id != m_board_request )
 				continue;
 
+			// a later page appends; only the first sets the notes.
+			const bool first  = m_pages.m_top == 0;
+			const bool loaded = result.m_status == speedrun::status_t::ok || result.m_status == speedrun::status_t::stale;
 			m_board_request   = speedrun::invalid_request;
 			m_board.m_loading = false;
 			changed           = true;
-			if( result.m_status == speedrun::status_t::ok || result.m_status == speedrun::status_t::stale ) {
-				m_runs          = std::move( result.m_runs );
-				m_board.m_count = build_board_rows( m_runs, m_board.m_rows.data( ), m_board.m_rows.size( ) );
-				format_board_head( m_board.m_count, m_board.m_head, sizeof( m_board.m_head ) );
+			take_page( m_pages, loaded ? &result.m_runs : nullptr, m_runs );
+			m_board.m_count = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ), m_board.m_rows.size( ) );
+			format_board_head( m_runs.size( ), m_board.m_head, sizeof( m_board.m_head ) );
+			show_more( );
+			if( !first )
+				continue;
+
+			if( loaded ) {
 				m_board.m_note[ 0 ] = '\0';
 				if( result.m_status == speedrun::status_t::stale ) {
 					char ago[ 32 ]{ };
@@ -676,8 +772,6 @@ namespace p2sr::fullgame {
 					std::snprintf( m_board.m_note, sizeof( m_board.m_note ), "Offline \xC2\xB7 last loaded %s", ago );
 				}
 			} else {
-				m_runs.clear( );
-				m_board.m_count     = 0;
 				m_board.m_head[ 0 ] = '\0';
 				copy_text( m_board.m_note, result.m_status == speedrun::status_t::offline ? "speedrun.com couldn't be reached" : "speedrun.com's answer couldn't be read" );
 			}
@@ -686,11 +780,7 @@ namespace p2sr::fullgame {
 	}
 
 	const speedrun::run_t* FullgameScreen::row_run( std::int32_t row ) const noexcept {
-		if( row < 0 || static_cast< std::size_t >( row ) >= m_board.m_count )
-			return nullptr;
-
-		const std::int32_t run = m_board.m_rows[ static_cast< std::size_t >( row ) ].m_run;
-		return run >= 0 && static_cast< std::size_t >( run ) < m_runs.size( ) ? &m_runs[ static_cast< std::size_t >( run ) ] : nullptr;
+		return row >= 0 && static_cast< std::size_t >( row ) < m_runs.size( ) ? &m_runs[ static_cast< std::size_t >( row ) ] : nullptr;
 	}
 
 	bool FullgameScreen::watch_run( std::int32_t row ) {
@@ -737,7 +827,7 @@ namespace p2sr::fullgame {
 			return false;
 		}
 
-		const board_row_t& shown = m_board.m_rows[ static_cast< std::size_t >( row ) ];
+		const board_row_t shown = board_row( *run, row );
 		if( shown.m_demos != static_cast< std::int32_t >( demo_links_t::downloadable ) ) {
 			notice( shown.m_demos_note );
 			return false;
@@ -846,10 +936,9 @@ namespace p2sr::fullgame {
 
 		// the row of the run, for its title; the board may have reloaded.
 		std::string title = m_fetch_run.m_id;
-		for( std::size_t row = 0; row < m_board.m_count; ++row ) {
-			const speedrun::run_t* run = row_run( static_cast< std::int32_t >( row ) );
-			if( run && run->m_id == m_fetch_run.m_id )
-				title = run_title( m_board.m_rows[ row ] );
+		for( std::size_t row = 0; row < m_runs.size( ); ++row ) {
+			if( m_runs[ row ].m_id == m_fetch_run.m_id )
+				title = run_title( board_row( m_runs[ row ], static_cast< std::int32_t >( row ) ) );
 		}
 		if( !watch_list( m_fetch_paths, title.c_str( ), m_fetch_bounds ) )
 			notice( "The run's demos couldn't play" );

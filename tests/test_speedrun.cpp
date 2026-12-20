@@ -101,6 +101,10 @@ namespace p2sr::tests {
 			if( board_url( "sp_sla" ).find( "var-9l7x7xzn=p12r4mdl" ) == std::string::npos )
 				return false;
 
+			// a later page is the board asked deeper (#1510).
+			if( board_url( "coop_amc", 200 ).find( "?top=200&" ) == std::string::npos || !board_url( "coop_amc", 0 ).empty( ) )
+				return false;
+
 			// chapters and courses are level boards; ids are letters and digits.
 			return board_url( "sp_ch1" ).empty( ) && board_url( nullptr ).empty( ) && run_url( "9me610z7" ) == "https://www.speedrun.com/api/v1/runs/9me610z7?embed=players" &&
 			       run_url( "../x" ).empty( ) && run_url( "" ).empty( ) && run_url( "abcdefghijklmnopq" ).empty( );
@@ -206,10 +210,18 @@ namespace p2sr::tests {
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::ok || result.m_runs.size( ) != 5 || network.requests( ) != 1 )
 				return false;
 
+			// a deeper page is a request and a cache of its own (#1510).
+			const request_id_t page = boards.board( "coop_amc", 200 );
+			if( page == invalid_request || !wait_result( boards, result ) || result.m_id != page || result.m_top != 200 || network.requests( ) != 2 ||
+			    network.m_urls.back( ).find( "top=200" ) == std::string::npos || boards.board( "coop_amc", 0 ) != invalid_request )
+				return false;
+			if( !std::filesystem::exists( std::filesystem::u8path( folder.path( ) ) / "cache" / "speedrun" / "board_coop_amc_200.json" ) )
+				return false;
+
 			// past it and offline: the cached board, marked stale.
 			g_now += 2;
 			network.m_down = true;
-			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::stale || result.m_runs.size( ) != 5 || network.requests( ) != 2 || boards.online( ) )
+			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::stale || result.m_runs.size( ) != 5 || network.requests( ) != 3 || boards.online( ) )
 				return false;
 
 			// nothing cached and offline; then back online, a run by id.

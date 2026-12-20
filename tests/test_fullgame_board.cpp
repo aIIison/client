@@ -2,8 +2,10 @@
 #include "speedrun/speedrun_board.h"
 #include "test_demo_files.h"
 #include "test_support.h"
+#include "text.h"
 #include "tests.h"
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -31,8 +33,8 @@ namespace p2sr::tests {
 		// timer's format, the date, and the demos linked on Drive.
 		bool test_coop_rows( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
-			std::vector< board_row_t >           rows( max_board_rows );
-			if( runs.size( ) != 5 || build_board_rows( runs, rows.data( ), rows.size( ) ) != 5 )
+			std::vector< board_row_t >           rows( board_window_rows, board_row_t{ -1 } );
+			if( runs.size( ) != 5 || fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 5 )
 				return false;
 
 			const board_row_t& first = rows[ 0 ];
@@ -54,8 +56,8 @@ namespace p2sr::tests {
 		// a single player board: one runner, an hour's time.
 		bool test_sp_rows( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_sp.json" );
-			std::vector< board_row_t >           rows( max_board_rows );
-			if( build_board_rows( runs, rows.data( ), rows.size( ) ) != 3 )
+			std::vector< board_row_t >           rows( board_window_rows, board_row_t{ -1 } );
+			if( fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 3 )
 				return false;
 
 			const board_row_t& first = rows[ 0 ];
@@ -83,13 +85,93 @@ namespace p2sr::tests {
 			if( row.m_run != 3 || !same( row.m_time, "1:02:03.45" ) || !same( row.m_name, "solo" ) || row.m_has_video )
 				return false;
 
-			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
-			board_row_t                          two[ 2 ];
-			char                                 head[ 64 ];
+			char head[ 64 ];
 			format_board_head( 100, head, sizeof( head ) );
 			const bool hundred = same( head, "100 runs from speedrun.com" );
 			format_board_head( 0, head, sizeof( head ) );
-			return build_board_rows( runs, two, 2 ) == 2 && same( two[ 1 ].m_rank, "#2" ) && hundred && same( head, "No runs on this board yet" );
+			return hundred && same( head, "No runs on this board yet" );
+		}
+
+		// a window smaller than the board binds each run in its slot; a
+		// slot whose run stays isn't formatted again as the window slides,
+		// and a window past the end is kept within the board (#1510).
+		bool test_board_window( ) {
+			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
+			board_row_t                          two[ 2 ]{ { -1 }, { -1 } };
+			if( fill_board_window( runs, 0, two, 2 ) != 2 || two[ 0 ].m_run != 0 || !same( two[ 1 ].m_rank, "#2" ) )
+				return false;
+
+			copy_text( two[ 1 ].m_name, "kept" );
+			if( fill_board_window( runs, 1, two, 2 ) != 2 || two[ 0 ].m_run != 2 || two[ 1 ].m_run != 1 || !same( two[ 1 ].m_name, "kept" ) )
+				return false;
+
+			return fill_board_window( runs, 9, two, 2 ) == 2 && two[ 1 ].m_run == 3 && two[ 0 ].m_run == 4 && fill_board_window( { }, 0, two, 2 ) == 0;
+		}
+
+		// runs at these places, as speedrun.com lists a board's top.
+		std::vector< speedrun::run_t > placed( std::int32_t from, std::int32_t to ) {
+			std::vector< speedrun::run_t > runs;
+			for( std::int32_t place = from; place <= to; ++place ) {
+				runs.emplace_back( );
+				runs.back( ).m_id    = "run" + std::to_string( place );
+				runs.back( ).m_place = place;
+			}
+			return runs;
+		}
+
+		// the page cursor: the first page, the next only near the end and
+		// only once, a page that fails and its retry, then the end.
+		bool test_board_pages( ) {
+			board_pages_t                  pages{ };
+			std::vector< speedrun::run_t > held;
+			if( next_page( pages, 0, 0 ) != speedrun::board_top )
+				return false;
+			pages.m_asking = true;
+			if( next_page( pages, 0, 0 ) != 0 || retry_page( pages ) != 0 )
+				return false;
+
+			// the first page, with a tie at its last place.
+			std::vector< speedrun::run_t > answer = placed( 1, 100 );
+			answer.push_back( answer.back( ) );
+			answer.back( ).m_id = "tied";
+			if( take_page( pages, &answer, held ) != 101 || pages.m_top != 100 || pages.m_ended || pages.m_asking )
+				return false;
+
+			// far from the end: nothing; near it: the next page, asked once.
+			if( next_page( pages, held.size( ), 20 ) != 0 || next_page( pages, held.size( ), 101 - board_page_margin ) != 200 )
+				return false;
+			pages.m_asking = true;
+			if( next_page( pages, held.size( ), 101 ) != 0 )
+				return false;
+
+			// it fails: no page until Retry, which asks the same one.
+			if( take_page( pages, nullptr, held ) != 0 || !pages.m_failed || held.size( ) != 101 || next_page( pages, held.size( ), 101 ) != 0 )
+				return false;
+			if( retry_page( pages ) != 200 || pages.m_failed || retry_page( pages ) != 0 )
+				return false;
+			pages.m_asking = true;
+
+			// the board to 200 appends the runs past the tie, in place.
+			answer = placed( 1, 100 );
+			answer.push_back( answer.back( ) );
+			const std::vector< speedrun::run_t > deeper = placed( 102, 200 );
+			answer.insert( answer.end( ), deeper.begin( ), deeper.end( ) );
+			if( take_page( pages, &answer, held ) != 99 || held.size( ) != 200 || held[ 100 ].m_id != "tied" || held[ 101 ].m_place != 102 || pages.m_ended )
+				return false;
+
+			// a page shorter than its top ends the board: nothing more is asked.
+			pages.m_asking = true;
+			answer         = placed( 1, 250 );
+			if( take_page( pages, &answer, held ) != 50 || !pages.m_ended || next_page( pages, held.size( ), 250 ) != 0 )
+				return false;
+
+			// a full page that adds nothing ends it too.
+			board_pages_t                  same_pages{ 100, true, false, false };
+			std::vector< speedrun::run_t > same_held = placed( 1, 100 );
+			answer                                   = placed( 1, 200 );
+			for( speedrun::run_t& run : answer )
+				run.m_place = std::min( run.m_place, 100 );
+			return take_page( same_pages, &answer, same_held ) == 0 && same_pages.m_ended;
 		}
 
 		// a coop run with both runners' demos plays one robot's view; the
@@ -233,6 +315,8 @@ namespace p2sr::tests {
 		    { "fullgame board coop rows", test_coop_rows },
 		    { "fullgame board sp rows", test_sp_rows },
 		    { "fullgame board links and limits", test_links_and_limits },
+		    { "fullgame board window", test_board_window },
+		    { "fullgame board pages", test_board_pages },
 		    { "fullgame board watch paths", test_watch_paths },
 		    { "fullgame board watch bounds", test_watch_bounds },
 		    { "fullgame board watch timer count", test_watch_timer_count },

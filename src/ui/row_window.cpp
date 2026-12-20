@@ -19,8 +19,12 @@ namespace p2sr {
 				Rml::Element::OnAttributeChange( changed );
 				if( changed.count( "serial" ) )
 					m_jump = true;
-				if( changed.count( "rows" ) || changed.count( "pitch" ) )
+				// a list that grew or shrank under a still view binds its
+				// window again (a board's next page, #1510).
+				if( changed.count( "rows" ) || changed.count( "pitch" ) ) {
 					size_rows( );
+					m_top = -1;
+				}
 			}
 
 		private:
@@ -46,12 +50,13 @@ namespace p2sr {
 				if( count <= 0 || capacity <= 0 || m_height <= 0 )
 					return;
 				// A new data-for list and the box its rows sit in have separate
-				// layout passes. An existing list can jump immediately.
+				// layout passes, so the pitch is read once both are done. An
+				// existing list can jump immediately.
 				if( count != m_count ) {
 					m_count = count;
 					m_wait  = 3;
 				}
-				if( m_jump && m_wait && --m_wait )
+				if( m_wait && --m_wait )
 					return;
 				const float pitch = list->GetScrollHeight( ) / static_cast< float >( count );
 				if( m_jump ) {

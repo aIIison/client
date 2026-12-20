@@ -26,12 +26,16 @@
 		template, #614). Board (#1426), offered while board_offered (the
 		category has a speedrun.com fullgame board) and shown while
 		board_shown, folds those numbers into one line and lists the board in
-		the challenge mode board's rows (theme/board.rcss): board_rows are its
-		top runs (place, runners, time, date), each with Watch while its demos
-		can be downloaded (row.demos 2), else why not (row.demos_note), its
-		video and its speedrun.com page; a coop category adds the recorded
-		partner's two actions when the client offers them. downloading and
-		download say how a run's demos are coming along.
+		the challenge mode board's rows (theme/board.rcss), through a row
+		window (ui/row_window.h, board_window): board_rows are the runs from
+		the window's first on (place, runners, time, date; entry.run is the
+		run's row), each with Watch while its demos can be downloaded
+		(row.demos 2), else why not (row.demos_note), its video and its
+		speedrun.com page; a coop category adds the recorded partner's two
+		actions when the client offers them. As the list nears its end the
+		next page loads (#1510): board_more shows a quiet row at
+		board_more_row under the runs, with Retry while board_more_failed.
+		downloading and download say how a run's demos are coming along.
 	-->
 	<style>
 		.main {
@@ -94,13 +98,22 @@
 		}
 
 		.board-list {
-			gap: 2dp;
 			margin-right: -18dp;
 			padding-right: 18dp;
 		}
 
-		.board-list .board-row {
-			flex-shrink: 0;
+		/* the row under the runs while the next page loads (#1510): quiet,
+		   in the runs' own place, fading in and out. */
+		.board-more {
+			position: absolute;
+			left: 0dp;
+			width: 100%;
+			height: 34dp;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: center;
+			gap: 12dp;
 		}
 
 		/* a full game time ("1:02:03.45") is wider than a chamber's. */
@@ -199,8 +212,10 @@
 						<span class="session-line">{{ board_loading ? '' : board_head }}</span>
 						<span class="caption text-5">{{ board_note }}</span>
 					</div>
-					<div class="column board-list">
-						<div data-for="entry : board_rows" class="board-row" data-class-coop="entry.coop">
+					<div class="board-list" data-for="win : board_window">
+						<row-window data-attr-rows="win.total" data-attr-first="win.first" data-attr-capacity="win.capacity" data-attr-index="win.jump" data-attr-serial="win.serial" data-event-windowchange="scroll_board(ev.first)" pitch="34"/>
+						<div class="board-rows">
+						<div data-for="entry : board_rows" class="board-row" p2sr-layout-boundary="1" data-style-top="(entry.run * 34) + 'dp'" data-class-coop="entry.coop">
 							<span class="mono board-rank">{{ entry.rank }}</span>
 							<div class="board-player solo swap" data-class-hidden="entry.coop"><span class="board-name">{{ entry.name }}</span></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
@@ -211,11 +226,17 @@
 							<span class="board-date">{{ entry.date }}</span>
 							<span class="mono list-time">{{ entry.time }}</span>
 							<div class="board-buttons icon-slots">
-								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="watch_run(it_index)" tip="Watch the run's demos"><img src="../../theme/icons/demo.tga"/></icon-button></div>
-								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_video" data-event-click="watch_video(it_index)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
-								<div class="icon-slot swap" data-class-hidden="!can_practise_run"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="practise_run(it_index)" tip="Practise with this run"><img src="../../theme/icons/target.tga"/></icon-button></div>
-								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-event-click="open_run(it_index)" tip="The run on speedrun.com"><img src="../../theme/icons/export.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="watch_run(entry.run)" tip="Watch the run's demos"><img src="../../theme/icons/demo.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_video" data-event-click="watch_video(entry.run)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
+								<div class="icon-slot swap" data-class-hidden="!can_practise_run"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="practise_run(entry.run)" tip="Practise with this run"><img src="../../theme/icons/target.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-event-click="open_run(entry.run)" tip="The run on speedrun.com"><img src="../../theme/icons/export.tga"/></icon-button></div>
 							</div>
+						</div>
+						<div class="board-more reveal" p2sr-layout-boundary="1" data-class-hidden="!board_more" data-style-top="(board_more_row * 34) + 'dp'">
+							<span class="caption text-5 swap" data-class-hidden="board_more_failed">Loading more runs…</span>
+							<span class="caption text-5 swap" data-class-hidden="!board_more_failed">More runs couldn't load</span>
+							<div class="button small swap" data-class-hidden="!board_more_failed" data-event-click="retry_board()">Retry</div>
+						</div>
 						</div>
 					</div>
 					<div class="row spread board-foot">
