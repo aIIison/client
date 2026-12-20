@@ -105,6 +105,9 @@ namespace p2sr::settings {
 	    // (viewsnaps::route_row_prefix) each, only the map loaded in the panel.
 	    { route_rows_name, run_section, true, true },
 	    // a challenge mode run may switch it too (#1212).
+	    // Fullbright is in Settings too (#1493); its brightness shows only while it is on.
+	    { "fullbright", run_section, true, true },
+	    { "fullbright_brightness", run_section, true, true, session_when::always, "fullbright" },
 	    { "feature_funnel_into_portals", run_section, false },
 	    // the tools that act when used (#1102): rows that do what their bind
 	    // does, never saved (practice/practice.h, recorded_partner.h).

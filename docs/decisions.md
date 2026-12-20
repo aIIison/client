@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Fullbright in Session settings, default brightness 0.05
+**Decision:** Fullbright and its brightness also show in the pause menu's Session settings, in the Run section, as the same
+setting as in Settings (shared rows, saved as before, no copy; the brightness shows only while Fullbright is on). Its run
+status and rules don't change. The default brightness is 0.05 instead of 0.1; a value a player saved stays.
+**Means:** #1493. Two shared rows in `session_rows.h`, `fullbright_default` in `cvar_rows.h`, the tests that named 0.1,
+the wiki's Session settings page. Replaces the default named in the 2026-12-12 slow walk and fullbright entry.
+
 ### 2026-12-20 · maintainer · Hidden portal indicator needs Custom portal indicator on
 **Decision:** the portal indicator style Hidden counts only while the Custom portal indicator
 row is on. With the row off the game's own brackets show, whatever the style says. The
