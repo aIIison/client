@@ -742,16 +742,19 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
   portal is placed for it since #1007 ("The run's portals", below). One passed over by a skip or
   a savestate jump is missed; going back in time, the outcomes come again.
 - **The held sync** replaces #1000's pull-back carry: while the run holds an object, ours is
-  where the run's was, as seen from the partner (`held_in_front`). Away more than 128 units
-  (`held_reach`) for 4 ticks in a row (`held_grace`: a guest's packets are 3 or 4 ticks apart, and
-  a portal moves the holder and the object at once), it is put back there, from the pickup's turn
-  to 4 ticks past the run's drop. Right after a placement teleport it is put back at once, not
-  after 4 ticks. "Where the run's was" keeps only its distance from the eye, along the player's
-  view, as the game holds it: a guest's moment can have its angles past a portal while its
-  position isn't yet (Bridge Testing's orange at 1527), and turning the run's offset by those
-  angles put the ball behind the wall. Bridge Testing's ball, left behind by the teleport through
-  orange's pair at 1529, is put back at the socket on the next tick (#1515); before, it came 4
-  ticks late, the door opened 7 ticks after the run's, and blue died in its doorway.
+  put where the run's was, with its angles and velocity, every tick (`EngineBridge::move_entity`),
+  from the pickup's turn to 4 ticks past the run's drop. The game's own hold trails the run's by
+  5 to 25 units, and a reflection cube that far off sends the laser past what the run's hit
+  (Turret Ninja's second turret, #1516). Where the recording can't say where it was, it is held
+  as seen from the partner (`held_in_front`): across a teleport (the partner's or the object's
+  step through a portal, and the placement before), past its last packet in hand, and for an
+  object made during the run, whose path is a guess from the holder's view. There it is put back
+  when away more than 128 units (`held_reach`) for 4 ticks in a row (`held_grace`), at once
+  right after a placement teleport. "As seen from the partner" keeps only its distance from the
+  eye, along the player's view, as the game holds it: a guest's moment can have its angles past
+  a portal while its position isn't yet (Bridge Testing's orange at 1527), and turning the run's
+  offset by those angles put the ball behind the wall. Bridge Testing's ball, left behind by the
+  teleport through orange's pair at 1529, is put back at the socket on the next tick (#1515).
 - **The log** names each one ("its press of button_fling_1 (run tick 682) happened in our game at
   run tick 684", "its press of button_fling_1 at run tick 688 didn't happen in our game by run
   tick 694, so it is done for it") and, at the run's end, "of its run's N outcomes, A happened in

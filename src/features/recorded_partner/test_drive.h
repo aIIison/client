@@ -118,8 +118,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t ( *m_partner_slot )( void* context );
 		bool ( *m_partner_clock )( void* context, const char* map, std::int32_t& run_start, std::int32_t& last_command );
 		// the meeting points and map files an adapting drive's links come
-		// from (adapt( ), #1499).
+		// from (adapt( ), #1499); the game's root asked at each load, as the
+		// partner's (optional).
 		track_files_t m_files;
+		std::string ( *m_game_root )( );
 	};
 
 	class TestDrive {

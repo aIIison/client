@@ -691,30 +691,42 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// while the run holds an object, ours is in the player's hands where
-	// the run's was, as seen from the player (held through a portal, far
-	// off). one away from there for held_grace ticks in a row was left
-	// behind, by a teleport through a portal or a pickup that didn't take:
-	// it is put there, at once after a teleport. from the pickup's turn to
-	// be done (outcome_late) to held_grace past the run's drop.
+	// while the run holds an object, ours is where the run's was, with its
+	// angles, each tick: the game's own hold trails it by 5 to 25 units, and
+	// a reflection cube that far off sends the laser past what the run's hit
+	// (Turret Ninja's second turret, #1516). where the recording can't say
+	// where it was, across a teleport (the player's or the object's step
+	// through a portal, or the placement before) and past its last packet in
+	// hand, or when its path is a guess (made during the run), it is held
+	// along the player's view at the run's distance from the eye, and put
+	// back there once it was left behind: at once after a
+	// teleport (Bridge Testing's ball, #1515), else after held_grace ticks
+	// (a pickup that didn't take). from the pickup's turn to be done
+	// (outcome_late) to held_grace past the run's drop.
 	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
 		const bool jumped = m_jumped;
 		m_jumped          = false;
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
 		for( partner_held_t& held : m_demo.m_held ) {
-			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick : held.m_to + held_grace;
+			// with a known path, up to the run's drop: from there the drop
+			// plays its way (place_drops); a guessed one holds until ours drops.
+			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick
+			                          : held.m_guessed                                             ? held.m_to + held_grace
+			                                                                                       : held.m_to;
 			if( tick <= held.m_from + outcome_late || tick > last || held.m_ours == -1 )
 				continue;
 			// the run's last packet in hand up to the tick.
 			const auto point = std::prev( std::upper_bound( held.m_path.begin( ), held.m_path.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
 				return wanted < one.m_tick;
 			} ) );
-			path_t     then{ }, now{ };
-			if( point->m_tick > tick || !path_at( m_demo.m_moments, point->m_tick, then ) || !path_at( m_demo.m_moments, tick, now ) )
+			path_t     then{ }, now{ }, object{ };
+			if( point->m_tick > tick || !path_at( m_demo.m_moments, point->m_tick, then ) || !path_at( m_demo.m_moments, tick, now ) ||
+			    !path_at( held.m_path, tick, object ) )
 				continue;
+			const bool known        = !held.m_guessed && !jumped && !now.m_portal && !object.m_portal && tick <= held.m_path.back( ).m_tick;
 			now.m_position          = player.m_position;
-			const vector_t expected = held_in_front( then, point->m_position, now );
+			const vector_t expected = known ? object.m_position : held_in_front( then, point->m_position, now );
 			if( held.m_ours == -2 ) {
 				held.m_ours = match_entity( held.m_entity, expected, m_sources.m_entity, m_sources.m_context );
 				if( held.m_ours < 0 )
@@ -731,12 +743,18 @@ namespace p2sr::recorded_partner {
 				continue;
 			}
 			const float away = apart( ours.m_position, expected );
+			if( known ) {
+				held.m_off = 0;
+				m_sources.m_move( m_sources.m_context, held.m_ours, &object.m_position, &object.m_angles, &object.m_velocity );
+				if( away > held_reach )
+					console_detail( "[p2sr] %s: what it holds (ours %d, the run's %d) was %.0f units from the run's place at run tick %d; it is put there\n", m_name,
+					                held.m_ours, held.m_entity, static_cast< double >( away ), tick );
+				continue;
+			}
 			if( away <= held_reach ) {
 				held.m_off = 0;
 				continue;
 			}
-			// right after a teleport it stayed behind for sure: put back at
-			// once (Bridge Testing's ball through orange's pair, #1515).
 			if( !jumped && ++held.m_off < held_grace )
 				continue;
 			held.m_off = 0;

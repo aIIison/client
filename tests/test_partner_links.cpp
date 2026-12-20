@@ -852,6 +852,33 @@ namespace p2sr::tests {
 			       demos::ground_at( partner, 958 ) > 2;
 		}
 
+		// blue passes @exit_door at 1381; the door opened at 1202 (sequence 1)
+		// and went on to its open idle (2) at 1310, which isn't its closing.
+		bool speed_fling_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				const demos::gate_t& door = link.m_gates[ 0 ];
+				return link.m_kind == link_kind_t::gate && std::strcmp( door.m_name, "@exit_door" ) == 0 && door.m_value_count == 2 && door.m_values[ 0 ] == 1 &&
+				       door.m_values[ 1 ] == 2;
+			} );
+		}
+
+		// orange leaves the ground at 832 over the panels blue's button
+		// turns, which move at 864: a jump it trusted them for, committed.
+		bool speed_catch_orange( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait && std::strcmp( link.m_gates[ 0 ].m_name, "rot_door_floor_1" ) == 0 &&
+				       link.m_made == 864 && link.m_block < 0;
+			} );
+		}
+
+		// the dropper's cube, on a timer from the map's spawn, lies at its
+		// foot from 501; orange takes it at 567: it waits for it.
+		bool catapult_catch_orange( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
+			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
+				return link.m_kind == link_kind_t::object && link.m_side == link_side_t::wait && link.m_made == 501 && link.m_used == 567 && link.m_block >= 0;
+			} );
+		}
+
 		bool test_world_records( ) {
 			constexpr pair_t pairs[]{
 			    { "Laser Crusher", "156179", "156180", laser_crusher },
@@ -870,6 +897,9 @@ namespace p2sr::tests {
 			    { "Wall Intro", "158705", "158704", wall_intro },
 			    { "Turret Walls", "106472", "106471", turret_walls },
 			    { "Catapult Wall Intro", "144537", "144538", catapult_wall_intro },
+			    { "Speed Fling, blue", "144628", "144627", speed_fling_blue },
+			    { "Speed Catch", "151102", "151101", speed_catch_orange },
+			    { "Catapult Catch", "56452", "56453", catapult_catch_orange },
 			};
 			bool ok = true;
 			int  ran{ };

@@ -41,6 +41,8 @@ namespace p2sr::demos {
 		std::vector< demo_moment_t > m_coming{ };
 		// its m_iName; empty when it has none (#1032).
 		char m_name[ 64 ]{ };
+		// m_path is a guess, not the demo's (recorded_partner::guess_held_path).
+		bool m_guessed{ };
 	};
 
 	// what the other player picked up, as the recording player's demo saw it

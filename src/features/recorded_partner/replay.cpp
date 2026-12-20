@@ -431,8 +431,9 @@ namespace p2sr::recorded_partner {
 		held.clear( );
 		for( const demos::carried_t& one : carried ) {
 			partner_held_t span{ one.m_entity, one.m_picked, one.m_dropped >= 0 ? one.m_dropped : std::numeric_limits< std::int32_t >::max( ), {} };
-			span.m_moved  = one.m_moved;
-			span.m_coming = one.m_coming;
+			span.m_moved   = one.m_moved;
+			span.m_coming  = one.m_coming;
+			span.m_guessed = one.m_guessed;
 			copy_text( span.m_name, sizeof( span.m_name ), one.m_name );
 			for( const demos::demo_moment_t& point : one.m_path ) {
 				if( point.m_tick <= one.m_held )
@@ -586,6 +587,7 @@ namespace p2sr::recorded_partner {
 	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried ) {
 		if( !carried.m_path.empty( ) )
 			return;
+		carried.m_guessed = true;
 		for( const demos::demo_moment_t& moment : moments ) {
 			if( moment.m_tick < carried.m_picked || moment.m_tick > carried.m_held )
 				continue;
