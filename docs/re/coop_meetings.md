@@ -70,11 +70,17 @@ other keyvalue in `m_values`, for a lever's `speed` or a button's `Delay`):
    `coopmanage_return_hub`, set by its panel) is listed as not a meeting.
 4. A `math_counter` with max 2 or more that only presses `Add` to, each taking it back after a
    delay, is a both-press with that delay as window.
-5. **Met** is the logic's output that tells it fired: the earliest one to an entity the map has,
+5. A `logic_branch_listener` with an `OnAllTrue` output whose every `logic_branch` (the `BranchNN` keys) a
+   button sets to 1 (`SetValue`) is a both-press with every such button in `presses`; a nameless one
+   is named by its first `OnAllTrue` target. A window is written only when the buttons are held
+   (`OnUnPressed`, 0): buttons that reset themselves (`OnButtonReset`) leave it out, the map's own
+   timers decide. Its met output prefers a relay or proxy target (Buttons: `cube_dropper-proxy`
+   `OnProxyRelay1`). Any other listener (a dropper's, a laser's) isn't one.
+6. **Met** is the logic's output that tells it fired: the earliest one to an entity the map has,
    other than the logic itself and preferably not a `Kill`. Live, the client hears it as the
    target's `entity_input` event (host or splitscreen only; a guest has no server events,
    [coop.md](coop.md)).
-6. **The start** is the spawn room: the box of the trigger that sets
+7. **The start** is the spawn room: the box of the trigger that sets
    `coop_man_spawn_area` (the board the robots land by), else a box around the enabled
    `info_coop_spawn` points (Behind the Scenes, Turret Warehouse).
 
