@@ -162,9 +162,18 @@ namespace p2sr {
 				                             }
 				                             g_client.m_test_drive.hold( slot, into, ticks );
 			                             } );
+		// p2sr_test_drive_swap_portals <0|1>: the driven players shoot each
+		// portal with the other button, for the recorded partner's portal
+		// links to see the other colour (tests/game/partner_links_flings.cfg,
+		// #1497).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_drive_swap_portals", "Exchange the driven players' portal buttons (test mode only): p2sr_test_drive_swap_portals <0|1>.",
+			                             []( const sdk::CCommand& command ) {
+				                             g_client.m_test_drive.swap_portals( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
+			                             } );
 		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
-		// partner waits that long there, so the player gets to a meeting
-		// point first (tests/game/partner_meet_early.cfg, #1425).
+		// partner stands that long there, so the player gets ahead of it
+		// (tests/game/partner_links_flings_standing.cfg, #1497).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_partner_hold", "Make the recorded partner wait (test mode only): p2sr_test_partner_hold <ticks into the run> <ticks>.",
 			                             []( const sdk::CCommand& command ) {

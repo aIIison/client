@@ -254,6 +254,7 @@ namespace p2sr {
 		partner_sources.m_meetings_folder = meetings_folder.c_str( );
 		partner_sources.m_game_root       = root.c_str( );
 		partner_sources.m_fade            = member_callback< &Client::m_engine, &EngineBridge::set_player_fade >;
+		partner_sources.m_field           = member_callback< &Client::m_engine, &EngineBridge::server_entity_field >;
 		partner_sources.m_met             = []( void* context, bool exit, std::int32_t server_tick ) {
             static_cast< Client* >( context )->m_practice_tools.meeting_met( exit, server_tick );
 		};

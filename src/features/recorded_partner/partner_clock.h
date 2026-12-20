@@ -1,24 +1,19 @@
 #pragma once
 
-#include "demos/demo_gates.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_robot_track.h"
-#include "demos/map_io.h"
 #include "meetings/meetings.h"
 #include "robot.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <vector>
 
-// the partner's clock (#1425, docs/recorded-partner-plan.md, "The partner's
-// clock"): the partner plays its track on its recorded time from an anchor,
-// (anchor_run, anchor_server). it waits only at the map's meeting points
-// (meetings/) and at the dependencies its recording proves (D1 to D4), and
-// when a meeting point is met in our game the anchor becomes that meeting,
-// so lateness never carries past it. what a track's meetings and
-// dependencies are is worked out here once, on the loader thread; Replay
-// (replay.h) plays them.
+// the partner's clock (#1497, docs/recorded-partner-plan.md, "The partner's
+// clock"): the partner plays its track on its recorded time and stops only
+// at a link (partner_links.h) that our game hasn't made yet. the track's
+// meeting points, which give the join links, are worked out here once, on
+// the loader thread; Replay (replay.h) plays the track and keeps one
+// link_state_t per link.
 namespace p2sr::recorded_partner {
 	// a meeting point on the partner's track: its boxes for each robot, the
 	// input that says it was met in our game, and the run's ticks of the
@@ -39,26 +34,15 @@ namespace p2sr::recorded_partner {
 		vector_t         m_place;
 	};
 
-	// what a dependency waits for (docs/recorded-partner-plan.md, "Between
-	// meeting points").
-	enum class dependency_kind_t : std::uint8_t {
-		portal,  // D1: a portal of the runner's it goes through
-		door,    // D2: a door, fizzler or mover the runner opened
-		press,   // D3: the runner's half of a both-robots press
-		object,  // D4: an object the runner brings it
-	};
-
-	// a dependency on the run's clock: the partner waits at m_tick until
-	// m_gate opens in our game (a portal placed near the run's, a mover
-	// started), m_target gets m_input (a door's chain, a both-press's logic)
-	// or our object comes within match_reach of m_gate's place (D4).
-	struct dependency_t {
-		dependency_kind_t m_kind;
-		std::int32_t      m_tick;
-		demos::gate_t     m_gate;
-		char              m_target[ 96 ];
-		char              m_input[ 48 ];
-		float             m_window;  // D3: seconds the runner's half lasts
+	// one link of the track in our game (Replay, per server tick): when its
+	// live check first passed (an event's tick; -1 not passing), whether it
+	// is free (kept once it is), the server ticks the partner stood at it,
+	// and a committed link that wasn't free at its use.
+	struct link_state_t {
+		std::int32_t m_since{ -1 };
+		bool         m_free{ };
+		std::int32_t m_blocked{ };
+		bool         m_missed{ };
 	};
 
 	// the robot a box counts for, in the meetings' terms.
@@ -81,11 +65,4 @@ namespace p2sr::recorded_partner {
 	void track_meetings( const meetings::meetings_t& meetings, robot_t partner, const std::vector< demos::demo_moment_t >& moments,
 	                     const std::vector< demos::track_moment_t >& other, std::int32_t run_start, std::int32_t last_command,
 	                     std::vector< track_meeting_t >& out );
-
-	// D2's door: gate, opened in the run, gets an opening input (opens) in
-	// map from a chain that starts at a button the runner pressed before it
-	// opened (runner_presses, the runner's robot track's). its target and
-	// input fill target and input; false when no such chain.
-	bool runner_opened( const demos::map_io_t& io, const demos::gate_t& gate, const std::vector< demos::press_change_t >& runner_presses, char* target,
-	                    std::size_t target_size, char* input, std::size_t input_size );
 }

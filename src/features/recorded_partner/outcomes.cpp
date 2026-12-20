@@ -562,9 +562,10 @@ namespace p2sr::recorded_partner {
 	// (#1007, #1026). without one to find, or without a way to run the
 	// line, it is missed.
 	void Replay::place_portal( partner_outcome_t& outcome, std::int32_t server_tick ) {
-		const char*             name     = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
-		own_portal_t&           ours     = m_own_portals[ outcome.m_portal == 2 ? 1 : 0 ];
-		const std::int32_t      linked   = linked_portal( m_sources.m_entity, m_sources.m_context, m_slot, outcome.m_portal );
+		const char*   name = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
+		own_portal_t& ours = m_own_portals[ outcome.m_portal == 2 ? 1 : 0 ];
+		// with its portal buttons exchanged, the run's portal 1 is its 2.
+		const std::int32_t      linked   = linked_portal( m_sources.m_entity, m_sources.m_context, m_slot, m_swap_portals ? 3 - outcome.m_portal : outcome.m_portal );
 		const portal_fallback_t fallback = portal_fallback( outcome, ours, linked );
 		const bool              known    = fallback == portal_fallback_t::linked || fallback == portal_fallback_t::place;
 		std::string             command;
@@ -634,9 +635,33 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::heard( const char* target, const char* input, const char* parameter, std::int32_t server_tick ) {
+		if( !ready( ) || m_start_tick < 0 )
+			return;
+		// the events of join and press group links (#1497), kept until a
+		// press's undoing.
+		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ) && index < m_states.size( ); ++index ) {
+			const link_t& link  = m_demo.m_links[ index ];
+			link_state_t& state = m_states[ index ];
+			if( state.m_free )
+				continue;
+			if( link.m_kind == link_kind_t::join && link.m_meeting >= 0 && static_cast< std::size_t >( link.m_meeting ) < m_demo.m_meetings.size( ) ) {
+				const track_meeting_t& meeting = m_demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ];
+				if( state.m_since < 0 && equal_without_case( target, meeting.m_target ) && equal_without_case( input, meeting.m_input ) ) {
+					state.m_since = server_tick;
+					console_detail( "[p2sr] %s: meeting point %s met at server tick %d\n", m_name, meeting.m_name, server_tick );
+				}
+			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] && link.m_target[ 0 ] &&
+			           equal_without_case( target, link.m_target ) ) {
+				// the runner's part, or its undoing: the partner's own comes after the link.
+				const bool undone = std::strstr( input, "Subtract" ) || std::strstr( input, "False" );
+				state.m_since     = undone ? -1 : state.m_since < 0 ? server_tick
+				                                                    : state.m_since;
+			}
+		}
+
 		std::int32_t slot{ }, entity{ };
 		bool         down{ };
-		if( !ready( ) || m_start_tick < 0 || !relay_heard( target, input, parameter, slot, entity, down ) || slot != m_slot )
+		if( !relay_heard( target, input, parameter, slot, entity, down ) || slot != m_slot )
 			return;
 		const std::int32_t heard_key = entity * 2 + ( down ? 1 : 0 );
 		if( server_tick == m_heard_tick && heard_key == m_heard_key )

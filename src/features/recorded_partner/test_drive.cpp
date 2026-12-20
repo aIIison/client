@@ -69,6 +69,8 @@ namespace p2sr::recorded_partner {
 		for( drive_t& drive : m_drives ) {
 			drive.m_replay.set_sources( sources.m_replay, "test_drive" );
 			drive.m_replay.set_gives_way( false );
+			// it stands in for a person: it plays its run, never waiting on links.
+			drive.m_replay.set_exact( true );
 		}
 		Events& events = *sources.m_events;
 		m_installed    = events.add_listener< level_start_event_t >( &on_level_start, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
@@ -121,6 +123,12 @@ namespace p2sr::recorded_partner {
 		if( drive.m_replay.ready( ) )
 			apply_hold( drive );
 		return true;
+	}
+
+	void TestDrive::swap_portals( bool swap ) {
+		for( drive_t& drive : m_drives )
+			drive.m_replay.set_swap_portals( swap );
+		console_print( "[p2sr] test_drive: the driven players shoot each portal with %s button\n", swap ? "the other" : "its own" );
 	}
 
 	void TestDrive::apply_hold( drive_t& drive ) {

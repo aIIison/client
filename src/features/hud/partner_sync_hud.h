@@ -12,7 +12,7 @@
 // - the runner at a meeting point: its name and the delta to the
 //   recording's runner there, as the timer's delta, for show_seconds;
 // - "Partner in 1.20" while the runner waits there first, counting down;
-// - "Partner waits for your portal" while a dependency's wait goes on;
+// - "Partner waits for your portal" while a link's wait goes on;
 // - "Waited for your portal 0.40" once it ended (0.10 or more), and
 //   "Partner caught up", each for show_seconds.
 // Practice only (the partner plays there). The registry holds it hidden

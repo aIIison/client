@@ -139,6 +139,10 @@ namespace p2sr::recorded_partner {
 		// partner to wait for. set before or after drive( ), for its demo.
 		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
 
+		// the driven players' two portal buttons exchanged (#1497): each
+		// recorded shot fires the other portal of the pair.
+		void swap_portals( bool swap );
+
 		// every drive stops, and the players get their own controls back.
 		void stop( );
 

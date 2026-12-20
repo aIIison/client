@@ -1,4 +1,5 @@
 #include "config.h"
+#include "config_file.h"
 #include "events.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
@@ -1419,22 +1420,26 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// #1425: the partner plays to its arrival in a meeting point and
-		// stands there until the meeting's met input comes, then plays on
-		// from the run's meeting; a savestate loaded after puts the waiting
-		// clock back; Strict doesn't wait.
+		// #1497: Adapts to you (the default, and what a saved Meeting points
+		// reads as): the partner plays to its join link in a meeting point
+		// and stands there until the meeting's met input comes, then plays
+		// on; a savestate loaded after puts the standing clock back; Exact
+		// playback doesn't wait.
 		bool test_recorded_partner_meeting( ) {
 			TempFolder    folder{ "recorded_partner_meeting" };
 			partner_rig_t rig;
 			rig.m_path = folder.file( "partner.dem" );
 			write_file( rig.m_path, partner_demo( ) );
 			// the run's path goes along x from 10 at the server's 510: in the
-			// box from x 64 (a player is 32 wide), the run's 564.
+			// box from x 44 to 86 (a player is 32 wide), the run's 544 to 586,
+			// so its join link stands at 586, 42 ticks after the meeting.
 			write_file( folder.file( "mp_coop_doors.meetings.json" ), R"({ "version": 1, "map": "mp_coop_doors", "meetings": [
-				{ "name": "airlock_1", "kind": "airlock", "boxes": [ { "robot": "any", "mins": [ 80, -50, -10 ], "maxs": [ 200, 50, 50 ] } ],
+				{ "name": "airlock_1", "kind": "airlock", "boxes": [ { "robot": "any", "mins": [ 60, -50, -10 ], "maxs": [ 70, 50, 50 ] } ],
 				  "met": { "target": "airlock_relay", "input": "Trigger", "delay": 0 } } ] })" );
-			Events                      events;
-			Config                      config;
+			Events events;
+			Config config;
+			write_file( folder.file( settings_file_name ), "version = 3\nrecorded_partner_timing = meetings\n" );
+			const bool                  loaded          = config.load( folder.path( ) );
 			recorded_partner::sources_t sources         = rig.sources( events, config );
 			const std::string           meetings_folder = folder.path( );
 			sources.m_meetings_folder                   = meetings_folder.c_str( );
@@ -1448,12 +1453,12 @@ namespace p2sr::tests {
 			if( !partner.install( sources ) )
 				return false;
 			partner.set_enabled( true );
-			const setting_id_t timing = config.find( recorded_partner::timing_setting );
-			// Strict is the default; this test drives Meeting points.
-			const bool defaults = timing != invalid_setting && std::strcmp( config.text( timing ), "strict" ) == 0 && config.set_text( timing, "meetings" );
-			const bool drives   = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+			const setting_id_t timing   = config.find( recorded_partner::timing_setting );
+			const bool         defaults = loaded && timing != invalid_setting && std::strcmp( config.text( timing ), "adaptive" ) == 0 &&
+			                      recorded_partner::timing_setting_info( ).m_default_text == std::string( "adaptive" );
+			const bool drives = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
 
-			// the run starts at the server's 540: it waits at 564, our 1024.
+			// the run starts at the server's 540: it slows into 586, our 1046.
 			game_state_t state{ };
 			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
 			state.m_partner.m_known    = true;
@@ -1468,36 +1473,38 @@ namespace p2sr::tests {
 				return rig.m_source && rig.m_source( rig.m_source_context, tick, command ) ? command.m_forward : -1.0f;
 			};
 			const recorded_partner::replay_demo_t& demo = partner.replay_demo( );
-			play( 1001, 1060 );
-			const bool tracked = demo.m_meetings.size( ) == 1 && demo.m_meetings[ 0 ].m_arrive == demo.m_meetings[ 0 ].m_meet;
-			const bool waiting = forward( 1060 ) == 0.0f && partner.waited( ) > 0;
+			play( 1001, 1150 );
+			const bool tracked = demo.m_meetings.size( ) == 1 && demo.m_meetings[ 0 ].m_arrive == demo.m_meetings[ 0 ].m_meet && demo.m_links.size( ) == 1;
+			const bool waiting = forward( 1150 ) == 0.0f && partner.waited( ) > 0;
 			partner.savestate_done( false, 1, true );
 
-			// met at our 1100: the run's meeting there, then on its own time.
-			play( 1061, 1099 );
-			events.dispatch( entity_input_event_t{ "airlock_relay", "logic_relay", "Trigger", "", 1100 } );
-			play( 1100, 1102 );
-			const bool goes = forward( 1103 ) == 175.0f && met.size( ) == 2 && met.back( ) == 1100;  // the level's start, then airlock 1
+			// met at our 1200: on after the run's 42 ticks there.
+			play( 1151, 1199 );
+			events.dispatch( entity_input_event_t{ "airlock_relay", "logic_relay", "Trigger", "", 1200 } );
+			play( 1200, 1240 );
+			const bool lag = forward( 1240 ) == 0.0f;
+			play( 1241, 1245 );
+			const bool goes = lag && forward( 1246 ) == 175.0f && met.size( ) == 2 && met.back( ) == 1200;  // the level's start, then airlock 1
 			// the meeting's own savestate (slot 10, #1428) keeps the clock too.
 			partner.savestate_done( false, 10, true );
 
 			// the savestate from the wait: waiting again.
 			partner.savestate_done( true, 1, true );
-			play( 1061, 1070 );
-			bool kept = forward( 1070 ) == 0.0f;
+			play( 1151, 1160 );
+			bool kept = forward( 1160 ) == 0.0f;
 			partner.savestate_done( true, 10, true );
-			play( 1103, 1104 );
-			kept = kept && forward( 1104 ) == 175.0f;
+			play( 1246, 1247 );
+			kept = kept && forward( 1247 ) == 175.0f;
 
-			// Strict, from the level's start: no wait.
+			// Exact playback, from the level's start: no wait.
 			config.set_text( timing, "strict" );
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
 			play( 2001, 2060 );
 			const bool strict = forward( 2060 ) == 175.0f && rig.m_toasts.empty( );
 			partner.remove( );
 			if( !( drives && tracked && waiting && goes && kept && strict ) )
-				std::printf( "    partner meeting: drives %d tracked %d (%zu) waiting %d (%.0f) goes %d kept %d strict %d (%zu toasts)\n", drives, tracked,
-				             demo.m_meetings.size( ), waiting, static_cast< double >( forward( 1060 ) ), goes, kept, strict, rig.m_toasts.size( ) );
+				std::printf( "    partner meeting: drives %d tracked %d waiting %d goes %d (%zu met) kept %d strict %d (%zu toasts)\n", drives, tracked, waiting, goes,
+				             met.size( ), kept, strict, rig.m_toasts.size( ) );
 			return drives && tracked && waiting && goes && kept && strict;
 		}
 

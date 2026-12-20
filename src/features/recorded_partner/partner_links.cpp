@@ -624,10 +624,10 @@ namespace p2sr::recorded_partner {
 		std::vector< link_t >& out = demo.m_links;
 		out.clear( );
 		portal_links( demo, runner, out );
-		// kinds 3 to 7 need the map's entities and meetings.
+		// kind 6 needs the track's meetings; 3, 4, 5 and 7 the map's entities too.
+		join_links( demo, out );
 		if( meetings && io ) {
 			gate_links( demo, *io, runner, out );
-			join_links( demo, out );
 			if( runner )
 				press_links( demo, *meetings, *runner, out );
 		}
