@@ -12,8 +12,6 @@
 
 namespace p2sr::demos {
 	namespace {
-		constexpr std::size_t prop_count{ 5 };
-
 		// the gate prop a send prop is; false for none.
 		bool gate_prop( const char* name, gate_prop_t& prop ) noexcept {
 			if( std::strcmp( name, "m_nSequence" ) == 0 )
@@ -26,6 +24,10 @@ namespace p2sr::demos {
 				prop = gate_prop_t::movement;
 			else if( std::strcmp( name, "m_bActivated" ) == 0 )
 				prop = gate_prop_t::activated;
+			else if( std::strcmp( name, "m_bEnabled" ) == 0 )
+				prop = gate_prop_t::enabled;
+			else if( std::strcmp( name, "m_bActive" ) == 0 )
+				prop = gate_prop_t::active;
 			else
 				return false;
 			return true;
@@ -42,6 +44,10 @@ namespace p2sr::demos {
 				return prop == gate_prop_t::movement;
 			case gate_kind_t::portal:
 				return prop == gate_prop_t::activated;
+			case gate_kind_t::projector:
+				return prop == gate_prop_t::enabled;
+			case gate_kind_t::sprayer:
+				return prop == gate_prop_t::active;
 			case gate_kind_t::pickup:
 			case gate_kind_t::catches:
 				break;
@@ -93,6 +99,15 @@ namespace p2sr::demos {
 			return change.m_name;
 		}
 
+		// a value of the gate's prop it has while open, once.
+		void add_value( gate_t& gate, const gate_change_t& change ) noexcept {
+			const std::int64_t* begin = gate.m_values;
+			const std::int64_t* end   = begin + gate.m_value_count;
+			if( change.m_prop != gate.m_prop || gate.m_value_count >= 4 || std::find( begin, end, change.m_value ) != end )
+				return;
+			gate.m_values[ gate.m_value_count++ ] = change.m_value;
+		}
+
 		// a gate being built: its entities' origins added up.
 		struct building_t {
 			std::string  m_name;
@@ -126,6 +141,10 @@ namespace p2sr::demos {
 			return "pickup";
 		case gate_kind_t::catches:
 			return "catch";
+		case gate_kind_t::projector:
+			return "projector";
+		case gate_kind_t::sprayer:
+			return "sprayer";
 		}
 		return "?";
 	}
@@ -141,6 +160,10 @@ namespace p2sr::demos {
 			kind = gate_kind_t::fizzler;
 		else if( std::strcmp( class_name, "CFuncMoveLinear" ) == 0 || std::strcmp( class_name, "CBaseDoor" ) == 0 )
 			kind = gate_kind_t::mover;
+		else if( std::strcmp( class_name, "CBaseProjector" ) == 0 || std::strcmp( class_name, "CPropTractorBeamProjector" ) == 0 )
+			kind = gate_kind_t::projector;
+		else if( std::strcmp( class_name, "CPaintSprayer" ) == 0 )
+			kind = gate_kind_t::sprayer;
 		else if( ( std::strcmp( class_name, "CBaseAnimating" ) == 0 || std::strcmp( class_name, "CDynamicProp" ) == 0 ) && names_door( name ) )
 			kind = gate_kind_t::door;
 		else
@@ -186,7 +209,7 @@ namespace p2sr::demos {
 			entity_t&   entity = m_entities[ index ];
 			gate_kind_t kind{ };
 			const bool  gate = gate_kind( entity.m_class, entity.m_name, kind );
-			for( std::size_t at = 0; at < prop_count; ++at ) {
+			for( std::size_t at = 0; at < gate_prop_count; ++at ) {
 				const std::uint8_t bit = static_cast< std::uint8_t >( 1u << at );
 				if( ( entity.m_sent & bit ) == 0 )
 					continue;
@@ -288,6 +311,8 @@ namespace p2sr::demos {
 			case gate_kind_t::fizzler:
 			case gate_kind_t::portal:
 			case gate_kind_t::mover:
+			case gate_kind_t::projector:
+			case gate_kind_t::sprayer:
 				opens  = change.m_value != 0;
 				closes = !opens;
 				break;
@@ -305,6 +330,9 @@ namespace p2sr::demos {
 				gates[ in->m_gate ].m_close = change.m_tick;
 				in->m_open                  = false;
 			}
+			// another value it has while open.
+			if( in != building.end( ) && in->m_open && !opens )
+				add_value( gates[ in->m_gate ], change );
 			if( !opens )
 				continue;
 			if( in == building.end( ) ) {
@@ -320,7 +348,8 @@ namespace p2sr::demos {
 				gate.m_owner  = change.m_kind == gate_kind_t::portal ? change.m_owner : 0;
 				gate.m_portal = change.m_kind == gate_kind_t::portal ? change.m_portal : 0;
 				gate.m_angles = change.m_kind == gate_kind_t::portal ? change.m_angles : vector_t{ };
-				gate.m_entity = change.m_kind == gate_kind_t::portal ? change.m_entity : -1;
+				gate.m_entity = change.m_entity;
+				gate.m_prop   = change.m_prop;
 				in->m_gate    = gates.size( );
 				in->m_open    = true;
 				in->m_sum     = { };
@@ -329,6 +358,7 @@ namespace p2sr::demos {
 			}
 			gate_t& gate = gates[ in->m_gate ];
 			gate.m_seen  = static_cast< std::uint8_t >( gate.m_seen | change.m_seen );
+			add_value( gate, change );
 			if( sent( change.m_position ) ) {
 				in->m_sum = { in->m_sum.m_x + change.m_position.m_x, in->m_sum.m_y + change.m_position.m_y, in->m_sum.m_z + change.m_position.m_z };
 				++in->m_count;

@@ -14,6 +14,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "partner_clock.h"
+#include "partner_links.h"
 #include "robot.h"
 
 #include <algorithm>
@@ -448,6 +449,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::gate_t >         m_gates;         // on the server's clock, like m_run_start
 		std::vector< track_meeting_t >       m_meetings;      // its meeting points, by arrival (build_track)
 		std::vector< dependency_t >          m_dependencies;  // D1 to D4, by tick (build_track)
+		std::vector< link_t >                m_links;         // by block tick (build_links, partner_links.h)
 		std::int32_t                         m_run_start{ -1 };
 		std::int32_t                         m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
 		std::int32_t                         m_last_server{ -1 };  // the server's tick of its last packet

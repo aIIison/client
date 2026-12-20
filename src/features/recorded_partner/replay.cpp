@@ -18,9 +18,6 @@ namespace p2sr::recorded_partner {
 		// the largest demo read: hours of coop.
 		constexpr std::size_t max_demo_bytes{ 256u * 1024u * 1024u };
 		constexpr float       ticks_per_second{ 60.0f };
-		// faster than the game lets a player move (sv_maxvelocity on each
-		// axis): a portal, not a speed.
-		constexpr float fastest{ 6100.0f };
 
 		// which robot's demo saw a gate change.
 		std::uint8_t seen_by( robot_t robot ) noexcept {
@@ -570,6 +567,8 @@ namespace p2sr::recorded_partner {
 			return whole && is( input, "Use" );
 		case demos::gate_kind_t::portal:
 		case demos::gate_kind_t::catches:
+		case demos::gate_kind_t::projector:
+		case demos::gate_kind_t::sprayer:
 			break;
 		}
 		return false;
@@ -691,25 +690,30 @@ namespace p2sr::recorded_partner {
 			std::string bytes;
 			m_load_ok = read_file( path, bytes, max_demo_bytes ) &&
 			            read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, final_ticks, m_load );
-			// the runner's robot, as the partner's demo saw it.
-			demos::robot_track_t runner;
-			const bool           has_runner = m_load_ok && !files.m_meetings.empty( ) &&
-			                        demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ),
-			                                                 m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue, runner );
+			// the partner's own robot (its ground, #1496), and the runner's: from
+			// the runner's own demo of the same run, else as the partner's saw it.
+			const robot_t        theirs = m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+			demos::robot_track_t runner, partner;
+			const bool           has_partner = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load.m_robot, partner );
+			bool                 has_runner  = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, runner );
 			if( m_load_ok && !other.empty( ) && read_file( other, bytes, max_demo_bytes ) ) {
 				share_timer( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
-				share_gates( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
+				if( share_gates( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load ) )
+					has_runner = demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, runner );
 				share_outcomes( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
 			}
+			meetings::meetings_t meetings;
+			demos::map_io_t      io;
+			bool                 has_meetings{ }, has_io{ };
 			if( m_load_ok && !files.m_meetings.empty( ) ) {
-				meetings::meetings_t meetings;
-				demos::map_io_t      io;
-				std::string          error;
-				const bool           has_meetings = meetings::read_meetings( files.m_meetings, m_load.m_map, meetings, error );
-				const std::string    map          = files.m_game_root.empty( ) ? std::string{ } : demos::map_file( files.m_game_root, m_load.m_map );
-				const bool           has_io       = !map.empty( ) && demos::read_map_io( map, io );
+				std::string       error;
+				const std::string map = files.m_game_root.empty( ) ? std::string{ } : demos::map_file( files.m_game_root, m_load.m_map );
+				has_meetings          = meetings::read_meetings( files.m_meetings, m_load.m_map, meetings, error );
+				has_io                = !map.empty( ) && demos::read_map_io( map, io );
 				build_track( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr );
 			}
+			if( m_load_ok )
+				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr );
 			m_loaded.store( true, std::memory_order_release );
 		} );
 	}
