@@ -204,6 +204,17 @@ namespace p2sr::tests {
 			                   std::strcmp( used->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 && std::strcmp( used->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 &&
 			                   used->m_block == 129 && used->m_lag == 0;
 
+			// back through the pair in the air after the first trip: the
+			// second wait's block is after that trip, so committed here.
+			replay_demo_t twice = wait;
+			twice.m_moments.clear( );
+			walk( twice, 1, 130, { -200.0f, 0.0f, 0.0f }, entry );
+			walk( twice, 131, 140, exit, { 2000.0f, 0.0f, 100.0f } );
+			walk( twice, 141, 150, entry, { 0.0f, 0.0f, 900.0f } );
+			build_links( twice, nullptr, nullptr, nullptr );
+			const bool after_trip = count( twice, link_kind_t::portal, link_side_t::wait ) == 2 && twice.m_links.back( ).m_used == 140 &&
+			                        twice.m_links.back( ).m_block == -1;
+
 			// the runner through the partner's pair twice: one hold, from the
 			// first trip to the pair's first close.
 			replay_demo_t hold = partner_demo( );
@@ -220,16 +231,28 @@ namespace p2sr::tests {
 			const bool    holds = count( hold, link_kind_t::portal, link_side_t::hold ) == 1 && held && held->m_used == 150 && held->m_end == 180 && held->m_lag == 30 &&
 			                   held->m_block == 179;
 
+			// the partner in the air from before the trip to the pair's close
+			// had jumped: committed, not standing before the trip.
+			replay_demo_t jumped = hold;
+			jumped.m_moments.clear( );
+			walk( jumped, 1, 140, { -500.0f, 500.0f, 0.0f }, { -500.0f, 500.0f, 0.0f } );
+			walk( jumped, 141, 190, { -500.0f, 500.0f, 0.0f }, { -500.0f, 500.0f, 2000.0f } );
+			build_links( jumped, nullptr, nullptr, &runner );
+			const link_t* flying    = find_link( jumped, link_kind_t::portal, link_side_t::hold );
+			const bool    committed = flying && flying->m_used == 150 && flying->m_block == -1;
+
 			// a pair that never closes holds nothing.
 			hold.m_gates[ 0 ].m_close = hold.m_gates[ 1 ].m_close = -1;
 			build_links( hold, nullptr, nullptr, &runner );
 			const bool unclosed = count( hold, link_kind_t::portal, link_side_t::hold ) == 0;
 
-			if( !( waits && holds && unclosed ) ) {
-				std::printf( "    portal links: wait %d hold %d unclosed %d\n", waits, holds, unclosed );
+			if( !( waits && after_trip && holds && committed && unclosed ) ) {
+				std::printf( "    portal links: wait %d after trip %d hold %d committed %d unclosed %d\n", waits, after_trip, holds, committed, unclosed );
+				print_links( "twice", twice );
 				print_links( "wait", wait );
+				print_links( "jumped", jumped );
 			}
-			return waits && holds && unclosed;
+			return waits && after_trip && holds && committed && unclosed;
 		}
 
 		demos::carrier_use_t carried( std::int32_t tick, std::int32_t player, std::int32_t source, std::int32_t projector = 30,
