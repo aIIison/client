@@ -104,6 +104,10 @@ namespace p2sr::recorded_partner {
 		volume_t      m_volume;  // a gate link's gate's (kinds 3, 4, 5)
 		bool          m_funnel;  // a carrier's: a funnel, not a bridge
 		std::int32_t  m_power;   // a gel link's: the gel its move needs (gel_move_t)
+		// a gel link's source: the sprayer that brought the gel (m_name empty:
+		// none found); m_gates then hold the runner's pair its stream went
+		// through (empty: none of the runner's).
+		demos::gate_t m_source;
 	};
 
 	// the engine's paint powers (EngineBridge::paint_at): the gel a move needs.
