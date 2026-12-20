@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-20 · maintainer · Door waits commit; Catapult Catch's start isn't held
+**Decision:** a door wait the recorded partner left the ground for before the door opened is
+committed by the existing rule for portal, carrier and moving-part waits; no new rule. The run's
+start is never held to match the record's map time: first check whether our harness starts
+earlier than a real run, and otherwise rely on the world-brought object wait. Bridge Testing's
+4-tick late door is the game's own and stays.
+**Means:** #1541's second PR; plan "Committed, too" names doors, and "The exact drive after AT9"
+records the start-time evidence.
+
 ### 2026-12-20 · maintainer · Exact-drive failures after AT9 are fixed at their cause
 **Decision:** the chambers the exact drive (a player who plays the record and never waits) left
 unfinished, Turret Walls and Catapult Catch, are fixed at their cause; for Turret Walls, first

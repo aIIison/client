@@ -204,12 +204,14 @@ namespace p2sr::recorded_partner {
 			// it left it (more than a packet step): a jump it trusted it for,
 			// committed (Bridge Repulsion's orange, #1516; Propulsion
 			// Retrieval's orange over the panels blue's button turns, which
-			// move at 864, 32 ticks after it left the ground). a door or a
-			// fizzler keeps its block: it never passes one our game hasn't
-			// opened, and a single portal isn't flown into (pressed_source).
+			// move at 864, 32 ticks after it left the ground; Turret Walls'
+			// orange over the turrets toward @exit_door, 9 ticks before it
+			// opened, #1541). a fizzler keeps its block, and a single portal
+			// isn't flown into (pressed_source).
 			const demos::gate_kind_t gate    = link.m_gates[ 0 ].m_kind;
 			const bool               trusted = ( link.m_kind == link_kind_t::portal && link.m_gates[ 1 ].m_name[ 0 ] ) || link.m_kind == link_kind_t::carrier ||
-			                     ( link.m_kind == link_kind_t::gate && ( gate == demos::gate_kind_t::mover || gate == demos::gate_kind_t::projector ) );
+			                     ( link.m_kind == link_kind_t::gate &&
+			                       ( gate == demos::gate_kind_t::mover || gate == demos::gate_kind_t::projector || gate == demos::gate_kind_t::door ) );
 			if( trusted && link.m_side == link_side_t::wait && link.m_block >= 0 && link.m_block + outcome_late < link.m_made )
 				link.m_block = none;
 			link.m_loiter = loiter_from( demo, link.m_block, lowest( demo, limit, from ) );
