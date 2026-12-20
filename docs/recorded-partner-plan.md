@@ -626,13 +626,11 @@ plates are the world's.
 Each server tick, in order:
 1. **Watch.** For each link that is not free and whose `m_block` is within `ramp_ticks` (30)
    ahead of `m_track` or behind it, for each hold or ready link whose production stands, and
-   for each wait with `m_lag > 0` from its `p` on (its lag is the production's age, so an
-   on-time runner's door or pair has it by the time the partner comes near: Turret Walls'
+   for each gate wait with `m_lag > 0` from its `p` on (its lag is the gate's age, so an
+   on-time runner's door has it by the time the partner comes near: Turret Walls'
    `@exit_door` otherwise held the robot 43 ticks in the turrets' fire, #1516): run its live
-   check. A pair serves only with each live portal nearer its gate than the same portal's
-   placement before it: watched early, Cooperative Bridges' driven blue took orange's portal 1
-   of 1189, which overlaps the one of 1238, for the new pair and went on before the bridge
-   stood. `m_since` becomes this server tick when the check first passes, and -1
+   check. Pairs stay watched near their block: watched from `p`, Cooperative Bridges' driven
+   blue went on early and its partner stood for good at its carrier hold. `m_since` becomes this server tick when the check first passes, and -1
    again when a state check stops passing (events and uses stay).
 2. **Free.** A link is free once `m_since >= 0` and `server_tick - m_since >= m_lag`. Free is
    kept; a freed link is never looked at again.

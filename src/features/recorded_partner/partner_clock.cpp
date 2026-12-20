@@ -266,20 +266,9 @@ namespace p2sr::recorded_partner {
 		if( first < 0 || second < 0 || !m_sources.m_entity( m_sources.m_context, first, one ) || !m_sources.m_entity( m_sources.m_context, second, two ) ||
 		    !one.m_placed || !two.m_placed )
 			return false;
-		// the portal's placement before this one, when ours is nearer it, is
-		// that one still: it can overlap this one's place (Cooperative
-		// Bridges' orange portal 1, 110 units down the wall at 1238).
-		const auto at = [ & ]( const demos::gate_t& gate, const vector_t& place ) {
-			const demos::gate_t* before = nullptr;
-			for( const demos::gate_t& other : m_demo.m_gates ) {
-				if( other.m_open < gate.m_open && std::strcmp( other.m_name, gate.m_name ) == 0 && ( !before || other.m_open > before->m_open ) )
-					before = &other;
-			}
-			return serves( gate, place ) && ( !before || apart( place, gate.m_position ) <= apart( place, before->m_position ) );
-		};
 		const demos::gate_t& entry = link.m_gates[ 0 ];
 		const demos::gate_t& exit  = link.m_gates[ 1 ];
-		return ( at( entry, one.m_position ) && at( exit, two.m_position ) ) || ( at( entry, two.m_position ) && at( exit, one.m_position ) );
+		return ( serves( entry, one.m_position ) && serves( exit, two.m_position ) ) || ( serves( entry, two.m_position ) && serves( exit, one.m_position ) );
 	}
 
 	bool Replay::runner_on_partner_bridge( ) {
@@ -463,11 +452,12 @@ namespace p2sr::recorded_partner {
 				// lands, a few ticks before the recording's.
 				const bool pair   = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
 				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made ) - ( pair ? ramp_ticks : 0 );
-				// a wait's lag is its production's age: watched from the
-				// recording's p, or a door or pair that stood well before the
+				// a gate wait's lag is the gate's age: watched from the
+				// recording's p, or a door that opened well before the
 				// partner came near holds it in the open (Turret Walls'
-				// @exit_door and blue's bridge pair, in the turrets' fire).
-				const bool made = link.m_side == link_side_t::wait && link.m_lag > 0 && track >= static_cast< double >( link.m_made );
+				// @exit_door, in the turrets' fire).
+				const bool made = link.m_side == link_side_t::wait && link.m_kind == link_kind_t::gate && link.m_lag > 0 &&
+				                  track >= static_cast< double >( link.m_made );
 				if( near || stands || made ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )

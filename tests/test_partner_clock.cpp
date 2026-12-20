@@ -1866,27 +1866,9 @@ namespace p2sr::tests {
 			moved.m_entities[ 20 ].m_position = entry;
 			moved.follow( 1031, 1060 );
 			const bool back = off && state.m_since == 1031 && state.m_free;
-			// #1516: the portal's placement before, overlapping the pair's
-			// place, isn't the pair (Cooperative Bridges' orange portal 1).
-			portal.m_lag               = 0;
-			portal.m_gates[ 0 ].m_open = 640;
-			replay_demo_t replaced     = linked_run( { portal } );
-			gate_t        earlier      = portal.m_gates[ 0 ];
-			earlier.m_open             = 500;
-			earlier.m_position         = { 100.0f, 50.0f, 50.0f };
-			replaced.m_gates           = { earlier, portal.m_gates[ 0 ] };
-			hold_rig_t old_place( replaced );
-			portal_world( old_place, { 100.0f, 48.0f, 50.0f }, exit, true );
-			old_place.m_replay.start( 1000 );
-			old_place.follow( 1000, 1150 );
-			const bool kept_off                   = old_place.m_replay.track( ) == 650.0;
-			old_place.m_entities[ 20 ].m_position = entry;
-			old_place.follow( 1151, 1151 );
-			const bool replaced_goes = kept_off && old_place.m_replay.track( ) == 651.0;
-			if( !( through && before && back && drive_goes && replaced_goes ) )
-				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d) drive %d (%d) replaced %d (%d)\n", through, waits, before, back, off, drive_goes,
-				             drive_waits, replaced_goes, kept_off );
-			return through && before && back && drive_goes && replaced_goes;
+			if( !( through && before && back && drive_goes ) )
+				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d) drive %d (%d)\n", through, waits, before, back, off, drive_goes, drive_waits );
+			return through && before && back && drive_goes;
 		}
 
 		// portal hold: its next shot (the block at 660) waits for the
