@@ -161,7 +161,7 @@ namespace p2sr::run_demos {
 	}
 
 	std::string drive_file_url( const std::string& id ) {
-		return "https://drive.google.com/uc?export=download&id=" + id;
+		return "https://drive.usercontent.google.com/download?id=" + id + "&export=download";
 	}
 
 	std::string drive_folder_url( const std::string& id ) {
