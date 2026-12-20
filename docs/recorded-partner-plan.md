@@ -407,6 +407,7 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
   than `portal_width` apart across and `portal_height` apart up and down (decision of
   2026-12-19, #1464). **Which of the two portals is which doesn't matter**, and it is the
   state that counts: a portal shot long before is there, a portal moved away is not.
+  A link of one portal (kind 11's wait before the partner's sprayer press) needs that one alone.
 - *Why this is right in general:* the placed partner walks its own path. What it needs is a
   linked pair of the runner's with an opening over each end of its crossing. The game links a
   pair by owner, not by colour.
@@ -583,7 +584,7 @@ or rides). AT5 adds it; nothing else depends on it.
   WR's, and no gel came to the partner's place or its path; Propulsion Retrieval was the same.
   Gel blobs don't land the same way twice, so the link waits on what brought the gel: the last
   sprayer of the move's gel (the map's `PaintType`, bounce when unset) switched on before `c`
-  (kind 7 gate, `m_bActive`), and the runner's portal in its stream while it ran (ahead of the
+  (kind 3 gate, `m_bActive`), and the runner's portal in its stream while it ran (ahead of the
   sprayer, within `gate_reach` of the line its `angles` aim along; the last one placed before the
   sprayer stopped or `c`) with that portal's pair then. `p` is when the last of them stood; the
   lag is as for a gate. Read from the world record demos: Vault Entrance blue, `paint_speed_2`
@@ -591,17 +592,27 @@ or rides). AT5 adds it; nothing else depends on it.
   blue, `paint_sprayer2` (on 672) into orange's floor portal, out of its wall portal (727), then
   through blue's own pair; Propulsion Crushers blue, `paint_sprayer1` through blue's own
   portals: the sprayer alone. Gel through the partner's own portals needs nothing more.
-  Not covered yet: the partner may start the sprayer itself, and its recording doesn't show it.
-  In both Vault Entrance and Propulsion Retrieval, blue presses the sprayer's `prop_under_button`.
-  In game, `OnPressed` has blue as `!activator`. In Propulsion Retrieval blue walks over it at
-  650, 22 ticks before `m_bActive`; it has no `use` key and the press isn't among blue's
-  outcomes. With the runner's gel portals 300 ticks late, blue sprays before they stand, no gel
-  comes, and blue stands at the gel link with the gel cue. It goes on once a runner presses the
-  button again with the pair up. A kind 1 wait before the sprayer comes on, for the runner's
-  portals in the stream, was tried (#1521) and dropped: without the press's tick it can't stand
-  before the press (at `m_open` - `outcome_late` Retrieval had already pressed, and Vault
-  Entrance's press didn't come again after the wait). It needs the press as a partner outcome
-  first.
+- *The partner's own press* (#1521): in both Vault Entrance and Propulsion Retrieval blue
+  presses the sprayer's unnamed `prop_under_button` with its `use` key (the game state's
+  buttons show it at 1748 and 633, the button's `press` sequence starts at 1749 and 634; in
+  Vault Entrance through orange's portals, one by blue and one beside the button). The press
+  wasn't a partner outcome because the demo reader dropped every unnamed button: it reads them
+  all now (`read_presses`), so they are presses of both robots like any other (`same_button`
+  tells an unnamed one by its place). The button calls `OnPressed` when its press animation
+  ends, about 39 ticks later (REA, server.dll: `Use` presses only for a player, the press
+  keeps that player as the activator). When the partner's press or use of a button leading to
+  the gel link's sprayer comes up to `settle_cap` before the sprayer came on, a **kind 1 wait
+  on one portal** stands before it: the runner's portal of the stream's pair placed first,
+  alone (`m_gates[ 1 ]` empty; live, either of the runner's portals serving it). The sprayer
+  runs for a while only, so pressed before the runner got that far its gel misses the pair for
+  good. It waits for the portal itself, not for the runner's place: the runner shoots it from
+  afar (Retrieval's orange walks away from it as it shoots). It isn't committed when the
+  partner is in the air (it doesn't fly into it): Retrieval's blue hops and presses in the air,
+  so it stands at its last landing, 612, 23 ticks before the recording's portal (an on-time
+  runner holds it that long). With the runner held 300 ticks before its shot, blue stood 225
+  ticks in Vault Entrance and 254 in Propulsion Retrieval, and both runs finished.
+  Not covered: an unnamed button's outcome can't be listened for or done for the partner
+  (`find_script` finds by name), so it is logged as missed though the press happened.
 - *Live:* the source ran: our sprayer's `m_bActive` set (`server_entity_field`) while the
   runner's live pair serves the recording's places (as kind 1; no pair of the runner's: the
   sprayer alone). Or, as a fast pass, `EngineBridge::paint_at( place, power )`, the gel on the
