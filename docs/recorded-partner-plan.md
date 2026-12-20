@@ -537,20 +537,43 @@ or rides). AT5 adds it; nothing else depends on it.
   portals needs nothing: the placed partner's portals are real in our game. What is left is
   gel the runner's portals carried.
 - *Found:* a **gel move** of the partner, in a map with an `info_paint_sprayer`:
-  - speed gel: six or more ticks in a row on the ground (`m_hGroundEntity` set, no funnel)
-    with the speed across above 280 and not falling. Checked on 94 demos of a full run: it
-    fires only in the three speed gel chambers.
-  - bounce gel: an upward gain of speed that nothing else explains: no jump key, no portal
-    trip (`m_iEntityPortalledNetworkMessageCount` unchanged), not in a `trigger_catapult` or
-    `trigger_push` box, no funnel, not on the other robot. The 94 demos show this rule is
-    **not yet exact** (unexplained gains of 240 and 480 in chambers without gel), so AT6 starts
-    by naming those causes; until its test passes on every demo without a sprayer, bounce gel
-    links are not built.
-  `c` is the move's first tick, its place the partner's feet there.
+  - speed gel: six or more moments in a row on the ground (`m_hGroundEntity` set, not a
+    robot, no funnel) with the speed across above 280 and not falling (by more than 4).
+    `c` is the stretch's first moment, the place the feet there.
+  - bounce gel, made exact in AT6: between two moments `a` and `c` at most 4 ticks apart,
+    the speed up is at most 4 at `a` and above 150 at `c`, and `c`'s is 150 or more above the
+    highest of the moments in the 5 ticks before; no portal trip from 3 ticks before `a` to 1
+    after `c`, no funnel, not in a `trigger_catapult` or `trigger_push` box, not standing on
+    the other robot at `a`; the jump key in the last 3 moments only with a rise of 300 or
+    more (a jump alone is 222, a jump off bounce gel goes higher); then 2 or more moments
+    within 8 ticks off the ground, rising, and slowing by 5 to 15 a tick (gravity, 10), the
+    first of them allowed to rise still (a moment's velocity is from the moments around it,
+    so a bounce between two shows in both: Come Along 904). The
+    place is the feet at `a`. The false gains it rules out, named from the demos:
+    - a step up a ledge: 4 or 8 units in a tick (a gain of 240 or 480) with the robot still
+      on the ground: the flight after rules it out.
+    - a robot standing up in the air: its feet drop 18 units for one moment, which reads as
+      a fall then a gain of about 530 (Multifling 1510, Infinifling 788, Catapult 2 1418,
+      Turret Ball 750, Crazy Box 1135, Rat Maze 1145): measured against the fastest of the
+      5 ticks before, not the last moment, it isn't a gain.
+    - a guest's frozen moments at a map's end (0 to 300, then 0 with no ground): the flight.
+    Over the 94 demos of a full run and every chamber's world record board demos (both
+    robots) it fires only in gel chambers: Paint Come Along 904, Paint Redirect 829 (blue) and
+    860 (orange), Long Jump Intro 1475, Bridge Gels (139238) 822. The speed rule fires only in the three speed
+    gel chambers. A wall bounce (sideways) is not found, so it gets no link.
 - *Live:* `EngineBridge::paint_at( place, power )`, the gel on the surface under the place,
-  equals the kind the move needs. AT6 finds the engine's own paint query with REA; no hook.
-- *Fail closed:* without `paint_at` no gel link is built, `p2sr_status` says so, and the
-  placed partner keeps its path as in Exact playback.
+  equals the kind the move needs. AT6 found the engine's own paint query with REA; no hook
+  (docs/re/paint.md). Measured in hidden runs (AT6): gel from a pipe reads right
+  (Propulsion Crushers' places read bare at the start, speed later, and its three links
+  passed). The gel a runner brings doesn't land where the recording's did, though. In
+  Vault Entrance the driven runner switched the sprayer on and placed its pair within 5
+  units of the WR's, and no gel came to the partner's place or its path. Propulsion
+  Retrieval was the same. A point check there stands forever, so **gel links are built but
+  not waited for** (unreadable, with a detail line) until they wait on the gel's source:
+  the sprayer having run with the runner's pair where the recording's was (#1521).
+- *Fail closed:* without `paint_at` (Linux until #1518) gel links are not waited for either,
+  as an unreadable gate: `p2sr_status` says so, and the placed partner keeps its path as in
+  Exact playback.
 
 **What is not a link, and why.** Anything the partner made itself or the world does on its own
 clock. Lasers need no kind: a laser door is a gate with no button behind it (kind 3). Faith
@@ -811,10 +834,10 @@ client's `run_demos`, every coop chamber):
 | Bridge through the other's portals (kind 10) | `m_hGroundEntity` is a `CProjectedWallEntity` whose `m_hSourcePortal` is the other robot's: Wall Block (111165) blue at 650 on orange's (a hold when orange is the partner), orange at 1063 on blue's; Turret Walls (106472) orange at 1165; Catapult 2 (84831) orange at 714, blue at 1065 and 1119; Wall Intro (158704) blue at 819, 867, 1239. On a robot's own portals' bridge (Catapult Wall Intro) there is no link |
 | Funnel through portals (kind 10) | a robot's `m_hTractorBeam` is set, and a `CTrigger_TractorBeam` has `m_bFromPortal` 1, in the same full run demos (`mp_coop_tbeam_redirect`, `_drill`, `_laser_1`, `_polarity2`, `_polarity3`, `_maze`, `_end`). The board demos alone had no funnel through a portal. AT5 matched it tick by tick: the robot's `m_hTractorBeam` is the `m_hTractorBeamTrigger` of the stretch out of the portal (docs/re/demo_carriers.md); `_maze` and `_catch_grind_1` ride no funnel through a portal |
 | Gel is used (kind 11) | the full run bounces with its falling speed mirrored (Paint Redirect 829: -843 to 843; Long Jump Intro 1475: -599 to 599) and runs on the ground at up to 1137 across (Speed Fling, Speed Catch, Long Jump Intro), so gel decides moves and must be covered |
-| Gel, what the demo says | nothing directly: `m_PaintedPowerType`, `m_bBouncedThisFrame`, `m_fBouncedTime` and `m_flMaxspeed` of the players never change in any demo, and the only game event in the demos is `player_team`. So a gel move is found from the motion. The speed rule fires in the three speed gel chambers and nowhere else in 94 demos. The bounce rule also fires in chambers without gel (gains of 240 and 480 on the ground near faith plates, and others), so it is not exact yet: AT6's first job |
+| Gel, what the demo says | nothing directly: `m_PaintedPowerType`, `m_bBouncedThisFrame`, `m_fBouncedTime` and `m_flMaxspeed` of the players never change in any demo, and the only game event in the demos is `player_team`. So a gel move is found from the motion. The speed rule fires in the three speed gel chambers and nowhere else in 94 demos. The bounce rule, made exact in AT6 (kind 11), fires only in gel chambers: its test asserts zero gel moves in every board demo of a map without a sprayer |
 
-**Not validated here, and where it is:** the bounce gel rule and the live `paint_at` query
-(AT6, with REA and the game) and the Linux field types (AT1). Everything else above was read
+**Not validated here, and where it is:** a gel link's live check for gel the runner brings
+(#1521), the live `paint_at` query on Linux (#1518) and the Linux field types (AT1). Everything else above was read
 from real demos or the real map.
 
 

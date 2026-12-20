@@ -134,6 +134,9 @@ namespace p2sr::recorded_partner {
 		// a server entity's data map field (EngineBridge::server_entity_field),
 		// for the gate links' live checks. optional.
 		bool ( *m_field )( void* context, std::int32_t index, const char* field, std::int64_t& value );
+		// the gel under a place (EngineBridge::paint_at), for the gel
+		// links' live checks. optional.
+		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's

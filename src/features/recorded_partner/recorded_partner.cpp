@@ -56,6 +56,9 @@ namespace p2sr::recorded_partner {
 			case link_kind_t::carrier:
 				wait = link.m_funnel ? partner_sync::wait_t::funnel : partner_sync::wait_t::bridge;
 				return true;
+			case link_kind_t::gel:
+				wait = partner_sync::wait_t::gel;
+				return true;
 			}
 			return false;
 		}
@@ -68,7 +71,7 @@ namespace p2sr::recorded_partner {
 
 	replay_sources_t replay_sources( const sources_t& sources ) noexcept {
 		return { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context,
-		         sources.m_set_view, sources.m_place, sources.m_fade, sources.m_field };
+		         sources.m_set_view, sources.m_place, sources.m_fade, sources.m_field, sources.m_paint };
 	}
 
 	RecordedPartner::~RecordedPartner( ) {

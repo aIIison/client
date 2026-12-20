@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -879,6 +880,143 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// ---- 11: gel ---------------------------------------------------------------------
+
+		// a robot falling at 600 onto the floor at tick 12 and leaving it as
+		// fast (a bounce), a moment every 3 ticks; the floor under it only at 12.
+		void bounce_onto( replay_demo_t& demo, demos::robot_track_t& track ) {
+			for( std::int32_t tick = 0; tick <= 24; tick += 3 ) {
+				const float time = static_cast< float >( std::abs( tick - 12 ) ) / 60.0f;
+				demo.m_moments.push_back( { tick, { 0.0f, 0.0f, 600.0f * time - 300.0f * time * time }, { }, { }, 0u, 0u, tick } );
+			}
+			track.m_grounds = { { 12, 0 }, { 13, -1 } };
+		}
+
+		bool test_gel( ) {
+			bool       ok          = true;
+			const auto expect_true = []( bool right, const char* what ) {
+				if( !right )
+					std::printf( "    gel: wrong: %s\n", what );
+				return right;
+			};
+
+			demos::map_io_t sprayed;
+			add_entity( sprayed, "info_paint_sprayer", "sprayer", { } );
+
+			// a bounce: one bounce move, on the floor it left; a gel link
+			// with a sprayer in the map, none without.
+			{
+				replay_demo_t        demo = partner_demo( );
+				demos::robot_track_t track;
+				bounce_onto( demo, track );
+				std::vector< gel_move_t > moves;
+				gel_moves( demo.m_moments, track, sprayed, 0, moves );
+				ok = expect_true( moves.size( ) == 1 && moves[ 0 ].m_tick == 15 && moves[ 0 ].m_power == bounce_gel && moves[ 0 ].m_place.m_z == 0.0f,
+				                  "a bounce off the floor is a bounce gel move" ) &&
+				     ok;
+				build_links( demo, nullptr, &sprayed, nullptr, &track );
+				ok = expect_true( demo.m_links.size( ) == 1 && demo.m_links[ 0 ].m_kind == link_kind_t::gel && demo.m_links[ 0 ].m_power == bounce_gel &&
+				                      demo.m_links[ 0 ].m_side == link_side_t::wait,
+				                  "a bounce in a map with a sprayer waits for the gel" ) &&
+				     ok;
+				demos::map_io_t bare;
+				demo.m_links.clear( );
+				build_links( demo, nullptr, &bare, nullptr, &track );
+				ok = expect_true( demo.m_links.empty( ), "no gel link without a sprayer in the map" ) && ok;
+			}
+
+			// a step up a ledge: up 8 in a moment, standing all along.
+			{
+				replay_demo_t        demo = partner_demo( );
+				demos::robot_track_t track;
+				for( std::int32_t tick = 0; tick <= 24; tick += 3 )
+					demo.m_moments.push_back( { tick, { 0.0f, 0.0f, tick >= 12 ? 8.0f : 0.0f }, { }, { }, 0u, 0u, tick } );
+				track.m_grounds = { { 0, 0 } };
+				std::vector< gel_move_t > moves;
+				gel_moves( demo.m_moments, track, sprayed, 0, moves );
+				ok = expect_true( moves.empty( ), "a step up is no gel move" ) && ok;
+			}
+
+			// running at 400 on the floor for 8 moments: one speed move.
+			{
+				replay_demo_t        demo = partner_demo( );
+				demos::robot_track_t track;
+				walk( demo, 0, 30, { 0.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
+				track.m_grounds = { { 0, 0 } };
+				std::vector< gel_move_t > moves;
+				gel_moves( demo.m_moments, track, sprayed, 0, moves );
+				ok = expect_true( moves.size( ) == 1 && moves[ 0 ].m_power == speed_gel && moves[ 0 ].m_tick == 1, "a run faster than walking is a speed gel move" ) && ok;
+			}
+			return ok;
+		}
+
+		// every world record board demo in P2SR_TEST_DEMOS: no gel move in a
+		// map without an info_paint_sprayer, and the gel moves of the gel
+		// chambers found (docs/recorded-partner-plan.md, kind 11).
+		bool test_gel_world_records( ) {
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			const std::string game   = os::environment_variable( "P2SR_TEST_GAME" );
+			std::error_code   error;
+			if( folder.empty( ) || game.empty( ) || !std::filesystem::is_directory( folder, error ) ) {
+				std::printf( "    gel world records: skipped (no P2SR_TEST_DEMOS demos or P2SR_TEST_GAME)\n" );
+				return true;
+			}
+			struct wanted_t {
+				const char*  m_id;
+				std::int32_t m_power;
+				std::int32_t m_count;
+			};
+			constexpr wanted_t wanted[]{
+			    { "139238", bounce_gel, 1 },  // Bridge Gels: a bounce off blue gel
+			    { "144628", speed_gel, 3 },   // Propulsion Crushers
+			    { "151101", speed_gel, 1 },   // Propulsion Retrieval
+			    { "175094", speed_gel, 1 },   // Vault Entrance
+			    { "175095", speed_gel, 1 },
+			};
+			bool ok   = true;
+			int  read = 0, sprayed = 0;
+			for( const auto& entry : std::filesystem::directory_iterator( folder, error ) ) {
+				const std::string name = entry.path( ).filename( ).string( );
+				if( name.rfind( "board_", 0 ) != 0 || entry.path( ).extension( ) != ".dem" )
+					continue;
+				std::string          bytes;
+				replay_demo_t        demo;
+				demos::robot_track_t track;
+				demos::map_io_t      io;
+				if( !read_file( entry.path( ).string( ), bytes, 64u << 20 ) )
+					continue;
+				const robot_t robot = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
+				if( !read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, demo ) ||
+				    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, track ) || !demos::read_map_io( demos::map_file( game, demo.m_map ), io ) )
+					continue;
+				++read;
+				const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
+					return entity.m_class_name == "info_paint_sprayer";
+				} );
+				sprayed += sprayer ? 1 : 0;
+				std::vector< gel_move_t > moves;
+				gel_moves( demo.m_moments, track, io, demo.m_run_start, moves );
+				const std::string id = name.substr( 6, name.size( ) - 10 );
+				if( !sprayer && !moves.empty( ) ) {
+					std::printf( "    gel world records: %s (%s) has %zu gel moves without gel, the first at %d\n", name.c_str( ), demo.m_map, moves.size( ), moves[ 0 ].m_tick );
+					ok = false;
+				}
+				for( const wanted_t& one : wanted ) {
+					if( id != one.m_id )
+						continue;
+					const auto found = std::count_if( moves.begin( ), moves.end( ), [ & ]( const gel_move_t& move ) {
+						return move.m_power == one.m_power;
+					} );
+					if( found != one.m_count || static_cast< std::int32_t >( moves.size( ) ) != one.m_count ) {
+						std::printf( "    gel world records: %s (%s) has %zu gel moves, wanted %d\n", name.c_str( ), demo.m_map, moves.size( ), one.m_count );
+						ok = false;
+					}
+				}
+			}
+			std::printf( "    gel world records: %d demos read, %d in maps with gel\n", read, sprayed );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner links grounded", test_grounded },
 		    { "partner links block tick", test_block_tick },
@@ -892,6 +1030,8 @@ namespace p2sr::tests {
 		    { "partner links contact", test_contact },
 		    { "partner links gate values", test_gate_values },
 		    { "partner links world records", test_world_records },
+		    { "partner links gel", test_gel },
+		    { "partner links gel world records", test_gel_world_records },
 		};
 	}
 

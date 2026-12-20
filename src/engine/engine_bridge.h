@@ -418,6 +418,15 @@ namespace p2sr {
 		// allocates or searches.
 		bool server_entity_field( std::int32_t index, const char* field, std::int64_t& value ) const noexcept;
 
+		// the gel on the world's surface straight under place, within a
+		// hull's height (#1503, docs/re/paint.md): power is the engine's
+		// paint power with the most texels there (0 bounce, 2 speed, 3
+		// portal), 4 for bare. the engine's own query, as the player's
+		// movement asks it; no hook. false when it isn't known on this OS or
+		// the server doesn't run in this process (a coop guest). game thread
+		// only.
+		bool paint_at( const vector_t& place, std::int32_t& power ) const noexcept;
+
 		// moves one of the server's entities as ent_teleport does
 		// (CBaseEntity::Teleport, which moves a physics object too): null
 		// arguments keep that part. false as teleport. it changes gameplay:
@@ -752,6 +761,7 @@ namespace p2sr {
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEntityFieldCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugPaintCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
@@ -1038,8 +1048,11 @@ namespace p2sr {
 		mutable portal_fields_t      m_portal_fields;
 		mutable gun_fields_t         m_gun_fields;
 		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's (#1495)
-		bool                         m_flags_touched[ 2 ]{ };
-		std::uint32_t                m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
+		// paint_at's texels: the engine grows it, and it is kept so a query
+		// allocates only when an area has more texels than any before.
+		mutable utl_vector_t< std::uint8_t > m_paint_colors{ };
+		bool                                 m_flags_touched[ 2 ]{ };
+		std::uint32_t                        m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		struct command_source_t {
 			command_source_fn_t m_source;
 			void*               m_context;

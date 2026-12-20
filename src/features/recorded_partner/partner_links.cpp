@@ -668,6 +668,137 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	// ---- 11: gel ---------------------------------------------------------------------
+
+	namespace {
+		// faster across than a robot walks (175): speed gel.
+		constexpr float gel_speed{ 280.0f };
+		constexpr int   speed_moments{ 6 };
+		// a rise this much faster than before: bounce gel. a jump is 222.
+		constexpr float        bounce_gain{ 150.0f };
+		constexpr std::int32_t gel_look{ 5 };
+		constexpr float        jump_cap{ 300.0f };
+		constexpr std::int32_t flight_ticks{ 8 };
+		// moments further apart than this don't make a step of motion.
+		constexpr std::int32_t gel_gap{ 4 };
+
+		bool robot_entity( std::int32_t entity ) noexcept {
+			return entity == 1 || entity == 2;
+		}
+
+		// the hull at feet meets a trigger_catapult's or trigger_push's box.
+		bool pushed( const demos::map_io_t& io, const vector_t& feet ) noexcept {
+			for( const demos::map_io_entity_t& entity : io.m_entities ) {
+				if( entity.m_box && ( equal_without_case( entity.m_class_name, "trigger_catapult" ) || equal_without_case( entity.m_class_name, "trigger_push" ) ) &&
+				    meets( { true, entity.m_mins, entity.m_maxs, {} }, feet ) )
+					return true;
+			}
+			return false;
+		}
+
+		bool tripped( const demos::robot_track_t& track, std::int32_t from, std::int32_t to ) noexcept {
+			return std::any_of( track.m_trips.begin( ), track.m_trips.end( ), [ & ]( std::int32_t tick ) {
+				return tick >= from && tick <= to;
+			} );
+		}
+
+		float across( const vector_t& velocity ) noexcept {
+			return std::hypot( velocity.m_x, velocity.m_y );
+		}
+
+		// the gain at index is a bounce: see gel_moves.
+		bool bounce( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, const demos::map_io_t& io, std::size_t index ) {
+			const demos::demo_moment_t& before = moments[ index - 1 ];
+			const demos::demo_moment_t& now    = moments[ index ];
+			const float                 was    = moment_velocity( moments, index - 1 ).m_z;
+			const float                 rise   = moment_velocity( moments, index ).m_z;
+			if( was > standing_speed || rise <= bounce_gain )
+				return false;
+			float top = was;
+			for( std::size_t at = index - 1; at-- > 0 && moments[ at ].m_tick >= now.m_tick - gel_look; )
+				top = std::max( top, moment_velocity( moments, at ).m_z );
+			// a jump off bounce gel goes higher than a jump alone (222).
+			bool jump = false;
+			for( std::size_t at = index >= 3 ? index - 3 : 0; at <= index; ++at )
+				jump |= ( ( moments[ at ].m_buttons | moments[ at ].m_buttons_seen ) & button_jump ) != 0;
+			if( rise - top < bounce_gain || ( jump && rise < jump_cap ) || tripped( track, before.m_tick - 3, now.m_tick + 1 ) ||
+			    robot_entity( demos::ground_at( track, before.m_tick ) ) )
+				return false;
+			if( demos::funnel_at( track, before.m_tick ) >= 0 || demos::funnel_at( track, now.m_tick ) >= 0 || pushed( io, before.m_position ) || pushed( io, now.m_position ) )
+				return false;
+			// then flying up under gravity (10 a tick) for two moments or more.
+			int          flying = 0;
+			float        last   = rise;
+			std::int32_t tick   = now.m_tick;
+			for( std::size_t at = index + 1; at < moments.size( ) && moments[ at ].m_tick <= now.m_tick + flight_ticks; ++at ) {
+				const float        speed = moment_velocity( moments, at ).m_z;
+				const std::int32_t gap   = moments[ at ].m_tick - tick;
+				if( gap <= 0 )
+					continue;
+				const float fall = ( last - speed ) / static_cast< float >( gap );
+				// the moment after may still rise: velocities are from the
+				// moments around, so a bounce between two shows in both.
+				if( at == index + 1 && speed > last && demos::ground_at( track, moments[ at ].m_tick ) < 0 ) {
+					last = speed;
+					tick = moments[ at ].m_tick;
+					continue;
+				}
+				if( demos::ground_at( track, moments[ at ].m_tick ) >= 0 || speed <= 0.0f || fall < 5.0f || fall > 15.0f )
+					return false;
+				++flying;
+				last = speed;
+				tick = moments[ at ].m_tick;
+			}
+			return flying >= 2;
+		}
+
+		void gel_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& partner, std::vector< link_t >& out ) {
+			const bool sprayer = std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
+				return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
+			} );
+			if( !sprayer )
+				return;
+			std::vector< gel_move_t > moves;
+			gel_moves( demo.m_moments, partner, io, demo.m_run_start, moves );
+			for( const gel_move_t& move : moves ) {
+				link_t link  = make( link_kind_t::gel, link_side_t::wait, move.m_tick, move.m_tick );
+				link.m_place = move.m_place;
+				link.m_power = move.m_power;
+				finish( demo, link, move.m_tick );
+				out.push_back( link );
+			}
+		}
+	}
+
+	void gel_moves( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, const demos::map_io_t& io, std::int32_t from,
+	                std::vector< gel_move_t >& out ) {
+		out.clear( );
+		int         running{ };
+		std::size_t first{ };
+		for( std::size_t index = 1; index <= moments.size( ); ++index ) {
+			const bool step = index < moments.size( ) && moments[ index ].m_tick > from && moments[ index ].m_tick - moments[ index - 1 ].m_tick <= gel_gap;
+			bool       fast = false;
+			if( step ) {
+				const std::int32_t was = moments[ index - 1 ].m_tick, now = moments[ index ].m_tick;
+				const std::int32_t ground = demos::ground_at( track, now );
+				fast                      = demos::ground_at( track, was ) >= 0 && ground >= 0 && !robot_entity( ground ) && demos::funnel_at( track, now ) < 0 &&
+				       across( moment_velocity( moments, index ) ) > gel_speed && across( moment_velocity( moments, index ) ) + standing_speed >= across( moment_velocity( moments, index - 1 ) );
+			}
+			if( fast && running++ == 0 )
+				first = index;
+			if( !fast ) {
+				if( running >= speed_moments )
+					out.push_back( { moments[ first ].m_tick, moments[ first ].m_position, speed_gel } );
+				running = 0;
+			}
+			if( step && bounce( moments, track, io, index ) )
+				out.push_back( { moments[ index ].m_tick, moments[ index - 1 ].m_position, bounce_gel } );
+		}
+		std::sort( out.begin( ), out.end( ), []( const gel_move_t& left, const gel_move_t& right ) {
+			return left.m_tick < right.m_tick;
+		} );
+	}
+
 	const char* link_kind_name( link_kind_t kind ) noexcept {
 		switch( kind ) {
 		case link_kind_t::portal:
@@ -684,6 +815,8 @@ namespace p2sr::recorded_partner {
 			return "contact";
 		case link_kind_t::carrier:
 			return "carrier";
+		case link_kind_t::gel:
+			return "gel";
 		}
 		return "?";
 	}
@@ -735,6 +868,8 @@ namespace p2sr::recorded_partner {
 		if( runner )
 			contact_links( demo, *runner, partner, out );
 		carrier_links( demo, out );
+		if( io && partner )
+			gel_links( demo, *io, *partner, out );
 		std::stable_sort( out.begin( ), out.end( ), []( const link_t& left, const link_t& right ) {
 			return ( left.m_block >= 0 ? left.m_block : left.m_used ) < ( right.m_block >= 0 ? right.m_block : right.m_used );
 		} );

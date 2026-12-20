@@ -350,6 +350,10 @@ namespace p2sr::recorded_partner {
 		}
 		case link_kind_t::carrier:
 			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_on_partner_bridge( );
+		case link_kind_t::gel: {
+			std::int32_t power{ };
+			return m_sources.m_paint && m_sources.m_paint( m_sources.m_context, link.m_place, power ) && power == link.m_power;
+		}
 		}
 		return false;
 	}
@@ -364,12 +368,20 @@ namespace p2sr::recorded_partner {
 			live                      = { };
 			const char*  why          = nullptr;
 			std::int64_t ground{ };
+			std::int32_t power{ };
 			if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::hold && link.m_funnel ) {
 				// shortcut: the player's funnel is in its embedded m_PortalLocal, which server_entity_field doesn't read; read it there to hold funnels.
 				why = "the funnel the runner rides can't be read";
 			} else if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::hold &&
 			           ( !m_sources.m_field || !m_sources.m_field( m_sources.m_context, 2 - m_slot, "m_hGroundEntity", ground ) ) ) {
 				why = "the game hasn't the runner's ground entity";
+			} else if( link.m_kind == link_kind_t::gel && ( !m_sources.m_paint || !m_sources.m_paint( m_sources.m_context, link.m_place, power ) ) ) {
+				why = "the game's gel can't be read";
+			} else if( link.m_kind == link_kind_t::gel ) {
+				// shortcut: gel blobs land elsewhere each run, so the gel a runner
+				// brings may never be at the recorded place; waited for once the
+				// link waits on the gel's source (#1521).
+				why = "the gel the runner brings doesn't land where the recording's did (#1521)";
 			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !gate.m_name[ 0 ] && !link.m_target[ 0 ] ) {
 				why = "its press group's logic has no name to hear";
 			} else if( reads_entity( link ) && m_sources.m_entity ) {

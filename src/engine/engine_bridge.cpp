@@ -702,6 +702,43 @@ namespace p2sr {
 		return m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) && entity_field_value( entity, type, offset, value );
 	}
 
+	bool EngineBridge::paint_at( const vector_t& place, std::int32_t& power ) const noexcept {
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_engine_server || !m_model_info || !m_signatures ||
+		    m_signatures->engine_server_sphere_trace_paint_surface_slot == 0 )
+			return false;
+		// the world's model is the first the map precaches.
+		const void* world = m_model_info->GetModel( 1 );
+		if( !world )
+			return false;
+		// balls down from the feet, each a hull wide where it meets a floor:
+		// the first floor met is the one under place.
+		constexpr float    radius{ 24.0f };
+		constexpr float    step{ 16.0f };
+		constexpr vector_t up{ 0.0f, 0.0f, 1.0f };
+		for( float below = 0.0f; below <= 72.0f; below += step ) {
+			m_paint_colors.m_Size = 0;  // the engine empties it only where it has a paint map
+			m_engine_server->SphereTracePaintSurface( world, { place.m_x, place.m_y, place.m_z - below }, up, radius, m_paint_colors );
+			if( m_paint_colors.m_Size <= 0 )
+				continue;
+			// the most texels of a gel, as the player's movement picks it.
+			std::int32_t counts[ 4 ]{ };
+			for( int at = 0; at < m_paint_colors.m_Size; ++at ) {
+				if( m_paint_colors.m_pMemory[ at ] < 4 )
+					++counts[ m_paint_colors.m_pMemory[ at ] ];
+			}
+			power = 4;
+			for( std::int32_t gel = 0, most = 0; gel < 4; ++gel ) {
+				if( counts[ gel ] > most ) {
+					most  = counts[ gel ];
+					power = gel;
+				}
+			}
+			return true;
+		}
+		power = 4;
+		return true;
+	}
+
 	// a portal's pair and number, a portal gun's pair and a player's weapon
 	// (#1026, docs/re/portal_placement.md): the fields are found by name in
 	// the class's data map, once, on both OSes.
@@ -1077,6 +1114,8 @@ namespace p2sr {
 			add_problem( "engine bridge: the server's entity fields aren't known on this build; the trigger view draws split zones but not the map's triggers, and crouch_fly is off" );
 		else
 			m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ] = true;
+		if( m_signatures->engine_server_sphere_trace_paint_surface_slot == 0 )
+			add_problem( "engine bridge: the gel on a surface can't be read on this OS; the recorded partner doesn't wait for gel the runner brings" );
 	}
 
 	void EngineBridge::remove_hooks( ) {

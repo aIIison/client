@@ -147,6 +147,34 @@ namespace p2sr {
 			console_print( "[p2sr] p2sr_debug_entity_field: no entity %s\n", wanted );
 	}
 
+	// the gel paint_at reads at a place, or under each player.
+	void P2SR_CDECL EngineBridge::DebugPaintCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || !bridge->development_allowed( "p2sr_debug_paint" ) )
+			return;
+		const auto print = [ & ]( const char* what, const vector_t& place ) {
+			std::int32_t power{ };
+			if( bridge->paint_at( place, power ) )
+				console_print( "[p2sr] p2sr_debug_paint: %s at %.1f %.1f %.1f: power %d\n", what, place.m_x, place.m_y, place.m_z, power );
+			else
+				console_print( "[p2sr] p2sr_debug_paint: %s at %.1f %.1f %.1f: unreadable\n", what, place.m_x, place.m_y, place.m_z );
+		};
+		if( command.ArgC( ) == 4 ) {
+			print( "place", { static_cast< float >( std::atof( command.Arg( 1 ) ) ), static_cast< float >( std::atof( command.Arg( 2 ) ) ),
+			                  static_cast< float >( std::atof( command.Arg( 3 ) ) ) } );
+			return;
+		}
+		if( command.ArgC( ) != 1 ) {
+			console_print( "[p2sr] usage: p2sr_debug_paint [<x> <y> <z>]\n" );
+			return;
+		}
+		for( std::int32_t index = 1; index <= 2; ++index ) {
+			server_entity_t player{ };
+			if( bridge->server_entity( index, player ) )
+				print( index == 1 ? "player 1" : "player 2", player.m_position );
+		}
+	}
+
 	bool EngineBridge::development_allowed( const char* command ) const {
 		return !m_development_gate || m_development_gate( m_development_gate_context, command );
 	}
@@ -415,6 +443,8 @@ namespace p2sr {
 		m_commands.add( "p2sr_debug_entity_field",
 		                "Print a server entity's data map field as the recorded partner reads it: p2sr_debug_entity_field <index, name or class> <field> (every match).",
 		                &DebugEntityFieldCommand );
+		m_commands.add( "p2sr_debug_paint", "Print the gel the recorded partner reads under a place: p2sr_debug_paint [<x> <y> <z>] (none: under each player).",
+		                &DebugPaintCommand );
 		m_commands.add( "p2sr_debug_video_mode", "Print the video mode the material system holds (checks the game options' display mode).", &DebugVideoModeCommand );
 		m_commands.add( "p2sr_debug_drive", "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk forward. Needs sv_cheats 1.",
 		                &DebugDriveCommand );

@@ -3,6 +3,8 @@
 #include "engine_signatures.h"
 #include "interface.h"
 #include "interfaces/vgui.h"
+#include "game_state.h"
+#include "tier1.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -384,6 +386,16 @@ namespace p2sr::sdk {
 		// pauses or resumes the server; forced, whatever sv_pausable says.
 		void ServerPause( bool pause, bool force ) {
 			call_virtual< void, bool, bool >( this, server_pause_slot, pause, force );
+		}
+
+		// the gel of model's paintable surfaces that face normal (0.9 or
+		// more along it) inside the ball of radius around position, one
+		// paint power per texel (0 bounce, 2 speed, 3 portal, 4 none) into
+		// colors, which it empties first and grows with the engine's
+		// allocator (docs/re/paint.md). nothing without a paint map.
+		void SphereTracePaintSurface( const void* model, const vector_t& position, const vector_t& normal, float radius, utl_vector_t< std::uint8_t >& colors ) {
+			call_virtual< void, const void*, const vector_t&, const vector_t&, float, utl_vector_t< std::uint8_t >& >(
+			    this, game::portal2_engine_signatures( ).engine_server_sphere_trace_paint_surface_slot, model, position, normal, radius, colors );
 		}
 
 		// sends the client a console command line through its reliable
