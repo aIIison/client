@@ -25,6 +25,13 @@ namespace p2sr::tests {
 			return runs;
 		}
 
+		// a slot that holds no run yet.
+		board_row_t unbound( ) {
+			board_row_t row{ };
+			row.m_run = -1;
+			return row;
+		}
+
 		bool same( const char* text, const char* expected ) {
 			return std::strcmp( text, expected ) == 0;
 		}
@@ -33,7 +40,7 @@ namespace p2sr::tests {
 		// timer's format, the date, and the demos linked on Drive.
 		bool test_coop_rows( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
-			std::vector< board_row_t >           rows( board_window_rows, board_row_t{ -1 } );
+			std::vector< board_row_t >           rows( board_window_rows, unbound( ) );
 			if( runs.size( ) != 5 || fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 5 )
 				return false;
 
@@ -56,7 +63,7 @@ namespace p2sr::tests {
 		// a single player board: one runner, an hour's time.
 		bool test_sp_rows( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_sp.json" );
-			std::vector< board_row_t >           rows( board_window_rows, board_row_t{ -1 } );
+			std::vector< board_row_t >           rows( board_window_rows, unbound( ) );
 			if( fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 3 )
 				return false;
 
@@ -97,7 +104,7 @@ namespace p2sr::tests {
 		// and a window past the end is kept within the board (#1510).
 		bool test_board_window( ) {
 			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
-			board_row_t                          two[ 2 ]{ { -1 }, { -1 } };
+			board_row_t                          two[ 2 ]{ unbound( ), unbound( ) };
 			if( fill_board_window( runs, 0, two, 2 ) != 2 || two[ 0 ].m_run != 0 || !same( two[ 1 ].m_rank, "#2" ) )
 				return false;
 
