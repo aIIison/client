@@ -591,14 +591,17 @@ or rides). AT5 adds it; nothing else depends on it.
   blue, `paint_sprayer2` (on 672) into orange's floor portal, out of its wall portal (727), then
   through blue's own pair; Propulsion Crushers blue, `paint_sprayer1` through blue's own
   portals: the sprayer alone. Gel through the partner's own portals needs nothing more.
-  The partner may switch the sprayer itself: in both Vault Entrance and Propulsion Retrieval
-  blue presses its button (seen in game, `OnPressed` with blue as `!activator`; the press is not
-  among blue's outcomes). Waiting only at `c`, a late runner's portals came after the spray, no
-  gel came, and the partner stood for good. So a source with the runner's portals in its stream
-  also gets a kind 1 wait before the sprayer comes on (`c` = its `m_open`), for the runner's
-  portal in the stream then and that portal's pair if it had one (a portal alone checks that
-  one: Propulsion Retrieval's wall portal came during the spray, at 727). They stood before the
-  sprayer in the recording, so a runner on time never stops it there.
+  Not covered yet: the partner may start the sprayer itself, and its recording doesn't show it.
+  In both Vault Entrance and Propulsion Retrieval, blue presses the sprayer's `prop_under_button`.
+  In game, `OnPressed` has blue as `!activator`. In Propulsion Retrieval blue walks over it at
+  650, 22 ticks before `m_bActive`; it has no `use` key and the press isn't among blue's
+  outcomes. With the runner's gel portals 300 ticks late, blue sprays before they stand, no gel
+  comes, and blue stands at the gel link with the gel cue. It goes on once a runner presses the
+  button again with the pair up. A kind 1 wait before the sprayer comes on, for the runner's
+  portals in the stream, was tried (#1521) and dropped: without the press's tick it can't stand
+  before the press (at `m_open` - `outcome_late` Retrieval had already pressed, and Vault
+  Entrance's press didn't come again after the wait). It needs the press as a partner outcome
+  first.
 - *Live:* the source ran: our sprayer's `m_bActive` set (`server_entity_field`) while the
   runner's live pair serves the recording's places (as kind 1; no pair of the runner's: the
   sprayer alone). Or, as a fast pass, `EngineBridge::paint_at( place, power )`, the gel on the
