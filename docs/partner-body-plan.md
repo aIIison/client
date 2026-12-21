@@ -39,9 +39,11 @@ is there. If not, it stands where it is, like a player who sees the door is shut
 stand on the ground, so before it leaves the ground it looks at the whole jump. If the world
 breaks a jump it is already in, it is let go: it falls for real, and comes back to where it
 took off. The other direction stays as it is: where the recording's runner used something of
-the partner's, the partner keeps it until our runner has used it (holds).
+the partner's, the partner keeps it until our runner has used it (holds), and using it means
+touching it in any way (Rule 5). Where the partner jumped to meet the runner in the air, it
+jumps when our runner is where the run's was (Rule 6).
 
-That covers, with one rule and no kinds:
+That covers:
 
 | The maintainer's case | What happens |
 |---|---|
@@ -53,6 +55,10 @@ That covers, with one rule and no kinds:
 | Player needs the partner's portals, bridge, funnel, button, body | hold: the partner doesn't end them before the player has used them |
 | Door only both robots open | the door is shut, so the partner stands at it. No meeting data is asked |
 | The player takes a portal away while the partner flies to it | the partner misses for real, falls, and comes back |
+| The player hits their head on the partner's bridge, and only then the partner moves its portal (Cooperative Bridges) | the hit is a use of the bridge (Rule 5): the partner stands before its shot until the player has touched the bridge |
+| The partner stands in the player's flight to block them (Multifling's catapult) | the hit is a use of its body (Rule 5): it stays until the player has hit it |
+| The partner jumps into the player's flight to block or boost them | the cue (Rule 6): it jumps when the player is in the air where the run's player was |
+| Prewalk and wallstrafe at the end door | the shut door doesn't block while the recording's door was shut, so the partner prewalks as recorded. A late player: it stands at the tick its door opened and leaves at its recorded speed the tick ours opens. The player can strafe off its body |
 
 ## Words
 
@@ -179,6 +185,49 @@ than `standing_speed` for `rejoin_rest` (30) server ticks in a row:
 This replaces the death stand (`m_dead`, `partner_clock.cpp:537-552`) and the teleport back to
 where it died.
 
+## Rule 5: a touch is a use
+
+Today a hold is built only where the recording's R stood on P's bridge or on P
+(`m_hGroundEntity`). R can use both without standing on them: a head against the bridge, a
+flight stopped by P's body. Two more uses are read from the recording, and each builds the hold
+that exists already, with its rules unchanged:
+
+**A hit**, the same test for both: three moments of R's track in a row, `m0`, `m1`, `m2`, at
+most 4 ticks apart each; R in the air at `m1` (`ground_at == -1`, `funnel_at == -1`); R's box at
+`m1` near the thing; and R's speed toward the thing drops by `bump_loss` (100 units a second) or
+more from the step before `m1` to the step after. Speeds are the place's change over the ticks
+between, times 60. "Toward the thing" is the one axis (x, y or z) on which R's box and the thing
+are farthest apart, signed toward the thing. Gravity takes 10 a tick, so 100 over at most 4
+ticks is only a collision.
+
+| Use | Near means | Builds |
+|---|---|---|
+| **bridge bump** | R's box (x, y ±16; z 0 to 72, or 36 ducked) within `touch_reach` (8) of the box of a bridge stretch that comes out of one of P's portals and is up at `m1` | a `carrier_use_t` for R on that stretch from `m1` to `m2`, added to `demo.m_carriers` before `carrier_links`: the carrier hold follows as for a stand |
+| **body hit** | `touch( P's place at m1, R's place at m1 )` (`partner_links.cpp`), with P on the ground at `m1` | a contact hold as "the runner on the partner" builds it, with `k` = `m1`'s tick and `off` = `m2`'s |
+
+A bridge stretch's box over time comes from the demo: `CProjectedWallEntity` sends its box in
+the world (PB8 reads it next to `m_hSourcePortal`).
+
+Live, a hold is freed by a touch too:
+- carrier hold on a bridge: `runner_on_partner_bridge( )`, or a sweep of R's box grown by
+  `touch_live` (2) from R's place last tick to its place now, against only the live bridges
+  whose `m_hSourcePortal` is one of P's live portals, that hits or starts solid.
+- contact hold: today's on-top test, or R in the air with its box within `touch_live` of P's.
+
+## Rule 6: the cue
+
+Where the recording's P is in a flight and touches R in it (`touch`, at a tick in `(a, L]`),
+and R was already in the air at P's takeoff `a` and stays in the air up to the touch, P's jump
+was timed to R's flight. The flight gets one more item (Rule 3):
+
+| Item | Verdict | Live check |
+|---|---|---|
+| cue | required, always | since R last left the ground, R's step (its place last tick to its place now) has come within `cue_reach` (48) of where the recording's R was at `a` |
+
+So P stands at its takeoff until our R, in the air, passes the place the run's R was at when
+the run's P jumped. R landing clears it. If R took off after P in the recording, there is no
+cue: the player does the timing.
+
 ## What stays of the links
 
 P's own needs are now Rules 1 to 3. The links that stay are the ones no body can see: what
@@ -195,10 +244,10 @@ P's own needs are now Rules 1 to 3. The links that stay are the ones no body can
 | join | wait | **delete** (the shut door blocks: S2) |
 | press | wait | keep |
 | object | wait | keep |
-| contact | wait | **delete** (S3 on R; a touch in the air stays placed) |
-| contact | hold | keep |
+| contact | wait | **delete** (S3 on R; a touch in the air becomes the cue, Rule 6) |
+| contact | hold | keep; also built from a body hit (Rule 5) |
 | carrier | wait | **delete** (S3, S4, funnel and floor items) |
-| carrier | hold | keep; a funnel's hold becomes readable (PB6) |
+| carrier | hold | keep; a funnel's hold becomes readable (PB6); also built from a bridge bump (Rule 5) |
 | gel | wait | **delete** the paint check (S5, gel item); keep the sprayer part (`m_source`, `pressed_source`) |
 
 Kept links keep their rules as they are in the code: block tick, lag, `m_uses`. The laser beat
@@ -219,8 +268,10 @@ why.
 
 ## What stays placed (known limits, each logged, none faked)
 
-- A bump off R in the air, a faith plate, and a funnel's direction are not checked: P follows
-  its track there.
+- A faith plate and a funnel's direction are not checked: P follows its track there. A touch
+  in the air is timed by the cue but not checked: if the player isn't there, P flies its track.
+- A hit slower than `bump_loss`, and a bridge that isn't square to the world (its box is then
+  bigger than it), are read wrong; each is logged with its tick when a hold is built.
 - Lasers, turrets and goo are not looked at ahead. P dies for real and rejoins.
 - A door that never changed in the recording isn't a blocker.
 - P's own shots, uses, presses and held objects land as today (outcomes).
@@ -235,7 +286,7 @@ why.
 
 ## Tasks
 
-Order: PB1 and PB2 at once (different folders). Then PB3, PB4, PB5, PB6, PB7 one after the
+Order: PB1 and PB2 at once (different folders). Then PB3, PB4, PB5, PB6, PB8, PB7 one after the
 other (all in `src/features/recorded_partner/`). Every PR targets `recorded-partner` and merges
 without waiting for CI. Every task: unit tests, one hidden game run per acceptance check
 (`scripts/game_test.ps1`), `docs/recorded_partner.md` updated for what it changes.
@@ -431,4 +482,49 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
   - [ ] the sweep's table (chamber, side, finished, ticks against the record) is in the PR.
   - [ ] every `body_reason_t` has a game run that reaches it and leaves it.
   - [ ] no doc names a deleted link kind.
+- **Verification:** needs-game. **OS:** both. **Depends on:** PB8.
+
+### PB8: a touch is a use, and the cue (#1557)
+
+- **Goal:** Rules 5 and 6.
+- **Scope:** `src/features/demos/demo_carriers.h`, `demo_carriers.cpp` and their test file;
+  `docs/re/demo_carriers.md`; `src/features/recorded_partner/`; `tests/test_partner_links.cpp`,
+  `tests/test_partner_body.cpp`, `tests/test_partner_clock.cpp`; `tests/game/` (new cfgs).
+- **Steps:**
+  1. Demo: `read_carriers` gets one more out parameter, `std::vector< bridge_box_t >& boxes`,
+     with `struct bridge_box_t { std::int32_t m_tick; std::int32_t m_until; std::int32_t
+     m_projected; std::int32_t m_source; vector_t m_mins; vector_t m_maxs; };`: each stretch of
+     ticks a `CProjectedWallEntity` had the same box in the world. The box is the class's
+     networked world box (expected props: `m_vWorldSpace_WallMins`, `m_vWorldSpace_WallMaxs`;
+     check the names in a demo's send table and write them into `docs/re/demo_carriers.md`).
+     If the class sends no world box, stop and say so on the issue.
+  2. Constants in `partner_links.h`: `touch_reach` 8, `bump_loss` 100, `touch_live` 2; in
+     `partner_body.h`: `cue_reach` 48.
+  3. Links: one function for "a hit" as Rule 5 defines it, used by both uses. Bridge bumps are
+     added to `demo.m_carriers` before `carrier_links` runs; body hits build their hold inside
+     `contact_links`. Each hold built from a hit is logged once with its tick.
+  4. Live: the two checks of Rule 5 in `Replay::passes`. The bridges out of P's portals come
+     from the bridge list PB3 keeps, by `m_hSourcePortal`.
+  5. Body: `body_item_t` kind `cue`, found in `build_body` as Rule 6 says; `body_reason_t::cue`;
+     `body_world_t::m_cue_passed`; `flight_blocked` returns `cue` while it is false.
+  6. `Replay` sets `m_cue_passed` each tick for the cue of P's next flight: true once R, in the
+     air, has stepped within `cue_reach` of the item's place; false again when R is on the
+     ground.
+  7. Cue words: "Partner waits for your jump". Status: `stands (cue)`.
+- **Acceptance:**
+  - [ ] unit, demo: a made-up entity stream gives the bridge's box and its ticks.
+  - [ ] unit, a hit: R rising under P's bridge and stopped → a carrier hold; R walking under it
+        → none; R rising past it without losing speed → none; R flying into a standing P and
+        stopped → a contact hold; the robots walking side by side → none.
+  - [ ] unit, live: the carrier hold frees on the sweep's hit and on its start solid; the
+        contact hold frees for R in the air next to P and not for R on the ground next to P.
+  - [ ] unit, cue: an item only when R is in the air at P's takeoff and up to the touch;
+        `flight_blocked` gives `cue` until `m_cue_passed`.
+  - [ ] game, Cooperative Bridges with the runner left at spawn (`partner_off_recording.ps1`):
+        `p2sr_status` shows the partner standing at a carrier hold before its shot in the
+        second room; the runner teleported against the bridge from below frees it.
+  - [ ] game, Multifling with the runner left at spawn: the partner ends standing at a contact
+        hold or with `stands (cue)` at the catapult, and the PR says which the record has. If
+        the record's pair gives neither, stop and put the ticks and both robots' places around
+        the block on the issue.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB6.
