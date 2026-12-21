@@ -31,6 +31,10 @@
 # player. The table goes to the screen and to <Out>/table.md; each run's log
 # stays in <Out>/<map>_<side>.log.
 #
+# Fast runs go six at once (-Jobs): each frame is one tick, so a busy computer
+# can't change what happens in them. They still wait while the player's own
+# game or a real-time test runs (scripts/lib/game_process.ps1).
+#
 #   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_fling_3 -Sides orange -Late 120
@@ -49,6 +53,8 @@ param(
     # map's own figure. with -RealTime seconds of real time: a hidden copy can
     # run slower than the game's time.
     [int]$Seconds = 0,
+    # games at once, one map each; -RealTime runs go one by one.
+    [int]$Jobs = 6,
     [string]$Build = '',
     [string]$Game = '',
     [ValidateSet('exact', 'adaptive')][string]$Drive = 'exact',
@@ -120,6 +126,37 @@ $runs = @(
 # -File passes a list as one string (-Maps a,b).
 $Maps = @($Maps | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if ($Maps.Count -gt 0) { $runs = @($runs | Where-Object { $Maps -contains $_.Map -or $Maps -contains $_.Name }) }
+
+# several games at once: this script again, once a map, and their tables put together.
+if ($Jobs -gt 1 -and $runs.Count -gt 1 -and -not $RealTime) {
+    $pass = @(foreach ($name in $PSBoundParameters.Keys) {
+        $value = $PSBoundParameters[$name]
+        if ($name -in 'Jobs', 'Maps', 'Out') { continue }
+        if ($value -is [switch]) { if ($value) { "-$name" } } else { "-$name"; '"' + ($value -join ',') + '"' }
+    })
+    $shell = (Get-Process -Id $PID).Path
+    $started = @()
+    foreach ($run in $runs) {
+        while (@($started | Where-Object { -not $_.HasExited }).Count -ge $Jobs) { Start-Sleep -Milliseconds 300 }
+        $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Maps', $run.Map, '-Out', "`"$(Join-Path $Out $run.Map)`"") + $pass
+        $process = Start-Process -FilePath $shell -ArgumentList $arguments -PassThru -WindowStyle Hidden
+        $null = $process.Handle  # or ExitCode stays empty
+        $started += $process
+    }
+    $started | Wait-Process
+    $table = @()
+    foreach ($run in $runs) {
+        $part = Join-Path $Out "$($run.Map)/table.md"
+        if (-not (Test-Path -LiteralPath $part)) { Write-Warning "$($run.Name): no table"; continue }
+        $lines = @(Get-Content -LiteralPath $part -Encoding UTF8)
+        $table += if ($table.Count) { $lines | Select-Object -Skip 2 } else { $lines }
+        Get-ChildItem -LiteralPath (Join-Path $Out $run.Map) -File | Where-Object Name -NE 'table.md' | Move-Item -Destination $Out -Force
+        Remove-Item -LiteralPath (Join-Path $Out $run.Map) -Recurse -Force
+    }
+    $table | Set-Content -LiteralPath (Join-Path $Out 'table.md') -Encoding UTF8
+    $table | ForEach-Object { Write-Host $_ }
+    exit [int](@($started | Where-Object { $_.ExitCode -ne 0 }).Count -gt 0)
+}
 
 function Get-All([string[]]$lines, [string]$pattern) {
     return , @($lines | ForEach-Object { [regex]::Match($_, $pattern) } | Where-Object Success)
