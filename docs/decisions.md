@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · Game tests run sped up, and several at once
+**Decision:** hidden game tests shouldn't run at the game's own speed one after another when their
+result doesn't depend on it.
+**Means:** `game_test.ps1 -Fast` plays one server tick a frame as fast as the computer draws, and
+fast runs start beside each other; `partner_full_runs.ps1` uses both (`-Jobs`, six games). Runs at
+the game's own speed, benchmarks and anything while the user plays still wait for the computer to be
+free. Written in [testing.md](testing.md).
+
 ### 2026-12-21 · maintainer · A better way to test the partner than its own recording
 **Decision:** the maintainer asked for a better test than driving the player along the record the
 partner itself comes from.

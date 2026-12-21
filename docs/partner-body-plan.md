@@ -746,6 +746,7 @@ last. Every PR targets
      -Fast`: `host_framerate 0.01666667`), about 5 times real time; `-RealTime` turns it off.
      `host_timescale` isn't used: at 10 it ran up to 10 ticks in a frame and changed the outcomes.
      One game per side stays: no console command changes the partner's robot in a running game.
+     Six of them run at once (`-Jobs`).
 - **Acceptance:**
   - [ ] game: Doors, Flings and Cooperative Bridges, both sides, with one other run each: the
         table's row and the reason of every split.
