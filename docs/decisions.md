@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · No full coop run (AMC) with the recorded partner for now
+**Decision:** the recorded partner's known limits (it knows one route, can't improvise or re-time)
+are accepted for challenge mode, where the same mistakes would end the run anyway. A full
+Cooperative: All Main Courses run with a recorded partner is not plausible for now and is not
+worked on.
+**Means:** #1419, #1423, #1424, #1427 and #1430 are closed as not planned (#1443 and #1446 were
+closed with the old plan). `recorded-partner-plan.md` says so at its top. The recorded partner's
+work is PB1 to PB8 in [partner-body-plan.md](partner-body-plan.md), for challenge mode chambers.
+Replaces "left open, on hold" in "The recorded partner plays like a real player" below.
+
 ### 2026-12-21 · maintainer · The partner's plan covers hits and timed jumps
 **Decision:** asked whether the new plan covers three tricks: the partner blocking the player on
 Multifling's catapult, the prewalk with wallstrafes at an end door, and the partner moving its
