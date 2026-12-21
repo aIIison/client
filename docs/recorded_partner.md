@@ -580,13 +580,13 @@ loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t
   funnel our game hasn't; before a jump also when something it needs in the air is missing.
   It goes on the tick the way is free, and gets no commands for the ticks it stands.
 - **Against the runner** it stops at their side and is pushed off the last units of its width
-  (`beside`), so the two are never in each other.
+  (`beside`), so on the ground the two are never in each other.
 - **In the air** it plays on as recorded, through whatever is in its way, until PB4 (#1552).
 - **Its reason** is in the HUD (above) and in `p2sr_status`: `partner body: on track`, `stands
   (<reason>)`, `exact`, or `none` without a partner in play. The log's detail lines name each
   stand: "its body stands at track tick 720 (server tick 1130): door", "its body goes on from
   track tick 720 after 85 ticks (door)".
-- **Without the hull trace** (`EngineBridge::sweep`, Windows only until #1549) the timing is
+- **Without the hull trace** (`EngineBridge::sweep`; its signature not found) the timing is
   Exact, and `p2sr_status` says so.
 - **Game checks:** `tests/game/partner_off_recording.ps1` (a player away from the recording) and
   the Body column of `tests/game/partner_full_runs.ps1` (none longer than 2 ticks on the

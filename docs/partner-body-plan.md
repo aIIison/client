@@ -34,7 +34,8 @@ Delete this file when PB7 merges.
 
 The partner gets a body. Its recording stays its plan, but each tick it takes the next step of
 that plan **only if our game's world lets a body take it**: the way is free, there is a floor
-where the recording had one, the portal it went through is there, the funnel is there. If not, it stands where it is, like a player who sees the door is shut. It can only
+where the recording had one, the portal it went through is there, the funnel is there. If not,
+it stands where it is, like a player who sees the door is shut. It can only
 stand on the ground, so before it leaves the ground it looks at the whole jump. If the world
 breaks a jump it is already in, it is let go: it falls for real, and comes back to where it
 took off. The other direction is read from the recording: where its runner used something of
@@ -113,8 +114,9 @@ stand there for good. The gel link waits for what brings the gel, and stays whol
    goes past it in: from the change that let P by, not a later one that came while P was already
    in the door (its open idle after its opening), or P would walk into a shut door during the
    recorded opening and then count as already in it. Their entity indices are looked up by name
-   once at level start, as `Replay::look_up` does for gate links today, with what the game hangs
-   on them for their collision.
+   once at level start, as `Replay::look_up` does for gate links today, with the
+   `phys_bone_follower` entities they own: a door whose model moves collides through those alone,
+   and they have no name.
 
 Each of them is swept on its own. What P starts in never holds it (it could not get out), and
 doesn't hide the others.
