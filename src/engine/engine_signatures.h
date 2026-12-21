@@ -148,8 +148,8 @@ namespace p2sr::game {
 		bool accept_input_variant_by_pointer{ };
 
 		// IVEngineServer::SphereTracePaintSurface, the gel on the world's
-		// surfaces in a ball (docs/re/paint.md); 0 where it isn't known yet
-		// (Linux, #1518): EngineBridge::paint_at then reads nothing.
+		// surfaces in a ball (docs/re/paint.md); 0 where it isn't known:
+		// EngineBridge::paint_at then reads nothing.
 		std::size_t engine_server_sphere_trace_paint_surface_slot{ };
 
 		// IEngineTrace::TraceRay and IHandleEntity::GetRefEHandle, a box moved
