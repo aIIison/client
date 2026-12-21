@@ -851,7 +851,7 @@ namespace p2sr {
 			sdk::entity_field_t< std::int32_t >  m_team;              // CPortal_Player m_iTeamNum
 			sdk::entity_field_t< std::uint8_t >  m_skin;              // CBaseAnimating m_nSkin
 			sdk::entity_field_t< std::int16_t >  m_model_index;       // CBaseAnimating m_nModelIndex
-			sdk::entity_field_t< vector_t >      m_portal_origin;     // CProp_Portal m_vecOrigin
+			sdk::entity_field_t< vector_t >      m_portal_origin;     // CProp_Portal m_ptOrigin, its place in the world: m_vecOrigin is from a panel it stands on (#1574)
 			sdk::entity_field_t< std::uint8_t >  m_portal_secondary;  // CProp_Portal m_bIsPortal2
 			sdk::entity_field_t< std::uint8_t >  m_portal_activated;  // CProp_Portal m_bActivated
 			sdk::entity_field_t< std::uint32_t > m_portal_fired_by;   // CProp_Portal m_hFiredByPlayer
