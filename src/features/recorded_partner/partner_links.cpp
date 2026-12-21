@@ -324,10 +324,10 @@ namespace p2sr::recorded_partner {
 				// 3: the partner meets a gate it didn't open after it opened,
 				// shoots through the fizzler, or uses the bridge or funnel of
 				// a projector switched on.
-				const bool   projector = gate.m_kind == demos::gate_kind_t::projector;
-				std::int32_t c         = gate.m_open <= demo.m_run_start ? none : projector ? first_carried( demo, gate )
-				                                                                            : first_meet( demo.m_moments, volume, gate.m_open, -1 );
-				const std::int32_t shot = gate.m_open <= demo.m_run_start ? none : first_shot( demo, io, gate, c );
+				const bool         projector = gate.m_kind == demos::gate_kind_t::projector;
+				std::int32_t       c         = gate.m_open <= demo.m_run_start ? none : projector ? first_carried( demo, gate )
+				                                                                                  : first_meet( demo.m_moments, volume, gate.m_open, -1 );
+				const std::int32_t shot      = gate.m_open <= demo.m_run_start ? none : first_shot( demo, io, gate, c );
 				if( shot >= 0 )
 					c = shot;
 				if( c >= 0 ) {

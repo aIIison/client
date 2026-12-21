@@ -321,7 +321,7 @@ P's acts that run out by themselves, and the few needs a body can't see.
 | gate | hold | **replaced** by Rule 5's keep (PB8) |
 | gate | ready | keep |
 | join | wait | **delete** (the shut door blocks: S2) |
-| press | wait | keep; a group's buttons may share one name (Buttons 1023 to 1118) |
+| press | wait | keep; a group's buttons may share one name (Buttons 1023 to 1118). The groups come from the meetings files: PB5 has to read them from the map's outputs before those go (`meetings_map.cpp` does it today) |
 | object | wait | keep |
 | contact | wait | **delete** (S3 on R; a touch in the air is a sync tie, Rule 5) |
 | contact | hold | **replaced** by Rule 5's keep (PB8) |
