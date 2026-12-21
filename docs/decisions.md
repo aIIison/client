@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · Build the new partner; the relation scan comes first
+**Decision:** go ahead with building the plan, in whatever order gives the best outcome, fast and
+with parallel agents. The scan that finds the relations needs no game, so it is built first and
+run over every chamber's record pair: a hole in the rule shows before anything is built on it.
+**Means:** [partner-body-plan.md](partner-body-plan.md): new PB0 (#1562, the scan and its report); PB8
+(#1557) and PB9 (#1560) now only play its ties. PB0, PB1 and PB2 start together.
+
 ### 2026-12-21 · maintainer · One relation scan instead of a hold per mechanic
 **Decision:** more tricks the partner has to get right were named: a ball passed by grab or by
 throw (Team Retrieval), the partner's portal catching the falling player (Vertical Flings), and
