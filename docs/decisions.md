@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · One relation scan instead of a hold per mechanic
+**Decision:** more tricks the partner has to get right were named: a ball passed by grab or by
+throw (Team Retrieval), the partner's portal catching the falling player (Vertical Flings), and
+the partner timing a crouch and its last shot off the player (Funnel Catch). The maintainer's
+view: these should not each get a rule. One thing should check every relation: what the player
+touched, where that thing comes from, and then the partner keeps it until the touch, or acts as
+many ticks after as in the run.
+**Means:** [partner-body-plan.md](partner-body-plan.md), Rule 5 is now "relations" and replaces
+the earlier Rule 5 (a touch is a use) and Rule 6 (the cue): one scan finds the partner's things,
+the player's touches of them, and from each touch a keep, sync or ready tie. The hold links go.
+PB8 (#1557) is rewritten to touches and keep; new PB9 (#1560) is sync and ready; PB7 follows PB9.
+
 ### 2026-12-21 · maintainer · No full coop run (AMC) with the recorded partner for now
 **Decision:** the recorded partner's known limits (it knows one route, can't improvise or re-time)
 are accepted for challenge mode, where the same mistakes would end the run anyway. A full
