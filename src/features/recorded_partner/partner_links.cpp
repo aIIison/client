@@ -696,7 +696,7 @@ namespace p2sr::recorded_partner {
 			for( const demos::carrier_use_t& use : demo.m_carriers ) {
 				if( other == 0 || use.m_source < 0 || use.m_tick <= demo.m_run_start )
 					continue;
-				const demos::gate_t* exit  = portal_gate( demo.m_gates, use.m_source, use.m_tick );
+				const demos::gate_t* exit  = gate_of( demo.m_gates, demos::gate_kind_t::portal, use.m_source, use.m_tick );
 				const demos::gate_t* entry = exit ? paired( demo.m_gates, *exit, use.m_tick ) : nullptr;
 				if( !entry )
 					continue;
@@ -1158,9 +1158,9 @@ namespace p2sr::recorded_partner {
 		return kind == demos::gate_kind_t::door || kind == demos::gate_kind_t::fizzler || kind == demos::gate_kind_t::mover || kind == demos::gate_kind_t::projector;
 	}
 
-	const demos::gate_t* portal_gate( const std::vector< demos::gate_t >& gates, std::int32_t entity, std::int32_t tick ) noexcept {
+	const demos::gate_t* gate_of( const std::vector< demos::gate_t >& gates, demos::gate_kind_t kind, std::int32_t entity, std::int32_t tick ) noexcept {
 		for( const demos::gate_t& gate : gates ) {
-			if( gate.m_kind == demos::gate_kind_t::portal && gate.m_entity == entity && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick ) )
+			if( gate.m_kind == kind && gate.m_entity == entity && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick ) )
 				return &gate;
 		}
 		return nullptr;

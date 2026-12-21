@@ -507,6 +507,11 @@ namespace p2sr::tests {
 			const char*                    m_field{ };
 			std::int64_t                   m_value{ };
 			player_state_t                 m_runner{ };
+			// what a sweep of the partner's body hits (-1: nothing), and
+			// whether there is a floor under it.
+			std::int32_t m_in_way{ -1 };
+			bool         m_floor{ true };
+			bool         m_trace{ true };  // the game has the sweep
 
 			// holds: the partner keeps what it holds in its hands (m_move, a no-op).
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
@@ -555,10 +560,25 @@ namespace p2sr::tests {
 				};
 				sources.m_field = []( void* context, std::int32_t index, const char* field, std::int64_t& value ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
+					// the door's part.
+					if( index == 6 && std::strcmp( field, "m_hOwnerEntity" ) == 0 ) {
+						value = 5;
+						return true;
+					}
 					if( !rig.m_field || std::strcmp( field, rig.m_field ) != 0 || index < 0 || static_cast< std::size_t >( index ) >= rig.m_entities.size( ) ||
 					    !rig.m_entities[ index ].m_class )
 						return false;
 					value = rig.m_value;
+					return true;
+				};
+				sources.m_sweep = []( void* context, const vector_t&, const vector_t&, const vector_t&, const vector_t&, const std::int32_t* only, std::size_t count,
+				                      std::int32_t, sweep_t& out ) {
+					const auto& rig = *static_cast< hold_rig_t* >( context );
+					if( !rig.m_trace )
+						return false;
+					out          = { };
+					out.m_hit    = only ? std::find( only, only + count, rig.m_in_way ) != only + count : rig.m_floor;
+					out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
 					return true;
 				};
 				sources.m_context = this;
@@ -2382,6 +2402,148 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// what the partner's body stands for, each before its step from 650 (the
+		// clock shows the recording's 650) and gone at our 1151: the partner
+		// goes on that tick, and is given no commands before.
+		bool test_clock_body( ) {
+			using namespace recorded_partner;
+			const auto run = []( body_item_kind_t kind, std::int32_t from, std::int32_t to ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_on_ground.assign( 700, true );
+				body_item_t item{ };
+				item.m_kind    = kind;
+				item.m_verdict = body_verdict_t::required;
+				item.m_tick    = from;
+				item.m_until   = to;
+				demo.m_items.push_back( item );
+				return demo;
+			};
+			// the game is as world makes it from the start, and as block does from 650.
+			const auto stands = [ & ]( replay_demo_t demo, body_reason_t reason, auto world, auto block, auto free ) {
+				auto rig                 = std::make_unique< hold_rig_t >( std::move( demo ) );
+				rig->m_runner.m_known    = true;
+				rig->m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+				world( *rig );
+				bool ok = rig->m_replay.start( 1000 ) && on_time( *rig, 1000, 1050 );
+				block( *rig );
+				rig->follow( 1051, 1150 );
+				ok = ok && rig->m_replay.track( ) == 650.0 && rig->m_replay.stand( ) == reason && rig->m_replay.stood( ) > 90 && rig->command( 1151 ).m_forward == 0.0f;
+				free( *rig );
+				rig->follow( 1151, 1151 );
+				ok = ok && rig->m_replay.stand( ) == body_reason_t::none && rig->command( 1152 ).m_forward == 1.0f;
+				rig->follow( 1152, 1152 );
+				ok = ok && rig->m_replay.track( ) > 650.0;
+				if( !ok )
+					std::printf( "    clock body: %s fails (%s, track %.2f)\n", body_reason_name( reason ), body_reason_name( rig->m_replay.stand( ) ), rig->m_replay.track( ) );
+				return ok;
+			};
+			const auto nothing = []( hold_rig_t& ) {
+			};
+			// nothing its path needs before its end.
+			const replay_demo_t walk = run( body_item_kind_t::floor, 699, 699 );
+
+			const bool runner = stands(
+			    walk, body_reason_t::runner, nothing, []( hold_rig_t& rig ) { rig.m_in_way = 2; }, []( hold_rig_t& rig ) { rig.m_in_way = -1; } );
+			const bool bridge = stands(
+			    walk, body_reason_t::bridge, nothing,
+			    []( hold_rig_t& rig ) {
+				    rig.m_entities[ 9 ].m_class = "projected_wall_entity";
+				    rig.m_in_way                = 9;
+				    rig.m_replay.portal( { } );  // a placed portal has them looked for at once
+			    },
+			    []( hold_rig_t& rig ) { rig.m_in_way = -1; } );
+			const bool floor = stands(
+			    run( body_item_kind_t::floor, 651, 699 ), body_reason_t::floor, nothing, []( hold_rig_t& rig ) { rig.m_floor = false; }, []( hold_rig_t& rig ) { rig.m_floor = true; } );
+
+			// the door is as the run's partner went past it once it is 1; the
+			// part of it that collides is in the way until then, on the step or
+			// before a jump.
+			replay_demo_t door = run( body_item_kind_t::gate, 651, 680 );
+			door.m_gates.push_back( link_at( link_kind_t::gate, link_side_t::wait ).m_gates[ 0 ] );
+			demos::gate_change_t change{ };
+			copy_text( change.m_name, "door" );
+			change.m_kind   = gate_kind_t::door;
+			change.m_prop   = gate_prop_t::sequence;
+			change.m_value  = 1;
+			change.m_entity = 5;
+			change.m_tick   = 651;
+			door.m_gate_changes.push_back( change );
+			door.m_items[ 0 ].m_gates[ 0 ] = 0;
+			door.m_items[ 0 ].m_state      = 0;
+			const auto shut                = []( hold_rig_t& rig ) {
+                door_world( rig, 0 );
+                rig.m_entities[ 6 ].m_class = "phys_bone_follower";
+                rig.m_in_way                = 6;
+			};
+			const auto open = []( hold_rig_t& rig ) {
+				rig.m_value  = 1;
+				rig.m_in_way = -1;
+			};
+			const bool leaf = stands( door, body_reason_t::door, shut, nothing, open );
+			for( std::size_t tick = 651; tick < 690; ++tick )
+				door.m_on_ground[ tick ] = false;
+			door.m_flights.push_back( { 650, 690, 0, 1 } );
+			const bool jump = stands( door, body_reason_t::door, shut, nothing, open );
+
+			// without a sweep there is no body: the run on its own time.
+			hold_rig_t without( door );
+			without.m_trace  = false;
+			const bool exact = without.m_replay.start( 1000 ) && without.m_replay.exact( ) && on_time( without, 1000, 1080 );
+			return runner && bridge && floor && leaf && jump && exact;
+		}
+
+		// a track tick's command is given once: when its step fails after our
+		// game ran it, or the second of two run in one frame, its shot isn't
+		// fired again as the partner goes on; a loaded clock fires it again.
+		bool test_clock_command_once( ) {
+			using namespace recorded_partner;
+			bool ok = true;
+			for( const std::int32_t frame : { 1, 2 } ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_on_ground.assign( 700, true );
+				const std::int32_t shot = 654 + frame;  // the last step of the frame
+				for( demos::demo_usercmd_t& command : demo.m_commands )
+					command.m_command.m_buttons = command.m_tick == shot ? button_attack : 0u;
+				body_item_t floor{ };
+				floor.m_kind  = body_item_kind_t::floor;
+				floor.m_tick  = shot;
+				floor.m_until = 699;
+				demo.m_items.push_back( floor );
+				hold_rig_t rig( demo );
+				rig.m_replay.start( 1000 );
+				rig.follow( 1000, 1054 );
+				clock_save_t save;
+				rig.m_replay.save_clock( save );
+				const auto fires = [ & ]( std::int32_t tick ) {
+					return ( rig.command( tick ).m_buttons & button_attack ) != 0;
+				};
+				const auto play = [ & ] {
+					bool fired = false;
+					for( std::int32_t tick = 1055; tick <= 1054 + frame; ++tick )
+						fired = fires( tick );
+					return fired && fires( 1054 + frame );  // the engine asks twice for one tick
+				};
+				const bool first = play( );
+				rig.m_floor      = false;
+				rig.follow( 1054 + frame, 1054 + frame );
+				const bool stood = rig.m_replay.track( ) == shot - 1 && rig.m_replay.stand( ) == body_reason_t::floor;
+				rig.m_floor      = true;
+				bool again       = false;
+				for( std::int32_t tick = 1055 + frame; tick < 1070; ++tick ) {
+					again = again || fires( tick );
+					rig.follow( tick, tick );
+				}
+				const bool went = rig.m_replay.track( ) > 660.0 && rig.command( 1070 ).m_forward == 1.0f;
+				rig.m_replay.load_clock( save );
+				rig.follow( 1054, 1054 );
+				const bool loaded = play( );
+				if( !( first && stood && !again && went && loaded ) )
+					std::printf( "    clock command once (%d a frame): first %d stood %d again %d went %d loaded %d\n", frame, first, stood, again, went, loaded );
+				ok = ok && first && stood && !again && went && loaded;
+			}
+			return ok;
+		}
+
 		// nothing on the per tick path allocates: 1000 ticks standing at a link.
 		bool test_clock_no_allocation( ) {
 			using namespace recorded_partner;
@@ -2414,6 +2576,8 @@ namespace p2sr::tests {
 		    { "partner clock link kinds", test_clock_link_kinds },
 		    { "partner clock catch up and savestates", test_clock_catch_up_and_savestates },
 		    { "partner clock exact", test_clock_exact },
+		    { "partner clock body", test_clock_body },
+		    { "partner clock command once", test_clock_command_once },
 		    { "partner clock no allocation", test_clock_no_allocation },
 		    { "partner clock laser phase", test_clock_laser_phase },
 		    { "partner gates world record laser strikes", test_world_record_laser_strikes },

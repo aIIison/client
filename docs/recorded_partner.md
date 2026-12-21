@@ -515,8 +515,10 @@ In the game (Windows):
 
 ## The partner's clock (#1425, #1497, #1498)
 
-The partner plays its track on its recorded time and stops only at a **link**: a moment where, in
-the run, one robot used something the other one made ("Links", below). The plan is
+The partner plays its track on its recorded time and stops only where its **body** can't take the
+next step ("The partner's body", below) and at a **link**: a moment where, in the run, one robot
+used something the other one made ("Links", below). The plans are
+[partner-body-plan.md](partner-body-plan.md) and
 [recorded-partner-plan.md](recorded-partner-plan.md) ("The design: adaptive timing").
 
 - **Partner timing** (Practice screen and Settings, `recorded_partner_timing`), two choices:
@@ -529,7 +531,8 @@ the run, one robot used something the other one made ("Links", below). The plan 
     its recording loitered for its old partner. A partner the game kills (a turret) stands from
     its death until it respawns, then goes on from where it died (#1541).
   - **Exact** (`strict`, the saved value): the partner plays its run on its own clock
-    from the start and never looks at links. No wait pill, cue or Catch up shows. At the track's
+    from the start and never looks at links, and has no body: it walks through shut doors, and
+    is put beside a player in its way (`clear_of`). No wait pill, cue or Catch up shows. At the track's
     end it stands in the exit box.
   - Changing the row while the partner plays takes effect at the next level start. A saved
     `meetings` reads as Adaptive.
@@ -541,6 +544,10 @@ the run, one robot used something the other one made ("Links", below). The plan 
     the fizzler", "for your press", "for the cube", "for you" (a meeting point), "for you to get
     in place", "for you to come through" (the partner holds something open), "for you to pass",
     and, once the carrier and gel links exist, "for your bridge", "for your funnel", "for the gel";
+  - while its body stands, why, as soon as it counts as a wait (0.10): "Partner waits for your
+    portals", "You are in the partner's way", "Partner waits at a shut door", "A bridge is in the
+    partner's way", "Partner has nothing to stand on", "Partner waits for the funnel", "Partner
+    waits for you to be in place";
   - when the wait ends (0.10 or more), "Waited 0.40 for your portal" (a hold reads "to let you
     through");
   - once, for a committed link that wasn't there when the partner used it (a blind timed trick,
@@ -550,7 +557,7 @@ the run, one robot used something the other one made ("Links", below). The plan 
 
   The run-finished panel's Splits tab lists the meeting points against the recording, the
   partner's waits before each as pills (Portal, Door, Fizzler, Press, Object, Join, Position,
-  Hold, Pass, Bridge, Funnel, Gel).
+  Hold, Pass, Bridge, Funnel, Gel, In the way, Floor).
 - **Catch up:** with the runner in the next meeting point for 1 s while the partner stands at a
   link, the partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there,
   fades in and waits for the meeting ("Partner caught up"). No effect at its feet. Without the
@@ -558,6 +565,32 @@ the run, one robot used something the other one made ("Links", below). The plan 
 - **Savestates:** each slot keeps the clock and the link states and puts them back on load.
 - **No automatic savestates** (since 2026-12-21): Retry from meeting point and Loop between
   meeting points (RP8, #1428) are gone; meeting points take no savestate of their own.
+
+## The partner's body (#1550, #1551)
+
+Under Adaptive the partner takes a step only when our game lets a body take it. The rules, with
+their reasons and hulls, are in [partner-body-plan.md](partner-body-plan.md) (Rules 1 to 3); the
+code is `partner_body.{h,cpp}`: `build_body` reads what the path needs from the recording on the
+loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t` that
+`Replay::body_world` fills from our game.
+
+- **Before each step** `Replay::advance` asks `next_step`, after the links. It stands when the
+  step goes through portals that aren't there, into the runner, a light bridge or a door or
+  moving part it went past in the run, onto a bridge, lift or runner that isn't there, or needs a
+  funnel our game hasn't; before a jump also when something it needs in the air is missing.
+  It goes on the tick the way is free, and gets no commands for the ticks it stands.
+- **Against the runner** it stops at their side and is pushed off the last units of its width
+  (`beside`), so the two are never in each other.
+- **In the air** it plays on as recorded, through whatever is in its way, until PB4 (#1552).
+- **Its reason** is in the HUD (above) and in `p2sr_status`: `partner body: on track`, `stands
+  (<reason>)`, `exact`, or `none` without a partner in play. The log's detail lines name each
+  stand: "its body stands at track tick 720 (server tick 1130): door", "its body goes on from
+  track tick 720 after 85 ticks (door)".
+- **Without the hull trace** (`EngineBridge::sweep`, Windows only until #1549) the timing is
+  Exact, and `p2sr_status` says so.
+- **Game checks:** `tests/game/partner_off_recording.ps1` (a player away from the recording) and
+  the Body column of `tests/game/partner_full_runs.ps1` (none longer than 2 ticks on the
+  record's pace).
 
 ## Links (#1496, AT2)
 

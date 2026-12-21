@@ -31,8 +31,35 @@ namespace p2sr::partner_sync {
 			return "for your funnel";
 		case wait_t::gel:
 			return "for the gel";
+		case wait_t::way:
+			return "for you to move";
+		case wait_t::blocked:
+			return "for the bridge to go";
+		case wait_t::floor:
+			return "for a floor";
 		}
 		return "for you";
+	}
+
+	const char* stands_for( wait_t wait ) noexcept {
+		switch( wait ) {
+		case wait_t::portal:
+			return "Partner waits for your portals";
+		case wait_t::way:
+			return "You are in the partner's way";
+		case wait_t::door:
+			return "Partner waits at a shut door";
+		case wait_t::blocked:
+			return "A bridge is in the partner's way";
+		case wait_t::floor:
+			return "Partner has nothing to stand on";
+		case wait_t::funnel:
+			return "Partner waits for the funnel";
+		case wait_t::contact:
+			return "Partner waits for you to be in place";
+		default:
+			return nullptr;
+		}
 	}
 
 	const char* waited_for( wait_t wait ) noexcept {
@@ -65,6 +92,12 @@ namespace p2sr::partner_sync {
 			return "Funnel";
 		case wait_t::gel:
 			return "Gel";
+		case wait_t::way:
+			return "In the way";
+		case wait_t::blocked:
+			return "Bridge";
+		case wait_t::floor:
+			return "Floor";
 		}
 		return "Wait";
 	}

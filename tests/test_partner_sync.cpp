@@ -110,6 +110,9 @@ namespace p2sr::tests {
 			    { wait_t::bridge, "for your bridge", "for your bridge", "Bridge" },
 			    { wait_t::funnel, "for your funnel", "for your funnel", "Funnel" },
 			    { wait_t::gel, "for the gel", "for the gel", "Gel" },
+			    { wait_t::way, "for you to move", "for you to move", "In the way" },
+			    { wait_t::blocked, "for the bridge to go", "for the bridge to go", "Bridge" },
+			    { wait_t::floor, "for a floor", "for a floor", "Floor" },
 			};
 			bool ok = true;
 			for( const auto& word : words ) {
@@ -119,7 +122,21 @@ namespace p2sr::tests {
 					std::printf( "    words: %s\n", word.m_name );
 				ok = ok && same;
 			}
-			return ok;
+			const struct {
+				wait_t      m_wait;
+				const char* m_cue;
+			} stands[]{
+			    { wait_t::portal, "Partner waits for your portals" },
+			    { wait_t::way, "You are in the partner's way" },
+			    { wait_t::door, "Partner waits at a shut door" },
+			    { wait_t::blocked, "A bridge is in the partner's way" },
+			    { wait_t::floor, "Partner has nothing to stand on" },
+			    { wait_t::funnel, "Partner waits for the funnel" },
+			    { wait_t::contact, "Partner waits for you to be in place" },
+			};
+			for( const auto& stand : stands )
+				ok = ok && std::strcmp( partner_sync::stands_for( stand.m_wait ), stand.m_cue ) == 0;
+			return ok && !partner_sync::stands_for( wait_t::press );
 		}
 
 		constexpr test_t tests[]{

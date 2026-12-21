@@ -178,6 +178,10 @@ namespace p2sr::recorded_partner {
 
 	// owner's portal up at tick nearest to at, within gate_reach; null for none.
 	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick, const vector_t& at ) noexcept;
+	// an entity's gate of a kind, open at a tick; null for none.
+	const demos::gate_t* gate_of( const std::vector< demos::gate_t >& gates, demos::gate_kind_t kind, std::int32_t entity, std::int32_t tick ) noexcept;
+	// the other portal of a portal's owner, open at a tick; null for none.
+	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one, std::int32_t tick ) noexcept;
 	// the robot's moment at or before tick, null before the first or in a gap
 	// of the track (max_moment_gap).
 	const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept;
@@ -193,10 +197,6 @@ namespace p2sr::recorded_partner {
 	std::int32_t held_until( const replay_demo_t& demo, const partner_outcome_t& press ) noexcept;
 	// the earlier close at or after k of a pair, the gate that closes then; null for none.
 	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept;
-	// a portal gate of an entity, open at a tick; null for none.
-	const demos::gate_t* portal_gate( const std::vector< demos::gate_t >& gates, std::int32_t entity, std::int32_t tick ) noexcept;
-	// the other portal of a portal's owner, open at a tick; null for none.
-	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one, std::int32_t tick ) noexcept;
 	// a gate a robot can wait at: a door, fizzler, mover or projector.
 	bool waited_gate( demos::gate_kind_t kind ) noexcept;
 	// a gate's volume: its map box when the map's entity of that name is a

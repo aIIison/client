@@ -10,6 +10,7 @@
 #include <cstring>
 #include <iterator>
 #include <limits>
+#include <utility>
 
 // the partner's clock (#1497, partner_clock.h): the track's meeting points,
 // worked out once a demo, and Replay's track: its links played against our
@@ -130,6 +131,9 @@ namespace p2sr::recorded_partner {
 		constexpr std::size_t no_link{ static_cast< std::size_t >( -1 ) };
 		// past any block tick.
 		constexpr double no_stop{ 1e9 };
+
+		// more light bridges than a chamber has.
+		constexpr std::size_t max_bridges{ 64 };
 
 		// the data map field a gate's opening prop is (demos::gate_t::m_prop);
 		// null for a mover, which is watched, and a portal.
@@ -271,13 +275,11 @@ namespace p2sr::recorded_partner {
 		return index;
 	}
 
-	bool Replay::portals_serve( std::int32_t slot, const link_t& link ) {
-		server_entity_t      one{ }, two{ };
-		const std::int32_t   first = live_portal( slot, 1, m_last_tick ), second = live_portal( slot, 2, m_last_tick );
-		const bool           has_one = first >= 0 && m_sources.m_entity( m_sources.m_context, first, one ) && one.m_placed;
-		const bool           has_two = second >= 0 && m_sources.m_entity( m_sources.m_context, second, two ) && two.m_placed;
-		const demos::gate_t& entry   = link.m_gates[ 0 ];
-		const demos::gate_t& exit    = link.m_gates[ 1 ];
+	bool Replay::portals_serve( std::int32_t slot, const demos::gate_t& entry, const demos::gate_t& exit ) {
+		server_entity_t    one{ }, two{ };
+		const std::int32_t first = live_portal( slot, 1, m_last_tick ), second = live_portal( slot, 2, m_last_tick );
+		const bool         has_one = first >= 0 && m_sources.m_entity( m_sources.m_context, first, one ) && one.m_placed;
+		const bool         has_two = second >= 0 && m_sources.m_entity( m_sources.m_context, second, two ) && two.m_placed;
 		// a link of one portal (no exit): that one placed is enough.
 		if( !exit.m_name[ 0 ] )
 			return ( has_one && serves( entry, one.m_position ) ) || ( has_two && serves( entry, two.m_position ) );
@@ -326,7 +328,7 @@ namespace p2sr::recorded_partner {
 			// a hold passes on the runner's m_uses-th trip through the pair (AT7).
 			if( link.m_side != link_side_t::wait )
 				return runner_went_through( link, m_last_tick - m_track_tick ) && ++m_states[ index ].m_trips >= link.m_uses;
-			return portals_serve( 1 - m_slot, link ) || ( link.m_reach >= 0.0f && near( link.m_place, link.m_reach ) );
+			return portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] ) || ( link.m_reach >= 0.0f && near( link.m_place, link.m_reach ) );
 		case link_kind_t::gate: {
 			if( link.m_side == link_side_t::hold )
 				return runner && meets( link.m_volume, at );
@@ -372,7 +374,7 @@ namespace p2sr::recorded_partner {
 			       std::fabs( at.m_z - link.m_place.m_z ) <= hull_half;
 		}
 		case link_kind_t::carrier:
-			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link ) : runner_on_partner_bridge( );
+			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] ) : runner_on_partner_bridge( );
 		case link_kind_t::gel: {
 			// its source ran: the sprayer on with the runner's pair where the
 			// recording's was (none of the runner's: the sprayer alone). gel
@@ -380,7 +382,7 @@ namespace p2sr::recorded_partner {
 			// only as a fast pass, when it is there already.
 			std::int64_t active{ };
 			if( link.m_source.m_name[ 0 ] && m_sources.m_field && m_sources.m_field( m_sources.m_context, live.m_entity.m_index, "m_bActive", active ) && active != 0 &&
-			    ( !link.m_gates[ 0 ].m_name[ 0 ] || portals_serve( 1 - m_slot, link ) ) )
+			    ( !link.m_gates[ 0 ].m_name[ 0 ] || portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] ) ) )
 				return true;
 			std::int32_t power{ };
 			return m_sources.m_paint && m_sources.m_paint( m_sources.m_context, link.m_place, power ) && power == link.m_power;
@@ -396,8 +398,7 @@ namespace p2sr::recorded_partner {
 			const link_t&        link = m_demo.m_links[ index ];
 			link_live_t&         live = m_live[ index ];
 			const demos::gate_t& gate = read_gate( link );
-			const watched_t      was  = live.m_entity;
-			live                      = { };
+			live.m_unreadable         = false;
 			const char*  why          = nullptr;
 			std::int64_t ground{ };
 			std::int32_t power{ };
@@ -412,19 +413,7 @@ namespace p2sr::recorded_partner {
 			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !gate.m_name[ 0 ] && !link.m_target[ 0 ] ) {
 				why = "its press group's logic has no name to hear";
 			} else if( reads_entity( link ) && m_sources.m_entity ) {
-				// ours at the run's index when its name matches, else the one of that name.
-				server_entity_t found{ };
-				if( gate.m_entity > 0 && m_sources.m_entity( m_sources.m_context, gate.m_entity, found ) && found.m_name && equal_without_case( found.m_name, gate.m_name ) ) {
-					live.m_entity.m_index      = gate.m_entity;
-					live.m_entity.m_rest       = found.m_position;
-					live.m_entity.m_rest_angle = found.m_angles;
-				} else {
-					watch( live.m_entity, gate.m_name, m_last_tick );
-				}
-				if( keep_rest && was.m_index >= 0 ) {
-					live.m_entity.m_rest       = was.m_rest;
-					live.m_entity.m_rest_angle = was.m_rest_angle;
-				}
+				find_ours( live.m_entity, gate.m_entity, gate.m_name, keep_rest );
 				std::int64_t value{ };
 				if( live.m_entity.m_index < 0 )
 					why = "nothing of ours has its name";
@@ -440,6 +429,162 @@ namespace p2sr::recorded_partner {
 			console_detail( "[p2sr] %s: its %s %s link at track tick %d (%s) can't be read in this game, so it isn't waited for: %s\n", m_name, link_kind_name( link.m_kind ),
 			                link_side_name( link.m_side ), link.m_block, link_name( link ), why );
 		}
+	}
+
+	void Replay::find_ours( watched_t& ours, std::int32_t recorded, const char* name, bool keep_rest ) {
+		const watched_t was = ours;
+		ours                = { };
+		server_entity_t found{ };
+		if( recorded > 0 && m_sources.m_entity && m_sources.m_entity( m_sources.m_context, recorded, found ) && found.m_name && equal_without_case( found.m_name, name ) ) {
+			ours.m_index      = recorded;
+			ours.m_rest       = found.m_position;
+			ours.m_rest_angle = found.m_angles;
+		} else {
+			watch( ours, name, m_last_tick );
+		}
+		if( keep_rest && was.m_index >= 0 ) {
+			ours.m_rest       = was.m_rest;
+			ours.m_rest_angle = was.m_rest_angle;
+		}
+	}
+
+	void Replay::look_up_body( bool keep_rest ) {
+		m_bridges_looked = -1;
+		m_bridges.reserve( max_bridges );
+		m_gate_indices.clear( );
+		m_gate_entities.assign( m_demo.m_gates.size( ), { nullptr, 0 } );
+		for( const demos::carrier_use_t& use : m_demo.m_carriers ) {
+			const demos::gate_t* projector = gate_of( m_demo.m_gates, demos::gate_kind_t::projector, use.m_projector, use.m_tick );
+			if( projector )
+				find_ours( m_gate_live[ static_cast< std::size_t >( projector - m_demo.m_gates.data( ) ) ], projector->m_entity, projector->m_name, keep_rest );
+		}
+		// a door whose model moves collides through entities of its own, one for
+		// each bone and without a name: each with its owner.
+		std::vector< std::pair< std::int32_t, std::int32_t > > parts;
+		server_entity_t                                        found{ };
+		for( std::int32_t entity = 1; m_sources.m_entity && m_sources.m_field && entity < max_entity_index; ++entity ) {
+			std::int64_t owner{ };
+			if( m_sources.m_entity( m_sources.m_context, entity, found ) && found.m_class && std::strcmp( found.m_class, "phys_bone_follower" ) == 0 &&
+			    m_sources.m_field( m_sources.m_context, entity, "m_hOwnerEntity", owner ) )
+				parts.push_back( { entity, static_cast< std::int32_t >( owner ) } );
+		}
+		std::vector< std::size_t > first( m_demo.m_gates.size( ), 0 );
+		for( const body_item_t& item : m_demo.m_items ) {
+			if( item.m_kind != body_item_kind_t::gate )
+				continue;
+			const auto                  state  = static_cast< std::size_t >( item.m_state );
+			const auto                  index  = static_cast< std::size_t >( item.m_gates[ 0 ] );
+			const demos::gate_change_t& change = m_demo.m_gate_changes[ state ];
+			const demos::gate_t&        gate   = m_demo.m_gates[ index ];
+			find_ours( m_change_live[ state ], change.m_entity, change.m_name, keep_rest );
+			if( m_gate_entities[ index ].m_count > 0 )
+				continue;
+			first[ index ] = m_gate_indices.size( );
+			for( std::int32_t entity = 1; m_sources.m_entity && entity < max_entity_index; ++entity ) {
+				if( m_sources.m_entity( m_sources.m_context, entity, found ) && found.m_name && names_part( gate, found.m_name ) )
+					m_gate_indices.push_back( entity );
+			}
+			const std::size_t named = m_gate_indices.size( );
+			for( const auto& [ part, owner ] : parts ) {
+				if( std::find( m_gate_indices.data( ) + first[ index ], m_gate_indices.data( ) + named, owner ) != m_gate_indices.data( ) + named )
+					m_gate_indices.push_back( part );
+			}
+			m_gate_entities[ index ].m_count = m_gate_indices.size( ) - first[ index ];
+			console_detail( "[p2sr] %s: %zu entities of ours are its %s %s\n", m_name, m_gate_entities[ index ].m_count, demos::gate_kind_name( gate.m_kind ), gate.m_name );
+		}
+		for( std::size_t index = 0; index < first.size( ); ++index )
+			m_gate_entities[ index ].m_indices = m_gate_indices.data( ) + first[ index ];
+	}
+
+	bool Replay::gate_open( const demos::gate_change_t& state ) {
+		watched_t& ours = m_change_live[ static_cast< std::size_t >( &state - m_demo.m_gate_changes.data( ) ) ];
+		if( state.m_kind == demos::gate_kind_t::mover ) {
+			watch( ours, state.m_name, m_last_tick );
+			return ours.m_index < 0 || ours.m_moving;
+		}
+		std::int64_t value{ };
+		return ours.m_index < 0 || !field_name( state.m_prop ) || !m_sources.m_field ||
+		       !m_sources.m_field( m_sources.m_context, ours.m_index, field_name( state.m_prop ), value ) || value == state.m_value;
+	}
+
+	bool Replay::carrier_serves( const demos::carrier_use_t& use ) {
+		const std::vector< demos::gate_t >& gates     = m_demo.m_gates;
+		const demos::gate_t*                projector = gate_of( gates, demos::gate_kind_t::projector, use.m_projector, use.m_tick );
+		if( projector ) {
+			const std::int32_t ours = m_gate_live[ static_cast< std::size_t >( projector - gates.data( ) ) ].m_index;
+			std::int64_t       on{ };
+			if( ours >= 0 && m_sources.m_field && m_sources.m_field( m_sources.m_context, ours, field_name( projector->m_prop ), on ) && on == 0 )
+				return false;
+		}
+		const demos::gate_t* exit  = use.m_source < 0 ? nullptr : gate_of( gates, demos::gate_kind_t::portal, use.m_source, use.m_tick );
+		const demos::gate_t* entry = exit ? paired( gates, *exit, use.m_tick ) : nullptr;
+		return !entry || portals_serve( 0, *entry, *exit ) || portals_serve( 1, *entry, *exit );
+	}
+
+	bool Replay::robots_collide( ) const {
+		return m_watched.m_known && ( !m_sources.m_players_collide || m_sources.m_players_collide( m_sources.m_context ) );
+	}
+
+	body_world_t Replay::body_world( ) {
+		// a bridge that goes is gone from the sweep at once; a new one is
+		// looked for once a second and when a portal is placed.
+		if( m_bridges_looked < 0 || m_last_tick - m_bridges_looked >= 60 ) {
+			m_bridges_looked = m_last_tick;
+			m_bridges.clear( );
+			server_entity_t found{ };
+			for( std::int32_t index = 1; m_sources.m_entity && index < max_entity_index && m_bridges.size( ) < max_bridges; ++index ) {
+				if( m_sources.m_entity( m_sources.m_context, index, found ) && found.m_class && std::strcmp( found.m_class, "projected_wall_entity" ) == 0 )
+					m_bridges.push_back( index );
+			}
+		}
+		body_world_t world{ };
+		world.m_context = this;
+		world.m_sweep   = []( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
+                            std::int32_t skip, sweep_t& out ) {
+            const replay_sources_t& sources = static_cast< Replay* >( context )->m_sources;
+            return sources.m_sweep( sources.m_context, from, to, mins, maxs, only, count, skip, out );
+		};
+		world.m_pair_serves = []( void* context, const demos::gate_t& entry, const demos::gate_t& exit ) {
+			Replay& replay = *static_cast< Replay* >( context );
+			return replay.portals_serve( 0, entry, exit ) || replay.portals_serve( 1, entry, exit );
+		};
+		world.m_carrier_serves = []( void* context, const demos::carrier_use_t& use ) {
+			return static_cast< Replay* >( context )->carrier_serves( use );
+		};
+		world.m_gate_open = []( void* context, const demos::gate_change_t& state ) {
+			return static_cast< Replay* >( context )->gate_open( state );
+		};
+		world.m_portal_near = []( void* context, const vector_t& place, float reach ) {
+			Replay& replay = *static_cast< Replay* >( context );
+			for( std::int32_t slot = 0; slot < 2; ++slot ) {
+				server_entity_t    one{ }, two{ };
+				const std::int32_t first = replay.live_portal( slot, 1, replay.m_last_tick ), second = replay.live_portal( slot, 2, replay.m_last_tick );
+				if( first >= 0 && second >= 0 && replay.m_sources.m_entity( replay.m_sources.m_context, first, one ) && one.m_placed &&
+				    replay.m_sources.m_entity( replay.m_sources.m_context, second, two ) && two.m_placed &&
+				    ( apart( one.m_position, place ) <= reach || apart( two.m_position, place ) <= reach ) )
+					return true;
+			}
+			return false;
+		};
+		world.m_runner          = m_watched;
+		world.m_runner_entity   = 2 - m_slot;
+		world.m_players_collide = robots_collide( );
+		world.m_bridges         = { m_bridges.data( ), m_bridges.size( ) };
+		world.m_gate_entities   = m_gate_entities.data( );
+		return world;
+	}
+
+	void Replay::set_stand( body_reason_t reason, std::int32_t server_tick ) {
+		if( reason == m_stand )
+			return;
+		const std::int32_t tick = static_cast< std::int32_t >( std::floor( track( ) ) );
+		if( reason != body_reason_t::none )
+			console_detail( "[p2sr] %s: its body stands at track tick %d (server tick %d): %s\n", m_name, tick, server_tick, body_reason_name( reason ) );
+		else
+			console_detail( "[p2sr] %s: its body goes on from track tick %d after %d ticks (%s)\n", m_name, tick, m_stood, body_reason_name( m_stand ) );
+		if( m_stand == body_reason_t::none )
+			m_stood = 0;
+		m_stand = reason;
 	}
 
 	void Replay::advance( std::int32_t server_tick ) {
@@ -563,10 +708,45 @@ namespace p2sr::recorded_partner {
 		if( placed_end )
 			m_stop = std::min( m_stop, static_cast< double >( m_last_command ) - start );
 
-		// 5: play.
-		m_into = std::min( m_into + m_rate * static_cast< double >( ran ), std::max( m_stop, m_into ) );
+		// 5: play. a body takes one step after the other, each only if our game
+		// lets it now (Rule 2). while it stood, it was given no commands: it
+		// starts with the next one. in the air it plays on as recorded.
 		// dead isn't a wait for the runner.
 		const bool standing = m_rate <= 0.0 && ran > 0 && !dead;
+		if( m_exact || dead ) {
+			m_into = std::min( m_into + m_rate * static_cast< double >( ran ), std::max( m_stop, m_into ) );
+			set_stand( body_reason_t::none, server_tick );
+		} else {
+			const body_world_t world  = body_world( );
+			const auto         stands = [ & ]( double into ) {
+                const body_step_t step = next_step( m_demo, static_cast< std::int32_t >( std::floor( start + into ) ), world );
+                return step.m_choice == body_choice_t::stand ? step.m_reason : body_reason_t::none;
+			};
+			std::int32_t  played{ };
+			body_reason_t reason = m_rate > 0.0 ? m_stand : body_reason_t::none;
+			for( ; m_rate > 0.0 && played < ran && reason == body_reason_t::none; ++played ) {
+				const double next = std::min( m_into + m_rate, std::max( m_stop, m_into ) );
+				if( std::floor( start + next ) > std::floor( start + m_into ) )
+					reason = stands( m_into );
+				if( reason != body_reason_t::none )
+					break;
+				m_into = next;
+			}
+			if( m_rate > 0.0 )
+				set_stand( reason, server_tick );
+			if( reason != body_reason_t::none ) {
+				m_stood += ran - played;
+				m_waited += ran - played;
+			}
+			// the commands of the next ticks are only given when it takes the next
+			// step. at a link the wait is the link's; the body says why too.
+			if( m_into < m_stop || m_rate <= 0.0 )
+				set_stand( stands( m_into ), server_tick );
+			if( m_stand != body_reason_t::none ) {
+				m_rate = 0.0;
+				m_stop = m_into;
+			}
+		}
 		if( standing ) {
 			m_waited += ran;
 			if( link != no_link ) {
@@ -642,24 +822,25 @@ namespace p2sr::recorded_partner {
 			if( static_cast< double >( meeting.m_arrive ) <= now || !in_box( meeting.m_runner_box, m_watched.m_position ) )
 				return -1;
 			ticks = static_cast< std::int32_t >( std::ceil( static_cast< double >( meeting.m_arrive ) - now ) );
-			// a link before it that isn't free holds the partner there until
-			// it catches up (catch_up): it arrives then, or never without the
-			// fade (-1).
-			for( std::size_t at = 0; at < m_demo.m_links.size( ); ++at ) {
+			// its body standing, or a link before it that isn't free, holds the
+			// partner there until it catches up (catch_up): it arrives then, or
+			// never without the fade (-1).
+			double held = m_stand != body_reason_t::none ? now : -1.0;
+			for( std::size_t at = 0; at < m_demo.m_links.size( ) && held < 0.0; ++at ) {
 				const link_t& link = m_demo.m_links[ at ];
-				if( link.m_block < 0 || link.m_block >= meeting.m_arrive || static_cast< double >( link.m_block ) < now - 1e-6 || m_states[ at ].m_free ||
-				    m_live[ at ].m_unreadable )
-					continue;
-				if( !m_sources.m_fade || m_fade_said )
-					ticks = -1;
-				else if( m_catch_at >= 0 )
-					ticks = m_catch_at - server_tick;
-				else if( m_catch_from >= 0 )
-					ticks = m_catch_from + catch_up_ticks + catch_up_fade_ticks - server_tick;
-				else
-					ticks = static_cast< std::int32_t >( std::ceil( static_cast< double >( link.m_block ) - now ) ) + catch_up_ticks + catch_up_fade_ticks;
-				break;
+				if( link.m_block >= 0 && link.m_block < meeting.m_arrive && static_cast< double >( link.m_block ) >= now - 1e-6 && !m_states[ at ].m_free && !m_live[ at ].m_unreadable )
+					held = link.m_block;
 			}
+			if( held < 0.0 )
+				return static_cast< std::int32_t >( index );
+			if( !m_sources.m_fade || m_fade_said )
+				ticks = -1;
+			else if( m_catch_at >= 0 )
+				ticks = m_catch_at - server_tick;
+			else if( m_catch_from >= 0 )
+				ticks = m_catch_from + catch_up_ticks + catch_up_fade_ticks - server_tick;
+			else
+				ticks = static_cast< std::int32_t >( std::ceil( held - now ) ) + catch_up_ticks + catch_up_fade_ticks;
 			return static_cast< std::int32_t >( index );
 		}
 		return -1;
@@ -697,6 +878,7 @@ namespace p2sr::recorded_partner {
 					m_into      = static_cast< double >( meeting->m_arrive - m_demo.m_run_start );
 					m_rate      = 1.0;
 					m_player_at = to;
+					set_stand( body_reason_t::none, server_tick );
 					console_detail( "[p2sr] %s: caught up from track tick %d to meeting point %s at track tick %d\n", m_name, tick, meeting->m_name, meeting->m_arrive );
 				}
 			}
@@ -705,7 +887,7 @@ namespace p2sr::recorded_partner {
 			return true;
 		}
 
-		const track_meeting_t* next = m_exact || m_blocked_link < 0 || !m_watched.m_known ? nullptr : next_meeting( );
+		const track_meeting_t* next = m_exact || ( m_blocked_link < 0 && m_stand == body_reason_t::none ) || !m_watched.m_known ? nullptr : next_meeting( );
 		if( !next || !in_box( next->m_runner_box, m_watched.m_position ) ) {
 			m_catch_from = -1;
 			return false;
@@ -755,10 +937,12 @@ namespace p2sr::recorded_partner {
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
 		m_catch_from = m_catch_at = -1;
 		m_last_tick               = -1;
-		m_blocked_link            = -1;
-		m_runner_before_known     = false;
-		m_looked_up               = false;
-		m_keep_rest               = true;
+		m_given_tick = m_given_server = -1;
+		m_blocked_link                = -1;
+		m_stand                       = body_reason_t::none;
+		m_runner_before_known         = false;
+		m_looked_up                   = false;
+		m_keep_rest                   = true;
 		console_detail( "[p2sr] %s: the savestate's clock: track tick %.1f at server tick %d\n", m_name, track( ), m_track_tick );
 	}
 }

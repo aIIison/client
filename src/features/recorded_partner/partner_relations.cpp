@@ -399,7 +399,7 @@ namespace p2sr::recorded_partner {
 				for( const demos::bridge_box_t& bridge : scan.m_demo.m_bridges ) {
 					if( bridge.m_source < 0 || bridge.m_tick > tick || ( bridge.m_until >= 0 && bridge.m_until <= tick ) || !hit( runner, index, { bridge.m_mins, bridge.m_maxs } ) )
 						continue;
-					const demos::gate_t* exit  = portal_gate( scan.m_demo.m_gates, bridge.m_source, tick );
+					const demos::gate_t* exit  = gate_of( scan.m_demo.m_gates, demos::gate_kind_t::portal, bridge.m_source, tick );
 					const demos::gate_t* entry = exit ? paired( scan.m_demo.m_gates, *exit, tick ) : nullptr;
 					if( !entry )
 						continue;
@@ -418,7 +418,7 @@ namespace p2sr::recorded_partner {
 
 		void carrier_touches( scan_t& scan ) {
 			for( const demos::carrier_use_t& use : scan.m_demo.m_carriers ) {
-				const demos::gate_t* exit  = use.m_player != scan.m_own && use.m_source >= 0 ? portal_gate( scan.m_demo.m_gates, use.m_source, use.m_tick ) : nullptr;
+				const demos::gate_t* exit  = use.m_player != scan.m_own && use.m_source >= 0 ? gate_of( scan.m_demo.m_gates, demos::gate_kind_t::portal, use.m_source, use.m_tick ) : nullptr;
 				const demos::gate_t* entry = exit ? paired( scan.m_demo.m_gates, *exit, use.m_tick ) : nullptr;
 				if( !entry )
 					continue;

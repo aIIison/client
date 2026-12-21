@@ -12,7 +12,8 @@
 // - the runner at a meeting point: its name and the delta to the
 //   recording's runner there, as the timer's delta, for show_seconds;
 // - "Partner in 1.20" while the runner waits there first, counting down;
-// - "Partner waiting for your portal" while a link's wait goes on;
+// - "Partner waiting for your portal" while a link's wait goes on, or why
+//   its body stands ("You are in the partner's way");
 // - "Waited 0.40 for your portal" once it ended (0.10 or more),
 //   "Partner didn't wait for your portal" for a committed link that wasn't
 //   there, and "Partner caught up", each for show_seconds.
@@ -71,6 +72,7 @@ namespace p2sr::hud {
 		bool m_has_meeting{ };
 		bool m_has_countdown{ };
 		bool m_has_waiting{ };
+		bool m_stands{ };  // the waiting text is the whole cue
 		bool m_has_waited{ };
 		bool m_has_missed{ };
 		bool m_has_caught_up{ };

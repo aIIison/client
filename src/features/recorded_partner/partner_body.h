@@ -22,7 +22,8 @@ namespace p2sr::recorded_partner {
 	struct replay_demo_t;
 
 	// the swept body's half width: the player's 16, less 3 for the error of a
-	// guest's filled in path.
+	// guest's filled in path. the runner is pushed off the rest (beside,
+	// replay.h).
 	inline constexpr float body_half{ 13.0f };
 	// its lowest point over the feet: one over the game's step height, so a
 	// stair or a floor is never in the way.
@@ -36,7 +37,7 @@ namespace p2sr::recorded_partner {
 	// a body this near a linked portal's middle may be partly in it, where a
 	// sweep means nothing: half a portal's height, the hull's half width, and 2.
 	inline constexpr float portal_zone{ 72.0f };
-	// the runner is in place this near where the run's runner was.
+	// the runner is in place this near a place of the run's runner.
 	inline constexpr float ready_reach{ 128.0f };
 	// a released partner has come to rest after this many server ticks.
 	inline constexpr std::int32_t rejoin_rest{ 30 };
@@ -50,9 +51,10 @@ namespace p2sr::recorded_partner {
 		bridge,   // a light bridge is
 		floor,    // nothing to stand on
 		funnel,   // the funnel it rode isn't there
-		gel,      // no gel under it
 		ready,    // the runner isn't in place for what the jump trusts them for
 	};
+
+	const char* body_reason_name( body_reason_t reason ) noexcept;
 
 	// entities of our game, by index.
 	struct body_entities_t {
@@ -75,8 +77,6 @@ namespace p2sr::recorded_partner {
 		// our door or moving part is as the recorded change left it: as the
 		// run's partner went past it.
 		bool ( *m_gate_open )( void* context, const demos::gate_change_t& state );
-		// the gel at a place (paint powers, partner_links.h); false for none.
-		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
 		// a linked portal's middle is within reach of place.
 		bool ( *m_portal_near )( void* context, const vector_t& place, float reach );
 
@@ -93,14 +93,12 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_landing;     // the on-ground tick after it; -1 when the track ends in it
 		std::size_t  m_first_item;  // its needs, in the demo's m_items
 		std::size_t  m_item_count;
-		vector_t     m_runner;  // the run's runner at the takeoff; only read for a trusted item
 	};
 
 	enum class body_item_kind_t : std::uint8_t {
 		trip,    // through a pair of portals
 		funnel,  // in a funnel
 		floor,   // on something that isn't the world
-		gel,     // a move only gel makes
 		gate,    // past the middle of a door or moving part
 	};
 
@@ -124,9 +122,19 @@ namespace p2sr::recorded_partner {
 		std::int32_t     m_carrier{ -1 };                       // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
 		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it
 		std::int32_t     m_state_end{ -1 };                     // the tick of the door's next other state; -1 none
-		vector_t         m_place{ };                            // a gel move's feet
-		std::int32_t     m_power{ };                            // and its gel
+		bool             m_on_runner{ };                        // a floor: the runner
+		bool             m_landing{ };                          // a moving part's: the flight lands on it
+		std::int32_t     m_trusted_until{ -1 };                 // a trusted one: the tick the runner had made it
 	};
+
+	// an entity of this name is the door or moving part, or a part of the door
+	// (gates_from: a part's name up to its last '-').
+	bool names_part( const demos::gate_t& gate, const char* name ) noexcept;
+
+	// the place is within reach of one a robot had from one tick to another
+	// (its moments): a person waits where the run's robot went, not where it
+	// was as the wait began.
+	bool was_near( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t to, const vector_t& place, float reach ) noexcept;
 
 	// whether a robot is on the ground on each tick from 0 to its last moment
 	// (its moments on the run's clock, portal trips marked, and its robot
@@ -141,8 +149,7 @@ namespace p2sr::recorded_partner {
 	void flights_from( const std::vector< bool >& on_ground, std::vector< flight_t >& out );
 
 	// fills the demo's m_on_ground, m_flights and m_items (by m_tick) from its
-	// moments, gates and their changes, carriers and links (so after
-	// build_links: its gel moves are the gel links'), the partner's own robot
+	// moments, gates and their changes and carriers, the partner's own robot
 	// track and the runner's (null: nothing is trusted). allocates: the loader thread's.
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner );
 
@@ -152,4 +159,18 @@ namespace p2sr::recorded_partner {
 
 	// Rule 3: why the partner, at the flight's takeoff, doesn't jump now.
 	body_reason_t flight_blocked( const replay_demo_t& demo, const flight_t& flight, const body_world_t& world ) noexcept;
+
+	enum class body_choice_t : std::uint8_t {
+		go,
+		stand,
+		release,  // in the air, where it can't stand
+	};
+	struct body_step_t {
+		body_choice_t m_choice;
+		body_reason_t m_reason;
+	};
+
+	// Rule 2: what the partner on a tick of its track does about the next one.
+	// a track that ends there goes on.
+	body_step_t next_step( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 }

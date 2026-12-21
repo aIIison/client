@@ -133,6 +133,11 @@ namespace p2sr::recorded_partner {
 		// the gel under a place (EngineBridge::paint_at), for the gel
 		// links' live checks. optional.
 		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
+		// the partner's body (EngineBridge::sweep, players_collide), as in
+		// replay_sources_t. optional: without the sweep the timing is Exact.
+		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
+		                   std::int32_t skip, sweep_t& out );
+		bool ( *m_players_collide )( void* context );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's
@@ -207,6 +212,10 @@ namespace p2sr::recorded_partner {
 			return armed( ) ? m_replay.waited( ) : 0;
 		}
 
+		// the partner in play for p2sr_status: "on track", or "stands (<reason>)";
+		// "exact" in Exact, "none" without one.
+		void body_status( char* text, std::size_t size ) const noexcept;
+
 		// dropped objects put on the run's path since the partner started.
 		std::uint32_t placed_drops( ) const noexcept {
 			return m_replay.placed_drops( );
@@ -249,6 +258,7 @@ namespace p2sr::recorded_partner {
 		void         fetch_other( );
 		void         take_loaded( );
 		void         cue_wait( std::int32_t ours );
+		void         cue_stand( std::int32_t ours );
 		void         cue_arriving( std::int32_t server_tick );
 		void         cue_meeting( const game_state_t& state, std::int32_t ours );
 		void         sync( const partner_sync::event_t& event );
@@ -290,7 +300,8 @@ namespace p2sr::recorded_partner {
 		// savestate load not yet said.
 		std::int32_t        m_run_origin{ };
 		std::int32_t        m_wait_link{ -1 };
-		std::vector< char > m_told;  // per link: its missed notice was said
+		body_reason_t       m_stand_cued{ body_reason_t::none };  // why its body stands, as said
+		std::vector< char > m_told;                               // per link: its missed notice was said
 		std::size_t         m_next_meeting{ };
 		bool                m_rewound{ };
 		// the clock as each savestate slot saw it, and its map.
