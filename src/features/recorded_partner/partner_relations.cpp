@@ -286,7 +286,7 @@ namespace p2sr::recorded_partner {
 				float             m_gap;
 				float             m_toward;
 			};
-			side_t sides[ 3 ]{ { &vector_t::m_x }, { &vector_t::m_y }, { &vector_t::m_z } };
+			side_t sides[ 3 ]{ { &vector_t::m_x, 0.0f, 0.0f }, { &vector_t::m_y, 0.0f, 0.0f }, { &vector_t::m_z, 0.0f, 0.0f } };
 			for( side_t& side : sides ) {
 				const float ahead = thing.m_mins.*side.m_axis - own.m_maxs.*side.m_axis, behind = own.m_mins.*side.m_axis - thing.m_maxs.*side.m_axis;
 				side.m_gap    = std::max( ahead, behind );
