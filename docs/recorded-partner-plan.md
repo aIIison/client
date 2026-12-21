@@ -1,5 +1,11 @@
 # Recorded partner for a full coop run: plan
 
+**Superseded on 2026-12-21 for how the partner plays** by
+[partner-body-plan.md](partner-body-plan.md): "The design: adaptive timing" up to and including
+"Review after hand play", and the tasks RP1, RP5 and AT1 to AT9, are history. Still current here:
+the full run session, partner sets, the engine needs of the coop campaign, and part 2. PB7
+deletes the superseded sections.
+
 Status: approved by the maintainer on 2026-12-19, with the answers in "Decisions on the open
 questions" below. On 2026-12-20 the maintainer rejected the meeting point clock: the partner's
 timing now adapts to what its run really depended on ("The design: adaptive timing", tasks AT1

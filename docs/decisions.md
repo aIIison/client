@@ -24,6 +24,24 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · The recorded partner plays like a real player
+**Decision:** the recorded partner as built is rejected. Playing with it has to feel like playing
+with a real player, with real cause and effect in both directions: the player and the partner
+collide, each can be blocked by a bridge that comes out of the other's portal, each goes through
+the other's portals. No workarounds and nothing per map. For now only a plan is wanted: complete,
+and so direct that an implementing agent has nothing left to decide. The old plan's issues are
+closed and new ones opened.
+**Means:** [partner-body-plan.md](partner-body-plan.md): the partner takes each step of its
+recording only if our game's world lets a body take it (the way is free, the floor, portal,
+funnel and gel are there), stands on the ground otherwise, checks a whole jump before it leaves
+the ground, and is let go to the game's physics when a jump it is in breaks. Holds and the
+partner's timed acts stay as links; the wait links, the joins as stops and `clear_of` go. Tasks
+PB1 to PB7 (#1548 to #1555). It replaces "Partner timing adapts to real dependencies" and the entries built on it
+for how the partner plays; Adaptive and Exact stay as the two choices, Exact unchanged.
+`recorded-partner-plan.md` is marked superseded for those parts. Closed as the old plan's:
+#1417, #1443, #1446, #1496, #1497, #1498, #1499, #1503, #1515, #1516, #1522. Left open, on hold
+and untouched by this plan: #1419, #1423, #1424, #1427, #1430 (the full run session) and #1518.
+
 ### 2026-12-21 · maintainer · No automatic savestates at meeting points
 **Decision:** the client takes no savestate by itself when a recorded partner's meeting point is
 met, so Retry from meeting point and Loop between meeting points are taken out, pause menu entry
