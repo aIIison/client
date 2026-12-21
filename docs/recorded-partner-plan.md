@@ -459,7 +459,7 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
   ball of `gate_reach` (128, a test chamber door's width) around `m_position`. A fizzler also
   stops the partner's portal shot: `c` is the shot's command tick when that is earlier, the
   fizzler was off then, and the straight line from its eye to where the portal went crosses a
-  brush of the fizzler's name. No such tick, no link.
+  brush of the fizzler's name. Its lag is 1: a fizzler has no swing. No such tick, no link.
   - Not a link when a join's met input leads to the gate in the map's outputs (the join link
     covers it).
   - Not a link when the partner opened it itself. *Who opened it* is the **last activation

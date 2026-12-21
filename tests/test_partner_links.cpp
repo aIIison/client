@@ -599,7 +599,7 @@ namespace p2sr::tests {
 			};
 			const replay_demo_t through = shot( 250, { 2000.0f, 0.0f, 64.0f }, false );
 			const link_t*       wait    = find_link( through, link_kind_t::gate, link_side_t::wait );
-			const bool          waits   = wait && wait->m_made == 200 && wait->m_used == 244 && wait->m_block == 243;
+			const bool          waits   = wait && wait->m_made == 200 && wait->m_used == 244 && wait->m_block == 243 && wait->m_lag == 1;
 			// beside it, short of it, after it was on again, or its own plate.
 			const bool none = count( shot( 250, { 2000.0f, 200.0f, 64.0f }, false ), link_kind_t::gate, link_side_t::wait ) == 0 &&
 			                  count( shot( 250, { 900.0f, 0.0f, 64.0f }, false ), link_kind_t::gate, link_side_t::wait ) == 0 &&

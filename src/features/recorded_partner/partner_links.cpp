@@ -327,7 +327,8 @@ namespace p2sr::recorded_partner {
 				const bool   projector = gate.m_kind == demos::gate_kind_t::projector;
 				std::int32_t c         = gate.m_open <= demo.m_run_start ? none : projector ? first_carried( demo, gate )
 				                                                                            : first_meet( demo.m_moments, volume, gate.m_open, -1 );
-				if( const std::int32_t shot = gate.m_open <= demo.m_run_start ? none : first_shot( demo, io, gate, c ); shot >= 0 )
+				const std::int32_t shot = gate.m_open <= demo.m_run_start ? none : first_shot( demo, io, gate, c );
+				if( shot >= 0 )
 					c = shot;
 				if( c >= 0 ) {
 					// a join's met input leads to it: the join's.
@@ -349,6 +350,11 @@ namespace p2sr::recorded_partner {
 						link.m_volume     = volume;
 						values_until( demo, link.m_gates[ 0 ], c );
 						finish( demo, link, c );
+						// a fizzler is off at once, with no swing to wait out; not 0, so
+						// it is watched from its opening on and seen off counts, though
+						// it is on again by b (a quick step on Gel Maze's button).
+						if( shot >= 0 )
+							link.m_lag = std::min( link.m_lag, 1 );
 						out.push_back( link );
 					}
 				}
