@@ -399,8 +399,8 @@ namespace p2sr::recorded_partner {
 	// OnPhysGunDrop): an input on the relay entity (outcome_relay, made by
 	// the line if it isn't there) with "p2sr <slot> <the run's index> <1 or
 	// 0>" as its parameter (relay_heard). our entity is the button named
-	// as in the run nearest its place, or the object of class nearest at.
-	// false for a portal, which our game says itself.
+	// as in the run nearest its place, or the object or unnamed button of
+	// class nearest at. false for a portal, which our game says itself.
 	inline constexpr const char* outcome_relay{ "p2sr_outcome" };
 	bool                         relay_command( const partner_outcome_t& outcome, std::int32_t slot, const char* class_name, const vector_t& at, std::string& command );
 	// an input heard in our game that is the relay's: the slot, the run's
@@ -1097,6 +1097,9 @@ namespace p2sr::recorded_partner {
 		void place_portal( partner_outcome_t& outcome, std::int32_t server_tick );
 		// our object for the run's at a place: its index, class and place.
 		bool ours( std::int32_t entity, const vector_t& position, std::int32_t& index, server_entity_t& found ) const;
+		// an unnamed button's class in our game and the run's place of it: a
+		// map's entity has the same index in every game of it (#1521).
+		bool our_button( const partner_outcome_t& outcome, server_entity_t& found ) const;
 		// our object is near the player's eye: in its hands.
 		bool in_hands( const server_entity_t& object ) const noexcept;
 		void hold_objects( std::int32_t tick, const player_state_t& player );
