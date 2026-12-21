@@ -122,7 +122,7 @@ namespace p2sr {
 		}
 		fields.m_portal = find_client_class( classes, "CProp_Portal" );
 		if( fields.m_portal ) {
-			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_vecOrigin" );
+			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_ptOrigin" );
 			fields.m_portal_secondary = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bIsPortal2" );
 			fields.m_portal_activated = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bActivated" );
 			fields.m_portal_fired_by  = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_hFiredByPlayer" );
