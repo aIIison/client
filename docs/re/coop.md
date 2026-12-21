@@ -2057,6 +2057,14 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   baseline still counts, and the props sent after it win: Laser Crusher's unnamed fizzlers at 640
   come with the class baseline's name `crusher_1_fizzler` and then an empty one.
   **Confidence:** observed (both demos of both runs agree on every change once this is done).
+- **A portal on a panel (#1570):** an entity with a `moveparent` sends `m_vecOrigin`, its cells and
+  `m_angRotation` from its parent, so a portal placed on a moving part read as a few units from the
+  world's origin (Multifling's orange portal 1, entity 1200 at 1374: (-0.53, 0.02, 3.03)).
+  `CProp_Portal` also sends its place and facing in the world, `m_ptOrigin` (-1661.03, 384.02,
+  355.03) and `m_qAbsAngle`, on each placement; they don't follow the parent (2paints 1bridge's
+  portal 381 left its panel at 1403, 1.26 lower than `m_ptOrigin`). `entity_origin_t` and
+  `GateTracker` read those. In the 108 record demos `m_ptOrigin` is the cell-coded origin in every
+  packet of a portal without a parent, apart from that one. **Confidence:** observed.
 - **The gates in the world records (#962):** `demos::read_gate_changes` on both demos of each run,
   merged (`merge_changes`) and turned into gates (`gates_from`). Server ticks; every one is in
   both demos.

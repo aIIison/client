@@ -233,6 +233,8 @@ namespace p2sr::demos {
 		constexpr std::uint8_t known_cells{ 7u << 1 };
 		constexpr std::uint8_t known_offset{ 1u << 4 };
 		constexpr std::uint8_t known_cell_origin{ known_bits | known_cells | known_offset };
+		// a portal's place in the world.
+		constexpr std::uint8_t known_world{ 1u << 5 };
 	}
 
 	bool entity_origin_t::take( const send_prop_t& prop, const prop_value_t& value ) noexcept {
@@ -241,6 +243,11 @@ namespace p2sr::demos {
 			m_origin     = value.m_vector;
 			m_cell_coded = cell_coded( prop );
 			m_known |= known_offset;
+			return true;
+		}
+		if( std::strcmp( name, "m_ptOrigin" ) == 0 ) {
+			m_world = value.m_vector;
+			m_known |= known_world;
 			return true;
 		}
 		if( std::strcmp( name, "m_cellbits" ) == 0 ) {
@@ -258,6 +265,10 @@ namespace p2sr::demos {
 	}
 
 	bool entity_origin_t::position( vector_t& position ) const noexcept {
+		if( ( m_known & known_world ) != 0 ) {
+			position = m_world;
+			return true;
+		}
 		if( !m_cell_coded ) {
 			position = m_origin;
 			return ( m_known & known_offset ) != 0;

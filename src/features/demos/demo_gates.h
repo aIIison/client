@@ -58,7 +58,7 @@ namespace p2sr::demos {
 		std::int64_t m_value;       // a float prop's rounded to a whole number
 		char         m_name[ 96 ];  // its targetname; empty for a portal
 		vector_t     m_position;    // where it was then; zero when not sent
-		vector_t     m_angles;      // a portal's facing then (m_angRotation); zero when not sent
+		vector_t     m_angles;      // a portal's facing in the world then (m_qAbsAngle); zero when not sent
 		std::int32_t m_owner;       // a portal's: the player who fired it, 1 (blue) or 2 (orange); 0 when not known
 		std::int32_t m_portal;      // a portal's: 1 or 2 (m_bIsPortal2)
 		std::uint8_t m_seen;        // seen_by_blue, seen_by_orange
@@ -101,7 +101,7 @@ namespace p2sr::demos {
 			std::uint8_t    m_sent{ };      // which of them this packet sent
 			bool            m_touched{ };   // by this packet
 			bool            m_seen{ };      // in an earlier packet
-			vector_t        m_angles{ };    // its m_angRotation, a portal's facing
+			vector_t        m_angles{ };    // its m_qAbsAngle, a portal's facing
 			vector_t        m_position{ };  // where it was after the last packet
 			bool            m_placed{ };    // and that was known
 		};

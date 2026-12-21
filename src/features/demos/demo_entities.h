@@ -71,11 +71,14 @@ namespace p2sr::demos {
 	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept;
 
 	// an entity's origin as the packets send it: whole, or cell-coded (its
-	// cell bits and three cells apart from the offset in the cell).
+	// cell bits and three cells apart from the offset in the cell). it is from
+	// the entity's parent when it has one (moveparent), so a portal on a panel
+	// (#1570) also sends its place in the world, m_ptOrigin, which goes first.
 	struct entity_origin_t {
 		std::int64_t m_cell_bits;
 		std::int64_t m_cells[ 3 ];
 		vector_t     m_origin;  // the offset in its cell when cell-coded
+		vector_t     m_world;   // a portal's m_ptOrigin
 		std::uint8_t m_known;   // which parts were sent
 		bool         m_cell_coded;
 
