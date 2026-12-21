@@ -20,9 +20,11 @@ Before each game start the scripts make sure Steam is running and signed in, sta
 (`-silent`) when it isn't and waiting up to 3 minutes for it; Steam goes down now and then while
 games start and stop. A Steam that is running is never stopped or restarted.
 
-Only one game runs at a time. When another Portal 2 is running (the user's, or another agent's
-test or bench), `game_test.ps1` and `bench.ps1` wait for it to close and give up after 15 minutes;
-they never start beside it or touch it.
+When another Portal 2 is running (the user's, or another agent's test or bench), `game_test.ps1`
+and `bench.ps1` wait for it to close and give up after 15 minutes; they never start beside it or
+touch it. The exception is `game_test.ps1 -Fast` on Windows: it plays one server tick a frame, so a
+busy computer can't change what happens, and it starts beside up to five other `-Fast` runs or
+`coop_test.ps1`'s two copies. Never beside the user's game or a run at the game's own speed.
 
 Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,

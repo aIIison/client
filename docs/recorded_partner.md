@@ -918,7 +918,10 @@ below from each game's log (`-Maps` and `-Sides` pick rows; `-Debug` adds the ma
 the portals and portal guns at the start and the end, the drive's log and a picture).
 The runs play one server tick a frame, as fast as the computer draws (`game_test.ps1 -Fast`,
 `host_framerate 0.01666667`), so a side takes about 10 seconds; `-RealTime` plays them at the
-game's own speed. The partner and the drive are placed once a frame, so more than one tick a frame
+game's own speed. Six games run at once (`-Jobs`): twelve sides took 54 seconds instead of about
+170. Windows may keep background programs on a processor's slow cores (power plan setting "hetero
+containment"), where six at once are slower than one after another; start the script with its
+`ProcessorAffinity` set to the fast ones then. The partner and the drive are placed once a frame, so more than one tick a frame
 changes the results: `host_timescale 10` did, and so can a real time run while the computer is busy.
 
 **What was wrong, and the fix for each:**

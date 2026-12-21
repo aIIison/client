@@ -49,6 +49,7 @@ param(
     # tick a frame, unlike host_timescale: what the client does once a frame
     # still happens on every tick. for a script that starts a map in
     # practice mode (sv_cheats is on there) and waits for its level_start.
+    # up to six fast runs go beside each other; any other run goes alone.
     [switch]$Fast,
     # the default: a desktop of its own that is never shown. Processes the
     # boot binary starts (an updated p2sr.exe, tests/game/auto_update.ps1)
@@ -121,13 +122,13 @@ Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 $gameArgs = if ($Installed) { @('-p2sr_test', $scriptPath) } else { @('-p2sr_data', $data, '-p2sr_test', $scriptPath) }
 $gameArgs += $ExtraArguments
 # a profile folder of its own, so two runs on one machine never delete each other's.
-$job = 'game-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$job = $(if ($Fast) { 'fast-test-' } else { 'game-test-' }) + [guid]::NewGuid().ToString('N').Substring(0, 8)
 
 $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop
     } catch {
         Write-Error $_.Exception.Message
         exit 2
