@@ -2,6 +2,7 @@
 
 #include "demo_reader.h"
 #include "demos.h"
+#include "map_io.h"
 
 #include <algorithm>
 #include <cmath>
@@ -222,6 +223,10 @@ namespace p2sr::demos {
 		return ( prop.m_flags & ( flag_cell | flag_cell_low | flag_cell_int ) ) != 0;
 	}
 
+	std::int32_t handle_index( const prop_value_t& value ) noexcept {
+		return static_cast< std::uint64_t >( value.m_integer ) == no_handle ? -1 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+	}
+
 	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept {
 		return static_cast< float >( cell * ( std::int64_t{ 1 } << ( cell_bits & 31 ) ) ) - cell_origin + offset;
 	}
@@ -233,8 +238,8 @@ namespace p2sr::demos {
 		constexpr std::uint8_t known_cells{ 7u << 1 };
 		constexpr std::uint8_t known_offset{ 1u << 4 };
 		constexpr std::uint8_t known_cell_origin{ known_bits | known_cells | known_offset };
-		// a portal's place in the world.
-		constexpr std::uint8_t known_world{ 1u << 5 };
+		// more parents than any map's entity has; a loop of them ends here.
+		constexpr int most_parents{ 16 };
 	}
 
 	bool entity_origin_t::take( const send_prop_t& prop, const prop_value_t& value ) noexcept {
@@ -243,11 +248,6 @@ namespace p2sr::demos {
 			m_origin     = value.m_vector;
 			m_cell_coded = cell_coded( prop );
 			m_known |= known_offset;
-			return true;
-		}
-		if( std::strcmp( name, "m_ptOrigin" ) == 0 ) {
-			m_world = value.m_vector;
-			m_known |= known_world;
 			return true;
 		}
 		if( std::strcmp( name, "m_cellbits" ) == 0 ) {
@@ -265,10 +265,6 @@ namespace p2sr::demos {
 	}
 
 	bool entity_origin_t::position( vector_t& position ) const noexcept {
-		if( ( m_known & known_world ) != 0 ) {
-			position = m_world;
-			return true;
-		}
 		if( !m_cell_coded ) {
 			position = m_origin;
 			return ( m_known & known_offset ) != 0;
@@ -279,6 +275,57 @@ namespace p2sr::demos {
 		position = { cell_coordinate( m_cells[ 0 ], m_cell_bits, m_origin.m_x ), cell_coordinate( m_cells[ 1 ], m_cell_bits, m_origin.m_y ),
 		             cell_coordinate( m_cells[ 2 ], m_cell_bits, m_origin.m_z ) };
 		return true;
+	}
+
+	bool EntityPlaces::take( std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
+		place_t& place = m_places[ entity ];
+		if( place.m_origin.take( prop, value ) )
+			return true;
+		if( prop.m_name == "m_angRotation" )
+			place.m_angles = value.m_vector;
+		else if( prop.m_name == "moveparent" )
+			place.m_parent = handle_index( value );
+		else if( prop.m_name == "m_iParentAttachment" )
+			place.m_attached = value.m_integer != 0;
+		else if( prop.m_name == "m_ptOrigin" ) {
+			place.m_world    = value.m_vector;
+			place.m_in_world = true;
+		} else
+			return false;
+		return true;
+	}
+
+	bool EntityPlaces::position( std::int32_t entity, vector_t& position ) const {
+		vector_t at{ };  // the entity, from the one the loop is at
+		for( int depth = 0; depth < most_parents; ++depth ) {
+			const auto found = m_places.find( entity );
+			if( found == m_places.end( ) )
+				return false;
+			const place_t& place = found->second;
+			if( depth == 0 && place.m_in_world ) {
+				position = place.m_world;
+				return true;
+			}
+			vector_t origin{ };
+			if( !place.m_origin.position( origin ) )
+				return false;
+			const turn_t turn = turn_of( place.m_angles );
+			at                = { origin.m_x + turn.m_rows[ 0 ][ 0 ] * at.m_x + turn.m_rows[ 0 ][ 1 ] * at.m_y + turn.m_rows[ 0 ][ 2 ] * at.m_z,
+			                      origin.m_y + turn.m_rows[ 1 ][ 0 ] * at.m_x + turn.m_rows[ 1 ][ 1 ] * at.m_y + turn.m_rows[ 1 ][ 2 ] * at.m_z,
+			                      origin.m_z + turn.m_rows[ 2 ][ 0 ] * at.m_x + turn.m_rows[ 2 ][ 1 ] * at.m_y + turn.m_rows[ 2 ][ 2 ] * at.m_z };
+			if( place.m_parent < 0 ) {
+				position = at;
+				return true;
+			}
+			if( place.m_attached )
+				return false;
+			entity = place.m_parent;
+		}
+		return false;
+	}
+
+	void EntityPlaces::forget( std::int32_t entity ) {
+		m_places.erase( entity );
 	}
 
 	bool DemoEntities::read_tables( const std::uint8_t* body, std::size_t size ) {

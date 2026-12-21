@@ -44,6 +44,7 @@ namespace p2sr::demos {
 		// another entity in the same index starts afresh.
 		if( std::strcmp( entity.m_class, class_name ) != 0 ) {
 			entity = { };
+			m_places.forget( index );
 			copy_text( entity.m_class, sizeof( entity.m_class ), class_name );
 		}
 		if( from_baseline && entity.m_seen )
@@ -52,7 +53,7 @@ namespace p2sr::demos {
 			entity.m_touched = true;
 			m_in_packet.push_back( index );
 		}
-		if( entity.m_origin.take( prop, value ) )
+		if( m_places.take( index, prop, value ) )
 			return;
 		if( prop.m_name == "m_iName" )
 			copy_text( entity.m_name, sizeof( entity.m_name ), value.m_text );
@@ -78,7 +79,7 @@ namespace p2sr::demos {
 					change.m_kind   = kind;
 					change.m_down   = entity.m_down;
 					copy_text( change.m_name, sizeof( change.m_name ), entity.m_name );
-					entity.m_origin.position( change.m_position );
+					m_places.position( index, change.m_position );
 					changes.push_back( change );
 				}
 			}

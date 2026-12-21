@@ -30,7 +30,7 @@ namespace p2sr::demos {
 		press_kind_t m_kind;
 		bool         m_down;        // pressed; false for back up
 		char         m_name[ 96 ];  // its targetname
-		vector_t     m_position;    // where it was then; zero when not sent
+		vector_t     m_position;    // where it was in the world then; zero when not known (EntityPlaces)
 	};
 
 	// the kind of button an entity of a server class is; false for none
@@ -48,18 +48,18 @@ namespace p2sr::demos {
 
 	private:
 		struct entity_t {
-			char            m_class[ 48 ]{ };
-			char            m_name[ 96 ]{ };
-			entity_origin_t m_origin{ };
-			std::int64_t    m_rest{ };     // the animation it was first seen in
-			std::int64_t    m_pending{ };  // this packet's
-			bool            m_known{ };    // m_rest is
-			bool            m_sent{ };     // this packet sent one
-			bool            m_down{ };     // away from m_rest
-			bool            m_touched{ };  // by this packet
-			bool            m_seen{ };     // in an earlier packet
+			char         m_class[ 48 ]{ };
+			char         m_name[ 96 ]{ };
+			std::int64_t m_rest{ };     // the animation it was first seen in
+			std::int64_t m_pending{ };  // this packet's
+			bool         m_known{ };    // m_rest is
+			bool         m_sent{ };     // this packet sent one
+			bool         m_down{ };     // away from m_rest
+			bool         m_touched{ };  // by this packet
+			bool         m_seen{ };     // in an earlier packet
 		};
 		std::unordered_map< std::int32_t, entity_t > m_entities;
+		EntityPlaces                                 m_places;
 		std::vector< std::int32_t >                  m_in_packet;
 	};
 

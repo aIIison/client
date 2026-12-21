@@ -27,14 +27,15 @@ namespace p2sr::demos {
 		constexpr std::size_t recent_places{ 32 };
 
 		struct entity_state_t {
-			entity_origin_t m_origin;
-			vector_t        m_angles;
-			bool            m_moved;   // in this packet
-			bool            m_asleep;  // went to sleep in this packet
-			std::int64_t    m_attached;
-			bool            m_attached_changed;
-			char            m_name[ 64 ];  // m_iName
-			std::int32_t    m_last_moved;  // the tick of the last packet before this one that moved it; -1 none
+			const char*  m_class;  // the server class last in this index; null for none
+			bool         m_seen;   // it sent props of its own: its class's baseline is stale
+			vector_t     m_angles;
+			bool         m_moved;     // in this packet
+			bool         m_asleep;    // went to sleep in this packet
+			std::int32_t m_attached;  // a player's m_hAttachedObject; -1 for none
+			bool         m_attached_changed;
+			char         m_name[ 64 ];  // m_iName
+			std::int32_t m_last_moved;  // the tick of the last packet before this one that moved it; -1 none
 			// its places in the last packets that moved it, a ring (carried_t::m_coming)
 			std::array< recent_t, recent_places > m_recent;
 			std::uint8_t                          m_recent_next;
@@ -42,6 +43,7 @@ namespace p2sr::demos {
 
 		struct reading_t {
 			DemoEntities                               m_entities;
+			EntityPlaces                               m_places;
 			std::array< entity_state_t, max_entities > m_states{ };
 			std::int32_t                               m_player{ -1 };  // the recording player's entity
 			std::int32_t                               m_tick{ -1 };
@@ -58,25 +60,45 @@ namespace p2sr::demos {
 
 			auto&           reading = *static_cast< reading_t* >( context );
 			entity_state_t& state   = reading.m_states[ static_cast< std::size_t >( entity ) ];
-			const char*     name    = prop.m_name.c_str( );
+			// another entity in the same index starts afresh.
+			const char* class_name = reading.m_entities.entity_class( entity );
+			if( state.m_class != class_name ) {
+				state.m_class = class_name;
+				state.m_seen  = false;
+				reading.m_places.forget( entity );
+			}
+			// one that comes back into view keeps what it had (docs/re/coop.md, #962).
+			if( !reading.m_entities.from_baseline( ) )
+				state.m_seen = true;
+			else if( state.m_seen )
+				return;
+
+			const char* name = prop.m_name.c_str( );
 			if( entity <= players ) {
 				if( std::strcmp( name, "m_hAttachedObject" ) == 0 ) {
-					state.m_attached         = value.m_integer;
+					state.m_attached         = handle_index( value );
 					state.m_attached_changed = true;
 				}
 				return;
 			}
 
-			if( state.m_origin.take( prop, value ) ) {
+			if( std::strcmp( name, "m_angRotation" ) == 0 )
+				state.m_angles = value.m_vector;
+			if( reading.m_places.take( entity, prop, value ) ) {
 				// the cell bits alone don't move it.
 				state.m_moved = state.m_moved || std::strcmp( name, "m_cellbits" ) != 0;
-			} else if( std::strcmp( name, "m_angRotation" ) == 0 ) {
-				state.m_angles = value.m_vector;
-				state.m_moved  = true;
 			} else if( std::strcmp( name, "m_bAwake" ) == 0 )
 				state.m_asleep = value.m_integer == 0;
 			else if( std::strcmp( name, "m_iName" ) == 0 )
 				copy_text( state.m_name, sizeof( state.m_name ), value.m_text );
+		}
+
+		void on_leave( void* context, std::int32_t entity, bool deleted ) {
+			auto& reading = *static_cast< reading_t* >( context );
+			if( !deleted || entity < 0 || static_cast< std::size_t >( entity ) >= max_entities )
+				return;
+			reading.m_states[ static_cast< std::size_t >( entity ) ].m_class = nullptr;
+			reading.m_places.forget( entity );
 		}
 
 		bool on_message( void* context, const net_message_t& message ) {
@@ -109,7 +131,7 @@ namespace p2sr::demos {
 		void add_point( reading_t& reading, carried_t& carried ) {
 			const entity_state_t& state = reading.m_states[ static_cast< std::size_t >( carried.m_entity ) ];
 			demo_moment_t         point{ };
-			if( !state.m_origin.position( point.m_position ) )
+			if( !reading.m_places.position( carried.m_entity, point.m_position ) )
 				return;
 			point.m_tick         = reading.m_tick;
 			point.m_command_tick = reading.m_tick;
@@ -163,9 +185,8 @@ namespace p2sr::demos {
 				entity_state_t& state = reading.m_states[ static_cast< std::size_t >( player ) ];
 				if( !state.m_attached_changed )
 					continue;
-				state.m_attached_changed = false;
-				const std::int32_t entity =
-				    static_cast< std::uint64_t >( state.m_attached ) == no_handle ? -1 : static_cast< std::int32_t >( static_cast< std::uint64_t >( state.m_attached ) & handle_index_mask );
+				state.m_attached_changed  = false;
+				const std::int32_t entity = state.m_attached;
 				if( player != reading.m_player ) {
 					if( entity > players && static_cast< std::size_t >( entity ) < max_entities ) {
 						taken( reading, entity );
@@ -228,9 +249,10 @@ namespace p2sr::demos {
 				if( state.m_asleep || reading.m_tick - dropped.m_dropped >= longest_settle )
 					settle( reading, index );
 			}
-			for( entity_state_t& state : reading.m_states ) {
-				vector_t at{ };
-				if( state.m_moved && state.m_origin.position( at ) ) {
+			for( std::size_t entity = 0; entity < max_entities; ++entity ) {
+				entity_state_t& state = reading.m_states[ entity ];
+				vector_t        at{ };
+				if( state.m_moved && reading.m_places.position( static_cast< std::int32_t >( entity ), at ) ) {
 					state.m_recent[ state.m_recent_next ] = { reading.m_tick, at };
 					state.m_recent_next                   = static_cast< std::uint8_t >( ( state.m_recent_next + 1 ) % recent_places );
 				}
@@ -249,8 +271,9 @@ namespace p2sr::demos {
 		reading->m_carried = &carried;
 		reading->m_others  = others;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
+		reading->m_entities.on_leave( &on_leave );
 		for( entity_state_t& state : reading->m_states ) {
-			state.m_attached   = static_cast< std::int64_t >( no_handle );
+			state.m_attached   = -1;
 			state.m_last_moved = -1;
 		}
 

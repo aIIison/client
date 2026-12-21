@@ -176,6 +176,7 @@ namespace p2sr::demos {
 		// another entity in the same index starts afresh.
 		if( std::strcmp( entity.m_class, class_name ) != 0 ) {
 			entity = { };
+			m_places.forget( index );
 			copy_text( entity.m_class, sizeof( entity.m_class ), class_name );
 		}
 		if( from_baseline && entity.m_seen )
@@ -187,12 +188,12 @@ namespace p2sr::demos {
 
 		const char* name = prop.m_name.c_str( );
 		gate_prop_t which{ };
-		if( entity.m_origin.take( prop, value ) )
+		if( m_places.take( index, prop, value ) )
 			return;
 		if( std::strcmp( name, "m_iName" ) == 0 )
 			copy_text( entity.m_name, sizeof( entity.m_name ), value.m_text );
 		else if( std::strcmp( name, "m_hFiredByPlayer" ) == 0 )
-			entity.m_owner = static_cast< std::uint64_t >( value.m_integer ) == no_handle ? 0 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+			entity.m_owner = std::max( 0, handle_index( value ) );
 		else if( std::strcmp( name, "m_bIsPortal2" ) == 0 )
 			entity.m_portal = value.m_integer != 0 ? 2 : 1;
 		else if( std::strcmp( name, "m_qAbsAngle" ) == 0 )
@@ -223,7 +224,7 @@ namespace p2sr::demos {
 
 			// a portal up that moved was placed again elsewhere.
 			vector_t   position{ };
-			const bool placed = entity.m_origin.position( position );
+			const bool placed = m_places.position( index, position );
 			const auto up     = static_cast< std::size_t >( gate_prop_t::activated );
 			if( gate && kind == gate_kind_t::portal && placed && entity.m_placed && ( entity.m_sent & ( 1u << up ) ) == 0 && entity.m_values[ up ] == 1 &&
 			    ( std::fabs( position.m_x - entity.m_position.m_x ) > portal_moved || std::fabs( position.m_y - entity.m_position.m_y ) > portal_moved ||
@@ -239,7 +240,7 @@ namespace p2sr::demos {
 	}
 
 	void GateTracker::add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value, std::int32_t tick, std::uint8_t seen,
-	                       std::vector< gate_change_t >& changes ) {
+	                       std::vector< gate_change_t >& changes ) const {
 		gate_change_t change{ };
 		change.m_tick   = tick;
 		change.m_entity = index;
@@ -247,7 +248,7 @@ namespace p2sr::demos {
 		change.m_prop   = prop;
 		change.m_value  = value;
 		copy_text( change.m_name, sizeof( change.m_name ), entity.m_name );
-		entity.m_origin.position( change.m_position );
+		m_places.position( index, change.m_position );
 		change.m_angles = entity.m_angles;
 		change.m_owner  = entity.m_owner;
 		change.m_portal = entity.m_portal;

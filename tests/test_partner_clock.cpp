@@ -1,5 +1,6 @@
 #include "demos/demo_entities.h"
 #include "demos/demo_gates.h"
+#include "demos/demo_presses.h"
 #include "recorded_partner/replay.h"
 #include "files.h"
 #include "test_demo_files.h"
@@ -244,6 +245,85 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "    portal on a panel: %zu gates\n", gates.size( ) );
 			return ok;
+		}
+
+		// gates on a moving parent (#1573): their origin and rotation are from
+		// it, so they are where it is at each change, through its own parent
+		// too. on a model's attachment the place isn't known.
+		bool test_gate_on_parent( ) {
+			feed_t      feed;
+			const char* fizzler = "CTriggerPortalCleanser";
+			const char* mover   = "CFuncMoveLinear";
+			const auto  add     = [ & ]( std::int32_t entity, const char* name, std::int32_t parent, std::int64_t attachment ) {
+                feed.text( entity, fizzler, "m_iName", name );
+                feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 1 );
+                feed.origin( entity, fizzler, { 192.0f, 0.0f, -4.0f } );
+                feed.prop( entity, fizzler, "moveparent", demos::prop_int, parent );
+                feed.prop( entity, fizzler, "m_iParentAttachment", demos::prop_int, attachment );
+			};
+			const auto turn_off = [ & ]( std::int32_t tick ) {
+				for( const std::int32_t entity : { 9, 10, 11 } )
+					feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 0 );
+				feed.packet( tick - 5 );
+				for( const std::int32_t entity : { 9, 10, 11 } )
+					feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 1 );
+				feed.packet( tick );
+			};
+			// the children come before their parents, turned 90 to the left.
+			add( 9, "on_mover", 98, 0 );
+			add( 10, "on_both", 99, 0 );
+			add( 11, "on_arm", 98, 1 );
+			feed.origin( 98, mover, { 576.0f, 640.0f, 384.0f } );
+			feed.origin( 98, mover, { 0.0f, 90.0f, 0.0f }, "m_angRotation" );
+			feed.prop( 98, mover, "moveparent", demos::prop_int, demos::no_handle );
+			feed.origin( 99, mover, { 0.0f, 10.0f, 0.0f } );
+			feed.origin( 99, mover, { 0.0f, 90.0f, 0.0f }, "m_angRotation" );
+			feed.prop( 99, mover, "moveparent", demos::prop_int, 98 );
+			feed.packet( 100 );
+			turn_off( 110 );
+			feed.origin( 98, mover, { 576.0f, 640.0f, 314.0f } );  // it alone moves
+			turn_off( 120 );
+
+			const std::vector< gate_t > gates = demos::gates_from( feed.m_changes );
+			const auto                  at    = [ & ]( const char* name, std::size_t nth, const vector_t& place ) {
+                const gate_t* gate = find_gate( gates, name, nth );
+                const bool    same = gate && std::fabs( gate->m_position.m_x - place.m_x ) < 0.01f && std::fabs( gate->m_position.m_y - place.m_y ) < 0.01f &&
+                                  std::fabs( gate->m_position.m_z - place.m_z ) < 0.01f;
+                if( !same )
+                    std::printf( "    %s %zu: (%.2f %.2f %.2f)\n", name, nth, gate ? static_cast< double >( gate->m_position.m_x ) : 0.0,
+                                 gate ? static_cast< double >( gate->m_position.m_y ) : 0.0, gate ? static_cast< double >( gate->m_position.m_z ) : 0.0 );
+                return same;
+			};
+			bool ok = at( "on_mover", 0, { 576.0f, 832.0f, 380.0f } );
+			ok      = at( "on_mover", 1, { 576.0f, 832.0f, 310.0f } ) && ok;
+			ok      = at( "on_both", 0, { 374.0f, 640.0f, 380.0f } ) && ok;
+			ok      = at( "on_both", 1, { 374.0f, 640.0f, 310.0f } ) && ok;
+			return at( "on_arm", 0, { } ) && ok;
+		}
+
+		// a button on a moving parent (#1573, Infinifling Train's claw_1):
+		// pressed where its parent is by then.
+		bool test_press_on_parent( ) {
+			demos::PressTracker                  tracker;
+			std::vector< demos::press_change_t > changes;
+			const auto                           send = [ & ]( std::int32_t entity, const char* class_name, const char* name, std::int64_t integer, const vector_t& vector = { } ) {
+                demos::send_prop_t prop{ };
+                prop.m_name = name;
+                demos::prop_value_t value{ };
+                value.m_integer = integer;
+                value.m_vector  = vector;
+                tracker.prop( entity, class_name, prop, value, false );
+			};
+			send( 9, "CDynamicProp", "m_vecOrigin", 0, { 0.0f, -2.0f, -4.0f } );
+			send( 9, "CDynamicProp", "moveparent", 98 );
+			send( 9, "CDynamicProp", "m_nSequence", 1 );
+			send( 98, "CFuncMoveLinear", "m_vecOrigin", 0, { 1088.0f, -1218.0f, 560.0f } );
+			tracker.packet( 100, changes );
+			send( 98, "CFuncMoveLinear", "m_vecOrigin", 0, { 1088.0f, -1218.0f, 680.0f } );
+			send( 9, "CDynamicProp", "m_nSequence", 2 );
+			tracker.packet( 110, changes );
+			return changes.size( ) == 1 && changes[ 0 ].m_down && changes[ 0 ].m_position.m_x == 1088.0f && changes[ 0 ].m_position.m_y == -1220.0f &&
+			       changes[ 0 ].m_position.m_z == 676.0f;
 		}
 
 		gate_change_t change( std::int32_t tick, std::int32_t entity, const char* name, gate_prop_t prop, std::int64_t value, std::uint8_t seen, const vector_t& at = { } ) {
@@ -2339,6 +2419,8 @@ namespace p2sr::tests {
 		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
 		    { "partner gates portals", test_portals },
 		    { "partner gates portal on a panel", test_portal_on_panel },
+		    { "partner gates on a parent", test_gate_on_parent },
+		    { "partner press on a parent", test_press_on_parent },
 		    { "partner gates merge and doors", test_merge_and_doors },
 		    { "partner gates built demo", test_built_demo },
 		    { "partner gates world record demos", test_world_record_demos },

@@ -57,11 +57,6 @@ namespace p2sr::demos {
 			bool         m_failed{ };
 		};
 
-		// a handle prop's entity index; -1 for none.
-		std::int32_t handle_entity( const prop_value_t& value ) noexcept {
-			return static_cast< std::uint64_t >( value.m_integer ) == no_handle ? -1 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
-		}
-
 		player_t* player_of( reading_t& reading, std::int32_t entity ) noexcept {
 			return entity == 1 || entity == 2 ? &reading.m_players[ entity - 1 ] : nullptr;
 		}
@@ -100,9 +95,9 @@ namespace p2sr::demos {
 			else if( std::strcmp( name, "m_bDucked" ) == 0 )
 				player->m_ducked = value.m_integer != 0;
 			else if( std::strcmp( name, "m_hGroundEntity" ) == 0 )
-				player->m_ground = handle_entity( value );
+				player->m_ground = handle_index( value );
 			else if( std::strcmp( name, "m_hTractorBeam" ) == 0 )
-				player->m_funnel = handle_entity( value );
+				player->m_funnel = handle_index( value );
 			else if( std::strcmp( name, "m_iEntityPortalledNetworkMessageCount" ) == 0 ) {
 				player->m_trip      = player->m_trip || value.m_integer > player->m_portalled;
 				player->m_portalled = value.m_integer;
