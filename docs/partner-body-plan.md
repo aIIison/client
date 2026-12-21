@@ -261,6 +261,22 @@ What the three mean, in the player's words:
 
 Today's ready gate link (kind 5, a timed button for R) stays as it is built.
 
+## A second go
+
+The player fails after the partner has already ended the thing they needed: they miss the jump and
+stand back at its start, and the partner's portals are gone. A real partner puts them back. So:
+- A touch that freed a keep or a sync tie, and a gate P opened on a timer for R, is **settled** once
+  R stands within `ready_reach` of a place the run's R was at between its landing after `k_end` and
+  its next touch. Until then, and when R dies or stands anywhere else, it is unsettled.
+- When P itself stands waiting for R (a body need, a tie or a link) and R is alive, on the ground
+  and near where the run's R was at or before the approach to the earliest unsettled touch, P goes
+  back to that tie's `b`: Rule 4's fade and place, with P's own portals and held object as the run
+  had them there. Never back past a meeting both robots have met.
+
+A tie also ends when the player did without it: R stands within `ready_reach` of a place the run's R
+reached only after the touch and before the next meeting. Catch up works from a tie's stand as from
+any other.
+
 ## What stays of the links
 
 P's own needs are now Rules 1 to 3, and what R needs from P is Rule 5. The links that stay are
@@ -332,10 +348,11 @@ its own, never elsewhere, never in the way. So, from cheap to dear:
 
 ## Tasks
 
-Order: PB0, PB1 and PB2 at once (new files or different folders). PB0's report is read and Rule 5
-corrected before anything plays a tie. Then PB3, PB4, PB5, PB6, PB8, PB9, PB7 one
-after the other; PB10 beside them once PB3 is in and before PB8, PB11 once PB4 is in and before PB7 (all in `src/features/recorded_partner/`). Every PR targets `recorded-partner` and merges
-without waiting for CI. Every task: unit tests, one hidden game run per acceptance check
+Order: PB0, PB1 and PB2 at once. Then PB3. Then side by side: PB4 (started on PB3's branch), and
+PB6, PB8 and PB9 as **one change** (the partner plays every tie, the old holds go), once PB0 is in.
+PB10 beside them. PB5 comes after both, so the old code is deleted once. PB11 once PB4 is in, PB7
+last. Every PR targets
+`recorded-partner` and merges without waiting for CI. Every task: unit tests, one hidden game run per acceptance check
 (`scripts/game_test.ps1`), `docs/recorded_partner.md` updated for what it changes.
 
 ### PB0: relations: the scan, over every record pair (#1562)
