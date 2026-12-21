@@ -77,7 +77,7 @@ classes; none committed.
   emitter's stretches 1158 and 1160 read `m_hSourcePortal` -1 and stretch 1173 read 260, a
   portal; on `mp_coop_turret_walls` the clock read orange's ground 35 (a bridge) whose source,
   191, was blue's live portal, and freed that carrier hold. The
-  player's `m_hTractorBeam` sits in the embedded `m_PortalLocal`, which the field getter
-  doesn't search, so a funnel hold can't be checked live: like every link the game can't
-  read, it isn't waited for, and the console says why (`console_details`), until a getter
-  reads it. Funnel waits are checked as portal waits (the runner's pair is there).
+  player's `m_hTractorBeam` sits in the embedded `m_PortalLocal`. The field getter reads it as
+  `m_PortalLocal.m_hTractorBeam` since #1548, but the clock doesn't ask yet, so a funnel hold
+  isn't checked live: like every link the game can't read, it isn't waited for, and the
+  console says why (`console_details`). Funnel waits are checked as portal waits (the runner's pair is there).

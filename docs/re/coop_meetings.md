@@ -155,7 +155,8 @@ course 5 exits, Vault Entrance's taunt), 8 both-presses. No chamber is left uncl
 - Verdicts, not meetings (nothing waits for them): Rat Maze `coop_man_give_taunt` (grants a
   taunt), Funnel Laser `coopman_exit` (grants a taunt), Bridge Testing `coopman_HUG` (the hug
   taunt), Turret Walls `coop_man_disable_turrets` (removes turrets once both are in),
-  Turret Assassin `coop_man_collision` (two managers: the robots pass through each other) and
+  Turret Assassin `coop_man_collision` (two managers, meant to let the robots pass through each
+  other; the entity they turn off isn't in the map, so nothing changes, docs/re/traces.md) and
   `coop_man_collision_light`, Funnel Maze `man_kill_player_trigger_enable` (arms a kill
   trigger), Infinifling `manager_opendoor` (enables `trigger_pax_opendoor`, which the map
   doesn't have).

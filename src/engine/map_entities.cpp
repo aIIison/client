@@ -52,16 +52,14 @@ namespace p2sr {
 			}
 		}
 
-		// the field called name in map or its base maps, when it has that type.
-		const sdk::typedescription_t* find_field( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept {
-			if( !name )
-				return nullptr;
-
+		// the field called name, length characters long, in map or its base
+		// maps, when it has that type.
+		const sdk::typedescription_t* find_field( const sdk::datamap_t* map, const char* name, std::size_t length, sdk::field_type_t type ) noexcept {
 			for( std::size_t depth = 0; map && depth < max_depth; map = map->baseMap, ++depth ) {
 				const std::int32_t count = field_count( map );
 				for( std::int32_t index = 0; index < count; ++index ) {
 					const sdk::typedescription_t& field = map->dataDesc[ index ];
-					if( field.fieldName && std::strcmp( field.fieldName, name ) == 0 )
+					if( field.fieldName && std::strncmp( field.fieldName, name, length ) == 0 && field.fieldName[ length ] == '\0' )
 						return field.fieldType == type ? &field : nullptr;
 				}
 			}
@@ -92,17 +90,21 @@ namespace p2sr {
 	}
 
 	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept {
-		const sdk::typedescription_t* field = find_field( map, name, type );
-		return field ? field->fieldOffset : -1;
-	}
-
-	std::ptrdiff_t embedded_field_offset( const sdk::datamap_t* map, const char* outer, const char* name, sdk::field_type_t type ) noexcept {
-		const sdk::typedescription_t* embedded = find_field( map, outer, sdk::field_type_t::embedded_type );
-		if( !embedded )
+		if( !name )
 			return -1;
 
-		const std::ptrdiff_t inner = field_offset( embedded->td, name, type );
-		return inner < 0 ? -1 : embedded->fieldOffset + inner;
+		std::ptrdiff_t start = 0;
+		while( const char* dot = std::strchr( name, '.' ) ) {
+			const sdk::typedescription_t* embedded = find_field( map, name, static_cast< std::size_t >( dot - name ), sdk::field_type_t::embedded_type );
+			if( !embedded )
+				return -1;
+			start += embedded->fieldOffset;
+			map  = embedded->td;
+			name = dot + 1;
+		}
+
+		const sdk::typedescription_t* field = find_field( map, name, std::strlen( name ), type );
+		return field ? start + field->fieldOffset : -1;
 	}
 
 	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs, map_entities_t& entities ) {
