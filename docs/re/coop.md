@@ -883,7 +883,7 @@ Linux, 2 on Windows.
 - **Used by:** `install_coop` finds, through `find_client_class` and `recv_prop_offset`:
   `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
   `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`) and `m_iTeamNum`; `CBaseAnimating`
-  `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_vecOrigin`, `m_bIsPortal2` (`0x1050`),
+  `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_ptOrigin` (`0x1014`), `m_bIsPortal2` (`0x1050`),
   `m_bActivated` (`0x34f0`) and `m_hFiredByPlayer` (`0x351c`). Offsets are read at run time, so
   nothing per OS is stored; a missing field turns off only the guest event that needs it, with
   the reason in `p2sr_status`.
@@ -1040,8 +1040,24 @@ speed read 0, its inputs stayed dark and zone and jump split rules never fired. 
 
 `entity_input` and `player_spawn` need the server; on a guest they stay unavailable and
 `p2sr_status` says so (`coop guest ... are off as a guest`). `portal_placed` on a guest is the
-local player's only, with `player 0` and the portal's networked position; the partner's are not
-visible.
+local player's only, with `player 0` and the portal's networked place in the world; the partner's
+are not visible.
+
+**A portal on a panel (#1574).** The place is `m_ptOrigin`. `m_vecOrigin` is from the portal's
+parent when it has one, the same as in demos (#1570, under "What a coop player carries, in its
+demo"). Found by name in the client's receive table at run time (`0x1014` on Windows). Seen by a
+real guest over loopback (`tests/game/coop_guest_panel_portal.ps1`), on Catapult Catch's
+panel `fling_panel_1`:
+
+| Portal | Server's event | Guest, `m_vecOrigin` | Guest, `m_ptOrigin` |
+|---|---|---|---|
+| on the panel | 1252.0 -64.2 -46.7 | -4.2 -0.0 1.7 | 1252.0 -64.2 -46.7 |
+| on a wall | 656.2 704.0 320.0 | the same | the same |
+
+The panel then moved 3 to 5 units with the portal on it: no event, and the next shot gave only
+its own. An event needs the player's portal count to go up, which only a placement does.
+**Confidence:** observed (in game, Windows). **Linux:** the same property name, read at run time;
+not run.
 
 ### Coop progress reset (#399)
 

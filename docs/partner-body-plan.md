@@ -28,7 +28,7 @@ Delete this file when PB7 merges.
   portal is "missed" and the partner flies through the wall anyway.
 - **What is sound and stays:** the track and its placement, the partner's own shots, uses and
   presses (outcomes), reading both robots from the recording, live state checks instead of
-  events, one clock saved in savestates, Catch up with its fade, and Exact playback.
+  events, one clock saved in savestates, the fade, and Exact playback.
 
 ## The design in one paragraph
 
@@ -194,7 +194,7 @@ while standing). Released:
 
 **Rejoin** when P is alive, on the ground in our game (`player_state_t::m_grounded`) and slower
 than `standing_speed` for `rejoin_rest` (30) server ticks in a row:
-- fade P out (`m_fade`, as Catch up does), put the clock back to the takeoff `a` of the flight
+- fade P out (`m_fade`), put the clock back to the takeoff `a` of the flight
   it was released in (released on the ground: the last on-ground tick at or before the release),
   place it at `p(a)`, fade it in.
 - The clock is put back with `load_clock` from a `clock_save_t` taken with `save_clock` at each
@@ -302,11 +302,10 @@ stand back at its start, and the partner's portals are gone. A real partner puts
 - When P itself stands waiting for R (a body need, a tie or a link) and R is alive, on the ground
   and near where the run's R was at or before the approach to the earliest unsettled touch, P goes
   back to that tie's `b`: Rule 4's fade and place, with P's own portals and held object as the run
-  had them there. Never back past a meeting both robots have met.
+  had them there.
 
 A tie also ends when the player did without it: R stands within `ready_reach` of a place the run's R
-reached only after the touch and before the next meeting. Catch up works from a tie's stand as from
-any other.
+reached only after the touch and before its next touch.
 
 ## What stays of the links
 
@@ -331,8 +330,13 @@ P's acts that run out by themselves, and the few needs a body can't see.
 | gel | wait | **delete** the paint check (S5, gel item); keep the sprayer part (`m_source`, `pressed_source`) |
 
 Kept links keep their rules as they are in the code: block tick, lag, `m_uses`. The laser beat
-(`Replay::off_phase`) stays. The meetings files stay as the map's facts for the sync pills, the
-splits and Catch up; they no longer stop the partner.
+(`Replay::off_phase`) stays.
+
+**Meeting points go, with all that used them.** They were a list per map of where the game waits for
+both robots. A shut door says the same by itself, and what one robot needs from the other is Rule 5.
+Their last use, Catch up, put a stuck partner at the next one: a teleport that hides why it was
+stuck (the first sweeps of PB4 and of the relations used it in 11 and 13 of 96 runs). A partner that
+stands says what it needs and stands until it is there; nothing moves it on.
 
 Deleted with the kinds above: everything in `partner_links.cpp` and `partner_clock.cpp` that
 only they use, among it the committed rule for waits (`partner_links.cpp:199-216`), the watch
@@ -576,7 +580,7 @@ last. Every PR targets
   1. `Replay` takes a `clock_save_t` at each takeoff.
   2. Release as Rule 4 says; `command_for` gives an empty command while released;
      `Replay::place` and the outcomes return early.
-  3. Rejoin as Rule 4 says. The fade is Catch up's.
+  3. Rejoin as Rule 4 says, with the fade there is (`m_fade`).
   4. Delete `m_dead` and the death stand (`partner_clock.cpp:537-552`).
   5. `clock_save_t` gains the fields in "Performance and saving".
   6. Cue while released: "Partner fell. It comes back." Status: `partner body: released`.
@@ -590,18 +594,29 @@ last. Every PR targets
   - [ ] game: `partner_full_runs.ps1` as in PB3, and Turret Walls still finishes.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB3.
 
-### PB5: remove the links the body replaced (#1553)
+### PB5: remove the links the body replaced, and the meeting points (#1553)
 
-- **Goal:** the delete rows of "What stays of the links", and everything only they used.
+- **Goal:** the delete rows of "What stays of the links", the meeting points with Catch up, and
+  everything only they used.
 - **Scope:** `src/features/recorded_partner/`, `tests/test_partner_links.cpp`,
-  `tests/test_partner_clock.cpp`, `tests/game/partner_links_*.cfg`, `docs/recorded_partner.md`.
+  `tests/test_partner_clock.cpp`, `tests/game/partner_links_*.cfg`, `docs/recorded_partner.md`; for
+  the meeting points `src/features/meetings/`, `tools/meetings_import`, `scripts/meetings_base.ps1`,
+  `src/features/hud/partner_sync*`, `src/features/cm/cm_finish*`, their `.rml`, `CMakeLists.txt`,
+  `src/core/client_run.cpp`, `docs/re/coop_meetings.md`, their tests and `tests/game/partner_meet_*`.
 - **Steps:** delete each kind and side marked delete in `build_links` and `Replay::passes`,
   then every function, field, constant, test and cfg the compiler or a search shows unused,
   among them the list under the table. If a kept kind turns out to use something on that list,
   keep it and say so in the PR. `build_body` takes its gel moves from the gel links: with those
   deleted, hand it the `gel_move_t`s instead.
+  Meeting points: delete Catch up and `next_meeting`, then the track's meetings, the folder, the
+  importer and the 48 files. What reads the run's end from them (Exact's end, the CM end) takes it
+  from the recording. On screen the partner's waits stay: the HUD pill keeps what the partner waits
+  for and loses the meeting point with its delta; the Splits tab lists the partner's waits in order
+  and loses the meeting rows.
 - **Acceptance:**
   - [ ] no code path builds or checks a deleted kind and side; `link_kind_t::join` is gone.
+  - [ ] a search for `meeting` finds nothing in `src/`, `tests/`, `scripts/` and `tools/`.
+  - [ ] `ui_sandbox` captures of the HUD pill and the Splits tab without them.
   - [ ] game: `partner_full_runs.ps1` and `partner_off_recording.ps1` pass as after PB4.
   - [ ] the PR lists the line counts of `partner_links.cpp` and `partner_clock.cpp` before and
         after.
