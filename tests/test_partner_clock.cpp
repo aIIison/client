@@ -79,10 +79,10 @@ namespace p2sr::tests {
 				copy_text( value.m_text, text );
 				m_tracker.prop( entity, class_name, prop, value, baseline );
 			}
-			void origin( std::int32_t entity, const char* class_name, const vector_t& at ) {
+			void origin( std::int32_t entity, const char* class_name, const vector_t& at, const char* name = "m_vecOrigin" ) {
 				demos::send_prop_t prop{ };
 				prop.m_type = demos::prop_vector;
-				prop.m_name = "m_vecOrigin";
+				prop.m_name = name;
 				demos::prop_value_t value{ };
 				value.m_vector = at;
 				m_tracker.prop( entity, class_name, prop, value, false );
@@ -217,6 +217,32 @@ namespace p2sr::tests {
 			                second->m_position.m_x == 400.0f && second->m_kind == gate_kind_t::portal;
 			if( !ok )
 				std::printf( "    portals: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
+			return ok;
+		}
+
+		// a portal on a panel (#1570): its origin and rotation are from the
+		// panel, its place and facing in the world come apart. off the panel
+		// again it isn't placed anew.
+		bool test_portal_on_panel( ) {
+			feed_t         feed;
+			const char*    portal = "CProp_Portal";
+			const vector_t place{ -1661.0f, 384.0f, 355.0f };
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
+			feed.packet( 300 );
+			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 1 );
+			feed.origin( 50, portal, { -0.5f, 0.0f, 3.0f } );
+			feed.origin( 50, portal, place, "m_ptOrigin" );
+			feed.origin( 50, portal, { 0.0f, -90.0f, 0.0f }, "m_qAbsAngle" );
+			feed.origin( 50, portal, { 0.0f, 180.0f, 0.0f }, "m_angRotation" );
+			feed.packet( 310 );
+			feed.origin( 50, portal, { -1661.0f, 384.0f, 350.0f } );
+			feed.packet( 320 );
+
+			const std::vector< gate_t > gates = demos::gates_from( feed.m_changes );
+			const bool                  ok    = gates.size( ) == 1 && gates[ 0 ].m_position.m_x == place.m_x && gates[ 0 ].m_position.m_y == place.m_y && gates[ 0 ].m_position.m_z == place.m_z &&
+			                gates[ 0 ].m_angles.m_y == -90.0f;
+			if( !ok )
+				std::printf( "    portal on a panel: %zu gates\n", gates.size( ) );
 			return ok;
 		}
 
@@ -2312,6 +2338,7 @@ namespace p2sr::tests {
 		    { "partner gates door changes", test_door_changes },
 		    { "partner gates fizzlers and movers", test_fizzler_and_mover },
 		    { "partner gates portals", test_portals },
+		    { "partner gates portal on a panel", test_portal_on_panel },
 		    { "partner gates merge and doors", test_merge_and_doors },
 		    { "partner gates built demo", test_built_demo },
 		    { "partner gates world record demos", test_world_record_demos },

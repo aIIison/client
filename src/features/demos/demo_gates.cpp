@@ -195,7 +195,7 @@ namespace p2sr::demos {
 			entity.m_owner = static_cast< std::uint64_t >( value.m_integer ) == no_handle ? 0 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
 		else if( std::strcmp( name, "m_bIsPortal2" ) == 0 )
 			entity.m_portal = value.m_integer != 0 ? 2 : 1;
-		else if( std::strcmp( name, "m_angRotation" ) == 0 )
+		else if( std::strcmp( name, "m_qAbsAngle" ) == 0 )
 			entity.m_angles = value.m_vector;
 		else if( gate_prop( name, which ) ) {
 			const auto at          = static_cast< std::size_t >( which );

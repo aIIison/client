@@ -853,7 +853,7 @@ placed for it.
 
 **Placing it** (`Replay::place_portal`, `outcomes.cpp`). `outcome_late` (6) ticks after the
 run's moment, a portal that didn't land is moved there through `prop_portal`'s `NewLocation`
-input, with the run's origin and facing (`m_vecOrigin` and `m_angRotation` from the demo's
+input, with the run's origin and facing (`m_ptOrigin` and `m_qAbsAngle` from the demo's
 entity updates, `demos::gate_t::m_angles`). That input is the last step of a shot's placement
 without the shot: the portal opens and links to the other of its pair, but no `portal_placed`
 event, placement count or map output comes (`docs/re/portal_placement.md`). The line runs through
