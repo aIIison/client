@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · Meeting points are removed
+**Decision:** the recorded partner's meeting points were flawed and can go, now that the partner
+waits for what its body and the runner need.
+**Means:** Catch up, the meetings files with their importer, and the meeting rows on the HUD and in
+the Splits tab are deleted in #1553; the partner's waits stay on screen. A stuck partner is no longer
+moved on: it says what it needs. Replaces the part of "No automatic savestates at meeting points"
+that kept them. Written in [partner-body-plan.md](partner-body-plan.md), "What stays of the links"
+and PB5.
+
 ### 2026-12-21 · maintainer · Game tests run sped up, and several at once
 **Decision:** hidden game tests shouldn't run at the game's own speed one after another when their
 result doesn't depend on it.
