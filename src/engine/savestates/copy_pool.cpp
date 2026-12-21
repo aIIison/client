@@ -8,6 +8,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
+#include <new>
 #include <thread>
 
 namespace p2sr::savestates::copy_pool {
@@ -16,10 +17,15 @@ namespace p2sr::savestates::copy_pool {
 
 		constexpr std::size_t max_workers{ 8 };
 
+		// never destroyed: the workers wait on it until the process ends, and on
+		// Linux destroying a condition variable waits for its last waiter, so
+		// the game would never exit (#1452).
+		alignas( std::condition_variable ) unsigned char g_wake_storage[ sizeof( std::condition_variable ) ];
+		std::condition_variable& g_wake{ *new( g_wake_storage ) std::condition_variable };
+
 		std::uint32_t              g_ids[ max_workers ]{ };
 		std::atomic< std::size_t > g_workers{ };
 		std::mutex                 g_mutex;
-		std::condition_variable    g_wake;
 		std::uint64_t              g_generation{ };  // a new job, under g_mutex
 		std::size_t                g_woken{ };       // how many workers the job wants
 		part_fn_t                  g_part{ };
