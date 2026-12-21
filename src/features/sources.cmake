@@ -124,6 +124,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/fullgame_screen/fullgame_board.cpp
   src/features/fullgame_screen/fullgame_screen.cpp
   src/features/practice_screen/practice_screen.cpp
+  src/features/recorded_partner/partner_body.cpp
   src/features/recorded_partner/partner_clock.cpp
   src/features/recorded_partner/partner_links.cpp
   src/features/recorded_partner/outcomes.cpp

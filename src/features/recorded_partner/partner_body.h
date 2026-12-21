@@ -1,0 +1,155 @@
+#pragma once
+
+#include "bridge_logic.h"
+#include "demos/demo_carriers.h"
+#include "demos/demo_gates.h"
+#include "demos/demo_robot_track.h"
+#include "demos/demo_values.h"
+#include "game_state.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+// the partner's body (#1550, docs/partner-body-plan.md, Rules 1 and 3): the
+// partner takes the next step of its recording only if our game's world lets
+// a body take it, and leaves the ground only when the whole jump can be made.
+// what a step or a flight needs is found once in the recording (build_body,
+// on the loader thread); step_blocked and flight_blocked then ask our game,
+// through body_world_t, whether it is there. nothing in them allocates, locks
+// or makes a string: they run every server tick.
+namespace p2sr::recorded_partner {
+	struct replay_demo_t;
+
+	// the swept body's half width: the player's 16, less 3 for the error of a
+	// guest's filled in path.
+	inline constexpr float body_half{ 13.0f };
+	// its lowest point over the feet: one over the game's step height, so a
+	// stair or a floor is never in the way.
+	inline constexpr float body_lift{ 19.0f };
+	// its highest, standing and crouched: one under the player's.
+	inline constexpr float body_top{ 71.0f };
+	inline constexpr float body_top_ducked{ 35.0f };
+	// a floor is looked for from this far over the feet to this far under them.
+	inline constexpr float floor_up{ 18.0f };
+	inline constexpr float floor_down{ 8.0f };
+	// a body this near a linked portal's middle may be partly in it, where a
+	// sweep means nothing: half a portal's height, the hull's half width, and 2.
+	inline constexpr float portal_zone{ 72.0f };
+	// the runner is in place this near where the run's runner was.
+	inline constexpr float ready_reach{ 128.0f };
+	// a released partner has come to rest after this many server ticks.
+	inline constexpr std::int32_t rejoin_rest{ 30 };
+
+	// why the partner can't take a step or a jump; none when it can.
+	enum class body_reason_t : std::uint8_t {
+		none,
+		portals,  // the pair it went through isn't there
+		runner,   // the runner is in the way
+		door,     // a door or moving part is
+		bridge,   // a light bridge is
+		floor,    // nothing to stand on
+		funnel,   // the funnel it rode isn't there
+		gel,      // no gel under it
+		ready,    // the runner isn't in place for what the jump trusts them for
+	};
+
+	// entities of our game, by index.
+	struct body_entities_t {
+		const std::int32_t* m_indices;
+		std::size_t         m_count;
+	};
+
+	// our game as the rules read it: one function for each live read, all with
+	// m_context, and what is known already.
+	struct body_world_t {
+		void* m_context;
+		// a box moved from one place to another, as EngineBridge::sweep. what
+		// it can't be asked (false) counts as free.
+		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only,
+		                   std::size_t count, std::int32_t skip, sweep_t& out );
+		// some robot's two live portals do the recorded pair's job.
+		bool ( *m_pair_serves )( void* context, const demos::gate_t& entry, const demos::gate_t& exit );
+		// the portals the recorded stretch came out of are served, its projector is on.
+		bool ( *m_carrier_serves )( void* context, const demos::carrier_use_t& use );
+		// our door or moving part is as the recorded change left it: as the
+		// run's partner went past it.
+		bool ( *m_gate_open )( void* context, const demos::gate_change_t& state );
+		// the gel at a place (paint powers, partner_links.h); false for none.
+		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
+		// a linked portal's middle is within reach of place.
+		bool ( *m_portal_near )( void* context, const vector_t& place, float reach );
+
+		player_state_t         m_runner;
+		std::int32_t           m_runner_entity;
+		bool                   m_players_collide;
+		body_entities_t        m_bridges;
+		const body_entities_t* m_gate_entities;  // one for each of the demo's m_gates
+	};
+
+	// a stretch off the ground, a funnel ride in it.
+	struct flight_t {
+		std::int32_t m_takeoff;     // the on-ground tick before it
+		std::int32_t m_landing;     // the on-ground tick after it; -1 when the track ends in it
+		std::size_t  m_first_item;  // its needs, in the demo's m_items
+		std::size_t  m_item_count;
+		vector_t     m_runner;  // the run's runner at the takeoff; only read for a trusted item
+	};
+
+	enum class body_item_kind_t : std::uint8_t {
+		trip,    // through a pair of portals
+		funnel,  // in a funnel
+		floor,   // on something that isn't the world
+		gel,     // a move only gel makes
+		gate,    // past the middle of a door or moving part
+	};
+
+	// what the partner does about a flight's need that our game hasn't at the
+	// takeoff. required: the run's partner saw it before it jumped, so it
+	// stands. trusted: the runner made it only after that, so it stands until
+	// the runner is in place. ignored: it jumps.
+	enum class body_verdict_t : std::uint8_t {
+		required,
+		trusted,
+		ignored,
+	};
+
+	// one thing the partner's path needs of the world, on the track's ticks.
+	struct body_item_t {
+		body_item_kind_t m_kind;
+		body_verdict_t   m_verdict{ body_verdict_t::ignored };  // of its flight; not read outside one
+		std::int32_t     m_tick;                                // the first step that needs it
+		std::int32_t     m_until;                               // the last
+		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the first of a door's name; -1 not known
+		std::int32_t     m_carrier{ -1 };                       // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
+		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it
+		std::int32_t     m_state_end{ -1 };                     // the tick of the door's next other state; -1 none
+		vector_t         m_place{ };                            // a gel move's feet
+		std::int32_t     m_power{ };                            // and its gel
+	};
+
+	// whether a robot is on the ground on each tick from 0 to its last moment
+	// (its moments on the run's clock, portal trips marked, and its robot
+	// track): its recorded ground is something. that is only as new as a
+	// demo's last packet, so within max_step ticks before it goes to nothing
+	// the motion must say so too (grounded, partner_links.h). not everywhere:
+	// stairs, slopes and lifts move a standing robot up and down.
+	void on_ground_ticks( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, std::vector< bool >& out );
+
+	// the flights in them, by tick, without their items. one with no ground
+	// before it (the track starts in the air) isn't one: nothing took off.
+	void flights_from( const std::vector< bool >& on_ground, std::vector< flight_t >& out );
+
+	// fills the demo's m_on_ground, m_flights and m_items (by m_tick) from its
+	// moments, gates and their changes, carriers and links (so after
+	// build_links: its gel moves are the gel links'), the partner's own robot
+	// track and the runner's (null: nothing is trusted). allocates: the loader thread's.
+	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner );
+
+	// Rule 1: why the partner's body can't move from its place at tick - 1 to
+	// its place at tick now.
+	body_reason_t step_blocked( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
+
+	// Rule 3: why the partner, at the flight's takeoff, doesn't jump now.
+	body_reason_t flight_blocked( const replay_demo_t& demo, const flight_t& flight, const body_world_t& world ) noexcept;
+}
