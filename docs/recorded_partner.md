@@ -582,13 +582,14 @@ in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
   no grounded tick between the runner's use and its limit is not a link, so a hold is never
   committed and never missed.
 - **Kinds:** 1 and 2, portals: a step faster than `fastest` between two portals of the other
-  robot's, one hold per placement, and no hold without a close. 3, a gate the partner meets after
-  it opened, unless a join's met input leads to it or the last activation of its buttons and
-  triggers was the partner's (the runner's wins a tie within `outcome_late`). 4, a floor button
-  the partner stands on while the runner passes. 5, a timed gate the partner opens. 6, joins,
-  standing in the box. 7, press groups from the meetings file and twin levers. 8, objects the
-  runner brought. 9, contact, from `m_hGroundEntity`: the partner on the runner, the runner on the
-  partner (a hold until the partner moves away), and touches in the air.
+  robot's, one hold per placement, and no hold without a close. 3, a gate the partner meets, or a
+  fizzler it shoots a portal through, after it opened, unless a join's met input leads to it or
+  the last activation of its buttons and triggers was the partner's (the runner's wins a tie
+  within `outcome_late`). 4, a floor button the partner stands on while the runner passes. 5, a
+  timed gate the partner opens. 6, joins, standing in the box. 7, press groups from the meetings
+  file and twin levers. 8, objects the runner brought. 9, contact, from `m_hGroundEntity`: the
+  partner on the runner, the runner on the partner (a hold until the partner moves away), and
+  touches in the air.
 - **Data added for them:** `demos::gate_t` keeps `m_entity` for every kind, plus the prop of
   its opening change and the values that prop had while the gate was open (`m_prop`,
   `m_values`, `m_value_count`). Projectors (`m_bEnabled`) and gel sprayers (`m_bActive`) are
@@ -609,7 +610,7 @@ Checked on the world record demos (`tests/test_partner_links.cpp`, with `P2SR_TE
 | Vertical Flings (95164, 95163) | portal holds `k` 765, `b` 780 and `k` 836, `b` 862 (orange's shot that ends the pair is commanded at 863); no link for blue's trip at 793, where orange is in the air |
 | Bridge Testing (129453, 129454) | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, `b` 2452, two trips (2235 and 2353), lag 0 |
 | Fling Crushers (124194, 124195) | portal wait `p` 941, `c` 958; join `team_door`; no gate link for either `transition_exit_doorway`. No press link: the runner never pressed `button_fling_2`, because orange's own presses of `button_fling_1` (682 and 688) opened the first door |
-| Buttons (111780, 111781) | portal hold `k` 755, `e` 954, `b` 919, lag 0; join `entry_airlock`. The `race_buttons` press group waits for #1417's meetings entry |
+| Buttons (111780, 111781) | portal hold `k` 755, `e` 954, `b` 919, lag 0; join `entry_airlock`. Press waits for blue's `race_buttons`: `p` 1023 `c` 1040, and `p` 1104 `c` 1118 with `b` 1069, in the air when blue pressed, so it waits for blue as near its button as at 1069 |
 | Come Along (126673, no runner demo) | contact: orange on blue at 1244 |
 | Laser + Funnel (187336, 187335) | blue on orange from 1121 (blue's own demo ends at 1110; the rest comes from orange's demo). There is no hold, because orange doesn't move away before its track ends. A touch in the air at 1080 |
 | Multifling (139388, 139389) | a touch in the air at 663; none at 956, where orange stands on a ledge |

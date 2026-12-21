@@ -275,6 +275,44 @@ namespace p2sr::recorded_partner {
 			                   std::find( sources.begin( ), sources.end( ), static_cast< std::size_t >( target - io.m_entities.data( ) ) ) != sources.end( ) );
 		}
 
+		// the straight line between two places goes through the entity's box.
+		bool crosses( const demos::map_io_entity_t& entity, const vector_t& from, const vector_t& to ) noexcept {
+			float enter = 0.0f;
+			float leave = 1.0f;
+			for( float vector_t::* axis : { &vector_t::m_x, &vector_t::m_y, &vector_t::m_z } ) {
+				const float along = to.*axis - from.*axis;
+				const float low   = entity.m_mins.*axis - from.*axis;
+				const float high  = entity.m_maxs.*axis - from.*axis;
+				if( along == 0.0f ) {
+					if( low > 0.0f || high < 0.0f )
+						return false;
+					continue;
+				}
+				enter = std::max( enter, std::min( low / along, high / along ) );
+				leave = std::min( leave, std::max( low / along, high / along ) );
+			}
+			return entity.m_box && enter <= leave;
+		}
+
+		// the partner's first portal shot through a fizzler while it was off:
+		// the command's tick, before until (-1: no end); -1 for none.
+		std::int32_t first_shot( const replay_demo_t& demo, const demos::map_io_t& io, const demos::gate_t& gate, std::int32_t until ) noexcept {
+			if( gate.m_kind != demos::gate_kind_t::fizzler )
+				return none;
+			for( const partner_outcome_t& shot : demo.m_outcomes ) {
+				const std::int32_t act = shot.m_kind == outcome_kind_t::portal ? press_act( demo, shot.m_portal == 2 ? button_attack2 : button_attack, shot.m_tick ) : none;
+				path_t             at{ };
+				if( act < gate.m_open || ( gate.m_close >= 0 && act >= gate.m_close ) || ( until >= 0 && act >= until ) || !path_at( demo.m_moments, act, at ) )
+					continue;
+				const vector_t eye{ at.m_position.m_x, at.m_position.m_y, at.m_position.m_z + eye_height };
+				if( std::any_of( io.m_entities.begin( ), io.m_entities.end( ), [ & ]( const demos::map_io_entity_t& entity ) {
+					    return is_gate_entity( gate, entity ) && crosses( entity, eye, shot.m_position );
+				    } ) )
+					return act;
+			}
+			return none;
+		}
+
 		void gate_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			std::vector< activation_t > found;
 			for( const demos::gate_t& gate : demo.m_gates ) {
@@ -283,11 +321,14 @@ namespace p2sr::recorded_partner {
 				const std::vector< std::size_t > sources = behind( io, gate );
 				const volume_t                   volume  = volume_of( gate, &io );
 
-				// 3: the partner meets a gate it didn't open after it opened, or
-				// uses the bridge or funnel of a projector switched on.
-				const bool         projector = gate.m_kind == demos::gate_kind_t::projector;
-				const std::int32_t c         = gate.m_open <= demo.m_run_start ? none : projector ? first_carried( demo, gate )
-				                                                                                  : first_meet( demo.m_moments, volume, gate.m_open, -1 );
+				// 3: the partner meets a gate it didn't open after it opened,
+				// shoots through the fizzler, or uses the bridge or funnel of
+				// a projector switched on.
+				const bool   projector = gate.m_kind == demos::gate_kind_t::projector;
+				std::int32_t c         = gate.m_open <= demo.m_run_start ? none : projector ? first_carried( demo, gate )
+				                                                                            : first_meet( demo.m_moments, volume, gate.m_open, -1 );
+				if( const std::int32_t shot = gate.m_open <= demo.m_run_start ? none : first_shot( demo, io, gate, c ); shot >= 0 )
+					c = shot;
 				if( c >= 0 ) {
 					// a join's met input leads to it: the join's.
 					const bool joins = std::any_of( demo.m_meetings.begin( ), demo.m_meetings.end( ), [ & ]( const track_meeting_t& meeting ) {
@@ -397,30 +438,67 @@ namespace p2sr::recorded_partner {
 
 		// ---- 7: presses that need every robot's --------------------------------------
 
+		// a button (its targetname and place) is one of a press group's: by
+		// name, or by place for an unnamed one.
+		bool of_group( const meetings::meeting_t& group, const char* name, const vector_t& position ) noexcept {
+			return std::any_of( group.m_presses.begin( ), group.m_presses.end( ), [ & ]( const meetings::press_t& press ) {
+				return name[ 0 ] ? equal_without_case( press.m_entity, name ) : apart( press.m_position, position ) <= button_reach;
+			} );
+		}
+
+		// the map's button at a place, which tells those of one name apart;
+		// null for none.
+		const demos::map_io_entity_t* button_at( const demos::map_io_t& io, const vector_t& position ) noexcept {
+			const auto found = std::find_if( io.m_entities.begin( ), io.m_entities.end( ), [ & ]( const demos::map_io_entity_t& entity ) {
+				return demos::is_button( entity.m_class_name ) && apart( entity.m_origin, position ) <= button_reach;
+			} );
+			return found == io.m_entities.end( ) ? nullptr : &*found;
+		}
+
+		// how long a press of a group's button lasts, in ticks: the group's
+		// window, or that button's own timer when it has none.
+		std::int32_t press_lasts( const demos::map_io_t& io, const meetings::meeting_t& group, const vector_t& position ) noexcept {
+			const demos::map_io_entity_t* button = group.m_window < 0.0f ? button_at( io, position ) : nullptr;
+			const std::string*            delay  = button ? demos::map_value( *button, "Delay" ) : nullptr;
+			double                        seconds{ };
+			return seconds_ticks( delay && parse_decimal( *delay, seconds ) ? static_cast< float >( seconds ) : std::max( group.m_window, 0.0f ) );
+		}
+
+		// the entity that hears the runner's press: the group's logic. one
+		// without a name (a listener) goes by its buttons', so the branch it
+		// listens to that this button sets; empty for none.
+		const char* press_target( const demos::map_io_t& io, const meetings::meeting_t& group, const demos::press_change_t& press ) noexcept {
+			if( !equal_without_case( group.m_logic, press.m_name ) )
+				return group.m_logic.c_str( );
+			const demos::map_io_entity_t* button = button_at( io, press.m_position );
+			for( std::size_t at = 0; button && at < button->m_output_count; ++at ) {
+				const demos::map_io_output_t& output = io.m_outputs[ button->m_first_output + at ];
+				if( equal_without_case( output.m_output, "OnPressed" ) && equal_without_case( output.m_input, "SetValue" ) )
+					return output.m_target.c_str( );
+			}
+			return "";
+		}
+
 		// a press group's link for the partner's press at q of one of its
 		// buttons, when the runner pressed another of them so that the group
-		// fired: its button down at q, or pressed within the window after
+		// fired: its last button down at q, or pressed within the window after
 		// (both held at once with no window: before the partner's comes up).
-		void press_link( replay_demo_t& demo, const demos::robot_track_t& runner, const partner_outcome_t& outcome, const meetings::meeting_t& group,
-		                 std::vector< link_t >& out ) {
-			const std::int32_t q      = outcome.m_tick;
-			const std::int32_t window = seconds_ticks( group.m_window );
-			std::int32_t       up     = std::numeric_limits< std::int32_t >::max( );  // the partner's button comes up
+		void press_link( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& runner, const partner_outcome_t& outcome,
+		                 const meetings::meeting_t& group, std::vector< link_t >& out ) {
+			const std::int32_t q    = outcome.m_tick;
+			const std::int32_t ours = press_lasts( io, group, outcome.m_position );
+			std::int32_t       up   = std::numeric_limits< std::int32_t >::max( );  // the partner's button comes up
 			for( const demos::press_change_t& change : demo.m_presses ) {
 				if( !change.m_down && change.m_entity == outcome.m_entity && change.m_tick > q ) {
 					up = change.m_tick;
 					break;
 				}
 			}
-			const auto group_button = [ & ]( const char* name ) {
-				return !equal_without_case( name, outcome.m_name ) && std::any_of( group.m_presses.begin( ), group.m_presses.end( ), [ & ]( const meetings::press_t& press ) {
-					return equal_without_case( press.m_entity, name );
-				} );
-			};
 			const demos::press_change_t* chosen = nullptr;
 			for( std::size_t index = 0; index < runner.m_presses.size( ); ++index ) {
 				const demos::press_change_t& press = runner.m_presses[ index ];
-				if( !press.m_down || !group_button( press.m_name ) )
+				// by entity: a group's buttons can share one name.
+				if( !press.m_down || press.m_entity == outcome.m_entity || !of_group( group, press.m_name, press.m_position ) )
 					continue;
 				std::int32_t released = std::numeric_limits< std::int32_t >::max( );
 				for( std::size_t later = index + 1; later < runner.m_presses.size( ); ++later ) {
@@ -429,38 +507,36 @@ namespace p2sr::recorded_partner {
 						break;
 					}
 				}
-				const bool down_at_q = press.m_tick <= q && ( released > q || q - press.m_tick <= window );
-				const bool after_q   = press.m_tick > q && ( window > 0 ? press.m_tick - q <= window : press.m_tick < up );
-				if( down_at_q || after_q ) {
+				const bool down_at_q = press.m_tick <= q && ( released > q || q - press.m_tick <= press_lasts( io, group, press.m_position ) );
+				const bool after_q   = press.m_tick > q && ( ours > 0 ? press.m_tick - q <= ours : press.m_tick < up );
+				if( down_at_q || ( after_q && !chosen ) )
 					chosen = &press;
-					if( down_at_q )
-						break;
-				}
 			}
 			if( !chosen )
 				return;
 			link_t link = make( link_kind_t::press, link_side_t::wait, chosen->m_tick, q );
-			copy_text( link.m_target, sizeof( link.m_target ), group.m_logic.c_str( ) );
+			copy_text( link.m_target, sizeof( link.m_target ), press_target( io, group, *chosen ) );
 			link.m_window = group.m_window;
-			if( chosen->m_tick > q ) {
-				const demos::track_moment_t* there = moment_at( runner.m_moments, q );
+			finish( demo, link, q );
+			// pressed only after the block tick: the partner goes once the runner
+			// is as near its button as the run's was at that tick.
+			const std::int32_t from = link.m_block >= 0 ? link.m_block : q;
+			if( chosen->m_tick > from ) {
+				const demos::track_moment_t* there = moment_at( runner.m_moments, from );
 				link.m_place                       = chosen->m_position;
 				link.m_reach                       = there ? apart( there->m_position, chosen->m_position ) : -1.0f;
 			}
-			finish( demo, link, q );
 			out.push_back( link );
 		}
 
-		void press_links( replay_demo_t& demo, const meetings::meetings_t& meetings, const demos::robot_track_t& runner, std::vector< link_t >& out ) {
+		void press_links( replay_demo_t& demo, const meetings::meetings_t& meetings, const demos::map_io_t& io, const demos::robot_track_t& runner,
+		                  std::vector< link_t >& out ) {
 			for( const meetings::meeting_t& group : meetings.m_meetings ) {
 				if( group.m_kind != meetings::kind_t::both_press || group.m_presses.size( ) < 2 )
 					continue;
 				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
-					const bool ours = partner_presses( outcome ) && std::any_of( group.m_presses.begin( ), group.m_presses.end( ), [ & ]( const meetings::press_t& press ) {
-						                  return equal_without_case( press.m_entity, outcome.m_name );
-					                  } );
-					if( ours )
-						press_link( demo, runner, outcome, group, out );
+					if( partner_presses( outcome ) && of_group( group, outcome.m_name, outcome.m_position ) )
+						press_link( demo, io, runner, outcome, group, out );
 				}
 			}
 			// twin levers the runner pressed its half of (press_pairs).
@@ -951,7 +1027,7 @@ namespace p2sr::recorded_partner {
 		if( meetings && io ) {
 			gate_links( demo, *io, runner, out );
 			if( runner )
-				press_links( demo, *meetings, *runner, out );
+				press_links( demo, *meetings, *io, *runner, out );
 		}
 		object_links( demo, out );
 		if( runner )

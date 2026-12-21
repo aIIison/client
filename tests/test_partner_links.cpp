@@ -504,6 +504,114 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// four buttons of one name on timers of 8 s, their listener nameless:
+		// told apart by place, each heard by the branch it sets.
+		bool test_press_same_name( ) {
+			constexpr vector_t    places[]{ { }, { 500.0f, 0.0f, 0.0f }, { 1000.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } };
+			constexpr const char* branches[]{ "branch_1", "branch_2", "branch_3", "branch_4" };
+			demos::map_io_t       io;
+			meetings::meetings_t  meetings;
+			meetings::meeting_t   group;
+			group.m_kind   = meetings::kind_t::both_press;
+			group.m_logic  = "race";
+			group.m_window = -1.0f;
+			for( std::size_t index = 0; index < 4; ++index ) {
+				group.m_presses.push_back( { "race", places[ index ] } );
+				add_entity( io, "prop_button", "race", places[ index ], { { "OnPressed", "relay", "Trigger" }, { "OnPressed", branches[ index ], "SetValue" } } );
+				io.m_entities.back( ).m_values.push_back( { "Delay", "8" } );
+			}
+			meetings.m_meetings.push_back( group );
+
+			const auto by_runner = [ & ]( std::int32_t tick, std::int32_t button ) {
+				demos::press_change_t one = press( tick, true, "race", 10 + button );
+				one.m_position            = places[ button ];
+				return one;
+			};
+			demos::robot_track_t runner = runner_track( );
+			walk( runner, 1, 1500, { 500.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } );
+			// each button is up again soon, its timer still running.
+			for( const std::int32_t button : { 1, 3 } ) {
+				runner.m_presses.push_back( by_runner( button == 1 ? 490 : 560, button ) );
+				runner.m_presses.push_back( press( button == 1 ? 495 : 565, false, "race", 10 + button ) );
+			}
+
+			// the partner's 0 at 500, after the runner's 1, and 2 at 600, after its 3.
+			replay_demo_t demo = partner_demo( );
+			walk( demo, 1, 1500, { }, { } );
+			demo.m_outcomes.push_back( outcome( 500, outcome_kind_t::use, "race", 10, places[ 0 ] ) );
+			demo.m_outcomes.push_back( outcome( 600, outcome_kind_t::use, "race", 12, places[ 2 ] ) );
+			replay_demo_t late = demo;
+			replay_demo_t jump = demo;
+			build_links( demo, &meetings, &io, &runner );
+			const link_t* first  = find_link( demo, link_kind_t::press, link_side_t::wait );
+			const link_t* second = first && first + 1 < demo.m_links.data( ) + demo.m_links.size( ) ? first + 1 : nullptr;
+			const bool    heard  = count( demo, link_kind_t::press, link_side_t::wait ) == 2 && second && first->m_used == 500 && first->m_made == 490 && first->m_reach < 0.0f &&
+			                   std::strcmp( first->m_target, "branch_2" ) == 0 && second->m_used == 600 && second->m_made == 560 && std::strcmp( second->m_target, "branch_4" ) == 0;
+
+			// the runner's long run out at 1100.
+			late.m_outcomes = { outcome( 1100, outcome_kind_t::use, "race", 12, places[ 2 ] ) };
+			build_links( late, &meetings, &io, &runner );
+			const bool ran_out = count( late, link_kind_t::press, link_side_t::wait ) == 0;
+
+			// off the ground from 540 on, before the runner's press at 560: the
+			// runner as near its button as it was at 540, not its press.
+			jump.m_outcomes.erase( jump.m_outcomes.begin( ) );
+			for( demos::demo_moment_t& moment : jump.m_moments )
+				moment.m_position.m_z = moment.m_tick > 540 && moment.m_tick < 700 ? static_cast< float >( moment.m_tick - 540 ) * 5.0f : 0.0f;
+			build_links( jump, &meetings, &io, &runner );
+			const link_t* ahead = find_link( jump, link_kind_t::press, link_side_t::wait );
+			const bool    near  = ahead && ahead->m_made == 560 && ahead->m_block <= 540 && ahead->m_block > 530 && ahead->m_reach > 0.0f && ahead->m_place.m_x == 1500.0f;
+
+			const bool ok = heard && ran_out && near;
+			if( !ok ) {
+				std::printf( "    press same name: heard %d ran out %d near %d\n", heard, ran_out, near );
+				print_links( "press same name", demo );
+				print_links( "in the air", jump );
+			}
+			return ok;
+		}
+
+		// the partner's shot at 244 (up at 250) from x 0 to x 2000 through the
+		// fizzler at x 1000, which the runner's plate put out at 200.
+		bool test_gate_shot( ) {
+			const meetings::meetings_t meetings;
+			demos::map_io_t            io;
+			add_entity( io, "prop_floor_button", "plate", { 0.0f, 500.0f, 0.0f }, { { "OnPressed", "fizzler", "Disable" } } );
+			// two of one name: the shot's is the second.
+			for( const float height : { 500.0f, 0.0f } ) {
+				add_entity( io, "trigger_portal_cleanser", "fizzler", { 1000.0f, 0.0f, height } );
+				io.m_entities.back( ).m_box  = true;
+				io.m_entities.back( ).m_mins = { 999.0f, -64.0f, height };
+				io.m_entities.back( ).m_maxs = { 1001.0f, 64.0f, height + 128.0f };
+			}
+			demos::robot_track_t runner = runner_track( );
+			walk( runner, 1, 300, { 0.0f, 500.0f, 0.0f }, { 0.0f, 500.0f, 0.0f } );
+			runner.m_presses.push_back( press( 195, true, "plate" ) );
+			const auto shot = [ & ]( std::int32_t tick, const vector_t& at, bool own ) {
+				replay_demo_t demo = partner_demo( );
+				walk( demo, 1, 300, { }, { } );
+				demo.m_gates.push_back( gate( "fizzler", gate_kind_t::fizzler, 200, 260, { 1000.0f, 0.0f, 64.0f } ) );
+				demo.m_outcomes.push_back( outcome( tick, outcome_kind_t::portal, "orange portal 1", -1, at ) );
+				if( own )
+					demo.m_outcomes.push_back( outcome( 199, outcome_kind_t::press, "plate", 9 ) );
+				build_links( demo, &meetings, &io, own ? nullptr : &runner );
+				return demo;
+			};
+			const replay_demo_t through = shot( 250, { 2000.0f, 0.0f, 64.0f }, false );
+			const link_t*       wait    = find_link( through, link_kind_t::gate, link_side_t::wait );
+			const bool          waits   = wait && wait->m_made == 200 && wait->m_used == 244 && wait->m_block == 243;
+			// beside it, short of it, after it was on again, or its own plate.
+			const bool none = count( shot( 250, { 2000.0f, 200.0f, 64.0f }, false ), link_kind_t::gate, link_side_t::wait ) == 0 &&
+			                  count( shot( 250, { 900.0f, 0.0f, 64.0f }, false ), link_kind_t::gate, link_side_t::wait ) == 0 &&
+			                  count( shot( 280, { 2000.0f, 0.0f, 64.0f }, false ), link_kind_t::gate, link_side_t::wait ) == 0 &&
+			                  count( shot( 250, { 2000.0f, 0.0f, 64.0f }, true ), link_kind_t::gate, link_side_t::wait ) == 0;
+			if( !( waits && none ) ) {
+				std::printf( "    gate shot: waits %d none %d\n", waits, none );
+				print_links( "through", through );
+			}
+			return waits && none;
+		}
+
 		bool test_object( ) {
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 1, 500, { }, { 500.0f, 0.0f, 0.0f } );
@@ -1193,6 +1301,8 @@ namespace p2sr::tests {
 		    { "partner links gate hold and ready", test_gate_hold_and_ready },
 		    { "partner links join", test_join },
 		    { "partner links press", test_press },
+		    { "partner links press same name", test_press_same_name },
+		    { "partner links gate shot", test_gate_shot },
 		    { "partner links object", test_object },
 		    { "partner links contact", test_contact },
 		    { "partner links gate values", test_gate_values },

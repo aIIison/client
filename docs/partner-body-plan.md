@@ -216,7 +216,8 @@ An act's tick is its command's (`shot_act`, `press_act`).
 | Thing | Made by | Ended by |
 |---|---|---|
 | P's portal pair, as it stands | the shot that placed the later of the two | P's next shot of either |
-| a bridge or funnel stretch out of a P portal | as that portal's pair | as that portal's pair |
+| R's own portal pair | R's shots, so it has no sync | P's portal placed over either of its two: it opens on R's portal (on its surface, the openings overlapping) on the very tick R's closes. A pair P never ends isn't a thing |
+| a bridge or funnel stretch out of a portal of either pair | as that portal's pair | as that portal's pair |
 | a gate P holds open (today's gate hold: press, release) | the press | the release |
 | P's body, where it is | coming there: the first tick of its stay within `hull_half` of its place at `k` | moving more than `hull_half` away |
 | an object P holds, or let go of and still moving (`carried_t`, up to `m_rest`) | the pickup; once let go, the drop | P moving more than `hull_half` from where R took it |
@@ -229,7 +230,7 @@ portals is a touch of its own.
 
 | Touch | In the recording | In our game |
 |---|---|---|
-| through P's portals | a tick of R's `m_trips` with P's portals near both ends (as the portal hold finds it today) | `runner_went_through`, as today |
+| through P's portals, or R's own | a tick of R's `m_trips` with one pair's portals near both ends (as the portal hold finds it today); between two near portals a trip may be no faster than a fling, then it is the fastest step around the tick the trip count went up | `runner_went_through`, as today |
 | on or against P's bridge | R's ground is the stretch, or **a hit** on its box | `runner_on_partner_bridge( )`, or a sweep of R's box grown by `touch_live` (2) from its place last tick to now, against only the live bridges out of P's portals, that hits or starts solid |
 | in P's funnel | R's funnel is the stretch | PB6's read |
 | through P's gate | R meets the gate's volume (as the gate hold finds it today) | the same test |
@@ -283,10 +284,10 @@ What the three mean, in the player's words:
 Today's ready gate link (kind 5, a timed button for R) stays as it is built.
 
 **What the scan doesn't find** (its report over all record pairs, #1562):
-- P's shot that lands on one of **R's own** portals takes it down. That happens at least 40 times in
-  the pairs, 15 of them after R went through that portal and as little as 4 ticks later (Bridge Gels
-  1414 and 1418, Catapults 631 and 641). No tie keeps R's portal until our R is through. The
-  general rule: R's pair is a thing too, ended by P's portal placed over either of its two.
+- What else a pair of R's own was for. P's shot takes one of R's portals down 38 times in the pairs.
+  13 times R had gone through that pair itself, and each has its tie (10 keeps, and 3 readys where P
+  shot in the air); no R stood on a bridge or in a funnel out of one. Gel, a laser or an object that
+  goes through R's pair isn't a touch, so nothing keeps the pair for it.
 - A chance bump before the way out can't be told from a block. The pairs have one, Multifling 954:
   the runner comes out of a floor portal beside P and brushes past. A tie that ends when the player
   did without it ("A second go") covers it.
@@ -317,11 +318,11 @@ P's acts that run out by themselves, and the few needs a body can't see.
 | portal | wait | **delete** (S1, trip item) |
 | portal | hold | **replaced** by Rule 5's keep (PB8) |
 | gate | wait, gate kind door or mover | **delete** (S2, gate item) |
-| gate | wait, any other gate kind (fizzler, projector, sprayer) | keep |
+| gate | wait, any other gate kind (fizzler, projector, sprayer) | keep; a fizzler also stops P's shot through it (Gel Maze 1228) |
 | gate | hold | **replaced** by Rule 5's keep (PB8) |
 | gate | ready | keep |
 | join | wait | **delete** (the shut door blocks: S2) |
-| press | wait | keep |
+| press | wait | keep; a group's buttons may share one name (Buttons 1023 to 1118) |
 | object | wait | keep |
 | contact | wait | **delete** (S3 on R; a touch in the air is a sync tie, Rule 5) |
 | contact | hold | **replaced** by Rule 5's keep (PB8) |
