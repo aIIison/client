@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · A better way to test the partner than its own recording
+**Decision:** the maintainer asked for a better test than driving the player along the record the
+partner itself comes from.
+**Means:** [partner-body-plan.md](partner-body-plan.md), "How it is tested": a simulator that plays
+each record pair against itself without the game with random delays (PB10, #1564), and game runs where
+the player is driven by other people's slower runs and has a body too (PB11, #1565). PB7's sweep uses both.
+
 ### 2026-12-21 · maintainer · Build the new partner; the relation scan comes first
 **Decision:** go ahead with building the plan, in whatever order gives the best outcome, fast and
 with parallel agents. The scan that finds the relations needs no game, so it is built first and

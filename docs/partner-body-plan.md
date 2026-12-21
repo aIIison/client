@@ -304,11 +304,24 @@ why.
 - Flights, items and verdicts are built on the loader thread. Nothing allocates per tick.
 - `clock_save_t` gains: released, the stand reason, the rest counter, the takeoff save.
 
+## How it is tested
+
+A player driven along the recording the partner comes from proves little: it is never late on
+its own, never elsewhere, never in the way. So, from cheap to dear:
+1. **The simulator** (PB10): both tracks of a record pair played against each other without the
+   game, the player's with random delays, hundreds of times per chamber and side. It finds
+   waits that never end, things taken away too early and stands nobody needs, in seconds.
+2. **Other people's runs** (PB11): in the game, the partner plays the record and the player is
+   driven by a slower run of someone else on the same chamber. The driven player has a body too
+   (Rules 1 to 4), so the two really meet, block and carry each other.
+3. **One case each** (PB3 to PB9's game checks): a player put in the way, absent, late.
+4. **A person playing it.** Only that tells how it feels.
+
 ## Tasks
 
 Order: PB0, PB1 and PB2 at once (new files or different folders). PB0's report is read and Rule 5
 corrected before anything plays a tie. Then PB3, PB4, PB5, PB6, PB8, PB9, PB7 one
-after the other (all in `src/features/recorded_partner/`). Every PR targets `recorded-partner` and merges
+after the other; PB10 beside them once PB3 is in and before PB8, PB11 once PB4 is in and before PB7 (all in `src/features/recorded_partner/`). Every PR targets `recorded-partner` and merges
 without waiting for CI. Every task: unit tests, one hidden game run per acceptance check
 (`scripts/game_test.ps1`), `docs/recorded_partner.md` updated for what it changes.
 
@@ -463,7 +476,9 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
      branches of `Replay::passes`, moved into functions; bridges are found by class in the
      same once-a-second scan that finds the live portals (`live_portal`); gate entities in
      `look_up`.
-  4. `Replay::advance`: after the link stop, Rule 2. The rate is 0 while it says stand.
+  4. `Replay::advance`: after the link stop, Rule 2. The rate is 0 while it says stand. Rule 2's
+     choice (go, stand and why, release) is a free function over the track, the tick and
+     `body_world_t` in `partner_body.h`, so the simulator (PB10) runs the same code.
   5. Under Adaptive `place` no longer calls `clear_of`.
   6. The cue shows the reason at once (not after `cue_after`), with these words:
      `portals` "Partner waits for your portals", `runner` "You are in the partner's way",
@@ -543,11 +558,13 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
 - **Goal:** proof on every chamber, and the docs say what is true.
 - **Scope:** `tests/game/`, `docs/`, the wiki, `src/features/recorded_partner/` (fixes only).
 - **Steps:**
-  1. `partner_full_runs.ps1` over every coop chamber's world record pair, both sides, Adaptive.
-     A chamber that doesn't finish is fixed at its cause in the rules of this plan, never with
-     a case for a map; the fix and its reason go into this file first.
-  2. `partner_off_recording.ps1` gains one late-runner run per reason of `body_reason_t` and
-     per tie kind (keep, sync, ready).
+  1. The simulator (PB10) passes on every pair, both sides.
+  2. `partner_full_runs.ps1` over every coop chamber, both sides, Adaptive: once with the record's
+     own player on its pace, once with each of PB11's other runs. A chamber that doesn't finish
+     is fixed at its cause in the rules of this plan, never with a case for a map; the fix and its
+     reason go into this file first. Only failed chambers are run again after a fix, with five
+     others that use the same rule. Every reason of `body_reason_t` and every tie kind (keep,
+     sync, ready) that no run reached gets a run in `partner_off_recording.ps1`.
   3. Partner timing's description: "Adaptive: the partner has a body. It waits for what it
      needs from you, and you can block it. Exact: its recording, tick for tick."
   4. `docs/recorded_partner.md`: rewrite the timing parts to this plan. In
@@ -557,7 +574,7 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
   - [ ] the sweep's table (chamber, side, finished, ticks against the record) is in the PR.
   - [ ] every `body_reason_t` and every tie kind has a game run that reaches it and leaves it.
   - [ ] no doc names a deleted link kind.
-- **Verification:** needs-game. **OS:** both. **Depends on:** PB9.
+- **Verification:** needs-game. **OS:** both. **Depends on:** PB9, PB10, PB11.
 
 ### PB8: relations: play keep (#1557)
 
@@ -612,3 +629,58 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
         ready tie on the ball, and the PR says which.
   - [ ] game: `partner_full_runs.ps1` passes as after PB8.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB8.
+
+### PB10: the simulator: record pairs played without the game (#1564)
+
+- **Goal:** the partner's rules tried against hundreds of late players per chamber in seconds.
+- **Scope:** new `tests/partner_sim.h`, `tests/partner_sim.cpp`, `tests/test_partner_sim.cpp`
+  (registered in the test build, `tests/tests.h`, `tests/test_main.cpp`). A bug it finds in the
+  rules is fixed in `src/features/recorded_partner/` in its own PR.
+- **Steps:**
+  1. Two tracks of one record pair, one tick at a time. P moves by the real code: Rule 2's
+     function (PB3) and the ties (PB0). R moves along its own track and stands only where a
+     delay is due, or where it needs something of P's that isn't there yet (PB0's scan with the
+     robots swapped gives R's touches; the thing is there once P's track is past the act that
+     made it, and gone once it is past the act that ended it).
+  2. The world is a `body_world_t` made from the recording: a portal is up from its shot's tick on
+     its owner's track until that owner's next shot of it; a bridge or funnel with its pair; a
+     gate is open once each robot whose press or place opened it (both when the map doesn't say)
+     is past `m_open` on its own track; the sweep tests boxes against R's box, the shut gates'
+     volumes and the bridges' boxes.
+  3. Delays: seeded, so a failure repeats. Per pair and side: none; R absent from the start; and
+     200 runs with 1 to 5 stands of 10 to 600 ticks at random on-ground ticks of R.
+  4. Failures: with no delay, any stand of P longer than 2 ticks; neither robot moves for 600 ticks
+     before both are at the end; R reaches a touch whose thing P has already ended; P takes a
+     step whose need isn't there. Each prints the map, side, seed, tick and reason.
+  5. Pairs run on several threads; all of them together take about a minute. Behind
+     `P2SR_TEST_DEMOS`, as the other record tests; a small made-up pair runs always.
+- **Acceptance:**
+  - [ ] unit: a made-up pair with a missing tie fails as "already ended"; with the tie it passes.
+  - [ ] every record pair, both sides: a table of passes and failures by reason in the PR, and an
+        issue or a rule fix for each cause.
+- **Verification:** headless. **OS:** both. **Depends on:** PB0, PB2, PB3.
+
+### PB11: game runs against other people's runs (#1565)
+
+- **Goal:** the game sweep plays the partner against a player who isn't its recording's.
+- **Scope:** `tests/game/partner_full_runs.ps1`, `tests/game/` (new cfgs),
+  `src/features/recorded_partner/test_drive.*`, `docs/recorded_partner.md`.
+- **Steps:**
+  1. The test drive's Replay plays with the body and the ties (Adaptive), so the driven player is
+     never placed through anything. `-Drive body`, the new default; `exact` stays.
+  2. `partner_full_runs.ps1 -Player <board demo id>` drives the player with another run's demo.
+     The table of runs gains, per chamber and side, two other board runs of the same map at about
+     1.2 and 1.5 times the record's time whose demo is up. Demos come from the board as the
+     record's do and are never committed.
+  3. A run is **finished**, **split** (the two runs' routes differ: the partner ends standing for
+     something the other run never does; the table says for what) or **failed** (anything else:
+     a stand whose need is there, a death loop, a crash). Only failed counts against the partner.
+  4. Speed: try `host_framerate 0.01666667` with the frame cap off in the hidden game (one tick a
+     frame, as fast as the machine draws; `docs/re/demo_playback.md:252`), and both sides of a
+     chamber in one game start. Keep each only when three chambers give the same table with and
+     without it.
+- **Acceptance:**
+  - [ ] game: Doors, Flings and Cooperative Bridges, both sides, with one other run each: the
+        table's row and the reason of every split.
+  - [ ] the time of one chamber before and after step 4 is in the PR.
+- **Verification:** needs-game. **OS:** both. **Depends on:** PB4.
