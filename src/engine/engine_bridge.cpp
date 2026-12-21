@@ -272,8 +272,11 @@ namespace p2sr {
 			add_debug_commands( );
 			m_commands.add( "p2sr_challenge_mode", "Start a challenge mode run of a chamber the way the game's challenge mode menu does: p2sr_challenge_mode <map>.",
 			                &ChallengeModeCommand );
-			m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
-			m_cheats          = m_commands.find_variable( "sv_cheats" );
+			m_bonus_challenge  = m_commands.find_variable( "sv_bonus_challenge" );
+			m_cheats           = m_commands.find_variable( "sv_cheats" );
+			m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
+			if( !m_player_avoidance )
+				add_problem( "engine bridge: portal_use_player_avoidance wasn't found; the robots are taken to block each other" );
 			// the match session's cheat mark follows it (#849, docs/re/coop.md);
 			// development-only and hidden, so the console couldn't set it back.
 			m_commands.remove_flags( "sv_cheats_flagged", cvar_flag_development_only | cvar_flag_hidden );
@@ -739,6 +742,24 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
+	                          std::int32_t skip, sweep_t& out ) const noexcept {
+		sdk::IEngineTrace* trace = m_interfaces.engine_trace( );
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !trace || !m_signatures ||
+		    m_signatures->engine_trace_trace_ray_slot == 0 || m_signatures->handle_entity_get_ref_ehandle_slot == 0 )
+			return false;
+
+		SweepFilter  filter{ only, count, skip };
+		sdk::trace_t met{ };
+		trace->TraceRay( sweep_ray( from, to, mins, maxs ), sdk::mask_player_solid, &filter, met );
+		out = { met.DidHit( ), met.startsolid, met.fraction, met.m_pEnt ? handle_index( met.m_pEnt->GetRefEHandle( ) ) : -1 };
+		return true;
+	}
+
+	bool EngineBridge::players_collide( ) const noexcept {
+		return !m_player_avoidance || m_player_avoidance->value_integer( ) == 0;
+	}
+
 	// a portal's pair and number, a portal gun's pair and a player's weapon
 	// (#1026, docs/re/portal_placement.md): the fields are found by name in
 	// the class's data map, once, on both OSes.
@@ -1116,6 +1137,8 @@ namespace p2sr {
 			m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ] = true;
 		if( m_signatures->engine_server_sphere_trace_paint_surface_slot == 0 )
 			add_problem( "engine bridge: the gel on a surface can't be read on this OS; the recorded partner doesn't wait for gel the runner brings" );
+		if( !m_interfaces.engine_trace( ) || m_signatures->engine_trace_trace_ray_slot == 0 )
+			add_problem( "engine bridge: the engine's trace isn't known on this OS; what is in the recorded partner's way can't be checked" );
 	}
 
 	void EngineBridge::remove_hooks( ) {
@@ -1516,7 +1539,7 @@ namespace p2sr {
 
 		// every player is the same class: found once, with the first one.
 		if( !m_tractor_beam.known( ) ) {
-			m_tractor_beam = embedded_field_offset( player->GetDataDescMap( ), "m_PortalLocal", "m_hTractorBeam", sdk::field_type_t::ehandle_type );
+			m_tractor_beam = field_offset( player->GetDataDescMap( ), "m_PortalLocal.m_hTractorBeam", sdk::field_type_t::ehandle_type );
 			if( !m_tractor_beam.known( ) ) {
 				known = false;
 				m_events->set_available( event_t::crouch_fly, false );

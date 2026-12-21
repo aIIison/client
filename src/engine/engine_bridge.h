@@ -410,12 +410,13 @@ namespace p2sr {
 
 		// the value of the field called field in the data map (base classes
 		// included) of the server entity at index (#1495,
-		// docs/re/entity_fields.md): an integer, boolean, short or character
-		// widened, a float rounded to a whole number. false for no entity, no
-		// such field, a field of another type, or a server that doesn't run in
-		// this process (a coop guest). no hook and no signature. game thread
-		// only; each class's field is looked up once and kept, so a call never
-		// allocates or searches.
+		// docs/re/entity_fields.md), dotted for one inside a structure
+		// (m_PortalLocal.m_hTractorBeam, #1548): an integer, boolean, short or
+		// character widened, a float rounded to a whole number. false for no
+		// entity, no such field, a field of another type, or a server that
+		// doesn't run in this process (a coop guest). no hook and no
+		// signature. game thread only; each class's field is looked up once and
+		// kept, so a call never allocates or searches.
 		bool server_entity_field( std::int32_t index, const char* field, std::int64_t& value ) const noexcept;
 
 		// the gel on the world's surface straight under place, within a
@@ -426,6 +427,23 @@ namespace p2sr {
 		// the server doesn't run in this process (a coop guest). game thread
 		// only.
 		bool paint_at( const vector_t& place, std::int32_t& power ) const noexcept;
+
+		// the box mins to maxs moved from one place to another through the
+		// server's world, against what stops a player (#1548,
+		// docs/re/traces.md). with only, it meets just the count entities
+		// whose indices are listed (none for a count of 0), and neither the
+		// world nor static props; with only null it meets everything but the
+		// entity skip. false, and out untouched, when the engine's trace
+		// isn't known on this OS or the server doesn't run in this process
+		// (a coop guest). no hook, never allocates. game thread only.
+		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
+		            sweep_t& out ) const noexcept;
+
+		// whether the game's movement lets one robot block the other
+		// (#1548, docs/re/traces.md): off only while the server's
+		// portal_use_player_avoidance is on, which no map changes. true
+		// when the variable isn't there.
+		bool players_collide( ) const noexcept;
 
 		// moves one of the server's entities as ent_teleport does
 		// (CBaseEntity::Teleport, which moves a physics object too): null
@@ -762,6 +780,7 @@ namespace p2sr {
 		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEntityFieldCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugPaintCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugSweepCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
@@ -945,6 +964,7 @@ namespace p2sr {
 		sdk::client_globals_t**             m_client_globals{ };
 		con_var_t*                          m_bonus_challenge{ };
 		con_var_t*                          m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		con_var_t*                          m_player_avoidance{ };     // portal_use_player_avoidance: on, the robots pass through each other (#1548)
 		con_var_t*                          m_cheats_flagged{ };       // sv_cheats_flagged: the session's cheat mark follows it (#849)
 		ui_game_data_fn_t                   m_ui_game_data{ };         // CUIGameData::Get
 		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay

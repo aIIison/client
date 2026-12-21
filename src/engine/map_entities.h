@@ -46,13 +46,10 @@ namespace p2sr {
 	// the root of map's chain of base maps; null when it isn't there.
 	const void* output_operations( const sdk::datamap_t* map ) noexcept;
 
-	// the offset of the field called name in map or its base maps (not in
-	// embedded fields), when it has that type; -1 when there is none (#402).
+	// the offset of the field called name in map or its base maps, when it has
+	// that type; -1 when there is none (#402). a dotted name goes through the
+	// structures embedded in it: m_PortalLocal.m_hTractorBeam (#653, #1548).
 	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept;
-
-	// the same for a field of the structure embedded in map as outer, from
-	// the start of what map describes (#653).
-	std::ptrdiff_t embedded_field_offset( const sdk::datamap_t* map, const char* outer, const char* name, sdk::field_type_t type ) noexcept;
 
 	// appends entity, whose data map is map, to entities: its names, its
 	// collision box (turned by its yaw) when it has one of a sensible size,

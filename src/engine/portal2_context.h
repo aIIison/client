@@ -76,6 +76,10 @@ namespace p2sr {
 			return m_engine_sound;
 		}
 
+		sdk::IEngineTrace* engine_trace( ) const noexcept {
+			return m_engine_trace;
+		}
+
 	private:
 		sdk::ICvar*             m_cvar{ };
 		sdk::IVEngineClient*    m_engine_client{ };
@@ -87,6 +91,7 @@ namespace p2sr {
 		sdk::IVModelInfoClient* m_model_info{ };
 		sdk::IClientEntityList* m_entity_list{ };
 		sdk::IEngineSound*      m_engine_sound{ };
+		sdk::IEngineTrace*      m_engine_trace{ };
 	};
 
 	// resolve the one live D3D9 device stored by Portal 2's Vulkan shader API.

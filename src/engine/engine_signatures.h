@@ -152,6 +152,12 @@ namespace p2sr::game {
 		// (Linux, #1518): EngineBridge::paint_at then reads nothing.
 		std::size_t engine_server_sphere_trace_paint_surface_slot{ };
 
+		// IEngineTrace::TraceRay and IHandleEntity::GetRefEHandle, a box moved
+		// through the server's world (docs/re/traces.md); 0 where they aren't
+		// known yet (Linux, #1549): EngineBridge::sweep then answers nothing.
+		std::size_t engine_trace_trace_ray_slot{ };
+		std::size_t handle_entity_get_ref_ehandle_slot{ };
+
 		// IServerUnknown::GetBaseEntity. GCC puts a destructor pair in front
 		// of it, so it is one slot later on Linux.
 		std::size_t server_unknown_get_base_entity_slot{ };

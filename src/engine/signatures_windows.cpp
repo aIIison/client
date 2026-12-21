@@ -133,6 +133,10 @@ namespace p2sr::game {
 			// the gel on a surface: docs/re/paint.md (#1503).
 			signatures.engine_server_sphere_trace_paint_surface_slot = 131;
 
+			// a box moved through the world: docs/re/traces.md (#1548).
+			signatures.engine_trace_trace_ray_slot        = 5;
+			signatures.handle_entity_get_ref_ehandle_slot = 2;
+
 			// the map triggers' entity fields: docs/re/map_triggers.md (#429).
 			signatures.base_entity_get_data_desc_map_slot = 11;
 			signatures.entity_abs_angles                  = 0x1d8;

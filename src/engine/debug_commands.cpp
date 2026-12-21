@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 // the p2sr_debug_* console commands: checks for the world drawing, the
 // events, the game options and the coop code, run by hand or by the test
@@ -173,6 +174,54 @@ namespace p2sr {
 			if( bridge->server_entity( index, player ) )
 				print( index == 1 ? "player 1" : "player 2", player.m_position );
 		}
+	}
+
+	// what a standing player's box meets between two places, and whether the
+	// robots collide.
+	void P2SR_CDECL EngineBridge::DebugSweepCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || !bridge->development_allowed( "p2sr_debug_sweep" ) )
+			return;
+		console_print( "[p2sr] p2sr_debug_sweep: players_collide %d\n", bridge->players_collide( ) ? 1 : 0 );
+		if( command.ArgC( ) == 1 )
+			return;
+		const bool only = command.ArgC( ) == 9 && std::strcmp( command.Arg( 7 ), "only" ) == 0;
+		const bool skip = command.ArgC( ) == 9 && std::strcmp( command.Arg( 7 ), "skip" ) == 0;
+		if( command.ArgC( ) != 7 && !only && !skip ) {
+			console_print( "[p2sr] usage: p2sr_debug_sweep [<from x y z> <to x y z> [only <index, class or none> | skip <index>]]\n" );
+			return;
+		}
+
+		// only: the index, or every entity of the class (none has no entity).
+		std::int32_t listed[ 64 ]{ };
+		std::size_t  count   = 0;
+		const char*  wanted  = command.Arg( 8 );
+		char*        end     = nullptr;
+		const auto   index   = static_cast< std::int32_t >( std::strtol( wanted, &end, 10 ) );
+		const auto*  globals = bridge->m_server_globals;
+		if( only && end != wanted && *end == '\0' ) {
+			listed[ count++ ] = index;
+		} else if( only ) {
+			for( std::int32_t at = 0; globals && at < globals->maxEntities && count < std::size( listed ); ++at ) {
+				server_entity_t entity{ };
+				if( bridge->server_entity( at, entity ) && std::strcmp( entity.m_class, wanted ) == 0 )
+					listed[ count++ ] = at;
+			}
+		}
+
+		float place[ 6 ]{ };
+		for( int at = 0; at < 6; ++at )
+			place[ at ] = static_cast< float >( std::atof( command.Arg( at + 1 ) ) );
+		sweep_t met{ };
+		if( !bridge->sweep( { place[ 0 ], place[ 1 ], place[ 2 ] }, { place[ 3 ], place[ 4 ], place[ 5 ] }, { -16.0f, -16.0f, 0.0f }, { 16.0f, 16.0f, 72.0f }, only ? listed : nullptr,
+		                    count, skip ? index : -1, met ) ) {
+			console_print( "[p2sr] p2sr_debug_sweep: no answer (p2sr_status)\n" );
+			return;
+		}
+		server_entity_t entity{ };
+		console_print( "[p2sr] p2sr_debug_sweep: %s %s of %u listed: hit %d start_solid %d fraction %.3f entity %d (%s)\n", command.Arg( 7 ), wanted, static_cast< unsigned >( count ),
+		               met.m_hit ? 1 : 0, met.m_start_solid ? 1 : 0, static_cast< double >( met.m_fraction ), met.m_entity,
+		               met.m_entity >= 0 && bridge->server_entity( met.m_entity, entity ) ? entity.m_class : "none" );
 	}
 
 	bool EngineBridge::development_allowed( const char* command ) const {
@@ -445,6 +494,9 @@ namespace p2sr {
 		                &DebugEntityFieldCommand );
 		m_commands.add( "p2sr_debug_paint", "Print the gel the recorded partner reads under a place: p2sr_debug_paint [<x> <y> <z>] (none: under each player).",
 		                &DebugPaintCommand );
+		m_commands.add( "p2sr_debug_sweep",
+		                "Print whether the robots collide, and what a player's box meets between two places: p2sr_debug_sweep [<from x y z> <to x y z> [only <index, class or none> | skip <index>]].",
+		                &DebugSweepCommand );
 		m_commands.add( "p2sr_debug_video_mode", "Print the video mode the material system holds (checks the game options' display mode).", &DebugVideoModeCommand );
 		m_commands.add( "p2sr_debug_drive", "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk forward. Needs sv_cheats 1.",
 		                &DebugDriveCommand );

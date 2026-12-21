@@ -246,7 +246,7 @@ reads two fields of both server players once per server tick and reports the ste
   - So a crouch fly is a beam counted once too often: the player left every beam, but the count
     isn't 0, and their gravity stays off.
 - **Used by:** `EngineBridge::sample_crouch_fly`. `m_PortalLocal` (`FIELD_EMBEDDED`, 10) and, in its
-  own data map, `m_hTractorBeam` (13) are found by name (`embedded_field_offset`).
+  own data map, `m_hTractorBeam` (13) are found by name (`field_offset`, `m_PortalLocal.m_hTractorBeam`).
 - **Signature (Windows):** n/a (found by name).
   - `m_PortalLocal` is at `0x13c4` (its entry is filled in at `0x10362a71`, its own map is
     `0x10796b1c`), the handle `0x188` into it: `0x154c`, and the count at `0x1550`.

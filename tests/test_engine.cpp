@@ -2064,19 +2064,54 @@ namespace p2sr::tests {
 			return found && handles && tick && kept && refused && empty;
 		}
 
-		// #653: a field inside an embedded structure, from the entity's start.
-		bool test_embedded_field_offset( ) {
+		// #653, #1548: a dotted name goes through embedded structures, their
+		// base maps included; the value is read from the entity's start.
+		bool test_embedded_field( ) {
 			using sdk::field_type_t;
-			const sdk::typedescription_t inner_fields[]{ data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x188 ) };
-			const sdk::datamap_t         inner{ inner_fields, 1, "CPortalPlayerLocalData", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( "m_PortalLocal", field_type_t::embedded_type, 0x13c4, &inner ) };
-			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", nullptr };
+			const sdk::typedescription_t deep_fields[]{ data_field( "m_nCount", field_type_t::integer_type, 0x4 ) };
+			const sdk::datamap_t         deep{ deep_fields, 1, "deep", nullptr };
+			const sdk::typedescription_t inner_fields[]{ data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x18 ), data_field( "m_Deep", field_type_t::embedded_type, 0x20, &deep ) };
+			const sdk::datamap_t         inner{ inner_fields, 2, "CPortalPlayerLocalData", nullptr };
+			const sdk::typedescription_t root_fields[]{ data_field( "m_PortalLocal", field_type_t::embedded_type, 0x40, &inner ) };
+			const sdk::datamap_t         root{ root_fields, 1, "CPortal_Player", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", field_type_t::integer_type, 0x8 ) };
+			const sdk::datamap_t         own{ own_fields, 1, "own", &root };
 
-			const auto offset = [ & ]( const char* outer, const char* name, field_type_t type ) {
-				return embedded_field_offset( &own, outer, name, type );
+			const auto offset = [ & ]( const char* name, field_type_t type ) {
+				return field_offset( &own, name, type );
 			};
-			return offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::ehandle_type ) == 0x154c && offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::float_type ) == -1 &&
-			       offset( "m_PortalLocal", "m_nope", field_type_t::ehandle_type ) == -1 && offset( "m_nope", "m_hTractorBeam", field_type_t::ehandle_type ) == -1;
+			const bool found   = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::ehandle_type ) == 0x58 && offset( "m_PortalLocal.m_Deep.m_nCount", field_type_t::integer_type ) == 0x64;
+			const bool refused = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::float_type ) == -1 && offset( "m_PortalLocal.m_nope", field_type_t::ehandle_type ) == -1 &&
+			                     offset( "m_nope.m_hTractorBeam", field_type_t::ehandle_type ) == -1 && offset( "m_iHealth.m_nCount", field_type_t::integer_type ) == -1 &&
+			                     offset( "m_PortalLocal.", field_type_t::ehandle_type ) == -1 && offset( "m_Portal.m_hTractorBeam", field_type_t::ehandle_type ) == -1;
+
+			std::uint8_t entity[ 0x80 ]{ };
+			put( entity, 0x58, std::uint32_t{ 0x0003012a } );
+			entity_field_cache_t cache;
+			field_type_t         type{ };
+			std::ptrdiff_t       at{ };
+			std::int64_t         beam = 0;
+			return found && refused && cache.find( &own, "m_PortalLocal.m_hTractorBeam", type, at ) && entity_field_value( entity, type, at, beam ) && beam == 298;
+		}
+
+		// #1548: a sweep meets only the entities listed, or everything but one.
+		bool test_sweep_filter( ) {
+			const std::int32_t only[]{ 2, 298 };
+			const SweepFilter  listed{ only, 2, 298 };
+			const SweepFilter  none{ only, 0, -1 };
+			const SweepFilter  all{ nullptr, 0, 2 };
+			return listed.hits( 2 ) && listed.hits( 298 ) && !listed.hits( 0 ) && !listed.hits( 3 ) && listed.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY &&
+			       !none.hits( 2 ) && !none.hits( 0 ) && none.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY && all.hits( 0 ) && all.hits( 298 ) && !all.hits( 2 ) &&
+			       all.GetTraceType( ) == sdk::TraceType_t::TRACE_EVERYTHING;
+		}
+
+		// #1548: the ray is the box's centre and half size, and leads back to
+		// the place it was asked for.
+		bool test_sweep_ray( ) {
+			const sdk::Ray_t box   = sweep_ray( { 10, 20, 30 }, { 14, 20, 30 }, { -16, -16, 0 }, { 16, 16, 72 } );
+			const sdk::Ray_t still = sweep_ray( { 10, 20, 30 }, { 10, 20, 30 }, { }, { } );
+			return box.m_Start.m_x == 10 && box.m_Start.m_y == 20 && box.m_Start.m_z == 66 && box.m_StartOffset.m_z == -36 && box.m_Delta.m_x == 4 && box.m_Delta.m_z == 0 &&
+			       box.m_Extents.m_x == 16 && box.m_Extents.m_y == 16 && box.m_Extents.m_z == 36 && box.m_IsSwept && !box.m_IsRay && !still.m_IsSwept && still.m_IsRay;
 		}
 
 		// #429: an entity's names, box and outputs, read through its data
@@ -2345,7 +2380,9 @@ namespace p2sr::tests {
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },
 		    { "entity_field", test_entity_field },
-		    { "embedded_field_offset", test_embedded_field_offset },
+		    { "embedded_field", test_embedded_field },
+		    { "sweep_filter", test_sweep_filter },
+		    { "sweep_ray", test_sweep_ray },
 		    { "crouch_fly_tracker", test_crouch_fly_tracker },
 		    { "batch_buttons", test_batch_buttons },
 		    { "replace_commands", test_replace_commands },

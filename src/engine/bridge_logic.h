@@ -3,6 +3,7 @@
 #include "game_state.h"
 #include "interfaces/materials.h"
 #include "interfaces/server.h"
+#include "interfaces/trace.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -284,7 +285,8 @@ namespace p2sr {
 	// too, so it isn't looked for again. game thread only.
 	class entity_field_cache_t {
 	public:
-		// the field called name in map or its base maps, when it has a type
+		// the field called name (dotted through embedded structures, as
+		// field_offset) in map or its base maps, when it has a type
 		// entity_field_value reads: from the cache, or looked up and kept.
 		// false for none. never allocates; once the cache is full, or for a
 		// name too long to keep, it looks the field up every time.
@@ -307,4 +309,37 @@ namespace p2sr {
 	// value), an entity handle as its entity's index (-1 for none, #1499).
 	// false for a null entity or any other type.
 	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept;
+
+	// ---- a box moved through the world (#1548, docs/re/traces.md) ---------------
+
+	// what a sweep met first: how far along it (0 to 1), whether it began
+	// inside something, and the entity's index (0 the world and its static
+	// props, -1 none).
+	struct sweep_t {
+		bool         m_hit;
+		bool         m_start_solid;
+		float        m_fraction;
+		std::int32_t m_entity;
+	};
+
+	// the engine's ray for the box mins to maxs moved between two places.
+	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) noexcept;
+
+	// which entities a sweep meets: with only, the count listed ones and
+	// nothing else; without, everything but skip.
+	class SweepFilter final : public sdk::ITraceFilter {
+	public:
+		SweepFilter( const std::int32_t* only, std::size_t count, std::int32_t skip ) noexcept
+		    : m_only{ only }, m_count{ count }, m_skip{ skip } {
+		}
+
+		bool             hits( std::int32_t entity ) const noexcept;
+		bool             ShouldHitEntity( sdk::IHandleEntity* entity, int contents_mask ) override;
+		sdk::TraceType_t GetTraceType( ) const override;
+
+	private:
+		const std::int32_t* m_only;
+		std::size_t         m_count;
+		std::int32_t        m_skip;
+	};
 }

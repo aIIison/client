@@ -4,6 +4,7 @@
 #include "map_entities.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -403,5 +404,32 @@ namespace p2sr {
 		default:
 			return false;
 		}
+	}
+
+	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) noexcept {
+		const vector_t centre{ ( mins.m_x + maxs.m_x ) * 0.5f, ( mins.m_y + maxs.m_y ) * 0.5f, ( mins.m_z + maxs.m_z ) * 0.5f };
+		sdk::Ray_t     ray{ };
+		ray.m_Start       = { from.m_x + centre.m_x, from.m_y + centre.m_y, from.m_z + centre.m_z };
+		ray.m_Delta       = { to.m_x - from.m_x, to.m_y - from.m_y, to.m_z - from.m_z };
+		ray.m_StartOffset = { -centre.m_x, -centre.m_y, -centre.m_z };
+		ray.m_Extents     = { ( maxs.m_x - mins.m_x ) * 0.5f, ( maxs.m_y - mins.m_y ) * 0.5f, ( maxs.m_z - mins.m_z ) * 0.5f };
+		const auto square = []( const vector_t& of ) {
+			return of.m_x * of.m_x + of.m_y * of.m_y + of.m_z * of.m_z;
+		};
+		ray.m_IsRay   = square( ray.m_Extents ) < 1e-6f;
+		ray.m_IsSwept = square( ray.m_Delta ) != 0.0f;
+		return ray;
+	}
+
+	bool SweepFilter::hits( std::int32_t entity ) const noexcept {
+		return m_only ? std::find( m_only, m_only + m_count, entity ) != m_only + m_count : entity != m_skip;
+	}
+
+	bool SweepFilter::ShouldHitEntity( sdk::IHandleEntity* entity, int ) {
+		return hits( handle_index( entity->GetRefEHandle( ) ) );
+	}
+
+	sdk::TraceType_t SweepFilter::GetTraceType( ) const {
+		return m_only ? sdk::TraceType_t::TRACE_ENTITIES_ONLY : sdk::TraceType_t::TRACE_EVERYTHING;
 	}
 }

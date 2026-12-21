@@ -13,8 +13,10 @@ the field is found by name in the entity's data map, which the server keeps for 
 - **Path:** `CBaseEntity::GetDataDescMap` (the vtable slot
   `base_entity_get_data_desc_map_slot`, docs/re/portal_placement.md) gives the entity's
   `datamap_t`. The `typedescription_t` array of that map and of each base map in turn is searched
-  for the name (`field_offset`, `src/engine/map_entities.cpp`, #402). A field inside an embedded
-  structure isn't searched.
+  for the name (`field_offset`, `src/engine/map_entities.cpp`, #402). A dotted name goes
+  through embedded structures (#1548): `m_PortalLocal.m_hTractorBeam` is the field
+  `m_hTractorBeam` of the map the embedded field `m_PortalLocal` points to, at both offsets
+  together.
 - **Types read:** integer (5), boolean (6), short (7), character (8, unsigned), float (1,
   rounded with `llround`, as a demo gate's value), entity handle (13, #1499: the entity's
   index, its low 16 bits, or -1 for an empty handle, 0xffffffff) and tick (17, an int32 server
@@ -52,8 +54,14 @@ reads 0 at rest, 1 after `ent_fire @exit_door open`, and -1 after `close`. A doo
 `trigger_portal_cleanser`s: indices 101 and 131 read `m_bDisabled = 1` at the level start, and
 140, 152 and 174 read 0.
 
+**The funnel a player is in.** On `mp_coop_tbeam_redirect` `m_PortalLocal.m_hTractorBeam` of
+player 1 read -1 on the ground and 1031 in the funnel, the index of its `trigger_tractorbeam`; the
+player outside it read -1 (`tests/game/traces.cfg`).
+
 ## Evidence
 
+- Unit test `embedded_field`: dotted names, one and two structures deep and from a base map, and
+  the ones that must be refused.
 - Unit test `entity_field` (`tests/test_engine.cpp`): a fake entity with a two-level data map
   returns an integer, a boolean (from the base map), a float rounded (2.6 to 3), a tick and two
   handles (0x0003012a to 298, 0xffffffff to -1). It returns
