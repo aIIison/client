@@ -156,6 +156,11 @@ namespace p2sr::game {
 			// the slot is Windows'.
 			signatures.engine_server_sphere_trace_paint_surface_slot = 131;
 
+			// docs/re/traces.md (#1549): GetRefEHandle one slot later, after
+			// GCC's destructor pair.
+			signatures.engine_trace_trace_ray_slot        = 5;
+			signatures.handle_entity_get_ref_ehandle_slot = 3;
+
 			// placing a player (#1120, docs/re/map_triggers.md).
 			signatures.base_entity_set_abs_origin   = "55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06";
 			signatures.base_entity_set_abs_velocity = "57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06";

@@ -13,7 +13,8 @@ each other.
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | image base `0x10000000` |
 | Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | image base `0x10000000`; the caller |
-| Linux | `bin/linux32/engine.so`, `portal2/bin/linux32/server.so` | not read | #1549 |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | #1549 |
+| Linux | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` | #1549; the caller |
 
 Read as copies with REA (Ghidra provider); the game folder was only read. Evidence bundle:
 `research/rea/traces-1548.evidence.json`. Vtables and the byte layouts were read off the files'
@@ -27,7 +28,14 @@ own bytes and instructions beside it.
 - **Used by:** `EngineBridge::sweep`, through `sdk::IEngineTrace`
   (`src/engine/interfaces/trace.h`).
 - **Signature (Windows):** n/a, a vtable slot: 5 (`+0x14`), on the object `CreateInterface` returns.
-- **Signature (Linux):** not known yet, 0 (#1549): `sweep` answers false and `p2sr_status` says so.
+- **Signature (Linux):** the same slot, 5 (#1549), read with IDA in both files:
+  - `engine.so` registers `EngineTraceServer004` (`0x797a2b`) at `0x25af60`; the object is
+    `0xaaff2c`, its vtable `0x797e94`. Slot 5 is `0x447eb0`, whose profile counter is named
+    `TraceRay`. It treats the filter's types as Windows does.
+  - `server.so` keeps the interface in `[0x1298208]` (filled in `0x8047e0`) and calls it at `+0x14`
+    with the ray, the mask, the filter and the trace (`0x52b1a0`, a contact's paint lookup).
+  - The layouts below hold there too: `0x447eb0` copies `0x50` bytes of ray and uses the trace's
+    fraction, solid flags and fraction left solid at the same offsets.
 - **How it was found:**
   - `server.dll` names `EngineTraceServer004` (`0x105ec408`, ev_6cf29204942c) in its start-up
     `0x10171790` and keeps the interface in `[0x107fa1dc]` (ev_1d92e0c08cae).
@@ -52,7 +60,9 @@ own bytes and instructions beside it.
 - **Used by:** the sweep's filter and the hit's index (the handle's low 16 bits).
 - **Signature (Windows):** n/a, a vtable slot: after the destructor and `SetRefEHandle`. The
   player's is `0x1004ec60`, which returns `this + 0x2d4`.
-- **Signature (Linux):** not known yet, 0 (#1549); expect it one later, for GCC's destructor pair.
+- **Signature (Linux):** slot 3 (#1549), one later for GCC's destructor pair. In `CPortal_Player`'s
+  vtable (`0xde3b10`) slots 0 and 1 are the destructors, slot 2 stores the handle and slot 3
+  (`0x43c1b0`) returns `this + 0x2e8`.
 
 ### Layouts
 
@@ -121,7 +131,10 @@ Hidden run, Windows, December 2026 build, split screen, `tests/game/traces.cfg`:
 | Wall Intro | a box down through the light bridge, only `projected_wall_entity` | hits it (entity 1086) at 0.500 |
 | Wall Intro | the same, an empty list | hits nothing |
 
-- **Confidence:** high on Windows (the binary and the game agree).
+Linux (#1549): the same script in hidden runs of the December 2026 build gave the same result in
+every row, and `m_PortalLocal.m_hTractorBeam` reads the funnel's entity in Funnel Redirect.
+
+- **Confidence:** high on both (the binaries and the game agree).
 - **Risks:** a filter can't leave out a static prop, so a sweep of everything can stop at one.
   A box that starts inside the world hits it and reports nothing else.
 - **Check:** `p2sr_debug_sweep [<from> <to> [only <index, class or none> | skip <index>]]`.
