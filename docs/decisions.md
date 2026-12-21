@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-21 · maintainer · The partner's plan covers hits and timed jumps
+**Decision:** asked whether the new plan covers three tricks: the partner blocking the player on
+Multifling's catapult, the prewalk with wallstrafes at an end door, and the partner moving its
+portal on Cooperative Bridges only after the player has hit their head on its bridge. It didn't
+cover the first fully or the third at all, and the maintainer agreed to add two general rules.
+**Means:** [partner-body-plan.md](partner-body-plan.md), Rule 5 (a touch is a use: a hit of the
+player against the partner's bridge or body builds the same hold as standing on it, and frees it
+live) and Rule 6 (the cue: where the partner jumped to meet the player in the air, it jumps when
+our player is in the air where the run's was). New task PB8 (#1557), before PB7. The end door's prewalk
+needs no rule: the partner stands at the tick its door opened and leaves at its recorded speed.
+
 ### 2026-12-21 · maintainer · The recorded partner plays like a real player
 **Decision:** the recorded partner as built is rejected. Playing with it has to feel like playing
 with a real player, with real cause and effect in both directions: the player and the partner
