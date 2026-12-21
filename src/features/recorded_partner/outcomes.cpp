@@ -673,7 +673,7 @@ namespace p2sr::recorded_partner {
 			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] && link.m_target[ 0 ] &&
 			           equal_without_case( target, link.m_target ) ) {
 				// the runner's part, or its undoing: the partner's own comes after the link.
-				const bool undone = std::strstr( input, "Subtract" ) || std::strstr( input, "False" );
+				const bool undone = std::strstr( input, "Subtract" ) || std::strstr( input, "False" ) || ( equal_without_case( input, "SetValue" ) && std::strcmp( parameter, "0" ) == 0 );
 				state.m_since     = undone ? -1 : state.m_since < 0 ? server_tick
 				                                                    : state.m_since;
 			}

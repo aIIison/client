@@ -20,9 +20,10 @@ namespace p2sr::recorded_partner {
 	// near each other are one.
 	inline constexpr std::int32_t hit_gap{ 4 };
 
-	// a thing of the partner's: its portal pair, a bridge or funnel out of
-	// one of its portals, a gate it holds open, its body, an object it holds
-	// or let go of.
+	// a thing the partner makes or ends: its portal pair, or the runner's own
+	// when the partner's portal is placed over one of the two; a bridge or
+	// funnel out of either; a gate it holds open; its body; an object it
+	// holds or let go of.
 	enum class thing_kind_t : std::uint8_t {
 		portals,
 		bridge,
@@ -38,7 +39,7 @@ namespace p2sr::recorded_partner {
 		bool         m_hit;    // against it, not on, in or through it
 		std::int32_t m_first;  // k
 		std::int32_t m_last;   // k_end
-		std::int32_t m_made;   // the partner's act that made it, for its body the tick it came there; -1 not known
+		std::int32_t m_made;   // the partner's act that made it, for its body the tick it came there; -1 not known, or the runner made it (its own pair: the gates' owner)
 		std::int32_t m_end;    // the partner's act that ended it; -1 never
 		// what its live test needs: the pair's gates (a bridge's or funnel's
 		// source portal second), or the gate with its volume; the object's

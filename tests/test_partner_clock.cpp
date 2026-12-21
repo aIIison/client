@@ -2158,6 +2158,8 @@ namespace p2sr::tests {
                           // a part undone isn't one.
                           heard->m_replay.heard( "manager", "SetStateATrue", "", 1100 );
                           heard->m_replay.heard( "manager", "SetStateAFalse", "", 1100 );
+                          heard->m_replay.heard( "manager", "SetValue", "1", 1100 );
+                          heard->m_replay.heard( "manager", "SetValue", "0", 1100 );
                           heard->follow( 1151, 1151 );
                           all = all && heard->m_replay.track( ) == 650.0;
                           heard->m_replay.heard( "manager", "SetStateATrue", "", 1152 );

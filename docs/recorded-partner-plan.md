@@ -456,8 +456,10 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
 - *Found:* for each opening of a gate after the run's start (`m_open > run_start`): `c` is the
   first tick at or after `m_open` the partner's hull meets the gate. The gate's volume is its
   map box when the map's entity of that name is a brush (`map_io_entity_t::m_box`), else the
-  ball of `gate_reach` (128, a test chamber door's width) around `m_position`. No such tick, no
-  link.
+  ball of `gate_reach` (128, a test chamber door's width) around `m_position`. A fizzler also
+  stops the partner's portal shot: `c` is the shot's command tick when that is earlier, the
+  fizzler was off then, and the straight line from its eye to where the portal went crosses a
+  brush of the fizzler's name. Its lag is 1: a fizzler has no swing. No such tick, no link.
   - Not a link when a join's met input leads to the gate in the map's outputs (the join link
     covers it).
   - Not a link when the partner opened it itself. *Who opened it* is the **last activation
@@ -525,12 +527,16 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
   inputs true and false again. RP1 lists each as a `both_press` meeting with every button in
   `presses` (two or more), and twin levers stay (`press_pairs`). A link is a partner press of
   a group button at `q` when the group fired at or after `q` and the recording's runner
-  pressed another of its buttons. The block tick is before `q`.
+  pressed another of its buttons. The block tick is before `q`. Buttons are told apart by entity
+  and place, not name (Buttons' four are all `race_buttons`); the runner's is its last one down at
+  `q`, else its first after. A press lasts as long as the group's window, or the button's own
+  `Delay` when the group has none.
 - *Live:* when the recording's runner had its button down at `q`: free while our logic has
-  heard the runner's part and not its undoing (today's D3). When the recording's runner
-  pressed after `q` (the partner goes first and the button comes up on a timer): free when
+  heard the runner's part and not its undoing (today's D3). A listener without a name is heard
+  by the branch the runner's button sets (`SetValue` 1, undone by 0). When the recording's runner
+  pressed after `b` (the partner goes first and the button comes up on a timer): free when
   the runner is no farther from that next button of its own than the recording's runner was
-  at `q`, plus `hull_half` (kind 5's rule). No window is tuned: the map's own timers decide
+  at `b`, plus `hull_half` (kind 5's rule); twin levers take the distance at `q`. No window is tuned: the map's own timers decide
   whether the group fires.
 
 **8. Object, wait** (the partner takes what the runner or the world brought).

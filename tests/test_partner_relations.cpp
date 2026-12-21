@@ -429,6 +429,62 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the runner's own pair is a thing of the partner's from its portal
+		// placed over one of the two (at 106, shot at 100).
+		void own_pair( run_t& run, std::int32_t taken, const vector_t& over ) {
+			for( demos::gate_t& portal : run.m_demo.m_gates )
+				portal.m_owner = runner_entity;
+			run.m_demo.m_gates.push_back( gate( "orange portal 1", gate_kind_t::portal, taken, -1, over, partner_entity ) );
+			run.m_demo.m_gates.back( ).m_portal = 1;
+		}
+
+		bool test_touch_own_portals( ) {
+			run_t run = trip_run( 30, 106 );
+			own_pair( run, 106, exit_place );
+			run.build( );
+			const tie_t* keep = run.tie( tie_kind_t::keep );
+			const bool   kept = keep && run.m_demo.m_ties.size( ) == 1 && run.touched( thing_kind_t::portals, false, 49, 49 ) && keep->m_touch.m_made == -1 && keep->m_end == 100 &&
+			                  keep->m_block == 99 && keep->m_uses == 1 && keep->m_touch.m_gates[ 0 ].m_owner == runner_entity;
+
+			// placed beside it as the runner moves its own, and where it was
+			// once it is gone.
+			run_t beside = trip_run( 30, 106 );
+			own_pair( beside, 106, { exit_place.m_x + 80.0f, 0.0f, 0.0f } );
+			beside.build( );
+			run_t gone = trip_run( 30, 106 );
+			own_pair( gone, 107, exit_place );
+			gone.build( );
+
+			// the runner moves its exit at 80, the partner takes its entry at 106.
+			run_t moved = trip_run( 30, 80 );
+			own_pair( moved, 106, entry_place );
+			moved.m_demo.m_gates.front( ).m_close = 106;
+			moved.build( );
+			const tie_t* other = moved.tie( tie_kind_t::keep );
+			const bool   later = other && other->m_end == 100 && other->m_block == 99;
+
+			// its bridge out of its own pair.
+			run_t bridge;
+			bridge.runner( 200, { 0.0f, 0.0f, 172.0f } );
+			bridge.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			bridge.pair( 30, 106 );
+			own_pair( bridge, 106, exit_place );
+			bridge.carried( demos::carrier_kind_t::bridge, 40, 60 );
+			bridge.build( );
+			const tie_t* stood = bridge.tie( tie_kind_t::keep );
+			const bool   rides = stood && bridge.touched( thing_kind_t::bridge, false, 40, 60 ) && stood->m_end == 100;
+
+			const bool ok = kept && later && rides && !beside.touched( ) && !gone.touched( );
+			if( !ok ) {
+				run.print( "own pair" );
+				beside.print( "beside" );
+				gone.print( "gone before" );
+				moved.print( "moved" );
+				bridge.print( "own bridge" );
+			}
+			return ok;
+		}
+
 		// on its bridge, or in its funnel, from 40 to 60.
 		bool carrier_touched( demos::carrier_kind_t kind, thing_kind_t thing ) {
 			run_t run;
@@ -905,6 +961,7 @@ namespace p2sr::tests {
 		    { "partner relations hit bridge", test_hit_bridge },
 		    { "partner relations hit body", test_hit_body },
 		    { "partner relations touch portals", test_touch_portals },
+		    { "partner relations touch own portals", test_touch_own_portals },
 		    { "partner relations touch bridge", test_touch_bridge },
 		    { "partner relations touch funnel", test_touch_funnel },
 		    { "partner relations touch gate", test_touch_gate },

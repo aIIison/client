@@ -113,16 +113,37 @@ namespace p2sr::recorded_partner {
 			return one;
 		}
 
+		// the partner's portal that took one of the runner's down: placed on
+		// it, on the tick it goes. null when something else did (its own next
+		// shot, a fizzler).
+		const demos::gate_t* placed_over( const scan_t& scan, const demos::gate_t& gone ) noexcept {
+			const auto over = std::find_if( scan.m_demo.m_gates.begin( ), scan.m_demo.m_gates.end( ), [ & ]( const demos::gate_t& gate ) {
+				return gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == scan.m_own && gate.m_open == gone.m_close && serves( gone, gate.m_position );
+			} );
+			return over == scan.m_demo.m_gates.end( ) ? nullptr : &*over;
+		}
+
 		// a touch of a pair, or of what comes out of its exit: made by the
-		// shot of the later of the two, ended by the next shot of either.
+		// shot of the later of the two, ended by the next shot of either. the
+		// runner's own pair the partner only ends, by a portal placed over one.
 		touch_t pair_touch( const scan_t& scan, thing_kind_t kind, std::int32_t first, std::int32_t last, const demos::gate_t& entry, const demos::gate_t& exit ) noexcept {
 			touch_t              one   = touch( scan, kind, first, last );
 			const demos::gate_t& later = entry.m_open > exit.m_open ? entry : exit;
 			const demos::gate_t* ends  = closing( &entry, &exit, first );
 			one.m_gates[ 0 ]           = entry;
 			one.m_gates[ 1 ]           = exit;
-			one.m_made                 = shot_act( scan.m_demo, later, later.m_open );
-			one.m_end                  = ends ? shot_act( scan.m_demo, *ends, ends->m_close ) : none;
+			if( entry.m_owner != scan.m_own ) {
+				// the first of the two, though the runner had moved the other since.
+				for( const demos::gate_t* gone : { &entry, &exit } ) {
+					const demos::gate_t* over = placed_over( scan, *gone );
+					const std::int32_t   act  = over ? shot_act( scan.m_demo, *over, over->m_open ) : none;
+					if( over && ( one.m_end < 0 || act < one.m_end ) )
+						one.m_end = act;
+				}
+				return one;
+			}
+			one.m_made = shot_act( scan.m_demo, later, later.m_open );
+			one.m_end  = ends ? shot_act( scan.m_demo, *ends, ends->m_close ) : none;
 			return one;
 		}
 
@@ -166,12 +187,17 @@ namespace p2sr::recorded_partner {
 			return true;
 		}
 
+		// the runner's own pair is a thing of the partner's only when it ends it.
+		bool partners( const scan_t& scan, const touch_t& one ) noexcept {
+			return one.m_gates[ 0 ].m_owner == 0 || one.m_gates[ 0 ].m_owner == scan.m_own || one.m_end >= 0;
+		}
+
 		// a touch joins one of the same thing with no other ground between the
 		// two (a hop on it, a bump and then a stand). a body's or an object's
 		// joins one just before it in any case: a body moves, and both demos
 		// have a handover, some ticks apart.
 		void add( scan_t& scan, const touch_t& one ) {
-			if( one.m_first <= scan.m_demo.m_run_start )
+			if( one.m_first <= scan.m_demo.m_run_start || !partners( scan, one ) )
 				return;
 			const bool loose = one.m_kind == thing_kind_t::body || one.m_kind == thing_kind_t::object;
 			for( touch_t& known : scan.m_touches ) {
@@ -191,7 +217,30 @@ namespace p2sr::recorded_partner {
 			scan.m_touches.push_back( one );
 		}
 
-		// ---- through the partner's portals ---------------------------------------------
+		// ---- through a pair of portals --------------------------------------------------
+
+		// a tick the runner's trip count went up on, at its step into moments[ index ].
+		bool around_step( const demos::robot_track_t& runner, std::size_t index, std::int32_t tick ) noexcept {
+			return tick >= runner.m_moments[ index - 1 ].m_tick - max_step && tick <= runner.m_moments[ index ].m_tick + max_step;
+		}
+
+		// the count went up around the step and no other there is as fast: a
+		// trip between two near portals, in a guest's packets no faster than a
+		// fling.
+		bool fastest_counted( const demos::robot_track_t& runner, std::size_t index ) noexcept {
+			const std::vector< demos::track_moment_t >& moments = runner.m_moments;
+			const auto                                  speed   = [ & ]( std::size_t at ) {
+                return apart( moments[ at - 1 ].m_position, moments[ at ].m_position ) / static_cast< float >( moments[ at ].m_tick - moments[ at - 1 ].m_tick );
+			};
+			return std::any_of( runner.m_trips.begin( ), runner.m_trips.end( ), [ & ]( std::int32_t tick ) {
+				bool best = around_step( runner, index, tick );
+				for( std::size_t at = index - 1; best && at > 0 && around_step( runner, at, tick ); --at )
+					best = speed( at ) < speed( index );
+				for( std::size_t at = index + 1; best && at < moments.size( ) && around_step( runner, at, tick ); ++at )
+					best = speed( at ) < speed( index );
+				return best;
+			} );
+		}
 
 		// the runner's step into moments[ index ] is a portal trip: faster than
 		// a player moves, or its trip count went up around it and it is longer
@@ -199,30 +248,35 @@ namespace p2sr::recorded_partner {
 		bool trip_step( const demos::robot_track_t& runner, std::size_t index ) noexcept {
 			const demos::track_moment_t& from = runner.m_moments[ index - 1 ];
 			const demos::track_moment_t& to   = runner.m_moments[ index ];
-			if( trip( from.m_tick, from.m_position, to.m_tick, to.m_position ) )
-				return true;
-			return apart( from.m_position, to.m_position ) > jump_reach * static_cast< float >( to.m_tick - from.m_tick ) &&
-			       std::any_of( runner.m_trips.begin( ), runner.m_trips.end( ), [ & ]( std::int32_t tick ) {
-				       return tick >= from.m_tick - max_step && tick <= to.m_tick + max_step;
-			       } );
+			return trip( from.m_tick, from.m_position, to.m_tick, to.m_position ) ||
+			       ( apart( from.m_position, to.m_position ) > jump_reach * static_cast< float >( to.m_tick - from.m_tick ) &&
+			         std::any_of( runner.m_trips.begin( ), runner.m_trips.end( ), [ & ]( std::int32_t tick ) {
+				         return around_step( runner, index, tick );
+			         } ) );
 		}
 
 		void portal_touches( scan_t& scan ) {
 			for( std::size_t index = 1; index < scan.m_runner.m_moments.size( ); ++index ) {
-				if( !trip_step( scan.m_runner, index ) )
+				if( !trip_step( scan.m_runner, index ) && !fastest_counted( scan.m_runner, index ) )
 					continue;
-				const demos::track_moment_t& from = scan.m_runner.m_moments[ index - 1 ];
-				const demos::track_moment_t& to   = scan.m_runner.m_moments[ index ];
-				// placed between the runner's two packets, it is only up at the later.
-				for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
-					const demos::gate_t* entry = portal_near( scan.m_demo.m_gates, scan.m_own, tick, from.m_position );
-					const demos::gate_t* exit  = portal_near( scan.m_demo.m_gates, scan.m_own, tick, to.m_position );
-					if( !entry || !exit || entry == exit )
-						continue;
-					if( from.m_tick > scan.m_demo.m_run_start )
-						scan.m_touches.push_back( pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick, *entry, *exit ) );
-					break;
-				}
+				const demos::track_moment_t& from    = scan.m_runner.m_moments[ index - 1 ];
+				const demos::track_moment_t& to      = scan.m_runner.m_moments[ index ];
+				const auto                   through = [ & ]( std::int32_t owner ) {
+                    // placed between the runner's two packets, it is only up at the later.
+                    for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
+                        const demos::gate_t* entry = portal_near( scan.m_demo.m_gates, owner, tick, from.m_position );
+                        const demos::gate_t* exit  = portal_near( scan.m_demo.m_gates, owner, tick, to.m_position );
+                        if( !entry || !exit || entry == exit )
+                            continue;
+                        const touch_t one = pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick, *entry, *exit );
+                        if( from.m_tick > scan.m_demo.m_run_start && partners( scan, one ) )
+                            scan.m_touches.push_back( one );
+                        return true;
+                    }
+                    return false;
+				};
+				if( !through( scan.m_own ) )
+					through( 3 - scan.m_own );
 			}
 		}
 
@@ -346,7 +400,7 @@ namespace p2sr::recorded_partner {
 					if( bridge.m_source < 0 || bridge.m_tick > tick || ( bridge.m_until >= 0 && bridge.m_until <= tick ) || !hit( runner, index, { bridge.m_mins, bridge.m_maxs } ) )
 						continue;
 					const demos::gate_t* exit  = portal_gate( scan.m_demo.m_gates, bridge.m_source, tick );
-					const demos::gate_t* entry = exit && exit->m_owner == scan.m_own ? paired( scan.m_demo.m_gates, *exit, tick ) : nullptr;
+					const demos::gate_t* entry = exit ? paired( scan.m_demo.m_gates, *exit, tick ) : nullptr;
 					if( !entry )
 						continue;
 					touch_t one = pair_touch( scan, thing_kind_t::bridge, tick, last, *entry, *exit );
@@ -365,7 +419,7 @@ namespace p2sr::recorded_partner {
 		void carrier_touches( scan_t& scan ) {
 			for( const demos::carrier_use_t& use : scan.m_demo.m_carriers ) {
 				const demos::gate_t* exit  = use.m_player != scan.m_own && use.m_source >= 0 ? portal_gate( scan.m_demo.m_gates, use.m_source, use.m_tick ) : nullptr;
-				const demos::gate_t* entry = exit && exit->m_owner == scan.m_own ? paired( scan.m_demo.m_gates, *exit, use.m_tick ) : nullptr;
+				const demos::gate_t* entry = exit ? paired( scan.m_demo.m_gates, *exit, use.m_tick ) : nullptr;
 				if( !entry )
 					continue;
 				const bool   bridge = use.m_kind == demos::carrier_kind_t::bridge;
