@@ -306,10 +306,64 @@ why.
 
 ## Tasks
 
-Order: PB1 and PB2 at once (different folders). Then PB3, PB4, PB5, PB6, PB8, PB9, PB7 one
+Order: PB0, PB1 and PB2 at once (new files or different folders). PB0's report is read and Rule 5
+corrected before anything plays a tie. Then PB3, PB4, PB5, PB6, PB8, PB9, PB7 one
 after the other (all in `src/features/recorded_partner/`). Every PR targets `recorded-partner` and merges
 without waiting for CI. Every task: unit tests, one hidden game run per acceptance check
 (`scripts/game_test.ps1`), `docs/recorded_partner.md` updated for what it changes.
+
+### PB0: relations: the scan, over every record pair (#1562)
+
+- **Goal:** Rule 5's things, touches and ties, found from the demos of every chamber's record
+  pair without the game, and a report that shows where the rule has a hole. Nothing plays the
+  ties yet.
+- **Scope:** `src/features/demos/demo_carriers.h`, `demo_carriers.cpp` and their test file;
+  `docs/re/demo_carriers.md`; new `src/features/recorded_partner/partner_relations.h`,
+  `partner_relations.cpp`; `replay.h` (`m_ties` and its include only); `src/features/sources.cmake`;
+  new `tests/test_partner_relations.cpp` (registered in `tests/tests.h`, `tests/test_main.cpp`).
+- **Steps:**
+  1. Demo: `read_carriers` gets one more out parameter, `std::vector< bridge_box_t >& boxes`,
+     with `struct bridge_box_t { std::int32_t m_tick; std::int32_t m_until; std::int32_t
+     m_projected; std::int32_t m_source; vector_t m_mins; vector_t m_maxs; };`: each stretch of
+     ticks a `CProjectedWallEntity` had the same box in the world. The box is the class's
+     networked world box (expected props: `m_vWorldSpace_WallMins`, `m_vWorldSpace_WallMaxs`;
+     check the names in a demo's send table and write them into `docs/re/demo_carriers.md`).
+     If the class sends no world box, stop and say so on the issue.
+  2. `partner_relations.h`: constants `touch_reach` 8, `bump_loss` 100, `touch_live` 2;
+     `enum class thing_kind_t { portals, bridge, funnel, gate, body, object }`;
+     `struct touch_t { thing_kind_t m_kind; std::int32_t m_first; std::int32_t m_last; … what
+     its live test needs (the pair's gates, the stretch's source portal, the gate, the entity) }`;
+     `enum class tie_kind_t { keep, sync, ready }`;
+     `struct tie_t { tie_kind_t m_kind; touch_t m_touch; std::int32_t m_block; std::int32_t
+     m_end; std::int32_t m_takeoff; vector_t m_place; std::int32_t m_uses; }`;
+     `void build_relations( replay_demo_t& demo, const demos::robot_track_t& runner,
+     const demos::robot_track_t& partner )` filling `demo.m_ties`, sorted by `m_block`. All six
+     kinds of touches, all three kinds of ties. Constants for sync and ready: `takeoff_reach` 64,
+     and `ready_reach`, which is PB2's. A sync tie holds the run's R's takeoff tick and place, a
+     ready tie the run's R's place at `b`. Loader thread.
+  3. The portal and gate touches are found by the code that finds the portal hold and the gate
+     hold today, called or copied here (PB8 deletes the old ones); the bridge, funnel and body stands from `demo.m_carriers` and the
+     runner's `m_grounds`; the hits by one function used for bridge and body; the object
+     touches from both robots' `carried` and `taken`.
+  4. The report: a test that runs when `P2SR_TEST_DEMOS` and `P2SR_TEST_GAME` are set, as the
+     world record tests in `tests/test_partner_links.cpp` do. For each pair, both sides, it prints
+     every tie (kind, thing, `k`, `b`, `e`, `a_R`), every touch without a tie and why, and every
+     **unexplained wait**: a stretch of 30 ticks or more in which P stood on the ground within 32
+     units and which no tie's `b` or window lies in, with what R did in the 30 ticks before P
+     moved again (took off, landed, portal placed, press, pickup, drop, trip).
+- **Acceptance:**
+  - [ ] unit, demo: a made-up entity stream gives the bridge's box and its ticks.
+  - [ ] unit, a hit: R rising under P's bridge and stopped → a bridge touch; R walking under it
+        → none; R rising past it without losing speed → none; R flying into a standing P and
+        stopped → a body touch; the robots walking side by side → none.
+  - [ ] unit, touches: one test per row of the touch table, from a made-up recording.
+  - [ ] unit, ties: one test per row of the tie table, and one each for "no on-ground tick", an
+        object taken in the air (sync, not ready) and one taken at rest (neither).
+  - [ ] the report over every record pair, both sides, with a short reading of it: for
+        Cooperative Bridges, Vertical Flings, Multifling, Funnel Catch, Team Retrieval and Fling
+        Block, which tie stands for the trick, or that there is none and what the demo shows
+        there; and the unexplained waits grouped by what R did.
+- **Verification:** headless. **OS:** both. **Depends on:** nothing.
 
 ### PB1: engine: a hull trace, whether the robots collide, a field inside a struct (#1548)
 
@@ -505,50 +559,21 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
   - [ ] no doc names a deleted link kind.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB9.
 
-### PB8: relations: touches, and keep (#1557)
+### PB8: relations: play keep (#1557)
 
-- **Goal:** Rule 5's things, touches and keep ties, in place of the hold links.
-- **Scope:** `src/features/demos/demo_carriers.h`, `demo_carriers.cpp` and their test file;
-  `docs/re/demo_carriers.md`; `src/features/recorded_partner/` (new `partner_relations.h`,
-  `partner_relations.cpp`); `src/features/sources.cmake`; new `tests/test_partner_relations.cpp`
-  (registered in `tests/tests.h`, `tests/test_main.cpp`); `tests/test_partner_links.cpp`,
-  `tests/test_partner_clock.cpp`; `tests/game/` (new cfgs).
+- **Goal:** the partner plays PB0's keep ties, in place of the hold links.
+- **Scope:** `src/features/recorded_partner/`; `tests/test_partner_relations.cpp`,
+  `tests/test_partner_links.cpp`, `tests/test_partner_clock.cpp`; `tests/game/` (new cfgs).
 - **Steps:**
-  1. Demo: `read_carriers` gets one more out parameter, `std::vector< bridge_box_t >& boxes`,
-     with `struct bridge_box_t { std::int32_t m_tick; std::int32_t m_until; std::int32_t
-     m_projected; std::int32_t m_source; vector_t m_mins; vector_t m_maxs; };`: each stretch of
-     ticks a `CProjectedWallEntity` had the same box in the world. The box is the class's
-     networked world box (expected props: `m_vWorldSpace_WallMins`, `m_vWorldSpace_WallMaxs`;
-     check the names in a demo's send table and write them into `docs/re/demo_carriers.md`).
-     If the class sends no world box, stop and say so on the issue.
-  2. `partner_relations.h`: constants `touch_reach` 8, `bump_loss` 100, `touch_live` 2;
-     `enum class thing_kind_t { portals, bridge, funnel, gate, body, object }`;
-     `struct touch_t { thing_kind_t m_kind; std::int32_t m_first; std::int32_t m_last; … what
-     its live test needs (the pair's gates, the stretch's source portal, the gate, the entity) }`;
-     `enum class tie_kind_t { keep, sync, ready }`;
-     `struct tie_t { tie_kind_t m_kind; touch_t m_touch; std::int32_t m_block; std::int32_t
-     m_end; std::int32_t m_takeoff; vector_t m_place; std::int32_t m_uses; }`;
-     `void build_relations( replay_demo_t& demo, const demos::robot_track_t& runner,
-     const demos::robot_track_t& partner )` filling `demo.m_ties`, sorted by `m_block`. This
-     task builds the touches of all six kinds and the keep ties only. Loader thread.
-  3. The portal and gate touches are found by the code that finds the portal hold and the gate
-     hold today, moved here; the bridge, funnel and body stands from `demo.m_carriers` and the
-     runner's `m_grounds`; the hits by one function used for bridge and body; the object
-     touches from both robots' `carried` and `taken`.
-  4. `Replay`: one `tie_state_t { std::int32_t m_since; bool m_touching; bool m_ended;
+  1. `Replay`: one `tie_state_t { std::int32_t m_since; bool m_touching; bool m_ended;
      std::int32_t m_trips; }` per tie, kept in `clock_save_t`. Each server tick the live test of
      every tie whose thing is up runs; `advance` stands at a keep tie's `m_block` as Rule 5
      says. Cue words: "Partner keeps this for you". Status: `stands (keep: <thing kind>)`.
-  5. Delete the hold side of the portal, gate, contact and carrier links in `build_links` and
+  2. Delete the hold side of the portal, gate, contact and carrier links in `build_links` and
      `Replay::passes`, and what only they used.
-  6. `build_track` calls `build_relations` after `build_body`. Every tie is logged once when
+  3. `build_track` calls `build_relations` after `build_body`. Every tie is logged once when
      built: kind, thing, `k`, `b`, `e`.
 - **Acceptance:**
-  - [ ] unit, demo: a made-up entity stream gives the bridge's box and its ticks.
-  - [ ] unit, a hit: R rising under P's bridge and stopped → a bridge touch; R walking under it
-        → none; R rising past it without losing speed → none; R flying into a standing P and
-        stopped → a body touch; the robots walking side by side → none.
-  - [ ] unit, touches: one test per row of the touch table, from a made-up recording.
   - [ ] unit, keep: P stands at `b` until the live touch ended; with the run's R still touching
         at `b`, until the live touch is `b - k` ticks old; a pair touched twice asks two trips;
         no on-ground tick in `[k, e)` gives no tie.
@@ -557,31 +582,26 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
         `p2sr_status` shows `stands (keep: bridge)` before the partner's shot in the second
         room; the runner teleported against the bridge from below frees it.
   - [ ] game: `partner_full_runs.ps1` passes as after PB6.
-- **Verification:** needs-game. **OS:** both. **Depends on:** PB6.
+- **Verification:** needs-game. **OS:** both. **Depends on:** PB0, PB6.
 
-### PB9: relations: sync and ready (#1560)
+### PB9: relations: play sync and ready (#1560)
 
-- **Goal:** Rule 5's sync and ready ties.
+- **Goal:** the partner plays PB0's sync and ready ties.
 - **Scope:** `src/features/recorded_partner/`, `tests/test_partner_relations.cpp`,
   `tests/test_partner_clock.cpp`, `tests/game/` (new cfgs).
 - **Steps:**
-  1. Constants in `partner_relations.h`: `takeoff_reach` 64. `ready_reach` is PB2's.
-  2. `build_relations` adds the sync and ready ties as Rule 5's table says. A sync tie holds the
-     run's R's takeoff tick and place; a ready tie the run's R's place at `b`.
-  3. `Replay` keeps our R's flight: the server tick and place it last left the ground
+  1. `Replay` keeps our R's flight: the server tick and place it last left the ground
      (`player_state_t::m_grounded` going false), cleared when it is on the ground again.
-  4. `advance`: at an on-ground tick `T` inside a sync tie's window, stand unless our R's flight
+  2. `advance`: at an on-ground tick `T` inside a sync tie's window, stand unless our R's flight
      matches and is at least `T - m_takeoff` ticks old. At a ready tie's `m_block`, stand until
      our R is within `ready_reach` of `m_place`.
-  5. Cue words: sync "Partner waits for your jump", ready "Partner waits for you to be in
+  3. Cue words: sync "Partner waits for your jump", ready "Partner waits for you to be in
      place". Status: `stands (sync)`, `stands (ready)`.
 - **Acceptance:**
-  - [ ] unit, sync: a tie only when the run's R is in the air at the touch and the thing is P's
-        body or was made in `(a_R, k]`; P stands at `a_R` until the fake R takes off within
+  - [ ] unit, sync: P stands at `a_R` until the fake R takes off within
         `takeoff_reach`, then goes tick for tick; a takeoff elsewhere doesn't count; R landing
         before P is through makes P stand again; P late goes at once.
-  - [ ] unit, ready: an object let go and taken before rest by an R on the ground gives a ready
-        tie; taken by an R in the air gives a sync tie instead; taken at rest gives neither.
+  - [ ] unit, ready: P stands at `b` until R is within `ready_reach` of the tie's place.
   - [ ] game, Vertical Flings with the runner left at spawn: the partner ends with
         `stands (sync)` before the shot that catches the runner, and the PR gives the tie's
         ticks from the log.
