@@ -1046,7 +1046,7 @@ are not visible.
 **A portal on a panel (#1574).** The place is `m_ptOrigin`. `m_vecOrigin` is from the portal's
 parent when it has one, the same as in demos (#1570, under "What a coop player carries, in its
 demo"). Found by name in the client's receive table at run time (`0x1014` on Windows). Seen by a
-real guest over loopback (`tests/game/coop_guest_panel_portal_host.cfg`), on Catapult Catch's
+real guest over loopback (`tests/game/coop_guest_panel_portal.ps1`), on Catapult Catch's
 panel `fling_panel_1`:
 
 | Portal | Server's event | Guest, `m_vecOrigin` | Guest, `m_ptOrigin` |
