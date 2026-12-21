@@ -55,19 +55,13 @@ namespace p2sr::recorded_partner {
 			return none;
 		}
 
-		// a bunny hop's landing counts, though the demo has it for one packet
-		// only: our runner's shows as one tick on the ground too.
-		bool runner_on_ground( const scan_t& scan, std::int32_t tick ) noexcept {
-			return stands( scan.m_runner_stands, tick ) || ( demos::ground_at( scan.m_runner, tick ) >= 0 && demos::ground_at( scan.m_runner, tick - 1 ) < 0 );
-		}
-
 		// the runner's last tick on the ground before the flight it was in at
 		// tick, or landed from then; -1 when it stood or walked.
 		std::int32_t takeoff( const scan_t& scan, std::int32_t tick ) noexcept {
 			std::int32_t from = tick - 1;
 			if( stands( scan.m_runner_stands, from ) )
 				return none;
-			while( from > 0 && !runner_on_ground( scan, from ) )
+			while( from > 0 && !stands( scan.m_runner_stands, from ) )
 				--from;
 			return from > 0 ? from : none;
 		}
@@ -75,7 +69,7 @@ namespace p2sr::recorded_partner {
 		// its first tick on the ground after tick; -1 for none.
 		std::int32_t landing( const scan_t& scan, std::int32_t tick ) noexcept {
 			while( ++tick <= scan.m_runner.m_moments.back( ).m_tick ) {
-				if( runner_on_ground( scan, tick ) )
+				if( stands( scan.m_runner_stands, tick ) )
 					return tick;
 			}
 			return none;

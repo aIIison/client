@@ -70,12 +70,16 @@ That covers:
 
 - **P**: the partner. **R**: the runner (the human).
 - **Track tick** `t`: a tick of P's recording. `p(t)`: where `Replay::place` puts P for it.
-- **On the ground** at `t`: `demos::ground_at( P's robot track, t ) != -1`, and when that goes to
-  -1 within the next `max_step` (4) ticks, `grounded( moments, t )` (`partner_links.h`) too: a
-  guest's demo knows its ground only every 3 to 4 ticks, so it says "on the ground" for a packet
-  after a jump. Not everywhere: a robot on stairs, a slope or a lift moves up and down while it
-  stands (a quarter of the records' flights would be such walks).
-- **World ground**: ground entity 0. It can't be missing, so it is never checked.
+- **On the ground** at `t`: `demos::ground_at( P's robot track, t ) != -1`, except that a run of
+  such ticks ends where the robot left: its last ticks, at most `max_step` (4), don't count while
+  the path moves up or down faster than `standing_speed` or went through a portal. The recorded
+  ground is only as new as the demo's last packet (a tick late for a host, up to a packet for a
+  guest), so it goes on after a jump or a fall. Nowhere else: a robot on stairs, a slope or a lift
+  moves up and down while it stands (a quarter of the records' flights would be such walks). When
+  nothing is left (a landing it jumped off before the packet came), its lowest tick there counts.
+- **World ground**: ground entity 0. It can't be missing, so it is never checked. Next to a portal
+  a robot stands on the portal's own copy of the world round it, an entity (`CPSCollisionEntity`);
+  the robot track reads that as 0 too.
 - **Step** `t`: the move from `p(t-1)` to `p(t)`.
 - **Flight**: a longest run of ticks not on the ground. Its **takeoff** `a` is the on-ground
   tick before it, its **landing** `L` the on-ground tick after it (none when the track ends in
@@ -134,9 +138,15 @@ for good against a wall it only grazes. Loose objects don't block P (as today).
   `body_lift` when P's recorded ground at `t` is R. What is left of P's width, at most 3 units,
   is pushed sideways off R when P is placed (`beside`), never up or down: the game holds a player
   another one is placed in.
-- floor: x and y as the sweep, z 0 to 1, moved from `p(t) + (0 0 floor_up)` (18) to
-  `p(t) - (0 0 floor_down)` (8), against everything but P. There is a floor when it hits or
-  starts solid.
+- floor: x and y the player's whole width (`hull_half`, 16: its last unit on an edge holds it),
+  z 0 to 1, moved from `p(t) + (0 0 floor_reach)` to `p(t) - (0 0 floor_reach)` (18, the game's
+  step height: on stairs the path is that far over the step below), against everything but P.
+  There is a floor when it hits. That wide it can start in a wall P stands at, which says nothing:
+  then the sweep's own width decides, and there is a floor when it hits or starts solid.
+- a floor's last `max_step` ticks aren't checked: P may already be on the next one ("Words").
+- a floor P stood on within `portal_zone` of a linked pair's portal may be at the pair's other end,
+  where no trace from here finds it. Such a floor has that pair, as a trip: it is there when the
+  hull hits, or when the pair serves; and its verdict is the trip's.
 - `portal_zone` 72: a portal's half height 54, plus the hull's 16, plus 2.
 
 **What S3 gives for free:** a bridge out of anyone's portal, a lift that isn't back yet, a cube
@@ -173,7 +183,7 @@ Each item gets one **verdict**, also at build, from the recording alone:
 
 | Item | **required** when | else |
 |---|---|---|
-| trip | both recorded portals of the pair were already placed there at `a` (their gate's `m_open <= a`) | trusted |
+| trip, or floor in a portal | both recorded portals of the pair were already placed there at `a` (their gate's `m_open <= a`) | trusted |
 | funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`, none when straight from the projector) and that portal's partner were placed at `a`, and its projector, if it changed, was on | trusted |
 | floor on R | the recording's R at `a` was within 32 units of where it was at `L` | trusted |
 | floor on anything else | never | ignored |
@@ -515,8 +525,8 @@ last. Every PR targets
   `tests/test_partner_body.cpp`; `src/features/sources.cmake`, `tests/tests.h`,
   `tests/test_main.cpp` (register only). No other file.
 - **Provides** (names fixed):
-  - constants: `body_half` 13, `body_lift` 19, `body_top` 71, `body_top_ducked` 35, `floor_up`
-    18, `floor_down` 8, `portal_zone` 72, `ready_reach` 128, `rejoin_rest` 30.
+  - constants: `body_half` 13, `body_lift` 19, `body_top` 71, `body_top_ducked` 35, `floor_reach`
+    18, `portal_zone` 72, `ready_reach` 128, `rejoin_rest` 30.
   - `enum class body_reason_t { none, portals, runner, door, bridge, floor, funnel, ready }`.
   - `struct body_world_t`: function pointers plus a context, one per live read: `m_sweep` (as
     `EngineBridge::sweep`), `m_pair_serves( entry, exit )`, `m_carrier_serves( use )`,
