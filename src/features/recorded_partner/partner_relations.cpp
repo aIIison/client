@@ -16,6 +16,7 @@ namespace p2sr::recorded_partner {
 		constexpr std::int32_t none{ -1 };
 
 		constexpr const char* why_kept{ "nothing to wait for: made before the runner's flight, not ended after it" };
+		constexpr const char* why_again{ "through them before: kept from the first time" };
 		constexpr const char* why_flew{ "no ground under the partner before its act" };
 
 		// the run of one side, as the scan reads it.
@@ -584,8 +585,9 @@ namespace p2sr::recorded_partner {
 			const std::int32_t block = flown < 0 ? none : last_standing( scan, scan.m_demo.m_run_start + 1, flown );
 			if( block >= 0 )
 				tie( scan, tie_kind_t::ready, touch, block, flown, none, 0, ties );
-			if( untied && !again && ties.size( ) == before )
-				untied->push_back( { touch, flown < 0 ? why_kept : why_flew } );
+			if( untied && ties.size( ) == before )
+				untied->push_back( { touch, again ? why_again : flown < 0 ? why_kept
+				                                                          : why_flew } );
 		}
 	}
 

@@ -73,6 +73,17 @@ namespace p2sr::tests {
 		io.m_entities.push_back( entity );
 	}
 
+	// a robot from its last moment on to a place it is at on a tick, a
+	// moment a tick; its first is at 0, there already.
+	inline void moves( demos::robot_track_t& track, std::int32_t last, const vector_t& to ) {
+		const std::int32_t first = track.m_moments.empty( ) ? 0 : track.m_moments.back( ).m_tick;
+		const vector_t     from  = track.m_moments.empty( ) ? to : track.m_moments.back( ).m_position;
+		for( std::int32_t tick = track.m_moments.empty( ) ? 0 : first + 1; tick <= last; ++tick ) {
+			const float part = last > first ? static_cast< float >( tick - first ) / static_cast< float >( last - first ) : 1.0f;
+			track.m_moments.push_back( { tick, { from.m_x + ( to.m_x - from.m_x ) * part, from.m_y + ( to.m_y - from.m_y ) * part, from.m_z + ( to.m_z - from.m_z ) * part }, { }, false } );
+		}
+	}
+
 	inline demos::press_change_t press( std::int32_t tick, bool down, const char* name, std::int32_t entity = 9 ) {
 		demos::press_change_t one{ };
 		one.m_tick   = tick;
@@ -87,6 +98,63 @@ namespace p2sr::tests {
 	inline const std::uint8_t* bytes_of( const std::string& text ) noexcept {
 		return reinterpret_cast< const std::uint8_t* >( text.data( ) );
 	}
+
+	// every coop chamber's record pair (tests/game/partner_full_runs.ps1), by board demo id.
+	struct board_pair_t {
+		const char* m_name;
+		const char* m_blue;
+		const char* m_orange;
+	};
+	inline constexpr board_pair_t board_pairs[]{
+	    { "Doors", "184545", "184544" },
+	    { "Buttons", "111781", "111780" },
+	    { "Lasers", "67590", "67591" },
+	    { "Rat Maze", "185505", "185504" },
+	    { "Laser Crusher", "156180", "156179" },
+	    { "Behind the Scenes", "84064", "84065" },
+	    { "Flings", "131849", "131850" },
+	    { "Infinifling", "160256", "160257" },
+	    { "Team Retrieval", "126674", "126673" },
+	    { "Vertical Flings", "95163", "95164" },
+	    { "Catapults", "174733", "174734" },
+	    { "Multifling", "139389", "139388" },
+	    { "Fling Crushers", "124195", "124194" },
+	    { "Industrial Fan", "159484", "159483" },
+	    { "Cooperative Bridges", "158705", "158704" },
+	    { "Bridge Swap", "58948", "58947" },
+	    { "Fling Block", "144537", "144538" },
+	    { "Catapult Block", "111166", "111165" },
+	    { "Bridge Fling", "84830", "84831" },
+	    { "Turret Walls", "106471", "106472" },
+	    { "Turret Assassin", "111201", "111200" },
+	    { "Bridge Testing", "129454", "129453" },
+	    { "Cooperative Funnels", "158095", "158096" },
+	    { "Funnel Drill", "109592", "109591" },
+	    { "Funnel Catch", "143921", "143923" },
+	    { "Funnel Laser", "111799", "111800" },
+	    { "Cooperative Polarity", "85113", "85112" },
+	    { "Funnel Hop", "145642", "145643" },
+	    { "Advanced Polarity", "160008", "160009" },
+	    { "Funnel Maze", "158499", "158500" },
+	    { "Turret Warehouse", "184368", "184367" },
+	    { "Repulsion Jumps", "127362", "127363" },
+	    { "Double Bounce", "109520", "109519" },
+	    { "Bridge Repulsion", "63892", "63893" },
+	    { "Wall Repulsion", "85066", "85067" },
+	    { "Propulsion Crushers", "144628", "144627" },
+	    { "Turret Ninja", "97171", "97172" },
+	    { "Propulsion Retrieval", "151101", "151102" },
+	    { "Vault Entrance", "175094", "175095" },
+	    { "Separation", "144261", "144260" },
+	    { "Triple Axis", "96211", "96212" },
+	    { "Catapult Catch", "56453", "56452" },
+	    { "Bridge Gels", "139238", "139239" },
+	    { "Maintenance", "171525", "171526" },
+	    { "Bridge Catch", "89245", "89246" },
+	    { "Double Lift", "187335", "187336" },
+	    { "Gel Maze", "183767", "183768" },
+	    { "Crazier Box", "145511", "145512" },
+	};
 
 	// a board pair read as Replay::load reads it, with its track and links
 	// built, and its map's entities; other "" for a run with only the partner's demo.

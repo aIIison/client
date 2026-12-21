@@ -1,8 +1,10 @@
 #include "tests.h"
 
 #include <cstdio>
+#include <cstring>
 
-int main( ) {
+// with an argument, only the tests with that text in their name.
+int main( int count, char** arguments ) {
 	using namespace p2sr::tests;
 
 	// every area is registered here once; areas add tests in their own file.
@@ -60,6 +62,7 @@ int main( ) {
 	    partner_links_tests,
 	    partner_body_tests,
 	    partner_relations_tests,
+	    partner_sim_tests,
 	};
 
 	bool passed = true;
@@ -67,7 +70,9 @@ int main( ) {
 		const test_table_t table = area( );
 		for( std::size_t i = 0; i < table.m_count; ++i ) {
 			const test_t& test = table.m_tests[ i ];
-			const bool    ok   = test.m_run( );
+			if( count > 1 && !std::strstr( test.m_name, arguments[ 1 ] ) )
+				continue;
+			const bool ok = test.m_run( );
 			std::printf( "%s=%s ", test.m_name, ok ? "ok" : "FAIL" );
 			passed = passed && ok;
 		}

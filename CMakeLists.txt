@@ -267,6 +267,8 @@ add_executable(p2sr_tests
   tests/test_partner_links.cpp
   tests/test_partner_body.cpp
   tests/test_partner_relations.cpp
+  tests/partner_sim.cpp
+  tests/test_partner_sim.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
