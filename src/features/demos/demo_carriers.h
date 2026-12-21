@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game_state.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -30,10 +32,21 @@ namespace p2sr::demos {
 		std::int32_t   m_source;     // its m_hSourcePortal; -1 from the projector itself
 	};
 
-	// a demo's uses, by tick: each robot's while the demo had it in view.
-	// false when the demo's entities can't be read to the end (out then
-	// holds those read before).
-	bool read_carriers( const std::uint8_t* bytes, std::size_t size, std::vector< carrier_use_t >& out );
+	// one stretch of ticks a bridge's projected stretch had the same box in
+	// the world and the same source, while the demo had it in view.
+	struct bridge_box_t {
+		std::int32_t m_tick;       // the server's tick of its first packet
+		std::int32_t m_until;      // of the first packet it no longer did; -1 to the demo's end
+		std::int32_t m_projected;  // the projected stretch's entity index
+		std::int32_t m_source;     // its m_hSourcePortal; -1 from the projector itself
+		vector_t     m_mins;
+		vector_t     m_maxs;
+	};
+
+	// a demo's uses, by tick: each robot's while the demo had it in view;
+	// and every bridge's boxes, by tick. false when the demo's entities can't
+	// be read to the end (out and boxes then hold those read before).
+	bool read_carriers( const std::uint8_t* bytes, std::size_t size, std::vector< carrier_use_t >& out, std::vector< bridge_box_t >& boxes );
 
 	// one robot's uses (player 1 or 2) from another demo of the same run
 	// replace that robot's in uses: its own demo always has it in view.

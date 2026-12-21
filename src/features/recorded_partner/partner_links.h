@@ -19,6 +19,7 @@
 // still needs. found once, offline, from the recording of both robots, on the
 // loader thread; Replay plays them (AT3). nothing here runs per frame.
 namespace p2sr::recorded_partner {
+	struct partner_outcome_t;
 	struct replay_demo_t;
 
 	// faster than the game lets a player move (sv_maxvelocity on each axis): a
@@ -173,13 +174,51 @@ namespace p2sr::recorded_partner {
 	void build_links( replay_demo_t& demo, const meetings::meetings_t* meetings, const demos::map_io_t* io, const demos::robot_track_t* runner,
 	                  const demos::robot_track_t* partner = nullptr, const demos::robot_track_t* seen = nullptr );
 
-	// ---- shared with the partner's clock (partner_clock.cpp) ----------------------
+	// ---- shared with the partner's clock and its relations (partner_clock.cpp, partner_relations.cpp) ----
 
 	// owner's portal up at tick nearest to at, within gate_reach; null for none.
 	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick, const vector_t& at ) noexcept;
 	// the robot's moment at or before tick, null before the first or in a gap
 	// of the track (max_moment_gap).
 	const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept;
+	// the partner's press of a button that did what the demo has at tick: the
+	// command of the last one in [tick - outcome_early - shot_span, tick];
+	// tick - outcome_early without one.
+	std::int32_t press_act( const replay_demo_t& demo, std::uint32_t button, std::int32_t tick ) noexcept;
+	// its shot that placed or ended a portal at tick (AT7: a hold's limit is
+	// the act that ends what it holds, not the demo's tick a packet later).
+	std::int32_t shot_act( const replay_demo_t& demo, const demos::gate_t& portal, std::int32_t tick ) noexcept;
+	// the tick the partner let go of a floor button it pressed; -1 when it
+	// never did, or the button came up some other way.
+	std::int32_t held_until( const replay_demo_t& demo, const partner_outcome_t& press ) noexcept;
+	// the earlier close at or after k of a pair, the gate that closes then; null for none.
+	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept;
+	// a portal gate of an entity, open at a tick; null for none.
+	const demos::gate_t* portal_gate( const std::vector< demos::gate_t >& gates, std::int32_t entity, std::int32_t tick ) noexcept;
+	// the other portal of a portal's owner, open at a tick; null for none.
+	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one, std::int32_t tick ) noexcept;
+	// a gate a robot can wait at: a door, fizzler, mover or projector.
+	bool waited_gate( demos::gate_kind_t kind ) noexcept;
+	// a gate's volume: its map box when the map's entity of that name is a
+	// brush, else the ball of gate_reach around it.
+	volume_t volume_of( const demos::gate_t& gate, const demos::map_io_t* io ) noexcept;
+	// every entity of the map whose outputs lead to the gate, through any
+	// inputs (a visited list, max_depth): a source ends its way back.
+	std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate );
+	// a button (by name or place) is one of a gate's sources (behind).
+	bool leads_to( const demos::map_io_t& io, const std::vector< std::size_t >& sources, const char* name, const vector_t& position ) noexcept;
+	// the first tick from from on (to before until, -1: no end) that a
+	// track's hull meets the volume; -1 for none.
+	template < typename moment_t >
+	std::int32_t first_meet( const std::vector< moment_t >& moments, const volume_t& volume, std::int32_t from, std::int32_t until ) noexcept {
+		for( const moment_t& moment : moments ) {
+			if( until >= 0 && moment.m_tick >= until )
+				break;
+			if( moment.m_tick >= from && meets( volume, moment.m_position ) )
+				return moment.m_tick;
+		}
+		return -1;
+	}
 	// the map's entity of a targetname (any case); null for none.
 	const demos::map_io_entity_t* named( const demos::map_io_t& io, const char* name ) noexcept;
 	// an output's target names the entity (a target may end in '*').

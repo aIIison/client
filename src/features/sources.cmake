@@ -127,6 +127,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/partner_body.cpp
   src/features/recorded_partner/partner_clock.cpp
   src/features/recorded_partner/partner_links.cpp
+  src/features/recorded_partner/partner_relations.cpp
   src/features/recorded_partner/outcomes.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/presses.cpp

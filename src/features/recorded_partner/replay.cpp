@@ -543,7 +543,7 @@ namespace p2sr::recorded_partner {
 		held_from( carried, demo.m_held );
 		demos::read_gate_changes( data, size, seen_by( demo.m_robot ), demo.m_gate_changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
-		demos::read_carriers( data, size, demo.m_carriers );
+		demos::read_carriers( data, size, demo.m_carriers, demo.m_bridges );
 		demos::read_laser_strikes( data, size, demo.m_strikes );
 		demos::read_presses( data, size, demo.m_presses );
 		outcomes_from( demo, nullptr, demo.m_outcomes );
@@ -588,8 +588,11 @@ namespace p2sr::recorded_partner {
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
 		// its own robot's bridges and funnels, which its demo always has in view.
 		std::vector< demos::carrier_use_t > carriers;
-		if( demos::read_carriers( other, size, carriers ) )
+		std::vector< demos::bridge_box_t >  bridges;
+		if( demos::read_carriers( other, size, carriers, bridges ) ) {
 			demos::take_carriers( demo.m_carriers, carriers, portal_owner( robot ) );
+			demo.m_bridges.insert( demo.m_bridges.end( ), bridges.begin( ), bridges.end( ) );
+		}
 		std::vector< demos::laser_strike_t > strikes;
 		demos::read_laser_strikes( other, size, strikes );
 		demo.m_strikes.insert( demo.m_strikes.end( ), strikes.begin( ), strikes.end( ) );

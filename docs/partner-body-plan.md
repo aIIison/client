@@ -58,8 +58,9 @@ That covers:
 | The player takes a portal away while the partner flies to it | the partner misses for real, falls, and comes back |
 | The player hits their head on the partner's bridge, and only then the partner moves its portal (Cooperative Bridges) | keep: the hit is a touch of the bridge; the partner stands before its shot until the player has touched it |
 | The player stays in the partner's portal and the partner shoots it away some ticks later | keep: the partner shoots when our player has been in it as long as the run's had |
-| The partner stands in the player's flight to block them (Multifling's catapult) | keep: it stays until the player has hit it |
-| The partner jumps into the player's flight, or catches the falling player with a portal (Vertical Flings), or times a crouch and a shot off the player in a funnel (Funnel Catch) | sync: it stands at the tick the run's player took off until ours does, then keeps pace with our flight |
+| The partner stands in the player's flight to block them | keep: it stays until the player has hit it |
+| The partner jumps into the player's flight, or catches the falling player with a portal (Vertical Flings), with both feet on the ground at some point of that flight | sync: it stands until our player is on the run's flight path, then keeps pace with them |
+| The partner is in the air itself when it does so (Multifling's catapult, Funnel Catch's last shot) | ready: it stands before its own jump until our player is where the run's was at some time from that jump to the touch |
 | A ball handed over by grab (Team Retrieval) | keep: it stands with the ball until the player has taken it |
 | A ball thrown to the player | ready when the player stands (it throws once the player is where the run's was), sync when the player is in the air |
 | A ball the player hands or throws to the partner | the partner's own need: today's object wait |
@@ -210,18 +211,21 @@ R's touches of them, and the ties each touch puts on P's clock. Nothing in it kn
 beyond the two tables.
 
 **P's things.** Each has the act of P that made it and, when P ended it, the act that ended it.
-An act's tick is its command's (a shot's as `ending_act` finds it today).
+An act's tick is its command's (`shot_act`, `press_act`).
 
 | Thing | Made by | Ended by |
 |---|---|---|
 | P's portal pair, as it stands | the shot that placed the later of the two | P's next shot of either |
 | a bridge or funnel stretch out of a P portal | as that portal's pair | as that portal's pair |
 | a gate P holds open (today's gate hold: press, release) | the press | the release |
-| P's body, where it is | being there | moving more than `hull_half` away |
+| P's body, where it is | coming there: the first tick of its stay within `hull_half` of its place at `k` | moving more than `hull_half` away |
 | an object P holds, or let go of and still moving (`carried_t`, up to `m_rest`) | the pickup; once let go, the drop | P moving more than `hull_half` from where R took it |
 
 **R's touches.** A touch has a first tick `k` and a last tick `k_end`. The same test runs on the
-recording and on our game.
+recording and on our game. One touch of a bridge or of P's body lasts while R is on it, or in the
+air with that thing still straight below it: hopping along a bridge is one touch. Contacts with
+the same thing and no other ground between them are one touch, a funnel's too. A trip through
+portals is a touch of its own.
 
 | Touch | In the recording | In our game |
 |---|---|---|
@@ -232,34 +236,60 @@ recording and on our game.
 | on or against P's body | R's ground is P, or **a hit** on P | today's on-top test, or R in the air with its box within `touch_live` of P's |
 | takes P's object | R picks up an entity of P's `carried` at a tick in its `[m_picked, m_rest]` (R's `carried`, or `taken`) | R's `m_hAttachedObject` is that entity |
 
-**A hit:** three moments of R's track in a row, `m0`, `m1`, `m2`, at most 4 ticks apart each; R
-in the air at `m1` (`ground_at == -1`, `funnel_at == -1`); R's box at `m1` (x, y ±16; z 0 to 72,
-or 36 ducked) within `touch_reach` (8) of the thing's box; and R's speed toward the thing drops
-by `bump_loss` (100 units a second) or more from the step before `m1` to the step after. Speeds
-are the place's change over the ticks between, times 60. "Toward the thing" is the one axis (x,
-y or z) on which the two boxes are farthest apart, signed toward the thing. Gravity takes 10 a
-tick, so 100 over at most 4 ticks is only a collision. A bridge stretch's box over time comes
-from the demo: `CProjectedWallEntity` sends its box in the world. `k` and `k_end` of a hit are
-`m1`'s and `m2`'s ticks.
+**A hit:** R is in the air at a moment `m1` of its track (`ground_at == -1`, `funnel_at == -1`),
+its moments around it at most `hit_gap` (4) ticks apart and none of the steps a portal trip; R's
+box at `m1` (x, y ±16; z 0 to 72, or 36 ducked) is within `hit_reach` (8) of the thing's box; R
+came toward the thing at `bump_loss` (100 units a second) or more on the step to `m1`; and within
+`hit_gap` ticks that speed drops by `bump_loss` or more. Speeds are those of the box's middle (a
+crouch in the air moves the feet 18 units, not the middle): the change of place over the ticks
+between, times 60. "Toward the thing" is the axis on which the two boxes are farthest apart; a R
+inside the thing's box (a bridge that isn't square to the world has a box bigger than it) is asked
+on every axis. Gravity takes 10 a tick, so 100 over at most 4 ticks is only a collision. A bridge
+stretch's box over time comes from the demo: `CProjectedWallEntity` sends its box in the world.
+
+Without "came toward it" the record demos give false hits: a guest's speeds are off by up to 200
+from step to step, so an R that stood still beside P, or was leaving it, "lost" 100. The two
+numbers were tried on all record pairs: within 4 units instead of 8 real hits go missing (Fling
+Block's at 730), within 16 there are "hits" without contact; at 150 instead of 100 the catapult
+block in Multifling goes missing, at 80 four more bumps come in.
+
+**On the way out P's body isn't a thing.** Robots crowd at the exit. A hit on P or a stand on P
+counts only if either robot still does something after it (a portal, a button, an object). In the
+record pairs this takes out seven chance bumps and two chance landings, in seven chambers, and
+none that was meant. A boost off P after the last act of both would be missed; no record has one.
 
 **The ties.** Each touch gives at most one of each. "On the ground" is P's, as in "Words".
 
 | Tie | When | What P does |
 |---|---|---|
-| **keep** | P ended the thing at `e > k` | `b` is P's last on-ground tick in `[k, e)`. P stands at `b` until our R's touch of the thing has ended; or, when the run's R was still touching at `b` (`k_end > b`), until our R has touched it for `b - k` server ticks. A portal pair touched several times before `b` asks as many trips (today's `m_uses`) |
-| **sync** | the run's R was in a flight at `k` (its takeoff `a_R`), and the thing is P's body, or was made by an act of P in `(a_R, k]` | at every on-ground tick `T` of P in `[a_R, k]`: go only while our R is in a **matching flight** at least `T - a_R` server ticks old. A matching flight: R left the ground within `takeoff_reach` (64) of where the run's R did, and hasn't been on the ground since |
-| **ready** | the run's R was on the ground at `k`, and the thing is an object P let go of that R took before it came to rest | `b` is P's last on-ground tick before the drop. P stands at `b` until our R is within `ready_reach` (128) of where the run's R was at `b` |
+| **keep** | P ended the thing at `e > k` | `b` is P's last on-ground tick in `[k, e)`. P stands at `b` until our R's touch of the thing has ended; or, when the run's R was still touching at `b` (`k_end > b`), until our R has touched it for `b - k` server ticks or its touch has ended, whichever is first. A portal pair is kept once, and asks as many trips as the run's R made up to `b` (`m_uses`, trips only) |
+| **sync** | the run's R was in a flight at `k`, or landed from it then (`a_R`: its last on-ground tick before), and the thing was made in `(a_R, k]` | `b` is P's first on-ground tick after `a_R` and before the act that made it, or `a_R` itself when it has no other. At every on-ground tick `T` of P in `[b, k]` it goes only while `T <= u`. `u` is how far our R is along the run's flight: when R is in the air, the first tick in `[a_R, k]` at which the run's R was within `ready_reach` (128) of it; from then on it only moves forward, to the nearest place within the next half second of track. R out of reach of that stretch: the match is lost. A ground contact within reach of the path doesn't end it, so any rhythm of hops will do |
+| **ready** | the run's R was on the ground at `k`, and the thing is an object P let go of that R took before it came to rest; or a keep or a sync has no on-ground tick for P to stand on, because it did the act (`e`, or the making) in the air | `b` is P's last on-ground tick before that act: before the throw, or the takeoff of the flight the act is in. P stands at `b` until our R is within `ready_reach` of any place the run's R was at from `b` to `k` |
 
-No on-ground tick of P where the tie needs one: no tie, logged once with the touch's tick (the
-run's partner was already in the air, so the player does the timing).
+A touch gives no ready tie for its keep when it has a sync: the sync already holds P's takeoff. No
+tie at all is left only for a thing made before R's flight and not ended after the touch (nothing
+to wait for), and, logged once with the touch's tick, when P never stood before its act.
+
+`a_R` counts a landing the demo has for a single packet: most record movement ends in hops. Every
+tie also has the run's R's first on-ground tick after `k` and its place there (`m_landing`).
 
 What the three mean, in the player's words:
 - keep: it doesn't take away what you are still using, or haven't used yet.
-- sync: where the run's partner did something during your flight, ours waits for your jump and
-  then does it as many ticks into your flight.
-- ready: it throws when you stand where the run's player stood.
+- sync: where the run's partner did something during your flight, ours waits until you are on that
+  flight and then does it as far into it.
+- ready: it throws, or jumps, when you are somewhere the run's player was between then and the
+  touch.
 
 Today's ready gate link (kind 5, a timed button for R) stays as it is built.
+
+**What the scan doesn't find** (its report over all record pairs, #1562):
+- P's shot that lands on one of **R's own** portals takes it down. That happens at least 40 times in
+  the pairs, 15 of them after R went through that portal and as little as 4 ticks later (Bridge Gels
+  1414 and 1418, Catapults 631 and 641). No tie keeps R's portal until our R is through. The
+  general rule: R's pair is a thing too, ended by P's portal placed over either of its two.
+- A chance bump before the way out can't be told from a block. The pairs have one, Multifling 954:
+  the runner comes out of a floor portal beside P and brushes past. A tie that ends when the player
+  did without it ("A second go") covers it.
 
 ## A second go
 
@@ -372,18 +402,18 @@ last. Every PR targets
      networked world box (expected props: `m_vWorldSpace_WallMins`, `m_vWorldSpace_WallMaxs`;
      check the names in a demo's send table and write them into `docs/re/demo_carriers.md`).
      If the class sends no world box, stop and say so on the issue.
-  2. `partner_relations.h`: constants `touch_reach` 8, `bump_loss` 100, `touch_live` 2;
+  2. `partner_relations.h`: constants `hit_reach` 8, `bump_loss` 100, `hit_gap` 4 (`touch_live` 2 is the live test's, PB8);
      `enum class thing_kind_t { portals, bridge, funnel, gate, body, object }`;
      `struct touch_t { thing_kind_t m_kind; std::int32_t m_first; std::int32_t m_last; … what
      its live test needs (the pair's gates, the stretch's source portal, the gate, the entity) }`;
      `enum class tie_kind_t { keep, sync, ready }`;
      `struct tie_t { tie_kind_t m_kind; touch_t m_touch; std::int32_t m_block; std::int32_t
-     m_end; std::int32_t m_takeoff; vector_t m_place; std::int32_t m_uses; }`;
-     `void build_relations( replay_demo_t& demo, const demos::robot_track_t& runner,
-     const demos::robot_track_t& partner )` filling `demo.m_ties`, sorted by `m_block`. All six
-     kinds of touches, all three kinds of ties. Constants for sync and ready: `takeoff_reach` 64,
-     and `ready_reach`, which is PB2's. A sync tie holds the run's R's takeoff tick and place, a
-     ready tie the run's R's place at `b`. Loader thread.
+     m_end; std::int32_t m_takeoff; m_landing; vector_t m_landing_place; std::int32_t m_uses; }`;
+     `void build_relations( replay_demo_t& demo, const demos::map_io_t* io,
+     const demos::robot_track_t& runner, const demos::robot_track_t& partner )` filling
+     `demo.m_ties`, sorted by `m_block`. All six kinds of touches, all three kinds of ties. A sync
+     tie holds `a_R`; a ready tie trusts the run's R's places from `m_block` to `k`
+     (`m_touch.m_first`). After `build_body`. Loader thread.
   3. The portal and gate touches are found by the code that finds the portal hold and the gate
      hold today, called or copied here (PB8 deletes the old ones); the bridge, funnel and body stands from `demo.m_carriers` and the
      runner's `m_grounds`; the hits by one function used for bridge and body; the object
@@ -400,8 +430,8 @@ last. Every PR targets
         → none; R rising past it without losing speed → none; R flying into a standing P and
         stopped → a body touch; the robots walking side by side → none.
   - [ ] unit, touches: one test per row of the touch table, from a made-up recording.
-  - [ ] unit, ties: one test per row of the tie table, and one each for "no on-ground tick", an
-        object taken in the air (sync, not ready) and one taken at rest (neither).
+  - [ ] unit, ties: one test per row of the tie table, and one each for "no on-ground tick"
+        (ready, before P's jump), an object taken in the air (sync, not ready) and one taken at rest (neither).
   - [ ] the report over every record pair, both sides, with a short reading of it: for
         Cooperative Bridges, Vertical Flings, Multifling, Funnel Catch, Team Retrieval and Fling
         Block, which tie stands for the trick, or that there is none and what the demo shows
@@ -629,8 +659,8 @@ last. Every PR targets
      built: kind, thing, `k`, `b`, `e`.
 - **Acceptance:**
   - [ ] unit, keep: P stands at `b` until the live touch ended; with the run's R still touching
-        at `b`, until the live touch is `b - k` ticks old; a pair touched twice asks two trips;
-        no on-ground tick in `[k, e)` gives no tie.
+        at `b`, until the live touch is `b - k` ticks old or has ended; a pair touched twice asks
+        two trips; a hop on the bridge doesn't end the touch.
   - [ ] unit: every test of a deleted hold link has a keep test that asserts the same stand.
   - [ ] game, Cooperative Bridges with the runner left at spawn (`partner_off_recording.ps1`):
         `p2sr_status` shows `stands (keep: bridge)` before the partner's shot in the second
@@ -644,24 +674,24 @@ last. Every PR targets
 - **Scope:** `src/features/recorded_partner/`, `tests/test_partner_relations.cpp`,
   `tests/test_partner_clock.cpp`, `tests/game/` (new cfgs).
 - **Steps:**
-  1. `Replay` keeps our R's flight: the server tick and place it last left the ground
-     (`player_state_t::m_grounded` going false), cleared when it is on the ground again.
-  2. `advance`: at an on-ground tick `T` inside a sync tie's window, stand unless our R's flight
-     matches and is at least `T - m_takeoff` ticks old. At a ready tie's `m_block`, stand until
-     our R is within `ready_reach` of `m_place`.
+  1. `Replay` keeps `u` for each sync tie, as Rule 5 says.
+  2. `advance`: at an on-ground tick `T` from a sync tie's `m_block` to its touch, stand unless
+     `T <= u`. At a ready tie's `m_block`, stand until our R is within `ready_reach` of a place
+     the run's R was at from `m_block` to the touch.
   3. Cue words: sync "Partner waits for your jump", ready "Partner waits for you to be in
      place". Status: `stands (sync)`, `stands (ready)`.
 - **Acceptance:**
-  - [ ] unit, sync: P stands at `a_R` until the fake R takes off within
-        `takeoff_reach`, then goes tick for tick; a takeoff elsewhere doesn't count; R landing
-        before P is through makes P stand again; P late goes at once.
-  - [ ] unit, ready: P stands at `b` until R is within `ready_reach` of the tie's place.
+  - [ ] unit, sync: P stands at `b` until the fake R is in the air on the run's path, then goes
+        tick for tick; another rhythm of hops on the path counts; a jump elsewhere doesn't; R
+        leaving the path makes P stand again; P late goes at once.
+  - [ ] unit, ready: P stands at `b` until R is within `ready_reach` of any of the run's places
+        from `b` to the touch.
   - [ ] game, Vertical Flings with the runner left at spawn: the partner ends with
         `stands (sync)` before the shot that catches the runner, and the PR gives the tie's
         ticks from the log.
   - [ ] game, Multifling and Funnel Catch with the runner left at spawn: the PR lists the ties
-        the log shows at the catapult block and at the last shot. If the record's pair gives no
-        tie there, stop and put the ticks and both robots' places around it on the issue.
+        the log shows at the catapult block and at the last shot. The scan
+        gives a ready tie there (Multifling 662, orange as partner; Funnel Catch 716, blue).
   - [ ] game, Team Retrieval with the runner left at spawn: the partner stands with a keep or
         ready tie on the ball, and the PR says which.
   - [ ] game: `partner_full_runs.ps1` passes as after PB8.

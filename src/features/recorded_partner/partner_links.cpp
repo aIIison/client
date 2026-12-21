@@ -20,28 +20,6 @@ namespace p2sr::recorded_partner {
 			return static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) );
 		}
 
-		// a gate's volume: its map box when the map's entity of that name is
-		// a brush, else the ball of gate_reach around it.
-		volume_t volume_of( const demos::gate_t& gate, const demos::map_io_t* io ) noexcept {
-			const demos::map_io_entity_t* entity = io ? named( *io, gate.m_name ) : nullptr;
-			if( entity && entity->m_box )
-				return { true, entity->m_mins, entity->m_maxs, gate.m_position };
-			return { false, { }, { }, gate.m_position };
-		}
-
-		// the first tick from from on (to before until, -1: no end) that a
-		// track's hull meets the volume; -1 for none.
-		template < typename moment_t >
-		std::int32_t first_meet( const std::vector< moment_t >& moments, const volume_t& volume, std::int32_t from, std::int32_t until ) noexcept {
-			for( const moment_t& moment : moments ) {
-				if( until >= 0 && moment.m_tick >= until )
-					break;
-				if( moment.m_tick >= from && meets( volume, moment.m_position ) )
-					return moment.m_tick;
-			}
-			return none;
-		}
-
 		// the entities of the map that are the gate: its name, and a door's
 		// parts (named gate-...).
 		bool is_gate_entity( const demos::gate_t& gate, const demos::map_io_entity_t& entity ) noexcept {
@@ -55,37 +33,6 @@ namespace p2sr::recorded_partner {
 		// a source of a gate: a button, or a trigger with a box.
 		bool is_source( const demos::map_io_entity_t& entity ) noexcept {
 			return demos::is_button( entity.m_class_name ) || ( entity.m_box && starts_without_case( entity.m_class_name.c_str( ), "trigger_", 8 ) );
-		}
-
-		// every entity of the map whose outputs lead to the gate, through any
-		// inputs (a visited list, max_depth): a source ends its way back.
-		std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate ) {
-			std::vector< std::size_t > seen, now, next;
-			for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
-				if( is_gate_entity( gate, io.m_entities[ index ] ) )
-					now.push_back( index );
-			}
-			for( int depth = 0; depth <= max_depth && !now.empty( ); ++depth ) {
-				next.clear( );
-				for( const std::size_t reached : now ) {
-					const std::string& name = io.m_entities[ reached ].m_target_name;
-					for( std::size_t owner = 0; owner < io.m_entities.size( ); ++owner ) {
-						const demos::map_io_entity_t& sender = io.m_entities[ owner ];
-						if( std::find( seen.begin( ), seen.end( ), owner ) != seen.end( ) )
-							continue;
-						for( std::size_t at = 0; at < sender.m_output_count; ++at ) {
-							if( !targets( io.m_outputs[ sender.m_first_output + at ].m_target, name ) )
-								continue;
-							seen.push_back( owner );
-							if( !is_source( sender ) )
-								next.push_back( owner );
-							break;
-						}
-					}
-				}
-				now.swap( next );
-			}
-			return seen;
 		}
 
 		bool partner_presses( const partner_outcome_t& outcome ) noexcept {
@@ -135,13 +82,6 @@ namespace p2sr::recorded_partner {
 						out.push_back( { outcome.m_tick, false } );
 				}
 			}
-		}
-
-		// a button (by name or place) is one of a gate's sources.
-		bool leads_to( const demos::map_io_t& io, const std::vector< std::size_t >& sources, const char* name, const vector_t& position ) noexcept {
-			return std::any_of( sources.begin( ), sources.end( ), [ & ]( std::size_t index ) {
-				return demos::is_button( io.m_entities[ index ].m_class_name ) && same_button( io.m_entities[ index ], name, position );
-			} );
 		}
 
 		link_t make( link_kind_t kind, link_side_t side, std::int32_t made, std::int32_t used ) noexcept {
@@ -227,35 +167,6 @@ namespace p2sr::recorded_partner {
 				link.m_lag = 0;
 		}
 
-		// a hold's limit (AT7): the partner's act that ends what it holds, not
-		// the demo's e a packet later. a pair ended by a new shot: the command
-		// tick of that shot, the last press of the closing portal's button in
-		// [e - outcome_early - shot_span, e]; else e - outcome_early.
-		std::int32_t ending_act( const replay_demo_t& demo, const demos::gate_t& closing, std::int32_t e ) noexcept {
-			const std::uint32_t button = closing.m_portal == 2 ? button_attack2 : button_attack;
-			std::int32_t        shot   = none;
-			bool                down   = false;
-			for( const demos::demo_usercmd_t& command : demo.m_commands ) {
-				if( command.m_tick > e )
-					break;
-				const bool now = ( command.m_command.m_buttons & button ) != 0;
-				if( now && !down && command.m_tick >= e - outcome_early - shot_span )
-					shot = command.m_tick;
-				down = now;
-			}
-			return shot >= 0 ? shot : e - outcome_early;
-		}
-
-		// the earlier close at or after k of a pair, the gate that closes then; null for none.
-		const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept {
-			const demos::gate_t* first = nullptr;
-			for( const demos::gate_t* gate : { entry, exit } ) {
-				if( gate->m_close >= k && ( !first || gate->m_close < first->m_close ) )
-					first = gate;
-			}
-			return first;
-		}
-
 		// ---- 1 and 2: portals --------------------------------------------------
 
 		void portal_links( replay_demo_t& demo, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
@@ -320,7 +231,7 @@ namespace p2sr::recorded_partner {
 				link.m_end        = ends->m_close;
 				link.m_gates[ 0 ] = *pair.first;
 				link.m_gates[ 1 ] = *pair.second;
-				finish( demo, link, ending_act( demo, *ends, link.m_end ) );
+				finish( demo, link, shot_act( demo, *ends, link.m_end ) );
 				// the trips the recording's runner made through it up to b, this one too.
 				link.m_uses = 0;
 				for( std::size_t later = index; link.m_block >= 0 && later < moments.size( ) && moments[ later - 1 ].m_tick <= link.m_block; ++later )
@@ -330,10 +241,6 @@ namespace p2sr::recorded_partner {
 		}
 
 		// ---- 3, 4, 5: gates ----------------------------------------------------
-
-		bool waited_gate( demos::gate_kind_t kind ) noexcept {
-			return kind == demos::gate_kind_t::door || kind == demos::gate_kind_t::fizzler || kind == demos::gate_kind_t::mover || kind == demos::gate_kind_t::projector;
-		}
 
 		// a bridge or funnel projector's: the first tick from its opening the
 		// partner used what it projects, before it closed; -1 for none.
@@ -415,20 +322,7 @@ namespace p2sr::recorded_partner {
 					// 4: a floor button the partner stands on while the runner
 					// passes the gate it holds open.
 					if( outcome.m_kind == outcome_kind_t::press ) {
-						std::int32_t up = none;
-						for( const demos::press_change_t& change : demo.m_presses ) {
-							if( !change.m_down && change.m_entity == outcome.m_entity && change.m_tick > q ) {
-								up = change.m_tick;
-								break;
-							}
-						}
-						std::int32_t e = none;
-						for( const partner_outcome_t& off : demo.m_outcomes ) {
-							if( up >= 0 && ( off.m_kind == outcome_kind_t::release || off.m_kind == outcome_kind_t::pickup ) && std::abs( off.m_tick - up ) <= outcome_late ) {
-								e = off.m_tick;
-								break;
-							}
-						}
+						const std::int32_t e = held_until( demo, outcome );
 						const std::int32_t k = e >= 0 && gate.m_open >= q && gate.m_open <= e ? first_meet( runner->m_moments, volume, q, e + 1 ) : none;
 						if( k >= 0 ) {
 							link_t link       = make( link_kind_t::gate, link_side_t::hold, gate.m_open, k );
@@ -709,25 +603,6 @@ namespace p2sr::recorded_partner {
 
 		// ---- 10: carriers --------------------------------------------------------------
 
-		// a portal gate of an entity, open at a tick; null for none.
-		const demos::gate_t* portal_gate( const std::vector< demos::gate_t >& gates, std::int32_t entity, std::int32_t tick ) noexcept {
-			for( const demos::gate_t& gate : gates ) {
-				if( gate.m_kind == demos::gate_kind_t::portal && gate.m_entity == entity && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick ) )
-					return &gate;
-			}
-			return nullptr;
-		}
-
-		// the other portal of a portal's owner, open at a tick; null for none.
-		const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one, std::int32_t tick ) noexcept {
-			for( const demos::gate_t& gate : gates ) {
-				if( gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == one.m_owner && gate.m_portal != one.m_portal && gate.m_open <= tick &&
-				    ( gate.m_close < 0 || gate.m_close > tick ) )
-					return &gate;
-			}
-			return nullptr;
-		}
-
 		// a bridge or funnel out of the other robot's portals: the partner on
 		// the runner's waits for the runner's pair; the runner on the
 		// partner's holds the partner's pair, once a placement.
@@ -767,7 +642,7 @@ namespace p2sr::recorded_partner {
 				link.m_gates[ 0 ] = *entry;
 				link.m_gates[ 1 ] = *exit;
 				link.m_funnel     = use.m_kind == demos::carrier_kind_t::funnel;
-				finish( demo, link, ending_act( demo, *ends, link.m_end ) );
+				finish( demo, link, shot_act( demo, *ends, link.m_end ) );
 				out.push_back( link );
 			}
 		}
@@ -1111,6 +986,111 @@ namespace p2sr::recorded_partner {
 			}
 		}
 		return nearest;
+	}
+
+	volume_t volume_of( const demos::gate_t& gate, const demos::map_io_t* io ) noexcept {
+		const demos::map_io_entity_t* entity = io ? named( *io, gate.m_name ) : nullptr;
+		if( entity && entity->m_box )
+			return { true, entity->m_mins, entity->m_maxs, gate.m_position };
+		return { false, { }, { }, gate.m_position };
+	}
+
+	std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate ) {
+		std::vector< std::size_t > seen, now, next;
+		for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
+			if( is_gate_entity( gate, io.m_entities[ index ] ) )
+				now.push_back( index );
+		}
+		for( int depth = 0; depth <= max_depth && !now.empty( ); ++depth ) {
+			next.clear( );
+			for( const std::size_t reached : now ) {
+				const std::string& name = io.m_entities[ reached ].m_target_name;
+				for( std::size_t owner = 0; owner < io.m_entities.size( ); ++owner ) {
+					const demos::map_io_entity_t& sender = io.m_entities[ owner ];
+					if( std::find( seen.begin( ), seen.end( ), owner ) != seen.end( ) )
+						continue;
+					for( std::size_t at = 0; at < sender.m_output_count; ++at ) {
+						if( !targets( io.m_outputs[ sender.m_first_output + at ].m_target, name ) )
+							continue;
+						seen.push_back( owner );
+						if( !is_source( sender ) )
+							next.push_back( owner );
+						break;
+					}
+				}
+			}
+			now.swap( next );
+		}
+		return seen;
+	}
+
+	bool leads_to( const demos::map_io_t& io, const std::vector< std::size_t >& sources, const char* name, const vector_t& position ) noexcept {
+		return std::any_of( sources.begin( ), sources.end( ), [ & ]( std::size_t index ) {
+			return demos::is_button( io.m_entities[ index ].m_class_name ) && same_button( io.m_entities[ index ], name, position );
+		} );
+	}
+
+	std::int32_t press_act( const replay_demo_t& demo, std::uint32_t button, std::int32_t tick ) noexcept {
+		std::int32_t press = none;
+		bool         down  = false;
+		for( const demos::demo_usercmd_t& command : demo.m_commands ) {
+			if( command.m_tick > tick )
+				break;
+			const bool now = ( command.m_command.m_buttons & button ) != 0;
+			if( now && !down && command.m_tick >= tick - outcome_early - shot_span )
+				press = command.m_tick;
+			down = now;
+		}
+		return press >= 0 ? press : tick - outcome_early;
+	}
+
+	std::int32_t shot_act( const replay_demo_t& demo, const demos::gate_t& portal, std::int32_t tick ) noexcept {
+		return press_act( demo, portal.m_portal == 2 ? button_attack2 : button_attack, tick );
+	}
+
+	std::int32_t held_until( const replay_demo_t& demo, const partner_outcome_t& press ) noexcept {
+		std::int32_t up = none;
+		for( const demos::press_change_t& change : demo.m_presses ) {
+			if( !change.m_down && change.m_entity == press.m_entity && change.m_tick > press.m_tick ) {
+				up = change.m_tick;
+				break;
+			}
+		}
+		for( const partner_outcome_t& off : demo.m_outcomes ) {
+			if( up >= 0 && ( off.m_kind == outcome_kind_t::release || off.m_kind == outcome_kind_t::pickup ) && std::abs( off.m_tick - up ) <= outcome_late )
+				return off.m_tick;
+		}
+		return none;
+	}
+
+	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept {
+		const demos::gate_t* first = nullptr;
+		for( const demos::gate_t* gate : { entry, exit } ) {
+			if( gate->m_close >= k && ( !first || gate->m_close < first->m_close ) )
+				first = gate;
+		}
+		return first;
+	}
+
+	bool waited_gate( demos::gate_kind_t kind ) noexcept {
+		return kind == demos::gate_kind_t::door || kind == demos::gate_kind_t::fizzler || kind == demos::gate_kind_t::mover || kind == demos::gate_kind_t::projector;
+	}
+
+	const demos::gate_t* portal_gate( const std::vector< demos::gate_t >& gates, std::int32_t entity, std::int32_t tick ) noexcept {
+		for( const demos::gate_t& gate : gates ) {
+			if( gate.m_kind == demos::gate_kind_t::portal && gate.m_entity == entity && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick ) )
+				return &gate;
+		}
+		return nullptr;
+	}
+
+	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one, std::int32_t tick ) noexcept {
+		for( const demos::gate_t& gate : gates ) {
+			if( gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == one.m_owner && gate.m_portal != one.m_portal && gate.m_open <= tick &&
+			    ( gate.m_close < 0 || gate.m_close > tick ) )
+				return &gate;
+		}
+		return nullptr;
 	}
 
 	const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept {
