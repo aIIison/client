@@ -13,6 +13,8 @@
 #   the exit's box there has it catch up;
 # - partner_off_recording_absent.cfg: orange stands at its first portal hold
 #   (780) and goes on once the player is dropped through the pair.
+# The runs play one server tick a frame as fast as the computer draws
+# (game_test.ps1 -Fast); -RealTime plays them at the game's own speed.
 # Each run's log stays in <Out>/<scenario>.log.
 #
 #   pwsh tests/game/partner_off_recording.ps1 -Demos <folder of board_<id>.dem>
@@ -21,7 +23,8 @@ param(
     [string]$Demos = $env:P2SR_TEST_DEMOS,
     [string]$Out = '',
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    [switch]$RealTime
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +56,7 @@ foreach ($scenario in @('vertical_flings', 'absent')) {
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
     foreach ($id in $boards) { Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache') }
     Write-TestSettings $data "recorded_partner_robot = `"orange`"`n"
-    $arguments = @{ Script = (Join-Path $PSScriptRoot "partner_off_recording_$scenario.cfg"); DataFolder = $data; TimeoutSeconds = 300 }
+    $arguments = @{ Script = (Join-Path $PSScriptRoot "partner_off_recording_$scenario.cfg"); DataFolder = $data; TimeoutSeconds = 300; Fast = -not $RealTime }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     Write-Host "== $scenario"

@@ -18,6 +18,9 @@
 # - -Late <ticks>: the exact drive waits that long 30 ticks into the run, so
 #   the player is late for everything by as much. The run fails when it
 #   doesn't finish, the partner stood for good or an outcome was missed.
+# The runs play one server tick a frame as fast as the computer draws
+# (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
+# the game's own speed.
 # The script exits 1 when a run failed. Each run waits the WR's time and some, then reads
 # the game's console.log: the chamber's finish and time, the partner's
 # outcomes (landed, done for it, missed and which), the teleports among its
@@ -42,13 +45,15 @@ param(
     [string[]]$Maps = @(),
     [ValidateSet('orange', 'blue')][string[]]$Sides = @('orange', 'blue'),
     [string]$Out = '',
-    # seconds to let each run play past the level start, over the map's own
-    # figure: a hidden copy can run slower than the game's time.
+    # seconds of game time to let each run play past the level start, over the
+    # map's own figure. with -RealTime seconds of real time: a hidden copy can
+    # run slower than the game's time.
     [int]$Seconds = 0,
     [string]$Build = '',
     [string]$Game = '',
     [ValidateSet('exact', 'adaptive')][string]$Drive = 'exact',
     [int]$Late = 0,
+    [switch]$RealTime,
     [switch]$Debug
 )
 
@@ -166,7 +171,7 @@ p2sr_test_drive off
 p2sr_feature recorded_partner 0
 p2sr_pass
 "@)
-        $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 300 }
+        $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 300; Fast = -not $RealTime }
         if ($Build) { $arguments.Build = $Build }
         if ($Game) { $arguments.Game = $Game }
         Write-Host "== $($run.Name), partner $side"

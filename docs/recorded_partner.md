@@ -916,6 +916,10 @@ partner as orange (blue driven by the test drive from the host's demo) and the p
 `tests/game/partner_full_runs.ps1` plays them, one game per map and side, and writes the table
 below from each game's log (`-Maps` and `-Sides` pick rows; `-Debug` adds the map's events,
 the portals and portal guns at the start and the end, the drive's log and a picture).
+The runs play one server tick a frame, as fast as the computer draws (`game_test.ps1 -Fast`,
+`host_framerate 0.01666667`), so a side takes about 10 seconds; `-RealTime` plays them at the
+game's own speed. The partner and the drive are placed once a frame, so more than one tick a frame
+changes the results: `host_timescale 10` did, and so can a real time run while the computer is busy.
 
 **What was wrong, and the fix for each:**
 1. **A portal placed for the driven player didn't open the partner's hold for it.** A portal
