@@ -1348,7 +1348,17 @@ the next frame.
   already single-threaded, so loads and `ReloadMaterials` pay nothing; queued mode resumes from the next
   EndFrame, as after a save.
 - **Signature (Windows):** n/a, interface slot `materials_cache_used_slot = 78`.
-- **Signature (Linux):** not ported: the material cache flush reports "not ported" (#1466).
+- **Signature (Linux):** the same slot, 78 (#1466). IDA on `materialsystem.so` (`b3926e46…`) and
+  `client.so` (`4fac338d…`):
+  - `CMaterialSystem`'s vtable (`0x119800`, slot 0 at `0x119808`) holds `0x48110` in slot 78. It
+    calls the render context at `+0x388` (slot 226), precaches every material with a reference
+    count above 0, and under a ConVar (`[0x185f9c]`) tail-calls the texture manager's slot 27.
+  - The preload, `0x9a610`, takes the `engine/preloadtexture` material's `$basetexture` and binds
+    every listed texture to it, as on Windows.
+  - `ReloadMaterials` (`0x4bb20`) calls `ForceSingleThreaded` (`0x49e40`) before `0x48110`.
+  - `CHLClient::FrameStageNotify` (`0x93c4e0`) calls the slot (`+0x138`, `0x93c537`) with nothing
+    before it, when the flag `0x190861c` is set; three callbacks set it (`0x937720`, `0x937870`,
+    `0x93d540`).
 - **How found:** the crash dumps (render-thread pool worker, `materialsystem+0x1b32b` in slot 15 from the
   queue thunk `+0x24d8e`), then Frida on the hidden game: the Bink open and close stacks, the client's
   CacheUsedMaterials call 11 ms after the close in the same frame, the queued destructor of the three
