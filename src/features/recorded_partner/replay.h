@@ -15,6 +15,7 @@
 #include "demos/demo_values.h"
 #include "events.h"
 #include "game_state.h"
+#include "partner_body.h"
 #include "partner_clock.h"
 #include "partner_links.h"
 #include "robot.h"
@@ -473,11 +474,14 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::taken_t >        m_taken;     // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
-		std::vector< demos::gate_t >         m_gates;     // on the server's clock, like m_run_start
-		std::vector< demos::carrier_use_t >  m_carriers;  // both robots' bridges and funnels (#1499), by tick
-		std::vector< demos::laser_strike_t > m_strikes;   // both demos' lasers' strikes (#1529); on what it held, once loaded (strikes_on_held)
-		std::vector< track_meeting_t >       m_meetings;  // its meeting points, by arrival (build_track)
-		std::vector< link_t >                m_links;     // by block tick (build_links, partner_links.h)
+		std::vector< demos::gate_t >         m_gates;      // on the server's clock, like m_run_start
+		std::vector< demos::carrier_use_t >  m_carriers;   // both robots' bridges and funnels (#1499), by tick
+		std::vector< demos::laser_strike_t > m_strikes;    // both demos' lasers' strikes (#1529); on what it held, once loaded (strikes_on_held)
+		std::vector< track_meeting_t >       m_meetings;   // its meeting points, by arrival (build_track)
+		std::vector< link_t >                m_links;      // by block tick (build_links, partner_links.h)
+		std::vector< bool >                  m_on_ground;  // on the ground, for each tick from 0 to its last moment (build_body, partner_body.h)
+		std::vector< flight_t >              m_flights;    // off it, by tick (build_body)
+		std::vector< body_item_t >           m_items;      // what its path needs of the world, by first tick (build_body)
 		std::int32_t                         m_run_start{ -1 };
 		std::int32_t                         m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
 		std::int32_t                         m_last_server{ -1 };  // the server's tick of its last packet

@@ -69,14 +69,24 @@ That covers:
 
 - **P**: the partner. **R**: the runner (the human).
 - **Track tick** `t`: a tick of P's recording. `p(t)`: where `Replay::place` puts P for it.
-- **On the ground** at `t`: `demos::ground_at( P's robot track, t ) != -1` and
-  `grounded( moments, t )` (`partner_links.h`). Both, because a guest's demo knows its ground
-  only every 3 to 4 ticks.
+- **On the ground** at `t`: `demos::ground_at( P's robot track, t ) != -1`, and when that goes to
+  -1 within the next `max_step` (4) ticks, `grounded( moments, t )` (`partner_links.h`) too: a
+  guest's demo knows its ground only every 3 to 4 ticks, so it says "on the ground" for a packet
+  after a jump. Not everywhere: a robot on stairs, a slope or a lift moves up and down while it
+  stands (a quarter of the records' flights would be such walks).
 - **World ground**: ground entity 0. It can't be missing, so it is never checked.
 - **Step** `t`: the move from `p(t-1)` to `p(t)`.
 - **Flight**: a longest run of ticks not on the ground. Its **takeoff** `a` is the on-ground
-  tick before it, its **landing** `L` the on-ground tick after it. A funnel ride is part of a
-  flight.
+  tick before it, its **landing** `L` the on-ground tick after it (none when the track ends in
+  the air). A funnel ride is part of a flight.
+- **P's trips**: the steps its path jumps on (`path_t::m_portal`). Not the ticks of `m_trips`:
+  those come a packet later and count the other robot's trips too.
+- **P goes past a door** or moving part on the step its path passes the gate's middle in x or in
+  y, within `gate_reach` of it. **Its state** there is the gate change before that step (the
+  first of those with the same value), until the next change to another value. The gate's own
+  `m_open` and `m_close` don't say it: they take turns with the changes, so an airlock door first
+  seen as it is set shut counts as open until it opens (Flings, Buttons), and an
+  exit door's open idle counts as its closing (Propulsion Crushers).
 - **Stand**: P stays placed at `p(t)` with the standing commands it has today (`Replay::idle`).
 - **Released**: P is not placed and gets no commands. The game's own movement owns its body.
 
@@ -86,18 +96,18 @@ P takes step `t` only if every line that applies passes. All are read from our g
 
 | # | Applies when | Passes when |
 |---|---|---|
-| S1 portal | a tick of P's `m_trips` is in the step | **pair serves**: some robot's two live portals are both placed, one within reach of the recorded entry portal and the other of the recorded exit portal. The recorded portals are `portal_near( gates, owner, t, p(t-1) )` and `( …, p(t) )`, tried for owner 1 and 2. The reach and the test are today's `Replay::portals_serve`, run for both slots instead of the runner's only |
+| S1 portal | P's path jumps on the step | **pair serves**: some robot's two live portals are both placed, one within reach of the recorded entry portal and the other of the recorded exit portal. The recorded portals are `portal_near` at the moments either side of the jump, at the tick of the first, tried for owner 1 and 2; the nearer pair counts. None there: not checked. The reach and the test are today's `Replay::portals_serve`, run for both slots instead of the runner's only |
 | S2 way | not S1, and no live linked portal's middle is within `portal_zone` of `p(t-1)` or `p(t)` | **sweep free**: a hull moved from `p(t-1)` to `p(t)` hits none of the **blockers** |
-| S3 floor | P's recorded ground at `t` is not the world and not nothing | **floor there**: a slab moved down under `p(t)` hits anything |
-| S4 funnel | `funnel_at( P's track, t ) != -1` | **carrier serves**: today's live check of a carrier wait (kind 10: the portals its recorded stretch came out of are served, and its projector's gate, if it has one, passes) |
+| S3 floor | P is on the ground at `t` and its recorded ground is not the world | **floor there**: a slab moved down under `p(t)` hits anything |
+| S4 funnel | `t` is in a funnel use of P (`m_carriers`) whose portal the recording has | **carrier serves**: today's live check of a carrier wait (kind 10: the portals its recorded stretch came out of are served, and its projector's gate, if it has one, passes) |
 | S5 gel | a `gel_move_t` of P has `m_tick == t` | `paint_at( m_place ) == m_power` |
 
 **Blockers** (S2), and nothing else:
 1. R's player entity, when `players_collide( )` (PB1) says the game lets the robots collide.
 2. Every live `projected_wall_entity` (a light bridge).
-3. The live entities of every recorded gate of kind door or mover that the recording had open
-   at `t` (`m_open <= t`, and `m_close == -1` or `m_close > t`). Their entity indices are looked
-   up by name once at level start, as `Replay::look_up` does for gate links today.
+3. The live entities of every recorded gate of kind door or mover that is at `t` in a state P
+   goes past it in. Their entity indices are looked up by name once at level start, as
+   `Replay::look_up` does for gate links today.
 
 Why only these: they are the things that can differ from the recording. The world can't, and a
 track's own error (a guest's positions are filled in between packets) would otherwise block P
@@ -138,29 +148,32 @@ A flight's **items** are found once, when the track is built (loader thread):
 
 | Item | For |
 |---|---|
-| trip | each tick of P's `m_trips` in `(a, L]` |
-| funnel | each tick in `(a, L]` where P's funnel changes to one |
+| trip | each of P's trips in `(a, L]` |
+| funnel | each funnel use of P that starts in `(a, L]` |
 | floor | `L`, when P's recorded ground at `L` is not the world |
 | gel | each `gel_move_t` of P with its tick in `(a, L]` |
-| gate | each recorded gate of kind door or mover whose volume P's path meets in `(a, L]` (`meets( volume, p(u) )`) while the recording had it open |
+| gate | each recorded gate of kind door or mover P goes past in `(a, L]` |
 
 Each item gets one **verdict**, also at build, from the recording alone:
 
 | Item | **required** when | else |
 |---|---|---|
 | trip | both recorded portals of the pair were already placed there at `a` (their gate's `m_open <= a`) | trusted |
-| funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`) and that portal's partner were placed at `a`; or it came straight from the projector (`m_source == -1`) | trusted |
+| funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`, none when straight from the projector) and that portal's partner were placed at `a`, and its projector, if it changed, was on | trusted |
 | floor on R | the recording's R at `a` was within 32 units of where it was at `L` | trusted |
 | floor on anything else | never | ignored |
 | gel | always | |
-| gate | the gate's `m_open <= a` | ignored |
+| gate | its state there began at or before `a` | ignored |
+
+A pair of P's own whose last portal came after `a` is **ignored**: P places it itself in the
+air, so it neither can be there at the takeoff nor has anything to do with where R is.
 
 An item the recording can't describe (no recorded portal within `gate_reach`, R's track in a
 gap) is **ignored**, and logged once.
 
 At takeoff, with our game's state now:
 - a **required** item whose live check fails (the same check as S1, S4, S3, S5; a gate's is
-  today's gate live check in `Replay::passes`) → **stand**.
+  that ours is in the state P went past it in) → **stand**.
 - a **trusted** item whose live check fails, while R is farther than `ready_reach` (128) from
   where the recording's R was at `a` → **stand**, reason "ready".
 - else **go**.
@@ -432,13 +445,18 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
   - `enum class body_reason_t { none, portals, runner, door, bridge, floor, funnel, gel, ready }`.
   - `struct body_world_t`: function pointers plus a context, one per live read: `m_sweep` (as
     `EngineBridge::sweep`), `m_pair_serves( entry, exit )`, `m_carrier_serves( use )`,
-    `m_gate_open( gate )`, `m_paint( place, power )`, `m_portal_near( place, reach )`, and the
-    data `m_runner` (`player_state_t`), `m_runner_entity`, `m_players_collide`,
-    `m_bridges` (indices, count), `m_gate_entities` (per recorded gate: indices, count).
+    `m_gate_open( state )` (the `gate_change_t` of the state P went past the gate in),
+    `m_paint( place, power )`, `m_portal_near( place, reach )`, and the data `m_runner`
+    (`player_state_t`), `m_runner_entity`, `m_players_collide`, `m_bridges` (indices, count),
+    `m_gate_entities` (per recorded gate: indices, count).
   - `void build_body( replay_demo_t& demo, const demos::robot_track_t& partner,
     const demos::robot_track_t* runner )`: fills `demo.m_on_ground` (one bit per tick),
-    `demo.m_flights` (`flight_t { m_takeoff, m_landing, m_first_item, m_item_count }`) and
-    `demo.m_items` (`body_item_t { m_kind, m_tick, m_verdict, … }`). Loader thread.
+    `demo.m_flights` (`flight_t { m_takeoff, m_landing, m_first_item, m_item_count, m_runner }`;
+    `m_runner` is R's place at `a`) and `demo.m_items` (`body_item_t { m_kind, m_tick, m_verdict,
+    … }`, every need of the path, also those outside flights: `step_blocked` reads them). After
+    `build_links`: the gel moves are the gel links'. Loader thread.
+  - `on_ground_ticks( moments, track, out )` and `flights_from( on_ground, out )`: the on-ground
+    ticks and the flights of either robot (Rule 5 needs the runner's).
   - `body_reason_t step_blocked( const replay_demo_t&, std::int32_t t, const body_world_t& )`:
     Rule 1 for step `t`.
   - `body_reason_t flight_blocked( const replay_demo_t&, const flight_t&, const body_world_t& )`:
@@ -472,9 +490,10 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
      "recorded partner: no hull trace on this OS, timing is Exact".
   2. `build_track` calls `build_body` after `build_links`.
   3. `Replay` fills a `body_world_t` from its sources: `m_pair_serves` is `portals_serve`'s test
-     run for both slots; `m_carrier_serves` and `m_gate_open` are the kind 10 and kind 3
-     branches of `Replay::passes`, moved into functions; bridges are found by class in the
-     same once-a-second scan that finds the live portals (`live_portal`); gate entities in
+     run for both slots; `m_carrier_serves` is the kind 10 branch of `Replay::passes`, moved
+     into a function; `m_gate_open` is its kind 3 branch, but asks for the change's own prop and
+     value, not the gate's `m_values` (a mover: moved, as today); bridges are found by class in
+     the same once-a-second scan that finds the live portals (`live_portal`); gate entities in
      `look_up`.
   4. `Replay::advance`: after the link stop, Rule 2. The rate is 0 while it says stand. Rule 2's
      choice (go, stand and why, release) is a free function over the track, the tick and
@@ -531,7 +550,8 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
 - **Steps:** delete each kind and side marked delete in `build_links` and `Replay::passes`,
   then every function, field, constant, test and cfg the compiler or a search shows unused,
   among them the list under the table. If a kept kind turns out to use something on that list,
-  keep it and say so in the PR.
+  keep it and say so in the PR. `build_body` takes its gel moves from the gel links: with those
+  deleted, hand it the `gel_move_t`s instead.
 - **Acceptance:**
   - [ ] no code path builds or checks a deleted kind and side; `link_kind_t::join` is gone.
   - [ ] game: `partner_full_runs.ps1` and `partner_off_recording.ps1` pass as after PB4.
