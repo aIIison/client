@@ -154,7 +154,7 @@ namespace p2sr::game {
 
 		// IEngineTrace::TraceRay and IHandleEntity::GetRefEHandle, a box moved
 		// through the server's world (docs/re/traces.md); 0 where they aren't
-		// known yet (Linux, #1549): EngineBridge::sweep then answers nothing.
+		// known: EngineBridge::sweep then answers nothing.
 		std::size_t engine_trace_trace_ray_slot{ };
 		std::size_t handle_entity_get_ref_ehandle_slot{ };
 
