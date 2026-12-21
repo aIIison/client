@@ -366,7 +366,7 @@ p2sr_pass
         # a stand it never went on from, nor caught up from: it stood for good. Not its stand
         # in the exit box when the run finished: the finish is what that stand waits for.
         $forGood = @($stood | Where-Object { $tick = $_.Groups[1].Value; -not ($wentOn | Where-Object { $_.Groups[1].Value -eq $tick }) -and -not ($caught | Where-Object { [int]$_.Groups[1].Value -ge [int]$tick }) -and -not ($finish.Count -and $_.Groups[2].Value -eq 'join wait' -and $_.Groups[3].Value -eq 'exit') })
-        $bodyStood = @(Get-All $lines 'recorded_partner: its body (?:goes on|still stands) (?:from|at) track tick (\d+) after (\d+) ticks \((\w+)\)')
+        $bodyStood = Get-All $lines 'recorded_partner: its body (?:goes on|still stands) (?:from|at) track tick (\d+) after (\d+) ticks \((\w+)\)'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
         $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
