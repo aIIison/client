@@ -4,6 +4,7 @@
 #include "meetings/meetings.h"
 #include "recorded_partner/partner_links.h"
 #include "recorded_partner/replay.h"
+#include "test_partner_run.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -55,60 +56,6 @@ namespace p2sr::tests {
 				const float part = last > first ? static_cast< float >( tick - first ) / static_cast< float >( last - first ) : 0.0f;
 				track.m_moments.push_back( { tick, { from.m_x + ( to.m_x - from.m_x ) * part, from.m_y + ( to.m_y - from.m_y ) * part, from.m_z + ( to.m_z - from.m_z ) * part }, { }, false } );
 			}
-		}
-
-		partner_outcome_t outcome( std::int32_t tick, outcome_kind_t kind, const char* name, std::int32_t entity = -1, const vector_t& at = { } ) {
-			partner_outcome_t one{ };
-			one.m_tick     = tick;
-			one.m_kind     = kind;
-			one.m_entity   = entity;
-			one.m_position = at;
-			copy_text( one.m_name, sizeof( one.m_name ), name );
-			return one;
-		}
-
-		gate_t gate( const char* name, gate_kind_t kind, std::int32_t open, std::int32_t close, const vector_t& at, std::int32_t owner = 0 ) {
-			gate_t one{ };
-			copy_text( one.m_name, sizeof( one.m_name ), name );
-			one.m_kind     = kind;
-			one.m_open     = open;
-			one.m_close    = close;
-			one.m_position = at;
-			one.m_owner    = owner;
-			one.m_angles   = { 0.0f, 90.0f, 0.0f };
-			return one;
-		}
-
-		struct output_t {
-			const char* m_output;
-			const char* m_target;
-			const char* m_input;
-		};
-
-		void add_entity( demos::map_io_t& io, const char* class_name, const char* name, const vector_t& origin, std::initializer_list< output_t > outputs = { } ) {
-			demos::map_io_entity_t entity;
-			entity.m_class_name   = class_name;
-			entity.m_target_name  = name;
-			entity.m_origin       = origin;
-			entity.m_first_output = io.m_outputs.size( );
-			for( const output_t& output : outputs ) {
-				demos::map_io_output_t one;
-				one.m_output = output.m_output;
-				one.m_target = output.m_target;
-				one.m_input  = output.m_input;
-				io.m_outputs.push_back( one );
-			}
-			entity.m_output_count = outputs.size( );
-			io.m_entities.push_back( entity );
-		}
-
-		demos::press_change_t press( std::int32_t tick, bool down, const char* name, std::int32_t entity = 9 ) {
-			demos::press_change_t one{ };
-			one.m_tick   = tick;
-			one.m_entity = entity;
-			one.m_down   = down;
-			copy_text( one.m_name, sizeof( one.m_name ), name );
-			return one;
 		}
 
 		std::size_t count( const replay_demo_t& demo, link_kind_t kind, link_side_t side ) {
@@ -661,43 +608,6 @@ namespace p2sr::tests {
 
 		// ---- the world record demos -----------------------------------------------------
 
-		const std::uint8_t* bytes_of( const std::string& text ) noexcept {
-			return reinterpret_cast< const std::uint8_t* >( text.data( ) );
-		}
-
-		// a board pair read as Replay::load reads it, with its track and links
-		// built; other "" for a run with only the partner's demo.
-		bool board_links( const char* id, const char* other, replay_demo_t& demo, demos::robot_track_t& runner, demos::robot_track_t& partner ) {
-			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
-			const std::string game   = os::environment_variable( "P2SR_TEST_GAME" );
-			std::string       bytes, other_bytes;
-			if( folder.empty( ) || game.empty( ) || !read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 ) )
-				return false;
-			const robot_t robot  = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
-			const robot_t theirs = robot == robot_t::blue ? robot_t::orange : robot_t::blue;
-			if( !read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, demo ) ||
-			    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, partner ) || !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), theirs, runner ) )
-				return false;
-			if( other[ 0 ] && read_file( folder + "/board_" + other + ".dem", other_bytes, 64u << 20 ) ) {
-				demos::robot_track_t own;
-				share_timer( bytes_of( other_bytes ), other_bytes.size( ), demo );
-				if( share_gates( bytes_of( other_bytes ), other_bytes.size( ), demo ) && demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), theirs, own ) ) {
-					demos::continue_track( own, runner );
-					runner = std::move( own );
-				}
-				share_outcomes( bytes_of( other_bytes ), other_bytes.size( ), demo );
-			}
-			meetings::meetings_t meetings;
-			demos::map_io_t      io;
-			std::string          error;
-			const bool           has_meetings = meetings::read_meetings( fixture_path( "../src/features/meetings/base" ), demo.m_map, meetings, error );
-			const bool           has_io       = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
-			if( has_meetings )
-				build_track( demo, meetings, &runner );
-			build_links( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner, &partner );
-			return has_meetings && has_io;
-		}
-
 		// ticks of a guest's demo may be off by its packet step.
 		bool near_tick( std::int32_t tick, std::int32_t wanted ) noexcept {
 			return std::abs( tick - wanted ) <= outcome_late;
@@ -993,7 +903,8 @@ namespace p2sr::tests {
 			for( const pair_t& pair : pairs ) {
 				replay_demo_t        demo;
 				demos::robot_track_t runner, partner;
-				if( !board_links( pair.m_partner, pair.m_runner, demo, runner, partner ) ) {
+				demos::map_io_t      io;
+				if( !board_links( pair.m_partner, pair.m_runner, demo, runner, partner, io ) ) {
 					std::printf( "    world record links: %s skipped (no P2SR_TEST_DEMOS demos or P2SR_TEST_GAME map)\n", pair.m_name );
 					continue;
 				}
@@ -1255,7 +1166,8 @@ namespace p2sr::tests {
 				}
 				replay_demo_t        demo;
 				demos::robot_track_t runner, partner;
-				board_links( id.c_str( ), other.c_str( ), demo, runner, partner );
+				demos::map_io_t      io;
+				board_links( id.c_str( ), other.c_str( ), demo, runner, partner, io );
 				read += demo.m_links.empty( ) ? 0 : 1;
 				for( const link_t& link : demo.m_links ) {
 					if( link.m_side != link_side_t::hold )

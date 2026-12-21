@@ -18,6 +18,7 @@
 #include "partner_body.h"
 #include "partner_clock.h"
 #include "partner_links.h"
+#include "partner_relations.h"
 #include "robot.h"
 
 #include <algorithm>
@@ -476,12 +477,14 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::gate_change_t >  m_gate_changes;
 		std::vector< demos::gate_t >         m_gates;      // on the server's clock, like m_run_start
 		std::vector< demos::carrier_use_t >  m_carriers;   // both robots' bridges and funnels (#1499), by tick
+		std::vector< demos::bridge_box_t >   m_bridges;    // both demos' bridges' boxes (#1562), each demo's by tick
 		std::vector< demos::laser_strike_t > m_strikes;    // both demos' lasers' strikes (#1529); on what it held, once loaded (strikes_on_held)
 		std::vector< track_meeting_t >       m_meetings;   // its meeting points, by arrival (build_track)
 		std::vector< link_t >                m_links;      // by block tick (build_links, partner_links.h)
 		std::vector< bool >                  m_on_ground;  // on the ground, for each tick from 0 to its last moment (build_body, partner_body.h)
 		std::vector< flight_t >              m_flights;    // off it, by tick (build_body)
 		std::vector< body_item_t >           m_items;      // what its path needs of the world, by first tick (build_body)
+		std::vector< tie_t >                 m_ties;       // by block tick (build_relations, partner_relations.h)
 		std::int32_t                         m_run_start{ -1 };
 		std::int32_t                         m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
 		std::int32_t                         m_last_server{ -1 };  // the server's tick of its last packet
