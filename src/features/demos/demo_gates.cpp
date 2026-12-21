@@ -193,7 +193,7 @@ namespace p2sr::demos {
 		if( std::strcmp( name, "m_iName" ) == 0 )
 			copy_text( entity.m_name, sizeof( entity.m_name ), value.m_text );
 		else if( std::strcmp( name, "m_hFiredByPlayer" ) == 0 )
-			entity.m_owner = static_cast< std::uint64_t >( value.m_integer ) == no_handle ? 0 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+			entity.m_owner = std::max( 0, handle_index( value ) );
 		else if( std::strcmp( name, "m_bIsPortal2" ) == 0 )
 			entity.m_portal = value.m_integer != 0 ? 2 : 1;
 		else if( std::strcmp( name, "m_qAbsAngle" ) == 0 )

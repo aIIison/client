@@ -27,6 +27,8 @@ namespace p2sr::demos {
 		constexpr std::size_t recent_places{ 32 };
 
 		struct entity_state_t {
+			const char*  m_class;  // the server class last in this index; null for none
+			bool         m_seen;   // it sent props of its own: its class's baseline is stale
 			vector_t     m_angles;
 			bool         m_moved;     // in this packet
 			bool         m_asleep;    // went to sleep in this packet
@@ -58,7 +60,20 @@ namespace p2sr::demos {
 
 			auto&           reading = *static_cast< reading_t* >( context );
 			entity_state_t& state   = reading.m_states[ static_cast< std::size_t >( entity ) ];
-			const char*     name    = prop.m_name.c_str( );
+			// another entity in the same index starts afresh.
+			const char* class_name = reading.m_entities.entity_class( entity );
+			if( state.m_class != class_name ) {
+				state.m_class = class_name;
+				state.m_seen  = false;
+				reading.m_places.forget( entity );
+			}
+			// one that comes back into view keeps what it had (docs/re/coop.md, #962).
+			if( !reading.m_entities.from_baseline( ) )
+				state.m_seen = true;
+			else if( state.m_seen )
+				return;
+
+			const char* name = prop.m_name.c_str( );
 			if( entity <= players ) {
 				if( std::strcmp( name, "m_hAttachedObject" ) == 0 ) {
 					state.m_attached         = handle_index( value );
@@ -79,8 +94,11 @@ namespace p2sr::demos {
 		}
 
 		void on_leave( void* context, std::int32_t entity, bool deleted ) {
-			if( deleted )
-				static_cast< reading_t* >( context )->m_places.forget( entity );
+			auto& reading = *static_cast< reading_t* >( context );
+			if( !deleted || entity < 0 || static_cast< std::size_t >( entity ) >= max_entities )
+				return;
+			reading.m_states[ static_cast< std::size_t >( entity ) ].m_class = nullptr;
+			reading.m_places.forget( entity );
 		}
 
 		bool on_message( void* context, const net_message_t& message ) {

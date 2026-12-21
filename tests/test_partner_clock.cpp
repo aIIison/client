@@ -1,5 +1,6 @@
 #include "demos/demo_entities.h"
 #include "demos/demo_gates.h"
+#include "demos/demo_presses.h"
 #include "recorded_partner/replay.h"
 #include "files.h"
 #include "test_demo_files.h"
@@ -298,6 +299,31 @@ namespace p2sr::tests {
 			ok      = at( "on_both", 0, { 374.0f, 640.0f, 380.0f } ) && ok;
 			ok      = at( "on_both", 1, { 374.0f, 640.0f, 310.0f } ) && ok;
 			return at( "on_arm", 0, { } ) && ok;
+		}
+
+		// a button on a moving parent (#1573, Infinifling Train's claw_1):
+		// pressed where its parent is by then.
+		bool test_press_on_parent( ) {
+			demos::PressTracker                  tracker;
+			std::vector< demos::press_change_t > changes;
+			const auto                           send = [ & ]( std::int32_t entity, const char* class_name, const char* name, std::int64_t integer, const vector_t& vector = { } ) {
+                demos::send_prop_t prop{ };
+                prop.m_name = name;
+                demos::prop_value_t value{ };
+                value.m_integer = integer;
+                value.m_vector  = vector;
+                tracker.prop( entity, class_name, prop, value, false );
+			};
+			send( 9, "CDynamicProp", "m_vecOrigin", 0, { 0.0f, -2.0f, -4.0f } );
+			send( 9, "CDynamicProp", "moveparent", 98 );
+			send( 9, "CDynamicProp", "m_nSequence", 1 );
+			send( 98, "CFuncMoveLinear", "m_vecOrigin", 0, { 1088.0f, -1218.0f, 560.0f } );
+			tracker.packet( 100, changes );
+			send( 98, "CFuncMoveLinear", "m_vecOrigin", 0, { 1088.0f, -1218.0f, 680.0f } );
+			send( 9, "CDynamicProp", "m_nSequence", 2 );
+			tracker.packet( 110, changes );
+			return changes.size( ) == 1 && changes[ 0 ].m_down && changes[ 0 ].m_position.m_x == 1088.0f && changes[ 0 ].m_position.m_y == -1220.0f &&
+			       changes[ 0 ].m_position.m_z == 676.0f;
 		}
 
 		gate_change_t change( std::int32_t tick, std::int32_t entity, const char* name, gate_prop_t prop, std::int64_t value, std::uint8_t seen, const vector_t& at = { } ) {
@@ -2394,6 +2420,7 @@ namespace p2sr::tests {
 		    { "partner gates portals", test_portals },
 		    { "partner gates portal on a panel", test_portal_on_panel },
 		    { "partner gates on a parent", test_gate_on_parent },
+		    { "partner press on a parent", test_press_on_parent },
 		    { "partner gates merge and doors", test_merge_and_doors },
 		    { "partner gates built demo", test_built_demo },
 		    { "partner gates world record demos", test_world_record_demos },

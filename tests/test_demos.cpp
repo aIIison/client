@@ -716,13 +716,23 @@ namespace p2sr::tests {
 			const bool updated = demos::read_carried( later.data( ), later.size( ), carried ) && carried.size( ) == 1 && at( 0, 1110, 1.0f, 2.0f, 3.0f, 90.0f ) &&
 			                     at( 0, 1116, 8.0f, 2.0f, 3.0f, 100.0f );
 
+			// #1573: a moved cube comes back into view with no props of its
+			// own: it is where it was, not in its class baseline's cell.
+			std::vector< std::uint8_t > back = demo_bytes( "mp_coop_laser_2", 200 );
+			add_carry_start( back );
+			add_carry_packet( back, { 1100, -1, true, 513, { 4.5f, 2.0f, 3.0f }, 90.0f, -1 } );
+			add_carry_packet( back, { 1110, -1, true, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_carry_packet( back, { 1120, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_frame( back, 7, 200 );
+			const bool returned = demos::read_carried( back.data( ), back.size( ), carried ) && carried.size( ) == 1 && at( 0, 1120, 36.5f, 2.0f, 3.0f, 90.0f );
+
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
-			if( !( first && second && cells && others && updated && alone ) )
-				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d updated %d alone %d\n", read, carried.size( ), first, second, cells,
-				             others, updated, alone );
-			return first && second && cells && others && updated && alone;
+			if( !( first && second && cells && others && updated && returned && alone ) )
+				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d updated %d returned %d alone %d\n", read, carried.size( ), first, second, cells,
+				             others, updated, returned, alone );
+			return first && second && cells && others && updated && returned && alone;
 		}
 
 		bool test_names( ) {
