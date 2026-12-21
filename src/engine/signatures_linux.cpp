@@ -55,6 +55,10 @@ namespace p2sr::game {
 			signatures.demo_player_is_skipping_slot             = 10;
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1";
 			signatures.xref_demo_console_command                = 23;
+			// "A demo's own end" (#1483): the same loop over the split-screen
+			// slots in the dem_stop case; the getter takes no arguments here too.
+			signatures.demo_stop      = "68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 8B 10";
+			signatures.xref_demo_stop = 19;
 
 			// docs/re/console.md, "Aliases" (#1365): where the alias command
 			// lists the aliases, not its start as on Windows.
