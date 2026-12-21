@@ -100,6 +100,9 @@ which lives outside the copied memory (a load crashed on it in `materialsystem.d
 
 **At exit** every savestate is dropped at client shutdown: the Direct3D objects they hold kept
 DXVK's threads running after its module was gone.
+The copy threads (`copy_pool.cpp`) sleep until the process ends, so what they sleep on is never
+destroyed: glibc's `pthread_cond_destroy` waits for every waiter, and with it the game stayed up
+for ever after `quit` on Linux once a savestate had started them (#1452).
 
 **The CRTs' per-thread data (Windows, #845).** Each game module's static CRT allocates a thread's
 `_tiddata` (0x214 bytes) through tier0 with `push 214h; push 1; call _calloc_crt`. That block must
