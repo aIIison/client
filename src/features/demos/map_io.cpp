@@ -75,25 +75,18 @@ namespace p2sr::demos {
 		// angles (pitch, yaw, roll) as the game turns its collision: the
 		// model lump holds it unturned (docs/re/demo_entity_rules.md).
 		void place_model( const map_model_t& model, const vector_t& origin, const vector_t& angles, vector_t& mins, vector_t& maxs ) {
-			constexpr float radians = 3.14159265f / 180.0f;
-			const float     sp = std::sin( angles.m_x * radians ), cp = std::cos( angles.m_x * radians );
-			const float     sy = std::sin( angles.m_y * radians ), cy = std::cos( angles.m_y * radians );
-			const float     sr = std::sin( angles.m_z * radians ), cr = std::cos( angles.m_z * radians );
-			// the public SDK's AngleMatrix: world = turn * local.
-			const float turn[ 3 ][ 3 ]{ { cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy },
-			                            { cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy },
-			                            { -sp, sr * cp, cr * cp } };
-			const float middle[ 3 ]{ ( model.m_mins.m_x + model.m_maxs.m_x ) * 0.5f, ( model.m_mins.m_y + model.m_maxs.m_y ) * 0.5f,
-			                         ( model.m_mins.m_z + model.m_maxs.m_z ) * 0.5f };
-			const float half[ 3 ]{ ( model.m_maxs.m_x - model.m_mins.m_x ) * 0.5f, ( model.m_maxs.m_y - model.m_mins.m_y ) * 0.5f,
-			                       ( model.m_maxs.m_z - model.m_mins.m_z ) * 0.5f };
-			const float at[ 3 ]{ origin.m_x, origin.m_y, origin.m_z };
-			float       low[ 3 ], high[ 3 ];
+			const turn_t turn = turn_of( angles );
+			const float  middle[ 3 ]{ ( model.m_mins.m_x + model.m_maxs.m_x ) * 0.5f, ( model.m_mins.m_y + model.m_maxs.m_y ) * 0.5f,
+			                          ( model.m_mins.m_z + model.m_maxs.m_z ) * 0.5f };
+			const float  half[ 3 ]{ ( model.m_maxs.m_x - model.m_mins.m_x ) * 0.5f, ( model.m_maxs.m_y - model.m_mins.m_y ) * 0.5f,
+			                        ( model.m_maxs.m_z - model.m_mins.m_z ) * 0.5f };
+			const float  at[ 3 ]{ origin.m_x, origin.m_y, origin.m_z };
+			float        low[ 3 ], high[ 3 ];
 			for( int axis = 0; axis < 3; ++axis ) {
 				float center = at[ axis ], reach{ };
 				for( int from = 0; from < 3; ++from ) {
-					center += turn[ axis ][ from ] * middle[ from ];
-					reach += std::fabs( turn[ axis ][ from ] ) * half[ from ];
+					center += turn.m_rows[ axis ][ from ] * middle[ from ];
+					reach += std::fabs( turn.m_rows[ axis ][ from ] ) * half[ from ];
 				}
 				// a quarter turn's sine and cosine aren't exact: keep the map's whole units.
 				low[ axis ]  = std::round( ( center - reach ) * 100.0f ) / 100.0f;
@@ -102,6 +95,14 @@ namespace p2sr::demos {
 			mins = { low[ 0 ], low[ 1 ], low[ 2 ] };
 			maxs = { high[ 0 ], high[ 1 ], high[ 2 ] };
 		}
+	}
+
+	turn_t turn_of( const vector_t& angles ) noexcept {
+		constexpr float radians = 3.14159265f / 180.0f;
+		const float     sp = std::sin( angles.m_x * radians ), cp = std::cos( angles.m_x * radians );
+		const float     sy = std::sin( angles.m_y * radians ), cy = std::cos( angles.m_y * radians );
+		const float     sr = std::sin( angles.m_z * radians ), cr = std::cos( angles.m_z * radians );
+		return { { { cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy }, { cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy }, { -sp, sr * cp, cr * cp } } };
 	}
 
 	bool parse_map_io( const char* text, std::size_t size, const std::vector< map_model_t >& models, map_io_t& map ) {

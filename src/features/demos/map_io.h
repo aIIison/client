@@ -53,6 +53,13 @@ namespace p2sr::demos {
 	// entity's value of key (any case); null when it has none.
 	const std::string* map_value( const map_io_entity_t& entity, const char* key ) noexcept;
 
+	// the turn of an entity's angles (pitch, yaw, roll), the public SDK's
+	// AngleMatrix: world = m_rows * local.
+	struct turn_t {
+		float m_rows[ 3 ][ 3 ];
+	};
+	turn_t turn_of( const vector_t& angles ) noexcept;
+
 	// a brush model's box, around its entity's origin and not yet turned by
 	// its angles.
 	struct map_model_t {

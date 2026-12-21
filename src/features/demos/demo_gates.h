@@ -57,7 +57,7 @@ namespace p2sr::demos {
 		gate_prop_t  m_prop;
 		std::int64_t m_value;       // a float prop's rounded to a whole number
 		char         m_name[ 96 ];  // its targetname; empty for a portal
-		vector_t     m_position;    // where it was then; zero when not sent
+		vector_t     m_position;    // where it was in the world then; zero when not known (EntityPlaces)
 		vector_t     m_angles;      // a portal's facing in the world then (m_qAbsAngle); zero when not sent
 		std::int32_t m_owner;       // a portal's: the player who fired it, 1 (blue) or 2 (orange); 0 when not known
 		std::int32_t m_portal;      // a portal's: 1 or 2 (m_bIsPortal2)
@@ -86,26 +86,26 @@ namespace p2sr::demos {
 
 	private:
 		struct entity_t;
-		static void add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value, std::int32_t tick, std::uint8_t seen,
-		                 std::vector< gate_change_t >& changes );
+		void add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value, std::int32_t tick, std::uint8_t seen,
+		          std::vector< gate_change_t >& changes ) const;
 
 		struct entity_t {
-			char            m_class[ 48 ]{ };
-			char            m_name[ 96 ]{ };
-			entity_origin_t m_origin{ };
-			std::int32_t    m_owner{ };
-			std::int32_t    m_portal{ 1 };
-			std::int64_t    m_values[ gate_prop_count ]{ };  // the last value of each gate_prop_t
-			std::uint8_t    m_known{ };                      // which of them are known
-			std::int64_t    m_pending[ gate_prop_count ]{ };
-			std::uint8_t    m_sent{ };      // which of them this packet sent
-			bool            m_touched{ };   // by this packet
-			bool            m_seen{ };      // in an earlier packet
-			vector_t        m_angles{ };    // its m_qAbsAngle, a portal's facing
-			vector_t        m_position{ };  // where it was after the last packet
-			bool            m_placed{ };    // and that was known
+			char         m_class[ 48 ]{ };
+			char         m_name[ 96 ]{ };
+			std::int32_t m_owner{ };
+			std::int32_t m_portal{ 1 };
+			std::int64_t m_values[ gate_prop_count ]{ };  // the last value of each gate_prop_t
+			std::uint8_t m_known{ };                      // which of them are known
+			std::int64_t m_pending[ gate_prop_count ]{ };
+			std::uint8_t m_sent{ };      // which of them this packet sent
+			bool         m_touched{ };   // by this packet
+			bool         m_seen{ };      // in an earlier packet
+			vector_t     m_angles{ };    // its m_qAbsAngle, a portal's facing
+			vector_t     m_position{ };  // where it was after the last packet
+			bool         m_placed{ };    // and that was known
 		};
 		std::unordered_map< std::int32_t, entity_t > m_entities;
+		EntityPlaces                                 m_places;
 		std::vector< std::int32_t >                  m_in_packet;  // the entities this packet touched
 	};
 

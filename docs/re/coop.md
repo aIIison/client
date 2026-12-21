@@ -2062,9 +2062,23 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   world's origin (Multifling's orange portal 1, entity 1200 at 1374: (-0.53, 0.02, 3.03)).
   `CProp_Portal` also sends its place and facing in the world, `m_ptOrigin` (-1661.03, 384.02,
   355.03) and `m_qAbsAngle`, on each placement; they don't follow the parent (2paints 1bridge's
-  portal 381 left its panel at 1403, 1.26 lower than `m_ptOrigin`). `entity_origin_t` and
+  portal 381 left its panel at 1403, 1.26 lower than `m_ptOrigin`). `EntityPlaces` and
   `GateTracker` read those. In the 108 record demos `m_ptOrigin` is the cell-coded origin in every
   packet of a portal without a parent, apart from that one. **Confidence:** observed.
+- **Other entities on a parent (#1573):** they send no world place, so `EntityPlaces`
+  (`demo_entities.h`) puts it together: the origin turned by the parent's `m_angRotation` (the
+  public SDK's `AngleMatrix`) plus the parent's origin, and so on up its own `moveparent`. It gives
+  the two panel portals without an attachment (Multifling, Catch Grind) within 0.01 units of their
+  `m_ptOrigin`. With `m_iParentAttachment` set the origin is from an attachment of the parent's
+  model, whose place only the model's animation says: put together without it, the other two
+  portals (2paints 1bridge, Crazy Box) are 24 and 82 units off and Fling Crushers' fizzlers about
+  365 from their place in the map, so an entity on an attachment has no place.
+  In the 108 record demos no door, mover, projector or sprayer that changes has a parent, and no
+  robot; 6 of the 32 fizzlers that switch do (one count per demo). Rat Maze's `crusher_fizzler`
+  (both demos) hangs on the mover `maze_movers` and is at (576, 832, 380) at 850, not (0, 192, -4);
+  Fling Crushers' `crusher_7-trigger_hurt` and `crusher_7-trigger_hurt_left` (both demos) hang on
+  attachments. Of the presses' entities, Infinifling Train's `claw_1` is the one that moved.
+  **Confidence:** observed.
 - **The gates in the world records (#962):** `demos::read_gate_changes` on both demos of each run,
   merged (`merge_changes`) and turned into gates (`gates_from`). Server ticks; every one is in
   both demos.
