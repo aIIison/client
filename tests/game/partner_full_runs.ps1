@@ -18,6 +18,15 @@
 # - -Late <ticks>: the exact drive waits that long 30 ticks into the run, so
 #   the player is late for everything by as much. The run fails when it
 #   doesn't finish, the partner stood for good or an outcome was missed.
+# With -Player the player is driven by someone else's slower run of the
+# chamber (#1565) and the partner still plays the record's: -Player <board demo id>[,<id>],
+# or all, for the runs in $others below. A run is then
+# - finished;
+# - split: the two runs' routes differ. The other run played to its end and the
+#   partner stands for something it never does, or it waits for a portal the
+#   partner's run never has there; the table says for what;
+# - FAIL: anything else (stands for what every run does or this one did, a
+#   death loop, no stand, a crash). Only this one counts against the partner.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -38,6 +47,7 @@
 #   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_fling_3 -Sides orange -Late 120
+#   pwsh tests/game/partner_full_runs.ps1 -Player all -Maps mp_coop_doors -PlayerDemos <folder of the other runs' board_<id>.dem>
 # -Debug also keeps the game's portal events and inputs on portals
 # (p2sr_debug_events) and lists the prop_portals a second in and at the
 # end; at the end also both players' places and a picture of the player's
@@ -59,6 +69,9 @@ param(
     [string]$Game = '',
     [ValidateSet('exact', 'adaptive')][string]$Drive = 'exact',
     [int]$Late = 0,
+    [string[]]$Player = @(),
+    # the folder with the other runs' demos; -Demos by default.
+    [string]$PlayerDemos = '',
     [switch]$RealTime,
     [switch]$Debug
 )
@@ -67,6 +80,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) { Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2 }
+if (-not $PlayerDemos) { $PlayerDemos = $Demos }
 if (-not $Out) { $Out = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-partner-runs-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
@@ -123,9 +137,81 @@ $runs = @(
     @{ Map = 'mp_coop_paint_rat_maze'; Name = 'Gel Maze'; Blue = '183767'; Orange = '183768'; Seconds = 45 }
     @{ Map = 'mp_coop_paint_crazy_box'; Name = 'Crazier Box'; Blue = '145511'; Orange = '145512'; Seconds = 49 }
 )
+# other people's runs of the map for -Player, at about 1.2 and 1.5 times the
+# record's time, not by its players, whose recording stops with the run
+# (preview.portal2.sr on 2026-12-21, read with read_replay): the
+# demo of the robot to drive, and the run's time in ticks. the demos are the
+# board's /api/v1/demos/<id>/file, saved as board_<id>.dem.
+$others = @{
+    mp_coop_doors = @{ Blue = @{ '108369' = 445; '151298' = 560 }; Orange = @{ '108370' = 445; '120229' = 575 } }
+    mp_coop_race_2 = @{ Blue = @{ '186322' = 1264; '143144' = 1578 }; Orange = @{ '57746' = 1267; '104898' = 1573 } }
+    mp_coop_laser_2 = @{ Blue = @{ '53300' = 1314; '84637' = 1646 }; Orange = @{ '53301' = 1314; '157524' = 1642 } }
+    mp_coop_rat_maze = @{ Blue = @{ '27688' = 1001; '128016' = 1240 }; Orange = @{ '91713' = 1002; '128017' = 1240 } }
+    mp_coop_laser_crusher = @{ Blue = @{ '173664' = 679; '146044' = 849 }; Orange = @{ '47923' = 677; '149746' = 845 } }
+    mp_coop_teambts = @{ Blue = @{ '29209' = 897; '81812' = 1114 }; Orange = @{ '84165' = 896; '129778' = 1117 } }
+    mp_coop_fling_3 = @{ Blue = @{ '171552' = 935; '147154' = 1168 }; Orange = @{ '173807' = 943; '147155' = 1168 } }
+    mp_coop_infinifling_train = @{ Blue = @{ '113913' = 755; '77561' = 944 }; Orange = @{ '138798' = 755; '173674' = 949 } }
+    mp_coop_come_along = @{ Blue = @{ '103181' = 1074; '128893' = 1339 }; Orange = @{ '29649' = 1074; '140006' = 1352 } }
+    mp_coop_fling_1 = @{ Blue = @{ '76169' = 992; '149847' = 1236 }; Orange = @{ '53889' = 988; '70544' = 1248 } }
+    mp_coop_catapult_1 = @{ Blue = @{ '161574' = 812; '125292' = 1003 }; Orange = @{ '160946' = 823; '162187' = 1018 } }
+    mp_coop_multifling_1 = @{ Blue = @{ '124629' = 1698; '65041' = 2137 }; Orange = @{ '30325' = 1698; '185621' = 2132 } }
+    mp_coop_fling_crushers = @{ Blue = @{ '79737' = 990; '86458' = 1232 }; Orange = @{ '175594' = 989; '65570' = 1236 } }
+    mp_coop_fan = @{ Blue = @{ '137098' = 1348; '107414' = 1670 }; Orange = @{ '158874' = 1347; '47049' = 1597 } }
+    mp_coop_wall_intro = @{ Blue = @{ '156952' = 1609; '48704' = 2015 }; Orange = @{ '163913' = 1633; '171283' = 2015 } }
+    mp_coop_wall_2 = @{ Blue = @{ '161141' = 707; '131120' = 880 }; Orange = @{ '161980' = 707; '125302' = 881 } }
+    mp_coop_catapult_wall_intro = @{ Blue = @{ '64265' = 998; '96474' = 1242 }; Orange = @{ '30735' = 995; '163462' = 1243 } }
+    mp_coop_wall_block = @{ Blue = @{ '77688' = 1142; '139328' = 1422 }; Orange = @{ '104597' = 1145; '101150' = 1442 } }
+    mp_coop_catapult_2 = @{ Blue = @{ '111752' = 1265; '157429' = 1579 }; Orange = @{ '163039' = 1266; '150171' = 1583 } }
+    mp_coop_turret_walls = @{ Blue = @{ '68709' = 1406; '152082' = 1775 }; Orange = @{ '150094' = 1416; '81520' = 1758 } }
+    mp_coop_turret_ball = @{ Blue = @{ '61631' = 1255; '77566' = 1575 }; Orange = @{ '27233' = 1252; '35524' = 1540 } }
+    mp_coop_wall_5 = @{ Blue = @{ '51375' = 2385; '150221' = 2953 }; Orange = @{ '85168' = 2399; '150220' = 2953 } }
+    mp_coop_tbeam_redirect = @{ Blue = @{ '80014' = 856; '42498' = 1048 }; Orange = @{ '159069' = 849; '113983' = 1044 } }
+    mp_coop_tbeam_drill = @{ Blue = @{ '41046' = 1123; '82800' = 1377 }; Orange = @{ '150276' = 1128; '89964' = 1406 } }
+    mp_coop_tbeam_catch_grind_1 = @{ Blue = @{ '62452' = 675; '96094' = 831 }; Orange = @{ '62451' = 675; '96093' = 831 } }
+    mp_coop_tbeam_laser_1 = @{ Blue = @{ '34993' = 856; '104664' = 1061 }; Orange = @{ '138377' = 865; '104663' = 1061 } }
+    mp_coop_tbeam_polarity = @{ Blue = @{ '155587' = 569; '145190' = 701 }; Orange = @{ '67798' = 570; '173707' = 666 } }
+    mp_coop_tbeam_polarity2 = @{ Blue = @{ '44792' = 852; '173708' = 1083 }; Orange = @{ '75935' = 855; '173709' = 1083 } }
+    mp_coop_tbeam_polarity3 = @{ Blue = @{ '45678' = 757; '174426' = 982 }; Orange = @{ '132060' = 759; '142289' = 986 } }
+    mp_coop_tbeam_maze = @{ Blue = @{ '38246' = 1017; '147593' = 1267 }; Orange = @{ '160993' = 964; '147594' = 1267 } }
+    mp_coop_tbeam_end = @{ Blue = @{ '35078' = 1542; '76541' = 1901 }; Orange = @{ '36689' = 1558; '51894' = 1908 } }
+    mp_coop_paint_come_along = @{ Blue = @{ '122712' = 647; '40199' = 793 }; Orange = @{ '30369' = 614; '171466' = 826 } }
+    mp_coop_paint_redirect = @{ Blue = @{ '159766' = 740; '155596' = 914 }; Orange = @{ '85838' = 743; '108529' = 925 } }
+    mp_coop_paint_bridge = @{ Blue = @{ '84604' = 926; '163823' = 1157 }; Orange = @{ '84603' = 926; '119835' = 1145 } }
+    mp_coop_paint_walljumps = @{ Blue = @{ '149398' = 1268; '151356' = 1530 }; Orange = @{ '110003' = 1273; '129984' = 1569 } }
+    mp_coop_paint_speed_fling = @{ Blue = @{ '139159' = 1419; '85096' = 1725 }; Orange = @{ '45515' = 1384; '85095' = 1725 } }
+    mp_coop_paint_red_racer = @{ Blue = @{ '137737' = 956; '187192' = 1193 }; Orange = @{ '118646' = 945; '58355' = 1187 } }
+    mp_coop_paint_speed_catch = @{ Blue = @{ '87073' = 1074; '86445' = 1355 }; Orange = @{ '87072' = 1074; '129604' = 1338 } }
+    mp_coop_paint_longjump_intro = @{ Blue = @{ '138681' = 2072; '173721' = 2559 }; Orange = @{ '139691' = 2072; '173720' = 2559 } }
+    mp_coop_separation_1 = @{ Blue = @{ '43362' = 2053; '127544' = 2505 }; Orange = @{ '186756' = 2075; '127545' = 2505 } }
+    mp_coop_tripleaxis = @{ Blue = @{ '182496' = 1449; '54885' = 1797 }; Orange = @{ '162806' = 1432; '54886' = 1797 } }
+    mp_coop_catapult_catch = @{ Blue = @{ '86960' = 584; '104282' = 757 }; Orange = @{ '165452' = 583; '186757' = 734 } }
+    mp_coop_2paints_1bridge = @{ Blue = @{ '47354' = 1559; '81870' = 1931 }; Orange = @{ '162162' = 1656; '114384' = 1938 } }
+    mp_coop_paint_conversion = @{ Blue = @{ '36472' = 2777; '42222' = 3420 }; Orange = @{ '108475' = 2786; '64224' = 3479 } }
+    mp_coop_bridge_catch = @{ Blue = @{ '156594' = 1390; '82129' = 1713 }; Orange = @{ '40649' = 1380; '72797' = 1623 } }
+    mp_coop_laser_tbeam = @{ Blue = @{ '187708' = 769; '32079' = 951 }; Orange = @{ '187707' = 769; '32080' = 951 } }
+    mp_coop_paint_rat_maze = @{ Blue = @{ '40598' = 1419; '183687' = 1750 }; Orange = @{ '40599' = 1419; '42408' = 1789 } }
+    mp_coop_paint_crazy_box = @{ Blue = @{ '168135' = 1713; '64881' = 2132 }; Orange = @{ '187522' = 1671; '86764' = 2150 } }
+}
 # -File passes a list as one string (-Maps a,b).
 $Maps = @($Maps | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if ($Maps.Count -gt 0) { $runs = @($runs | Where-Object { $Maps -contains $_.Map -or $Maps -contains $_.Name }) }
+
+$Player = @($Player | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+# the games of a map: one a side, or one for each of -Player's runs of it.
+function Get-Games($run) {
+    foreach ($side in $Sides) {
+        if (-not $Player) { @{ Side = $side }; continue }
+        $runsOf = $others[$run.Map][$(if ($side -eq 'orange') { 'Blue' } else { 'Orange' })]
+        $runsOf.GetEnumerator() | Where-Object { $Player -contains 'all' -or $Player -contains $_.Key } | Sort-Object Value |
+            ForEach-Object { @{ Side = $side; Id = $_.Key; Ticks = $_.Value } }
+    }
+}
+# an id is checked against the whole table: with -Jobs each map's copy is given all of them.
+$known = @($others.Values | ForEach-Object { $_.Blue.Keys; $_.Orange.Keys })
+$unknown = @($Player | Where-Object { $_ -ne 'all' -and $known -notcontains $_ })
+if ($unknown.Count) { Write-Error "no such run in `$others: $($unknown -join ', ')"; exit 2 }
+$runs = @($runs | Where-Object { @(Get-Games $_).Count })
+if (-not $runs.Count) { Write-Error 'no run for these maps and sides'; exit 2 }
 
 # several games at once: this script again, once a map, and their tables put together.
 if ($Jobs -gt 1 -and $runs.Count -gt 1 -and -not $RealTime) {
@@ -168,20 +254,68 @@ function ConvertTo-Ticks([string]$time) {
     if ($parts.Count -gt 1) { $seconds += 60 * [int]$parts[0] }
     return [int][math]::Round($seconds * 60)
 }
+# how a game against another run ended. $stand is the link the partner stands at
+# for good ('gate wait @exit_door'), '' for none; its body's reason (#1551) comes before it.
+# shortcut: the log doesn't say what a body's reason or a door's link waits for in
+# the other run, so those are splits; name it in p2sr_status when one turns out wrong.
+function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand) {
+    if ($finished) { return 'finished' }
+    if (-not $ended) { return 'FAIL: the game ended early' }
+    $deaths = (Get-All $lines 'recorded_partner: killed at track tick').Count
+    if ($deaths -ge 3) { return "FAIL: killed $deaths times" }
+    $body = Get-All $lines 'partner body: (?:on track|stands \((.+)\))'
+    $reason = if ($body.Count) { $body[-1].Groups[1].Value } else { '' }
+    $why = @($reason, $stand | Where-Object { $_ }) -join ', '
+    if (-not $why) { return 'FAIL: no finish, and it stands for nothing' }
+    if (-not (Get-All $lines "test_drive: player \d's run has ended").Count) {
+        # the player waits for good at a trip through a portal of the partner's: another
+        # route, unless the partner missed something of its own.
+        $stuck = Get-All $lines 'test_drive: stands at track tick \d+ \(server tick \d+\) for its (\w+ \w+) link \((.*)\)'
+        $missed = Get-All $lines "recorded_partner: its .+ didn't (?:happen|land) in our game, and"
+        if ($stuck.Count -and -not $missed.Count) { return "split: $why; the player's run stands for $($stuck[-1].Groups[1].Value) $($stuck[-1].Groups[2].Value)" }
+        return "FAIL: stands for $why, the player's run not at its end"
+    }
+    # a portal of the same name can be elsewhere, so only other names tell.
+    $name = $stand -replace '^\w+ \w+ ?', ''
+    $did = $name -and $name -notmatch ' portal \d' -and (Get-All $lines "test_drive: its \w+ of $([regex]::Escape($name)) .*happened in our game at").Count
+    if (-not $reason -and ($stand -match '^join|@exit_door$' -or $did)) { return "FAIL: stands for $why, which the other run does" }
+    return "split: $why"
+}
+$stuck = 'test_drive: stands at track tick 601 (server tick 400) for its portal wait link (orange portal 2)'
+$end = "test_drive: player 0's run has ended at 1 2 3"
+foreach ($case in @(
+        @('finished', @(), $true, $true, ''),
+        @('FAIL: the game ended early', @($end), $false, $false, 'gate wait a'),
+        @('FAIL: killed 3 times', (@($end) + @('recorded_partner: killed at track tick 5') * 3), $false, $true, 'gate wait a'),
+        @('FAIL: no finish, and it stands for nothing', @($end, 'partner body: stands (door)', 'partner body: on track'), $false, $true, ''),
+        @("FAIL: stands for gate wait a, the player's run not at its end", @('x'), $false, $true, 'gate wait a'),
+        @("split: join wait team_door; the player's run stands for portal wait orange portal 2", @($stuck), $false, $true, 'join wait team_door'),
+        @("FAIL: stands for join wait team_door, the player's run not at its end", @($stuck, "recorded_partner: its orange portal 2 at run tick 5 (1 2 3) didn't land in our game, and it can't be placed for it"), $false, $true, 'join wait team_door'),
+        @('FAIL: stands for join wait exit, which the other run does', @($end), $false, $true, 'join wait exit'),
+        @('FAIL: stands for press wait a, which the other run does', @($end, 'test_drive: its press of a (run tick 5) happened in our game at run tick 5'), $false, $true, 'press wait a'),
+        @('split: portal wait blue portal 1', @($end, 'test_drive: its portal of blue portal 1 (run tick 5) happened in our game at run tick 5'), $false, $true, 'portal wait blue portal 1'),
+        @('split: funnel', @($end, 'partner body: stands (funnel)'), $false, $true, ''))) {
+    $got = Get-Verdict $case[1] $case[2] $case[3] $case[4]
+    if ($got -ne $case[0]) { throw "Get-Verdict: '$got' where '$($case[0])' was expected" }
+}
 
 $rows = @()
 foreach ($run in $runs) {
-    foreach ($side in $Sides) {
-        $label = "$($run.Map)_$side"
+    foreach ($one in @(Get-Games $run)) {
+        $side = $one.Side
+        $label = "$($run.Map)_$side$(if ($one.Id) { "_$($one.Id)" })"
         $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
         foreach ($id in @($run.Blue, $run.Orange)) { Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache') }
+        if ($one.Id) { Copy-Item -LiteralPath (Join-Path $PlayerDemos "board_$($one.Id).dem") -Destination (Join-Path $data 'demo_cache') }
         Write-TestSettings $data "recorded_partner_robot = `"$side`"`n"
-        # the driven player is the other robot, from its own half of the run.
+        # the driven player is the other robot, from its own half of the run,
+        # or from another run, whose time tells where that starts.
         $slot = if ($side -eq 'orange') { 0 } else { 1 }
         $driven = "$slot demo_cache/board_$(if ($slot -eq 0) { $run.Blue } else { $run.Orange }).dem"
+        if ($one.Id) { $driven = "$slot demo_cache/board_$($one.Id).dem $($one.Ticks)" }
         $hold = if ($Late -gt 0) { "p2sr_test_drive_hold $slot 30 $Late" } else { '' }
-        $seconds = $(if ($Seconds -gt 0) { $Seconds } else { $run.Seconds }) + [math]::Ceiling($Late / 60)
+        $seconds = $(if ($Seconds -gt 0) { $Seconds } elseif ($one.Id) { 25 + [math]::Ceiling($one.Ticks / 60) } else { $run.Seconds }) + [math]::Ceiling($Late / 60)
         $script = Join-Path $data 'partner_full_run.cfg'
         $debugOn = if ($Debug) { 'p2sr_debug_events 1' } else { '' }
         $portals = if ($Debug) { 'cmd1 script {::p2sr_l<-function(p){if(p)printl("[p2sr] test: prop_portal "+p.entindex()+" at "+p.GetOrigin().ToKVString()+" facing "+p.GetAngles().ToKVString()+" team "+p.GetTeam()+" owner "+p.GetOwner())||::p2sr_l(Entities.FindByClassname(p,"prop_portal"))}} {p2sr_l(Entities.FindByClassname(null,"prop_portal"))}'+"`n"+'cmd1 script {::p2sr_g<-function(p){if(p)printl("[p2sr] test: weapon_portalgun "+p.entindex()+" owner "+p.GetOwner()+" parent "+p.GetMoveParent())||::p2sr_g(Entities.FindByClassname(p,"weapon_portalgun"))}} {p2sr_g(Entities.FindByClassname(null,"weapon_portalgun"))}' } else { '' }
@@ -203,6 +337,7 @@ $(if ($Debug) { "p2sr_wait_seconds 1`n$portals" })
 p2sr_wait_seconds $seconds
 $portals
 $(if ($Debug) { "p2sr_debug_drive`np2sr_test_capture $label" })
+p2sr_status
 p2sr_wait 2
 p2sr_test_drive off
 p2sr_feature recorded_partner 0
@@ -211,11 +346,12 @@ p2sr_pass
         $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 300; Fast = -not $RealTime }
         if ($Build) { $arguments.Build = $Build }
         if ($Game) { $arguments.Game = $Game }
-        Write-Host "== $($run.Name), partner $side"
+        Write-Host "== $($run.Name), partner $side$(if ($one.Id) { ", player from $($one.Id)" })"
         & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | Out-Null
+        $passed = $LASTEXITCODE -eq 0
         $console = Join-Path $data 'logs/console.log'
         $lines = if (Test-Path -LiteralPath $console) { @(Get-Content -LiteralPath $console -Encoding UTF8) } else { @() }
-        $lines | Where-Object { $_ -match 'recorded_partner|test_drive|run finished|opened at server tick|prop_portal|event portal_placed|p2sr_debug_drive' } | Set-Content -LiteralPath (Join-Path $Out "$label.log") -Encoding UTF8
+        $lines | Where-Object { $_ -match 'recorded_partner|test_drive|partner body|run finished|opened at server tick|prop_portal|event portal_placed|p2sr_debug_drive' } | Set-Content -LiteralPath (Join-Path $Out "$label.log") -Encoding UTF8
 
         $plays = Get-All $lines "recorded_partner: \S+ plays \w+ from .+?'s demo .*?, its board time (\d+) ticks"
         $finish = Get-All $lines 'run finished: .+? ((?:\d+:)?\d+\.\d+),'
@@ -238,7 +374,7 @@ p2sr_pass
         $counts = if ($outcomes.Count) { $outcomes[-1] } else { $null }
         # a run without outcomes reports none.
         $none = if ($plays.Count) { '0' } else { '?' }
-        $behind = if ($time -ge 0 -and $wr -ge 0) { $time - $wr } else { $null }
+        $behind = if ($time -ge 0 -and $wr -ge 0) { $time - $(if ($one.Id) { $one.Ticks } else { $wr }) } else { $null }
         $fails = @()
         if ($time -lt 0) { $fails += 'no finish' }
         if ($Late -gt 0) {
@@ -251,7 +387,7 @@ p2sr_pass
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
-            Result    = if ($fails.Count) { 'FAIL: ' + ($fails -join ', ') } else { 'pass' }
+            Result    = if ($one.Id) { Get-Verdict $lines ($time -ge 0) $passed $(if ($forGood.Count) { $forGood[-1].Groups[2].Value + ' ' + $forGood[-1].Groups[3].Value } else { '' }) } elseif ($fails.Count) { 'FAIL: ' + ($fails -join ', ') } else { 'pass' }
             Finished  = if ($time -ge 0) { 'yes' } else { 'no' }
             Time      = if ($time -ge 0) { "$time" } else { '-' }
             WR        = if ($wr -ge 0) { "$wr" } else { '?' }
@@ -269,6 +405,7 @@ p2sr_pass
             Player    = "$($drivePlaced.Count) teleports" + $(if ($driveOff.Count) { ", off $($driveOff[-1].Groups[1].Value) avg, $($driveOff[-1].Groups[2].Value) max" } else { '' })
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }
+        if ($one.Id) { $row.Insert(2, 'PlayerRun', "$($one.Id) ($($one.Ticks))") }
         $rows += [pscustomobject]$row
         Write-Host (($row.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join '; ')
         if ($Debug) {
@@ -285,4 +422,4 @@ $table += $rows | ForEach-Object { '| ' + (($_.PSObject.Properties.Value) -join 
 $table | Set-Content -LiteralPath (Join-Path $Out 'table.md') -Encoding UTF8
 $table | ForEach-Object { Write-Host $_ }
 Write-Host "logs in $Out"
-if (@($rows | Where-Object { $_.Result -ne 'pass' }).Count) { exit 1 }
+if (@($rows | Where-Object { $_.Result -like 'FAIL*' }).Count) { exit 1 }

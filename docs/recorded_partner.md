@@ -924,6 +924,19 @@ containment"), where six at once are slower than one after another; start the sc
 `ProcessorAffinity` set to the fast ones then. The partner and the drive are placed once a frame, so more than one tick a frame
 changes the results: `host_timescale 10` did, and so can a real time run while the computer is busy.
 
+**Against other people's runs (#1565).** `-Player <board demo id>[,<id>]` or `-Player all` drives the
+player with someone else's slower run of the chamber while the partner plays the record's. The script
+names two a chamber and side, at about 1.2 and 1.5 times the record's time, not by its players and
+with a recording that stops with the run; `-PlayerDemos` is the folder with their demos
+(`board_<id>.dem`, from the board's `/api/v1/demos/<id>/file`; never committed). Each game ends as
+**finished**, **split** (the other run played to its end and the partner stands for something that run
+never does, or it waits itself for a portal the partner's run never has there; the table names it)
+or **FAIL** (it stands for what every run or that run does, died
+three times, stands for nothing, or the game ended early). Only FAIL counts against the partner. The
+reason comes from its link in the log and from `p2sr_status`'s `partner body: stands (<reason>)`
+(#1551). The driven player is still placed on its run's path (#1552 gives it a body), so for now these
+runs don't show the two in each other's way.
+
 **What was wrong, and the fix for each:**
 1. **A portal placed for the driven player didn't open the partner's hold for it.** A portal
    placed through `NewLocation` (#1007) raises no `portal_placed` event, so a hold for the other
