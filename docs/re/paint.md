@@ -13,7 +13,8 @@ same question the player's movement asks it (`src/engine/engine_bridge.cpp: pain
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | image base `0x10000000` |
 | Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | image base `0x10000000`; the caller |
-| Linux | `bin/linux32/engine.so` | not read | #1518 |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | #1518 |
+| Linux | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` | #1518; the caller |
 
 Read in place with REA (Ghidra provider); the game folder was only read. Evidence bundle:
 `research/rea/paint-1503.evidence.json`.
@@ -27,8 +28,14 @@ Read in place with REA (Ghidra provider); the game folder was only read. Evidenc
 - **Used by:** `EngineBridge::paint_at`, through `sdk::IVEngineServer::SphereTracePaintSurface`.
 - **Signature (Windows):** n/a, a vtable slot: 131 (`+0x20c`). IVEngineServer has no
   destructor, so the slot doesn't depend on the compiler.
-- **Signature (Linux):** not known yet, 0 (#1518): `paint_at` reads nothing and `p2sr_status`
-  says the partner doesn't wait for gel.
+- **Signature (Linux):** the same slot, 131 (#1518), read with IDA in both files:
+  - `server.so`'s paint lookup, `0x52b1a0`, holds the warning (`0xd17d70`). For the world it calls
+    `0x58ae10` with the entity, the contact point pushed 0.1 along the normal, and the normal.
+  - `0x58ae10` returns 4 for anything but the world, else calls `[0x129822c]` at `+0x20c` with the
+    model, the point, the normal, the radius and a `CUtlVector` on its stack. `0x8047e0` fills
+    `[0x129822c]` from the name `VEngineServer022`.
+  - `engine.so` registers that name at `0x2668a0`; its create function `0x5853b0` returns the
+    object `0x9d49a8`, whose vtable is `0x7bcc5c`. Slot 131 is `0x586a60`, a jump to `0x287fc0`.
 - **How it was found:**
   - `server.dll`'s paint lookup for a contact, `0x103a3720`, holds the warning string
     "Non-world, non-player entity" (`0x10679368`). For the world it calls `0x1037d2a0` with the
