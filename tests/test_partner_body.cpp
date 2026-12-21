@@ -129,7 +129,7 @@ namespace p2sr::tests {
                     game_t& game = *static_cast< game_t* >( context );
                     if( !only ) {
                         ++game.m_floors;
-                        out.m_hit = game.m_floor && skip == partner_entity && from.m_z - to.m_z == floor_up + floor_down;
+                        out.m_hit = game.m_floor && skip == partner_entity && from.m_z - to.m_z == 2.0f * floor_reach;
                         return true;
                     }
                     const bool runner = only[ 0 ] == runner_entity;
@@ -335,7 +335,8 @@ namespace p2sr::tests {
 		}
 
 		bool test_step_floor( ) {
-			// on the world, on a bridge (or the runner) from 10, on the world again from 20.
+			// on the world, on a bridge (or the runner) from 10, on the world again
+			// from 20, or up to a packet earlier.
 			for( const std::int32_t under : { bridge_entity, runner_entity } ) {
 				run_t run;
 				run.walk( 30 );
@@ -346,13 +347,28 @@ namespace p2sr::tests {
 				game.m_floor = false;
 				if( step( run, 9, game ) != body_reason_t::none || step( run, 20, game ) != body_reason_t::none || game.m_floors != 0 )
 					return false;
-				if( step( run, 10, game ) != body_reason_t::floor || step( run, 19, game ) != body_reason_t::floor || game.m_floors != 2 )
+				if( step( run, 10, game ) != body_reason_t::floor || step( run, 15, game ) != body_reason_t::floor || step( run, 16, game ) != body_reason_t::none || game.m_floors != 2 )
 					return false;
 				game.m_floor = true;
 				if( step( run, 15, game ) != body_reason_t::none )
 					return false;
 			}
-			return true;
+			// in a portal it stands on what is at the pair's other end: the floor
+			// is there when ours is under it, or the pair is.
+			run_t run;
+			run.walk( 30 );
+			run.m_partner.m_grounds.push_back( { 10, bridge_entity } );
+			run.gate( "one", gate_kind_t::portal, 5, -1, run.m_demo.m_moments[ 12 ].m_position, 1 );
+			run.gate( "two", gate_kind_t::portal, 5, -1, { 0.0f, 5000.0f, 0.0f }, 1 );
+			run.m_demo.m_gates[ 0 ].m_portal = 1;
+			run.m_demo.m_gates[ 1 ].m_portal = 2;
+			run.build( );
+			game_t game;
+			game.m_floor = false;
+			if( step( run, 12, game ) != body_reason_t::none )
+				return false;
+			game.m_pair = false;
+			return step( run, 12, game ) == body_reason_t::floor;
 		}
 
 		bool test_step_funnel( ) {
@@ -371,14 +387,13 @@ namespace p2sr::tests {
 		// ---- flights ----------------------------------------------------------------------
 
 		bool test_flights( ) {
-			// a jump and a funnel ride out of it: one flight. the velocity at a
-			// moment is of the moments either side, so it rises from 20 on.
+			// a jump and a funnel ride out of it: one flight.
 			run_t run;
 			run.jump( );
 			run.m_demo.m_carriers.push_back( { 25, 35, partner_entity, demos::carrier_kind_t::funnel, 60, 61, -1 } );
 			run.build( );
 			const std::vector< flight_t >& flights = run.m_demo.m_flights;
-			if( flights.size( ) != 1 || flights[ 0 ].m_takeoff != 19 || flights[ 0 ].m_landing != 40 || run.m_demo.m_on_ground.size( ) != 61 || !verdict_is( run, body_item_kind_t::funnel, body_verdict_t::required ) )
+			if( flights.size( ) != 1 || flights[ 0 ].m_takeoff != 20 || flights[ 0 ].m_landing != 40 || run.m_demo.m_on_ground.size( ) != 61 || !verdict_is( run, body_item_kind_t::funnel, body_verdict_t::required ) )
 				return false;
 
 			// a guest's ground goes to nothing up to a packet late: its rise says it.
@@ -388,7 +403,17 @@ namespace p2sr::tests {
 			for( std::size_t index = 21; index < 40; ++index )
 				late.m_demo.m_moments[ index ].m_position.m_z = 5.0f * static_cast< float >( index - 20 );
 			late.build( );
-			if( late.m_demo.m_flights.size( ) != 1 || late.m_demo.m_flights[ 0 ].m_takeoff != 19 )
+			if( late.m_demo.m_flights.size( ) != 1 || late.m_demo.m_flights[ 0 ].m_takeoff != 20 )
+				return false;
+
+			// a hop, landing at 30: its ground only comes when it rises again.
+			run_t hop;
+			hop.jump( );
+			hop.m_partner.m_grounds = { { 0, 0 }, { 21, -1 }, { 32, 0 }, { 34, -1 }, { 40, 0 } };
+			for( std::size_t index = 21; index < 40; ++index )
+				hop.m_demo.m_moments[ index ].m_position.m_z = 5.0f * std::fabs( static_cast< float >( index ) - 30.0f );
+			hop.build( );
+			if( hop.m_demo.m_flights.size( ) != 2 || hop.m_demo.m_flights[ 0 ].m_landing != 30 || hop.m_demo.m_flights[ 1 ].m_takeoff != 30 || hop.m_demo.m_on_ground[ 32 ] )
 				return false;
 
 			// up a slope, always on something: no flight.
@@ -599,7 +624,7 @@ namespace p2sr::tests {
 					return false;
 			}
 			game.m_pair = false;
-			if( !is( next( 18, game ), body_choice_t::go, body_reason_t::none ) || !is( next( 19, game ), body_choice_t::stand, body_reason_t::portals ) ||
+			if( !is( next( 19, game ), body_choice_t::go, body_reason_t::none ) || !is( next( 20, game ), body_choice_t::stand, body_reason_t::portals ) ||
 			    !is( next( 25, game ), body_choice_t::go, body_reason_t::none ) || !is( next( 30, game ), body_choice_t::release, body_reason_t::portals ) )
 				return false;
 			game.m_pair   = true;

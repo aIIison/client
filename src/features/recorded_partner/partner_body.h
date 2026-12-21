@@ -31,9 +31,9 @@ namespace p2sr::recorded_partner {
 	// its highest, standing and crouched: one under the player's.
 	inline constexpr float body_top{ 71.0f };
 	inline constexpr float body_top_ducked{ 35.0f };
-	// a floor is looked for from this far over the feet to this far under them.
-	inline constexpr float floor_up{ 18.0f };
-	inline constexpr float floor_down{ 8.0f };
+	// a floor is looked for this far over and under the feet: the game's step
+	// height. on stairs the filled in path is that far over the step below.
+	inline constexpr float floor_reach{ 18.0f };
 	// a body this near a linked portal's middle may be partly in it, where a
 	// sweep means nothing: half a portal's height, the hull's half width, and 2.
 	inline constexpr float portal_zone{ 72.0f };
@@ -118,7 +118,7 @@ namespace p2sr::recorded_partner {
 		body_verdict_t   m_verdict{ body_verdict_t::ignored };  // of its flight; not read outside one
 		std::int32_t     m_tick;                                // the first step that needs it
 		std::int32_t     m_until;                               // the last
-		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the first of a door's name; -1 not known
+		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1 not known
 		std::int32_t     m_carrier{ -1 };                       // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
 		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it
 		std::int32_t     m_state_end{ -1 };                     // the tick of the door's next other state; -1 none
@@ -139,9 +139,9 @@ namespace p2sr::recorded_partner {
 	// whether a robot is on the ground on each tick from 0 to its last moment
 	// (its moments on the run's clock, portal trips marked, and its robot
 	// track): its recorded ground is something. that is only as new as a
-	// demo's last packet, so within max_step ticks before it goes to nothing
-	// the motion must say so too (grounded, partner_links.h). not everywhere:
-	// stairs, slopes and lifts move a standing robot up and down.
+	// demo's last packet, so it says so for up to max_step ticks after the
+	// robot jumped, fell or went through a portal: those don't count. of a
+	// landing it left again before the packet, its lowest tick does.
 	void on_ground_ticks( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, std::vector< bool >& out );
 
 	// the flights in them, by tick, without their items. one with no ground

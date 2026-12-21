@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 // docs/partner-body-plan.md, Rules 1 and 3.
 namespace p2sr::recorded_partner {
 	namespace {
 		constexpr std::int32_t none{ -1 };
+		constexpr float        ticks_per_second{ 60.0f };
 
 		vector_t place_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 			path_t path{ };
@@ -76,6 +78,23 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
+		// the linked pair whose portal the partner is in at a tick, the near one
+		// first: within portal_zone of it, it may stand on what is at the other.
+		void pair_at( const replay_demo_t& demo, std::int32_t tick, std::int32_t ( &pair )[ 2 ] ) noexcept {
+			const vector_t at   = place_at( demo, tick );
+			float          best = portal_zone;
+			pair[ 0 ] = pair[ 1 ] = none;
+			for( std::int32_t owner = 1; owner <= 2; ++owner ) {
+				const demos::gate_t* near  = portal_near( demo.m_gates, owner, tick, at );
+				const demos::gate_t* other = near && apart( near->m_position, at ) <= best ? paired( demo.m_gates, *near, tick ) : nullptr;
+				if( !other )
+					continue;
+				best      = apart( near->m_position, at );
+				pair[ 0 ] = static_cast< std::int32_t >( near - demo.m_gates.data( ) );
+				pair[ 1 ] = static_cast< std::int32_t >( other - demo.m_gates.data( ) );
+			}
+		}
+
 		// the partner's use of a bridge or a funnel at a tick, in m_carriers;
 		// -1 for none.
 		std::int32_t carrier_at( const replay_demo_t& demo, demos::carrier_kind_t kind, std::int32_t tick ) noexcept {
@@ -127,7 +146,8 @@ namespace p2sr::recorded_partner {
 		}
 
 		body_verdict_t verdict_of( const replay_demo_t& demo, body_item_t& item, std::int32_t takeoff, const demos::robot_track_t* runner ) noexcept {
-			switch( item.m_kind ) {
+			const bool of_pair = item.m_kind == body_item_kind_t::trip || ( item.m_kind == body_item_kind_t::floor && item.m_gates[ 0 ] >= 0 );
+			switch( of_pair ? body_item_kind_t::trip : item.m_kind ) {
 			case body_item_kind_t::trip: {
 				if( item.m_gates[ 0 ] < 0 )
 					return body_verdict_t::ignored;
@@ -283,12 +303,20 @@ namespace p2sr::recorded_partner {
 				there  = item.m_carrier < 0 || world.m_carrier_serves( world.m_context, demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ] );
 				break;
 			case body_item_kind_t::floor: {
+				// the player's whole width: its last unit on an edge holds it. that
+				// wide it can start in a wall it stands at, which says nothing.
 				const vector_t feet = place_at( demo, tick );
-				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_up }, to{ feet.m_x, feet.m_y, feet.m_z - floor_down };
-				const vector_t mins{ -body_half, -body_half, 0.0f }, maxs{ body_half, body_half, 1.0f };
+				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_reach }, to{ feet.m_x, feet.m_y, feet.m_z - floor_reach };
 				sweep_t        hit{ };
 				reason = body_reason_t::floor;
-				there  = !world.m_sweep( world.m_context, from, to, mins, maxs, nullptr, 0, portal_owner( demo.m_robot ), hit ) || hit.m_hit || hit.m_start_solid;
+				for( const float half : { hull_half, body_half } ) {
+					there = !world.m_sweep( world.m_context, from, to, { -half, -half, 0.0f }, { half, half, 1.0f }, nullptr, 0, portal_owner( demo.m_robot ), hit ) || hit.m_hit ||
+					        hit.m_start_solid;
+					if( !hit.m_start_solid )
+						break;
+				}
+				there = there || ( item.m_gates[ 0 ] >= 0 && world.m_pair_serves( world.m_context, demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ],
+				                                                                  demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ] ) );
 				break;
 			}
 			case body_item_kind_t::gate:
@@ -360,14 +388,39 @@ namespace p2sr::recorded_partner {
 		if( moments.empty( ) || moments.back( ).m_tick < 0 )
 			return;
 		out.resize( static_cast< std::size_t >( moments.back( ).m_tick ) + 1 );
-		std::size_t index{ };
-		for( std::int32_t tick = std::max( moments.front( ).m_tick, 0 ); tick <= moments.back( ).m_tick; ++tick ) {
-			while( index + 1 < moments.size( ) && moments[ index + 1 ].m_tick <= tick )
-				++index;
-			bool stays = true;
-			for( std::int32_t ahead = 1; ahead <= max_step; ++ahead )
-				stays &= demos::ground_at( track, tick + ahead ) != -1;
-			out[ static_cast< std::size_t >( tick ) ] = demos::ground_at( track, tick ) != -1 && ( stays || grounded( moments, index ) );
+		const std::int32_t start = std::max( moments.front( ).m_tick, 0 );
+		const auto         left  = [ & ]( std::int32_t tick ) {
+            path_t before{ }, now{ };
+            path_at( moments, tick - 1, before );
+            path_at( moments, tick, now );
+            return before.m_portal || std::fabs( now.m_position.m_z - before.m_position.m_z ) * static_cast< float >( ticks_per_second ) > standing_speed;
+		};
+		std::int32_t first = none;
+		for( std::int32_t tick = start; tick <= moments.back( ).m_tick; ++tick ) {
+			if( demos::ground_at( track, tick ) != -1 ) {
+				out[ static_cast< std::size_t >( tick ) ] = true;
+				first                                     = first == none ? tick : first;
+				continue;
+			}
+			if( first == none )
+				continue;
+			std::int32_t last = tick - 1;
+			for( ; last >= first && last >= tick - max_step && left( last ); --last )
+				out[ static_cast< std::size_t >( last ) ] = false;
+			if( last < first ) {
+				path_t       path{ };
+				std::int32_t lowest = tick - 1;
+				float        height = std::numeric_limits< float >::max( );
+				for( std::int32_t at = std::max( first - max_step, start ); at < tick; ++at ) {
+					path_at( moments, at, path );
+					if( path.m_position.m_z < height ) {
+						height = path.m_position.m_z;
+						lowest = at;
+					}
+				}
+				out[ static_cast< std::size_t >( lowest ) ] = true;
+			}
+			first = none;
 		}
 	}
 
@@ -393,20 +446,28 @@ namespace p2sr::recorded_partner {
 
 		trip_items( demo, items );
 		gate_items( demo, last, items );
-		// the floors: one item for each stretch on the same one.
+		// the floors: one item for each stretch on the same one. what it stood on
+		// is only as new as the demo's last packet, so its last ticks may
+		// already be on the next.
 		std::size_t  floor{ };
 		std::int32_t under{ };
+		std::int32_t through{ none };
 		for( std::int32_t tick = 0; tick <= last; ++tick ) {
 			const std::int32_t ground = demo.m_on_ground[ static_cast< std::size_t >( tick ) ] ? demos::ground_at( partner, tick ) : 0;
-			if( ground > 0 && ground != under ) {
+			std::int32_t       pair[ 2 ]{ none, none };
+			if( ground > 0 )
+				pair_at( demo, tick, pair );
+			if( ground > 0 && ( ground != under || pair[ 0 ] != through ) ) {
 				floor = items.size( );
 				items.push_back( make( body_item_kind_t::floor, tick, tick ) );
+				std::copy( std::begin( pair ), std::end( pair ), std::begin( items.back( ).m_gates ) );
 				items.back( ).m_carrier   = carrier_at( demo, demos::carrier_kind_t::bridge, tick );
 				items.back( ).m_on_runner = ground == other_player( demo );
 			}
 			if( ground > 0 )
-				items[ floor ].m_until = tick;
-			under = ground;
+				items[ floor ].m_until = std::max( items[ floor ].m_tick, tick - max_step );
+			under   = ground;
+			through = pair[ 0 ];
 		}
 		for( std::size_t index = 0; index < demo.m_carriers.size( ); ++index ) {
 			const demos::carrier_use_t& use = demo.m_carriers[ index ];

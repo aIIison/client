@@ -220,8 +220,10 @@ namespace p2sr::demos {
                         const track_moment_t moment{ tick, position, { player.m_pitch, player.m_yaw, 0.0f }, player.m_ducked || ( player.m_flags & flag_ducking ) != 0 };
                         add_moment( both.m_tracks[ index ].m_moments, moment );
                         std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
-                        if( grounds.empty( ) || grounds.back( ).m_entity != player.m_ground )
-                            grounds.push_back( { tick, player.m_ground } );
+                        const char*                    under   = reading->m_entities.entity_class( player.m_ground );
+                        const std::int32_t             ground  = under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
+                        if( grounds.empty( ) || grounds.back( ).m_entity != ground )
+                            grounds.push_back( { tick, ground } );
                         std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
                         if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
                             funnels.push_back( { tick, player.m_funnel } );

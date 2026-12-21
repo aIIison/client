@@ -55,7 +55,9 @@ namespace p2sr::demos {
 	};
 
 	// what the robot stands on from a tick on (#1496): its m_hGroundEntity,
-	// an entity index (the other robot's is 1 or 2), -1 for nothing.
+	// an entity index (the other robot's is 1 or 2), 0 for the world and a
+	// portal's own copy of the world round it (CPSCollisionEntity), -1 for
+	// nothing.
 	struct track_ground_t {
 		std::int32_t m_tick;  // the server's
 		std::int32_t m_entity;
