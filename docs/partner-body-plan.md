@@ -675,12 +675,12 @@ without waiting for CI. Every task: unit tests, one hidden game run per acceptan
   3. A run is **finished**, **split** (the two runs' routes differ: the partner ends standing for
      something the other run never does; the table says for what) or **failed** (anything else:
      a stand whose need is there, a death loop, a crash). Only failed counts against the partner.
-  4. Speed: try `host_framerate 0.01666667` with the frame cap off in the hidden game (one tick a
-     frame, as fast as the machine draws; `docs/re/demo_playback.md:252`), and both sides of a
-     chamber in one game start. Keep each only when three chambers give the same table with and
-     without it.
+  4. Speed: done. Both partner scripts play one server tick a frame, uncapped (`game_test.ps1
+     -Fast`: `host_framerate 0.01666667`), about 5 times real time; `-RealTime` turns it off.
+     `host_timescale` isn't used: at 10 it ran up to 10 ticks in a frame and changed the outcomes.
+     One game per side stays: no console command changes the partner's robot in a running game.
 - **Acceptance:**
   - [ ] game: Doors, Flings and Cooperative Bridges, both sides, with one other run each: the
         table's row and the reason of every split.
-  - [ ] the time of one chamber before and after step 4 is in the PR.
+  - [x] the time of one chamber before and after step 4: Doors, one side, 38 s before, 9 s after.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB4.
