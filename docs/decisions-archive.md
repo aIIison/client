@@ -7,7 +7,7 @@ in full; a later cleanup moves them here, to the top, and leaves a one-line inde
 Don't edit or delete entries here; a reversed decision gets a new entry in `decisions.md`.
 
 The `partner-body-plan.md` some entries name was deleted once it was built (#1555); its last
-version is in commit c4a65d56.
+version is in commit a8130fb7.
 
 ---
 
