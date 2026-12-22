@@ -21,7 +21,9 @@ namespace p2sr {
 		set_mode( run_mode_t::practice );
 		if( !m_recorded_partner.arm( map ) )
 			return false;
-		if( start_solo_coop( map, true ) )
+		// from the pause menu the game resumes first: a level that loads under
+		// it stays paused and never starts.
+		if( ( !m_game_state.m_map[ 0 ] || resume_game( ) ) && start_solo_coop( map, true ) )
 			return true;
 		m_recorded_partner.stop( );
 		return false;

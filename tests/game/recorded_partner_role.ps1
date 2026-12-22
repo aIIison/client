@@ -47,6 +47,8 @@ $blue = Get-Matches $lines 'p2sr_debug_drive: player 0 known 1 at (\S+ \S+)'
 $orange = Get-Matches $lines 'p2sr_debug_drive: player 1 known 1 at (\S+ \S+)'
 Test-Check 'each change starts the chamber again once' ($starts -eq 'mp_coop_doors, mp_coop_teambts') $starts
 Test-Check 'the partner plays the other robot each time' ($partners -eq 'mp_coop_doors plays orange, mp_coop_doors plays blue, mp_coop_teambts plays blue, mp_coop_teambts plays orange') $partners
+$menu = Get-Matches $lines 'pause menu: (closed, game running)'
+Test-Check 'the pause menu and Session settings are gone after the switch' ($menu.Count -eq 1 -and (Get-Matches $lines 'ui probe\s+(session isn.t open)').Count -eq 1) "$menu"
 Test-Check 'the player is blue, orange, orange, blue' ($forced -eq '0 1 1 0') "in_forceuser $forced"
 if ($blue.Count -eq 8 -and $orange.Count -eq 8) {
     $moved = foreach ($at in 0, 2, 4, 6) { "$(if ($blue[$at] -ne $blue[$at + 1]) { 'blue' })$(if ($orange[$at] -ne $orange[$at + 1]) { 'orange' })" }
