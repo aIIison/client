@@ -4,7 +4,7 @@
 # load's snap set the count divider at the read count the menu had, before
 # the game's first read of the map (a hidden game may not read it at all),
 # and the snap was armed by the map load, not by the level start's frame.
-# Windows only (the count divider is, #1165). Exit code 0 when it holds.
+# Windows and Linux (#1289). Exit code 0 when it holds.
 #
 #   powershell -File tests/game/viewsnaps_first_input.ps1
 param(

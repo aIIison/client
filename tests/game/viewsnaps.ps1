@@ -5,8 +5,7 @@
 # script then ends that game by force (Stop-BackgroundGame, only the process it
 # started), never a normal quit; tests/game/viewsnaps_restore.cfg then finds the player's values
 # back. Checks the console's lines after each "viewsnaps check" echo.
-# Windows only (the count divider is, #1165). Exit code 0 when every check
-# holds.
+# Windows and Linux (#1289). Exit code 0 when every check holds.
 #
 #   powershell -File tests/game/viewsnaps.ps1
 param(
@@ -26,8 +25,7 @@ if ($Game) { $common.Game = $Game }
 $console = Join-Path $data 'logs/console.log'
 $log = ''
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
-$onWindows = $true
-if (-not $Build) { $Build = Join-Path $repo 'build/vs2022-x86/Release' }
+if (-not $Build) { $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' }) }
 if (-not $Game) { $Game = Find-GameRoot }
 
 # start 1: runs viewsnaps.cfg until its last status line is in the game's console log,
@@ -43,7 +41,7 @@ $turn = '{ "kind": "turn", "lock": "both", "from_pitch": 0, "from_yaw": 0, "to_p
 [IO.File]::WriteAllText((Join-Path $routes 'sp_a3_jump_intro.viewsnaps.json'),
     "{ ""version"": 3, ""routes"": [ { ""name"": ""Repulsion Intro"", ""only_in"": ""fullgame"", ""maps"": [ ""sp_a3_jump_intro"" ], ""steps"": [ $seam, $locked, $turn ] } ] }")
 $job = 'viewsnaps-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-$started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build 'p2sr.exe') -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
+$started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })) -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
     -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
 try {
     $deadline = (Get-Date).AddSeconds(300)

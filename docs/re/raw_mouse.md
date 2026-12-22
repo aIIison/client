@@ -184,6 +184,43 @@ on.
 - Stop (the row off, or the client's shutdown) puts the game's registration back exactly as it
   was read, or removes the mouse's when there was none, before the thread reads what is left.
 
+## Linux: the count divider's read (#1289)
+
+The thread isn't ported (#1165). The viewsnaps' count divider is: the Linux client never asks the
+input system for raw sums. It reads the mouse from the engine client, whatever `m_rawinput` is.
+
+| File | SHA-256 |
+|---|---|
+| `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` |
+| `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` |
+| `bin/linux32/launcher.so` | `279807f46fe2c9cd62b1c1ff6c17118b9b81257f6aeb54874d89c74967c8757b` |
+
+Read in IDA 9 (idalib), statically.
+
+- `launcher.so`'s `CSDLMgr` (vtable `0x49a24`) pumps SDL's events (`0x395f0`) and adds each
+  `SDL_MOUSEMOTION`'s `xrel` and `yrel` to `+0x24` and `+0x28`. Its slot 21, `0x36800`, hands the
+  sums out as whole numbers, times the window's scale (`+0xd0`, `+0xd4`), and zeroes them. It
+  ignores its third argument.
+- `engine.so`'s `CEngineClient` (vtable `0x74e504`) slot 161, `0x38a240`, only forwards to that.
+- `client.so`'s `C_Paint_Input` calls slot 161 in two places. AccumulateMouse (its slot 25,
+  `0xb59310`, the call at `0xb5939a`) passes 0 and adds the counts to the player's sums, which
+  MouseMove (`0xb594f0`) scales by the sensitivity and gives to ApplyMouse. ActivateMouse (slot 26,
+  `0xb58590`, the call at `0xb585eb`) passes 1 and drops the counts: it empties the sums when the
+  game takes the mouse.
+
+### get_mouse_delta_slot (161), mouse_delta_code
+
+- **Module:** `engine.so` (Linux). `IVEngineClient`, `VEngineClient015`.
+- **Function:** `GetMouseDelta(int& x, int& y, bool ignore_next)`, `0x38a240`.
+- **Used by:** `RawMouse::GetMouseDelta` hooks the slot: the original, then the count divider. A
+  read with `ignore_next` set is passed on as it is and isn't counted: its counts never turn the view.
+- **Signature (Linux):** `A1 ? ? ? ? 0F B6 4C 24 10 8B 10 89 44 24 04 89 4C 24 10 FF 62 54`, the
+  whole function; its last byte is the launcher's slot 21 (`+0x54`). Checked at the slot's target.
+- **Signature (Windows):** none, the divider acts on slot 50 above.
+- **Matches:** 1.
+- **Risks:** an update that moves the slot fails the check, and `viewsnaps` is unavailable with
+  its reason in `p2sr_status`.
+
 ## Open questions
 
 - Whether the Steam overlay's input blocking reads `GetRawInputData` only: with the thread, mouse

@@ -246,7 +246,9 @@ is never divided. With Auto count divider on, a snap sets `n` per axis to the ra
 player's own sensitivity needs to turn the snap's angle (`|angle| / (sensitivity × m_yaw)` for
 x, `× 0.022` for y, rounded, at least 1), so it fires after the same hand movement as an
 ordinary turn. The divider acts only with `m_rawinput 1`, which arming sets and Reset mouse puts
-back as the player had it. A hidden run (`tests/game/viewsnaps.ps1`) checks the live divider with
+back as the player had it. On Linux the divider sits on the engine client's `GetMouseDelta`, the
+client's only read of the mouse there, whatever `m_rawinput` is (#1289, `docs/re/raw_mouse.md`).
+A hidden run (`tests/game/viewsnaps.ps1`) checks the live divider with
 counts given to a copy of it (249 raw counts give no game count, 250 give one, 1 passes counts
 unchanged; with Auto on, aiming 1:1 and Crazy Box's snap at 2045 × 1328 at sensitivity 2), the view one
 count up and one right puts Crazy Box's snap on its target, a fullgame Run mode load arming
