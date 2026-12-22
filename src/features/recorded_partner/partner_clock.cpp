@@ -17,8 +17,6 @@
 // game's state, catch up and savestates.
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr float ticks_per_second{ 60.0f };
-
 		std::int32_t delay_ticks( float seconds ) noexcept {
 			return seconds > 0.0f ? static_cast< std::int32_t >( std::ceil( seconds * ticks_per_second - 0.01f ) ) : 0;
 		}
@@ -622,7 +620,26 @@ namespace p2sr::recorded_partner {
 		m_stand = reason;
 	}
 
-	void Replay::advance( std::int32_t server_tick ) {
+	void Replay::hold_view( ) {
+		vector_t view{ };
+		if( view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), track( ), view ) )
+			m_idle_now = m_idle_run = idle_view( view );
+		m_idling      = true;
+		m_idle_easing = 0;
+	}
+
+	void Replay::let_go( body_reason_t reason, std::int32_t server_tick ) {
+		if( m_fell != body_reason_t::none )
+			return;
+		console_detail( "[p2sr] %s: its body is released at track tick %d (server tick %d): %s\n", m_name, static_cast< std::int32_t >( std::floor( track( ) ) ), server_tick,
+		                body_reason_name( reason ) );
+		m_fell         = reason;
+		m_placed_known = false;
+		hold_view( );
+		set_stand( reason, server_tick );
+	}
+
+	void Replay::advance( std::int32_t server_tick, const player_state_t& player ) {
 		if( m_track_tick < 0 ) {
 			m_track_tick = m_start_tick;
 			m_into       = 0.0;
@@ -692,7 +709,7 @@ namespace p2sr::recorded_partner {
 				if( block >= 0 && !m_live[ index ].m_unreadable && static_cast< double >( block ) > track && ( next < 0 || block < next ) )
 					next = block;
 			}
-			bool         free   = next >= 0;
+			bool         free   = next >= 0 && m_fell == body_reason_t::none;
 			std::int32_t loiter = std::numeric_limits< std::int32_t >::min( );
 			for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 				if( m_demo.m_links[ index ].m_block != next || m_live[ index ].m_unreadable )
@@ -712,27 +729,48 @@ namespace p2sr::recorded_partner {
 		}
 
 		// 4: the rate, from the first link it may not pass.
+		const bool   stood = m_rate <= 0.0;
 		double       stop{ };
 		std::size_t  link{ }, held{ };
 		const bool   stops = next_stop( stop, link, held );
 		const double away  = stops ? stop - m_into : no_stop;
 		// full speed up to its block tick, and standing there (AT9).
 		m_rate = stops && away <= 0.0 ? 0.0 : 1.0;
-		// killed (a turret, #1516): the recording never died, so its clock
-		// stands until the game respawns it, and the next placement puts it
-		// back where it died. played on dead, it would pass the triggers on
-		// its way without touching them and come back past them.
-		// not before it first lives: the game spawns it after our timer starts.
-		std::int64_t life{ };
-		const bool   read = m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_lifeState", life );
-		m_lived           = m_lived || ( read && life == 0 );
-		const bool dead   = m_lived && read && life != 0;
-		if( dead != m_dead )
-			console_detail( dead ? "[p2sr] %s: killed at track tick %.1f; it stands there until the game respawns it\n"
-			                     : "[p2sr] %s: respawned; it goes on from track tick %.1f, where it was killed\n",
-			                m_name, track );
-		m_dead = dead;
-		if( dead )
+		// since when a door is as the run's was: watched from the run's own change on.
+		for( const body_item_t& item : m_demo.m_items ) {
+			if( !m_exact && item.m_kind == body_item_kind_t::gate && track < static_cast< double >( item.m_tick ) &&
+			    track + ran >= static_cast< double >( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick ) )
+				gate_open( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], 0 );
+		}
+		// off its track (Rule 4): what it stood on went, also while a link holds
+		// it there, or never came. a lift may come a few ticks later than the
+		// run's: the map's button that starts it thinks every 6 (Propulsion
+		// Retrieval). released in the air it takes the same jump up again where
+		// that leaves it once its way is free (a bump against the runner): that
+		// cost it some ticks, not the jump. never further on than it would be by now.
+		const std::int32_t at        = static_cast< std::int32_t >( std::floor( track ) );
+		const body_world_t world     = m_exact ? body_world_t{ } : body_world( );
+		const bool         on_track  = !m_exact && m_fell == body_reason_t::none;
+		const bool         floor     = !on_track || floor_there( m_demo, at, world );
+		const bool         on_ground = on_track && at >= 0 && static_cast< std::size_t >( at ) < m_demo.m_on_ground.size( ) && m_demo.m_on_ground[ static_cast< std::size_t >( at ) ];
+		m_floorless                  = floor || !stood ? 0 : m_floorless + ran;
+		m_floored                    = on_ground && ( floor || m_floored );
+		if( m_floorless > ( m_floored ? 0 : outcome_late ) )
+			let_go( body_reason_t::floor, server_tick );
+		if( m_fell != body_reason_t::none && !player.m_grounded ) {
+			const double       most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
+			const std::int32_t up   = takes_up( m_demo, at, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, world );
+			if( up >= 0 ) {
+				console_detail( "[p2sr] %s: its body takes its jump up again at track tick %d (server tick %d)\n", m_name, up, server_tick );
+				m_into         = std::max( m_into, static_cast< double >( up ) - start );
+				track          = start + m_into;
+				m_command_tick = -1;
+				m_asked        = -1.0;
+				m_fell         = body_reason_t::none;
+				set_stand( body_reason_t::none, server_tick );
+			}
+		}
+		if( m_fell != body_reason_t::none )
 			m_rate = 0.0;
 		// Exact stands in a placed exit box from the track's end.
 		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
@@ -748,24 +786,31 @@ namespace p2sr::recorded_partner {
 			m_stop = std::min( m_stop, static_cast< double >( m_last_command ) - start );
 
 		// 5: play. a body takes one step after the other, each only if our game
-		// lets it now (Rule 2). while it stood, it was given no commands: it
-		// starts with the next one. in the air it plays on as recorded.
-		// dead isn't a wait for the runner.
-		const bool standing = m_rate <= 0.0 && ran > 0 && !dead;
-		if( m_exact || dead ) {
+		// lets it now (Rule 2); in the air it is released where it can't. while it
+		// stood, it was given no commands: it starts with the next one.
+		// off its track isn't a wait for the runner.
+		const bool standing = m_rate <= 0.0 && ran > 0 && m_fell == body_reason_t::none;
+		if( m_exact || m_fell != body_reason_t::none ) {
 			m_into = std::min( m_into + m_rate * static_cast< double >( ran ), std::max( m_stop, m_into ) );
-			set_stand( body_reason_t::none, server_tick );
+			set_stand( m_fell, server_tick );
+			if( m_stand != body_reason_t::none )
+				m_stood += ran;
 		} else {
-			// since when a door is as the run's was: watched from the run's own change on.
-			for( const body_item_t& item : m_demo.m_items ) {
-				if( item.m_kind == body_item_kind_t::gate && track < static_cast< double >( item.m_tick ) &&
-				    track + ran >= static_cast< double >( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick ) )
-					gate_open( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], 0 );
-			}
-			const body_world_t world  = body_world( );
-			const auto         stands = [ & ]( double into ) {
+			const double from   = m_into;
+			const auto   stands = [ & ]( double into ) {
+                // its command is given: the step was free then, and its own shot
+                // may have moved its portals since.
+                if( into == m_asked )
+                    return body_reason_t::none;
                 const body_step_t step = next_step( m_demo, static_cast< std::int32_t >( std::floor( start + into ) ), world );
-                return step.m_choice == body_choice_t::stand ? step.m_reason : body_reason_t::none;
+                if( step.m_choice != body_choice_t::release )
+                    return step.m_reason;
+                // our body isn't in the air yet: it doesn't take off.
+                if( player.m_grounded )
+                    m_into = from;
+                else
+                    let_go( step.m_reason, server_tick );
+                return step.m_reason;
 			};
 			std::int32_t  played{ };
 			body_reason_t reason = m_rate > 0.0 ? m_stand : body_reason_t::none;
@@ -785,8 +830,11 @@ namespace p2sr::recorded_partner {
 			}
 			// the commands of the next ticks are only given when it takes the next
 			// step. at a link the wait is the link's; the body says why too.
-			if( m_into < m_stop || m_rate <= 0.0 )
-				set_stand( stands( m_into ), server_tick );
+			if( m_fell == body_reason_t::none && ( m_into < m_stop || m_rate <= 0.0 ) ) {
+				reason  = stands( m_into );
+				m_asked = reason == body_reason_t::none && m_rate > 0.0 ? m_into : -1.0;
+				set_stand( reason, server_tick );
+			}
 			if( m_stand != body_reason_t::none ) {
 				m_rate = 0.0;
 				m_stop = m_into;
@@ -959,6 +1007,7 @@ namespace p2sr::recorded_partner {
 		save.m_rate       = m_rate;
 		save.m_waited     = m_waited;
 		save.m_ended      = m_ended;
+		save.m_fell       = m_fell;
 		save.m_links      = m_states;
 		save.m_holds.clear( );
 		for( const test_hold_t& hold : m_holds )
@@ -976,18 +1025,24 @@ namespace p2sr::recorded_partner {
 		m_rate       = save.m_rate;
 		m_waited     = save.m_waited;
 		m_ended      = save.m_ended;
+		m_fell       = save.m_fell;
 		m_states     = save.m_links;
 		for( std::size_t index = 0; index < m_holds.size( ); ++index )
 			m_holds[ index ].m_state = save.m_holds[ index ];
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
-		m_catch_from = m_catch_at = -1;
-		m_last_tick               = -1;
-		m_given_tick = m_given_server = -1;
-		m_blocked_link                = -1;
-		m_stand                       = body_reason_t::none;
-		m_runner_before_known         = false;
-		m_looked_up                   = false;
-		m_keep_rest                   = true;
+		m_catch_from = m_catch_at = m_last_tick = -1;
+		m_given_tick = m_given_server = m_command_tick = -1;
+		m_shot_from = m_shot_fire = m_shot_decided = -1;
+		m_blocked_link                             = -1;
+		m_asked                                    = -1.0;
+		m_stand                                    = body_reason_t::none;
+		m_stood                                    = 0;
+		m_floored                                  = false;
+		m_runner_before_known                      = false;
+		m_looked_up                                = false;
+		m_keep_rest                                = true;
+		if( m_fell != body_reason_t::none )
+			hold_view( );
 		console_detail( "[p2sr] %s: the savestate's clock: track tick %.1f at server tick %d\n", m_name, track( ), m_track_tick );
 	}
 }

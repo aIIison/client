@@ -58,6 +58,25 @@ namespace p2sr::partner_sync {
 		}
 	}
 
+	const char* fell_for( wait_t wait ) noexcept {
+		switch( wait ) {
+		case wait_t::portal:
+			return "Partner fell: no portals";
+		case wait_t::way:
+			return "Partner fell: you were in its way";
+		case wait_t::door:
+			return "Partner fell: the door was shut";
+		case wait_t::blocked:
+			return "Partner fell: a bridge was in its way";
+		case wait_t::floor:
+			return "Partner fell: nothing to stand on";
+		case wait_t::funnel:
+			return "Partner fell: no funnel";
+		default:
+			return nullptr;
+		}
+	}
+
 	const char* waited_for( wait_t wait ) noexcept {
 		return wait == wait_t::come_through ? "to let you through" : waits_for( wait );
 	}

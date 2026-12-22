@@ -41,6 +41,8 @@ namespace p2sr::demos {
 			std::int32_t    m_funnel{ -1 };  // m_hTractorBeam's index; -1 for none
 			std::int64_t    m_portalled{ };  // m_iEntityPortalledNetworkMessageCount
 			bool            m_trip{ };       // it went up in this packet
+			bool            m_dead{ true };  // m_lifeState isn't alive; true until it first is
+			bool            m_died{ };       // since this packet
 		};
 
 		// a view's moment before the packet's tick is known.
@@ -101,6 +103,9 @@ namespace p2sr::demos {
 			else if( std::strcmp( name, "m_iEntityPortalledNetworkMessageCount" ) == 0 ) {
 				player->m_trip      = player->m_trip || value.m_integer > player->m_portalled;
 				player->m_portalled = value.m_integer;
+			} else if( std::strcmp( name, "m_lifeState" ) == 0 ) {
+				player->m_died = player->m_died || ( value.m_integer != 0 && !player->m_dead );
+				player->m_dead = value.m_integer != 0;
 			}
 		}
 
@@ -229,7 +234,10 @@ namespace p2sr::demos {
                             funnels.push_back( { tick, player.m_funnel } );
                         if( player.m_trip )
                             both.m_tracks[ index ].m_trips.push_back( tick );
-                        player.m_trip       = false;
+                        player.m_trip = false;
+                        if( player.m_died )
+                            both.m_tracks[ index ].m_deaths.push_back( tick );
+                        player.m_died       = false;
                         seen[ index ]       = true;
                         seen_until[ index ] = tick;
                     }
@@ -375,9 +383,11 @@ namespace p2sr::demos {
 		add( track.m_presses, seen.m_presses );
 		add( track.m_grounds, seen.m_grounds );
 		add( track.m_funnels, seen.m_funnels );
-		std::copy_if( seen.m_trips.begin( ), seen.m_trips.end( ), std::back_inserter( track.m_trips ), [ end ]( std::int32_t tick ) {
+		const auto later = [ end ]( std::int32_t tick ) {
 			return tick > end;
-		} );
+		};
+		std::copy_if( seen.m_trips.begin( ), seen.m_trips.end( ), std::back_inserter( track.m_trips ), later );
+		std::copy_if( seen.m_deaths.begin( ), seen.m_deaths.end( ), std::back_inserter( track.m_deaths ), later );
 		for( const track_gap_t& gap : seen.m_gaps ) {
 			if( gap.m_to < 0 || gap.m_to > end )
 				track.m_gaps.push_back( { std::max( gap.m_from, end ), gap.m_to } );

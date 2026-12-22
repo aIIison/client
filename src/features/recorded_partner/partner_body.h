@@ -41,8 +41,8 @@ namespace p2sr::recorded_partner {
 	inline constexpr float portal_zone{ 72.0f };
 	// the runner is in place this near a place of the run's runner.
 	inline constexpr float ready_reach{ 128.0f };
-	// a released partner has come to rest after this many server ticks.
-	inline constexpr std::int32_t rejoin_rest{ 30 };
+	// the run's robots touched where their boxes were this near.
+	inline constexpr float robots_touch{ 8.0f };
 
 	// why the partner can't take a step or a jump; none when it can.
 	enum class body_reason_t : std::uint8_t {
@@ -124,7 +124,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1 not known
 		std::int32_t     m_carrier{ -1 };                       // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
 		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it
-		std::int32_t     m_state_age{ };                        // how long it had been so at its flight's takeoff
+		std::int32_t     m_state_age{ };                        // how long it had been so on its flight's first step
 		std::int32_t     m_state_end{ -1 };                     // the tick of the door's next other state; -1 none
 		bool             m_on_runner{ };                        // a floor: the runner
 		bool             m_landing{ };                          // a moving part's: the flight lands on it
@@ -159,7 +159,8 @@ namespace p2sr::recorded_partner {
 	// its place at tick now.
 	body_reason_t step_blocked( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// Rule 3: why the partner, at the flight's takeoff, doesn't jump now.
+	// Rule 3: why the partner, at the flight's takeoff, doesn't jump now: a
+	// need of the flight, or the runner standing still in its way.
 	body_reason_t flight_blocked( const replay_demo_t& demo, const flight_t& flight, const body_world_t& world ) noexcept;
 
 	enum class body_choice_t : std::uint8_t {
@@ -175,4 +176,14 @@ namespace p2sr::recorded_partner {
 	// Rule 2: what the partner on a tick of its track does about the next one.
 	// a track that ends there goes on.
 	body_step_t next_step( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
+
+	// Rule 4. what the partner stands on at a tick of its track is there: the world
+	// always is. up to its takeoff, which step_blocked doesn't ask for (the
+	// recorded floor is late there): only of one that stands.
+	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
+	// where one released in the air at a tick takes its jump up again: of the
+	// same flight, up to last, the tick whose place is the nearest to where it
+	// is now. -1 while that is farther than jump_reach, something is in the way
+	// to it, or the step after it isn't free.
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, const body_world_t& world ) noexcept;
 }

@@ -19,6 +19,9 @@
 # - partner_off_recording_own_bridge.cfg (Wall Block, orange): with no player
 #   there its body goes over the bridge its own portals carry, then it stands
 #   at its join wait for good (#1551).
+# - partner_off_recording_no_shot.cfg (Vertical Flings, blue): it jumps on the
+#   trust of a player who is in place but never shoots, is released, and stays
+#   where it falls (#1552).
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast); -RealTime plays them at the game's own speed.
 # Each run's log stays in <Out>/<scenario>.log.
@@ -46,6 +49,7 @@ $scenarios = [ordered]@{
     absent          = @{ Boards = @('95163', '95164'); Robot = 'orange' }
     in_the_way      = @{ Boards = @('131849', '131850'); Robot = 'blue' }
     own_bridge      = @{ Boards = @('111166', '111165'); Robot = 'orange' }
+    no_shot         = @{ Boards = @('95163', '95164'); Robot = 'blue' }
 }
 $failed = $false
 
@@ -143,6 +147,18 @@ foreach ($scenario in $scenarios.Keys) {
         Test-Check 'stands at 901 for its join wait' ($null -ne $stand) ''
         $places = @(Get-Places $lines 1 0)
         Test-Check 'and stays where it stands' ($places.Count -gt 5 -and ($places[-1] -join ' ') -eq ($places[-5] -join ' ')) "at $($places[-1] -join ' ')"
+    } elseif ($scenario -eq 'no_shot') {
+        $released = Find-Line $lines 'recorded_partner: its body is released at track tick (\d+) .*: portals' 0
+        Test-Check 'released in its jump' ($null -ne $released) $(if ($released) { "track tick $($released.Match.Groups[1].Value)" })
+        $status = @($lines | ForEach-Object { [regex]::Match($_, 'partner body: (.+)$') } | Where-Object { $_.Success } | ForEach-Object { $_.Groups[1].Value.Trim() })
+        $first = [array]::IndexOf($status, 'released (portals)')
+        $after = if ($first -ge 0) { @($status[$first..($status.Count - 1)] | Select-Object -Unique) } else { @() }
+        Test-Check 'the status says so to the end' ($after.Count -eq 1) ($after -join ', ')
+        $places = @(Get-Places $lines 0 0)
+        Test-Check 'at rest where it fell' ($places.Count -gt 5 -and ($places[-1] -join ' ') -eq ($places[-5] -join ' ')) "at $($places[-1] -join ' ')"
+        # the floor it took off from is at -192.
+        $under = @($places | Where-Object { $_[2] -lt -193 })
+        Test-Check 'never in the floor' ($released -and $under.Count -eq 0) "$($under.Count) places"
     } else {
         $stand = Find-Line $lines 'recorded_partner: stands at track tick 780 \(server tick \d+\) for its portal hold link' 0
         Test-Check 'stands at 780 for its portal hold' ($null -ne $stand) ''

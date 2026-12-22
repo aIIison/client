@@ -1279,6 +1279,19 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::set_player_damage( std::int32_t player, std::uint8_t mode ) {
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures || m_signatures->base_entity_get_data_desc_map_slot == 0 )
+			return false;
+		sdk::CBasePlayer* entity = player_entity( player );
+		if( !entity )
+			return false;
+		const sdk::entity_field_t< std::uint8_t > damage{ field_offset( entity->GetDataDescMap( ), "m_takedamage", sdk::field_type_t::character_type ) };
+		if( !damage.known( ) )
+			return false;
+		damage.of( entity ) = mode;
+		return true;
+	}
+
 	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
 		const game::engine_signatures_t* names = m_signatures;
 		if( !names || names->base_entity_get_data_desc_map_slot == 0 ) {
@@ -1291,16 +1304,12 @@ namespace p2sr {
 			return false;
 		}
 
-		const sdk::datamap_t*                     map = player->GetDataDescMap( );
-		const sdk::entity_field_t< std::uint8_t > damage{ field_offset( map, "m_takedamage", sdk::field_type_t::character_type ) };
-		const sdk::entity_field_t< float >        gravity{ field_offset( map, "m_flGravity", sdk::field_type_t::float_type ) };
-		if( ( betsrighter && !damage.known( ) ) || ( fly && !gravity.known( ) ) ) {
+		const sdk::entity_field_t< float > gravity{ field_offset( player->GetDataDescMap( ), "m_flGravity", sdk::field_type_t::float_type ) };
+		if( ( fly && !gravity.known( ) ) || ( betsrighter && !set_player_damage( 0, 0 ) ) ) {
 			why = "the player's m_takedamage or m_flGravity wasn't found";
 			return false;
 		}
 
-		if( betsrighter )
-			damage.of( player ) = 0;
 		if( fly )
 			gravity.of( player ) = std::numeric_limits< float >::min( );
 		return true;

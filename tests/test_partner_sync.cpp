@@ -113,7 +113,9 @@ namespace p2sr::tests {
 			};
 			for( const auto& stand : stands )
 				ok = ok && std::strcmp( partner_sync::stands_for( stand.m_wait ), stand.m_cue ) == 0;
-			return ok && !partner_sync::stands_for( wait_t::press );
+			for( const wait_t wait : { wait_t::portal, wait_t::way, wait_t::door, wait_t::blocked, wait_t::floor, wait_t::funnel } )
+				ok = ok && partner_sync::fell_for( wait ) && std::strncmp( partner_sync::fell_for( wait ), "Partner fell: ", 14 ) == 0;
+			return ok && !partner_sync::stands_for( wait_t::press ) && !partner_sync::fell_for( wait_t::press );
 		}
 
 		constexpr test_t tests[]{

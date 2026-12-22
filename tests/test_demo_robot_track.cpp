@@ -194,6 +194,23 @@ namespace p2sr::tests {
 			return all;
 		}
 
+		// Bridge Repulsion's blue (P2SR_TEST_DEMOS) dies on purpose, once.
+		bool test_robot_track_deaths( ) {
+			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+			std::string       bytes;
+			if( folder.empty( ) || !read_file( folder + "/board_63892.dem", bytes, 64u << 20 ) ) {
+				std::printf( "    robot track deaths: skipped (P2SR_TEST_DEMOS has no board_63892.dem)\n" );
+				return true;
+			}
+			const auto*   data_bytes = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+			robot_track_t blue, orange;
+			const bool    read = demos::read_robot_track( data_bytes, bytes.size( ), robot_t::blue, blue ) && demos::read_robot_track( data_bytes, bytes.size( ), robot_t::orange, orange );
+			const bool    good = read && blue.m_deaths == std::vector< std::int32_t >{ 681 } && orange.m_deaths.empty( );
+			if( !good )
+				std::printf( "    robot track deaths: read %d, blue %zu (first %d), orange %zu\n", read, blue.m_deaths.size( ), blue.m_deaths.empty( ) ? -1 : blue.m_deaths[ 0 ], orange.m_deaths.size( ) );
+			return good;
+		}
+
 		// a Solo Co-op demo recorded in a hidden run (P2SR_TEST_DEMOS, as
 		// solo_coop.dem): both robots read from their own views, with their
 		// commands; their last places are printed for the run's getpos_exact.
@@ -249,6 +266,7 @@ namespace p2sr::tests {
 		    { "robot track split screen", test_robot_track_split_screen },
 		    { "robot track single player", test_robot_track_single_player },
 		    { "robot track board runs", test_robot_track_board_runs },
+		    { "robot track deaths", test_robot_track_deaths },
 		    { "robot track solo coop", test_robot_track_solo_coop },
 		};
 	}

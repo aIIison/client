@@ -13,7 +13,6 @@
 // the ties.
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr float        ticks_per_second{ 60.0f };
 		constexpr std::int32_t none{ -1 };
 
 		constexpr const char* why_kept{ "nothing to wait for: made before the runner's flight, not ended after it" };

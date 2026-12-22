@@ -12,8 +12,9 @@
 # - -Drive exact (the default): the driven player plays the WR's half on its
 #   own clock and never waits. Adaptive must then match the recording:
 #   the run fails when the partner stood at a link at all, its body stood
-#   (partner_body.h) longer than 2 ticks or it finished more than
-#   outcome_late (6) ticks behind the WR (the Behind column);
+#   (partner_body.h) longer than 2 ticks, it fell (was released, the Fell
+#   column) or it finished more than outcome_late (6) ticks behind the WR
+#   (the Behind column);
 # - -Drive adaptive: the driven player waits where its run needed the
 #   partner (p2sr_test_drive_adaptive 1), as the sweeps before #1535 did;
 # - -Late <ticks>: the exact drive waits that long 30 ticks into the run, so
@@ -27,7 +28,7 @@
 #   partner stands for something it never does, or it waits for a portal the
 #   partner's run never has there; the table says for what;
 # - FAIL: anything else (stands for what every run does or this one did, a
-#   death loop, no stand, a crash). Only this one counts against the partner.
+#   fall, no stand, a crash). Only this one counts against the partner.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -37,7 +38,7 @@
 # placements (#1108) and how far it was each tick from where it was placed
 # the tick before (#1129: its own movement is off, so that is what the game
 # still moved it; portals it was placed into count apart), whether the game refused to place it, links it stood at for good,
-# the ticks it stood before links it went on from, catch ups, each stand of its body (reason ticks@track tick), and the same placement figures for the driven
+# the ticks it stood before links it went on from, catch ups, each stand of its body (reason ticks@track tick), each fall (reason@track tick) and each jump it took up again, and the same placement figures for the driven
 # player. The table goes to the screen and to <Out>/table.md; each run's log
 # stays in <Out>/<map>_<side>.log.
 #
@@ -262,8 +263,8 @@ function ConvertTo-Ticks([string]$time) {
 function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand) {
     if ($finished) { return 'finished' }
     if (-not $ended) { return 'FAIL: the game ended early' }
-    $deaths = (Get-All $lines 'recorded_partner: killed at track tick').Count
-    if ($deaths -ge 3) { return "FAIL: killed $deaths times" }
+    $fell = Get-All $lines 'partner body: released \((.+)\)'
+    if ($fell.Count) { return "FAIL: fell for $($fell[-1].Groups[1].Value)" }
     $body = Get-All $lines 'partner body: (?:on track|stands \((.+)\))'
     $reason = if ($body.Count) { $body[-1].Groups[1].Value } else { '' }
     $why = @($reason, $stand | Where-Object { $_ }) -join ', '
@@ -287,7 +288,7 @@ $end = "test_drive: player 0's run has ended at 1 2 3"
 foreach ($case in @(
         @('finished', @(), $true, $true, ''),
         @('FAIL: the game ended early', @($end), $false, $false, 'gate wait a'),
-        @('FAIL: killed 3 times', (@($end) + @('recorded_partner: killed at track tick 5') * 3), $false, $true, 'gate wait a'),
+        @('FAIL: fell for runner', @($end, 'partner body: released (runner)'), $false, $true, 'gate wait a'),
         @('FAIL: no finish, and it stands for nothing', @($end, 'partner body: stands (door)', 'partner body: on track'), $false, $true, ''),
         @("FAIL: stands for gate wait a, the player's run not at its end", @('x'), $false, $true, 'gate wait a'),
         @("split: join wait team_door; the player's run stands for portal wait orange portal 2", @($stuck), $false, $true, 'join wait team_door'),
@@ -367,6 +368,8 @@ p2sr_pass
         # in the exit box when the run finished: the finish is what that stand waits for.
         $forGood = @($stood | Where-Object { $tick = $_.Groups[1].Value; -not ($wentOn | Where-Object { $_.Groups[1].Value -eq $tick }) -and -not ($caught | Where-Object { [int]$_.Groups[1].Value -ge [int]$tick }) -and -not ($finish.Count -and $_.Groups[2].Value -eq 'join wait' -and $_.Groups[3].Value -eq 'exit') })
         $bodyStood = Get-All $lines 'recorded_partner: its body (?:goes on|still stands) (?:from|at) track tick (\d+) after (\d+) ticks \((\w+)\)'
+        $fell = Get-All $lines 'recorded_partner: its body is released at track tick (\d+) \(server tick \d+\): (\w+)'
+        $tookUp = Get-All $lines 'recorded_partner: its body takes its jump up again at track tick (\d+)'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
         $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
@@ -385,6 +388,7 @@ p2sr_pass
         } elseif ($Drive -eq 'exact') {
             if ($stood.Count) { $fails += 'stood' }
             if (@($bodyStood | Where-Object { [int]$_.Groups[2].Value -gt 2 }).Count) { $fails += 'body stood' }
+            if ($fell.Count) { $fails += 'fell' }
             if ($null -ne $behind -and $behind -gt 6) { $fails += 'behind' }
         }
         $row = [ordered]@{
@@ -406,6 +410,7 @@ p2sr_pass
             Waited    = "$(($wentOn | ForEach-Object { [int]$_.Groups[2].Value } | Measure-Object -Sum).Sum + 0)"
             CaughtUp  = "$($caught.Count)"
             Body      = if ($bodyStood.Count) { ($bodyStood | ForEach-Object { "$($_.Groups[3].Value) $($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ' } else { '0' }
+            Fell      = if ($fell.Count) { (($fell | ForEach-Object { "$($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ') + $(if ($tookUp.Count) { "; up again @$(($tookUp | ForEach-Object { $_.Groups[1].Value }) -join ', @')" }) } else { '0' }
             Player    = "$($drivePlaced.Count) teleports" + $(if ($driveOff.Count) { ", off $($driveOff[-1].Groups[1].Value) avg, $($driveOff[-1].Groups[2].Value) max" } else { '' })
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }

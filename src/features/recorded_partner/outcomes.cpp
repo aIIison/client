@@ -30,6 +30,15 @@ namespace p2sr::recorded_partner {
 			return { at.m_x, at.m_y, at.m_z + height };
 		}
 
+		// p2sr_o is the prop_portal of that index. the console splits a line at
+		// semicolons, so the walk is a function calling itself; Portal 2's
+		// VScript has no EntIndexToHScript.
+		std::string find_portal_script( std::int32_t index ) {
+			return R"({::p2sr_f<-function(p,i){return(!p||p.entindex()==i)?p:p2sr_f(Entities.FindByClassname(p,"prop_portal"),i)}} )"
+			       R"({::p2sr_o<-p2sr_f(Entities.FindByClassname(null,"prop_portal"),)" +
+			       std::to_string( index ) + ")} ";
+		}
+
 		partner_outcome_t make_outcome( std::int32_t tick, outcome_kind_t kind, std::int32_t entity, const char* name, const vector_t& position ) {
 			partner_outcome_t outcome{ };
 			outcome.m_tick   = tick;
@@ -334,6 +343,10 @@ namespace p2sr::recorded_partner {
 		return ours.m_known ? portal_fallback_t::place : portal_fallback_t::no_portal;
 	}
 
+	std::string close_portal_command( std::int32_t index ) {
+		return "cmd1 script " + find_portal_script( index ) + R"({if(p2sr_o)EntFireByHandle(p2sr_o,"Fizzle","",0,null,null)})";
+	}
+
 	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, std::int32_t linked, std::string& command ) {
 		command.clear( );
 		if( outcome.m_kind != outcome_kind_t::portal || ( outcome.m_portal != 1 && outcome.m_portal != 2 ) ||
@@ -343,15 +356,10 @@ namespace p2sr::recorded_partner {
 		const auto number = []( float value ) {
 			return static_cast< double >( value );
 		};
-		// the prop_portal of that index (the console splits a line at
-		// semicolons, so the walk is a function calling itself; Portal 2's
-		// VScript has no EntIndexToHScript), or the one at ours.
+		// the prop_portal of that index, or the one at ours.
 		char find[ 256 ]{ };
 		if( fallback == portal_fallback_t::linked )
-			std::snprintf( find, sizeof( find ),
-			               R"({::p2sr_f<-function(p,i){return(!p||p.entindex()==i)?p:p2sr_f(Entities.FindByClassname(p,"prop_portal"),i)}} )"
-			               R"({::p2sr_o<-p2sr_f(Entities.FindByClassname(null,"prop_portal"),%d)} )",
-			               linked );
+			copy_text( find, sizeof( find ), find_portal_script( linked ).c_str( ) );
 		else
 			std::snprintf( find, sizeof( find ), R"({::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(%.2f,%.2f,%.2f),%.0f)} )", number( ours.m_position.m_x ),
 			               number( ours.m_position.m_y ), number( ours.m_position.m_z ), number( portal_find_reach ) );
@@ -634,6 +642,19 @@ namespace p2sr::recorded_partner {
 			while( m_next_outcome < list.size( ) && list[ m_next_outcome ].m_tick + outcome_late < tick )
 				++m_next_outcome;
 			reset_outcomes( m_next_outcome );
+		}
+		// its death took its portals down in the run. ours doesn't die, and one
+		// still up is in the way of the runner's next (Propulsion Crushers).
+		const bool died = std::any_of( m_demo.m_deaths.begin( ), m_demo.m_deaths.end( ), [ & ]( std::int32_t death ) {
+			return death > m_outcome_tick && death <= tick;
+		} );
+		for( const std::int32_t portal : { 1, 2 } ) {
+			server_entity_t    ours{ };
+			const std::int32_t index = died ? live_portal( m_slot, portal, server_tick ) : -1;
+			if( index < 0 || !m_sources.m_run || !m_sources.m_entity( m_sources.m_context, index, ours ) || !ours.m_placed )
+				continue;
+			m_sources.m_run( m_sources.m_context, close_portal_command( index ).c_str( ) );
+			console_detail( "[p2sr] %s: its portal %d goes with its death at run tick %d\n", m_name, portal, tick );
 		}
 		m_outcome_tick = tick;
 

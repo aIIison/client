@@ -74,6 +74,7 @@ namespace p2sr::demos {
 		std::vector< track_ground_t > m_grounds;   // by tick: each change of what it stands on, while in view
 		std::vector< track_ground_t > m_funnels;   // by tick: each change of the funnel it rides (m_hTractorBeam, a trigger), while in view (#1499)
 		std::vector< std::int32_t >   m_trips;     // the ticks its m_iEntityPortalledNetworkMessageCount went up: a portal trip (#1499)
+		std::vector< std::int32_t >   m_deaths;    // the ticks its m_lifeState left alive
 	};
 
 	// what a track's robot stood on at a tick: -1 for nothing, or before
@@ -85,7 +86,7 @@ namespace p2sr::demos {
 	// a robot's track from its own demo goes on with what another demo of
 	// the same run saw of it after its last moment (#1496): an own demo can
 	// stop before the run's end. its moments, gaps, portals, presses,
-	// grounds, funnels and trips from then on are added.
+	// grounds, funnels, trips and deaths from then on are added.
 	void continue_track( robot_track_t& track, const robot_track_t& seen );
 
 	// a guest's own demo has its ground once a packet, every 3 or 4 ticks; the

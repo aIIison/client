@@ -150,6 +150,7 @@ namespace p2sr::recorded_partner {
 	// frame (two ticks in single player), or its newest command behind the
 	// server's tick. a longer one was a hitch, not the game's pace.
 	inline constexpr std::int32_t max_step{ 4 };
+	inline constexpr float        ticks_per_second{ 60.0f };
 
 	// what the run's player saw at a tick of the run's clock (#916): the
 	// view of the packet after its command there, which has a portal's turn
@@ -459,6 +460,8 @@ namespace p2sr::recorded_partner {
 	// linked: the prop_portal of that index; place: the prop_portal at
 	// ours. false for any other outcome or fallback.
 	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, std::int32_t linked, std::string& command );
+	// the console line that takes the prop_portal of that index down.
+	std::string close_portal_command( std::int32_t index );
 
 	// ---- one demo, one player ---------------------------------------------------------
 
@@ -476,6 +479,7 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_held_t >        m_held;
 		std::vector< demos::press_change_t > m_presses;   // the buttons' changes it saw (#1004)
 		std::vector< partner_outcome_t >     m_outcomes;  // what its player did to the world (#1004)
+		std::vector< std::int32_t >          m_deaths;    // the ticks its robot died on (its own track's)
 		std::vector< demos::taken_t >        m_taken;     // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
@@ -638,8 +642,9 @@ namespace p2sr::recorded_partner {
 	// how many server ticks back the track's position is kept (command_for).
 	inline constexpr std::size_t track_history{ 16 };
 
-	// the clock and the links' states as a savestate saw them: a load puts
-	// them back. m_kept false: nothing saved.
+	// the clock and the links' states as a savestate saw them, and why the
+	// partner was off its track (none: on it): a load puts them back. m_kept
+	// false: nothing saved.
 	struct clock_save_t {
 		bool                        m_kept{ };
 		std::int32_t                m_start_tick{ -1 };
@@ -648,6 +653,7 @@ namespace p2sr::recorded_partner {
 		double                      m_rate{ 1.0 };
 		std::int32_t                m_waited{ };
 		bool                        m_ended{ };
+		body_reason_t               m_fell{ body_reason_t::none };
 		std::vector< link_state_t > m_links;
 		std::vector< link_state_t > m_holds;
 	};
@@ -779,6 +785,10 @@ namespace p2sr::recorded_partner {
 		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
 		                   std::int32_t skip, sweep_t& out );
 		bool ( *m_players_collide )( void* context );
+		// a player's m_takedamage (EngineBridge::set_player_damage), 0 while its
+		// run plays: a turret's spread is random. optional: without it, or
+		// without m_field, the game can kill it.
+		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
 	};
 
 	// where a track's meeting points (the folder of <map>.meetings.json)
@@ -932,10 +942,16 @@ namespace p2sr::recorded_partner {
 		std::int32_t blocked_link( ) const noexcept {
 			return m_blocked_link;
 		}
-		// why its body can't take its next step now (partner_body.h), none while
-		// it can, and the server ticks it has stood for that alone (not at a link).
+		// why its body can't take its next step now (partner_body.h) or was
+		// released, none while it can, and the server ticks it has stood for that
+		// alone (not at a link).
 		body_reason_t stand( ) const noexcept {
 			return m_stand;
+		}
+		// why it was released (Rule 4): the game moves it from then on, unless
+		// it takes the same jump up again. none while it is on its track.
+		body_reason_t fell( ) const noexcept {
+			return m_fell;
 		}
 		std::int32_t stood( ) const noexcept {
 			return m_stood;
@@ -1020,7 +1036,7 @@ namespace p2sr::recorded_partner {
 		// partner_clock.cpp (#1497): the clock's step to the server's tick,
 		// in "The partner's clock" order: watch, free, skip loitering, rate,
 		// play.
-		void advance( std::int32_t server_tick );
+		void advance( std::int32_t server_tick, const player_state_t& player );
 		// the track, before a strike on what the run held, won't play the
 		// tick before the strike as our laser thinks (phase_lead).
 		bool off_phase( double track );
@@ -1067,7 +1083,10 @@ namespace p2sr::recorded_partner {
 		// the portals a stretch came out of are served, its projector is on.
 		bool carrier_serves( const demos::carrier_use_t& use );
 		// the body stands for a reason (none: it goes on), from a server tick on.
-		void        set_stand( body_reason_t reason, std::int32_t server_tick );
+		void set_stand( body_reason_t reason, std::int32_t server_tick );
+		// Rule 4: from now on the game moves it, with the view it had.
+		void        let_go( body_reason_t reason, std::int32_t server_tick );
+		void        hold_view( );
 		const char* link_name( const link_t& link ) const noexcept;
 		// follow's idle view while it stands at a track tick (standing).
 		void idle( bool standing, std::int32_t tick, const player_state_t& player );
@@ -1170,6 +1189,11 @@ namespace p2sr::recorded_partner {
 		// door and moving part, and the light bridges.
 		body_reason_t                  m_stand{ body_reason_t::none };
 		std::int32_t                   m_stood{ };
+		std::uint8_t                   m_damage{ };                    // its m_takedamage as the game had it; 0 not changed
+		body_reason_t                  m_fell{ body_reason_t::none };  // why it is off its track; none on it
+		double                         m_asked{ -1.0 };                // m_into when its next step was asked for and its command given; -1 it wasn't
+		bool                           m_floored{ };                   // what it stands on has been there since it came onto it
+		std::int32_t                   m_floorless{ };                 // server ticks in a row it has stood on nothing
 		std::vector< watched_t >       m_change_live;
 		std::vector< watched_t >       m_gate_live;
 		std::vector< std::int32_t >    m_gate_indices;
@@ -1178,8 +1202,6 @@ namespace p2sr::recorded_partner {
 		std::int32_t                   m_bridges_looked{ -1 };  // the server tick they were last looked for; -1 look now
 		bool                           m_no_trace{ };           // said once per set_sources
 		std::int32_t                   m_waited{ };             // server ticks stood since the level's start
-		bool                           m_dead{ };               // the game killed it: its clock stands until it respawns
-		bool                           m_lived{ };              // alive since the track's start (it spawns after our timer starts)
 		bool                           m_looked_up{ };
 		bool                           m_keep_rest{ };
 		std::int32_t                   m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };         // live_portal's, by slot and portal

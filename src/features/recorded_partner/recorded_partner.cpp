@@ -93,7 +93,7 @@ namespace p2sr::recorded_partner {
 
 	replay_sources_t replay_sources( const sources_t& sources ) noexcept {
 		return { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context,
-		         sources.m_set_view, sources.m_place, sources.m_fade, sources.m_field, sources.m_paint, sources.m_sweep, sources.m_players_collide };
+		         sources.m_set_view, sources.m_place, sources.m_fade, sources.m_field, sources.m_paint, sources.m_sweep, sources.m_players_collide, sources.m_set_damage };
 	}
 
 	RecordedPartner::~RecordedPartner( ) {
@@ -384,14 +384,17 @@ namespace p2sr::recorded_partner {
 			m_stand_cued = body_reason_t::none;
 			return;
 		}
+		const bool         fell    = m_replay.fell( ) != body_reason_t::none;
 		const std::int32_t blocked = m_replay.blocked_link( );
 		const std::int32_t stood   = blocked >= 0 ? m_replay.link_states( )[ static_cast< std::size_t >( blocked ) ].m_blocked : m_replay.stood( );
-		if( reason == m_stand_cued || stood < partner_sync::min_wait_ticks )
+		if( ( reason == m_stand_cued && fell == m_fell_cued ) || stood < partner_sync::min_wait_ticks )
 			return;
 		m_stand_cued = reason;
-		console_print( "[p2sr] recorded_partner: %s\n", partner_sync::stands_for( stand_wait( reason ) ) );
+		m_fell_cued  = fell;
 		partner_sync::event_t event{ partner_sync::kind_t::waiting, 0, nullptr, 0, 0, stand_wait( reason ) };
-		event.m_stand = true;
+		event.m_fell  = fell;
+		event.m_stand = !fell;
+		console_print( "[p2sr] recorded_partner: %s\n", fell ? partner_sync::fell_for( event.m_wait ) : partner_sync::stands_for( event.m_wait ) );
 		sync( event );
 	}
 
@@ -400,6 +403,8 @@ namespace p2sr::recorded_partner {
 			copy_text( text, size, "none" );
 		else if( m_replay.exact( ) )
 			copy_text( text, size, "exact" );
+		else if( m_replay.fell( ) != body_reason_t::none )
+			std::snprintf( text, size, "released (%s)", body_reason_name( m_replay.fell( ) ) );
 		else if( m_replay.stand( ) == body_reason_t::none )
 			copy_text( text, size, "on track" );
 		else
