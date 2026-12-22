@@ -471,7 +471,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 - **You play** (Blue or Orange): P plays the other robot. The setting holds P's robot
   (`recorded_partner_robot`; `orange`, the default, is You play Blue). Playing orange goes through
   `p2sr_switch_robot` at the level's start: the spawn, the triggers, the view and the ghost are orange's,
-  the time and splits the run's.
+  the time and splits the run's. Changed while a session's chamber runs, it starts that chamber again
+  (`Client::start_partner`) with the robots swapped (`RecordedPartner::frame`).
 - **The scoreboard** shows an orange P under its runner's name, through the engine's `name2`, given back
   when the session ends ([re/coop.md](re/coop.md#the-second-players-name-855)). A blue P is the first
   player, whose name is the player's own Steam name: left alone.

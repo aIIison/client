@@ -1252,6 +1252,9 @@ namespace p2sr::tests {
 			std::vector< std::string >     m_names;               // the scoreboard's partner names; "" gave it back
 			std::int32_t                   m_partner_slot{ -1 };  // the recorded partner's player, for a test drive
 
+			recorded_partner::RecordedPartner* m_partner{ };  // armed by a chamber start it asks for, as the client does
+			std::vector< std::string >         m_starts;
+
 			recorded_partner::sources_t sources( Events& events, Config& config ) {
 				recorded_partner::sources_t sources{ };
 				sources.m_events = &events;
@@ -1302,6 +1305,11 @@ namespace p2sr::tests {
 				sources.m_name = []( void* context, const char* name ) {
 					static_cast< partner_rig_t* >( context )->m_names.emplace_back( name ? name : "" );
 					return true;
+				};
+				sources.m_start = []( void* context, const char* map ) {
+					auto& rig = *static_cast< partner_rig_t* >( context );
+					rig.m_starts.emplace_back( map );
+					return rig.m_partner && rig.m_partner->arm( map );
 				};
 				sources.m_context = this;
 				return sources;
@@ -1703,6 +1711,71 @@ namespace p2sr::tests {
 			partner.remove( );
 			std::printf( "    recorded partner you play: row %d kept %d named %d restart %d given back %d once %d\n", row, kept, named, restart, given_back, once );
 			return row && kept && named && restart && given_back && once;
+		}
+
+		// You play changed while a session's chamber runs starts it again, once,
+		// with the partner on the other robot; not when it is changed back
+		// before a frame, while loading, on another map or without a session.
+		bool test_recorded_partner_role_switch( ) {
+			TempFolder    folder{ "recorded_partner_role_switch" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+			partner.set_enabled( true );
+			rig.m_partner = &partner;
+
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			state.m_tick     = 1010;
+			const auto frame = [ & ] {
+				events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			};
+
+			partner.set_player_robot( robot_t::orange );
+			frame( );
+			const bool no_session = rig.m_starts.empty( );
+			partner.set_player_robot( robot_t::blue );
+
+			const bool blue = partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 ) && partner.slot( ) == 1 && rig.m_commands.empty( );
+			partner.set_player_robot( robot_t::orange );
+			partner.set_player_robot( robot_t::blue );
+			frame( );
+			const bool taken_back = blue && rig.m_starts.empty( ) && partner.slot( ) == 1;
+
+			partner.set_player_robot( robot_t::orange );
+			state.m_loading = true;
+			frame( );
+			const bool loading = rig.m_starts.empty( );
+			state.m_loading    = false;
+			frame( );
+			frame( );
+			const bool once   = rig.m_starts.size( ) == 1 && rig.m_starts[ 0 ] == "mp_coop_doors" && partner.session( ) && partner.slot( ) == 0;
+			const bool orange = partner_drives( events, rig, "mp_coop_doors", 2000 ) && rig.m_player == 0 && rig.m_commands.size( ) == 1 && rig.m_commands[ 0 ] == "p2sr_switch_robot";
+
+			// the next chamber keeps the new role without another start.
+			events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			const bool next = partner_drives( events, rig, "mp_coop_race_2", 3000 ) && rig.m_player == 0 && rig.m_starts.size( ) == 1;
+
+			// a run without the other robot's demo says so and starts no second time; the way back starts it again.
+			rig.m_no_demo = "mp_coop_race_2";
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_race_2" );
+			partner.set_player_robot( robot_t::blue );
+			frame( );
+			frame( );
+			const bool no_demo = rig.m_starts.size( ) == 2 && !rig.m_toasts.empty( ) && rig.m_toasts.back( ).find( "no demo" ) != std::string::npos && partner.session( );
+			rig.m_no_demo.clear( );
+			partner.set_player_robot( robot_t::orange );
+			frame( );
+			const bool back = rig.m_starts.size( ) == 3 && partner_drives( events, rig, "mp_coop_race_2", 4000 ) && rig.m_player == 0;
+			partner.remove( );
+			std::printf( "    recorded partner role switch: no session %d taken back %d loading %d once %d orange %d next %d no demo %d back %d\n", no_session, taken_back, loading,
+			             once, orange, next, no_demo, back );
+			return no_session && taken_back && loading && once && orange && next && no_demo && back;
 		}
 
 		// #857: the Practice screen's view: You play reads and writes the
@@ -2220,6 +2293,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },
+		    { "practice recorded partner role switch", test_recorded_partner_role_switch },
 		    { "practice recorded partner practice view", test_recorded_partner_practice_view },
 		    { "practice split zones", test_split_zones },
 		    { "practice split zone loop", test_practice_split_loop },

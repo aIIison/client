@@ -135,6 +135,9 @@ namespace p2sr::recorded_partner {
 		// what may hurt a player (EngineBridge::set_player_damage), as in
 		// replay_sources_t. optional: without it the game can kill the partner.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
+		// starts a coop chamber with a partner (Client::start_partner, which
+		// arms it), for a role changed in a session.
+		bool ( *m_start )( void* context, const char* map );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's
@@ -246,6 +249,7 @@ namespace p2sr::recorded_partner {
 		static void on_input( void* context, const entity_input_event_t& event );
 		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
 
+		robot_t      partner_robot( ) const noexcept;  // as set, not as played (m_robot)
 		bool         arm_map( const char* map );
 		void         drop( );
 		void         frame( const game_state_t& state, float frame_time );

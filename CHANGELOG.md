@@ -23,6 +23,7 @@ with it, and a tag without a section fails the release.
   is the old Strict: its recording, tick for tick.
 - The recorded partner can't be killed.
 - The Splits tab after a chamber lists the partner's waits: what for, when and how long.
+- Changing You play while a recorded partner is on starts the chamber again with you as the other robot.
 - Meeting points are gone, with their times on the HUD and in the Splits tab, the partner's catch up,
   and Retry and Loop between meeting points.
 

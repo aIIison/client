@@ -115,13 +115,13 @@ namespace p2sr::recorded_partner {
 
 	bool RecordedPartner::install( const sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run || !sources.m_place )
+		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run || !sources.m_place || !sources.m_start )
 			return false;
 
 		m_sources = sources;
 		m_replay.set_sources( replay_sources( sources ), "recorded_partner" );
 		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
-		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
+		                      "Your robot with a recorded partner; the partner plays the other one. Changing it while a partner is on starts this coop chamber again as the other robot.", setting_type_t::choice, 0.0, 0.0, 0.0,
 		                      "orange" };
 		robot.m_choices      = robots;
 		robot.m_choice_count = std::size( robots );
@@ -175,9 +175,8 @@ namespace p2sr::recorded_partner {
 	bool RecordedPartner::arm_map( const char* map ) {
 		drop( );
 		copy_text( m_map, sizeof( m_map ), map );
-		const char* robot = m_sources.m_config->text( m_robot_setting );
-		m_robot           = robot && std::strcmp( robot, "blue" ) == 0 ? robot_t::blue : robot_t::orange;
-		m_fetching        = true;
+		m_robot    = partner_robot( );
+		m_fetching = true;
 		m_replay.set_slot( robot_slot( m_robot ) );
 		fetch( );
 		return true;
@@ -535,6 +534,13 @@ namespace p2sr::recorded_partner {
 			console_detail( "[p2sr] recorded_partner: the session ended at the menu\n" );
 			stop( );
 			m_left_to_menu = true;
+			return;
+		}
+		// You play changed: this chamber starts again with the robots swapped.
+		// compared here, so a change taken back before this frame starts nothing.
+		if( m_robot != partner_robot( ) && !state.m_loading && partner_map( state.m_map ) && ( !armed( ) || std::strcmp( state.m_map, m_map ) == 0 ) ) {
+			console_detail( "[p2sr] recorded_partner: You play changed, so %s starts again\n", state.m_map );
+			m_sources.m_start( m_sources.m_context, state.m_map );
 			return;
 		}
 		if( m_fetching )
