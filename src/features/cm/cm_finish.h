@@ -1,8 +1,8 @@
 #pragma once
 
 #include "cm_model.h"
-#include "hud/partner_sync.h"
 #include "hud/split_pills.h"
+#include "recorded_partner/partner_sync.h"
 #include "timer/timer.h"
 
 #include <cstddef>

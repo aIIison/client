@@ -11,12 +11,12 @@ with it, and a tag without a section fails the release.
 **New**
 - The recorded partner plays like a real player. It has a body: what blocks a player blocks it, you
   can block it, and it can block you.
-- It waits when something is missing (your portals, a door, a bridge, the floor) and the HUD says what
-  it waits for.
+- It waits when something is missing (your portals, a door, a bridge, the floor) and says in the
+  chat what it waits for.
 - It keeps its portals, bridge or funnel until you have used them, and does what its run did during
   your flight at the same point of yours.
-- A broken jump makes it fall for real. It stays down until you restart or load a savestate, and the
-  HUD says what was missing.
+- A broken jump makes it fall for real. It stays down until you restart or load a savestate, and it
+  says in the chat what was missing.
 
 **Changed**
 - Partner timing is Adaptive (now the default) or Exact, in place of Meeting points and Strict. Exact

@@ -9,7 +9,6 @@
 #include "fullgame/fullgame_hud.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
-#include "hud/partner_sync_hud.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -111,7 +110,6 @@ namespace p2sr::sandbox {
 		fullgame::Timer          m_fullgame;
 		fullgame::FullgameHud    m_fullgame_hud;
 		viewsnaps::ViewsnapHud   m_viewsnap_hud;
-		hud::PartnerSyncHud      m_partner_sync_hud;
 		bool                     m_edit{ };
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean

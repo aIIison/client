@@ -4,7 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
-#include "hud/partner_sync.h"
+#include "partner_sync.h"
 #include "replay.h"
 #include "view_check.h"
 #include "robot.h"
@@ -117,9 +117,11 @@ namespace p2sr::recorded_partner {
 		// asked at each load: the client starts before the engine is loaded.
 		// optional: without it the track has no gate, press or gel links.
 		std::string ( *m_game_root )( );
-		// the partner's sync with the runner for the HUD (#1429): its waits.
-		// optional.
+		// the partner's waits for the run-finished panel (#1429). optional.
 		void ( *m_sync )( void* context, const partner_sync::event_t& event );
+		// a line of the partner in the local chat, "<runner>: <line>", as the
+		// robot's player (1 blue, 2 orange). optional.
+		void ( *m_chat )( void* context, std::int32_t player, const char* text );
 		// a server entity's data map field (EngineBridge::server_entity_field),
 		// for the gate links' live checks. optional.
 		bool ( *m_field )( void* context, std::int32_t index, const char* field, std::int64_t& value );
@@ -260,6 +262,7 @@ namespace p2sr::recorded_partner {
 		void         cue_wait( std::int32_t ours );
 		void         cue_stand( std::int32_t ours );
 		void         sync( const partner_sync::event_t& event );
+		void         chat( partner_sync::wait_t wait, bool fell );
 		bool         is_exact( ) const noexcept;
 		void         name_partner( );
 		void         unname( );
@@ -297,6 +300,10 @@ namespace p2sr::recorded_partner {
 		body_reason_t m_stand_cued{ body_reason_t::none };  // why its body stands, as said
 		bool          m_fell_cued{ };                       // and whether it was said as a fall
 		bool          m_rewound{ };
+		// the lines said in this wait, a bit each (chat), and the server tick
+		// it last stood at.
+		std::uint32_t m_said{ };
+		std::int32_t  m_stood_at{ };
 		// the clock as each savestate slot saw it, and its map.
 		clock_save_t m_saved[ 9 ]{ };
 		char         m_saved_map[ 9 ][ max_map_name ]{ };

@@ -23,7 +23,7 @@ namespace p2sr::recorded_partner {
 		    { "strict", "Exact" },
 		};
 
-		// what the cue says a link waits for; false for a link it doesn't
+		// what the partner says a link waits for; false for a link it doesn't
 		// say.
 		bool sync_wait( const link_t& link, partner_sync::wait_t& wait ) noexcept {
 			if( link.m_side == link_side_t::ready ) {
@@ -50,7 +50,7 @@ namespace p2sr::recorded_partner {
 			return false;
 		}
 
-		// what the cue says the body stands for.
+		// what the partner says its body stands for.
 		partner_sync::wait_t stand_wait( body_reason_t reason ) noexcept {
 			switch( reason ) {
 			case body_reason_t::none:
@@ -232,6 +232,22 @@ namespace p2sr::recorded_partner {
 			m_sources.m_sync( m_sources.m_context, event );
 	}
 
+	// the partner says why it waits or fell, under its runner's name for
+	// either robot: each line once a wait.
+	void RecordedPartner::chat( partner_sync::wait_t wait, bool fell ) {
+		const std::uint32_t bit  = 1u << ( static_cast< std::uint32_t >( wait ) + ( fell ? 16u : 0u ) );
+		const char*         line = fell ? partner_sync::fell_line( wait ) : partner_sync::waits_line( wait );
+		if( !line || ( m_said & bit ) != 0 )
+			return;
+		m_said |= bit;
+		const char* runner = m_replay.demo( ).m_runner;
+		char        text[ 160 ];
+		std::snprintf( text, sizeof( text ), "%s: %s", runner[ 0 ] ? runner : "Partner", line );
+		console_print( "[p2sr] recorded_partner: says \"%s\"\n", text );
+		if( m_sources.m_chat )
+			m_sources.m_chat( m_sources.m_context, slot( ) + 1, text );
+	}
+
 	void RecordedPartner::say( const char* text ) {
 		console_print( "[p2sr] recorded_partner: %s\n", text );
 		if( m_sources.m_toast )
@@ -321,8 +337,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	// a link the partner stands at (#1429): once it has stood cue_after the
-	// HUD says what it waits for, and when it is freed, how long it stood
-	// (ours: our run's time).
+	// partner says what it waits for, and when it is freed, the log gets how
+	// long it stood (ours: our run's time).
 	void RecordedPartner::cue_wait( std::int32_t ours ) {
 		const std::vector< link_t >&       links   = m_replay.demo( ).m_links;
 		const std::vector< link_state_t >& states  = m_replay.link_states( );
@@ -342,13 +358,12 @@ namespace p2sr::recorded_partner {
 		if( m_stand_cued != body_reason_t::none || blocked == m_cued || now.m_blocked < cue_after || !sync_wait( links[ static_cast< std::size_t >( blocked ) ], wait ) )
 			return;
 		m_cued = blocked;
-		console_print( "[p2sr] recorded_partner: Partner waiting %s\n", partner_sync::waits_for( wait ) );
-		sync( { partner_sync::kind_t::waiting, 0, 0, wait } );
+		chat( wait, false );
 	}
 
-	// its body stands (partner_body.h), at a link or not: the HUD says why as
-	// soon as it counts as a wait, and how long it stood once it goes on (a
-	// link's wait is said by cue_wait).
+	// its body stands (partner_body.h), at a link or not: the partner says why
+	// as soon as it counts as a wait, and the log gets how long it stood once
+	// it goes on (a link's wait is cue_wait's).
 	void RecordedPartner::cue_stand( std::int32_t ours ) {
 		const body_reason_t reason = m_replay.stand( );
 		if( reason == body_reason_t::none ) {
@@ -364,11 +379,7 @@ namespace p2sr::recorded_partner {
 			return;
 		m_stand_cued = reason;
 		m_fell_cued  = fell;
-		partner_sync::event_t event{ partner_sync::kind_t::waiting, 0, 0, stand_wait( reason ) };
-		event.m_fell  = fell;
-		event.m_stand = !fell;
-		console_print( "[p2sr] recorded_partner: %s\n", fell ? partner_sync::fell_for( event.m_wait ) : partner_sync::stands_for( event.m_wait ) );
-		sync( event );
+		chat( stand_wait( reason ), fell );
 	}
 
 	void RecordedPartner::body_status( char* text, std::size_t size ) const noexcept {
@@ -439,7 +450,8 @@ namespace p2sr::recorded_partner {
 		partner.m_stand_cued                 = body_reason_t::none;
 		partner.m_run_origin                 = event.m_tick;
 		partner.m_rewound                    = false;
-		partner.sync( { partner_sync::kind_t::level, 0, 0, { }, partner.m_robot == robot_t::orange } );
+		partner.m_said                       = 0;
+		partner.sync( { partner_sync::kind_t::level } );
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		partner.m_replay.set_exact( partner.is_exact( ) );
@@ -563,7 +575,14 @@ namespace p2sr::recorded_partner {
 		const std::int32_t ours = state.m_tick - m_run_origin;
 		if( m_rewound ) {
 			m_rewound = false;
+			m_said    = 0;
 			sync( { partner_sync::kind_t::rewind, ours } );
+		}
+		// one that goes on for less than a wait's length still waits.
+		if( m_replay.stand( ) != body_reason_t::none || m_replay.blocked_link( ) >= 0 ) {
+			if( state.m_tick - m_stood_at >= partner_sync::min_wait_ticks )
+				m_said = 0;
+			m_stood_at = state.m_tick;
 		}
 		cue_wait( ours );
 		cue_stand( ours );

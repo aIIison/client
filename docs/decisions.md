@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The recorded partner says its waits and falls in the chat
+**Decision:** what the recorded partner waits for and why it fell are chat lines from the partner, like
+a player's, under its runner's name for either robot. There is no HUD element for it.
+**Means:** the Recorded partner HUD element is gone; a saved layout that names it loads as before. The
+lines are local and come once a wait. The Splits tab still lists the waits with their times.
+[recorded_partner.md](recorded_partner.md) (What the player sees) says so.
+
 ### 2026-12-22 · maintainer · The recorded partner always pings and taunts
 **Decision:** Partner pings and taunts is no longer an option: the recorded partner always pings,
 counts down and taunts where its runner did.
@@ -2472,7 +2479,7 @@ replaced decision appears only in its current form.
 - One scan of the run finds what each robot uses of the other's; the partner keeps it, times itself to it or waits until the player is ready. [12-21](decisions-archive.md#2026-12-21--maintainer--one-relation-scan-instead-of-a-hold-per-mechanic) (also 12-21)
 - It plays only the record's route; on another it stands and says what it needs. [12-22](decisions-archive.md#2026-12-22--maintainer--the-partner-only-has-to-play-the-records-route)
 - After a fall it stays down until a run start, a restart or a savestate load; it takes no damage, and no second try is built. [12-22](decisions-archive.md#2026-12-22--maintainer--a-partner-that-fell-stays-down) (also 12-22)
-- No meeting points, no catch up, no savestates at them; a stuck partner isn't moved on. The HUD element and the Splits tab show its waits, in Practice mode. [12-22](decisions-archive.md#2026-12-22--maintainer--meeting-points-are-removed) (also 12-21, 12-19)
+- No meeting points, no catch up, no savestates at them; a stuck partner isn't moved on. The chat and the Splits tab show its waits, in Practice mode. [12-22](decisions-archive.md#2026-12-22--maintainer--meeting-points-are-removed) (also 12-21, 12-19)
 - Partner timing is Adaptive (default) or Exact, by those names everywhere (saved as `adaptive`, `strict`); Exact never waits. [12-21](decisions-archive.md#2026-12-21--maintainer--partner-timing-reads-adaptive--exact-setting-rows-grow-to-fit) (also 12-20)
 - A player's portal counts for the partner when its opening overlaps the run's portal, on the same surface. [12-19](decisions-archive.md#2026-12-19--maintainer--a-runners-portal-counts-for-the-partners-wait-anywhere-over-the-runs)
 - Every coop chamber's record pair has to finish with either robot as the partner; stalls are fixed at their cause, never per map or with faked game events. [12-20](decisions-archive.md#2026-12-20--maintainer--recorded-partner-finishes-every-coop-chamber-on-both-sides) (also 12-20)

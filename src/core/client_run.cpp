@@ -225,7 +225,10 @@ namespace p2sr {
 			static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
 		};
 		partner_sources.m_sync = []( void* context, const partner_sync::event_t& event ) {
-			static_cast< Client* >( context )->m_partner_sync_hud.show( event );
+			partner_sync::record( static_cast< Client* >( context )->m_partner_waits, event );
+		};
+		partner_sources.m_chat = []( void* context, std::int32_t player, const char* text ) {
+			static_cast< Client* >( context )->m_chat.receive( player, 0, text, nullptr );
 		};
 		// an orange partner's runner on the coop scoreboard (#855).
 		// the chat keeps the name-change lines this causes out of its feed (#989).
@@ -840,7 +843,7 @@ namespace p2sr {
 		input.m_partner_waited = m_recorded_partner.waited( );
 		// and each of its waits (#1429).
 		if( m_recorded_partner.armed( ) )
-			input.m_partner_sync = &m_partner_sync_hud.log( );
+			input.m_partner_sync = &m_partner_waits;
 
 		cm::finish_view_t view{ };
 		cm::build_finish( input, view );
