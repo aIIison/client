@@ -15,6 +15,8 @@ with it, and a tag without a section fails the release.
   a coop chamber alone. Your choice of a partner comes back when you switch it on.
 - In Adaptive the recorded partner goes through your portals where they really are: one that stands further
   along the same wall, floor or ceiling than in its run is fine if it can get there.
+- In Adaptive the recorded partner no longer shoots away a portal of yours it still has to go through: it
+  shoots right beside it when there is room.
 
 **Fixed**
 - The recorded partner shoots, uses and jumps on the exact tick of its run, in Exact and Adaptive. As

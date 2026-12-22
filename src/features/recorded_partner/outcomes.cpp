@@ -526,6 +526,109 @@ namespace p2sr::recorded_partner {
 		command.m_used_through = static_cast< std::int16_t >( through );
 	}
 
+	// a surface behind the whole of a portal there, and room in front of it.
+	bool Replay::on_surface( const vector_t& place, const vector_t& angles ) const {
+		constexpr float depth{ 4.0f }, half{ 0.5f };
+		const vector_t  out   = forward_of( angles );
+		const auto      spots = portal_spots( place, angles );
+		return m_sources.m_sweep && std::all_of( spots.begin( ), spots.end( ), [ & ]( const vector_t& at ) {
+			       sweep_t hit{ };
+			       return m_sources.m_sweep( m_sources.m_context, offset_by( at, out, depth ), offset_by( at, out, -depth ), { -half, -half, -half }, { half, half, half }, nullptr, 0,
+			                                 m_slot + 1, hit ) &&
+			              hit.m_hit && !hit.m_start_solid;
+		       } );
+	}
+
+	// the last trip of its track after a tick through the pair the player had up then, when one
+	// of that pair is at place; -1 none.
+	std::int32_t Replay::last_trip( std::int32_t tick, const vector_t& place ) {
+		std::int32_t last{ -1 };
+		for( const body_item_t& item : m_demo.m_items ) {
+			vector_t in{ }, out{ };
+			if( item.m_kind != body_item_kind_t::trip || item.m_tick <= tick || item.m_gates[ 0 ] < 0 || item.m_gates[ 1 ] < 0 )
+				continue;
+			const demos::gate_t& entry  = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ];
+			const demos::gate_t& exit   = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ];
+			const auto           theirs = [ & ]( const demos::gate_t& gate ) {
+                return gate.m_owner == 3 - portal_owner( m_demo.m_robot ) && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close >= item.m_tick );
+			};
+			vector_t shift{ };
+			if( theirs( entry ) && theirs( exit ) && portals_shift( 1 - m_slot, entry, exit, in, out ) && ( portal_shift( entry, place, shift ) || portal_shift( exit, place, shift ) ) )
+				last = std::max( last, item.m_tick );
+		}
+		return last;
+	}
+
+	// a shot that would land on a portal of the player's it still goes through
+	// would take that down (#1606): it stood elsewhere in the run. it aims beside
+	// it, as a person who sees it does, on every command until the portal is there;
+	// where there is no room it shoots as in the run.
+	void Replay::spare_portals( std::int32_t tick, player_command_t& command ) {
+		const std::uint32_t down = command.m_buttons & ( button_attack | button_attack2 );
+		path_t              path{ };
+		if( down == 0 || m_exact || !m_gives_way || !m_sources.m_entity || !path_at( m_demo.m_moments, tick, path ) )
+			return;
+		// one made later than in the run (wait_shot) is still for that portal.
+		const std::int32_t first = tick == m_shot_fire ? m_shot_from : tick;
+		const auto         found = std::find_if( m_demo.m_outcomes.begin( ), m_demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
+            return one.m_kind == outcome_kind_t::portal && one.m_tick >= first && ( down & ( one.m_portal == 1 ? button_attack : button_attack2 ) ) != 0 && !settled( one );
+        } );
+		if( found == m_demo.m_outcomes.end( ) || found->m_tick > tick + outcome_late + shot_span )
+			return;
+		// through a portal it can't be turned.
+		const demos::runner_state_t* state = demos::runner_at( m_demo.m_runner_states, tick );
+		const vector_t               eye   = raised( path.m_position, state && state->m_ducked ? ducked_eye_height : eye_height );
+		const vector_t               was   = facing( eye, offset_by( found->m_position, found->m_beside, -1.0f ) );
+		if( view_apart( was, command.m_angles ) > straight_shot )
+			return;
+		if( apart( found->m_beside, { } ) == 0.0f )
+			move_beside( *found, tick );
+		if( apart( found->m_beside, { } ) == 0.0f )
+			return;
+		const vector_t aim = facing( eye, found->m_position );
+		command.m_angles   = offset_by( command.m_angles, { aim.m_x - was.m_x, std::remainder( aim.m_y - was.m_y, 360.0f ), 0.0f } );
+	}
+
+	void Replay::move_beside( partner_outcome_t& outcome, std::int32_t tick ) {
+		demos::gate_t gate{ };
+		gate.m_position = outcome.m_position;
+		gate.m_angles   = outcome.m_angles;
+		// theirs stood there in the run too: its own shot took it down, or a late player is about to move it.
+		if( std::any_of( m_demo.m_gates.begin( ), m_demo.m_gates.end( ), [ & ]( const demos::gate_t& one ) {
+			    return one.m_owner == 3 - portal_owner( m_demo.m_robot ) && one.m_open <= tick && serves( gate, one.m_position );
+		    } ) )
+			return;
+		// clear of theirs, and of its own other one.
+		std::vector< vector_t > live;
+		std::int32_t            through{ -1 };
+		for( const std::int32_t slot : { 1 - m_slot, m_slot } ) {
+			for( const std::int32_t portal : { 1, 2 } ) {
+				server_entity_t    found{ };
+				const std::int32_t index = slot == m_slot && portal == outcome.m_portal ? -1 : live_portal( slot, portal, m_last_tick );
+				if( index < 0 || !m_sources.m_entity( m_sources.m_context, index, found ) || !found.m_placed )
+					continue;
+				live.push_back( found.m_position );
+				if( slot != m_slot && serves( gate, found.m_position ) )
+					through = std::max( through, last_trip( tick, found.m_position ) );
+			}
+		}
+		// it needs its own there before it is through: one of the two is lost anyway.
+		if( through < 0 || ( outcome.m_needed >= 0 && outcome.m_needed <= through ) )
+			return;
+		vector_t   place{ };
+		const auto usable = [ & ]( const vector_t& at ) {
+			// its own way through there follows a portal only so far.
+			vector_t shift{ };
+			return ( outcome.m_needed < 0 || portal_shift( gate, at, shift ) ) && on_surface( at, outcome.m_angles );
+		};
+		if( !place_clear( gate, live, usable, place ) )
+			return;
+		outcome.m_beside   = offset_by( place, outcome.m_position, -1.0f );
+		outcome.m_position = place;
+		console_detail( "[p2sr] %s: its shot at run tick %d would take down a portal it still goes through at %d; it aims %.0f units beside, at %.1f %.1f %.1f\n", m_name, tick, through,
+		                static_cast< double >( apart( outcome.m_beside, { } ) ), static_cast< double >( place.m_x ), static_cast< double >( place.m_y ), static_cast< double >( place.m_z ) );
+	}
+
 	void Replay::report_outcomes( ) {
 		if( m_outcomes_reported || m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
 			return;
@@ -534,11 +637,16 @@ namespace p2sr::recorded_partner {
 		                m_demo.m_outcomes.size( ), m_outcomes_landed, m_outcomes_delivered, m_outcomes_missed, m_outcome_tick );
 	}
 
-	void Replay::reset_outcomes( std::size_t from ) {
+	void Replay::reset_outcomes( std::size_t from, std::int32_t tick ) {
 		std::vector< partner_outcome_t >& outcomes = m_demo.m_outcomes;
 		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
 			partner_outcome_t& outcome = outcomes[ index ];
 			outcome.m_landed = outcome.m_delivered = outcome.m_armed = outcome.m_shot = -1;
+			// a shot from before that tick went where it went.
+			if( outcome.m_tick >= tick ) {
+				outcome.m_position = offset_by( outcome.m_position, outcome.m_beside, -1.0f );
+				outcome.m_beside   = { };
+			}
 			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
 		}
 		for( partner_held_t& held : m_demo.m_held ) {
@@ -696,7 +804,7 @@ namespace p2sr::recorded_partner {
 			m_next_outcome = 0;
 			while( m_next_outcome < list.size( ) && list[ m_next_outcome ].m_tick + outcome_late < tick )
 				++m_next_outcome;
-			reset_outcomes( m_next_outcome );
+			reset_outcomes( m_next_outcome, tick );
 		}
 		// its death took its portals down in the run. ours doesn't die, and one
 		// still up is in the way of the runner's next (Propulsion Crushers).

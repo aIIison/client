@@ -487,6 +487,13 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
   own shot of it was made and it isn't there, or went elsewhere (`misplaced`); 6 ticks after the run's
   moment when P made no shot. In time for P's own next step through that portal when that comes sooner (`m_needed`,
   `due_tick`): P never falls for a shot of its own.
+- **It spares a portal of R's it still needs** (`Replay::spare_portals`, #1606). R's portal may stand where P's
+  shot lands; the shot would take it down. When P's track still goes through that pair, P aims at the
+  nearest place on the same surface that overlaps none of R's portals or its own other one (`place_clear`:
+  beside, over or under it, with something solid behind the whole portal), and that is then the run's place
+  for it. With no such place, or for a shot through a portal, P shoots as in the run. So it does when R's
+  portal stood there in the run too (P's shot took it down, as on Funnel Maze and Maintenance, or a late R
+  is about to move it) or when P needs its own portal there before that trip. Seen in Team Retrieval.
 - **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
   whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
   last placed it. With neither it is missed, and logged.
