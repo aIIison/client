@@ -649,6 +649,62 @@ namespace p2sr::tests {
 			}
 		};
 
+		// what the run's client used goes to our server as ours: a map's
+		// button by the run's index, a carried object as a pickup finds it,
+		// through our portal for the run's; none when ours isn't there.
+		bool test_uses_ours( ) {
+			using namespace recorded_partner;
+			const auto played = []( std::int16_t used, std::int16_t through, bool ours, bool swap ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_commands[ 50 ].m_command.m_buttons |= button_use;
+				demo.m_commands[ 50 ].m_command.m_used         = used;
+				demo.m_commands[ 50 ].m_command.m_used_through = through;
+				demos::gate_t portal{ };
+				portal.m_kind   = demos::gate_kind_t::portal;
+				portal.m_entity = 124;
+				portal.m_owner  = 1;
+				portal.m_portal = 1;
+				portal.m_open   = 610;
+				portal.m_close  = -1;
+				demo.m_gates.push_back( portal );
+				partner_held_t cube{ };
+				cube.m_entity = 32;
+				cube.m_from   = 652;
+				cube.m_to     = 690;
+				cube.m_path.push_back( { 652, { 60.0f, 0.0f, 40.0f } } );
+				demo.m_held.push_back( cube );
+				hold_rig_t rig( std::move( demo ) );
+				rig.m_replay.set_swap_portals( swap );
+				if( ours ) {
+					rig.m_entities[ 20 ].m_class    = "prop_button";
+					rig.m_entities[ 33 ].m_class    = "prop_weighted_cube";
+					rig.m_entities[ 33 ].m_position = { 62.0f, 0.0f, 40.0f };
+					rig.m_entities[ 1 ].m_class     = "player";
+					rig.m_entities[ 1 ].m_weapon    = 10;
+					rig.m_entities[ 10 ].m_class    = "weapon_portalgun";
+					rig.m_entities[ 10 ].m_linkage  = 1;
+					for( const std::int32_t index : { 11, 12 } ) {
+						rig.m_entities[ index ].m_class   = "prop_portal";
+						rig.m_entities[ index ].m_linkage = 1;
+						rig.m_entities[ index ].m_second  = index == 12;
+					}
+				}
+				rig.m_replay.start( 1000 );
+				return rig.command( 1050 );
+			};
+			const auto is = []( const player_command_t& command, std::int32_t used, std::int32_t through ) {
+				return ( command.m_buttons & button_use ) != 0 && command.m_used == used && command.m_used_through == through;
+			};
+			const bool good = is( played( 20, 0, true, false ), 20, 0 ) && is( played( 32, 0, true, false ), 33, 0 ) && is( played( 20, 124, true, false ), 20, 11 ) &&
+			                  is( played( 20, 124, true, true ), 20, 12 ) && is( played( 20, 125, true, false ), 0, 0 ) && is( played( 20, 0, false, false ), 0, 0 ) &&
+			                  is( played( 32, 0, false, false ), 0, 0 ) && is( played( 0, 0, true, false ), 0, 0 );
+			if( !good )
+				std::printf( "    uses ours: %d %d, cube %d, through %d, swapped %d, unknown portal %d, none of ours %d\n", played( 20, 0, true, false ).m_used,
+				             played( 20, 0, true, false ).m_buttons, played( 32, 0, true, false ).m_used, played( 20, 124, true, false ).m_used_through,
+				             played( 20, 124, true, true ).m_used_through, played( 20, 125, true, false ).m_used, played( 20, 0, false, false ).m_used );
+			return good;
+		}
+
 		// #1129: placed on its run, a step through a portal is a teleport
 		// to its far side, once; every other step a placement.
 		bool test_through_portal( ) {
@@ -869,7 +925,7 @@ namespace p2sr::tests {
 		// button_fling_2; the second is done for the partner when our game
 		// doesn't make it: the button let go of (PressOut) and pressed again
 		// (PressIn), with the partner as the activator, and let go of as it
-		// leaves.
+		// leaves. The pair on the run's own ticks: the door opens on its tick.
 		bool test_fling_crushers_outcomes( ) {
 			using namespace recorded_partner;
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
@@ -937,12 +993,34 @@ namespace p2sr::tests {
 					done.emplace_back( "out" );
 			}
 			const bool played = armed && presses[ 0 ]->m_landed == server( 683 ) && done.size( ) == 3 && done[ 0 ] == "out" && done[ 1 ] == "in" && done[ 2 ] == "out" &&
-			                    presses[ 1 ]->m_delivered == server( 685 + outcome_late ) && presses[ 2 ]->m_delivered == server( 688 + outcome_late ) &&
+			                    presses[ 1 ]->m_delivered == server( 685 ) && presses[ 2 ]->m_delivered == server( 688 ) &&
 			                    presses[ 3 ]->m_delivered == server( 691 + outcome_late ) && replay.outcomes_landed( ) == 1;
 			if( !played )
 				std::printf( "    fling crushers outcomes: armed %d, first landed %d, %zu done, delivered %d %d (%u landed %u delivered %u missed)\n", armed, presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered, presses[ 2 ]->m_delivered, replay.outcomes_landed( ),
 				             replay.outcomes_delivered( ), replay.outcomes_missed( ) );
 			return played;
+		}
+
+		// a button let go of and pressed again within outcome_late goes on the
+		// run's ticks, the press once the release was done; one pressed and let
+		// go of in one packet (Vertical Flings' button1 at 653) waits, in order.
+		bool test_tapped( ) {
+			using namespace recorded_partner;
+			const auto outcome = []( std::int32_t tick, outcome_kind_t kind, std::int32_t entity ) {
+				partner_outcome_t made{ };
+				made.m_tick      = tick;
+				made.m_kind      = kind;
+				made.m_entity    = entity;
+				made.m_delivered = -1;
+				return made;
+			};
+			std::vector< partner_outcome_t > list{ outcome( 653, outcome_kind_t::press, 9 ), outcome( 653, outcome_kind_t::release, 9 ), outcome( 682, outcome_kind_t::press, 110 ),
+			                                       outcome( 685, outcome_kind_t::release, 110 ), outcome( 688, outcome_kind_t::press, 110 ), outcome( 691, outcome_kind_t::release, 110 ),
+			                                       outcome( 693, outcome_kind_t::press, 9 ), outcome( 698, outcome_kind_t::press, 110 ) };
+			const bool                       waits = !tapped( list, 0 ) && !tapped( list, 1 ) && !tapped( list, 2 ) && !tapped( list, 4 ) && !tapped( list, 5 ) && !tapped( list, 6 ) && !tapped( list, 7 );
+			const bool                       out   = tapped( list, 3 );
+			list[ 3 ].m_delivered                  = 500;
+			return waits && out && tapped( list, 4 ) && !tapped( list, 0 );
 		}
 
 		// #1007: a portal of the run's that the player's own shot landed within
@@ -1419,20 +1497,26 @@ namespace p2sr::tests {
 					ran.push_back( tick );
 			}
 
-			// a use its server had late; a shot made meanwhile goes on time.
+			// a use its server had late, still of what it was made at; a shot made
+			// meanwhile goes on time.
 			late.m_commands[ 50 ].m_command.m_buttons |= button_use;
 			late.m_commands[ 50 ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_attack2 );
 			late.m_commands[ 52 ].m_command.m_buttons |= button_attack2;
+			late.m_commands[ 50 ].m_command.m_used = 20;
 			hold_rig_t use( late );
+			use.m_entities[ 20 ].m_class = "prop_button";
 			use.m_replay.start( 1000 );
+			std::int32_t used{ };
 			for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
-				const std::uint32_t buttons = use.command( tick ).m_buttons;
-				if( ( buttons & ( button_use | button_attack2 ) ) != 0 )
-					ran.push_back( ( buttons & button_use ) != 0 ? -tick : tick );
+				const player_command_t made = use.command( tick );
+				if( ( made.m_buttons & ( button_use | button_attack2 ) ) != 0 )
+					ran.push_back( ( made.m_buttons & button_use ) != 0 ? -tick : tick );
+				if( ( made.m_buttons & button_use ) != 0 )
+					used = made.m_used;
 			}
-			const bool server = ran == std::vector< std::int32_t >{ 1055, 1052, -1055 };
+			const bool server = used == 20 && ran == std::vector< std::int32_t >{ 1055, 1052, -1055 };
 			if( !server )
-				std::printf( "    shot waits: a late one fired at %d (%zu)\n", ran.empty( ) ? -1 : ran[ 0 ], ran.size( ) );
+				std::printf( "    shot waits: a late one fired at %d (%zu), used %d\n", ran.empty( ) ? -1 : ran[ 0 ], ran.size( ), used );
 			if( !( judged && waited ) )
 				std::printf( "    shot waits: judged %d, fired at %d %d %d %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
 				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ], stays.empty( ) ? -1 : stays[ 0 ], lands.empty( ) ? -1 : lands[ 0 ],
@@ -2901,6 +2985,8 @@ namespace p2sr::tests {
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
+		    { "partner gates uses ours", test_uses_ours },
+		    { "partner gates tapped", test_tapped },
 		};
 	}
 

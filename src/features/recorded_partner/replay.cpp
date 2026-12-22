@@ -1362,6 +1362,10 @@ namespace p2sr::recorded_partner {
 		if( tick == m_shot_fire ) {
 			command.m_buttons |= m_shot.m_buttons;
 			command.m_angles = m_shot.m_angles;
+			if( ( m_shot.m_buttons & button_use ) != 0 ) {
+				command.m_used         = m_shot.m_used;
+				command.m_used_through = m_shot.m_used_through;
+			}
 		} else if( tick >= m_shot_from )
 			command.m_buttons &= ~( m_shot.m_buttons | ( ( m_shot.m_buttons & shot ) != 0 ? shot : 0u ) );
 	}
@@ -1414,6 +1418,7 @@ namespace p2sr::recorded_partner {
 		}
 		const demos::usercmd_t* before = recorded == commands.data( ) ? nullptr : &( recorded - 1 )->m_command;
 		command_from( recorded->m_command, command );
+		replay.use_ours( recorded->m_command, run_tick, command );
 		replay.wait_shot( recorded->m_command, before, run_tick, command );
 		// a shot or use aims as in the run and ends the easing back (#965: a
 		// portal fired right after a wait landed elsewhere).

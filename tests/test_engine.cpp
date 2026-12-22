@@ -1757,6 +1757,7 @@ namespace p2sr::tests {
 				commands[ index ].forwardmove    = -1.0f;
 				commands[ index ].buttons        = button_duck;
 				commands[ index ].weaponselect   = 3;
+				commands[ index ].m_used         = 7;
 			}
 
 			struct asked_t {
@@ -1774,6 +1775,10 @@ namespace p2sr::tests {
 				command.m_buttons = button_jump;
 				command.m_impulse = 101;
 				command.m_mouse_x = -4;
+				if( tick == 50 ) {
+					command.m_used         = 1001;
+					command.m_used_through = 124;
+				}
 				return true;
 			};
 
@@ -1781,9 +1786,10 @@ namespace p2sr::tests {
 			const sdk::CUserCmd& newest   = commands[ 0 ];
 			const bool           replaced = newest.viewangles.x == 10.0f && newest.viewangles.y == 50.0f && newest.forwardmove == 175.0f && newest.sidemove == -175.0f &&
 			                      newest.upmove == 0.0f && newest.buttons == button_jump && newest.impulse == 101 && newest.mousedx == -4 && newest.mousedy == 0 &&
-			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f;
+			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f && newest.m_used == 1001 && newest.m_used_through == 124 &&
+			                      commands[ 2 ].m_used == 0;
 			const bool kept = newest.command_number == 100 && newest.tick_count == 50 && newest.random_seed == 7 && newest.weaponselect == 3 && commands[ 1 ].forwardmove == -1.0f &&
-			                  commands[ 1 ].buttons == button_duck;
+			                  commands[ 1 ].buttons == button_duck && commands[ 1 ].m_used == 7;
 			const bool asked_each = asked.m_count == 3 && asked.m_ticks[ 0 ] == 50 && asked.m_ticks[ 1 ] == 49 && asked.m_ticks[ 2 ] == 48;
 
 			// no commands or no source: nothing happens.

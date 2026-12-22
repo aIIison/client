@@ -143,7 +143,8 @@ namespace p2sr::recorded_partner {
 	bool fires( const demos::usercmd_t& command, const demos::usercmd_t* before ) noexcept;
 
 	// a recorded command's inputs for the engine (the weapon stays the
-	// player's own: it names an entity of the recording's game).
+	// player's own: it names an entity of the recording's game, as what it
+	// uses does: Replay::use_ours).
 	void command_from( const demos::usercmd_t& recorded, player_command_t& command ) noexcept;
 
 	// the most ticks one server step of a driven player spans: the server's
@@ -353,6 +354,12 @@ namespace p2sr::recorded_partner {
 	// floor portal, landed 687 units off; placed 8 ticks late, blue came out
 	// of it after orange's next shot had moved the pair).
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept;
+	// a floor button the run let go of and pressed again within outcome_late
+	// is done on the run's ticks: our path between a guest's packets is
+	// smoothed and stays on the button (Fling Crushers' orange, off it from
+	// 685 to 688). the release always, the press when the release was done
+	// for it: after a release of our own, our own press may still come.
+	bool tapped( const std::vector< partner_outcome_t >& outcomes, std::size_t index ) noexcept;
 	// how long before its press can be seen a shot is fired, in ticks
 	// (press_act).
 	inline constexpr std::int32_t shot_span{ 4 };
@@ -1120,6 +1127,10 @@ namespace p2sr::recorded_partner {
 		// an unnamed button's class in our game and the run's place of it: a
 		// map's entity has the same index in every game of it (#1521).
 		bool our_button( const partner_outcome_t& outcome, server_entity_t& found ) const;
+		// what the run's client used at a tick, and the portal it used it
+		// through, as ours in the command: the server uses what the client
+		// says it found. none of ours: the server looks for itself.
+		void use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command );
 		// our object is near the player's eye: in its hands.
 		bool in_hands( const server_entity_t& object ) const noexcept;
 		void hold_objects( std::int32_t tick, const player_state_t& player );

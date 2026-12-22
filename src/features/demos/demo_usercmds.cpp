@@ -87,7 +87,7 @@ namespace p2sr::demos {
 			return false;
 		out.m_mouse_y = static_cast< std::int16_t >( static_cast< std::uint16_t >( value ) );
 
-		for( std::int16_t* field : { &out.m_unknown_3e, &out.m_unknown_40 } ) {
+		for( std::int16_t* field : { &out.m_used, &out.m_used_through } ) {
 			if( !bits.field( 16, value ) )
 				return false;
 			*field = static_cast< std::int16_t >( static_cast< std::uint16_t >( value ) );

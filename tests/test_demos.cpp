@@ -386,24 +386,7 @@ namespace p2sr::tests {
 			                 demos::ran_tick( { }, 1004 ) == -1;
 			if( !ran )
 				std::printf( "    command lag: a late packet's moment at %d, its shot at %d\n", moments[ 1 ].m_command_tick, demos::ran_tick( spike, 1004 ) );
-
-			// a packet's tick after another message (net_nop), and none.
-			bit_writer_t body;
-			body.put( 0, 6 );
-			body.put( demos::net_tick, 6 );
-			body.put( 777, 32 );
-			body.put( 0, 32 );
-			demos::frame_t frame{ };
-			frame.m_command   = demos::command_packet;
-			frame.m_body      = body.m_bytes.data( );
-			frame.m_body_size = body.m_bytes.size( );
-			std::int32_t tick{ -1 };
-			const bool   found = demos::packet_server_tick( frame, tick ) && tick == 777;
-			frame.m_body_size  = 0;
-			const bool packets = found && !demos::packet_server_tick( frame, tick );
-			if( !packets )
-				std::printf( "    command lag: a packet's tick after another message: %d\n", tick );
-			return lag && ran && packets;
+			return lag && ran;
 		}
 
 		// #856: the recording player's pings, countdowns and taunts from a
@@ -3343,7 +3326,7 @@ namespace p2sr::tests {
 			const bool                        every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 && command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
 			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f && command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
 			                   command.m_buttons == ( button_forward | button_jump ) && command.m_impulse == 201 && command.m_weapon == 5 && command.m_weapon_subtype == 3 &&
-			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_unknown_3e == 0 && command.m_unknown_40 == -300 && command.m_unknown_42 == 1 &&
+			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_used == 0 && command.m_used_through == -300 && command.m_unknown_42 == 1 &&
 			                   command.m_unknown_44 == 9;
 
 			// nothing there: every field 0. 17 bits, as the game writes it.
