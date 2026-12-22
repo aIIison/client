@@ -1,5 +1,6 @@
 #pragma once
 
+#include <type_traits>
 #include <utility>
 
 namespace p2sr {
@@ -22,11 +23,14 @@ namespace p2sr {
 			using type = owner_t;
 		};
 
-		// walk the data members of the path, then call the last one, a member function.
+		// walk the path (a data member is stepped into, a member function without
+		// arguments called for the object it returns), then call the last one, a member function.
 		template < auto member, auto... rest, typename object_t, typename... args_t >
 		decltype( auto ) call_member( object_t& object, args_t&&... arguments ) {
 			if constexpr( sizeof...( rest ) == 0 )
 				return ( object.*member )( std::forward< args_t >( arguments )... );
+			else if constexpr( std::is_member_function_pointer_v< decltype( member ) > )
+				return call_member< rest... >( ( object.*member )( ), std::forward< args_t >( arguments )... );
 			else
 				return call_member< rest... >( object.*member, std::forward< args_t >( arguments )... );
 		}
@@ -54,9 +58,10 @@ namespace p2sr {
 	// a plain callback of the void* context shape (docs/style.md) that calls
 	// a member function of the context object, so a sources table binds one
 	// in a line instead of a lambda that casts the context back:
-	//     sources.m_partner = member_callback< &Client::m_engine, &EngineBridge::coop_partner >;
-	// the path names data members from the context's class down to the object
-	// whose member function takes the callback's arguments. it converts to
+	//     sources.m_partner = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::coop_partner >;
+	// the path names data members, and member functions that return a
+	// reference, from the context's class down to the object whose member
+	// function takes the callback's arguments. it converts to
 	// any callback type that function can serve; a callback that returns
 	// void drops the function's result.
 	template < auto... path >
