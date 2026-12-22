@@ -153,6 +153,8 @@ namespace p2sr {
 		require( m_hold_fov.install( m_modules, held_cvar_t::fov ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
 		         "hold_viewmodel_fov: the client's cl_viewmodelfov reset wasn't found on this build; cl_viewmodelfov still works, but the game puts it back to 50 on every load" );
+		// the console's help text (#1630).
+		require( m_help_text.install( m_modules ), "help text: the engine's or vstdlib's help format wasn't found on this build; descriptions printed with it stop after 80 characters" );
 		// the coop HUD's two hooks (#335, Linux #347).
 		require( m_hide_coop_score.install( m_modules ), "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop" );
 		require( m_hide_sar_chat.install( m_modules ), "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat" );
@@ -331,6 +333,7 @@ namespace p2sr {
 		m_load_uncap.remove( );
 		m_hold_fov.remove( );
 		m_hold_viewmodel_fov.remove( );
+		m_help_text.remove( );
 		m_hide_coop_score.remove( );
 		m_hide_sar_chat.remove( );
 		m_stock_cm_timer.remove( );

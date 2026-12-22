@@ -11,6 +11,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/latency_pacer.cpp
   src/fixes/frametime_uncap.cpp
   src/fixes/heavy_entities.cpp
+  src/fixes/help_text.cpp
   src/fixes/hide_coop_score.cpp
   src/fixes/hide_sar_chat.cpp
   src/fixes/hold_fov.cpp

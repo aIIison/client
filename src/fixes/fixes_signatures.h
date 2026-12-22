@@ -240,6 +240,14 @@ namespace p2sr::game {
 		const char* ugc_download_finished{ };
 		std::size_t ugc_download_finished_prologue{ };
 
+		// help text in full (#1630, docs/re/console.md): the whole format
+		// "%-80s - %.80s\n" a description is printed with, in the engine and
+		// in vstdlib. help_format_full ("%s\n") replaces its last part, from
+		// help_format_text on.
+		const char* help_format{ };
+		std::size_t help_format_text{ };
+		const char* help_format_full{ };
+
 		// no_weapon_sway (#546, docs/re/viewmodel.md): the client's
 		// C_BaseViewModel::CalcViewModelLag, which moves the view model
 		// behind the view as it turns. view_model_lag_return replaces the

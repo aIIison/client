@@ -153,6 +153,11 @@ namespace p2sr::game {
 			signatures.ugc_download_finished          = "55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68";
 			signatures.ugc_download_finished_prologue = 9;
 
+			// help text in full (#1630, docs/re/console.md): "%-80s - %.80s\n".
+			signatures.help_format      = "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00";
+			signatures.help_format_text = 8;
+			signatures.help_format_full = "25 73 0A 00";
+
 			// no_weapon_sway (#546, docs/re/viewmodel.md): CalcViewModelLag
 			// from its aligned-stack prologue through AngleVectors, the
 			// gpGlobals->frametime test and the first m_vecLastFacing read

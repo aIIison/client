@@ -14,6 +14,7 @@
 #include "frame_metrics.h"
 #include "frametime_uncap.h"
 #include "heavy_entities.h"
+#include "help_text.h"
 #include "hide_coop_score.h"
 #include "splitscreen_fullscreen.h"
 #include "hide_sar_chat.h"
@@ -268,6 +269,9 @@ namespace p2sr {
 		// the game's cl_fov and cl_viewmodelfov resets on every load (#210, #248).
 		HoldFov m_hold_fov;
 		HoldFov m_hold_viewmodel_fov;
+
+		// the console's help text, printed in full (#1630).
+		HelpText m_help_text;
 
 		// the coop score panel and SAR's chat sync lines (#335).
 		HideCoopScore m_hide_coop_score;

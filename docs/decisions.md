@@ -38,6 +38,11 @@ the other: #1624 (the guest stays connected through a load), #1625 (the string t
 players' side). Practice refuses them until the last part is in. That a real connection over Steam is
 untested doesn't hold up a merge.
 
+### 2026-12-22 · maintainer · The console prints help text in full
+**Decision:** the description that `help`, a variable typed without a value and `find` print is shown whole, not cut.
+**Means:** #1630: the game's own format stops after 80 characters; the client changes it in memory, always, with
+no Settings row ([re/console.md](re/console.md), "Help text in full").
+
 ### 2026-12-22 · maintainer · The Linux raw mouse work is measured by a script
 **Decision:** nobody should need a fast mouse, or have to try anything by hand, for the raw mouse work on Linux.
 It is measured automatically, in a way that also works under WSL.

@@ -218,6 +218,12 @@ namespace p2sr::game {
 			signatures.input_system_interface = "InputSystemVersion001";
 			signatures.sleep_until_input_slot = 33;
 
+			// help text in full (#1630, docs/re/console.md): "%-80s - %.80s\n",
+			// Windows' text; not checked against the Linux binaries.
+			signatures.help_format      = "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00";
+			signatures.help_format_text = 8;
+			signatures.help_format_full = "25 73 0A 00";
+
 			// no_weapon_sway (#546, #552, docs/re/viewmodel.md):
 			// CalcViewModelLag from its entry through AngleVectors, the
 			// gpGlobals->frametime test and the first m_vecLastFacing read
