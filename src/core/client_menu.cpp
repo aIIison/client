@@ -21,9 +21,7 @@ namespace p2sr {
 		set_mode( run_mode_t::practice );
 		if( !m_recorded_partner.arm( map ) )
 			return false;
-		// a Solo Co-op session changes its level, as Select chamber does: seen
-		// in game, start_solo_coop from one loads the map and never joins it.
-		if( m_game_state.m_map[ 0 ] && m_game_state.m_splitscreen ? resume_game( ) && start_map( map, true ) : start_solo_coop( map, true ) )
+		if( start_solo_coop( map, true ) )
 			return true;
 		m_recorded_partner.stop( );
 		return false;

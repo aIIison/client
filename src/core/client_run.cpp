@@ -917,6 +917,11 @@ namespace p2sr {
 		if( !map || !cm::coop_map( map ) )
 			return false;
 
+		// a Solo Co-op session changes its level, as Select chamber does: seen
+		// in game, leaving one first loads the map and never joins it.
+		if( m_game_state.m_map[ 0 ] && m_game_state.m_splitscreen )
+			return resume_game( ) && start_map( map, challenge );
+
 		// a map command from a challenge mode session ends in a fatal error
 		// (see start_map); leaving the map first doesn't.
 		char command[ 96 ];
