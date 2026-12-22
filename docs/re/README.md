@@ -18,6 +18,22 @@ updated.
 |---|---|---|---|
 | Windows | `bin/engine.dll` | all 64 hex digits | anything unusual about this copy |
 
+**Windows build 27196539** (the files of 2026-12-07) was checked against build 23973718 as a
+whole (#1634), so a Windows note whose table still names the older hashes holds on both, though its
+addresses in `engine.dll`, `client.dll` and `server.dll` are the older build's:
+
+- Every Windows signature matches as often as before. Only `client_state_acks`
+  ([coop_spawn.md](coop_spawn.md)) had stopped matching. The functions the others are in are the
+  same instructions with the same offsets.
+- In these three modules every class (by RTTI) has the same vtables of the same length, and no
+  class the client reads has moved fields. Of the slots the client uses in them, only
+  `CEngineClient`'s 108 differs, by a source line number it pushes.
+- `materialsystem`, `matchmaking`, `vguimatsurface`, `datacache`, `studiorender`, `shaderapivk`,
+  `vstdlib` and `tier0` have the same code. `inputsystem`, `filesystem_stdio`, `vgui2` and
+  `vaudio_miles` (no older copy to compare) have every noted slot at its noted address.
+
+The comparison is a plain disassembly (capstone) of both builds' files, addresses masked, not REA.
+
 Analyse copies, never the files in the game folder. Copy them to `research/rea/bin/`
 (gitignored) and open the copies, so no tool can write next to the game.
 
