@@ -710,7 +710,21 @@ namespace p2sr::tests {
 			engine.m_state.m_coop_role = coop_role_t::host;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );
-			ok                   = ok && engine.m_commands.size( ) == 2 && engine.said( "don't work in online coop" );
+			ok = ok && engine.m_commands.size( ) == 2 && engine.said( "don't work in online coop" );
+
+			// a scripted test's host may (#1624), its guest may not.
+			sources.m_instant_online_test = true;
+			Practice tested;
+			ok = ok && tested.install( sources );
+			tested.savestate( 3, save, &collect, &engine );
+			ok                         = ok && engine.m_commands.size( ) == 3;
+			engine.m_state.m_coop_role = coop_role_t::guest;
+			tested.savestate( 3, save, &collect, &engine );
+			ok = ok && engine.m_commands.size( ) == 3;
+			tested.remove( );
+			engine.m_commands.resize( 2 );
+			engine.m_state.m_coop_role = coop_role_t::host;
+
 			engine.m_splitscreen = true;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );

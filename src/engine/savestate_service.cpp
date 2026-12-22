@@ -55,23 +55,23 @@ namespace p2sr {
 		return true;
 	}
 
-	bool SavestateService::frame_start( bool in_map, const char* map, savestate_done_t& result ) {
+	bool SavestateService::frame_start( const frame_t& frame, savestate_done_t& result ) {
 		if( !m_pending )
 			return false;
 
 		// a menu or a load: the request goes.
-		if( !in_map ) {
-			result    = savestate_done_t{ m_op, m_slot, false, 0.0, 0, "it only works in a map" };
+		if( !frame.m_in_map || frame.m_refusal ) {
+			result    = savestate_done_t{ m_op, m_slot, false, 0.0, 0, frame.m_in_map ? frame.m_refusal : "it only works in a map" };
 			m_pending = false;
 			force_threading( false );
 			return true;
 		}
 		force_threading( true );
-		if( m_wait && --m_wait )
+		if( ( m_wait && --m_wait ) || frame.m_hold )
 			return false;
 
 		m_pending     = false;
-		const bool ok = m_op == savestate_op_t::save ? savestates::save( m_slot, map, m_outcome ) : savestates::restore( m_slot, map, m_outcome );
+		const bool ok = m_op == savestate_op_t::save ? savestates::save( m_slot, frame.m_map, m_outcome ) : savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
 		force_threading( false );
 		result = savestate_done_t{ m_op, m_slot, ok, m_outcome.m_ms, m_outcome.m_bytes, m_outcome.m_error };
 		return true;

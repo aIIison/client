@@ -21,6 +21,7 @@
 #include "key_releases.h"
 #include "map_entities.h"
 #include "mod_console.h"
+#include "online_guest.h"
 #include "world_draw.h"
 #include "world_view.h"
 #include "hook.h"
@@ -825,6 +826,7 @@ namespace p2sr {
 		// the per-frame and per-tick work.
 		void on_frame( );
 		void savestate_frame( bool in_map );
+		void wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame );
 		void refresh_state( bool connected, bool in_game, bool loading );
 		void release_held_buttons( );
 		// unkept_only: only those a savestate load didn't keep held (#1402).
@@ -1038,7 +1040,9 @@ namespace p2sr {
 			RunStartHold   m_run_start;
 		};
 		SavestateService                      m_savestates;
-		HeldInput                             m_held_input;  // what a load keeps held (#1402)
+		HeldInput                             m_held_input;     // what a load keeps held (#1402)
+		OnlineGuest                           m_online_guest;   // its connection over a savestate (#1624)
+		std::chrono::steady_clock::time_point m_guest_wait{ };  // when a savestate began to wait for it; none: 0
 		savestate_trackers_t                  m_savestate_trackers[ savestates::slot_limit ]{ };
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };

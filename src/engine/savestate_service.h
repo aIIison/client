@@ -55,10 +55,28 @@ namespace p2sr {
 			return m_pending;
 		}
 
-		// the start of a frame: in_map when a map runs and nothing loads.
-		// true when the waiting operation ran; result says how, and finish
-		// tells whoever asked once the bridge has caught up with it.
-		bool frame_start( bool in_map, const char* map, savestate_done_t& result );
+		// the waiting operation.
+		savestate_op_t op( ) const noexcept {
+			return m_op;
+		}
+
+		std::size_t slot( ) const noexcept {
+			return m_slot;
+		}
+
+		// what a frame allows a waiting operation.
+		struct frame_t {
+			bool                           m_in_map;  // a map runs and nothing loads
+			const char*                    m_map;
+			bool                           m_hold;     // not in this frame (an online guest's data is on its way, #1624)
+			const char*                    m_refusal;  // it can't run at all, and why; null when it can
+			const savestates::kept_span_t* m_kept;     // what a load leaves as it is; null for nothing more
+		};
+
+		// the start of a frame. true when the waiting operation ran or was
+		// refused; result says how, and finish tells whoever asked once the
+		// bridge has caught up with it.
+		bool frame_start( const frame_t& frame, savestate_done_t& result );
 		void finish( const savestate_done_t& result );
 
 		// late in the frame, after everything that may have set the threading

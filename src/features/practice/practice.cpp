@@ -345,10 +345,11 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::request_instant( bool load, std::size_t slot, print_fn_t print, void* context ) {
-		// online, the partner's game goes on: its connection wouldn't survive
-		// a load. split screen has both players in this game (#771).
+		// online, the partner's game goes on and doesn't know of a load yet
+		// (#1626). split screen has both players in this game (#771).
 		const bool splitscreen = m_sources.m_splitscreen && m_sources.m_splitscreen( m_sources.m_context );
-		if( m_sources.m_state->m_coop_role != coop_role_t::none && !splitscreen ) {
+		const bool tested      = m_sources.m_instant_online_test && m_sources.m_state->m_coop_role == coop_role_t::host;
+		if( m_sources.m_state->m_coop_role != coop_role_t::none && !splitscreen && !tested ) {
 			say( print, context, "[p2sr] savestates don't work in online coop, only in split screen" );
 			return false;
 		}

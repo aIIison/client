@@ -76,6 +76,35 @@ namespace p2sr::game {
 			signatures.client_state_last_command_ack       = 0x4a04;
 			signatures.client_state_server_tick            = 0xc4;
 
+			// docs/re/savestates_online.md, "The offsets and their checks".
+			signatures.online_guest.m_counters                = 0x8;
+			signatures.online_guest.m_counter_bytes           = 0x18;
+			signatures.online_guest.m_stream_bits             = 0x2c;
+			signatures.online_guest.m_waiting_messages        = 0xcc;
+			signatures.online_guest.m_waiting_files           = 0xe0;
+			signatures.online_guest.m_received_messages       = 0x1f0;
+			signatures.online_guest.m_received_files          = 0x320;
+			signatures.online_guest.m_sub_channels            = 0x348;
+			signatures.online_guest.m_sub_channel_size        = 0x1c;
+			signatures.online_guest.m_sub_channel_count       = 8;
+			signatures.online_guest.m_sub_channel_state       = 0x14;
+			signatures.online_guest.m_connect_time            = 0xa8;
+			signatures.online_guest.m_client_handler          = 0x4;
+			signatures.online_guest.m_client_channel          = 0xe0;
+			signatures.online_guest.m_client_confirmed_tick   = 0xe8;
+			signatures.online_guest.m_client_full_update_tick = 0x208;
+			signatures.online_guest_checks                    = {
+                "C7 46 08 01 00 00 00 89 5E 0C 89 5E 10 89 5E 14 89 5E 18 89 9E",
+                "B8 01 00 00 00 01 41 08 01 41 1C C3",
+                "83 79 2C 00 7F ? 83 B9 CC 00 00 00 00 7F ? 83 B9 E0 00 00 00 00 7F",
+                "69 C0 30 01 00 00 56 57 8B F9 83 BC 38 F0 01 00 00 00",
+                "8D 8F 48 03 00 00 8D 64 24 00 83 79 14 01 8B D9 89 5D ? 74 ? 40 83 C1 1C 83 F8 08 7C",
+                "55 8B EC 51 DD 05 ? ? ? ? DC A1 A8 00 00 00",
+                "83 CB FF 3B FB 75 ? 8B 8E E0 00 00 00 8B 01 8B 90 F0 00 00 00 FF D2 84 C0 75 ? 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 68 ? ? ? ? 8B CE 89 9E E8 00 00 00 89 9E 08 02 00 00",
+            };
+			signatures.acknowledged_framecount      = "55 8B EC 51 56 57 8B 7D 08 8B F1 3B BE E8 00 00 00 74 ? 8B 0D";
+			signatures.acknowledged_framecount_slot = 4;
+
 			signatures.portal_placement          = "55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4 50 8D 9E 3C 05 00 00 53 E8 ? ? ? ? 8B 86 48 05 00 00 83 C4 08 83 F8 04";
 			signatures.portal_placement_prologue = 7;
 

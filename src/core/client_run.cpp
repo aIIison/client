@@ -341,13 +341,14 @@ namespace p2sr {
 			self.m_fixes.hold_render_threading( true );
 			return true;
 		};
-		tool_sources.m_instant_problem = []( void* client ) -> const char* {
-			const auto& self = *static_cast< const Client* >( client );
-			if( const char* need = self.savestates_need( ) )
-				return need;
-			if( !self.m_instant_problem.empty( ) )
-				return self.m_instant_problem.c_str( );
-			return self.m_engine.instant_savestates( ) ? nullptr : self.m_engine.instant_savestates_problem( );
+		tool_sources.m_instant_online_test = m_test_mode;
+		tool_sources.m_instant_problem     = []( void* client ) -> const char* {
+            const auto& self = *static_cast< const Client* >( client );
+            if( const char* need = self.savestates_need( ) )
+                return need;
+            if( !self.m_instant_problem.empty( ) )
+                return self.m_instant_problem.c_str( );
+            return self.m_engine.instant_savestates( ) ? nullptr : self.m_engine.instant_savestates_problem( );
 		};
 		// a coop guest's bookmarks go through its P2SR host, whose server
 		// moves the guest's player, the partner (#1040).

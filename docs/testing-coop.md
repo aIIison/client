@@ -39,7 +39,8 @@ the coop link from both sides (`coop  host, partner p2sr (protocol 2)` and `coop
 p2sr (protocol 2)`).
 
 Options: `-Build`, `-Game` as for `game_test.ps1`; `-HostArguments` and `-GuestArguments` add
-switches to one side; `-Attempts <n>` (default 3) is how many times a run starts over when a game
+switches to one side; `-HostInstantSavestates` starts the host's game with instant savestates;
+`-Attempts <n>` (default 3) is how many times a run starts over when a game
 crashes before its script ends (see below).
 
 ## What makes it work
@@ -63,6 +64,14 @@ Windows Firewall never asks and nothing is reachable from outside.
   `scripts/lib/game_launcher.cs`). Without it every fresh profile rebuilds the cache (8627 files)
   before its script starts, and with two copies doing it at once the guest could miss the host's
   wait.
+- **Each profile has the coop items' list too** (`scripts/items/items_game.txt`, from `portal2_dlc1`). The
+  game reads it only from its own folder, which is the profile in a test. Without it, an item the player
+  wears has no class (`client.dll` `0x1027bec1`), and the game ends with exit code 100 when a coop level
+  starts after Steam has sent the player's items. A slow start, such as one with instant savestates, made
+  that happen nearly every time.
+
+`tests/game/coop_savestates.ps1` uses all of this for a host's savestates (#1624): it runs its two scripts
+through `coop_test.ps1` and checks both consoles.
 
 ## What it can't test
 

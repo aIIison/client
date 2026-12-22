@@ -90,7 +90,9 @@ namespace p2sr::savestates {
 	// worker threads idle (the bridge forces its threading off first). map:
 	// the map the savestate belongs to; a restore checks it.
 	bool save( std::size_t slot, const char* map, outcome_t& outcome );
-	bool restore( std::size_t slot, const char* map, outcome_t& outcome );
+	// kept: memory of this load alone that stays as it is, such as an online
+	// guest's connection (#1624); null for none.
+	bool restore( std::size_t slot, const char* map, const kept_span_t* kept, outcome_t& outcome );
 
 	// slot holds a savestate of map.
 	bool saved( std::size_t slot, const char* map ) noexcept;

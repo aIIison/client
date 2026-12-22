@@ -717,7 +717,7 @@ namespace p2sr::savestates {
 		return true;
 	}
 
-	bool restore( std::size_t index, const char* map, outcome_t& outcome ) {
+	bool restore( std::size_t index, const char* map, const kept_span_t* kept, outcome_t& outcome ) {
 		outcome                           = outcome_t{ };
 		const clock_t::time_point started = clock_t::now( );
 		if( !g_attached || !saved( index, map ) ) {
@@ -735,6 +735,11 @@ namespace p2sr::savestates {
 		const bool whole = index != g_synced || !os::writes_watched( );
 		if( !written_room( ( slot.m_image_end - arena::base( ) ) / page + 16 ) ) {
 			fail( outcome, "out of memory" );
+			return false;
+		}
+		const std::size_t always_kept = g_kept.count( );
+		if( kept && !g_kept.add( *kept ) ) {
+			fail( outcome, "too much of the game would have to stay as it is" );
 			return false;
 		}
 
@@ -770,6 +775,7 @@ namespace p2sr::savestates {
 		arena::unlock( );
 		unmap_window( );
 		g_kept.put_back( );
+		g_kept.truncate( always_kept );
 		if( stopped )
 			os::resume_other_threads( );
 		resume( );
