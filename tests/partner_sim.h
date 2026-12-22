@@ -82,10 +82,11 @@ namespace p2sr::tests {
 		late,      // the runner flew to what the partner hadn't made yet
 		broke,     // the partner's next step in the air couldn't be taken, or its floor went: it falls
 		bumped,    // it did against the runner: no fault, unless nobody was late
+		stopped,   // ended or broke, but the runner only stopped once the partner was in the air: no fault
 		ghosted,   // the partner went through a shut door
 		left,      // the partner stands for what the runner made and has ended since
 	};
-	inline constexpr std::size_t  sim_fault_kinds{ 9 };
+	inline constexpr std::size_t  sim_fault_kinds{ 10 };
 	inline constexpr std::int32_t stand_most{ 2 };
 	inline constexpr std::int32_t idle_most{ 600 };
 

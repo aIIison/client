@@ -162,8 +162,8 @@ namespace p2sr::tests {
 			return ends_with( "late", run.play( ), sim_fault_kind_t::late, "portals" );
 		}
 
-		// orange jumps at 40 to portals blue makes at 50, and blue stops at 45,
-		// near enough to be trusted: it falls.
+		// orange jumps at 40 to portals blue makes at 50, and blue stops at 35,
+		// near enough to be trusted: it falls. at 45 it couldn't know.
 		bool test_broke( ) {
 			made_up_t run;
 			run.walks_through( orange, 60, 600.0f );
@@ -171,7 +171,8 @@ namespace p2sr::tests {
 			run.stands( blue, 0.0f );
 			run.portals( blue, 50, -1, 600.0f );
 			run.build( );
-			return ends_with( "broke", run.play( { { 45, 200 } } ), sim_fault_kind_t::broke, "portals" ) && simulate( run.m_pair, orange, { } ).empty( );
+			return ends_with( "broke", run.play( { { 35, 200 } } ), sim_fault_kind_t::broke, "portals" ) &&
+			       ends_with( "stopped", simulate( run.m_pair, orange, { { 45, 200 } } ), sim_fault_kind_t::stopped, "portals" ) && simulate( run.m_pair, orange, { } ).empty( );
 		}
 
 		// orange goes through a door blue opens at 80, beside a portal, where the
@@ -285,7 +286,7 @@ namespace p2sr::tests {
 					cause.m_runs += cause.m_last != run;
 					cause.m_last = run;
 					// a late runner may be in the way of its jump, as two players are.
-					const bool fails = fault.m_kind != sim_fault_kind_t::bumped || run == -2;
+					const bool fails = ( fault.m_kind != sim_fault_kind_t::bumped && fault.m_kind != sim_fault_kind_t::stopped ) || run == -2;
 					failed |= fails;
 					judged |= fails && fault.m_judged;
 					has[ static_cast< std::size_t >( fault.m_kind ) ] |= fault.m_judged;

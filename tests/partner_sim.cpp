@@ -298,6 +298,8 @@ namespace p2sr::tests {
 			bool runner_goes( bool late ) {
 				const sim_need_t* wants = nullptr;
 				if( late ) {
+					if( m_delayed == 0 )
+						m_stops.push_back( m_ticks[ m_own ] );
 					if( ++m_delayed >= m_delay->m_ticks ) {
 						m_delayed = 0;
 						++m_delay;
@@ -306,7 +308,7 @@ namespace p2sr::tests {
 					sim_fault_kind_t gone{ };
 					wants = runner_wants( gone );
 					if( wants && gone == sim_fault_kind_t::ended ) {
-						fault( gone, wants->m_judged, 0, wants->m_what + tied_by( *wants ) );
+						fault( stopped_in( wants->m_until ) ? sim_fault_kind_t::stopped : gone, wants->m_judged, 0, wants->m_what + tied_by( *wants ) );
 						return false;
 					}
 					if( wants && gone == sim_fault_kind_t::late ) {
@@ -316,12 +318,32 @@ namespace p2sr::tests {
 				}
 				m_stepped = !late && !m_absent && !wants && runner_tick( ) < last_of( m_runner );
 				m_ticks[ 1 - m_own ] += m_stepped;
+				// where the run's runner stood they don't stand as long: they catch up.
+				while( m_stepped && runner_tick( ) < m_ticks[ m_own ] + 1 && stands_on( runner_tick( ) ) )
+					++m_ticks[ 1 - m_own ];
 				m_since.resize( static_cast< std::size_t >( runner_tick( ) ) + 1, m_server );
 				if( m_on_time && !wants && m_waited > stand_most )
 					fault( sim_fault_kind_t::waited, false, m_waited, m_wants->m_what );
 				m_waited = wants ? m_waited + 1 : 0;
 				m_wants  = wants;
 				return true;
+			}
+
+			// the run's runner stood still from a tick to the next, and that one
+			// needs nothing that isn't there.
+			bool stands_on( std::int32_t tick ) const noexcept {
+				sim_fault_kind_t gone{ };
+				return tick < last_of( m_runner ) && ground_of( m_runner, tick ) && ground_of( m_runner, tick + 1 ) && apart( place_of( m_runner, tick ), place_of( m_runner, tick + 1 ) ) < 0.5f &&
+				       !runner_wants( gone );
+			}
+
+			// they stopped once the partner was in the air on its way to a tick: it
+			// couldn't wait any more.
+			bool stopped_in( std::int32_t tick ) const noexcept {
+				const std::int32_t takeoff = takeoff_of( m_partner.m_demo, tick );
+				return takeoff >= 0 && std::any_of( m_stops.begin( ), m_stops.end( ), [ & ]( std::int32_t stop ) {
+					       return stop >= takeoff && stop < tick;
+				       } );
 			}
 
 			// the partner's: it falls, stands or takes its next step. false when a
@@ -371,7 +393,7 @@ namespace p2sr::tests {
 					m_falls = 1;
 					return true;
 				}
-				fault( sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
+				fault( stopped_in( m_ticks[ m_own ] + 1 ) ? sim_fault_kind_t::stopped : sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
 				return false;
 			}
 
@@ -514,10 +536,10 @@ namespace p2sr::tests {
 					return false;
 				const std::int32_t tick = runner_tick( );
 				const bool         runs = std::any_of( m_runner.m_needs.begin( ), m_runner.m_needs.end( ), [ & ]( const sim_need_t& need ) {
-                    return need.m_touch && same_thing( *need.m_touch, touch ) && need.m_first <= tick && need.m_last >= tick;
+                    return need.m_touch && same_thing( *need.m_touch, touch ) && need.m_first <= tick && ( touch.m_kind == thing_kind_t::portals ? m_stepped && need.m_first == tick : need.m_last >= tick );
                 } );
 				if( touch.m_kind != thing_kind_t::body )
-					return runs && ( m_stepped || touch.m_kind != thing_kind_t::portals );
+					return runs;
 				const vector_t place = runner_at( tick ), own = place_of( m_partner, m_ticks[ m_own ] );
 				const bool     top = std::fabs( place.m_x - own.m_x ) <= hull_half && std::fabs( place.m_y - own.m_y ) <= hull_half && std::fabs( place.m_z - own.m_z - hull_height ) <= hull_half;
 				return top || ( !ground_of( m_runner, tick ) && meet( grown( runner_box( ), runs ? hit_reach : touch_live ), box_of( m_partner, m_ticks[ m_own ], own ) ) );
@@ -694,6 +716,7 @@ namespace p2sr::tests {
 			std::int32_t                m_stood{ };  // how long it stands, and why; null while it goes on
 			const char*                 m_stand{ };
 			bool                        m_judged{ true };  // and whether the simulated world knows
+			std::vector< std::int32_t > m_stops;           // the partner's tick at each of the runner's delays
 			std::int32_t                m_delayed{ };      // the runner's ticks of the delay so far
 			std::int32_t                m_waited{ };       // and of their wait, for what
 			const sim_need_t*           m_wants{ };
@@ -736,6 +759,8 @@ namespace p2sr::tests {
 			return "jump broke";
 		case sim_fault_kind_t::bumped:
 			return "fell against the runner";
+		case sim_fault_kind_t::stopped:
+			return "stopped in its flight";
 		case sim_fault_kind_t::ghosted:
 			return "through a shut door";
 		case sim_fault_kind_t::left:
