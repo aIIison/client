@@ -1503,8 +1503,8 @@ namespace p2sr::tests {
 			using ticks_t = std::vector< std::int32_t >;
 			// pressed at 632 while its path still lands: on 634, where it took off.
 			const std::initializer_list< place_t > landing{ { -186.4f, -91.0f }, { -188.9f, -32.0f }, { -191.5f, 27.0f }, { -192.0f, 86.0f }, { -188.5f, 131.0f }, { -182.8f, 175.0f } };
-			const ticks_t                          late   = jumps( 635, landing, { 632, 633, 635 }, true, 631, 635 );
-			const ticks_t                          fell   = jumps( 635, landing, { 632, 633, 635 }, false, 631, 635 );
+			const ticks_t                          late = jumps( 635, landing, { 632, 633, 635 }, true, 631, 635 );
+			const ticks_t                          fell = jumps( 635, landing, { 632, 633, 635 }, false, 631, 635 );
 			// a press the server had before the first packet didn't make it.
 			const ticks_t old = jumps( 635, landing, { 630 }, true, 631, 635 );
 			// its path rises before the robot did: the last tick from the floor.
@@ -1616,20 +1616,20 @@ namespace p2sr::tests {
 			// (Vertical Flings' orange at 748). one only the guest's own packets
 			// show came up sometime before, as did one outside of the two.
 			demos::gate_t up{ };
-			up.m_kind   = demos::gate_kind_t::portal;
-			up.m_owner  = 2;
-			up.m_portal = 2;
-			up.m_open   = 653;
-			up.m_seen   = demos::seen_by_blue | demos::seen_by_orange;
-			late.m_robot = robot_t::orange;
+			up.m_kind          = demos::gate_kind_t::portal;
+			up.m_owner         = 2;
+			up.m_portal        = 2;
+			up.m_open          = 653;
+			up.m_seen          = demos::seen_by_blue | demos::seen_by_orange;
+			late.m_robot       = robot_t::orange;
 			const auto made_on = [ & ]( const demos::gate_t& gate ) {
 				late.m_gates = { gate };
 				return made_tick( late, late.m_commands[ 50 ].m_command, button_attack2 );
 			};
 			demos::gate_t own = up, before = up, other = up;
-			own.m_seen     = demos::seen_by_orange;
-			before.m_open  = 648;
-			other.m_portal = 1;
+			own.m_seen      = demos::seen_by_orange;
+			before.m_open   = 648;
+			other.m_portal  = 1;
 			const bool told = made_on( up ) == 652 && made_on( own ) == 655 && made_on( before ) == 655 && made_on( other ) == 655;
 			if( !told )
 				std::printf( "    shot waits: a seen portal's shot ran on %d, else on %d %d %d\n", made_on( up ), made_on( own ), made_on( before ), made_on( other ) );
