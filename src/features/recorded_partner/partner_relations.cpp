@@ -213,61 +213,25 @@ namespace p2sr::recorded_partner {
 
 		// ---- through a pair of portals --------------------------------------------------
 
-		// a tick the runner's trip count went up on, at its step into moments[ index ].
-		bool around_step( const demos::robot_track_t& runner, std::size_t index, std::int32_t tick ) noexcept {
-			return tick >= runner.m_moments[ index - 1 ].m_tick - max_step && tick <= runner.m_moments[ index ].m_tick + max_step;
-		}
-
-		// the count went up around the step and no other there is as fast: a
-		// trip between two near portals, in a guest's packets no faster than a
-		// fling.
-		bool fastest_counted( const demos::robot_track_t& runner, std::size_t index ) noexcept {
-			const std::vector< demos::track_moment_t >& moments = runner.m_moments;
-			const auto                                  speed   = [ & ]( std::size_t at ) {
-                return apart( moments[ at - 1 ].m_position, moments[ at ].m_position ) / static_cast< float >( moments[ at ].m_tick - moments[ at - 1 ].m_tick );
-			};
-			return std::any_of( runner.m_trips.begin( ), runner.m_trips.end( ), [ & ]( std::int32_t tick ) {
-				bool best = around_step( runner, index, tick );
-				for( std::size_t at = index - 1; best && at > 0 && around_step( runner, at, tick ); --at )
-					best = speed( at ) < speed( index );
-				for( std::size_t at = index + 1; best && at < moments.size( ) && around_step( runner, at, tick ); ++at )
-					best = speed( at ) < speed( index );
-				return best;
-			} );
-		}
-
-		// the runner's step into moments[ index ] is a portal trip: faster than
-		// a player moves, or its trip count went up around it and it is longer
-		// than one makes on foot (two near portals, a guest's step).
-		bool trip_step( const demos::robot_track_t& runner, std::size_t index ) noexcept {
-			const demos::track_moment_t& from = runner.m_moments[ index - 1 ];
-			const demos::track_moment_t& to   = runner.m_moments[ index ];
-			return trip( from.m_tick, from.m_position, to.m_tick, to.m_position ) ||
-			       ( apart( from.m_position, to.m_position ) > jump_reach * static_cast< float >( to.m_tick - from.m_tick ) &&
-			         std::any_of( runner.m_trips.begin( ), runner.m_trips.end( ), [ & ]( std::int32_t tick ) {
-				         return around_step( runner, index, tick );
-			         } ) );
-		}
-
 		void portal_touches( scan_t& scan ) {
 			for( std::size_t index = 1; index < scan.m_runner.m_moments.size( ); ++index ) {
-				if( !trip_step( scan.m_runner, index ) && !fastest_counted( scan.m_runner, index ) )
+				const demos::track_moment_t& from = scan.m_runner.m_moments[ index - 1 ];
+				const demos::track_moment_t& to   = scan.m_runner.m_moments[ index ];
+				if( !tripped( from, to ) )
 					continue;
-				const demos::track_moment_t& from    = scan.m_runner.m_moments[ index - 1 ];
-				const demos::track_moment_t& to      = scan.m_runner.m_moments[ index ];
-				const auto                   through = [ & ]( std::int32_t owner ) {
-                    // placed between the runner's two packets, it is only up at the later.
-                    for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
-                        const demos::gate_t* entry = portal_near( scan.m_demo.m_gates, owner, tick, from.m_position );
-                        const demos::gate_t* exit  = portal_near( scan.m_demo.m_gates, owner, tick, to.m_position );
-                        if( !entry || !exit || entry == exit )
-                            continue;
-                        const touch_t one = pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick, *entry, *exit );
-                        if( from.m_tick > scan.m_demo.m_run_start && partners( scan, one ) )
-                            scan.m_touches.push_back( one );
-                        return true;
-                    }
-                    return false;
+				const auto through = [ & ]( std::int32_t owner ) {
+					// placed between the runner's two packets, it is only up at the later.
+					for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
+						const demos::gate_t* entry = portal_near( scan.m_demo.m_gates, owner, tick, from.m_position );
+						const demos::gate_t* exit  = portal_near( scan.m_demo.m_gates, owner, tick, to.m_position );
+						if( !entry || !exit || entry == exit )
+							continue;
+						const touch_t one = pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick, *entry, *exit );
+						if( from.m_tick > scan.m_demo.m_run_start && partners( scan, one ) )
+							scan.m_touches.push_back( one );
+						return true;
+					}
+					return false;
 				};
 				if( !through( scan.m_own ) )
 					through( 3 - scan.m_own );
@@ -307,7 +271,7 @@ namespace p2sr::recorded_partner {
 					continue;
 				const box_t own = box_at( now.m_position, now.m_ducked );
 				box_t       thing{ };
-				if( demos::ground_at( scan.m_runner, now.m_tick ) >= 0 || trip_step( scan.m_runner, index ) || !box_of( now.m_tick, thing ) || own.m_mins.m_z < thing.m_maxs.m_z - box_slack ||
+				if( demos::ground_at( scan.m_runner, now.m_tick ) >= 0 || tripped( moments[ index - 1 ], now ) || !box_of( now.m_tick, thing ) || own.m_mins.m_z < thing.m_maxs.m_z - box_slack ||
 				    own.m_maxs.m_x < thing.m_mins.m_x || own.m_mins.m_x > thing.m_maxs.m_x || own.m_maxs.m_y < thing.m_mins.m_y || own.m_mins.m_y > thing.m_maxs.m_y )
 					return now.m_tick;
 				last = now.m_tick;
@@ -352,7 +316,7 @@ namespace p2sr::recorded_partner {
 				                                                              : -1.0f;
 				float       after  = before * toward;
 				// a step may end part of the way into the hit: the slowest within hit_gap.
-				for( std::size_t next = index + 1; next < moments.size( ) && moments[ next ].m_tick - now.m_tick <= hit_gap && !trip_step( runner, next ); ++next )
+				for( std::size_t next = index + 1; next < moments.size( ) && moments[ next ].m_tick - now.m_tick <= hit_gap && !tripped( moments[ next - 1 ], moments[ next ] ); ++next )
 					after = std::min( after, speed_on( side.m_axis, moments[ next - 1 ], moments[ next ] ) * toward );
 				return before * toward >= bump_loss && before * toward - after >= bump_loss;
 			} );
@@ -365,7 +329,7 @@ namespace p2sr::recorded_partner {
 			const demos::track_moment_t& now    = runner.m_moments[ index ];
 			const demos::track_moment_t& after  = runner.m_moments[ index + 1 ];
 			return now.m_tick - before.m_tick <= hit_gap && after.m_tick - now.m_tick <= hit_gap &&
-			       demos::ground_at( runner, now.m_tick ) < 0 && demos::funnel_at( runner, now.m_tick ) < 0 && !trip_step( runner, index ) && !trip_step( runner, index + 1 );
+			       demos::ground_at( runner, now.m_tick ) < 0 && demos::funnel_at( runner, now.m_tick ) < 0 && !tripped( before, now ) && !tripped( now, after );
 		}
 
 		// a robot still does something after tick: a shot, a button, an object.
@@ -680,9 +644,9 @@ namespace p2sr::recorded_partner {
 			if( !state.m_touched || state.m_trips < tie.m_uses )
 				return true;
 			// still at it, unless the run's was too: then until they are as far. what they took is theirs.
-			return state.m_touching && touch.m_kind != thing_kind_t::object && ( touch.m_last <= tick || state.m_along < tick );
+			return state.m_touching && touch.m_kind != thing_kind_t::object && ( touch.m_last <= tick || state.m_along < known_at( demo.m_runner_moments, tick ) );
 		case tie_kind_t::sync:
-			return !state.m_touched && tick > state.m_along;
+			return !state.m_touched && known_at( demo.m_runner_moments, tick ) > state.m_along;
 		case tie_kind_t::ready:
 			return !in_time( demo.m_runner_moments, tick, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner );
 		}

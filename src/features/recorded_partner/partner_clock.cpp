@@ -702,8 +702,9 @@ namespace p2sr::recorded_partner {
 		// it there, or never came. a lift may come a few ticks later than the
 		// run's: the map's button that starts it thinks every 6 (Propulsion
 		// Retrieval). released in the air it takes the same jump up again where
-		// that leaves it once its way is free (a bump against the runner): that
-		// cost it some ticks, not the jump. never further on than it would be by now.
+		// that leaves it once its way is free (a bump against the runner), or where
+		// it lands as in the run (a bridge that came a tick late): that cost it some
+		// ticks, not the jump. never further on than it would be by now.
 		const std::int32_t at        = static_cast< std::int32_t >( std::floor( track ) );
 		const body_world_t world     = m_exact ? body_world_t{ } : body_world( );
 		const bool         on_track  = !m_exact && m_fell == body_reason_t::none;
@@ -713,9 +714,9 @@ namespace p2sr::recorded_partner {
 		m_floored                    = on_ground && ( floor || m_floored );
 		if( m_floorless > ( m_floored ? 0 : outcome_late ) )
 			let_go( body_reason_t::floor, server_tick );
-		if( m_fell != body_reason_t::none && !player.m_grounded ) {
+		if( m_fell != body_reason_t::none ) {
 			const double       most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
-			const std::int32_t up   = takes_up( m_demo, at, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, world );
+			const std::int32_t up   = takes_up( m_demo, at, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, player.m_grounded, world );
 			if( up >= 0 ) {
 				console_detail( "[p2sr] %s: its body takes its jump up again at track tick %d (server tick %d)\n", m_name, up, server_tick );
 				m_into         = std::max( m_into, static_cast< double >( up ) - start );
@@ -825,9 +826,7 @@ namespace p2sr::recorded_partner {
 				continue;
 			// only once ours is in its hands: slowing before misses a catch in flight.
 			if( std::none_of( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& span ) {
-				    server_entity_t ours{ };
-				    return span.m_from <= strike.m_tick && strike.m_tick <= span.m_to && span.m_ours >= 0 &&
-				           m_sources.m_entity( m_sources.m_context, span.m_ours, ours ) && in_hands( ours );
+				    return span.m_from <= strike.m_tick && strike.m_tick <= span.m_to && holds( m_slot, span.m_ours );
 			    } ) )
 				continue;
 			watch( m_lasers[ index ], strike.m_name, m_last_tick );

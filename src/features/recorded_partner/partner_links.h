@@ -74,6 +74,8 @@ namespace p2sr::recorded_partner {
 	// a step from one place at a tick to another at a later tick faster
 	// than fastest: a portal trip.
 	bool trip( std::int32_t from_tick, const vector_t& from, std::int32_t to_tick, const vector_t& to ) noexcept;
+	// a robot's step from one moment into the next one: that, or marked as one (mark_trips).
+	bool tripped( const demos::track_moment_t& from, const demos::track_moment_t& to ) noexcept;
 
 	// one link, on the track's ticks.
 	struct link_t {

@@ -824,11 +824,15 @@ namespace p2sr::tests {
 			if( leaves < 45 || floor_there( off.m_demo, leaves, game.world( ) ) || !floor_there( off.m_demo, leaves + 1, game.world( ) ) )
 				return false;
 
-			const auto up = [ & ]( std::int32_t last, float x, float z = 40.0f ) {
-				return takes_up( run.m_demo, 24, last, { x, 0.0f, z }, game.world( ) );
+			game.m_floor  = true;
+			const auto up = [ & ]( std::int32_t last, float x, float z = 40.0f, bool grounded = false ) {
+				return takes_up( run.m_demo, 24, last, { x, 0.0f, z }, grounded, game.world( ) );
 			};
 			if( up( 24, 96.0f ) != 24 || up( 30, 112.0f ) != 28 || up( 26, 112.0f ) != 26 || up( 30, 96.0f, 40.0f - jump_reach ) != 24 || up( 30, 96.0f, 39.0f - jump_reach ) != -1 ||
-			    takes_up( run.m_demo, 45, 45, { 180.0f, 0.0f, 0.0f }, game.world( ) ) != -1 )
+			    takes_up( run.m_demo, 45, 45, { 180.0f, 0.0f, 0.0f }, false, game.world( ) ) != -1 )
+				return false;
+			// on the ground again it is on its landing at 40, as high as that, or nowhere.
+			if( up( 45, 170.0f, 0.0f, true ) != 40 || up( 39, 170.0f, 0.0f, true ) != -1 || up( 45, 170.0f, -floor_under - 1.0f, true ) != -1 || up( 45, 112.0f, 40.0f, true ) != -1 )
 				return false;
 			for( const std::int32_t entity : { runner_entity, bridge_entity } ) {
 				game.m_in_way = entity;
@@ -965,7 +969,8 @@ namespace p2sr::tests {
 			share_timer( theirs, other.size( ), demo );
 			demos::map_io_t io;
 			const bool      has_io = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
-			mark_trips( demo.m_moments, run.m_partner.m_trips );
+			mark_trips( demo.m_moments, run.m_partner.m_trips, demo.m_gates );
+			mark_trips( run.m_runner, demo.m_gates );
 			build_links( demo, has_io ? &io : nullptr, &run.m_runner, &run.m_partner );
 			demos::robot_track_t host;
 			if( demo.m_lag > 0 && demos::read_robot_track( theirs, other.size( ), robot, host ) )

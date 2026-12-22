@@ -954,9 +954,34 @@ namespace p2sr::tests {
 			const bool                          unmarked = path_at( near_trip, 11, path ) && !path.m_portal;
 			std::vector< demos::demo_moment_t > walked   = near_trip;
 			walked[ 1 ].m_position.m_z                   = 15.0f;
-			mark_trips( walked, { 14 } );
-			mark_trips( near_trip, { 14 } );
+			mark_trips( walked, { 14 }, { } );
+			mark_trips( near_trip, { 14 }, { } );
 			crossed = crossed && unmarked && !walked[ 1 ].m_portal && near_trip[ 1 ].m_portal && path_at( near_trip, 11, path ) && path.m_portal && path.m_position.m_z == 0.0f;
+			// slower than that (135 units in 3 ticks, Turret Assassin) it is one when it is
+			// shorter through a pair, and who is in it is on the way into the one portal
+			// and on from the other.
+			std::vector< demos::gate_t > pair( 2 );
+			for( std::size_t index = 0; index < 2; ++index ) {
+				pair[ index ].m_kind     = demos::gate_kind_t::portal;
+				pair[ index ].m_owner    = 1;
+				pair[ index ].m_portal   = static_cast< std::int32_t >( index ) + 1;
+				pair[ index ].m_open     = 12;
+				pair[ index ].m_close    = -1;
+				pair[ index ].m_position = { 0.0f, 0.0f, middle_height + ( index == 0 ? -30.0f : 165.0f ) };
+			}
+			const auto placed = [ & ]( float from, float to, const std::vector< demos::gate_t >& gates ) {
+				demos::robot_track_t track;
+				track.m_moments = { { 7, { 0.0f, 0.0f, from }, { }, false }, { 10, { 0.0f, 0.0f, from }, { }, false }, { 13, { 0.0f, 0.0f, to }, { }, false }, { 16, { 0.0f, 0.0f, to + 1.0f }, { }, false } };
+				track.m_trips   = { 14 };
+				mark_trips( track, gates );
+				vector_t place{ };
+				// how far along they are is known at the packets, a tick before their moments.
+				if( known_at( track.m_moments, 11 ) != 9 || known_at( track.m_moments, 12 ) != 12 || track.m_moments[ 1 ].m_trip || track.m_moments[ 3 ].m_trip || !runner_place( track.m_moments, 11, place ) )
+					return -1.0f;
+				return place.m_z;
+			};
+			const auto about = []( float place, float wanted ) { return std::fabs( place - wanted ) < 0.01f; };
+			crossed          = crossed && about( placed( 0.0f, 135.0f, pair ), 155.0f ) && about( placed( 0.0f, 135.0f, { } ), 90.0f ) && about( placed( 60.0f, 75.0f, pair ), 70.0f );
 			// a guest's moments every 3 ticks of a jump (z = 300 t - 300 t²,
 			// t in seconds): the curve through them with each one's velocity
 			// is the jump itself, not straight lines between them.

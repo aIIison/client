@@ -17,18 +17,12 @@
 // "The run's outcomes").
 namespace p2sr::recorded_partner {
 	namespace {
-		// a player's middle is this far above its feet, standing.
-		constexpr float middle_height{ 36.0f };
 		constexpr float flight_ticks_per_second{ 60.0f };
 		// a flight's speed is taken over this many ticks of its packets.
 		constexpr std::int32_t flight_speed_ticks{ 6 };
 		// our object is looked for this near where we saw it, in units: it
 		// moves on before the console line runs.
 		constexpr float object_reach{ 32.0f };
-
-		vector_t raised( const vector_t& at, float height ) noexcept {
-			return { at.m_x, at.m_y, at.m_z + height };
-		}
 
 		// p2sr_o is the prop_portal of that index. the console splits a line at
 		// semicolons, so the walk is a function calling itself; Portal 2's
@@ -126,7 +120,8 @@ namespace p2sr::recorded_partner {
 		return kind != outcome_kind_t::release && kind != outcome_kind_t::drop;
 	}
 
-	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target ) noexcept {
+	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target, const demos::gate_t** entry,
+	                    const demos::gate_t** exit ) noexcept {
 		const auto open = [ tick ]( const demos::gate_t& gate ) {
 			return gate.m_kind == demos::gate_kind_t::portal && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick );
 		};
@@ -135,8 +130,14 @@ namespace p2sr::recorded_partner {
 			if( !open( near ) )
 				continue;
 			for( const demos::gate_t& far : gates ) {
-				if( open( far ) && far.m_owner == near.m_owner && far.m_portal != near.m_portal )
-					best = std::min( best, apart( eye, near.m_position ) + apart( far.m_position, target ) );
+				const float away = apart( eye, near.m_position ) + apart( far.m_position, target );
+				if( !open( far ) || far.m_owner != near.m_owner || far.m_portal == near.m_portal || away >= best )
+					continue;
+				best = away;
+				if( entry )
+					*entry = &near;
+				if( exit )
+					*exit = &far;
 			}
 		}
 		return best;
@@ -169,8 +170,14 @@ namespace p2sr::recorded_partner {
 				}
 				if( down != pressed.end( ) || !path_at( moments, change.m_tick, at ) )
 					continue;
-				const float away = apart( raised( at.m_position, middle_height ), change.m_position );
-				path_t      theirs{ };
+				float  away = apart( raised( at.m_position, middle_height ), change.m_position );
+				path_t theirs{ };
+				// a held ball or cube presses one too (Separation's ball button).
+				for( const partner_held_t& held : demo.m_held ) {
+					path_t object{ };
+					if( held.m_from <= change.m_tick && change.m_tick <= held.m_to && path_at( held.m_path, change.m_tick, object ) )
+						away = std::min( away, apart( object.m_position, change.m_position ) );
+				}
 				if( away > touch_reach ||
 				    ( other && path_at( *other, change.m_tick, theirs ) && apart( raised( theirs.m_position, middle_height ), change.m_position ) < away ) )
 					continue;
@@ -507,10 +514,6 @@ namespace p2sr::recorded_partner {
 		command.m_used_through = static_cast< std::int16_t >( through );
 	}
 
-	bool Replay::in_hands( const server_entity_t& object ) const noexcept {
-		return apart( object.m_position, raised( m_player_at, eye_height ) ) <= held_reach;
-	}
-
 	void Replay::report_outcomes( ) {
 		if( m_outcomes_reported || m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
 			return;
@@ -585,7 +588,7 @@ namespace p2sr::recorded_partner {
 		const bool      object = outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop;
 		// a drop needs no object: the player lets go of what it holds.
 		if( object && ours( outcome.m_entity, outcome.m_position, index, found ) ) {
-			const bool held = in_hands( found );
+			const bool held = holds( m_slot, index );
 			if( held == ( outcome.m_kind == outcome_kind_t::pickup ) ) {
 				land( outcome, server_tick, held ? ", in its hands already" : ", out of its hands already" );
 				return;

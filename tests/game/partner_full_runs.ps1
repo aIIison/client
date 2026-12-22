@@ -347,7 +347,9 @@ foreach ($run in $runs) {
         # the driven player is the other robot, from its own half of the run,
         # or from another run, whose time tells where that starts.
         $slot = if ($side -eq 'orange') { 0 } else { 1 }
-        $driven = "$slot demo_cache/board_$(if ($slot -eq 0) { $run.Blue } else { $run.Orange }).dem"
+        # like the partner it reads both of the run's demos.
+        $pair = if ($slot -eq 0) { $run.Blue, $run.Orange } else { $run.Orange, $run.Blue }
+        $driven = "$slot demo_cache/board_$($pair[0]).dem 0 demo_cache/board_$($pair[1]).dem"
         if ($one.Id) { $driven = "$slot demo_cache/board_$($one.Id).dem $($one.Ticks)" }
         $hold = if ($Late -gt 0) { "p2sr_test_drive_hold $slot 30 $Late" } else { '' }
         $seconds = $(if ($Seconds -gt 0) { $Seconds } elseif ($one.Id) { 25 + [math]::Ceiling($one.Ticks / 60) } else { $run.Seconds }) + [math]::Ceiling($Late / 60)

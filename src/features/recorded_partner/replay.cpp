@@ -113,27 +113,44 @@ namespace p2sr::recorded_partner {
 		return moment.m_velocity;
 	}
 
-	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips ) noexcept {
-		for( const std::int32_t trip : trips ) {
-			// the trip's tick is its entity packet's, a tick or so from the moments'.
-			std::size_t fastest_step = 0;
-			float       most         = 0.0f;
-			for( std::size_t index = 1; index < moments.size( ); ++index ) {
-				const demos::demo_moment_t& from = moments[ index - 1 ];
-				const demos::demo_moment_t& to   = moments[ index ];
-				if( to.m_tick < trip - max_step || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
-					continue;
-				const float speed = apart( to.m_position, from.m_position ) / static_cast< float >( to.m_tick - from.m_tick );
-				if( speed > most ) {
-					most         = speed;
-					fastest_step = index;
+	namespace {
+		// the count also goes up for the other robot's trips (Buttons): only a step
+		// no player makes, or one that is shorter through a pair, is the robot's own.
+		template < typename moment_t, typename mark_t >
+		void mark_trips( std::vector< moment_t >& moments, const std::vector< std::int32_t >& trips, const std::vector< demos::gate_t >& gates, const mark_t& mark ) {
+			for( const std::int32_t trip : trips ) {
+				// the trip's tick is its entity packet's, a tick or so from the moments'.
+				for( std::size_t index = 1; index < moments.size( ); ++index ) {
+					const moment_t& from = moments[ index - 1 ];
+					moment_t&       to   = moments[ index ];
+					if( to.m_tick < trip - max_step || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
+						continue;
+					const demos::gate_t* entry = nullptr;
+					const demos::gate_t* exit  = nullptr;
+					// placed between two packets, a portal is only up at the later.
+					for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
+						if( !entry )
+							use_distance( gates, tick, raised( from.m_position, middle_height ), raised( to.m_position, middle_height ), &entry, &exit );
+					}
+					if( entry || apart( to.m_position, from.m_position ) > jump_reach * static_cast< float >( to.m_tick - from.m_tick ) )
+						mark( from, to, entry, exit );
 				}
 			}
-			// the count also goes up for the other robot's trips (Buttons):
-			// only a step no player makes on foot is the robot's own.
-			if( fastest_step > 0 && most > jump_reach )
-				moments[ fastest_step ].m_portal = true;
 		}
+	}
+
+	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips, const std::vector< demos::gate_t >& gates ) noexcept {
+		mark_trips( moments, trips, gates, []( const demos::demo_moment_t&, demos::demo_moment_t& to, const demos::gate_t*, const demos::gate_t* ) {
+			to.m_portal = true;
+		} );
+	}
+
+	void mark_trips( demos::robot_track_t& track, const std::vector< demos::gate_t >& gates ) noexcept {
+		mark_trips( track.m_moments, track.m_trips, gates, []( const demos::track_moment_t& from, demos::track_moment_t& to, const demos::gate_t* entry, const demos::gate_t* exit ) {
+			to.m_trip  = true;
+			to.m_entry = entry ? raised( entry->m_position, -middle_height ) : from.m_position;
+			to.m_exit  = exit ? raised( exit->m_position, -middle_height ) : to.m_position;
+		} );
 	}
 
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, std::int32_t tick, path_t& path ) noexcept {
@@ -730,7 +747,9 @@ namespace p2sr::recorded_partner {
 			const std::string map    = m_load_ok && !game_root.empty( ) ? demos::map_file( game_root, m_load.m_map ) : std::string{ };
 			const bool        has_io = !map.empty( ) && demos::read_map_io( map, io );
 			if( has_partner )
-				mark_trips( m_load.m_moments, partner.m_trips );
+				mark_trips( m_load.m_moments, partner.m_trips, m_load.m_gates );
+			if( has_runner )
+				mark_trips( runner, m_load.m_gates );
 			m_load.m_deaths = partner.m_deaths;
 			if( m_load_ok )
 				strikes_on_held( m_load.m_strikes, m_load.m_held );

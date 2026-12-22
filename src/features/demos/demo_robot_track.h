@@ -34,6 +34,9 @@ namespace p2sr::demos {
 		vector_t     m_position;  // the feet
 		vector_t     m_angles;    // pitch, yaw, roll; roll is 0 from entities
 		bool         m_ducked;
+		bool         m_trip{ };   // came here through a portal (recorded_partner::mark_trips)
+		vector_t     m_entry{ };  // then where into it, and out of the other
+		vector_t     m_exit{ };
 	};
 
 	// the robot unseen: from the last tick it was seen on to the tick it was

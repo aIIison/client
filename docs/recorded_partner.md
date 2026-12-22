@@ -74,8 +74,8 @@ it, as that is what the client had predicted up to. A guest's positions take the
   what P has waited.
 - **Between two packets** the path is a curve through both with the velocity at each (`path_at`,
   `moment_velocity`), on no axis past either: one who stopped at a wall doesn't go into it. Across a portal each side goes on with its own velocity. Which steps are portal
-  trips comes from the robot's own trip count (`mark_trips`): a trip between near portals is no faster
-  than a player. A gap of more than 30 ticks (a load) isn't filled in.
+  trips comes from the robot's own trip count (`mark_trips`): around it, a step that is shorter through a
+  pair than straight, as a trip isn't always faster than a player. A gap of more than 30 ticks (a load) isn't filled in.
 
 ## Loading a track
 
@@ -248,7 +248,8 @@ released: it stands at its takeoff.
 
 - **It takes its jump up again** in the air (`takes_up`) once nothing is in the way any more: at the tick
   of the same flight whose place is nearest to where the game carried it, within `jump_reach` and never
-  further on than it would be by now. Two robots that bump lose a few ticks and fly on. Where the run's
+  further on than it would be by now. Back on the ground it does so where it landed as the run's did (a
+  bridge that came a few ticks late). Two robots that bump lose a few ticks and fly on. Where the run's
   robots touched in the air, R is in nobody's way.
 - **Otherwise it stays down** where it comes to rest, and the HUD says what was missing. In challenge mode
   the player resets then anyway. A run start, a restart or a savestate load puts it back on its track.
@@ -312,7 +313,8 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 - **Along:** the nearest place on that stretch of the run's R's track within `ready_reach` (128), from
   then on only forward and within the next half second of it. On a sync's flight only once R is in the
   air and nearer to that flight than to the way before it: a hop before may come by the same places.
-  Any rhythm of hops will do. The run's R's track is one tick later than P's (`runner_lag`).
+  Any rhythm of hops will do. The run's R's track is one tick later than P's (`runner_lag`), and a tie
+  asks for its last packet up to P's tick (`known_at`): between two nobody knows how far they were.
 - **In time** for something the run's R did by a tick `t`: our R is somewhere on their track from P's tick
   to `t`, or behind it by less than the slack, the ticks between that and P's need. One who is behind
   and stands still where the run's R moved isn't on their way. And R has to have **got to** that place
@@ -365,8 +367,8 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
 - **Buttons** (`demos::read_presses`): a floor or wall button (`CPropFloorButton`) or a used one
   (`CBaseAnimating`, `CDynamicProp`) whose `m_nSequence` leaves its rest goes down, and comes up when it
   returns. One tapped between two packets shows only in `m_nNewSequenceParity`, up by two.
-- **Whose:** a floor button is P's when the middle of P was within 96 units (`touch_reach`) and nearer
-  than the other robot. A used one, when it went down up to 12 ticks (`use_lead`) after P's `+use`, the
+- **Whose:** a floor button is P's when the middle of P, or what it holds, was within 96 units
+  (`touch_reach`) and nearer than the other robot. A used one, when it went down up to 12 ticks (`use_lead`) after P's `+use`, the
   nearest within 192 units of its eye (`use_reach`), also through portals. An unnamed button goes by its
   entity and place.
 - **Objects** (`demos::read_carried`): the first packet in hand and the first out of it. One made during
@@ -382,7 +384,8 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
 - **Landed:** heard from 6 ticks before the run's moment to 6 after (`outcome_early`, `outcome_late`).
 - **Done for it** otherwise, with P as the activator (`deliver_command`): `PressIn`, `PressOut`, `Use`, or
   P's `ForceDropPhysObjects`. A floor button let go of and pressed again within 6 ticks is done on the run's
-  own ticks (`tapped`): between a guest's packets P's path stays on the button. A pickup or drop that is already so counts as landed.
+  own ticks (`tapped`): between a guest's packets P's path stays on the button. A pickup or drop that is already so
+  (the game's own `m_hAttachedObject`, not what is near it) counts as landed.
 - **Missed:** passed over, or nothing of ours to do it on.
 - **A use names its thing:** the server uses what the command says its client found, so P's command names
   our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).
@@ -526,7 +529,7 @@ Practice screen does, the others exist only with `-p2sr_test`:
 
 | Command | Does |
 |---|---|
-| `p2sr_test_drive <0\|1> <demo> [run ticks]`, `off` | drives a player from a demo from the next level start of its map (single player too). A relative path is in the user data folder. Without the run's timer the start comes from `run ticks`, else from P's clock when it is the same run |
+| `p2sr_test_drive <0\|1> <demo> [run ticks] [other demo]`, `off` | drives a player from a demo from the next level start of its map (single player too), with the other robot's demo of the run read too as P's is. A relative path is in the user data folder. Without the run's timer the start comes from `run ticks`, else from P's clock when it is the same run |
 | `p2sr_test_drive_hold <0\|1> <ticks into the run> <ticks>` | makes the driven player wait there |
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |

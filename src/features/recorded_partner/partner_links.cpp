@@ -877,6 +877,10 @@ namespace p2sr::recorded_partner {
 		return to_tick > from_tick && apart( from, to ) * ticks_per_second >= fastest * static_cast< float >( to_tick - from_tick );
 	}
 
+	bool tripped( const demos::track_moment_t& from, const demos::track_moment_t& to ) noexcept {
+		return to.m_trip || trip( from.m_tick, from.m_position, to.m_tick, to.m_position );
+	}
+
 	bool same_button( const demos::map_io_entity_t& button, const char* name, const vector_t& position ) noexcept {
 		return button.m_target_name.empty( ) || !name[ 0 ] ? apart( button.m_origin, position ) <= button_reach : equal_without_case( button.m_target_name, name );
 	}

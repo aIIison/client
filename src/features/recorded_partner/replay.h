@@ -94,12 +94,14 @@ namespace p2sr::recorded_partner {
 	// across the moments either side, or the one step on one side next to a
 	// portal, a gap or an end; the moment's own with neither.
 	vector_t moment_velocity( const std::vector< demos::demo_moment_t >& moments, std::size_t index ) noexcept;
-	// marks the robot's portal trips (its own track's m_trips) on its
-	// moments: the fastest step within max_step of each is m_portal, when it
-	// is longer than jump_reach a tick. a
-	// guest's moments are 3 ticks apart, so a trip between near portals
-	// isn't faster than a player can move (Turret Walls, #1516).
-	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips ) noexcept;
+	// marks a robot's portal trips (its track's m_trips) on its moments: within
+	// max_step of each, every step that is shorter through a pair of portals than
+	// straight, or longer than jump_reach a tick. a guest's moments are 3 ticks
+	// apart or more, so a trip isn't always faster than a player can move (Turret
+	// Walls, #1516; Turret Assassin's orange goes 135 units in 3 at 677, Bridge
+	// Fling's 590 in 11 at 672).
+	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips, const std::vector< demos::gate_t >& gates ) noexcept;
+	void mark_trips( demos::robot_track_t& track, const std::vector< demos::gate_t >& gates ) noexcept;
 	// leaving the ground, the run's velocity barely rises for a tick or two,
 	// and the game finding the player a little above the floor and not
 	// rising fast puts it back down: the rise it makes since before is taken
@@ -299,8 +301,9 @@ namespace p2sr::recorded_partner {
 	// beam burns turret_1 on one think and turret_2 on the next).
 	void strikes_on_held( std::vector< demos::laser_strike_t >& strikes, const std::vector< partner_held_t >& held );
 
-	// how high a player's eye is above its feet, standing.
+	// how high a player's eye and its middle are above its feet, standing.
 	inline constexpr float eye_height{ 64.0f };
+	inline constexpr float middle_height{ 36.0f };
 	// where an object the run's player at then held at object is held by a
 	// player at to: the same distance from its eye, along its view.
 	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept;
@@ -369,8 +372,8 @@ namespace p2sr::recorded_partner {
 	// the run's ticks before an outcome its entity is set up to say when it
 	// happens in our game (Replay's relay).
 	inline constexpr std::int32_t outcome_arm{ 30 };
-	// a floor button went down under the run's player when the player's
-	// middle was this near it, in units, and nearer than the other player.
+	// a floor button went down under the run's player when the player's middle
+	// or what it held was this near it, in units, and nearer than the other player.
 	inline constexpr float touch_reach{ 96.0f };
 	// a button went down from the run's player's use when its eye was this
 	// near it, in units, within use_lead ticks after the use.
@@ -380,8 +383,10 @@ namespace p2sr::recorded_partner {
 	// straight, or through a pair of portals open then (the run's gates),
 	// from the eye to one and from the other to it. a use goes through
 	// portals: Buttons' two lower race_buttons are used through the
-	// floor portals beside them (#1009).
-	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target ) noexcept;
+	// floor portals beside them (#1009). entry and exit are set to the pair's two
+	// when through them is shorter.
+	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target, const demos::gate_t** entry = nullptr,
+	                    const demos::gate_t** exit = nullptr ) noexcept;
 
 	// an object the run held is put back in the player's hands (Replay's
 	// held sync) once ours has been this far from there, in units, for
@@ -545,11 +550,11 @@ namespace p2sr::recorded_partner {
 	// what the run's player did to the world (#1004), by tick, from the
 	// demo's moments, commands, buttons (m_presses), what it held and its
 	// robot's portals: each floor button that went down within touch_reach
-	// of the player's middle and nearer it than the other player (other's
-	// moments; null: no check), and its coming up again; for each use, the
-	// nearest button that went down within use_reach of its eye
-	// (use_distance) up to use_lead ticks after it; each object it picked up and dropped; each
-	// portal of its own it placed.
+	// of the player's middle or of what it held and nearer than the other
+	// player (other's moments; null: no check), and its coming up again; for
+	// each use, the nearest button that went down within use_reach of its eye
+	// (use_distance) up to use_lead ticks after it; each object it picked up
+	// and dropped; each portal of its own it placed.
 	void outcomes_from( const replay_demo_t& demo, const std::vector< demos::demo_moment_t >* other, std::vector< partner_outcome_t >& outcomes );
 	// the other robot's demo of the same run tells which buttons it pressed
 	// itself: the outcomes are made again with its positions. false, and
@@ -587,6 +592,9 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t phase_lead{ 60 };
 	inline constexpr double       phase_rate{ 2.0 / 3.0 };
 
+	inline vector_t raised( const vector_t& at, float height ) noexcept {
+		return { at.m_x, at.m_y, at.m_z + height };
+	}
 	// how far apart two places are, in units.
 	inline float apart( const vector_t& one, const vector_t& other ) noexcept {
 		const float x = one.m_x - other.m_x, y = one.m_y - other.m_y, z = one.m_z - other.m_z;
@@ -1120,7 +1128,6 @@ namespace p2sr::recorded_partner {
 		// says it found. none of ours: the server looks for itself.
 		void use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command );
 		// our object is near the player's eye: in its hands.
-		bool in_hands( const server_entity_t& object ) const noexcept;
 		void hold_objects( std::int32_t tick, const player_state_t& player );
 		// ours of an object the run catches put on the run's flight on its
 		// tick (flight_start); passed over by a jump ahead.

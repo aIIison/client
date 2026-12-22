@@ -98,7 +98,7 @@ namespace p2sr::recorded_partner {
 		m_sources   = { };
 	}
 
-	bool TestDrive::drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks ) {
+	bool TestDrive::drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks, const std::string& other ) {
 		std::error_code error;
 		if( !m_installed || ( slot != 0 && slot != 1 ) ) {
 			console_print( "[p2sr] test_drive: player %d can't be driven (0 or 1)\n", slot );
@@ -110,7 +110,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		drive_t& drive = m_drives[ slot ];
-		drive.m_replay.load( path, slot, run_ticks, { }, m_adapt && m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ } );
+		drive.m_replay.load( path, slot, run_ticks, other, m_adapt && m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ } );
 		drive.m_run_ticks = run_ticks;
 		drive.m_shared    = false;
 		drive.m_checked   = -1;
