@@ -364,8 +364,9 @@ namespace p2sr::game {
 		// player at apply_mouse_local_player_call, its portal-local data at
 		// apply_mouse_portal_local_call, the vector portal_local_up into
 		// it); and in it, the pitch's arc cosine call, xref_apply_mouse_acos
-		// into apply_mouse_acos. small_angle_decay_min_pitch: the pitch the
-		// small fix holds only past (SAR's Windows rule).
+		// into apply_mouse_acos (none on Linux, whose game calls acosf in
+		// float itself). small_angle_decay_min_pitch: the pitch the small fix
+		// holds only past (SAR's Windows rule, 0 on Linux).
 		const char*    apply_mouse{ };
 		std::size_t    apply_mouse_prologue{ };
 		std::ptrdiff_t apply_mouse_local_player_call{ };

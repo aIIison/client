@@ -2007,8 +2007,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #1285: the small fix's rule, the rows, and the Windows signatures
-		// against client.dll's bytes (docs/re/angle_decay.md).
+		// #1285, Linux #1289: the small fix's rule, the rows, and each OS's
+		// signatures against its client's bytes (docs/re/angle_decay.md).
 		bool test_angle_decay( ) {
 			// the mouse still: yaw kept; pitch kept upright past 15, or tilted
 			// under 45; a moved axis or the minimum keeps the game's angle.
@@ -2034,8 +2034,22 @@ namespace p2sr::tests {
 			}
 
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			if( !game.apply_mouse )
-				return !game.apply_mouse_acos;  // Linux: #1289
+			if( !game.apply_mouse_acos ) {
+				// Linux: ApplyMouse, client.so 0xbe6740, through its up vector
+				// read, and CHLClient's forwarders, 0x9372a0, reading the
+				// IInput* at 0x18af028. no arc cosine to replace.
+				static constexpr std::uint8_t linux_apply[]{ 0x55, 0x57, 0x56, 0x53, 0x81, 0xec, 0xb8, 0x00, 0x00, 0x00, 0x8b, 0xb4, 0x24, 0xd4, 0x00, 0x00, 0x00, 0x8b, 0xac, 0x24,
+				                                             0xd8, 0x00, 0x00, 0x00, 0x6a, 0xff, 0xe8, 0x41, 0xda, 0xdd, 0xff, 0x83, 0xc4, 0x10, 0x85, 0xc0, 0x0f, 0x84, 0x92, 0x03,
+				                                             0x00, 0x00, 0x83, 0xec, 0x0c, 0x89, 0xc3, 0x50, 0xe8, 0x8b, 0xcf, 0xc9, 0xff, 0x8b, 0x90, 0xc4, 0x00, 0x00, 0x00 };
+				static constexpr std::uint8_t linux_forwarders[]{ 0xa1, 0x28, 0xf0, 0x8a, 0x01, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0xff, 0x62, 0x68, 0x66, 0x90,
+				                                                  0xa1, 0x28, 0xf0, 0x8a, 0x01, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0xff, 0x62, 0x6c, 0x66, 0x90,
+				                                                  0xa1, 0x28, 0xf0, 0x8a, 0x01, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0xff, 0x62, 0x70 };
+				return matches_recorded( game.apply_mouse, linux_apply, sizeof( linux_apply ) ) &&
+				       x86::movable_prologue( linux_apply, Detour::min_prologue, Detour::max_prologue ) == game.apply_mouse_prologue && linux_apply[ game.apply_mouse_local_player_call ] == 0xe8 &&
+				       linux_apply[ game.apply_mouse_portal_local_call ] == 0xe8 && Address( linux_apply ).at< std::int32_t >( game.apply_mouse_portal_local_call + 7 ) == game.portal_local_up &&
+				       matches_recorded( game.client_input, linux_forwarders, sizeof( linux_forwarders ) ) && Address( linux_forwarders ).at< std::uint32_t >( game.xref_client_input ) == 0x018af028u &&
+				       game.small_angle_decay_min_pitch == 0.0f && game.apply_mouse_slot == 56;
+			}
 
 			// C_Paint_Input::ApplyMouse, 0x10389100, through its up vector read,
 			// and its arc cosine call's surroundings from 0x103894d9.

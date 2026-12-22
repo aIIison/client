@@ -337,6 +337,24 @@ namespace p2sr::game {
 			signatures.xref_server_plugin_load_call = 43;
 			signatures.server_plugin_load           = "57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00";
 
+			// no_small_angle_decay (#1289, docs/re/angle_decay.md):
+			// C_Paint_Input::ApplyMouse from push ebp; push edi; push esi;
+			// push ebx; sub esp, 0B8h (10 bytes moved) through
+			// GetLocalPlayer( -1 ) (+1Ah), the portal-local data's call (+30h)
+			// and its up vector's read (+C4h). No apply_mouse_acos: the game
+			// calls acosf there, in float.
+			signatures.apply_mouse                   = "55 57 56 53 81 EC B8 00 00 00 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF E8 ? ? ? ? 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 E8 ? ? ? ? 8B 90 C4 00 00 00";
+			signatures.apply_mouse_prologue          = 10;
+			signatures.apply_mouse_local_player_call = 0x1a;
+			signatures.apply_mouse_portal_local_call = 0x30;
+			signatures.portal_local_up               = 0xc4;
+			// the test's input object: CHLClient's three forwarders to IInput
+			// slots 26, 27 and 28 (mov eax, [input]; mov edx, [eax]; mov
+			// [esp+4], eax; jmp [edx+slot*4]), the global 1 byte in.
+			signatures.client_input      = "A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 6C 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 70";
+			signatures.xref_client_input = 1;
+			signatures.apply_mouse_slot  = 56;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).

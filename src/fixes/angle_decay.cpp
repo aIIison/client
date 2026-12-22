@@ -25,20 +25,44 @@ namespace p2sr {
 	bool AngleDecay::install( const portal2_modules_t& modules, sdk::IClientEntityList* entities ) {
 		remove( );
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || !game || !modules.m_client || !game->apply_mouse || !game->apply_mouse_acos )
+		if( m_instance || !game || !modules.m_client || !game->apply_mouse )
 			return false;
 
-		const Address function  = modules.m_client.find( game->apply_mouse );
-		const Address acos_site = modules.m_client.find( game->apply_mouse_acos );
-		if( !function || !acos_site )
+		const Address function = modules.m_client.find( game->apply_mouse );
+		if( !function )
 			return false;
 
-		const Address acos_call    = acos_site.add( game->xref_apply_mouse_acos );
 		const Address local_player = function.add( game->apply_mouse_local_player_call ).call_target( );
 		const Address portal_local = function.add( game->apply_mouse_portal_local_call ).call_target( );
-		if( !acos_call.call_target( ) || !local_player || !portal_local )
+		if( !local_player || !portal_local )
 			return false;
 
+		// Linux has no apply_mouse_acos: its game needs no minor fix.
+		if( game->apply_mouse_acos ) {
+			const Address acos_site = modules.m_client.find( game->apply_mouse_acos );
+			const Address acos_call = acos_site ? acos_site.add( game->xref_apply_mouse_acos ) : Address{ };
+			if( !acos_call || !acos_call.call_target( ) || !build_thunk( ) )
+				return false;
+			m_acos_call = acos_call.as< std::uint8_t* >( );
+			std::memcpy( m_acos_original, m_acos_call, sizeof( m_acos_original ) );
+		}
+
+		m_function     = function.as< void* >( );
+		m_local_player = local_player.as< local_player_fn_t >( );
+		m_portal_local = portal_local.as< portal_local_fn_t >( );
+		m_entities     = entities;
+		m_up_offset    = game->portal_local_up;
+		m_prologue     = game->apply_mouse_prologue;
+		m_min_pitch    = game->small_angle_decay_min_pitch;
+		// the input object only the test needs; the rows work without it.
+		const Address input = game->client_input ? modules.m_client.find( game->client_input ) : Address{ };
+		m_input             = input ? input.operand< void** >( game->xref_client_input ) : nullptr;
+		m_apply_mouse_slot  = game->apply_mouse_slot;
+		m_instance          = this;
+		return true;
+	}
+
+	bool AngleDecay::build_thunk( ) {
 		// the thunk takes the game's x87 calling convention, the argument in
 		// st0 and the result there too, to a cdecl call:
 		//   sub esp, 4 ; fstp dword [esp] ; call precise_acos ; add esp, 4 ; ret
@@ -61,22 +85,8 @@ namespace p2sr {
 		}
 		os::flush_instruction_cache( thunk, size );
 
-		m_function     = function.as< void* >( );
-		m_acos_call    = acos_call.as< std::uint8_t* >( );
-		m_thunk        = thunk;
-		m_thunk_size   = size;
-		m_local_player = local_player.as< local_player_fn_t >( );
-		m_portal_local = portal_local.as< portal_local_fn_t >( );
-		m_entities     = entities;
-		m_up_offset    = game->portal_local_up;
-		m_prologue     = game->apply_mouse_prologue;
-		m_min_pitch    = game->small_angle_decay_min_pitch;
-		// the input object only the test needs; the rows work without it.
-		const Address input = game->client_input ? modules.m_client.find( game->client_input ) : Address{ };
-		m_input             = input ? input.operand< void** >( game->xref_client_input ) : nullptr;
-		m_apply_mouse_slot  = game->apply_mouse_slot;
-		std::memcpy( m_acos_original, m_acos_call, sizeof( m_acos_original ) );
-		m_instance = this;
+		m_thunk      = thunk;
+		m_thunk_size = size;
 		return true;
 	}
 
@@ -98,7 +108,7 @@ namespace p2sr {
 	}
 
 	void AngleDecay::set_minor_enabled( bool enabled ) {
-		if( !installed( ) )
+		if( !minor_available( ) )
 			return;
 
 		// one line each time the patch goes in or out; the game test reads it.
