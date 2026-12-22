@@ -64,11 +64,11 @@ Windows Firewall never asks and nothing is reachable from outside.
   `scripts/lib/game_launcher.cs`). Without it every fresh profile rebuilds the cache (8627 files)
   before its script starts, and with two copies doing it at once the guest could miss the host's
   wait.
-
-- **A host with instant savestates waits 10 seconds before its `map`.** The player's own coop items come
-  from Steam after the start. In a level that starts in between, `client.dll` compares the class of an item
-  that has none yet (`0x1027bed2`) and the game ends with exit code 100. Seen on `main` too, nearly every
-  time with this script, instant savestates and a `map` half a second after the start.
+- **Each profile has the coop items' list too** (`scripts/items/items_game.txt`, from `portal2_dlc1`). The
+  game reads it only from its own folder, which is the profile in a test. Without it, an item the player
+  wears has no class (`client.dll` `0x1027bec1`), and the game ends with exit code 100 when a coop level
+  starts after Steam has sent the player's items. A slow start, such as one with instant savestates, made
+  that happen nearly every time.
 
 `tests/game/coop_savestates.ps1` uses all of this for a host's savestates (#1624): it runs its two scripts
 through `coop_test.ps1` and checks both consoles.

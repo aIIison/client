@@ -89,6 +89,7 @@ public static class GameLauncher {
 		File.SetAttributes(ConfigPath(profile), FileAttributes.ReadOnly);
 		LinkWorkshopMaps(game, profile);
 		CopySoundCache(game, profile);
+		CopyItems(game, profile);
 		if (!string.IsNullOrEmpty(profileFiles)) CopyProfileFiles(Path.GetFullPath(profileFiles), profile);
 
 		var extra = new StringBuilder();
@@ -195,6 +196,17 @@ public static class GameLauncher {
 		var from = Path.Combine(game, "portal2", "maps", "soundcache", "_master.cache");
 		if (!File.Exists(from)) return;
 		var dst = Path.Combine(profile, "maps", "soundcache", "_master.cache");
+		Directory.CreateDirectory(Path.GetDirectoryName(dst));
+		File.Copy(from, dst, true);
+	}
+
+	// the coop items' list. the game reads it only from its own folder, which is the profile here.
+	// without it an item the player wears has no class, and the game crashes once Steam has sent
+	// the player's items and a coop level starts.
+	static void CopyItems(string game, string profile) {
+		var from = Path.Combine(game, "portal2_dlc1", "scripts", "items", "items_game.txt");
+		if (!File.Exists(from)) return;
+		var dst = Path.Combine(profile, "scripts", "items", "items_game.txt");
 		Directory.CreateDirectory(Path.GetDirectoryName(dst));
 		File.Copy(from, dst, true);
 	}

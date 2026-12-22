@@ -20,7 +20,7 @@ The guest needs no savestates of its own, no reconnect and no loading screen. Ar
    confirms. Without this the guest is right again too, but later (section 4).
 
 Everything is off, with a line in `p2sr_status`, unless every offset below was found in the engine's own
-code. Windows only. Steam's own transport is **not tested**.
+code. Windows only; #1637 is the Linux port. Steam's own transport is **not tested**.
 
 ## Binaries
 
@@ -236,4 +236,4 @@ The open cases, each with 100 ms of lag, `full` (the first two in `replay` too, 
 
 - Steam's transport, and a guest on another computer.
 - The guest's sounds across a load, and a cube or portal of the host's.
-- Linux: neither a Linux host nor a Linux guest was looked at; online savestates are off there.
+- Linux: neither a Linux host nor a Linux guest was looked at; online savestates are off there (#1637).

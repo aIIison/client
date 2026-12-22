@@ -312,7 +312,9 @@ function Get-TestProfileRoot([string]$Job) {
 #   can't open it, and its config writer refuses it before copying it into
 #   the cloud (docs/re/cloud_config.md, the Linux engine.so is the same);
 # - workshop maps are hard links, or the menu downloads every subscribed map,
-#   and the sound cache is a copy, or the game rebuilds it at startup.
+#   and the sound cache is a copy, or the game rebuilds it at startup;
+# - the coop items' list is a copy: the game reads it only from its own folder,
+#   and crashes in coop when an item the player wears isn't in it.
 # Returns the profile folder (the -game argument). The engine lowercases the
 # paths it opens, so the temp folder must be all lowercase (/tmp is).
 function New-LinuxTestProfile([string]$GameRoot, [string]$Job, [string]$ProfileFiles) {
@@ -350,6 +352,11 @@ function New-LinuxTestProfile([string]$GameRoot, [string]$Job, [string]$ProfileF
     if (Test-Path -LiteralPath $soundCache) {
         New-Item -ItemType Directory -Force -Path (Join-Path $folder 'maps/soundcache') | Out-Null
         Copy-Item -LiteralPath $soundCache -Destination (Join-Path $folder 'maps/soundcache/_master.cache')
+    }
+    $items = Join-Path $GameRoot 'portal2_dlc1/scripts/items/items_game.txt'
+    if (Test-Path -LiteralPath $items) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $folder 'scripts/items') | Out-Null
+        Copy-Item -LiteralPath $items -Destination (Join-Path $folder 'scripts/items/items_game.txt')
     }
     if ($ProfileFiles) {
         if (-not (Test-Path -LiteralPath $ProfileFiles -PathType Container)) { Remove-TestProfile $Job; throw "no profile files in $ProfileFiles" }

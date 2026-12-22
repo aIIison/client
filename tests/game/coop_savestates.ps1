@@ -51,7 +51,8 @@ foreach ($line in $hostLines) {
     if ($line -match "savestate 1 couldn't|savestate: one is") { $refused += $line }
     if (-not $loads.ContainsKey($part)) { continue }
     if ($line -match 'savestate 1 loaded') { $loads[$part]++ }
-    if ($line -match 'Sending full update to Client') { $updates[$part]++ }
+    # the guest's name gets a (1), as both copies run on one account; the host's own client isn't counted.
+    if ($line -match 'Sending full update to Client \(1\)') { $updates[$part]++ }
 }
 Test-Check 'no save or load was refused' ($refused.Count -eq 0) ($refused -join '; ')
 foreach ($name in 'lag', 'loss') {
@@ -67,7 +68,7 @@ foreach ($line in $guestLines) {
     if ($walks -and $line -match 'setpos (\S+ \S+)') { $places += $Matches[1] }
 }
 $still = @(for ($index = 1; $index -lt $places.Count; ++$index) { if ($places[$index] -eq $places[$index - 1]) { $index } })
-Test-Check 'the guest kept walking' ($places.Count -eq 60 -and $still.Count -eq 0) "$($places.Count) places, stood still at $($still.Count)"
+Test-Check 'the guest kept walking' ($places.Count -eq 70 -and $still.Count -eq 0) "$($places.Count) places, stood still at $($still.Count)"
 $lost = @($guestLines | Where-Object { $_ -match 'Disconnect|timed out|Connection to server' })
 Test-Check 'the guest stayed connected' ($lost.Count -eq 0) ($lost -join '; ')
 
