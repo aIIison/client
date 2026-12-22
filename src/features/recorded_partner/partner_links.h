@@ -46,22 +46,21 @@ namespace p2sr::recorded_partner {
 	inline constexpr float button_reach{ 32.0f };
 
 	enum class link_kind_t : std::uint8_t {
-		portal,   // 1, 2: through the other robot's portals
-		gate,     // 3, 4, 5: a door, fizzler or mover
+		portal,   // 1: through the runner's portals
+		gate,     // 3, 5: a door, fizzler or mover
 		join,     // 6: a meeting point
 		press,    // 7: the partner's part of a press that needs every robot's
 		object,   // 8: what the runner brought
-		contact,  // 9: one robot on the other, or a touch in the air
-		carrier,  // 10: a bridge or funnel out of the other robot's portals
+		contact,  // 9: the partner on the runner, or a touch in the air
+		carrier,  // 10: a bridge or funnel out of the runner's portals
 		gel,      // 11: gel under a move of the partner's
 	};
 
-	// wait: the runner made it, the partner uses it. hold: the partner made
-	// it, the runner uses it, and the partner would end it. ready: the
-	// partner makes something that ends by itself.
+	// wait: the runner made it, the partner uses it. ready: the partner makes
+	// something that ends by itself. what the runner uses of the partner's is
+	// a tie (partner_relations.h).
 	enum class link_side_t : std::uint8_t {
 		wait,
-		hold,
 		ready,
 	};
 
@@ -87,12 +86,10 @@ namespace p2sr::recorded_partner {
 		link_kind_t  m_kind;
 		link_side_t  m_side;
 		std::int32_t m_made;    // p: the production was complete
-		std::int32_t m_used;    // c for a wait; the runner's first use k for a hold or ready
-		std::int32_t m_end;     // e: the partner ends its production (hold); -1 for the rest
+		std::int32_t m_used;    // c for a wait; the runner's first use k for a ready
 		std::int32_t m_block;   // b; -1 committed
 		std::int32_t m_loiter;  // the first tick of the loitering before b; b when there is none
 		std::int32_t m_lag;     // server ticks the live event must be old before b may play
-		std::int32_t m_uses;    // a portal hold's: the runner's trips through the pair up to b that free it (AT7)
 		// what its check needs: a portal link's entry and exit, a gate link's
 		// gate (in m_gates[ 0 ]), a press with the runner's mover (twin
 		// levers), an object's place; the join's index into m_meetings
@@ -105,7 +102,6 @@ namespace p2sr::recorded_partner {
 		char          m_target[ 96 ];
 		vector_t      m_place;
 		float         m_reach;
-		volume_t      m_volume;  // a gate link's gate's (kinds 3, 4, 5)
 		bool          m_funnel;  // a carrier's: a funnel, not a bridge
 		std::int32_t  m_power;   // a gel link's: the gel its move needs (gel_move_t)
 		// a gel link's source: the sprayer that brought the gel (m_name empty:

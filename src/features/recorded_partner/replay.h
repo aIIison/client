@@ -650,9 +650,9 @@ namespace p2sr::recorded_partner {
 		bool         m_over{ };          // it goes back
 	};
 
-	// the clock and the links' states as a savestate saw them, and why the
-	// partner was off its track (none: on it): a load puts them back. m_kept
-	// false: nothing saved.
+	// the clock, the links' and the ties' states as a savestate saw them, and
+	// why the partner was off its track (none: on it): a load puts them back.
+	// m_kept false: nothing saved.
 	struct clock_save_t {
 		bool                        m_kept{ };
 		std::int32_t                m_start_tick{ -1 };
@@ -664,6 +664,7 @@ namespace p2sr::recorded_partner {
 		body_reason_t               m_fell{ body_reason_t::none };
 		std::vector< link_state_t > m_links;
 		std::vector< link_state_t > m_holds;
+		std::vector< tie_state_t >  m_ties;
 	};
 
 	// a track's meeting points (partner_clock.h), from its demo's path, the
@@ -956,6 +957,11 @@ namespace p2sr::recorded_partner {
 		body_reason_t stand( ) const noexcept {
 			return m_stand;
 		}
+		// the tie it stands at (an index into the demo's m_ties); -1 for a need
+		// of its body, or none.
+		std::int32_t stand_tie( ) const noexcept {
+			return m_stand == body_reason_t::keep || m_stand == body_reason_t::sync || m_stand == body_reason_t::ready ? m_stand_tie : -1;
+		}
 		// why it was released (Rule 4): the game moves it until it is back on
 		// its track. none while it is on it.
 		body_reason_t fell( ) const noexcept {
@@ -1062,12 +1068,27 @@ namespace p2sr::recorded_partner {
 		// player slot's two live portals serve an entry and an exit gate,
 		// either way round; without an exit (no name), the entry alone.
 		bool portals_serve( std::int32_t slot, const demos::gate_t& entry, const demos::gate_t& exit );
-		// the runner went from one of a link's two portal places to the
-		// other since the last tick (ran server ticks).
-		bool runner_went_through( const link_t& link, std::int32_t ran );
-		// the runner stands on a bridge out of one of the partner's live
-		// portals (its m_hGroundEntity's m_hSourcePortal, #1499).
-		bool runner_on_partner_bridge( );
+		// the ties (partner_relations.h), each server tick: what our runner does
+		// about each whose turn it is.
+		void watch_ties( std::int32_t server_tick );
+		// the runner touches the partner's thing now, as the run's did (Rule 5's
+		// table): went through its pair since the last tick (ran server ticks),
+		// is on, in or against it, or has taken it. was: they did last tick, so
+		// a hop on it doesn't end the touch.
+		bool touches( const touch_t& touch, bool was, std::int32_t ran );
+		bool went_through( const touch_t& touch, std::int32_t ran ) const noexcept;
+		bool against_bridge( std::int32_t slot, bool was, std::int32_t ran );
+		bool in_funnel( std::int32_t slot );
+		bool against_partner( bool was ) const;
+		// an entity handle of one of ours, as its index; -1 for none, or a field it hasn't.
+		std::int32_t handle_of( std::int32_t entity, const char* field ) const;
+		// a bridge or funnel out of one of a player's (0, 1) live portals (#1499).
+		bool from_pair( std::int32_t entity, std::int32_t slot );
+		// ours of the run's object of an entity, as the replay found it.
+		std::int32_t our_object( std::int32_t entity ) const noexcept;
+		// the partner has an object of the run's in its hands for the runner to
+		// take (a keep), and they haven't yet.
+		bool hands_over( std::int32_t entity ) const noexcept;
 		// one of a player's (0, 1) live portals (1, 2), looked up once a
 		// level; -1 for none.
 		std::int32_t live_portal( std::int32_t slot, std::int32_t portal, std::int32_t server_tick );
@@ -1075,6 +1096,8 @@ namespace p2sr::recorded_partner {
 		// after a savestate load (a mover's rest kept from the level's
 		// start); a link that can't be read is never waited for.
 		void look_up( bool keep_rest );
+		// the game tells the runner's touch of what a keep keeps.
+		bool readable( const tie_t& tie );
 		// the same for the body: the doors and moving parts on the path, their
 		// recorded changes and the projectors (m_change_live, m_gate_live).
 		void look_up_body( bool keep_rest );
@@ -1217,6 +1240,10 @@ namespace p2sr::recorded_partner {
 		std::vector< watched_t >    m_lasers;  // our laser of each of m_demo.m_strikes
 		std::vector< test_hold_t >  m_holds;   // the tests' holds
 		std::int32_t                m_blocked_link{ -1 };
+		std::vector< tie_state_t >  m_tie_states;            // one for each of m_demo.m_ties
+		std::int32_t                m_stand_tie{ -1 };       // the one it stands at (stand_tie)
+		std::int32_t                m_funnel_ridden{ -1 };   // the trigger of the funnel the runner was last in,
+		std::int32_t                m_funnel_stretch{ -1 };  // and the stretch it is of
 		// the body (partner_body.h): why it doesn't take the next step and for
 		// how long; ours of the recorded changes it goes past gates in and of
 		// the projectors (by m_gate_changes and m_gates), the entities of each

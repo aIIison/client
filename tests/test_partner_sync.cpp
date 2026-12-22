@@ -91,6 +91,7 @@ namespace p2sr::tests {
 			    { wait_t::blocked, "for the bridge to go", "for the bridge to go", "Bridge" },
 			    { wait_t::floor, "for a floor", "for a floor", "Floor" },
 			    { wait_t::fell, "after a fall", "after a fall", "Fall" },
+			    { wait_t::jump, "for your jump", "for your jump", "Jump" },
 			};
 			bool ok = true;
 			for( const auto& word : words ) {
@@ -112,6 +113,8 @@ namespace p2sr::tests {
 			    { wait_t::funnel, "Partner waits for the funnel" },
 			    { wait_t::contact, "Partner waits for you to be in place" },
 			    { wait_t::fell, "Partner fell. It comes back." },
+			    { wait_t::come_through, "Partner keeps this for you" },
+			    { wait_t::jump, "Partner waits for your jump" },
 			};
 			for( const auto& stand : stands )
 				ok = ok && std::strcmp( partner_sync::stands_for( stand.m_wait ), stand.m_cue ) == 0;

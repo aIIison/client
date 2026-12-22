@@ -35,6 +35,8 @@ namespace p2sr::partner_sync {
 			return "for a floor";
 		case wait_t::fell:
 			return "after a fall";
+		case wait_t::jump:
+			return "for your jump";
 		}
 		return "for you";
 	}
@@ -57,6 +59,10 @@ namespace p2sr::partner_sync {
 			return "Partner waits for you to be in place";
 		case wait_t::fell:
 			return "Partner fell. It comes back.";
+		case wait_t::come_through:
+			return "Partner keeps this for you";
+		case wait_t::jump:
+			return "Partner waits for your jump";
 		default:
 			return nullptr;
 		}
@@ -100,6 +106,8 @@ namespace p2sr::partner_sync {
 			return "Floor";
 		case wait_t::fell:
 			return "Fall";
+		case wait_t::jump:
+			return "Jump";
 		}
 		return "Wait";
 	}

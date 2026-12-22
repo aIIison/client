@@ -26,10 +26,6 @@ namespace p2sr::recorded_partner {
 		// what the cue says a link waits for; false for a link it doesn't
 		// say (a gel's words wait for AT6 to build it).
 		bool sync_wait( const link_t& link, partner_sync::wait_t& wait ) noexcept {
-			if( link.m_side == link_side_t::hold ) {
-				wait = partner_sync::wait_t::come_through;
-				return true;
-			}
 			if( link.m_side == link_side_t::ready ) {
 				wait = partner_sync::wait_t::pass;
 				return true;
@@ -81,6 +77,10 @@ namespace p2sr::recorded_partner {
 				return partner_sync::wait_t::funnel;
 			case body_reason_t::ready:
 				return partner_sync::wait_t::contact;
+			case body_reason_t::keep:
+				return partner_sync::wait_t::come_through;
+			case body_reason_t::sync:
+				return partner_sync::wait_t::jump;
 			case body_reason_t::fell:
 				return partner_sync::wait_t::fell;
 			}
@@ -328,9 +328,12 @@ namespace p2sr::recorded_partner {
 			console_detail( "[p2sr] recorded_partner: meeting point %s: arrives at run tick %d, meets at %d%s; met by %s %s\n", meeting.m_name, meeting.m_arrive,
 			                meeting.m_meet, meeting.m_placed ? " (stands in its box from its last command)" : "", meeting.m_input, meeting.m_target );
 		for( const link_t& link : demo.m_links )
-			console_detail( "[p2sr] recorded_partner: %s %s link: made %d, used %d, ends %d, blocks at %d (loiters from %d), lag %d (%s)\n", link_kind_name( link.m_kind ),
-			                link_side_name( link.m_side ), link.m_made, link.m_used, link.m_end, link.m_block, link.m_loiter, link.m_lag,
+			console_detail( "[p2sr] recorded_partner: %s %s link: made %d, used %d, blocks at %d (loiters from %d), lag %d (%s)\n", link_kind_name( link.m_kind ),
+			                link_side_name( link.m_side ), link.m_made, link.m_used, link.m_block, link.m_loiter, link.m_lag,
 			                link.m_gates[ 0 ].m_name[ 0 ] ? link.m_gates[ 0 ].m_name : link.m_target );
+		for( const tie_t& tie : demo.m_ties )
+			console_detail( "[p2sr] recorded_partner: %s tie on its %s: made %d, touched from %d to %d, ended %d, holds it from %d to %d\n", tie_kind_name( tie.m_kind ),
+			                thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_made, tie.m_touch.m_first, tie.m_touch.m_last, tie.m_touch.m_end, tie.m_block, last_held( tie ) );
 		name_partner( );
 	}
 
@@ -407,6 +410,8 @@ namespace p2sr::recorded_partner {
 			std::snprintf( text, size, "released (%s)", body_reason_name( m_replay.fell( ) ) );
 		else if( m_replay.stand( ) == body_reason_t::none )
 			copy_text( text, size, "on track" );
+		else if( m_replay.stand( ) == body_reason_t::keep )
+			std::snprintf( text, size, "stands (keep: %s)", thing_kind_name( m_replay.demo( ).m_ties[ static_cast< std::size_t >( m_replay.stand_tie( ) ) ].m_touch.m_kind ) );
 		else
 			std::snprintf( text, size, "stands (%s)", body_reason_name( m_replay.stand( ) ) );
 	}

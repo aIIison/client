@@ -94,6 +94,7 @@ namespace p2sr::tests {
 		const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 		const std::string game   = os::environment_variable( "P2SR_TEST_GAME" );
 		std::string       bytes, other_bytes;
+		demos::robot_track_t seen, hosts;
 		if( folder.empty( ) || game.empty( ) || !read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 ) )
 			return false;
 		const robot_t robot  = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
@@ -106,8 +107,11 @@ namespace p2sr::tests {
 			recorded_partner::share_timer( bytes_of( other_bytes ), other_bytes.size( ), demo );
 			if( recorded_partner::share_gates( bytes_of( other_bytes ), other_bytes.size( ), demo ) && demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), theirs, own ) ) {
 				demos::continue_track( own, runner );
+				seen   = std::move( runner );
 				runner = std::move( own );
 			}
+			if( demo.m_lag > 0 )
+				demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), robot, hosts );
 			recorded_partner::share_outcomes( bytes_of( other_bytes ), other_bytes.size( ), demo );
 		}
 		meetings::meetings_t meetings;
@@ -117,6 +121,7 @@ namespace p2sr::tests {
 		if( has_meetings )
 			recorded_partner::build_track( demo, meetings, &runner );
 		recorded_partner::build_links( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner, &partner );
+		demos::take_grounds( demo.m_lag > 0 ? partner : runner, demo.m_lag > 0 ? hosts : seen );
 		return has_meetings && has_io;
 	}
 }

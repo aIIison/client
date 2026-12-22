@@ -597,12 +597,18 @@ namespace p2sr::tests {
 				return false;
 			if( takeoff( jump_through( 2, 25 ), none, 1000.0f ) != body_reason_t::none )
 				return false;
-			// or where the run's runner placed it from, up to that tick (25).
+			// or where the run's runner placed it from, up to that tick (25, which
+			// their moment of 26 shows).
 			run_t runs = jump_through( 1, 25 );
 			for( demos::track_moment_t& moment : runs.m_demo.m_runner_moments )
-				moment.m_position.m_x = moment.m_tick < 24 ? 500.0f : moment.m_tick < 26 ? 1000.0f
+				moment.m_position.m_x = moment.m_tick < 24 ? 500.0f : moment.m_tick < 27 ? 1000.0f
 				                                                                         : 1500.0f;
 			if( takeoff( runs, none, 500.0f ) != body_reason_t::none || takeoff( runs, none, 1000.0f ) != body_reason_t::ready || takeoff( runs, none, 0.0f ) != body_reason_t::none )
+				return false;
+			// it goes through 6 ticks after they placed it: they are less than that behind.
+			for( demos::track_moment_t& moment : runs.m_demo.m_runner_moments )
+				moment.m_position.m_x = 500.0f + 20.0f * static_cast< float >( moment.m_tick );
+			if( takeoff( runs, none, 20.0f * 16.0f ) != body_reason_t::none || takeoff( runs, none, 20.0f * 15.0f ) != body_reason_t::ready )
 				return false;
 			// each kind's own reason.
 			run_t door;
@@ -908,10 +914,7 @@ namespace p2sr::tests {
 							++verdicts[ static_cast< int >( demo.m_items[ index ].m_kind ) ][ static_cast< int >( demo.m_items[ index ].m_verdict ) ];
 						now.m_tick      = flight.m_takeoff;
 						body_world_t at = world;
-						if( const demos::track_moment_t* runner = moment_at( demo.m_runner_moments, flight.m_takeoff ) ) {
-							at.m_runner.m_known    = true;
-							at.m_runner.m_position = runner->m_position;
-						}
+						at.m_runner.m_known = runner_place( demo.m_runner_moments, flight.m_takeoff, at.m_runner.m_position );
 						const body_reason_t reason = flight_blocked( demo, flight, at );
 						if( reason != body_reason_t::none ) {
 							std::printf( "    %s (%s): the jump at %d is blocked, reason %d\n", name.c_str( ), demo.m_map, flight.m_takeoff, static_cast< int >( reason ) );

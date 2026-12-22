@@ -440,6 +440,10 @@ namespace p2sr::recorded_partner {
 			return "funnel";
 		case body_reason_t::ready:
 			return "ready";
+		case body_reason_t::keep:
+			return "keep";
+		case body_reason_t::sync:
+			return "sync";
 		case body_reason_t::fell:
 			return "fell";
 		}
@@ -462,6 +466,54 @@ namespace p2sr::recorded_partner {
 				return true;
 		}
 		return false;
+	}
+
+	// the runner's moments are a tick later than the partner's own of the same
+	// packet (in all 96 record demos): with the partner on a tick of its track, the
+	// run's runner was where theirs has them on the next.
+	constexpr std::int32_t runner_lag{ 1 };
+
+	bool runner_place( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, vector_t& place ) noexcept {
+		tick += runner_lag;
+		const demos::track_moment_t* from = moment_at( moments, tick );
+		if( !from )
+			return false;
+		place                          = from->m_position;
+		const demos::track_moment_t* to = from + 1;
+		if( to == moments.data( ) + moments.size( ) || to->m_tick - from->m_tick > max_moment_gap || trip( from->m_tick, from->m_position, to->m_tick, to->m_position ) )
+			return true;
+		const float part = static_cast< float >( tick - from->m_tick ) / static_cast< float >( to->m_tick - from->m_tick );
+		place            = { place.m_x + ( to->m_position.m_x - place.m_x ) * part, place.m_y + ( to->m_position.m_y - place.m_y ) * part,
+		                     place.m_z + ( to->m_position.m_z - place.m_z ) * part };
+		return true;
+	}
+
+	float away_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, const vector_t& place ) noexcept {
+		vector_t there{ };
+		return runner_place( moments, tick, there ) ? apart( there, place ) : std::numeric_limits< float >::max( );
+	}
+
+	std::int32_t along( const std::vector< demos::track_moment_t >& moments, std::int32_t first, std::int32_t last, const vector_t& place ) noexcept {
+		std::int32_t found{ none };
+		float        nearest{ ready_reach };
+		for( std::int32_t tick = first; tick <= last; ++tick ) {
+			const float away = away_at( moments, tick, place );
+			if( away <= nearest ) {
+				nearest = away;
+				found   = tick;
+			} else if( away > ready_reach && found >= 0 )
+				break;
+		}
+		return found;
+	}
+
+	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last, std::int32_t slack, const vector_t& place ) noexcept {
+		slack = std::max( slack, 1 );
+		std::int32_t first{ tick };
+		while( tick - first < slack && first > 0 && away_at( moments, first, place ) <= ready_reach )
+			--first;
+		const std::int32_t at = along( moments, first, last, place );
+		return at >= 0 && tick - at < slack;
 	}
 
 	void on_ground_ticks( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, std::vector< bool >& out ) {
@@ -593,7 +645,7 @@ namespace p2sr::recorded_partner {
 				continue;
 			if( item.m_verdict == body_verdict_t::required )
 				return reason;
-			if( !world.m_runner.m_known || !was_near( demo.m_runner_moments, flight.m_takeoff, item.m_trusted_until, world.m_runner.m_position, ready_reach ) )
+			if( !world.m_runner.m_known || !in_time( demo.m_runner_moments, flight.m_takeoff, item.m_trusted_until, item.m_tick - item.m_trusted_until, world.m_runner.m_position ) )
 				return body_reason_t::ready;
 		}
 		// one who moves will have moved on, and one who stood there in the run

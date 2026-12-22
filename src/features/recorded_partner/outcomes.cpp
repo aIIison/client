@@ -889,6 +889,9 @@ namespace p2sr::recorded_partner {
 					continue;
 				}
 			}
+			// never out of the runner's hands.
+			if( !m_exact && holds( 1 - m_slot, held.m_ours ) )
+				continue;
 			server_entity_t ours{ };
 			if( !m_sources.m_entity( m_sources.m_context, held.m_ours, ours ) || !carriable( ours.m_class ) ) {
 				held.m_ours = -1;
