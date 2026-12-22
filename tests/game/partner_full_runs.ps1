@@ -293,7 +293,7 @@ function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$s
     $body = Get-Body $lines 'recorded_partner'
     $why = @($body.Now, $stand | Where-Object { $_ }) -join ', '
     # it may jump once for something this run never gives it; a second fall for the same is a fault.
-    $again = @([regex]::Matches($body.Fell, '(\w+)@') | Group-Object { $_.Groups[1].Value } | Where-Object { $_.Count -gt 1 }).Count
+    $again = @([regex]::Matches($body.Fell, '\w+@\d+') | Group-Object Value | Where-Object { $_.Count -gt 1 }).Count
     if ($route -eq 'other' -and $again) { return "FAIL: fell $($body.Fell)" }
     if (-not $why) { return 'FAIL: no finish, and it stands for nothing' }
     if ($route -eq 'other') { return "split: $why" }
