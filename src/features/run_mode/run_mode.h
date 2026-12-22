@@ -277,6 +277,7 @@ namespace p2sr::run_mode {
 		// debug drawing, coop_spawn_fix's test); asked when Run mode begins
 		// and when an attempt starts afresh. null: none is.
 		void set_development_source( bool ( *on )( void* context ), void* context );
+		bool development_on( ) const;
 
 		// every development command that changes something asks this before
 		// it acts (#978): true in practice mode; in run mode it prints one
@@ -329,7 +330,6 @@ namespace p2sr::run_mode {
 		void remember_rules( );
 		void forget( );
 		void refresh( );
-		bool development_on( ) const;
 
 		sources_t        m_sources{ };
 		bool             m_installed{ };

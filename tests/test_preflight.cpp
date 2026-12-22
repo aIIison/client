@@ -552,6 +552,86 @@ namespace p2sr::tests {
 			return held && waits && cancelled && menu && played && runs;
 		}
 
+		// a line about the run so far doesn't hold a start that begins a new
+		// attempt, which clears it; it does when the start goes on with the
+		// run, a development command is still on or the coop session keeps its
+		// own cheat mark (#1639). the lines are listed either way.
+		bool test_cleared_by_start( ) {
+			struct case_t {
+				reason_t m_reason;
+				bool     m_run_goes_on;
+				bool     m_development_on;
+				bool     m_session_marked;
+				bool     m_holds;
+			};
+			const case_t cases[]{
+			    { reason_t::cheats_earlier, false, false, false, false },
+			    { reason_t::cheats_earlier, true, false, false, true },
+			    { reason_t::cheats_earlier, false, true, false, false },
+			    { reason_t::cheats_earlier, false, false, true, true },
+			    { reason_t::timescale_earlier, false, true, true, false },
+			    { reason_t::timescale_earlier, true, false, false, true },
+			    { reason_t::rules, false, true, true, false },
+			    { reason_t::rules, true, false, false, true },
+			    { reason_t::development, false, false, true, false },
+			    { reason_t::development, true, false, false, true },
+			    { reason_t::development, false, true, false, true },
+			    // still there in the new attempt, whatever the start.
+			    { reason_t::cheats, false, false, false, true },
+			    { reason_t::timescale, false, false, false, true },
+			};
+			bool ok = true;
+			for( const case_t& entry : cases ) {
+				preflight::setup_t setup = stock_setup( bit( entry.m_reason ) );
+				if( entry.m_reason == reason_t::rules ) {
+					setup.m_badge.m_rules         = 0;
+					setup.m_badge.m_rules_earlier = 1;
+				}
+				setup.m_run_goes_on    = entry.m_run_goes_on;
+				setup.m_development_on = entry.m_development_on;
+				setup.m_session_marked = entry.m_session_marked;
+				line_t            lines[ preflight::max_lines ]{ };
+				const std::size_t count = lines_for( setup, lines );
+				const bool        right = count == 1 && lines[ 0 ].m_counts && ( preflight::problem_key( lines, count ) != 0 ) == entry.m_holds;
+				if( !right )
+					std::printf( "  %s: goes on %d, development %d, session %d\n", lines[ 0 ].m_title, entry.m_run_goes_on, entry.m_development_on, entry.m_session_marked );
+				ok = ok && right;
+			}
+
+			// a setting outside the rules now holds beside one that was earlier.
+			preflight::setup_t both      = stock_setup( bit( reason_t::rules ) );
+			both.m_badge.m_rules_earlier = 2;
+			line_t            lines[ preflight::max_lines ]{ };
+			const std::size_t count = lines_for( both, lines );
+			return ok && count == 2 && lines[ 0 ].m_holds && !lines[ 1 ].m_holds;
+		}
+
+		// cheats on earlier: a restart goes straight through, while going on
+		// with the run waits, and Play anyway counts for the next time too
+		// (#1639). the check opened by hand lists the line.
+		bool test_start_clears( ) {
+			rig_t rig;
+			if( !start_gate( rig ) )
+				return false;
+
+			preflight::PreflightScreen& screen = rig.m_screen;
+			rig.m_log.m_setup                  = stock_setup( bit( reason_t::cheats_earlier ) );
+			const bool restarted               = screen.start( chamber( "restart" ) ) && !screen.showing( ) && g_starts.m_log == "start restart;";
+			const bool listed                  = screen.open( ) && screen.line_count( ) == 1 && text_is( screen.line( 0 ).m_title, "Cheats were on" );
+			screen.close( );
+
+			preflight::start_t goes_on = chamber( "save" );
+			goes_on.m_run_goes_on      = true;
+			const bool held            = screen.start( goes_on ) && screen.holding( ) && g_starts.m_log == "start restart;";
+			const bool played          = screen.play( ) && screen.start( goes_on ) && !screen.showing( ) && g_starts.m_log == "start restart;start save;start save;";
+
+			// cheats still on hold the restart.
+			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			const bool on     = screen.start( chamber( "restart" ) ) && screen.holding( );
+			screen.remove( );
+			return restarted && listed && held && played && on;
+		}
+
 		const test_t tests[]{
 		    { "preflight every badge reason has a line", &test_every_reason },
 		    { "preflight legal setup and line order", &test_legal_and_order },
@@ -567,6 +647,8 @@ namespace p2sr::tests {
 		    { "preflight holds a run start with problems", &test_start_held },
 		    { "preflight lets other starts through", &test_start_not_held },
 		    { "preflight holds a restart in a map", &test_start_in_map },
+		    { "preflight lines a start clears don't hold it", &test_cleared_by_start },
+		    { "preflight lets a restart clear earlier cheats", &test_start_clears },
 		};
 	}
 

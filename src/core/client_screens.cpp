@@ -611,6 +611,10 @@ namespace p2sr {
                 on = on || ( pack.m_name == unapproved && pack.m_enabled );
             copy_text( setup.m_modpack, unapproved );
             setup.m_modpacks_leaving = !unapproved.empty( ) && ( !client.m_modpacks.enabled( ) || !on );
+            setup.m_development_on   = client.m_run_mode.development_on( );
+            // the host's client clears the session's cheat mark at a level start
+            // (clear_session_cheats); a host without it leaves it to its guest.
+            setup.m_session_marked = client.m_game_state.m_coop_role == coop_role_t::guest && !client.m_coop_link.host_leads_mode( ) && client.m_match_lobby.cheat_marked( );
             for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
                 setup.m_rule_values[ index ] = client.m_run_mode.rule_value( index );
                 setup.m_rule_starts[ index ] = client.m_run_mode.rule_start( index );

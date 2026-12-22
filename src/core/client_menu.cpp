@@ -445,7 +445,9 @@ namespace p2sr {
 			                               auto& client = *static_cast< Client* >( context );
 			                               if( practice )
 				                               client.set_mode( run_mode_t::practice );
-			                               return client.m_preflight.start( { load_run, context, save, nullptr } );
+			                               // Continue's save goes on with a run that is going; Play has
+			                               // reset it by now.
+			                               return client.m_preflight.start( { load_run, context, save, nullptr, client.m_fullgame.state( ) == timer::timer_state_t::running } );
 		                               },
 		                               []( void* context, const char* map, const char* category, bool practice ) {
 			                               auto& client = *static_cast< Client* >( context );
