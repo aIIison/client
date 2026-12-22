@@ -624,16 +624,11 @@ namespace p2sr::recorded_partner {
 
 	namespace {
 		// the runner stands near where the run's was from its landing after a tie's
-		// touch until its next touch, and nowhere near where it was before.
+		// touch on, and nowhere near where it was before.
 		bool did_without( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
 			if( tie.m_landing < 0 || !runner.m_grounded )
 				return false;
-			std::int32_t next = std::numeric_limits< std::int32_t >::max( );
-			for( const tie_t& one : demo.m_ties ) {
-				if( one.m_touch.m_first > tie.m_landing )
-					next = std::min( next, one.m_touch.m_first );
-			}
-			return was_near( demo.m_runner_moments, tie.m_landing, next, runner.m_position, ready_reach ) &&
+			return was_near( demo.m_runner_moments, tie.m_landing, demo.m_runner_moments.back( ).m_tick, runner.m_position, ready_reach ) &&
 			       !was_near( demo.m_runner_moments, demo.m_runner_moments.front( ).m_tick, tie.m_touch.m_last, runner.m_position, ready_reach );
 		}
 	}

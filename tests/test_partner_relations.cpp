@@ -959,6 +959,9 @@ namespace p2sr::tests {
 		bool test_play_did_without( ) {
 			// past the partner's pair at 49, on to 2200.
 			play_t play( trip_run( 30, 106 ) );
+			// their next touch comes right as they land: past that one they are past both (Bridge Catch).
+			play.m_run.m_demo.m_ties.push_back( play.tie( ) );
+			play.m_run.m_demo.m_ties.back( ).m_touch.m_first = play.tie( ).m_landing + 1;
 			// where the run's went before it too, nowhere, or in the air: not yet.
 			return play.holds( 99, { 800.0f, 0.0f, 0.0f }, true ) && play.holds( 99, elsewhere, true ) && play.holds( 99, { 2100.0f, 0.0f, 0.0f }, false ) &&
 			       !play.holds( 99, { 2100.0f, 0.0f, 0.0f }, true ) && !play.holds( 99, elsewhere, true );
