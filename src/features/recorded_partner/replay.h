@@ -1085,8 +1085,8 @@ namespace p2sr::recorded_partner {
 		// the body stands for a reason (none: it goes on), from a server tick on.
 		void set_stand( body_reason_t reason, std::int32_t server_tick );
 		// Rule 4: from now on the game moves it, with the view it had.
-		void let_go( body_reason_t reason, std::int32_t server_tick );
-		void hold_view( );
+		void        let_go( body_reason_t reason, std::int32_t server_tick );
+		void        hold_view( );
 		const char* link_name( const link_t& link ) const noexcept;
 		// follow's idle view while it stands at a track tick (standing).
 		void idle( bool standing, std::int32_t tick, const player_state_t& player );

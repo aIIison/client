@@ -28,7 +28,7 @@
 #   partner stands for something it never does, or it waits for a portal the
 #   partner's run never has there; the table says for what;
 # - FAIL: anything else (stands for what every run does or this one did, a
-#   death loop, no stand, a crash). Only this one counts against the partner.
+#   a fall, no stand, a crash). Only this one counts against the partner.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -263,8 +263,8 @@ function ConvertTo-Ticks([string]$time) {
 function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand) {
     if ($finished) { return 'finished' }
     if (-not $ended) { return 'FAIL: the game ended early' }
-    $deaths = (Get-All $lines 'recorded_partner: killed at track tick').Count
-    if ($deaths -ge 3) { return "FAIL: killed $deaths times" }
+    $fell = Get-All $lines 'partner body: released \((.+)\)'
+    if ($fell.Count) { return "FAIL: fell for $($fell[-1].Groups[1].Value)" }
     $body = Get-All $lines 'partner body: (?:on track|stands \((.+)\))'
     $reason = if ($body.Count) { $body[-1].Groups[1].Value } else { '' }
     $why = @($reason, $stand | Where-Object { $_ }) -join ', '
@@ -288,7 +288,7 @@ $end = "test_drive: player 0's run has ended at 1 2 3"
 foreach ($case in @(
         @('finished', @(), $true, $true, ''),
         @('FAIL: the game ended early', @($end), $false, $false, 'gate wait a'),
-        @('FAIL: killed 3 times', (@($end) + @('recorded_partner: killed at track tick 5') * 3), $false, $true, 'gate wait a'),
+        @('FAIL: fell for runner', @($end, 'partner body: released (runner)'), $false, $true, 'gate wait a'),
         @('FAIL: no finish, and it stands for nothing', @($end, 'partner body: stands (door)', 'partner body: on track'), $false, $true, ''),
         @("FAIL: stands for gate wait a, the player's run not at its end", @('x'), $false, $true, 'gate wait a'),
         @("split: join wait team_door; the player's run stands for portal wait orange portal 2", @($stuck), $false, $true, 'join wait team_door'),

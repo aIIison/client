@@ -244,7 +244,8 @@ itself is part of the route (Bridge Repulsion's and Propulsion Crushers' blue di
 be back at the spawn). It is played like the rest of the track: P is placed where the run's was, the
 respawn included.
 
-**Release** when a step fails in a flight, or the floor P stands on goes (Rule 2). Released:
+**Release** when a step fails in a flight, or the floor P stands on goes (Rule 2). A body that is
+still on the ground as its flight begins doesn't take off instead: it stands at its takeoff. Released:
 - P is not placed, from that tick on, so it keeps its speed. Its commands hold crouch and nothing
   else, with the view it had. Its outcomes don't fire. Its clock stands.
 - The game moves it: it falls and slides.

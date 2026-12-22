@@ -538,6 +538,7 @@ namespace p2sr::tests {
 			bool         m_can_fade{ true };
 			// off its track, where the game has the player and how fast.
 			player_state_t m_loose{ };
+			bool           m_grounded{ };  // on its run: our body is on the ground
 
 			// holds: the game moves its entities (m_move).
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
@@ -637,6 +638,7 @@ namespace p2sr::tests {
 				for( std::int32_t tick = first; tick <= last; ++tick ) {
 					player_state_t player{ };
 					player.m_position = { static_cast< float >( m_replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+					player.m_grounded = m_grounded;
 					if( m_replay.fell( ) != recorded_partner::body_reason_t::none )
 						player = m_loose;
 					player.m_known = true;
@@ -2006,7 +2008,7 @@ namespace p2sr::tests {
 					rig->m_loose.m_position.m_z -= 70.0f;
 				rig->follow( tick, tick );
 				const player_command_t made = rig->command( tick + 1 );
-				falls = falls && replay.fell( ) == body_reason_t::bridge && replay.stand( ) == body_reason_t::bridge && replay.track( ) == 660.0 && rig->m_placements == placed &&
+				falls                       = falls && replay.fell( ) == body_reason_t::bridge && replay.stand( ) == body_reason_t::bridge && replay.track( ) == 660.0 && rig->m_placements == placed &&
 				        made.m_forward == 0.0f && made.m_buttons == button_duck && made.m_angles.m_y == 60.0f;
 			}
 			if( !falls || !rig->m_fades.empty( ) )
@@ -2049,6 +2051,26 @@ namespace p2sr::tests {
 				}
 			}
 			return ok;
+		}
+
+		// its way is shut as it leaves the ground: a body still on the ground stands
+		// at its takeoff, and jumps once the way is free.
+		bool test_clock_not_off_yet( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig( jumping_run( ) );
+			rig.m_runner.m_known    = true;
+			rig.m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+			rig.m_grounded          = true;
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1050 );
+			rig.m_in_way = 2;
+			rig.follow( 1051, 1060 );
+			const bool stands = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.stand( ) == body_reason_t::runner && rig.m_replay.track( ) == 650.0 && rig.m_moved_to.m_x == 50.0f;
+			rig.m_in_way      = -1;
+			rig.follow( 1061, 1063 );
+			if( !stands || rig.m_replay.track( ) != 652.0 )
+				std::printf( "    clock not off yet: stands %d, track %.2f\n", stands, rig.m_replay.track( ) );
+			return stands && rig.m_replay.track( ) == 652.0;
 		}
 
 		// what it stands on goes away, also while a link holds it there: it falls
@@ -2819,6 +2841,7 @@ namespace p2sr::tests {
 		    { "partner clock aging link", test_clock_aging },
 		    { "partner clock falls", test_clock_falls },
 		    { "partner clock brush", test_clock_brush },
+		    { "partner clock not off yet", test_clock_not_off_yet },
 		    { "partner clock floor goes", test_clock_floor_goes },
 		    { "partner clock fell savestate", test_clock_fell_savestate },
 		    { "partner clock no damage", test_clock_no_damage },

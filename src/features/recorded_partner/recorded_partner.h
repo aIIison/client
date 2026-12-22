@@ -300,6 +300,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t        m_run_origin{ };
 		std::int32_t        m_wait_link{ -1 };
 		body_reason_t       m_stand_cued{ body_reason_t::none };  // why its body stands, as said
+		bool                m_fell_cued{ };                       // and whether it was said as a fall
 		std::vector< char > m_told;                               // per link: its missed notice was said
 		bool                m_rewound{ };
 		// the clock as each savestate slot saw it, and its map.

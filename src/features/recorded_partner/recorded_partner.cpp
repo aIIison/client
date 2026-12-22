@@ -384,15 +384,17 @@ namespace p2sr::recorded_partner {
 			m_stand_cued = body_reason_t::none;
 			return;
 		}
+		const bool         fell    = m_replay.fell( ) != body_reason_t::none;
 		const std::int32_t blocked = m_replay.blocked_link( );
 		const std::int32_t stood   = blocked >= 0 ? m_replay.link_states( )[ static_cast< std::size_t >( blocked ) ].m_blocked : m_replay.stood( );
-		if( reason == m_stand_cued || stood < partner_sync::min_wait_ticks )
+		if( ( reason == m_stand_cued && fell == m_fell_cued ) || stood < partner_sync::min_wait_ticks )
 			return;
 		m_stand_cued = reason;
+		m_fell_cued  = fell;
 		partner_sync::event_t event{ partner_sync::kind_t::waiting, 0, nullptr, 0, 0, stand_wait( reason ) };
-		event.m_fell  = m_replay.fell( ) != body_reason_t::none;
-		event.m_stand = !event.m_fell;
-		console_print( "[p2sr] recorded_partner: %s\n", event.m_fell ? partner_sync::fell_for( event.m_wait ) : partner_sync::stands_for( event.m_wait ) );
+		event.m_fell  = fell;
+		event.m_stand = !fell;
+		console_print( "[p2sr] recorded_partner: %s\n", fell ? partner_sync::fell_for( event.m_wait ) : partner_sync::stands_for( event.m_wait ) );
 		sync( event );
 	}
 

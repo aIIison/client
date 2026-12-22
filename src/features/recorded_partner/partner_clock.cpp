@@ -796,16 +796,21 @@ namespace p2sr::recorded_partner {
 			if( m_stand != body_reason_t::none )
 				m_stood += ran;
 		} else {
-			const auto stands = [ & ]( double into ) {
-				// its command is given: the step was free then, and its own shot
-				// may have moved its portals since.
-				if( into == m_asked )
-					return body_reason_t::none;
-				const body_step_t step = next_step( m_demo, static_cast< std::int32_t >( std::floor( start + into ) ), world );
-				if( step.m_choice != body_choice_t::release )
-					return step.m_reason;
-				let_go( step.m_reason, server_tick );
-				return step.m_reason;
+			const double from   = m_into;
+			const auto   stands = [ & ]( double into ) {
+                // its command is given: the step was free then, and its own shot
+                // may have moved its portals since.
+                if( into == m_asked )
+                    return body_reason_t::none;
+                const body_step_t step = next_step( m_demo, static_cast< std::int32_t >( std::floor( start + into ) ), world );
+                if( step.m_choice != body_choice_t::release )
+                    return step.m_reason;
+                // our body isn't in the air yet: it doesn't take off.
+                if( player.m_grounded )
+                    m_into = from;
+                else
+                    let_go( step.m_reason, server_tick );
+                return step.m_reason;
 			};
 			std::int32_t  played{ };
 			body_reason_t reason = m_rate > 0.0 ? m_stand : body_reason_t::none;
@@ -1031,6 +1036,7 @@ namespace p2sr::recorded_partner {
 		m_blocked_link                             = -1;
 		m_asked                                    = -1.0;
 		m_stand                                    = body_reason_t::none;
+		m_stood                                    = 0;
 		m_floored                                  = false;
 		m_runner_before_known                      = false;
 		m_looked_up                                = false;
