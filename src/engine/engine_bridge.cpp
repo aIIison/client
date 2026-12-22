@@ -29,6 +29,7 @@ namespace p2sr {
 	std::atomic< EngineBridge::set_signon_state_fn_t >      EngineBridge::m_original_set_signon_state{ };
 	std::atomic< EngineBridge::accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
 	std::atomic< EngineBridge::accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
+	std::atomic< EngineBridge::coop_start_fn_t >            EngineBridge::m_original_coop_start{ };
 	std::atomic< EngineBridge::portal_placement_fn_t >      EngineBridge::m_original_portal_placement{ };
 	std::atomic< EngineBridge::end_touch_fn_t >             EngineBridge::m_original_end_touch{ };
 	std::atomic< EngineBridge::process_usercmds_fn_t >      EngineBridge::m_original_process_usercmds{ };
@@ -274,6 +275,7 @@ namespace p2sr {
 			                &ChallengeModeCommand );
 			m_bonus_challenge  = m_commands.find_variable( "sv_bonus_challenge" );
 			m_cheats           = m_commands.find_variable( "sv_cheats" );
+			m_timescale        = m_commands.find_variable( "host_timescale" );
 			m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
 			if( !m_player_avoidance )
 				add_problem( "engine bridge: portal_use_player_avoidance wasn't found; the robots are taken to block each other" );
@@ -1085,6 +1087,12 @@ namespace p2sr {
 			add_problem( "engine bridge: the portal placement wasn't found or couldn't be hooked; portal_placed is off" );
 		}
 
+		const Address coop_start = m_signatures->coop_start ? server.find( m_signatures->coop_start ) : Address{ };
+		if( coop_start && m_coop_start.install( coop_start.as< void* >( ), m_signatures->coop_start_prologue, reinterpret_cast< void* >( &CoopStart ) ) )
+			m_original_coop_start.store( reinterpret_cast< coop_start_fn_t >( m_coop_start.trampoline( ) ), std::memory_order_release );
+		else
+			add_problem( "engine bridge: the game's start of a coop run wasn't found; a map's own timers are behind the recorded partner's run" );
+
 		// every user command a player sends: without it the input HUD sees
 		// only the last command of each tick.
 		const Address usercmds = m_signatures->player_process_usercmds ? server.find( m_signatures->player_process_usercmds ) : Address{ };
@@ -1161,6 +1169,8 @@ namespace p2sr {
 		m_process_usercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_debug_drive                                   = { };
+		m_coop_start.remove( );
+		hurry( false );
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );
@@ -1409,18 +1419,21 @@ namespace p2sr {
 	void EngineBridge::savestate_frame( bool in_map ) {
 		// the ghost's model is made again by the ghost: one the game's memory
 		// brings back would stand there with nobody to move it.
-		if( m_savestates.pending( ) )
+		if( m_savestates.pending( ) ) {
 			m_player_model.hide( );
+			hurry( false );  // a savestate never has the wait's speed
+		}
 
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( in_map, m_level.map( ), done ) )
 			return;
 
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
-			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer };
+			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start };
 		} else if( done.m_ok ) {
 			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
+			m_run_start.restore( m_savestate_trackers[ done.m_slot ].m_run_start );
 			// the load kept the held keys as they are (#1402); a button it
 			// couldn't keep is as it was at the save, so it goes up (#801).
 			release_buttons( savestates::keeps_held_input( ) );
@@ -1505,8 +1518,11 @@ namespace p2sr {
 		coop_game_frame( );
 
 		const std::int32_t tick = m_server_globals->tickcount;
+		if( void* rules = m_run_start.due( tick ) )
+			m_original_coop_start.load( std::memory_order_acquire )( rules );
+		hurry( m_run_start.hurries( tick ) );
 		sample_players( tick );
-		if( m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] )
+		if( m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] && !m_run_start.waits( ) )
 			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
 	}
 
@@ -1650,6 +1666,8 @@ namespace p2sr {
 			bridge->m_server_active       = false;
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
 			bridge->m_coop_level.level_end( );
+			bridge->m_run_start.level_end( );
+			bridge->hurry( false );
 		}
 
 		m_original_level_shutdown.load( std::memory_order_acquire )( self );
@@ -1780,6 +1798,35 @@ namespace p2sr {
 			bridge->m_events->dispatch( entity_input_event_t{ target_name ? target_name : "", class_name ? class_name : "", input ? input : "",
 			                                                  parameter, bridge->current_tick( ) } );
 		}
+	}
+
+	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
+		if( m_coop_start.installed( ) )
+			m_run_start.want( tick );
+	}
+
+	// the value alone, as sv_bonus_challenge's in LevelInit: nothing is said about
+	// it, and it is back before the run. no effect without sv_cheats, which Solo Co-op has on.
+	void EngineBridge::hurry( bool on ) noexcept {
+		if( on == m_hurries || !m_timescale )
+			return;
+		constexpr float hurried_speed{ 10.0f };
+		con_var_t*      value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
+		if( on )
+			m_unhurried_speed = value->m_float;
+		// one set meanwhile stays.
+		if( on || value->m_float == hurried_speed ) {
+			value->m_float   = on ? hurried_speed : m_unhurried_speed;
+			value->m_integer = static_cast< int >( value->m_float );
+		}
+		m_hurries = on;
+	}
+
+	void P2SR_THISCALL_HOOK EngineBridge::CoopStart( void* self P2SR_EDX ) {
+		EngineBridge* bridge = m_instance;
+		if( bridge && !bridge->m_hooks_removed && bridge->m_run_start.keep( self, bridge->current_tick( ) ) )
+			return;
+		m_original_coop_start.load( std::memory_order_acquire )( self );
 	}
 
 	// the placement step credits the owner's portals placed statistic only

@@ -96,6 +96,7 @@ namespace p2sr::recorded_partner {
 		char          m_target[ 96 ];
 		vector_t      m_place;
 		float         m_reach;
+		float         m_near;   // an object link's: as near as the run's was when the partner set out for it
 		std::int32_t  m_power;  // a gel link's: the gel its move needs (gel_move_t)
 		// a gel link's source: the sprayer that brought the gel (m_name empty:
 		// none found); m_gates then hold the runner's pair its stream went

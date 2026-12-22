@@ -33,6 +33,7 @@ namespace p2sr::demos {
 			bool         m_moved;     // in this packet
 			bool         m_asleep;    // went to sleep in this packet
 			std::int32_t m_attached;  // a player's m_hAttachedObject; -1 for none
+			std::int32_t m_was_attached;
 			bool         m_attached_changed;
 			char         m_name[ 64 ];  // m_iName
 			std::int32_t m_last_moved;  // the tick of the last packet before this one that moved it; -1 none
@@ -50,9 +51,24 @@ namespace p2sr::demos {
 			bool                                       m_failed{ };
 			std::vector< carried_t >*                  m_carried{ };
 			std::vector< taken_t >*                    m_others{ };
+			std::vector< object_place_t >*             m_objects{ };
 			std::int32_t                               m_held{ -1 };  // the carried object in hand
 			std::vector< std::size_t >                 m_settling;    // dropped, still moving
 		};
+
+		void object_event( reading_t& reading, std::int32_t entity, object_event_t event, const vector_t& position = { }, const vector_t& angles = { } ) {
+			constexpr const char* classes[]{ "CPropWeightedCube", "CPropMonsterBox", "CPropGlassFutbol", "CPropExplodingFutbol" };
+			if( !reading.m_objects || entity <= players || static_cast< std::size_t >( entity ) >= max_entities )
+				return;
+			const char* class_name = reading.m_states[ static_cast< std::size_t >( entity ) ].m_class;
+			if( !class_name || std::none_of( std::begin( classes ), std::end( classes ), [ class_name ]( const char* one ) { return std::strcmp( one, class_name ) == 0; } ) )
+				return;
+			object_place_t object{ entity, event, {} };
+			object.m_place.m_tick = object.m_place.m_command_tick = reading.m_tick;
+			object.m_place.m_position                             = position;
+			object.m_place.m_angles                               = angles;
+			reading.m_objects->push_back( object );
+		}
 
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
 			if( entity < 0 || static_cast< std::size_t >( entity ) >= max_entities )
@@ -97,6 +113,7 @@ namespace p2sr::demos {
 			auto& reading = *static_cast< reading_t* >( context );
 			if( !deleted || entity < 0 || static_cast< std::size_t >( entity ) >= max_entities )
 				return;
+			object_event( reading, entity, object_event_t::gone );
 			reading.m_states[ static_cast< std::size_t >( entity ) ].m_class = nullptr;
 			reading.m_places.forget( entity );
 		}
@@ -187,6 +204,11 @@ namespace p2sr::demos {
 					continue;
 				state.m_attached_changed  = false;
 				const std::int32_t entity = state.m_attached;
+				if( state.m_was_attached != entity ) {
+					object_event( reading, state.m_was_attached, object_event_t::dropped );
+					object_event( reading, entity, object_event_t::held );
+					state.m_was_attached = entity;
+				}
 				if( player != reading.m_player ) {
 					if( reading.m_others && !reading.m_others->empty( ) && reading.m_others->back( ).m_dropped < 0 )
 						reading.m_others->back( ).m_dropped = reading.m_tick;
@@ -258,6 +280,7 @@ namespace p2sr::demos {
 				if( state.m_moved && reading.m_places.position( static_cast< std::int32_t >( entity ), at ) ) {
 					state.m_recent[ state.m_recent_next ] = { reading.m_tick, at };
 					state.m_recent_next                   = static_cast< std::uint8_t >( ( state.m_recent_next + 1 ) % recent_places );
+					object_event( reading, static_cast< std::int32_t >( entity ), object_event_t::moved, at, state.m_angles );
 				}
 				if( state.m_moved )
 					state.m_last_moved = reading.m_tick;
@@ -266,18 +289,21 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others ) {
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others, std::vector< object_place_t >* objects ) {
 		carried.clear( );
 		if( others )
 			others->clear( );
+		if( objects )
+			objects->clear( );
 		auto reading       = std::make_unique< reading_t >( );
 		reading->m_carried = &carried;
 		reading->m_others  = others;
+		reading->m_objects = objects;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 		reading->m_entities.on_leave( &on_leave );
 		for( entity_state_t& state : reading->m_states ) {
-			state.m_attached   = -1;
-			state.m_last_moved = -1;
+			state.m_attached = state.m_was_attached = -1;
+			state.m_last_moved                      = -1;
 		}
 
 		demo_header_t header{ };
@@ -299,6 +325,8 @@ namespace p2sr::demos {
 			carried.clear( );
 			if( others )
 				others->clear( );
+			if( objects )
+				objects->clear( );
 			return false;
 		}
 

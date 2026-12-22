@@ -2176,6 +2176,39 @@ can put what it drops where the run's went. Nothing here is a signature or an of
 - **Confidence:** observed (one guest demo, both drops). **Status:** Windows, in game on Lasers.
   Linux: the demo format is the same file on both.
 
+## The run's start (`coop_start`)
+
+What starts a coop chamber's run, and what a recorded partner's run needs it held for
+([../recorded_partner.md](../recorded_partner.md), The timeline).
+
+- **Module:** `server.dll` (sha256 `012cfbc8...`).
+- **Function:** the coop game rules' start, `0x10351a20`, RVA `0x351a20`: thiscall on the rules, no
+  arguments, returns nothing. Its only caller is the handler of the client's KeyValues commands
+  (`0x10351c90`, the call at `0x10351dd7`): each player's `read_stats` sets a flag for its team
+  (`+0x1c81`, `+0x1c82`), and with both set it calls this.
+- **What it does:** clears every player's level statistics, so the challenge mode timer goes back to 0, and
+  sets a think 1 s ahead (player vtable slot 518) that ends the video and lets the robots out of their
+  spawn tubes. Until then the spawn code (`0x1035f1f0`) has that think 100 s ahead
+  (`mp_wait_for_other_player_timeout`): nobody moves, so nothing of a run is lost while it is held.
+- **Used by:** `EngineBridge::CoopStart`. With a tick from `set_run_start` still ahead it keeps the rules
+  and returns, and `on_game_frame` calls the original at that tick (`RunStartHold`). The timer isn't
+  sampled before it: the statistic already counts from the first player on.
+- **Why:** both players of Solo Co-op send `read_stats` right after the load, so its runs start at server
+  tick 104 to 121. The 48 records' start at 239 to 600, when their guest had loaded. A map's own timers
+  run from the load. In all 48 host demos the statistic counts from about tick 96 and drops to 0 at the
+  run's start; on 8 of the maps (`mp_coop_catapult_1`, `wall_5`, `tbeam_catch_grind_1`, `tripleaxis`,
+  `catapult_catch`, `2paints_1bridge`, `paint_conversion`, `paint_rat_maze`) something after the start came
+  on the same server tick in the record and in our game, so 131 to 489 ticks late in our run.
+- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 BB 01 00 00 00 89 4D FC 39 58 14 0F 8C`, one match.
+  `coop_start_prologue = 9`: `push ebp / mov ebp, esp / push ecx / mov eax, [imm32]`.
+- **Signature (Linux):** missing ([#1620](https://github.com/aIIison/client/issues/1620)). It can be found through the `read_stats` string. Without
+  it the start isn't held and `p2sr_status` says so.
+- **The wait** goes by at ten times the speed until 30 ticks before the start: `EngineBridge::hurry` writes
+  `host_timescale`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op. In game 192 ticks
+  took 1.0 s instead of 3.2.
+- **Confidence:** observed. **Status:** Windows, in game: Catapult Catch's run starts at server tick 298
+  like the record's, and its cubes drop on the record's ticks.
+
 ---
 
 ## Unverified, and how to check it

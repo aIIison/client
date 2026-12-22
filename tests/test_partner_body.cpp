@@ -736,6 +736,29 @@ namespace p2sr::tests {
 			       takeoff( jump_onto( 70, 15 ), none ) == body_reason_t::floor;
 		}
 
+		// onto a bridge out of a portal the runner shoots only as it lands (Bridge
+		// Fling): with them in place it steps there a command before our game has it,
+		// no further, and not to get back on its track. a portal has to be there.
+		bool test_step_onto_later( ) {
+			game_t none;
+			none.m_floor = none.m_pair = none.m_carrier = false;
+			const auto at                               = [ & ]( const run_t& run, std::int32_t tick, float away, std::int32_t behind, bool trusts = true ) {
+                body_world_t world        = none.world( );
+                world.m_runner.m_position = { 500.0f + away, 0.0f, 0.0f };
+                world.m_behind            = behind;
+                world.m_trusts            = trusts;
+                return step_blocked( run.m_demo, tick, world );
+			};
+			const run_t onto = jump_onto( 70, 40 ), through = jump_through( 1, 30 );
+			const bool  ok = at( onto, 39, 0.0f, 0 ) == body_reason_t::none && at( onto, 40, 0.0f, 0 ) == body_reason_t::floor && at( onto, 40, 0.0f, 1 ) == body_reason_t::none &&
+			                at( onto, 40, 1000.0f, 1 ) == body_reason_t::floor && at( onto, 40, 0.0f, 1, false ) == body_reason_t::floor && at( onto, 41, 0.0f, 1 ) == body_reason_t::floor &&
+			                at( through, 31, 0.0f, 2 ) == body_reason_t::portals;
+			if( !ok )
+				std::printf( "    onto later: %d %d %d, through %d\n", static_cast< int >( at( onto, 40, 0.0f, 0 ) ), static_cast< int >( at( onto, 40, 0.0f, 1 ) ),
+				             static_cast< int >( at( onto, 41, 0.0f, 1 ) ), static_cast< int >( at( through, 31, 0.0f, 2 ) ) );
+			return ok;
+		}
+
 		// a jump through a pair of the runner's and, once they moved one of it at 25,
 		// through that.
 		run_t moved_jump( ) {
@@ -1160,6 +1183,7 @@ namespace p2sr::tests {
 		    { "partner body takeoff bridge", test_takeoff_bridge },
 		    { "partner body takeoff on the way", test_takeoff_on_the_way },
 		    { "partner body in time", test_in_time },
+		    { "partner body step onto later", test_step_onto_later },
 		    { "partner body takeoff moved", test_takeoff_moved },
 		    { "partner body touch", test_touch },
 		    { "partner body floor and take up", test_floor_and_take_up },

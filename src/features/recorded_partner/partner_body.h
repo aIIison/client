@@ -93,6 +93,8 @@ namespace p2sr::recorded_partner {
 		player_state_t         m_runner;
 		std::int32_t           m_runner_entity;
 		bool                   m_players_collide;
+		bool                   m_trusts{ true };  // the runner for what they are only about to make: not for getting back on its track
+		std::int32_t           m_behind{ };       // how many ticks of the track's the newest command its player ran is behind
 		body_entities_t        m_bridges;
 		const body_entities_t* m_gate_entities;  // one for each of the demo's m_gates
 
@@ -133,7 +135,7 @@ namespace p2sr::recorded_partner {
 	// one thing the partner's path needs of the world, on the track's ticks.
 	struct body_item_t {
 		body_item_kind_t m_kind;
-		body_verdict_t   m_verdict{ body_verdict_t::ignored };  // of its flight; not read outside one
+		body_verdict_t   m_verdict{ body_verdict_t::ignored };  // of its flight, or of the step to it outside one
 		std::int32_t     m_tick;                                // the first step that needs it
 		std::int32_t     m_until;                               // the last
 		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1 not known

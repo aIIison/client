@@ -79,6 +79,9 @@ namespace p2sr::game {
 			signatures.portal_placement          = "55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4 50 8D 9E 3C 05 00 00 53 E8 ? ? ? ? 8B 86 48 05 00 00 83 C4 08 83 F8 04";
 			signatures.portal_placement_prologue = 7;
 
+			signatures.coop_start          = "55 8B EC 51 A1 ? ? ? ? 53 BB 01 00 00 00 89 4D FC 39 58 14 0F 8C";
+			signatures.coop_start_prologue = 9;
+
 			signatures.cm_end_touch               = "55 8B EC 83 EC 0C 56 57 8B 7D 08 8B 07 8B 90 54 01 00 00 8B F1 8B CF FF D2 84 C0 0F 84 ? ? ? ? 80 BE ? ? ? ? 00";
 			signatures.xref_cm_end_touch_sad_horn = 35;
 
