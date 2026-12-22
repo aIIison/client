@@ -992,12 +992,13 @@ player with someone else's slower run of the chamber while the partner plays the
 names two a chamber and side, at about 1.2 and 1.5 times the record's time, not by its players and
 with a recording that stops with the run; `-PlayerDemos` is the folder with their demos
 (`board_<id>.dem`, from the board's `/api/v1/demos/<id>/file`; never committed). Only the record's
-route has to work, and half of these runs take another one: they are listed in the script
-(`$otherRoute`), sorted by comparing the two runs' portals, bridges, funnels and presses. Each game
-ends as **finished**, **split** (a run on another route, and the partner stands for something it never
-gives; the table names it) or **FAIL** (the record's route without a finish, a fall on another route,
-no stand, or a game that ended early). Only FAIL counts against the partner. The reason comes from
-the body's stand (#1551) and the partner's link in the log.
+route has to work, and 73 of the 192 runs take another one: they are listed in the script
+(`$otherRoute`), sorted by comparing the two runs' portals, bridges, funnels and presses. For 14 more
+(`$unsure`) that isn't settled: one that doesn't finish ends as **look**. Every other game ends as
+**finished**, **split** (a run on another route, and the partner stands for something it never
+gives; the table names it) or **FAIL** (the record's route without a finish, a fall on another
+route, no stand, or a game that ended early). Only FAIL counts against the partner. The reason comes
+from the body's stand (#1551) and the partner's link in the log.
 
 **The driven player has a body too (#1565).** With `-Drive body`, the default
 (`p2sr_test_drive_adaptive 1`), it takes the next step of its run only where our game lets it, and

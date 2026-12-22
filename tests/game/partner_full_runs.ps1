@@ -28,7 +28,8 @@
 # - split: the run is on another route ($otherRoute below) and the partner stands
 #   for something it needs that this run never gives it; the table says for what;
 # - FAIL: anything else (no finish on the record's route, a fall on another one,
-#   no stand, a crash). Only this one counts against the partner.
+#   no stand, a crash). Only this one counts against the partner;
+# - look: no finish, and nobody has settled whether it is the record's route ($unsure below).
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -202,13 +203,16 @@ $Player = @($Player | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # those on another route than the record's (#1565): a portal, bridge or funnel one robot needs of
 # the other is never there in the other half, or the robots do each other's part.
 $otherRoute = -split @'
-27688 32079 35078 36472 40199 40598 40599 41046 42222 42408 45515 47923 48704 53889 57746 58355
-64224 64881 65041 65570 68709 72797 77688 79737 81520 81812 81870 82129 82800 84603 84604 84637
-85095 85096 85168 86458 86764 89964 91713 96093 96094 101150 103181 104663 104664 104898 108369
-108370 108475 110003 111752 113983 114384 118646 119835 120229 125302 128016 128017 128893 129604
-129778 129984 131120 132060 139159 139328 139691 140006 143144 147154 147155 149398 149847 150094
-150171 150221 151298 151356 152082 156952 157429 157524 162162 162187 163823 163913 171283 173664
-173720 175594 183687 185621 186322 187522 187707 187708
+27688 32079 36472 40199 42222 48704 53889 57746 58355 64224 64881 65041 65570 68709 72797 79737
+81520 81870 82129 82800 84603 84604 84637 85168 86458 86764 89964 91713 101150 104898 108475 110003
+111752 113983 114384 118646 119835 125302 128016 128017 128893 129604 129778 129984 131120 132060
+139328 139691 143144 147154 147155 149398 149847 150094 150171 150221 151356 152082 156952 157429
+157524 162162 162187 163823 163913 171283 173720 175594 185621 186322 187522 187707 187708
+'@
+# the same jobs, but one portal on another surface or far off: read the two demos before one that
+# doesn't finish is called another route.
+$unsure = -split @'
+40598 40599 42408 45515 85095 85096 104663 104664 108369 108370 120229 139159 151298 183687
 '@
 # the games of a map: one a side, or one for each of -Player's runs of it.
 function Get-Games($run) {
@@ -283,29 +287,30 @@ function ConvertTo-Ticks([string]$time) {
 }
 # how a game against another run ended. $stand is the link the partner stands at
 # for good ('gate wait @exit_door'), '' for none; its body's reason (#1551) comes before it.
-function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand, [bool]$split) {
+function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand, [string]$route) {
     if ($finished) { return 'finished' }
     if (-not $ended) { return 'FAIL: the game ended early' }
     $body = Get-Body $lines 'recorded_partner'
     $why = @($body.Now, $stand | Where-Object { $_ }) -join ', '
-    if ($split -and $body.Fell -ne '0') { return "FAIL: fell $($body.Fell)" }
+    if ($route -eq 'other' -and $body.Fell -ne '0') { return "FAIL: fell $($body.Fell)" }
     if (-not $why) { return 'FAIL: no finish, and it stands for nothing' }
-    if ($split) { return "split: $why" }
+    if ($route -eq 'other') { return "split: $why" }
     $player = Get-Body $lines 'test_drive'
     $does = if ($player.Now) { "'s body stands for $($player.Now)" } elseif ((Get-All $lines "test_drive: player \d's run has ended").Count) { "'s run at its end" } else { "'s run not at its end" }
-    return "FAIL: stands for $why, the player$does"
+    return "$(if ($route -eq 'unsure') { 'look' } else { 'FAIL' }): stands for $why, the player$does"
 }
 $stands = 'recorded_partner: its body stands at track tick 5 (server tick 6): portals'
 $goesOn = 'recorded_partner: its body goes on from track tick 5 after 3 ticks (portals)'
 foreach ($case in @(
-        @('finished', @(), $true, $true, '', $false),
-        @('FAIL: the game ended early', @($stands), $false, $false, '', $true),
-        @('FAIL: no finish, and it stands for nothing', @($stands, $goesOn), $false, $true, '', $true),
-        @('split: portals', @($stands), $false, $true, '', $true),
-        @('split: portals, gate wait a', @($stands), $false, $true, 'gate wait a', $true),
-        @('FAIL: fell bridge@7; back 0', @('recorded_partner: its body is released at track tick 7 (server tick 8): bridge', $stands), $false, $true, '', $true),
-        @("FAIL: stands for portals, the player's run at its end", @($stands, "test_drive: player 0's run has ended at 1 2 3"), $false, $true, '', $false),
-        @("FAIL: stands for gate wait a, the player's body stands for door", @('test_drive: its body stands at track tick 5 (server tick 6): door'), $false, $true, 'gate wait a', $false))) {
+        @('finished', @(), $true, $true, '', 'record'),
+        @('FAIL: the game ended early', @($stands), $false, $false, '', 'other'),
+        @('FAIL: no finish, and it stands for nothing', @($stands, $goesOn), $false, $true, '', 'other'),
+        @('split: portals', @($stands), $false, $true, '', 'other'),
+        @('split: portals, gate wait a', @($stands), $false, $true, 'gate wait a', 'other'),
+        @('FAIL: fell bridge@7; back 0', @('recorded_partner: its body is released at track tick 7 (server tick 8): bridge', $stands), $false, $true, '', 'other'),
+        @("FAIL: stands for portals, the player's run at its end", @($stands, "test_drive: player 0's run has ended at 1 2 3"), $false, $true, '', 'record'),
+        @("FAIL: stands for gate wait a, the player's body stands for door", @('test_drive: its body stands at track tick 5 (server tick 6): door'), $false, $true, 'gate wait a', 'record'),
+        @("look: stands for portals, the player's run not at its end", @($stands), $false, $true, '', 'unsure'))) {
     $got = Get-Verdict $case[1] $case[2] $case[3] $case[4] $case[5]
     if ($got -ne $case[0]) { throw "Get-Verdict: '$got' where '$($case[0])' was expected" }
 }
@@ -404,7 +409,7 @@ p2sr_pass
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
-            Result    = if ($one.Id) { Get-Verdict $lines ($time -ge 0) $passed $(if ($forGood.Count) { $forGood[-1].Groups[2].Value + ' ' + $forGood[-1].Groups[3].Value } else { '' }) ($otherRoute -contains $one.Id) } elseif ($fails.Count) { 'FAIL: ' + ($fails -join ', ') } else { 'pass' }
+            Result    = if ($one.Id) { Get-Verdict $lines ($time -ge 0) $passed $(if ($forGood.Count) { $forGood[-1].Groups[2].Value + ' ' + $forGood[-1].Groups[3].Value } else { '' }) $(if ($otherRoute -contains $one.Id) { 'other' } elseif ($unsure -contains $one.Id) { 'unsure' } else { 'record' }) } elseif ($fails.Count) { 'FAIL: ' + ($fails -join ', ') } else { 'pass' }
             Finished  = if ($time -ge 0) { 'yes' } else { 'no' }
             Time      = if ($time -ge 0) { "$time" } else { '-' }
             WR        = if ($wr -ge 0) { "$wr" } else { '?' }
