@@ -326,6 +326,28 @@ namespace p2sr::tests {
 			       changes[ 0 ].m_position.m_z == 676.0f;
 		}
 
+		// a floor button tapped between two packets (Team Retrieval's button1):
+		// the same animation, started twice.
+		bool test_press_tapped( ) {
+			demos::PressTracker                  tracker;
+			std::vector< demos::press_change_t > changes;
+			const auto                           packet = [ & ]( std::int32_t tick, std::int64_t sequence, std::int64_t started ) {
+                for( const auto& [ name, integer ] : { std::pair{ "m_nSequence", sequence }, std::pair{ "m_nNewSequenceParity", started } } ) {
+                    demos::send_prop_t prop{ };
+                    prop.m_name = name;
+                    demos::prop_value_t value{ };
+                    value.m_integer = integer;
+                    tracker.prop( 64, "CPropFloorButton", prop, value, false );
+                }
+                tracker.packet( tick, changes );
+			};
+			packet( 100, 1, 7 );
+			packet( 110, 1, 1 );
+			const bool tapped = changes.size( ) == 2 && changes[ 0 ].m_down && !changes[ 1 ].m_down && changes[ 0 ].m_tick == 110 && changes[ 1 ].m_tick == 110;
+			packet( 120, 2, 2 );
+			return tapped && changes.size( ) == 3 && changes[ 2 ].m_down;
+		}
+
 		gate_change_t change( std::int32_t tick, std::int32_t entity, const char* name, gate_prop_t prop, std::int64_t value, std::uint8_t seen, const vector_t& at = { } ) {
 			gate_change_t made{ };
 			made.m_tick   = tick;
@@ -1763,6 +1785,7 @@ namespace p2sr::tests {
 
 		// a link of the walking run blocking at 650 (-1: committed, used at
 		// 660), made and used there, its gate a door at entity 5.
+		// a gate link's is a fizzler: a door the body asks for itself.
 		recorded_partner::link_t link_at( recorded_partner::link_kind_t kind, recorded_partner::link_side_t side, std::int32_t block = 650 ) {
 			recorded_partner::link_t link{ };
 			link.m_kind        = kind;
@@ -1775,7 +1798,7 @@ namespace p2sr::tests {
 			link.m_meeting     = -1;
 			link.m_reach       = -1.0f;
 			gate_t& door       = link.m_gates[ 0 ];
-			door               = named( "door", gate_kind_t::door );
+			door               = named( "door", gate_kind_t::fizzler );
 			door.m_entity      = 5;
 			door.m_prop        = gate_prop_t::sequence;
 			door.m_values[ 0 ] = 1;
@@ -2011,15 +2034,11 @@ namespace p2sr::tests {
 			portal.m_gates[ 1 ]            = named( "blue portal 2", gate_kind_t::portal );
 			portal.m_gates[ 0 ].m_position = entry;
 			portal.m_gates[ 1 ].m_position = exit;
-			hold_rig_t swapped( linked_run( { portal } ) );
-			portal_world( swapped, exit, entry, false );
-			swapped.m_replay.start( 1000 );
-			swapped.follow( 1000, 1150 );
-			const bool waits = swapped.m_replay.track( ) == 650.0;
-			for( std::int32_t index : { 20, 21 } )
-				swapped.m_entities[ static_cast< std::size_t >( index ) ].m_placed = true;
-			swapped.follow( 1151, 1151 );
-			const bool through = waits && swapped.m_replay.track( ) == 651.0;
+			// the pair is the body's: no link stands for it.
+			hold_rig_t free( linked_run( { portal } ) );
+			portal_world( free, exit, entry, false );
+			free.m_replay.start( 1000 );
+			const bool body = on_time( free, 1000, 1080 ) && free.m_replay.waited( ) == 0;
 
 			// the test drive plays exact, but its trip waits in the air for the pair.
 			hold_rig_t drive( linked_run( { portal } ) );
@@ -2034,26 +2053,16 @@ namespace p2sr::tests {
 			drive.follow( 1151, 1152 );
 			const bool drive_goes = drive_waits && drive.m_replay.track( ) > 650.0;
 
-			hold_rig_t standing( linked_run( { portal } ) );
-			portal_world( standing, entry, exit, true );
-			standing.m_replay.start( 1000 );
-			const bool before = on_time( standing, 1000, 1080 ) && standing.m_replay.waited( ) == 0;
-
-			portal.m_lag = 20;
-			hold_rig_t moved( linked_run( { portal } ) );
-			portal_world( moved, entry, exit, true );
-			moved.m_replay.start( 1000 );
-			moved.follow( 1000, 1025 );
-			moved.m_entities[ 20 ].m_position = { 100.0f, 200.0f, 50.0f };
-			moved.follow( 1026, 1030 );
-			const link_state_t& state         = moved.m_replay.link_states( )[ 0 ];
-			const bool          off           = state.m_since < 0 && !state.m_free;
-			moved.m_entities[ 20 ].m_position = entry;
-			moved.follow( 1031, 1060 );
-			const bool back = off && state.m_since == 1031 && state.m_free;
-			if( !( through && before && back && drive_goes ) )
-				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d) drive %d (%d)\n", through, waits, before, back, off, drive_goes, drive_waits );
-			return through && before && back && drive_goes;
+			// either portal may be either end.
+			hold_rig_t swapped( linked_run( { portal } ) );
+			swapped.m_replay.set_exact( true );
+			swapped.m_replay.set_trips_wait( true );
+			portal_world( swapped, exit, entry, true );
+			swapped.m_replay.start( 1000 );
+			const bool before = on_time( swapped, 1000, 1080 );
+			if( !( body && before && drive_goes ) )
+				std::printf( "    clock portal wait: body %d before %d drive %d (%d)\n", body, before, drive_goes, drive_waits );
+			return body && before && drive_goes;
 		}
 
 		// portal hold (AT7): its next shot (the block at 660) waits for the
@@ -2118,7 +2127,6 @@ namespace p2sr::tests {
 			    door, [ & ] { door.m_value = 1; }, "gate wait by value" );
 
 			link_t fizzler              = link_at( link_kind_t::gate, link_side_t::wait );
-			fizzler.m_gates[ 0 ].m_kind = gate_kind_t::fizzler;
 			fizzler.m_gates[ 0 ].m_prop = gate_prop_t::disabled;
 			hold_rig_t field( linked_run( { fizzler } ) );
 			door_world( field, 0 );
@@ -2127,12 +2135,22 @@ namespace p2sr::tests {
 			    field, [ & ] { field.m_value = 1; }, "gate wait by m_bDisabled" );
 
 			link_t mover              = link_at( link_kind_t::gate, link_side_t::wait );
-			mover.m_gates[ 0 ].m_kind = gate_kind_t::mover;
 			mover.m_gates[ 0 ].m_prop = gate_prop_t::movement;
 			hold_rig_t part( linked_run( { mover } ) );
 			door_world( part, 0 );
 			const bool by_part = stands_then_goes(
 			    part, [ & ] { part.m_entities[ 5 ].m_position = { 0.0f, 0.0f, 50.0f }; }, "gate wait by a moved part" );
+
+			// a door or moving part is the body's: no link stands for it.
+			bool body = true;
+			for( const gate_kind_t kind : { gate_kind_t::door, gate_kind_t::mover } ) {
+				link_t gate              = link_at( link_kind_t::gate, link_side_t::wait );
+				gate.m_gates[ 0 ].m_kind = kind;
+				hold_rig_t shut( linked_run( { gate } ) );
+				door_world( shut, 0 );
+				shut.m_replay.start( 1000 );
+				body = body && on_time( shut, 1000, 1080 ) && shut.m_replay.waited( ) == 0;
+			}
 
 			hold_rig_t unreadable( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
 			door_world( unreadable, 0 );
@@ -2141,7 +2159,7 @@ namespace p2sr::tests {
 			const bool never = on_time( unreadable, 1000, 1080 ) && unreadable.m_replay.waited( ) == 0;
 			if( !never )
 				std::printf( "    gate wait unreadable: %.2f\n", unreadable.m_replay.track( ) );
-			return by_value && by_disabled && by_part && never;
+			return by_value && by_disabled && by_part && body && never;
 		}
 
 		// joins, presses (the runner's part heard, or the partner first),
@@ -2587,6 +2605,7 @@ namespace p2sr::tests {
 		    { "partner gates portal on a panel", test_portal_on_panel },
 		    { "partner gates on a parent", test_gate_on_parent },
 		    { "partner press on a parent", test_press_on_parent },
+		    { "partner press tapped", test_press_tapped },
 		    { "partner gates merge and doors", test_merge_and_doors },
 		    { "partner gates built demo", test_built_demo },
 		    { "partner gates world record demos", test_world_record_demos },

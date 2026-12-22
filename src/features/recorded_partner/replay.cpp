@@ -702,7 +702,7 @@ namespace p2sr::recorded_partner {
 			// the partner's own robot (its ground, #1496), and the runner's: from
 			// the runner's own demo of the same run, then as the partner's saw it.
 			const robot_t        theirs = m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
-			demos::robot_track_t runner, partner, seen;
+			demos::robot_track_t runner, partner, seen, hosts;
 			const bool           has_partner = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load.m_robot, partner );
 			bool                 has_runner  = m_load_ok && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), theirs, runner );
 			if( m_load_ok && !other.empty( ) && read_file( other, bytes, max_demo_bytes ) ) {
@@ -715,6 +715,9 @@ namespace p2sr::recorded_partner {
 					runner     = std::move( own );
 					has_runner = true;
 				}
+				// of the two, the guest is the one whose ground the host saw better.
+				if( m_load.m_lag > 0 )
+					demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load.m_robot, hosts );
 				share_outcomes( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
 			}
 			meetings::meetings_t meetings;
@@ -735,6 +738,7 @@ namespace p2sr::recorded_partner {
 			if( m_load_ok )
 				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr,
 				             seen.m_moments.empty( ) ? nullptr : &seen );
+			demos::take_grounds( m_load.m_lag > 0 ? partner : runner, m_load.m_lag > 0 ? hosts : seen );
 			if( has_partner )
 				build_body( m_load, partner, has_runner ? &runner : nullptr );
 			m_loaded.store( true, std::memory_order_release );

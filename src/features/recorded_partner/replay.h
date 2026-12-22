@@ -1058,7 +1058,7 @@ namespace p2sr::recorded_partner {
 		// our game as the body's rules read it, now.
 		body_world_t body_world( );
 		// a door's part has the recorded change's value; a moving part has moved.
-		bool gate_open( const demos::gate_change_t& state );
+		bool gate_open( const demos::gate_change_t& state, std::int32_t age );
 		// the portals a stretch came out of are served, its projector is on.
 		bool carrier_serves( const demos::carrier_use_t& use );
 		// the body stands for a reason (none: it goes on), from a server tick on.

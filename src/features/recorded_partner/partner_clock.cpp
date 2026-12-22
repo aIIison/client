@@ -184,6 +184,14 @@ namespace p2sr::recorded_partner {
 			       ( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] );
 		}
 
+		// a wait for what the body asks for itself, when it gets there: a pair to
+		// go through, a bridge or funnel under it, a door or moving part on its way.
+		bool bodys( const link_t& link ) noexcept {
+			return link.m_side == link_side_t::wait &&
+			       ( ( link.m_kind == link_kind_t::portal && !single( link ) ) || link.m_kind == link_kind_t::carrier ||
+			         ( link.m_kind == link_kind_t::gate && ( link.m_gates[ 0 ].m_kind == demos::gate_kind_t::door || link.m_gates[ 0 ].m_kind == demos::gate_kind_t::mover ) ) );
+		}
+
 		bool mover( const demos::gate_t& gate ) noexcept {
 			return gate.m_kind == demos::gate_kind_t::mover || gate.m_prop == demos::gate_prop_t::movement;
 		}
@@ -477,6 +485,9 @@ namespace p2sr::recorded_partner {
 			const demos::gate_change_t& change = m_demo.m_gate_changes[ state ];
 			const demos::gate_t&        gate   = m_demo.m_gates[ index ];
 			find_ours( m_change_live[ state ], change.m_entity, change.m_name, keep_rest );
+			// after a loaded savestate, what it is already in is old enough.
+			if( keep_rest && gate_open( change, 0 ) )
+				m_change_live[ state ].m_moved = std::numeric_limits< std::int32_t >::min( ) / 2;
 			if( m_gate_entities[ index ].m_count > 0 )
 				continue;
 			first[ index ] = m_gate_indices.size( );
@@ -496,15 +507,20 @@ namespace p2sr::recorded_partner {
 			m_gate_entities[ index ].m_indices = m_gate_indices.data( ) + first[ index ];
 	}
 
-	bool Replay::gate_open( const demos::gate_change_t& state ) {
+	bool Replay::gate_open( const demos::gate_change_t& state, std::int32_t age ) {
 		watched_t& ours = m_change_live[ static_cast< std::size_t >( &state - m_demo.m_gate_changes.data( ) ) ];
 		if( state.m_kind == demos::gate_kind_t::mover ) {
 			watch( ours, state.m_name, m_last_tick );
-			return ours.m_index < 0 || ours.m_moving;
+		} else {
+			std::int64_t value{ };
+			if( ours.m_index < 0 || !field_name( state.m_prop ) || !m_sources.m_field ||
+			    !m_sources.m_field( m_sources.m_context, ours.m_index, field_name( state.m_prop ), value ) )
+				return true;
+			if( value == state.m_value && !ours.m_moving )
+				ours.m_moved = m_last_tick;
+			ours.m_moving = value == state.m_value;
 		}
-		std::int64_t value{ };
-		return ours.m_index < 0 || !field_name( state.m_prop ) || !m_sources.m_field ||
-		       !m_sources.m_field( m_sources.m_context, ours.m_index, field_name( state.m_prop ), value ) || value == state.m_value;
+		return ours.m_index < 0 || ( ours.m_moving && m_last_tick - ours.m_moved >= age );
 	}
 
 	bool Replay::carrier_serves( const demos::carrier_use_t& use ) {
@@ -551,8 +567,8 @@ namespace p2sr::recorded_partner {
 		world.m_carrier_serves = []( void* context, const demos::carrier_use_t& use ) {
 			return static_cast< Replay* >( context )->carrier_serves( use );
 		};
-		world.m_gate_open = []( void* context, const demos::gate_change_t& state ) {
-			return static_cast< Replay* >( context )->gate_open( state );
+		world.m_gate_open = []( void* context, const demos::gate_change_t& state, std::int32_t age ) {
+			return static_cast< Replay* >( context )->gate_open( state, age );
 		};
 		world.m_portal_near = []( void* context, const vector_t& place, float reach ) {
 			Replay& replay = *static_cast< Replay* >( context );
@@ -612,6 +628,10 @@ namespace p2sr::recorded_partner {
 				link_state_t& state = m_states[ index ];
 				if( state.m_free || m_live[ index ].m_unreadable )
 					continue;
+				if( bodys( link ) && !trip_stop( link ) ) {
+					state.m_free = true;
+					continue;
+				}
 				const bool near = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
 				// a hold on the partner's portals is watched a ramp before its
 				// pair stands: the runner may go through as the partner's shot
@@ -717,6 +737,12 @@ namespace p2sr::recorded_partner {
 			m_into = std::min( m_into + m_rate * static_cast< double >( ran ), std::max( m_stop, m_into ) );
 			set_stand( body_reason_t::none, server_tick );
 		} else {
+			// since when a door is as the run's was: watched from the run's own change on.
+			for( const body_item_t& item : m_demo.m_items ) {
+				if( item.m_kind == body_item_kind_t::gate && track < static_cast< double >( item.m_tick ) &&
+				    track >= static_cast< double >( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick ) )
+					gate_open( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], 0 );
+			}
 			const body_world_t world  = body_world( );
 			const auto         stands = [ & ]( double into ) {
                 const body_step_t step = next_step( m_demo, static_cast< std::int32_t >( std::floor( start + into ) ), world );

@@ -57,6 +57,9 @@ namespace p2sr::demos {
 			bool         m_down{ };     // away from m_rest
 			bool         m_touched{ };  // by this packet
 			bool         m_seen{ };     // in an earlier packet
+			// how many times its animation was started, modulo 8: this packet's, and as of the last.
+			std::int64_t m_started{ };
+			std::int64_t m_started_before{ -1 };
 		};
 		std::unordered_map< std::int32_t, entity_t > m_entities;
 		EntityPlaces                                 m_places;

@@ -83,13 +83,13 @@ namespace p2sr::tests {
 				}
 			}
 			// the partner in the air from its jump after tick 20 to its landing on
-			// ground at 40.
+			// ground at 40. the packet after shows it.
 			void jump( std::int32_t ground = 0 ) {
 				walk( 20 );
 				walk( 39, 40.0f );
 				walk( 60 );
-				m_partner.m_grounds.push_back( { 21, -1 } );
-				m_partner.m_grounds.push_back( { 40, ground } );
+				m_partner.m_grounds.push_back( { 22, -1 } );
+				m_partner.m_grounds.push_back( { 41, ground } );
 			}
 			void build( ) {
 				build_body( m_demo, m_partner, &m_runner );
@@ -104,6 +104,7 @@ namespace p2sr::tests {
 			bool         m_pair{ true };
 			bool         m_carrier{ true };
 			bool         m_gate{ true };
+			std::int32_t m_gate_age{ 1000 };
 			bool         m_portal{ };
 			std::int32_t m_in_way{ -1 };  // the entity a sweep of the body hits
 			std::int32_t m_inside{ -1 };  // the one it starts in
@@ -156,8 +157,9 @@ namespace p2sr::tests {
 				world.m_carrier_serves = []( void* context, const demos::carrier_use_t& ) {
 					return static_cast< game_t* >( context )->m_carrier;
 				};
-				world.m_gate_open = []( void* context, const demos::gate_change_t& state ) {
-					return static_cast< game_t* >( context )->m_gate && state.m_value == 1;
+				world.m_gate_open = []( void* context, const demos::gate_change_t& state, std::int32_t age ) {
+					game_t& game = *static_cast< game_t* >( context );
+					return game.m_gate && state.m_value == 1 && game.m_gate_age >= age;
 				};
 				world.m_portal_near = []( void* context, const vector_t&, float reach ) {
 					return static_cast< game_t* >( context )->m_portal && reach == portal_zone;
@@ -340,8 +342,8 @@ namespace p2sr::tests {
 			for( const std::int32_t under : { bridge_entity, runner_entity } ) {
 				run_t run;
 				run.walk( 30 );
-				run.m_partner.m_grounds.push_back( { 10, under } );
-				run.m_partner.m_grounds.push_back( { 20, 0 } );
+				run.m_partner.m_grounds.push_back( { 11, under } );
+				run.m_partner.m_grounds.push_back( { 21, 0 } );
 				run.build( );
 				game_t game;
 				game.m_floor = false;
@@ -357,7 +359,7 @@ namespace p2sr::tests {
 			// is there when ours is under it, or the pair is.
 			run_t run;
 			run.walk( 30 );
-			run.m_partner.m_grounds.push_back( { 10, bridge_entity } );
+			run.m_partner.m_grounds.push_back( { 11, bridge_entity } );
 			run.gate( "one", gate_kind_t::portal, 5, -1, run.m_demo.m_moments[ 12 ].m_position, 1 );
 			run.gate( "two", gate_kind_t::portal, 5, -1, { 0.0f, 5000.0f, 0.0f }, 1 );
 			run.m_demo.m_gates[ 0 ].m_portal = 1;
@@ -396,26 +398,6 @@ namespace p2sr::tests {
 			if( flights.size( ) != 1 || flights[ 0 ].m_takeoff != 20 || flights[ 0 ].m_landing != 40 || run.m_demo.m_on_ground.size( ) != 61 || !verdict_is( run, body_item_kind_t::funnel, body_verdict_t::required ) )
 				return false;
 
-			// a guest's ground goes to nothing up to a packet late: its rise says it.
-			run_t late;
-			late.jump( );
-			late.m_partner.m_grounds[ 1 ].m_tick = 23;
-			for( std::size_t index = 21; index < 40; ++index )
-				late.m_demo.m_moments[ index ].m_position.m_z = 5.0f * static_cast< float >( index - 20 );
-			late.build( );
-			if( late.m_demo.m_flights.size( ) != 1 || late.m_demo.m_flights[ 0 ].m_takeoff != 20 )
-				return false;
-
-			// a hop, landing at 30: its ground only comes when it rises again.
-			run_t hop;
-			hop.jump( );
-			hop.m_partner.m_grounds = { { 0, 0 }, { 21, -1 }, { 32, 0 }, { 34, -1 }, { 40, 0 } };
-			for( std::size_t index = 21; index < 40; ++index )
-				hop.m_demo.m_moments[ index ].m_position.m_z = 5.0f * std::fabs( static_cast< float >( index ) - 30.0f );
-			hop.build( );
-			if( hop.m_demo.m_flights.size( ) != 2 || hop.m_demo.m_flights[ 0 ].m_landing != 30 || hop.m_demo.m_flights[ 1 ].m_takeoff != 30 || hop.m_demo.m_on_ground[ 32 ] )
-				return false;
-
 			// up a slope, always on something: no flight.
 			run_t slope;
 			slope.walk( 60 );
@@ -428,7 +410,7 @@ namespace p2sr::tests {
 			// a track that ends in the air has no landing, one that starts in it no takeoff.
 			run_t ends;
 			ends.walk( 30 );
-			ends.m_partner.m_grounds = { { 0, -1 }, { 5, 0 }, { 25, -1 } };
+			ends.m_partner.m_grounds = { { 0, -1 }, { 5, 0 }, { 26, -1 } };
 			ends.build( );
 			return ends.m_demo.m_flights.size( ) == 1 && ends.m_demo.m_flights[ 0 ].m_takeoff == 24 && ends.m_demo.m_flights[ 0 ].m_landing == -1;
 		}
@@ -578,10 +560,22 @@ namespace p2sr::tests {
 				static bool  same;
 				same              = one.m_same;
 				game.m_inside     = one.m_inside;
-				world.m_gate_open = []( void*, const demos::gate_change_t& ) {
+				world.m_gate_open = []( void*, const demos::gate_change_t&, std::int32_t ) {
 					return same;
 				};
 				if( flight_blocked( door.m_demo, door.m_demo.m_flights[ 0 ], world ) != one.m_reason )
+					return false;
+			}
+			// a door that only began to open: the run's had been at it for 5 ticks at the takeoff.
+			run_t opening;
+			opening.jump( );
+			opening.door( { 118.0f, 0.0f, 40.0f }, 1, 15, 60 );
+			opening.build( );
+			for( const std::int32_t age : { 4, 5 } ) {
+				game_t game;
+				game.m_gate_age = age;
+				game.m_inside   = door_entity;
+				if( takeoff( opening, game ) != ( age < 5 ? body_reason_t::door : body_reason_t::none ) )
 					return false;
 			}
 			// a moving part it lands on must have come, though nothing is in the way.
@@ -651,6 +645,9 @@ namespace p2sr::tests {
 			const bool      has_io = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
 			mark_trips( demo.m_moments, run.m_partner.m_trips );
 			build_links( demo, nullptr, has_io ? &io : nullptr, &run.m_runner, &run.m_partner );
+			demos::robot_track_t host;
+			if( demo.m_lag > 0 && demos::read_robot_track( theirs, other.size( ), robot, host ) )
+				demos::take_grounds( run.m_partner, host );
 			run.m_demo = std::move( demo );
 			run.build( );
 			return true;
@@ -678,8 +675,8 @@ namespace p2sr::tests {
 				const recorded_t& now = *static_cast< recorded_t* >( context );
 				return use.m_source < 0 || std::any_of( now.m_demo->m_gates.begin( ), now.m_demo->m_gates.end( ), [ & ]( const demos::gate_t& gate ) { return gate.m_kind == gate_kind_t::portal && gate.m_entity == use.m_source && gate.m_open <= now.m_tick; } );
 			};
-			world.m_gate_open = []( void* context, const demos::gate_change_t& state ) {
-				return state.m_tick <= static_cast< recorded_t* >( context )->m_tick;
+			world.m_gate_open = []( void* context, const demos::gate_change_t& state, std::int32_t age ) {
+				return state.m_tick + age <= static_cast< recorded_t* >( context )->m_tick;
 			};
 			world.m_portal_near = []( void*, const vector_t&, float ) {
 				return false;

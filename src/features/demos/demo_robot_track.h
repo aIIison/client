@@ -88,6 +88,11 @@ namespace p2sr::demos {
 	// grounds, funnels and trips from then on are added.
 	void continue_track( robot_track_t& track, const robot_track_t& seen );
 
+	// a guest's own demo has its ground once a packet, every 3 or 4 ticks; the
+	// host's demo of the same run has it every tick. the track takes that one,
+	// and keeps its own while the host didn't see it and after its last tick.
+	void take_grounds( robot_track_t& track, const robot_track_t& host );
+
 	// who recorded a demo: the robot of its player (none for single player)
 	// and whether both robots played on that one game (Solo Co-op: the
 	// second player's commands are in it too).

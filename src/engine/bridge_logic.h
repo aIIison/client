@@ -326,7 +326,8 @@ namespace p2sr {
 	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) noexcept;
 
 	// which entities a sweep meets: with only, the count listed ones and
-	// nothing else; without, everything but skip.
+	// nothing else; without, everything but skip, or with a count only the
+	// entities but skip.
 	class SweepFilter final : public sdk::ITraceFilter {
 	public:
 		SweepFilter( const std::int32_t* only, std::size_t count, std::int32_t skip ) noexcept

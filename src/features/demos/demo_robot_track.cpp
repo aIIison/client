@@ -337,6 +337,31 @@ namespace p2sr::demos {
 		return entity_at( track.m_funnels, tick );
 	}
 
+	void take_grounds( robot_track_t& track, const robot_track_t& host ) {
+		if( host.m_grounds.empty( ) || host.m_moments.empty( ) )
+			return;
+		std::vector< track_ground_t > out;
+		std::vector< track_gap_t >    unseen = host.m_gaps;
+		if( unseen.empty( ) || unseen.back( ).m_to >= 0 )
+			unseen.push_back( { host.m_moments.back( ).m_tick, -1 } );
+		std::int32_t from = std::numeric_limits< std::int32_t >::min( );
+		const auto   add  = [ & ]( const robot_track_t& of, std::int32_t until ) {
+            if( const std::int32_t ground = entity_at( of.m_grounds, from ); from > of.m_grounds.front( ).m_tick )
+                out.push_back( { from, ground } );
+            std::copy_if( of.m_grounds.begin( ), of.m_grounds.end( ), std::back_inserter( out ), [ & ]( const track_ground_t& one ) {
+                return one.m_tick >= from && one.m_tick < until && ( out.empty( ) || one.m_tick > out.back( ).m_tick );
+            } );
+            from = until;
+		};
+		for( const track_gap_t& gap : unseen ) {
+			add( host, gap.m_from + 1 );
+			if( !track.m_grounds.empty( ) )
+				add( track, gap.m_to < 0 ? std::numeric_limits< std::int32_t >::max( ) : gap.m_to );
+			from = gap.m_to;
+		}
+		track.m_grounds = std::move( out );
+	}
+
 	void continue_track( robot_track_t& track, const robot_track_t& seen ) {
 		const std::int32_t end   = track.m_moments.empty( ) ? std::numeric_limits< std::int32_t >::min( ) : track.m_moments.back( ).m_tick;
 		const auto         after = [ end ]( const auto& one ) {

@@ -2100,9 +2100,11 @@ namespace p2sr::tests {
 			const SweepFilter  listed{ only, 2, 298 };
 			const SweepFilter  none{ only, 0, -1 };
 			const SweepFilter  all{ nullptr, 0, 2 };
+			const SweepFilter  entities{ nullptr, 1, 2 };
 			return listed.hits( 2 ) && listed.hits( 298 ) && !listed.hits( 0 ) && !listed.hits( 3 ) && listed.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY &&
 			       !none.hits( 2 ) && !none.hits( 0 ) && none.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY && all.hits( 0 ) && all.hits( 298 ) && !all.hits( 2 ) &&
-			       all.GetTraceType( ) == sdk::TraceType_t::TRACE_EVERYTHING;
+			       all.GetTraceType( ) == sdk::TraceType_t::TRACE_EVERYTHING && entities.hits( 298 ) && !entities.hits( 2 ) &&
+			       entities.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY;
 		}
 
 		// #1548: the ray is the box's centre and half size, and leads back to

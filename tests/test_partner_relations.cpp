@@ -232,10 +232,11 @@ namespace p2sr::tests {
 			void trip( robot_track_t& track, const vector_t& to ) {
 				moves( track, track.m_moments.back( ).m_tick + 1, to );
 			}
-			// off the ground from its first tick there to the tick it lands on.
+			// off the ground from its first tick there to the tick it lands on:
+			// the packet after each shows it.
 			void flies( robot_track_t& track, std::int32_t from, std::int32_t landing ) {
-				track.m_grounds.push_back( { from, -1 } );
-				track.m_grounds.push_back( { landing, 0 } );
+				track.m_grounds.push_back( { from + 1, -1 } );
+				track.m_grounds.push_back( { landing + 1, 0 } );
 			}
 			// the partner's portals: the first up from tick 10, the second as
 			// given. the shots are outcome_early before what they changed.

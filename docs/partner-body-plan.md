@@ -70,13 +70,10 @@ That covers:
 
 - **P**: the partner. **R**: the runner (the human).
 - **Track tick** `t`: a tick of P's recording. `p(t)`: where `Replay::place` puts P for it.
-- **On the ground** at `t`: `demos::ground_at( P's robot track, t ) != -1`, except that a run of
-  such ticks ends where the robot left: its last ticks, at most `max_step` (4), don't count while
-  the path moves up or down faster than `standing_speed` or went through a portal. The recorded
-  ground is only as new as the demo's last packet (a tick late for a host, up to a packet for a
-  guest), so it goes on after a jump or a fall. Nowhere else: a robot on stairs, a slope or a lift
-  moves up and down while it stands (a quarter of the records' flights would be such walks). When
-  nothing is left (a landing it jumped off before the packet came), its lowest tick there counts.
+- **On the ground** at `t`: `demos::ground_at( P's robot track, t + 1 ) != -1`: the packet of a
+  server tick shows what ran up to the tick before it. A guest's own demo has a packet only every 3
+  or 4 ticks, so a guest's ground comes from the host's demo of the run, which has one every tick
+  (`demos::take_grounds`). A robot on stairs, a slope or a lift stands while it moves up and down.
 - **World ground**: ground entity 0. It can't be missing, so it is never checked. Next to a portal
   a robot stands on the portal's own copy of the world round it, an entity (`CPSCollisionEntity`);
   the robot track reads that as 0 too.
@@ -138,12 +135,14 @@ for good against a wall it only grazes. Loose objects don't block P (as today).
   `body_lift` when P's recorded ground at `t` is R. What is left of P's width, at most 3 units,
   is pushed sideways off R when P is placed (`beside`), never up or down: the game holds a player
   another one is placed in.
-- floor: x and y the player's whole width (`hull_half`, 16: its last unit on an edge holds it),
-  z 0 to 1, moved from `p(t) + (0 0 floor_reach)` to `p(t) - (0 0 floor_reach)` (18, the game's
-  step height: on stairs the path is that far over the step below), against everything but P.
-  There is a floor when it hits. That wide it can start in a wall P stands at, which says nothing:
-  then the sweep's own width decides, and there is a floor when it hits or starts solid.
-- a floor's last `max_step` ticks aren't checked: P may already be on the next one ("Words").
+- floor: only entities, since the recorded ground is one: with the world, a hull as wide as the
+  player would start in the wall P stands at. x and y the player's width and the track's error over
+  it (19: its last unit on an edge holds it), z 0 to 1, moved from `p(t) + (0 0 floor_reach)` to
+  `p(t) - (0 0 floor_reach)` (18, the game's step height: on stairs the path is that far over the
+  step below), against everything but P. There is a floor when it hits. Starting in something says
+  nothing (a door beside it): then the sweep's own width decides, and starting in it counts too.
+- a floor's last `max_step` ticks aren't checked: without the host's demo, P may already be on the
+  next one.
 - a floor P stood on within `portal_zone` of a linked pair's portal may be at the pair's other end,
   where no trace from here finds it. Such a floor has that pair, as a trip: it is there when the
   hull hits, or when the pair serves; and its verdict is the trip's.
@@ -187,7 +186,7 @@ Each item gets one **verdict**, also at build, from the recording alone:
 | funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`, none when straight from the projector) and that portal's partner were placed at `a`, and its projector, if it changed, was on | trusted |
 | floor on R | the recording's R at `a` was within 32 units of where it was at `L` | trusted |
 | floor on anything else | never | ignored |
-| gate | its state there began at or before `a` | ignored |
+| gate | its state there began at or before `a`. Ours is there when it has been in that state for as long as the run's had at `a`: a door that only begins to open has the same value, and is still in the way | ignored |
 
 A pair of P's own whose last portal came after `a` is **ignored**: P places it itself in the
 air, so it neither can be there at the takeoff nor has anything to do with where R is.
@@ -341,7 +340,9 @@ reached only after the touch and before its next touch.
 ## What stays of the links
 
 P's own needs are now Rules 1 to 3, and what R needs from P is Rule 5. The links that stay are
-P's acts that run out by themselves, and the few needs a body can't see.
+P's acts that run out by themselves, and the few needs a body can't see. Adaptive already doesn't
+stand for a portal (both of a pair), carrier, door or mover wait: beside the body's own check they
+stood the partner a second time, some in the air, and it came too late for what followed.
 
 | Kind (`link_kind_t`) | Side | Verdict |
 |---|---|---|

@@ -68,15 +68,16 @@ namespace p2sr::recorded_partner {
 		void* m_context;
 		// a box moved from one place to another, as EngineBridge::sweep. what
 		// it can't be asked (false) counts as free.
+		// only null and a count of 1: every entity, not the world.
 		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only,
 		                   std::size_t count, std::int32_t skip, sweep_t& out );
 		// some robot's two live portals do the recorded pair's job.
 		bool ( *m_pair_serves )( void* context, const demos::gate_t& entry, const demos::gate_t& exit );
 		// the portals the recorded stretch came out of are served, its projector is on.
 		bool ( *m_carrier_serves )( void* context, const demos::carrier_use_t& use );
-		// our door or moving part is as the recorded change left it: as the
-		// run's partner went past it.
-		bool ( *m_gate_open )( void* context, const demos::gate_change_t& state );
+		// our door or moving part is as the recorded change left it, as the
+		// run's partner went past it, and has been for age ticks.
+		bool ( *m_gate_open )( void* context, const demos::gate_change_t& state, std::int32_t age );
 		// a linked portal's middle is within reach of place.
 		bool ( *m_portal_near )( void* context, const vector_t& place, float reach );
 
@@ -121,6 +122,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1 not known
 		std::int32_t     m_carrier{ -1 };                       // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
 		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it
+		std::int32_t     m_state_age{ };                        // how long it had been so at its flight's takeoff
 		std::int32_t     m_state_end{ -1 };                     // the tick of the door's next other state; -1 none
 		bool             m_on_runner{ };                        // a floor: the runner
 		bool             m_landing{ };                          // a moving part's: the flight lands on it
@@ -138,10 +140,8 @@ namespace p2sr::recorded_partner {
 
 	// whether a robot is on the ground on each tick from 0 to its last moment
 	// (its moments on the run's clock, portal trips marked, and its robot
-	// track): its recorded ground is something. that is only as new as a
-	// demo's last packet, so it says so for up to max_step ticks after the
-	// robot jumped, fell or went through a portal: those don't count. of a
-	// landing it left again before the packet, its lowest tick does.
+	// track): it stood on something, as the packet of the tick after says (one
+	// shows what ran up to the tick before it).
 	void on_ground_ticks( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, std::vector< bool >& out );
 
 	// the flights in them, by tick, without their items. one with no ground

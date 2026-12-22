@@ -433,7 +433,8 @@ namespace p2sr {
 		// docs/re/traces.md). with only, it meets just the count entities
 		// whose indices are listed (none for a count of 0), and neither the
 		// world nor static props; with only null it meets everything but the
-		// entity skip. false, and out untouched, when the engine's trace
+		// entity skip, or for a count over 0 every entity but skip and neither
+		// of those two. false, and out untouched, when the engine's trace
 		// isn't known on this OS or the server doesn't run in this process
 		// (a coop guest). no hook, never allocates. game thread only.
 		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
