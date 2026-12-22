@@ -82,10 +82,47 @@ namespace p2sr::sdk {
 	static_assert( offsetof( channel_t, sfx ) == 0x8, "channel_t ABI changed" );
 	static_assert( sizeof( channel_t ) == 0x14c, "channel_t ABI changed" );
 
+	// one sound file's place in a header cache.
+	struct sound_header_entry_t {
+		static constexpr int unchecked{ -2 };
+
+		int m_header_size;  // of the file its header was read from
+		int m_file_size;    // of the file as it is now
+		int m_header;
+	};
+
+	// the headers of many sound files, kept in one file under maps/soundcache.
+	struct sound_header_cache_t {
+		using entries_t = utl_map_t< void*, sound_header_entry_t >;  // by file name handle
+
+		static constexpr int          expected_version{ 3 };
+		static constexpr int          checks_size{ 1 };
+		static constexpr std::uint8_t never_checks_files{ 1 << 0 };
+		static constexpr std::uint8_t changed{ 1 << 3 };  // the engine writes the file at its shutdown
+
+		void*        m_table;
+		entries_t    m_entries;
+		std::uint8_t m_unknown_18[ 0x2c ];
+		int          m_version;
+		std::uint8_t m_unknown_48[ 0x8 ];
+		int          m_check;  // how a file is compared with its entry
+		std::uint8_t m_flags;
+	};
+
+	static_assert( sizeof( *sound_header_cache_t::entries_t::m_memory ) == 0x18, "sound_header_entry_t ABI changed" );
+	static_assert( offsetof( sound_header_cache_t, m_version ) == 0x44, "sound_header_cache_t ABI changed" );
+	static_assert( offsetof( sound_header_cache_t, m_check ) == 0x50, "sound_header_cache_t ABI changed" );
+	static_assert( offsetof( sound_header_cache_t, m_flags ) == 0x54, "sound_header_cache_t ABI changed" );
+
 	// audiosourcecache: every sound file's header.
 	class CAudioSourceCache final : public Interface {
 	public:
 		static constexpr std::size_t rebuild_cache_entry_slot{ 6 };
+
+		// the game's own cache (_master.cache), used by every map without one of its own.
+		sound_header_cache_t* master( std::ptrdiff_t offset ) noexcept {
+			return field< sound_header_cache_t* >( offset );
+		}
 
 		void RebuildCacheEntry( int type, bool stream, CSfxTable* sfx ) {
 			call_virtual< void, int, bool, CSfxTable* >( this, rebuild_cache_entry_slot, type, stream, sfx );

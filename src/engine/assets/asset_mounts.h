@@ -152,6 +152,14 @@ namespace p2sr {
 		// only when no map is loaded, never in the frame a map was left.
 		SoundReload::result_t reload_sounds( contains_fn_t contains, void* context );
 
+		// after mounts changed, with the sound files that changed
+		// ("sound/<path>"). on while a VPK that may hold sounds is mounted: the
+		// game reads those files' headers, not only the list it ships with.
+		void read_sound_files( bool on, const std::vector< std::string >& changed ) {
+			if( m_file_system )
+				m_sounds.read_files( on, *m_file_system, changed );
+		}
+
 	private:
 		// every material the material system holds is marked changed, so
 		// each one's shaders build their command buffers again at its next

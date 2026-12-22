@@ -360,6 +360,7 @@ namespace p2sr::game {
 		std::size_t file_system_add_vpk_file_slot{ };
 		std::size_t file_system_remove_vpk_file_slot{ };
 		std::size_t file_system_async_finish_all_slot{ };
+		std::size_t file_system_find_or_add_file_name_slot{ };
 		std::size_t material_system_reload_files_slot{ };
 
 		// a texture reloaded in place gets new shader API handles when its
@@ -411,6 +412,10 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_sound_purge_sfx_table{ };
 		const char*    sound_cache_init{ };
 		std::ptrdiff_t xref_sound_cache_init_cache{ };
+		// where audiosourcecache picks the map's or the master header cache
+		// (GetInfo): the byte at the xref is the master one's offset in it.
+		const char*    sound_header_cache{ };
+		std::ptrdiff_t xref_sound_header_cache_master{ };
 		// the purge's last step: the async wave data cache's flush of
 		// every unlocked entry, after the
 		// sources are gone. the operand at the xref is the pointer to the

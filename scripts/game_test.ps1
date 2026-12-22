@@ -153,6 +153,10 @@ try {
         # the game's own console log (-condebug) from the test profile, with -KeepData.
         $console = Join-Path $started.Profile 'console.log'
         if ($KeepData -and (Test-Path -LiteralPath $console)) { Copy-Item -LiteralPath $console -Destination (Join-Path $data 'logs/console.log') }
+        # the profile's copy of the sound cache: for a player the game would have written its own folder.
+        $cache = 'maps/soundcache/_master.cache'
+        $times = @((Join-Path $Game "portal2/$cache"), (Join-Path $started.Profile $cache)) | ForEach-Object { (Get-Item -LiteralPath $_ -ErrorAction SilentlyContinue).LastWriteTimeUtc }
+        if ($times[0] -ne $times[1]) { Write-Host "the game rewrote its sound cache, $cache" }
     }
     if ($started) { Stop-BackgroundGame $started }
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host "  $_" } }

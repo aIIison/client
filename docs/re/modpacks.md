@@ -469,7 +469,8 @@ How the engine keeps a sound, from the copy above (REA, Ghidra; addresses at ima
   `maps/soundcache` at `+0x48`). Slot 4, `GetInfo( type, stream, sfx )` (`0x10044320`), formats
   `"sound/%s"` and looks it up (`0x10043d30`): the entry's file size is checked against the
   stored one only the first time (a stamp of `-2` means not checked yet), so a file that changes
-  after its first use keeps its old header. A source asks for it when it is made (type 1 from
+  after its first use keeps its old header. The game's own cache doesn't even check once
+  ([below](#the-cache-the-game-ships-never-looks-at-the-files-1654)). A source asks for it when it is made (type 1 from
   the wave source, `0x1003f6b0`; 2 from the MP3 source, `0x10035e70`). Slot 6,
   `RebuildCacheEntry( type, stream, sfx )` (`0x10044400`), resets that entry's stamp and reads
   the header again (`0x10043df0`, then `CAudioSourceCachedInfo` slot 2 `0x100414c0`, which makes
@@ -508,7 +509,7 @@ The client does what the purge does, per changed sound (`src/engine/assets/sound
    that has a source it calls the source's `CacheUnload` (slot 17), deletes it (slot 0 with 1)
    and nulls the pointer;
 3. it flushes the async wave data cache, as the purge's last step does (below);
-4. for each sound it dropped, it calls `audiosourcecache`'s `RebuildCacheEntry` (slot 6, type 1
+4. for each changed sound in the table no channel plays, loaded or not, it calls `audiosourcecache`'s `RebuildCacheEntry` (slot 6, type 1
    for `.wav`, 2 for `.mp3`), so the header is read again from the file the file system finds
    now.
 
@@ -596,8 +597,8 @@ So the client:
 - never calls the sound system while a map is loaded or loading;
 - queues the changed sounds and drops them after `Modpacks::sound_drop_frames` (30) frames in a
   row with no map, never in the frame one was left;
-- rebuilds the header only of sounds it dropped (a sound never loaded has nothing stale, and its
-  first play reads the file);
+- rebuilds the header of every changed sound in the table but those playing (#1654; before, only
+  of those it dropped);
 - flushes the wave data cache as the purge does.
 
 - **Evidence:** string searches `ev_81312a826f34`, `ev_c8d7ccc356b7`, `ev_93d53e2721ff`,
@@ -611,6 +612,55 @@ So the client:
   `research/rea/modpacks-416/sounds-416.evidence.json`.
 - **Confidence:** observed (layouts, slots, calls, the old length in game); inferred (the names,
   and that bit `0x20` marks a sound the new map doesn't use).
+
+### The cache the game ships never looks at the files (#1654)
+
+`tests/game/modpacks.ps1` failed at the beep's first play: `Failed to load sound
+'p2sr_test\beep.wav'. File is missing from disk/repository.`, for every player since modpacks
+exist. The tests passed until #784 because their profile had no `_master.cache`, so the game built
+one ("`.cache load failed, forcing rebuild`") that does look at the files. From `engine.dll`
+(SHA-256 `a9c3aa41…`, the build of 2026-12-07; REA, Ghidra):
+
+- **The master cache** is loaded from `maps/soundcache/_master.cache` (`0x10044d00`, then
+  `0x10044850`) with the version 3 (`+0x44`), the check type 1, the file's size (`+0x50`), and bit
+  `1` of the flags at `+0x54` set: never check the files.
+- **The entries** are a `CUtlMap` by file name handle at `+0x4` (nodes of `0x18` bytes): the size of
+  the file the header is from, the file's size now (`-2`: not compared yet) and the header's index.
+  The load (`0x10043bd0`) sets every listed entry's second size to the first with that bit, so they
+  all count as compared. No entry is ever taken out.
+- **The lookup** (`0x10043960`): with that bit, an entry not compared yet takes its stored size for
+  the file's too, so nothing is rebuilt. A file the cache doesn't list gets an empty entry: its source
+  can't be made (`0x10040ee0`) and `S_LoadSound` (`0x10017ce0`) calls it missing. A listed one
+  keeps the listed header, whatever the modpack's file holds: `button_synth_positive_01.wav`,
+  replaced by a beep of 8820 bytes, still played as 259620 bytes in 4-bit samples. Without the
+  bit it asks the file system for the size and reads the header again when it differs.
+- **The write.** A rebuild sets bit `8` (changed), and the sound system's shutdown (`0x10043920`,
+  `0x10043360`) then saves the cache (`0x10042ca0`). So after `RebuildCacheEntry` the game wrote
+  `_master.cache` in its own folder at quit. Seen in a test profile: with the modpack on at quit the
+  file changed, and the next start without any modpack played the stock sound with the modpack's
+  length.
+
+So the client (`SoundReload::read_files`, after every change of the mounts) clears the never-check
+bit while a VPK that may hold sounds is mounted and sets it again after. The entries of the files
+that changed get the sizes `0` and `-2`, so the engine's next lookup reads the header from the file,
+in a running map too. A source copies its header when it is made (`0x1003f4e0`), so a loaded sound
+keeps its own. `SoundReload::remove`, in the game's `ClientShutdown`, clears the changed bit, so the
+engine has nothing to save. The file name handles come from the file system's
+`FindOrAddFileName` (slot 39, `0x100433a0` calls it for the entries' own keys).
+
+The master cache's offset in `audiosourcecache` is read from `GetInfo` (`0x10043f50`), which picks
+the map's cache or the master one: `8B 46 48 83 C4 10 85 C0 74 04 8B F0 EB 03 8B 76 44` (one match,
+`0x10043fa0`), the offset's byte at `+0x10`. The version and the check type have to be what is said
+above, else the sound reload does nothing. Not known on Linux yet, where the sound reload is off
+until then (#1656).
+
+- **Evidence:** the master cache's load `ev_d1eb45f28ac3`, `ev_4bd6c7967d19` and constructor
+  `ev_f8cab4f4d574`, the entries at the load `ev_2eee1a757727`, adding one `ev_bb1dcbbe97bf` and
+  `ev_a281a7d11126`, the lookup `ev_9809360b7a85`, `GetInfo` `ev_96ee25e372a8`, the source
+  `ev_87a3d222745d` and its copy of the header `ev_cb3a88fa16de`, `S_LoadSound` `ev_5859bd0ed3af`, the rebuild `ev_d96127ab8031`, the shutdown
+  `ev_6d08e723c16b`, `ev_faeea934e238` and the save's callers `ev_a7235d709726`. The bundle is
+  `research/rea/modpacks-1654/sounds-1654.evidence.json`.
+- **Confidence:** observed (offsets, flags, the write, the lengths in game).
 
 ### When a VPK holding sounds can come out
 

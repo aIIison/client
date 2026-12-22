@@ -1,12 +1,14 @@
 #include "sound_reload.h"
 
 #include "engine_signatures.h"
+#include "interfaces/filesystem.h"
 #include "interfaces/sound.h"
 #include "text.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <vector>
 
 namespace p2sr {
@@ -53,6 +55,7 @@ namespace p2sr {
 
 	bool SoundReload::supported( const game::engine_signatures_t& signatures ) noexcept {
 		return signatures.sound_stop_all && signatures.sound_purge && signatures.sound_cache_init &&
+		       signatures.sound_header_cache && signatures.file_system_find_or_add_file_name_slot &&
 		       signatures.sound_wave_cache_flush && signatures.sound_mutex_module &&
 		       signatures.thread_mutex_lock_export && signatures.thread_mutex_unlock_export &&
 		       signatures.sound_max_channels && signatures.audio_source_cache_unload_slot;
@@ -71,10 +74,11 @@ namespace p2sr {
 		const Address stop_all = engine.find( signatures.sound_stop_all );
 		const Address purge    = engine.find( signatures.sound_purge );
 		const Address init     = engine.find( signatures.sound_cache_init );
+		const Address headers  = engine.find( signatures.sound_header_cache );
 		const Address flush    = engine.find( signatures.sound_wave_cache_flush );
 		auto*         lock     = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_lock_export );
 		auto*         unlock   = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_unlock_export );
-		if( !stop_all || !purge || !init || !flush || !lock || !unlock )
+		if( !stop_all || !purge || !init || !headers || !flush || !lock || !unlock )
 			return false;
 
 		// every global the operands name is in the engine's own image.
@@ -101,6 +105,7 @@ namespace p2sr {
 		m_active_list  = list.as< const std::int16_t* >( );
 		m_channels     = channels.as< const sdk::channel_t* >( );
 		m_cache        = cache.as< sdk::CAudioSourceCache* const* >( );
+		m_master       = headers.operand< std::uint8_t >( signatures.xref_sound_header_cache_master );
 		m_wave_cache   = waves.as< sdk::CAsyncWavDataCache* const* >( );
 		m_sounds       = sounds.as< const sdk::sfx_table_map_t* >( );
 		m_owner        = ModuleWatch{ m_sounds };
@@ -108,8 +113,66 @@ namespace p2sr {
 	}
 
 	void SoundReload::remove( ) noexcept {
-		m_sounds = nullptr;
-		m_owner  = { };
+		if( sdk::sound_header_cache_t* cache = m_changed_headers ? headers( ) : nullptr ) {
+			set_reads_files( *cache, false );
+			cache->m_flags &= static_cast< std::uint8_t >( ~sdk::sound_header_cache_t::changed );
+		}
+		m_reads_files     = false;
+		m_changed_headers = false;
+		m_sounds          = nullptr;
+		m_owner           = { };
+	}
+
+	sdk::sound_header_cache_t* SoundReload::headers( ) const noexcept {
+		if( !installed( ) || !m_owner.mapped( ) || !*m_cache )
+			return nullptr;
+
+		using cache_t       = sdk::sound_header_cache_t;
+		cache_t*   cache    = ( *m_cache )->master( m_master );
+		const bool expected = cache && cache->m_version == cache_t::expected_version &&
+		                      cache->m_check == cache_t::checks_size;
+		return expected ? cache : nullptr;
+	}
+
+	void SoundReload::set_reads_files( sdk::sound_header_cache_t& cache, bool on ) noexcept {
+		if( on == m_reads_files )
+			return;
+
+		// a cache the game had to build itself looks at the files already.
+		constexpr std::uint8_t never_checks{ sdk::sound_header_cache_t::never_checks_files };
+		if( on )
+			m_never_checked = cache.m_flags & never_checks;
+		cache.m_flags = static_cast< std::uint8_t >( ( cache.m_flags & ~never_checks ) | ( on ? 0 : m_never_checked ) );
+		m_reads_files = on;
+	}
+
+	void SoundReload::read_files( bool on, sdk::IFileSystem& file_system, const std::vector< std::string >& changed ) {
+		sdk::sound_header_cache_t* cache = on || m_reads_files ? headers( ) : nullptr;
+		if( !cache )
+			return;
+
+		set_reads_files( *cache, on );
+		m_changed_headers = true;
+		if( !on )
+			return;  // reload( ) reads the game's own files again
+
+		std::vector< void* > files;
+		files.reserve( changed.size( ) );
+		for( const std::string& path : changed )
+			files.push_back( file_system.FindOrAddFileName( path.c_str( ) ) );
+		std::sort( files.begin( ), files.end( ), std::less< void* >{ } );
+
+		// a size no file has, not compared yet: the engine's next lookup
+		// reads the header, also of a file as long as the one before. the
+		// engine never takes an entry out, so every node up to the count is one.
+		auto& entries = cache->m_entries;
+		for( std::size_t index = 0; entries.m_memory && index < entries.m_element_count; ++index ) {
+			auto& node = entries.m_memory[ index ];
+			if( std::binary_search( files.begin( ), files.end( ), node.m_key, std::less< void* >{ } ) ) {
+				node.m_element.m_header_size = 0;
+				node.m_element.m_file_size   = sdk::sound_header_entry_t::unchecked;
+			}
+		}
 	}
 
 	// every sound in the table whose file changed, in order.
@@ -175,7 +238,7 @@ namespace p2sr {
 
 	SoundReload::result_t SoundReload::reload( contains_fn_t contains, void* context ) {
 		result_t result;
-		if( !installed( ) || !contains || !m_owner.mapped( ) || !*m_cache || !*m_wave_cache )
+		if( !contains || !headers( ) || !*m_wave_cache )
 			return result;
 
 		std::vector< target_t > targets;
@@ -192,19 +255,20 @@ namespace p2sr {
 		if( dropped )
 			( *m_wave_cache )->Flush( );
 
-		// the header cache reads each dropped one's header again from the
-		// file the file system finds now; its size check alone runs only
-		// once. a sound never loaded has nothing stale: its first play reads
-		// the file, and its entry isn't touched (a rebuild adds one).
+		// the header cache reads each one's header again from the file the
+		// file system finds now, also of a sound without a source: its own
+		// check runs only the first time it is asked for a sound.
+		m_changed_headers = true;
 		for( const target_t& target : targets ) {
-			if( target.m_playing )
+			if( target.m_playing ) {
 				++result.m_playing;
-			if( target.m_playing || !target.m_loaded )
 				continue;
+			}
 
 			if( target.m_type != 0 )
 				( *m_cache )->RebuildCacheEntry( target.m_type, false, target.m_sfx );
-			++result.m_reloaded;
+			if( target.m_loaded )
+				++result.m_reloaded;
 		}
 
 		return result;
