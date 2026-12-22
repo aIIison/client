@@ -234,9 +234,11 @@ namespace p2sr::game {
 			// CPrediction::PreEntityPacketReceived, and CL_PreprocessEntities
 			// from its first GetBaseLocalClient call: lea of command_ack (+7),
 			// sub of last_command_ack (+20), mov of m_nServerTick (+31), up to
-			// the call into the prediction.
+			// the call into the prediction. the two bytes that only say which
+			// register holds the prediction are open: ecx in build 23973718,
+			// edx in 27196539 (#1634).
 			signatures.prediction_packet_slot             = 4;
-			signatures.client_state_acks                  = "E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B 0D ? ? ? ? 8B 19 57 E8";
+			signatures.client_state_acks                  = "E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B ? ? ? ? ? 8B ? 57 E8";
 			signatures.xref_client_state_command_ack      = 7;
 			signatures.xref_client_state_last_command_ack = 20;
 			signatures.xref_client_state_server_tick      = 31;
