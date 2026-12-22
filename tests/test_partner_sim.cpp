@@ -163,7 +163,7 @@ namespace p2sr::tests {
 		}
 
 		// orange jumps at 40 to portals blue makes at 50, and blue stops at 45,
-		// near enough to be trusted: it falls, jumps again, and once more.
+		// near enough to be trusted: it falls.
 		bool test_broke( ) {
 			made_up_t run;
 			run.walks_through( orange, 60, 600.0f );
@@ -171,8 +171,7 @@ namespace p2sr::tests {
 			run.stands( blue, 0.0f );
 			run.portals( blue, 50, -1, 600.0f );
 			run.build( );
-			const std::vector< sim_fault_t > faults = run.play( { { 45, 200 } } );
-			return ends_with( "broke", faults, sim_fault_kind_t::looped, "portals" ) && faults.front( ).m_kind == sim_fault_kind_t::broke && simulate( run.m_pair, orange, { } ).empty( );
+			return ends_with( "broke", run.play( { { 45, 200 } } ), sim_fault_kind_t::broke, "portals" ) && simulate( run.m_pair, orange, { } ).empty( );
 		}
 
 		// orange goes through a door blue opens at 80, beside a portal, where the
@@ -220,7 +219,11 @@ namespace p2sr::tests {
 
 		constexpr int          late_runs{ 200 };
 		constexpr unsigned int max_delays{ 5 };
+		// how late, in ticks: most runs as a player is who misses a jump's rhythm,
+		// the rest as one who stops to look.
+		constexpr unsigned int short_runs{ 150 };
 		constexpr std::int32_t shortest{ 10 };
+		constexpr std::int32_t longest_short{ 60 };
 		constexpr std::int32_t longest{ 600 };
 
 		// the seed's delays: up to max_delays stands at ticks the runner is on the ground.
@@ -232,9 +235,10 @@ namespace p2sr::tests {
 			}
 			std::mt19937               random{ seed };
 			std::vector< sim_delay_t > delays;
+			const std::int32_t         most = seed < short_runs ? longest_short : longest;
 			for( unsigned int left = 1 + random( ) % max_delays; left > 0 && !ground.empty( ); --left ) {
 				const std::int32_t tick = ground[ random( ) % ground.size( ) ];
-				delays.push_back( { tick, shortest + static_cast< std::int32_t >( random( ) % static_cast< unsigned int >( longest - shortest + 1 ) ) } );
+				delays.push_back( { tick, shortest + static_cast< std::int32_t >( random( ) % static_cast< unsigned int >( most - shortest + 1 ) ) } );
 			}
 			std::sort( delays.begin( ), delays.end( ), []( const sim_delay_t& left, const sim_delay_t& right ) {
 				return left.m_tick < right.m_tick;
@@ -249,13 +253,14 @@ namespace p2sr::tests {
 			int         m_unjudged{ };
 			int         m_faults[ sim_fault_kinds ]{ };
 			std::size_t m_unknown{ };  // the needs on its path that aren't in the simulated world
-			std::string m_text;        // each cause once, the most runs first
+			std::string m_text;        // each cause once, the most runs a little late first
 		};
 
 		void play_side( const board_pair_t& names, const sim_pair_t& pair, int partner, side_result_t& result ) {
 			// a cause: its fault, what it was about and where the partner was.
 			struct cause_t {
 				int         m_runs{ };
+				int         m_short{ };  // of them on time, or late by longest_short at most
 				int         m_last{ -3 };
 				std::string m_first;
 			};
@@ -268,14 +273,19 @@ namespace p2sr::tests {
 				bool                             judged{ }, failed{ };
 				for( const sim_fault_t& fault : simulate( pair, partner, delays, absent ) ) {
 					cause_t& cause = causes[ ( fault.m_judged ? "" : "not judged: " ) + std::string( sim_fault_name( fault.m_kind ) ) + ": " + fault.m_what + ", partner at " + std::to_string( fault.m_partner ) ];
+					// the last time they were late before it.
+					const auto after = std::find_if( delays.begin( ), delays.end( ), [ & ]( const sim_delay_t& one ) {
+						return one.m_tick > fault.m_runner;
+					} );
 					if( cause.m_runs == 0 )
 						cause.m_first = ", runner at " + std::to_string( fault.m_runner ) + ( fault.m_ticks > 0 ? ", ticks " + std::to_string( fault.m_ticks ) : "" ) +
 						                ( run == -2 ? " (on time)" : absent ? " (runner absent)"
-						                                                    : " (seed " + std::to_string( run ) + ")" );
+						                                                    : " (seed " + std::to_string( run ) + ( after == delays.begin( ) ? "" : ", late by " + std::to_string( std::prev( after )->m_ticks ) + " at " + std::to_string( std::prev( after )->m_tick ) ) + ")" );
+					cause.m_short += cause.m_last != run && ( run == -2 || ( run >= 0 && run < static_cast< int >( short_runs ) ) );
 					cause.m_runs += cause.m_last != run;
 					cause.m_last = run;
-					// a late runner may break its jump, as two players do.
-					const bool fails = fault.m_kind != sim_fault_kind_t::broke || run == -2;
+					// a late runner may be in the way of its jump, as two players are.
+					const bool fails = fault.m_kind != sim_fault_kind_t::bumped || run == -2;
 					failed |= fails;
 					judged |= fails && fault.m_judged;
 					has[ static_cast< std::size_t >( fault.m_kind ) ] |= fault.m_judged;
@@ -287,10 +297,10 @@ namespace p2sr::tests {
 			}
 			std::vector< std::pair< std::string, cause_t > > sorted( causes.begin( ), causes.end( ) );
 			std::stable_sort( sorted.begin( ), sorted.end( ), []( const auto& left, const auto& right ) {
-				return left.second.m_runs > right.second.m_runs;
+				return std::make_pair( left.second.m_short, left.second.m_runs ) > std::make_pair( right.second.m_short, right.second.m_runs );
 			} );
 			for( const auto& cause : sorted )
-				result.m_text += "      " + std::string( names.m_name ) + ", partner " + ( partner == blue ? "blue" : "orange" ) + ", " + std::to_string( cause.second.m_runs ) + " runs: " + cause.first + cause.second.m_first + "\n";
+				result.m_text += "      " + std::string( names.m_name ) + ", partner " + ( partner == blue ? "blue" : "orange" ) + ", " + std::to_string( cause.second.m_runs ) + " runs (" + std::to_string( cause.second.m_short ) + " short): " + cause.first + cause.second.m_first + "\n";
 		}
 
 		// what a chamber's runs are played with, to read its faults by.

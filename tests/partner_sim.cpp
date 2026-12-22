@@ -26,8 +26,8 @@ namespace p2sr::tests {
 		constexpr float ticks_per_second{ 60.0f };
 		// the game's, in units a second, a second.
 		constexpr float gravity{ 600.0f };
-		// a released partner falls this long and rests (the plan's rejoin_rest).
-		constexpr std::int32_t out_ticks{ 60 + rejoin_rest };
+		// a released partner has landed after this many server ticks.
+		constexpr std::int32_t fall_ticks{ 60 };
 		// a bridge is thinner than this. one that isn't square to the world has
 		// a box bigger than it, which would block what the bridge doesn't.
 		constexpr float bridge_thickness{ 8.0f };
@@ -214,7 +214,9 @@ namespace p2sr::tests {
 			const sim_robot_t& other = pair.m_robots[ 1 - own ];
 			const auto         add   = [ & ]( const touch_t& touch ) {
                 life_t life;
-                life.m_from[ 1 - own ] = touch.m_made;
+                // the robot's own portals are only ended by the other.
+                if( !of_runner( other.m_demo, touch ) )
+                    life.m_from[ 1 - own ] = touch.m_made;
                 // an object the other let go of lies somewhere until the robot is
                 // there; and the recording doesn't say whether a bump was needed.
                 const bool held         = std::any_of( other.m_demo.m_held.begin( ), other.m_demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
@@ -251,10 +253,10 @@ namespace p2sr::tests {
 			return { { box.m_mins.m_x - by, box.m_mins.m_y - by, box.m_mins.m_z - by }, { box.m_maxs.m_x + by, box.m_maxs.m_y + by, box.m_maxs.m_z + by } };
 		}
 
-		// the player's box where a robot is at a tick.
-		box_t box_of( const sim_robot_t& robot, std::int32_t tick ) noexcept {
+		// the player's box where a robot is, crouched as it is at a tick.
+		box_t box_of( const sim_robot_t& robot, std::int32_t tick, const vector_t& place ) noexcept {
 			const demos::runner_state_t* state = demos::runner_at( robot.m_demo.m_runner_states, tick );
-			return moved( { -hull_half, -hull_half, 0.0f }, { hull_half, hull_half, state && state->m_ducked ? ducked_height : player_height }, place_of( robot, tick ) );
+			return moved( { -hull_half, -hull_half, 0.0f }, { hull_half, hull_half, state && state->m_ducked ? ducked_height : player_height }, place );
 		}
 
 		class Simulation {
@@ -263,20 +265,21 @@ namespace p2sr::tests {
 			Simulation( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent )
 			    : m_pair{ pair }, m_partner{ pair.m_robots[ partner ] }, m_runner{ pair.m_robots[ 1 - partner ] }, m_own{ partner }, m_absent{ absent }, m_on_time{ delays.empty( ) && !absent },
 			      m_delay{ delays.begin( ) }, m_delays_end{ delays.end( ) }, m_ties( m_partner.m_demo.m_ties.size( ) ) {
-				m_ticks[ 0 ] = m_ticks[ 1 ] = m_done = m_partner.m_demo.m_run_start;
+				m_ticks[ 0 ] = m_ticks[ 1 ] = m_partner.m_demo.m_run_start;
 				m_bridges.reserve( m_partner.m_bridges.size( ) );
+				m_since.reserve( m_runner.m_demo.m_on_ground.size( ) );
 			}
 
 			std::vector< sim_fault_t > run( ) {
 				std::int32_t idle{ };
 				for( ; m_ticks[ 0 ] < last_of( m_pair.m_robots[ 0 ] ) || m_ticks[ 1 ] < last_of( m_pair.m_robots[ 1 ] ); ++m_server ) {
-					const std::int32_t runner = runner_tick( ), done = m_done;
+					const std::int32_t runner = runner_tick( ), partner = m_ticks[ m_own ];
 					const bool         late = m_delay != m_delays_end && m_delay->m_tick <= runner;
 					// the runner first: what they need is looked at as the partner's
 					// tick of the recording has it.
 					if( !runner_goes( late ) || !partner_goes( ) )
 						return m_faults;
-					idle = late || m_done != done || runner_tick( ) != runner ? 0 : idle + 1;
+					idle = late || m_ticks[ m_own ] != partner || runner_tick( ) != runner ? 0 : idle + 1;
 					if( idle < idle_most )
 						continue;
 					stuck( );
@@ -307,13 +310,13 @@ namespace p2sr::tests {
 						return false;
 					}
 					if( wants && gone == sim_fault_kind_t::late ) {
-						// what comes of a broken jump isn't the ties' fault.
-						fault( gone, wants->m_judged && m_back < 0, 0, wants->m_what );
+						fault( gone, wants->m_judged, 0, wants->m_what );
 						return false;
 					}
 				}
 				m_stepped = !late && !m_absent && !wants && runner_tick( ) < last_of( m_runner );
 				m_ticks[ 1 - m_own ] += m_stepped;
+				m_since.resize( static_cast< std::size_t >( runner_tick( ) ) + 1, m_server );
 				if( m_on_time && !wants && m_waited > stand_most )
 					fault( sim_fault_kind_t::waited, false, m_waited, m_wants->m_what );
 				m_waited = wants ? m_waited + 1 : 0;
@@ -321,22 +324,21 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			// the partner's: it is out after a broken jump, stands or takes its
-			// next step. false when a fault ends the run.
+			// the partner's: it falls, stands or takes its next step. false when a
+			// fault ends the run.
 			bool partner_goes( ) {
 				const std::int32_t partner = m_ticks[ m_own ];
 				find_bridges( );
-				find_portals( );
-				for( std::size_t index = 0; index < m_ties.size( ); ++index )
-					follow_tie( m_partner.m_demo, m_partner.m_demo.m_ties[ index ], runner_now( ), touching( m_partner.m_demo.m_ties[ index ].m_touch ), m_server, m_ties[ index ] );
-				if( m_out > 0 ) {
-					falls( );
-					return true;
+				// as Replay::watch_ties has it.
+				for( std::size_t index = 0; index < m_ties.size( ); ++index ) {
+					const tie_t& tie = m_partner.m_demo.m_ties[ index ];
+					if( partner >= std::min( tie.m_block, there_from( m_partner.m_demo, tie.m_touch ) ) && partner <= last_held( tie ) )
+						follow_tie( m_partner.m_demo, tie, runner_now( ), touching( tie.m_touch ), m_ties[ index ] );
 				}
-				if( !floor_there( m_partner.m_demo, partner, world( ) ) ) {
-					release( body_reason_t::floor, true );
-					return true;
-				}
+				if( m_falls > 0 )
+					return falls( );
+				if( !floor_there( m_partner.m_demo, partner, world( ) ) )
+					return release( body_reason_t::floor, true );
 				const char* why    = partner_stands( );
 				bool        judged = true;
 				if( !why && partner < last_of( m_partner ) ) {
@@ -344,17 +346,15 @@ namespace p2sr::tests {
 					const sim_need_t* door = shut_door( place_of( m_partner, partner + 1 ) );
 					judged                 = step.m_reason != body_reason_t::door || !door || door->m_judged;
 					if( step.m_choice == body_choice_t::go ) {
-						m_done = std::max( m_done, ++m_ticks[ m_own ] );
+						++m_ticks[ m_own ];
 						if( door ) {
 							fault( sim_fault_kind_t::ghosted, door->m_judged, 0, door->m_what );
 							return false;
 						}
 					} else
 						why = body_reason_name( step.m_reason );
-					if( step.m_choice == body_choice_t::release ) {
-						release( step.m_reason, judged );
-						return true;
-					}
+					if( step.m_choice == body_choice_t::release )
+						return release( step.m_reason, judged );
 				}
 				if( m_on_time && !why && m_stood > stand_most )
 					fault( sim_fault_kind_t::stood, m_judged, m_stood, m_stand );
@@ -364,59 +364,44 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			// Rule 4, as Replay::let_go has it.
-			void release( body_reason_t reason, bool judged ) {
-				const bool again = rejoin_tick( m_partner.m_demo, m_ticks[ m_own ], world( ) ) == m_back;
-				fault( again ? sim_fault_kind_t::looped : sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
-				m_out  = out_ticks;
-				m_fell = reason;
+			// Rule 4. the run is over with the first fall: they reset. one the runner
+			// is in the way of may still go on. false when it doesn't.
+			bool release( body_reason_t reason, bool judged ) {
+				if( reason == body_reason_t::runner ) {
+					m_falls = 1;
+					return true;
+				}
+				fault( sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
+				return false;
 			}
 
-			// a released partner's server tick: it goes on from the air
-			// (takes_up), or is back at its takeoff in the end (step_back).
-			void falls( ) {
-				const replay_demo_t& demo = m_partner.m_demo;
-				const std::int32_t   at   = m_ticks[ m_own ];
-				++m_stood;
-				--m_out;
-				if( m_fell == body_reason_t::runner && m_out > rejoin_rest ) {
-					// it lost its speed across, not up or down.
-					const float seconds = static_cast< float >( out_ticks - m_out ) / ticks_per_second;
-					vector_t    place   = place_of( m_partner, at );
-					place.m_z += ( place.m_z - place_of( m_partner, at - 1 ).m_z ) * ticks_per_second * seconds - 0.5f * gravity * seconds * seconds;
-					if( takes_up( demo, at, place, world( ) ) ) {
-						m_faults.back( ).m_kind = sim_fault_kind_t::broke;  // no fall
-						m_out                   = 0;
-					}
-					return;
+			// a server tick of one released against the runner: it goes on from the
+			// air once they are out of its way (takes_up).
+			bool falls( ) {
+				// it lost its speed across, not up or down.
+				const std::int32_t at      = m_ticks[ m_own ];
+				const float        seconds = static_cast< float >( m_falls ) / ticks_per_second;
+				vector_t           place   = place_of( m_partner, at );
+				place.m_z += ( place.m_z - place_of( m_partner, at - 1 ).m_z ) * ticks_per_second * seconds - 0.5f * gravity * seconds * seconds;
+				if( takes_up( m_partner.m_demo, at, place, world( ) ) )
+					m_falls = 0;
+				else if( ++m_falls > fall_ticks ) {
+					fault( sim_fault_kind_t::bumped, true, 0, body_reason_name( body_reason_t::runner ) );
+					return false;
 				}
-				if( m_out > 0 )
-					return;
-				m_back = m_ticks[ m_own ] = rejoin_tick( demo, at, world( ) );
-				for( std::size_t index = 0; index < m_ties.size( ); ++index ) {
-					if( demo.m_ties[ index ].m_touch.m_made > m_back )
-						m_ties[ index ] = { };
-				}
+				return true;
 			}
 
 			// neither robot goes on: whose fault that is.
 			void stuck( ) {
 				if( const sim_need_t* gone = m_stand ? taken_away( ) : nullptr ) {
-					// after a broken jump a player would have looked back for it.
-					fault( sim_fault_kind_t::left, gone->m_judged && m_back < 0, m_stood, gone->m_what );
+					fault( sim_fault_kind_t::left, gone->m_judged, m_stood, gone->m_what );
 					return;
 				}
 				if( m_absent )
 					return;
-				const char* own = m_stand ? m_stand : m_ticks[ m_own ] < last_of( m_partner ) ? "jumps again"
-				                                                                              : "at its end";
-				fault( sim_fault_kind_t::deadlock, m_stand || !m_wants ? m_judged : m_wants->m_judged, m_stood, std::string( "it: " ) + own + ", the runner: " + ( m_wants ? m_wants->m_what : "at their end" ) );
-			}
-
-			// how far the partner's acts are. back at a takeoff its portals, and
-			// so what comes out of them, are as they were; what else it did stays.
-			std::int32_t acts( bool stays ) const noexcept {
-				return stays ? m_done : m_ticks[ m_own ];
+				fault( sim_fault_kind_t::deadlock, m_stand || !m_wants ? m_judged : m_wants->m_judged, m_stood,
+				       std::string( "it: " ) + ( m_stand ? m_stand : "at its end" ) + ", the runner: " + ( m_wants ? m_wants->m_what : "at their end" ) );
 			}
 
 			std::int32_t runner_tick( ) const noexcept {
@@ -426,9 +411,10 @@ namespace p2sr::tests {
 			// what the runner misses for their next step, and what comes of it:
 			// they wait, or it is gone, or they are in the air.
 			const sim_need_t* runner_wants( sim_fault_kind_t& gone ) const noexcept {
-				const std::int32_t runner = runner_tick( );
-				const bool         ground = ground_of( m_runner, runner );
-				std::int32_t       flight = runner + 1;
+				const std::int32_t runner  = runner_tick( );
+				const std::int32_t partner = m_ticks[ m_own ];
+				const bool         ground  = ground_of( m_runner, runner );
+				std::int32_t       flight  = runner + 1;
 				while( ground && flight < last_of( m_runner ) && !ground_of( m_runner, flight ) )
 					++flight;
 				for( const sim_need_t& need : m_runner.m_needs ) {
@@ -436,10 +422,8 @@ namespace p2sr::tests {
 						break;
 					if( need.m_last <= runner || !need.m_through )
 						continue;
-					const bool         now     = need.m_first <= runner + 1;
-					const bool         gate    = need.m_touch ? need.m_touch->m_kind == thing_kind_t::gate : m_runner.m_demo.m_items[ need.m_item ].m_kind == body_item_kind_t::gate;
-					const std::int32_t partner = acts( gate || ( need.m_touch && need.m_touch->m_kind == thing_kind_t::object ) );
-					gone                       = sim_fault_kind_t::ended;
+					const bool now = need.m_first <= runner + 1;
+					gone           = sim_fault_kind_t::ended;
 					if( partner >= need.m_until )
 						return &need;
 					// a jump to what the run's partner made during it: once ours is as far.
@@ -474,12 +458,19 @@ namespace p2sr::tests {
 				return nullptr;
 			}
 
+			// where the partner's recording has the runner with it on a tick.
+			vector_t runner_at( std::int32_t tick ) const noexcept {
+				vector_t place = place_of( m_runner, tick );
+				runner_place( m_partner.m_demo.m_runner_moments, tick, place );
+				return place;
+			}
+
 			player_state_t runner_now( ) const noexcept {
 				player_state_t state{ };
-				state.m_position = place_of( m_runner, runner_tick( ) );
+				state.m_position = runner_at( runner_tick( ) );
 				state.m_grounded = ground_of( m_runner, runner_tick( ) );
 				if( m_stepped ) {
-					const vector_t before = place_of( m_runner, runner_tick( ) - 1 );
+					const vector_t before = runner_at( runner_tick( ) - 1 );
 					state.m_velocity      = { ( state.m_position.m_x - before.m_x ) * ticks_per_second, ( state.m_position.m_y - before.m_y ) * ticks_per_second,
 					                          ( state.m_position.m_z - before.m_z ) * ticks_per_second };
 				}
@@ -487,20 +478,19 @@ namespace p2sr::tests {
 				return state;
 			}
 
-			// the partner has the touch's thing there now. as runner_wants has it,
-			// one it makes on the step it takes now is; a released partner's body
-			// isn't where its track is.
+			// the touch's thing is there now. as runner_wants has it, one the partner
+			// makes on the step it takes now is.
 			bool thing_up( const touch_t& touch ) const noexcept {
+				const std::int32_t partner = m_ticks[ m_own ];
 				if( touch.m_kind == thing_kind_t::body )
-					return m_out == 0 && apart( place_of( m_partner, m_ticks[ m_own ] ), touch.m_place ) <= hull_half;
-				const std::int32_t partner = acts( touch.m_kind == thing_kind_t::gate || touch.m_kind == thing_kind_t::object );
-				return partner + 1 >= touch.m_made && ( touch.m_end < 0 || partner < touch.m_end );
+					return apart( place_of( m_partner, partner ), touch.m_place ) <= hull_half;
+				return partner + 1 >= there_from( m_partner.m_demo, touch ) && ( touch.m_end < 0 || partner < touch.m_end );
 			}
 
 			// a tie, or one of the links that stay, holds the partner here.
 			const char* partner_stands( ) noexcept {
 				const std::int32_t runner = runner_tick( ), partner = m_ticks[ m_own ];
-				const std::int32_t tie = standing_tie( m_partner.m_demo, runner_now( ), m_server, partner, m_ties );
+				const std::int32_t tie = standing_tie( m_partner.m_demo, runner_now( ), partner, m_ties );
 				const char*        why = tie < 0 ? nullptr : tie_kind_name( m_partner.m_demo.m_ties[ static_cast< std::size_t >( tie ) ].m_kind );
 				for( const link_t& link : m_partner.m_demo.m_links ) {
 					if( why || link.m_block != partner )
@@ -511,7 +501,7 @@ namespace p2sr::tests {
 					    ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait && kind != gate_kind_t::door && kind != gate_kind_t::mover );
 					// where the runner is, or what they did.
 					const bool near = ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::ready ) || ( link.m_kind == link_kind_t::press && link.m_reach >= 0.0f );
-					if( near ? apart( place_of( m_runner, runner ), link.m_place ) > link.m_reach + hull_half : stays && runner < link.m_made )
+					if( near ? apart( runner_at( runner ), link.m_place ) > link.m_reach + hull_half : stays && runner < link.m_made )
 						why = link_kind_name( link.m_kind );
 				}
 				return why;
@@ -528,9 +518,9 @@ namespace p2sr::tests {
                 } );
 				if( touch.m_kind != thing_kind_t::body )
 					return runs && ( m_stepped || touch.m_kind != thing_kind_t::portals );
-				const vector_t place = place_of( m_runner, tick ), own = place_of( m_partner, m_ticks[ m_own ] );
+				const vector_t place = runner_at( tick ), own = place_of( m_partner, m_ticks[ m_own ] );
 				const bool     top = std::fabs( place.m_x - own.m_x ) <= hull_half && std::fabs( place.m_y - own.m_y ) <= hull_half && std::fabs( place.m_z - own.m_z - hull_height ) <= hull_half;
-				return top || ( !ground_of( m_runner, tick ) && meet( grown( runner_box( ), runs ? hit_reach : touch_live ), box_of( m_partner, m_ticks[ m_own ] ) ) );
+				return top || ( !ground_of( m_runner, tick ) && meet( grown( runner_box( ), runs ? hit_reach : touch_live ), box_of( m_partner, m_ticks[ m_own ], own ) ) );
 			}
 
 			// a door the partner goes through on its step to a place, not in the
@@ -566,7 +556,7 @@ namespace p2sr::tests {
 			}
 
 			box_t runner_box( ) const noexcept {
-				return box_of( m_runner, runner_tick( ) );
+				return box_of( m_runner, runner_tick( ), runner_at( runner_tick( ) ) );
 			}
 
 			box_t bridge_box( std::int32_t entity ) const noexcept {
@@ -613,7 +603,7 @@ namespace p2sr::tests {
                     out                    = { false, false, 1.0f, -1 };
                     if( !only ) {
                         out.m_hit = self.floor( { { from.m_x + mins.m_x, from.m_y + mins.m_y, to.m_z + mins.m_z }, { from.m_x + maxs.m_x, from.m_y + maxs.m_y, from.m_z + maxs.m_z } },
-						                          { from.m_x, from.m_y, from.m_z - floor_up } );
+						                          { from.m_x, from.m_y, from.m_z - floor_reach } );
                         return true;
                     }
                     const box_t before = moved( mins, maxs, from ), after = moved( mins, maxs, to );
@@ -651,12 +641,12 @@ namespace p2sr::tests {
 					}
 					return true;
 				};
-				world.m_gate_open = []( void* context, const demos::gate_change_t& state ) {
+				world.m_gate_open = []( void* context, const demos::gate_change_t& state, std::int32_t age ) {
 					const Simulation&    self = *static_cast< Simulation* >( context );
 					const replay_demo_t& demo = self.m_partner.m_demo;
 					for( const sim_need_t& need : self.m_partner.m_needs ) {
 						if( need.m_item != no_item && demo.m_items[ need.m_item ].m_state >= 0 && &demo.m_gate_changes[ static_cast< std::size_t >( demo.m_items[ need.m_item ].m_state ) ] == &state )
-							return self.there( need );
+							return self.there( need ) && ( need.m_from <= self.m_runner.m_demo.m_run_start || self.m_server - self.m_since[ static_cast< std::size_t >( need.m_from ) ] >= age );
 					}
 					return true;
 				};
@@ -675,29 +665,14 @@ namespace p2sr::tests {
 				world.m_players_collide = runner_tick( ) < last_of( m_runner );  // through the end, wherever that is
 				world.m_bridges         = { m_bridges.data( ), m_bridges.size( ) };
 				world.m_gate_entities   = m_partner.m_gate_entities.data( );
+				world.m_broken          = -1;
 				return world;
-			}
-
-			// the partner's own two portals for the step it takes: the run's then.
-			// back at a takeoff where the run had none, its last shot still stands.
-			void find_portals( ) noexcept {
-				const std::int32_t step = m_ticks[ m_own ] + 1;
-				m_portals[ 0 ] = m_portals[ 1 ] = nullptr;
-				for( const std::int32_t at : { std::max( m_done, step ), step } ) {
-					for( const demos::gate_t& gate : m_partner.m_demo.m_gates ) {
-						const int portal = gate.m_portal - 1;
-						if( gate.m_kind == gate_kind_t::portal && gate.m_owner == m_own + 1 && ( portal == 0 || portal == 1 ) && gate.m_open <= at && ( gate.m_close < 0 || gate.m_close > at ) )
-							m_portals[ portal ] = &gate;
-					}
-				}
 			}
 
 			// a recorded portal is up: its owner's track says it.
 			bool placed( const demos::gate_t& gate ) const noexcept {
-				if( gate.m_owner == m_own + 1 )
-					return &gate == m_portals[ 0 ] || &gate == m_portals[ 1 ];
-				const std::int32_t tick = runner_tick( );
-				return gate.m_owner != 2 - m_own || ( tick >= gate.m_open && ( gate.m_close < 0 || tick < gate.m_close ) );
+				const std::int32_t tick = gate.m_owner == m_own + 1 ? m_ticks[ m_own ] + 1 : runner_tick( );
+				return ( gate.m_owner != 1 && gate.m_owner != 2 ) || ( tick >= gate.m_open && ( gate.m_close < 0 || tick < gate.m_close ) );
 			}
 
 			const sim_pair_t&  m_pair;
@@ -714,19 +689,16 @@ namespace p2sr::tests {
 
 			std::int32_t                m_server{ };
 			std::int32_t                m_ticks[ 2 ]{ };
-			std::int32_t                m_done{ };     // the partner's furthest tick: its acts until then are done, though a broken jump put it back
-			std::int32_t                m_back{ -1 };  // the takeoff it was put back to; -1 none
-			std::int32_t                m_out{ };      // the server ticks until a released partner is back, and why it was
-			body_reason_t               m_fell{ };
-			std::int32_t                m_stood{ };  // how long it stands, and why; null while it goes on
+			std::vector< std::int32_t > m_since;          // the server tick each of the runner's was first there
+			std::int32_t                m_falls{ };       // the server ticks since the partner fell against the runner
+			std::int32_t                m_stood{ };       // how long it stands, and why; null while it goes on
 			const char*                 m_stand{ };
 			bool                        m_judged{ true };  // and whether the simulated world knows
 			std::int32_t                m_delayed{ };      // the runner's ticks of the delay so far
 			std::int32_t                m_waited{ };       // and of their wait, for what
 			const sim_need_t*           m_wants{ };
-			bool                        m_stepped{ };       // they went on this server tick
-			std::vector< std::int32_t > m_bridges;          // those up now
-			const demos::gate_t*        m_portals[ 2 ]{ };  // the partner's
+			bool                        m_stepped{ };  // they went on this server tick
+			std::vector< std::int32_t > m_bridges;     // those up now
 		};
 	}
 
@@ -762,8 +734,8 @@ namespace p2sr::tests {
 			return "too late";
 		case sim_fault_kind_t::broke:
 			return "jump broke";
-		case sim_fault_kind_t::looped:
-			return "jump broke again";
+		case sim_fault_kind_t::bumped:
+			return "fell against the runner";
 		case sim_fault_kind_t::ghosted:
 			return "through a shut door";
 		case sim_fault_kind_t::left:

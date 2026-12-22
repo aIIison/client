@@ -80,8 +80,8 @@ namespace p2sr::tests {
 		deadlock,  // neither robot moved for idle_most ticks
 		ended,     // the runner came to use what the partner had already ended
 		late,      // the runner flew to what the partner hadn't made yet
-		broke,     // the partner's next step in the air couldn't be taken: it falls, and jumps again (Rule 4)
-		looped,    // and the same jump broke once more: nothing had changed when it jumped again
+		broke,     // the partner's next step in the air couldn't be taken, or its floor went: it falls
+		bumped,    // it did against the runner: no fault, unless nobody was late
 		ghosted,   // the partner went through a shut door
 		left,      // the partner stands for what the runner made and has ended since
 	};
@@ -102,7 +102,7 @@ namespace p2sr::tests {
 
 	// the partner (0 blue, 1 orange) with the other robot as the runner, late
 	// by the delays (by tick); absent: the runner never moves. in order: every
-	// broken jump, every stand that is too long without a delay, and the fault
-	// that ended the run, if one did.
+	// stand that is too long without a delay, and the fault that ended the run,
+	// if one did.
 	std::vector< sim_fault_t > simulate( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent = false );
 }
