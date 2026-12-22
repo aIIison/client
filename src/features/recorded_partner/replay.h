@@ -236,13 +236,16 @@ namespace p2sr::recorded_partner {
 		bool                                m_checked{ };  // its rest compared with the run's
 	};
 
-	// an object of the run that fell with nobody's hand in it (falls.h), from where
-	// it lay or was made until it lay still.
+	// an object of the run that fell with nobody's hand in it (falls.h), from the
+	// tick it left its place or was made until it lay still.
 	struct partner_fall_t {
 		std::int32_t                        m_entity;  // the run's index
 		std::vector< demos::demo_moment_t > m_path;
+		bool                                m_lay{ };      // it lay before, not made in the air
 		std::int32_t                        m_ours{ -1 };  // our index while it is on the way
 		std::int32_t                        m_at{ };       // the tick of the way it is at
+		vector_t                            m_off{ };      // and how far from it, easing away
+		std::int32_t                        m_easing{ };
 	};
 
 	// how far our object may be from the run's to be taken for it, in units:
@@ -1262,10 +1265,14 @@ namespace p2sr::recorded_partner {
 		std::int32_t                   m_signal_tick{ -1 };  // the run's tick signals were played to
 		std::size_t                    m_next_drop{ };
 		std::int32_t                   m_drop_tick{ -1 };  // the run's tick drops were placed to
-		// our cubes and balls, and where each was a tick ago (fall).
+		// our cubes and balls (fall).
 		struct seen_object_t {
 			std::int32_t m_index;
-			vector_t     m_position;
+			vector_t     m_position;  // a tick ago
+			vector_t     m_rest;      // and where it has been since this server tick
+			std::int32_t m_since;
+			std::int32_t m_left{ -1 };  // the server tick it left the place it lay at
+			bool         m_touched{ };  // a player had it since it lay still
 		};
 		std::array< seen_object_t, 32 > m_seen_objects{ };
 		std::size_t                     m_seen_count{ };

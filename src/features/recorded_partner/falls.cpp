@@ -4,8 +4,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <map>
+#include <utility>
 
 namespace p2sr::recorded_partner {
 	namespace {
@@ -13,9 +15,11 @@ namespace p2sr::recorded_partner {
 
 		// an object's way since it last lay still or was made.
 		struct loose_t {
-			path_points_t m_path;
-			bool          m_held{ };
-			bool          m_thrown{ };  // a player's doing, or it came out of a portal
+			path_points_t        m_path;
+			demos::demo_moment_t m_rest{ -1, { }, { }, { }, 0, 0, -1 };  // where it has been since that tick
+			bool                 m_lay{ };                               // it lay there before the way
+			bool                 m_held{ };
+			bool                 m_thrown{ };  // a player's doing, or it came out of a portal
 		};
 
 		// the fall in a way, from the last place before it.
@@ -26,11 +30,23 @@ namespace p2sr::recorded_partner {
 				if( path[ index ].m_position.m_z >= path[ index - 1 ].m_position.m_z )
 					from = index;
 				else if( path[ from ].m_position.m_z - path[ index ].m_position.m_z >= fall_least ) {
-					falls.push_back( { entity, { path.begin( ) + static_cast< std::ptrdiff_t >( from ), path.end( ) } } );
+					// moved on every tick to its last wobble, ours would never settle.
+					std::size_t still = path.size( ) - 1;
+					while( still > index && apart( path[ still - 1 ].m_position, path.back( ).m_position ) < fall_still )
+						--still;
+					// a dropper's doors push it about before it goes.
+					const bool lay = loose.m_lay && apart( path.front( ).m_position, path[ from ].m_position ) <= fall_reach;
+					falls.push_back( { entity, { path.begin( ) + ( lay ? 0 : static_cast< std::ptrdiff_t >( from ) ), path.begin( ) + static_cast< std::ptrdiff_t >( still ) + 1 }, lay } );
 					break;
 				}
 			}
 			loose.m_path.clear( );
+			loose.m_lay = false;
+		}
+
+		// a cube or a ball: a turret does more than fall.
+		bool falls_by_itself( const char* class_name ) noexcept {
+			return carriable( class_name ) && std::strncmp( class_name, "npc_", 4 ) != 0;
 		}
 
 		// a cube at a place would be in a player.
@@ -54,8 +70,9 @@ namespace p2sr::recorded_partner {
 			loose_t& loose = objects[ one.m_entity ];
 			if( one.m_event != demos::object_event_t::moved ) {
 				close( one.m_entity, loose, falls );
-				loose.m_held   = one.m_event == demos::object_event_t::held;
-				loose.m_thrown = one.m_event == demos::object_event_t::dropped;
+				loose.m_rest.m_tick = -1;
+				loose.m_held        = one.m_event == demos::object_event_t::held;
+				loose.m_thrown      = one.m_event == demos::object_event_t::dropped;
 				continue;
 			}
 			// the other demo has the same places.
@@ -65,6 +82,14 @@ namespace p2sr::recorded_partner {
 				const bool lay = one.m_place.m_tick - loose.m_path.back( ).m_tick > demos::catch_gap;
 				close( one.m_entity, loose, falls );
 				loose.m_thrown = !lay;
+			}
+			if( loose.m_rest.m_tick < 0 || apart( loose.m_rest.m_position, one.m_place.m_position ) >= fall_rest ) {
+				const demos::demo_moment_t rest = std::exchange( loose.m_rest, one.m_place );
+				if( rest.m_tick >= 0 && one.m_place.m_tick - rest.m_tick >= fall_look_ticks && apart( rest.m_position, one.m_place.m_position ) < fall_speed_reach ) {
+					close( one.m_entity, loose, falls );
+					loose.m_lay    = true;
+					loose.m_thrown = false;
+				}
 			}
 			loose.m_path.push_back( one.m_place );
 		}
@@ -76,9 +101,7 @@ namespace p2sr::recorded_partner {
 	std::int32_t fall_tick( const partner_fall_t& fall, const vector_t& ours, float down ) noexcept {
 		for( std::size_t index = 1; index < fall.m_path.size( ); ++index ) {
 			const demos::demo_moment_t &from = fall.m_path[ index - 1 ], &to = fall.m_path[ index ];
-			if( from.m_position.m_z < ours.m_z || to.m_position.m_z >= from.m_position.m_z )
-				return -1;
-			if( to.m_position.m_z > ours.m_z )
+			if( from.m_position.m_z < ours.m_z || to.m_position.m_z >= ours.m_z )
 				continue;
 			const float speed = ( from.m_position.m_z - to.m_position.m_z ) / static_cast< float >( to.m_tick - from.m_tick );
 			if( std::abs( speed - down ) > fall_speed_reach || std::hypot( from.m_position.m_x - ours.m_x, from.m_position.m_y - ours.m_y ) > fall_reach )
@@ -90,8 +113,12 @@ namespace p2sr::recorded_partner {
 
 	bool Replay::falling( const partner_fall_t& fall, path_t& path ) const {
 		server_entity_t found{ };
-		return fall.m_at <= fall.m_path.back( ).m_tick && path_at( fall.m_path, fall.m_at, path ) && m_sources.m_entity( m_sources.m_context, fall.m_ours, found ) &&
-		       carriable( found.m_class ) && !holds( 0, fall.m_ours ) && !holds( 1, fall.m_ours ) && !in_way( m_watched, path.m_position );
+		if( fall.m_at > fall.m_path.back( ).m_tick || !path_at( fall.m_path, std::max( fall.m_at, fall.m_path.front( ).m_tick ), path ) )
+			return false;
+		const float part = static_cast< float >( fall.m_easing ) / static_cast< float >( fall_look_ticks );
+		path.m_position  = { path.m_position.m_x + fall.m_off.m_x * part, path.m_position.m_y + fall.m_off.m_y * part, path.m_position.m_z + fall.m_off.m_z * part };
+		return m_sources.m_entity( m_sources.m_context, fall.m_ours, found ) && falls_by_itself( found.m_class ) && !holds( 0, fall.m_ours ) && !holds( 1, fall.m_ours ) &&
+		       !in_way( m_watched, path.m_position );
 	}
 
 	void Replay::fall( std::int32_t server_tick, std::int32_t ran ) {
@@ -107,42 +134,64 @@ namespace p2sr::recorded_partner {
 			const auto known  = before.begin( ) + static_cast< std::ptrdiff_t >( m_seen_count );
 			m_seen_count      = 0;
 			for( std::int32_t index = 1; index < max_entity_index && m_seen_count < m_seen_objects.size( ); ++index ) {
-				if( !m_sources.m_entity( m_sources.m_context, index, found ) || !carriable( found.m_class ) )
+				if( !m_sources.m_entity( m_sources.m_context, index, found ) || !falls_by_itself( found.m_class ) )
 					continue;
 				const auto was                   = std::find_if( before.begin( ), known, [ index ]( const seen_object_t& one ) { return one.m_index == index; } );
-				m_seen_objects[ m_seen_count++ ] = { index, was == known ? found.m_position : was->m_position };
+				m_seen_objects[ m_seen_count++ ] = was == known ? seen_object_t{ index, found.m_position, found.m_position, server_tick } : *was;
 			}
 		}
 
+		const std::int32_t now = run_tick( server_tick );
 		for( std::size_t at = 0; at < m_seen_count; ++at ) {
 			seen_object_t& seen = m_seen_objects[ at ];
-			if( !m_sources.m_entity( m_sources.m_context, seen.m_index, found ) || !carriable( found.m_class ) )
+			if( !m_sources.m_entity( m_sources.m_context, seen.m_index, found ) || !falls_by_itself( found.m_class ) )
 				continue;
 			const float down = ( seen.m_position.m_z - found.m_position.m_z ) / static_cast< float >( ran );
 			seen.m_position  = found.m_position;
-			if( down < fall_slowest || std::any_of( falls.begin( ), falls.end( ), [ & ]( const partner_fall_t& one ) { return one.m_ours == seen.m_index; } ) )
+			seen.m_touched   = seen.m_touched || holds( 0, seen.m_index ) || holds( 1, seen.m_index );
+
+			const bool lay = server_tick - seen.m_since >= fall_look_ticks;
+			if( lay )
+				seen.m_touched = false;
+			if( apart( seen.m_rest, found.m_position ) >= fall_rest ) {
+				if( lay )
+					seen.m_left = server_tick;
+				seen.m_rest  = found.m_position;
+				seen.m_since = server_tick;
+			}
+			if( down < fall_slowest || seen.m_touched || std::any_of( falls.begin( ), falls.end( ), [ & ]( const partner_fall_t& one ) { return one.m_ours == seen.m_index; } ) )
 				continue;
+
 			// a dropper can let several fall: the run's nearest in time.
-			const std::int32_t now = run_tick( server_tick );
-			partner_fall_t*    way = nullptr;
-			std::int32_t       off{ };
+			partner_fall_t* way = nullptr;
+			std::int32_t    from{ };
 			for( partner_fall_t& one : falls ) {
 				const std::int32_t tick = one.m_ours >= 0 ? -1 : fall_tick( one, found.m_position, down );
-				if( tick < 0 || ( way && std::abs( tick - now ) >= off ) )
-					continue;
-				one.m_at = tick;
-				way      = &one;
-				off      = std::abs( tick - now );
+				if( tick >= 0 && ( !way || std::abs( tick - now ) < std::abs( from - now ) ) ) {
+					way  = &one;
+					from = tick;
+				}
 			}
 			if( !way )
 				continue;
+			const std::int32_t since_left = way->m_path.front( ).m_tick + server_tick - seen.m_left;
+			if( way->m_lay && seen.m_left >= 0 && std::abs( since_left - from ) <= fall_spread )
+				from = since_left;
+			if( std::abs( now - from ) <= fall_look_ticks )
+				from = now;
+
 			path_t path{ };
-			way->m_ours = seen.m_index;
-			if( falling( *way, path ) )
-				console_detail( "[p2sr] %s: ours of %s (%d) falls as the run's %d did at its tick %d: it goes the same way, to %d\n", m_name, found.m_class, way->m_ours, way->m_entity,
-				                way->m_at, way->m_path.back( ).m_tick );
-			else
+			way->m_ours   = seen.m_index;
+			way->m_at     = from;
+			way->m_easing = 0;
+			if( !falling( *way, path ) ) {
 				way->m_ours = -1;
+				continue;
+			}
+			way->m_off    = { found.m_position.m_x - path.m_position.m_x, found.m_position.m_y - path.m_position.m_y, found.m_position.m_z - path.m_position.m_z };
+			way->m_easing = fall_look_ticks;
+			console_detail( "[p2sr] %s: ours of %s (%d) falls at run tick %d as the run's %d did at %d: it goes the same way, to %d\n", m_name, found.m_class, way->m_ours, now, way->m_entity,
+			                from, way->m_path.back( ).m_tick );
 		}
 
 		for( partner_fall_t& one : falls ) {
@@ -150,6 +199,7 @@ namespace p2sr::recorded_partner {
 				continue;
 			path_t path{ };
 			one.m_at += ran;
+			one.m_easing = std::max( one.m_easing - ran, 0 );
 			if( !falling( one, path ) || !m_sources.m_move( m_sources.m_context, one.m_ours, &path.m_position, &path.m_angles, &path.m_velocity ) )
 				one.m_ours = -1;
 		}

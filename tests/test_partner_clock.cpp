@@ -1760,7 +1760,7 @@ namespace p2sr::tests {
 			own.push_back( placed( 21, 733, 0.0f, 450.0f ) );
 			std::vector< partner_fall_t > falls;
 			falls_from( own, others, falls );
-			const bool found = falls.size( ) == 1 && falls[ 0 ].m_entity == 20 && falls[ 0 ].m_path.size( ) == 31 && falls[ 0 ].m_path.front( ).m_tick == 650 &&
+			const bool found = falls.size( ) == 1 && falls[ 0 ].m_entity == 20 && falls[ 0 ].m_lay && falls[ 0 ].m_path.size( ) == 30 && falls[ 0 ].m_path.front( ).m_tick == 651 &&
 			                   falls[ 0 ].m_path.back( ).m_tick == 680;
 			if( !found ) {
 				std::printf( "    falls: %zu, the first of %zu places\n", falls.size( ), falls.empty( ) ? 0 : falls[ 0 ].m_path.size( ) );
@@ -1772,36 +1772,49 @@ namespace p2sr::tests {
 			const bool     matched = fall_tick( falls[ 0 ], at, 4.0f ) == 662 && fall_tick( falls[ 0 ], at, 0.5f ) == -1 && fall_tick( falls[ 0 ], { 70.0f, 0.0f, at.m_z }, 4.0f ) == -1 &&
 			                     fall_tick( falls[ 0 ], { 0.0f, 0.0f, 510.0f }, 1.0f ) == -1 && fall_tick( falls[ 0 ], { 0.0f, 0.0f, 100.0f }, 1.0f ) == -1;
 
-			// falling straight down 20 ticks later than the run's, whatever it does by
-			// itself; in a hand it stays there.
-			const auto played = [ & ]( std::int32_t taken, const player_state_t& runner ) {
+			// ours lies 9 units off and falls straight down 20 ticks later than the
+			// run's: it eases onto that one's way, as long after it left its place;
+			// 10 ticks later it is where the run's was by then. one made in the air
+			// goes on from its height; in a hand it stays there.
+			const auto played = [ & ]( std::int32_t first, std::int32_t taken, const player_state_t& runner, bool lay = true ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_falls       = falls;
 				hold_rig_t rig( demo, true );
-				rig.m_runner        = runner;
-				rig.m_entities[ 9 ] = { "prop_weighted_cube", { 0.0f, 0.0f, 500.0f }, { }, {} };
+				rig.m_runner = runner;
+				const server_entity_t cube{ "prop_weighted_cube", { 9.0f, 0.0f, 500.0f }, { }, {} };
+				if( lay )
+					rig.m_entities[ 9 ] = cube;
 				rig.m_replay.start( 1000 );
 				std::vector< vector_t > way;
-				for( std::int32_t tick = 1001; tick <= 1095; ++tick ) {
-					if( tick >= 1070 && way.size( ) < 4 )
+				for( std::int32_t tick = 1001; tick <= first + 25; ++tick ) {
+					if( tick == first && !lay )
+						rig.m_entities[ 9 ] = cube;
+					if( tick >= first && way.size( ) < ( lay ? 3U : 8U ) )
 						rig.m_entities[ 9 ].m_position.m_z = height( static_cast< std::int32_t >( way.size( ) ) );
 					if( tick == taken )
 						rig.set( 2, "m_hAttachedObject", 9 );
 					rig.follow( tick, tick );
-					if( tick >= 1070 )
+					if( tick >= first )
 						way.push_back( rig.m_entities[ 9 ].m_position );
 				}
 				return way;
 			};
-			const std::vector< vector_t > way = played( -1, { } ), held = played( 1085, { } );
-			bool                          same{ true };
-			for( std::size_t into = 6; into < way.size( ); ++into )
-				same = same && std::any_of( falls[ 0 ].m_path.begin( ), falls[ 0 ].m_path.end( ), [ & ]( const demos::demo_moment_t& one ) { return apart( one.m_position, way[ into ] ) < 0.1f; } ) &&
-				       way[ into ].m_z <= way[ into - 1 ].m_z && way[ into ].m_x > way[ into - 1 ].m_x;
-			player_state_t under{ };
+			// from a tick on it is that many further along the run's way, never having jumped.
+			const auto runs = [ & ]( const std::vector< vector_t >& way, std::int32_t further, std::size_t eased = 17 ) {
+				bool same{ true };
+				for( std::size_t into = 3; into < way.size( ); ++into ) {
+					const std::int32_t tick = std::min( static_cast< std::int32_t >( into ) + further, 30 );
+					same                    = same && way[ into ].m_x - way[ into - 1 ].m_x < 2.0f && way[ into - 1 ].m_z - way[ into ].m_z < 20.0f &&
+					       ( into < eased || tick == 30 || apart( way[ into ], { static_cast< float >( tick ), 0.0f, height( tick ) } ) < 0.1f );
+				}
+				return same;
+			};
+			const std::vector< vector_t > way = played( 1070, -1, { } ), held = played( 1070, 1085, { } );
+			const bool                    same = runs( way, 1 ) && runs( played( 1060, -1, { } ), 11 ) && runs( played( 1070, -1, { }, false ), 1, 22 );
+			player_state_t                under{ };
 			under.m_known             = true;
 			under.m_position          = { 15.0f, 0.0f, 340.0f };
-			const vector_t met        = played( -1, under ).back( );
+			const vector_t met        = played( 1070, -1, under ).back( );
 			const bool     left_alone = apart( held.back( ), held[ 15 ] ) == 0.0f && apart( held[ 14 ], way[ 14 ] ) == 0.0f && met.m_z > 340.0f + player_height;
 			if( !( matched && same && left_alone ) )
 				std::printf( "    falls: matched %d same %d left alone %d\n", matched, same, left_alone );
