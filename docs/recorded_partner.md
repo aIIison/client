@@ -579,6 +579,9 @@ loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t
   moving part it went past in the run, onto a bridge, lift or runner that isn't there, or needs a
   funnel our game hasn't; before a jump also when something it needs in the air is missing.
   It goes on the tick the way is free, and gets no commands for the ticks it stands.
+- **Links it replaces:** Adaptive stands for no portal (both of a pair), carrier, door or mover wait
+  link any more (`bodys`, `partner_clock.cpp`): the body asks for those itself. Exact and the test
+  drive's trips keep the portal one.
 - **Against the runner** it stops at their side and is pushed off the last units of its width
   (`beside`), so on the ground the two are never in each other.
 - **In the air** it plays on as recorded, through whatever is in its way, until PB4 (#1552).
@@ -741,7 +744,9 @@ isn't in the inputs at all; it is in the positions the demo doesn't have.
 - **Buttons** (`demos::read_presses`, `demo_presses.h`): each named `CPropFloorButton` (floor and
   wall buttons, pressed by touch) and each named `CBaseAnimating` or `CDynamicProp` (pedestal
   and wall buttons, pressed by use; doors excluded by name, `names_door`) whose `m_nSequence`
-  leaves its first value (its rest) goes down, and comes up when it returns. The run's own
+  leaves its first value (its rest) goes down, and comes up when it returns. A floor button tapped
+  between two packets has the same `m_nSequence` after as before; its `m_nNewSequenceParity`, up by
+  two, says it went down and up. The run's own
   entity walk is shared with the gate reader now (`walk_entity_packets` in `demo_entities.h`).
 - **Whose press** (`outcomes_from`, `outcomes.cpp`): a floor button is the partner's when the
   middle of its robot was within 96 units of it (`touch_reach`) and nearer than the other robot,
