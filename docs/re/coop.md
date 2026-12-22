@@ -2201,13 +2201,18 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
   on the same server tick in the record and in our game, so 131 to 489 ticks late in our run.
 - **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 BB 01 00 00 00 89 4D FC 39 58 14 0F 8C`, one match.
   `coop_start_prologue = 9`: `push ebp / mov ebp, esp / push ecx / mov eax, [imm32]`.
-- **Signature (Linux):** missing ([#1620](https://github.com/aIIison/client/issues/1620)). It can be found through the `read_stats` string. Without
-  it the start isn't held and `p2sr_status` says so.
+- **Linux:** `server.so` (sha256 `ff9c09b4...`), `0x561b50`: the same function, cdecl with the rules on the
+  stack. Found through the `read_stats` string (`0xd1b04b`) to the KeyValues handler `0x561c80`, which sets
+  the team's flag (`+0x1c7d`, `+0x1c7e`) and, with both set, sends `MPMapCompletedData` (`0x560f70`) and calls
+  this at `0x561f2f`, its only caller. For every player it sets a think (`0x45ed80`, player vtable `+0x840`)
+  1 s ahead (`0x45eb50`), then clears every player's level statistics (`0xa07a90`).
+- **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00`, one
+  match. `coop_start_prologue = 7`: the four pushes and `sub esp, 0x1c`.
 - **The wait** goes by at ten times the speed until 30 ticks before the start: `EngineBridge::hurry` writes
   `host_timescale`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op. In game 192 ticks
   took 1.0 s instead of 3.2.
-- **Confidence:** observed. **Status:** Windows, in game: Catapult Catch's run starts at server tick 298
-  like the record's, and its cubes drop on the record's ticks.
+- **Confidence:** observed. **Status:** in game on both systems: Catapult Catch's run starts at server tick
+  298 like the record's. Its cubes drop on the record's ticks (checked on Windows).
 
 ---
 

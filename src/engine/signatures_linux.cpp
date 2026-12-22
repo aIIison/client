@@ -94,6 +94,10 @@ namespace p2sr::game {
 			signatures.portal_placement          = "55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01";
 			signatures.portal_placement_prologue = 7;
 
+			// docs/re/coop.md, "The run's start" (#1620): the rules on the stack.
+			signatures.coop_start          = "55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00";
+			signatures.coop_start_prologue = 7;
+
 			signatures.cm_end_touch               = "56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ? 00";
 			signatures.xref_cm_end_touch_sad_horn = 35;
 
