@@ -275,9 +275,9 @@ namespace p2sr::tests {
 				for( ; m_ticks[ 0 ] < last_of( m_pair.m_robots[ 0 ] ) || m_ticks[ 1 ] < last_of( m_pair.m_robots[ 1 ] ); ++m_server ) {
 					const std::int32_t runner = runner_tick( ), partner = m_ticks[ m_own ];
 					const bool         late = m_delay != m_delays_end && m_delay->m_tick <= runner;
-					// the runner first: what they need is looked at as the partner's
-					// tick of the recording has it.
-					if( !runner_goes( late ) || !partner_goes( ) )
+					// as Replay::follow: the partner's next step is decided on what the last
+					// server tick left, then both take theirs.
+					if( !partner_goes( ) || !runner_goes( late ) )
 						return m_faults;
 					idle = late || m_ticks[ m_own ] != partner || runner_tick( ) != runner ? 0 : idle + 1;
 					if( idle < idle_most )
@@ -299,7 +299,7 @@ namespace p2sr::tests {
 				const sim_need_t* wants = nullptr;
 				if( late ) {
 					if( m_delayed == 0 )
-						m_stops.push_back( m_ticks[ m_own ] );
+						m_stops.push_back( m_before );
 					if( ++m_delayed >= m_delay->m_ticks ) {
 						m_delayed = 0;
 						++m_delay;
@@ -319,9 +319,9 @@ namespace p2sr::tests {
 				m_stepped = !late && !m_absent && !wants && runner_tick( ) < last_of( m_runner );
 				m_ticks[ 1 - m_own ] += m_stepped;
 				// where the run's runner stood they don't stand as long: they catch up.
-				while( m_stepped && runner_tick( ) < m_ticks[ m_own ] + 1 && stands_on( runner_tick( ) ) )
+				while( m_stepped && runner_tick( ) < m_ticks[ m_own ] && stands_on( runner_tick( ) ) )
 					++m_ticks[ 1 - m_own ];
-				m_since.resize( static_cast< std::size_t >( runner_tick( ) ) + 1, m_server );
+				m_since.resize( static_cast< std::size_t >( runner_packet( ) ) + 1, m_server + 1 );
 				if( m_on_time && !wants && m_waited > stand_most )
 					fault( sim_fault_kind_t::waited, false, m_waited, m_wants->m_what );
 				m_waited = wants ? m_waited + 1 : 0;
@@ -337,12 +337,12 @@ namespace p2sr::tests {
 				       !runner_wants( gone );
 			}
 
-			// they stopped once the partner was in the air on its way to a tick: it
-			// couldn't wait any more.
+			// they stopped once the partner had taken off for the jump it is in at a
+			// tick: it couldn't wait any more.
 			bool stopped_in( std::int32_t tick ) const noexcept {
 				const std::int32_t takeoff = takeoff_of( m_partner.m_demo, tick );
 				return takeoff >= 0 && std::any_of( m_stops.begin( ), m_stops.end( ), [ & ]( std::int32_t stop ) {
-					       return stop >= takeoff && stop < tick;
+					       return stop >= takeoff && stop <= tick;
 				       } );
 			}
 
@@ -357,6 +357,7 @@ namespace p2sr::tests {
 					if( partner >= std::min( tie.m_block, there_from( m_partner.m_demo, tie.m_touch ) ) && partner <= last_held( tie ) )
 						follow_tie( m_partner.m_demo, tie, runner_now( ), touching( tie.m_touch ), m_ties[ index ] );
 				}
+				m_before = partner;
 				if( m_falls > 0 )
 					return falls( );
 				if( !floor_there( m_partner.m_demo, partner, world( ) ) )
@@ -393,7 +394,7 @@ namespace p2sr::tests {
 					m_falls = 1;
 					return true;
 				}
-				fault( stopped_in( m_ticks[ m_own ] + 1 ) ? sim_fault_kind_t::stopped : sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
+				fault( stopped_in( m_ticks[ m_own ] ) ? sim_fault_kind_t::stopped : sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
 				return false;
 			}
 
@@ -430,6 +431,12 @@ namespace p2sr::tests {
 				return m_ticks[ 1 - m_own ];
 			}
 
+			// a robot's own tick is in the next one's packet (in all 96 record demos),
+			// and what changes in the world is timed by packets.
+			std::int32_t runner_packet( ) const noexcept {
+				return runner_tick( ) + 1;
+			}
+
 			// what the runner misses for their next step, and what comes of it:
 			// they wait, or it is gone, or they are in the air.
 			const sim_need_t* runner_wants( sim_fault_kind_t& gone ) const noexcept {
@@ -446,12 +453,12 @@ namespace p2sr::tests {
 						continue;
 					const bool now = need.m_first <= runner + 1;
 					gone           = sim_fault_kind_t::ended;
-					if( partner >= need.m_until )
+					if( m_before >= need.m_until )
 						return &need;
 					// a jump to what the run's partner made during it: once ours is as far.
 					const std::int32_t from = now || need.m_from <= runner ? need.m_from : runner + 1;
 					gone                    = ground ? sim_fault_kind_t::waited : sim_fault_kind_t::late;
-					if( partner + 1 < from && ( ground || ( now && partner + 1 + stand_most < from ) ) )
+					if( partner < from && ( ground || ( now && partner + stand_most < from ) ) )
 						return &need;
 				}
 				return nullptr;
@@ -474,7 +481,7 @@ namespace p2sr::tests {
 				while( flight < last_of( m_partner ) && !ground_of( m_partner, flight ) )
 					++flight;
 				for( const sim_need_t& need : m_partner.m_needs ) {
-					if( need.m_item != no_item && need.m_last > partner && need.m_first <= flight && runner_tick( ) >= need.m_until )
+					if( need.m_item != no_item && need.m_last > partner && need.m_first <= flight && runner_packet( ) >= need.m_until )
 						return &need;
 				}
 				return nullptr;
@@ -500,13 +507,12 @@ namespace p2sr::tests {
 				return state;
 			}
 
-			// the touch's thing is there now. as runner_wants has it, one the partner
-			// makes on the step it takes now is.
+			// the touch's thing was there for the runner's last step.
 			bool thing_up( const touch_t& touch ) const noexcept {
 				const std::int32_t partner = m_ticks[ m_own ];
 				if( touch.m_kind == thing_kind_t::body )
 					return apart( place_of( m_partner, partner ), touch.m_place ) <= hull_half;
-				return partner + 1 >= there_from( m_partner.m_demo, touch ) && ( touch.m_end < 0 || partner < touch.m_end );
+				return partner >= there_from( m_partner.m_demo, touch ) && ( touch.m_end < 0 || m_before < touch.m_end );
 			}
 
 			// a tie, or one of the links that stay, holds the partner here.
@@ -523,7 +529,7 @@ namespace p2sr::tests {
 					    ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait && kind != gate_kind_t::door && kind != gate_kind_t::mover );
 					// where the runner is, or what they did.
 					const bool near = ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::ready ) || ( link.m_kind == link_kind_t::press && link.m_reach >= 0.0f );
-					if( near ? apart( runner_at( runner ), link.m_place ) > link.m_reach + hull_half : stays && runner < link.m_made )
+					if( near ? apart( runner_at( runner ), link.m_place ) > link.m_reach + hull_half : stays && runner_packet( ) < link.m_made )
 						why = link_kind_name( link.m_kind );
 				}
 				return why;
@@ -559,13 +565,12 @@ namespace p2sr::tests {
 			}
 
 			bool there( const sim_need_t& need ) const noexcept {
-				const std::int32_t runner = runner_tick( );
-				return runner >= need.m_from && runner < need.m_until;
+				return runner_packet( ) >= need.m_from && runner_packet( ) < need.m_until;
 			}
 
 			bool up( const life_t& life ) const noexcept {
-				const std::int32_t runner = runner_tick( );
-				return m_ticks[ m_own ] >= life.m_from[ m_own ] && m_ticks[ m_own ] < life.m_until[ m_own ] && runner >= life.m_from[ 1 - m_own ] && runner < life.m_until[ 1 - m_own ];
+				const std::int32_t runner = runner_packet( ), partner = m_ticks[ m_own ] + 1;
+				return partner >= life.m_from[ m_own ] && partner < life.m_until[ m_own ] && runner >= life.m_from[ 1 - m_own ] && runner < life.m_until[ 1 - m_own ];
 			}
 
 			const sim_need_t* need_of( const body_item_t& item ) const noexcept {
@@ -693,7 +698,7 @@ namespace p2sr::tests {
 
 			// a recorded portal is up: its owner's track says it.
 			bool placed( const demos::gate_t& gate ) const noexcept {
-				const std::int32_t tick = gate.m_owner == m_own + 1 ? m_ticks[ m_own ] + 1 : runner_tick( );
+				const std::int32_t tick = gate.m_owner == m_own + 1 ? m_ticks[ m_own ] + 1 : runner_packet( );
 				return ( gate.m_owner != 1 && gate.m_owner != 2 ) || ( tick >= gate.m_open && ( gate.m_close < 0 || tick < gate.m_close ) );
 			}
 
@@ -711,7 +716,8 @@ namespace p2sr::tests {
 
 			std::int32_t                m_server{ };
 			std::int32_t                m_ticks[ 2 ]{ };
-			std::vector< std::int32_t > m_since;     // the server tick each of the runner's was first there
+			std::int32_t                m_before{ };  // the partner's tick before this server tick
+			std::vector< std::int32_t > m_since;      // the server tick each packet of the runner's was first there
 			std::int32_t                m_falls{ };  // the server ticks since the partner fell against the runner
 			std::int32_t                m_stood{ };  // how long it stands, and why; null while it goes on
 			const char*                 m_stand{ };
