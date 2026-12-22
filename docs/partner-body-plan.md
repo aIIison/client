@@ -189,7 +189,7 @@ two humans.
 **P can't be killed** (Exact too): its `m_takedamage` is 0 while it plays. A turret's spread is
 random, and a run it kills the partner in is a run the player resets. A death the recording has
 itself is part of the route (Bridge Repulsion's and Propulsion Crushers' blue die on purpose, to
-respawn ahead). It is played like the rest of the track: P is placed where the run's was, the
+be back at the spawn). It is played like the rest of the track: P is placed where the run's was, the
 respawn included.
 
 **Release** when a step fails in a flight. Released:
