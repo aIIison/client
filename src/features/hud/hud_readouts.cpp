@@ -8,7 +8,7 @@
 
 namespace p2sr::hud {
 	namespace {
-		constexpr double powers[]{ 1.0, 10.0, 100.0, 1000.0 };
+		constexpr double powers[]{ 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9 };
 		static_assert( sizeof( powers ) / sizeof( powers[ 0 ] ) == max_readout_decimals + 1, "one power per decimal place" );
 
 		std::size_t places( std::size_t decimals ) noexcept {
@@ -25,7 +25,8 @@ namespace p2sr::hud {
 		if( !std::isfinite( value ) )
 			return no_reading;
 
-		// far past any map's size; keeps the steps inside an int64.
+		// a million at 9 decimals, far past any map's size or speed; a double
+		// holds every step up to here exactly.
 		constexpr double limit{ 1e15 };
 		const double     scaled = std::clamp( static_cast< double >( value ) * powers[ places( decimals ) ], -limit, limit );
 		return static_cast< std::int64_t >( std::llround( scaled ) );

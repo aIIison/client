@@ -2586,7 +2586,12 @@ namespace p2sr::tests {
 			};
 
 			const bool numbers = shown( 1024.5f, 2, "1024.50" ) && shown( -1243.518f, 2, "-1243.52" ) && shown( 12.5f, 0, "13" ) && shown( -97.31f, 1, "-97.3" ) &&
-			                     shown( 0.1234f, 3, "0.123" ) && shown( 3.0f, 9, "3.000" );
+			                     shown( 0.1234f, 3, "0.123" ) && shown( 3.0f, 12, "3.000000000" );
+			// 9 decimals are the float's own: the map's edge, the smallest step
+			// from 0.1, and the longest text there is.
+			const bool full = shown( -1243.518f, 9, "-1243.517944336" ) && shown( 16383.9990234375f, 9, "16383.999023438" ) && shown( -16383.9990234375f, 9, "-16383.999023438" ) &&
+			                  shown( 0.1f, 9, "0.100000001" ) && shown( std::nextafter( 0.1f, 1.0f ), 9, "0.100000009" ) && shown( -0.0f, 9, "0.000000000" ) &&
+			                  shown( -1e30f, 9, "-1000000.000000000" );
 			const bool zero    = shown( -0.004f, 2, "0.00" ) && shown( -0.4f, 0, "0" ) && shown( -0.006f, 2, "-0.01" ) && shown( 0.0f, 0, "0" );
 			const bool missing = shown( std::nanf( "" ), 2, "\xE2\x80\x94" ) && hud::readout_steps( std::numeric_limits< float >::infinity( ), 1 ) == hud::no_reading;
 
@@ -2597,9 +2602,9 @@ namespace p2sr::tests {
 			const bool          moved = hud::read_axis( axis, 1.236f, true, 2, false ) && std::strcmp( axis.m_text, "1.24" ) == 0;
 			const bool          gone  = hud::read_axis( axis, 1.236f, false, 2, false ) && std::strcmp( axis.m_text, "\xE2\x80\x94" ) == 0;
 
-			if( !( numbers && zero && missing && first && same && moved && gone ) )
-				std::printf( "numbers=%d zero=%d missing=%d first=%d same=%d moved=%d gone=%d\n", numbers, zero, missing, first, same, moved, gone );
-			return numbers && zero && missing && first && same && moved && gone;
+			if( !( numbers && full && zero && missing && first && same && moved && gone ) )
+				std::printf( "numbers=%d full=%d zero=%d missing=%d first=%d same=%d moved=%d gone=%d\n", numbers, full, zero, missing, first, same, moved, gone );
+			return numbers && full && zero && missing && first && same && moved && gone;
 		}
 
 		// position, angles and velocity are off in every layout by default,
@@ -2640,12 +2645,25 @@ namespace p2sr::tests {
 			// a decimals choice is saved by its id.
 			const std::size_t position = rig.find( "position" );
 			const std::size_t decimals = registry.options( position ).find( "decimals" );
-			const bool        saved    = registry.set_value( position, decimals, 0 ) && !registry.set_value( position, decimals, 4 ) &&
+			const bool        saved    = registry.set_value( position, decimals, 0 ) && !registry.set_value( position, decimals, 10 ) &&
 			                   std::strstr( stored_text( rig.m_hud.registry( ), "cm", "position" ).c_str( ), "decimals=0" ) != nullptr;
 
-			if( !( ok && saved ) )
-				std::printf( "ok=%d saved=%d\n", ok, saved );
-			return ok && saved;
+			// what the layouts' file holds reads back: a new 9, and the 3 that was
+			// the most before.
+			bool filed = true;
+			for( const std::int32_t places : { 9, 3 } ) {
+				const hud::option_table_t table  = registry.options( position );
+				hud::option_values_t      stored = hud::default_values( table );
+				hud::option_values_t      read   = stored;
+				hud::placement_t          place  = registry.placement( position, hud::layout_id_t::practice );
+				stored[ decimals ]               = places;
+				hud::read_fields( hud::element_fields( place, place, table, stored ), table, place, read );
+				filed = filed && read == stored;
+			}
+
+			if( !( ok && saved && filed ) )
+				std::printf( "ok=%d saved=%d filed=%d\n", ok, saved, filed );
+			return ok && saved && filed;
 		}
 
 		// a readout formats nothing while its element or the axis is hidden,
@@ -2782,12 +2800,12 @@ namespace p2sr::tests {
 		}
 
 		// Run mode shows a readout at most 2 decimal places, as the speedrun
-		// rules allow (#596): a layout set to 3 shows 2 in Run mode and 3 in
+		// rules allow (#596): a layout set to 9 shows 2 in Run mode and 9 in
 		// Practice, and switching the mode reads the axes again.
 		bool test_readout_run_mode( ) {
-			const bool capped = hud::shown_decimals( 3, run_mode_t::run ) == 2 && hud::shown_decimals( 3, run_mode_t::practice ) == 3 &&
+			const bool capped = hud::shown_decimals( 9, run_mode_t::run ) == 2 && hud::shown_decimals( 9, run_mode_t::practice ) == 9 &&
 			                    hud::shown_decimals( 1, run_mode_t::run ) == 1 && hud::shown_decimals( 0, run_mode_t::run ) == 0 &&
-			                    hud::shown_decimals( 9, run_mode_t::practice ) == hud::max_readout_decimals;
+			                    hud::shown_decimals( 10, run_mode_t::practice ) == hud::max_readout_decimals;
 
 			editor_rig_t rig;
 			if( !rig.start( ) )
@@ -2795,18 +2813,18 @@ namespace p2sr::tests {
 
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_state.m_player.m_known    = true;
-			rig.m_state.m_player.m_velocity = { 290.125f, -87.0f, 0.0f };
+			rig.m_state.m_player.m_velocity = { 290.1f, -87.0f, 0.0f };
 			rig.frame( );
 
 			const std::size_t velocity = rig.find( "velocity" );
-			const bool        three    = rig.open( ) && rig.m_hud.registry( ).set_value( velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 3 );
-			const bool        run      = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+			const bool        nine     = rig.open( ) && rig.m_hud.registry( ).set_value( velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 9 );
+			const bool        run      = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			rig.frame( );
-			const bool practice = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.125" ) == 0;
+			const bool practice = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			rig.frame( );
-			const bool back = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+			const bool back = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 
 			// the same in a level, where a shown readout reads at the next frame.
 			editor_rig_t level;
@@ -2814,29 +2832,29 @@ namespace p2sr::tests {
 				return false;
 			std::snprintf( level.m_state.m_map, sizeof( level.m_state.m_map ), "sp_a1_intro2" );
 			level.m_state.m_player.m_known    = true;
-			level.m_state.m_player.m_velocity = { 290.125f, -87.0f, 0.0f };
+			level.m_state.m_player.m_velocity = { 290.1f, -87.0f, 0.0f };
 			hud::HudRegistry& registry        = level.m_hud.registry( );
 			const std::size_t shown           = level.find( "velocity" );
-			const bool        set             = registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 3 );
+			const bool        set             = registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
 			level.frame( );
-			const bool level_run = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+			const bool level_run = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			for( int frame = 0; frame < 120 && registry.switching( ); ++frame )
 				level.frame( );
-			// each layout keeps its own options: the practice one is set to 3 too.
-			const bool also = !registry.switching( ) && registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 3 );
+			// each layout keeps its own options: the practice one is set to 9 too.
+			const bool also = !registry.switching( ) && registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
 			level.frame( );
-			const bool level_practice = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.125" ) == 0;
+			const bool level_practice = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
 			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			for( int frame = 0; frame < 120 && registry.switching( ); ++frame )
 				level.frame( );
 			level.frame( );
-			const bool level_back = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.13" ) == 0;
+			const bool level_back = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 
-			const bool preview_ok = capped && three && run && practice && back;
+			const bool preview_ok = capped && nine && run && practice && back;
 			const bool level_ok   = set && level_run && also && level_practice && level_back;
 			if( !( preview_ok && level_ok ) )
-				std::printf( "capped=%d three=%d run=%d practice=%d back=%d set=%d level_run=%d also=%d level_practice=%d level_back=%d (%s)\n", capped, three, run, practice,
+				std::printf( "capped=%d nine=%d run=%d practice=%d back=%d set=%d level_run=%d also=%d level_practice=%d level_back=%d (%s)\n", capped, nine, run, practice,
 				             back, set, level_run, also, level_practice, level_back, level.m_hud.readout_text( 2, 0 ) );
 			return preview_ok && level_ok;
 		}

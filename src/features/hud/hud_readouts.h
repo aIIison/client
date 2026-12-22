@@ -14,7 +14,10 @@
 // the tests cover them without a UI.
 namespace p2sr::hud {
 	inline constexpr std::size_t readout_axes{ 3 };
-	inline constexpr std::size_t max_readout_decimals{ 3 };
+
+	// a float's full precision (its max_digits10), for routing outside runs:
+	// values of 0.1 and up read the same only when they are the same.
+	inline constexpr std::size_t max_readout_decimals{ 9 };
 
 	// the speedrun rules allow a position, angles or velocity HUD at most 2
 	// decimal places (sar_hud_precision 0 to 2, #596): Run mode shows at most
