@@ -42,6 +42,8 @@ namespace p2sr {
 	//   float through the C library (SAR's sar_patch_minor_angle_decay).
 	// - small: ApplyMouse is detoured; an axis the mouse didn't move keeps
 	//   its angle (hold_unmoved_angles, SAR's sar_patch_small_angle_decay).
+	// On Linux the game computes the arc cosine that way itself, so there is
+	// no minor fix there, only the small one (#1289).
 	// SAR's major patch (a rotation matrix fixed up while cheats are on) is
 	// banned and never built. Off, the game's bytes are back: nothing runs.
 	// Everything on the game thread.
@@ -52,9 +54,10 @@ namespace p2sr {
 		AngleDecay( const AngleDecay& )            = delete;
 		AngleDecay& operator=( const AngleDecay& ) = delete;
 
-		// finds ApplyMouse and its arc cosine call and builds the thunk;
-		// patches nothing until a set_*_enabled. false when the signatures aren't on
-		// this OS or don't match.
+		// finds ApplyMouse and, on an OS whose game needs the minor fix, its
+		// arc cosine call, and builds the thunk; patches nothing until a
+		// set_*_enabled. false when the signatures aren't on this OS or don't
+		// match.
 		// entities: the client's entity list, where the small rule finds the
 		// player of ApplyMouse's split-screen slot.
 		bool install( const portal2_modules_t& modules, sdk::IClientEntityList* entities );
@@ -64,6 +67,11 @@ namespace p2sr {
 		void set_small_enabled( bool enabled );
 
 		bool installed( ) const noexcept {
+			return m_function != nullptr;
+		}
+
+		// the game has an arc cosine for the minor fix to replace.
+		bool minor_available( ) const noexcept {
 			return m_acos_call != nullptr;
 		}
 
@@ -100,6 +108,9 @@ namespace p2sr {
 		// the world's. As SAR's small patch does, the player is entity slot + 1
 		// (ApplyMouse's split-screen slot), not the active one.
 		bool upright( int slot ) const noexcept;
+
+		// writes the page the arc cosine's call goes to; false without one.
+		bool build_thunk( );
 
 		void*                   m_function{ };
 		std::uint8_t*           m_acos_call{ };

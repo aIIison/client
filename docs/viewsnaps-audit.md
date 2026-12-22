@@ -344,8 +344,8 @@ divider to 1/1. It is called:
 differ; not checked.
 
 **Parity:** SAR hides the cvar on Linux, so SAR itself treats this as a Windows-only fix.
-Consistent with the parity standard, as far as SAR's own reasoning goes. Linux's acos path wasn't
-analysed here.
+Consistent with the parity standard. Linux's own ApplyMouse calls the C library's `acosf` in float
+(#1289, docs/re/angle_decay.md), so the patch makes Windows compute the pitch as Linux does.
 
 **Small.**
 
@@ -485,7 +485,6 @@ with `m_yaw = turn / 0.0001`**: 20000 for the 2° turn, as srconfigs.
 - Whether the stock game reads the raw mouse between the level init and the session start (item 5).
 - Whether `ClientCmd_Unrestricted` text queued from inside a bind runs in the same buffer pass
   (item 5).
-- Linux's acos path, and so whether the minor patch is pure parity there (item 8).
 - CRT `acosf` bit-equality between SAR's build and ours.
 - Which vendor tools besides Logitech G HUB (HERO 2) and SteelSeries GG offer X/Y DPI, and the
   minimum DPI each allows.

@@ -9,9 +9,10 @@ is banned for runs and is not built.
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | copy in `research/rea/bin/angle-decay-1285/` |
+| Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` | #1289, see [Linux](#linux) |
 
 REA evidence is in `research/rea/angle-decay-1285.evidence.json` (Ghidra 12.2 through REA 7.1).
-Linux is #1289.
+The sections up to the first in-game table are Windows; the Linux half was read in IDA 9 (idalib).
 
 ## Why the view drifts
 
@@ -99,6 +100,52 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
 | pitch 10 | pitch +0.000007 | pitch +0.000003 | pitch +0.000007 (under 15) |
 
 At the clamp itself the clamp holds the pitch in every case; what drifts there is the yaw.
+
+## Linux
+
+`client.so` is stripped; C_Paint_Input's vtable (`0x12f0498`) was found from its RTTI name
+(`13C_Paint_Input`, `0x12f0474`). Its slot 56 is ApplyMouse, `0xbe6740`, as on Windows, and that
+entry (`0x12f0578`) is the function's only reference. The steps are Windows' with one difference.
+
+**The arc cosine is in float already, so `no_minor_angle_decay` has nothing to fix.** At `0xbe68b1`
+the game calls the C library's `acosf` on the dot product (its dynamic import, the only arc cosine
+`client.so` imports), as a float on the stack: just what the minor fix puts in place of `_CIacos`
+on Windows. SAR has its minor patch on Windows only, "present on Windows version of the game". So
+there is no `apply_mouse_acos` on Linux, the row is unavailable there and `p2sr_status` says
+"not applicable here: this OS's game computes the pitch in float already".
+
+### `apply_mouse` and its offsets (`no_small_angle_decay`)
+
+- **Signature:** `55 57 56 53 81 EC B8 00 00 00 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF E8
+  ? ? ? ? 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 E8 ? ? ? ? 8B 90 C4 00 00 00` at
+  `0xbe6740`, once in the module (IDA `find_bytes`). `apply_mouse_prologue = 10`: `push ebp; push
+  edi; push esi; push ebx; sub esp, 0xb8`.
+- `apply_mouse_local_player_call = 0x1a` (`GetLocalPlayer`, `0x9c41a0`, after `push -1`),
+  `apply_mouse_portal_local_call = 0x30` (`0x883700`, the player pushed), `portal_local_up = 0xc4`
+  (`mov edx, [eax+0xc4]`, which the signature holds). All cdecl, `this` first.
+- **Behaviour:** the same detour. `small_angle_decay_min_pitch` is 0, as SAR has no 15 degree
+  floor on Linux.
+
+### `client_input`, `xref_client_input`, `apply_mouse_slot`
+
+- The `IInput*` global is `0x18af028`; its initial value is the static C_Paint_Input object
+  (`0x1968960`, vtable written by its initializer at `0x6e9150`).
+- **Signature:** `A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 6C
+  66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 70` at `0x9372a0` (CHLClient's forwarders to IInput slots
+  26 to 28), once in the file; the global's address is 1 byte in. `apply_mouse_slot = 56`.
+
+### In game (Linux under WSL, hidden, `tests/game/angle_decay.cfg`)
+
+18000 passes each, the mouse still unless noted:
+
+| View | Off | Small row |
+|---|---|---|
+| pitch 89, yaw 30 (still, or pushing into the clamp) | pitch 89, yaw +0.000082 | no change |
+| pitch 89 to -89, or back (mouse y moving) | the other clamp, yaw -0.009058 | the other clamp, yaw no change |
+| pitch 60, pitch 30 | no change | no change |
+| pitch 10 | pitch -0.000016 | no change |
+
+Pitch 60 doesn't drift with the row off: on Windows it did, by 0.000206, through `_CIacos`.
 
 ## Risks
 

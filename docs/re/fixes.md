@@ -79,6 +79,8 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `frame_queue_depth` | runs (#216) | GCC's layout (`gcc_layout`) and the ELF TLS slot; see "frame_queue_depth on Linux (#216)" |
 | `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `CViewRender::m_UserView` / `sizeof( CViewSetup )` below; the display hooks it needs are handed over on every OS (#511) |
 | `no_focus_sleep` (not a performance row, #563) | runs (#565) | `sleep_until_input_slot` below: slot 33, as on Windows |
+| `no_small_angle_decay` (not a performance row, #1285) | runs (#1289) | [angle_decay.md](angle_decay.md), "Linux" |
+| `no_minor_angle_decay` (not a performance row, #1285) | doesn't apply | the game calls `acosf` in float itself; `p2sr_status`: "not applicable here: this OS's game computes the pitch in float already" |
 
 The rows not ported say so in `p2sr_status` with their issue: "not ported to this OS yet (#n)".
 
