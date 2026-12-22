@@ -21,6 +21,24 @@ namespace p2sr::demos {
 			return parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, visit );
 		}
 
+		// the server's tick in a packet, also when a text or a sound comes before it.
+		bool any_server_tick( const frame_t& frame, std::int32_t& tick ) {
+			std::int32_t found{ -1 };
+			if( frame.m_command == command_packet )
+				walk_messages(
+				    frame.m_body, frame.m_body_size,
+				    []( void* context, const net_message_t& message ) {
+					    if( message.m_type != net_tick )
+						    return true;
+					    *static_cast< std::int32_t* >( context ) = static_cast< std::int32_t >( message.m_tick );
+					    return false;
+				    },
+				    &found );
+			if( found >= 0 )
+				tick = found;
+			return found >= 0;
+		}
+
 		// the sign-on starts with the server's text, then its info
 		// (docs/re/ghost.md): how many bits lead up to the player's slot.
 		constexpr std::size_t   message_type_bits{ 6 };
@@ -109,11 +127,11 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks ) {
+	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks, bool every ) {
 		ticks.clear( );
 		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
 			std::int32_t server{ };
-			if( frame.m_tick >= 0 && packet_server_tick( frame, server ) )
+			if( frame.m_tick >= 0 && ( packet_server_tick( frame, server ) || ( every && any_server_tick( frame, server ) ) ) )
 				ticks.push_back( { frame.m_tick, server, frame.m_acknowledged } );
 			return true;
 		} );
@@ -122,16 +140,7 @@ namespace p2sr::demos {
 	std::int32_t last_server_tick( const std::uint8_t* bytes, std::size_t size ) {
 		std::int32_t last{ -1 };
 		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
-			if( frame.m_command == command_packet )
-				walk_messages(
-				    frame.m_body, frame.m_body_size,
-				    []( void* context, const net_message_t& message ) {
-					    if( message.m_type != net_tick )
-						    return true;
-					    *static_cast< std::int32_t* >( context ) = static_cast< std::int32_t >( message.m_tick );
-					    return false;
-				    },
-				    &last );
+			any_server_tick( frame, last );
 			return true;
 		} );
 		return last;

@@ -45,21 +45,24 @@ namespace p2sr::recorded_partner {
 			return outcome;
 		}
 
-		// the tick of the player's last use (a command pressing it that the
-		// one before didn't) from earliest to latest; -1 for none.
-		std::int32_t use_tick( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t earliest, std::int32_t latest ) noexcept {
-			auto at = std::upper_bound( commands.begin( ), commands.end( ), latest, []( std::int32_t wanted, const demos::demo_usercmd_t& one ) {
-				return wanted < one.m_tick;
-			} );
-			while( at != commands.begin( ) ) {
-				--at;
-				if( at->m_tick < earliest )
-					break;
-				const std::uint32_t before = at == commands.begin( ) ? 0u : std::prev( at )->m_command.m_buttons;
-				if( ( at->m_command.m_buttons & ~before & button_use ) != 0 )
-					return at->m_tick;
+		// the tick of the player's use (a command pressing it that the one before
+		// didn't) that something changed after: the nearest to the tick before, up
+		// to use_lead earlier; -1 for none. a guest's must have run by the packet
+		// that shows the change, whatever its own tick.
+		std::int32_t use_tick( const replay_demo_t& demo, std::int32_t changed ) noexcept {
+			const auto    shown = demos::packet_showing( demo.m_packets, changed );
+			std::int32_t  found{ -1 };
+			std::uint32_t before{ };
+			for( const demos::demo_usercmd_t& one : demo.m_commands ) {
+				const bool pressed = ( one.m_command.m_buttons & ~before & button_use ) != 0;
+				before             = one.m_command.m_buttons;
+				if( !pressed || ( shown == demo.m_packets.end( ) ? one.m_tick > changed : one.m_command.m_number > shown->m_acknowledged ) )
+					continue;
+				const std::int32_t ran = ran_on( demo, one );
+				if( ran >= changed - use_lead && ( found < 0 || std::abs( ran - changed + 1 ) <= std::abs( found - changed + 1 ) ) )
+					found = ran;
 			}
-			return -1;
+			return found;
 		}
 
 		// a name or class the console line can hold: no quotes, and no
@@ -189,9 +192,7 @@ namespace p2sr::recorded_partner {
 			}
 			if( !change.m_down )
 				continue;
-			// a guest's own tick can be later than the one it ran on, but no later than its packet.
-			const auto         shown = demos::packet_showing( demo.m_packets, change.m_tick );
-			const std::int32_t use   = use_tick( demo.m_commands, change.m_tick - use_lead, shown == demo.m_packets.end( ) ? change.m_tick : shown->m_server );
+			const std::int32_t use = use_tick( demo, change.m_tick );
 			if( use < 0 || !path_at( moments, use, at ) )
 				continue;
 			const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ), change.m_position );

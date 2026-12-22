@@ -404,10 +404,11 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).
 - **A guest's shots and uses** go on the ticks its server ran them on, with their own view, moved there at
   the load (`time_presses`; the demo's lag is one figure for the run): a shot on the tick before its portal
-  is in the host's demo, which has every tick; a use with the command that names what is used, or without
-  one its press, on the tick before the host's demo shows what it does: a button down, a lever moving, an
-  object picked up or let go (so with every use of the records' hosts, whose commands are on their own ticks); any other as far between its packets as its command (`demos::ran_tick`). Presses are taken in the order they were sent, as a client's clock can
-  go back over ticks. A key held until the gun fires again is pressed again for that portal.
+  is in the host's demo, which has every tick; a use on the tick before the host's demo shows what it does
+  (a button down, a lever moving, an object picked up or let go), by the nearest of the press and the
+  commands that name what is used, which can come before or after the use; any other as far between its
+  packets as its command (`demos::ran_tick`). Presses are taken in the order they were sent, as a client's
+  clock can go back over ticks. A key held until the gun fires again is pressed again for that portal.
 - **A guest's jump key** goes on the first tick its path is off the ground (`time_presses` too),
   where its own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing:
   the jump never counted, and without one the game doesn't leave the crouch key out in the air

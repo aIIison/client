@@ -1653,7 +1653,12 @@ namespace p2sr::tests {
 			pressed.m_tick   = 651;
 			pressed.m_entity = 20;
 			use.m_outcomes   = { pressed };
-			uses( "use of a button", use, { 649, 650, 651, 652, 653 }, 650 );
+			// the press is nearer: the name can come after the use (Tbeam Drill's blue at 782).
+			uses( "use of a button", use, { 650, 651, 652 }, 652 );
+			replay_demo_t held              = use;
+			held.m_host_presses[ 0 ].m_tick = 654;
+			held.m_outcomes[ 0 ].m_tick     = 654;
+			uses( "use while held", held, { 651, 652, 653 }, 653 );
 			use.m_commands[ 50 ].m_command.m_used = 20;
 			use.m_commands[ 52 ].m_command.m_used = 0;
 			uses( "use on the press", use, { 650, 651, 652 }, 650 );
@@ -1703,6 +1708,26 @@ namespace p2sr::tests {
 			taken.m_dropped   = 660;
 			cube.m_host_taken = { taken };
 			uses( "cube", cube, { 647, 648, 659 }, -1 );
+			// picked up without a press just before the press that drops it (Industrial Fan's orange at 1469).
+			replay_demo_t drop                     = run( { { 656, 656 } }, steady, { }, button_use );
+			drop.m_commands[ 56 ].m_command.m_used = 20;
+			drop.m_host_taken                      = { taken };
+			drop.m_host_taken[ 0 ].m_tick          = 652;
+			drop.m_host_taken[ 0 ].m_dropped       = 658;
+			uses( "drop", drop, { 657 }, 657 );
+
+			// a guest's use on a tick of its own after the packet that already had it.
+			replay_demo_t ahead             = run( { { 650, 650 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { }, button_use );
+			ahead.m_presses                 = { button };
+			ahead.m_presses[ 0 ].m_tick     = 648;
+			ahead.m_presses[ 0 ].m_position = { 50.0f, 0.0f, eye_height };
+			ahead.m_run_start               = 600;
+			std::vector< partner_outcome_t > made;
+			outcomes_from( ahead, nullptr, made );
+			if( made.size( ) != 1 || made[ 0 ].m_tick != 648 ) {
+				good = false;
+				std::printf( "    press ticks: ahead: %zu outcomes\n", made.size( ) );
+			}
 			if( !good )
 				std::printf( "    press ticks: failed\n" );
 			return good;

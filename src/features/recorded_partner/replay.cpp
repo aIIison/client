@@ -580,11 +580,11 @@ namespace p2sr::recorded_partner {
 		demos::read_server_ticks( data, size, ticks );
 		demos::read_runner( data, size, demo.m_runner_states );
 		demo.m_lag = demos::command_lag( demo.m_commands, ticks );
-		if( demo.m_lag > 0 )
-			demos::take_server_ticks( demo.m_moments, ticks );
+		if( demo.m_lag > 0 ) {
+			demos::read_server_ticks( data, size, demo.m_packets, true );
+			demos::take_server_ticks( demo.m_moments, demo.m_packets );
+		}
 		to_run_clock( demo.m_commands, demo.m_moments, std::max( demo.m_lag, 0 ) );
-		if( demo.m_lag > 0 )
-			demo.m_packets = ticks;
 		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
 		demo.m_timer_seen  = demos::timer_last_tick( demo.m_runner_states );
 		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks, demo.m_lag > 0 );
