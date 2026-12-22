@@ -42,6 +42,8 @@ Portal 2 entity it is read on, with a type the getter reads.
 | `m_bDisabled` | `CBaseTrigger` | `trigger_portal_cleanser` | 1 while the fizzler is off |
 | `m_hGroundEntity` | `CBaseEntity` | `player` | what the player stands on: 0 the world, -1 in the air (#1499) |
 | `m_hSourcePortal` | Portal 2's `CProjectedWallEntity` | `projected_wall_entity` | the portal a bridge stretch comes out of; -1 from the emitter (#1499, docs/re/demo_carriers.md) |
+| `m_hSourcePortal`, `m_hTractorBeamTrigger` | Portal 2's `CProjectedTractorBeamEntity` | `projected_tractor_beam_entity` | the portal a funnel stretch comes out of, and its trigger, which a player's `m_PortalLocal.m_hTractorBeam` names (#1554) |
+| `m_hAttachedObject` | Portal 2's `CPortal_Player` | `player` | the object in the player's hands; -1 for none (#1557) |
 | `m_nNextThinkTick` | `CBaseEntity` | `env_portal_laser` | the server tick of the laser's next StrikeThink, 3 ticks apart (#1529, docs/re/lasers.md) |
 
 **A test chamber door doesn't change sequence.** On `mp_coop_laser_crusher` both `@exit_door`

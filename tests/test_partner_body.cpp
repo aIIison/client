@@ -106,6 +106,7 @@ namespace p2sr::tests {
 			float        m_floor_missed{ };      // one this narrow is beside it
 			float        m_floor_rise{ };        // how much deeper it has to be looked for
 			bool         m_pair{ true };
+			std::int32_t m_pair_until{ 1000 };  // only one placed before this tick
 			bool         m_carrier{ true };
 			bool         m_gate{ true };
 			std::int32_t m_gate_age{ 1000 };
@@ -158,7 +159,7 @@ namespace p2sr::tests {
 				world.m_pair_serves = []( void* context, const demos::gate_t& entry, const demos::gate_t& exit ) {
 					game_t& game = *static_cast< game_t* >( context );
 					game.m_owner = entry.m_owner == exit.m_owner ? entry.m_owner : 0;
-					return game.m_pair;
+					return game.m_pair && exit.m_open < game.m_pair_until;
 				};
 				world.m_carrier_serves = []( void* context, const demos::carrier_use_t& ) {
 					return static_cast< game_t* >( context )->m_carrier;
@@ -628,10 +629,11 @@ namespace p2sr::tests {
 				return false;
 			if( takeoff( jump_through( 2, 25 ), none, 1000.0f ) != body_reason_t::none )
 				return false;
-			// or where the run's runner placed it from, up to that tick (25).
+			// or where the run's runner placed it from, up to that tick (25, which
+			// their moment of 26 shows).
 			run_t runs = jump_through( 1, 25 );
 			for( demos::track_moment_t& moment : runs.m_demo.m_runner_moments )
-				moment.m_position.m_x = moment.m_tick < 24 ? 500.0f : moment.m_tick < 26 ? 1000.0f
+				moment.m_position.m_x = moment.m_tick < 24 ? 500.0f : moment.m_tick < 27 ? 1000.0f
 				                                                                         : 1500.0f;
 			if( takeoff( runs, none, 500.0f ) != body_reason_t::none || takeoff( runs, none, 1000.0f ) != body_reason_t::ready || takeoff( runs, none, 0.0f ) != body_reason_t::none )
 				return false;
@@ -647,6 +649,11 @@ namespace p2sr::tests {
 			moving.m_gate_age = 5;
 			if( takeoff( before, moving ) != body_reason_t::floor )
 				return false;
+			// it goes through 6 ticks after they placed it: they are less than that behind.
+			for( demos::track_moment_t& moment : runs.m_demo.m_runner_moments )
+				moment.m_position.m_x = 500.0f + 20.0f * static_cast< float >( moment.m_tick );
+			if( takeoff( runs, none, 20.0f * 16.0f ) != body_reason_t::none || takeoff( runs, none, 20.0f * 15.0f ) != body_reason_t::ready )
+				return false;
 			// each kind's own reason.
 			run_t door;
 			door.jump( );
@@ -658,6 +665,71 @@ namespace p2sr::tests {
 			funnel.build( );
 			return takeoff( door, all ) == body_reason_t::none && takeoff( door, none ) == body_reason_t::door && takeoff( funnel, none ) == body_reason_t::funnel &&
 			       takeoff( jump_onto( 70, 15 ), none ) == body_reason_t::floor;
+		}
+
+		// a jump through a pair of the runner's and, once they moved one of it at 25,
+		// through that.
+		run_t moved_jump( ) {
+			run_t run = jump_through( 1, 25 );
+			run.gate( "one", gate_kind_t::portal, 22, 25, { }, 1 );
+			body_item_t before = run.m_demo.m_items[ run.m_demo.m_flights[ 0 ].m_first_item ];
+			before.m_tick = before.m_until = 23;
+			before.m_trusted_until         = 22;
+			before.m_gates[ 0 ] = before.m_gates[ 1 ] = static_cast< std::int32_t >( run.m_demo.m_gates.size( ) ) - 1;
+			run.m_demo.m_items.insert( run.m_demo.m_items.begin( ), before );
+			++run.m_demo.m_flights[ 0 ].m_item_count;
+			return run;
+		}
+
+		// it goes through a pair first that the runner made for this jump and moves in
+		// it: with that one there it jumps, wherever they shoot from (Vertical Flings).
+		bool test_takeoff_moved( ) {
+			const run_t run = moved_jump( );
+			game_t      game;
+			const auto  jumps = [ & ]( float x ) {
+                body_world_t world        = game.world( );
+                world.m_runner.m_position = { x, 0.0f, 0.0f };
+                return flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], world );
+			};
+			game.m_pair       = false;
+			const bool none   = jumps( 500.0f ) == body_reason_t::none && jumps( 2000.0f ) == body_reason_t::ready;
+			game.m_pair       = true;
+			game.m_pair_until = 25;
+			return none && jumps( 2000.0f ) == body_reason_t::none;
+		}
+
+		// the run's runner goes 400 along x until 40 and then half of it back, 50 beside.
+		bool test_in_time( ) {
+			std::vector< demos::track_moment_t > moments;
+			for( std::int32_t tick = 0; tick <= 61; ++tick )
+				moments.push_back( { tick, { tick <= 41 ? static_cast< float >( tick - 1 ) * 10.0f : static_cast< float >( 81 - tick ) * 10.0f, tick <= 41 ? 0.0f : 50.0f, 0.0f }, { }, false } );
+			const auto ready = [ & ]( const vector_t& place ) {
+				player_state_t runner{ };
+				runner.m_position = place;
+				runner.m_velocity = { 600.0f, 0.0f, 0.0f };
+				runner.m_grounded = runner.m_known = true;
+				return in_time( moments, 40, 60, 3, runner );
+			};
+			// at its end, less than 3 behind, or 3; on the way out beside the end.
+			return ready( { 200.0f, 50.0f, 0.0f } ) && ready( { 380.0f, 0.0f, 0.0f } ) && !ready( { 370.0f, 0.0f, 0.0f } ) && !ready( { 220.0f, 0.0f, 0.0f } );
+		}
+
+		// before a jump to what the runner makes: they come by near its place long
+		// before the run's was there, as that one did.
+		bool test_takeoff_on_the_way( ) {
+			run_t run = jump_through( 1, 25 );
+			for( demos::track_moment_t& moment : run.m_demo.m_runner_moments )
+				moment.m_position.m_x = 500.0f + 10.0f * static_cast< float >( std::min( moment.m_tick, 15 ) );
+			const auto jumps = [ & ]( float x, float y, float speed ) {
+				game_t game;
+				game.m_pair                   = false;
+				body_world_t world            = game.world( );
+				world.m_runner.m_position     = { x, y, 0.0f };
+				world.m_runner.m_velocity.m_x = speed;
+				return flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], world ) == body_reason_t::none;
+			};
+			// a little short of where the run's waited is there; 90 short isn't, 90 beside it is.
+			return jumps( 630.0f, 0.0f, 0.0f ) && !jumps( 560.0f, 0.0f, 0.0f ) && !jumps( 560.0f, 0.0f, 600.0f ) && jumps( 650.0f, 90.0f, 600.0f );
 		}
 
 		// before a jump into the runner: only one who stands still, where the
@@ -687,6 +759,36 @@ namespace p2sr::tests {
 			run.runner_at( 0, on_path );
 			run.build( );
 			return jumps( on_path, 0.0f, true );
+		}
+
+		// a light bridge across the jump's way at 34, up in the run until a tick.
+		bool test_takeoff_bridge( ) {
+			run_t run;
+			run.jump( );
+			for( std::int32_t tick = 0; tick <= 60; ++tick )
+				run.m_runner.m_moments.push_back( { tick, { 500.0f, static_cast< float >( tick ) * 4.0f, 0.0f }, { }, false } );
+			run.build( );
+			const auto jumps = [ & ]( std::int32_t until, std::int32_t late, bool up = true ) {
+				run.m_demo.m_bridges = { { 5, until, 61, 70, { 152.0f, -64.0f, 50.0f }, { 160.0f, 64.0f, 51.0f } } };
+				game_t game;
+				game.m_in_way    = up ? bridge_entity : -1;
+				body_world_t now = game.world( );
+				now.m_runner     = { };
+				runner_place( run.m_demo.m_runner_moments, 20 - late, now.m_runner.m_position );
+				now.m_runner.m_velocity = { 0.0f, 240.0f, 0.0f };
+				now.m_runner.m_grounded = now.m_runner.m_known = true;
+				const body_reason_t reason                     = flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], now );
+				return reason == body_reason_t::none ? 1 : reason == body_reason_t::bridge ? 0
+				                                                                           : -1;
+			};
+			// the runner ends it at 30: up to 3 ticks late they still do in time.
+			if( jumps( 30, 0 ) != 1 || jumps( 30, 3 ) != 1 || jumps( 30, 4 ) != 0 || jumps( 30, 4, false ) != 1 )
+				return false;
+			// gone before the takeoff; still up in the run too; ended by the partner's own shot.
+			if( jumps( 15, 0 ) != 0 || jumps( -1, 10 ) != 1 || jumps( 50, 10 ) != 1 )
+				return false;
+			run.gate( "own", gate_kind_t::portal, 5, 30, { }, 2 );
+			return jumps( 30, 10 ) == 1;
 		}
 
 		// where the run's robots touched in the air, ours aren't in each other's way.
@@ -946,12 +1048,9 @@ namespace p2sr::tests {
 						++flights;
 						for( std::size_t index = flight.m_first_item; index < flight.m_first_item + flight.m_item_count; ++index )
 							++verdicts[ static_cast< int >( demo.m_items[ index ].m_kind ) ][ static_cast< int >( demo.m_items[ index ].m_verdict ) ];
-						now.m_tick      = flight.m_takeoff;
-						body_world_t at = world;
-						if( const demos::track_moment_t* runner = moment_at( demo.m_runner_moments, flight.m_takeoff ) ) {
-							at.m_runner.m_known    = true;
-							at.m_runner.m_position = runner->m_position;
-						}
+						now.m_tick                 = flight.m_takeoff;
+						body_world_t at            = world;
+						at.m_runner.m_known        = runner_place( demo.m_runner_moments, flight.m_takeoff, at.m_runner.m_position );
 						const body_reason_t reason = flight_blocked( demo, flight, at );
 						if( reason != body_reason_t::none ) {
 							std::printf( "    %s (%s): the jump at %d is blocked, reason %d\n", name.c_str( ), demo.m_map, flight.m_takeoff, static_cast< int >( reason ) );
@@ -983,6 +1082,10 @@ namespace p2sr::tests {
 		    { "partner body verdicts", test_verdicts },
 		    { "partner body takeoff", test_takeoff },
 		    { "partner body takeoff runner", test_takeoff_runner },
+		    { "partner body takeoff bridge", test_takeoff_bridge },
+		    { "partner body takeoff on the way", test_takeoff_on_the_way },
+		    { "partner body in time", test_in_time },
+		    { "partner body takeoff moved", test_takeoff_moved },
 		    { "partner body touch", test_touch },
 		    { "partner body floor and take up", test_floor_and_take_up },
 		    { "partner body takeoff door", test_takeoff_door },

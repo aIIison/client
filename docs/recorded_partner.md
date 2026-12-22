@@ -547,16 +547,15 @@ used something the other one made ("Links", below). The plans are
   practice layout, top centre), rows that fade in and out:
   - after 10 s at a link, "Partner waiting" and what for: "for your portal", "for the door", "for
     the fizzler", "for your press", "for the cube", "for you" (a meeting point), "for you to get
-    in place", "for you to come through" (the partner holds something open), "for you to pass",
-    and, once the carrier and gel links exist, "for your bridge", "for your funnel", "for the gel";
+    in place", "for you to pass", "for your bridge", "for your funnel", "for the gel";
   - while its body stands, why, as soon as it counts as a wait (0.10): "Partner waits for your
     portals", "You are in the partner's way", "Partner waits at a shut door", "A bridge is in the
-    partner's way", "Partner has nothing to stand on", "Partner waits for the funnel", "Partner
+    partner's way", "Partner has nothing to stand on", "Partner waits for the funnel"; while it
+    stands at a tie (below): "Partner keeps this for you", "Partner waits for your jump", "Partner
     waits for you to be in place"; once it fell, what was missing: "Partner fell: no portals", "you
     were in its way", "the door was shut", "a bridge was in its way", "nothing to stand on" or "no
     funnel";
-  - when the wait ends (0.10 or more), "Waited 0.40 for your portal" (a hold reads "to let you
-    through");
+  - when the wait ends (0.10 or more), "Waited 0.40 for your portal";
   - once, for a committed link that wasn't there when the partner used it (a blind timed trick,
     so the partner can't wait), "Partner didn't wait for your portal";
   - "Partner caught up". The wait that ended, the missed notice and the catch up fade after 3 s.
@@ -621,30 +620,20 @@ called by `Replay::load` after `build_track`. They go into `replay_demo_t::m_lin
 block tick (committed links by their use). The partner's clock plays them (AT3). The rules are
 in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
 
-- **Each link** has `m_made` (`p`), `m_used` (`c`, or the runner's first use `k`), `m_end` (`e`,
-  holds only), `m_block` (`b`, or -1 for a committed link), `m_loiter`, `m_lag` and, for a portal
-  hold, `m_uses` (the recording's runner's trips through the pair up to `b`), plus what its live
-  check needs: the portal pair or the gate, with its volume (`m_volume`), the join's index,
-  what hears a press group's press, and a place with the recording's distance to it.
+- **Each link** has `m_made` (`p`), `m_used` (`c`, or the runner's first use `k`), `m_block`
+  (`b`, or -1 for a committed link), `m_loiter` and `m_lag`, plus what its live check needs: the
+  portal pair or the gate, the join's index, what hears a press group's press, and a place
+  with the recording's distance to it.
 - **Block tick** (`block_tick`): the last grounded tick (`grounded`) of the partner before the
   limit, from one past its last outcome before that limit and never before the run's start.
-- **Holds** (AT7, #1534): a hold's limit is the partner's act that ends what it holds: for a
-  portal or carrier pair ended by a new shot, that shot's command tick (the last press of the
-  closing portal's button in `[e - outcome_early - shot_span, e]`); otherwise, and for a gate
-  hold, `e - outcome_early`. A contact hold's limit stays `e`. A portal hold has lag 0 and is free
-  on the runner's `m_uses`-th trip through the pair; the other holds' lag is `b - k`. A hold with
-  no grounded tick between the runner's use and its limit is not a link, so a hold is never
-  committed and never missed.
-- **Kinds:** 1 and 2, portals: a step faster than `fastest` between two portals of the other
-  robot's, one hold per placement, and no hold without a close. 3, a gate the partner meets, or a
-  fizzler it shoots a portal through, after it opened, unless a join's met input leads to it or
-  the last activation of its buttons and triggers was the partner's (the runner's wins a tie
-  within `outcome_late`). 4, a floor button the partner stands on while the runner passes. 5, a
-  timed gate the partner opens. 6, joins, standing in the box. 7, press groups from the map's
-  outputs ([coop_presses.md](re/coop_presses.md)) and twin levers. 8, objects the runner
-  brought. 9, contact, from `m_hGroundEntity`: the
-  partner on the runner, the runner on the partner (a hold until the partner moves away), and
-  touches in the air.
+- **What the runner uses of the partner's** isn't a link but a tie (next section).
+- **Kinds:** 1, portals: a step faster than `fastest` between two portals of the runner's. 3, a
+  gate the partner meets, or a fizzler it shoots a portal through, after it opened, unless a
+  join's met input leads to it or the last activation of its buttons and triggers was the
+  partner's (the runner's wins a tie within `outcome_late`). 5, a timed gate the partner opens.
+  6, joins, standing in the box. 7, press groups from the map's outputs
+  ([coop_presses.md](re/coop_presses.md)) and twin levers. 8, objects the runner brought. 9, contact, from `m_hGroundEntity`: the partner on the runner, and
+  touches in the air. 10, a bridge or funnel out of the runner's portals. 11, gel.
 - **Data added for them:** `demos::gate_t` keeps `m_entity` for every kind, plus the prop of
   its opening change and the values that prop had while the gate was open (`m_prop`,
   `m_values`, `m_value_count`). Projectors (`m_bEnabled`) and gel sprayers (`m_bActive`) are
@@ -660,15 +649,45 @@ Checked on the world record demos (`tests/test_partner_links.cpp`, with `P2SR_TE
 | Pair (partner, runner) | Links found |
 |---|---|
 | Laser Crusher (156179, 156180) | join `team_door`, `b` 944, inside the box after the shot at 876; no portal link |
-| Flings (131850, 131849) | portal hold `k` 619, `e` 709, `b` 685, one trip, lag 0; join `airlock_2`; portal wait blue 2 (893) to blue 1 (921), `p` 921, `c` 928 |
-| Flings (131849, 131850) | portal wait `c` 618; portal hold `k` 929, `e` 979, `b` 972, lag 0 |
-| Vertical Flings (95164, 95163) | portal holds `k` 765, `b` 780 and `k` 836, `b` 862 (orange's shot that ends the pair is commanded at 863); no link for blue's trip at 793, where orange is in the air |
-| Bridge Testing (129453, 129454) | portal wait `p` 1703, `c` 1708; one portal hold `k` 2235, `e` 2471, `b` 2452, two trips (2235 and 2353), lag 0 |
+| Flings (131850, 131849) | join `airlock_2`; portal wait blue 2 (893) to blue 1 (921), `p` 921, `c` 928 |
+| Flings (131849, 131850) | portal wait `c` 618 |
+| Bridge Testing (129453, 129454) | portal wait `p` 1703, `c` 1708 |
 | Fling Crushers (124194, 124195) | portal wait `p` 941, `c` 958; join `team_door`; no gate link for either `transition_exit_doorway`. No press link: the runner never pressed `button_fling_2`, because orange's own presses of `button_fling_1` (682 and 688) opened the first door |
-| Buttons (111780, 111781) | portal hold `k` 755, `e` 954, `b` 919, lag 0; join `entry_airlock`. Press waits for blue's `race_buttons`: `p` 1023 `c` 1040, and `p` 1104 `c` 1118 with `b` 1069, in the air when blue pressed, so it waits for blue as near its button as at 1069 |
+| Buttons (111780, 111781) | join `entry_airlock`. Press waits for blue's `race_buttons`: `p` 1023 `c` 1040, and `p` 1104 `c` 1118 with `b` 1069, in the air when blue pressed, so it waits for blue as near its button as at 1069 |
 | Come Along (126673, no runner demo) | contact: orange on blue at 1244 |
-| Laser + Funnel (187336, 187335) | blue on orange from 1121 (blue's own demo ends at 1110; the rest comes from orange's demo). There is no hold, because orange doesn't move away before its track ends. A touch in the air at 1080 |
+| Laser + Funnel (187336, 187335) | blue on orange from 1121 (blue's own demo ends at 1110; the rest comes from orange's demo). A touch in the air at 1080 |
 | Multifling (139388, 139389) | a touch in the air at 663; none at 956, where orange stands on a ledge |
+
+## Ties (#1554, #1557, #1560)
+
+A tie says where the partner may stand so that the player can still use what it made. The rules
+are in [partner-body-plan.md](partner-body-plan.md), Rule 5; the code is
+`partner_relations.{h,cpp}`. `build_relations` finds the player's touches of the partner's things
+(portals, a bridge or funnel out of them, a gate, its body, an object) once per track, on the
+loader thread, and gives each at most a keep, a sync and a ready (`replay_demo_t::m_ties`).
+
+- **Played** by `Replay::watch_ties` (each server tick: does our player touch the thing now, and
+  how far along the run's way are they) and `standing_tie` (may the partner leave this tick of its
+  track). The tests' fake games use the same functions.
+- **keep** ("Partner keeps this for you"): it stands on its last tick on the ground before it
+  ends the thing, until the player's touch is over, or is as far along as the run's was there.
+- **sync** ("Partner waits for your jump"): from the player's takeoff in the run to their touch it
+  is never further than the player is along that flight. A hop before it that comes by there doesn't count.
+- **ready** ("Partner waits for you to be in place"): it throws or jumps once the player is where
+  the run's player was from then on, and no further behind than the thing lasts after the touch.
+- **It ends too** when the player did without it: they stand where the run's player only came
+  after the touch.
+- **Read live:** `m_hGroundEntity` (a bridge, the partner), `m_PortalLocal.m_hTractorBeam` (a
+  funnel), `m_hAttachedObject` (an object), and `EngineBridge::sweep` for a bridge the player hits
+  in the air. In a game that doesn't tell one of these its keeps hold nothing, and the log says so.
+- **Seen in** `p2sr_status`: `partner body: stands (keep: funnel)`, and in the log's detail lines
+  "its body stands at track tick 780 (server tick 1190): keep" with the tie behind it.
+- **One try:** what the partner has ended it doesn't put back.
+
+On the world record pairs (`tests/test_partner_links.cpp`): Flings, orange keeps blue's pair
+`k` 619, `b` 684, `e` 703, and blue orange's `k` 929, `b` 949, `e` 978; Vertical Flings, orange
+goes with blue's flight from 726 and keeps at 780 and 863; Bridge Testing, orange keeps for two
+trips (2235 and 2353), `b` 2429, `e` 2465; Buttons, orange `k` 755, `b` 922, `e` 948.
 
 ## Inputs in any case, both robots' halves, a ball taken in, and holds that give up (#1000)
 

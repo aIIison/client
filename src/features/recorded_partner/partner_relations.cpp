@@ -55,9 +55,10 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the runner's last tick on the ground before the flight it was in at
-		// tick, or landed from then; -1 when it stood or walked.
+		// tick, or landed from then; -1 when it stood or walked. a touch's tick is
+		// its packet's, which shows the tick before it.
 		std::int32_t takeoff( const scan_t& scan, std::int32_t tick ) noexcept {
-			std::int32_t from = tick - 1;
+			std::int32_t from = tick - 2;
 			if( stands( scan.m_runner_stands, from ) )
 				return none;
 			while( from > 0 && !stands( scan.m_runner_stands, from ) )
@@ -415,13 +416,18 @@ namespace p2sr::recorded_partner {
 				const demos::gate_t* entry = exit ? paired( scan.m_demo.m_gates, *exit, use.m_tick ) : nullptr;
 				if( !entry )
 					continue;
-				const bool   bridge = use.m_kind == demos::carrier_kind_t::bridge;
-				std::int32_t last   = use.m_until < 0 ? std::max( scan.m_demo.m_last_server, use.m_tick ) : use.m_until;
+				const bool bridge = use.m_kind == demos::carrier_kind_t::bridge;
+				// its own demo has a packet every 3 or 4 ticks, the ground all of them (take_grounds).
+				const std::int32_t under = demos::ground_at( scan.m_runner, use.m_tick );
+				std::int32_t       first = use.m_tick;
+				while( bridge && under > 0 && first > std::max( exit->m_open, entry->m_open ) && demos::ground_at( scan.m_runner, first - 1 ) == under )
+					--first;
+				std::int32_t last = use.m_until < 0 ? std::max( scan.m_demo.m_last_server, use.m_tick ) : use.m_until;
 				if( bridge && use.m_until >= 0 )
 					last = over_until( scan, last, [ & ]( std::int32_t tick, box_t& out ) {
 						return bridge_box( scan, use.m_source, tick, out );
 					} );
-				add( scan, pair_touch( scan, bridge ? thing_kind_t::bridge : thing_kind_t::funnel, use.m_tick, last, *entry, *exit ) );
+				add( scan, pair_touch( scan, bridge ? thing_kind_t::bridge : thing_kind_t::funnel, first, last, *entry, *exit ) );
 			}
 		}
 
@@ -510,9 +516,15 @@ namespace p2sr::recorded_partner {
 
 		// uses: a keep's of portals.
 		void tie( const scan_t& scan, tie_kind_t kind, const touch_t& touch, std::int32_t block, std::int32_t end, std::int32_t from, std::int32_t uses, std::vector< tie_t >& ties ) {
-			tie_t one{ kind, touch, block, end, from, landing( scan, touch.m_first ), { }, uses };
-			if( const demos::track_moment_t* there = one.m_landing >= 0 ? moment_at( scan.m_runner.m_moments, one.m_landing ) : nullptr )
-				one.m_landing_place = there->m_position;
+			tie_t one{ kind, touch, block, end, from, none, uses };
+			// a pair's touch is all its trips the tie is about.
+			const std::int32_t until = kind == tie_kind_t::keep ? block : touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( )
+			                                                                              : touch.m_end;
+			for( const touch_t& later : scan.m_touches ) {
+				if( touch.m_kind == thing_kind_t::portals && later.m_first <= until && same_thing( later, touch ) )
+					one.m_touch.m_last = std::max( one.m_touch.m_last, later.m_last );
+			}
+			one.m_landing = landing( scan, one.m_touch.m_last );
 			ties.push_back( one );
 		}
 
@@ -527,31 +539,34 @@ namespace p2sr::recorded_partner {
 		}
 
 		// a touch's ties, or why it has none. portals are kept once, however
-		// often the runner went through them.
+		// often the runner went through them; the trips after its last stand
+		// before their end have one ready.
 		void add_ties( const scan_t& scan, const touch_t& touch, std::vector< tie_t >& ties, std::vector< untied_t >* untied ) {
 			const bool         portals = touch.m_kind == thing_kind_t::portals;
 			const std::int32_t from    = takeoff( scan, touch.m_first );
-			// through them before; and in this flight.
-			bool again{ }, same_flight{ };
+			const std::int32_t stood   = last_standing( scan, 0, touch.m_end );
+			// through them before; in this flight; and since the partner stood.
+			bool again{ }, same_flight{ }, flown_again{ };
 			for( const touch_t& one : scan.m_touches ) {
 				if( portals && one.m_first < touch.m_first && same_thing( one, touch ) ) {
 					again = true;
 					same_flight |= one.m_first > from;
+					flown_again |= one.m_first > stood;
 				}
 			}
 			const std::size_t before = ties.size( );
 			// the act it did in the air, so with no tick to stand on where a
 			// tie needs one: it stands before it jumps.
 			std::int32_t flown = none;
-			if( !again && touch.m_end > touch.m_first ) {
-				const std::int32_t block = last_standing( scan, touch.m_first, touch.m_end );
+			if( touch.m_end > touch.m_first && !flown_again ) {
+				const std::int32_t block = stood >= touch.m_first ? stood : none;
 				const auto         uses  = std::count_if( scan.m_touches.begin( ), scan.m_touches.end( ), [ & ]( const touch_t& one ) {
                     return portals && one.m_first <= block && same_thing( one, touch );
                 } );
-				if( block >= 0 )
-					tie( scan, tie_kind_t::keep, touch, block, touch.m_end, none, static_cast< std::int32_t >( uses ), ties );
-				else
+				if( block < 0 )
 					flown = touch.m_end;
+				else if( !again )
+					tie( scan, tie_kind_t::keep, touch, block, touch.m_end, none, static_cast< std::int32_t >( uses ), ties );
 			}
 			if( from >= 0 && !same_flight && touch.m_made > from && touch.m_made <= touch.m_first ) {
 				const std::int32_t block = sync_block( scan, from, touch.m_made );
@@ -603,6 +618,83 @@ namespace p2sr::recorded_partner {
 			return left.m_block < right.m_block;
 		} );
 		demo.m_ties = std::move( ties );
+	}
+
+	// ---- the ties, played ------------------------------------------------------------------------
+
+	namespace {
+		// the runner stands near where the run's was from its landing after a tie's
+		// touch on, and nowhere near where it was before.
+		bool did_without( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
+			if( tie.m_landing < 0 || !runner.m_grounded )
+				return false;
+			return was_near( demo.m_runner_moments, tie.m_landing, demo.m_runner_moments.back( ).m_tick, runner.m_position, ready_reach ) &&
+			       !was_near( demo.m_runner_moments, demo.m_runner_moments.front( ).m_tick, tie.m_touch.m_last, runner.m_position, ready_reach );
+		}
+	}
+
+	namespace {
+		// the runner is off on a sync's flight, not in a hop before it that comes by there.
+		bool took_off( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
+			return !runner.m_grounded && got_to( demo.m_runner_moments, tie.m_takeoff + 1, tie.m_touch.m_first, runner.m_position, 0.0f );
+		}
+	}
+
+	bool of_runner( const replay_demo_t& demo, const touch_t& touch ) noexcept {
+		return touch.m_gates[ 0 ].m_owner != 0 && touch.m_gates[ 0 ].m_owner == 3 - portal_owner( demo.m_robot );
+	}
+
+	std::int32_t there_from( const replay_demo_t& demo, const touch_t& touch ) noexcept {
+		return of_runner( demo, touch ) ? std::max( touch.m_gates[ 0 ].m_open, touch.m_gates[ 1 ].m_open ) : touch.m_made;
+	}
+
+	void follow_tie( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, bool touching, tie_state_t& state ) noexcept {
+		const touch_t& touch = tie.m_touch;
+		state.m_trips += touching && touch.m_kind == thing_kind_t::portals;
+		state.m_touching = touching;
+		state.m_touched  = state.m_touched || touching;
+		if( !runner.m_known )
+			return;
+		state.m_over = state.m_over || ( !touching && did_without( demo, tie, runner ) );
+		// on from where they were, not to another part of it that is as near.
+		const auto on = [ & ]( std::int32_t first, std::int32_t last ) {
+			const std::int32_t at = state.m_along;
+			state.m_along         = along( demo.m_runner_moments, at < 0 ? first : at, at < 0 ? last : std::min( at + along_ahead, last ), runner.m_position );
+		};
+		if( tie.m_kind == tie_kind_t::sync && ( state.m_along >= 0 || took_off( demo, tie, runner ) ) )
+			on( tie.m_takeoff, touch.m_first );
+		else if( tie.m_kind == tie_kind_t::keep && touching )
+			on( touch.m_first, touch.m_last );
+		// back at the takeoff, or never off it.
+		if( tie.m_kind == tie_kind_t::sync && runner.m_grounded && state.m_along >= 0 &&
+		    away_at( demo.m_runner_moments, tie.m_takeoff, runner.m_position ) <= away_at( demo.m_runner_moments, state.m_along, runner.m_position ) )
+			state.m_along = none;
+	}
+
+	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, const tie_state_t& state ) noexcept {
+		if( state.m_over || tick < tie.m_block || tick > last_held( tie ) )
+			return false;
+		const touch_t& touch = tie.m_touch;
+		switch( tie.m_kind ) {
+		case tie_kind_t::keep:
+			if( !state.m_touched || state.m_trips < tie.m_uses )
+				return true;
+			// still at it, unless the run's was too: then until they are as far. what they took is theirs.
+			return state.m_touching && touch.m_kind != thing_kind_t::object && ( touch.m_last <= tick || state.m_along < tick );
+		case tie_kind_t::sync:
+			return !state.m_touched && tick > state.m_along;
+		case tie_kind_t::ready:
+			return !in_time( demo.m_runner_moments, tick, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner );
+		}
+		return false;
+	}
+
+	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick, const std::vector< tie_state_t >& states ) noexcept {
+		for( std::size_t index = 0; stands( demo.m_on_ground, tick ) && index < demo.m_ties.size( ) && index < states.size( ); ++index ) {
+			if( tie_holds( demo, demo.m_ties[ index ], runner, tick, states[ index ] ) )
+				return static_cast< std::int32_t >( index );
+		}
+		return none;
 	}
 
 	const char* thing_kind_name( thing_kind_t kind ) noexcept {

@@ -702,7 +702,15 @@ namespace p2sr {
 
 		sdk::field_type_t type{ };
 		std::ptrdiff_t    offset{ };
-		return m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) && entity_field_value( entity, type, offset, value );
+		if( !m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) || !entity_field_value( entity, type, offset, value ) )
+			return false;
+		// a handle outlives its entity, and the entity's index may be another's by now.
+		if( type == sdk::field_type_t::ehandle_type && value >= 0 && m_signatures->handle_entity_get_ref_ehandle_slot != 0 ) {
+			sdk::CBaseEntity* const named = sdk::edict_entity( *globals, static_cast< std::int32_t >( value ) );
+			if( !named || reinterpret_cast< sdk::IHandleEntity* >( named )->GetRefEHandle( ) != *reinterpret_cast< const std::uint32_t* >( reinterpret_cast< const std::uint8_t* >( entity ) + offset ) )
+				value = -1;
+		}
+		return true;
 	}
 
 	bool EngineBridge::paint_at( const vector_t& place, std::int32_t& power ) const noexcept {

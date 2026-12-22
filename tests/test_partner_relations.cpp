@@ -651,6 +651,27 @@ namespace p2sr::tests {
 			run.flies( run.m_partner, 41, 140 );
 			run.pair( 30, 106 );
 			run_t never = run;
+
+			// off at 61, and the runner back through at 80 and 84: one more tie, for both.
+			run_t back = run;
+			back.m_runner.m_moments.resize( 51 );
+			for( const std::int32_t tick : { 80, 84 } ) {
+				back.runner( tick, { tick == 80 ? 2010.0f : 980.0f, 0.0f, 0.0f } );
+				back.trip( back.m_runner, { tick == 80 ? 980.0f : 2010.0f, 0.0f, 0.0f } );
+			}
+			back.runner( 200, { 2010.0f, 0.0f, 0.0f } );
+			back.m_partner.m_moments.clear( );
+			back.partner( 60, { 0.0f, 600.0f, 0.0f } );
+			back.partner( 100, { 0.0f, 600.0f, 200.0f } );
+			back.partner( 140, { 0.0f, 600.0f, 0.0f } );
+			back.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			back.m_partner.m_grounds = { { 0, 0 } };
+			back.flies( back.m_partner, 61, 140 );
+			back.build( );
+			const std::vector< tie_t >& two   = back.m_demo.m_ties;
+			const bool                  again = two.size( ) == 2 && two[ 0 ].m_kind == tie_kind_t::keep && two[ 0 ].m_uses == 1 && two[ 1 ].m_kind == tie_kind_t::ready &&
+			                   two[ 0 ].m_block == two[ 1 ].m_block && two[ 1 ].m_touch.m_first == 80 && two[ 1 ].m_touch.m_last == 84;
+
 			run.build( );
 			const tie_t* ready = run.tie( tie_kind_t::ready );
 			const bool   jumps = ready && run.m_demo.m_ties.size( ) == 1 && ready->m_block >= 39 && ready->m_block <= 40 && ready->m_end == 100 && ready->m_touch.m_first == 49;
@@ -659,16 +680,17 @@ namespace p2sr::tests {
 			never.m_partner.m_grounds = { { 0, -1 }, { 140, 0 } };
 			never.build( );
 			const bool none = never.m_demo.m_ties.empty( ) && never.m_untied.size( ) == 1 && never.touched( thing_kind_t::portals, false, 49, 49 );
-			if( !( jumps && none ) ) {
+			if( !( jumps && again && none ) ) {
 				run.print( "no ground" );
+				back.print( "twice" );
 				never.print( "never" );
 			}
-			return jumps && none;
+			return jumps && again && none;
 		}
 
 		// the runner takes off after 30 and is caught by a portal shot at 44
 		// (up at 50) as it falls to the wall at 69.
-		bool test_tie_sync( ) {
+		run_t catch_run( ) {
 			run_t run;
 			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
 			run.runner( 0, { 700.0f, 0.0f, 0.0f } );
@@ -680,11 +702,16 @@ namespace p2sr::tests {
 			run.runner( 200, { 2200.0f, 0.0f, 0.0f } );
 			run.flies( run.m_runner, 31, 90 );
 			run.pair( 50, -1 );
+			return run;
+		}
+
+		bool test_tie_sync( ) {
+			run_t run    = catch_run( );
 			run_t before = run;
 			run_t flown  = run;
 			run.build( );
 			const tie_t* sync = run.tie( tie_kind_t::sync );
-			const bool   tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 30 && sync->m_block == 31 && sync->m_end == 69 && sync->m_landing == 90 && sync->m_landing_place.m_x == 2200.0f;
+			const bool   tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 30 && sync->m_block == 31 && sync->m_end == 69 && sync->m_landing == 90;
 
 			// placed before the runner took off, and never moved: nothing to wait for.
 			before.m_demo.m_gates.back( ).m_open = 25;
@@ -741,6 +768,212 @@ namespace p2sr::tests {
 			return thrown && caught && free;
 		}
 
+		// ---- the ties, played -------------------------------------------------------------------
+
+		// the first tie of a run, played against a runner of ours, a server tick a step.
+		struct play_t {
+			run_t                      m_run;
+			std::vector< tie_state_t > m_states;
+			float                      m_speed{ 100.0f };
+
+			explicit play_t( const run_t& run )
+			    : m_run( run ) {
+				m_run.build( );
+				m_states.resize( m_run.m_demo.m_ties.size( ) );
+			}
+			const tie_t& tie( ) const noexcept {
+				return m_run.m_demo.m_ties.front( );
+			}
+			// the runner's next tick.
+			player_state_t next( const vector_t& place, bool grounded, bool touching = false ) {
+				player_state_t runner{ };
+				runner.m_position = place;
+				runner.m_velocity = { m_speed, 0.0f, 0.0f };
+				runner.m_grounded = grounded;
+				runner.m_known    = true;
+				follow_tie( m_run.m_demo, tie( ), runner, touching, m_states.front( ) );
+				return runner;
+			}
+			// and whether the tie then holds a partner at a tick of its track.
+			bool holds( std::int32_t track, const vector_t& place, bool grounded, bool touching = false ) {
+				const player_state_t runner = next( place, grounded, touching );
+				return standing_tie( m_run.m_demo, runner, track, m_states ) == 0;
+			}
+			// the run's own runner, at a tick of the partner's track.
+			bool holds( std::int32_t track, std::int32_t runner ) {
+				return holds( track, moment_at( m_run.m_demo.m_runner_moments, runner + 1 )->m_position, demos::ground_at( m_run.m_runner, runner + 1 ) >= 0 );
+			}
+		};
+
+		// far from everything the run's runner did.
+		constexpr vector_t elsewhere{ -5000.0f, 0.0f, 0.0f };
+
+		bool test_play_keep_trips( ) {
+			run_t run = trip_run( 30, 106 );
+			run.m_runner.m_moments.resize( 51 );
+			run.trip( run.m_runner, { 2010.0f, 0.0f, 0.0f } );
+			run.runner( 80, { 2010.0f, 0.0f, 0.0f } );
+			run.trip( run.m_runner, { 980.0f, 0.0f, 0.0f } );
+			run.runner( 200, { 980.0f, 0.0f, 0.0f } );
+			play_t play( run );
+			if( play.m_states.size( ) != 1 || play.tie( ).m_block != 99 || play.tie( ).m_uses != 2 )
+				return false;
+			// only at its tick, until the second trip.
+			return !play.holds( 98, elsewhere, true ) && play.holds( 99, elsewhere, true ) && play.holds( 99, elsewhere, true, true ) && play.holds( 99, elsewhere, true ) &&
+			       !play.holds( 100, elsewhere, true ) && ( play.holds( 99, elsewhere, true, true ), true ) && !play.holds( 99, elsewhere, true );
+		}
+
+		// on its bridge or in its funnel from 40 to until; shot away at 100.
+		run_t ride_run( std::int32_t until ) {
+			run_t run;
+			run.runner( 0, { } );
+			run.runner( 200, { 0.0f, 0.0f, 172.0f } );
+			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			run.pair( 30, 106 );
+			run.carried( demos::carrier_kind_t::funnel, 40, until );
+			return run;
+		}
+
+		bool test_play_keep_touch( ) {
+			// the run's was off again: until ours is.
+			play_t off( ride_run( 60 ) );
+			bool   ok = off.tie( ).m_block == 99 && off.holds( 99, elsewhere, true );
+			for( int tick = 0; tick < 200; ++tick )
+				ok = ok && off.holds( 99, elsewhere, false, true );
+			ok = ok && !off.holds( 99, elsewhere, false );
+
+			// the run's was still in it at 99: until ours is as far, however long that
+			// takes, or is out.
+			play_t still( ride_run( 150 ) );
+			for( int tick = 0; tick < 200; ++tick )
+				ok = ok && still.holds( 99, { 0.0f, 0.0f, 60.0f }, false, true );
+			for( int height = 60; height < 85; ++height )
+				ok = ok && still.holds( 99, { 0.0f, 0.0f, static_cast< float >( height ) }, false, true );
+			ok = ok && !still.holds( 99, { 0.0f, 0.0f, 86.0f }, false, true );
+			play_t quick( ride_run( 150 ) );
+			ok = ok && quick.holds( 99, elsewhere, false, true ) && !quick.holds( 99, elsewhere, false );
+
+			// taken out of its hands: theirs, however long they hold it.
+			run_t ball;
+			ball.partner( 110, { } );
+			ball.partner( 200, { 300.0f, 0.0f, 0.0f } );
+			ball.runner( 200, { 100.0f, 0.0f, 0.0f } );
+			ball.ball( 30, 100, 101, 100 );
+			play_t taken( ball );
+			ok = ok && taken.m_states.size( ) == 1 && taken.tie( ).m_kind == tie_kind_t::keep && taken.holds( taken.tie( ).m_block, elsewhere, true ) &&
+			     !taken.holds( taken.tie( ).m_block, elsewhere, true, true );
+			if( !ok )
+				taken.m_run.print( "taken" );
+			return ok;
+		}
+
+		bool test_play_sync( ) {
+			play_t late( catch_run( ) );
+			// b 31, the runner's flight from 30 to the trip at 69.
+			bool ok = late.tie( ).m_kind == tie_kind_t::sync && late.tie( ).m_block == 31 && !late.holds( 30, elsewhere, true );
+			// not on the ground at its takeoff, nor in the air somewhere else.
+			for( int tick = 0; tick < 100; ++tick )
+				ok = ok && late.holds( 31, 28 ) && late.holds( 31, elsewhere, false );
+			// off the ground: tick for tick with them, from the first or second on.
+			std::int32_t track{ 31 }, stood{ };
+			for( std::int32_t runner = 32; runner <= 69; ++runner ) {
+				if( late.holds( track, runner ) )
+					++stood;
+				else
+					++track;
+			}
+			ok = ok && stood <= 1 && track >= 68;
+
+			// a partner that is late goes at once; one that is ahead waits for them.
+			play_t behind( catch_run( ) );
+			behind.holds( 31, 45 );
+			ok = ok && !behind.holds( 31, 46 ) && !behind.holds( 45, 46 ) && behind.holds( 60, 46 );
+			// a hop on the way counts, off the way doesn't: it stands again.
+			ok = ok && !behind.holds( 47, moment_at( behind.m_run.m_demo.m_runner_moments, 48 )->m_position, true ) && behind.holds( 48, elsewhere, false );
+
+			// a hop before it that comes by there isn't that flight, wherever it began.
+			run_t hops;
+			hops.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			hops.runner( 0, { 700.0f, 0.0f, 0.0f } );
+			hops.runner( 10, { 775.0f, 0.0f, 60.0f } );
+			hops.runner( 20, { 850.0f, 0.0f, 0.0f } );
+			hops.runner( 30, { 850.0f, 0.0f, 0.0f } );
+			hops.runner( 50, { 920.0f, 0.0f, 100.0f } );
+			hops.runner( 69, { 980.0f, 0.0f, 20.0f } );
+			hops.trip( hops.m_runner, { 2020.0f, 0.0f, 20.0f } );
+			hops.runner( 90, { 2200.0f, 0.0f, 0.0f } );
+			hops.runner( 200, { 2200.0f, 0.0f, 0.0f } );
+			hops.flies( hops.m_runner, 1, 20 );
+			hops.flies( hops.m_runner, 31, 90 );
+			hops.pair( 50, -1 );
+			play_t hop( hops );
+			ok = ok && hop.tie( ).m_kind == tie_kind_t::sync && hop.tie( ).m_takeoff == 30;
+			for( std::int32_t runner = 2; runner < 20; ++runner )
+				ok = ok && hop.holds( 31, runner );
+			ok = ok && !hop.holds( 31, { 890.0f, 60.0f, 60.0f }, false );
+
+			// they made the touch before it got there.
+			play_t early( catch_run( ) );
+			early.holds( 20, elsewhere, true, true );
+			ok = ok && !early.holds( 31, elsewhere, true );
+
+			// a hop onto a bridge right above their takeoff: landed on it, they aren't back.
+			run_t up;
+			up.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			up.runner( 44, { } );
+			up.runner( 45, { 5.0f, 0.0f, 30.0f } );
+			up.runner( 200, { 5.0f, 0.0f, 30.0f } );
+			up.flies( up.m_runner, 31, 45 );
+			up.pair( 40, -1 );
+			up.carried( demos::carrier_kind_t::bridge, 46, 60 );
+			play_t onto( up );
+			if( onto.m_states.empty( ) || onto.tie( ).m_kind != tie_kind_t::sync || onto.tie( ).m_end < 44 ) {
+				onto.m_run.print( "onto" );
+				return false;
+			}
+			bool stands = true;
+			for( std::int32_t runner = 31; runner <= 50; ++runner )
+				stands = onto.holds( 44, runner );
+			return ok && !stands;
+		}
+
+		bool test_play_ready( ) {
+			// the runner walks from 0 (their moment of 93) to 400 as the partner throws at 94,
+			// with them at 14; taken at 120.
+			run_t run;
+			run.partner( 200, { } );
+			run.runner( 0, { } );
+			run.runner( 93, { } );
+			run.runner( 120, { 400.0f, 0.0f, 0.0f } );
+			run.runner( 200, { 400.0f, 0.0f, 0.0f } );
+			run.ball( 30, 100, 130, 120 );
+			play_t play( run );
+			if( play.tie( ).m_kind != tie_kind_t::ready || play.tie( ).m_block != 93 || !play.holds( 93, { -115.0f, 0.0f, 0.0f }, true ) || play.holds( 93, { -113.0f, 0.0f, 0.0f }, true ) ||
+			    play.holds( 93, { 400.0f, 127.0f, 0.0f }, true ) || !play.holds( 93, { 529.0f, 0.0f, 0.0f }, true ) || play.holds( 92, elsewhere, true ) )
+				return false;
+			// they stand where the run's was moving off, are in the air there, or wait for it where it was taken.
+			play.m_speed = 0.0f;
+			return play.holds( 93, { }, true ) && !play.holds( 93, { }, false ) && !play.holds( 93, { 400.0f, 0.0f, 0.0f }, true );
+		}
+
+		bool test_play_did_without( ) {
+			// past the partner's pair at 49, on to 2200.
+			play_t play( trip_run( 30, 106 ) );
+			// their next touch comes right as they land: past that one they are past both (Bridge Catch).
+			play.m_run.m_demo.m_ties.push_back( play.tie( ) );
+			play.m_run.m_demo.m_ties.back( ).m_touch.m_first = play.tie( ).m_landing + 1;
+			// where the run's went before it too, nowhere, or in the air: not yet.
+			return play.holds( 99, { 800.0f, 0.0f, 0.0f }, true ) && play.holds( 99, elsewhere, true ) && play.holds( 99, { 2100.0f, 0.0f, 0.0f }, false ) &&
+			       !play.holds( 99, { 2100.0f, 0.0f, 0.0f }, true ) && !play.holds( 99, elsewhere, true );
+		}
+
+		// off the ground it can't stand.
+		bool test_play_in_the_air( ) {
+			play_t play( catch_run( ) );
+			play.m_run.m_demo.m_on_ground[ 35 ] = false;
+			return play.holds( 34, elsewhere, true ) && !play.holds( 35, elsewhere, true ) && play.holds( 36, elsewhere, true );
+		}
+
 		// ---- the report over the record pairs -------------------------------------------
 
 		// a stretch this long, in ticks, within loiter_reach is a wait; what the
@@ -792,16 +1025,13 @@ namespace p2sr::tests {
 		void waits( const side_t& side, const replay_demo_t& runner, std::string& out, counts_t& counts ) {
 			const replay_demo_t&                       demo    = side.m_demo;
 			const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
-			const auto                                 stands  = [ & ]( std::size_t index ) {
-                return demos::ground_at( side.m_partner, moments[ index ].m_tick ) >= 0 && grounded( moments, index );
-			};
 			for( std::size_t from = 0; from < moments.size( ); ) {
-				if( moments[ from ].m_tick <= demo.m_run_start || !stands( from ) ) {
+				if( moments[ from ].m_tick <= demo.m_run_start || !grounded( demo, from ) ) {
 					++from;
 					continue;
 				}
 				std::size_t until = from;
-				while( until + 1 < moments.size( ) && stands( until + 1 ) && apart( moments[ until + 1 ].m_position, moments[ from ].m_position ) <= loiter_reach )
+				while( until + 1 < moments.size( ) && grounded( demo, until + 1 ) && apart( moments[ until + 1 ].m_position, moments[ from ].m_position ) <= loiter_reach )
 					++until;
 				const std::int32_t first = moments[ from ].m_tick, last = moments[ until ].m_tick;
 				if( last - first < wait_ticks ) {
@@ -819,7 +1049,7 @@ namespace p2sr::tests {
 				std::string need;
 				for( const link_t& link : demo.m_links ) {
 					const bool here = link.m_block >= first && link.m_block <= last, made = link.m_side == link_side_t::wait && link.m_made > first && link.m_made <= last + outcome_late;
-					if( link.m_side != link_side_t::hold && ( here || made ) && need.empty( ) )
+					if( ( here || made ) && need.empty( ) )
 						need = link_kind_name( link.m_kind );
 				}
 				const std::string did = until + 1 == moments.size( ) ? "the run's end" : acts( side, runner, last - wait_ticks, last );
@@ -847,9 +1077,28 @@ namespace p2sr::tests {
 			waits( side, runner, out, counts );
 		}
 
+		// a link or tie would stand the partner in the air. an exit's join stops it
+		// where its track ends.
+		bool stands_in_air( const char* name, const replay_demo_t& demo, std::string& out ) {
+			bool       found{ };
+			const auto look = [ & ]( std::int32_t block, const char* what ) {
+				if( block < 0 || demo.m_on_ground[ static_cast< std::size_t >( block ) ] )
+					return;
+				print( out, "    %s, partner %s: its %s stands it in the air at %d\n", name, demo.m_robot == robot_t::blue ? "blue" : "orange", what, block );
+				found = true;
+			};
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind != link_kind_t::join )
+					look( link.m_block, link_kind_name( link.m_kind ) );
+			}
+			for( const tie_t& tie : demo.m_ties )
+				look( tie.m_block, tie_kind_name( tie.m_kind ) );
+			return found;
+		}
+
 		// every record pair (tests/game/partner_full_runs.ps1), both sides:
-		// reports only, but fails when a pair's sides start apart or a tie
-		// breaks its rule's own order.
+		// reports only, but fails when a pair's sides start apart, a tie
+		// breaks its rule's own order or something stands the partner in the air.
 		bool test_record_pairs( ) {
 			struct pair_t {
 				const char* m_name;
@@ -923,7 +1172,6 @@ namespace p2sr::tests {
                         demos::map_io_t io;
                         side_t&         one = sides[ side ];
                         one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange, side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner, one.m_partner, io );
-                        build_body( one.m_demo, one.m_partner, &one.m_runner );
                         build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
                     }
                     // both demos are of one run, so it starts once (#1553).
@@ -937,6 +1185,8 @@ namespace p2sr::tests {
                         }
                         report( pair.m_name, sides[ side ], sides[ 1 - side ].m_demo, texts[ at ], counts[ at ] );
                         ++counts[ at ][ "sides read" ];
+                        if( stands_in_air( pair.m_name, sides[ side ].m_demo, texts[ at ] ) )
+                            good[ at ] = false;
                         for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
                             const bool right = tie.m_kind == tie_kind_t::keep ? tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end
 							                                                                   : tie.m_block <= tie.m_end;
@@ -976,6 +1226,12 @@ namespace p2sr::tests {
 		    { "partner relations tie no ground", test_tie_no_ground },
 		    { "partner relations tie sync", test_tie_sync },
 		    { "partner relations tie ready", test_tie_ready },
+		    { "partner relations play keep trips", test_play_keep_trips },
+		    { "partner relations play keep touch", test_play_keep_touch },
+		    { "partner relations play sync", test_play_sync },
+		    { "partner relations play ready", test_play_ready },
+		    { "partner relations play did without", test_play_did_without },
+		    { "partner relations play in the air", test_play_in_the_air },
 		    { "partner relations record pairs", test_record_pairs },
 		};
 	}

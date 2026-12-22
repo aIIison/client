@@ -53,7 +53,9 @@ namespace p2sr::recorded_partner {
 		bridge,   // a light bridge is
 		floor,    // nothing to stand on
 		funnel,   // the funnel it rode isn't there
-		ready,    // the runner isn't in place for what the jump trusts them for
+		ready,    // the runner isn't in place for what the jump trusts them for, or a tie's act (Rule 5)
+		keep,     // Rule 5: the runner hasn't used what its next act ends
+		sync,     // Rule 5: the runner isn't as far on their flight
 	};
 
 	const char* body_reason_name( body_reason_t reason ) noexcept;
@@ -139,6 +141,28 @@ namespace p2sr::recorded_partner {
 	// (its moments): a person waits where the run's robot went, not where it
 	// was as the wait began.
 	bool was_near( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t to, const vector_t& place, float reach ) noexcept;
+
+	// where the run's runner (its moments) was with the partner on a tick of its
+	// track, between their packets too: they are up to 11 ticks apart. a trip
+	// through portals has no way between. false off their track.
+	bool runner_place( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, vector_t& place ) noexcept;
+	// and how far a place is from there; the largest float off their track.
+	float away_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, const vector_t& place ) noexcept;
+
+	// the tick of the partner's track at which the run's runner (its moments) was
+	// where ours is: the nearest place of the first stretch between two ticks that
+	// is in ready_reach of them, the last of equal ones. -1 for none.
+	std::int32_t along( const std::vector< demos::track_moment_t >& moments, std::int32_t first, std::int32_t last, const vector_t& place ) noexcept;
+
+	// a place is on the run's runner's way (its moments) from one tick to another, and
+	// not on their way there, where it may come by near it: up to a second before they
+	// were nowhere nearer to it, by more than spare.
+	bool got_to( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t last, const vector_t& place, float spare ) noexcept;
+
+	// the runner got to where the run's was from a tick to a last one, or is less
+	// than slack ticks behind it at the first, and then doesn't stand if the run's was
+	// moving: what the partner does at that tick isn't that much too early for them.
+	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last, std::int32_t slack, const player_state_t& runner ) noexcept;
 
 	// whether a robot is on the ground on each tick from 0 to its last moment
 	// (its moments on the run's clock, portal trips marked, and its robot

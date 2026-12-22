@@ -412,7 +412,8 @@ namespace p2sr {
 		// included) of the server entity at index (#1495,
 		// docs/re/entity_fields.md), dotted for one inside a structure
 		// (m_PortalLocal.m_hTractorBeam, #1548): an integer, boolean, short or
-		// character widened, a float rounded to a whole number. false for no
+		// character widened, a float rounded to a whole number, a handle its
+		// entity's index, -1 once that is gone. false for no
 		// entity, no such field, a field of another type, or a server that
 		// doesn't run in this process (a coop guest). no hook and no
 		// signature. game thread only; each class's field is looked up once and

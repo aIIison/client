@@ -33,6 +33,8 @@ namespace p2sr::partner_sync {
 			return "for the bridge to go";
 		case wait_t::floor:
 			return "for a floor";
+		case wait_t::jump:
+			return "for your jump";
 		}
 		return "for you";
 	}
@@ -53,6 +55,10 @@ namespace p2sr::partner_sync {
 			return "Partner waits for the funnel";
 		case wait_t::contact:
 			return "Partner waits for you to be in place";
+		case wait_t::come_through:
+			return "Partner keeps this for you";
+		case wait_t::jump:
+			return "Partner waits for your jump";
 		default:
 			return nullptr;
 		}
@@ -113,6 +119,8 @@ namespace p2sr::partner_sync {
 			return "Bridge";
 		case wait_t::floor:
 			return "Floor";
+		case wait_t::jump:
+			return "Jump";
 		}
 		return "Wait";
 	}
