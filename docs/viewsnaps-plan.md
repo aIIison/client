@@ -333,7 +333,7 @@ one before merged.
 **V8. Linux: divider and decay** · `needs-re` `os:linux` `area:platform`
 - Goal: the divider on Linux's SDL mouse path and V4's fixes for Linux.
 - Scope: `src/platform/` (Linux files), `src/fixes/signatures_linux.cpp`, the RE notes.
-- Depends on: #1165, V4, V5.
+- Depends on: V2, V4, V5 (all merged). Not on #1165, which touches the same files: one after the other.
 
 ## Open questions
 
