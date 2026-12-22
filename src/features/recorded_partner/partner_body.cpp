@@ -763,7 +763,7 @@ namespace p2sr::recorded_partner {
 			if( reason == body_reason_t::none )
 				continue;
 			// the runner had yet to make it: it is trusted for it as at the jump.
-			if( item.m_verdict != body_verdict_t::trusted || item.m_trusted_until <= tick - world.m_behind ||
+			if( !world.m_trusts || item.m_kind == body_item_kind_t::trip || item.m_verdict != body_verdict_t::trusted || item.m_trusted_until <= tick - world.m_behind ||
 			    !in_time( demo.m_runner_moments, tick - 1 - world.m_behind, item.m_trusted_until, 1, world.m_runner ) )
 				return reason;
 		}

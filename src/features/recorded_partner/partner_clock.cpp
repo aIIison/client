@@ -569,6 +569,7 @@ namespace p2sr::recorded_partner {
 			return false;
 		};
 		const std::int32_t behind = m_newest_server < 0 ? 0 : m_last_tick - m_newest_server;
+		world.m_trusts            = m_fell == body_reason_t::none;
 		world.m_behind            = behind >= 0 && behind <= max_step ? behind : 0;
 		world.m_runner            = m_watched;
 		world.m_runner_entity     = 2 - m_slot;
@@ -723,11 +724,18 @@ namespace p2sr::recorded_partner {
 		if( m_floorless > ( m_floored ? 0 : outcome_late ) )
 			let_go( rests_at( m_demo, at ) ? body_reason_t::funnel : body_reason_t::floor, server_tick );
 		if( m_fell != body_reason_t::none ) {
-			const double       most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
-			const std::int32_t up   = takes_up( m_demo, at, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, player.m_grounded, world );
+			const double most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
+			// on a landing whose floor came too late: from its last tick in the air on.
+			const auto lands = [ & ]( std::int32_t tick ) {
+				return static_cast< std::size_t >( tick ) < m_demo.m_on_ground.size( ) && m_demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && !rests_at( m_demo, tick );
+			};
+			std::int32_t from{ at };
+			while( m_fell == body_reason_t::floor && from > std::max( at - max_step, 0 ) && lands( from ) && floor_there( m_demo, at, world ) )
+				--from;
+			const std::int32_t up = takes_up( m_demo, from >= 0 && lands( from ) ? at : from, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, player.m_grounded, world );
 			if( up >= 0 ) {
 				console_detail( "[p2sr] %s: its body takes its jump up again at track tick %d (server tick %d)\n", m_name, up, server_tick );
-				m_into         = std::max( m_into, static_cast< double >( up ) - start );
+				m_into         = static_cast< double >( up ) - start;
 				track          = start + m_into;
 				m_command_tick = -1;
 				m_asked        = -1.0;

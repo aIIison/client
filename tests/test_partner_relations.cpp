@@ -931,6 +931,20 @@ namespace p2sr::tests {
 			early.holds( 20, elsewhere, true, true );
 			ok = ok && !early.holds( 31, elsewhere, true );
 
+			// a partner off the ground a tick after their takeoff: the tie is at that tick,
+			// and only a runner who is late for their jump holds it there.
+			for( const std::int32_t gap : { 0, 1 } ) {
+				run_t leaves = catch_run( );
+				leaves.flies( leaves.m_partner, 31, 90 );
+				play_t punctual( leaves ), tardy( leaves );
+				punctual.m_behind = tardy.m_behind = gap;
+				if( punctual.m_states.empty( ) || punctual.tie( ).m_kind != tie_kind_t::sync || punctual.tie( ).m_block != 30 ) {
+					punctual.m_run.print( "leaves" );
+					return false;
+				}
+				ok = ok && !punctual.holds( 30, 30 - gap ) && tardy.holds( 30, 20 - gap );
+			}
+
 			// a hop onto a bridge right above their takeoff: landed on it, they aren't back.
 			run_t up;
 			up.partner( 200, { 0.0f, 600.0f, 0.0f } );

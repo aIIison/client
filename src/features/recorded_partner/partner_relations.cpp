@@ -645,10 +645,10 @@ namespace p2sr::recorded_partner {
 			if( !state.m_touched || state.m_trips < tie.m_uses )
 				return true;
 			// still at it, unless the run's was too: then until they are as far. what they took is theirs.
-			return state.m_touching && touch.m_kind != thing_kind_t::object && state.m_along < known_at( demo.m_runner_moments, now );
+			return state.m_touching && touch.m_kind != thing_kind_t::object && ( ( touch.m_kind != thing_kind_t::portals && touch.m_last <= now ) || state.m_along < known_at( demo.m_runner_moments, now ) );
 		case tie_kind_t::sync:
 			// at rest in a funnel the two hang there: how far along the runner is their place doesn't say.
-			return !rests_at( demo, tick ) && !state.m_touched && now > tie.m_takeoff && known_at( demo.m_runner_moments, now ) > state.m_along;
+			return !rests_at( demo, tick ) && !state.m_touched && ( now > tie.m_takeoff ? known_at( demo.m_runner_moments, now ) > state.m_along : !in_time( demo.m_runner_moments, known_at( demo.m_runner_moments, now ), touch.m_first, 1, runner ) );
 		case tie_kind_t::ready:
 			return !in_time( demo.m_runner_moments, now, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner );
 		}

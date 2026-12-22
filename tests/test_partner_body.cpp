@@ -737,22 +737,25 @@ namespace p2sr::tests {
 		}
 
 		// onto a bridge out of a portal the runner shoots only as it lands (Bridge
-		// Fling): with them on time it steps there before our game has it, no further.
+		// Fling): with them in place it steps there a command before our game has it,
+		// no further, and not to get back on its track. a portal has to be there.
 		bool test_step_onto_later( ) {
-			const run_t run = jump_onto( 70, 42 );
-			game_t      none;
+			game_t none;
 			none.m_floor = none.m_pair = none.m_carrier = false;
-			const auto onto                             = [ & ]( std::int32_t tick, float away, std::int32_t behind ) {
+			const auto at                               = [ & ]( const run_t& run, std::int32_t tick, float away, std::int32_t behind, bool trusts = true ) {
                 body_world_t world        = none.world( );
                 world.m_runner.m_position = { 500.0f + away, 0.0f, 0.0f };
                 world.m_behind            = behind;
+                world.m_trusts            = trusts;
                 return step_blocked( run.m_demo, tick, world );
 			};
-			const bool ok = onto( 40, 0.0f, 0 ) == body_reason_t::none && onto( 40, 1000.0f, 0 ) == body_reason_t::floor && onto( 41, 0.0f, 0 ) == body_reason_t::floor &&
-			                onto( 41, 0.0f, 1 ) == body_reason_t::none && onto( 42, 0.0f, 1 ) == body_reason_t::floor;
+			const run_t onto = jump_onto( 70, 40 ), through = jump_through( 1, 30 );
+			const bool  ok = at( onto, 39, 0.0f, 0 ) == body_reason_t::none && at( onto, 40, 0.0f, 0 ) == body_reason_t::floor && at( onto, 40, 0.0f, 1 ) == body_reason_t::none &&
+			                at( onto, 40, 1000.0f, 1 ) == body_reason_t::floor && at( onto, 40, 0.0f, 1, false ) == body_reason_t::floor && at( onto, 41, 0.0f, 1 ) == body_reason_t::floor &&
+			                at( through, 31, 0.0f, 2 ) == body_reason_t::portals;
 			if( !ok )
-				std::printf( "    onto later: %d %d %d %d %d\n", static_cast< int >( onto( 40, 0.0f, 0 ) ), static_cast< int >( onto( 40, 1000.0f, 0 ) ), static_cast< int >( onto( 41, 0.0f, 0 ) ),
-				             static_cast< int >( onto( 41, 0.0f, 1 ) ), static_cast< int >( onto( 42, 0.0f, 1 ) ) );
+				std::printf( "    onto later: %d %d %d, through %d\n", static_cast< int >( at( onto, 40, 0.0f, 0 ) ), static_cast< int >( at( onto, 40, 0.0f, 1 ) ),
+				             static_cast< int >( at( onto, 41, 0.0f, 1 ) ), static_cast< int >( at( through, 31, 0.0f, 2 ) ) );
 			return ok;
 		}
 

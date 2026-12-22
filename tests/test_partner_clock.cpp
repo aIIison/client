@@ -2523,6 +2523,48 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// it lands where the runner's bridge should be by then, and it isn't: released
+		// there, it takes the end of its jump up again once the bridge came.
+		bool test_clock_landing( ) {
+			using namespace recorded_partner;
+			replay_demo_t demo = jumping_run( );
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				demos::track_moment_t moment{ };
+				moment.m_tick     = tick;
+				moment.m_position = { 1000.0f, 1000.0f, 1000.0f };
+				demo.m_runner_moments.push_back( moment );
+			}
+			body_item_t bridge{ };
+			bridge.m_kind       = body_item_kind_t::floor;
+			bridge.m_tick       = 680;
+			bridge.m_until      = 699;
+			bridge.m_gates[ 0 ] = bridge.m_gates[ 1 ] = bridge.m_state = -1;
+			bridge.m_carrier                                           = 0;
+			bridge.m_verdict                                           = body_verdict_t::trusted;
+			bridge.m_trusted_until                                     = 682;
+			demo.m_items.push_back( bridge );
+			hold_rig_t rig( std::move( demo ) );
+			rig.m_runner.m_known    = true;
+			rig.m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1078 );
+			rig.m_floor = false;
+			std::int32_t tick{ 1079 };
+			for( ; tick < 1200 && rig.m_replay.fell( ) == body_reason_t::none; ++tick )
+				rig.follow( tick, tick );
+			const double away      = rig.m_replay.track( );
+			const bool   released  = rig.m_replay.fell( ) == body_reason_t::floor && away >= 680.0 && away <= 682.0;
+			rig.m_loose.m_position = { 78.0f, 0.0f, -10.0f };
+			rig.follow( tick, tick + 5 );
+			const bool stays = rig.m_replay.fell( ) == body_reason_t::floor && rig.m_replay.track( ) == away;
+			rig.m_floor      = true;
+			rig.follow( tick + 6, tick + 6 );
+			const bool up = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) < 681.0;
+			if( !( released && stays && up ) )
+				std::printf( "    clock landing: released %d at %.1f (%d), stays %d, up %d at %.1f\n", released, away, static_cast< int >( rig.m_replay.fell( ) ), stays, up, rig.m_replay.track( ) );
+			return released && stays && up;
+		}
+
 		// its way is shut as it leaves the ground: a body still on the ground stands
 		// at its takeoff, and jumps once the way is free.
 		bool test_clock_not_off_yet( ) {
@@ -3366,6 +3408,7 @@ namespace p2sr::tests {
 		    { "partner clock aging link", test_clock_aging },
 		    { "partner clock falls", test_clock_falls },
 		    { "partner clock brush", test_clock_brush },
+		    { "partner clock landing", test_clock_landing },
 		    { "partner clock not off yet", test_clock_not_off_yet },
 		    { "partner clock floor goes", test_clock_floor_goes },
 		    { "partner clock fell savestate", test_clock_fell_savestate },

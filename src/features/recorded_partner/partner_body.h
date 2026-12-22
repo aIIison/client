@@ -89,7 +89,8 @@ namespace p2sr::recorded_partner {
 		player_state_t         m_runner;
 		std::int32_t           m_runner_entity;
 		bool                   m_players_collide;
-		std::int32_t           m_behind{ };  // how many ticks of the track's the newest command its player ran is behind
+		bool                   m_trusts{ true };  // the runner for what they are only about to make: not for getting back on its track
+		std::int32_t           m_behind{ };       // how many ticks of the track's the newest command its player ran is behind
 		body_entities_t        m_bridges;
 		const body_entities_t* m_gate_entities;  // one for each of the demo's m_gates
 	};
