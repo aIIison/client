@@ -2612,11 +2612,11 @@ namespace p2sr::tests {
 			    { "bridge, in the air", thing_kind_t::bridge,
 			      []( hold_rig_t& rig ) {
 				      rig.m_runner.m_grounded = false;
-				      rig.m_in_way            = 31;
+				      rig.m_under             = 31;
 			      },
 			      []( hold_rig_t& rig ) {
 				      rig.m_runner.m_grounded = false;
-				      rig.m_in_way            = 30;
+				      rig.m_under             = 30;
 			      } },
 			    { "funnel", thing_kind_t::funnel, []( hold_rig_t& rig ) { rig.set( 2, "m_PortalLocal.m_hTractorBeam", 43 ); },
 			      []( hold_rig_t& rig ) { rig.set( 2, "m_PortalLocal.m_hTractorBeam", 41 ); } },
@@ -2650,7 +2650,7 @@ namespace p2sr::tests {
 				const auto off = [ & ] {
 					rig.m_runner.m_position = away;
 					rig.m_runner.m_grounded = true;
-					rig.m_in_way            = -1;
+					rig.m_under             = -1;
 					rig.set( 2, "m_hGroundEntity", 0 );
 					rig.set( 2, "m_PortalLocal.m_hTractorBeam", -1 );
 					rig.set( 2, "m_hAttachedObject", -1 );
