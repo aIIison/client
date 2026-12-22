@@ -96,7 +96,7 @@ namespace p2sr::recorded_partner {
 		                     "client",
 		                     "Practice",
 		                     "Partner timing",
-		                     "Adaptive waits where the run needed you. Exact never waits.",
+		                     "Adaptive: the partner has a body. It waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.",
 		                     setting_type_t::choice,
 		                     0.0,
 		                     0.0,
