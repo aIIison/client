@@ -59,7 +59,8 @@ function Get-Matches([string]$pattern) {
 # four readings: at the savestate, after the split, after the load, after the split again.
 $times = Get-Matches 'hud values: shown 1, time ([0-9.]+)'
 $splits = Get-Matches 'hud splits: Portal Entry (\S+)'
-$places = Get-Matches 'setpos (-?[0-9]+)\.'
+# rounded: the same place can read -159.999985 and -160.000000.
+$places = @((Get-Matches 'setpos (-?[0-9.]+)') | ForEach-Object { [Math]::Round([double]$_) })
 $triggers = Get-Matches 'triggers there: (\w+)'
 $loads = Get-Matches 'savestate 1 loaded in (\d+) ms'
 
