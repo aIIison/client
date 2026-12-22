@@ -41,7 +41,7 @@ namespace p2sr {
 		m_fx                              = recv_prop_offset( table, "m_nRenderFX" );
 		if( !m_colour.known( ) || !m_mode.known( ) || !m_fx.known( ) ) {
 			m_mode  = { };
-			problem = "coop campaign: the client's render fields weren't found; the recorded partner's Catch up can't fade the partner";
+			problem = "coop campaign: the client's render fields weren't found; the recorded partner can't fade out before it goes back to its track";
 			return false;
 		}
 

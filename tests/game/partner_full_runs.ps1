@@ -41,7 +41,7 @@
 # placements (#1108) and how far it was each tick from where it was placed
 # the tick before (#1129: its own movement is off, so that is what the game
 # still moved it; portals it was placed into count apart), whether the game refused to place it, links it stood at for good,
-# the ticks it stood before links it went on from, catch ups, each stand of its body (reason ticks@track tick), each fall (reason@track tick) and each jump it took up again, and the same placement, stand and fall figures for the driven
+# the ticks it stood before links it went on from, each stand of its body (reason ticks@track tick), each fall (reason@track tick) and each jump it took up again, and the same placement, stand and fall figures for the driven
 # player. The table goes to the screen and to <Out>/table.md; each run's log
 # stays in <Out>/<map>_<side>.log.
 #
@@ -396,10 +396,8 @@ p2sr_pass
         $refused = Get-All $lines 'recorded_partner: the game refused to place it'
         $stood = Get-All $lines 'recorded_partner: stands at track tick (\d+) \(server tick \d+\) for its (\w+ \w+) link \((.*)\)'
         $wentOn = Get-All $lines 'recorded_partner: goes on from track tick (\d+) after (\d+) ticks standing'
-        $caught = Get-All $lines 'recorded_partner: caught up from track tick (\d+)'
-        # a stand it never went on from, nor caught up from: it stood for good. Not its stand
-        # in the exit box when the run finished: the finish is what that stand waits for.
-        $forGood = @($stood | Where-Object { $tick = $_.Groups[1].Value; -not ($wentOn | Where-Object { $_.Groups[1].Value -eq $tick }) -and -not ($caught | Where-Object { [int]$_.Groups[1].Value -ge [int]$tick }) -and -not ($finish.Count -and $_.Groups[2].Value -eq 'join wait' -and $_.Groups[3].Value -eq 'exit') })
+        # a stand it never went on from: it stood for good.
+        $forGood = @($stood | Where-Object { $tick = $_.Groups[1].Value; -not ($wentOn | Where-Object { $_.Groups[1].Value -eq $tick }) })
         $body = Get-Body $lines 'recorded_partner'
         $driveBody = Get-Body $lines 'test_drive'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
@@ -442,7 +440,6 @@ p2sr_pass
             Refused   = if ($refused.Count) { 'yes' } else { 'no' }
             Stood     = if ($forGood.Count) { ($forGood | ForEach-Object { "$($_.Groups[2].Value) $($_.Groups[3].Value)@$($_.Groups[1].Value)" }) -join ', ' } else { '0' }
             Waited    = "$(($wentOn | ForEach-Object { [int]$_.Groups[2].Value } | Measure-Object -Sum).Sum + 0)"
-            CaughtUp  = "$($caught.Count)"
             Body      = $body.Stood
             Fell      = $body.Fell
             Player    = "$($drivePlaced.Count) teleports" + $(if ($driveOff.Count) { ", off $($driveOff[-1].Groups[1].Value) avg, $($driveOff[-1].Groups[2].Value) max" } else { '' }) + "; stood $($driveBody.Stood); fell $($driveBody.Fell)"

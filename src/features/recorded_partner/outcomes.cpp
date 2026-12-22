@@ -417,7 +417,7 @@ namespace p2sr::recorded_partner {
 	// on the tick its kept flight starts, ours of the run's object's name,
 	// the nearest to the run's, is put where the run's was with its speed,
 	// unless it is there already. back in time (a savestate) it comes
-	// again; one passed over by a jump ahead (a skip) is left.
+	// again; one passed over by a jump ahead is left.
 	void Replay::fly( std::int32_t tick ) {
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
@@ -669,7 +669,7 @@ namespace p2sr::recorded_partner {
 	// the run's outcomes up to its tick: each set up outcome_arm ahead, and
 	// done for the player outcome_late after it unless it happened in our
 	// game. back in time (a savestate, a restart) they come again; one
-	// passed over by a jump ahead (a skip) is missed, not done.
+	// passed over by a jump ahead is missed, not done.
 	void Replay::outcomes( std::int32_t tick, std::int32_t server_tick ) {
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 		if( list.empty( ) )
@@ -722,21 +722,14 @@ namespace p2sr::recorded_partner {
 	void Replay::heard( const char* target, const char* input, const char* parameter, std::int32_t server_tick ) {
 		if( !ready( ) || m_start_tick < 0 )
 			return;
-		// the events of join and press group links (#1497), kept until a
-		// press's undoing.
+		// the events of press group links (#1497), kept until a press's undoing.
 		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ) && index < m_states.size( ); ++index ) {
 			const link_t& link  = m_demo.m_links[ index ];
 			link_state_t& state = m_states[ index ];
 			if( state.m_free )
 				continue;
-			if( link.m_kind == link_kind_t::join && link.m_meeting >= 0 && static_cast< std::size_t >( link.m_meeting ) < m_demo.m_meetings.size( ) ) {
-				const track_meeting_t& meeting = m_demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ];
-				if( state.m_since < 0 && equal_without_case( target, meeting.m_target ) && equal_without_case( input, meeting.m_input ) ) {
-					state.m_since = server_tick;
-					console_detail( "[p2sr] %s: meeting point %s met at server tick %d\n", m_name, meeting.m_name, server_tick );
-				}
-			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] && link.m_target[ 0 ] &&
-			           equal_without_case( target, link.m_target ) ) {
+			if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] && link.m_target[ 0 ] &&
+			    equal_without_case( target, link.m_target ) ) {
 				// the runner's part, or its undoing: the partner's own comes after the link.
 				const bool undone = std::strstr( input, "Subtract" ) || std::strstr( input, "False" ) || ( equal_without_case( input, "SetValue" ) && std::strcmp( parameter, "0" ) == 0 );
 				state.m_since     = undone ? -1 : state.m_since < 0 ? server_tick

@@ -12,119 +12,10 @@
 #include <limits>
 #include <utility>
 
-// the partner's clock (#1497, partner_clock.h): the track's meeting points,
-// worked out once a demo, and Replay's track: its links played against our
-// game's state, catch up and savestates.
+// the partner's clock (#1497, docs/recorded_partner.md, "The partner's
+// clock"): Replay's track plays on its recorded time and stops only at a link
+// (partner_links.h) or for its body; and savestates.
 namespace p2sr::recorded_partner {
-	namespace {
-		std::int32_t delay_ticks( float seconds ) noexcept {
-			return seconds > 0.0f ? static_cast< std::int32_t >( std::ceil( seconds * ticks_per_second - 0.01f ) ) : 0;
-		}
-
-		// the meeting's box for a robot: its own, else one for either.
-		bool box_for( const meetings::meeting_t& meeting, meetings::robot_t robot, meetings::box_t& box ) noexcept {
-			const meetings::box_t* any = nullptr;
-			for( const meetings::box_t& one : meeting.m_boxes ) {
-				if( one.m_robot == robot ) {
-					box = one;
-					return true;
-				}
-				if( one.m_robot == meetings::robot_t::any && !any )
-					any = &one;
-			}
-			if( any )
-				box = *any;
-			return any != nullptr;
-		}
-	}
-
-	meetings::robot_t meetings_robot( robot_t robot ) noexcept {
-		return robot == robot_t::blue ? meetings::robot_t::blue : robot == robot_t::orange ? meetings::robot_t::orange
-		                                                                                   : meetings::robot_t::any;
-	}
-
-	bool in_box( const meetings::box_t& box, const vector_t& feet ) noexcept {
-		return feet.m_x + hull_half >= box.m_mins.m_x && feet.m_x - hull_half <= box.m_maxs.m_x && feet.m_y + hull_half >= box.m_mins.m_y &&
-		       feet.m_y - hull_half <= box.m_maxs.m_y && feet.m_z + hull_height >= box.m_mins.m_z && feet.m_z <= box.m_maxs.m_z;
-	}
-
-	vector_t inside( const meetings::box_t& box, const vector_t& from ) noexcept {
-		const auto clamp = []( float value, float low, float high ) {
-			return low > high ? ( low + high ) * 0.5f : std::clamp( value, low, high );
-		};
-		return { clamp( from.m_x, box.m_mins.m_x, box.m_maxs.m_x ), clamp( from.m_y, box.m_mins.m_y, box.m_maxs.m_y ), clamp( from.m_z, box.m_mins.m_z, box.m_maxs.m_z ) };
-	}
-
-	void track_meetings( const meetings::meetings_t& meetings, robot_t partner, const std::vector< demos::demo_moment_t >& moments,
-	                     const std::vector< demos::track_moment_t >& other, std::int32_t run_start, std::int32_t last_command, std::vector< track_meeting_t >& out ) {
-		out.clear( );
-		const robot_t runner = partner == robot_t::blue ? robot_t::orange : robot_t::blue;
-		for( const meetings::meeting_t& meeting : meetings.m_meetings ) {
-			track_meeting_t one{ };
-			if( meeting.m_kind == meetings::kind_t::start || meeting.m_kind == meetings::kind_t::both_press || meeting.m_target.empty( ) ||
-			    !box_for( meeting, meetings_robot( partner ), one.m_box ) || !box_for( meeting, meetings_robot( runner ), one.m_runner_box ) )
-				continue;
-			copy_text( one.m_name, sizeof( one.m_name ), meeting.m_name.c_str( ) );
-			copy_text( one.m_target, sizeof( one.m_target ), meeting.m_target.c_str( ) );
-			copy_text( one.m_input, sizeof( one.m_input ), meeting.m_input.c_str( ) );
-			one.m_kind   = meeting.m_kind;
-			one.m_arrive = one.m_meet = one.m_runner_meet = one.m_runner_arrive = -1;
-
-			// the first tick in the box with the runner in theirs; else the
-			// first in the box.
-			std::size_t first = moments.size( ), both = moments.size( ), came = other.size( );
-			for( std::size_t index = 0; index < moments.size( ); ++index ) {
-				const demos::demo_moment_t& moment = moments[ index ];
-				if( moment.m_tick <= run_start || !in_box( one.m_box, moment.m_position ) )
-					continue;
-				if( first == moments.size( ) )
-					first = index;
-				const demos::track_moment_t* theirs = moment_at( other, moment.m_tick );
-				if( theirs && in_box( one.m_runner_box, theirs->m_position ) ) {
-					both = index;
-					came = static_cast< std::size_t >( theirs - other.data( ) );
-					break;
-				}
-			}
-			if( both < moments.size( ) ) {
-				std::size_t from = both;
-				while( from > 0 && in_box( one.m_box, moments[ from - 1 ].m_position ) && moments[ from - 1 ].m_tick > run_start )
-					--from;
-				one.m_arrive = moments[ from ].m_tick;
-				one.m_meet   = moments[ both ].m_tick + delay_ticks( meeting.m_delay );
-				while( came > 0 && in_box( one.m_runner_box, other[ came - 1 ].m_position ) && other[ came - 1 ].m_tick > run_start )
-					--came;
-				one.m_runner_arrive = other[ came ].m_tick;
-				one.m_runner_meet   = one.m_runner_arrive + delay_ticks( meeting.m_delay );
-			} else if( first < moments.size( ) ) {
-				one.m_arrive = one.m_meet = moments[ first ].m_tick;
-			} else if( meeting.m_kind == meetings::kind_t::exit && !moments.empty( ) ) {
-				// a challenge mode track ends at the flags: it stands in the box
-				// from its last command, nearest to its last place.
-				path_t last{ };
-				if( !path_at( moments, last_command, last ) )
-					continue;
-				one.m_arrive = one.m_meet = last_command;
-				one.m_placed              = true;
-				one.m_place               = inside( one.m_box, last.m_position );
-			} else {
-				continue;
-			}
-			out.push_back( one );
-		}
-		std::sort( out.begin( ), out.end( ), []( const track_meeting_t& left, const track_meeting_t& right ) {
-			return left.m_arrive < right.m_arrive;
-		} );
-	}
-
-	void build_track( replay_demo_t& demo, const meetings::meetings_t& meetings, const demos::robot_track_t* runner ) {
-		static const std::vector< demos::track_moment_t > no_moments;
-		const std::int32_t                                last = demo.m_commands.empty( ) ? demo.m_run_start : demo.m_commands.back( ).m_tick;
-		track_meetings( meetings, demo.m_robot, demo.m_moments, runner ? runner->m_moments : no_moments, demo.m_run_start, last, demo.m_meetings );
-	}
-
-	// ---- Replay's clock (#1497) ----------------------------------------------------
-
 	namespace {
 		constexpr std::size_t no_link{ static_cast< std::size_t >( -1 ) };
 		// past any block tick.
@@ -171,26 +62,13 @@ namespace p2sr::recorded_partner {
 			return link.m_kind == link_kind_t::gel ? link.m_source : link.m_gates[ 0 ];
 		}
 
-		// a wait on one portal of the runner's (before a sprayer press,
-		// partner_links' pressed_source): kept once seen, and watched from the
-		// start, since the runner passes its place long before the block.
-		bool single( const link_t& link ) noexcept {
-			return link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && !link.m_gates[ 1 ].m_name[ 0 ];
-		}
-
-		// an event (joins, a press group's logic heard, a gel link's source
-		// having run) is kept once seen; a state is read again each tick.
+		// an event (a press group's logic heard, a gel link's source
+		// having run), and the runner's portal before a sprayer press (they pass
+		// its place long before the block), is kept once seen; a state is read
+		// again each tick.
 		bool kept( const link_t& link ) noexcept {
-			return link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::gel || single( link ) ||
+			return link.m_kind == link_kind_t::gel || link.m_kind == link_kind_t::portal ||
 			       ( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] );
-		}
-
-		// a wait for what the body asks for itself, when it gets there: a pair to
-		// go through, a bridge or funnel under it, a door or moving part on its way.
-		bool bodys( const link_t& link ) noexcept {
-			return link.m_side == link_side_t::wait &&
-			       ( ( link.m_kind == link_kind_t::portal && !single( link ) ) || link.m_kind == link_kind_t::carrier ||
-			         ( link.m_kind == link_kind_t::gate && ( link.m_gates[ 0 ].m_kind == demos::gate_kind_t::door || link.m_gates[ 0 ].m_kind == demos::gate_kind_t::mover ) ) );
 		}
 
 		// the runner's field that says they touch a thing of a kind; null for
@@ -215,24 +93,16 @@ namespace p2sr::recorded_partner {
 			return kind == tie_kind_t::keep ? body_reason_t::keep : kind == tie_kind_t::sync ? body_reason_t::sync
 			                                                                                 : body_reason_t::ready;
 		}
-
-		bool mover( const demos::gate_t& gate ) noexcept {
-			return gate.m_kind == demos::gate_kind_t::mover || gate.m_prop == demos::gate_prop_t::movement;
-		}
 	}
 
 	// what a link is about, for the log: its gate's name, its press
-	// group's logic, its meeting point's name, or nothing.
+	// group's logic, or nothing.
 	const char* Replay::link_name( const link_t& link ) const noexcept {
 		if( link.m_source.m_name[ 0 ] )
 			return link.m_source.m_name;
 		if( link.m_gates[ 0 ].m_name[ 0 ] )
 			return link.m_gates[ 0 ].m_name;
-		if( link.m_target[ 0 ] )
-			return link.m_target;
-		if( link.m_meeting >= 0 && static_cast< std::size_t >( link.m_meeting ) < m_demo.m_meetings.size( ) )
-			return m_demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ].m_name;
-		return "";
+		return link.m_target;
 	}
 
 	std::int32_t Replay::run_tick( std::int32_t server_tick ) const noexcept {
@@ -255,31 +125,13 @@ namespace p2sr::recorded_partner {
 		m_holds.push_back( { tick, ticks, {} } );
 	}
 
-	bool Replay::met( std::size_t meeting ) const noexcept {
-		for( std::size_t index = 0; index < m_demo.m_links.size( ) && index < m_states.size( ); ++index ) {
-			const link_t& link = m_demo.m_links[ index ];
-			if( link.m_kind == link_kind_t::join && link.m_meeting == static_cast< std::int32_t >( meeting ) )
-				return m_states[ index ].m_since >= 0;
-		}
-		return false;
-	}
-
-	// set_trips_wait: a portal wait it doesn't stand for at its block (exact
-	// playback, or committed) stops it in the air at the trip instead.
-	bool Replay::trip_stop( const link_t& link ) const noexcept {
-		return m_trips_wait && link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && ( m_exact || link.m_block < 0 );
-	}
-
 	bool Replay::next_stop( double& into, std::size_t& link, std::size_t& held ) const noexcept {
 		const double track = static_cast< double >( m_demo.m_run_start ) + m_into;
 		double       stop  = no_stop;
 		link = held = no_link;
-		for( std::size_t index = 0; ( !m_exact || m_trips_wait ) && index < m_demo.m_links.size( ); ++index ) {
-			const link_t&      one   = m_demo.m_links[ index ];
-			const bool         trip  = trip_stop( one );
-			const std::int32_t block = trip ? one.m_used : m_exact ? -1
-			                                                       : one.m_block;
-			if( block < 0 || m_states[ index ].m_free || m_live[ index ].m_unreadable || static_cast< double >( block ) < track - 1e-6 || block >= stop )
+		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ); ++index ) {
+			const std::int32_t block = m_demo.m_links[ index ].m_block;
+			if( m_states[ index ].m_free || m_live[ index ].m_unreadable || static_cast< double >( block ) < track - 1e-6 || block >= stop )
 				continue;
 			stop = block;
 			link = index;
@@ -475,11 +327,7 @@ namespace p2sr::recorded_partner {
 			if( link.m_side == link_side_t::ready )
 				return near( link.m_place, link.m_reach );
 			const demos::gate_t& gate = link.m_gates[ 0 ];
-			if( mover( gate ) ) {
-				watch( live.m_entity, gate.m_name, m_last_tick );
-				return live.m_entity.m_moving;
-			}
-			std::int64_t value{ };
+			std::int64_t         value{ };
 			if( !m_sources.m_field || !m_sources.m_field( m_sources.m_context, live.m_entity.m_index, field_name( gate.m_prop ), value ) )
 				return false;
 			for( std::int32_t at_value = 0; at_value < gate.m_value_count && at_value < 4; ++at_value ) {
@@ -488,8 +336,6 @@ namespace p2sr::recorded_partner {
 			}
 			return false;
 		}
-		case link_kind_t::join:
-			return m_states[ index ].m_since >= 0;
 		case link_kind_t::press:
 			if( link.m_reach >= 0.0f )
 				return near( link.m_place, link.m_reach );
@@ -500,16 +346,6 @@ namespace p2sr::recorded_partner {
 			return m_states[ index ].m_since >= 0;
 		case link_kind_t::object:
 			return link.m_reach >= 0.0f ? near( link.m_place, link.m_reach ) : coming( link.m_place, match_reach );
-		case link_kind_t::contact: {
-			if( !runner )
-				return false;
-			if( link.m_reach >= 0.0f )
-				return near( link.m_place, link.m_reach );
-			return std::fabs( at.m_x - link.m_place.m_x ) <= hull_half && std::fabs( at.m_y - link.m_place.m_y ) <= hull_half &&
-			       std::fabs( at.m_z - link.m_place.m_z ) <= hull_half;
-		}
-		case link_kind_t::carrier:
-			return portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] );
 		case link_kind_t::gel: {
 			// its source ran: the sprayer on with the runner's pair where the
 			// recording's was (none of the runner's: the sprayer alone). gel
@@ -562,8 +398,8 @@ namespace p2sr::recorded_partner {
 				std::int64_t value{ };
 				if( live.m_entity.m_index < 0 )
 					why = "nothing of ours has its name";
-				else if( !mover( gate ) && ( !m_sources.m_field || !field_name( gate.m_prop ) ||
-				                             !m_sources.m_field( m_sources.m_context, live.m_entity.m_index, field_name( gate.m_prop ), value ) ) )
+				else if( link.m_kind != link_kind_t::press && ( !m_sources.m_field || !field_name( gate.m_prop ) ||
+				                                                !m_sources.m_field( m_sources.m_context, live.m_entity.m_index, field_name( gate.m_prop ), value ) ) )
 					why = "the game hasn't its field";
 			} else if( reads_entity( link ) ) {
 				why = "the game's entities can't be read";
@@ -780,14 +616,6 @@ namespace p2sr::recorded_partner {
 		const double       start = static_cast< double >( m_demo.m_run_start );
 		double             track = start + m_into;
 
-		// set_trips_wait: in the air before the trip until the pair serves.
-		for( std::size_t index = 0; m_trips_wait && index < m_demo.m_links.size( ); ++index ) {
-			const link_t& link = m_demo.m_links[ index ];
-			if( trip_stop( link ) && !m_states[ index ].m_free &&
-			    std::fabs( static_cast< double >( link.m_used ) - track ) <= ramp_ticks && passes( index ) )
-				m_states[ index ].m_free = true;
-		}
-
 		if( !m_exact ) {
 			watch_ties( server_tick );
 			// 1, 2: watch the links near the track; free those whose check is
@@ -797,22 +625,16 @@ namespace p2sr::recorded_partner {
 				link_state_t& state = m_states[ index ];
 				if( state.m_free || m_live[ index ].m_unreadable )
 					continue;
-				if( bodys( link ) && !trip_stop( link ) ) {
-					state.m_free = true;
-					continue;
-				}
-				const bool near   = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
+				const bool near   = std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
 				const bool stands = link.m_side == link_side_t::ready && track >= static_cast< double >( link.m_made );
-				// a gate or carrier wait's lag is the gate's or bridge's age:
-				// watched from the recording's p, or a door that opened, or a
-				// bridge that stood, well before the partner came near holds
-				// it in the open (Turret Walls' @exit_door and its bridge out of
-				// blue's portals, in the turrets' fire).
-				const bool made = link.m_side == link_side_t::wait && ( link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::carrier ) &&
-				                  link.m_lag > 0 && track >= static_cast< double >( link.m_made );
+				// a gate wait's lag is the gate's age: watched from the
+				// recording's p, or one switched well before the partner came
+				// near holds it in the open.
+				const bool made = link.m_side == link_side_t::wait && link.m_kind == link_kind_t::gate && link.m_lag > 0 && track >= static_cast< double >( link.m_made );
 				// a gel link's sprayer runs on the runner's clock, maybe long
-				// before the partner comes near: watched from the start.
-				const bool sprays = link.m_kind == link_kind_t::gel || single( link );
+				// before the partner comes near, as does the portal before its
+				// press: watched from the start.
+				const bool sprays = link.m_kind == link_kind_t::gel || link.m_kind == link_kind_t::portal;
 				if( near || stands || made || sprays ) {
 					if( kept( link ) ) {
 						if( state.m_since < 0 && passes( index ) )
@@ -821,7 +643,7 @@ namespace p2sr::recorded_partner {
 						state.m_since = passes( index ) ? ( state.m_since < 0 ? server_tick : state.m_since ) : -1;
 					}
 				}
-				if( link.m_block >= 0 && state.m_since >= 0 && server_tick - state.m_since >= link.m_lag ) {
+				if( state.m_since >= 0 && server_tick - state.m_since >= link.m_lag ) {
 					state.m_free = true;
 					if( state.m_blocked > 0 )
 						console_detail( "[p2sr] %s: goes on from track tick %d after %d ticks standing for its %s %s link\n", m_name, link.m_block, state.m_blocked,
@@ -835,7 +657,7 @@ namespace p2sr::recorded_partner {
 			std::int32_t next = -1;
 			for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 				const std::int32_t block = m_demo.m_links[ index ].m_block;
-				if( block >= 0 && !m_live[ index ].m_unreadable && static_cast< double >( block ) > track && ( next < 0 || block < next ) )
+				if( !m_live[ index ].m_unreadable && static_cast< double >( block ) > track && ( next < 0 || block < next ) )
 					next = block;
 			}
 			bool         free   = next >= 0 && m_fell == body_reason_t::none;
@@ -876,7 +698,7 @@ namespace p2sr::recorded_partner {
 			    track + ran >= static_cast< double >( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick ) )
 				gate_open( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], 0 );
 		}
-		// off its track (Rule 4): what it stood on went, also while a link holds
+		// off its track: what it stood on went, also while a link holds
 		// it there, or never came. a lift may come a few ticks later than the
 		// run's: the map's button that starts it thinks every 6 (Propulsion
 		// Retrieval). released in the air it takes the same jump up again where
@@ -906,21 +728,15 @@ namespace p2sr::recorded_partner {
 		}
 		if( m_fell != body_reason_t::none )
 			m_rate = 0.0;
-		// Exact stands in a placed exit box from the track's end.
-		const bool placed_end = m_exact && std::any_of( m_demo.m_meetings.begin( ), m_demo.m_meetings.end( ), []( const track_meeting_t& meeting ) {
-			                        return meeting.m_placed;
-		                        } );
 		// a strike on what the run held comes on our laser's think as on the run's.
 		if( !m_exact && m_rate > phase_rate && off_phase( track ) ) {
 			m_rate = phase_rate;
 			console_detail( "[p2sr] %s: slows at track tick %.1f to strike on its laser's think\n", m_name, track );
 		}
 		m_stop = stops ? stop : no_stop;
-		if( placed_end )
-			m_stop = std::min( m_stop, static_cast< double >( m_last_command ) - start );
 
 		// 5: play. a body takes one step after the other, each only if our game
-		// lets it now (Rule 2); in the air it is released where it can't. while it
+		// lets it now (next_step); in the air it is released where it can't. while it
 		// stood, it was given no commands: it starts with the next one.
 		// off its track isn't a wait for the runner.
 		const bool standing = m_rate <= 0.0 && ran > 0 && m_fell == body_reason_t::none;
@@ -983,7 +799,7 @@ namespace p2sr::recorded_partner {
 			if( link != no_link ) {
 				if( m_states[ link ].m_blocked == 0 ) {
 					const link_t& blocked = m_demo.m_links[ link ];
-					console_detail( "[p2sr] %s: stands at track tick %d (server tick %d) for its %s %s link (%s)\n", m_name, blocked.m_block >= 0 ? blocked.m_block : blocked.m_used, server_tick,
+					console_detail( "[p2sr] %s: stands at track tick %d (server tick %d) for its %s %s link (%s)\n", m_name, blocked.m_block, server_tick,
 					                link_kind_name( blocked.m_kind ), link_side_name( blocked.m_side ), link_name( blocked ) );
 				}
 				m_states[ link ].m_blocked += ran;
@@ -994,21 +810,6 @@ namespace p2sr::recorded_partner {
 			}
 		}
 		m_blocked_link = standing && link != no_link ? static_cast< std::int32_t >( link ) : -1;
-
-		// a committed link never slows it: at its use it is free, or missed.
-		const double now = start + m_into;
-		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ); ++index ) {
-			const link_t& committed = m_demo.m_links[ index ];
-			link_state_t& state     = m_states[ index ];
-			if( committed.m_block >= 0 || state.m_free || m_live[ index ].m_unreadable || now < static_cast< double >( committed.m_used ) || trip_stop( committed ) )
-				continue;
-			const bool there = kept( committed ) ? state.m_since >= 0 || passes( index ) : passes( index );
-			state.m_free     = true;
-			state.m_missed   = !there;
-			if( !there )
-				console_detail( "[p2sr] %s: its committed %s %s link at track tick %d wasn't there in our game: missed\n", m_name, link_kind_name( committed.m_kind ),
-				                link_side_name( committed.m_side ), committed.m_used );
-		}
 
 		m_track_tick                                                              = server_tick;
 		m_ring[ static_cast< std::size_t >( server_tick ) % track_history ]       = m_into;
@@ -1041,106 +842,6 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
-	std::int32_t Replay::arriving( std::int32_t server_tick, std::int32_t& ticks ) const noexcept {
-		ticks = 0;
-		if( m_exact || !m_watched.m_known || m_start_tick < 0 )
-			return -1;
-		const double now = track( );
-		for( std::size_t index = 0; index < m_demo.m_meetings.size( ); ++index ) {
-			const track_meeting_t& meeting = m_demo.m_meetings[ index ];
-			if( met( index ) )
-				continue;
-			if( static_cast< double >( meeting.m_arrive ) <= now || !in_box( meeting.m_runner_box, m_watched.m_position ) )
-				return -1;
-			ticks = static_cast< std::int32_t >( std::ceil( static_cast< double >( meeting.m_arrive ) - now ) );
-			if( stand_tie( ) >= 0 ) {
-				ticks = -1;
-				return static_cast< std::int32_t >( index );
-			}
-			// its body standing, or a link before it that isn't free, holds the
-			// partner there until it catches up (catch_up): it arrives then, or
-			// never without the fade (-1).
-			double held = m_stand != body_reason_t::none ? now : -1.0;
-			for( std::size_t at = 0; at < m_demo.m_links.size( ) && held < 0.0; ++at ) {
-				const link_t& link = m_demo.m_links[ at ];
-				if( link.m_block >= 0 && link.m_block < meeting.m_arrive && static_cast< double >( link.m_block ) >= now - 1e-6 && !m_states[ at ].m_free && !m_live[ at ].m_unreadable )
-					held = link.m_block;
-			}
-			if( held < 0.0 )
-				return static_cast< std::int32_t >( index );
-			if( !m_sources.m_fade || m_fade_said )
-				ticks = -1;
-			else if( m_catch_at >= 0 )
-				ticks = m_catch_at - server_tick;
-			else if( m_catch_from >= 0 )
-				ticks = m_catch_from + catch_up_ticks + catch_up_fade_ticks - server_tick;
-			else
-				ticks = static_cast< std::int32_t >( std::ceil( held - now ) ) + catch_up_ticks + catch_up_fade_ticks;
-			return static_cast< std::int32_t >( index );
-		}
-		return -1;
-	}
-
-	// standing at a link, with the runner in the next meeting point for
-	// catch_up_ticks: the partner fades out, is put at its arrival there with
-	// what that brings (its portals, what it carries, the links before it
-	// freed), and fades in. never without the fade, never in Exact.
-	bool Replay::catch_up( std::int32_t server_tick, std::int32_t tick ) {
-		const auto next_meeting = [ & ]( ) -> const track_meeting_t* {
-			for( const track_meeting_t& meeting : m_demo.m_meetings ) {
-				if( meeting.m_arrive > tick )
-					return &meeting;
-			}
-			return nullptr;
-		};
-		if( m_catch_at >= 0 ) {
-			if( server_tick < m_catch_at )
-				return false;
-			m_catch_at = -1;
-			path_t                 path{ };
-			const track_meeting_t* meeting = next_meeting( );
-			if( meeting && path_at( m_demo.m_moments, meeting->m_arrive, path ) ) {
-				const vector_t to = meeting->m_placed ? meeting->m_place : path.m_position;
-				const vector_t still{ };
-				if( m_sources.m_teleport( m_sources.m_context, m_slot, &to, &path.m_angles, &still ) ) {
-					for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
-						const link_t& link = m_demo.m_links[ index ];
-						if( ( link.m_block >= 0 ? link.m_block : link.m_used ) < meeting->m_arrive )
-							m_states[ index ].m_free = true;
-					}
-					for( test_hold_t& hold : m_holds )
-						hold.m_state.m_free = hold.m_state.m_free || hold.m_tick < meeting->m_arrive;
-					m_into      = static_cast< double >( meeting->m_arrive - m_demo.m_run_start );
-					m_rate      = 1.0;
-					m_player_at = to;
-					set_stand( body_reason_t::none, server_tick );
-					console_detail( "[p2sr] %s: caught up from track tick %d to meeting point %s at track tick %d\n", m_name, tick, meeting->m_name, meeting->m_arrive );
-				}
-			}
-			m_catch_from = -1;
-			m_sources.m_fade( m_sources.m_context, m_slot, true );
-			return true;
-		}
-
-		const track_meeting_t* next = m_exact || stand_tie( ) >= 0 || ( m_blocked_link < 0 && m_stand == body_reason_t::none ) || !m_watched.m_known ? nullptr : next_meeting( );
-		if( !next || !in_box( next->m_runner_box, m_watched.m_position ) ) {
-			m_catch_from = -1;
-			return false;
-		}
-		if( m_catch_from < 0 )
-			m_catch_from = server_tick;
-		if( server_tick - m_catch_from < catch_up_ticks )
-			return false;
-		if( !m_sources.m_fade || !m_sources.m_fade( m_sources.m_context, m_slot, false ) ) {
-			if( !m_fade_said )
-				console_detail( "[p2sr] %s: can't fade the partner, so it doesn't catch up\n", m_name );
-			m_fade_said = true;
-			return false;
-		}
-		m_catch_at = server_tick + catch_up_fade_ticks;
-		return false;
-	}
-
 	void Replay::save_clock( clock_save_t& save ) const {
 		save.m_kept       = m_start_tick >= 0;
 		save.m_start_tick = m_start_tick;
@@ -1161,8 +862,6 @@ namespace p2sr::recorded_partner {
 		if( !save.m_kept || m_start_tick < 0 || save.m_links.size( ) != m_states.size( ) || save.m_holds.size( ) != m_holds.size( ) ||
 		    save.m_ties.size( ) != m_tie_states.size( ) )
 			return;
-		if( m_catch_at >= 0 && m_sources.m_fade )
-			m_sources.m_fade( m_sources.m_context, m_slot, true );
 		m_start_tick = save.m_start_tick;
 		m_track_tick = save.m_track_tick;
 		m_into       = save.m_into;
@@ -1175,8 +874,7 @@ namespace p2sr::recorded_partner {
 			m_holds[ index ].m_state = save.m_holds[ index ];
 		m_tie_states = save.m_ties;
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
-		m_catch_from = m_catch_at = m_last_tick = -1;
-		m_given_tick = m_given_server = m_command_tick = -1;
+		m_last_tick = m_given_tick = m_given_server = m_command_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
 		m_blocked_link                             = -1;
 		m_asked                                    = -1.0;

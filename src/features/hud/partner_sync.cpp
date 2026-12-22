@@ -13,12 +13,10 @@ namespace p2sr::partner_sync {
 			return "for your press";
 		case wait_t::object:
 			return "for the cube";
-		case wait_t::join:
-			return "for you";
 		case wait_t::contact:
 			return "for you to get in place";
 		case wait_t::come_through:
-			return "for you to come through";
+			return "to let you through";
 		case wait_t::pass:
 			return "for you to pass";
 		case wait_t::bridge:
@@ -83,10 +81,6 @@ namespace p2sr::partner_sync {
 		}
 	}
 
-	const char* waited_for( wait_t wait ) noexcept {
-		return wait == wait_t::come_through ? "to let you through" : waits_for( wait );
-	}
-
 	const char* wait_name( wait_t wait ) noexcept {
 		switch( wait ) {
 		case wait_t::portal:
@@ -99,8 +93,6 @@ namespace p2sr::partner_sync {
 			return "Press";
 		case wait_t::object:
 			return "Object";
-		case wait_t::join:
-			return "Join";
 		case wait_t::contact:
 			return "Position";
 		case wait_t::come_through:

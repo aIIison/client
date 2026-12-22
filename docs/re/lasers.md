@@ -1,7 +1,7 @@
 # Lasers think every 3 ticks (#1529)
 
-The recorded partner's laser phase ([recorded-partner-plan.md](../recorded-partner-plan.md),
-"The partner's clock", step 4) needs to know when a laser traces its beam. No signature, offset
+The recorded partner's laser beat ([recorded_partner.md](../recorded_partner.md), "The partner's
+clock") needs to know when a laser traces its beam. No signature, offset
 or hook is added: the clock reads `m_nNextThinkTick` by name (docs/re/entity_fields.md) and the
 demos' `m_vEndPoint` (`src/features/demos/demo_lasers.*`). This note is the evidence for the
 rule.

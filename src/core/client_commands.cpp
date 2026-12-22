@@ -149,8 +149,7 @@ namespace p2sr {
 			} );
 		// p2sr_test_drive_hold <player> <ticks into the run> <ticks>: a driven
 		// player waits that long there, slower than its run, for the recorded
-		// partner to wait for (tests/game/partner_waits_laser_crusher.cfg,
-		// #963).
+		// partner to wait for (#963).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_drive_hold", "Make a driven player wait (test mode only): p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>.",
 			                             []( const sdk::CCommand& command ) {
@@ -163,9 +162,8 @@ namespace p2sr {
 				                             g_client.m_test_drive.hold( slot, into, ticks );
 			                             } );
 		// p2sr_test_drive_swap_portals <0|1>: the driven players shoot each
-		// portal with the other button, for the recorded partner's portal
-		// links to see the other colour (tests/game/partner_links_flings.cfg,
-		// #1497).
+		// portal with the other button, so the recorded partner sees the
+		// other colour (tests/game/partner_links_flings.cfg, #1497).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_drive_swap_portals", "Exchange the driven players' portal buttons (test mode only): p2sr_test_drive_swap_portals <0|1>.",
 			                             []( const sdk::CCommand& command ) {

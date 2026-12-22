@@ -1400,39 +1400,29 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// #1497: Adaptive (the default, and what a saved Meeting points
-		// reads as): the partner plays to its join link in a meeting point
-		// and stands there until the meeting's met input comes, then plays
-		// on; a savestate loaded after puts the standing clock back; Exact
-		// playback doesn't wait.
-		bool test_recorded_partner_meeting( ) {
-			TempFolder    folder{ "recorded_partner_meeting" };
+		// #1497: Adaptive is the default, and what a timing no longer there reads
+		// as. a savestate from while the partner stood puts the standing clock
+		// back, one from after it the clock that goes on; Exact from the next
+		// level start.
+		bool test_recorded_partner_waits( ) {
+			TempFolder    folder{ "recorded_partner_waits" };
 			partner_rig_t rig;
 			rig.m_path = folder.file( "partner.dem" );
 			write_file( rig.m_path, partner_demo( ) );
-			// the run's path goes along x from 10 at the server's 510: in the
-			// box from x 44 to 86 (a player is 32 wide), the run's 544 to 586,
-			// so its join link stands at 586, 42 ticks after the meeting.
-			write_file( folder.file( "mp_coop_doors.meetings.json" ), R"({ "version": 1, "map": "mp_coop_doors", "meetings": [
-				{ "name": "airlock_1", "kind": "airlock", "boxes": [ { "robot": "any", "mins": [ 60, -50, -10 ], "maxs": [ 70, 50, 50 ] } ],
-				  "met": { "target": "airlock_relay", "input": "Trigger", "delay": 0 } } ] })" );
 			Events events;
 			Config config;
-			write_file( folder.file( settings_file_name ), "version = 3\nrecorded_partner_timing = meetings\n" );
-			const bool                  loaded          = config.load( folder.path( ) );
-			recorded_partner::sources_t sources         = rig.sources( events, config );
-			const std::string           meetings_folder = folder.path( );
-			sources.m_meetings_folder                   = meetings_folder.c_str( );
+			write_file( folder.file( settings_file_name ), "version = 3\nrecorded_partner_timing = no_longer\n" );
+			const bool                        loaded = config.load( folder.path( ) );
 			recorded_partner::RecordedPartner partner;
-			if( !partner.install( sources ) )
+			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 			partner.set_enabled( true );
 			const setting_id_t timing   = config.find( recorded_partner::timing_setting );
 			const bool         defaults = loaded && timing != invalid_setting && std::strcmp( config.text( timing ), "adaptive" ) == 0 &&
 			                      recorded_partner::timing_setting_info( ).m_default_text == std::string( "adaptive" );
-			const bool drives = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+			// the run starts at the server's 540: it stands at 586, our 1046, for 150 ticks.
+			const bool drives = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 ) && partner.test_hold( 46, 150 );
 
-			// the run starts at the server's 540: it slows into 586, our 1046.
 			game_state_t state{ };
 			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
 			state.m_partner.m_known    = true;
@@ -1446,40 +1436,31 @@ namespace p2sr::tests {
 				player_command_t command{ };
 				return rig.m_source && rig.m_source( rig.m_source_context, tick, command ) ? command.m_forward : -1.0f;
 			};
-			const recorded_partner::replay_demo_t& demo = partner.replay_demo( );
 			play( 1001, 1150 );
-			const bool tracked = demo.m_meetings.size( ) == 1 && demo.m_meetings[ 0 ].m_arrive == demo.m_meetings[ 0 ].m_meet && demo.m_links.size( ) == 1;
 			const bool waiting = forward( 1150 ) == 0.0f && partner.waited( ) > 0;
 			partner.savestate_done( false, 1, true );
-
-			// met at our 1200: on after the run's 42 ticks there.
-			play( 1151, 1199 );
-			events.dispatch( entity_input_event_t{ "airlock_relay", "logic_relay", "Trigger", "", 1200 } );
-			play( 1200, 1240 );
-			const bool lag = forward( 1240 ) == 0.0f;
-			play( 1241, 1245 );
-			const bool goes = lag && forward( 1246 ) == 175.0f;
-			// a savestate after the meeting keeps the clock too.
+			play( 1151, 1200 );
+			const bool goes = forward( 1201 ) == 175.0f;
 			partner.savestate_done( false, 2, true );
 
-			// the savestate from the wait: waiting again.
 			partner.savestate_done( true, 1, true );
 			play( 1151, 1160 );
 			bool kept = forward( 1160 ) == 0.0f;
 			partner.savestate_done( true, 2, true );
-			play( 1246, 1247 );
-			kept = kept && forward( 1247 ) == 175.0f;
+			play( 1201, 1202 );
+			kept = kept && forward( 1202 ) == 175.0f;
 
-			// Exact, from the level's start: no wait.
+			char body[ 32 ]{ };
+			partner.body_status( body, sizeof( body ) );
+			const bool adaptive = std::strcmp( body, "exact" ) != 0;
 			config.set_text( timing, "strict" );
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
-			play( 2001, 2060 );
-			const bool strict = forward( 2060 ) == 175.0f && rig.m_toasts.empty( );
+			partner.body_status( body, sizeof( body ) );
+			const bool exact = adaptive && std::strcmp( body, "exact" ) == 0 && rig.m_toasts.empty( );
 			partner.remove( );
-			if( !( drives && tracked && waiting && goes && kept && strict ) )
-				std::printf( "    partner meeting: drives %d tracked %d waiting %d goes %d kept %d strict %d (%zu toasts)\n", drives, tracked, waiting, goes, kept, strict,
-				             rig.m_toasts.size( ) );
-			return drives && tracked && waiting && goes && kept && strict;
+			if( !( drives && waiting && goes && kept && exact ) )
+				std::printf( "    partner waits: drives %d waiting %d goes %d kept %d exact %d (%zu toasts)\n", drives, waiting, goes, kept, exact, rig.m_toasts.size( ) );
+			return drives && waiting && goes && kept && exact;
 		}
 
 		// #856: the guest's taunt, its ping without a place and its countdown
@@ -2210,7 +2191,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner signals", test_recorded_partner_signals },
-		    { "practice recorded partner meeting", test_recorded_partner_meeting },
+		    { "practice recorded partner waits", test_recorded_partner_waits },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },

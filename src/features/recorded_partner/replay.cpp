@@ -697,11 +697,11 @@ namespace p2sr::recorded_partner {
 		m_slot = slot;
 	}
 
-	void Replay::load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other, const track_files_t& files ) {
+	void Replay::load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other, const std::string& game_root ) {
 		join_loader( );
 		set_slot( slot );
 		forget( );
-		m_loader = std::thread( [ this, path, slot, final_ticks, other, files ] {
+		m_loader = std::thread( [ this, path, slot, final_ticks, other, game_root ] {
 			std::string bytes;
 			m_load_ok = read_file( path, bytes, max_demo_bytes ) &&
 			            read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, final_ticks, m_load );
@@ -726,17 +726,9 @@ namespace p2sr::recorded_partner {
 					demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load.m_robot, hosts );
 				share_outcomes( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_load );
 			}
-			meetings::meetings_t meetings;
-			demos::map_io_t      io;
-			bool                 has_meetings{ }, has_io{ };
-			if( m_load_ok && !files.m_meetings.empty( ) ) {
-				std::string       error;
-				const std::string map = files.m_game_root.empty( ) ? std::string{ } : demos::map_file( files.m_game_root, m_load.m_map );
-				has_meetings          = meetings::read_meetings( files.m_meetings, m_load.m_map, meetings, error );
-				has_io                = !map.empty( ) && demos::read_map_io( map, io );
-				if( has_meetings )
-					build_track( m_load, meetings, has_runner ? &runner : nullptr );
-			}
+			demos::map_io_t   io;
+			const std::string map    = m_load_ok && !game_root.empty( ) ? demos::map_file( game_root, m_load.m_map ) : std::string{ };
+			const bool        has_io = !map.empty( ) && demos::read_map_io( map, io );
 			if( has_partner )
 				mark_trips( m_load.m_moments, partner.m_trips );
 			m_load.m_deaths = partner.m_deaths;
@@ -746,8 +738,7 @@ namespace p2sr::recorded_partner {
 			if( has_partner )
 				build_body( m_load, partner, has_runner ? &runner : nullptr );
 			if( m_load_ok )
-				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr,
-				             seen.m_moments.empty( ) ? nullptr : &seen );
+				build_links( m_load, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr );
 			// what the runner uses of the partner's, and what it does about it (Rule 5).
 			std::vector< untied_t > untied;
 			if( has_partner && has_runner )
@@ -826,13 +817,10 @@ namespace p2sr::recorded_partner {
 		std::fill( m_tie_states.begin( ), m_tie_states.end( ), tie_state_t{ } );
 		for( test_hold_t& hold : m_holds )
 			hold.m_state = { };
-		if( m_catch_at >= 0 && m_sources.m_fade )
-			m_sources.m_fade( m_sources.m_context, m_slot, true );
-		m_catch_from = m_catch_at = -1;
-		m_idling                  = false;
-		m_idle_easing             = 0;
-		m_placed_known            = false;
-		m_off_total               = 0.0;
+		m_idling       = false;
+		m_idle_easing  = 0;
+		m_placed_known = false;
+		m_off_total    = 0.0;
 		m_off_ticks = m_off_trips = 0;
 		m_off_most                = 0.0f;
 		for( partner_drop_t& drop : m_demo.m_drops ) {
@@ -995,7 +983,6 @@ namespace p2sr::recorded_partner {
 		m_stand        = body_reason_t::none;
 		m_fell         = body_reason_t::none;
 		m_asked        = -1.0;
-		m_catch_from = m_catch_at = -1;
 	}
 
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player, bool signals ) {
@@ -1027,8 +1014,6 @@ namespace p2sr::recorded_partner {
 			report_outcomes( );
 			return follow_t::ended;
 		}
-		if( m_fell == body_reason_t::none && catch_up( server_tick, tick ) )
-			return follow_t::caught_up;
 		// off its track the game moves it, and nothing of its run plays.
 		if( m_fell != body_reason_t::none )
 			return follow_t::none;
@@ -1051,17 +1036,7 @@ namespace p2sr::recorded_partner {
 			return follow_t::none;
 		idle( standing, tick, player );
 		if( standing ) {
-			// a track that ended before its exit box runs its last command as
-			// recorded (it touches its flags, Double Lift), then stands in it.
-			bool last_step = false;
-			for( const track_meeting_t& meeting : m_demo.m_meetings ) {
-				if( meeting.m_placed && at >= meeting.m_arrive )
-					path.m_position = meeting.m_place;
-				else if( meeting.m_placed && tick >= meeting.m_arrive )
-					last_step = true;
-			}
-			if( !last_step )
-				path.m_velocity = { };
+			path.m_velocity = { };
 		} else {
 			const auto rate = static_cast< float >( m_rate );
 			path.m_velocity = { path.m_velocity.m_x * rate, path.m_velocity.m_y * rate, path.m_velocity.m_z * rate };

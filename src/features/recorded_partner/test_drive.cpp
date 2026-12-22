@@ -75,11 +75,9 @@ namespace p2sr::recorded_partner {
 		for( drive_t& drive : m_drives ) {
 			drive.m_replay.set_sources( replay_sources, "test_drive" );
 			drive.m_replay.set_gives_way( false );
-			// it stands in for a person: it plays its run, never waiting on
-			// links (unless told to adapt( )), but for the other player's
-			// portals before going through.
+			// it stands in for a person: it plays its run, never waiting
+			// (unless told to adapt( )).
 			drive.m_replay.set_exact( true );
-			drive.m_replay.set_trips_wait( true );
 		}
 		Events& events = *sources.m_events;
 		m_installed    = events.add_listener< level_start_event_t >( &on_level_start, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
@@ -111,11 +109,8 @@ namespace p2sr::recorded_partner {
 			return false;
 		}
 
-		drive_t&      drive = m_drives[ slot ];
-		track_files_t files = m_adapt ? m_sources.m_files : track_files_t{ };
-		if( m_adapt && m_sources.m_game_root )
-			files.m_game_root = m_sources.m_game_root( );
-		drive.m_replay.load( path, slot, run_ticks, { }, files );
+		drive_t& drive = m_drives[ slot ];
+		drive.m_replay.load( path, slot, run_ticks, { }, m_adapt && m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ } );
 		drive.m_run_ticks = run_ticks;
 		drive.m_shared    = false;
 		drive.m_checked   = -1;
@@ -139,11 +134,8 @@ namespace p2sr::recorded_partner {
 
 	void TestDrive::adapt( bool adapt ) {
 		m_adapt = adapt;
-		for( drive_t& drive : m_drives ) {
+		for( drive_t& drive : m_drives )
 			drive.m_replay.set_exact( !adapt );
-			// a body doesn't hang in the air before a pair that isn't there.
-			drive.m_replay.set_trips_wait( !adapt );
-		}
 		console_print( "[p2sr] test_drive: the driven players %s\n", adapt ? "have a body" : "are placed on their runs' own clocks" );
 	}
 

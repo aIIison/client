@@ -8,7 +8,7 @@
 #include <vector>
 
 // the runner's touches of the partner's things, and what each asks of the
-// partner's clock (#1562, docs/partner-body-plan.md, Rule 5): found once, from
+// partner's clock (#1562, docs/recorded_partner.md, "Ties"): found once, from
 // the recording of both robots, on the loader thread. then how a tie is played
 // against our runner, a server tick at a time.
 namespace p2sr::recorded_partner {

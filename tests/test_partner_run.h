@@ -4,7 +4,6 @@
 #include "demos/demos.h"
 #include "demos/map_io.h"
 #include "files.h"
-#include "meetings/meetings.h"
 #include "recorded_partner/partner_body.h"
 #include "recorded_partner/partner_links.h"
 #include "recorded_partner/partner_relations.h"
@@ -88,7 +87,7 @@ namespace p2sr::tests {
 		return reinterpret_cast< const std::uint8_t* >( text.data( ) );
 	}
 
-	// a board pair read as Replay::load reads it, with its track and links
+	// a board pair read as Replay::load reads it, with its links
 	// built, and its map's entities; other "" for a run with only the partner's demo.
 	inline bool board_links( const char* id, const char* other, recorded_partner::replay_demo_t& demo, demos::robot_track_t& runner, demos::robot_track_t& partner,
 	                         demos::map_io_t& io ) {
@@ -115,15 +114,10 @@ namespace p2sr::tests {
 				demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), robot, hosts );
 			recorded_partner::share_outcomes( bytes_of( other_bytes ), other_bytes.size( ), demo );
 		}
-		meetings::meetings_t meetings;
-		std::string          error;
-		const bool           has_meetings = meetings::read_meetings( fixture_path( "../src/features/meetings/base" ), demo.m_map, meetings, error );
-		const bool           has_io       = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
-		if( has_meetings )
-			recorded_partner::build_track( demo, meetings, &runner );
+		const bool has_io = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
 		demos::take_grounds( demo.m_lag > 0 ? partner : runner, demo.m_lag > 0 ? hosts : seen );
 		recorded_partner::build_body( demo, partner, &runner );
-		recorded_partner::build_links( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner, &partner );
-		return has_meetings && has_io;
+		recorded_partner::build_links( demo, has_io ? &io : nullptr, &runner, &partner );
+		return has_io;
 	}
 }

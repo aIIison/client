@@ -12,8 +12,8 @@ namespace p2sr {
 	}
 
 	// how long a player's model takes to fade out, or back in (#1419): the
-	// recorded partner's Catch up moves the partner while it is unseen, as
-	// nothing on the screen may jump.
+	// recorded partner goes back to its track while it is unseen, as nothing
+	// on the screen may jump.
 	inline constexpr float player_fade_seconds{ 0.3f };
 
 	// one model's fade on a clock of seconds: 1 is the model as the game

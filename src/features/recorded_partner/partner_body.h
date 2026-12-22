@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <vector>
 
-// the partner's body (#1550, docs/partner-body-plan.md, Rules 1 and 3): the
+// the partner's body (#1550, docs/recorded_partner.md, "The partner's body"): the
 // partner takes the next step of its recording only if our game's world lets
 // a body take it, and leaves the ground only when the whole jump can be made.
 // what a step or a flight needs is found once in the recording (build_body,
@@ -197,11 +197,11 @@ namespace p2sr::recorded_partner {
 		body_reason_t m_reason;
 	};
 
-	// Rule 2: what the partner on a tick of its track does about the next one.
+	// what the partner on a tick of its track does about the next one.
 	// a track that ends there goes on.
 	body_step_t next_step( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// Rule 4. what the partner stands on at a tick of its track is there: the world
+	// what the partner stands on at a tick of its track is there: the world
 	// always is. up to its takeoff, which step_blocked doesn't ask for (the
 	// recorded floor is late there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;

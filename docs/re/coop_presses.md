@@ -48,3 +48,23 @@ A press nothing takes back makes no group.
 | Vault Entrance (`mp_coop_paint_longjump_intro`) | `coopman_turret_door1` | 2 levers | 1.54 s |
 | Separation (`mp_coop_separation_1`) | `split_counter` | 2 floor buttons | held |
 | Maintenance (`mp_coop_paint_conversion`) | `coopman_turret_door1` | 2 levers | 0.79 s |
+
+## What else waits for both robots
+
+The maps' airlocks, team doors and exits run on the same logic, but nothing in the client reads
+them: a shut door says it by itself.
+- **There is no "both teams" trigger.** A `trigger_playerteam` (`target_team 0`) fires
+  `OnStartTouchBluePlayer` and `OnStartTouchOrangePlayer`; through the instance's relays and
+  `func_instance_io_proxy` outputs these set the two states of a `logic_coop_manager`
+  (`SetStateATrue` for P-body, orange; `SetStateBTrue` for ATLAS, blue, in every airlock
+  instance), and it fires `OnChangeToAllTrue` once both are true. The 54 coop maps have 261 such
+  managers.
+- **Exits:** each robot has a lift of its own whose trigger sets the exit's manager.
+- **Course ends are scripted.** Behind the Scenes, Industrial Fan, Bridge Testing, Turret
+  Warehouse and Crazier Box have no exit manager: in the full game their level ends with a GLaDOS
+  scene, whose scene table (`scripts/vscripts/choreo/glados_coop_scenetable_include.nut`) fires
+  `@relay_explode_bots_transition`. Vault Entrance ends when both robots taunt at the vault's
+  camera (`vault-coopman_taunt`, fed by `npc_security_camera` `OnTaunted…`), then
+  `vault-movie_outro PlayMovieForAllPlayers` (the AMC end).
+- **A challenge mode run** ends at the flags, which aren't in the entity lump
+  ([coop.md](coop.md), "The coop CM flags").

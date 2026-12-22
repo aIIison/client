@@ -1,6 +1,6 @@
 # The coop campaign's engine needs
 
-What the recorded partner (docs/recorded-partner-plan.md, "Engine and RE needs") needs from the
+What a coop campaign run with the recorded partner (docs/recorded-partner-plan.md) needs from the
 game for a coop campaign run: E5, a player's model faded out and in on this client alone (#1419).
 E2 (a player held by a sequence) and E4 (the coop level change) come in a later PR of #1419; the
 Linux side of everything here is #1423.
@@ -16,7 +16,7 @@ Evidence: `research/rea/coop_campaign_fade_1419.evidence.json`.
 
 ## E5: a player's model faded on this client alone
 
-Catch up moves the partner where the runner is; the "no pops" rule wants the move unseen, so the
+A partner that fell goes back to its track; the "no pops" rule wants the move unseen, so the
 partner's model fades out over 0.3 s, moves, and fades back in. The fade must not change what the
 game sends, what the server has or what a demo records.
 
@@ -122,10 +122,9 @@ player's data map), stay the same; the demo, played back, carries the same field
 and shows nothing faded; and nothing under the game install changed. The captures
 (`logs/coop_fade_*.bmp`) show orange whole, see-through with its gun, gone with its gun, and whole
 again. A blue arc effect at orange's feet stays drawn while orange is gone: it is not one of the
-entities above (a particle effect, also there before the fade) and is left for Catch up's own PR to
-judge.
+entities above (a particle effect, also there before the fade).
 
 **Risks:** a game update that moves the alpha property slot (the ghost and the fade fail
 together; the slot is per OS in the signature files) or the weapon's clone (the gun would stay
 drawn; the offset is per OS in the signature files). A render field not found turns the fade off
-with a `p2sr_status` line; Catch up then can't move the partner unseen.
+with a `p2sr_status` line; the partner then goes back in plain sight.

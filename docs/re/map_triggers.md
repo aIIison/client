@@ -228,7 +228,7 @@ still go through `teleport` with no position, which is what VScript's `SetAngles
   signatures are unique (IDA's signature maker on each binary).
 - **Confidence:** `observed` (static). In game: checked by #1108's partner runs.
 - **Risks:** a build where either isn't found: `place_player` refuses, `p2sr_status` says so and
-  the partner is placed by teleports.
+  there is no partner.
 
 ## Crouch fly (#653)
 

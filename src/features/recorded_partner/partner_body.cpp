@@ -10,7 +10,7 @@
 #include <iterator>
 #include <limits>
 
-// docs/partner-body-plan.md, Rules 1 and 3.
+// docs/recorded_partner.md, "The partner's body".
 namespace p2sr::recorded_partner {
 	namespace {
 		constexpr std::int32_t none{ -1 };

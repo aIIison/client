@@ -1,7 +1,6 @@
 # A server entity's data map field by name (#1495)
 
-The recorded partner's adaptive timing (docs/recorded-partner-plan.md, "Data, and where it
-lives") checks a gate by reading its own state, not by listening for input names.
+The recorded partner (docs/recorded_partner.md, "Links") checks a gate by reading its own state, not by listening for input names.
 `EngineBridge::server_entity_field( index, field, value )` reads one named field of a server
 entity. It adds no hook and no signature. Like the portal fields (#1026, docs/re/portal_placement.md),
 the field is found by name in the entity's data map, which the server keeps for saving.

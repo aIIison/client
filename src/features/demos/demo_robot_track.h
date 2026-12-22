@@ -9,8 +9,7 @@
 #include <string>
 #include <vector>
 
-// one robot's path through a coop demo (#1418, docs/recorded-partner-plan.md,
-// RP2): where it was, where it looked and whether it crouched on each of the
+// one robot's path through a coop demo (#1418): where it was, where it looked and whether it crouched on each of the
 // run's ticks, the portals it fired and the buttons it pressed. a robot's
 // own demo, or either robot of a Solo Co-op (split-screen) demo, has its
 // commands and its exact view; the other robot of an online demo has only

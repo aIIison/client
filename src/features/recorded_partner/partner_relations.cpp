@@ -9,7 +9,7 @@
 #include <limits>
 #include <utility>
 
-// docs/partner-body-plan.md, Rule 5: the touches in its table's order, then
+// docs/recorded_partner.md, "Ties": the touches in its table's order, then
 // the ties.
 namespace p2sr::recorded_partner {
 	namespace {

@@ -23,7 +23,6 @@ namespace p2sr::hud {
 		    { "waiting", m_waiting, sizeof( m_waiting ) },
 		    { "waited_for", m_waited_for, sizeof( m_waited_for ) },
 		    { "waited", m_waited, sizeof( m_waited ) },
-		    { "missed_for", m_missed_for, sizeof( m_missed_for ) },
 		};
 		const struct {
 			const char* m_name;
@@ -33,8 +32,6 @@ namespace p2sr::hud {
 		    { "has_waiting", &m_has_waiting },
 		    { "stands", &m_stands },
 		    { "has_waited", &m_has_waited },
-		    { "has_missed", &m_has_missed },
-		    { "has_caught_up", &m_has_caught_up },
 		};
 		bool bound = true;
 		for( const auto& text : texts )
@@ -74,7 +71,7 @@ namespace p2sr::hud {
 		m_registry    = nullptr;
 		m_model       = invalid_model;
 		m_ui          = nullptr;
-		m_has_waiting = m_has_waited = m_has_missed = m_has_caught_up = false;
+		m_has_waiting = m_has_waited = false;
 	}
 
 	void PartnerSyncHud::show( const partner_sync::event_t& event ) {
@@ -86,37 +83,26 @@ namespace p2sr::hud {
 		switch( event.m_kind ) {
 		case kind_t::level:
 			m_orange      = event.m_orange;
-			m_has_waiting = m_has_waited = m_has_missed = m_has_caught_up = false;
+			m_has_waiting = m_has_waited = false;
 			break;
 		case kind_t::rewind:
-			m_has_waiting = m_has_waited = m_has_missed = m_has_caught_up = false;
+			m_has_waiting = m_has_waited = false;
 			break;
 		case kind_t::waiting:
-			m_has_waiting = event.m_index >= 0;
+			m_has_waiting = true;
 			m_stands      = event.m_stand || event.m_fell;
-			if( m_has_waiting )
-				copy_text( m_waiting, event.m_fell    ? partner_sync::fell_for( event.m_wait )
-				                      : event.m_stand ? partner_sync::stands_for( event.m_wait )
-				                                      : partner_sync::waits_for( event.m_wait ) );
+			copy_text( m_waiting, event.m_fell    ? partner_sync::fell_for( event.m_wait )
+			                      : event.m_stand ? partner_sync::stands_for( event.m_wait )
+			                                      : partner_sync::waits_for( event.m_wait ) );
 			break;
 		case kind_t::waited:
 			m_has_waiting = false;
 			if( event.m_ticks < partner_sync::min_wait_ticks )
 				break;
-			copy_text( m_waited_for, partner_sync::waited_for( event.m_wait ) );
+			copy_text( m_waited_for, partner_sync::waits_for( event.m_wait ) );
 			display::format_time( event.m_ticks, m_waited, sizeof( m_waited ) );
 			m_has_waited   = true;
 			m_waited_until = m_clock + show_seconds;
-			break;
-		case kind_t::missed:
-			copy_text( m_missed_for, partner_sync::waits_for( event.m_wait ) );
-			m_has_missed   = true;
-			m_missed_until = m_clock + show_seconds;
-			break;
-		case kind_t::caught_up:
-			m_has_waiting     = false;
-			m_has_caught_up   = true;
-			m_caught_up_until = m_clock + show_seconds;
 			break;
 		}
 		m_ui->dirty_all( m_model );
@@ -124,16 +110,12 @@ namespace p2sr::hud {
 	}
 
 	void PartnerSyncHud::tick( double seconds ) {
-		if( !m_has_waited && !m_has_missed && !m_has_caught_up )
+		if( !m_has_waited )
 			return;
 		m_clock += seconds;
-		const bool waited = m_has_waited && m_clock < m_waited_until, missed = m_has_missed && m_clock < m_missed_until,
-		           caught_up = m_has_caught_up && m_clock < m_caught_up_until;
-		if( waited == m_has_waited && missed == m_has_missed && caught_up == m_has_caught_up )
+		if( m_clock < m_waited_until )
 			return;
-		m_has_waited    = waited;
-		m_has_missed    = missed;
-		m_has_caught_up = caught_up;
+		m_has_waited = false;
 		if( m_ui )
 			m_ui->dirty_all( m_model );
 		held( );
@@ -142,6 +124,6 @@ namespace p2sr::hud {
 	// the card fades out once no row shows; the texts stay as it goes.
 	void PartnerSyncHud::held( ) {
 		if( m_registry )
-			m_registry->hold( element_id, !m_has_waiting && !m_has_waited && !m_has_missed && !m_has_caught_up );
+			m_registry->hold( element_id, !m_has_waiting && !m_has_waited );
 	}
 }

@@ -245,34 +245,26 @@ namespace p2sr::sandbox {
 			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 
 		// --hud partner-*: a recorded partner (orange) in practice (#1429).
-		// wait, door, join, hold: the partner waits for the runner's portal,
-		// the door, the runner or the runner to come through; missed: it
-		// didn't wait for the portal; waited: it waited 0.50 for the portal;
-		// caught: it waited, then caught up. each timed row fades after
-		// show_seconds.
+		// wait: the partner waits for the runner's portal; door, stand, hold,
+		// jump, fell: its body stands at a shut door, for the runner in its way,
+		// to come through or on their flight, or fell; waited: it waited 0.50
+		// for the portal, which fades after show_seconds.
 		if( partner ) {
 			using partner_sync::kind_t;
 			using partner_sync::wait_t;
-			m_partner_sync_hud.show( { kind_t::level, 0, nullptr, 0, 0, { }, true } );
+			m_partner_sync_hud.show( { kind_t::level, 0, 0, { }, true } );
 			if( layout == "partner-wait" ) {
-				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::portal } );
-			} else if( layout == "partner-door" ) {
-				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::door } );
-			} else if( layout == "partner-stand" || layout == "partner-fell" || layout == "partner-hold" || layout == "partner-jump" ) {
-				partner_sync::event_t event{ kind_t::waiting, 0, nullptr, 0, 0, layout == "partner-hold" ? wait_t::come_through : layout == "partner-jump" ? wait_t::jump
-				                                                                                                                                           : wait_t::way };
+				m_partner_sync_hud.show( { kind_t::waiting, 0, 0, wait_t::portal } );
+			} else if( layout == "partner-stand" || layout == "partner-door" || layout == "partner-fell" || layout == "partner-hold" || layout == "partner-jump" ) {
+				const wait_t          wait = layout == "partner-door" ? wait_t::door : layout == "partner-hold" ? wait_t::come_through
+				                                                                   : layout == "partner-jump"   ? wait_t::jump
+				                                                                                                : wait_t::way;
+				partner_sync::event_t event{ kind_t::waiting, 0, 0, wait };
 				event.m_fell  = layout == "partner-fell";
 				event.m_stand = !event.m_fell;
 				m_partner_sync_hud.show( event );
-			} else if( layout == "partner-join" ) {
-				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::join } );
-			} else if( layout == "partner-missed" ) {
-				m_partner_sync_hud.show( { kind_t::missed, 0, nullptr, 0, 0, wait_t::portal } );
 			} else if( layout == "partner-waited" ) {
-				m_partner_sync_hud.show( { kind_t::waited, 0, nullptr, 30, 150, wait_t::portal } );
-			} else if( layout == "partner-caught" ) {
-				m_partner_sync_hud.show( { kind_t::waited, 0, nullptr, 660, 900, wait_t::fizzler } );
-				m_partner_sync_hud.show( { kind_t::caught_up } );
+				m_partner_sync_hud.show( { kind_t::waited, 30, 150, wait_t::portal } );
 			}
 		}
 

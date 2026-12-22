@@ -395,10 +395,10 @@ stood the partner a second time, some in the air, and it came too late for what 
 
 | Kind (`link_kind_t`) | Side | Verdict |
 |---|---|---|
-| portal | wait | **delete** (S1, trip item) |
+| portal | wait | **delete** (S1, trip item); one portal of the runner's before a press of P that starts a gel sprayer stays (Propulsion Retrieval, Vault Entrance): the gel passes it, no body does |
 | portal | hold | **replaced** by Rule 5's ties |
 | gate | wait, gate kind door or mover | **delete** (S2, gate item) |
-| gate | wait, any other gate kind (fizzler, projector, sprayer) | keep; a fizzler also stops P's shot through it (Gel Maze 1228) |
+| gate | wait, any other gate kind (fizzler, projector, sprayer) | keep, unless the gate changed only after the partner's last tick on the ground before it: from there nobody could see it, so whether to jump is the body's and the ties' to say. (A press or an object made that late goes by how near the runner is.) A fizzler also stops P's shot through it (Gel Maze 1228) |
 | gate | hold | **replaced** by Rule 5's ties |
 | gate | ready | keep |
 | join | wait | **delete** (the shut door blocks: S2) |
@@ -421,10 +421,9 @@ stuck (the first sweeps of PB4 and of the relations used it in 11 and 13 of 96 r
 stands says what it needs and stands until it is there; nothing moves it on.
 
 Deleted with the kinds above: everything in `partner_links.cpp` and `partner_clock.cpp` that
-only they use, among it the committed rule for waits (`partner_links.cpp:199-216`), the watch
-windows (`partner_clock.cpp:470-486`), the "missed" pass (`:587-600`), the join-door rule
-(`partner_links.cpp:478-490`), the exit-join block (`:494-499`), `values_until` when no kept
-kind uses it, `trip_stop`, and `clear_of` for Adaptive.
+only they use, among it the committed rule for waits, the watch windows, the "missed" pass with its HUD row, the
+join-door rule, the exit-join block, `values_until` and `trip_stop`. `clear_of` stays: Exact places
+with it.
 
 ## Exact playback
 
@@ -546,7 +545,7 @@ last. Every PR targets
     `IHandleEntity::GetRefEHandle`.
   - `bool EngineBridge::players_collide( ) const noexcept`: whether the game's movement lets one
     robot block the other now. RE: find what Turret Assassin's `coop_man_collision` changes
-    (`docs/re/coop_meetings.md:158`) and what the player movement reads; return that state.
+    (`docs/re/traces.md`) and what the player movement reads; return that state.
     True when it can't be read.
   - `server_entity_field` takes a dotted name through embedded structs
     (`m_PortalLocal.m_hTractorBeam`).
@@ -706,15 +705,15 @@ last. Every PR targets
 - **Done ahead of the rest:** the press groups are read from the map's outputs
   (`demos/map_presses.*`), so nothing kept reads a meetings file. The meeting points are gone from
   the screen: the HUD pill keeps what the partner waits for, and the Splits tab lists its waits in
-  order. Left for this step: `build_links`' unread meetings argument, `Replay::arriving`,
-  `partner_sync::event_t::m_name`, and the tracing in `map_presses.h`, which only
-  `meetings_map.cpp` uses from outside.
+  order.
+- **An object P takes in the air** (Funnel Drill blue 876, Bridge Catch orange 964) is no wait: the
+  first is a cube its own button dropped, the second has its ready tie at the jump.
 - **Acceptance:**
-  - [ ] no code path builds or checks a deleted kind and side; `link_kind_t::join` is gone.
-  - [ ] a search for `meeting` finds nothing in `src/`, `tests/`, `scripts/` and `tools/`.
+  - [x] no code path builds or checks a deleted kind and side; `link_kind_t::join` is gone.
+  - [x] a search for `meeting` finds nothing in `src/`, `tests/`, `scripts/` and `tools/`.
   - [x] `ui_sandbox` captures of the HUD pill and the Splits tab without them.
   - [ ] game: `partner_full_runs.ps1` and `partner_off_recording.ps1` pass as after PB4.
-  - [ ] the PR lists the line counts of `partner_links.cpp` and `partner_clock.cpp` before and
+  - [x] the PR lists the line counts of `partner_links.cpp` and `partner_clock.cpp` before and
         after.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB4.
 

@@ -17,7 +17,7 @@
 #include <tuple>
 #include <vector>
 
-// the partner's body (#1550, docs/partner-body-plan.md, Rules 1 and 3): the
+// the partner's body (#1550, docs/recorded_partner.md, "The partner's body"): the
 // rules on tracks made here in a game made here, then the world record demos
 // in the world they were recorded in.
 namespace p2sr::tests {
@@ -204,7 +204,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// ---- Rule 1 ----------------------------------------------------------------------
+		// ---- steps -----------------------------------------------------------------------
 
 		// on foot through a pair of owner's portals on the step to tick 11.
 		run_t through_portals( std::int32_t owner ) {
@@ -804,7 +804,7 @@ namespace p2sr::tests {
 			       step( run, 40, game ) == body_reason_t::runner;
 		}
 
-		// ---- Rule 4 ----------------------------------------------------------------------
+		// ---- release ---------------------------------------------------------------------
 
 		// what it stands on, up to its takeoff, which the steps don't ask for. and
 		// one released in the air at 24 (walks 4 units a tick, 40 up) takes its jump up
@@ -921,7 +921,7 @@ namespace p2sr::tests {
 			return on_it == body_reason_t::door && takeoff( part, still ) == body_reason_t::none;
 		}
 
-		// ---- Rule 2 ----------------------------------------------------------------------
+		// ---- choice ----------------------------------------------------------------------
 
 		// on the ground a step or a jump that can't be made is stood before, in
 		// the air one is a release.
@@ -966,7 +966,7 @@ namespace p2sr::tests {
 			demos::map_io_t io;
 			const bool      has_io = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
 			mark_trips( demo.m_moments, run.m_partner.m_trips );
-			build_links( demo, nullptr, has_io ? &io : nullptr, &run.m_runner, &run.m_partner );
+			build_links( demo, has_io ? &io : nullptr, &run.m_runner, &run.m_partner );
 			demos::robot_track_t host;
 			if( demo.m_lag > 0 && demos::read_robot_track( theirs, other.size( ), robot, host ) )
 				demos::take_grounds( run.m_partner, host );

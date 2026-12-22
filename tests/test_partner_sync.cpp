@@ -17,7 +17,7 @@ namespace p2sr::tests {
 		bool test_log( ) {
 			partner_sync::log_t log{ };
 			const auto          waited = [ & ]( std::int32_t ticks, std::int32_t at, wait_t wait ) {
-                partner_sync::record( log, { kind_t::waited, 0, nullptr, ticks, at, wait } );
+                partner_sync::record( log, { kind_t::waited, ticks, at, wait } );
 			};
 			waited( 30, 100, wait_t::press );
 			partner_sync::record( log, { kind_t::level } );
@@ -28,7 +28,7 @@ namespace p2sr::tests {
 			waited( 18, 400, wait_t::press );
 			const bool kept = log.m_wait_count == 2 && log.m_waits[ 1 ].m_wait == wait_t::press && log.m_waits[ 1 ].m_at == 400;
 
-			partner_sync::record( log, { kind_t::rewind, 0, nullptr, 399 } );
+			partner_sync::record( log, { kind_t::rewind, 399 } );
 			const bool rewound = log.m_wait_count == 1 && log.m_waits[ 0 ].m_wait == wait_t::portal;
 
 			for( std::int32_t more = 0; more < 20; ++more )
@@ -43,8 +43,8 @@ namespace p2sr::tests {
 		// when it was over and how long it was.
 		bool test_finish_rows( ) {
 			partner_sync::log_t log{ };
-			partner_sync::record( log, { kind_t::waited, 0, nullptr, 30, 150, wait_t::portal } );
-			partner_sync::record( log, { kind_t::waited, 0, nullptr, 18, 400, wait_t::come_through } );
+			partner_sync::record( log, { kind_t::waited, 30, 150, wait_t::portal } );
+			partner_sync::record( log, { kind_t::waited, 18, 400, wait_t::come_through } );
 
 			cm::finish_input_t input{ };
 			input.m_map          = "mp_coop_doors";
@@ -66,35 +66,32 @@ namespace p2sr::tests {
 			return rows && view.m_wait_count == 0;
 		}
 
-		// the plan's words, by wait: the cue and status line, the pill of a
-		// wait that ended (only the hold reads otherwise) and the finish row's name.
+		// the words by wait: the cue, status line and pill, and the finish row's name.
 		bool test_words( ) {
 			const struct {
 				wait_t      m_wait;
-				const char* m_cue;
-				const char* m_pill;
+				const char* m_text;
 				const char* m_name;
 			} words[]{
-			    { wait_t::portal, "for your portal", "for your portal", "Portal" },
-			    { wait_t::door, "for the door", "for the door", "Door" },
-			    { wait_t::fizzler, "for the fizzler", "for the fizzler", "Fizzler" },
-			    { wait_t::press, "for your press", "for your press", "Press" },
-			    { wait_t::object, "for the cube", "for the cube", "Object" },
-			    { wait_t::join, "for you", "for you", "Join" },
-			    { wait_t::contact, "for you to get in place", "for you to get in place", "Position" },
-			    { wait_t::come_through, "for you to come through", "to let you through", "Hold" },
-			    { wait_t::pass, "for you to pass", "for you to pass", "Pass" },
-			    { wait_t::bridge, "for your bridge", "for your bridge", "Bridge" },
-			    { wait_t::funnel, "for your funnel", "for your funnel", "Funnel" },
-			    { wait_t::gel, "for the gel", "for the gel", "Gel" },
-			    { wait_t::way, "for you to move", "for you to move", "In the way" },
-			    { wait_t::blocked, "for the bridge to go", "for the bridge to go", "Bridge" },
-			    { wait_t::floor, "for a floor", "for a floor", "Floor" },
-			    { wait_t::jump, "for your jump", "for your jump", "Jump" },
+			    { wait_t::portal, "for your portal", "Portal" },
+			    { wait_t::door, "for the door", "Door" },
+			    { wait_t::fizzler, "for the fizzler", "Fizzler" },
+			    { wait_t::press, "for your press", "Press" },
+			    { wait_t::object, "for the cube", "Object" },
+			    { wait_t::contact, "for you to get in place", "Position" },
+			    { wait_t::come_through, "to let you through", "Hold" },
+			    { wait_t::pass, "for you to pass", "Pass" },
+			    { wait_t::bridge, "for your bridge", "Bridge" },
+			    { wait_t::funnel, "for your funnel", "Funnel" },
+			    { wait_t::gel, "for the gel", "Gel" },
+			    { wait_t::way, "for you to move", "In the way" },
+			    { wait_t::blocked, "for the bridge to go", "Bridge" },
+			    { wait_t::floor, "for a floor", "Floor" },
+			    { wait_t::jump, "for your jump", "Jump" },
 			};
 			bool ok = true;
 			for( const auto& word : words ) {
-				const bool same = std::strcmp( partner_sync::waits_for( word.m_wait ), word.m_cue ) == 0 && std::strcmp( partner_sync::waited_for( word.m_wait ), word.m_pill ) == 0 &&
+				const bool same = std::strcmp( partner_sync::waits_for( word.m_wait ), word.m_text ) == 0 &&
 				                  std::strcmp( partner_sync::wait_name( word.m_wait ), word.m_name ) == 0;
 				if( !same )
 					std::printf( "    words: %s\n", word.m_name );

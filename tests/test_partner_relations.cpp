@@ -23,7 +23,7 @@
 #include <vector>
 
 // the partner's things, the runner's touches of them and their ties (#1562,
-// docs/partner-body-plan.md, Rule 5): each rule on recordings built here, then
+// docs/recorded_partner.md, "Ties"): each rule on recordings built here, then
 // a report over every record pair.
 namespace p2sr::tests {
 	namespace {
@@ -1045,7 +1045,7 @@ namespace p2sr::tests {
 				if( tied )
 					continue;
 				// its own need: a link of its that stands there, or whose thing the
-				// runner made in the meantime (Rules 1 to 3, the kept links).
+				// runner made in the meantime.
 				std::string need;
 				for( const link_t& link : demo.m_links ) {
 					const bool here = link.m_block >= first && link.m_block <= last, made = link.m_side == link_side_t::wait && link.m_made > first && link.m_made <= last + outcome_late;
@@ -1077,8 +1077,7 @@ namespace p2sr::tests {
 			waits( side, runner, out, counts );
 		}
 
-		// a link or tie would stand the partner in the air. an exit's join stops it
-		// where its track ends.
+		// a link or tie would stand the partner in the air.
 		bool stands_in_air( const char* name, const replay_demo_t& demo, std::string& out ) {
 			bool       found{ };
 			const auto look = [ & ]( std::int32_t block, const char* what ) {
@@ -1087,10 +1086,8 @@ namespace p2sr::tests {
 				print( out, "    %s, partner %s: its %s stands it in the air at %d\n", name, demo.m_robot == robot_t::blue ? "blue" : "orange", what, block );
 				found = true;
 			};
-			for( const link_t& link : demo.m_links ) {
-				if( link.m_kind != link_kind_t::join )
-					look( link.m_block, link_kind_name( link.m_kind ) );
-			}
+			for( const link_t& link : demo.m_links )
+				look( link.m_block, link_kind_name( link.m_kind ) );
 			for( const tie_t& tie : demo.m_ties )
 				look( tie.m_block, tie_kind_name( tie.m_kind ) );
 			return found;

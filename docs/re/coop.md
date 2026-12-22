@@ -1749,7 +1749,7 @@ opened as a copy in IDA; nothing was written to the game folder.
 ## A recorded partner's timing, pings and taunts (#848)
 
 What [docs/recorded_partner.md](../recorded_partner.md) relies on. Nothing here is a signature,
-offset or slot the client uses yet; the build-out steps add their own notes.
+offset or slot.
 
 ### A coop demo's commands are on the server's clock
 

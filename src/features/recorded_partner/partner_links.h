@@ -4,20 +4,17 @@
 #include "demos/demo_robot_track.h"
 #include "demos/demo_values.h"
 #include "demos/map_io.h"
-#include "meetings/meetings.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <string>
 #include <vector>
 
-// a partner track's links (#1496, docs/recorded-partner-plan.md, "The design:
-// adaptive timing", "Links"): the moments where, in the recording, one robot
-// used something the other one made. each has one block tick, the last safe
-// moment before the partner would use the thing or take away what the runner
-// still needs. found once, offline, from the recording of both robots, on the
-// loader thread; Replay plays them (AT3). nothing here runs per frame.
+// a partner track's links (#1496, docs/recorded_partner.md, "Links"): the moments where, in the recording, the partner
+// used something the runner made that its body can't see (partner_body.h), or
+// made something that ends by itself. each has one block tick, the last safe
+// moment before that. found once, offline, from the recording of both robots,
+// on the loader thread; Replay plays them. nothing here runs per frame.
 namespace p2sr::recorded_partner {
 	struct partner_outcome_t;
 	struct replay_demo_t;
@@ -28,9 +25,9 @@ namespace p2sr::recorded_partner {
 	// a standing player's half width and height around its feet.
 	inline constexpr float hull_half{ 16.0f };
 	inline constexpr float hull_height{ 72.0f };
-	// an unfree link slows the partner to a stop over this many ticks.
+	// a link is looked at in our game from this many ticks before its block tick.
 	inline constexpr std::int32_t ramp_ticks{ 30 };
-	// a gate or join wait's lag at most, in ticks: a door's swing.
+	// a link's lag at most, in ticks: a door's swing.
 	inline constexpr std::int32_t settle_cap{ 60 };
 	// loitering: the partner's place stays this near its place at the block
 	// tick (a hull's width).
@@ -46,14 +43,11 @@ namespace p2sr::recorded_partner {
 	inline constexpr float button_reach{ 32.0f };
 
 	enum class link_kind_t : std::uint8_t {
-		portal,   // 1: through the runner's portals
-		gate,     // 3, 5: a door, fizzler or mover
-		join,     // 6: a meeting point
-		press,    // 7: the partner's part of a press that needs every robot's
-		object,   // 8: what the runner brought
-		contact,  // 9: the partner on the runner, or a touch in the air
-		carrier,  // 10: a bridge or funnel out of the runner's portals
-		gel,      // 11: gel under a move of the partner's
+		portal,  // 1: one portal of the runner's, before the press that sends gel into it
+		gate,    // 3: a fizzler or projector the runner switched; 5: a gate the partner opens for them
+		press,   // 7: the partner's part of a press that needs every robot's
+		object,  // 8: what the runner brought
+		gel,     // 11: gel under a move of the partner's
 	};
 
 	// wait: the runner made it, the partner uses it. ready: the partner makes
@@ -87,23 +81,20 @@ namespace p2sr::recorded_partner {
 		link_side_t  m_side;
 		std::int32_t m_made;    // p: the production was complete
 		std::int32_t m_used;    // c for a wait; the runner's first use k for a ready
-		std::int32_t m_block;   // b; -1 committed
+		std::int32_t m_block;   // b
 		std::int32_t m_loiter;  // the first tick of the loitering before b; b when there is none
 		std::int32_t m_lag;     // server ticks the live event must be old before b may play
-		// what its check needs: a portal link's entry and exit, a gate link's
+		// what its check needs: a portal link's portal, a gate link's
 		// gate (in m_gates[ 0 ]), a press with the runner's mover (twin
-		// levers), an object's place; the join's index into m_meetings
-		// (-1 for the rest); what hears a press group's press; the place the
+		// levers), an object's place; what hears a press group's press; the place the
 		// runner's distance is taken from (the gate of a ready, the runner's
-		// next button of a press, an object's place, the recording's runner at
-		// c of a contact) and that distance in the recording (-1 when not used).
+		// next button of a press, an object's place) and that distance in the
+		// recording (-1 when not used).
 		demos::gate_t m_gates[ 2 ];
-		std::int32_t  m_meeting;
 		char          m_target[ 96 ];
 		vector_t      m_place;
 		float         m_reach;
-		bool          m_funnel;  // a carrier's: a funnel, not a bridge
-		std::int32_t  m_power;   // a gel link's: the gel its move needs (gel_move_t)
+		std::int32_t  m_power;  // a gel link's: the gel its move needs (gel_move_t)
 		// a gel link's source: the sprayer that brought the gel (m_name empty:
 		// none found); m_gates then hold the runner's pair its stream went
 		// through (empty: none of the runner's).
@@ -123,8 +114,8 @@ namespace p2sr::recorded_partner {
 	};
 
 	// a robot's gel moves after from, read from the motion of its own
-	// demo's moments and its robot track (docs/recorded-partner-plan.md,
-	// kind 11), whatever the map: the motion alone says it.
+	// demo's moments and its robot track (docs/recorded_partner.md,
+	// "Links"), whatever the map: the motion alone says it.
 	// - speed: six or more moments in a row standing (not on a robot, no
 	//   funnel) faster across than gel_speed and not slower than the
 	//   slowest of its last three;
@@ -140,30 +131,26 @@ namespace p2sr::recorded_partner {
 	void gel_moves( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, const demos::map_io_t& io, std::int32_t from,
 	                std::vector< gel_move_t >& out );
 
-	// the link's kind as a word: portal, gate, join, press, object, contact, carrier, gel.
+	// the link's kind as a word: portal, gate, press, object, gel.
 	const char* link_kind_name( link_kind_t kind ) noexcept;
-	// its side as a word: wait, hold, ready.
+	// its side as a word: wait, ready.
 	const char* link_side_name( link_side_t side ) noexcept;
 
 	// the block tick before limit: the last grounded tick t of the partner's
 	// moments with lo <= t < limit, where lo is one past the partner's last
-	// outcome before limit, and at least from and the run's start. -1 for
-	// none: the link is committed.
-	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit, std::int32_t from = std::numeric_limits< std::int32_t >::min( ) ) noexcept;
+	// outcome before limit, and at least the run's start. -1 for none: no
+	// link then.
+	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit ) noexcept;
 
 	// a track's links (m_links), from its demo (moments, gates, carriers,
-	// outcomes, presses, held, taken, m_meetings and m_on_ground, so after
-	// build_track and build_body), the map's entities (null: no kinds 3, 4, 5, 7 and 11), the runner's robot track
-	// (null: no kinds 2, 4, 5, 7, 9; kind 3 without the runner's presses) and
-	// the partner's own (its ground entity for kinds 9 and 11; null: no contact
-	// with the partner on the runner or in the air, and no gel), and the
-	// runner as the partner's own demo saw it (null: runner is that), for the
-	// runner's place under the partner from the packets its ground came in.
-	// gel links only in a map with an info_paint_sprayer. sorted by m_block,
-	// committed links by m_used. the meetings aren't read: the caller drops them
-	// with the meeting points (#1553). allocates: the loader thread's.
-	void build_links( replay_demo_t& demo, const meetings::meetings_t* meetings, const demos::map_io_t* io, const demos::robot_track_t* runner,
-	                  const demos::robot_track_t* partner = nullptr, const demos::robot_track_t* seen = nullptr );
+	// outcomes, presses, held, taken and m_on_ground, so after build_body), the map's
+	// entities (null: no kinds 1, 3, 5, 7 and 11), the runner's robot track
+	// (null: no kinds 5 and 7; kind 3 without the runner's presses) and the
+	// partner's own (its ground entity for kind 11; null: no gel).
+	// gel links only in a map with an info_paint_sprayer. sorted by m_block.
+	// allocates: the loader thread's.
+	void build_links( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t* runner,
+	                  const demos::robot_track_t* partner = nullptr );
 
 	// ---- shared with the partner's clock and its relations (partner_clock.cpp, partner_relations.cpp) ----
 

@@ -1,7 +1,6 @@
 #include "demos/demo_robot_track.h"
 #include "demos/demos.h"
 #include "files.h"
-#include "meetings/meetings.h"
 #include "recorded_partner/partner_links.h"
 #include "recorded_partner/replay.h"
 #include "test_partner_run.h"
@@ -18,7 +17,7 @@
 #include <string>
 #include <vector>
 
-// a partner track's links (#1496, docs/recorded-partner-plan.md, "Links"):
+// a partner track's links (#1496, docs/recorded_partner.md, "Links"):
 // each kind's rule on demos built here, then the world record demos.
 namespace p2sr::tests {
 	namespace {
@@ -77,12 +76,10 @@ namespace p2sr::tests {
 			for( const link_t& link : demo.m_links ) {
 				std::printf( "      %s %s p %d c/k %d b %d loiter %d lag %d", link_kind_name( link.m_kind ), link_side_name( link.m_side ), link.m_made, link.m_used, link.m_block,
 				             link.m_loiter, link.m_lag );
-				if( link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier )
+				if( link.m_kind == link_kind_t::portal )
 					std::printf( " %s (%d) -> %s (%d)", link.m_gates[ 0 ].m_name, link.m_gates[ 0 ].m_open, link.m_gates[ 1 ].m_name, link.m_gates[ 1 ].m_open );
 				else if( link.m_kind == link_kind_t::gate )
 					std::printf( " %s %s", demos::gate_kind_name( link.m_gates[ 0 ].m_kind ), link.m_gates[ 0 ].m_name );
-				else if( link.m_kind == link_kind_t::join && link.m_meeting >= 0 )
-					std::printf( " %s", demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ].m_name );
 				else if( link.m_kind == link_kind_t::press )
 					std::printf( " %s", link.m_target );
 				std::printf( "\n" );
@@ -134,204 +131,117 @@ namespace p2sr::tests {
 			demo.m_outcomes.push_back( outcome( 146, outcome_kind_t::portal, "orange portal 2" ) );
 			const std::int32_t after_outcome = block_tick( demo, 160 );
 			demo.m_outcomes.push_back( outcome( 147, outcome_kind_t::portal, "orange portal 1" ) );
-			const std::int32_t committed = block_tick( demo, 160 );
+			const std::int32_t in_the_air = block_tick( demo, 160 );
 
-			const bool ok = before_jump == 147 && after_outcome == 147 && committed == -1;
+			const bool ok = before_jump == 147 && after_outcome == 147 && in_the_air == -1;
 			if( !ok )
-				std::printf( "    block tick: %d %d %d\n", before_jump, after_outcome, committed );
+				std::printf( "    block tick: %d %d %d\n", before_jump, after_outcome, in_the_air );
 			return ok;
 		}
 
-		bool test_portal_links( ) {
-			const vector_t entry{ 0.0f, 0.0f, 0.0f }, exit{ 2000.0f, 0.0f, 0.0f };
-
-			// the partner through the runner's pair: one link, p the later placement.
-			replay_demo_t wait = partner_demo( );
-			wait.m_gates.push_back( gate( "blue portal 1", gate_kind_t::portal, 100, -1, entry, 1 ) );
-			wait.m_gates.push_back( gate( "blue portal 2", gate_kind_t::portal, 120, -1, exit, 1 ) );
-			walk( wait, 1, 130, { -200.0f, 0.0f, 0.0f }, entry );
-			walk( wait, 131, 140, exit, { 2100.0f, 0.0f, 0.0f } );
-			build_links( wait, nullptr, nullptr, nullptr );
-			const link_t* used  = find_link( wait, link_kind_t::portal, link_side_t::wait );
-			const bool    waits = count( wait, link_kind_t::portal, link_side_t::wait ) == 1 && used && used->m_made == 120 && used->m_used == 130 &&
-			                   std::strcmp( used->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 && std::strcmp( used->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 &&
-			                   used->m_block == 129 && used->m_lag == 0;
-
-			// back through the pair in the air after the first trip: the
-			// second wait's block is after that trip, so committed here.
-			replay_demo_t twice = wait;
-			twice.m_moments.clear( );
-			walk( twice, 1, 130, { -200.0f, 0.0f, 0.0f }, entry );
-			walk( twice, 131, 140, exit, { 2000.0f, 0.0f, 100.0f } );
-			walk( twice, 141, 150, entry, { 0.0f, 0.0f, 900.0f } );
-			build_links( twice, nullptr, nullptr, nullptr );
-			const bool after_trip = count( twice, link_kind_t::portal, link_side_t::wait ) == 2 && twice.m_links.back( ).m_used == 140 &&
-			                        twice.m_links.back( ).m_block == -1;
-
-			// in the air from 101, before the pair stood (120): committed
-			// (#1516). a pair up within a packet step of its take-off waits.
-			replay_demo_t trusted = wait;
-			trusted.m_moments.clear( );
-			walk( trusted, 1, 100, { -200.0f, 0.0f, -1000.0f }, { -200.0f, 0.0f, -1000.0f } );
-			walk( trusted, 101, 130, { -200.0f, 0.0f, -1000.0f }, entry );
-			walk( trusted, 131, 140, exit, { 2100.0f, 0.0f, 0.0f } );
-			build_links( trusted, nullptr, nullptr, nullptr );
-			const bool blind            = trusted.m_links.size( ) == 1 && trusted.m_links[ 0 ].m_made == 120 && trusted.m_links[ 0 ].m_block == -1;
-			trusted.m_gates[ 1 ].m_open = 105;
-			build_links( trusted, nullptr, nullptr, nullptr );
-			const bool blind_jump = blind && trusted.m_links.size( ) == 1 && trusted.m_links[ 0 ].m_block == 100;
-
-			// the runner through the partner's pair: a tie's, not a link.
-			replay_demo_t used_by_runner = partner_demo( );
-			used_by_runner.m_gates       = { gate( "orange portal 1", gate_kind_t::portal, 100, 200, entry, 2 ), gate( "orange portal 2", gate_kind_t::portal, 110, 180, exit, 2 ) };
-			walk( used_by_runner, 1, 250, { -500.0f, 500.0f, 0.0f }, { -500.0f, 600.0f, 0.0f } );
-			demos::robot_track_t runner = runner_track( );
-			walk( runner, 1, 150, { -100.0f, 0.0f, 0.0f }, entry );
-			walk( runner, 151, 159, exit, exit );
-			build_links( used_by_runner, nullptr, nullptr, &runner );
-			const bool runners = used_by_runner.m_links.empty( );
-
-			if( !( waits && after_trip && blind_jump && runners ) ) {
-				std::printf( "    portal links: wait %d after trip %d blind jump %d the runner's %d\n", waits, after_trip, blind_jump, runners );
-				print_links( "twice", twice );
-				print_links( "wait", wait );
-				print_links( "the runner's", used_by_runner );
-			}
-			return waits && after_trip && blind_jump && runners;
+		// the partner on the bridge of the projector at entity 30, from tick on.
+		demos::carrier_use_t on_bridge( std::int32_t tick ) {
+			return { tick, tick + 20, 2, demos::carrier_kind_t::bridge, 400, 30, -1 };
 		}
 
-		demos::carrier_use_t carried( std::int32_t tick, std::int32_t player, std::int32_t source, std::int32_t projector = 30,
-		                              demos::carrier_kind_t kind = demos::carrier_kind_t::bridge ) {
-			return { tick, tick + 20, player, kind, 400, projector, source };
-		}
-
-		gate_t portal( const char* name, std::int32_t entity, std::int32_t owner, std::int32_t number, std::int32_t open, std::int32_t close, const vector_t& at ) {
-			gate_t one   = gate( name, gate_kind_t::portal, open, close, at, owner );
-			one.m_entity = entity;
-			one.m_portal = number;
-			return one;
-		}
-
-		// the partner (orange) and the runner (blue) each with a pair: blue's
-		// 10 and 11, orange's 20 and 21.
-		replay_demo_t carrier_demo( ) {
-			replay_demo_t demo = partner_demo( );
-			demo.m_gates.push_back( portal( "blue portal 1", 10, 1, 1, 100, -1, { 0.0f, 0.0f, 0.0f } ) );
-			demo.m_gates.push_back( portal( "blue portal 2", 11, 1, 2, 120, -1, { 500.0f, 0.0f, 0.0f } ) );
-			demo.m_gates.push_back( portal( "orange portal 1", 20, 2, 1, 100, 300, { 0.0f, 500.0f, 0.0f } ) );
-			demo.m_gates.push_back( portal( "orange portal 2", 21, 2, 2, 110, 280, { 500.0f, 500.0f, 0.0f } ) );
-			walk( demo, 1, 400, { -500.0f, 0.0f, 0.0f }, { -400.0f, 0.0f, 0.0f } );
-			return demo;
-		}
-
-		bool test_carrier_links( ) {
-			// the partner on a bridge out of the runner's portal 11: a wait, p
-			// the pair's later placement, c the use, entry the other portal.
-			replay_demo_t wait = carrier_demo( );
-			wait.m_carriers.push_back( carried( 150, 2, 11, 30, demos::carrier_kind_t::funnel ) );
-			build_links( wait, nullptr, nullptr, nullptr );
-			const link_t* used  = find_link( wait, link_kind_t::carrier, link_side_t::wait );
-			const bool    waits = count( wait, link_kind_t::carrier, link_side_t::wait ) == 1 && used && used->m_made == 120 && used->m_used == 150 && used->m_funnel &&
-			                   used->m_gates[ 0 ].m_entity == 10 && used->m_gates[ 1 ].m_entity == 11 && used->m_block == 149 && used->m_lag == std::min( 149 - 120, settle_cap );
-
-			// out of the projector itself or the partner's own portal, or the
-			// runner's use of the partner's: none.
-			replay_demo_t own = carrier_demo( );
-			own.m_carriers.push_back( carried( 150, 2, -1 ) );
-			own.m_carriers.push_back( carried( 160, 2, 21 ) );
-			own.m_carriers.push_back( carried( 170, 1, 20 ) );
-			build_links( own, nullptr, nullptr, nullptr );
-			const bool not_runners = own.m_links.empty( );
-
+		bool test_projector_wait( ) {
 			// a projector switched on at 200: c the partner's first use of its
-			// bridge after that, not its meeting the projector.
-			const meetings::meetings_t meetings;
-			demos::map_io_t            io;
-			replay_demo_t              switched  = carrier_demo( );
-			gate_t                     projector = gate( "bridge", gate_kind_t::projector, 200, -1, { -450.0f, 0.0f, 0.0f } );
-			projector.m_entity                   = 30;
+			// bridge after that, not its touch of the projector.
+			demos::map_io_t io;
+			replay_demo_t   switched = partner_demo( );
+			walk( switched, 1, 400, { -500.0f, 0.0f, 0.0f }, { -400.0f, 0.0f, 0.0f } );
+			gate_t projector   = gate( "bridge", gate_kind_t::projector, 200, -1, { -450.0f, 0.0f, 0.0f } );
+			projector.m_entity = 30;
 			switched.m_gates.push_back( projector );
-			switched.m_carriers.push_back( carried( 190, 2, -1 ) );
-			switched.m_carriers.push_back( carried( 260, 2, -1 ) );
-			build_links( switched, &meetings, &io, nullptr );
+			switched.m_carriers.push_back( on_bridge( 190 ) );
+			switched.m_carriers.push_back( on_bridge( 260 ) );
+			build_links( switched, &io, nullptr );
 			const link_t* gated   = find_link( switched, link_kind_t::gate, link_side_t::wait );
 			const bool    enabled = gated && gated->m_made == 200 && gated->m_used == 260 && gated->m_gates[ 0 ].m_entity == 30;
 
-			if( !( waits && not_runners && enabled ) ) {
-				std::printf( "    carrier links: wait %d own %d projector %d\n", waits, not_runners, enabled );
-				print_links( "wait", wait );
-				print_links( "own", own );
-				print_links( "projector", switched );
+			// it jumps at 147 and meets the bridge at 168. switched on before the
+			// jump it is waited for; after it, or in the air since its last act,
+			// there is nothing to see or nowhere to wait.
+			replay_demo_t flying = jumping_demo( );
+			projector.m_open     = 140;
+			flying.m_gates.push_back( projector );
+			flying.m_carriers.push_back( on_bridge( 168 ) );
+			build_links( flying, &io, nullptr );
+			bool waits                    = flying.m_links.size( ) == 1;
+			flying.m_gates.back( ).m_open = 165;
+			build_links( flying, &io, nullptr );
+			waits                         = waits && flying.m_links.empty( );
+			flying.m_gates.back( ).m_open = 140;
+			flying.m_outcomes.push_back( outcome( 147, outcome_kind_t::portal, "orange portal 1" ) );
+			build_links( flying, &io, nullptr );
+			const bool ok = enabled && waits && flying.m_links.empty( );
+			if( !ok ) {
+				std::printf( "    projector wait: switched on %d before the jump %d\n", enabled, waits );
+				print_links( "projector", flying );
 			}
-			return waits && not_runners && enabled;
+			return ok;
 		}
 
-		// a door at x 1000 the partner walks into at 250, opened at 200.
-		replay_demo_t door_demo( ) {
+		// a fizzler at x 1000 the partner walks into at 250, off at 200.
+		replay_demo_t fizzler_demo( ) {
 			replay_demo_t demo = partner_demo( );
-			demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 200, -1, { 1000.0f, 0.0f, 0.0f } ) );
+			demo.m_gates.push_back( gate( "fizz", gate_kind_t::fizzler, 200, -1, { 1000.0f, 0.0f, 0.0f } ) );
 			walk( demo, 1, 300, { 0.0f, 0.0f, 0.0f }, { 1200.0f, 0.0f, 0.0f } );
 			return demo;
 		}
 
 		bool gate_waits( replay_demo_t demo, const demos::map_io_t& io, const demos::robot_track_t& runner ) {
-			const meetings::meetings_t meetings;
-			build_links( demo, &meetings, &io, &runner );
+			build_links( demo, &io, &runner );
 			return count( demo, link_kind_t::gate, link_side_t::wait ) == 1;
 		}
 
 		bool test_gate_wait( ) {
-			const meetings::meetings_t meetings;
-			demos::map_io_t            buttoned;
+			demos::map_io_t buttoned;
 			add_entity( buttoned, "prop_floor_button", "btn", { 500.0f, 500.0f, 0.0f }, { { "OnPressed", "relay", "Trigger" } } );
-			add_entity( buttoned, "logic_relay", "relay", { }, { { "OnTrigger", "door_a-*", "Open" } } );
-			add_entity( buttoned, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
+			add_entity( buttoned, "logic_relay", "relay", { }, { { "OnTrigger", "fizz", "Disable" } } );
+			add_entity( buttoned, "trigger_portal_cleanser", "fizz", { 1000.0f, 0.0f, 0.0f } );
 
-			// the runner's button opened it: a link, its lag the swing capped.
+			// the runner's button switched it off: a link, its lag its age capped.
 			demos::robot_track_t runner = runner_track( );
 			runner.m_presses.push_back( press( 190, true, "btn" ) );
-			replay_demo_t by_runner = door_demo( );
-			build_links( by_runner, &meetings, &buttoned, &runner );
-			const link_t* door        = find_link( by_runner, link_kind_t::gate, link_side_t::wait );
-			const bool    runners     = door && door->m_made == 200 && door->m_used > 200 && door->m_lag == std::min( door->m_block - 200, settle_cap );
-			const bool    capped_once = gate_waits( door_demo( ), buttoned, runner );
+			replay_demo_t by_runner = fizzler_demo( );
+			build_links( by_runner, &buttoned, &runner );
+			const link_t* off         = find_link( by_runner, link_kind_t::gate, link_side_t::wait );
+			const bool    runners     = off && off->m_made == 200 && off->m_used > 200 && off->m_lag == std::min( off->m_block - 200, settle_cap );
+			const bool    capped_once = gate_waits( fizzler_demo( ), buttoned, runner );
 
 			// the partner's own press was the last, after the runner's: no
 			// link. within outcome_late of the runner's, the runner's wins.
 			demos::robot_track_t earlier = runner_track( );
 			earlier.m_presses.push_back( press( 150, true, "btn" ) );
-			replay_demo_t own = door_demo( );
+			replay_demo_t own = fizzler_demo( );
 			own.m_outcomes.push_back( outcome( 195, outcome_kind_t::press, "btn", 9 ) );
 			const bool partners = !gate_waits( own, buttoned, earlier ) && gate_waits( own, buttoned, runner );
 
 			// a trigger only the partner entered.
 			demos::map_io_t triggered;
-			add_entity( triggered, "trigger_once", "zone", { }, { { "OnStartTouch", "door_a-*", "Open" } } );
+			add_entity( triggered, "trigger_once", "zone", { }, { { "OnStartTouch", "fizz", "Disable" } } );
 			triggered.m_entities.back( ).m_box  = true;
 			triggered.m_entities.back( ).m_mins = { 100.0f, -50.0f, 0.0f };
 			triggered.m_entities.back( ).m_maxs = { 200.0f, 50.0f, 50.0f };
-			add_entity( triggered, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
-			const bool trigger = !gate_waits( door_demo( ), triggered, runner_track( ) );
+			add_entity( triggered, "trigger_portal_cleanser", "fizz", { 1000.0f, 0.0f, 0.0f } );
+			const bool trigger = !gate_waits( fizzler_demo( ), triggered, runner_track( ) );
 
 			// nothing behind it (a laser catcher, a timer): a link.
 			demos::map_io_t bare;
-			add_entity( bare, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
-			const bool nobody = gate_waits( door_demo( ), bare, runner_track( ) );
+			add_entity( bare, "trigger_portal_cleanser", "fizz", { 1000.0f, 0.0f, 0.0f } );
+			const bool nobody = gate_waits( fizzler_demo( ), bare, runner_track( ) );
 
-			// a join's met input leads to it: the join's.
-			replay_demo_t   joined = door_demo( );
-			track_meeting_t meeting{ };
-			copy_text( meeting.m_name, sizeof( meeting.m_name ), "airlock" );
-			copy_text( meeting.m_target, sizeof( meeting.m_target ), "relay" );
-			meeting.m_kind   = meetings::kind_t::airlock;
-			meeting.m_box    = { meetings::robot_t::any, { 2000.0f, 2000.0f, 0.0f }, { 2100.0f, 2100.0f, 100.0f } };
-			meeting.m_arrive = meeting.m_meet = 5000;
-			joined.m_meetings.push_back( meeting );
-			const bool join = !gate_waits( joined, buttoned, runner );
+			// a door or a moving part is the body's: none.
+			replay_demo_t shut        = fizzler_demo( );
+			shut.m_gates[ 0 ].m_kind  = gate_kind_t::door;
+			replay_demo_t moves       = fizzler_demo( );
+			moves.m_gates[ 0 ].m_kind = gate_kind_t::mover;
+			const bool bodys          = !gate_waits( shut, bare, runner_track( ) ) && !gate_waits( moves, bare, runner_track( ) );
 
-			const bool ok = runners && capped_once && partners && trigger && nobody && join;
+			const bool ok = runners && capped_once && partners && trigger && nobody && bodys;
 			if( !ok )
-				std::printf( "    gate wait: runner's %d %d partner's %d trigger %d nobody %d join %d\n", runners, capped_once, partners, trigger, nobody, join );
+				std::printf( "    gate wait: runner's %d %d partner's %d trigger %d nobody %d body's %d\n", runners, capped_once, partners, trigger, nobody, bodys );
 			return ok;
 		}
 
@@ -347,8 +257,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_gate_ready( ) {
-			const meetings::meetings_t meetings;
-			demos::map_io_t            io;
+			demos::map_io_t io;
 			add_entity( io, "prop_button", "pedestal", { 0.0f, 0.0f, 0.0f }, { { "OnPressed", "door_b-*", "Open" } } );
 			add_entity( io, "prop_dynamic", "door_b-door_lower", { 1000.0f, 1000.0f, 0.0f } );
 
@@ -360,19 +269,19 @@ namespace p2sr::tests {
 			ready.m_outcomes.push_back( outcome( 100, outcome_kind_t::use, "pedestal", 8 ) );
 			demos::robot_track_t comes = runner_track( );
 			walk( comes, 1, 300, { 1000.0f, -1000.0f, 0.0f }, { 1000.0f, 2000.0f, 0.0f } );
-			build_links( ready, &meetings, &io, &comes );
+			build_links( ready, &io, &comes );
 			const link_t* timed   = find_link( ready, link_kind_t::gate, link_side_t::ready );
 			const bool    readies = timed && timed->m_used >= 110 && timed->m_used < 300 && timed->m_block >= 0 && timed->m_block < 100 && timed->m_reach > 0.0f && timed->m_lag == 0;
 			// it leaves the ground at 60 for its use: the runner as near as at 60, not at 100.
 			replay_demo_t jump = ready;
 			for( demos::demo_moment_t& moment : jump.m_moments )
 				moment.m_position.m_z = moment.m_tick > 60 && moment.m_tick < 140 ? static_cast< float >( moment.m_tick - 60 ) * 5.0f : 0.0f;
-			build_links( jump, &meetings, &io, &comes );
+			build_links( jump, &io, &comes );
 			const link_t* early = find_link( jump, link_kind_t::gate, link_side_t::ready );
 			const bool    jumps = near_at_block( early, comes );
 			// closed by the partner's own outcome: not timed.
 			ready.m_outcomes.push_back( outcome( 298, outcome_kind_t::use, "pedestal", 8 ) );
-			build_links( ready, &meetings, &io, &comes );
+			build_links( ready, &io, &comes );
 			const bool not_timed = count( ready, link_kind_t::gate, link_side_t::ready ) == 0;
 
 			const bool ok = readies && jumps && not_timed;
@@ -395,39 +304,12 @@ namespace p2sr::tests {
 			demo.m_gates                = { gate( "lever_a-knob", gate_kind_t::mover, 643, 700, { 60.0f, 0.0f, 60.0f } ), gate( "lever_b-knob", gate_kind_t::mover, 650, 705, { 900.0f, 0.0f, 0.0f } ) };
 			demos::robot_track_t runner = runner_track( );
 			walk( runner, 1, 700, { -1000.0f, 0.0f, 0.0f }, { 900.0f, 0.0f, 0.0f } );
-			const meetings::meetings_t meetings;
-			const demos::map_io_t      io;
-			build_links( demo, &meetings, &io, &runner );
+			const demos::map_io_t io;
+			build_links( demo, &io, &runner );
 			const link_t* link = find_link( demo, link_kind_t::press, link_side_t::wait );
 			const bool    ok   = link && link->m_made == 650 && link->m_used == 640 && near_at_block( link, runner );
 			if( !ok )
 				print_links( "press twins", demo );
-			return ok;
-		}
-
-		bool test_join( ) {
-			const meetings::meetings_t meetings;
-			const demos::map_io_t      io;
-			replay_demo_t              demo = partner_demo( );
-			walk( demo, 1, 299, { }, { 990.0f, 0.0f, 0.0f } );
-			walk( demo, 300, 340, { 1000.0f, 0.0f, 0.0f }, { 1040.0f, 0.0f, 0.0f } );
-			walk( demo, 341, 400, { 1040.0f, 0.0f, 0.0f }, { 1040.0f, 0.0f, 0.0f } );
-			walk( demo, 401, 450, { 1300.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } );
-			demo.m_outcomes.push_back( outcome( 360, outcome_kind_t::portal, "orange portal 1" ) );
-			track_meeting_t meeting{ };
-			copy_text( meeting.m_name, sizeof( meeting.m_name ), "airlock" );
-			meeting.m_kind   = meetings::kind_t::airlock;
-			meeting.m_box    = { meetings::robot_t::any, { 1000.0f, -100.0f, 0.0f }, { 1100.0f, 100.0f, 100.0f } };
-			meeting.m_arrive = 300;
-			meeting.m_meet   = 350;
-			demo.m_meetings.push_back( meeting );
-			build_links( demo, &meetings, &io, nullptr );
-			const link_t* join = find_link( demo, link_kind_t::join, link_side_t::wait );
-			// b: the last grounded tick in the box after the outcome at 360;
-			// the partner stood still there from 341: that is its loitering.
-			const bool ok = join && join->m_made == 350 && join->m_used == 401 && join->m_block == 400 && join->m_loiter == 361 && join->m_lag == 50;
-			if( !ok )
-				print_links( "join", demo );
 			return ok;
 		}
 
@@ -448,7 +330,7 @@ namespace p2sr::tests {
 			walk( first, 1, 600, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
 			first.m_presses.push_back( press( 490, true, "b2" ) );
 			first.m_presses.push_back( press( 600, false, "b2" ) );
-			build_links( demo, nullptr, &io, &first );
+			build_links( demo, &io, &first );
 			const link_t* down  = find_link( demo, link_kind_t::press, link_side_t::wait );
 			const bool    waits = down && down->m_used == 500 && down->m_made == 490 && down->m_block >= 0 && down->m_block < 500 && std::strcmp( down->m_target, "manager" ) == 0;
 
@@ -456,7 +338,7 @@ namespace p2sr::tests {
 			demos::robot_track_t after = runner_track( );
 			walk( after, 1, 600, { 300.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
 			after.m_presses.push_back( press( 540, true, "b2" ) );
-			build_links( demo, nullptr, &io, &after );
+			build_links( demo, &io, &after );
 			const link_t* later   = find_link( demo, link_kind_t::press, link_side_t::wait );
 			const bool    follows = later && later->m_made == 540 && later->m_reach > 0.0f;
 
@@ -465,7 +347,7 @@ namespace p2sr::tests {
 			walk( early, 1, 600, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
 			early.m_presses.push_back( press( 300, true, "b2" ) );
 			early.m_presses.push_back( press( 310, false, "b2" ) );
-			build_links( demo, nullptr, &io, &early );
+			build_links( demo, &io, &early );
 			const bool unfired = count( demo, link_kind_t::press, link_side_t::wait ) == 0;
 
 			const bool ok = waits && follows && unfired;
@@ -509,7 +391,7 @@ namespace p2sr::tests {
 			demo.m_outcomes.push_back( outcome( 600, outcome_kind_t::use, "race", 12, places[ 2 ] ) );
 			replay_demo_t late = demo;
 			replay_demo_t jump = demo;
-			build_links( demo, nullptr, &io, &runner );
+			build_links( demo, &io, &runner );
 			const link_t* first  = find_link( demo, link_kind_t::press, link_side_t::wait );
 			const link_t* second = first && first + 1 < demo.m_links.data( ) + demo.m_links.size( ) ? first + 1 : nullptr;
 			const bool    heard  = count( demo, link_kind_t::press, link_side_t::wait ) == 2 && second && first->m_used == 500 && first->m_made == 490 && first->m_reach < 0.0f &&
@@ -517,7 +399,7 @@ namespace p2sr::tests {
 
 			// the runner's long run out at 1100.
 			late.m_outcomes = { outcome( 1100, outcome_kind_t::use, "race", 12, places[ 2 ] ) };
-			build_links( late, nullptr, &io, &runner );
+			build_links( late, &io, &runner );
 			const bool ran_out = count( late, link_kind_t::press, link_side_t::wait ) == 0;
 
 			// off the ground from 540 on, before the runner's press at 560: the
@@ -525,7 +407,7 @@ namespace p2sr::tests {
 			jump.m_outcomes.erase( jump.m_outcomes.begin( ) );
 			for( demos::demo_moment_t& moment : jump.m_moments )
 				moment.m_position.m_z = moment.m_tick > 540 && moment.m_tick < 700 ? static_cast< float >( moment.m_tick - 540 ) * 5.0f : 0.0f;
-			build_links( jump, nullptr, &io, &runner );
+			build_links( jump, &io, &runner );
 			const link_t* ahead = find_link( jump, link_kind_t::press, link_side_t::wait );
 			const bool    near  = ahead && ahead->m_made == 560 && ahead->m_block <= 540 && ahead->m_block > 530 && ahead->m_reach > 0.0f && ahead->m_place.m_x == 1500.0f;
 
@@ -541,8 +423,7 @@ namespace p2sr::tests {
 		// the partner's shot at 244 (up at 250) from x 0 to x 2000 through the
 		// fizzler at x 1000, which the runner's plate put out at 200.
 		bool test_gate_shot( ) {
-			const meetings::meetings_t meetings;
-			demos::map_io_t            io;
+			demos::map_io_t io;
 			add_entity( io, "prop_floor_button", "plate", { 0.0f, 500.0f, 0.0f }, { { "OnPressed", "fizzler", "Disable" } } );
 			// two of one name: the shot's is the second.
 			for( const float height : { 500.0f, 0.0f } ) {
@@ -561,7 +442,7 @@ namespace p2sr::tests {
 				demo.m_outcomes.push_back( outcome( tick, outcome_kind_t::portal, "orange portal 1", -1, at ) );
 				if( own )
 					demo.m_outcomes.push_back( outcome( 199, outcome_kind_t::press, "plate", 9 ) );
-				build_links( demo, &meetings, &io, own ? nullptr : &runner );
+				build_links( demo, &io, own ? nullptr : &runner );
 				return demo;
 			};
 			const replay_demo_t through = shot( 250, { 2000.0f, 0.0f, 64.0f }, false );
@@ -588,14 +469,14 @@ namespace p2sr::tests {
 			held.m_to     = 450;
 			held.m_path.push_back( { 400, { 400.0f, 0.0f, 0.0f }, { }, { }, 0u, 0u, 400 } );
 			demo.m_held.push_back( held );
-			build_links( demo, nullptr, nullptr, nullptr );
+			build_links( demo, nullptr, nullptr );
 			const bool none = count( demo, link_kind_t::object, link_side_t::wait ) == 0;
 
 			demos::taken_t taken{ };
 			taken.m_entity = 7;
 			taken.m_tick   = 300;
 			demo.m_taken.push_back( taken );
-			build_links( demo, nullptr, nullptr, nullptr );
+			build_links( demo, nullptr, nullptr );
 			const link_t* brought = find_link( demo, link_kind_t::object, link_side_t::wait );
 			const bool    lies    = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 && brought->m_reach < 0.0f;
 
@@ -604,46 +485,11 @@ namespace p2sr::tests {
 				moment.m_position.m_z = moment.m_tick > 250 && moment.m_tick < 450 ? static_cast< float >( moment.m_tick - 250 ) : 0.0f;
 			demos::robot_track_t runner = runner_track( );
 			walk( runner, 1, 500, { 900.0f, 0.0f, 0.0f }, { 400.0f, 0.0f, 0.0f } );
-			build_links( demo, nullptr, nullptr, &runner );
+			build_links( demo, nullptr, &runner );
 			const link_t* caught = find_link( demo, link_kind_t::object, link_side_t::wait );
 			const bool    ok     = none && lies && caught && caught->m_made == 300 && near_at_block( caught, runner );
 			if( !ok )
 				print_links( "object", demo );
-			return ok;
-		}
-
-		bool test_contact( ) {
-			// standing on the runner from 200; side by side on the ground at
-			// 400; touching in the air at 600, the 1/32 apart the game keeps them.
-			replay_demo_t demo = partner_demo( );
-			walk( demo, 1, 800, { }, { } );
-			demos::robot_track_t partner = runner_track( );
-			partner.m_robot              = robot_t::orange;
-			partner.m_grounds            = { { 1, 0 }, { 200, 1 }, { 250, 0 }, { 590, -1 }, { 620, 0 } };
-			demos::robot_track_t runner  = runner_track( );
-			walk( runner, 1, 380, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
-			walk( runner, 381, 420, { 20.0f, 0.0f, 0.0f }, { 20.0f, 0.0f, 0.0f } );
-			walk( runner, 421, 590, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
-			walk( runner, 591, 800, { 32.031f, 0.0f, 0.0f }, { 32.031f, 0.0f, 0.0f } );
-			build_links( demo, nullptr, nullptr, &runner, &partner );
-			std::vector< std::int32_t > waits;
-			for( const link_t& link : demo.m_links ) {
-				if( link.m_kind == link_kind_t::contact && link.m_side == link_side_t::wait )
-					waits.push_back( link.m_used );
-			}
-			const bool touches = waits == std::vector< std::int32_t >{ 200, 591 };
-
-			// #1516: the place on the runner comes from the packets the ground
-			// came in (the partner's demo), not the runner's own late ones.
-			replay_demo_t        seen_demo = partner_demo( );
-			demos::robot_track_t seen      = runner_track( );
-			walk( seen_demo, 1, 800, { }, { } );
-			walk( seen, 1, 800, { 30.0f, 0.0f, 0.0f }, { 30.0f, 0.0f, 0.0f } );
-			build_links( seen_demo, nullptr, nullptr, &runner, &partner, &seen );
-			const link_t* on = find_link( seen_demo, link_kind_t::contact, link_side_t::wait );
-			const bool    ok = touches && on && on->m_used == 200 && on->m_place.m_x == 30.0f;
-			if( !ok )
-				print_links( "contact", demo );
 			return ok;
 		}
 
@@ -682,20 +528,6 @@ namespace p2sr::tests {
 			return std::abs( tick - wanted ) <= outcome_late;
 		}
 
-		const link_t* portal_link( const replay_demo_t& demo, link_side_t side, std::int32_t used ) {
-			for( const link_t& link : demo.m_links ) {
-				if( link.m_kind == link_kind_t::portal && link.m_side == side && near_tick( link.m_used, used ) )
-					return &link;
-			}
-			return nullptr;
-		}
-
-		bool has_join( const replay_demo_t& demo, const char* name ) {
-			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
-				return link.m_kind == link_kind_t::join && std::strcmp( demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ].m_name, name ) == 0;
-			} );
-		}
-
 		// a keep of the partner's thing for the runner's touch at k (#1557).
 		const tie_t* keep( const replay_demo_t& demo, thing_kind_t kind, std::int32_t k ) {
 			for( const tie_t& tie : demo.m_ties ) {
@@ -711,12 +543,6 @@ namespace p2sr::tests {
 			return tie && tie->m_block == b && near_tick( tie->m_end, e ) && tie->m_uses >= 1;
 		}
 
-		bool contact_near( const replay_demo_t& demo, link_side_t side, std::int32_t from, std::int32_t to ) {
-			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
-				return link.m_kind == link_kind_t::contact && link.m_side == side && link.m_used >= from && link.m_used <= to;
-			} );
-		}
-
 		struct pair_t {
 			const char* m_name;
 			const char* m_partner;
@@ -724,47 +550,12 @@ namespace p2sr::tests {
 			bool ( *m_check )( const replay_demo_t& demo, const demos::robot_track_t& runner, const demos::robot_track_t& partner );
 		};
 
-		bool laser_crusher( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			for( const link_t& link : demo.m_links ) {
-				if( link.m_kind == link_kind_t::portal )
-					return false;
-			}
-			for( const link_t& link : demo.m_links ) {
-				const track_meeting_t* meeting = link.m_kind == link_kind_t::join ? &demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ] : nullptr;
-				path_t                 at{ };
-				if( meeting && std::strcmp( meeting->m_name, "team_door" ) == 0 && link.m_block > 876 && path_at( demo.m_moments, link.m_block, at ) &&
-				    in_box( meeting->m_box, at.m_position ) )
-					return true;
-			}
-			return false;
-		}
-
-		// orange walks through @exit_door (on the team door box's edge) beside
-		// blue after the meet: it stands in the box with its hull clear of
-		// the door, not halfway through it (#1546).
-		bool cooperative_polarity( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			const auto door = std::find_if( demo.m_gates.begin( ), demo.m_gates.end( ), []( const demos::gate_t& gate ) {
-				return std::strcmp( gate.m_name, "@exit_door" ) == 0;
-			} );
-			for( const link_t& link : demo.m_links ) {
-				const track_meeting_t* meeting = link.m_kind == link_kind_t::join ? &demo.m_meetings[ static_cast< std::size_t >( link.m_meeting ) ] : nullptr;
-				path_t                 at{ };
-				if( door != demo.m_gates.end( ) && meeting && std::strcmp( meeting->m_name, "team_door" ) == 0 && path_at( demo.m_moments, link.m_block, at ) )
-					return in_box( meeting->m_box, at.m_position ) && !meets( { false, { }, { }, door->m_position }, at.m_position );
-			}
-			return false;
-		}
-
 		bool flings( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			const link_t* wait    = portal_link( demo, link_side_t::wait, 928 );
-			const bool    through = wait && wait->m_made == 921 && wait->m_used == 928 && std::strcmp( wait->m_gates[ 0 ].m_name, "blue portal 2" ) == 0 &&
-			                     wait->m_gates[ 0 ].m_open == 893 && std::strcmp( wait->m_gates[ 1 ].m_name, "blue portal 1" ) == 0 && wait->m_gates[ 1 ].m_open == 921;
-			// both walking to the exit, side by side: no contact.
-			return keeps( demo, 619, 684, 703 ) && has_join( demo, "airlock_2" ) && through && !contact_near( demo, link_side_t::wait, 1085, 1108 );
+			return keeps( demo, 619, 684, 703 );
 		}
 
 		bool flings_other_way( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return portal_link( demo, link_side_t::wait, 618 ) && keeps( demo, 929, 949, 978 );
+			return keeps( demo, 929, 949, 978 );
 		}
 
 		// orange keeps blue's way through its pairs at 765 and 836; at 793 it is in
@@ -774,121 +565,22 @@ namespace p2sr::tests {
 		}
 
 		bool bridge_testing( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			const link_t* wait = portal_link( demo, link_side_t::wait, 1708 );
-			// ground at 1702, blue's portal 1703: within a packet step, so it waits.
-			return wait && near_tick( wait->m_made, 1703 ) && wait->m_block >= 0 && keeps( demo, 2235, 2429, 2465 );
+			return keeps( demo, 2235, 2429, 2465 );
 		}
 
-		// orange in the air from 613 to blue's pair of 649, through it at
-		// 658: committed (#1516); its wait on blue's bridge at 676 stands.
-		bool bridge_repulsion( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			const link_t* trip   = portal_link( demo, link_side_t::wait, 658 );
-			const link_t* bridge = nullptr;
-			for( const link_t& link : demo.m_links ) {
-				if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::wait && near_tick( link.m_used, 676 ) )
-					bridge = &link;
-			}
-			return trip && near_tick( trip->m_made, 649 ) && trip->m_block == -1 && bridge && bridge->m_block >= 0;
-		}
-
-		// a carrier link of a side used near a tick.
-		const link_t* carrier_link( const replay_demo_t& demo, link_side_t side, std::int32_t used ) {
-			for( const link_t& link : demo.m_links ) {
-				if( link.m_kind == link_kind_t::carrier && link.m_side == side && near_tick( link.m_used, used ) )
-					return &link;
-			}
-			return nullptr;
-		}
-
-		// orange's bridge out of blue's portal at 1063, blue on orange's at 650 and 1017.
+		// blue on orange's bridge at 650 and 1017.
 		bool wall_block( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return keep( demo, thing_kind_t::bridge, 646 ) && keep( demo, thing_kind_t::bridge, 1017 ) && carrier_link( demo, link_side_t::wait, 1063 ) &&
-			       count( demo, link_kind_t::carrier, link_side_t::wait ) == 1;
-		}
-
-		bool catapult_2( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return carrier_link( demo, link_side_t::wait, 714 ) && count( demo, link_kind_t::carrier, link_side_t::wait ) == 1;
-		}
-
-		bool catapult_2_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return carrier_link( demo, link_side_t::wait, 1065 ) && carrier_link( demo, link_side_t::wait, 1119 ) && count( demo, link_kind_t::carrier, link_side_t::wait ) == 3;
-		}
-		// blue hops off the ground at 791 through orange's pair of 790; 768 is only
-		// the top of its jump before.
-		bool wall_intro( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			const link_t* trip = portal_link( demo, link_side_t::wait, 793 );
-			return trip && trip->m_block == 791 && carrier_link( demo, link_side_t::wait, 819 ) && carrier_link( demo, link_side_t::wait, 867 ) && carrier_link( demo, link_side_t::wait, 1239 );
-		}
-
-		bool turret_walls( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return carrier_link( demo, link_side_t::wait, 1165 ) && count( demo, link_kind_t::carrier, link_side_t::wait ) == 1;
-		}
-
-		// bridges only out of each robot's own portals.
-		bool catapult_wall_intro( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return count( demo, link_kind_t::carrier, link_side_t::wait ) == 0;
-		}
-
-		bool fling_crushers( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			const link_t* wait = portal_link( demo, link_side_t::wait, 958 );
-			// transition_exit_doorway_1 (687) follows orange's own press;
-			// transition_exit_doorway_2 (966) orange's use at 968, within
-			// outcome_late: neither is a gate link. side by side at the exit: no contact.
-			const bool doors = std::none_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
-				return link.m_kind == link_kind_t::gate && std::strncmp( link.m_gates[ 0 ].m_name, "transition_exit_doorway", 23 ) == 0;
-			} );
-			return wait && near_tick( wait->m_made, 941 ) && has_join( demo, "team_door" ) && doors && !contact_near( demo, link_side_t::wait, 1186, 1210 );
+			return keep( demo, thing_kind_t::bridge, 646 ) && keep( demo, thing_kind_t::bridge, 1017 );
 		}
 
 		bool buttons( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return keeps( demo, 755, 922, 948 ) && has_join( demo, "entry_airlock" ) &&
-			       !contact_near( demo, link_side_t::wait, 1324, 1348 );
-		}
-
-		// orange stands on blue at 1244.
-		bool come_along( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& partner ) {
-			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
-				return link.m_kind == link_kind_t::contact && near_tick( link.m_used, 1244 ) && demos::ground_at( partner, link.m_used ) == 1;
-			} );
+			return keeps( demo, 755, 922, 948 );
 		}
 
 		// blue lands on orange at 1121 and stays there to the end: orange
-		// never moves away, so nothing is held. orange touches blue in the
-		// air at 1082.
-		bool laser_funnel( const replay_demo_t& demo, const demos::robot_track_t& runner, const demos::robot_track_t& partner ) {
-			const link_t* bump = nullptr;
-			for( const link_t& link : demo.m_links ) {
-				if( link.m_kind == link_kind_t::contact && link.m_side == link_side_t::wait && near_tick( link.m_used, 1082 ) )
-					bump = &link;
-			}
-			return demos::ground_at( runner, 1121 ) == 2 && !keep( demo, thing_kind_t::body, 1121 ) && bump &&
-			       demos::ground_at( partner, bump->m_used ) < 0;
-		}
-
-		// the touch at 664 has orange in the air, the one at 956 has it
-		// standing on a ledge by a portal, the portal's copy of the world, not blue.
-		bool multifling( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& partner ) {
-			return contact_near( demo, link_side_t::wait, 658, 670 ) && demos::ground_at( partner, 664 ) < 0 && !contact_near( demo, link_side_t::wait, 950, 966 ) &&
-			       demos::ground_at( partner, 958 ) == 0;
-		}
-
-		// blue passes @exit_door at 1381; the door opened at 1202 (sequence 1)
-		// and went on to its open idle (2) at 1310, which isn't its closing.
-		bool speed_fling_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
-				const demos::gate_t& door = link.m_gates[ 0 ];
-				return link.m_kind == link_kind_t::gate && std::strcmp( door.m_name, "@exit_door" ) == 0 && door.m_value_count == 2 && door.m_values[ 0 ] == 1 &&
-				       door.m_values[ 1 ] == 2;
-			} );
-		}
-
-		// orange leaves the ground at 832 over the panels blue's button
-		// turns, which move at 864: a jump it trusted them for, committed.
-		bool speed_catch_orange( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return std::any_of( demo.m_links.begin( ), demo.m_links.end( ), [ & ]( const link_t& link ) {
-				return link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait && std::strcmp( link.m_gates[ 0 ].m_name, "rot_door_floor_1" ) == 0 &&
-				       link.m_made == 864 && link.m_block < 0;
-			} );
+		// never moves away, so nothing is held.
+		bool laser_funnel( const replay_demo_t& demo, const demos::robot_track_t& runner, const demos::robot_track_t& ) {
+			return demos::ground_at( runner, 1121 ) == 2 && !keep( demo, thing_kind_t::body, 1121 );
 		}
 
 		// the dropper's cube, on a timer from the map's spawn, lies at its
@@ -934,26 +626,13 @@ namespace p2sr::tests {
 
 		bool test_world_records( ) {
 			constexpr pair_t pairs[]{
-			    { "Laser Crusher", "156179", "156180", laser_crusher },
-			    { "Cooperative Polarity", "85112", "85113", cooperative_polarity },
 			    { "Flings", "131850", "131849", flings },
 			    { "Flings, blue", "131849", "131850", flings_other_way },
 			    { "Vertical Flings", "95164", "95163", vertical_flings },
 			    { "Bridge Testing", "129453", "129454", bridge_testing },
-			    { "Bridge Repulsion", "63893", "63892", bridge_repulsion },
-			    { "Fling Crushers", "124194", "124195", fling_crushers },
 			    { "Buttons", "111780", "111781", buttons },
-			    { "Come Along", "126673", "", come_along },
 			    { "Laser + Funnel", "187336", "187335", laser_funnel },
-			    { "Multifling", "139388", "139389", multifling },
 			    { "Wall Block", "111165", "111166", wall_block },
-			    { "Catapult 2", "84831", "84830", catapult_2 },
-			    { "Catapult 2, blue", "84830", "84831", catapult_2_blue },
-			    { "Wall Intro", "158705", "158704", wall_intro },
-			    { "Turret Walls", "106472", "106471", turret_walls },
-			    { "Catapult Wall Intro", "144537", "144538", catapult_wall_intro },
-			    { "Speed Fling, blue", "144628", "144627", speed_fling_blue },
-			    { "Speed Catch", "151102", "151101", speed_catch_orange },
 			    { "Catapult Catch", "56452", "56453", catapult_catch_orange },
 			    { "Vault Entrance, blue", "175094", "175095", vault_entrance_blue },
 			    { "Speed Catch, blue", "151101", "151102", speed_catch_blue },
@@ -1014,14 +693,14 @@ namespace p2sr::tests {
 				ok = expect_true( moves.size( ) == 1 && moves[ 0 ].m_tick == 15 && moves[ 0 ].m_power == bounce_gel && moves[ 0 ].m_place.m_z == 0.0f,
 				                  "a bounce off the floor is a bounce gel move" ) &&
 				     ok;
-				build_links( demo, nullptr, &sprayed, nullptr, &track );
+				build_links( demo, &sprayed, nullptr, &track );
 				ok = expect_true( demo.m_links.size( ) == 1 && demo.m_links[ 0 ].m_kind == link_kind_t::gel && demo.m_links[ 0 ].m_power == bounce_gel &&
 				                      demo.m_links[ 0 ].m_side == link_side_t::wait && !demo.m_links[ 0 ].m_source.m_name[ 0 ],
 				                  "a bounce in a map with a sprayer waits for the gel, with no sprayer switched on: at its place" ) &&
 				     ok;
 				demos::map_io_t bare;
 				demo.m_links.clear( );
-				build_links( demo, nullptr, &bare, nullptr, &track );
+				build_links( demo, &bare, nullptr, &track );
 				ok = expect_true( demo.m_links.empty( ), "no gel link without a sprayer in the map" ) && ok;
 			}
 
@@ -1110,7 +789,7 @@ namespace p2sr::tests {
 				floor.m_portal = ours.m_portal = 1;
 				wall.m_portal                  = 2;
 				demo.m_gates                   = { ours, floor, gate( "speed", gate_kind_t::sprayer, 10, 30, { 500.0f, 0.0f, 400.0f } ), wall, gate( "bounce", gate_kind_t::sprayer, 20, -1, { 500.0f, 0.0f, 400.0f } ) };
-				build_links( demo, nullptr, &io, nullptr, &track );
+				build_links( demo, &io, nullptr, &track );
 				const link_t* link = find_link( demo, link_kind_t::gel, link_side_t::wait );
 				ok                 = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 && std::strcmp( link->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
 				                                      std::strcmp( link->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 && link->m_made == 12 && link->m_lag == link->m_block - 12,
@@ -1118,7 +797,7 @@ namespace p2sr::tests {
 				     ok;
 				// the floor portal off the stream: the sprayer alone.
 				demo.m_gates[ 1 ].m_position = { 700.0f, 0.0f, 0.0f };
-				build_links( demo, nullptr, &io, nullptr, &track );
+				build_links( demo, &io, nullptr, &track );
 				link = find_link( demo, link_kind_t::gel, link_side_t::wait );
 				ok   = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 && !link->m_gates[ 0 ].m_name[ 0 ] && link->m_made == 10,
 				                    "a stream through no portal of the runner's waits on the sprayer alone" ) &&
@@ -1148,7 +827,7 @@ namespace p2sr::tests {
 				wall.m_portal  = 2;
 				demo.m_gates   = { floor, gate( "speed", gate_kind_t::sprayer, 110, 160, { 500.0f, 0.0f, 400.0f } ), wall };
 				demo.m_outcomes.push_back( outcome( 108, outcome_kind_t::use, "", 7, { 100.0f, 0.0f, 0.0f } ) );
-				build_links( demo, nullptr, &io, &runner, &track );
+				build_links( demo, &io, &runner, &track );
 				const link_t* before = find_link( demo, link_kind_t::portal, link_side_t::wait );
 				ok                   = expect_true( before && before->m_used == 108 && std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
 				                                        !before->m_gates[ 1 ].m_name[ 0 ] && before->m_made == 105 && before->m_block >= 0 && before->m_block < 108 &&
@@ -1156,7 +835,7 @@ namespace p2sr::tests {
 				                                    "the partner's press of the sprayer's button waits on the runner's first portal of the stream" ) &&
 				     ok;
 				demo.m_gates[ 0 ].m_open = 109;
-				build_links( demo, nullptr, &io, &runner, &track );
+				build_links( demo, &io, &runner, &track );
 				before                     = find_link( demo, link_kind_t::portal, link_side_t::wait );
 				const std::int32_t at      = before ? before->m_block - 24 : 0;
 				const float        on_path = 800.0f - 200.0f * static_cast< float >( at ) / 170.0f;
@@ -1164,7 +843,7 @@ namespace p2sr::tests {
 				                                          "a portal placed after the block: the runner that far on its path frees it too" ) &&
 				     ok;
 				demo.m_gates[ 1 ].m_close = -1;
-				build_links( demo, nullptr, &io, &runner, &track );
+				build_links( demo, &io, &runner, &track );
 				ok = expect_true( !find_link( demo, link_kind_t::portal, link_side_t::wait ), "a sprayer that never stops needs no wait before its press" ) && ok;
 			}
 			return ok;
@@ -1172,7 +851,7 @@ namespace p2sr::tests {
 
 		// every world record board demo in P2SR_TEST_DEMOS: no gel move in a
 		// map without an info_paint_sprayer, and the gel moves of the gel
-		// chambers found (docs/recorded-partner-plan.md, kind 11).
+		// chambers found (docs/recorded_partner.md, "Links").
 		bool test_gel_world_records( ) {
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			const std::string game   = os::environment_variable( "P2SR_TEST_GAME" );
@@ -1240,17 +919,14 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "partner links grounded", test_grounded },
 		    { "partner links block tick", test_block_tick },
-		    { "partner links portals", test_portal_links },
-		    { "partner links carriers", test_carrier_links },
+		    { "partner links projector wait", test_projector_wait },
 		    { "partner links gate wait", test_gate_wait },
 		    { "partner links gate ready", test_gate_ready },
-		    { "partner links join", test_join },
 		    { "partner links press", test_press },
 		    { "partner links press same name", test_press_same_name },
 		    { "partner links press twins", test_press_twins },
 		    { "partner links gate shot", test_gate_shot },
 		    { "partner links object", test_object },
-		    { "partner links contact", test_contact },
 		    { "partner links gate values", test_gate_values },
 		    { "partner links world records", test_world_records },
 		    { "partner links gel", test_gel },

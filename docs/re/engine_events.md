@@ -1124,7 +1124,7 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
     after a few frames of falling).
   - on a physics prop (#914, `tests/game/recorded_partner_drops.cfg`): the partner's dropped
     cube on Lasers followed the run's recorded path each tick and came to rest where the run's
-    did (docs/recorded_partner.md has the numbers).
+    did, within 0.1 units.
   - Linux: static only. Slot 114 and the fields are the ones the player's teleport already uses
     there; nothing new to port.
 

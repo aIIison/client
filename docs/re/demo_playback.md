@@ -542,7 +542,7 @@ compared with the server's player and the demo in `logs/test_drive_<n>.csv`.
 - **The view the client draws is the one set:** apart from the game's own view punches (a portal
   shot kicks the view up about a degree and it springs back over 20 ticks) and the arrival
   elevator's sway, the drawn view matched the view set within a hundredth of a degree.
-- **Used by:** `recorded_partner::Replay` (`follow`, `view`, `sync`) and `TestDrive`.
+- **Used by:** `recorded_partner::Replay` (`follow`, `view`) and `TestDrive`.
 - **How found:** hidden runs of the three test drives, uncapped, each frame logged; the clips
   `ghost_drive.mp4` and `partner_coop.mp4` read frame to frame (whole-picture shifts).
 - **Confidence:** observed. **Status:** Windows; the frame log works the same on Linux.
@@ -577,8 +577,8 @@ The client blocks them the way SourceAutoRecord's `sar_demo_blacklist` does (stu
 
 ### Both robots from one demo
 
-Issue #1418 (E1 and RP2 in `docs/recorded-partner-plan.md`): a coop demo's track of either robot,
-for partner sets (RP4) and a speedrun.com run's demos (FB2).
+Issue #1418: a coop demo's track of either robot,
+for the recorded partner and a speedrun.com run's demos.
 
 - **Solo Co-op (split-screen):** both players play on one game, so the host's demo has both
   slots. Each `dem_usercmd` frame's slot byte says whose command it is (0 blue, 1 orange), and
