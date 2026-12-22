@@ -647,9 +647,10 @@ last. Every PR targets
 - **Steps:**
   1. The simulator (PB10) passes on every pair, both sides.
   2. `partner_full_runs.ps1` over every coop chamber, both sides, Adaptive: once with the record's
-     own player on its pace, once with each of PB11's other runs. A chamber that doesn't finish
-     is fixed at its cause in the rules of this plan, never with a case for a map; the fix and its
-     reason go into this file first. Only failed chambers are run again after a fix, with five
+     own player on its pace, once with each of PB11's other runs. A run on the record's route that
+     doesn't finish is fixed at its cause in the rules of this plan, never with a case for a map;
+     the fix and its reason go into this file first. A player on another route isn't supported: a
+     split is listed and not fixed, once a look at it shows that the routes really differ. Only failed chambers are run again after a fix, with five
      others that use the same rule. Every reason of `body_reason_t` and every tie kind (keep,
      sync, ready) that no run reached gets a run in `partner_off_recording.ps1`.
   3. Partner timing's description: "Adaptive: the partner has a body. It waits for what it

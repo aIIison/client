@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The partner only has to play the record's route
+**Decision:** a player on a completely different route than the partner's recording doesn't have to be
+supported.
+**Means:** the partner has to adapt to when and how the player does the record's route, not to another
+way through the chamber: there it stands and says what it needs. In the final sweep (#1555) another
+run on the record's route has to finish; one on a different route is listed as a split and not fixed.
+Written in [partner-body-plan.md](partner-body-plan.md), PB7.
+
 ### 2026-12-22 · maintainer · Meeting points are removed
 **Decision:** the recorded partner's meeting points were flawed and can go, now that the partner
 waits for what its body and the runner need.
