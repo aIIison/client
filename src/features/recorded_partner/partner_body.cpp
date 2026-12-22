@@ -276,20 +276,37 @@ namespace p2sr::recorded_partner {
 			return way;
 		}
 
-		// a door or moving part lets the partner by: ours is as the run's was, for
-		// as long as that had been at the takeoff, so it is as far along (a
-		// door's rate of 0 is said of a shut one too), or not in its way at all.
-		// one it lands on must have come.
+		// ours is as the run's was, for as long, so it is as far along. a door's
+		// rate of 0 is said of a shut one too.
+		bool as_in_run( const demos::gate_change_t& state, std::int32_t age, const body_world_t& world ) noexcept {
+			return ( state.m_prop != demos::gate_prop_t::playback_rate || state.m_value != 0 ) && world.m_gate_open( world.m_context, state, age );
+		}
+
+		// what a step passes can be swept: it is no trip, and no portal is near,
+		// whose hole the sweep doesn't know.
+		bool can_sweep( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+			path_t from{ };
+			return path_at( demo.m_moments, tick - 1, from ) && !from.m_portal && !world.m_portal_near( world.m_context, from.m_position, portal_zone ) &&
+			       !world.m_portal_near( world.m_context, place_at( demo, tick ), portal_zone );
+		}
+
+		// a door or moving part lets the partner by: ours is as in the run, or
+		// not in its way on any step of the flight in_way asks about it. one it
+		// lands on must have come.
 		bool lets_by( const replay_demo_t& demo, const body_item_t& item, const body_world_t& world ) noexcept {
 			const demos::gate_change_t& state = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ];
-			const bool                  says  = state.m_prop != demos::gate_prop_t::playback_rate || state.m_value != 0;
-			if( says && world.m_gate_open( world.m_context, state, item.m_state_age ) )
+			if( as_in_run( state, item.m_state_age, world ) )
 				return true;
 			if( state.m_kind == demos::gate_kind_t::mover && item.m_landing )
 				return false;
-			const way_t way = sweep_body( demo, item.m_tick, place_at( demo, item.m_tick - 1 ), place_at( demo, item.m_tick ), body_lift,
-			                              world.m_gate_entities[ item.m_gates[ 0 ] ], world );
-			return !way.m_blocked && !way.m_solid;
+			for( std::int32_t tick = state.m_tick + std::max( item.m_state_age + 1, 0 ); tick <= item.m_tick; ++tick ) {
+				if( !can_sweep( demo, tick, world ) )
+					continue;
+				const way_t way = sweep_body( demo, tick, place_at( demo, tick - 1 ), place_at( demo, tick ), body_lift, world.m_gate_entities[ item.m_gates[ 0 ] ], world );
+				if( way.m_blocked || ( way.m_solid && tick == item.m_tick ) )
+					return false;
+			}
+			return true;
 		}
 
 		// what an item needs on its first step isn't there now; a floor, on the
@@ -335,13 +352,17 @@ namespace p2sr::recorded_partner {
 
 		// a light bridge is in the way of the body from one place to another, or
 		// a door or moving part while the recording had it as the partner went
-		// past it (before that it may push against it).
+		// past it (before that it may push against it). a door as far along as
+		// the run's is no more in its way than that one was.
 		body_reason_t in_way( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, const body_world_t& world ) noexcept {
 			if( sweep_body( demo, tick, from, to, body_lift, world.m_bridges, world ).m_blocked )
 				return body_reason_t::bridge;
 			for( const body_item_t& item : demo.m_items ) {
-				if( item.m_kind == body_item_kind_t::gate && demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick <= tick &&
-				    ( item.m_state_end < 0 || item.m_state_end > tick ) &&
+				if( item.m_kind != body_item_kind_t::gate )
+					continue;
+				const demos::gate_change_t& state = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ];
+				if( state.m_tick <= tick && ( item.m_state_end < 0 || item.m_state_end > tick ) &&
+				    !( state.m_kind == demos::gate_kind_t::door && as_in_run( state, tick - state.m_tick, world ) ) &&
 				    sweep_body( demo, tick, from, to, body_lift, world.m_gate_entities[ item.m_gates[ 0 ] ], world ).m_blocked )
 					return body_reason_t::door;
 			}
@@ -506,9 +527,7 @@ namespace p2sr::recorded_partner {
 			if( way.m_blocked || ( trips && way.m_solid ) )
 				return body_reason_t::runner;
 		}
-		if( trips || world.m_portal_near( world.m_context, from, portal_zone ) || world.m_portal_near( world.m_context, to, portal_zone ) )
-			return body_reason_t::none;
-		return in_way( demo, tick, from, to, world );
+		return can_sweep( demo, tick, world ) ? in_way( demo, tick, from, to, world ) : body_reason_t::none;
 	}
 
 	body_reason_t flight_blocked( const replay_demo_t& demo, const flight_t& flight, const body_world_t& world ) noexcept {

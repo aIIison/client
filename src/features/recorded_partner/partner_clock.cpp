@@ -520,7 +520,8 @@ namespace p2sr::recorded_partner {
 				ours.m_moved = m_last_tick;
 			ours.m_moving = value == state.m_value;
 		}
-		return ours.m_index < 0 || ( ours.m_moving && m_last_tick - ours.m_moved >= age );
+		// a packet's tick, and the press that began it in our game, are off by a few ticks.
+		return ours.m_index < 0 || ( ours.m_moving && m_last_tick - ours.m_moved + max_step >= age );
 	}
 
 	bool Replay::carrier_serves( const demos::carrier_use_t& use ) {

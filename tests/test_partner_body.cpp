@@ -106,8 +106,9 @@ namespace p2sr::tests {
 			bool         m_gate{ true };
 			std::int32_t m_gate_age{ 1000 };
 			bool         m_portal{ };
-			std::int32_t m_in_way{ -1 };  // the entity a sweep of the body hits
-			std::int32_t m_inside{ -1 };  // the one it starts in
+			std::int32_t m_in_way{ -1 };    // the entity a sweep of the body hits
+			std::int32_t m_inside{ -1 };    // the one it starts in
+			float        m_way_to{ 1e6f };  // m_in_way is only in the way of steps from before here
 
 			std::int32_t m_owner{ };        // the pair asked about
 			vector_t     m_runner_mins{ };  // the body against the runner, and how far it went
@@ -146,7 +147,7 @@ namespace p2sr::tests {
                         return std::find( only, only + count, entity ) != only + count;
                     };
                     out.m_start_solid = listed( game.m_inside );
-                    out.m_hit         = out.m_start_solid || listed( game.m_in_way );
+                    out.m_hit         = out.m_start_solid || ( from.m_x < game.m_way_to && listed( game.m_in_way ) );
                     return true;
 				};
 				world.m_pair_serves = []( void* context, const demos::gate_t& entry, const demos::gate_t& exit ) {
@@ -239,6 +240,7 @@ namespace p2sr::tests {
 			run.build( );
 
 			game_t game;
+			game.m_gate = false;
 			if( step( run, 50, game ) != body_reason_t::none || game.m_sweeps != 2 || game.m_floors != 0 || game.m_mins.m_x != -body_half || game.m_mins.m_z != body_lift ||
 			    game.m_maxs.m_y != body_half || game.m_maxs.m_z != body_top || game.m_runner_mins.m_x != -body_half || game.m_runner_mins.m_z != 0.0f )
 				return false;
@@ -256,11 +258,13 @@ namespace p2sr::tests {
 			// what it is in already doesn't hold it, nor hides the rest.
 			for( const std::int32_t inside : { runner_entity, bridge_entity, door_entity } ) {
 				game_t in;
+				in.m_gate   = false;
 				in.m_inside = inside;
 				if( step( run, 50, in ) != body_reason_t::none )
 					return false;
 			}
 			game_t leaf;
+			leaf.m_gate   = false;
 			leaf.m_inside = door_entity;
 			leaf.m_in_way = bridge_entity;
 			if( step( run, 50, leaf ) != body_reason_t::bridge )
@@ -283,6 +287,15 @@ namespace p2sr::tests {
 			}
 			if( step( run, 29, game ) != body_reason_t::none || step( run, 70, game ) != body_reason_t::none )
 				return false;
+
+			// ours has been open for as long as the run's, 20 ticks at 50: its
+			// panels may be a tick behind. not for as long: they are in the way.
+			game.m_gate = true;
+			for( const std::int32_t age : { 20, 19 } ) {
+				game.m_gate_age = age;
+				if( step( run, 50, game ) != ( age == 20 ? body_reason_t::none : body_reason_t::door ) )
+					return false;
+			}
 
 			// partly in a portal, no door or bridge is swept.
 			const int sweeps = game.m_sweeps;
@@ -576,6 +589,15 @@ namespace p2sr::tests {
 				game.m_gate_age = age;
 				game.m_inside   = door_entity;
 				if( takeoff( opening, game ) != ( age < 5 ? body_reason_t::door : body_reason_t::none ) )
+					return false;
+			}
+			// a shut door is in the way on every step up to its middle, not on that one only.
+			for( const float before : { 81.0f, 100.0f } ) {
+				game_t shut;
+				shut.m_gate   = false;
+				shut.m_in_way = door_entity;
+				shut.m_way_to = before;
+				if( takeoff( opening, shut ) != body_reason_t::door )
 					return false;
 			}
 			// a moving part it lands on must have come, though nothing is in the way.
