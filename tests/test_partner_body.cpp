@@ -103,6 +103,7 @@ namespace p2sr::tests {
 			bool         m_floor{ true };
 			float        m_floor_solid{ 1e6f };  // a hull this wide starts in what stands on the floor
 			float        m_floor_missed{ };      // one this narrow is beside it
+			float        m_floor_rise{ };        // how much deeper it has to be looked for
 			bool         m_pair{ true };
 			bool         m_carrier{ true };
 			bool         m_gate{ true };
@@ -134,7 +135,7 @@ namespace p2sr::tests {
                     if( !only ) {
                         ++game.m_floors;
                         out.m_start_solid = maxs.m_x >= game.m_floor_solid;
-                        out.m_hit         = out.m_start_solid || ( game.m_floor && maxs.m_x > game.m_floor_missed && skip == partner_entity && from.m_z - to.m_z == floor_over + floor_under );
+                        out.m_hit         = out.m_start_solid || ( game.m_floor && maxs.m_x > game.m_floor_missed && skip == partner_entity && from.m_z - to.m_z == floor_over + floor_under + game.m_floor_rise );
                         return true;
                     }
                     const bool runner = only[ 0 ] == runner_entity;
@@ -390,6 +391,20 @@ namespace p2sr::tests {
 				game_t game;
 				game.m_floor = false;
 				if( step( run, 43, game ) != ( bridge ? body_reason_t::floor : body_reason_t::none ) || step( run, 44, game ) != body_reason_t::floor )
+					return false;
+			}
+			// one that takes it up is looked for under the place it leaves, one that
+			// takes it down under the next (Propulsion Retrieval's plates at 884).
+			for( const float rise : { 12.0f, -12.0f } ) {
+				run_t run;
+				run.walk( 30 );
+				run.m_partner.m_grounds.push_back( { 11, bridge_entity } );
+				for( demos::demo_moment_t& moment : run.m_demo.m_moments )
+					moment.m_position.m_z = rise * static_cast< float >( moment.m_tick );
+				run.build( );
+				game_t game;
+				game.m_floor_rise = std::max( rise, 0.0f );
+				if( step( run, 15, game ) != body_reason_t::none )
 					return false;
 			}
 			// in a portal it stands on what is at the pair's other end: the floor

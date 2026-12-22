@@ -16,8 +16,9 @@
 # - partner_off_recording_in_the_way.cfg (Flings, blue): its body stands
 #   against the player put on its path, never in it, goes on once the player is
 #   away, then stands for the player's portals, short of the airlock (#1551);
-# - partner_off_recording_no_bridge.cfg (Wall Block, orange): its body stands
-#   on the ground for the bridge of a player who isn't there (#1551).
+# - partner_off_recording_own_bridge.cfg (Wall Block, orange): with no player
+#   there its body goes over the bridge its own portals carry, then it stands
+#   at its join wait for good (#1551).
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast); -RealTime plays them at the game's own speed.
 # Each run's log stays in <Out>/<scenario>.log.
@@ -44,7 +45,7 @@ $scenarios = [ordered]@{
     vertical_flings = @{ Boards = @('95163', '95164'); Robot = 'orange' }
     absent          = @{ Boards = @('95163', '95164'); Robot = 'orange' }
     in_the_way      = @{ Boards = @('131849', '131850'); Robot = 'blue' }
-    no_bridge       = @{ Boards = @('111166', '111165'); Robot = 'orange' }
+    own_bridge      = @{ Boards = @('111166', '111165'); Robot = 'orange' }
 }
 $failed = $false
 
@@ -134,9 +135,12 @@ foreach ($scenario in $scenarios.Keys) {
         Test-Check 'then stands for the portals for good' ($null -ne $portals) ''
         # the airlock is past the pair, at 128 up.
         Test-Check 'on the floor, short of the airlock' ($blue.Count -gt 0 -and [math]::Abs($blue[-1][2]) -lt 1) "at $($blue[-1] -join ' ')"
-    } elseif ($scenario -eq 'no_bridge') {
-        $body = Find-Line $lines 'partner body: stands \((\w+)\)' 0
-        Test-Check 'its body stands for the floor' ($body -and $body.Match.Groups[1].Value -eq 'floor') $(if ($body) { $body.Match.Groups[1].Value })
+    } elseif ($scenario -eq 'own_bridge') {
+        # the run's orange made the bridge's portal itself at 638 and is on it from 649 on.
+        $body = Find-Line $lines 'recorded_partner: its body stands at track tick (\d+) \(server tick \d+\): (\w+)' 0
+        Test-Check 'its body never stands' ($null -eq $body) $(if ($body) { "track tick $($body.Match.Groups[1].Value), $($body.Match.Groups[2].Value)" })
+        $stand = Find-Line $lines 'recorded_partner: stands at track tick 901 \(server tick \d+\) for its join wait link' 0
+        Test-Check 'stands at 901 for its join wait' ($null -ne $stand) ''
         $places = @(Get-Places $lines 1 0)
         Test-Check 'and stays where it stands' ($places.Count -gt 5 -and ($places[-1] -join ' ') -eq ($places[-5] -join ' ')) "at $($places[-1] -join ' ')"
     } else {

@@ -140,14 +140,19 @@ for good against a wall it only grazes. Loose objects don't block P (as today).
 - floor: only entities, since the recorded ground is one: with the world, a hull as wide as the
   player would start in the wall P stands at. x and y the player's width and the track's error over
   it (19: its last unit on an edge holds it), z 0 to 1, moved from `p(t) + (0 0 floor_over)` (18,
-  the game's step height) to `p(t) - (0 0 floor_under)` (8), against everything but P. There is a
+  the game's step height) to `floor_under` (8) under the lower of `p(t)` and `p(t-1)`, against
+  everything but P: a plate that takes P up 12 a tick is still under `p(t-1)` when the step is asked
+  for, as it moves in the same tick. Asked under `p(t)` alone, P went on 2 ticks late, fell behind
+  the plate and was crushed under it (Propulsion Retrieval). There is a
   floor when it hits. Starting in something says nothing (a door beside it, the column of the
   button it stands on): then the player's own width (16) decides, then the sweep's, and starting in
-  that counts too. Not farther down: in Wall Block a bridge of P's own lies 14 under the one the
-  player hasn't made.
+  that counts too. Not farther down: a floor lying lower is another one, and a missing one
+  over it would go unnoticed.
 - a floor P lands on from the air isn't checked on its first `max_step` steps, unless it is a
   bridge: a moving part (Funnel Maze's ramp) comes a tick or two later or earlier than the run's,
-  and P would stand in the air for it. At the takeoff (Rule 3) it is asked as ever.
+  and a touch of 2 ticks in the air (Separation at 542) has nothing under it in our game. At the
+  takeoff (Rule 3) it is asked as ever. A part may come up to 5 ticks late (Propulsion Retrieval: a
+  button of the map thinks every 6 ticks), so Rule 4 can't let P fall at once for a floor.
 - a floor's last `max_step` ticks aren't checked: without the host's demo, P may already be on the
   next one.
 - a floor P stood on within `portal_zone` of a linked pair's portal may be at the pair's other end,

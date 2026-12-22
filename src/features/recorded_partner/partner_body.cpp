@@ -330,8 +330,12 @@ namespace p2sr::recorded_partner {
 				// it, and the track is off by as much as body_half allows for.
 				// starting in something says nothing, that may be a door beside it
 				// or the column of the button it stands on: then a narrower one.
+				// a floor that takes it up is still under the place it leaves: it
+				// moves in the same tick (Propulsion Retrieval's plates, 12 a tick).
 				const vector_t feet = place_at( demo, tick );
-				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_over }, to{ feet.m_x, feet.m_y, feet.m_z - floor_under };
+				path_t         before{ };
+				const bool     rises = path_at( demo.m_moments, tick - 1, before ) && !before.m_portal && before.m_position.m_z < feet.m_z;
+				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_over }, to{ feet.m_x, feet.m_y, ( rises ? before.m_position.m_z : feet.m_z ) - floor_under };
 				sweep_t        hit{ };
 				reason = body_reason_t::floor;
 				for( const float half : { hull_half + ( hull_half - body_half ), hull_half, body_half } ) {
