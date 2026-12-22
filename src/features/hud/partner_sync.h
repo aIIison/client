@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the recorded partner's sync with the runner (#1429, docs/recorded-partner-plan.md,
-// "What the runner sees"): RecordedPartner says what happens as events; the
+// the recorded partner's sync with the runner (#1429, docs/recorded_partner.md,
+// "What the player sees"): RecordedPartner says what happens as events; the
 // HUD element (partner_sync_hud.h) shows them, and a log keeps the level's
 // waits for the run-finished panel (cm/cm_finish.h).
 // Portable and UI-free, so the tests check it directly. Nothing allocates.
@@ -16,7 +16,6 @@ namespace p2sr::partner_sync {
 		fizzler,
 		press,
 		object,
-		join,          // the runner at the meeting point
 		contact,       // the runner in place for a stand or a bump
 		come_through,  // the runner through what the partner holds open
 		pass,          // the runner at what the partner opens for a moment
@@ -26,19 +25,17 @@ namespace p2sr::partner_sync {
 		way,      // the runner out of the partner's way
 		blocked,  // a bridge out of its way
 		floor,    // something to stand on
+		jump,     // the runner on their flight, as far as the run's
 	};
 
-	// the wait as the cue and the status line say it, after "Partner
-	// waiting": "for your portal", "for the door", "for you to come through".
+	// the wait as the cue and the status line say it, after "Partner waiting",
+	// and the pill of one that ended, after "Waited 0.40": "for your portal".
 	const char* waits_for( wait_t wait ) noexcept;
 	// what the partner's body stands for, as the whole cue: "You are in the
 	// partner's way". null for a wait it never stands for.
 	const char* stands_for( wait_t wait ) noexcept;
 	// what one that fell missed, as the whole cue. null for what it never falls for.
 	const char* fell_for( wait_t wait ) noexcept;
-	// the same for the pill of a wait that ended, after "Waited 0.40": only
-	// the hold reads otherwise ("to let you through").
-	const char* waited_for( wait_t wait ) noexcept;
 	// as a finish row's pill: "Portal", "Door".
 	const char* wait_name( wait_t wait ) noexcept;
 
@@ -46,18 +43,14 @@ namespace p2sr::partner_sync {
 	inline constexpr std::int32_t min_wait_ticks{ 6 };
 
 	enum class kind_t : std::uint8_t {
-		level,      // the level starts: what was shown goes; m_orange the partner's robot
-		waiting,    // the partner has waited on m_wait a while; m_index -1: no longer
-		missed,     // a committed link of m_wait wasn't there when the partner used it: it didn't wait
-		waited,     // a wait on m_wait of m_ticks ended at our run's time m_reference
-		caught_up,  // the partner caught up at the next meeting point
-		rewind,     // a savestate took our run back to m_ticks: what came after goes
+		level,    // the level starts: what was shown goes; m_orange the partner's robot
+		waiting,  // the partner has waited on m_wait a while
+		waited,   // a wait on m_wait of m_ticks ended at our run's time m_reference
+		rewind,   // a savestate took our run back to m_ticks: what came after goes
 	};
 
 	struct event_t {
 		kind_t       m_kind;
-		std::int32_t m_index{ };
-		const char*  m_name{ };
 		std::int32_t m_ticks{ };
 		std::int32_t m_reference{ };
 		wait_t       m_wait{ };

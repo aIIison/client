@@ -11,11 +11,12 @@
 #include <vector>
 
 // a coop map's press groups (demos/map_presses.h): the buttons and levers
-// whose logic goes on only once all of them are down.
+// whose logic goes on only once all of them are down; and the boxes of its
+// brush entities (demos/map_io.h).
 namespace p2sr::tests {
 	namespace {
 		std::vector< demos::press_group_t > groups_of( const char* lump, demos::map_io_t& io ) {
-			return demos::parse_map_io( lump, std::string{ lump }.size( ), { }, io ) ? demos::press_groups( demos::map_inputs_t{ io } ) : std::vector< demos::press_group_t >{ };
+			return demos::parse_map_io( lump, std::string{ lump }.size( ), { }, io ) ? demos::press_groups( io ) : std::vector< demos::press_group_t >{ };
 		}
 
 		bool is( const demos::map_press_t& press, const char* entity, const char* hears, float lasts ) {
@@ -234,7 +235,7 @@ namespace p2sr::tests {
 				if( map.m_mode != cm_mode_t::coop || !demos::read_map_io( demos::map_file( game, map.m_file ), io ) )
 					continue;
 				++read;
-				for( const demos::press_group_t& group : demos::press_groups( demos::map_inputs_t{ io } ) ) {
+				for( const demos::press_group_t& group : demos::press_groups( io ) ) {
 					const std::string& logic = io.m_entities[ group.m_entity ].m_target_name;
 					const float        lasts = std::min_element( group.m_presses.begin( ), group.m_presses.end( ), []( const demos::map_press_t& left, const demos::map_press_t& right ) {
                                             return left.m_lasts < right.m_lasts;
@@ -252,10 +253,44 @@ namespace p2sr::tests {
 			return ok && found == std::size( expected ) && read == 48;
 		}
 
+		// a brush entity's box is its model turned by its angles, as the game
+		// turns its collision (#1458): Flings' airlock_2 trigger, a quarter
+		// turn in its instance, fills the airlock between its walls.
+		bool test_turned_box( ) {
+			constexpr char                          lump[] = R"({
+"classname" "trigger_playerteam"
+"model" "*1"
+"origin" "128 296 192"
+"angles" "-0 -90 0"
+}
+{
+"classname" "trigger_playerteam"
+"model" "*1"
+"origin" "128 296 192"
+}
+)";
+			const std::vector< demos::map_model_t > models{ { { }, {} }, { { -184, -224, -64 }, { 184, 224, 64 } } };
+			demos::map_io_t                         io;
+			const bool                              parsed = demos::parse_map_io( lump, sizeof( lump ) - 1, models, io ) && io.m_entities.size( ) == 2;
+			const auto                              near   = []( float value, float expected ) {
+                return std::fabs( value - expected ) < 0.01f;
+			};
+			const auto is = [ & ]( const demos::map_io_entity_t& entity, vector_t mins, vector_t maxs ) {
+				return entity.m_box && near( entity.m_mins.m_x, mins.m_x ) && near( entity.m_mins.m_y, mins.m_y ) && near( entity.m_mins.m_z, mins.m_z ) &&
+				       near( entity.m_maxs.m_x, maxs.m_x ) && near( entity.m_maxs.m_y, maxs.m_y ) && near( entity.m_maxs.m_z, maxs.m_z );
+			};
+			const bool ok = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) && is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
+			if( !ok && parsed )
+				std::printf( "  turned %g %g %g .. %g %g %g\n", io.m_entities[ 0 ].m_mins.m_x, io.m_entities[ 0 ].m_mins.m_y, io.m_entities[ 0 ].m_mins.m_z,
+				             io.m_entities[ 0 ].m_maxs.m_x, io.m_entities[ 0 ].m_maxs.m_y, io.m_entities[ 0 ].m_maxs.m_z );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "map presses of managers", test_managers },
 		    { "map presses of a listener and a counter", test_listener_and_counter },
 		    { "map presses of the installed maps", test_installed_maps },
+		    { "map boxes of turned brush entities", test_turned_box },
 		};
 	}
 

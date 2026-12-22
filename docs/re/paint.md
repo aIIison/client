@@ -1,6 +1,6 @@
 # Paint
 
-The gel on a surface, for the recorded partner's gel links (kind 11, #1503). Format:
+The gel on a surface, for the recorded partner's gel links (#1503). Format:
 [README](README.md).
 
 A gel link waits until the gel the partner's recorded move needs (bounce or speed) is on

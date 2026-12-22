@@ -75,7 +75,9 @@ namespace p2sr::sdk {
 		std::int16_t  mousedx;
 		std::int16_t  mousedy;
 		bool          hasbeenpredicted;
-		std::uint8_t  m_unknown_3e[ 0x60 - 0x3d ];  // Portal 2's fields (+0x3e to +0x44), then head tracking
+		std::int16_t  m_used;                       // the entity this command uses, as its client found it; 0 for none
+		std::int16_t  m_used_through;               // the prop_portal it is used through; 0 for none
+		std::uint8_t  m_unknown_42[ 0x60 - 0x42 ];  // Portal 2's other fields (+0x42 and +0x44), then head tracking
 	};
 
 	static_assert( offsetof( CUserCmd, command_number ) == 0x04, "CUserCmd ABI changed" );
@@ -87,6 +89,7 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CUserCmd, random_seed ) == 0x34, "CUserCmd ABI changed" );
 	static_assert( offsetof( CUserCmd, mousedx ) == 0x38, "CUserCmd ABI changed" );
 	static_assert( offsetof( CUserCmd, hasbeenpredicted ) == 0x3c, "CUserCmd ABI changed" );
+	static_assert( offsetof( CUserCmd, m_used ) == 0x3e, "CUserCmd ABI changed" );
 	static_assert( sizeof( CUserCmd ) == 0x60, "CUserCmd ABI changed" );
 
 	// one packet of commands waiting for the player's PhysicsSimulate (the

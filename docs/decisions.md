@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The partner trusts the player like a challenge mode partner does
+**Decision:** in challenge mode both players mostly push along a way they know and trust the other to
+be there; only a few places adapt to the other. A run that fails because the player was late or played
+badly is no fault of the partner's.
+**Means:** the measure of the partner is the record's pace, on every chamber and both sides. A wait
+ends at once when what it waits for is there, and in doubt the partner goes. No waits are added for a
+player who is behind; other players' runs that fail for that aren't bugs. Changes #1554, #1557 and
+#1560. Written in [partner-body-plan.md](partner-body-plan.md), Rule 5.
+
 ### 2026-12-22 · maintainer · A partner that fell stays down
 **Decision:** the recorded partner isn't brought back after a fall: in challenge mode the player resets
 then anyway.
@@ -540,6 +549,7 @@ local build, tests and format check pass, without waiting for CI.
 **Means:** #1419 stays open after the fade's PR for E2 and E4; the fade is
 `EngineBridge::set_player_fade` (docs/re/coop_campaign.md). PRs into `recorded-partner` merge on
 a passing local build; main still merges on passing CI.
+The fade and its note went again with Catch up, its only use (#1553).
 
 ### 2026-12-19 · maintainer · One colour picker for every colour row
 **Decision:** Every colour setting is picked the same way, through one shared theme component: a

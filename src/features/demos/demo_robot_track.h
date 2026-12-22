@@ -9,8 +9,7 @@
 #include <string>
 #include <vector>
 
-// one robot's path through a coop demo (#1418, docs/recorded-partner-plan.md,
-// RP2): where it was, where it looked and whether it crouched on each of the
+// one robot's path through a coop demo (#1418): where it was, where it looked and whether it crouched on each of the
 // run's ticks, the portals it fired and the buttons it pressed. a robot's
 // own demo, or either robot of a Solo Co-op (split-screen) demo, has its
 // commands and its exact view; the other robot of an online demo has only
@@ -35,6 +34,9 @@ namespace p2sr::demos {
 		vector_t     m_position;  // the feet
 		vector_t     m_angles;    // pitch, yaw, roll; roll is 0 from entities
 		bool         m_ducked;
+		bool         m_trip{ };   // came here through a portal (recorded_partner::mark_trips)
+		vector_t     m_entry{ };  // then where into it, and out of the other
+		vector_t     m_exit{ };
 	};
 
 	// the robot unseen: from the last tick it was seen on to the tick it was
@@ -63,6 +65,13 @@ namespace p2sr::demos {
 		std::int32_t m_entity;
 	};
 
+	// what an entity the robot stood on hangs on (its moveparent), and that one
+	// in turn: a plate is a brush of its own on the moving part that lifts it.
+	struct track_parent_t {
+		std::int32_t m_entity;
+		std::int32_t m_parent;
+	};
+
 	struct robot_track_t {
 		robot_t                       m_robot{ robot_t::none };
 		track_source_t                m_source{ track_source_t::none };
@@ -72,6 +81,7 @@ namespace p2sr::demos {
 		std::vector< track_portal_t > m_portals;   // by tick
 		std::vector< press_change_t > m_presses;   // by tick: the buttons it went nearest to as they went down, and up again
 		std::vector< track_ground_t > m_grounds;   // by tick: each change of what it stands on, while in view
+		std::vector< track_parent_t > m_parents;   // of what it stood on
 		std::vector< track_ground_t > m_funnels;   // by tick: each change of the funnel it rides (m_hTractorBeam, a trigger), while in view (#1499)
 		std::vector< std::int32_t >   m_trips;     // the ticks its m_iEntityPortalledNetworkMessageCount went up: a portal trip (#1499)
 		std::vector< std::int32_t >   m_deaths;    // the ticks its m_lifeState left alive
@@ -80,6 +90,8 @@ namespace p2sr::demos {
 	// what a track's robot stood on at a tick: -1 for nothing, or before
 	// the first known.
 	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept;
+	// the entity is the other, or hangs on it.
+	bool hangs_on( const robot_track_t& track, std::int32_t entity, std::int32_t other ) noexcept;
 	// and the funnel's trigger it rode then: -1 for none.
 	std::int32_t funnel_at( const robot_track_t& track, std::int32_t tick ) noexcept;
 

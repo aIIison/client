@@ -100,10 +100,10 @@ namespace p2sr::sandbox {
 			using partner_sync::kind_t;
 			using partner_sync::wait_t;
 			const partner_sync::event_t said[]{
-			    { kind_t::waited, 0, nullptr, 30, 150, wait_t::portal },
-			    { kind_t::waited, 0, nullptr, 7, 214, wait_t::door },
-			    { kind_t::waited, 0, nullptr, 4, 220, wait_t::portal },  // under 0.10: not shown
-			    { kind_t::waited, 0, nullptr, 18, 400, wait_t::press },
+			    { kind_t::waited, 30, 150, wait_t::portal },
+			    { kind_t::waited, 7, 214, wait_t::door },
+			    { kind_t::waited, 4, 220, wait_t::portal },  // under 0.10: not shown
+			    { kind_t::waited, 18, 400, wait_t::press },
 			};
 			for( const partner_sync::event_t& event : said )
 				partner_sync::record( partner_log, event );

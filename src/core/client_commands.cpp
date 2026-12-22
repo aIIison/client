@@ -127,30 +127,33 @@ namespace p2sr {
 					               ( gate.m_seen & demos::seen_by_blue ) ? "blue " : "", ( gate.m_seen & demos::seen_by_orange ) ? "orange" : "" );
 				}
 			} );
-		// p2sr_test_drive <player> <demo> [run ticks] | off: a player driven
+		// p2sr_test_drive <player> <demo> [run ticks] [other demo] | off: a player driven
 		// from a demo's inputs from the next level start of its map, as the
 		// recorded partner is (#915), for the showcase video and the game
-		// tests (tests/game/test_drive_coop.cfg). a path that isn't absolute is
-		// in the user data folder.
+		// tests (tests/game/test_drive_coop.cfg), reading the other robot's demo
+		// of the run too when given. a path that isn't absolute is in the user
+		// data folder.
 		if( client.m_test_mode )
-			client.m_engine.add_command( "p2sr_test_drive", "Drive a player from a demo's inputs from the next level start (test mode only): p2sr_test_drive <0|1> <demo file> [run ticks] | off.", []( const sdk::CCommand& command ) {
+			client.m_engine.add_command( "p2sr_test_drive", "Drive a player from a demo's inputs from the next level start (test mode only): p2sr_test_drive <0|1> <demo file> [run ticks] [the other robot's demo file] | off.", []( const sdk::CCommand& command ) {
 				std::int32_t slot{ };
 				std::int32_t ticks{ };
 				if( std::strcmp( command.Arg( 1 ), "off" ) == 0 ) {
 					g_client.m_test_drive.stop( );
 					return;
 				}
-				if( command.ArgC( ) < 3 || command.ArgC( ) > 4 || !parse_whole( command.Arg( 1 ), slot ) || ( command.ArgC( ) == 4 && ( !parse_whole( command.Arg( 3 ), ticks ) || ticks < 0 ) ) ) {
-					console_print( "[p2sr] usage: p2sr_test_drive <0|1> <demo file> [run ticks] | off\n" );
+				if( command.ArgC( ) < 3 || command.ArgC( ) > 5 || !parse_whole( command.Arg( 1 ), slot ) || ( command.ArgC( ) >= 4 && ( !parse_whole( command.Arg( 3 ), ticks ) || ticks < 0 ) ) ) {
+					console_print( "[p2sr] usage: p2sr_test_drive <0|1> <demo file> [run ticks] [the other robot's demo file] | off\n" );
 					return;
 				}
-				const std::filesystem::path given = std::filesystem::u8path( command.Arg( 2 ) );
-				g_client.m_test_drive.drive( slot, given.is_absolute( ) ? given.u8string( ) : ( std::filesystem::u8path( g_client.m_user_data ) / given ).u8string( ), ticks );
+				// an absolute path stays as it is under /.
+				const auto in_data = []( const char* given ) {
+					return ( std::filesystem::u8path( g_client.m_user_data ) / std::filesystem::u8path( given ) ).u8string( );
+				};
+				g_client.m_test_drive.drive( slot, in_data( command.Arg( 2 ) ), ticks, command.ArgC( ) == 5 ? in_data( command.Arg( 4 ) ) : std::string{ } );
 			} );
 		// p2sr_test_drive_hold <player> <ticks into the run> <ticks>: a driven
 		// player waits that long there, slower than its run, for the recorded
-		// partner to wait for (tests/game/partner_waits_laser_crusher.cfg,
-		// #963).
+		// partner to wait for (#963).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_drive_hold", "Make a driven player wait (test mode only): p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>.",
 			                             []( const sdk::CCommand& command ) {
@@ -163,9 +166,8 @@ namespace p2sr {
 				                             g_client.m_test_drive.hold( slot, into, ticks );
 			                             } );
 		// p2sr_test_drive_swap_portals <0|1>: the driven players shoot each
-		// portal with the other button, for the recorded partner's portal
-		// links to see the other colour (tests/game/partner_links_flings.cfg,
-		// #1497).
+		// portal with the other button, so the recorded partner sees the
+		// other colour (tests/game/partner_links_flings.cfg, #1497).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_drive_swap_portals", "Exchange the driven players' portal buttons (test mode only): p2sr_test_drive_swap_portals <0|1>.",
 			                             []( const sdk::CCommand& command ) {

@@ -906,8 +906,8 @@ namespace p2sr::tests {
 			}
 
 			// the run's start from its last packet's server tick.
-			const bool start = run_start_tick( server_ticks, 60 ) == 140 && run_start_tick( server_ticks, 0 ) == 110 && run_start_tick( server_ticks, 500 ) == 110 &&
-			                   run_start_tick( { }, 60 ) == -1;
+			const bool start = run_start_tick( server_ticks, 60, true ) == 124 && run_start_tick( server_ticks, 0, true ) == 110 && run_start_tick( server_ticks, 500, true ) == 110 &&
+			                   run_start_tick( server_ticks, 10, true ) == 110 && run_start_tick( server_ticks, 10, false ) == 174 && run_start_tick( { }, 60, true ) == -1;
 			const bool ticks = run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30;
 			// #954: a guest's demo without the timer takes the start of the
 			// host's demo of the same run (Laser Crusher's WR: 384, its last
@@ -954,9 +954,34 @@ namespace p2sr::tests {
 			const bool                          unmarked = path_at( near_trip, 11, path ) && !path.m_portal;
 			std::vector< demos::demo_moment_t > walked   = near_trip;
 			walked[ 1 ].m_position.m_z                   = 15.0f;
-			mark_trips( walked, { 14 } );
-			mark_trips( near_trip, { 14 } );
+			mark_trips( walked, { 14 }, { } );
+			mark_trips( near_trip, { 14 }, { } );
 			crossed = crossed && unmarked && !walked[ 1 ].m_portal && near_trip[ 1 ].m_portal && path_at( near_trip, 11, path ) && path.m_portal && path.m_position.m_z == 0.0f;
+			// slower than that (135 units in 3 ticks, Turret Assassin) it is one when it is
+			// shorter through a pair, and who is in it is on the way into the one portal
+			// and on from the other.
+			std::vector< demos::gate_t > pair( 2 );
+			for( std::size_t index = 0; index < 2; ++index ) {
+				pair[ index ].m_kind     = demos::gate_kind_t::portal;
+				pair[ index ].m_owner    = 1;
+				pair[ index ].m_portal   = static_cast< std::int32_t >( index ) + 1;
+				pair[ index ].m_open     = 12;
+				pair[ index ].m_close    = -1;
+				pair[ index ].m_position = { 0.0f, 0.0f, middle_height + ( index == 0 ? -30.0f : 165.0f ) };
+			}
+			const auto placed = [ & ]( float from, float to, const std::vector< demos::gate_t >& gates ) {
+				demos::robot_track_t track;
+				track.m_moments = { { 7, { 0.0f, 0.0f, from }, { }, false }, { 10, { 0.0f, 0.0f, from }, { }, false }, { 13, { 0.0f, 0.0f, to }, { }, false }, { 16, { 0.0f, 0.0f, to + 1.0f }, { }, false } };
+				track.m_trips   = { 14 };
+				mark_trips( track, gates );
+				vector_t place{ };
+				// how far along they are is known at the packets, a tick before their moments.
+				if( known_at( track.m_moments, 11 ) != 9 || known_at( track.m_moments, 12 ) != 12 || track.m_moments[ 1 ].m_trip || track.m_moments[ 3 ].m_trip || !runner_place( track.m_moments, 11, place ) )
+					return -1.0f;
+				return place.m_z;
+			};
+			const auto about = []( float place, float wanted ) { return std::fabs( place - wanted ) < 0.01f; };
+			crossed          = crossed && about( placed( 0.0f, 135.0f, pair ), 155.0f ) && about( placed( 0.0f, 135.0f, { } ), 90.0f ) && about( placed( 60.0f, 75.0f, pair ), 70.0f );
 			// a guest's moments every 3 ticks of a jump (z = 300 t - 300 t²,
 			// t in seconds): the curve through them with each one's velocity
 			// is the jump itself, not straight lines between them.
@@ -969,12 +994,20 @@ namespace p2sr::tests {
 				jump.push_back( { tick, { 0.0f, 0.0f, height( tick ) }, { }, { }, 0, 0, 0 } );
 			const bool curved = path_at( jump, 4, path ) && std::fabs( path.m_position.m_z - height( 4 ) ) < 0.01f && path_at( jump, 5, path ) &&
 			                    std::fabs( path.m_position.m_z - height( 5 ) ) < 0.01f && std::fabs( path.m_velocity.m_z - 250.0f ) < 0.1f;
+			// Gel Maze's orange walks into a wall at y 896 (its box 16 wide):
+			// the curve doesn't go on into it.
+			std::vector< demos::demo_moment_t > wall;
+			for( const auto& [ tick, y ] : { std::pair{ 1080, 874.119f }, std::pair{ 1082, 879.861f }, std::pair{ 1086, 879.969f }, std::pair{ 1089, 878.644f } } )
+				wall.push_back( { tick, { 608.0f, y, 446.0f }, { }, { }, 0, 0, 0 } );
+			bool stopped = true;
+			for( std::int32_t tick = 1080; tick <= 1089; ++tick )
+				stopped = stopped && path_at( wall, tick, path ) && path.m_position.m_y <= 879.969f;
 			// moments further apart than max_moment_gap: none made up between.
 			std::vector< demos::demo_moment_t > gap;
 			gap.push_back( { 10, { 0.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
 			gap.push_back( { 10 + max_moment_gap + 1, { 100.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
 			const bool held  = path_at( gap, 20, path ) && path.m_position.m_x == 0.0f && !path.m_portal;
-			const bool found = between && crossed && curved && held && !path_at( { }, 5, path );
+			const bool found = between && crossed && curved && stopped && held && !path_at( { }, 5, path );
 
 			// #1129: leaving the ground the rise it makes is taken when faster,
 			// not over a portal or faster than jump_reach a tick.
@@ -1231,7 +1264,7 @@ namespace p2sr::tests {
                         return recorded_partner::demo_state_t::no_demo;
                     copy_text( path, size, robot == robot_t::blue && !rig.m_blue_path.empty( ) ? rig.m_blue_path.c_str( ) : rig.m_path.c_str( ) );
                     if( ticks )
-                        *ticks = 60;
+                        *ticks = 60 - recorded_partner::demo_tail;
                     return rig.m_state;
 				};
 				sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source, void* source_context ) {
@@ -1320,7 +1353,7 @@ namespace p2sr::tests {
 			                    rig.m_robots[ 1 ] == robot_t::blue;
 
 			// the run starts at the server's 540 (the last packet's 600 less
-			// its 60 ticks): our 1005 is the run's 545, the command made for it.
+			// its 60 ticks with the demo's tail): our 1005 is the run's 545, the command made for it.
 			player_command_t command{ };
 			const bool       driven = rig.m_source( rig.m_source_context, 1005, command ) && command.m_angles.m_y == 545.0f && command.m_forward == 175.0f &&
 			                    !rig.m_source( rig.m_source_context, 999, command ) && rig.m_source( rig.m_source_context, 1061, command ) &&
@@ -1392,39 +1425,29 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// #1497: Adaptive (the default, and what a saved Meeting points
-		// reads as): the partner plays to its join link in a meeting point
-		// and stands there until the meeting's met input comes, then plays
-		// on; a savestate loaded after puts the standing clock back; Exact
-		// playback doesn't wait.
-		bool test_recorded_partner_meeting( ) {
-			TempFolder    folder{ "recorded_partner_meeting" };
+		// #1497: Adaptive is the default, and what a timing no longer there reads
+		// as. a savestate from while the partner stood puts the standing clock
+		// back, one from after it the clock that goes on; Exact from the next
+		// level start.
+		bool test_recorded_partner_waits( ) {
+			TempFolder    folder{ "recorded_partner_waits" };
 			partner_rig_t rig;
 			rig.m_path = folder.file( "partner.dem" );
 			write_file( rig.m_path, partner_demo( ) );
-			// the run's path goes along x from 10 at the server's 510: in the
-			// box from x 44 to 86 (a player is 32 wide), the run's 544 to 586,
-			// so its join link stands at 586, 42 ticks after the meeting.
-			write_file( folder.file( "mp_coop_doors.meetings.json" ), R"({ "version": 1, "map": "mp_coop_doors", "meetings": [
-				{ "name": "airlock_1", "kind": "airlock", "boxes": [ { "robot": "any", "mins": [ 60, -50, -10 ], "maxs": [ 70, 50, 50 ] } ],
-				  "met": { "target": "airlock_relay", "input": "Trigger", "delay": 0 } } ] })" );
 			Events events;
 			Config config;
-			write_file( folder.file( settings_file_name ), "version = 3\nrecorded_partner_timing = meetings\n" );
-			const bool                  loaded          = config.load( folder.path( ) );
-			recorded_partner::sources_t sources         = rig.sources( events, config );
-			const std::string           meetings_folder = folder.path( );
-			sources.m_meetings_folder                   = meetings_folder.c_str( );
+			write_file( folder.file( settings_file_name ), "version = 3\nrecorded_partner_timing = no_longer\n" );
+			const bool                        loaded = config.load( folder.path( ) );
 			recorded_partner::RecordedPartner partner;
-			if( !partner.install( sources ) )
+			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 			partner.set_enabled( true );
 			const setting_id_t timing   = config.find( recorded_partner::timing_setting );
 			const bool         defaults = loaded && timing != invalid_setting && std::strcmp( config.text( timing ), "adaptive" ) == 0 &&
 			                      recorded_partner::timing_setting_info( ).m_default_text == std::string( "adaptive" );
-			const bool drives = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
+			// the run starts at the server's 540: it stands at 586, our 1046, for 150 ticks.
+			const bool drives = defaults && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 ) && partner.test_hold( 46, 150 );
 
-			// the run starts at the server's 540: it slows into 586, our 1046.
 			game_state_t state{ };
 			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
 			state.m_partner.m_known    = true;
@@ -1438,40 +1461,31 @@ namespace p2sr::tests {
 				player_command_t command{ };
 				return rig.m_source && rig.m_source( rig.m_source_context, tick, command ) ? command.m_forward : -1.0f;
 			};
-			const recorded_partner::replay_demo_t& demo = partner.replay_demo( );
 			play( 1001, 1150 );
-			const bool tracked = demo.m_meetings.size( ) == 1 && demo.m_meetings[ 0 ].m_arrive == demo.m_meetings[ 0 ].m_meet && demo.m_links.size( ) == 1;
 			const bool waiting = forward( 1150 ) == 0.0f && partner.waited( ) > 0;
 			partner.savestate_done( false, 1, true );
-
-			// met at our 1200: on after the run's 42 ticks there.
-			play( 1151, 1199 );
-			events.dispatch( entity_input_event_t{ "airlock_relay", "logic_relay", "Trigger", "", 1200 } );
-			play( 1200, 1240 );
-			const bool lag = forward( 1240 ) == 0.0f;
-			play( 1241, 1245 );
-			const bool goes = lag && forward( 1246 ) == 175.0f;
-			// a savestate after the meeting keeps the clock too.
+			play( 1151, 1200 );
+			const bool goes = forward( 1201 ) == 175.0f;
 			partner.savestate_done( false, 2, true );
 
-			// the savestate from the wait: waiting again.
 			partner.savestate_done( true, 1, true );
 			play( 1151, 1160 );
 			bool kept = forward( 1160 ) == 0.0f;
 			partner.savestate_done( true, 2, true );
-			play( 1246, 1247 );
-			kept = kept && forward( 1247 ) == 175.0f;
+			play( 1201, 1202 );
+			kept = kept && forward( 1202 ) == 175.0f;
 
-			// Exact, from the level's start: no wait.
+			char body[ 32 ]{ };
+			partner.body_status( body, sizeof( body ) );
+			const bool adaptive = std::strcmp( body, "exact" ) != 0;
 			config.set_text( timing, "strict" );
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
-			play( 2001, 2060 );
-			const bool strict = forward( 2060 ) == 175.0f && rig.m_toasts.empty( );
+			partner.body_status( body, sizeof( body ) );
+			const bool exact = adaptive && std::strcmp( body, "exact" ) == 0 && rig.m_toasts.empty( );
 			partner.remove( );
-			if( !( drives && tracked && waiting && goes && kept && strict ) )
-				std::printf( "    partner meeting: drives %d tracked %d waiting %d goes %d kept %d strict %d (%zu toasts)\n", drives, tracked, waiting, goes, kept, strict,
-				             rig.m_toasts.size( ) );
-			return drives && tracked && waiting && goes && kept && strict;
+			if( !( drives && waiting && goes && kept && exact ) )
+				std::printf( "    partner waits: drives %d waiting %d goes %d kept %d exact %d (%zu toasts)\n", drives, waiting, goes, kept, exact, rig.m_toasts.size( ) );
+			return drives && waiting && goes && kept && exact;
 		}
 
 		// #856: the guest's taunt, its ping without a place and its countdown
@@ -1754,12 +1768,12 @@ namespace p2sr::tests {
 			};
 			sources.m_context = &rig;
 
-			// one demo, two runs: 60 ticks long from the server's 540, 30
+			// one demo, two runs, to its end: 60 ticks from the server's 540, 30
 			// from 570.
 			const std::string demo  = partner_demo( );
 			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( demo.data( ) );
 			replay_demo_t     blue, orange;
-			const bool        read = read_replay( bytes, demo.size( ), 0, 60, blue ) && read_replay( bytes, demo.size( ), 1, 30, orange ) && blue.m_run_start == 540 &&
+			const bool        read = read_replay( bytes, demo.size( ), 0, 60 - demo_tail, blue ) && read_replay( bytes, demo.size( ), 1, 30 - demo_tail, orange ) && blue.m_run_start == 540 &&
 			                  orange.m_run_start == 570 && std::strcmp( blue.m_map, "mp_coop_doors" ) == 0;
 			Replay first, second;
 			first.set_sources( sources, "test" );
@@ -2166,7 +2180,7 @@ namespace p2sr::tests {
 				return false;
 
 			const bool refused = !drive.drive( 2, rig.m_path, 0 ) && !drive.drive( 0, folder.file( "none.dem" ), 0 );
-			const bool reading = drive.drive( 0, rig.m_path, 60 );
+			const bool reading = drive.drive( 0, rig.m_path, 60 - recorded_partner::demo_tail );
 			for( int wait = 0; wait < 200 && !drive.replay( 0 ).done( ); ++wait )
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			game_state_t state{ };
@@ -2202,7 +2216,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner drops", test_partner_drops },
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner signals", test_recorded_partner_signals },
-		    { "practice recorded partner meeting", test_recorded_partner_meeting },
+		    { "practice recorded partner waits", test_recorded_partner_waits },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },

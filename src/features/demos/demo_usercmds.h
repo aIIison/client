@@ -27,10 +27,11 @@ namespace p2sr::demos {
 		std::uint8_t  m_weapon_subtype;  // 6 bits
 		std::int16_t  m_mouse_x;
 		std::int16_t  m_mouse_y;
-		// Portal 2's own fields after the mouse, at these CUserCmd offsets;
-		// what they hold isn't traced (docs/re/demo_playback.md).
-		std::int16_t  m_unknown_3e;
-		std::int16_t  m_unknown_40;
+		// Portal 2's own fields after the mouse (docs/re/demo_playback.md):
+		// the entity it uses and the prop_portal it uses it through, 0 for
+		// none. what the two at these CUserCmd offsets hold isn't traced.
+		std::int16_t  m_used;
+		std::int16_t  m_used_through;
 		std::uint16_t m_unknown_42;
 		std::uint8_t  m_unknown_44;
 	};

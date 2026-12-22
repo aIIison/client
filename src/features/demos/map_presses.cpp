@@ -3,6 +3,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <unordered_map>
 #include <utility>
 
 namespace p2sr::demos {
@@ -12,6 +13,54 @@ namespace p2sr::demos {
 
 		std::string key_of( const std::string& target, const std::string& input ) {
 			return lowercase( target ) + '\n' + lowercase( input );
+		}
+
+		// a map's outputs by the input they send.
+		struct map_inputs_t {
+			const map_io_t& m_io;
+			// "<target>\n<input>", both lowercase: the outputs that send it.
+			std::unordered_map< std::string, std::vector< std::size_t > > m_incoming;
+			std::vector< std::size_t >                                    m_owner;  // each output's entity
+
+			explicit map_inputs_t( const map_io_t& io )
+			    : m_io{ io }, m_owner( io.m_outputs.size( ) ) {
+				for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
+					const map_io_entity_t& entity = io.m_entities[ index ];
+					for( std::size_t output = entity.m_first_output; output < entity.m_first_output + entity.m_output_count; ++output ) {
+						m_owner[ output ] = index;
+						m_incoming[ key_of( io.m_outputs[ output ].m_target, io.m_outputs[ output ].m_input ) ].push_back( output );
+					}
+				}
+			}
+		};
+
+		// a source of an input: the first entity back along the relays that isn't
+		// a relay (a trigger, a button), with what it fires and the delay along
+		// the way.
+		struct input_source_t {
+			std::size_t m_entity{ };
+			std::string m_output;
+			float       m_delay{ };
+			// what the entity at the end is sent (a branch's SetValue 1 or 0); a relay in between doesn't change it.
+			std::string m_parameter;
+		};
+
+		bool is_class( const map_io_entity_t& entity, const char* name ) noexcept {
+			return equal_without_case( entity.m_class_name, name );
+		}
+
+		// a trigger with a box.
+		bool is_trigger( const map_io_entity_t& entity ) noexcept {
+			return entity.m_box && starts_without_case( entity.m_class_name.c_str( ), "trigger_" );
+		}
+
+		// the entity's first output of that name; null when it fires none.
+		const map_io_output_t* first_output( const map_io_t& io, const map_io_entity_t& entity, const char* output ) noexcept {
+			for( std::size_t index = entity.m_first_output; index < entity.m_first_output + entity.m_output_count; ++index ) {
+				if( equal_without_case( io.m_outputs[ index ].m_output, output ) )
+					return &io.m_outputs[ index ];
+			}
+			return nullptr;
 		}
 
 		// something a robot presses: a button, a floor button, a lever (a
@@ -60,6 +109,14 @@ namespace p2sr::demos {
 				for( const char* relayed : firing )
 					trace( inputs, entity.m_target_name, relayed, sent, at, depth + 1, seen, out );
 			}
+		}
+
+		// the sources of input to the entities named name.
+		std::vector< input_source_t > input_sources( const map_inputs_t& inputs, const std::string& name, const char* input ) {
+			std::vector< std::size_t >    seen;
+			std::vector< input_source_t > out;
+			trace( inputs, name, input, std::string{ }, 0.0f, 0, seen, out );
+			return out;
 		}
 
 		float key_number( const map_io_entity_t& entity, const char* key ) {
@@ -145,42 +202,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	map_inputs_t::map_inputs_t( const map_io_t& io )
-	    : m_io{ io }, m_owner( io.m_outputs.size( ) ) {
-		for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
-			const map_io_entity_t& entity = io.m_entities[ index ];
-			for( std::size_t output = entity.m_first_output; output < entity.m_first_output + entity.m_output_count; ++output ) {
-				m_owner[ output ] = index;
-				m_incoming[ key_of( io.m_outputs[ output ].m_target, io.m_outputs[ output ].m_input ) ].push_back( output );
-			}
-		}
-	}
-
-	std::vector< input_source_t > input_sources( const map_inputs_t& inputs, const std::string& name, const char* input ) {
-		std::vector< std::size_t >    seen;
-		std::vector< input_source_t > out;
-		trace( inputs, name, input, std::string{ }, 0.0f, 0, seen, out );
-		return out;
-	}
-
-	bool is_class( const map_io_entity_t& entity, const char* name ) noexcept {
-		return equal_without_case( entity.m_class_name, name );
-	}
-
-	bool is_trigger( const map_io_entity_t& entity ) noexcept {
-		return entity.m_box && starts_without_case( entity.m_class_name.c_str( ), "trigger_" );
-	}
-
-	const map_io_output_t* first_output( const map_io_t& io, const map_io_entity_t& entity, const char* output ) noexcept {
-		for( std::size_t index = entity.m_first_output; index < entity.m_first_output + entity.m_output_count; ++index ) {
-			if( equal_without_case( io.m_outputs[ index ].m_output, output ) )
-				return &io.m_outputs[ index ];
-		}
-		return nullptr;
-	}
-
-	std::vector< press_group_t > press_groups( const map_inputs_t& inputs ) {
-		const map_io_t&              io = inputs.m_io;
+	std::vector< press_group_t > press_groups( const map_io_t& io ) {
+		const map_inputs_t           inputs{ io };
 		std::vector< press_group_t > groups;
 		for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
 			const map_io_entity_t& logic = io.m_entities[ index ];

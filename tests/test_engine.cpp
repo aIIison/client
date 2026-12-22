@@ -11,7 +11,6 @@
 #include "aliases.h"
 #include "bridge_logic.h"
 #include "console_commands.h"
-#include "coop_campaign.h"
 #include "coop_logic.h"
 #include "ticks.h"
 #include "detour.h"
@@ -778,66 +777,6 @@ namespace p2sr::tests {
 			const bool              once = fly.sample( 1, none ) && !fly.sample( 1, none ) && !fly.sample( 2, none );
 			// back in a beam, or out of every beam, ends it; the next one counts again.
 			return calm && once && !fly.sample( 2, 0x1234 ) && fly.sample( 1, none ) && !fly.sample( 0, none ) && fly.sample( 1, none );
-		}
-
-		// a player's model fades out and back in over player_fade_seconds,
-		// eased, and a turn halfway goes back from where the fade is at the
-		// same speed (#1419).
-		bool test_fade_timing( ) {
-			const auto near = []( float value, float expected ) {
-				return std::fabs( value - expected ) < 0.0001f;
-			};
-
-			FadeTiming fade;
-			if( !near( fade.value( 0.0f ), 1.0f ) || !near( fade.target( ), 1.0f ) )
-				return false;
-
-			// out from 10 s: whole at its start, gone after 0.3 s and after.
-			fade.start( 0.0f, 10.0f );
-			if( !near( fade.value( 10.0f ), 1.0f ) || !near( fade.value( 10.0f + player_fade_seconds ), 0.0f ) || !near( fade.value( 20.0f ), 0.0f ) )
-				return false;
-			// quadratic out: half the time, three quarters of the way.
-			if( !near( fade.value( 10.0f + player_fade_seconds * 0.5f ), 0.25f ) )
-				return false;
-			// it only falls.
-			float last = 1.0f;
-			for( int step = 1; step <= 30; ++step ) {
-				const float value = fade.value( 10.0f + player_fade_seconds * static_cast< float >( step ) / 30.0f );
-				if( value > last )
-					return false;
-				last = value;
-			}
-
-			// in again, turned halfway: from 0.25, a quarter of the way back in
-			// three quarters of the time.
-			FadeTiming  back;
-			const float turned = 30.0f + player_fade_seconds * 0.5f;
-			back.start( 0.0f, 30.0f );
-			back.start( 1.0f, turned );
-			if( !near( back.value( turned ), 0.25f ) || !near( back.value( turned + player_fade_seconds * 0.75f ), 1.0f ) )
-				return false;
-			if( back.value( turned + player_fade_seconds * 0.375f ) <= 0.25f || back.value( turned + player_fade_seconds * 0.375f ) >= 1.0f )
-				return false;
-
-			// a target it is at takes no time; targets are kept from 0 to 1.
-			FadeTiming still;
-			still.start( 1.0f, 5.0f );
-			still.start( 3.0f, 6.0f );
-			if( !near( still.value( 6.0f ), 1.0f ) )
-				return false;
-			still.start( -1.0f, 7.0f );
-			return near( still.target( ), 0.0f ) && near( still.value( 7.0f + player_fade_seconds ), 0.0f );
-		}
-
-		// the alpha property a faded model gets: its own alpha scaled, and a
-		// render mode that draws alpha (the normal one doesn't).
-		bool test_faded_render( ) {
-			if( faded_alpha( 255, 1.0f ) != 255 || faded_alpha( 255, 0.0f ) != 0 || faded_alpha( 255, 0.5f ) != 128 || faded_alpha( 100, 0.5f ) != 50 )
-				return false;
-			if( faded_alpha( 255, 2.0f ) != 255 || faded_alpha( 255, -1.0f ) != 0 )
-				return false;
-
-			return faded_render_mode( 0 ) == 2 && faded_render_mode( 1 ) == 1 && faded_render_mode( 4 ) == 4 && faded_render_mode( 10 ) == 10;
 		}
 
 		// every level event fires exactly once, and restart only for the same
@@ -1757,6 +1696,7 @@ namespace p2sr::tests {
 				commands[ index ].forwardmove    = -1.0f;
 				commands[ index ].buttons        = button_duck;
 				commands[ index ].weaponselect   = 3;
+				commands[ index ].m_used         = 7;
 			}
 
 			struct asked_t {
@@ -1774,6 +1714,10 @@ namespace p2sr::tests {
 				command.m_buttons = button_jump;
 				command.m_impulse = 101;
 				command.m_mouse_x = -4;
+				if( tick == 50 ) {
+					command.m_used         = 1001;
+					command.m_used_through = 124;
+				}
 				return true;
 			};
 
@@ -1781,9 +1725,10 @@ namespace p2sr::tests {
 			const sdk::CUserCmd& newest   = commands[ 0 ];
 			const bool           replaced = newest.viewangles.x == 10.0f && newest.viewangles.y == 50.0f && newest.forwardmove == 175.0f && newest.sidemove == -175.0f &&
 			                      newest.upmove == 0.0f && newest.buttons == button_jump && newest.impulse == 101 && newest.mousedx == -4 && newest.mousedy == 0 &&
-			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f;
+			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f && newest.m_used == 1001 && newest.m_used_through == 124 &&
+			                      commands[ 2 ].m_used == 0;
 			const bool kept = newest.command_number == 100 && newest.tick_count == 50 && newest.random_seed == 7 && newest.weaponselect == 3 && commands[ 1 ].forwardmove == -1.0f &&
-			                  commands[ 1 ].buttons == button_duck;
+			                  commands[ 1 ].buttons == button_duck && commands[ 1 ].m_used == 7;
 			const bool asked_each = asked.m_count == 3 && asked.m_ticks[ 0 ] == 50 && asked.m_ticks[ 1 ] == 49 && asked.m_ticks[ 2 ] == 48;
 
 			// no commands or no source: nothing happens.
@@ -2361,8 +2306,6 @@ namespace p2sr::tests {
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
 		    { "level_tracker", test_level_tracker },
-		    { "fade_timing", test_fade_timing },
-		    { "faded_render", test_faded_render },
 		    { "challenge_start", test_challenge_start },
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },

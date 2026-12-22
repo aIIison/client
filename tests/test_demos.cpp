@@ -371,7 +371,22 @@ namespace p2sr::tests {
 			if( !lag )
 				std::printf( "    command lag: host %d guest %d none %d\n", demos::command_lag( commands, host ), demos::command_lag( commands, guest ),
 				             demos::command_lag( commands, none ) );
-			return lag;
+
+			// a guest's late packet: its client's clock ran off the server's,
+			// and what ran in between is spread over its commands.
+			const std::vector< demos::server_tick_t > spike{ { 1, 1010, 1002 }, { 2, 1013, 1006 } };
+			std::vector< demos::demo_moment_t >       moments( 2 );
+			moments[ 0 ].m_tick         = 1;
+			moments[ 0 ].m_command_tick = 1009;
+			moments[ 1 ].m_tick         = 2;
+			moments[ 1 ].m_command_tick = 1017;
+			demos::take_server_ticks( moments, spike );
+			const bool ran = moments[ 0 ].m_command_tick == 1009 && moments[ 1 ].m_command_tick == 1012 && demos::ran_tick( spike, 1004 ) == 1011 &&
+			                 demos::ran_tick( spike, 1006 ) == 1012 && demos::ran_tick( spike, 1002 ) == -1 && demos::ran_tick( spike, 1007 ) == -1 &&
+			                 demos::ran_tick( { }, 1004 ) == -1;
+			if( !ran )
+				std::printf( "    command lag: a late packet's moment at %d, its shot at %d\n", moments[ 1 ].m_command_tick, demos::ran_tick( spike, 1004 ) );
+			return lag && ran;
 		}
 
 		// #856: the recording player's pings, countdowns and taunts from a
@@ -3311,7 +3326,7 @@ namespace p2sr::tests {
 			const bool                        every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 && command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
 			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f && command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
 			                   command.m_buttons == ( button_forward | button_jump ) && command.m_impulse == 201 && command.m_weapon == 5 && command.m_weapon_subtype == 3 &&
-			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_unknown_3e == 0 && command.m_unknown_40 == -300 && command.m_unknown_42 == 1 &&
+			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_used == 0 && command.m_used_through == -300 && command.m_unknown_42 == 1 &&
 			                   command.m_unknown_44 == 9;
 
 			// nothing there: every field 0. 17 bits, as the game writes it.

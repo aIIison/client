@@ -59,8 +59,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/partner_sync.cpp
   src/features/hud/partner_sync_hud.cpp
   src/features/hud/split_pills.cpp
-  src/features/meetings/meetings_file.cpp
-  src/features/meetings/meetings_map.cpp
   src/features/run_demos/ordered_pool.cpp
   src/features/run_demos/run_demos.cpp
   src/features/run_demos/run_links.cpp

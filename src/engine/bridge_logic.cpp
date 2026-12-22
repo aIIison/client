@@ -270,14 +270,16 @@ namespace p2sr {
 			if( !source( context, command.tick_count, wanted ) )
 				continue;
 
-			command.viewangles  = { wanted.m_angles.m_x, wanted.m_angles.m_y, wanted.m_angles.m_z };
-			command.forwardmove = wanted.m_forward;
-			command.sidemove    = wanted.m_side;
-			command.upmove      = wanted.m_up;
-			command.buttons     = wanted.m_buttons;
-			command.impulse     = wanted.m_impulse;
-			command.mousedx     = wanted.m_mouse_x;
-			command.mousedy     = wanted.m_mouse_y;
+			command.viewangles     = { wanted.m_angles.m_x, wanted.m_angles.m_y, wanted.m_angles.m_z };
+			command.forwardmove    = wanted.m_forward;
+			command.sidemove       = wanted.m_side;
+			command.upmove         = wanted.m_up;
+			command.buttons        = wanted.m_buttons;
+			command.impulse        = wanted.m_impulse;
+			command.mousedx        = wanted.m_mouse_x;
+			command.mousedy        = wanted.m_mouse_y;
+			command.m_used         = wanted.m_used;
+			command.m_used_through = wanted.m_used_through;
 		}
 	}
 

@@ -41,11 +41,7 @@ signature.
 
 ## How the partner uses it
 
-- **Its own portal of the pair.** `NewLocation` goes to an existing `prop_portal`. The partner's
-  portal of that pair is the one our game last placed for its player (the `portal_placed`
-  event's position, the placement's origin), found with
-  `Entities.FindByClassnameNearest("prop_portal", <there>, 8)` (`portal_find_reach`).
-- **One never placed in our game yet (#1026).** Each player's portal gun has both portals of
+- **Its own portal of the pair (#1026).** `NewLocation` goes to an existing `prop_portal`. Each player's portal gun has both portals of
   its pair as `prop_portal` entities from the level's start, at the world's origin and off
   until first placed (Vertical Flings in our game: 936 and 939 blue's, 944 and 947 orange's,
   listed by `tests/game/partner_vertical_flings.cfg`); a map may add its own `prop_portal`
@@ -143,7 +139,7 @@ in our game, 4 done for it, none missed, and no hold gave up.
 
 - **Observed** (static): the input's name, its parameter's format and that it ends in the
   virtual the shot's placement calls last.
-- **Observed in the game** (Windows): see docs/recorded_partner.md, "The run's portals".
+- **Observed in the game** (Windows): `tests/game/partner_vertical_flings.cfg`.
 - **Linux:** `server.so` has the same input and the same four linkage fields, with the same
   names and types. The partner placed a portal on its linkage group's `prop_portal` in the
   game on Linux (#1029, above).

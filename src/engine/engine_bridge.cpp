@@ -702,7 +702,15 @@ namespace p2sr {
 
 		sdk::field_type_t type{ };
 		std::ptrdiff_t    offset{ };
-		return m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) && entity_field_value( entity, type, offset, value );
+		if( !m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) || !entity_field_value( entity, type, offset, value ) )
+			return false;
+		// a handle outlives its entity, and the entity's index may be another's by now.
+		if( type == sdk::field_type_t::ehandle_type && value >= 0 && m_signatures->handle_entity_get_ref_ehandle_slot != 0 ) {
+			sdk::CBaseEntity* const named = sdk::edict_entity( *globals, static_cast< std::int32_t >( value ) );
+			if( !named || reinterpret_cast< sdk::IHandleEntity* >( named )->GetRefEHandle( ) != *reinterpret_cast< const std::uint32_t* >( reinterpret_cast< const std::uint8_t* >( entity ) + offset ) )
+				value = -1;
+		}
+		return true;
 	}
 
 	bool EngineBridge::paint_at( const vector_t& place, std::int32_t& power ) const noexcept {
@@ -1164,8 +1172,6 @@ namespace p2sr {
 		m_demo_player.remove( );
 		m_key_releases.remove( );
 		m_player_model.remove( );
-		reset_fades( );
-		m_fade_trace = false;
 		if( m_file_system && m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_demo_folder[ 0 ] = '\0';
@@ -1584,12 +1590,6 @@ namespace p2sr {
 		}
 
 		m_original_frame_stage_notify.load( std::memory_order_acquire )( self, stage );
-
-		// a faded model, set after the game's own render start: that sets the
-		// players' render mode back every frame (docs/re/coop_campaign.md).
-		// nothing while every model is shown.
-		if( stage == frame_render_start && bridge && !bridge->m_hooks_removed && ( bridge->m_player_fade.busy( ) || bridge->m_fade_trace ) )
-			bridge->fade_frame( );
 	}
 
 	// the game quits: client_shutdown lets the rest of the client (the

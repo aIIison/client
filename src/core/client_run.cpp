@@ -247,12 +247,7 @@ namespace p2sr {
 			partner_sources.m_client_view     = member_callback< &Client::m_engine, &EngineBridge::client_view >;
 			partner_sources.m_sent_eye_angles = member_callback< &Client::m_engine, &EngineBridge::sent_eye_angles >;
 		}
-		// the maps' meeting points ship beside the core (#1425); D2 reads the
-		// map's own file, read only.
-		const std::string meetings_folder = core_folder( ) + "/meetings/base";
-		partner_sources.m_meetings_folder = meetings_folder.c_str( );
 		partner_sources.m_game_root       = &Client::game_root;
-		partner_sources.m_fade            = member_callback< &Client::m_engine, &EngineBridge::set_player_fade >;
 		partner_sources.m_field           = member_callback< &Client::m_engine, &EngineBridge::server_entity_field >;
 		partner_sources.m_paint           = member_callback< &Client::m_engine, &EngineBridge::paint_at >;
 		partner_sources.m_sweep           = member_callback< &Client::m_engine, &EngineBridge::sweep >;
@@ -272,7 +267,6 @@ namespace p2sr {
 			drive_sources.m_timer_ticks   = partner_sources.m_timer_ticks;
 			drive_sources.m_partner_slot  = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
 			drive_sources.m_partner_clock = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
-			drive_sources.m_files         = { meetings_folder, {} };
 			drive_sources.m_game_root     = &Client::game_root;
 
 			// the player can die.
@@ -838,7 +832,7 @@ namespace p2sr {
 		input.m_coop_guest  = m_timer.following( );
 		// the recorded partner's wait for the player (#974).
 		input.m_partner_waited = m_recorded_partner.waited( );
-		// its meeting points and waits against the recording (#1429).
+		// and each of its waits (#1429).
 		if( m_recorded_partner.armed( ) )
 			input.m_partner_sync = &m_partner_sync_hud.log( );
 

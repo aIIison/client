@@ -100,7 +100,6 @@ namespace p2sr::game {
 			signatures.temp_models_spawn_slot             = 11;
 			signatures.temp_model_die                     = 0xdd0;
 			signatures.client_unknown_alpha_property_slot = 9;
-			signatures.weapon_clone                       = 0xe4c;
 			signatures.pose_entity                        = "8B CE E8 ? ? ? ? 8B 07 8B 50 08 8B CF FF D2 50 8B CE E8 ? ? ? ? 8D 86 ? ? ? ? 50 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 83 F8 FF 75 02 33 C0 50 8B CE E8 ? ? ? ? 0F 57 C0 51 8B CE F3 0F 11 04 24 E8 ? ? ? ?";
 			signatures.xref_pose_entity_set_origin        = 2;
 			signatures.xref_pose_entity_set_angles        = 19;

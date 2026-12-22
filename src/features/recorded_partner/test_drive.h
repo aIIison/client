@@ -117,10 +117,8 @@ namespace p2sr::recorded_partner {
 		// clock on a map (false while it plays none there).
 		std::int32_t ( *m_partner_slot )( void* context );
 		bool ( *m_partner_clock )( void* context, const char* map, std::int32_t& run_start, std::int32_t& timer_seen, std::int32_t& last_command );
-		// the meeting points and map files an adapting drive's links come
-		// from (adapt( ), #1499); the game's root asked at each load, as the
-		// partner's (optional).
-		track_files_t m_files;
+		// the game's root an adapting drive's links come from (adapt( ), #1499),
+		// asked at each load, as the partner's (optional).
 		std::string ( *m_game_root )( );
 	};
 
@@ -135,9 +133,10 @@ namespace p2sr::recorded_partner {
 		void remove( );
 
 		// player slot (0, 1) plays the demo at path from the next level
-		// start of its map; run_ticks is the run's time, 0 when not known.
+		// start of its map; run_ticks is the run's time, 0 when not known, other
+		// the other robot's demo of the run, empty for none.
 		// false, saying why, when slot isn't 0 or 1 or there is no such file.
-		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks );
+		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks, const std::string& other = { } );
 
 		// player slot's run waits ticks server ticks at into ticks into the
 		// run (#963): a player slower than the run, for the recorded
@@ -148,10 +147,11 @@ namespace p2sr::recorded_partner {
 		// recorded shot fires the other portal of the pair.
 		void swap_portals( bool swap );
 
-		// the driven players play like a runner (#1499): on the adaptive
-		// clock, waiting where their run needed the other robot (a door it
-		// opens, its portals), instead of on their run's own clock (Exact
-		// playback, the default). for the drives started after it.
+		// the driven players have a body, as the partner has (partner_body.h,
+		// #1565): they take the next step of their run only where our game lets
+		// them, and stand or fall otherwise, instead of being placed on their
+		// run's own clock (Exact playback, the default). for the drives started
+		// after it.
 		void adapt( bool adapt );
 
 		// every drive stops, and the players get their own controls back.

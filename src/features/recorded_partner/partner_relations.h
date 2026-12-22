@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game_state.h"
 #include "partner_links.h"
 
 #include <cstddef>
@@ -7,9 +8,9 @@
 #include <vector>
 
 // the runner's touches of the partner's things, and what each asks of the
-// partner's clock (#1562, docs/partner-body-plan.md, Rule 5): found once, from
-// the recording of both robots, on the loader thread. nothing plays the ties
-// yet, and nothing here runs per frame.
+// partner's clock (#1562, docs/recorded_partner.md, "Ties"): found once, from
+// the recording of both robots, on the loader thread. then how a tie is played
+// against our runner, a server tick at a time.
 namespace p2sr::recorded_partner {
 	// a hit: the runner's box this near the thing's, in units, and its speed
 	// toward it, in units a second, dropping by this much or more.
@@ -64,12 +65,11 @@ namespace p2sr::recorded_partner {
 	struct tie_t {
 		tie_kind_t   m_kind;
 		touch_t      m_touch;
-		std::int32_t m_block;          // b: where the partner stands; a sync's first such tick
-		std::int32_t m_end;            // what it stands before: e of a keep, the touch of a sync, the act of a ready
-		std::int32_t m_takeoff;        // a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest
-		std::int32_t m_landing;        // the run's runner's first tick on the ground after k; -1 never
-		vector_t     m_landing_place;  // and where
-		std::int32_t m_uses;           // a keep's of portals: the runner's trips through them up to b; 0 for the rest
+		std::int32_t m_block;    // b: where the partner stands; a sync's first such tick
+		std::int32_t m_end;      // what it stands before: e of a keep, the touch of a sync, the act of a ready
+		std::int32_t m_takeoff;  // a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest
+		std::int32_t m_landing;  // the run's runner's first tick on the ground after the touch; -1 never
+		std::int32_t m_uses;     // a keep's of portals: the runner's trips through them up to b; 0 for the rest
 	};
 
 	// a touch without a tie: the partner had nothing to wait for, or never
@@ -86,6 +86,41 @@ namespace p2sr::recorded_partner {
 	// allocates: the loader thread's.
 	void build_relations( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t& runner, const demos::robot_track_t& partner,
 	                      std::vector< untied_t >* untied = nullptr );
+
+	// ---- the ties, played (#1554, #1557, #1560) ---------------------------------------------
+	// no game in here: the clock and the tests' simulator run the same code. nothing
+	// allocates.
+
+	// how far ahead on the run's way a tie looks for where the runner is, in
+	// ticks: half a second.
+	inline constexpr std::int32_t along_ahead{ 30 };
+
+	// what our runner has done about a tie.
+	struct tie_state_t {
+		std::int32_t m_trips{ };     // through its portals
+		std::int32_t m_along{ -1 };  // u: the track's tick they are at on the run's way: a sync's flight, or a keep's thing; -1 not on it
+		bool         m_touching{ };  // its thing, now
+		bool         m_touched{ };   // and ever
+		bool         m_over{ };      // it holds nothing: they did without the thing, or the game doesn't tell their touch
+	};
+
+	// the runner's own pair of portals, which the partner's shot takes down, or
+	// what comes out of it.
+	bool of_runner( const replay_demo_t& demo, const touch_t& touch ) noexcept;
+	// the last tick of the track a tie may hold the partner on.
+	inline std::int32_t last_held( const tie_t& tie ) noexcept {
+		return tie.m_kind == tie_kind_t::sync ? tie.m_end : tie.m_block;
+	}
+	// the tick of the track its thing is there from: made by the partner, or by the runner.
+	std::int32_t there_from( const replay_demo_t& demo, const touch_t& touch ) noexcept;
+	// each server tick, for each tie: where the runner is, and whether they touch its
+	// thing now. a touch only counts once the partner's track is at the thing's making.
+	void follow_tie( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, bool touching, tie_state_t& state ) noexcept;
+	// the tie doesn't let the partner go from a tick of its track, on the ground there.
+	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, const tie_state_t& state ) noexcept;
+	// the first tie (in m_ties) that holds the partner on a tick of its track; -1 for
+	// none, or in the air.
+	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick, const std::vector< tie_state_t >& states ) noexcept;
 
 	// the thing's kind as a word: portals, bridge, funnel, gate, body, object.
 	const char* thing_kind_name( thing_kind_t kind ) noexcept;

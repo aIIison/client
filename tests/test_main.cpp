@@ -52,7 +52,6 @@ int main( ) {
 	    livesplit_import_tests,
 	    viewsnaps_tests,
 	    map_presses_tests,
-	    meetings_tests,
 	    run_demos_tests,
 	    speedrun_tests,
 	    fullgame_board_tests,

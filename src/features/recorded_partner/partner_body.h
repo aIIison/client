@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <vector>
 
-// the partner's body (#1550, docs/partner-body-plan.md, Rules 1 and 3): the
+// the partner's body (#1550, docs/recorded_partner.md, "The partner's body"): the
 // partner takes the next step of its recording only if our game's world lets
 // a body take it, and leaves the ground only when the whole jump can be made.
 // what a step or a flight needs is found once in the recording (build_body,
@@ -53,7 +53,9 @@ namespace p2sr::recorded_partner {
 		bridge,   // a light bridge is
 		floor,    // nothing to stand on
 		funnel,   // the funnel it rode isn't there
-		ready,    // the runner isn't in place for what the jump trusts them for
+		ready,    // the runner isn't in place for what the jump trusts them for, or a tie's act (Rule 5)
+		keep,     // Rule 5: the runner hasn't used what its next act ends
+		sync,     // Rule 5: the runner isn't as far on their flight
 	};
 
 	const char* body_reason_name( body_reason_t reason ) noexcept;
@@ -123,8 +125,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t     m_until;                               // the last
 		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1 not known
 		std::int32_t     m_carrier{ -1 };                       // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
-		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it
-		std::int32_t     m_state_age{ };                        // how long it had been so on its flight's first step
+		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it, or that set the moving part of a floor going
+		std::int32_t     m_state_age{ };                        // how long it had been so on its flight's first step; 0 or under: it came then or later
 		std::int32_t     m_state_end{ -1 };                     // the tick of the door's next other state; -1 none
 		bool             m_on_runner{ };                        // a floor: the runner
 		bool             m_landing{ };                          // a moving part's: the flight lands on it
@@ -139,6 +141,32 @@ namespace p2sr::recorded_partner {
 	// (its moments): a person waits where the run's robot went, not where it
 	// was as the wait began.
 	bool was_near( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t to, const vector_t& place, float reach ) noexcept;
+
+	// where the run's runner (its moments) was with the partner on a tick of its
+	// track, between their packets too: they are up to 11 ticks apart. on a trip
+	// they are on the way into the one portal, then on from the other. false off
+	// their track.
+	bool runner_place( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, vector_t& place ) noexcept;
+	// the last tick up to one that a packet of theirs is of: how far along they
+	// were is only known there. the tick itself off their track.
+	std::int32_t known_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept;
+	// and how far a place is from there; the largest float off their track.
+	float away_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, const vector_t& place ) noexcept;
+
+	// the tick of the partner's track at which the run's runner (its moments) was
+	// where ours is: the nearest place of the first stretch between two ticks that
+	// is in ready_reach of them, the last of equal ones. -1 for none.
+	std::int32_t along( const std::vector< demos::track_moment_t >& moments, std::int32_t first, std::int32_t last, const vector_t& place ) noexcept;
+
+	// a place is on the run's runner's way (its moments) from one tick to another, and
+	// not on their way there, where it may come by near it: up to a second before they
+	// were nowhere nearer to it, by more than spare.
+	bool got_to( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t last, const vector_t& place, float spare ) noexcept;
+
+	// the runner got to where the run's was from a tick to a last one, or is less
+	// than slack ticks behind it at the first, and then doesn't stand if the run's was
+	// moving: what the partner does at that tick isn't that much too early for them.
+	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last, std::int32_t slack, const player_state_t& runner ) noexcept;
 
 	// whether a robot is on the ground on each tick from 0 to its last moment
 	// (its moments on the run's clock, portal trips marked, and its robot
@@ -173,17 +201,18 @@ namespace p2sr::recorded_partner {
 		body_reason_t m_reason;
 	};
 
-	// Rule 2: what the partner on a tick of its track does about the next one.
+	// what the partner on a tick of its track does about the next one.
 	// a track that ends there goes on.
 	body_step_t next_step( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// Rule 4. what the partner stands on at a tick of its track is there: the world
+	// what the partner stands on at a tick of its track is there: the world
 	// always is. up to its takeoff, which step_blocked doesn't ask for (the
 	// recorded floor is late there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 	// where one released in the air at a tick takes its jump up again: of the
 	// same flight, up to last, the tick whose place is the nearest to where it
 	// is now. -1 while that is farther than jump_reach, something is in the way
-	// to it, or the step after it isn't free.
-	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, const body_world_t& world ) noexcept;
+	// to it, or the step after it isn't free. one that is on the ground again takes
+	// it up at the flight's landing only, as high as that.
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, bool grounded, const body_world_t& world ) noexcept;
 }
