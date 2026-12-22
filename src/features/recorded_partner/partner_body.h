@@ -57,6 +57,7 @@ namespace p2sr::recorded_partner {
 		ready,    // the runner isn't in place for what the jump trusts them for, or a tie's act (Rule 5)
 		keep,     // Rule 5: the runner hasn't used what its next act ends
 		sync,     // Rule 5: the runner isn't as far on their flight
+		aside,    // it walks beside its path, to where the runner's portal is (partner_aside.h)
 	};
 
 	const char* body_reason_name( body_reason_t reason ) noexcept;
@@ -85,12 +86,23 @@ namespace p2sr::recorded_partner {
 		bool ( *m_gate_open )( void* context, const demos::gate_change_t& state, std::int32_t age );
 		// a linked portal's middle is within reach of place.
 		bool ( *m_portal_near )( void* context, const vector_t& place, float reach );
+		// how far some robot's two live portals stand beside the recorded pair, each on
+		// its surface: 0 for a pair that serves, else of the nearest. false for none.
+		bool ( *m_pair_shift )( void* context, const demos::gate_t& entry, const demos::gate_t& exit, vector_t& in, vector_t& out );
 
 		player_state_t         m_runner;
 		std::int32_t           m_runner_entity;
 		bool                   m_players_collide;
 		body_entities_t        m_bridges;
 		const body_entities_t* m_gate_entities;  // one for each of the demo's m_gates
+
+		// how far beside its path the partner is at a tick of its track and at the next
+		// (partner_aside.h), whether its way through a moved pair is free, and
+		// what it holds (-1: nothing), which is in nobody's way.
+		std::int32_t m_aside_tick{ -1 };
+		vector_t     m_aside[ 2 ]{ };
+		bool         m_way_free{ };
+		std::int32_t m_held_entity{ -1 };
 	};
 
 	// a stretch off the ground, a funnel ride in it.
@@ -132,6 +144,10 @@ namespace p2sr::recorded_partner {
 		bool             m_on_runner{ };                        // a floor: the runner
 		bool             m_landing{ };                          // a moving part's: the flight lands on it
 		std::int32_t     m_trusted_until{ -1 };                 // a trusted one: the tick the runner had made it
+		// a trip's; -1 not known.
+		std::int32_t m_clear{ -1 };        // the last tick before it with the body clear of the entry's plane
+		std::int32_t m_clear_after{ -1 };  // the first from it on with the body clear of the exit's
+		std::int32_t m_stand{ -1 };        // the last it can stand on up to m_clear, clear of the trips before it too
 	};
 
 	// an entity of this name is the door or moving part, or a part of the door
@@ -182,10 +198,25 @@ namespace p2sr::recorded_partner {
 	// at rest in a funnel at a tick: not on a floor.
 	bool rests_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 
-	// fills the demo's m_on_ground, m_rests, m_flights and m_items (by m_tick)
+	// fills the demo's m_on_ground, m_rests, m_flights, m_acts and m_items (by m_tick)
 	// and its portals' m_needed from its moments, commands, gates and their
 	// changes and carriers, the partner's own robot track and the runner's (null: nothing is trusted). allocates: the loader thread's.
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner );
+
+	// the recorded place at a tick, and where the partner is then: beside it by the world's m_aside.
+	vector_t place_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
+	vector_t place_beside( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
+
+	// something is under the partner at a tick, down to depth under its feet or, if
+	// the step there takes it up, under the place it leaves. with_world: a floor of
+	// the world's counts too.
+	bool floor_below( const replay_demo_t& demo, std::int32_t tick, float depth, bool with_world, const body_world_t& world ) noexcept;
+	// what an item needs isn't there; a floor, on the step to a tick.
+	body_reason_t missing( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick, const body_world_t& world ) noexcept;
+	// nothing at all, the world too, is in the body's way from one place to another on
+	// the step to a tick. the runner isn't asked about (step_blocked does), and near a
+	// portal nothing can be.
+	bool step_free( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, const body_world_t& world ) noexcept;
 
 	// Rule 1: why the partner's body can't move from its place at tick - 1 to
 	// its place at tick now.
@@ -203,6 +234,19 @@ namespace p2sr::recorded_partner {
 	struct body_step_t {
 		body_choice_t m_choice;
 		body_reason_t m_reason;
+	};
+
+	// where the partner is beside its path (partner_aside.h).
+	struct aside_state_t {
+		vector_t           m_off{ };   // at the track's tick
+		vector_t           m_next{ };  // at the next, or after a walking step
+		const body_item_t* m_item{ };  // the moved trip the answer is for; null: none
+		vector_t           m_in{ };    // that trip's shifts
+		vector_t           m_out{ };
+		bool               m_free{ };         // its whole way is free
+		bool               m_through{ };      // it took a moved trip and isn't clear of its exit yet
+		std::int32_t       m_asked{ -1 };     // the server tick its way was asked for
+		std::int32_t       m_asked_at{ -1 };  // and the track's
 	};
 
 	// what the partner on a tick of its track does about the next one.

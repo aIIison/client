@@ -72,5 +72,6 @@ namespace p2sr::tests {
 	test_table_t demo_robot_track_tests( ) noexcept;
 	test_table_t partner_links_tests( ) noexcept;
 	test_table_t partner_body_tests( ) noexcept;
+	test_table_t partner_aside_tests( ) noexcept;
 	test_table_t partner_relations_tests( ) noexcept;
 }

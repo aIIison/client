@@ -258,6 +258,7 @@ add_executable(p2sr_tests
   tests/test_demo_robot_track.cpp
   tests/test_partner_links.cpp
   tests/test_partner_body.cpp
+  tests/test_partner_aside.cpp
   tests/test_partner_relations.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
