@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "find_or_add.h"
 #include "settings/settings_layout.h"
 #include "test_support.h"
 #include "tests.h"
@@ -54,6 +55,17 @@ namespace p2sr::tests {
 			return settings;
 		}
 
+		// find_or_add adds a setting once: the second time it is found and
+		// keeps its value.
+		bool test_config_find_or_add( ) {
+			Config             config;
+			const setting_id_t added = find_or_add( config, toggle_setting( "hud_timer", true ) );
+			if( added == invalid_setting || !config.toggle( added ) || !config.set_toggle( added, false ) )
+				return false;
+
+			return find_or_add( config, toggle_setting( "hud_timer", true ) ) == added && config.count( ) == 1 &&
+			       !config.toggle( added ) && find_or_add( config, toggle_setting( "", true ) ) == invalid_setting;
+		}
 		// settings start at their defaults, are found by name, and reject
 		// duplicates, incomplete descriptions, names the file can't hold and
 		// out-of-range defaults.
@@ -798,6 +810,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "config_defaults", test_config_defaults },
+		    { "config_find_or_add", test_config_find_or_add },
 		    { "config_listeners", test_config_listeners },
 		    { "config_files", test_config_files },
 		    { "config_old_profiles", test_config_old_profiles },
