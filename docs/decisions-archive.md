@@ -1,14 +1,13 @@
 # Decisions archive
 
-Every full decisions-log entry up to the 2026-12-11 split and the recorded partner's up to
-2026-12-22, unchanged and newest first. Agents
-read the short index in [decisions.md](decisions.md) first and open an entry here when their
-issue touches its area. New entries go into `decisions.md` in full; a later cleanup moves them
-here, to the top, and leaves a one-line index entry behind. Don't edit or delete entries here;
-a reversed decision gets a new entry in `decisions.md`.
+Every full decisions-log entry up to the 2026-12-11 split, and the recorded partner's up to
+2026-12-22, unchanged and newest first. Agents read the short index in [decisions.md](decisions.md)
+first and open an entry here when their issue touches its area. New entries go into `decisions.md`
+in full; a later cleanup moves them here, to the top, and leaves a one-line index entry behind.
+Don't edit or delete entries here; a reversed decision gets a new entry in `decisions.md`.
 
-The `partner-body-plan.md` some entries name was deleted once it was built (#1555); its last version is
-in commit c4a65d56.
+The `partner-body-plan.md` some entries name was deleted once it was built (#1555); its last
+version is in commit c4a65d56.
 
 ---
 
