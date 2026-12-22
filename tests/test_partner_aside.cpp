@@ -252,6 +252,7 @@ namespace p2sr::tests {
 		struct game_t {
 			bool     m_there{ true };
 			vector_t m_in{ }, m_out{ };
+			float    m_wall_x{ 1e6f };                           // a wall across x, from there on
 			float    m_wall_y{ 1e6f };                           // the body stops there
 			float    m_floor_from{ -1e6f }, m_floor_to{ 1e6f };  // a floor from one x to another
 			int      m_asked{ };                                 // the sweeps
@@ -271,7 +272,7 @@ namespace p2sr::tests {
                     if( maxs.m_z == 1.0f )
                         out.m_hit = count == 1 || ( to.m_x > game.m_floor_from && to.m_x < game.m_floor_to );
                     else
-                        out.m_hit = skip == 2 && to.m_y >= game.m_wall_y;
+                        out.m_hit = skip == 2 && ( to.m_y >= game.m_wall_y || to.m_x >= game.m_wall_x );
                     return true;
 				};
 				world.m_pair_serves = []( void* context, const demos::gate_t&, const demos::gate_t& ) {
@@ -308,7 +309,11 @@ namespace p2sr::tests {
 			const bool open = free( team, 700 ) && free( team, 752 );
 			game.m_wall_y   = 470.0f;
 			const bool wall = !free( team, 700 );
-			game            = { };
+			// the wall the portal is on, met from where the body is in it.
+			game.m_wall_y      = 1e6f;
+			game.m_wall_x      = 881.0f;
+			const bool hole_in = free( team, 700 );
+			game               = { };
 
 			// a landing beside the run's: at x 1868 less what is left of the shift.
 			replay_demo_t lands = turret_warehouse( 1200, 1300 );
@@ -336,9 +341,9 @@ namespace p2sr::tests {
 			replay_demo_t use = turret_warehouse( 1200, 1300 );
 			press( use, 1279, button_use );
 			const bool shoots = !free( shot, 1200 ), uses = free( use, 1200 );
-			if( !( open && wall && ground && hole && moving && far && shoots && uses ) )
+			if( !( open && wall && hole_in && ground && hole && moving && far && shoots && uses ) )
 				std::printf( "    way free: open %d wall %d ground %d hole %d moving %d far %d shoots %d uses %d\n", open, wall, ground, hole, moving, far, shoots, uses );
-			return open && wall && ground && hole && moving && far && shoots && uses;
+			return open && wall && hole_in && ground && hole && moving && far && shoots && uses;
 		}
 
 		// the partner from a tick on, a server tick at a time, as Replay::advance does it.

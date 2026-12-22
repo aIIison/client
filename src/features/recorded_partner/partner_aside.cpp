@@ -39,6 +39,13 @@ namespace p2sr::recorded_partner {
 			return now && ( now->m_command.m_buttons & ~( before ? before->m_command.m_buttons : 0u ) & ( button_attack | button_attack2 ) ) != 0;
 		}
 
+		// the step from a tick is in a trip's portals, from where the body was last clear of
+		// the entry's plane to where it is clear of the exit's: a sweep would hit what
+		// they are on, however high ours stand.
+		bool in_portals( const trip_t& trip, std::int32_t tick ) noexcept {
+			return tick < trip.m_until || ( trip.m_item && trip.m_item->m_clear >= 0 && tick >= trip.m_item->m_clear );
+		}
+
 		// what the partner walks on beside its path at a tick, the first of world.m_aside.
 		// a moving part may only be there by then.
 		bool ground_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
@@ -120,7 +127,7 @@ namespace p2sr::recorded_partner {
 			if( trips && apart( off, trip.m_in ) >= portal_width )
 				return stops( "too far" );
 			met = -1;
-			if( beside && !trips && !step_free( demo, tick + 1, offset_by( place_at( demo, tick ), off ), offset_by( place_at( demo, step.m_walks ? tick : tick + 1 ), step.m_off ), way, &met ) )
+			if( beside && !trips && ( step.m_walks || !in_portals( trip, tick ) ) && !step_free( demo, tick + 1, offset_by( place_at( demo, tick ), off ), offset_by( place_at( demo, step.m_walks ? tick : tick + 1 ), step.m_off ), way, &met ) )
 				return stops( "blocked" );
 			met = -1;
 			if( beside && !step.m_walks && shoots( demo, tick + 1 ) )
@@ -193,7 +200,7 @@ namespace p2sr::recorded_partner {
 				return { body_choice_t::stand, body_reason_t::portals };
 		}
 		give( step.m_off );
-		if( ( is_off( state.m_off ) || is_off( step.m_off ) ) && !trips &&
+		if( ( is_off( state.m_off ) || is_off( step.m_off ) ) && !trips && ( step.m_walks || !in_portals( trip, tick ) ) &&
 		    !step_free( demo, tick + 1, offset_by( place_at( demo, tick ), state.m_off ), offset_by( place_at( demo, step.m_walks ? tick : tick + 1 ), step.m_off ), world ) ) {
 			give( state.m_off );
 			if( !on_ground( demo, tick ) )
