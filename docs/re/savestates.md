@@ -120,6 +120,19 @@ start-up to the map: 1498 CRT blocks, each found by both, every one with 1 and 0
 return address; the panel's 15 blocks found by neither. Linux has no such scan (one shared C
 library). `tests/game/portal_panel.ps1` checks the panel's frames.
 
+**Thread-local pointers (Windows, #1638).** A thread's own slots (`TlsAlloc`) aren't game memory, but some
+point into it. The engine keeps each thread's active split screen player in a 4-byte block that the thread
+allocates the first time it asks (`engine.dll` `0x1009ec00`, the slot's index at `0x1050f844`). A pool worker that
+first asked after the save kept its pointer over the load, to memory that is free again in the restored heap.
+Once something else took it, the worker read a wrong player number, and `client.dll` used what stood past its
+table of local players: a particle query (`0x1017e050`) crashed on the call at `+0x17e0c5` or `+0x17e0c9`. So a save
+notes the thread-local pointers into the arena, and a load puts them back; one that wasn't there at the save
+becomes null, and its thread makes a new block. A thread's stack isn't touched.
+**Evidence:** a debugger caught the crash in a worker of vstdlib's thread pool, with the main thread waiting in the
+same parallel particle step, not in a load. A build that logged the slots over 441 loads found about 26 of these
+pointers and only 4 that changed, each a worker's, in the engine's slot, null at the save. With the
+fix off, the one of those that wasn't put back was in the one run of five that crashed.
+
 ## Numbers
 
 Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in challenge mode:

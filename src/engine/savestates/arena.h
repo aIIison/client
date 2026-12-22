@@ -50,6 +50,7 @@ namespace p2sr::savestates::arena {
 	// reserve the range; false when it can't be.
 	bool           initialize( std::size_t reserve );
 	std::uintptr_t base( ) noexcept;
+	std::uintptr_t end( ) noexcept;  // past the reserved range
 	bool           contains( const void* pointer ) noexcept;
 
 	// thread safe. null when the arena is full.

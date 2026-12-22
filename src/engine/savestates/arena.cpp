@@ -405,6 +405,10 @@ namespace p2sr::savestates::arena {
 		return g_base;
 	}
 
+	std::uintptr_t end( ) noexcept {
+		return g_reserve_end;
+	}
+
 	bool contains( const void* pointer ) noexcept {
 		return reinterpret_cast< std::uintptr_t >( pointer ) - g_low < g_high - g_low;
 	}

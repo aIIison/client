@@ -189,6 +189,9 @@ namespace p2sr::savestates {
 
 		// one page-file backed store per savestate: the arena image from offset
 		// 0, then the segments back to back.
+		// a game has about 26 of them.
+		constexpr std::size_t max_thread_pointers{ 1024 };
+
 		struct slot_t {
 			bool            m_used;
 			void*           m_store;
@@ -202,6 +205,10 @@ namespace p2sr::savestates {
 			std::size_t     m_free_capacity;
 			std::uintptr_t  m_top;
 			char            m_map[ 64 ];
+			// the threads' own pointers into the arena (docs/re/savestates.md,
+			// "Thread-local pointers").
+			os::thread_pointer_t m_thread_pointers[ max_thread_pointers ];
+			std::size_t          m_thread_pointer_count;
 		};
 
 		slot_t g_slots[ slot_limit ]{ };
@@ -689,6 +696,7 @@ namespace p2sr::savestates {
 			problem = "out of memory";
 		else if( !write_image( slot, end ) )
 			problem = "its memory couldn't be written";
+		slot.m_thread_pointer_count = os::thread_pointers( arena::base( ), arena::end( ), slot.m_thread_pointers, max_thread_pointers );
 		arena::end_snapshot( );
 		if( problem )
 			arena::drop_snapshot( );
@@ -767,6 +775,8 @@ namespace p2sr::savestates {
 		if( !problem && !arena::finish_restore( rebuild, sizeof( rebuild ) ) )
 			problem = "the game's heap couldn't be rebuilt; the game is now inconsistent";
 		waits::put_back( index );
+		if( !problem )
+			os::restore_thread_pointers( arena::base( ), arena::end( ), slot.m_thread_pointers, slot.m_thread_pointer_count );
 		arena::unlock( );
 		unmap_window( );
 		g_kept.put_back( );
