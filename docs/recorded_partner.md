@@ -991,14 +991,24 @@ changes the results: `host_timescale 10` did, and so can a real time run while t
 player with someone else's slower run of the chamber while the partner plays the record's. The script
 names two a chamber and side, at about 1.2 and 1.5 times the record's time, not by its players and
 with a recording that stops with the run; `-PlayerDemos` is the folder with their demos
-(`board_<id>.dem`, from the board's `/api/v1/demos/<id>/file`; never committed). Each game ends as
-**finished**, **split** (the other run played to its end and the partner stands for something that run
-never does, or it waits itself for a portal the partner's run never has there; the table names it)
-or **FAIL** (it stands for what every run or that run does, died
-three times, stands for nothing, or the game ended early). Only FAIL counts against the partner. The
-reason comes from its link in the log and from `p2sr_status`'s `partner body: stands (<reason>)`
-(#1551). The driven player is still placed on its run's path (#1565 gives it a body), so for now these
-runs don't show the two in each other's way.
+(`board_<id>.dem`, from the board's `/api/v1/demos/<id>/file`; never committed). Only the record's
+route has to work, and half of these runs take another one: they are listed in the script
+(`$otherRoute`), sorted by comparing the two runs' portals, bridges, funnels and presses. Each game
+ends as **finished**, **split** (a run on another route, and the partner stands for something it never
+gives; the table names it) or **FAIL** (the record's route without a finish, a fall on another route,
+no stand, or a game that ended early). Only FAIL counts against the partner. The reason comes from
+the body's stand (#1551) and the partner's link in the log.
+
+**The driven player has a body too (#1565).** With `-Drive body`, the default
+(`p2sr_test_drive_adaptive 1`), it takes the next step of its run only where our game lets it, and
+stands or falls otherwise, as the partner does. `-Drive exact` still places it on its run's clock,
+through whatever is there. Unlike the partner it can die. A death its own recording has happens in our
+game as well. What it can't do:
+- It reads one demo, its own, so it knows of the other robot only what that demo saw.
+- It plays its run and nothing else: it doesn't look for another way, try a missed jump differently
+  or step aside for the partner.
+- It gets no cube or turret that isn't where its run found it (Bridge Testing's come on a belt
+  whose cycle differs from run to run).
 
 **What was wrong, and the fix for each:**
 1. **A portal placed for the driven player didn't open the partner's hold for it.** A portal

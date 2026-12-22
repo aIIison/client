@@ -133,9 +133,12 @@ namespace p2sr::recorded_partner {
 
 	void TestDrive::adapt( bool adapt ) {
 		m_adapt = adapt;
-		for( drive_t& drive : m_drives )
+		for( drive_t& drive : m_drives ) {
 			drive.m_replay.set_exact( !adapt );
-		console_print( "[p2sr] test_drive: the driven players play %s\n", adapt ? "like a runner, waiting on their run's links" : "their runs' own clocks" );
+			// a body doesn't hang in the air before a pair that isn't there.
+			drive.m_replay.set_trips_wait( !adapt );
+		}
+		console_print( "[p2sr] test_drive: the driven players %s\n", adapt ? "have a body" : "are placed on their runs' own clocks" );
 	}
 
 	void TestDrive::swap_portals( bool swap ) {

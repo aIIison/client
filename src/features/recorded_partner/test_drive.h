@@ -148,10 +148,11 @@ namespace p2sr::recorded_partner {
 		// recorded shot fires the other portal of the pair.
 		void swap_portals( bool swap );
 
-		// the driven players play like a runner (#1499): on the adaptive
-		// clock, waiting where their run needed the other robot (a door it
-		// opens, its portals), instead of on their run's own clock (Exact
-		// playback, the default). for the drives started after it.
+		// the driven players have a body, as the partner has (partner_body.h,
+		// #1565): they take the next step of their run only where our game lets
+		// them, and stand or fall otherwise, instead of being placed on their
+		// run's own clock (Exact playback, the default). for the drives started
+		// after it.
 		void adapt( bool adapt );
 
 		// every drive stops, and the players get their own controls back.

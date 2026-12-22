@@ -9,26 +9,26 @@
 #   from the guest's demo, the partner blue from the host's.
 # Partner timing Adaptive, the default; no cheats, and the player
 # does nothing of its own (#1535):
-# - -Drive exact (the default): the driven player plays the WR's half on its
-#   own clock and never waits. Adaptive must then match the recording:
-#   the run fails when the partner stood at a link at all, its body stood
-#   (partner_body.h) longer than 2 ticks, it fell (was released, the Fell
-#   column) or it finished more than outcome_late (6) ticks behind the WR
-#   (the Behind column);
-# - -Drive adaptive: the driven player waits where its run needed the
-#   partner (p2sr_test_drive_adaptive 1), as the sweeps before #1535 did;
-# - -Late <ticks>: the exact drive waits that long 30 ticks into the run, so
+# - -Drive body (the default): the driven player has a body too (#1565,
+#   p2sr_test_drive_adaptive 1): it takes the next step of its run only where
+#   the game lets it. Unlike the partner it can die, as a person can. The
+#   record's pair must then match the recording: the run fails when the partner
+#   stood at a link at all, the body of either stood (partner_body.h) longer
+#   than 2 ticks or fell (was released, the Fell column) or the partner
+#   finished more than outcome_late (6) ticks behind the WR (the Behind column);
+# - -Drive exact: the driven player is placed on its run's own clock and never
+#   waits; the same fails, but for its body;
+# - -Late <ticks>: the driven player waits that long 30 ticks into the run, so
 #   the player is late for everything by as much. The run fails when it
 #   doesn't finish, the partner stood for good or an outcome was missed.
 # With -Player the player is driven by someone else's slower run of the
 # chamber (#1565) and the partner still plays the record's: -Player <board demo id>[,<id>],
-# or all, for the runs in $others below. A run is then
+# or all, for the runs in $others below. Only the record's route has to work: a run is then
 # - finished;
-# - split: the two runs' routes differ. The other run played to its end and the
-#   partner stands for something it never does, or it waits for a portal the
-#   partner's run never has there; the table says for what;
-# - FAIL: anything else (stands for what every run does or this one did, a
-#   death loop, no stand, a crash). Only this one counts against the partner.
+# - split: the run is on another route ($otherRoute below) and the partner stands
+#   for something it needs that this run never gives it; the table says for what;
+# - FAIL: anything else (no finish on the record's route, a fall on another one,
+#   no stand, a crash). Only this one counts against the partner.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -38,7 +38,7 @@
 # placements (#1108) and how far it was each tick from where it was placed
 # the tick before (#1129: its own movement is off, so that is what the game
 # still moved it; portals it was placed into count apart), whether the game refused to place it, links it stood at for good,
-# the ticks it stood before links it went on from, catch ups, each stand of its body (reason ticks@track tick), each fall (reason@track tick) and how often it went back after one, and the same placement figures for the driven
+# the ticks it stood before links it went on from, catch ups, each stand of its body (reason ticks@track tick), each fall (reason@track tick) and how often it went back after one, and the same placement, stand and fall figures for the driven
 # player. The table goes to the screen and to <Out>/table.md; each run's log
 # stays in <Out>/<map>_<side>.log.
 #
@@ -69,7 +69,7 @@ param(
     [int]$Jobs = 6,
     [string]$Build = '',
     [string]$Game = '',
-    [ValidateSet('exact', 'adaptive')][string]$Drive = 'exact',
+    [ValidateSet('body', 'exact')][string]$Drive = 'body',
     [int]$Late = 0,
     [string[]]$Player = @(),
     # the folder with the other runs' demos; -Demos by default.
@@ -199,6 +199,17 @@ $Maps = @($Maps | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if ($Maps.Count -gt 0) { $runs = @($runs | Where-Object { $Maps -contains $_.Map -or $Maps -contains $_.Name }) }
 
 $Player = @($Player | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+# those on another route than the record's (#1565): a portal, bridge or funnel one robot needs of
+# the other is never there in the other half, or the robots do each other's part.
+$otherRoute = -split @'
+27688 32079 35078 36472 40199 40598 40599 41046 42222 42408 45515 47923 48704 53889 57746 58355
+64224 64881 65041 65570 68709 72797 77688 79737 81520 81812 81870 82129 82800 84603 84604 84637
+85095 85096 85168 86458 86764 89964 91713 96093 96094 101150 103181 104663 104664 104898 108369
+108370 108475 110003 111752 113983 114384 118646 119835 120229 125302 128016 128017 128893 129604
+129778 129984 131120 132060 139159 139328 139691 140006 143144 147154 147155 149398 149847 150094
+150171 150221 151298 151356 152082 156952 157429 157524 162162 162187 163823 163913 171283 173664
+173720 175594 183687 185621 186322 187522 187707 187708
+'@
 # the games of a map: one a side, or one for each of -Player's runs of it.
 function Get-Games($run) {
     foreach ($side in $Sides) {
@@ -249,6 +260,20 @@ if ($Jobs -gt 1 -and $runs.Count -gt 1 -and -not $RealTime) {
 function Get-All([string[]]$lines, [string]$pattern) {
     return , @($lines | ForEach-Object { [regex]::Match($_, $pattern) } | Where-Object Success)
 }
+# what a player's body (partner_body.h) did: its stands (reason ticks@track tick), the longest one's
+# ticks, its falls (reason@track tick), and why it still stands ('' when it doesn't).
+function Get-Body([string[]]$lines, [string]$who) {
+    $stood = Get-All $lines "${who}: its body (?:goes on|still stands) (?:from|at) track tick (\d+) after (\d+) ticks \((\w+)\)"
+    $fell = Get-All $lines "${who}: its body is released at track tick (\d+) \(server tick \d+\): (\w+)"
+    $back = Get-All $lines "${who}: goes back from track tick \d+ to \d+"
+    $now = Get-All $lines "${who}: its body (?:(goes on)|stands) (?:from|at) track tick \d+ .*?(\w+)\)?$"
+    return @{
+        Stood   = if ($stood.Count) { ($stood | ForEach-Object { "$($_.Groups[3].Value) $($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ' } else { '0' }
+        Longest = ($stood | ForEach-Object { [int]$_.Groups[2].Value } | Measure-Object -Maximum).Maximum + 0
+        Fell    = if ($fell.Count) { (($fell | ForEach-Object { "$($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ') + "; back $($back.Count)" } else { '0' }
+        Now     = if ($now.Count -and -not $now[-1].Groups[1].Success) { $now[-1].Groups[2].Value } else { '' }
+    }
+}
 # a time as the finish line writes it (1:02.35 or 6.23) in ticks.
 function ConvertTo-Ticks([string]$time) {
     $parts = $time.Split(':')
@@ -258,46 +283,30 @@ function ConvertTo-Ticks([string]$time) {
 }
 # how a game against another run ended. $stand is the link the partner stands at
 # for good ('gate wait @exit_door'), '' for none; its body's reason (#1551) comes before it.
-# shortcut: the log doesn't say what a body's reason or a door's link waits for in
-# the other run, so those are splits; name it in p2sr_status when one turns out wrong.
-function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand) {
+function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand, [bool]$split) {
     if ($finished) { return 'finished' }
     if (-not $ended) { return 'FAIL: the game ended early' }
-    $deaths = (Get-All $lines 'recorded_partner: killed at track tick').Count
-    if ($deaths -ge 3) { return "FAIL: killed $deaths times" }
-    $body = Get-All $lines 'partner body: (?:on track|stands \((.+)\))'
-    $reason = if ($body.Count) { $body[-1].Groups[1].Value } else { '' }
-    $why = @($reason, $stand | Where-Object { $_ }) -join ', '
+    $body = Get-Body $lines 'recorded_partner'
+    $why = @($body.Now, $stand | Where-Object { $_ }) -join ', '
+    if ($split -and $body.Fell -ne '0') { return "FAIL: fell $($body.Fell)" }
     if (-not $why) { return 'FAIL: no finish, and it stands for nothing' }
-    if (-not (Get-All $lines "test_drive: player \d's run has ended").Count) {
-        # the player waits for good at a trip through a portal of the partner's: another
-        # route, unless the partner missed something of its own.
-        $stuck = Get-All $lines 'test_drive: stands at track tick \d+ \(server tick \d+\) for its (\w+ \w+) link \((.*)\)'
-        $missed = Get-All $lines "recorded_partner: its .+ didn't (?:happen|land) in our game, and"
-        if ($stuck.Count -and -not $missed.Count) { return "split: $why; the player's run stands for $($stuck[-1].Groups[1].Value) $($stuck[-1].Groups[2].Value)" }
-        return "FAIL: stands for $why, the player's run not at its end"
-    }
-    # a portal of the same name can be elsewhere, so only other names tell.
-    $name = $stand -replace '^\w+ \w+ ?', ''
-    $did = $name -and $name -notmatch ' portal \d' -and (Get-All $lines "test_drive: its \w+ of $([regex]::Escape($name)) .*happened in our game at").Count
-    if (-not $reason -and ($stand -match '^join|@exit_door$' -or $did)) { return "FAIL: stands for $why, which the other run does" }
-    return "split: $why"
+    if ($split) { return "split: $why" }
+    $player = Get-Body $lines 'test_drive'
+    $does = if ($player.Now) { "'s body stands for $($player.Now)" } elseif ((Get-All $lines "test_drive: player \d's run has ended").Count) { "'s run at its end" } else { "'s run not at its end" }
+    return "FAIL: stands for $why, the player$does"
 }
-$stuck = 'test_drive: stands at track tick 601 (server tick 400) for its portal wait link (orange portal 2)'
-$end = "test_drive: player 0's run has ended at 1 2 3"
+$stands = 'recorded_partner: its body stands at track tick 5 (server tick 6): portals'
+$goesOn = 'recorded_partner: its body goes on from track tick 5 after 3 ticks (portals)'
 foreach ($case in @(
-        @('finished', @(), $true, $true, ''),
-        @('FAIL: the game ended early', @($end), $false, $false, 'gate wait a'),
-        @('FAIL: killed 3 times', (@($end) + @('recorded_partner: killed at track tick 5') * 3), $false, $true, 'gate wait a'),
-        @('FAIL: no finish, and it stands for nothing', @($end, 'partner body: stands (door)', 'partner body: on track'), $false, $true, ''),
-        @("FAIL: stands for gate wait a, the player's run not at its end", @('x'), $false, $true, 'gate wait a'),
-        @("split: join wait team_door; the player's run stands for portal wait orange portal 2", @($stuck), $false, $true, 'join wait team_door'),
-        @("FAIL: stands for join wait team_door, the player's run not at its end", @($stuck, "recorded_partner: its orange portal 2 at run tick 5 (1 2 3) didn't land in our game, and it can't be placed for it"), $false, $true, 'join wait team_door'),
-        @('FAIL: stands for join wait exit, which the other run does', @($end), $false, $true, 'join wait exit'),
-        @('FAIL: stands for press wait a, which the other run does', @($end, 'test_drive: its press of a (run tick 5) happened in our game at run tick 5'), $false, $true, 'press wait a'),
-        @('split: portal wait blue portal 1', @($end, 'test_drive: its portal of blue portal 1 (run tick 5) happened in our game at run tick 5'), $false, $true, 'portal wait blue portal 1'),
-        @('split: funnel', @($end, 'partner body: stands (funnel)'), $false, $true, ''))) {
-    $got = Get-Verdict $case[1] $case[2] $case[3] $case[4]
+        @('finished', @(), $true, $true, '', $false),
+        @('FAIL: the game ended early', @($stands), $false, $false, '', $true),
+        @('FAIL: no finish, and it stands for nothing', @($stands, $goesOn), $false, $true, '', $true),
+        @('split: portals', @($stands), $false, $true, '', $true),
+        @('split: portals, gate wait a', @($stands), $false, $true, 'gate wait a', $true),
+        @('FAIL: fell bridge@7; back 0', @('recorded_partner: its body is released at track tick 7 (server tick 8): bridge', $stands), $false, $true, '', $true),
+        @("FAIL: stands for portals, the player's run at its end", @($stands, "test_drive: player 0's run has ended at 1 2 3"), $false, $true, '', $false),
+        @("FAIL: stands for gate wait a, the player's body stands for door", @('test_drive: its body stands at track tick 5 (server tick 6): door'), $false, $true, 'gate wait a', $false))) {
+    $got = Get-Verdict $case[1] $case[2] $case[3] $case[4] $case[5]
     if ($got -ne $case[0]) { throw "Get-Verdict: '$got' where '$($case[0])' was expected" }
 }
 
@@ -326,7 +335,7 @@ foreach ($run in $runs) {
 p2sr_wait 30
 engine_no_focus_sleep 0
 fps_max 0
-p2sr_test_drive_adaptive $(if ($Drive -eq 'adaptive') { 1 } else { 0 })
+p2sr_test_drive_adaptive $(if ($Drive -eq 'body') { 1 } else { 0 })
 p2sr_test_drive $driven
 $hold
 p2sr_wait 10
@@ -367,9 +376,8 @@ p2sr_pass
         # a stand it never went on from, nor caught up from: it stood for good. Not its stand
         # in the exit box when the run finished: the finish is what that stand waits for.
         $forGood = @($stood | Where-Object { $tick = $_.Groups[1].Value; -not ($wentOn | Where-Object { $_.Groups[1].Value -eq $tick }) -and -not ($caught | Where-Object { [int]$_.Groups[1].Value -ge [int]$tick }) -and -not ($finish.Count -and $_.Groups[2].Value -eq 'join wait' -and $_.Groups[3].Value -eq 'exit') })
-        $bodyStood = Get-All $lines 'recorded_partner: its body (?:goes on|still stands) (?:from|at) track tick (\d+) after (\d+) ticks \((\w+)\)'
-        $fell = Get-All $lines 'recorded_partner: its body is released at track tick (\d+) \(server tick \d+\): (\w+)'
-        $wentBack = Get-All $lines 'recorded_partner: goes back from track tick (\d+) to (\d+)'
+        $body = Get-Body $lines 'recorded_partner'
+        $driveBody = Get-Body $lines 'test_drive'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
         $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
@@ -385,16 +393,18 @@ p2sr_pass
         if ($Late -gt 0) {
             if ($forGood.Count) { $fails += 'stood for good' }
             if ($counts -and [int]$counts.Groups[4].Value -gt 0) { $fails += 'missed' }
-        } elseif ($Drive -eq 'exact') {
+        } else {
             if ($stood.Count) { $fails += 'stood' }
-            if (@($bodyStood | Where-Object { [int]$_.Groups[2].Value -gt 2 }).Count) { $fails += 'body stood' }
-            if ($fell.Count) { $fails += 'fell' }
+            if ($body.Longest -gt 2) { $fails += 'body stood' }
+            if ($body.Fell -ne '0') { $fails += 'fell' }
+            if ($driveBody.Longest -gt 2) { $fails += "player's body stood" }
+            if ($driveBody.Fell -ne '0') { $fails += 'player fell' }
             if ($null -ne $behind -and $behind -gt 6) { $fails += 'behind' }
         }
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
-            Result    = if ($one.Id) { Get-Verdict $lines ($time -ge 0) $passed $(if ($forGood.Count) { $forGood[-1].Groups[2].Value + ' ' + $forGood[-1].Groups[3].Value } else { '' }) } elseif ($fails.Count) { 'FAIL: ' + ($fails -join ', ') } else { 'pass' }
+            Result    = if ($one.Id) { Get-Verdict $lines ($time -ge 0) $passed $(if ($forGood.Count) { $forGood[-1].Groups[2].Value + ' ' + $forGood[-1].Groups[3].Value } else { '' }) ($otherRoute -contains $one.Id) } elseif ($fails.Count) { 'FAIL: ' + ($fails -join ', ') } else { 'pass' }
             Finished  = if ($time -ge 0) { 'yes' } else { 'no' }
             Time      = if ($time -ge 0) { "$time" } else { '-' }
             WR        = if ($wr -ge 0) { "$wr" } else { '?' }
@@ -409,9 +419,9 @@ p2sr_pass
             Stood     = if ($forGood.Count) { ($forGood | ForEach-Object { "$($_.Groups[2].Value) $($_.Groups[3].Value)@$($_.Groups[1].Value)" }) -join ', ' } else { '0' }
             Waited    = "$(($wentOn | ForEach-Object { [int]$_.Groups[2].Value } | Measure-Object -Sum).Sum + 0)"
             CaughtUp  = "$($caught.Count)"
-            Body      = if ($bodyStood.Count) { ($bodyStood | ForEach-Object { "$($_.Groups[3].Value) $($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ' } else { '0' }
-            Fell      = if ($fell.Count) { (($fell | ForEach-Object { "$($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ') + "; back $($wentBack.Count)" } else { '0' }
-            Player    = "$($drivePlaced.Count) teleports" + $(if ($driveOff.Count) { ", off $($driveOff[-1].Groups[1].Value) avg, $($driveOff[-1].Groups[2].Value) max" } else { '' })
+            Body      = $body.Stood
+            Fell      = $body.Fell
+            Player    = "$($drivePlaced.Count) teleports" + $(if ($driveOff.Count) { ", off $($driveOff[-1].Groups[1].Value) avg, $($driveOff[-1].Groups[2].Value) max" } else { '' }) + "; stood $($driveBody.Stood); fell $($driveBody.Fell)"
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }
         if ($one.Id) { $row.Insert(2, 'PlayerRun', "$($one.Id) ($($one.Ticks))") }
