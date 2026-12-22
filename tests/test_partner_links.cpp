@@ -1067,6 +1067,22 @@ namespace p2sr::tests {
 				ok = expect_true( demo.m_links.empty( ), "no gel link without a sprayer in the map" ) && ok;
 			}
 
+			// it stands up in the air: its feet drop, no bounce.
+			{
+				replay_demo_t        demo = partner_demo( );
+				demos::robot_track_t track;
+				bounce_onto( demo, track );
+				for( std::int32_t tick = 0; tick <= 24; ++tick ) {
+					demos::track_moment_t moment{ };
+					moment.m_tick   = tick;
+					moment.m_ducked = tick < 14;
+					track.m_moments.push_back( moment );
+				}
+				std::vector< gel_move_t > moves;
+				gel_moves( demo.m_moments, track, sprayed, 0, moves );
+				ok = expect_true( moves.empty( ), "standing up in the air is no gel move" ) && ok;
+			}
+
 			// a step up a ledge: up 8 in a moment, standing all along.
 			{
 				replay_demo_t        demo = partner_demo( );

@@ -1797,8 +1797,9 @@ offset or slot the client uses yet; the build-out steps add their own notes.
   by the portal's data description at `0x10390d40`) directly, so the portal opens on the tick the
   command runs: the delay is the command running late.
 - **Positions:** the guest's own recorded positions, keyed by the command before each packet, match
-  the server's positions of the guest in the host's demo on the same tick: they are already on
-  the run's clock. Only the commands are early against them.
+  the server's positions of the guest in the host's demo on the same tick, give or take the
+  guest's clock: it runs up to 4 ticks off the server's, 5 in a lag spike (84831 at 1012), so a
+  position is on the server tick of its packet, less one.
 - **The shot's eye:** casting each orange shot of the Buttons run from the recorded position
   `tick_count` + 3 or 4 ticks later, with the press's own angles, lands on the portal the run
   opened (0 units off on the second room's floor); from the position at `tick_count` - 1, as the

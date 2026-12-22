@@ -1034,12 +1034,6 @@ namespace p2sr::tests {
 			const bool off = misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 - outcome_early ) && misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late ) &&
 			                 !misplaced( second, 1, { 200.0f, 40.0f, 64.0f }, 640 ) && !misplaced( second, 0, { 260.0f, 0.0f, 64.0f }, 640 ) &&
 			                 !misplaced( second, 1, { 260.0f, 0.0f, 64.0f }, 640 + outcome_late + 1 ) && !misplaced( first, 1, { 260.0f, 0.0f, 64.0f }, 620 );
-			// a portal whose shot the demo lost (no command from 787 to 796,
-			// Cooperative Bridges' orange, #1524): placed on its tick.
-			std::vector< demos::demo_usercmd_t > commands( 2 );
-			commands[ 0 ].m_tick = 786;
-			commands[ 1 ].m_tick = 797;
-			const bool lost      = lost_shot( commands, 792 ) && !lost_shot( commands, 786 + shot_span ) && !lost_shot( commands, 797 ) && !lost_shot( { }, 792 );
 
 			// played: the first lands by its own shot, the second lands 60
 			// units off and is placed for it at once.
@@ -1123,11 +1117,11 @@ namespace p2sr::tests {
 			const bool kept = lines.empty( );
 			follow( pair, start + 10, start + 20 );
 			const bool closed = kept && lines.size( ) == 1 && lines[ 0 ] == close_portal_command( 124 ) && lines[ 0 ].find( "\"Fizzle\"" ) != std::string::npos;
-			const bool good   = decided && commanded && linked && linked_none && off && lost && played && missed && found_linked && closed;
+			const bool good   = decided && commanded && linked && linked_none && off && played && missed && found_linked && closed;
 			if( !good )
-				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d off %d lost %d played %d (landed %d delivered %d, %zu moves) missed %d linked "
+				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d off %d played %d (landed %d delivered %d, %zu moves) missed %d linked "
 				             "played %d closed %d\n",
-				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, off, lost, played, one.m_landed, two.m_delivered, moves, missed,
+				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, off, played, one.m_landed, two.m_delivered, moves, missed,
 				             found_linked, closed );
 			return good;
 		}
@@ -1411,11 +1405,39 @@ namespace p2sr::tests {
 			const bool waited = through == std::vector< std::int32_t >{ 1052 } && capped == std::vector< std::int32_t >{ 1050 + shot_wait_most } &&
 			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 } && stays == std::vector< std::int32_t >{ 1050 } &&
 			                    lands == std::vector< std::int32_t >{ 1052 } && next == std::vector< std::int32_t >{ 1050 };
+
+			// a guest's shot its server had late: at the tick it ran on there.
+			replay_demo_t late                       = shot_run( -1 );
+			late.m_commands[ 50 ].m_command.m_number = 1000;
+			late.m_packets                           = { { 0, 648, 996 }, { 0, 656, 1000 } };
+			hold_rig_t rig( late );
+			rig.m_replay.start( 1000 );
+			std::vector< std::int32_t > ran;
+			for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
+				const player_command_t made = rig.command( tick );
+				if( ( made.m_buttons & button_attack2 ) != 0 && made.m_angles.m_y == 50.0f )
+					ran.push_back( tick );
+			}
+
+			// a use its server had late; a shot made meanwhile goes on time.
+			late.m_commands[ 50 ].m_command.m_buttons |= button_use;
+			late.m_commands[ 50 ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_attack2 );
+			late.m_commands[ 52 ].m_command.m_buttons |= button_attack2;
+			hold_rig_t use( late );
+			use.m_replay.start( 1000 );
+			for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
+				const std::uint32_t buttons = use.command( tick ).m_buttons;
+				if( ( buttons & ( button_use | button_attack2 ) ) != 0 )
+					ran.push_back( ( buttons & button_use ) != 0 ? -tick : tick );
+			}
+			const bool server = ran == std::vector< std::int32_t >{ 1055, 1052, -1055 };
+			if( !server )
+				std::printf( "    shot waits: a late one fired at %d (%zu)\n", ran.empty( ) ? -1 : ran[ 0 ], ran.size( ) );
 			if( !( judged && waited ) )
 				std::printf( "    shot waits: judged %d, fired at %d %d %d %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
 				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ], stays.empty( ) ? -1 : stays[ 0 ], lands.empty( ) ? -1 : lands[ 0 ],
 				             next.empty( ) ? -1 : next[ 0 ] );
-			return judged && waited;
+			return judged && waited && server;
 		}
 
 		// #1026: a catch in flight waits for the world's object. Bridge

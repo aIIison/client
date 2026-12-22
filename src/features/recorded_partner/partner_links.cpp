@@ -741,6 +741,15 @@ namespace p2sr::recorded_partner {
 			return std::hypot( velocity.m_x, velocity.m_y );
 		}
 
+		// it crouched or stood up in (from, to]: in the air that moves its feet.
+		bool crouched( const demos::robot_track_t& track, std::int32_t from, std::int32_t to ) noexcept {
+			for( std::size_t index = 1; index < track.m_moments.size( ); ++index ) {
+				if( track.m_moments[ index ].m_tick > from && track.m_moments[ index ].m_tick <= to && track.m_moments[ index ].m_ducked != track.m_moments[ index - 1 ].m_ducked )
+					return true;
+			}
+			return false;
+		}
+
 		// the gain at index is a bounce: see gel_moves.
 		bool bounce( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, const demos::map_io_t& io, std::size_t index ) {
 			const demos::demo_moment_t& before = moments[ index - 1 ];
@@ -758,6 +767,8 @@ namespace p2sr::recorded_partner {
 				jump |= ( ( moments[ at ].m_buttons | moments[ at ].m_buttons_seen ) & button_jump ) != 0;
 			if( rise - top < bounce_gain || ( jump && rise < jump_cap ) || tripped( track, before.m_tick - 3, now.m_tick + 1 ) ||
 			    robot_entity( demos::ground_at( track, before.m_tick ) ) )
+				return false;
+			if( crouched( track, moments[ index >= 2 ? index - 2 : 0 ].m_tick, now.m_tick + 1 ) )
 				return false;
 			if( demos::funnel_at( track, before.m_tick ) >= 0 || demos::funnel_at( track, now.m_tick ) >= 0 || pushed( io, before.m_position ) || pushed( io, now.m_position ) )
 				return false;

@@ -558,7 +558,11 @@ namespace p2sr::recorded_partner {
 		demos::read_server_ticks( data, size, ticks );
 		demos::read_runner( data, size, demo.m_runner_states );
 		demo.m_lag = demos::command_lag( demo.m_commands, ticks );
+		if( demo.m_lag > 0 )
+			demos::take_server_ticks( demo.m_moments, ticks );
 		to_run_clock( demo.m_commands, demo.m_moments, std::max( demo.m_lag, 0 ) );
+		if( demo.m_lag > 0 )
+			demo.m_packets = ticks;
 		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
 		demo.m_timer_seen  = demos::timer_last_tick( demo.m_runner_states );
 		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks );
@@ -1321,24 +1325,29 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	// a new shot with the other player going into its pair waits (off the
-	// command's shot buttons) as shot_until has it; then it is fired with
-	// its own view.
+	// a new shot or use of a guest's that its server had late waits (off the
+	// command's buttons) until its player was where it was made; a shot with the
+	// other player going into its pair as shot_until has it. then it is made
+	// with its own view.
 	void Replay::wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command ) {
 		constexpr std::uint32_t shot = button_attack | button_attack2;
 		if( tick > m_shot_decided ) {
 			m_shot_decided = tick;
 			if( m_shot_from < 0 ) {
-				const std::uint32_t pressed = recorded.m_buttons & shot & ~( before ? before->m_buttons : 0u );
-				if( pressed != 0 && shot_until( pressed, tick ) > tick ) {
+				const std::uint32_t pressed = recorded.m_buttons & ( shot | button_use ) & ~( before ? before->m_buttons : 0u );
+				const std::int32_t  until   = pressed != 0 ? shot_until( pressed, tick ) : -1;
+				m_shot_ran                  = pressed != 0 ? demos::ran_tick( m_demo.m_packets, recorded.m_number ) : -1;
+				if( until > tick || m_shot_ran > tick ) {
 					m_shot_from = tick;
 					m_shot      = command;
-					console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick,
-					                shot_until( pressed, tick ) );
+					// only what was pressed: a shot made while a use waits still goes.
+					m_shot.m_buttons = pressed;
 				}
-			} else if( const std::int32_t until = shot_until( m_shot.m_buttons & shot, m_shot_from ); m_shot_fire < 0 && ( until < 0 || tick >= until ) ) {
+				if( until > tick )
+					console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick, until );
+			} else if( const std::int32_t until = shot_until( m_shot.m_buttons, m_shot_from ); m_shot_fire < 0 && tick >= m_shot_ran && ( until < 0 || tick >= until ) ) {
 				m_shot_fire = tick;
-				console_detail( "[p2sr] %s: its shot of run tick %d is fired at %d\n", m_name, m_shot_from, tick );
+				console_detail( "[p2sr] %s: its shot or use of run tick %d is made at %d\n", m_name, m_shot_from, tick );
 			}
 		}
 		if( m_shot_from < 0 )
@@ -1348,10 +1357,10 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 		if( tick == m_shot_fire ) {
-			command.m_buttons |= m_shot.m_buttons & shot;
+			command.m_buttons |= m_shot.m_buttons;
 			command.m_angles = m_shot.m_angles;
 		} else if( tick >= m_shot_from )
-			command.m_buttons &= ~shot;
+			command.m_buttons &= ~( m_shot.m_buttons | ( ( m_shot.m_buttons & shot ) != 0 ? shot : 0u ) );
 	}
 
 	// the command the player made for the run's tick the engine asks
