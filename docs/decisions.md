@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The Linux raw mouse work is measured by a script
+**Decision:** nobody should need a fast mouse, or have to try anything by hand, for the raw mouse work on Linux.
+It is measured automatically, in a way that also works under WSL.
+**Means:** #1165 sends made-up motion to the hidden game and times the game thread per report, not the frame
+rate. That number decides whether the thread is ported or the issue closed as not needed. #1289 (the
+viewsnaps' divider and angle decay fixes on Linux) no longer waits for it.
+
 ### 2026-12-22 · maintainer · The map goes as in the recorded partner's run
 **Decision:** the maps on which the recorded partner still had small faults are fixed before beta.11. What
 a dropper lets fall is partly chance and often decides a route, so it should come as it did in the run.
