@@ -236,6 +236,8 @@ namespace p2sr {
 		std::uint8_t  m_impulse;
 		std::int16_t  m_mouse_x;
 		std::int16_t  m_mouse_y;
+		std::int16_t  m_used;          // the entity it uses, 0 for none: the server uses what the client found
+		std::int16_t  m_used_through;  // the prop_portal it is used through, 0 for none
 	};
 
 	// fills the command for the tick a player's client made it on; false

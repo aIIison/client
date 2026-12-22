@@ -309,6 +309,22 @@ namespace p2sr::recorded_partner {
 		       apart( position, outcome.m_position ) <= portal_reach;
 	}
 
+	bool tapped( const std::vector< partner_outcome_t >& outcomes, std::size_t index ) noexcept {
+		const partner_outcome_t& one = outcomes[ index ];
+		if( one.m_kind == outcome_kind_t::release ) {
+			for( ++index; index < outcomes.size( ) && outcomes[ index ].m_tick - one.m_tick <= outcome_late; ++index ) {
+				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::press )
+					return true;
+			}
+		} else if( one.m_kind == outcome_kind_t::press ) {
+			while( index-- > 0 && one.m_tick - outcomes[ index ].m_tick <= outcome_late ) {
+				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::release )
+					return outcomes[ index ].m_delivered >= 0;
+			}
+		}
+		return false;
+	}
+
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept {
 		return outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == portal + 1 && tick >= outcome.m_tick - outcome_early && tick <= outcome.m_tick + outcome_late &&
 		       apart( position, outcome.m_position ) > portal_reach;
@@ -459,6 +475,31 @@ namespace p2sr::recorded_partner {
 			return false;
 		found.m_position = outcome.m_position;
 		return true;
+	}
+
+	void Replay::use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command ) {
+		server_entity_t found{ };
+		if( recorded.m_used <= 0 || !m_sources.m_entity )
+			return;
+		std::int32_t through{ };
+		if( recorded.m_used_through > 0 ) {
+			const demos::gate_t* portal  = gate_of( m_demo.m_gates, demos::gate_kind_t::portal, recorded.m_used_through, tick );
+			const bool           swapped = portal && m_swap_portals && portal->m_owner - 1 == m_slot;
+			through                      = portal && portal->m_owner > 0 ? live_portal( portal->m_owner - 1, swapped ? 3 - portal->m_portal : portal->m_portal, m_last_tick ) : -1;
+			if( through < 0 )
+				return;
+		}
+		// an object may be made during the run: found as a pickup's. the map's
+		// have the run's index.
+		std::int32_t index = recorded.m_used;
+		const auto   held  = std::find_if( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
+            return one.m_entity == recorded.m_used && one.m_to >= tick && !one.m_path.empty( );
+        } );
+		if( held != m_demo.m_held.end( ) ? !ours( recorded.m_used, held->m_path.front( ).m_position, index, found )
+		                                 : !m_sources.m_entity( m_sources.m_context, index, found ) || carriable( found.m_class ) )
+			return;
+		command.m_used         = static_cast< std::int16_t >( index );
+		command.m_used_through = static_cast< std::int16_t >( through );
 	}
 
 	bool Replay::in_hands( const server_entity_t& object ) const noexcept {
@@ -659,7 +700,7 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) )
 				continue;
 			arm( outcome );
-			const std::int32_t due = outcome.m_tick + ( outcome.m_misplaced ? 0 : outcome_late );
+			const std::int32_t due = outcome.m_tick + ( outcome.m_misplaced || tapped( list, index ) ? 0 : outcome_late );
 			if( tick < due )
 				continue;
 			if( tick - due > outcome_late ) {

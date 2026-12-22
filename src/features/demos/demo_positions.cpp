@@ -102,26 +102,11 @@ namespace p2sr::demos {
 
 	bool packet_server_tick( const frame_t& frame, std::int32_t& tick ) noexcept {
 		message_bits_t message{ frame.m_body, frame.m_body_size * 8, 0 };
-		if( frame.m_command != command_packet )
+		if( frame.m_command != command_packet || message.read( message_type_bits ) != message_tick )
 			return false;
-		if( message.read( message_type_bits ) == message_tick ) {
-			tick = static_cast< std::int32_t >( message.read( 32 ) );
-			return true;
-		}
 
-		// a packet can start with another message: the walk stops at the tick.
-		std::int32_t found{ -1 };
-		walk_messages(
-		    frame.m_body, frame.m_body_size,
-		    []( void* context, const net_message_t& one ) {
-			    if( one.m_type == net_tick )
-				    *static_cast< std::int32_t* >( context ) = static_cast< std::int32_t >( one.m_tick );
-			    return one.m_type != net_tick;
-		    },
-		    &found );
-		if( found >= 0 )
-			tick = found;
-		return found >= 0;
+		tick = static_cast< std::int32_t >( message.read( 32 ) );
+		return true;
 	}
 
 	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks ) {

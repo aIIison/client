@@ -402,8 +402,10 @@ buttons), so the HUD's values come from the demo file.
   number 32, tick 32, the three view angles and the forward, side and up moves (32-bit floats),
   buttons 32, impulse 8, weapon 11 (its subtype 6 has its own bit, written only after a weapon),
   mouse x and y 16 each (signed). Then come Portal 2's own fields, not in the public SDK: the
-  `CUserCmd` fields at `+0x3e` and `+0x40` (signed 16), `+0x42` (16) and `+0x44` (8). What they
-  hold isn't traced; in a coop board demo `+0x42` was 1 in every command and `+0x3e` set once.
+  `CUserCmd` fields at `+0x3e` and `+0x40` (signed 16), `+0x42` (16) and `+0x44` (8). The first
+  two are the entity the command uses and the portal it uses it through
+  ([input_hud.md](input_hud.md)). What the others hold isn't traced; in a coop board demo `+0x42`
+  was 1 in every command.
   The body is padded to whole bytes. The buttons are the game state's `button_*` bits.
 - **Against an empty command (#795):** a field that isn't there is 0, not the previous command's.
   - **Module:** `client.dll` (SHA-256 `1b22a500…f536f66d`), read in the Ghidra output of the

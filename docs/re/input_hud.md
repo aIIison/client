@@ -132,10 +132,27 @@ on the batch before the original copies it into the player's command context. No
     `+0x28`, `+0x3c`, `+0x44`; 16 bits at `+0x38`, `+0x3a`, `+0x3e`, `+0x40`, `+0x42`; 32 bits
     elsewhere) and reads each with `sub_5FAD20`. The layout is also what both compilers give the
     same members on x86, so `sdk::CUserCmd` (`src/engine/interfaces/server.h`) is one struct.
-- **What is replaced:** view angles, the three moves, buttons, impulse and the mouse. Kept: the
-  number, tick and random seed (so the server still orders the commands, drops repeats and seeds
-  its randomness as before), the weapon (an entity index of the game that made the inputs) and
-  Portal 2's own fields, whose meaning isn't traced.
+- **What is replaced:** view angles, the three moves, buttons, impulse, the mouse and what the
+  command uses (`+0x3e`, `+0x40`, below). Kept: the number, tick and random seed (so the server
+  still orders the commands, drops repeats and seeds its randomness as before), the weapon (an
+  entity index of the game that made the inputs) and `+0x42` and `+0x44`.
+- **What a command uses:** `+0x3e` is the entity its client found for `+use` and `+0x40` the
+  `prop_portal` it found it through, both entity indices, 0 for none (`m_used`,
+  `m_used_through`).
+  - **Module:** `server.dll`, SHA-256 `012cfbc8…6c84ad`. Read with a capstone disassembly of a
+    copy (REA had no decompiler on that computer): a byte scan for 16-bit reads at `+0x3e`, then
+    the reads of the player fields it fills. No signature is needed: only the fields' offsets are
+    used, checked by `static_assert`.
+  - The function at `0x1035e060`, given the player and a command, takes both (at `0x1035e3cd`
+    and `0x1035e3e2`), makes one below 0 or not below 2048 a 0, and keeps the two entities'
+    handles in the player at `+0x135c` and `+0x1360`, -1 for none.
+  - The player's use, at `0x1035fa20`, takes the entity at `+0x135c`. Only when there is none it
+    calls the server's own search (`0x10371210`).
+  - The WR demos agree: Buttons' blue has 49 at `+0x3e` in its command 624 (its `prop_button`,
+    pressed at 625), 44 through portal 1122 at 1037; Catapult Catch's orange 1001 (the cube it
+    picks up at 567) at 565.
+  - **Linux:** `CServerGameClients::ProcessUsercmds` clears 16 bits at the same two offsets
+    (above); the reads weren't looked for there.
 - **Every command in the batch:** the backups too, each by its own `tick_count`. The server runs
   the newest `count` and, after packet loss, `dropped` backups (see above), so each gets the
   inputs for its own tick whichever runs.

@@ -798,6 +798,17 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
 - **Landing.** An outcome heard from `outcome_early` (6) ticks before the run's moment to
   `outcome_late` (6) after it happened on its own. A portal of the partner's that lands within
   `portal_reach` of the run's, the same one of the pair, is one too.
+- **Its own uses.** The server uses what the command says its client found, and looks for itself
+  only without one ([input_hud.md](re/input_hud.md)). A recorded command goes in with it, as our
+  entity and our portal (`Replay::use_ours`). Without it the partner's `+use` often found
+  nothing, and the button's door opened `outcome_late` late: Buttons' second door 6 ticks, and
+  Catapult Catch's exit door 7, as the driven orange never had the cube in hand that presses its
+  button.
+- **A tap.** A floor button the run let go of and pressed again within `outcome_late` is let go of
+  and pressed on the run's own ticks (`tapped`): between a guest's packets our path is smoothed
+  and stays on the button, so waiting only opened Fling Crushers' start door 8 ticks late. Every
+  other press waits: our own touch a tick after a `PressIn` presses the button once more (seen in
+  Flings, `button_ball-button` at 1041 and 1042), and a counter would count both.
 - **Doing it.** Otherwise, `outcome_late` after the run's moment, it is done on that entity with
   the partner as the activator (`deliver_command`, `EntFireByHandle`): `PressIn` for a floor
   button's press, `PressOut` for its release, `Use` for a use button and for a pickup, the
@@ -834,7 +845,7 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
   orange's pair at 1529, is put back at the socket on the next tick (#1515).
 - **The log** names each one ("its press of button_fling_1 (run tick 682) happened in our game at
   run tick 684", "its press of button_fling_1 at run tick 688 didn't happen in our game by run
-  tick 694, so it is done for it") and, at the run's end, "of its run's N outcomes, A happened in
+  tick 688, so it is done for it") and, at the run's end, "of its run's N outcomes, A happened in
   our game, D were done for it and M were missed". Test drives (`p2sr_test_drive`) sync their
   outcomes too.
 
