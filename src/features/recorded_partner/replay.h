@@ -143,13 +143,20 @@ namespace p2sr::recorded_partner {
 	inline constexpr float portal_mouth{ 56.0f };
 	bool                   going_into( const player_state_t& other, const vector_t& portal ) noexcept;
 
-	// the server tick a guest's shot or use ran on; -1 when no packet tells. a
+	// the server tick a guest's shot ran on, from its portal; -1 without one. a
 	// portal is there from the tick after its shot on, and the host's demo has
 	// every tick: a shot whose portal that one saw come up between the packets
-	// around it ran the tick before. any other goes by its packets
-	// (demos::ran_tick), which can be a tick or two off: Vertical Flings'
-	// orange 748 ran on 750, not 749, from where it missed.
+	// around it ran the tick before.
+	std::int32_t shot_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept;
+	// the same for a shot or use; without a portal by its packets
+	// (demos::ran_tick), which can be a tick or two off: Vertical Flings' orange
+	// 748 ran on 750, not 749, from where it missed. -1 when no packet tells.
 	std::int32_t made_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept;
+
+	// a guest's shot that ran before its command's own tick (the demo's lag is
+	// one figure for the run) goes on the tick it ran on, with its view (Fling
+	// Crushers' orange 560 on 559). one that ran later waits (Replay::wait_shot).
+	void time_shots( replay_demo_t& demo );
 
 	// a guest's jump key goes on the first tick its path is off the ground at,
 	// where its own demo says it jumped. its commands ran some ticks later than

@@ -404,6 +404,7 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   where it was made, then goes with its own view (`made_tick`): the tick before its portal is in the host's
   demo, which has every tick; for a use, or a shot without a portal, as far between its packets as its
   command (`demos::ran_tick`).
+  One it had sooner goes on that tick too, moved there at the load (`time_shots`).
 - **A guest's jump key** goes on the first tick its path is off the ground (`time_jumps`, at the load),
   where its own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing:
   the jump never counted, and without one the game doesn't leave the crouch key out in the air
@@ -442,7 +443,7 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
   last placed it. With neither it is missed, and logged.
 - **A shot waits** up to 4 ticks while R is going into the pair it would move (`shot_until`,
   `going_into`): a tick or two off the run's order, R would come out of the wrong portal. No longer than
-  P's own next step through that portal allows.
+  P's own next step through that portal allows. Not in Exact.
 
 ## Presses made together
 

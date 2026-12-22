@@ -755,6 +755,7 @@ namespace p2sr::recorded_partner {
 				strikes_on_held( m_load.m_strikes, m_load.m_held );
 			demos::take_grounds( m_load.m_lag > 0 ? partner : runner, m_load.m_lag > 0 ? hosts : seen );
 			time_jumps( m_load, partner );
+			time_shots( m_load );
 			if( has_partner )
 				build_body( m_load, partner, has_runner ? &runner : nullptr );
 			if( m_load_ok )
@@ -1326,7 +1327,7 @@ namespace p2sr::recorded_partner {
 	std::int32_t Replay::shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept {
 		const own_portal_t& one = m_own_portals[ 0 ];
 		const own_portal_t& two = m_own_portals[ 1 ];
-		if( !one.m_known || !two.m_known || ( buttons & ( button_attack | button_attack2 ) ) == 0 )
+		if( m_exact || !one.m_known || !two.m_known || ( buttons & ( button_attack | button_attack2 ) ) == 0 )
 			return -1;
 		const std::int32_t moved = ( buttons & button_attack ) != 0 ? 0 : 1;
 		if( going_into( m_watched, m_own_portals[ moved ].m_position ) ) {
@@ -1346,7 +1347,7 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	std::int32_t made_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept {
+	std::int32_t shot_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept {
 		const auto to = demos::packet_after( demo.m_packets, command.m_number );
 		if( to == demo.m_packets.end( ) )
 			return -1;
@@ -1356,7 +1357,43 @@ namespace p2sr::recorded_partner {
 			    ( pressed & ( gate.m_portal == 1 ? button_attack : button_attack2 ) ) != 0 && gate.m_open > ( to - 1 )->m_server && gate.m_open <= to->m_server )
 				return gate.m_open - 1;
 		}
-		return demos::ran_tick( demo.m_packets, command.m_number );
+		return -1;
+	}
+
+	std::int32_t made_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept {
+		const std::int32_t shot = shot_tick( demo, command, pressed );
+		return shot >= 0 ? shot : demos::ran_tick( demo.m_packets, command.m_number );
+	}
+
+	namespace {
+		// the place in the commands of a tick's own: one more of the command
+		// before it where the client's clock skipped the tick.
+		std::size_t command_on( std::vector< demos::demo_usercmd_t >& commands, std::int32_t tick ) {
+			auto at = std::lower_bound( commands.begin( ), commands.end( ), tick, []( const demos::demo_usercmd_t& command, std::int32_t wanted ) { return command.m_tick < wanted; } );
+			if( at != commands.begin( ) && ( at == commands.end( ) || at->m_tick != tick ) ) {
+				demos::demo_usercmd_t copy = *( at - 1 );
+				copy.m_tick                = tick;
+				at                         = commands.insert( at, copy );
+			}
+			return static_cast< std::size_t >( at - commands.begin( ) );
+		}
+	}
+
+	void time_shots( replay_demo_t& demo ) {
+		constexpr std::uint32_t               shot     = button_attack | button_attack2;
+		std::vector< demos::demo_usercmd_t >& commands = demo.m_commands;
+		for( std::size_t index = 1; index < commands.size( ); ++index ) {
+			const demos::demo_usercmd_t press   = commands[ index ];
+			const std::uint32_t         pressed = press.m_command.m_buttons & ~commands[ index - 1 ].m_command.m_buttons & shot;
+			const std::int32_t          made    = pressed != 0 ? shot_tick( demo, press.m_command, pressed ) : -1;
+			if( made < 0 || made >= press.m_tick || made <= commands.front( ).m_tick )
+				continue;
+			std::size_t at                    = command_on( commands, made );
+			commands[ at ].m_command.m_angles = press.m_command.m_angles;
+			for( ; commands[ at ].m_tick < press.m_tick; ++at )
+				commands[ at ].m_command.m_buttons |= pressed;
+			index = at;
+		}
 	}
 
 	void time_jumps( replay_demo_t& demo, const demos::robot_track_t& partner ) {
@@ -1396,12 +1433,10 @@ namespace p2sr::recorded_partner {
 			while( made < to->m_server && path_at( demo.m_moments, made, path ) && path.m_position.m_z <= floor + ground_reach && path.m_velocity.m_z <= ground_rise )
 				++made;
 			const std::int32_t from = std::min( commands[ press ].m_tick, made - 1 );
-			for( demos::demo_usercmd_t& command : commands ) {
-				if( command.m_tick >= from && command.m_tick < made )
-					command.m_command.m_buttons &= ~static_cast< std::uint32_t >( button_jump );
-				else if( command.m_tick == made )
-					command.m_command.m_buttons |= button_jump;
-			}
+			std::size_t        at   = command_on( commands, made );
+			commands[ at ].m_command.m_buttons |= button_jump;
+			while( at-- > 0 && commands[ at ].m_tick >= from )
+				commands[ at ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_jump );
 		}
 	}
 

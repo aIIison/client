@@ -1472,9 +1472,10 @@ namespace p2sr::tests {
 				float m_rise;
 			};
 			// the path's places from the tick five before the first packet off the
-			// ground on, and the ticks its jump key was down on.
+			// ground on, and the ticks its jump key was down on. its client's clock
+			// skipped the ticks after hole up to the first packet off the ground.
 			const auto jumps = []( std::int32_t off, std::initializer_list< place_t > places, std::initializer_list< std::int32_t > pressed, bool jumped, std::int32_t from,
-			                       std::int32_t to ) {
+			                       std::int32_t to, std::int32_t hole = 700 ) {
 				replay_demo_t demo = walking_run( );
 				std::int32_t  tick = 0;
 				for( demos::demo_usercmd_t& command : demo.m_commands ) {
@@ -1492,6 +1493,10 @@ namespace p2sr::tests {
 				demo.m_runner_states = { { off - 3, -1.0f, false, true }, { off + 2, -1.0f, false, false, jumped } };
 				demos::robot_track_t track{ };
 				track.m_grounds = { { off - 20, -1 }, { off - 4, 0 }, { off, -1 } };
+				demo.m_commands.erase( std::remove_if( demo.m_commands.begin( ), demo.m_commands.end( ), [ & ]( const demos::demo_usercmd_t& command ) {
+					                       return command.m_tick > hole && command.m_tick <= off + 2;
+				                       } ),
+				                       demo.m_commands.end( ) );
 				time_jumps( demo, track );
 				std::vector< std::int32_t > down;
 				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
@@ -1513,10 +1518,12 @@ namespace p2sr::tests {
 			const ticks_t early = jumps( 686, { { -192.0f, 37.0f }, { -192.0f, 56.0f }, { -192.0f, 74.0f }, { -188.7f, 122.0f }, { -184.6f, 170.0f } }, { 684, 686 }, true, 680, 686 );
 			const ticks_t flat  = jumps( 646, { { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 66.2f, 66.0f } }, { 643, 644 }, true, 641, 647 );
 			const ticks_t near  = jumps( 618, { { 0.0f, 13.0f }, { 0.0f, 25.0f }, { 0.0f, 38.0f }, { 0.7f, 83.0f }, { 1.7f, 128.0f }, { 3.8f, 173.0f } }, { 617, 618, 620 }, true, 616, 619 );
-			const bool    same  = late == ticks_t{ 634, 635 } && fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } && early == ticks_t{ 684, 686 } && flat == ticks_t{ 647 } &&
+			// no command of its own there (Separation's 449): one more is made.
+			const ticks_t hole = jumps( 635, landing, { 632, 633, 635 }, true, 631, 633, 633 );
+			const bool    same = hole == ticks_t{ 634 } && late == ticks_t{ 634, 635 } && fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } && early == ticks_t{ 684, 686 } && flat == ticks_t{ 647 } &&
 			                  near == ticks_t{ 618, 620 };
 			if( !same ) {
-				for( const ticks_t& got : { late, fell, old, early, flat, near } ) {
+				for( const ticks_t& got : { late, fell, old, early, flat, near, hole } ) {
 					std::printf( "    jump ticks:" );
 					for( const std::int32_t tick : got )
 						std::printf( " %d", tick );
@@ -1524,6 +1531,47 @@ namespace p2sr::tests {
 				}
 			}
 			return same;
+		}
+
+		// a guest's shot of 650 that its server had by 647 (Fling Crushers'
+		// orange 560 on 559): there, with its view, also where its client's clock
+		// skipped the tick. a portal only its own demo saw tells nothing.
+		bool test_shot_ticks( ) {
+			using namespace recorded_partner;
+			const auto shot = []( std::uint8_t seen, bool hole ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_robot       = robot_t::orange;
+				for( demos::demo_usercmd_t& command : demo.m_commands ) {
+					command.m_command.m_number  = command.m_tick;
+					command.m_command.m_buttons = command.m_tick == 650 || command.m_tick == 651 ? button_attack2 : 0u;
+				}
+				demo.m_packets = { { 0, 645, 640 }, { 0, 649, 655 } };
+				demos::gate_t gate{ };
+				gate.m_kind   = demos::gate_kind_t::portal;
+				gate.m_owner  = portal_owner( robot_t::orange );
+				gate.m_portal = 2;
+				gate.m_open   = 648;
+				gate.m_seen   = seen;
+				demo.m_gates  = { gate };
+				if( hole )
+					demo.m_commands.erase( demo.m_commands.begin( ) + 46, demo.m_commands.begin( ) + 50 );
+				time_shots( demo );
+				std::vector< std::int32_t > down;
+				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
+					if( ( command.m_command.m_buttons & button_attack2 ) != 0 )
+						down.push_back( command.m_tick );
+				}
+				const demos::demo_usercmd_t* first = demos::usercmd_at( demo.m_commands, down.front( ) );
+				if( first->m_command.m_angles.m_y != 50.0f )
+					down.clear( );
+				return down;
+			};
+			using ticks_t       = std::vector< std::int32_t >;
+			const ticks_t moved = shot( demos::seen_by_blue, false ), skipped = shot( demos::seen_by_blue, true ), untold = shot( demos::seen_by_orange, false );
+			const bool    good = moved == ticks_t{ 647, 648, 649, 650, 651 } && skipped == ticks_t{ 647, 650, 651 } && untold == ticks_t{ 650, 651 };
+			if( !good )
+				std::printf( "    shot ticks: %zu, %zu and %zu, not 5, 3 and 2\n", moved.size( ), skipped.size( ), untold.size( ) );
+			return good;
 		}
 
 		// #1026: a shot of its own waits while the other player is going into
@@ -1571,8 +1619,10 @@ namespace p2sr::tests {
 			};
 			// the run's portal knows the tick its shot was made on.
 			bool       marked = true;
-			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired, std::int32_t landing = -1, std::int32_t needed = -1 ) {
+			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired, std::int32_t landing = -1, std::int32_t needed = -1,
+			                           bool exact = false ) {
 				hold_rig_t rig( shot_run( landing, needed ) );
+				rig.m_replay.set_exact( exact );
 				rig.m_replay.start( 1000 );
 				if( placed )
 					rig.m_replay.portal( { 0, 0, { 500.0f, 0.0f, 0.0f }, 1001 } );
@@ -1596,7 +1646,7 @@ namespace p2sr::tests {
 			// fires at once when the run's lands on the next tick (Lasers').
 			player_state_t staying = falling;
 			staying.m_position     = { 500.0f, 0.0f, 40.0f };
-			std::vector< std::int32_t > through, capped, clear, unplaced, stays, lands, next, needed, at_once;
+			std::vector< std::int32_t > through, capped, clear, unplaced, stays, lands, next, needed, at_once, on_run;
 			played( falling, true, 1052, through );
 			played( falling, true, 1100, capped );
 			played( far, true, 1100, clear );
@@ -1607,10 +1657,13 @@ namespace p2sr::tests {
 			// its own step through the portal ends the wait (Funnel Catch's 713).
 			played( falling, true, 1100, needed, 651, 654 );
 			played( falling, true, 1100, at_once, 651, 653 );
+			// Exact waits for nobody.
+			played( falling, true, 1100, on_run, 651, -1, true );
 			const bool waited = through == std::vector< std::int32_t >{ 1052 } && capped == std::vector< std::int32_t >{ 1050 + shot_wait_most } &&
 			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 } && stays == std::vector< std::int32_t >{ 1050 } &&
 			                    lands == std::vector< std::int32_t >{ 1052 } && next == std::vector< std::int32_t >{ 1050 } &&
-			                    needed == std::vector< std::int32_t >{ 1051 } && at_once == std::vector< std::int32_t >{ 1050 } && marked;
+			                    needed == std::vector< std::int32_t >{ 1051 } && at_once == std::vector< std::int32_t >{ 1050 } &&
+			                    on_run == std::vector< std::int32_t >{ 1050 } && marked;
 
 			// a guest's shot its server had late: at the tick it ran on there.
 			replay_demo_t late                       = shot_run( -1 );
@@ -3143,6 +3196,7 @@ namespace p2sr::tests {
 		    { "partner gates portal serves", test_portal_serves },
 		    { "partner gates shot waits", test_shot_waits },
 		    { "partner jump ticks", test_jump_ticks },
+		    { "partner shot ticks", test_shot_ticks },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
