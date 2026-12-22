@@ -110,6 +110,7 @@ public static class GameLauncher {
 			throw;
 		}
 		lock (Jobs) { Jobs[proc.Id] = job; Desktops[proc.Id] = desktop; }
+		try { Child.EndWithScript(proc); } catch { Finish(proc.Id); throw; }
 		// fail closed: a game on the player's desktop whose focus calls aren't
 		// blocked would show its window and could take the focus and the mouse.
 		if (!ownDesktop && !focusBlocked) {
@@ -311,6 +312,32 @@ static class Child {
 	static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr attributes);
 	[DllImport("user32.dll", EntryPoint = "CloseDesktop")] static extern bool CloseDesktopHandle(IntPtr desktop);
 	const uint GENERIC_ALL = 0x10000000;
+
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+	[DllImport("kernel32.dll", SetLastError = true)] static extern bool SetInformationJobObject(IntPtr job, int infoClass, IntPtr info, int size);
+	[DllImport("kernel32.dll", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+	const int JobObjectExtendedLimitInformation = 9, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK = 0x1000, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+
+	// a job this script's process holds the only handle of: Windows ends the
+	// games in it when the script ends for any reason, a kill included. What a
+	// game starts itself (Steam) stays out of it.
+	static readonly IntPtr EndsWithScript = CreateEndingJob();
+	static IntPtr CreateEndingJob() {
+		IntPtr job = CreateJobObject(IntPtr.Zero, null);
+		if (job == IntPtr.Zero) throw new Win32Exception();
+		int size = IntPtr.Size == 8 ? 144 : 112;  // JOBOBJECT_EXTENDED_LIMIT_INFORMATION, LimitFlags at 16
+		IntPtr info = Marshal.AllocHGlobal(size);
+		try {
+			Marshal.Copy(new byte[size], 0, info, size);
+			Marshal.WriteInt32(info, 16, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK);
+			if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, info, size)) throw new Win32Exception();
+		} finally { Marshal.FreeHGlobal(info); }
+		return job;
+	}
+
+	public static void EndWithScript(Process game) {
+		if (!AssignProcessToJobObject(EndsWithScript, game.Handle) && !game.HasExited) throw new Win32Exception();
+	}
 
 	// a desktop in this window station that nobody switches to.
 	public static IntPtr CreateDesktop(string name) {
