@@ -57,12 +57,28 @@ namespace p2sr::demos {
 		std::int32_t m_dropped;
 	};
 
+	// what a demo's packets show of the cubes and balls players can carry: one that
+	// moved, one a player has in hand from then on, one let go, and one that is gone.
+	enum class object_event_t : std::uint8_t {
+		moved,
+		held,
+		dropped,
+		gone,
+	};
+	struct object_place_t {
+		std::int32_t   m_entity;
+		object_event_t m_event;
+		demo_moment_t  m_place;  // the server's tick, and where one that moved is
+	};
+
 	// a dropped object is followed this long at most.
 	inline constexpr std::int32_t longest_settle{ 600 };
 
 	// the recording player's carried objects, in pickup order; empty for a
 	// single-player demo or one whose entities can't be read. with others,
-	// what the other player picked up too, in order. false when the demo
-	// isn't a coop one that could be read to its end.
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others = nullptr );
+	// what the other player picked up too, in order, and with objects, where
+	// every cube and ball went, by tick. false when the demo isn't a coop one that
+	// could be read to its end.
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others = nullptr,
+	                   std::vector< object_place_t >* objects = nullptr );
 }

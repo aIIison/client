@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demos/demos.h"
 #include "files.h"
+#include "falls.h"
 #include "press_ticks.h"
 #include "text.h"
 
@@ -47,19 +48,17 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
-		// the step from one moment to the next one: a step a path is drawn
-		// along (neither a portal nor a gap).
-		bool drawn_step( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
-			const std::int32_t ticks = to.m_tick - from.m_tick;
-			return ticks > 0 && ticks <= max_moment_gap && !to.m_portal && apart( to.m_position, from.m_position ) * ticks_per_second < fastest * static_cast< float >( ticks );
-		}
-
 		// the velocity of the step between two moments.
 		vector_t step_velocity( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
 			const float per_second = ticks_per_second / static_cast< float >( to.m_tick - from.m_tick );
 			return { ( to.m_position.m_x - from.m_position.m_x ) * per_second, ( to.m_position.m_y - from.m_position.m_y ) * per_second,
 			         ( to.m_position.m_z - from.m_position.m_z ) * per_second };
 		}
+	}
+
+	bool drawn_step( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
+		const std::int32_t ticks = to.m_tick - from.m_tick;
+		return ticks > 0 && ticks <= max_moment_gap && !to.m_portal && apart( to.m_position, from.m_position ) * ticks_per_second < fastest * static_cast< float >( ticks );
 	}
 
 	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks, bool guest ) noexcept {
@@ -591,7 +590,8 @@ namespace p2sr::recorded_partner {
 		demo.m_last_server = demos::last_server_tick( data, size );
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
-		demos::read_carried( data, size, carried, &demo.m_taken );
+		demos::read_carried( data, size, carried, &demo.m_taken, &demo.m_objects );
+		falls_from( demo.m_objects, { }, demo.m_falls );
 		for( demos::carried_t& one : carried )
 			guess_held_path( demo.m_moments, one );
 		drops_from( carried, demo.m_drops );
@@ -848,6 +848,10 @@ namespace p2sr::recorded_partner {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
 		}
+		for( partner_fall_t& fall : m_demo.m_falls )
+			fall.m_ours = -1;
+		m_seen_count  = 0;
+		m_seen_looked = -1;
 		for( press_pair_t& pair : m_pairs ) {
 			pair.m_own_mover    = { };
 			pair.m_other_mover  = { };
@@ -1027,6 +1031,7 @@ namespace p2sr::recorded_partner {
 			m_looked_up = true;
 		}
 
+		fall( server_tick, ran );
 		advance( server_tick, player );
 		const std::int32_t tick = static_cast< std::int32_t >( std::floor( track( ) ) );
 		if( tick > m_last_command ) {

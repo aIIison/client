@@ -1,6 +1,7 @@
 #include "demos/demo_entities.h"
 #include "demos/demo_gates.h"
 #include "demos/demo_presses.h"
+#include "recorded_partner/falls.h"
 #include "recorded_partner/press_ticks.h"
 #include "recorded_partner/replay.h"
 #include "files.h"
@@ -1733,6 +1734,80 @@ namespace p2sr::tests {
 			return good;
 		}
 
+		// what a dropper lets fall: which of the run's objects fell by themselves,
+		// and ours on the same way from the tick it starts to fall.
+		bool test_falls( ) {
+			using namespace recorded_partner;
+			using places_t    = std::vector< demos::object_place_t >;
+			const auto placed = []( std::int32_t entity, std::int32_t tick, float x, float z ) {
+				return demos::object_place_t{ entity, demos::object_event_t::moved, { tick, { x, 0.0f, z }, { }, { 0.0f, 90.0f, 0.0f }, 0, 0, tick } };
+			};
+			const auto event = []( std::int32_t entity, std::int32_t tick, demos::object_event_t what ) {
+				return demos::object_place_t{ entity, what, { tick, { }, { }, { }, 0, 0, tick } };
+			};
+			// a cube seen where it lies, then falling from 650 on with its landing off
+			// to the side, and still from 680 on: each demo has every other place.
+			places_t   own{ placed( 20, 600, 0.0f, 500.0f ) }, others;
+			const auto height = []( std::int32_t into ) { return std::max( 500.0f - static_cast< float >( into * into ) / 6.0f, 350.0f ); };
+			for( std::int32_t into = 0; into <= 30; ++into )
+				( into % 2 == 0 ? own : others ).push_back( placed( 20, 650 + into, static_cast< float >( into ), height( into ) ) );
+			// thrown by a player from 700 on; and fallen in one's hands, and too little.
+			own.push_back( event( 20, 690, demos::object_event_t::held ) );
+			own.push_back( event( 20, 700, demos::object_event_t::dropped ) );
+			for( std::int32_t into = 1; into <= 30; ++into )
+				own.push_back( placed( 20, 700 + into, 0.0f, height( into ) ) );
+			own.push_back( placed( 21, 731, 0.0f, 500.0f ) );
+			own.push_back( placed( 21, 733, 0.0f, 450.0f ) );
+			std::vector< partner_fall_t > falls;
+			falls_from( own, others, falls );
+			const bool found = falls.size( ) == 1 && falls[ 0 ].m_entity == 20 && falls[ 0 ].m_path.size( ) == 31 && falls[ 0 ].m_path.front( ).m_tick == 650 &&
+			                   falls[ 0 ].m_path.back( ).m_tick == 680;
+			if( !found ) {
+				std::printf( "    falls: %zu, the first of %zu places\n", falls.size( ), falls.empty( ) ? 0 : falls[ 0 ].m_path.size( ) );
+				return false;
+			}
+
+			// ours is on the way at its height, as fast, near it.
+			const vector_t at{ 10.0f, 5.0f, height( 12 ) };
+			const bool     matched = fall_tick( falls[ 0 ], at, 4.0f ) == 662 && fall_tick( falls[ 0 ], at, 0.5f ) == -1 && fall_tick( falls[ 0 ], { 70.0f, 0.0f, at.m_z }, 4.0f ) == -1 &&
+			                     fall_tick( falls[ 0 ], { 0.0f, 0.0f, 510.0f }, 1.0f ) == -1 && fall_tick( falls[ 0 ], { 0.0f, 0.0f, 100.0f }, 1.0f ) == -1;
+
+			// falling straight down 20 ticks later than the run's, whatever it does by
+			// itself; in a hand it stays there.
+			const auto played = [ & ]( std::int32_t taken, const player_state_t& runner ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_falls       = falls;
+				hold_rig_t rig( demo, true );
+				rig.m_runner        = runner;
+				rig.m_entities[ 9 ] = { "prop_weighted_cube", { 0.0f, 0.0f, 500.0f }, { }, {} };
+				rig.m_replay.start( 1000 );
+				std::vector< vector_t > way;
+				for( std::int32_t tick = 1001; tick <= 1095; ++tick ) {
+					if( tick >= 1070 && way.size( ) < 4 )
+						rig.m_entities[ 9 ].m_position.m_z = height( static_cast< std::int32_t >( way.size( ) ) );
+					if( tick == taken )
+						rig.set( 2, "m_hAttachedObject", 9 );
+					rig.follow( tick, tick );
+					if( tick >= 1070 )
+						way.push_back( rig.m_entities[ 9 ].m_position );
+				}
+				return way;
+			};
+			const std::vector< vector_t > way = played( -1, { } ), held = played( 1085, { } );
+			bool                          same{ true };
+			for( std::size_t into = 6; into < way.size( ); ++into )
+				same = same && std::any_of( falls[ 0 ].m_path.begin( ), falls[ 0 ].m_path.end( ), [ & ]( const demos::demo_moment_t& one ) { return apart( one.m_position, way[ into ] ) < 0.1f; } ) &&
+				       way[ into ].m_z <= way[ into - 1 ].m_z && way[ into ].m_x > way[ into - 1 ].m_x;
+			player_state_t under{ };
+			under.m_known             = true;
+			under.m_position          = { 15.0f, 0.0f, 340.0f };
+			const vector_t met        = played( -1, under ).back( );
+			const bool     left_alone = apart( held.back( ), held[ 15 ] ) == 0.0f && apart( held[ 14 ], way[ 14 ] ) == 0.0f && met.m_z > 340.0f + player_height;
+			if( !( matched && same && left_alone ) )
+				std::printf( "    falls: matched %d same %d left alone %d\n", matched, same, left_alone );
+			return matched && same && left_alone;
+		}
+
 		// #1026: a shot of its own waits while the other player is going into
 		// its pair (Doors' orange portal 2 at 564: our shot a tick early, blue
 		// falling into the floor portal it moves), until they are through or
@@ -3300,6 +3375,7 @@ namespace p2sr::tests {
 		    { "partner gates shot waits", test_shot_waits },
 		    { "partner jump ticks", test_jump_ticks },
 		    { "partner press ticks", test_press_ticks },
+		    { "partner falls", test_falls },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },

@@ -427,6 +427,14 @@ hands over stays in its hands until R takes it, and P never takes one out of R's
 carriable and near enough (96 units; 512 for a dropper's cube that comes later), else the nearest
 carriable one within 96 (`match_entity`). None: left alone, as is every object P never had in its hands.
 
+**What the map lets fall** (a dropper's cube or ball) lands a little differently each time in the game, and
+a route can need the way it went in the run. So one that starts to fall in our game goes the run's way,
+from the tick ours starts, whoever set it off (`falls.cpp`): its falls are the cubes and balls either demo
+shows going down 64 units or more from where they lay or were made, to where they lay still, were taken or
+were lost from sight (`falls_from`). Ours is on one when it is within 48 units of it at the same height and as
+fast; of several the one nearest in the run's time. It is the game's again at the way's end, in a player's
+hands and where R stands in its way.
+
 **What it catches in flight** comes on a clock of the map's own that started at the load, not at the run's
 start. Where the run's object was when the demo first saw it fly, ours of that name is put with the run's
 speed (`fly`, `flight_start`), unless it is within 48 units already. A catch is one that flew 256 units or

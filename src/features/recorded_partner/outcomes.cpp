@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demos/demo_lag.h"
 #include "demos/demos.h"
+#include "falls.h"
 #include "press_ticks.h"
 #include "text.h"
 
@@ -245,12 +246,16 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_usercmd_t > none;
 		demos::read_moments( other, size, moments );
 		to_run_clock( none, moments );
+		std::vector< demos::carried_t >      carried;
+		std::vector< demos::taken_t >        taken;
+		std::vector< demos::object_place_t > objects;
+		demos::read_carried( other, size, carried, &taken, &objects );
+		falls_from( demo.m_objects, objects, demo.m_falls );
 		if( !demo.m_packets.empty( ) ) {
 			std::vector< demos::press_change_t > seen;
 			demos::read_presses( other, size, seen );
 			take_presses( demo, std::move( seen ) );
-			std::vector< demos::carried_t > carried;
-			demos::read_carried( other, size, carried, &demo.m_host_taken );
+			demo.m_host_taken = std::move( taken );
 		}
 		outcomes_from( demo, &moments, demo.m_outcomes );
 		return true;
