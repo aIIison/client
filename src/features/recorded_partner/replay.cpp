@@ -754,6 +754,7 @@ namespace p2sr::recorded_partner {
 			if( m_load_ok )
 				strikes_on_held( m_load.m_strikes, m_load.m_held );
 			demos::take_grounds( m_load.m_lag > 0 ? partner : runner, m_load.m_lag > 0 ? hosts : seen );
+			time_jumps( m_load, partner );
 			if( has_partner )
 				build_body( m_load, partner, has_runner ? &runner : nullptr );
 			if( m_load_ok )
@@ -1345,6 +1346,60 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
+	std::int32_t made_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept {
+		const auto to = demos::packet_after( demo.m_packets, command.m_number );
+		if( to == demo.m_packets.end( ) )
+			return -1;
+		const robot_t host = demo.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+		for( const demos::gate_t& gate : demo.m_gates ) {
+			if( gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == portal_owner( demo.m_robot ) && ( gate.m_seen & seen_by( host ) ) != 0 &&
+			    ( pressed & ( gate.m_portal == 1 ? button_attack : button_attack2 ) ) != 0 && gate.m_open > ( to - 1 )->m_server && gate.m_open <= to->m_server )
+				return gate.m_open - 1;
+		}
+		return demos::ran_tick( demo.m_packets, command.m_number );
+	}
+
+	void time_jumps( replay_demo_t& demo, const demos::robot_track_t& partner ) {
+		// the game takes a player who rises faster than this off the ground
+		// before it looks at their jump key.
+		constexpr float                       ground_rise{ 140.0f };
+		std::vector< demos::demo_usercmd_t >& commands = demo.m_commands;
+		for( std::size_t index = 1; index < partner.m_grounds.size( ); ++index ) {
+			const demos::track_ground_t &stood = partner.m_grounds[ index - 1 ], &off = partner.m_grounds[ index ];
+			if( off.m_entity != -1 || stood.m_entity == -1 )
+				continue;
+			const auto to = std::find_if( demo.m_packets.begin( ), demo.m_packets.end( ), [ & ]( const demos::server_tick_t& packet ) { return packet.m_server >= off.m_tick; } );
+			if( to == demo.m_packets.begin( ) || to == demo.m_packets.end( ) )
+				continue;
+			const demos::runner_state_t* after = demos::runner_at( demo.m_runner_states, to->m_server );
+			if( !after || !after->m_jumped )
+				continue;
+			// the press that ran between the packets around it.
+			std::size_t press{ 1 };
+			while( press < commands.size( ) && ( commands[ press ].m_command.m_number <= ( to - 1 )->m_acknowledged ||
+			                                     ( commands[ press ].m_command.m_buttons & ~commands[ press - 1 ].m_command.m_buttons & button_jump ) == 0 ) )
+				++press;
+			if( press >= commands.size( ) || commands[ press ].m_command.m_number > to->m_acknowledged )
+				continue;
+			// its path between a guest's packets rises before the robot did: from
+			// the last place the game still has it on the ground at.
+			std::int32_t made = off.m_tick - 1;
+			path_t       path{ }, before{ };
+			for( ; made > stood.m_tick && path_at( demo.m_moments, made - 1, path ) && path_at( demo.m_moments, made - 2, before ); --made ) {
+				give_rise( path, before );
+				if( path.m_velocity.m_z <= ground_rise )
+					break;
+			}
+			const std::int32_t from = std::min( commands[ press ].m_tick, made - 1 );
+			for( demos::demo_usercmd_t& command : commands ) {
+				if( command.m_tick >= from && command.m_tick < made )
+					command.m_command.m_buttons &= ~static_cast< std::uint32_t >( button_jump );
+				else if( command.m_tick == made )
+					command.m_command.m_buttons |= button_jump;
+			}
+		}
+	}
+
 	// a new shot or use of a guest's that its server had late waits (off the
 	// command's buttons) until its player was where it was made; a shot with the
 	// other player going into its pair as shot_until has it. then it is made
@@ -1356,7 +1411,7 @@ namespace p2sr::recorded_partner {
 			if( m_shot_from < 0 ) {
 				const std::uint32_t pressed = recorded.m_buttons & ( shot | button_use ) & ~( before ? before->m_buttons : 0u );
 				const std::int32_t  until   = pressed != 0 ? shot_until( pressed, tick ) : -1;
-				m_shot_ran                  = pressed != 0 ? demos::ran_tick( m_demo.m_packets, recorded.m_number ) : -1;
+				m_shot_ran                  = pressed != 0 ? made_tick( m_demo, recorded, pressed ) : -1;
 				if( until > tick || m_shot_ran > tick ) {
 					m_shot_from = tick;
 					m_shot      = command;

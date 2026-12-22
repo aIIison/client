@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · Exact is the recording, tick for tick
+**Decision:** the Exact timing has to be a true replica of the run's demo. Adaptive is liked as it is and
+stays; only a fault it shares with Exact is fixed in both.
+**Means:** a guest's shots and jumps go on the ticks the two demos show they were made on, not on an
+estimate of the network's delay ([recorded_partner.md](recorded_partner.md), Outcomes). Both timings
+play the same commands, so both get it; Adaptive's waits and body rules are untouched.
+
 ### 2026-12-22 · maintainer · Practice out of challenge mode is the plain chamber, without a recorded partner
 **Decision:** the Practice screen's Challenge mode switch has to do what it says: off starts the chamber
 as in the story. For now there is no recorded partner outside challenge mode.

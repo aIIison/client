@@ -143,6 +143,24 @@ namespace p2sr::recorded_partner {
 	inline constexpr float portal_mouth{ 56.0f };
 	bool                   going_into( const player_state_t& other, const vector_t& portal ) noexcept;
 
+	// the server tick a guest's shot or use ran on; -1 when no packet tells. a
+	// portal is there from the tick after its shot on, and the host's demo has
+	// every tick: a shot whose portal that one saw come up between the packets
+	// around it ran the tick before. any other goes by its packets
+	// (demos::ran_tick), which can be a tick or two off: Vertical Flings'
+	// orange 748 ran on 750, not 749, from where it missed.
+	std::int32_t made_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept;
+
+	// a guest's jump key goes on the tick its robot left the ground on, where
+	// its own demo says it jumped. its commands ran some ticks later than their
+	// own (demos::ran_tick): on its own tick the partner was often still
+	// landing, so the press did nothing, and the game, which leaves the crouch
+	// key out only after a jump, crouched it in the air (Vertical Flings'
+	// orange, pressed at 632 and off the ground at 634: crouched from 661 to
+	// 763, its shot of 750 missed). partner is its robot's track, with the
+	// ground the host's demo saw (demos::take_grounds).
+	void time_jumps( replay_demo_t& demo, const demos::robot_track_t& partner );
+
 	// a recorded command presses attack, attack2 or use, which the one before
 	// it (null for none) didn't hold.
 	bool fires( const demos::usercmd_t& command, const demos::usercmd_t* before ) noexcept;

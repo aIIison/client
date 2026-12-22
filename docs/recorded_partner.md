@@ -398,8 +398,14 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
 - **Missed:** passed over, or nothing of ours to do it on.
 - **A use names its thing:** the server uses what the command says its client found, so P's command names
   our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).
-- **A shot or use the run's server had late** (a lag spike; the demo's lag is one figure for the run) waits
-  until P is where it was made (`demos::ran_tick`), then goes with its own view.
+- **A shot or use the run's server had late** (the demo's lag is one figure for the run) waits until P is
+  where it was made, then goes with its own view (`made_tick`): the tick before its portal is in the host's
+  demo, which has every tick; for a use, or a shot without a portal, as far between its packets as its
+  command (`demos::ran_tick`).
+- **A guest's jump key** goes on the tick its robot left the ground (`time_jumps`, at the load), where its
+  own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing: the jump
+  never counted, and without one the game doesn't leave the crouch key out in the air
+  ([re/demo_playback.md](re/demo_playback.md#the-crouch-key-in-the-air-m_inairstate)).
 - **The log** names each one, and at the run's end how many happened, were done for it and were missed.
 
 **What it holds.** The game's own hold carries our object. It is put back where the run's was once it was

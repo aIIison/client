@@ -1462,6 +1462,60 @@ namespace p2sr::tests {
 			return pickup_comes( 226.0f, false ) && pickup_comes( 20.0f, false ) && pickup_comes( 20.0f, true );
 		}
 
+		// a guest's jumps on the ticks its robot took off on: Vertical Flings'
+		// orange, on the floor in the run's packets up to 634 and 585, off it
+		// from 635 and 586.
+		bool test_jump_ticks( ) {
+			using namespace recorded_partner;
+			struct place_t {
+				float m_z;
+				float m_rise;
+			};
+			// the path's places from the tick five before the first packet off the
+			// ground on, and the ticks its jump key was down on.
+			const auto jumps = []( std::int32_t off, std::initializer_list< place_t > places, std::initializer_list< std::int32_t > pressed, bool jumped, std::int32_t from,
+			                       std::int32_t to ) {
+				replay_demo_t demo = walking_run( );
+				std::int32_t  tick = 0;
+				for( demos::demo_usercmd_t& command : demo.m_commands ) {
+					command.m_command.m_number  = command.m_tick;
+					command.m_command.m_buttons = std::find( pressed.begin( ), pressed.end( ), command.m_tick ) != pressed.end( ) ? button_jump : 0u;
+				}
+				for( const place_t& place : places ) {
+					demos::demo_moment_t& moment = demo.m_moments[ static_cast< std::size_t >( off - 5 + tick++ - 600 ) ];
+					moment.m_position.m_z        = place.m_z;
+					moment.m_velocity.m_z        = place.m_rise;
+				}
+				// the server had the commands up to from by the first packet, up to
+				// to by the second.
+				demo.m_packets       = { { 0, off - 1, from }, { 0, off + 2, to } };
+				demo.m_runner_states = { { off - 1, -1.0f, false, true }, { off + 2, -1.0f, false, false, jumped } };
+				demos::robot_track_t track{ };
+				track.m_grounds = { { off - 20, -1 }, { off - 4, 0 }, { off, -1 } };
+				time_jumps( demo, track );
+				std::vector< std::int32_t > down;
+				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
+					if( ( command.m_command.m_buttons & button_jump ) != 0 )
+						down.push_back( command.m_tick );
+				}
+				return down;
+			};
+			using ticks_t = std::vector< std::int32_t >;
+			// pressed at 632 while its path still lands: on 634, where it took off.
+			const std::initializer_list< place_t > landing{ { -186.4f, -91.0f }, { -188.9f, -32.0f }, { -191.5f, 27.0f }, { -192.0f, 86.0f }, { -188.5f, 131.0f }, { -182.8f, 175.0f } };
+			const ticks_t                          late   = jumps( 635, landing, { 632, 633, 635 }, true, 631, 635 );
+			const ticks_t                          fell   = jumps( 635, landing, { 632, 633, 635 }, false, 631, 635 );
+			// a press the server had before the first packet didn't make it.
+			const ticks_t old = jumps( 635, landing, { 630 }, true, 631, 635 );
+			// its path rises before the robot did: the last tick from the floor.
+			const ticks_t early = jumps( 686, { { -192.0f, 37.0f }, { -192.0f, 56.0f }, { -192.0f, 74.0f }, { -188.7f, 122.0f }, { -184.6f, 170.0f } }, { 684, 686 }, true, 680, 686 );
+			const bool    same  = late == ticks_t{ 634, 635 } && fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } && early == ticks_t{ 684, 686 };
+			if( !same )
+				std::printf( "    jump ticks: %d (%zu), %zu, %zu, %d (%zu)\n", late.empty( ) ? -1 : late[ 0 ], late.size( ), fell.size( ), old.size( ), early.empty( ) ? -1 : early[ 0 ],
+				             early.size( ) );
+			return same;
+		}
+
 		// #1026: a shot of its own waits while the other player is going into
 		// its pair (Doors' orange portal 2 at 564: our shot a tick early, blue
 		// falling into the floor portal it moves), until they are through or
@@ -1558,6 +1612,29 @@ namespace p2sr::tests {
 					ran.push_back( tick );
 			}
 
+			// the host's demo has its portal up from the run's 653: it ran on 652
+			// (Vertical Flings' orange at 748). one only the guest's own packets
+			// show came up sometime before, as did one outside of the two.
+			demos::gate_t up{ };
+			up.m_kind   = demos::gate_kind_t::portal;
+			up.m_owner  = 2;
+			up.m_portal = 2;
+			up.m_open   = 653;
+			up.m_seen   = demos::seen_by_blue | demos::seen_by_orange;
+			late.m_robot = robot_t::orange;
+			const auto made_on = [ & ]( const demos::gate_t& gate ) {
+				late.m_gates = { gate };
+				return made_tick( late, late.m_commands[ 50 ].m_command, button_attack2 );
+			};
+			demos::gate_t own = up, before = up, other = up;
+			own.m_seen     = demos::seen_by_orange;
+			before.m_open  = 648;
+			other.m_portal = 1;
+			const bool told = made_on( up ) == 652 && made_on( own ) == 655 && made_on( before ) == 655 && made_on( other ) == 655;
+			if( !told )
+				std::printf( "    shot waits: a seen portal's shot ran on %d, else on %d %d %d\n", made_on( up ), made_on( own ), made_on( before ), made_on( other ) );
+			late.m_gates.clear( );
+
 			// a use its server had late, still of what the next command says it was
 			// made at; a shot made meanwhile goes on time.
 			late.m_commands[ 50 ].m_command.m_buttons |= button_use;
@@ -1582,7 +1659,7 @@ namespace p2sr::tests {
 				std::printf( "    shot waits: judged %d, fired at %d %d %d %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
 				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ], stays.empty( ) ? -1 : stays[ 0 ], lands.empty( ) ? -1 : lands[ 0 ],
 				             next.empty( ) ? -1 : next[ 0 ] );
-			return judged && waited && server;
+			return judged && waited && told && server;
 		}
 
 		// #1026: a catch in flight waits for the world's object. Bridge
@@ -3052,6 +3129,7 @@ namespace p2sr::tests {
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		    { "partner gates portal serves", test_portal_serves },
 		    { "partner gates shot waits", test_shot_waits },
+		    { "partner jump ticks", test_jump_ticks },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },

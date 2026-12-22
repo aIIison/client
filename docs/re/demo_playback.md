@@ -440,6 +440,29 @@ buttons), so the HUD's values come from the demo file.
   225 u/s with the back key held; its demo shows 179 u/s and the back key at that moment.
 - **Confidence:** observed. **Status:** Windows done; the same code on Linux, not run there.
 
+### The crouch key in the air (`m_InAirState`)
+
+The recorded partner crouched in jumps its run stood up in, and its shots left from the lower eye.
+
+- **`m_PortalLocal.m_InAirState`** (`0x17c` into it) is 0 on the ground, 1 off it after a jump, 3 off it
+  without one. A player's own demo has it.
+- **The rule:** in state 1 the server takes the crouch key out of each command before the movement runs
+  (`0x1036d680`, which also sets `m_bPreventedCrouchJumpThisFrame`, `0x198`). A crouch begun on the
+  ground then ends in the air. In state 3 the key stays, and a begun crouch finishes after 0.4 s
+  (`CPortalGameMovement`'s duck, `0x103484b0`).
+- **So a jump has to count.** It does only when the key goes down while the player has a ground entity.
+  Vertical Flings' orange (board demo 95164) presses at 632 with its feet 0.5 units over the floor and is
+  off the ground at 635 in the host's demo (95163). Played at 632, ours went from 0 to 3 at 636 and was
+  crouched from 661 to 763; pressed at 634 it goes to 1.
+- **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`) and `recorded_partner::time_jumps`. The
+  field is found by name in the demo's send tables, so there is no signature on either OS.
+- **How found:** the state, `m_bDucking` and `m_nDuckTimeMsecs` per packet in the record's demos and in one
+  of our game, then REA (Ghidra) on Windows' `server.dll`: the string `m_bDuckedInAir` to its offset, the
+  field's writers to the duck, and the only code that clears the key in a command. The Linux binary wasn't
+  read; its demos have the same fields.
+- **Confidence:** observed. In state 1 the key's removal hangs on a console variable whose name wasn't
+  looked up.
+
 ### The run's own timer and crouch in a demo
 
 Issue #916: a driven run must start where the run's challenge mode timer started, and its crouch

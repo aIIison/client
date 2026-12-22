@@ -19,6 +19,9 @@ namespace p2sr::demos {
 		// m_fFlags bits (const.h).
 		constexpr std::int64_t flag_on_ground{ 1 << 0 };
 		constexpr std::int64_t flag_ducking{ 1 << 1 };
+		// m_InAirState of a player who jumped (docs/re/demo_playback.md); 0 on
+		// the ground, 3 off it without a jump.
+		constexpr std::int64_t air_jumped{ 1 };
 
 		// the run's tick a coop demo's packet shows (#1132): the one after
 		// the last command before it. a host's commands carry the tick of
@@ -36,6 +39,7 @@ namespace p2sr::demos {
 			float                          m_seconds{ -1.0f };  // sent in this packet; -1 when not
 			std::int64_t                   m_flags{ };
 			bool                           m_ducked{ };
+			bool                           m_jumped{ };
 			std::vector< runner_state_t >* m_states{ };
 		};
 
@@ -50,6 +54,8 @@ namespace p2sr::demos {
 				reading.m_flags = value.m_integer;
 			else if( std::strcmp( name, "m_bDucked" ) == 0 )
 				reading.m_ducked = value.m_integer != 0;
+			else if( std::strcmp( name, "m_InAirState" ) == 0 )
+				reading.m_jumped = value.m_integer == air_jumped;
 		}
 
 		bool on_message( void* context, const net_message_t& message ) {
@@ -85,7 +91,7 @@ namespace p2sr::demos {
 			if( reading.m_tick < 0 )
 				return;
 
-			const runner_state_t           state{ reading.m_tick, reading.m_seconds, reading.m_ducked || ( reading.m_flags & flag_ducking ) != 0, ( reading.m_flags & flag_on_ground ) != 0 };
+			const runner_state_t           state{ reading.m_tick, reading.m_seconds, reading.m_ducked || ( reading.m_flags & flag_ducking ) != 0, ( reading.m_flags & flag_on_ground ) != 0, reading.m_jumped };
 			std::vector< runner_state_t >& states = *reading.m_states;
 			reading.m_seconds                     = -1.0f;
 			if( !states.empty( ) && states.back( ).m_tick == state.m_tick )
