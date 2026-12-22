@@ -402,9 +402,9 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   where it was made, then goes with its own view (`made_tick`): the tick before its portal is in the host's
   demo, which has every tick; for a use, or a shot without a portal, as far between its packets as its
   command (`demos::ran_tick`).
-- **A guest's jump key** goes on the tick its robot left the ground (`time_jumps`, at the load), where its
-  own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing: the jump
-  never counted, and without one the game doesn't leave the crouch key out in the air
+- **A guest's jump key** goes on the first tick its path is off the ground (`time_jumps`, at the load),
+  where its own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing:
+  the jump never counted, and without one the game doesn't leave the crouch key out in the air
   ([re/demo_playback.md](re/demo_playback.md#the-crouch-key-in-the-air-m_inairstate)).
 - **The log** names each one, and at the run's end how many happened, were done for it and were missed.
 

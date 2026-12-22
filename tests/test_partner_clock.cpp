@@ -1488,8 +1488,8 @@ namespace p2sr::tests {
 				}
 				// the server had the commands up to from by the first packet, up to
 				// to by the second.
-				demo.m_packets       = { { 0, off - 1, from }, { 0, off + 2, to } };
-				demo.m_runner_states = { { off - 1, -1.0f, false, true }, { off + 2, -1.0f, false, false, jumped } };
+				demo.m_packets       = { { 0, off - 3, from }, { 0, off + 2, to } };
+				demo.m_runner_states = { { off - 3, -1.0f, false, true }, { off + 2, -1.0f, false, false, jumped } };
 				demos::robot_track_t track{ };
 				track.m_grounds = { { off - 20, -1 }, { off - 4, 0 }, { off, -1 } };
 				time_jumps( demo, track );
@@ -1507,12 +1507,22 @@ namespace p2sr::tests {
 			const ticks_t                          fell = jumps( 635, landing, { 632, 633, 635 }, false, 631, 635 );
 			// a press the server had before the first packet didn't make it.
 			const ticks_t old = jumps( 635, landing, { 630 }, true, 631, 635 );
-			// its path rises before the robot did: the last tick from the floor.
+			// its path rises before the robot did (586), or after it (Multifling's
+			// 1146): the first tick off the floor. two units over it are still on
+			// it (Laser Crusher's 818).
 			const ticks_t early = jumps( 686, { { -192.0f, 37.0f }, { -192.0f, 56.0f }, { -192.0f, 74.0f }, { -188.7f, 122.0f }, { -184.6f, 170.0f } }, { 684, 686 }, true, 680, 686 );
-			const bool    same  = late == ticks_t{ 634, 635 } && fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } && early == ticks_t{ 684, 686 };
-			if( !same )
-				std::printf( "    jump ticks: %d (%zu), %zu, %zu, %d (%zu)\n", late.empty( ) ? -1 : late[ 0 ], late.size( ), fell.size( ), old.size( ), early.empty( ) ? -1 : early[ 0 ],
-				             early.size( ) );
+			const ticks_t flat  = jumps( 646, { { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 66.2f, 66.0f } }, { 643, 644 }, true, 641, 647 );
+			const ticks_t near  = jumps( 618, { { 0.0f, 13.0f }, { 0.0f, 25.0f }, { 0.0f, 38.0f }, { 0.7f, 83.0f }, { 1.7f, 128.0f }, { 3.8f, 173.0f } }, { 617, 618, 620 }, true, 616, 619 );
+			const bool    same  = late == ticks_t{ 634, 635 } && fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } && early == ticks_t{ 684, 686 } && flat == ticks_t{ 647 } &&
+			                  near == ticks_t{ 618, 620 };
+			if( !same ) {
+				for( const ticks_t& got : { late, fell, old, early, flat, near } ) {
+					std::printf( "    jump ticks:" );
+					for( const std::int32_t tick : got )
+						std::printf( " %d", tick );
+					std::printf( "\n" );
+				}
+			}
 			return same;
 		}
 

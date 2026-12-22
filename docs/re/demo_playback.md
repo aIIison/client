@@ -450,7 +450,9 @@ The recorded partner crouched in jumps its run stood up in, and its shots left f
   (`0x1036d680`, which also sets `m_bPreventedCrouchJumpThisFrame`, `0x198`). A crouch begun on the
   ground then ends in the air. In state 3 the key stays, and a begun crouch finishes after 0.4 s
   (`CPortalGameMovement`'s duck, `0x103484b0`).
-- **So a jump has to count.** It does only when the key goes down while the player has a ground entity.
+- **So a jump has to count.** It does only when the key goes down while the player has a ground entity,
+  and only until the player lands. Placed within 2 units of the floor on the tick of the press, ours went
+  1, 0, 3 (Laser Crusher's orange at 817, board demo 156179; Multifling's at 1145, 139388).
   Vertical Flings' orange (board demo 95164) presses at 632 with its feet 0.5 units over the floor and is
   off the ground at 635 in the host's demo (95163). Played at 632, ours went from 0 to 3 at 636 and was
   crouched from 661 to 763; pressed at 634 it goes to 1.

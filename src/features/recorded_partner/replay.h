@@ -151,9 +151,9 @@ namespace p2sr::recorded_partner {
 	// orange 748 ran on 750, not 749, from where it missed.
 	std::int32_t made_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept;
 
-	// a guest's jump key goes on the tick its robot left the ground on, where
-	// its own demo says it jumped. its commands ran some ticks later than their
-	// own (demos::ran_tick): on its own tick the partner was often still
+	// a guest's jump key goes on the first tick its path is off the ground at,
+	// where its own demo says it jumped. its commands ran some ticks later than
+	// their own (demos::ran_tick): on its own tick the partner was often still
 	// landing, so the press did nothing, and the game, which leaves the crouch
 	// key out only after a jump, crouched it in the air (Vertical Flings'
 	// orange, pressed at 632 and off the ground at 634: crouched from 661 to

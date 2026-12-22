@@ -1360,9 +1360,9 @@ namespace p2sr::recorded_partner {
 	}
 
 	void time_jumps( replay_demo_t& demo, const demos::robot_track_t& partner ) {
-		// the game takes a player who rises faster than this off the ground
-		// before it looks at their jump key.
-		constexpr float                       ground_rise{ 140.0f };
+		// the game has a player on the ground who is no further over it and
+		// rises no faster (CategorizePosition, Source SDK 2013).
+		constexpr float                       ground_reach{ 2.0f }, ground_rise{ 140.0f };
 		std::vector< demos::demo_usercmd_t >& commands = demo.m_commands;
 		for( std::size_t index = 1; index < partner.m_grounds.size( ); ++index ) {
 			const demos::track_ground_t &stood = partner.m_grounds[ index - 1 ], &off = partner.m_grounds[ index ];
@@ -1381,15 +1381,20 @@ namespace p2sr::recorded_partner {
 				++press;
 			if( press >= commands.size( ) || commands[ press ].m_command.m_number > to->m_acknowledged )
 				continue;
-			// its path between a guest's packets rises before the robot did: from
-			// the last place the game still has it on the ground at.
-			std::int32_t made = off.m_tick - 1;
-			path_t       path{ }, before{ };
-			for( ; made > stood.m_tick && path_at( demo.m_moments, made - 1, path ) && path_at( demo.m_moments, made - 2, before ); --made ) {
-				give_rise( path, before );
-				if( path.m_velocity.m_z <= ground_rise )
-					break;
+			// its path between a guest's packets leaves the ground on a tick of its
+			// own. pressed sooner than that, the game lands it again and forgets
+			// the jump; later, there is no ground left to jump from.
+			std::int32_t made = ( to - 1 )->m_server - 1;
+			path_t       path{ };
+			float        floor{ std::numeric_limits< float >::max( ) };
+			for( std::int32_t tick = made; tick < off.m_tick && path_at( demo.m_moments, tick, path ); ++tick ) {
+				if( path.m_position.m_z <= floor ) {
+					floor = path.m_position.m_z;
+					made  = tick;
+				}
 			}
+			while( made < to->m_server && path_at( demo.m_moments, made, path ) && path.m_position.m_z <= floor + ground_reach && path.m_velocity.m_z <= ground_rise )
+				++made;
 			const std::int32_t from = std::min( commands[ press ].m_tick, made - 1 );
 			for( demos::demo_usercmd_t& command : commands ) {
 				if( command.m_tick >= from && command.m_tick < made )
