@@ -1305,7 +1305,8 @@ namespace p2sr::tests {
 			};
 			sources.m_context         = &world;
 			const partner_held_t held = *ball;
-			Replay               replay;
+			demo.m_falls.clear( );  // only what the hold moves is counted
+			Replay replay;
 			replay.set_sources( sources, "test" );
 			replay.use( demo, 1 );
 			const std::vector< demos::demo_moment_t >& moments   = replay.demo( ).m_moments;
