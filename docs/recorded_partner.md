@@ -1382,7 +1382,7 @@ stays off and `p2sr_status` says why; a placement the game refuses mid-run stops
 
 | What | p2-practice | Ours after #1108 | Ours now |
 |---|---|---|---|
-| The run between a guest's positions (every 3 or 4 ticks) | a curve through the positions with each one's velocity; the velocity in between goes evenly from one to the next | a straight line, the packet's own velocity | the same curve (`path_at`, cubic Hermite); each position's velocity from its neighbours (`moment_velocity`: central difference, one-sided next to a portal or a gap) |
+| The run between a guest's positions (every 3 or 4 ticks) | a curve through the positions with each one's velocity; the velocity in between goes evenly from one to the next | a straight line, the packet's own velocity | the same curve (`path_at`, cubic Hermite, on each axis no further than either position, so one that stopped at a wall doesn't go into it: Gel Maze's orange at 1084 was 0.5 in the wall, held up the part it rides and was crushed); each position's velocity from its neighbours (`moment_velocity`: central difference, one-sided next to a portal or a gap) |
 | A step through a portal | each side goes on with its own velocity, the near side to half the step, then the far side | stood at the near side until the far side's position | as p2-practice |
 | Positions further apart than 30 ticks | not filled in | a straight line however long | held at the earlier one (`max_moment_gap`) |
 | Leaving the ground | velocity's rise raised to the rise the run makes that tick (under 64 units a tick), as the game, finding it barely rising, puts it back on the floor | none: the game's ground check held it down for a tick or two | as p2-practice (`give_rise`) |

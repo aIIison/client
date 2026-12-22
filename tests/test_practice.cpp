@@ -969,12 +969,20 @@ namespace p2sr::tests {
 				jump.push_back( { tick, { 0.0f, 0.0f, height( tick ) }, { }, { }, 0, 0, 0 } );
 			const bool curved = path_at( jump, 4, path ) && std::fabs( path.m_position.m_z - height( 4 ) ) < 0.01f && path_at( jump, 5, path ) &&
 			                    std::fabs( path.m_position.m_z - height( 5 ) ) < 0.01f && std::fabs( path.m_velocity.m_z - 250.0f ) < 0.1f;
+			// Gel Maze's orange walks into a wall at y 896 (its box 16 wide):
+			// the curve doesn't go on into it.
+			std::vector< demos::demo_moment_t > wall;
+			for( const auto& [ tick, y ] : { std::pair{ 1080, 874.119f }, std::pair{ 1082, 879.861f }, std::pair{ 1086, 879.969f }, std::pair{ 1089, 878.644f } } )
+				wall.push_back( { tick, { 608.0f, y, 446.0f }, { }, { }, 0, 0, 0 } );
+			bool stopped = true;
+			for( std::int32_t tick = 1080; tick <= 1089; ++tick )
+				stopped = stopped && path_at( wall, tick, path ) && path.m_position.m_y <= 879.969f;
 			// moments further apart than max_moment_gap: none made up between.
 			std::vector< demos::demo_moment_t > gap;
 			gap.push_back( { 10, { 0.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
 			gap.push_back( { 10 + max_moment_gap + 1, { 100.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
 			const bool held  = path_at( gap, 20, path ) && path.m_position.m_x == 0.0f && !path.m_portal;
-			const bool found = between && crossed && curved && held && !path_at( { }, 5, path );
+			const bool found = between && crossed && curved && stopped && held && !path_at( { }, 5, path );
 
 			// #1129: leaving the ground the rise it makes is taken when faster,
 			// not over a portal or faster than jump_reach a tick.
