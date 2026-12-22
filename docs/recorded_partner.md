@@ -395,6 +395,7 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
 - **Buttons** (`demos::read_presses`): a floor or wall button (`CPropFloorButton`) or a used one
   (`CBaseAnimating`, `CDynamicProp`) whose `m_nSequence` leaves its rest goes down, and comes up when it
   returns. One tapped between two packets shows only in `m_nNewSequenceParity`, up by two.
+  A guest's demo has them on its packets, up to 5 ticks late, so they go by the host's (`take_presses`).
 - **Whose:** a floor button is P's when the middle of P, or what it holds, was within 96 units
   (`touch_reach`) and nearer than the other robot. A used one, when it went down up to 12 ticks (`use_lead`) after P's `+use`, the
   nearest within 192 units of its eye (`use_reach`), also through portals. An unnamed button goes by its
@@ -411,14 +412,25 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   (`relay_command`, `relay_heard`). The `entity_input` event carries it, so it needs no hook of its own.
 - **Landed:** heard from 6 ticks before the run's moment to 6 after (`outcome_early`, `outcome_late`).
 - **Done for it** otherwise, with P as the activator (`deliver_command`): `PressIn`, `PressOut`, `Use`, or
-  P's `ForceDropPhysObjects`. A floor button let go of and pressed again within 6 ticks is done on the run's
-  own ticks (`tapped`): between a guest's packets P's path stays on the button. A pickup or drop that is already so
-  (the game's own `m_hAttachedObject`, not what is near it) counts as landed.
+  P's `ForceDropPhysObjects`. A pickup or drop that is already so (the game's own
+  `m_hAttachedObject`, not what is near it) counts as landed.
+  Two don't wait those 6 ticks (`due_tick`). A floor button is done the tick after the run's: P's own foot
+  was never later in the records, and a longer wait mixes up one let go of and pressed again. A portal is
+  there the tick after its shot or not at all, so once P's own shot of it is made (`shot_made`) a miss is
+  put right on the next tick.
 - **Missed:** passed over, or nothing of ours to do it on.
 - **A use names its thing:** the server uses what the command says its client found, so P's command names
   our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).
-- **A shot or use the run's server had late** (a lag spike; the demo's lag is one figure for the run) waits
-  until P is where it was made (`demos::ran_tick`), then goes with its own view.
+- **A guest's shots and uses** go on the ticks its server ran them on, with their own view, moved there at
+  the load (`time_presses`; the demo's lag is one figure for the run): a shot on the tick before its portal
+  is in the host's demo, which has every tick; a use with the command that names what is used, or without
+  one its press, on the tick before the host's demo shows what it does: a button down, a lever moving, an
+  object picked up or let go (so with every use of the records' hosts, whose commands are on their own ticks); any other as far between its packets as its command (`demos::ran_tick`). Presses are taken in the order they were sent, as a client's clock can
+  go back over ticks. A key held until the gun fires again is pressed again for that portal.
+- **A guest's jump key** goes on the first tick its path is off the ground (`time_presses` too),
+  where its own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing:
+  the jump never counted, and without one the game doesn't leave the crouch key out in the air
+  ([re/demo_playback.md](re/demo_playback.md#the-crouch-key-in-the-air-m_inairstate)).
 - **The log** names each one, and at the run's end how many happened, were done for it and were missed.
 
 **What it holds.** The game's own hold carries our object. It is put back where the run's was once it was
@@ -443,17 +455,17 @@ more and started far from P (`catch_hold`).
 Every portal of the run lands where the run's did: P's own shot when it comes within 48 units
 (`portal_reach`), the same one of the pair, else the run's is placed for it (`Replay::place_portal`).
 
-- **Placing it** is `prop_portal`'s `NewLocation` input with the run's place and facing, 6 ticks after the
-  run's moment: the last step of a shot's placement, without the shot
-  ([re/portal_placement.md](re/portal_placement.md)). At once when our shot went elsewhere
-  (`misplaced`). In time for P's own next step through that portal when that comes sooner (`m_needed`,
+- **Placing it** is `prop_portal`'s `NewLocation` input with the run's place and facing: the last step of a
+  shot's placement, without the shot ([re/portal_placement.md](re/portal_placement.md)). At once when P's
+  own shot of it was made and it isn't there, or went elsewhere (`misplaced`); 6 ticks after the run's
+  moment when P made no shot. In time for P's own next step through that portal when that comes sooner (`m_needed`,
   `due_tick`): P never falls for a shot of its own.
 - **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
   whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
   last placed it. With neither it is missed, and logged.
 - **A shot waits** up to 4 ticks while R is going into the pair it would move (`shot_until`,
   `going_into`): a tick or two off the run's order, R would come out of the wrong portal. No longer than
-  P's own next step through that portal allows.
+  P's own next step through that portal allows. Not in Exact.
 
 ## Presses made together
 

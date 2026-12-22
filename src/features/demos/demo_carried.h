@@ -47,12 +47,14 @@ namespace p2sr::demos {
 
 	// what the other player picked up, as the recording player's demo saw it
 	// (#965): the object, its server class and name (m_iName; empty when it
-	// has none), and the server's tick of the first packet it is held in.
+	// has none), and the server's tick of the first packet it is held in and of
+	// the first it isn't; -1 when it never let go.
 	struct taken_t {
 		std::int32_t m_entity;
 		char         m_class[ 64 ];
 		char         m_name[ 64 ];
 		std::int32_t m_tick;
+		std::int32_t m_dropped;
 	};
 
 	// a dropped object is followed this long at most.

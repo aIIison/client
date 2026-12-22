@@ -561,7 +561,7 @@ namespace p2sr::tests {
 		// orange keeps blue's way through its pairs at 765 and 836; at 793 it is in
 		// the air from before the trip to its shot: no tick to stand on.
 		bool vertical_flings( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
-			return keeps( demo, 765, 780, 781 ) && keeps( demo, 836, 863, 864 ) && !keep( demo, thing_kind_t::portals, 793 );
+			return keeps( demo, 765, 781, 782 ) && keeps( demo, 836, 865, 866 ) && !keep( demo, thing_kind_t::portals, 793 );
 		}
 
 		bool bridge_testing( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {

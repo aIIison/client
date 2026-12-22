@@ -49,9 +49,19 @@ namespace p2sr::demos {
 		}
 	}
 
-	std::int32_t ran_tick( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept {
+	std::vector< server_tick_t >::const_iterator packet_after( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept {
 		const auto to = std::lower_bound( ticks.begin( ), ticks.end( ), number, []( const server_tick_t& tick, std::int32_t wanted ) { return tick.m_acknowledged < wanted; } );
-		if( to == ticks.begin( ) || to == ticks.end( ) )
+		return to == ticks.begin( ) ? ticks.end( ) : to;
+	}
+
+	std::vector< server_tick_t >::const_iterator packet_showing( const std::vector< server_tick_t >& ticks, std::int32_t server ) noexcept {
+		const auto to = std::lower_bound( ticks.begin( ), ticks.end( ), server, []( const server_tick_t& tick, std::int32_t wanted ) { return tick.m_server < wanted; } );
+		return to == ticks.begin( ) ? ticks.end( ) : to;
+	}
+
+	std::int32_t ran_tick( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept {
+		const auto to = packet_after( ticks, number );
+		if( to == ticks.end( ) )
 			return -1;
 		const server_tick_t& from     = *( to - 1 );
 		const std::int32_t   commands = to->m_acknowledged - from.m_acknowledged;

@@ -31,6 +31,16 @@ only when it can't.
 **Means:** the "Beside its path" rule of [recorded_partner.md](recorded_partner.md) (#1605). Portals within
 the reach they had before, and Exact timing, are unchanged.
 
+### 2026-12-22 · maintainer · Exact is the recording, tick for tick
+**Decision:** the Exact timing has to be a true replica of the run's demo. Adaptive is liked as it is and
+stays; only a fault it shares with Exact is fixed in both.
+**Means:** a guest's shots, uses and jumps go on the ticks the two demos show they were made on, not on an
+estimate of the network's delay, and a portal its shot missed or a floor button it didn't press is done
+one tick after the run's, not 6 to 7
+([recorded_partner.md](recorded_partner.md), Outcomes). Both timings play the same commands, so both get
+it; Adaptive's waits and body rules are untouched. Exact no longer holds a shot for a player who is
+going into the portal it moves.
+
 ### 2026-12-22 · maintainer · Practice out of challenge mode is the plain chamber, without a recorded partner
 **Decision:** the Practice screen's Challenge mode switch has to do what it says: off starts the chamber
 as in the story. For now there is no recorded partner outside challenge mode.
