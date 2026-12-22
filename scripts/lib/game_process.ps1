@@ -97,7 +97,8 @@ function Get-ChildProcessId([int]$ProcessId) {
 # shortcut: Windows only, Linux runs one game at a time until someone measures it there.
 function Get-SharingTestGame {
     if (-not $onWindows) { return @() }
-    @(Get-CimInstance Win32_Process -Filter "Name='p2sr.exe'" | Where-Object { $_.CommandLine -match 'p2sr-test[\\/](fast-test|coop-host|coop-guest)-' } | ForEach-Object { [int]$_.ProcessId })
+    $running = @(Get-RunningGame | ForEach-Object { $_.Id })
+    @(Get-CimInstance Win32_Process -Filter "Name='p2sr.exe'" | Where-Object { $running -contains $_.ProcessId -and $_.CommandLine -match 'p2sr-test[\\/](fast-test|coop-host|coop-guest)-' } | ForEach-Object { [int]$_.ProcessId })
 }
 
 # another Portal 2 (or our boot binary running it) is either the user's (never
