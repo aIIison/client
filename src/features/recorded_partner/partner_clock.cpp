@@ -719,7 +719,7 @@ namespace p2sr::recorded_partner {
 		m_floorless                  = floor || !stood ? 0 : m_floorless + ran;
 		m_floored                    = on_ground && ( floor || m_floored );
 		if( m_floorless > ( m_floored ? 0 : outcome_late ) )
-			let_go( body_reason_t::floor, server_tick );
+			let_go( rests_at( m_demo, at ) ? body_reason_t::funnel : body_reason_t::floor, server_tick );
 		if( m_fell != body_reason_t::none ) {
 			const double       most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
 			const std::int32_t up   = takes_up( m_demo, at, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, player.m_grounded, world );

@@ -337,6 +337,13 @@ namespace p2sr::recorded_partner {
 		       apart( position, outcome.m_position ) > portal_reach;
 	}
 
+	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {
+		if( outcome.m_misplaced )
+			return outcome.m_tick;
+		const std::int32_t due = outcome.m_tick + outcome_late;
+		return outcome.m_needed < 0 ? due : std::min( due, std::max( outcome.m_needed - step_lead, outcome.m_tick + 1 ) );
+	}
+
 	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal ) {
 		server_entity_t found{ };
 		// the players are the entities after the world.
@@ -708,7 +715,7 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) )
 				continue;
 			arm( outcome );
-			const std::int32_t due = outcome.m_tick + ( outcome.m_misplaced || tapped( list, index ) ? 0 : outcome_late );
+			const std::int32_t due = tapped( list, index ) ? outcome.m_tick : due_tick( outcome );
 			if( tick < due )
 				continue;
 			if( tick - due > outcome_late ) {

@@ -346,6 +346,7 @@ namespace p2sr::recorded_partner {
 		bool           m_missed{ };        // neither: it couldn't be done
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
 		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
+		std::int32_t   m_needed{ -1 };     // a portal: the track tick of the first step that goes through it; -1 none (build_body)
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -360,6 +361,13 @@ namespace p2sr::recorded_partner {
 	// floor portal, landed 687 units off; placed 8 ticks late, blue came out
 	// of it after orange's next shot had moved the pair).
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept;
+	// a step is asked for a tick before it, and ahead of that tick's outcomes:
+	// what it needs of them is done this many ticks before it.
+	inline constexpr std::int32_t step_lead{ 2 };
+	// the track tick an outcome that didn't happen by itself is done on: outcome_late
+	// after the run's, and a portal its own path goes through no later than that
+	// step needs, once its shot had its tick.
+	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept;
 	// a floor button the run let go of and pressed again within outcome_late
 	// is done on the run's ticks: our path between a guest's packets is
 	// smoothed and stays on the button (Fling Crushers' orange, off it from
@@ -498,7 +506,8 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::bridge_box_t >   m_bridges;         // both demos' bridges' boxes (#1562), each demo's by tick
 		std::vector< demos::laser_strike_t > m_strikes;         // both demos' lasers' strikes (#1529); on what it held, once loaded (strikes_on_held)
 		std::vector< link_t >                m_links;           // by block tick (build_links, partner_links.h)
-		std::vector< bool >                  m_on_ground;       // on the ground, for each tick from 0 to its last moment (build_body, partner_body.h)
+		std::vector< bool >                  m_on_ground;       // on the ground or at rest in a funnel, so it can wait there, for each tick from 0 to its last moment (build_body, partner_body.h)
+		std::vector< bool >                  m_rests;           // of those, at rest in a funnel
 		std::vector< flight_t >              m_flights;         // off it, by tick (build_body)
 		std::vector< body_item_t >           m_items;           // what its path needs of the world, by first tick (build_body)
 		std::vector< tie_t >                 m_ties;            // by block tick (build_relations, partner_relations.h)

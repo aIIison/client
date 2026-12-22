@@ -385,7 +385,7 @@ namespace p2sr::recorded_partner {
 		// runner is what the recording did.
 		bool touched( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 			const demos::track_moment_t* one = moment_at( demo.m_runner_moments, tick );
-			if( !one || demo.m_on_ground[ static_cast< std::size_t >( tick ) ] )
+			if( !one || ( demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && !rests_at( demo, tick ) ) )
 				return false;
 			const demos::track_moment_t* two  = one + 1 < demo.m_runner_moments.data( ) + demo.m_runner_moments.size( ) ? one + 1 : one;
 			const float                  part = two->m_tick > one->m_tick && two->m_tick - one->m_tick <= max_step
@@ -596,6 +596,10 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	bool rests_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+		return tick >= 0 && static_cast< std::size_t >( tick ) < demo.m_rests.size( ) && demo.m_rests[ static_cast< std::size_t >( tick ) ];
+	}
+
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner ) {
 		std::vector< body_item_t >& items = demo.m_items;
 		items.clear( );
@@ -603,10 +607,37 @@ namespace p2sr::recorded_partner {
 		if( runner )
 			demo.m_runner_moments = runner->m_moments;
 		on_ground_ticks( demo.m_moments, partner, demo.m_on_ground );
-		flights_from( demo.m_on_ground, demo.m_flights );
 		const std::int32_t last = static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1;
+		// a funnel that ends at a wall holds it still there: it can wait as on the
+		// ground, but not halfway into a crouch, which would go on without it.
+		const auto settled = [ & ]( std::int32_t tick ) {
+			const demos::demo_usercmd_t* command = demos::usercmd_at( demo.m_commands, tick );
+			const demos::track_moment_t* moment  = moment_at( partner.m_moments, tick );
+			return command && moment && ( ( command->m_command.m_buttons & button_duck ) != 0 ) == moment->m_ducked;
+		};
+		demo.m_rests.assign( demo.m_on_ground.size( ), false );
+		for( std::int32_t tick = max_step; tick <= last; ++tick ) {
+			if( !demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && settled( tick ) && demos::funnel_at( partner, tick + 1 ) >= 0 &&
+			    apart( place_at( demo, tick - max_step ), place_at( demo, tick ) ) * ticks_per_second < standing_speed * static_cast< float >( max_step ) )
+				demo.m_rests[ static_cast< std::size_t >( tick ) ] = demo.m_on_ground[ static_cast< std::size_t >( tick ) ] = true;
+		}
+		flights_from( demo.m_on_ground, demo.m_flights );
 
 		trip_items( demo, items );
+		for( const body_item_t& trip : items ) {
+			for( const std::int32_t index : trip.m_gates ) {
+				if( index < 0 || demo.m_gates[ static_cast< std::size_t >( index ) ].m_owner != portal_owner( demo.m_robot ) )
+					continue;
+				// that portal's last shot before the trip.
+				partner_outcome_t* placed = nullptr;
+				for( partner_outcome_t& outcome : demo.m_outcomes ) {
+					if( outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == demo.m_gates[ static_cast< std::size_t >( index ) ].m_portal && outcome.m_tick < trip.m_tick )
+						placed = &outcome;
+				}
+				if( placed && placed->m_needed < 0 )
+					placed->m_needed = trip.m_tick;
+			}
+		}
 		gate_items( demo, last, items );
 		// the floors: one item for each stretch on the same one. without the
 		// host's demo a guest's ground is as old as its last packet, so its last
@@ -789,6 +820,11 @@ namespace p2sr::recorded_partner {
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
 		if( tick < 0 || static_cast< std::size_t >( tick ) >= demo.m_on_ground.size( ) || !demo.m_on_ground[ static_cast< std::size_t >( tick ) ] )
 			return true;
+		if( rests_at( demo, tick ) )
+			return std::none_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
+				       return item.m_kind == body_item_kind_t::funnel && item.m_tick <= tick && item.m_until >= tick && missing( demo, item, tick, world ) != body_reason_t::none;
+			       } ) ||
+			       step_blocked( demo, tick + 1, world ) == body_reason_t::none;
 		return std::none_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
 			return item.m_kind == body_item_kind_t::floor && item.m_tick <= tick && item.m_until + max_step >= tick && missing( demo, item, tick, world ) != body_reason_t::none;
 		} );
@@ -798,7 +834,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t best{ none };
 		float        away{ jump_reach };
 		last = std::min( last, static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1 );
-		for( ; tick >= 0 && tick <= last && !demo.m_on_ground[ static_cast< std::size_t >( tick ) ]; ++tick ) {
+		for( ; tick >= 0 && tick <= last && ( !demo.m_on_ground[ static_cast< std::size_t >( tick ) ] || rests_at( demo, tick ) ); ++tick ) {
 			const std::int32_t on = grounded ? tick + 1 : tick;
 			if( grounded && ( on > last || !demo.m_on_ground[ static_cast< std::size_t >( on ) ] ) )
 				continue;

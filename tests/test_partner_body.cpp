@@ -468,6 +468,58 @@ namespace p2sr::tests {
 			       step( run, 20, game ) == body_reason_t::none;
 		}
 
+		// Funnel Catch's blue (#1555): up a funnel to the ceiling it ends at, still there
+		// until its crouch takes it through its own portal, whose other end it
+		// placed three ticks before.
+		bool test_rest_funnel( ) {
+			run_t run;
+			run.walk( 20 );
+			for( std::int32_t tick = 21; tick <= 60; ++tick )
+				run.m_demo.m_moments.push_back( { tick, { 80.0f, tick < 51 ? 0.0f : 2000.0f, 20.0f * static_cast< float >( std::min( tick - 20, 10 ) ) }, { }, { }, 0u, 0u, tick } );
+			run.m_partner.m_grounds.push_back( { 22, -1 } );
+			run.m_partner.m_funnels.push_back( { 22, 60 } );
+			run.m_demo.m_carriers.push_back( { 21, 50, partner_entity, demos::carrier_kind_t::funnel, 60, 61, -1 } );
+			for( std::int32_t tick = 0; tick <= 60; ++tick ) {
+				demos::demo_usercmd_t command{ };
+				command.m_tick              = tick;
+				command.m_command.m_buttons = tick < 45 ? 0u : button_duck;
+				run.m_demo.m_commands.push_back( command );
+				run.m_partner.m_moments.push_back( { tick, run.m_demo.m_moments[ static_cast< std::size_t >( tick ) ].m_position, { }, tick > 51 } );
+			}
+			run.gate( "one", gate_kind_t::portal, 5, -1, { 80.0f, 0.0f, 254.0f }, 2 );
+			run.gate( "two", gate_kind_t::portal, 48, -1, { 80.0f, 2000.0f, 254.0f }, 2 );
+			for( const std::int32_t portal : { 1, 2 } ) {
+				run.m_demo.m_gates[ static_cast< std::size_t >( portal - 1 ) ].m_portal = portal;
+				partner_outcome_t placed{ };
+				placed.m_kind   = outcome_kind_t::portal;
+				placed.m_portal = portal;
+				placed.m_tick   = portal == 1 ? 5 : 48;
+				run.m_demo.m_outcomes.push_back( placed );
+			}
+			run.build( );
+
+			// it rests from when it is still to its crouch, and the rest is no flight.
+			const std::vector< flight_t >& flights = run.m_demo.m_flights;
+			const bool rested = !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 44 ) && !rests_at( run.m_demo, 45 ) && flights.size( ) == 2 &&
+			                    flights[ 0 ].m_takeoff == 20 && flights[ 1 ].m_takeoff == 44;
+			// without the funnel it has nothing to rest in.
+			game_t     game;
+			const bool held = floor_there( run.m_demo, 40, game.world( ) );
+			game.m_carrier  = false;
+			const bool gone = !floor_there( run.m_demo, 40, game.world( ) );
+			// its portal is there for the step through it, however its shot went.
+			partner_outcome_t shot     = run.m_demo.m_outcomes[ 1 ];
+			const bool        in_time  = shot.m_needed == 51 && due_tick( shot ) == 49;
+			shot.m_needed              = 49;
+			const bool        its_tick = due_tick( shot ) == 49;
+			shot.m_needed              = 100;
+			const bool        late     = due_tick( shot ) == 48 + outcome_late;
+			if( !( rested && held && gone && in_time && its_tick && late ) )
+				std::printf( "    rest: rested %d held %d gone %d in time %d its tick %d late %d; %zu flights, needed %d\n", rested, held, gone, in_time, its_tick, late, flights.size( ),
+				             run.m_demo.m_outcomes[ 1 ].m_needed );
+			return rested && held && gone && in_time && its_tick && late;
+		}
+
 		// ---- flights ----------------------------------------------------------------------
 
 		bool test_flights( ) {
@@ -1088,6 +1140,7 @@ namespace p2sr::tests {
 		    { "partner body door state", test_door_state },
 		    { "partner body step floor", test_step_floor },
 		    { "partner body step funnel", test_step_funnel },
+		    { "partner body rest in a funnel", test_rest_funnel },
 		    { "partner body flights", test_flights },
 		    { "partner body verdicts", test_verdicts },
 		    { "partner body takeoff", test_takeoff },

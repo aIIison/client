@@ -492,14 +492,14 @@ namespace p2sr::recorded_partner {
 			ties.push_back( one );
 		}
 
-		// a sync's block: the partner's first tick on the ground in the runner's
+		// a sync's block: the partner's first tick on a floor in the runner's
 		// flight before its act, else on the flight's takeoff; -1 for neither.
 		std::int32_t sync_block( const scan_t& scan, std::int32_t from, std::int32_t act ) noexcept {
 			for( std::int32_t tick = from + 1; tick < act; ++tick ) {
-				if( stands( scan.m_demo.m_on_ground, tick ) )
+				if( stands( scan.m_demo.m_on_ground, tick ) && !rests_at( scan.m_demo, tick ) )
 					return tick;
 			}
-			return stands( scan.m_demo.m_on_ground, from ) ? from : none;
+			return stands( scan.m_demo.m_on_ground, from ) && !rests_at( scan.m_demo, from ) ? from : none;
 		}
 
 		// a touch's ties, or why it has none. portals are kept once, however
@@ -646,7 +646,8 @@ namespace p2sr::recorded_partner {
 			// still at it, unless the run's was too: then until they are as far. what they took is theirs.
 			return state.m_touching && touch.m_kind != thing_kind_t::object && ( touch.m_last <= tick || state.m_along < known_at( demo.m_runner_moments, tick ) );
 		case tie_kind_t::sync:
-			return !state.m_touched && known_at( demo.m_runner_moments, tick ) > state.m_along;
+			// at rest in a funnel the two hang there: how far along the runner is their place doesn't say.
+			return !rests_at( demo, tick ) && !state.m_touched && known_at( demo.m_runner_moments, tick ) > state.m_along;
 		case tie_kind_t::ready:
 			return !in_time( demo.m_runner_moments, tick, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner );
 		}

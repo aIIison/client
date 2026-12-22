@@ -1315,7 +1315,8 @@ namespace p2sr::recorded_partner {
 	// game: the last run's tick it may be fired on, -1 not at all. one with
 	// the other player going into the portal it moves would take it from
 	// under them (Doors' blue falling into orange's floor portal 2 at 562):
-	// until they are through, shot_wait_most at most. one going into the
+	// until they are through, shot_wait_most at most, and no longer than the
+	// player's own next step through that portal allows. one going into the
 	// portal that stays comes out of the new one, and the run had the shot
 	// land first or after: it isn't fired to land before the run's portal
 	// (Infinifling's blue comes out of orange's new portal 1 at 761, a tick
@@ -1327,8 +1328,14 @@ namespace p2sr::recorded_partner {
 		if( !one.m_known || !two.m_known || ( buttons & ( button_attack | button_attack2 ) ) == 0 )
 			return -1;
 		const std::int32_t moved = ( buttons & button_attack ) != 0 ? 0 : 1;
-		if( going_into( m_watched, m_own_portals[ moved ].m_position ) )
-			return tick + shot_wait_most;
+		if( going_into( m_watched, m_own_portals[ moved ].m_position ) ) {
+			std::int32_t until = tick + shot_wait_most;
+			for( const partner_outcome_t& outcome : m_demo.m_outcomes ) {
+				if( outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == moved + 1 && outcome.m_needed >= 0 && outcome.m_tick >= tick && outcome.m_tick <= tick + outcome_late )
+					until = std::min( until, outcome.m_needed - step_lead - 1 );
+			}
+			return until > tick ? until : -1;
+		}
 		if( !going_into( m_watched, m_own_portals[ 1 - moved ].m_position ) )
 			return -1;
 		for( const partner_outcome_t& outcome : m_demo.m_outcomes ) {

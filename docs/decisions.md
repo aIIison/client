@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The recorded partner makes its last shot for a late player
+**Decision:** a player who is a little late mustn't make the recorded partner miss a shot or fall. It
+adapts as a real partner would.
+**Means:** two rules of [recorded_partner.md](recorded_partner.md). A partner at rest in a funnel can
+wait there like on the ground, so it waits next to its shot and not a jump before it. Its own portal is
+in place for its own next step through it, whether its shot waited for the player or went wide.
+
 ### 2026-12-21 · maintainer · Game tests run sped up, and several at once
 **Decision:** hidden game tests shouldn't run at the game's own speed one after another when their
 result doesn't depend on it.

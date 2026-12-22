@@ -27,13 +27,18 @@ What the game does with a second split-screen player, its pings and what a demo 
   the tick before it. A guest's demo has a packet only every 3 or 4 ticks, so its ground comes from
   the host's demo of the run (`demos::take_grounds`). A robot on stairs, a slope or a lift is on the
   ground while it moves up and down.
+- **At rest in a funnel** (`rests_at`): P hangs still in a funnel that ends at a wall or a ceiling, and
+  its crouch key and its body agree (a crouch it has begun goes on by itself and can take it through a
+  portal there). It can wait here, so everything below takes it as on the ground, with the funnel for
+  its floor. Only where P's place says how far along R is, or what they touch, it isn't: they hang there
+  together.
 - **World ground**: ground entity 0. It can't be missing, so nothing checks it. Next to a portal a
   robot stands on the portal's own copy of the world round it (`CPSCollisionEntity`), which the track
   reads as 0 too.
 - **Step** `t`: the move from `p(t-1)` to `p(t)`.
 - **Flight**: a longest run of ticks not on the ground. Its **takeoff** `a` is the ground tick before
   it, its **landing** `L` the one after (none when the track ends in the air). A funnel ride is part of
-  a flight.
+  a flight, up to where P is at rest in it.
 - **Stands**: P stays placed at `p(t)` and gets no commands but its crouch and view.
 - **Released**: P isn't placed and gets no commands; the game's movement has it.
 
@@ -206,6 +211,7 @@ For the track tick `T` P is on, after the ties and links:
 
 - **On the ground**, `T`'s floor goes away: released at once. One that hasn't been there since P came
   onto it (a lift the player's button starts) is waited for, `outcome_late` (6) ticks.
+- **At rest in a funnel**, the funnel goes away: released at once, unless step `T+1` is free.
 - **On the ground**, step `T+1` fails: stand, with that line as the reason. `T+1` is off the ground: the
   jump check. Else go.
 - **In the air**, step `T+1` fails: released. Else go.
@@ -306,7 +312,7 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 | Tie | When | What P does |
 |---|---|---|
 | **keep**: "Partner keeps this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
-| **sync**: "Partner waits for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff to the touch, it is never further than R is along that flight |
+| **sync**: "Partner waits for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight |
 | **ready**: "Partner waits for you to be in place" | P threw R an object; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
 
 - **The measure** is the record's pace: both push along a way they know and trust the other to be there. A
@@ -421,12 +427,14 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
 - **Placing it** is `prop_portal`'s `NewLocation` input with the run's place and facing, 6 ticks after the
   run's moment: the last step of a shot's placement, without the shot
   ([re/portal_placement.md](re/portal_placement.md)). At once when our shot went elsewhere
-  (`misplaced`).
+  (`misplaced`). In time for P's own next step through that portal when that comes sooner (`m_needed`,
+  `due_tick`): P never falls for a shot of its own.
 - **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
   whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
   last placed it. With neither it is missed, and logged.
 - **A shot waits** up to 4 ticks while R is going into the pair it would move (`shot_until`,
-  `going_into`): a tick or two off the run's order, R would come out of the wrong portal.
+  `going_into`): a tick or two off the run's order, R would come out of the wrong portal. No longer than
+  P's own next step through that portal allows.
 
 ## Presses made together
 
