@@ -125,7 +125,8 @@ agent, can build it in parallel. Shared interfaces are frozen first. Every task 
 it may touch and which OS it covers, and most can be built and tested without the game. Reverse
 engineering is done with REA, and every signature comes with a written note.
 
-Start with [docs/plan.md](docs/plan.md), then [AGENTS.md](AGENTS.md) and
+New to the code? [docs/map.md](docs/map.md) shows what lives where, how the client runs and where to
+add something. Then read [docs/plan.md](docs/plan.md), [AGENTS.md](AGENTS.md) and
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

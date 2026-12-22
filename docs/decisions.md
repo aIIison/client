@@ -24,6 +24,22 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · The clean-up's layout, line limit and changes to `client.h`
+**Decision:** the clean-up starts now and runs while no other work is open; the parked #943 and #1645 are
+the exceptions. The proposed folder layout is approved, and so is a line limit of 120 columns. `client.h` is
+a frozen contract, but may gain one accessor for each part `Client` is split into and a few helpers.
+**Means:** #1642. [map.md](map.md) shows the layout. `features/` is grouped by topic and `fixes/` by kind; no
+contract header moves, and nothing published in `client.h` changes. #1645's files are neither moved nor
+reformatted, and #943 is brought up to date afterwards.
+
+### 2026-12-22 · maintainer · The code is for people as well as agents
+**Decision:** a person who didn't write the code must be able to read it and work on it. It is cleaned up in
+five steps: a map of the code, the folders, the style, `Client` split into parts, and shared setup where it
+saves more than it adds. Behaviour stays as it is.
+**Means:** #1642. p2boost is where the code style comes from, but `docs/style.md` no longer follows it exactly
+where that makes the code harder to read. Issue numbers leave the code comments; git keeps them. The style
+guide and the formatter change in the clean-up's style step.
+
 ### 2026-12-22 · maintainer · HUD readouts go to a float's full precision outside runs
 **Decision:** Position, Angles and Velocity keep their Run mode maximum of 2 decimals, but the setting
 itself goes as high as a float can meaningfully show, for routing outside runs.
