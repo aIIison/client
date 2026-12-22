@@ -283,8 +283,8 @@ namespace p2sr {
 		const void*   m_cleared_return{ };
 		std::uint64_t m_reads{ };
 		std::uint64_t m_divider_read{ };
-		std::uint64_t m_reclaim_read{ };  // the read that last asked for a reclaim
 		std::uint64_t m_map_read{ };
+		std::uint64_t m_reclaim_read{ };  // the read that last asked for a reclaim
 	};
 
 }
