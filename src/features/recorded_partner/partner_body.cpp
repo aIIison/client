@@ -497,12 +497,30 @@ namespace p2sr::recorded_partner {
 			return false;
 		place                           = from->m_position;
 		const demos::track_moment_t* to = from + 1;
-		if( to == moments.data( ) + moments.size( ) || to->m_tick - from->m_tick > max_moment_gap || trip( from->m_tick, from->m_position, to->m_tick, to->m_position ) )
+		if( to == moments.data( ) + moments.size( ) || to->m_tick - from->m_tick > max_moment_gap )
 			return true;
-		const float part = static_cast< float >( tick - from->m_tick ) / static_cast< float >( to->m_tick - from->m_tick );
-		place            = { place.m_x + ( to->m_position.m_x - place.m_x ) * part, place.m_y + ( to->m_position.m_y - place.m_y ) * part,
-		                     place.m_z + ( to->m_position.m_z - place.m_z ) * part };
+		const float part    = static_cast< float >( tick - from->m_tick ) / static_cast< float >( to->m_tick - from->m_tick );
+		const auto  between = [ &place ]( const vector_t& start, const vector_t& end, float share ) {
+            place = { start.m_x + ( end.m_x - start.m_x ) * share, start.m_y + ( end.m_y - start.m_y ) * share, start.m_z + ( end.m_z - start.m_z ) * share };
+		};
+		if( !tripped( *from, *to ) )
+			between( from->m_position, to->m_position, part );
+		else if( to->m_trip ) {
+			// into the one portal and on from the other.
+			const float before = apart( from->m_position, to->m_entry );
+			const float after  = apart( to->m_exit, to->m_position );
+			const float way    = part * ( before + after );
+			if( way < before )
+				between( from->m_position, to->m_entry, way / before );
+			else if( after > 0.0f )
+				between( to->m_exit, to->m_position, ( way - before ) / after );
+		}
 		return true;
+	}
+
+	std::int32_t known_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept {
+		const demos::track_moment_t* one = moment_at( moments, tick + runner_lag );
+		return one ? one->m_tick - runner_lag : tick;
 	}
 
 	float away_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, const vector_t& place ) noexcept {
@@ -773,15 +791,19 @@ namespace p2sr::recorded_partner {
 		} );
 	}
 
-	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, const body_world_t& world ) noexcept {
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, bool grounded, const body_world_t& world ) noexcept {
 		std::int32_t best{ none };
 		float        away{ jump_reach };
 		last = std::min( last, static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1 );
 		for( ; tick >= 0 && tick <= last && !demo.m_on_ground[ static_cast< std::size_t >( tick ) ]; ++tick ) {
-			if( apart( at, place_at( demo, tick ) ) > away )
+			const std::int32_t on = grounded ? tick + 1 : tick;
+			if( grounded && ( on > last || !demo.m_on_ground[ static_cast< std::size_t >( on ) ] ) )
 				continue;
-			best = tick;
-			away = apart( at, place_at( demo, tick ) );
+			const vector_t place = place_at( demo, on );
+			if( apart( at, place ) > away || ( grounded && std::fabs( at.m_z - place.m_z ) > floor_under ) )
+				continue;
+			best = on;
+			away = apart( at, place );
 		}
 		if( best < 0 || next_step( demo, best, world ).m_choice != body_choice_t::go )
 			return none;

@@ -385,7 +385,7 @@ The test mode's `p2sr_test_drive` drives one player with a Replay of its own (`T
 for the showcase video and the game tests. It exists only under `-p2sr_test`:
 
 ```
-p2sr_test_drive <0|1> <demo file> [run ticks]   (a relative path is in the user data folder)
+p2sr_test_drive <0|1> <demo file> [run ticks] [the other robot's demo file]   (a relative path is in the user data folder)
 p2sr_test_drive off
 ```
 
@@ -597,7 +597,8 @@ loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t
 - **In the air** it can't stand: when a step fails there it is **released** (`Replay::let_go`), as it is
   when what it stands on goes. The game moves it then, crouched and without its
   recording's commands, and its clock stands. Once its way is free again it takes the same jump up in
-  the air, at the tick whose place is nearest to where the game carried it (`takes_up`): two robots
+  the air, at the tick whose place is nearest to where the game carried it, or back on the ground
+  where it landed as the run's did, on a bridge that came a few ticks late (`takes_up`): two robots
   that bump lose a few ticks. Otherwise it falls, comes to rest and stays there until the run starts
   over or a savestate is loaded.
 - **Its reason** is in the HUD (above) and in `p2sr_status`: `partner body: on track`, `stands
@@ -787,7 +788,7 @@ isn't in the inputs at all; it is in the positions the demo doesn't have.
   two, says it went down and up. The run's own
   entity walk is shared with the gate reader now (`walk_entity_packets` in `demo_entities.h`).
 - **Whose press** (`outcomes_from`, `outcomes.cpp`): a floor button is the partner's when the
-  middle of its robot was within 96 units of it (`touch_reach`) and nearer than the other robot,
+  middle of its robot, or what it held, was within 96 units of it (`touch_reach`) and nearer than the other robot,
   whose positions come from the other demo (`share_outcomes`); its release is an outcome once its
   press was. A use button is the partner's when it went down up to 12 ticks (`use_lead`) after the
   partner's newly pressed `+use`, within 192 units of its eye (`use_reach`), the nearest one for
@@ -832,7 +833,7 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
   the partner as the activator (`deliver_command`, `EntFireByHandle`): `PressIn` for a floor
   button's press, `PressOut` for its release, `Use` for a use button and for a pickup, the
   partner's `ForceDropPhysObjects` for a drop. A pickup or drop already the case in our game (the
-  object near its hands, or not) counts as landed. Its echo through the relay is swallowed. A
+  object in its hands by the game's own `m_hAttachedObject`, or not) counts as landed. Its echo through the relay is swallowed. A
   portal is placed for it since #1007 ("The run's portals", below). One passed over by a skip or
   a savestate jump is missed; going back in time, the outcomes come again.
 - **A shot or use the run's server had late.** A guest's command lag is one figure for the run, but in a

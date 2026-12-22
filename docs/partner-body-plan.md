@@ -260,7 +260,9 @@ still on the ground as its flight begins doesn't take off instead: it stands at 
 **It takes its jump up again** in the air, whatever it was released for, as soon as nothing is in
 the way any more: of the same flight's ticks, up to the one it would be at by now, the one whose
 place is nearest to where the game carried it, when that is within `jump_reach` (64), the way there
-is free and Rule 2 lets it go on from there. That is no second try: two robots that bump in the air
+is free and Rule 2 lets it go on from there. One that is on the ground again takes it up at the
+flight's landing, where it came down as high as the run's did: a bridge that came a few ticks late
+still catches it, as it would a player. That is no second try: two robots that bump in the air
 lose a few ticks and fly on. Where the recording's robots touched in the air (their boxes within
 `robots_touch`, 8) R is in nobody's way: P flies on through.
 
@@ -297,7 +299,7 @@ portals is a touch of its own.
 
 | Touch | In the recording | In our game |
 |---|---|---|
-| through P's portals, or R's own | a tick of R's `m_trips` with one pair's portals near both ends (as the portal hold finds it today); between two near portals a trip may be no faster than a fling, then it is the fastest step around the tick the trip count went up | `runner_went_through`, as today |
+| through P's portals, or R's own | a step `mark_trips` marks: around a tick of R's `m_trips`, one that is shorter through a pair than straight, or that no player makes (a trip between two near portals is no faster than a fling) | `runner_went_through`, as today |
 | on or against P's bridge | R's ground is the stretch, or **a hit** on its box | `runner_on_partner_bridge( )`, or a sweep of R's box grown by `touch_live` (2) from its place last tick to now, against only the live bridges out of P's portals, that hits or starts solid |
 | in P's funnel | R's funnel is the stretch | PB6's read |
 | through P's gate | R meets the gate's volume (as the gate hold finds it today) | the same test |
@@ -339,9 +341,10 @@ tie at all is left only for a thing made before R's flight and not ended after t
 to wait for), and, logged once with the touch's tick, when P never stood before its act.
 
 **Along:** where our R is on a stretch of the run's R's track: the nearest place in the first part of
-it within `ready_reach` (128), between its packets too (they are up to 11 ticks apart), but not
-across a portal trip; two places as near, the later one. From then on it only moves forward, within
-the next half second of track. The run's R's track is one tick later than P's (`runner_lag`,
+it within `ready_reach` (128), between its packets too (they are up to 11 ticks apart), on a portal
+trip into the one portal and on from the other; two places as near, the later one. From then on it
+only moves forward, within the next half second of track. How far the run's R was is only known at a
+packet, so a tie asks for the last one up to P's tick (`known_at`). The run's R's track is one tick later than P's (`runner_lag`,
 measured in all 96 record demos): a packet shows the tick before it.
 
 **Got to** a stretch: our R isn't nearer to a place of the run's R's in the second before it. 128

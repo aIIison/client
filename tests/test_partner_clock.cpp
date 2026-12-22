@@ -1360,6 +1360,38 @@ namespace p2sr::tests {
 			return carried;
 		}
 
+		// a floor button too far from the player goes down under the ball in its
+		// hands (Separation's), and comes up again; out of its hands it isn't its press.
+		bool test_held_object_presses( ) {
+			using namespace recorded_partner;
+			const auto presses = []( std::int32_t let_go ) {
+				replay_demo_t                    demo = walking_run( );
+				demos::press_change_t            change{ };
+				partner_held_t                   held{ };
+				std::vector< partner_outcome_t > outcomes;
+				change.m_tick     = 640;
+				change.m_entity   = 219;
+				change.m_kind     = demos::press_kind_t::touch;
+				change.m_down     = true;
+				change.m_position = { 160.0f, 0.0f, 0.0f };
+				demo.m_presses.push_back( change );
+				change.m_tick = 650;
+				change.m_down = false;
+				demo.m_presses.push_back( change );
+				held.m_entity = 50;
+				held.m_from   = 620;
+				held.m_to     = let_go;
+				held.m_path.push_back( { 620, { 90.0f, 0.0f, 40.0f }, { }, { }, 0, 0, 620 } );
+				held.m_path.push_back( { let_go, { 90.0f + static_cast< float >( let_go - 620 ), 0.0f, 40.0f }, { }, { }, 0, 0, let_go } );
+				demo.m_held.push_back( held );
+				outcomes_from( demo, nullptr, outcomes );
+				return std::count_if( outcomes.begin( ), outcomes.end( ), []( const partner_outcome_t& outcome ) {
+					return ( outcome.m_kind == outcome_kind_t::press && outcome.m_tick == 640 ) || ( outcome.m_kind == outcome_kind_t::release && outcome.m_tick == 650 );
+				} );
+			};
+			return presses( 660 ) == 2 && presses( 630 ) == 0;
+		}
+
 		// #1009: a portal the client moved to a portal gate's place with
 		// NewLocation (a driven player's portal placed for it, #1007) opens
 		// the partner's hold there as a shot would; one elsewhere, another
@@ -1367,8 +1399,9 @@ namespace p2sr::tests {
 		// #1009: Buttons' dropper cube comes some ticks later in our game than
 		// in the run; at the run's pickup ours, in the run's own index, is
 		// still 226 units above. it is put where the run took it and picked
-		// up for the partner.
-		bool test_pickup_comes_later( ) {
+		// up for the partner. one that is near it but not in its hands (a ball its
+		// use missed) is too, and one in them is its own already.
+		bool pickup_comes( float above, bool held ) {
 			using namespace recorded_partner;
 			partner_outcome_t pickup{ };
 			pickup.m_tick      = 630;
@@ -1379,9 +1412,10 @@ namespace p2sr::tests {
 			pickup.m_delivered = -1;
 			struct world_t {
 				outcome_world_t m_outcomes;
-				vector_t        m_cube{ 30.0f, 0.0f, 290.0f };
+				vector_t        m_cube;
+				bool            m_held;
 				std::int32_t    m_moves{ };
-			} world;
+			} world{ { }, { 30.0f, 0.0f, 64.0f + above }, held };
 			replay_sources_t sources = outcome_sources( world.m_outcomes );
 			sources.m_entity         = []( void* context, std::int32_t index, server_entity_t& entity ) {
                 if( index != 32 )
@@ -1390,6 +1424,10 @@ namespace p2sr::tests {
                 entity.m_class    = "prop_weighted_cube";
                 entity.m_position = static_cast< world_t* >( context )->m_cube;
                 return true;
+			};
+			sources.m_field = []( void* context, std::int32_t index, const char* name, std::int64_t& value ) {
+				value = static_cast< world_t* >( context )->m_held ? 32 : -1;
+				return index == 2 && std::strcmp( name, "m_hAttachedObject" ) == 0;
 			};
 			sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*, const vector_t* ) {
 				auto& game = *static_cast< world_t* >( context );
@@ -1417,15 +1455,19 @@ namespace p2sr::tests {
 				partner.m_position = { static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
 				replay.follow( tick, partner, false );
 			}
-			const auto               used = std::any_of( world.m_outcomes.m_lines.begin( ), world.m_outcomes.m_lines.end( ), []( const std::string& line ) {
-                return line.find( R"("Use","",0,)" ) != std::string::npos && line.find( "Vector(30.00,0.00,64.00)" ) != std::string::npos;
+			const auto               used = std::any_of( world.m_outcomes.m_lines.begin( ), world.m_outcomes.m_lines.end( ), [ above ]( const std::string& line ) {
+                return line.find( R"("Use","",0,)" ) != std::string::npos && line.find( above > match_reach ? "Vector(30.00,0.00,64.00)" : "Vector(30.00,0.00,84.00)" ) != std::string::npos;
             } );
 			const partner_outcome_t& done = replay.demo( ).m_outcomes[ 0 ];
-			const bool               good = world.m_moves >= 1 && done.m_delivered >= 0 && !done.m_missed && used;
+			const bool               good = ( world.m_moves >= 1 ) == ( above > match_reach ) && ( done.m_delivered >= 0 ) == !held && ( done.m_landed >= 0 ) == held && !done.m_missed && used == !held;
 			if( !good )
 				std::printf( "    pickup comes later: %d moves, delivered %d, missed %d, used %d, %zu lines\n", world.m_moves, done.m_delivered, done.m_missed, used,
 				             world.m_outcomes.m_lines.size( ) );
 			return good;
+		}
+
+		bool test_pickup_comes_later( ) {
+			return pickup_comes( 226.0f, false ) && pickup_comes( 20.0f, false ) && pickup_comes( 20.0f, true );
 		}
 
 		// #1026: a shot of its own waits while the other player is going into
@@ -2947,6 +2989,7 @@ namespace p2sr::tests {
 					rig.m_value                     = tick + 1 + ( ( phase - ( tick + 1 ) ) % 3 + 3 ) % 3;
 					const float x                   = static_cast< float >( std::floor( rig.m_replay.track( ) ) - 600.0 );
 					rig.m_entities[ 50 ].m_position = { tick < 1060 ? x + 500.0f : x, 0.0f, eye_height };
+					rig.set( 1, "m_hAttachedObject", tick < 1060 ? -1 : 50 );
 					rig.follow( tick, tick );
 					if( ( tick + 1 ) % 3 == phase && std::floor( rig.m_replay.track( ) ) == 679.0 )
 						on_think = true;
@@ -3205,6 +3248,7 @@ namespace p2sr::tests {
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
+		    { "partner gates held object presses", test_held_object_presses },
 		    { "partner gates uses ours", test_uses_ours },
 		    { "partner gates tapped", test_tapped },
 		};

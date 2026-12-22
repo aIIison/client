@@ -143,9 +143,13 @@ namespace p2sr::recorded_partner {
 	bool was_near( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t to, const vector_t& place, float reach ) noexcept;
 
 	// where the run's runner (its moments) was with the partner on a tick of its
-	// track, between their packets too: they are up to 11 ticks apart. a trip
-	// through portals has no way between. false off their track.
+	// track, between their packets too: they are up to 11 ticks apart. on a trip
+	// they are on the way into the one portal, then on from the other. false off
+	// their track.
 	bool runner_place( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, vector_t& place ) noexcept;
+	// the last tick up to one that a packet of theirs is of: how far along they
+	// were is only known there. the tick itself off their track.
+	std::int32_t known_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept;
 	// and how far a place is from there; the largest float off their track.
 	float away_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, const vector_t& place ) noexcept;
 
@@ -208,6 +212,7 @@ namespace p2sr::recorded_partner {
 	// where one released in the air at a tick takes its jump up again: of the
 	// same flight, up to last, the tick whose place is the nearest to where it
 	// is now. -1 while that is farther than jump_reach, something is in the way
-	// to it, or the step after it isn't free.
-	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, const body_world_t& world ) noexcept;
+	// to it, or the step after it isn't free. one that is on the ground again takes
+	// it up at the flight's landing only, as high as that.
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, bool grounded, const body_world_t& world ) noexcept;
 }

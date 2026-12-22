@@ -122,6 +122,8 @@ namespace p2sr::tests {
 		if( has_meetings )
 			recorded_partner::build_track( demo, meetings, &runner );
 		demos::take_grounds( demo.m_lag > 0 ? partner : runner, demo.m_lag > 0 ? hosts : seen );
+		recorded_partner::mark_trips( demo.m_moments, partner.m_trips, demo.m_gates );
+		recorded_partner::mark_trips( runner, demo.m_gates );
 		recorded_partner::build_body( demo, partner, &runner );
 		recorded_partner::build_links( demo, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, &runner, &partner );
 		return has_meetings && has_io;
