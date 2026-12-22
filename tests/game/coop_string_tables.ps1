@@ -64,7 +64,8 @@ function Read-Entities([string[]]$lines) {
     $inside = $false
     foreach ($line in $lines) {
         if ($line -match '^\s*p2sr_\w+') { $inside = $line.Trim() -eq 'p2sr_entities'; continue }
-        if ($inside -and $line -match '^Ent\s+(\d+):\s*(.*)$') { "$($Matches[1]) $($Matches[2].Trim())" }
+        # a player's view model is only sent to that player.
+        if ($inside -and $line -notmatch 'ViewModel' -and $line -match '^Ent\s+(\d+):\s*(.*)$') { "$($Matches[1]) $($Matches[2].Trim())" }
     }
 }
 
