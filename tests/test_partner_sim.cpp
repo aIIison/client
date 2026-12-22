@@ -330,16 +330,38 @@ namespace p2sr::tests {
 			return read;
 		}
 
+		// the pair's partner with a player's own demo of the chamber as the runner:
+		// every stand of it, and what ended the run.
+		void play_player( const char* name, const sim_pair_t& pair, const std::string& path ) {
+			std::string   bytes;
+			sim_robot_t   player;
+			const bool    read  = read_file( path, bytes, 64u << 20 );
+			const robot_t robot = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
+			if( !read || !read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, player.m_demo ) ||
+			    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, player.m_track ) ) {
+				std::printf( "    %s: %s can't be read\n", name, path.c_str( ) );
+				return;
+			}
+			on_ground_ticks( player.m_demo.m_moments, player.m_track, player.m_demo.m_on_ground );
+			const int partner = robot == robot_t::orange ? blue : orange;
+			std::printf( "    %s, partner %s, the runner from %d of %s:\n", name, partner == blue ? "blue" : "orange", player.m_demo.m_run_start, path.c_str( ) );
+			for( const sim_fault_t& fault : simulate( pair, partner, { }, false, &player ) )
+				std::printf( "      %s%s: %s, partner at %d, %d ticks into the run, ticks %d\n", fault.m_judged ? "" : "not judged: ", sim_fault_name( fault.m_kind ), fault.m_what.c_str( ), fault.m_partner,
+				             fault.m_runner - player.m_demo.m_run_start, fault.m_ticks );
+		}
+
 		// every record pair, both sides: the partner with a runner on time, one
 		// who never moves, and late_runs late ones. P2SR_TEST_PAIR (a chamber's
-		// name) plays that one only.
+		// name) plays that one only, P2SR_TEST_RUNNER (a demo of it) with that
+		// demo's player only.
 		bool test_record_pairs( ) {
 			if( os::environment_variable( "P2SR_TEST_DEMOS" ).empty( ) || os::environment_variable( "P2SR_TEST_GAME" ).empty( ) ) {
 				std::printf( "    partner sim record pairs: skipped (no P2SR_TEST_DEMOS demos or P2SR_TEST_GAME)\n" );
 				return true;
 			}
-			constexpr std::size_t        count = std::size( board_pairs );
-			const std::string            only  = os::environment_variable( "P2SR_TEST_PAIR" );
+			constexpr std::size_t        count  = std::size( board_pairs );
+			const std::string            only   = os::environment_variable( "P2SR_TEST_PAIR" );
+			const std::string            player = os::environment_variable( "P2SR_TEST_RUNNER" );
 			std::vector< side_result_t > results( count * 2 );
 			std::vector< std::uint8_t >  read( count );
 			std::atomic_size_t           next{ };
@@ -356,6 +378,10 @@ namespace p2sr::tests {
                         continue;
                     }
                     prepare( pair, &io );
+                    if( !only.empty( ) && !player.empty( ) ) {
+                        play_player( names.m_name, pair, player );
+                        continue;
+                    }
                     if( !only.empty( ) )
                         describe( pair );
                     for( int partner = 0; partner < 2; ++partner )

@@ -104,6 +104,7 @@ namespace p2sr::tests {
 	// by the delays (by tick), but for those that began in a flight of the partner's
 	// and made that one fail; absent: the runner never moves. in order: every
 	// stand that is too long without a delay, and the fault that ended the run,
-	// if one did.
-	std::vector< sim_fault_t > simulate( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent = false );
+	// if one did. player: a player's own demo of the chamber (its m_demo and
+	// m_track, with the ground) as the runner: they play it to its end and wait for nothing.
+	std::vector< sim_fault_t > simulate( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent = false, const sim_robot_t* player = nullptr );
 }

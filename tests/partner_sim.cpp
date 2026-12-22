@@ -259,20 +259,68 @@ namespace p2sr::tests {
 			return moved( { -hull_half, -hull_half, 0.0f }, { hull_half, hull_half, state && state->m_ducked ? ducked_height : player_height }, place );
 		}
 
+		// for each tick of the run's runner, the player's by which they had done the
+		// same: placed a portal that serves for theirs, pressed the same button, or
+		// else come where they were then. never, when they didn't.
+		// shortcut: a portal or press the player repeats counts from the first time, until a run needs the later one.
+		std::vector< std::int32_t > ticks_of( const replay_demo_t& partner, const sim_robot_t& runner, const sim_robot_t& player ) {
+			const std::int32_t          portal = portal_owner( runner.m_demo.m_robot );
+			std::vector< std::int32_t > ticks( runner.m_demo.m_on_ground.size( ) + 1, never );
+			for( std::int32_t tick = 0, at = player.m_demo.m_run_start; tick < static_cast< std::int32_t >( ticks.size( ) ); ++tick ) {
+				vector_t place = place_of( runner, tick );
+				runner_place( partner.m_runner_moments, tick, place );
+				if( tick <= partner.m_run_start )
+					ticks[ static_cast< std::size_t >( tick ) ] = at;
+				for( std::int32_t next = at; tick > partner.m_run_start && next <= last_of( player ); ++next ) {
+					if( apart( place_of( player, next ), place ) > ready_reach )
+						continue;
+					ticks[ static_cast< std::size_t >( tick ) ] = at = next;
+					break;
+				}
+			}
+			const auto did = [ & ]( std::int32_t tick, std::int32_t theirs, std::int32_t length ) {
+				for( std::int32_t after = 0; after < length && tick + after < static_cast< std::int32_t >( ticks.size( ) ); ++after )
+					ticks[ static_cast< std::size_t >( tick + after ) ] = theirs == never ? never : theirs + after;
+			};
+			for( const partner_outcome_t& one : runner.m_demo.m_outcomes ) {
+				const auto same = std::find_if( player.m_demo.m_outcomes.begin( ), player.m_demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& other ) {
+					return other.m_kind == one.m_kind && other.m_kind != outcome_kind_t::portal && apart( other.m_position, one.m_position ) <= hull_height && std::string( other.m_name ) == one.m_name;
+				} );
+				if( same != player.m_demo.m_outcomes.end( ) )
+					did( one.m_tick, same->m_tick, settle_cap );
+			}
+			for( const demos::gate_t& gate : partner.m_gates ) {
+				if( gate.m_kind != gate_kind_t::portal || gate.m_owner != portal )
+					continue;
+				const auto same   = std::find_if( player.m_demo.m_gates.begin( ), player.m_demo.m_gates.end( ), [ & ]( const demos::gate_t& other ) {
+                    return other.m_kind == gate_kind_t::portal && other.m_owner == portal && serves( gate, other.m_position );
+                } );
+				const bool placed = same != player.m_demo.m_gates.end( );
+				did( gate.m_open, placed ? same->m_open : never, 1 );
+				if( gate.m_close >= 0 )
+					did( gate.m_close, placed && same->m_close >= 0 ? same->m_close : never, 1 );
+			}
+			return ticks;
+		}
+
 		class Simulation {
 		public:
 			// the partner with the runner late by the delays; absent: they never move.
-			Simulation( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent )
-			    : m_pair{ pair }, m_partner{ pair.m_robots[ partner ] }, m_runner{ pair.m_robots[ 1 - partner ] }, m_own{ partner }, m_absent{ absent }, m_on_time{ delays.empty( ) && !absent },
-			      m_delays{ delays }, m_ties( m_partner.m_demo.m_ties.size( ) ) {
-				m_ticks[ 0 ] = m_ticks[ 1 ] = m_partner.m_demo.m_run_start;
+			// player: they play their own demo instead, whatever the partner does.
+			Simulation( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent, const sim_robot_t* player )
+			    : m_pair{ pair }, m_partner{ pair.m_robots[ partner ] }, m_runner{ player ? *player : pair.m_robots[ 1 - partner ] }, m_own{ partner }, m_absent{ absent },
+			      m_on_time{ delays.empty( ) && !absent }, m_delays{ delays }, m_ties( m_partner.m_demo.m_ties.size( ) ) {
+				if( player )
+					m_player = ticks_of( m_partner.m_demo, pair.m_robots[ 1 - partner ], *player );
+				m_ticks[ partner ]     = m_partner.m_demo.m_run_start;
+				m_ticks[ 1 - partner ] = m_runner.m_demo.m_run_start;
 				m_bridges.reserve( m_partner.m_bridges.size( ) );
 				m_since.reserve( m_runner.m_demo.m_on_ground.size( ) );
 			}
 
 			std::vector< sim_fault_t > run( ) {
 				std::int32_t idle{ };
-				for( ; m_ticks[ 0 ] < last_of( m_pair.m_robots[ 0 ] ) || m_ticks[ 1 ] < last_of( m_pair.m_robots[ 1 ] ); ++m_server ) {
+				for( ; m_ticks[ m_own ] < last_of( m_partner ) || runner_tick( ) < last_of( m_runner ); ++m_server ) {
 					const std::int32_t runner = runner_tick( ), partner = m_ticks[ m_own ];
 					const bool         late = m_delay < m_delays.size( ) && m_delays[ m_delay ].m_tick <= runner;
 					// as Replay::follow: the partner's next step is decided on what the last
@@ -336,7 +384,7 @@ namespace p2sr::tests {
 				m_stepped = !late && !m_absent && !wants && runner_tick( ) < last_of( m_runner );
 				m_ticks[ 1 - m_own ] += m_stepped;
 				// where the run's runner stood they don't stand as long: they catch up.
-				while( m_stepped && runner_tick( ) < m_ticks[ m_own ] && stands_on( runner_tick( ) ) )
+				while( m_player.empty( ) && m_stepped && runner_tick( ) < m_ticks[ m_own ] && stands_on( runner_tick( ) ) )
 					++m_ticks[ 1 - m_own ];
 				m_since.resize( static_cast< std::size_t >( runner_packet( ) ) + 1, m_server + 1 );
 				if( m_on_time && !wants && m_waited > stand_most )
@@ -451,6 +499,15 @@ namespace p2sr::tests {
 				return runner_tick( ) + 1;
 			}
 
+			// their packet has what the run's runner had done by a tick.
+			bool runner_did( std::int32_t tick ) const noexcept {
+				return runner_packet( ) >= when( tick );
+			}
+
+			std::int32_t when( std::int32_t tick ) const noexcept {
+				return m_player.empty( ) || tick < 0 || static_cast< std::size_t >( tick ) >= m_player.size( ) ? tick : m_player[ static_cast< std::size_t >( tick ) ];
+			}
+
 			// what the runner misses for their next step, and what comes of it:
 			// they wait, or it is gone, or they are in the air.
 			const sim_need_t* runner_wants( sim_fault_kind_t& gone ) const noexcept {
@@ -495,7 +552,7 @@ namespace p2sr::tests {
 				while( flight < last_of( m_partner ) && !ground_of( m_partner, flight ) )
 					++flight;
 				for( const sim_need_t& need : m_partner.m_needs ) {
-					if( need.m_item != no_item && need.m_last > partner && need.m_first <= flight && runner_packet( ) >= need.m_until )
+					if( need.m_item != no_item && need.m_last > partner && need.m_first <= flight && runner_did( need.m_until ) )
 						return &need;
 				}
 				return nullptr;
@@ -504,7 +561,8 @@ namespace p2sr::tests {
 			// where the partner's recording has the runner with it on a tick.
 			vector_t runner_at( std::int32_t tick ) const noexcept {
 				vector_t place = place_of( m_runner, tick );
-				runner_place( m_partner.m_demo.m_runner_moments, tick, place );
+				if( m_player.empty( ) )
+					runner_place( m_partner.m_demo.m_runner_moments, tick, place );
 				return place;
 			}
 
@@ -543,7 +601,7 @@ namespace p2sr::tests {
 					    ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait && kind != gate_kind_t::door && kind != gate_kind_t::mover );
 					// where the runner is, or what they did.
 					const bool near = ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::ready ) || ( ( link.m_kind == link_kind_t::press || link.m_kind == link_kind_t::object ) && link.m_reach >= 0.0f );
-					if( near ? apart( runner_at( runner ), link.m_place ) > link.m_reach + hull_half : stays && runner_packet( ) < link.m_made )
+					if( near ? apart( runner_at( runner ), link.m_place ) > link.m_reach + hull_half : stays && !runner_did( link.m_made ) )
 						why = link_kind_name( link.m_kind );
 				}
 				return why;
@@ -555,9 +613,18 @@ namespace p2sr::tests {
 				if( !thing_up( touch ) )
 					return false;
 				const std::int32_t tick = runner_tick( );
-				const bool         runs = std::any_of( m_runner.m_needs.begin( ), m_runner.m_needs.end( ), [ & ]( const sim_need_t& need ) {
-                    return need.m_touch && same_thing( *need.m_touch, touch ) && need.m_first <= tick && ( touch.m_kind == thing_kind_t::portals ? m_stepped && need.m_first == tick : need.m_last >= tick );
-                } );
+				if( !m_player.empty( ) && touch.m_kind == thing_kind_t::portals ) {
+					const vector_t from = runner_at( tick - 1 ), to = runner_at( tick );
+					const auto     by = [ & ]( int entry ) {
+                        return apart( from, touch.m_gates[ entry ].m_position ) <= ready_reach && apart( to, touch.m_gates[ 1 - entry ].m_position ) <= ready_reach;
+					};
+					return apart( from, to ) > hull_height && ( by( 0 ) || by( 1 ) );
+				}
+				if( !m_player.empty( ) && touch.m_kind != thing_kind_t::body )
+					return was_near( m_partner.m_demo.m_runner_moments, touch.m_first, touch.m_last, runner_at( tick ), hull_height );
+				const bool runs = std::any_of( m_runner.m_needs.begin( ), m_runner.m_needs.end( ), [ & ]( const sim_need_t& need ) {
+					return need.m_touch && same_thing( *need.m_touch, touch ) && need.m_first <= tick && ( touch.m_kind == thing_kind_t::portals ? m_stepped && need.m_first == tick : need.m_last >= tick );
+				} );
 				if( touch.m_kind != thing_kind_t::body )
 					return runs;
 				const vector_t place = runner_at( tick ), own = place_of( m_partner, m_ticks[ m_own ] );
@@ -579,12 +646,12 @@ namespace p2sr::tests {
 			}
 
 			bool there( const sim_need_t& need ) const noexcept {
-				return runner_packet( ) >= need.m_from && runner_packet( ) < need.m_until;
+				return runner_did( need.m_from ) && !runner_did( need.m_until );
 			}
 
 			bool up( const life_t& life ) const noexcept {
-				const std::int32_t runner = runner_packet( ), partner = m_ticks[ m_own ] + 1;
-				return partner >= life.m_from[ m_own ] && partner < life.m_until[ m_own ] && runner >= life.m_from[ 1 - m_own ] && runner < life.m_until[ 1 - m_own ];
+				const std::int32_t partner = m_ticks[ m_own ] + 1;
+				return partner >= life.m_from[ m_own ] && partner < life.m_until[ m_own ] && runner_did( life.m_from[ 1 - m_own ] ) && !runner_did( life.m_until[ 1 - m_own ] );
 			}
 
 			const sim_need_t* need_of( const body_item_t& item ) const noexcept {
@@ -687,7 +754,7 @@ namespace p2sr::tests {
 					const replay_demo_t& demo = self.m_partner.m_demo;
 					for( const sim_need_t& need : self.m_partner.m_needs ) {
 						if( need.m_item != no_item && demo.m_items[ need.m_item ].m_state >= 0 && &demo.m_gate_changes[ static_cast< std::size_t >( demo.m_items[ need.m_item ].m_state ) ] == &state )
-							return self.there( need ) && ( need.m_from <= self.m_runner.m_demo.m_run_start || self.m_server - self.m_since[ static_cast< std::size_t >( need.m_from ) ] >= age );
+							return self.there( need ) && ( need.m_from <= self.m_partner.m_demo.m_run_start || self.m_server - self.m_since[ static_cast< std::size_t >( self.when( need.m_from ) ) ] >= age );
 					}
 					return true;
 				};
@@ -711,8 +778,10 @@ namespace p2sr::tests {
 
 			// a recorded portal is up: its owner's track says it.
 			bool placed( const demos::gate_t& gate ) const noexcept {
-				const std::int32_t tick = gate.m_owner == m_own + 1 ? m_ticks[ m_own ] + 1 : runner_packet( );
-				return ( gate.m_owner != 1 && gate.m_owner != 2 ) || ( tick >= gate.m_open && ( gate.m_close < 0 || tick < gate.m_close ) );
+				if( gate.m_owner == 2 - m_own )
+					return runner_did( gate.m_open ) && ( gate.m_close < 0 || !runner_did( gate.m_close ) );
+				const std::int32_t tick = m_ticks[ m_own ] + 1;
+				return gate.m_owner != m_own + 1 || ( tick >= gate.m_open && ( gate.m_close < 0 || tick < gate.m_close ) );
 			}
 
 			const sim_pair_t&  m_pair;
@@ -725,6 +794,7 @@ namespace p2sr::tests {
 			const std::vector< sim_delay_t >& m_delays;
 			std::size_t                       m_delay{ };  // the runner's next
 			std::vector< tie_state_t >        m_ties;
+			std::vector< std::int32_t >       m_player;  // ticks_of a player's own demo; empty for the run's runner
 			std::vector< sim_fault_t >        m_faults;
 
 			std::int32_t                m_server{ };
@@ -789,8 +859,8 @@ namespace p2sr::tests {
 		return "?";
 	}
 
-	std::vector< sim_fault_t > simulate( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent ) {
-		Simulation                 played( pair, partner, delays, absent );
+	std::vector< sim_fault_t > simulate( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent, const sim_robot_t* player ) {
+		Simulation                 played( pair, partner, delays, absent, player );
 		std::vector< sim_fault_t > faults = played.run( );
 		std::vector< sim_delay_t > left;
 		if( faults.empty( ) || !played.take_back( left ) )
