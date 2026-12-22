@@ -258,15 +258,14 @@ namespace p2sr::sandbox {
 				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::portal } );
 			} else if( layout == "partner-door" ) {
 				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::door } );
-			} else if( layout == "partner-stand" || layout == "partner-fell" ) {
-				partner_sync::event_t event{ kind_t::waiting, 0, nullptr, 0, 0, wait_t::way };
+			} else if( layout == "partner-stand" || layout == "partner-fell" || layout == "partner-hold" || layout == "partner-jump" ) {
+				partner_sync::event_t event{ kind_t::waiting, 0, nullptr, 0, 0, layout == "partner-hold" ? wait_t::come_through : layout == "partner-jump" ? wait_t::jump
+				                                                                                                                                           : wait_t::way };
 				event.m_fell  = layout == "partner-fell";
 				event.m_stand = !event.m_fell;
 				m_partner_sync_hud.show( event );
 			} else if( layout == "partner-join" ) {
 				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::join } );
-			} else if( layout == "partner-hold" ) {
-				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::come_through } );
 			} else if( layout == "partner-missed" ) {
 				m_partner_sync_hud.show( { kind_t::missed, 0, nullptr, 0, 0, wait_t::portal } );
 			} else if( layout == "partner-waited" ) {

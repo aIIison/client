@@ -409,6 +409,11 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool Replay::holds( std::int32_t slot, std::int32_t index ) const {
+		std::int64_t held{ -1 };
+		return index >= 0 && m_sources.m_field && m_sources.m_field( m_sources.m_context, slot + 1, "m_hAttachedObject", held ) && held == index;
+	}
+
 	// on the tick its kept flight starts, ours of the run's object's name,
 	// the nearest to the run's, is put where the run's was with its speed,
 	// unless it is there already. back in time (a savestate) it comes
@@ -819,6 +824,9 @@ namespace p2sr::recorded_partner {
 					continue;
 				}
 			}
+			// never out of the runner's hands.
+			if( !m_exact && holds( 1 - m_slot, held.m_ours ) )
+				continue;
 			server_entity_t ours{ };
 			if( !m_sources.m_entity( m_sources.m_context, held.m_ours, ours ) || !carriable( ours.m_class ) ) {
 				held.m_ours = -1;

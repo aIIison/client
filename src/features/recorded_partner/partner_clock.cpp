@@ -132,6 +132,10 @@ namespace p2sr::recorded_partner {
 
 		// more light bridges than a chamber has.
 		constexpr std::size_t max_bridges{ 64 };
+		// the runner in the air touches a thing this near it, in units.
+		constexpr float touch_live{ 2.0f };
+		// a thing straight below them is looked for this far down: any room's height.
+		constexpr float max_drop{ 4096.0f };
 
 		// the data map field a gate's opening prop is (demos::gate_t::m_prop);
 		// null for a mover, which is watched, and a portal.
@@ -167,9 +171,6 @@ namespace p2sr::recorded_partner {
 			return link.m_kind == link_kind_t::gel ? link.m_source : link.m_gates[ 0 ];
 		}
 
-		// a use (holds) or an event (joins, a press group's logic heard, a gel
-		// link's source having run) is kept once seen; a state is read again
-		// each tick.
 		// a wait on one portal of the runner's (before a sprayer press,
 		// partner_links' pressed_source): kept once seen, and watched from the
 		// start, since the runner passes its place long before the block.
@@ -177,8 +178,10 @@ namespace p2sr::recorded_partner {
 			return link.m_kind == link_kind_t::portal && link.m_side == link_side_t::wait && !link.m_gates[ 1 ].m_name[ 0 ];
 		}
 
+		// an event (joins, a press group's logic heard, a gel link's source
+		// having run) is kept once seen; a state is read again each tick.
 		bool kept( const link_t& link ) noexcept {
-			return link.m_side == link_side_t::hold || link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::gel || single( link ) ||
+			return link.m_kind == link_kind_t::join || link.m_kind == link_kind_t::gel || single( link ) ||
 			       ( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] );
 		}
 
@@ -188,6 +191,29 @@ namespace p2sr::recorded_partner {
 			return link.m_side == link_side_t::wait &&
 			       ( ( link.m_kind == link_kind_t::portal && !single( link ) ) || link.m_kind == link_kind_t::carrier ||
 			         ( link.m_kind == link_kind_t::gate && ( link.m_gates[ 0 ].m_kind == demos::gate_kind_t::door || link.m_gates[ 0 ].m_kind == demos::gate_kind_t::mover ) ) );
+		}
+
+		// the runner's field that says they touch a thing of a kind; null for
+		// one told by their place alone.
+		const char* touch_field( thing_kind_t kind ) noexcept {
+			switch( kind ) {
+			case thing_kind_t::bridge:
+			case thing_kind_t::body:
+				return "m_hGroundEntity";
+			case thing_kind_t::funnel:
+				return "m_PortalLocal.m_hTractorBeam";
+			case thing_kind_t::object:
+				return "m_hAttachedObject";
+			case thing_kind_t::portals:
+			case thing_kind_t::gate:
+				break;
+			}
+			return nullptr;
+		}
+
+		body_reason_t tie_reason( tie_kind_t kind ) noexcept {
+			return kind == tie_kind_t::keep ? body_reason_t::keep : kind == tie_kind_t::sync ? body_reason_t::sync
+			                                                                                 : body_reason_t::ready;
 		}
 
 		bool mover( const demos::gate_t& gate ) noexcept {
@@ -293,46 +319,145 @@ namespace p2sr::recorded_partner {
 		       ( ( serves( entry, one.m_position ) && serves( exit, two.m_position ) ) || ( serves( entry, two.m_position ) && serves( exit, one.m_position ) ) );
 	}
 
-	bool Replay::runner_on_partner_bridge( ) {
-		// the portal a bridge comes out of is one of the partner's.
-		const auto partners = [ & ]( std::int32_t bridge ) {
-			std::int64_t source{ -1 };
-			return m_sources.m_field && m_sources.m_field( m_sources.m_context, bridge, "m_hSourcePortal", source ) && source >= 0 &&
-			       ( source == live_portal( m_slot, 1, m_last_tick ) || source == live_portal( m_slot, 2, m_last_tick ) );
-		};
-		std::int64_t ground{ -1 };
-		if( m_sources.m_field && m_sources.m_field( m_sources.m_context, 2 - m_slot, "m_hGroundEntity", ground ) && ground >= 0 && partners( static_cast< std::int32_t >( ground ) ) )
-			return true;
-		// one that jumps off it at once never has it as its ground: it is on
-		// one at its body or right under it, too.
-		if( !m_watched.m_known || !m_sources.m_sweep )
-			return false;
-		const vector_t        under{ m_watched.m_position.m_x, m_watched.m_position.m_y, m_watched.m_position.m_z - floor_under };
-		const body_entities_t near = bridges( );
-		return std::any_of( near.m_indices, near.m_indices + near.m_count, [ & ]( const std::int32_t& bridge ) {
-			sweep_t hit{ };
-			return partners( bridge ) &&
-			       m_sources.m_sweep( m_sources.m_context, m_watched.m_position, under, { -hull_half, -hull_half, 0.0f }, { hull_half, hull_half, hull_height }, &bridge, 1, -1, hit ) &&
-			       ( hit.m_hit || hit.m_start_solid );
-		} );
+	std::int32_t Replay::handle_of( std::int32_t entity, const char* field ) const {
+		std::int64_t value{ -1 };
+		return entity >= 0 && m_sources.m_field && m_sources.m_field( m_sources.m_context, entity, field, value ) ? static_cast< std::int32_t >( value ) : -1;
+	}
+
+	bool Replay::from_pair( std::int32_t entity, std::int32_t slot ) {
+		const std::int32_t source = handle_of( entity, "m_hSourcePortal" );
+		return source >= 0 && ( source == live_portal( slot, 1, m_last_tick ) || source == live_portal( slot, 2, m_last_tick ) );
 	}
 
 	// the places the recording had the pair, not our live portals: a shot
 	// that lands a tick after the runner went through still counts, and a
 	// trip through the pair before it doesn't.
-	bool Replay::runner_went_through( const link_t& link, std::int32_t ran ) {
-		if( !m_watched.m_known || !m_runner_before_known )
-			return false;
+	bool Replay::went_through( const touch_t& touch, std::int32_t ran ) const noexcept {
 		const vector_t& from = m_runner_before;
 		const vector_t& to   = m_watched.m_position;
-		if( !trip( 0, from, std::max( ran, 1 ), to ) )
+		if( !m_runner_before_known || apart( from, to ) <= jump_reach * static_cast< float >( ran ) )
 			return false;
 		const auto by = [ & ]( const vector_t& place, const demos::gate_t& gate ) {
 			return apart( place, gate.m_position ) <= gate_reach;
 		};
-		const demos::gate_t& one = link.m_gates[ 0 ];
-		const demos::gate_t& two = link.m_gates[ 1 ];
+		const demos::gate_t& one = touch.m_gates[ 0 ];
+		const demos::gate_t& two = touch.m_gates[ 1 ];
 		return ( by( from, one ) && by( to, two ) ) || ( by( from, two ) && by( to, one ) );
+	}
+
+	bool Replay::against_bridge( std::int32_t slot, bool was, std::int32_t ran ) {
+		std::int32_t bridges[ max_bridges ];
+		std::size_t  count{ };
+		for( const std::int32_t bridge : m_bridges ) {
+			if( from_pair( bridge, slot ) )
+				bridges[ count++ ] = bridge;
+		}
+		if( count == 0 || !m_sources.m_sweep )
+			return false;
+		const auto meets_one = [ & ]( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) {
+			sweep_t met{ };
+			return m_sources.m_sweep( m_sources.m_context, from, to, mins, maxs, bridges, count, -1, met ) && ( met.m_hit || met.m_start_solid );
+		};
+		const vector_t& at   = m_watched.m_position;
+		const float     half = hull_half + touch_live, top = ( m_watched.m_ducked ? ducked_height : player_height ) + touch_live;
+		// a portal trip isn't a way through what is between the two.
+		const bool walked = m_runner_before_known && apart( m_runner_before, at ) <= jump_reach * static_cast< float >( ran );
+		// down as far as the body looks for its floor: our portals land some units off the run's, so do the bridges.
+		return meets_one( walked ? m_runner_before : at, at, { -half, -half, -floor_under }, { half, half, top } ) ||
+		       ( was && meets_one( at, { at.m_x, at.m_y, at.m_z - max_drop }, { -hull_half, -hull_half, 0.0f }, { hull_half, hull_half, 1.0f } ) );
+	}
+
+	bool Replay::in_funnel( std::int32_t slot ) {
+		const std::int32_t trigger = handle_of( 2 - m_slot, touch_field( thing_kind_t::funnel ) );
+		if( trigger < 0 )
+			return false;
+		// the trigger doesn't know its portal, its stretch does.
+		if( trigger != m_funnel_ridden || ( m_funnel_stretch >= 0 && handle_of( m_funnel_stretch, "m_hTractorBeamTrigger" ) != trigger ) ) {
+			m_funnel_ridden  = trigger;
+			m_funnel_stretch = -1;
+			server_entity_t found{ };
+			for( std::int32_t index = 1; m_funnel_stretch < 0 && m_sources.m_entity && index < max_entity_index; ++index ) {
+				if( m_sources.m_entity( m_sources.m_context, index, found ) && found.m_class && std::strcmp( found.m_class, "projected_tractor_beam_entity" ) == 0 &&
+				    handle_of( index, "m_hTractorBeamTrigger" ) == trigger )
+					m_funnel_stretch = index;
+			}
+		}
+		return from_pair( m_funnel_stretch, slot );
+	}
+
+	bool Replay::against_partner( bool was ) const {
+		const vector_t&              at     = m_watched.m_position;
+		const vector_t&              own    = m_player_at;
+		const demos::runner_state_t* state  = demos::runner_at( m_demo.m_runner_states, static_cast< std::int32_t >( std::floor( track( ) ) ) );
+		const float                  height = ( state && state->m_ducked ? ducked_height : player_height );
+		const float                  across = std::max( std::fabs( at.m_x - own.m_x ), std::fabs( at.m_y - own.m_y ) );
+		const float                  above  = at.m_z - ( own.m_z + height );
+		if( across <= 2.0f * hull_half + touch_live && above <= touch_live && own.m_z - ( at.m_z + ( m_watched.m_ducked ? ducked_height : player_height ) ) <= touch_live )
+			return true;
+		return was && across <= 2.0f * hull_half && above > 0.0f;
+	}
+
+	std::int32_t Replay::our_object( std::int32_t entity ) const noexcept {
+		for( const partner_held_t& held : m_demo.m_held ) {
+			if( held.m_entity == entity && held.m_ours >= 0 )
+				return held.m_ours;
+		}
+		for( const partner_drop_t& drop : m_demo.m_drops ) {
+			if( drop.m_entity == entity && drop.m_ours >= 0 )
+				return drop.m_ours;
+		}
+		return entity;
+	}
+
+	bool Replay::touches( const touch_t& touch, bool was, std::int32_t ran ) {
+		if( !m_watched.m_known )
+			return false;
+		// the partner's pair, or their own that it takes down.
+		const std::int32_t slot = of_runner( m_demo, touch ) ? 1 - m_slot : m_slot;
+		// on the ground they are on what the game says; in the air, against what they met.
+		switch( touch.m_kind ) {
+		case thing_kind_t::portals:
+			return went_through( touch, ran );
+		case thing_kind_t::bridge:
+			return m_watched.m_grounded ? from_pair( handle_of( 2 - m_slot, touch_field( touch.m_kind ) ), slot ) : against_bridge( slot, was, ran );
+		case thing_kind_t::funnel:
+			return in_funnel( slot );
+		case thing_kind_t::gate:
+			return meets( touch.m_volume, m_watched.m_position );
+		case thing_kind_t::body:
+			return m_watched.m_grounded ? handle_of( 2 - m_slot, touch_field( touch.m_kind ) ) == m_slot + 1 : against_partner( was );
+		case thing_kind_t::object:
+			return holds( 1 - m_slot, our_object( touch.m_entity ) );
+		}
+		return false;
+	}
+
+	void Replay::watch_ties( std::int32_t server_tick ) {
+		// the tick it is asked for a step from: a tie is followed before it is asked.
+		const std::int32_t tick = run_tick( server_tick );
+		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
+			const tie_t&       tie   = m_demo.m_ties[ index ];
+			tie_state_t&       state = m_tie_states[ index ];
+			const std::int32_t from  = there_from( m_demo, tie.m_touch );
+			if( state.m_over || tick < std::min( tie.m_block, from ) || tick > last_held( tie ) )
+				continue;
+			const bool touched = state.m_touched;
+			follow_tie( m_demo, tie, m_watched, tick >= from && touches( tie.m_touch, state.m_touching, std::max( server_tick - m_track_tick, 1 ) ), state );
+			if( !touched && ( state.m_touched || state.m_over ) )
+				console_detail( "[p2sr] %s: at track tick %d (server tick %d) the runner %s its %s, theirs at run tick %d\n", m_name, tick, server_tick,
+				                state.m_touched ? "touches" : "did without", thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_first );
+		}
+	}
+
+	bool Replay::hands_over( std::int32_t entity ) const noexcept {
+		for( std::size_t index = 0; !m_exact && index < m_demo.m_ties.size( ); ++index ) {
+			const tie_t&       tie   = m_demo.m_ties[ index ];
+			const tie_state_t& state = m_tie_states[ index ];
+			if( tie.m_kind == tie_kind_t::keep && tie.m_touch.m_kind == thing_kind_t::object && tie.m_touch.m_entity == entity && !state.m_touched && !state.m_over &&
+			    track( ) >= static_cast< double >( tie.m_touch.m_made ) && track( ) <= static_cast< double >( tie.m_block ) )
+				return true;
+		}
+		return false;
 	}
 
 	bool Replay::passes( std::size_t index ) {
@@ -345,13 +470,8 @@ namespace p2sr::recorded_partner {
 		};
 		switch( link.m_kind ) {
 		case link_kind_t::portal:
-			// a hold passes on the runner's m_uses-th trip through the pair (AT7).
-			if( link.m_side != link_side_t::wait )
-				return runner_went_through( link, m_last_tick - m_track_tick ) && ++m_states[ index ].m_trips >= link.m_uses;
 			return portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] ) || ( link.m_reach >= 0.0f && near( link.m_place, link.m_reach ) );
 		case link_kind_t::gate: {
-			if( link.m_side == link_side_t::hold )
-				return runner && meets( link.m_volume, at );
 			if( link.m_side == link_side_t::ready )
 				return near( link.m_place, link.m_reach );
 			const demos::gate_t& gate = link.m_gates[ 0 ];
@@ -379,22 +499,17 @@ namespace p2sr::recorded_partner {
 			}
 			return m_states[ index ].m_since >= 0;
 		case link_kind_t::object:
-			return coming( link.m_place, match_reach );
+			return link.m_reach >= 0.0f ? near( link.m_place, link.m_reach ) : coming( link.m_place, match_reach );
 		case link_kind_t::contact: {
 			if( !runner )
 				return false;
-			if( link.m_side == link_side_t::hold ) {
-				// the runner stands on the partner.
-				return std::fabs( at.m_x - m_player_at.m_x ) <= hull_half && std::fabs( at.m_y - m_player_at.m_y ) <= hull_half &&
-				       std::fabs( at.m_z - m_player_at.m_z - hull_height ) <= hull_half;
-			}
 			if( link.m_reach >= 0.0f )
 				return near( link.m_place, link.m_reach );
 			return std::fabs( at.m_x - link.m_place.m_x ) <= hull_half && std::fabs( at.m_y - link.m_place.m_y ) <= hull_half &&
 			       std::fabs( at.m_z - link.m_place.m_z ) <= hull_half;
 		}
 		case link_kind_t::carrier:
-			return link.m_side == link_side_t::wait ? portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] ) : runner_on_partner_bridge( );
+			return portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] );
 		case link_kind_t::gel: {
 			// its source ran: the sprayer on with the runner's pair where the
 			// recording's was (none of the runner's: the sprayer alone). gel
@@ -411,8 +526,25 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
+	bool Replay::readable( const tie_t& tie ) {
+		const char* const field = touch_field( tie.m_touch.m_kind );
+		server_entity_t   runner{ };
+		std::int64_t      value{ };
+		return tie.m_kind != tie_kind_t::keep || !field ||
+		       ( m_sources.m_field && ( !m_sources.m_entity || !m_sources.m_entity( m_sources.m_context, 2 - m_slot, runner ) || m_sources.m_field( m_sources.m_context, 2 - m_slot, field, value ) ) );
+	}
+
 	void Replay::look_up( bool keep_rest ) {
 		m_portals[ 0 ][ 0 ] = m_portals[ 0 ][ 1 ] = m_portals[ 1 ][ 0 ] = m_portals[ 1 ][ 1 ] = -2;
+		m_funnel_ridden = m_funnel_stretch = -1;
+		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
+			const tie_t& tie = m_demo.m_ties[ index ];
+			if( m_tie_states[ index ].m_over || readable( tie ) )
+				continue;
+			m_tie_states[ index ].m_over = true;
+			console_detail( "[p2sr] %s: the runner's touch of its %s at run tick %d can't be read in this game, so it keeps nothing for them: no %s\n", m_name,
+			                thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_first, touch_field( tie.m_touch.m_kind ) );
+		}
 		m_lasers.assign( m_demo.m_strikes.size( ), { } );
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t&        link = m_demo.m_links[ index ];
@@ -420,15 +552,8 @@ namespace p2sr::recorded_partner {
 			const demos::gate_t& gate = read_gate( link );
 			live.m_unreadable         = false;
 			const char*  why          = nullptr;
-			std::int64_t ground{ };
 			std::int32_t power{ };
-			if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::hold && link.m_funnel ) {
-				// shortcut: the player's funnel is in its embedded m_PortalLocal, which server_entity_field doesn't read; read it there to hold funnels.
-				why = "the funnel the runner rides can't be read";
-			} else if( link.m_kind == link_kind_t::carrier && link.m_side == link_side_t::hold &&
-			           ( !m_sources.m_field || !m_sources.m_field( m_sources.m_context, 2 - m_slot, "m_hGroundEntity", ground ) ) ) {
-				why = "the game hasn't the runner's ground entity";
-			} else if( link.m_kind == link_kind_t::gel && ( !m_sources.m_paint || !m_sources.m_paint( m_sources.m_context, link.m_place, power ) ) ) {
+			if( link.m_kind == link_kind_t::gel && ( !m_sources.m_paint || !m_sources.m_paint( m_sources.m_context, link.m_place, power ) ) ) {
 				why = "the game's gel can't be read";
 			} else if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !gate.m_name[ 0 ] && !link.m_target[ 0 ] ) {
 				why = "its press group's logic has no name to hear";
@@ -620,6 +745,11 @@ namespace p2sr::recorded_partner {
 		if( m_stand == body_reason_t::none )
 			m_stood = 0;
 		m_stand = reason;
+		if( stand_tie( ) >= 0 ) {
+			const tie_t& tie = m_demo.m_ties[ static_cast< std::size_t >( stand_tie( ) ) ];
+			console_detail( "[p2sr] %s: a %s tie on its %s holds it, for the runner's touch at run tick %d\n", m_name, tie_kind_name( tie.m_kind ),
+			                thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_first );
+		}
 	}
 
 	void Replay::hold_view( ) {
@@ -659,8 +789,9 @@ namespace p2sr::recorded_partner {
 		}
 
 		if( !m_exact ) {
-			// 1, 2: watch the links near the track and the holds whose
-			// production stands; free those whose check is old enough.
+			watch_ties( server_tick );
+			// 1, 2: watch the links near the track; free those whose check is
+			// old enough.
 			for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 				const link_t& link  = m_demo.m_links[ index ];
 				link_state_t& state = m_states[ index ];
@@ -670,12 +801,8 @@ namespace p2sr::recorded_partner {
 					state.m_free = true;
 					continue;
 				}
-				const bool near = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
-				// a hold on the partner's portals is watched a ramp before its
-				// pair stands: the runner may go through as the partner's shot
-				// lands, a few ticks before the recording's.
-				const bool pair   = link.m_kind == link_kind_t::portal || link.m_kind == link_kind_t::carrier;
-				const bool stands = link.m_side != link_side_t::wait && track >= static_cast< double >( link.m_made ) - ( pair ? ramp_ticks : 0 );
+				const bool near   = link.m_block >= 0 && std::fabs( static_cast< double >( link.m_block ) - track ) <= ramp_ticks;
+				const bool stands = link.m_side == link_side_t::ready && track >= static_cast< double >( link.m_made );
 				// a gate or carrier wait's lag is the gate's or bridge's age:
 				// watched from the recording's p, or a door that opened, or a
 				// bridge that stood, well before the partner came near holds
@@ -719,10 +846,15 @@ namespace p2sr::recorded_partner {
 				free   = free && m_states[ index ].m_free;
 				loiter = std::max( loiter, m_demo.m_links[ index ].m_loiter );
 			}
-			const bool   holds_before = std::any_of( m_holds.begin( ), m_holds.end( ), [ & ]( const test_hold_t& hold ) {
-                return !hold.m_state.m_free && hold.m_tick >= track && hold.m_tick <= next;
-            } );
-			const double on_time      = std::min( static_cast< double >( next ) - start, static_cast< double >( m_track_tick - m_start_tick ) );
+			const bool holds_before = std::any_of( m_holds.begin( ), m_holds.end( ), [ & ]( const test_hold_t& hold ) {
+				return !hold.m_state.m_free && hold.m_tick >= track && hold.m_tick <= next;
+			} );
+			double     on_time      = std::min( static_cast< double >( next ) - start, static_cast< double >( m_track_tick - m_start_tick ) );
+			// never past a tie: what it does after one may end what the runner uses.
+			for( const tie_t& tie : m_demo.m_ties ) {
+				if( static_cast< double >( last_held( tie ) ) >= track )
+					on_time = std::min( on_time, std::max( static_cast< double >( tie.m_block ), track ) - start );
+			}
 			if( next >= 0 && free && !holds_before && track >= static_cast< double >( loiter ) && on_time > m_into ) {
 				console_detail( "[p2sr] %s: skips its recording's loitering from track tick %.1f to %.1f\n", m_name, track, start + on_time );
 				m_into = on_time;
@@ -804,7 +936,11 @@ namespace p2sr::recorded_partner {
                 // may have moved its portals since.
                 if( into == m_asked )
                     return body_reason_t::none;
-                const body_step_t step = next_step( m_demo, static_cast< std::int32_t >( std::floor( start + into ) ), world );
+                const auto here = static_cast< std::int32_t >( std::floor( start + into ) );
+                m_stand_tie     = standing_tie( m_demo, m_watched, here, m_tie_states );
+                if( m_stand_tie >= 0 )
+                    return tie_reason( m_demo.m_ties[ static_cast< std::size_t >( m_stand_tie ) ].m_kind );
+                const body_step_t step = next_step( m_demo, here, world );
                 if( step.m_choice != body_choice_t::release )
                     return step.m_reason;
                 // our body isn't in the air yet: it doesn't take off.
@@ -917,6 +1053,10 @@ namespace p2sr::recorded_partner {
 			if( static_cast< double >( meeting.m_arrive ) <= now || !in_box( meeting.m_runner_box, m_watched.m_position ) )
 				return -1;
 			ticks = static_cast< std::int32_t >( std::ceil( static_cast< double >( meeting.m_arrive ) - now ) );
+			if( stand_tie( ) >= 0 ) {
+				ticks = -1;
+				return static_cast< std::int32_t >( index );
+			}
 			// its body standing, or a link before it that isn't free, holds the
 			// partner there until it catches up (catch_up): it arrives then, or
 			// never without the fade (-1).
@@ -982,7 +1122,7 @@ namespace p2sr::recorded_partner {
 			return true;
 		}
 
-		const track_meeting_t* next = m_exact || ( m_blocked_link < 0 && m_stand == body_reason_t::none ) || !m_watched.m_known ? nullptr : next_meeting( );
+		const track_meeting_t* next = m_exact || stand_tie( ) >= 0 || ( m_blocked_link < 0 && m_stand == body_reason_t::none ) || !m_watched.m_known ? nullptr : next_meeting( );
 		if( !next || !in_box( next->m_runner_box, m_watched.m_position ) ) {
 			m_catch_from = -1;
 			return false;
@@ -1014,10 +1154,12 @@ namespace p2sr::recorded_partner {
 		save.m_holds.clear( );
 		for( const test_hold_t& hold : m_holds )
 			save.m_holds.push_back( hold.m_state );
+		save.m_ties = m_tie_states;
 	}
 
 	void Replay::load_clock( const clock_save_t& save ) {
-		if( !save.m_kept || m_start_tick < 0 || save.m_links.size( ) != m_states.size( ) || save.m_holds.size( ) != m_holds.size( ) )
+		if( !save.m_kept || m_start_tick < 0 || save.m_links.size( ) != m_states.size( ) || save.m_holds.size( ) != m_holds.size( ) ||
+		    save.m_ties.size( ) != m_tie_states.size( ) )
 			return;
 		if( m_catch_at >= 0 && m_sources.m_fade )
 			m_sources.m_fade( m_sources.m_context, m_slot, true );
@@ -1031,6 +1173,7 @@ namespace p2sr::recorded_partner {
 		m_states     = save.m_links;
 		for( std::size_t index = 0; index < m_holds.size( ); ++index )
 			m_holds[ index ].m_state = save.m_holds[ index ];
+		m_tie_states = save.m_ties;
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
 		m_catch_from = m_catch_at = m_last_tick = -1;
 		m_given_tick = m_given_server = m_command_tick = -1;
