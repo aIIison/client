@@ -1,2 +1,5 @@
 # commits git blame skips: git config blame.ignoreRevsFile .git-blame-ignore-revs
 # (GitHub reads this file on its own). Hashes must be the ones on main.
+
+# clang-format over the whole tree, 120 columns
+dde9c049ce65fda553764ca7c690533360cb82aa
