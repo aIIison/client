@@ -77,6 +77,11 @@ namespace p2sr::settings {
 			// they are (#1212: Funnel into portals in a challenge mode
 			// run); null: none.
 			bool ( *m_run_allowed )( void* context, feature_t which ){ };
+
+			// why a tool's row can't be used where the player is (Recorded
+			// partner out of challenge mode): the row is locked with this
+			// note; null: it can.
+			const char* ( *m_locked )(void* context, const char* setting){ };
 		};
 
 		// the switch for every performance row at once: on while any of

@@ -181,6 +181,7 @@ namespace p2sr::hud {
 		constexpr std::size_t timer_element{ 0 };
 		constexpr std::size_t inputs_element{ 2 };
 		constexpr std::size_t speed_element{ 3 };
+		constexpr std::size_t attempt_element{ 4 };
 		constexpr std::size_t first_readout{ 5 };
 		constexpr std::size_t performance_element{ first_readout + Hud::readout_count };
 		constexpr std::size_t jump_element{ performance_element + 1 };
@@ -1143,6 +1144,7 @@ namespace p2sr::hud {
 		m_clock  = 0.0;
 		m_layout = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run, m_challenge_mode );
 		m_registry.select( m_layout, m_clock, false );
+		hold_chamber( );
 
 		// the inputs element's shortest press is its own option now (#787);
 		// while the older values move in, a value from the old setting moves
@@ -1804,12 +1806,20 @@ namespace p2sr::hud {
 
 	void Hud::pick_layout( ) {
 		const layout_id_t layout = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run, m_challenge_mode );
-		if( layout == m_layout )
-			return;
+		if( layout != m_layout ) {
+			m_layout = layout;
+			if( !m_preview )
+				m_registry.select( layout, m_clock, m_visible );
+		}
+		hold_chamber( );
+	}
 
-		m_layout = layout;
-		if( !m_preview )
-			m_registry.select( layout, m_clock, m_visible );
+	// practice has one layout for both, so its challenge mode timer and
+	// attempts would stand at zero on a map played out of challenge mode.
+	void Hud::hold_chamber( ) {
+		const bool held = m_practice_mode && !m_challenge_mode && !m_preview;
+		for( const std::size_t element : { timer_element, attempt_element } )
+			m_registry.hold( built_in[ element ].m_element.m_id.c_str( ), held );
 	}
 
 	void Hud::set_preview( bool preview ) {
@@ -1817,6 +1827,7 @@ namespace p2sr::hud {
 			return;
 
 		m_preview = preview;
+		hold_chamber( );
 		if( preview ) {
 			// what an attempt in progress shows, only where the HUD has nothing.
 			m_preview_chamber = m_chamber[ 0 ] == '\0';

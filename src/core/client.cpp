@@ -271,6 +271,10 @@ namespace p2sr {
 			const game_state_t& state = static_cast< const Client* >( context )->m_game_state;
 			return which == feature_t::funnel_into_portals && ( !state.m_map[ 0 ] || game_options::funnel_run_allowed( state.m_challenge_mode ) );
 		};
+		feature_sources.m_locked = []( void* context, const char* setting ) -> const char* {
+			const bool challenge = static_cast< const Client* >( context )->m_game_state.m_challenge_mode;
+			return !challenge && std::strcmp( setting, recorded_partner::row_setting ) == 0 ? recorded_partner::needs_challenge_mode : nullptr;
+		};
 		feature_sources.m_set_performance = []( void* context, bool on ) {
 			auto& client = *static_cast< Client* >( context );
 			if( client.m_fixes.installed( ) )

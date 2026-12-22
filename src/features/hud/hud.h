@@ -719,6 +719,10 @@ namespace p2sr::hud {
 		// in while it shows; while the editor is open it only remembers it.
 		void pick_layout( );
 
+		// the challenge mode timer and the attempts, held hidden in practice
+		// out of challenge mode; the editor's preview shows them.
+		void hold_chamber( );
+
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_mode( void* context, const mode_changed_event_t& event );

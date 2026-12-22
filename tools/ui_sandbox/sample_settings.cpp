@@ -219,6 +219,9 @@ namespace p2sr::sandbox {
 		sources.m_run_allowed = []( void*, feature_t which ) {
 			return which == feature_t::funnel_into_portals && sample_challenge_mode;
 		};
+		sources.m_locked = []( void*, const char* setting ) -> const char* {
+			return !sample_challenge_mode && std::strcmp( setting, recorded_partner::row_setting ) == 0 ? recorded_partner::needs_challenge_mode : nullptr;
+		};
 		sample_practice   = practice;
 		sources.m_context = &sample_practice;
 		sources.m_mode    = []( void* context ) {

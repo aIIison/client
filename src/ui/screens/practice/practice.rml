@@ -17,7 +17,8 @@
 		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
 		Retry download shows; partner_usable is off for 3 and 4), and Partner
 		timing (partner_exact, #1497), shown while the partner has its
-		setting.
+		setting. With the Challenge mode switch off (challenge) the start is
+		alone and one line stands in for all of it but the choice.
 	-->
 	<style>
 		.col-file {
@@ -149,7 +150,7 @@
 			</div>
 			<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don’t count as runs.</span>
 			<div class="setting" data-event-click="toggle_challenge()">
-				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Enable the chamber timer and the Restart key</span></div>
+				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">The chamber timer and splits</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
 			<div class="column partner swap" data-class-hidden="!partner">
@@ -158,33 +159,36 @@
 					<div class="setting-text"><span class="setting-label">Start</span><span class="setting-description">Who plays the other robot</span></div>
 					<div class="segmented">
 						<div class="segment" data-class-selected="with_partner == 0" data-event-click="start_with(0)">Alone</div>
-						<div class="segment" data-class-selected="with_partner == 1" data-class-disabled="!partner_usable" data-event-click="start_with(1)">With recorded partner</div>
+						<div class="segment" data-class-selected="with_partner == 1" data-class-disabled="!partner_usable || !challenge" data-event-click="start_with(1)">With recorded partner</div>
 					</div>
 				</div>
-				<div class="setting">
-					<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
-					<div class="segmented">
-						<div class="segment" data-class-selected="!player_orange" data-event-click="robot(0)">Blue</div>
-						<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
+				<div class="column partner swap" data-class-hidden="!challenge">
+					<div class="setting">
+						<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
+						<div class="segmented">
+							<div class="segment" data-class-selected="!player_orange" data-event-click="robot(0)">Blue</div>
+							<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
+						</div>
 					</div>
-				</div>
-				<div class="setting swap" data-class-hidden="!partner_timing_offered">
-					<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Adaptive: the partner has a body. It waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.</span></div>
-					<div class="segmented">
-						<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adaptive</div>
-						<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact</div>
+					<div class="setting swap" data-class-hidden="!partner_timing_offered">
+						<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Adaptive: the partner has a body. It waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.</span></div>
+						<div class="segmented">
+							<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adaptive</div>
+							<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact</div>
+						</div>
 					</div>
-				</div>
-				<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
-				<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
-				<div class="stat-line">
-					<span>Demo</span>
-					<div class="row partner-status">
-						<span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
-						<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
+					<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
+					<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
+					<div class="stat-line">
+						<span>Demo</span>
+						<div class="row partner-status">
+							<span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
+							<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
+						</div>
 					</div>
+					<span class="note">In Solo Co-op challenge mode, the other robot replays the run.</span>
 				</div>
-				<span class="note">In Solo Co-op challenge mode, the other robot replays the run.</span>
+				<span class="note swap" data-class-hidden="challenge">A recorded partner needs challenge mode.</span>
 			</div>
 			<div class="row actions">
 				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>
@@ -197,7 +201,7 @@
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
-			<span class="hint swap" data-class-hidden="partner == 0"><span class="kbd">Tab</span>Alone or with partner</span>
+			<span class="hint swap" data-class-hidden="partner == 0 || !challenge"><span class="kbd">Tab</span>Alone or with partner</span>
 			<span class="hint"><span class="kbd">Enter</span>Start</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>

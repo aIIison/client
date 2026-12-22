@@ -11,6 +11,12 @@ with it, and a tag without a section fails the release.
 **Changed**
 - The run-finished panel lists only the chapters of the mode you play: single player chapters or coop
   courses, both numbered from 1.
+- A recorded partner needs challenge mode for now: with Challenge mode off, the Practice screen starts
+  a coop chamber alone. Your choice of a partner comes back when you switch it on.
+
+**Fixed**
+- Practice's Challenge mode switch works: off no longer starts a recorded partner, which is always in
+  challenge mode, and the HUD no longer shows the challenge mode timer and splits there.
 
 ## 0.1.0-beta.10
 
