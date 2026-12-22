@@ -996,9 +996,9 @@ route has to work, and 73 of the 192 runs take another one: they are listed in t
 (`$otherRoute`), sorted by comparing the two runs' portals, bridges, funnels and presses. For 14 more
 (`$unsure`) that isn't settled: one that doesn't finish ends as **look**. Every other game ends as
 **finished**, **split** (a run on another route, and the partner stands for something it never
-gives; the table names it) or **FAIL** (the record's route without a finish, a fall on another
-route, no stand, or a game that ended early). Only FAIL counts against the partner. The reason comes
-from the body's stand (#1551) and the partner's link in the log.
+gives; the table names it) or **FAIL** (the record's route without a finish, a second fall for the
+same thing on another route, no stand, or a game that ended early). Only FAIL counts against the
+partner. The reason comes from the body's stand (#1551) and the partner's link in the log.
 
 **The driven player has a body too (#1565).** With `-Drive body`, the default
 (`p2sr_test_drive_adaptive 1`), it takes the next step of its run only where our game lets it, and

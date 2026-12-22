@@ -27,8 +27,8 @@
 # - finished;
 # - split: the run is on another route ($otherRoute below) and the partner stands
 #   for something it needs that this run never gives it; the table says for what;
-# - FAIL: anything else (no finish on the record's route, a fall on another one,
-#   no stand, a crash). Only this one counts against the partner;
+# - FAIL: anything else (no finish on the record's route, a second fall for the
+#   same thing on another one, no stand, a crash). Only this one counts against the partner;
 # - look: no finish, and nobody has settled whether it is the record's route ($unsure below).
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
@@ -292,7 +292,9 @@ function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$s
     if (-not $ended) { return 'FAIL: the game ended early' }
     $body = Get-Body $lines 'recorded_partner'
     $why = @($body.Now, $stand | Where-Object { $_ }) -join ', '
-    if ($route -eq 'other' -and $body.Fell -ne '0') { return "FAIL: fell $($body.Fell)" }
+    # it may jump once for something this run never gives it; a second fall for the same is a fault.
+    $again = @([regex]::Matches($body.Fell, '(\w+)@') | Group-Object { $_.Groups[1].Value } | Where-Object { $_.Count -gt 1 }).Count
+    if ($route -eq 'other' -and $again) { return "FAIL: fell $($body.Fell)" }
     if (-not $why) { return 'FAIL: no finish, and it stands for nothing' }
     if ($route -eq 'other') { return "split: $why" }
     $player = Get-Body $lines 'test_drive'
@@ -300,6 +302,7 @@ function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$s
     return "$(if ($route -eq 'unsure') { 'look' } else { 'FAIL' }): stands for $why, the player$does"
 }
 $stands = 'recorded_partner: its body stands at track tick 5 (server tick 6): portals'
+$falls = 'recorded_partner: its body is released at track tick 7 (server tick 8): bridge'
 $goesOn = 'recorded_partner: its body goes on from track tick 5 after 3 ticks (portals)'
 foreach ($case in @(
         @('finished', @(), $true, $true, '', 'record'),
@@ -307,7 +310,8 @@ foreach ($case in @(
         @('FAIL: no finish, and it stands for nothing', @($stands, $goesOn), $false, $true, '', 'other'),
         @('split: portals', @($stands), $false, $true, '', 'other'),
         @('split: portals, gate wait a', @($stands), $false, $true, 'gate wait a', 'other'),
-        @('FAIL: fell bridge@7; back 0', @('recorded_partner: its body is released at track tick 7 (server tick 8): bridge', $stands), $false, $true, '', 'other'),
+        @('split: portals', @($falls, $stands), $false, $true, '', 'other'),
+        @('FAIL: fell bridge@7, bridge@7; back 0', @($falls, $falls, $stands), $false, $true, '', 'other'),
         @("FAIL: stands for portals, the player's run at its end", @($stands, "test_drive: player 0's run has ended at 1 2 3"), $false, $true, '', 'record'),
         @("FAIL: stands for gate wait a, the player's body stands for door", @('test_drive: its body stands at track tick 5 (server tick 6): door'), $false, $true, 'gate wait a', 'record'),
         @("look: stands for portals, the player's run not at its end", @($stands), $false, $true, '', 'unsure'))) {
