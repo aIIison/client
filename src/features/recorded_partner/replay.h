@@ -642,14 +642,6 @@ namespace p2sr::recorded_partner {
 	// how many server ticks back the track's position is kept (command_for).
 	inline constexpr std::size_t track_history{ 16 };
 
-	// the partner off its track, since it was released (Replay::fall).
-	struct fall_t {
-		std::int32_t m_rest{ };          // server ticks in a row at rest
-		std::int64_t m_hurt{ -1 };       // its m_DmgTake at first; -1 not read
-		bool         m_through[ 4 ]{ };  // the live portals it went through, two for each robot
-		bool         m_over{ };          // it goes back
-	};
-
 	// the clock and the links' states as a savestate saw them, and why the
 	// partner was off its track (none: on it): a load puts them back. m_kept
 	// false: nothing saved.
@@ -950,14 +942,14 @@ namespace p2sr::recorded_partner {
 		std::int32_t blocked_link( ) const noexcept {
 			return m_blocked_link;
 		}
-		// why its body can't take its next step now (partner_body.h) or isn't on
-		// its track, none while it can and is, and the server ticks it has stood
-		// for that alone (not at a link).
+		// why its body can't take its next step now (partner_body.h) or was
+		// released, none while it can, and the server ticks it has stood for that
+		// alone (not at a link).
 		body_reason_t stand( ) const noexcept {
 			return m_stand;
 		}
-		// why it was released (Rule 4): the game moves it until it is back on
-		// its track. none while it is on it.
+		// why it was released (Rule 4): the game moves it from then on, unless
+		// it takes the same jump up again. none while it is on its track.
 		body_reason_t fell( ) const noexcept {
 			return m_fell;
 		}
@@ -1095,22 +1087,6 @@ namespace p2sr::recorded_partner {
 		// Rule 4: from now on the game moves it, with the view it had.
 		void let_go( body_reason_t reason, std::int32_t server_tick );
 		void hold_view( );
-		// a tick off its track, from a place: once its fall is over it goes back.
-		// false when the game refuses to put it there.
-		bool fall( const player_state_t& player, const vector_t& from, std::int32_t ran, std::int32_t server_tick );
-		// back to a tick of its track, unseen: called every server tick until it
-		// is there. false when the game refuses to put it there.
-		bool go_back( std::int32_t tick, std::int32_t server_tick );
-		// the step itself: the player at its place on that tick, and its clock,
-		// its links, its outcomes, its portals and what it held as they were
-		// then. what the runner did since stays.
-		bool step_back( std::int32_t tick, std::int32_t server_tick );
-		// the partner is moved only unseen and never into the runner: true when
-		// it can be put at a place now. until then it fades out (at: the server
-		// tick it is out at, -1 not fading), or the runner is in its place
-		// (m_in_way) and it stays.
-		bool        can_put( std::int32_t& at, const vector_t& to, std::int32_t server_tick );
-		void        end_fade( );
 		const char* link_name( const link_t& link ) const noexcept;
 		// follow's idle view while it stands at a track tick (standing).
 		void idle( bool standing, std::int32_t tick, const player_state_t& player );
@@ -1160,16 +1136,6 @@ namespace p2sr::recorded_partner {
 		// seen); moving: away from its rest.
 		void watch( watched_t& watched, const char* name, std::int32_t server_tick );
 		void reset_outcomes( std::size_t from );
-		// back on a tick of its track (step_back): what the run did after it is
-		// to come again, and the partner has the portals and the object the
-		// run's had then.
-		void rewind_outcomes( std::int32_t to, std::int32_t server_tick );
-		void hand( partner_held_t& held, const partner_outcome_t& pickup, std::int32_t tick );
-		// player (0, 1) holds our entity.
-		bool holds( std::int32_t slot, std::int32_t index ) const;
-		// ours of a targetname that can be carried, the nearest to a place that
-		// the runner doesn't hold: its index, -1 for none, and how far it is.
-		std::int32_t nearest_named( const char* name, const vector_t& place, float& away ) const;
 
 		replay_sources_t m_sources{ };
 		const char*      m_name{ "replay" };
@@ -1228,9 +1194,6 @@ namespace p2sr::recorded_partner {
 		double                         m_asked{ -1.0 };                // m_into when its next step was asked for and its command given; -1 it wasn't
 		bool                           m_floored{ };                   // what it stands on has been there since it came onto it
 		std::int32_t                   m_floorless{ };                 // server ticks in a row it has stood on nothing
-		fall_t                         m_fall{ };                      // off it: how the fall goes
-		std::int32_t                   m_back_at{ -1 };                // the server tick it is out of sight at to go back; -1 not fading
-		bool                           m_in_way{ };                    // the runner is where it is to be put
 		std::vector< watched_t >       m_change_live;
 		std::vector< watched_t >       m_gate_live;
 		std::vector< std::int32_t >    m_gate_indices;

@@ -81,8 +81,6 @@ namespace p2sr::recorded_partner {
 				return partner_sync::wait_t::funnel;
 			case body_reason_t::ready:
 				return partner_sync::wait_t::contact;
-			case body_reason_t::fell:
-				return partner_sync::wait_t::fell;
 			}
 			return partner_sync::wait_t::portal;
 		}
@@ -351,9 +349,8 @@ namespace p2sr::recorded_partner {
 			const auto ended = static_cast< std::size_t >( m_wait_link );
 			if( ended < links.size( ) && states[ ended ].m_free && sync_wait( links[ ended ], wait ) )
 				sync( { partner_sync::kind_t::waited, 0, nullptr, states[ ended ].m_blocked, ours, wait } );
-			// gone back (Rule 4), it may stand there again.
-			m_wait_link = m_cued = -1;
-			m_stand_cued         = body_reason_t::none;
+			m_wait_link  = -1;
+			m_stand_cued = body_reason_t::none;
 		}
 		// a committed link that wasn't there when the partner used it: said once.
 		if( m_told.size( ) != links.size( ) )
@@ -392,9 +389,10 @@ namespace p2sr::recorded_partner {
 		if( reason == m_stand_cued || stood < partner_sync::min_wait_ticks )
 			return;
 		m_stand_cued = reason;
-		console_print( "[p2sr] recorded_partner: %s\n", partner_sync::stands_for( stand_wait( reason ) ) );
 		partner_sync::event_t event{ partner_sync::kind_t::waiting, 0, nullptr, 0, 0, stand_wait( reason ) };
-		event.m_stand = true;
+		event.m_fell  = m_replay.fell( ) != body_reason_t::none;
+		event.m_stand = !event.m_fell;
+		console_print( "[p2sr] recorded_partner: %s\n", event.m_fell ? partner_sync::fell_for( event.m_wait ) : partner_sync::stands_for( event.m_wait ) );
 		sync( event );
 	}
 

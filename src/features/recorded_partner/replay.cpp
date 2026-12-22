@@ -802,7 +802,6 @@ namespace p2sr::recorded_partner {
 		m_stand               = body_reason_t::none;
 		m_fell                = body_reason_t::none;
 		m_asked               = -1.0;
-		m_in_way              = false;
 		m_looked_up           = false;
 		m_keep_rest           = false;
 		m_runner_before_known = false;
@@ -810,12 +809,13 @@ namespace p2sr::recorded_partner {
 		std::fill( m_states.begin( ), m_states.end( ), link_state_t{ } );
 		for( test_hold_t& hold : m_holds )
 			hold.m_state = { };
-		end_fade( );
-		m_catch_from   = -1;
-		m_idling       = false;
-		m_idle_easing  = 0;
-		m_placed_known = false;
-		m_off_total    = 0.0;
+		if( m_catch_at >= 0 && m_sources.m_fade )
+			m_sources.m_fade( m_sources.m_context, m_slot, true );
+		m_catch_from = m_catch_at = -1;
+		m_idling                  = false;
+		m_idle_easing             = 0;
+		m_placed_known            = false;
+		m_off_total               = 0.0;
 		m_off_ticks = m_off_trips = 0;
 		m_off_most                = 0.0f;
 		for( partner_drop_t& drop : m_demo.m_drops ) {
@@ -977,8 +977,7 @@ namespace p2sr::recorded_partner {
 		m_stand        = body_reason_t::none;
 		m_fell         = body_reason_t::none;
 		m_asked        = -1.0;
-		m_in_way       = false;
-		m_catch_from = m_catch_at = m_back_at = -1;
+		m_catch_from = m_catch_at = -1;
 	}
 
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player, bool signals ) {
@@ -988,17 +987,14 @@ namespace p2sr::recorded_partner {
 		m_last_tick            = server_tick;
 		if( !player.m_known )
 			return follow_t::none;
-		// nothing hurts it: it takes no damage, and off its track the game counts
-		// what it would have taken (1, fall). a spawn sets it afresh.
-		const std::uint8_t mode = m_fell == body_reason_t::none ? 0 : 1;
-		std::int64_t       damage{ };
-		if( m_sources.m_set_damage && m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_takedamage", damage ) && damage != mode &&
-		    m_sources.m_set_damage( m_sources.m_context, m_slot, mode ) && damage > 1 )
+		// nothing hurts it. a spawn sets it afresh.
+		std::int64_t damage{ };
+		if( m_sources.m_set_damage && m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_takedamage", damage ) && damage != 0 &&
+		    m_sources.m_set_damage( m_sources.m_context, m_slot, 0 ) )
 			m_damage = static_cast< std::uint8_t >( damage );
 		if( m_ended )
 			return follow_t::none;
-		const vector_t from = m_player_at;
-		m_player_at         = player.m_position;
+		m_player_at = player.m_position;
 		if( !m_looked_up && !m_exact ) {
 			look_up( m_keep_rest );
 			look_up_body( m_keep_rest );
@@ -1017,7 +1013,7 @@ namespace p2sr::recorded_partner {
 			return follow_t::caught_up;
 		// off its track the game moves it, and nothing of its run plays.
 		if( m_fell != body_reason_t::none )
-			return fall( player, from, ran, server_tick ) ? follow_t::none : fail( );
+			return follow_t::none;
 		signal( tick, signals );
 		place_drops( tick );
 		fly( tick );

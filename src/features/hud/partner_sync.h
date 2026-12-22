@@ -26,7 +26,6 @@ namespace p2sr::partner_sync {
 		way,      // the runner out of the partner's way
 		blocked,  // a bridge out of its way
 		floor,    // something to stand on
-		fell,     // nothing: it fell and comes back on its own
 	};
 
 	// the wait as the cue and the status line say it, after "Partner
@@ -35,6 +34,8 @@ namespace p2sr::partner_sync {
 	// what the partner's body stands for, as the whole cue: "You are in the
 	// partner's way". null for a wait it never stands for.
 	const char* stands_for( wait_t wait ) noexcept;
+	// what one that fell missed, as the whole cue. null for what it never falls for.
+	const char* fell_for( wait_t wait ) noexcept;
 	// the same for the pill of a wait that ended, after "Waited 0.40": only
 	// the hold reads otherwise ("to let you through").
 	const char* waited_for( wait_t wait ) noexcept;
@@ -62,6 +63,7 @@ namespace p2sr::partner_sync {
 		wait_t       m_wait{ };
 		bool         m_orange{ };
 		bool         m_stand{ };  // a wait of the partner's body: the cue is stands_for
+		bool         m_fell{ };   // it fell for m_wait: the cue is fell_for
 	};
 
 	// the level's waits, for the run-finished panel. shortcut: its first

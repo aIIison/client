@@ -49,9 +49,9 @@ namespace p2sr::recorded_partner {
 			return outcome;
 		}
 
-		// the tick of the player's last press of a button (a command pressing it
-		// that the one before didn't) from earliest to latest; -1 for none.
-		std::int32_t press_tick( const std::vector< demos::demo_usercmd_t >& commands, std::uint32_t button, std::int32_t earliest, std::int32_t latest ) noexcept {
+		// the tick of the player's last use (a command pressing it that the
+		// one before didn't) from earliest to latest; -1 for none.
+		std::int32_t use_tick( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t earliest, std::int32_t latest ) noexcept {
 			auto at = std::upper_bound( commands.begin( ), commands.end( ), latest, []( std::int32_t wanted, const demos::demo_usercmd_t& one ) {
 				return wanted < one.m_tick;
 			} );
@@ -60,7 +60,7 @@ namespace p2sr::recorded_partner {
 				if( at->m_tick < earliest )
 					break;
 				const std::uint32_t before = at == commands.begin( ) ? 0u : std::prev( at )->m_command.m_buttons;
-				if( ( at->m_command.m_buttons & ~before & button ) != 0 )
+				if( ( at->m_command.m_buttons & ~before & button_use ) != 0 )
 					return at->m_tick;
 			}
 			return -1;
@@ -97,22 +97,6 @@ namespace p2sr::recorded_partner {
 			if( outcome.m_name[ 0 ] )
 				return outcome.m_name;
 			return outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ? "an object" : "an unnamed button";
-		}
-
-		// the run's tick its player did it on: its command's, which lies up to
-		// use_lead before the packet that has it. a touch has no command.
-		std::int32_t done_at( const replay_demo_t& demo, const partner_outcome_t& outcome ) noexcept {
-			if( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::release )
-				return outcome.m_tick;
-			const std::uint32_t button  = outcome.m_kind != outcome_kind_t::portal ? button_use : outcome.m_portal == 2 ? button_attack2
-			                                                                                                            : button_attack;
-			const std::int32_t  pressed = press_tick( demo.m_commands, button, outcome.m_tick - use_lead, outcome.m_tick );
-			return pressed < 0 ? outcome.m_tick : pressed;
-		}
-
-		void reset( partner_outcome_t& outcome ) noexcept {
-			outcome.m_landed = outcome.m_delivered = outcome.m_armed = -1;
-			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
 		}
 
 		bool settled( const partner_outcome_t& outcome ) noexcept {
@@ -196,7 +180,7 @@ namespace p2sr::recorded_partner {
 			}
 			if( !change.m_down )
 				continue;
-			const std::int32_t use = press_tick( demo.m_commands, button_use, change.m_tick - use_lead, change.m_tick );
+			const std::int32_t use = use_tick( demo.m_commands, change.m_tick - use_lead, change.m_tick );
 			if( use < 0 || !path_at( moments, use, at ) )
 				continue;
 			const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ), change.m_position );
@@ -415,24 +399,6 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	std::int32_t Replay::nearest_named( const char* name, const vector_t& place, float& away ) const {
-		std::int32_t    nearest{ -1 };
-		server_entity_t found{ };
-		for( std::int32_t index = 1; index < max_entity_index; ++index ) {
-			if( !m_sources.m_entity( m_sources.m_context, index, found ) || !carriable( found.m_class ) || !found.m_name || !equal_without_case( found.m_name, name ) ||
-			    ( nearest >= 0 && apart( found.m_position, place ) >= away ) || holds( 1 - m_slot, index ) )
-				continue;
-			nearest = index;
-			away    = apart( found.m_position, place );
-		}
-		return nearest;
-	}
-
-	bool Replay::holds( std::int32_t slot, std::int32_t index ) const {
-		std::int64_t held{ -1 };
-		return index >= 0 && m_sources.m_field && m_sources.m_field( m_sources.m_context, slot + 1, "m_hAttachedObject", held ) && held == index;
-	}
-
 	// on the tick its kept flight starts, ours of the run's object's name,
 	// the nearest to the run's, is put where the run's was with its speed,
 	// unless it is there already. back in time (a savestate) it comes
@@ -448,8 +414,19 @@ namespace p2sr::recorded_partner {
 			held.m_flown = true;
 			if( tick - start.m_tick > outcome_late )
 				continue;
-			float              best{ };
-			const std::int32_t nearest = nearest_named( held.m_name, start.m_position, best );
+			std::int32_t    nearest{ -1 };
+			float           best{ };
+			server_entity_t found{ };
+			for( std::int32_t index = 1; index < max_entity_index; ++index ) {
+				if( !m_sources.m_entity( m_sources.m_context, index, found ) || !carriable( found.m_class ) || !found.m_name ||
+				    !equal_without_case( found.m_name, held.m_name ) )
+					continue;
+				const float away = apart( found.m_position, start.m_position );
+				if( nearest < 0 || away < best ) {
+					nearest = index;
+					best    = away;
+				}
+			}
 			if( nearest < 0 ) {
 				console_detail( "[p2sr] %s: nothing of ours is named %s, the run's object it catches at run tick %d, to put on the run's flight\n", m_name, held.m_name,
 				                held.m_from );
@@ -503,8 +480,12 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::reset_outcomes( std::size_t from ) {
-		for( std::size_t index = from; index < m_demo.m_outcomes.size( ); ++index )
-			reset( m_demo.m_outcomes[ index ] );
+		std::vector< partner_outcome_t >& outcomes = m_demo.m_outcomes;
+		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
+			partner_outcome_t& outcome = outcomes[ index ];
+			outcome.m_landed = outcome.m_delivered = outcome.m_armed = -1;
+			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
+		}
 		for( partner_held_t& held : m_demo.m_held ) {
 			held.m_ours  = -2;
 			held.m_off   = 0;
@@ -696,92 +677,6 @@ namespace p2sr::recorded_partner {
 			}
 			deliver( outcome, server_tick );
 		}
-	}
-
-	void Replay::rewind_outcomes( std::int32_t to, std::int32_t server_tick ) {
-		const std::int32_t from = std::max( static_cast< std::int32_t >( std::floor( track( ) ) ), to );
-		for( partner_outcome_t& outcome : m_demo.m_outcomes ) {
-			if( done_at( m_demo, outcome ) > to )
-				reset( outcome );
-		}
-		m_outcome_tick = m_drop_tick = to;
-		m_next_outcome = m_next_drop = 0;
-
-		for( partner_held_t& held : m_demo.m_held ) {
-			if( held.m_to <= to )
-				continue;
-			held.m_off   = 0;
-			held.m_flown = false;
-			// what it let go of since and came to rest, or the runner took, has
-			// done its job: it stays, and it isn't picked up or dropped again.
-			const auto drop = std::find_if( m_demo.m_drops.begin( ), m_demo.m_drops.end( ), [ & ]( const partner_drop_t& one ) {
-				return one.m_entity == held.m_entity && one.m_from > held.m_from && one.m_from <= held.m_to;
-			} );
-			if( holds( 1 - m_slot, held.m_ours ) || ( drop == m_demo.m_drops.end( ) ? held.m_to : drop->m_to ) <= from ) {
-				held.m_ours = -1;
-				if( drop != m_demo.m_drops.end( ) )
-					drop->m_checked = true;
-				for( partner_outcome_t& outcome : m_demo.m_outcomes ) {
-					if( ( outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ) && outcome.m_entity == held.m_entity &&
-					    outcome.m_tick >= held.m_from && outcome.m_tick <= held.m_to )
-						outcome.m_landed = server_tick;
-				}
-				continue;
-			}
-			if( drop != m_demo.m_drops.end( ) ) {
-				drop->m_ours    = -2;
-				drop->m_checked = false;
-			}
-			const partner_outcome_t pickup = make_outcome( held.m_from, outcome_kind_t::pickup, held.m_entity, "", held.m_path.front( ).m_position );
-			if( done_at( m_demo, pickup ) <= to )
-				hand( held, pickup, to );
-		}
-
-		for( const std::int32_t portal : { 1, 2 } ) {
-			partner_outcome_t* last = nullptr;
-			for( partner_outcome_t& outcome : m_demo.m_outcomes ) {
-				if( outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == portal && done_at( m_demo, outcome ) <= to )
-					last = &outcome;
-			}
-			// the run's was still up.
-			if( !last || std::none_of( m_demo.m_gates.begin( ), m_demo.m_gates.end( ), [ & ]( const demos::gate_t& gate ) {
-				    return gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == portal_owner( m_demo.m_robot ) && gate.m_portal == portal && gate.m_open == last->m_tick &&
-				           ( gate.m_close < 0 || gate.m_close > to );
-			    } ) )
-				continue;
-			server_entity_t    ours{ };
-			const std::int32_t index = live_portal( m_slot, m_swap_portals ? 3 - portal : portal, server_tick );
-			if( index >= 0 && m_sources.m_entity( m_sources.m_context, index, ours ) && ours.m_placed && apart( ours.m_position, last->m_position ) <= portal_reach )
-				continue;
-			reset( *last );
-			place_portal( *last, server_tick );
-		}
-	}
-
-	// what the run's player held on a tick goes back into its hands: the object
-	// it had, or the one the game made for a lost one.
-	void Replay::hand( partner_held_t& held, const partner_outcome_t& pickup, std::int32_t tick ) {
-		server_entity_t ours{ };
-		path_t          object{ };
-		if( !m_sources.m_entity || !m_sources.m_move || !m_sources.m_run )
-			return;
-		if( held.m_ours < 0 || !m_sources.m_entity( m_sources.m_context, held.m_ours, ours ) || !carriable( ours.m_class ) ) {
-			float away{ };
-			held.m_ours = held.m_name[ 0 ] ? nearest_named( held.m_name, pickup.m_position, away ) : -1;
-		}
-		if( !path_at( held.m_path, tick, object ) )
-			object.m_position = pickup.m_position;
-		const vector_t still{ };
-		std::string    command;
-		if( held.m_ours < 0 || !m_sources.m_entity( m_sources.m_context, held.m_ours, ours ) || !deliver_command( pickup, m_slot, ours.m_class, object.m_position, command ) ||
-		    !m_sources.m_move( m_sources.m_context, held.m_ours, &object.m_position, &object.m_angles, &still ) ) {
-			console_detail( "[p2sr] %s: nothing of ours for what the run holds at run tick %d (its entity %d), so it goes on without\n", m_name, tick, held.m_entity );
-			return;
-		}
-		// used by the one who holds it, it would be dropped.
-		if( !holds( m_slot, held.m_ours ) )
-			m_sources.m_run( m_sources.m_context, command.c_str( ) );
-		console_detail( "[p2sr] %s: what the run holds at run tick %d (its entity %d, ours %d) is put back into its hands\n", m_name, tick, held.m_entity, held.m_ours );
 	}
 
 	void Replay::heard( const char* target, const char* input, const char* parameter, std::int32_t server_tick ) {

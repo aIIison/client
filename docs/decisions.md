@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · A partner that fell stays down
+**Decision:** the recorded partner isn't brought back after a fall: in challenge mode the player resets
+then anyway.
+**Means:** released from its track, the partner falls like a player and stays where it comes to rest; the
+HUD says what was missing. A run start, a restart or a savestate load puts it back. The way back to its
+takeoff isn't built. A bump in the air that is over a few ticks later isn't a fall: it takes the same jump
+up again. Replaces the return to its takeoff that "No second tries for the partner, and it can't be
+killed" kept. Written in [partner-body-plan.md](partner-body-plan.md), Rule 4 and PB4.
+
 ### 2026-12-22 · maintainer · No second tries for the partner, and it can't be killed
 **Decision:** the partner doesn't have to help a player who missed something try it again, at least for
 now: in challenge mode the player resets. It could matter for all main courses later. Nor is work

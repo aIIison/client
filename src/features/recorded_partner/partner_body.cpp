@@ -442,8 +442,6 @@ namespace p2sr::recorded_partner {
 			return "funnel";
 		case body_reason_t::ready:
 			return "ready";
-		case body_reason_t::fell:
-			return "fell";
 		}
 		return "none";
 	}
@@ -637,20 +635,20 @@ namespace p2sr::recorded_partner {
 		} );
 	}
 
-	std::int32_t rejoin_tick( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
-		if( demo.m_on_ground.empty( ) )
-			return tick;
-		tick = std::min( tick, static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1 );
-		while( tick > demo.m_run_start && !( demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && floor_there( demo, tick, world ) ) )
-			--tick;
-		return std::max( tick, demo.m_run_start );
-	}
-
-	bool takes_up( const replay_demo_t& demo, std::int32_t tick, const vector_t& at, const body_world_t& world ) noexcept {
-		const vector_t to = place_at( demo, tick + 1 );
-		if( apart( at, to ) > jump_reach || next_step( demo, tick, world ).m_choice != body_choice_t::go )
-			return false;
-		const way_t way = sweep_body( demo, tick + 1, at, to, 0.0f, { &world.m_runner_entity, 1 }, world );
-		return !way.m_blocked && !way.m_solid;
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, const body_world_t& world ) noexcept {
+		std::int32_t best{ none };
+		float        away{ jump_reach };
+		last = std::min( last, static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1 );
+		for( ; tick >= 0 && tick <= last && !demo.m_on_ground[ static_cast< std::size_t >( tick ) ]; ++tick ) {
+			if( apart( at, place_at( demo, tick ) ) > away )
+				continue;
+			best = tick;
+			away = apart( at, place_at( demo, tick ) );
+		}
+		if( best < 0 || next_step( demo, best, world ).m_choice != body_choice_t::go )
+			return none;
+		const vector_t to  = place_at( demo, best );
+		const way_t    way = sweep_body( demo, best, at, to, 0.0f, { &world.m_runner_entity, 1 }, world );
+		return way.m_blocked || way.m_solid || in_way( demo, best, at, to, world ) != body_reason_t::none ? none : best;
 	}
 }

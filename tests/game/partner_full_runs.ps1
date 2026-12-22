@@ -38,7 +38,7 @@
 # placements (#1108) and how far it was each tick from where it was placed
 # the tick before (#1129: its own movement is off, so that is what the game
 # still moved it; portals it was placed into count apart), whether the game refused to place it, links it stood at for good,
-# the ticks it stood before links it went on from, catch ups, each stand of its body (reason ticks@track tick), each fall (reason@track tick) and how often it went back after one, and the same placement figures for the driven
+# the ticks it stood before links it went on from, catch ups, each stand of its body (reason ticks@track tick), each fall (reason@track tick) and each jump it took up again, and the same placement figures for the driven
 # player. The table goes to the screen and to <Out>/table.md; each run's log
 # stays in <Out>/<map>_<side>.log.
 #
@@ -369,7 +369,7 @@ p2sr_pass
         $forGood = @($stood | Where-Object { $tick = $_.Groups[1].Value; -not ($wentOn | Where-Object { $_.Groups[1].Value -eq $tick }) -and -not ($caught | Where-Object { [int]$_.Groups[1].Value -ge [int]$tick }) -and -not ($finish.Count -and $_.Groups[2].Value -eq 'join wait' -and $_.Groups[3].Value -eq 'exit') })
         $bodyStood = Get-All $lines 'recorded_partner: its body (?:goes on|still stands) (?:from|at) track tick (\d+) after (\d+) ticks \((\w+)\)'
         $fell = Get-All $lines 'recorded_partner: its body is released at track tick (\d+) \(server tick \d+\): (\w+)'
-        $wentBack = Get-All $lines 'recorded_partner: goes back from track tick (\d+) to (\d+)'
+        $tookUp = Get-All $lines 'recorded_partner: its body takes its jump up again at track tick (\d+)'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
         $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
@@ -410,7 +410,7 @@ p2sr_pass
             Waited    = "$(($wentOn | ForEach-Object { [int]$_.Groups[2].Value } | Measure-Object -Sum).Sum + 0)"
             CaughtUp  = "$($caught.Count)"
             Body      = if ($bodyStood.Count) { ($bodyStood | ForEach-Object { "$($_.Groups[3].Value) $($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ' } else { '0' }
-            Fell      = if ($fell.Count) { (($fell | ForEach-Object { "$($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ') + "; back $($wentBack.Count)" } else { '0' }
+            Fell      = if ($fell.Count) { (($fell | ForEach-Object { "$($_.Groups[2].Value)@$($_.Groups[1].Value)" }) -join ', ') + $(if ($tookUp.Count) { "; up again @$(($tookUp | ForEach-Object { $_.Groups[1].Value }) -join ', @')" }) } else { '0' }
             Player    = "$($drivePlaced.Count) teleports" + $(if ($driveOff.Count) { ", off $($driveOff[-1].Groups[1].Value) avg, $($driveOff[-1].Groups[2].Value) max" } else { '' })
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }

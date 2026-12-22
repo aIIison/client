@@ -41,13 +41,10 @@ namespace p2sr::recorded_partner {
 	inline constexpr float portal_zone{ 72.0f };
 	// the runner is in place this near a place of the run's runner.
 	inline constexpr float ready_reach{ 128.0f };
-	// a released partner has come to rest after this many server ticks.
-	inline constexpr std::int32_t rejoin_rest{ 30 };
 	// the run's robots touched where their boxes were this near.
 	inline constexpr float robots_touch{ 8.0f };
 
-	// why the partner can't take a step or a jump, or isn't on its track; none
-	// when it can and is.
+	// why the partner can't take a step or a jump; none when it can.
 	enum class body_reason_t : std::uint8_t {
 		none,
 		portals,  // the pair it went through isn't there
@@ -57,7 +54,6 @@ namespace p2sr::recorded_partner {
 		floor,    // nothing to stand on
 		funnel,   // the funnel it rode isn't there
 		ready,    // the runner isn't in place for what the jump trusts them for
-		fell,     // it was released and isn't back yet (Rule 4)
 	};
 
 	const char* body_reason_name( body_reason_t reason ) noexcept;
@@ -185,11 +181,9 @@ namespace p2sr::recorded_partner {
 	// always is. up to its takeoff, which step_blocked doesn't ask for (the
 	// recorded floor is late there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
-	// where one released at a tick comes back to: the last tick up to it on the
-	// ground whose floor is there; the run's start when none is. the tick itself
-	// in a track that doesn't say where it is on the ground.
-	std::int32_t rejoin_tick( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
-	// one released in the air at a tick because of the runner alone, now at a
-	// place, can take its next step from there.
-	bool takes_up( const replay_demo_t& demo, std::int32_t tick, const vector_t& at, const body_world_t& world ) noexcept;
+	// where one released in the air at a tick takes its jump up again: of the
+	// same flight, up to last, the tick whose place is the nearest to where it
+	// is now. -1 while that is farther than jump_reach, something is in the way
+	// to it, or the step after it isn't free.
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at, const body_world_t& world ) noexcept;
 }

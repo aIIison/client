@@ -667,21 +667,17 @@ namespace p2sr::tests {
 
 		// ---- Rule 4 ----------------------------------------------------------------------
 
-		// back to the last tick on the ground whose floor is there: a bridge
-		// from 40 on, the world before the jump at 20.
-		bool test_rejoin( ) {
+		// what it stands on, up to its takeoff, which the steps don't ask for. and
+		// one released in the air at 24 (walks 4 units a tick, 40 up) takes its jump up
+		// again at the tick nearest to it, up to the one it would be at by now.
+		bool test_floor_and_take_up( ) {
 			const run_t run = jump_onto( -1, -1 );
 			game_t      game;
-			const auto  back = [ & ]( std::int32_t tick ) {
-                return rejoin_tick( run.m_demo, tick, game.world( ) );
-			};
-			if( back( 30 ) != 20 || back( 45 ) != 45 || back( 1000 ) != 60 || !floor_there( run.m_demo, 45, game.world( ) ) )
+			if( !floor_there( run.m_demo, 45, game.world( ) ) )
 				return false;
 			game.m_floor = false;
-			if( back( 45 ) != 20 || back( 10 ) != 10 || floor_there( run.m_demo, 45, game.world( ) ) || !floor_there( run.m_demo, 10, game.world( ) ) )
+			if( floor_there( run.m_demo, 45, game.world( ) ) || !floor_there( run.m_demo, 10, game.world( ) ) )
 				return false;
-
-			// up to its takeoff, which the steps don't ask for: the bridge's last ticks.
 			run_t off = jump_onto( -1, -1 );
 			off.m_partner.m_grounds.push_back( { 50, -1 } );
 			off.build( );
@@ -689,19 +685,20 @@ namespace p2sr::tests {
 			if( leaves < 45 || floor_there( off.m_demo, leaves, game.world( ) ) || !floor_there( off.m_demo, leaves + 1, game.world( ) ) )
 				return false;
 
-			// released by the runner, on again from near its next step (25: 100, 40
-			// up) with the way free.
-			const auto on = [ & ]( float away ) {
-				return takes_up( run.m_demo, 24, { 100.0f - away, 0.0f, 40.0f }, game.world( ) );
+			const auto up = [ & ]( std::int32_t last, float x, float z = 40.0f ) {
+				return takes_up( run.m_demo, 24, last, { x, 0.0f, z }, game.world( ) );
 			};
-			if( !on( 0.0f ) || !on( jump_reach ) || on( jump_reach + 1.0f ) )
+			if( up( 24, 96.0f ) != 24 || up( 30, 112.0f ) != 28 || up( 26, 112.0f ) != 26 || up( 30, 96.0f, 40.0f - jump_reach ) != 24 || up( 30, 96.0f, 39.0f - jump_reach ) != -1 ||
+			    takes_up( run.m_demo, 45, 45, { 180.0f, 0.0f, 0.0f }, game.world( ) ) != -1 )
 				return false;
-			game.m_in_way = runner_entity;
-			if( on( 0.0f ) )
-				return false;
+			for( const std::int32_t entity : { runner_entity, bridge_entity } ) {
+				game.m_in_way = entity;
+				if( up( 30, 112.0f ) != -1 )
+					return false;
+			}
 			game.m_in_way = -1;
 			game.m_inside = runner_entity;
-			return !on( 10.0f );
+			return up( 30, 112.0f ) == -1;
 		}
 
 		// before a jump past a door: ours as the run's was, or not in the way.
@@ -950,7 +947,7 @@ namespace p2sr::tests {
 		    { "partner body takeoff", test_takeoff },
 		    { "partner body takeoff runner", test_takeoff_runner },
 		    { "partner body touch", test_touch },
-		    { "partner body rejoin", test_rejoin },
+		    { "partner body floor and take up", test_floor_and_take_up },
 		    { "partner body takeoff door", test_takeoff_door },
 		    { "partner body next step", test_next_step },
 		    { "partner body world records", test_world_records },

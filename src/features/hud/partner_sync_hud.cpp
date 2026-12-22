@@ -93,9 +93,11 @@ namespace p2sr::hud {
 			break;
 		case kind_t::waiting:
 			m_has_waiting = event.m_index >= 0;
-			m_stands      = event.m_stand;
+			m_stands      = event.m_stand || event.m_fell;
 			if( m_has_waiting )
-				copy_text( m_waiting, m_stands ? partner_sync::stands_for( event.m_wait ) : partner_sync::waits_for( event.m_wait ) );
+				copy_text( m_waiting, event.m_fell    ? partner_sync::fell_for( event.m_wait )
+				                      : event.m_stand ? partner_sync::stands_for( event.m_wait )
+				                                      : partner_sync::waits_for( event.m_wait ) );
 			break;
 		case kind_t::waited:
 			m_has_waiting = false;

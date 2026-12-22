@@ -634,11 +634,9 @@ namespace p2sr::recorded_partner {
 		console_detail( "[p2sr] %s: its body is released at track tick %d (server tick %d): %s\n", m_name, static_cast< std::int32_t >( std::floor( track( ) ) ), server_tick,
 		                body_reason_name( reason ) );
 		m_fell         = reason;
-		m_fall         = { };
 		m_placed_known = false;
 		hold_view( );
-		end_fade( );
-		set_stand( body_reason_t::fell, server_tick );
+		set_stand( reason, server_tick );
 	}
 
 	void Replay::advance( std::int32_t server_tick, const player_state_t& player ) {
@@ -747,8 +745,9 @@ namespace p2sr::recorded_partner {
 		// off its track (Rule 4): what it stood on went, also while a link holds
 		// it there, or never came. a lift may come a few ticks later than the
 		// run's: the map's button that starts it thinks every 6 (Propulsion
-		// Retrieval). released by the runner alone it goes on in the air once
-		// they are out of its way: that cost it some speed, not the jump.
+		// Retrieval). released in the air it takes the same jump up again where
+		// that leaves it once its way is free (a bump against the runner): that
+		// cost it some ticks, not the jump. never further on than it would be by now.
 		const std::int32_t at        = static_cast< std::int32_t >( std::floor( track ) );
 		const body_world_t world     = m_exact ? body_world_t{ } : body_world( );
 		const bool         on_track  = !m_exact && m_fell == body_reason_t::none;
@@ -758,9 +757,18 @@ namespace p2sr::recorded_partner {
 		m_floored                    = on_ground && ( floor || m_floored );
 		if( m_floorless > ( m_floored ? 0 : outcome_late ) )
 			let_go( body_reason_t::floor, server_tick );
-		else if( m_fell == body_reason_t::runner && !player.m_grounded && m_back_at < 0 && takes_up( m_demo, at, player.m_position, world ) ) {
-			m_fell = body_reason_t::none;
-			set_stand( body_reason_t::none, server_tick );
+		if( m_fell != body_reason_t::none && !player.m_grounded ) {
+			const double       most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
+			const std::int32_t up   = takes_up( m_demo, at, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, world );
+			if( up >= 0 ) {
+				console_detail( "[p2sr] %s: its body takes its jump up again at track tick %d (server tick %d)\n", m_name, up, server_tick );
+				m_into         = std::max( m_into, static_cast< double >( up ) - start );
+				track          = start + m_into;
+				m_command_tick = -1;
+				m_asked        = -1.0;
+				m_fell         = body_reason_t::none;
+				set_stand( body_reason_t::none, server_tick );
+			}
 		}
 		if( m_fell != body_reason_t::none )
 			m_rate = 0.0;
@@ -784,9 +792,7 @@ namespace p2sr::recorded_partner {
 		const bool standing = m_rate <= 0.0 && ran > 0 && m_fell == body_reason_t::none;
 		if( m_exact || m_fell != body_reason_t::none ) {
 			m_into = std::min( m_into + m_rate * static_cast< double >( ran ), std::max( m_stop, m_into ) );
-			set_stand( m_in_way ? body_reason_t::runner : m_fell != body_reason_t::none ? body_reason_t::fell
-			                                                                            : body_reason_t::none,
-			           server_tick );
+			set_stand( m_fell, server_tick );
 			if( m_stand != body_reason_t::none )
 				m_stood += ran;
 		} else {
@@ -799,7 +805,7 @@ namespace p2sr::recorded_partner {
 				if( step.m_choice != body_choice_t::release )
 					return step.m_reason;
 				let_go( step.m_reason, server_tick );
-				return body_reason_t::fell;
+				return step.m_reason;
 			};
 			std::int32_t  played{ };
 			body_reason_t reason = m_rate > 0.0 ? m_stand : body_reason_t::none;
@@ -822,7 +828,7 @@ namespace p2sr::recorded_partner {
 			if( m_fell == body_reason_t::none && ( m_into < m_stop || m_rate <= 0.0 ) ) {
 				reason  = stands( m_into );
 				m_asked = reason == body_reason_t::none && m_rate > 0.0 ? m_into : -1.0;
-				set_stand( m_in_way && ( reason != body_reason_t::none || m_rate <= 0.0 ) ? body_reason_t::runner : reason, server_tick );
+				set_stand( reason, server_tick );
 			}
 			if( m_stand != body_reason_t::none ) {
 				m_rate = 0.0;
@@ -928,109 +934,6 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	bool Replay::can_put( std::int32_t& at, const vector_t& to, std::int32_t server_tick ) {
-		if( at >= 0 && server_tick < at )
-			return false;
-		m_in_way = robots_collide( ) && apart( clear_of( to, false, m_watched ), to ) > 0.0f;
-		if( m_in_way )
-			end_fade( );
-		else if( at >= 0 )
-			return true;
-		else if( m_sources.m_fade && m_sources.m_fade( m_sources.m_context, m_slot, false ) )
-			at = server_tick + catch_up_fade_ticks;
-		return false;
-	}
-
-	void Replay::end_fade( ) {
-		if( ( m_catch_at >= 0 || m_back_at >= 0 ) && m_sources.m_fade )
-			m_sources.m_fade( m_sources.m_context, m_slot, true );
-		m_catch_at = m_back_at = -1;
-	}
-
-	// its fall is over once it is at rest, once what it got into would have
-	// killed a player (goo, a crusher), or once it goes through a portal for the
-	// second time: falling round and round never ends by itself. at rest is
-	// slower than standing_speed, on the ground or not (the end of a funnel
-	// holds it in the air). the top of an arc is that slow for a tick.
-	// shortcut: faith plates that throw it to each other for good don't end it,
-	// count a plate's throws too when a chamber has two.
-	bool Replay::fall( const player_state_t& player, const vector_t& from, std::int32_t ran, std::int32_t server_tick ) {
-		const float moved = apart( player.m_position, from );
-		const bool  still = apart( player.m_velocity, { } ) < standing_speed || moved * ticks_per_second < standing_speed * static_cast< float >( ran );
-		m_fall.m_rest     = still ? m_fall.m_rest + ran : 0;
-
-		// off its track the game counts the damage it doesn't take (follow).
-		std::int64_t hurt{ }, health{ };
-		const bool   read = m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_DmgTake", hurt ) &&
-		                  m_sources.m_field( m_sources.m_context, m_slot + 1, "m_iHealth", health );
-		if( read && ( m_fall.m_hurt < 0 || hurt < m_fall.m_hurt ) )
-			m_fall.m_hurt = hurt;
-
-		std::int32_t portal{ -1 };
-		float        near{ };
-		for( std::int32_t index = 0; m_sources.m_entity && moved > jump_reach * static_cast< float >( ran ) && index < 4; ++index ) {
-			server_entity_t    entity{ };
-			const std::int32_t live = live_portal( index / 2, index % 2 + 1, server_tick );
-			if( live < 0 || !m_sources.m_entity( m_sources.m_context, live, entity ) || ( portal >= 0 && apart( entity.m_position, from ) >= near ) )
-				continue;
-			portal = index;
-			near   = apart( entity.m_position, from );
-		}
-		const bool again = portal >= 0 && m_fall.m_through[ portal ];
-		if( portal >= 0 )
-			m_fall.m_through[ portal ] = true;
-
-		m_fall.m_over = m_fall.m_over || m_fall.m_rest >= rejoin_rest || ( read && hurt - m_fall.m_hurt >= health ) || again;
-		return !m_fall.m_over || go_back( rejoin_tick( m_demo, static_cast< std::int32_t >( std::floor( track( ) ) ), body_world( ) ), server_tick );
-	}
-
-	bool Replay::go_back( std::int32_t tick, std::int32_t server_tick ) {
-		path_t path{ };
-		path_at( m_demo.m_moments, tick, path );
-		// without the fade it is put there all the same: it would never come back.
-		if( !can_put( m_back_at, path.m_position, server_tick ) && ( m_back_at >= 0 || m_in_way ) )
-			return true;
-		const bool done = step_back( tick, server_tick );
-		end_fade( );
-		return done;
-	}
-
-	bool Replay::step_back( std::int32_t tick, std::int32_t server_tick ) {
-		path_t         path{ };
-		const vector_t still{ };
-		if( !path_at( m_demo.m_moments, tick, path ) || !m_sources.m_teleport( m_sources.m_context, m_slot, &path.m_position, &path.m_angles, &still ) )
-			return false;
-		console_detail( "[p2sr] %s: goes back from track tick %d to %d (server tick %d)\n", m_name, static_cast< std::int32_t >( std::floor( track( ) ) ), tick, server_tick );
-		m_player_at    = path.m_position;
-		m_placed_known = false;
-		rewind_outcomes( tick, server_tick );
-		// what it waits for in our game is asked for again. what the runner did
-		// is done: it has no reason to do it twice.
-		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
-			const link_t& link = m_demo.m_links[ index ];
-			if( ( link.m_block >= 0 ? link.m_block : link.m_used ) >= tick && link.m_side == link_side_t::wait && !kept( link ) )
-				m_states[ index ] = { };
-		}
-		for( press_pair_t& pair : m_pairs ) {
-			if( pair.m_use <= tick )
-				continue;
-			pair.m_pressed_from = pair.m_pressed_at = -1;
-			pair.m_presses                          = 0;
-		}
-		// the server's ticks go on: only the track goes back, and its commands
-		// from there are given again.
-		m_into = m_stop = static_cast< double >( tick - m_demo.m_run_start );
-		m_rate          = 0.0;
-		std::fill( std::begin( m_ring ), std::end( m_ring ), m_into );
-		m_given_tick = m_given_server = m_command_tick = -1;
-		m_shot_from = m_shot_fire = m_shot_decided = -1;
-		m_idling                                   = false;
-		m_fell                                     = body_reason_t::none;
-		m_in_way                                   = false;
-		set_stand( body_reason_t::none, server_tick );
-		return true;
-	}
-
 	// standing at a link, with the runner in the next meeting point for
 	// catch_up_ticks: the partner fades out, is put at its arrival there with
 	// what that brings (its portals, what it carries, the links before it
@@ -1109,7 +1012,8 @@ namespace p2sr::recorded_partner {
 	void Replay::load_clock( const clock_save_t& save ) {
 		if( !save.m_kept || m_start_tick < 0 || save.m_links.size( ) != m_states.size( ) || save.m_holds.size( ) != m_holds.size( ) )
 			return;
-		end_fade( );
+		if( m_catch_at >= 0 && m_sources.m_fade )
+			m_sources.m_fade( m_sources.m_context, m_slot, true );
 		m_start_tick = save.m_start_tick;
 		m_track_tick = save.m_track_tick;
 		m_into       = save.m_into;
@@ -1121,15 +1025,13 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < m_holds.size( ); ++index )
 			m_holds[ index ].m_state = save.m_holds[ index ];
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
-		m_catch_from = m_last_tick = -1;
+		m_catch_from = m_catch_at = m_last_tick = -1;
 		m_given_tick = m_given_server = m_command_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
 		m_blocked_link                             = -1;
 		m_asked                                    = -1.0;
 		m_stand                                    = body_reason_t::none;
-		m_fall                                     = { };
 		m_floored                                  = false;
-		m_in_way                                   = false;
 		m_runner_before_known                      = false;
 		m_looked_up                                = false;
 		m_keep_rest                                = true;

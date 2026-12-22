@@ -37,8 +37,8 @@ that plan **only if our game's world lets a body take it**: the way is free, the
 where the recording had one, the portal it went through is there, the funnel is there. If not,
 it stands where it is, like a player who sees the door is shut. It can only
 stand on the ground, so before it leaves the ground it looks at the whole jump. If the world
-breaks a jump it is already in, it is let go: it falls for real, and comes back to where it
-took off. The other direction is read from the recording: where its runner used something of
+breaks a jump it is already in, it is let go: it falls for real, and stays where that leaves
+it. The other direction is read from the recording: where its runner used something of
 the partner's, one scan of the recording finds every such touch and ties the partner's acts to
 it (Rule 5, relations): it keeps the thing until our runner has touched it, it stays in step
 with our runner's flight where the run's partner acted during it, and it hands over only when
@@ -55,7 +55,7 @@ That covers:
 | Partner goes through the player's portals | no portal there: it stands in front of the wall, or before the jump |
 | Player needs the partner's portals, bridge, funnel, button, body | keep (Rule 5): the partner doesn't end them before the player has used them |
 | Door only both robots open | the door is shut, so the partner stands at it. No meeting data is asked |
-| The player takes a portal away while the partner flies to it | the partner misses for real, falls, and comes back |
+| The player takes a portal away while the partner flies to it | the partner misses for real and falls |
 | The player hits their head on the partner's bridge, and only then the partner moves its portal (Cooperative Bridges) | keep: the hit is a touch of the bridge; the partner stands before its shot until the player has touched it |
 | The player stays in the partner's portal and the partner shoots it away some ticks later | keep: the partner shoots when our player has been in it as long as the run's had |
 | The partner stands in the player's flight to block them | keep: it stays until the player has hit it |
@@ -236,7 +236,7 @@ came only after it had jumped, it trusted its partner for; ours trusts too, once
 stands where the run's player was meanwhile. A trusted jump can fail for real (Rule 4), as it does for
 two humans.
 
-## Rule 4: release and rejoin
+## Rule 4: release
 
 **P can't be killed** (Exact too): its `m_takedamage` is 0 while it plays. A turret's spread is
 random, and a run it kills the partner in is a run the player resets. A death the recording has
@@ -249,36 +249,19 @@ respawn included.
   else, with the view it had. Its outcomes don't fire. Its clock stands.
 - The game moves it: it falls and slides.
 
-**Released by R alone**, it takes its track up again in the air as soon as its next step is free
-and within `jump_reach` (64) of where it is. Where the recording's robots touched in the air
-(their boxes within `robots_touch`, 8) R is in nobody's way: P flies on through.
+**It takes its jump up again** in the air, whatever it was released for, as soon as nothing is in
+the way any more: of the same flight's ticks, up to the one it would be at by now, the one whose
+place is nearest to where the game carried it, when that is within `jump_reach` (64), the way there
+is free and Rule 2 lets it go on from there. That is no second try: two robots that bump in the air
+lose a few ticks and fly on. Where the recording's robots touched in the air (their boxes within
+`robots_touch`, 8) R is in nobody's way: P flies on through.
 
-**Rejoin** once the fall is over:
-- P was slower than `standing_speed` for `rejoin_rest` (30) server ticks in a row, on the ground or
-  not (the end of a funnel holds it in the air), or
-- it took as much damage as its health since the release, so a player would have died there (goo, a
-  `trigger_hurt`, a crusher): while released its `m_takedamage` is 1, with which the game counts the
-  damage in `m_DmgTake` and takes nothing, or
-- it goes through a portal for the second time: a loop doesn't end by itself.
+**Otherwise it falls like a player**, comes to rest and stays there. The HUD says what was missing.
+Nothing brings it back: in challenge mode the player resets after a broken jump. A run start, a
+restart or a savestate load puts it back on its track.
 
-A known limit: one thrown for good from faith plate to faith plate, or riding something that never
-stops, does none of the three and isn't brought back. No chamber is known where it happens.
-
-Then:
-- The place is the last on-ground tick at or before the release whose floor is there now
-  (`rejoin_tick`): the takeoff, unless its bridge or lift went. The run's start when there is none.
-- R must not be in it, asked before the fade and again before it is put there. While they are, P
-  waits and says "runner".
-- Fade P out (`m_fade`), take the track back (`Replay::step_back`), fade it in. `step_back` puts P
-  at its place on a track tick, with the portals and the object the run had there, and clears its
-  outcomes, waits and presses from there on, so they come again. It isn't `load_clock`: the server's
-  tick goes on, and what R did since stays done.
-- From there Rules 2 and 3 run as always. Nothing is remembered about the failure: this only keeps
-  P in the chamber. In challenge mode the player resets after a broken jump, so nothing is built to
-  make the next try a better one.
-
-What counts is the first try. On the record's pace P never falls, and a player who is only late
-finds it standing at its takeoff, not falling: a fall there is a fault of the jump check (Rule 3).
+On the record's pace P never falls, and a player who is only late finds it standing at its takeoff,
+not falling: a fall there is a fault of the jump check (Rule 3).
 
 ## Rule 5: relations
 
@@ -438,7 +421,7 @@ why.
   and every gate P goes past in its state now, one floor trace, and the four portals' fields. At a takeoff where P stands: the flight's items (a few), each
   tick it stands.
 - Flights, items and verdicts are built on the loader thread. Nothing allocates per tick.
-- `clock_save_t` gains why P was released. A loaded one comes to rest anew.
+- `clock_save_t` gains why P was released.
 
 ## How it is tested
 
@@ -565,7 +548,7 @@ last. Every PR targets
   `tests/test_main.cpp` (register only). No other file.
 - **Provides** (names fixed):
   - constants: `body_half` 13, `body_lift` 19, `body_top` 71, `body_top_ducked` 35, `floor_over` 18,
-    `floor_under` 8, `portal_zone` 72, `ready_reach` 128, `rejoin_rest` 30.
+    `floor_under` 8, `portal_zone` 72, `ready_reach` 128.
   - `enum class body_reason_t { none, portals, runner, door, bridge, floor, funnel, ready }`.
   - `struct body_world_t`: function pointers plus a context, one per live read: `m_sweep` (as
     `EngineBridge::sweep`), `m_pair_serves( entry, exit )`, `m_carrier_serves( use )`,
@@ -646,7 +629,7 @@ last. Every PR targets
 - **Verification:** needs-game. **OS:** both (Linux falls back to Exact until PB1L).
   **Depends on:** PB1, PB2.
 
-### PB4: release and rejoin (#1552)
+### PB4: release (#1552)
 
 - **Goal:** Rule 4.
 - **Scope:** as PB3.
@@ -656,17 +639,17 @@ last. Every PR targets
      `give_chapter_setup`'s, for either robot.
   2. Release as Rule 4 says; `command_for` gives only crouch while released; `Replay::place` and the
      outcomes return early.
-  3. Rejoin as Rule 4 says, with the fade there is (`m_fade`).
+  3. Take the jump up again in the air as Rule 4 says.
   4. Delete `m_dead` and the death stand, and every other rule for a dead partner: nothing kills it.
-  5. `clock_save_t` gains the fields in "Performance and saving".
-  6. Cue while released: "Partner fell. It comes back." Status: `partner body: released`.
+  5. `clock_save_t` gains the field in "Performance and saving".
+  6. Cue while released: what was missing ("Partner fell: no portals"). Status: `partner body:
+     released`.
 - **Acceptance:**
-  - [ ] unit: a failed step in a flight releases; rest for `rejoin_rest` ticks rejoins at the
-        takeoff; a shot between the takeoff and the release fires again; a savestate taken
-        while released loads released.
+  - [ ] unit: a failed step in a flight releases, and it stays released; one whose way is free again
+        in the air takes its jump up; a savestate taken while released loads released.
   - [ ] game, Vertical Flings (copy `partner_off_recording_vertical_flings.cfg`), the runner
-        standing in place but never shooting: the partner jumps, the status goes `released`,
-        then `stands` or `on track` at its takeoff place, and it is never placed inside a wall.
+        standing in place but never shooting: the partner jumps, the status goes `released` and
+        stays so, it comes to rest and is never inside a wall.
   - [ ] game: turrets, crushers and goo don't kill the partner (Turret Walls, Turret Ninja blue 1209,
         Gel Maze orange 1084), and the player still dies there.
   - [ ] game: the two recordings with a death go on from its respawn: Bridge Repulsion blue (680, back

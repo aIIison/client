@@ -550,7 +550,9 @@ used something the other one made ("Links", below). The plans are
   - while its body stands, why, as soon as it counts as a wait (0.10): "Partner waits for your
     portals", "You are in the partner's way", "Partner waits at a shut door", "A bridge is in the
     partner's way", "Partner has nothing to stand on", "Partner waits for the funnel", "Partner
-    waits for you to be in place"; while it is off its track, "Partner fell. It comes back.";
+    waits for you to be in place"; once it fell, what was missing: "Partner fell: no portals", "you
+    were in its way", "the door was shut", "a bridge was in its way", "nothing to stand on" or "no
+    funnel";
   - when the wait ends (0.10 or more), "Waited 0.40 for your portal" (a hold reads "to let you
     through");
   - once, for a committed link that wasn't there when the partner used it (a blind timed trick,
@@ -560,7 +562,7 @@ used something the other one made ("Links", below). The plans are
 
   The run-finished panel's Splits tab lists the partner's waits in order under the splits: what
   for (Portal, Door, Fizzler, Press, Object, Join, Position, Hold, Pass, Bridge, Funnel, Gel, In
-  the way, Floor, Fall), our run's time when it was over, and how long it was.
+  the way, Floor), our run's time when it was over, and how long it was.
 - **Catch up:** with the runner in the next meeting point for 1 s while the partner stands at a
   link, the partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there,
   fades in and waits for the meeting ("Partner caught up"). No effect at its feet. Without the
@@ -588,24 +590,21 @@ loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t
   drive's trips keep the portal one.
 - **Against the runner** it stops at their side and is pushed off the last units of its width
   (`beside`), so on the ground the two are never in each other.
-- **Nothing kills it**, in Exact too: its `m_takedamage` is 0 while its run plays, and 1 off its track
-  (`EngineBridge::set_player_damage`, as the chapter runs' betsrighter), and as it was once the partner
-  is off. A turret's spread is random. A recording whose partner dies itself is played like any other:
+- **Nothing kills it**, in Exact too: its `m_takedamage` is 0 (`EngineBridge::set_player_damage`, as the
+  chapter runs' betsrighter), and as it was once the partner is off. A turret's spread is random. A recording whose partner dies itself is played like any other:
   ours is placed on through it and at the respawn.
 - **In the air** it can't stand: when a step fails there it is **released** (`Replay::let_go`), as it is
   when what it stands on goes. The game moves it then, crouched and without its
-  recording's commands, and its clock stands. Released because of the runner alone, it takes its track
-  up again in the air once they are out of the way (`takes_up`). Otherwise its fall ends (`fall`) once it
-  was at rest for half a second, once it took what would have killed a player (goo, a crusher: the game
-  counts the damage it doesn't take), or once it goes through a portal for the second time. Then it
-  fades out and is back at its takeoff (`rejoin_tick`), or earlier when the floor there
-  is gone, with its own portals and the object it held as the run had them there, and its shots and
-  presses come again (`step_back`). It isn't put into the runner: while they stand there it waits.
+  recording's commands, and its clock stands. Once its way is free again it takes the same jump up in
+  the air, at the tick whose place is nearest to where the game carried it (`takes_up`): two robots
+  that bump lose a few ticks. Otherwise it falls, comes to rest and stays there until the run starts
+  over or a savestate is loaded.
 - **Its reason** is in the HUD (above) and in `p2sr_status`: `partner body: on track`, `stands
   (<reason>)`, `released (<reason>)`, `exact`, or `none` without a partner in play. The log's detail
   lines name each stand: "its body stands at track tick 720 (server tick 1130): door", "its body goes
   on from track tick 720 after 85 ticks (door)", and each fall: "its body is released at track tick
-  736 (server tick 1146): portals", "goes back from track tick 736 to 702 (server tick 1210)".
+  736 (server tick 1146): portals", "its body takes its jump up again at track tick 739 (server tick
+  1149)".
 - **Without the hull trace** (`EngineBridge::sweep`; its signature not found) the timing is
   Exact, and `p2sr_status` says so.
 - **Game checks:** `tests/game/partner_off_recording.ps1` (a player away from the recording) and
