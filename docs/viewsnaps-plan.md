@@ -105,7 +105,8 @@ crash restore as for any snap.
 srconfigs turns on `sar_patch_minor_angle_decay` on Windows, because the view drifts slightly
 from the clamp and the snap then lands a little off. The client's rows `no_minor_angle_decay`
 and `no_small_angle_decay` (#1285, docs/re/angle_decay.md) do what SAR's minor and small
-patches do, are allowed in runs and are on by default (#1396). The major one
+patches do, are allowed in runs and are on by default (#1396). On Linux only the small one
+applies: the game computes the pitch in float itself there (#1289). The major one
 (`sar_patch_major_angle_decay`) is banned and is never built. The game's own ApplyMouse still
 turns the view through a rotation matrix each frame the mouse moves, so the last float bits of
 a landed angle are the game's.
