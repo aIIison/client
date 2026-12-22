@@ -8,6 +8,7 @@ namespace p2sr::game {
 		// Portal 2 build 23973718 on Windows.
 		engine_signatures_t portal2_windows( ) noexcept {
 			engine_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 			signatures.engine_module           = "engine.dll";
 			signatures.input_system_module     = "inputsystem.dll";
 			signatures.client_module           = "client.dll";
@@ -327,6 +328,7 @@ namespace p2sr::game {
 			signatures.game_console_hide_slot              = 3;
 			signatures.game_console_is_visible_slot        = 5;
 			signatures.materials_layout                    = &material_system::msvc_layout;
+			// clang-format on
 			return signatures;
 		}
 

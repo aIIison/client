@@ -10,6 +10,7 @@ namespace p2sr::game {
 		// docs/re/engine_events.md ("Linux") or docs/re/renderer.md.
 		engine_signatures_t portal2_linux( ) noexcept {
 			engine_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 			signatures.engine_module          = "engine.so";
 			signatures.input_system_module    = "inputsystem.so";
 			signatures.client_module          = "client.so";
@@ -331,6 +332,7 @@ namespace p2sr::game {
 			signatures.game_console_hide_slot              = 4;
 			signatures.game_console_is_visible_slot        = 6;
 			signatures.materials_layout                    = &material_system::gcc_layout;
+			// clang-format on
 			return signatures;
 		}
 

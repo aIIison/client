@@ -12,6 +12,7 @@ namespace p2sr::game {
 		// over unchanged; docs/re/fixes.md has a note for each.
 		fixes_signatures_t portal2_windows( ) noexcept {
 			fixes_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 			signatures.frame_complete        = "84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? 0F 57 C0 F3 0F 11 46 18 5E 8B E5 5D C3";
 			signatures.xref_frame_complete   = 17;
 			signatures.frame_complete_length = 8;  // xorps xmm0, xmm0; movss [esi+18h], xmm0
@@ -293,6 +294,7 @@ namespace p2sr::game {
 			signatures.client_input      = "8B 0D ? ? ? ? 8B 01 8B 50 68 FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 6C FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 70 FF E2";
 			signatures.xref_client_input = 2;
 			signatures.apply_mouse_slot  = 56;
+			// clang-format on
 			return signatures;
 		}
 

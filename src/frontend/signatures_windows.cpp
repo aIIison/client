@@ -8,6 +8,7 @@ namespace p2sr::game {
 		// docs/re/frontend.md.
 		frontend_signatures_t portal2_windows( ) noexcept {
 			frontend_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 
 			// client.dll: CBaseModPanel::OnGameUIActivated. push ebp; mov ebp,
 			// esp; push ecx; cmp dword ptr [global], 0 are moved: 11 bytes,
@@ -52,6 +53,7 @@ namespace p2sr::game {
 			signatures.startup_stage_export       = "COM_TimestampedLog";
 			signatures.startup_stage_log          = "55 8B EC 81 EC ? ? 00 00 0F B6 05";
 			signatures.startup_stage_log_prologue = 9;
+			// clang-format on
 			return signatures;
 		}
 

@@ -1,7 +1,9 @@
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: c++17
-ColumnLimit: 0
+ColumnLimit: 120
+PenaltyBreakAssignment: 25
+PenaltyBreakOpenParenthesis: 20
 IndentWidth: 4
 ContinuationIndentWidth: 4
 TabWidth: 4

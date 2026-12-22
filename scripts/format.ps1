@@ -31,8 +31,16 @@ if (-not $clangFormatPath) {
 $roots = 'src', 'sdk', 'tests', 'tools', 'examples' |
     ForEach-Object { Join-Path $repo $_ } |
     Where-Object { Test-Path -LiteralPath $_ }
+# left as they are while another branch works in them; delete the list once it is merged.
+$skip = 'src/engine/savestates/', 'src/engine/bridge/coop_bridge.cpp', 'src/engine/bridge/online_guest.',
+    'src/engine/bridge/savestate_service.', 'src/platform/raw_mouse.', 'src/platform/signatures_linux.cpp',
+    'src/os/raw_input', 'tests/test_viewsnaps.cpp', 'tests/test_fixes.cpp', 'tests/test_os.cpp'
 $files = @(Get-ChildItem $roots -Recurse -File |
-    Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' })
+    Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' } |
+    Where-Object {
+        $path = $_.FullName.Substring($repo.Length + 1).Replace('\', '/')
+        -not ($skip | Where-Object { $path.StartsWith($_) })
+    })
 if (-not $files) { return }
 
 # in batches: all paths together are longer than a Windows command line.

@@ -7,6 +7,7 @@ namespace p2sr::game {
 		// Portal 2 on Linux; every value has a note in docs/re/frontend.md.
 		frontend_signatures_t portal2_linux( ) noexcept {
 			frontend_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 
 			// the pause menu's takeover (docs/re/frontend.md):
 			// CBaseModPanel::OnGameUIActivated in client.so.
@@ -59,6 +60,7 @@ namespace p2sr::game {
 			signatures.startup_stage_export       = "COM_TimestampedLog";
 			signatures.startup_stage_log          = "56 53 81 EC ? ? 00 00 80 3D ? ? ? ? 00 0F B6 05";
 			signatures.startup_stage_log_prologue = 8;
+			// clang-format on
 			return signatures;
 		}
 

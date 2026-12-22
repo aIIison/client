@@ -15,6 +15,7 @@ namespace p2sr::game {
 		// fix not ported to Linux: it stays off, and the note says why.
 		fixes_signatures_t portal2_linux( ) noexcept {
 			fixes_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 
 			// frame limiter: CEngine::Frame's clear of the accumulated
 			// interval at the end of its run branch, mov dword [ebx+18h], 0,
@@ -364,6 +365,7 @@ namespace p2sr::game {
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).
+			// clang-format on
 			return signatures;
 		}
 
