@@ -68,9 +68,12 @@ instead of with the other robot, and reached the flags 26 ticks early. With a pl
 robot, anything there that waits on the partner could finish early too.
 
 Since #954 the partner also gets the other robot's demo of the run (`Boards::partner_demo` keeps
-one download per robot). When its own demo has no timer, it takes the start of the other demo's
-timer (`share_timer`): both demos have the same server ticks, and the two are of the same run when
-their last packets are within a second (`same_run`). The WR's two demos show it: both robots touch
+one download per robot). It takes the start of the other demo's timer when that demo had the timer
+later than its own (`share_timer`): both demos have the same server ticks, and the two are of the
+same run when their last packets are within a second (`same_run`). A guest's demo has the timer for
+its first second at most, so it can miss a restart: Turret Assassin's WR (111200, 111201) has a
+timer from 339 in orange's demo, last at 345, and the run's own from 349 in blue's (#1553). Of the
+48 records, that is the only pair whose demos disagree. The WR's two demos show it: both robots touch
 the ground at server tick 522 to 523, 138 to 139 ticks into the run. Without the other demo, or
 with one of another run, the partner keeps the old placement.
 
@@ -395,9 +398,10 @@ p2sr_test_drive off
     (`Replay::timer_ticks`), so the two timers stay together.
   - The recorded partner does the same with its demo.
 - Without the run's timer, the start comes from `run ticks` when given (as the partner's from
-  the board; the partner takes the other robot's demo's timer first, #954). Without them, a demo whose last command lies within a second of the partner's is of
-  the same coop run and shares the partner's clock, as both runners' demos have the same server
-  ticks. Otherwise the run starts at the demo's first packet.
+  the board; the partner takes the other robot's demo's timer first, #954). Without them, a demo whose
+  last command lies within a second of the partner's is of the same coop run and shares the
+  partner's clock, as both runners' demos have the same server ticks. It does so too when the
+  partner's run had its timer later than the demo itself (#1553). Otherwise the run starts at the demo's first packet.
 - **The view (#916, #919).** Each frame the client's view is set to the run's view where the
   client draws its player (`Replay::view`, `EngineBridge::set_view_angles`,
   `IVEngineClient::SetViewAngles`).

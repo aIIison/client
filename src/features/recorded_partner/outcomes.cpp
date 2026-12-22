@@ -224,9 +224,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool share_outcomes( const std::uint8_t* other, std::size_t size, replay_demo_t& demo ) {
-		std::vector< demos::server_tick_t > ticks;
-		demos::read_server_ticks( other, size, ticks );
-		if( ticks.empty( ) || demo.m_last_server < 0 || !same_run( ticks.back( ).m_server, demo.m_last_server ) )
+		if( !same_run( demos::last_server_tick( other, size ), demo.m_last_server ) )
 			return false;
 
 		// its positions on the server's clock, as the demo's own (to_run_clock).

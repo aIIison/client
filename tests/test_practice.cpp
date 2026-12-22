@@ -912,16 +912,23 @@ namespace p2sr::tests {
 			// #954: a guest's demo without the timer takes the start of the
 			// host's demo of the same run (Laser Crusher's WR: 384, its last
 			// packets at 965 and 969); never one of another run, never over
-			// its own timer.
+			// its own timer that it had later. a timer the guest had only until
+			// it was stopped and started again (Turret Assassin's WR: 339, last
+			// at 345) gives way to the host's (349, to its last packet).
 			replay_demo_t coop_guest{ };
 			coop_guest.m_run_start   = 412;
 			coop_guest.m_last_server = 969;
 			replay_demo_t timed      = coop_guest;
 			timed.m_timer_start      = 400;
 			timed.m_run_start        = 400;
-			replay_demo_t stranger   = coop_guest;
-			const bool    timer      = take_timer( 384, 965, coop_guest ) && coop_guest.m_run_start == 384 && coop_guest.m_timer_start == 384 && coop_guest.m_shared_timer &&
-			                   !take_timer( 384, 965, timed ) && timed.m_run_start == 400 && !take_timer( 384, 1100, stranger ) && !take_timer( -1, 965, stranger ) &&
+			timed.m_timer_seen       = 960;
+			replay_demo_t restarted  = coop_guest;
+			restarted.m_timer_start = restarted.m_run_start = 339;
+			restarted.m_timer_seen                          = 345;
+			replay_demo_t stranger                          = coop_guest;
+			const bool    timer                             = take_timer( 384, 960, 965, coop_guest ) && coop_guest.m_run_start == 384 && coop_guest.m_timer_start == 384 && coop_guest.m_shared_timer &&
+			                   !take_timer( 384, 959, 965, timed ) && timed.m_run_start == 400 && !take_timer( 384, 960, 1100, stranger ) && !take_timer( -1, -1, 965, stranger ) &&
+			                   take_timer( 349, 960, 965, restarted ) && restarted.m_run_start == 349 && restarted.m_timer_seen == 960 &&
 			                   stranger.m_run_start == 412 && !stranger.m_shared_timer;
 			// #853: the path in between moments, before and after them.
 			path_t     path{ };
@@ -1797,7 +1804,8 @@ namespace p2sr::tests {
 			                                                 { 1433, 1112.0f / 60.0f, false, false } };
 			const float                                interval = 1.0f / 60.0f;
 			const bool                                 timer    = demos::timer_start_tick( single, interval ) == 96 && demos::timer_start_tick( coop, interval ) == 321 && demos::timer_start_tick( { }, interval ) == -1 &&
-			                   demos::timer_start_tick( { { 10, -1.0f, false, false } }, interval ) == -1;
+			                   demos::timer_start_tick( { { 10, -1.0f, false, false } }, interval ) == -1 && demos::timer_last_tick( coop ) == 1433 &&
+			                   demos::timer_last_tick( { { 10, 0.0f, false, false }, { 13, -1.0f, false, false } } ) == 10 && demos::timer_last_tick( { } ) == -1;
 			const bool at = demos::runner_at( coop, 111 ) == nullptr && demos::runner_at( coop, 322 )->m_ducked && demos::runner_at( coop, 400 )->m_tick == 323 &&
 			                demos::runner_at( coop, 5000 )->m_tick == 1433;
 			const bool near = crouched_near( coop, 319 ) && crouched_near( coop, 900 ) && !crouched_near( coop, 318 ) && !crouched_near( coop, 1436 ) && !crouched_near( { }, 5 );
