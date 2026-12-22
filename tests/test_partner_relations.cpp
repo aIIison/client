@@ -889,6 +889,27 @@ namespace p2sr::tests {
 			// a hop on the way counts, off the way doesn't: it stands again.
 			ok = ok && !behind.holds( 47, moment_at( behind.m_run.m_demo.m_runner_moments, 48 )->m_position, true ) && behind.holds( 48, elsewhere, false );
 
+			// a hop before it that comes by there isn't that flight, wherever it began.
+			run_t hops;
+			hops.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			hops.runner( 0, { 700.0f, 0.0f, 0.0f } );
+			hops.runner( 10, { 775.0f, 0.0f, 60.0f } );
+			hops.runner( 20, { 850.0f, 0.0f, 0.0f } );
+			hops.runner( 30, { 850.0f, 0.0f, 0.0f } );
+			hops.runner( 50, { 920.0f, 0.0f, 100.0f } );
+			hops.runner( 69, { 980.0f, 0.0f, 20.0f } );
+			hops.trip( hops.m_runner, { 2020.0f, 0.0f, 20.0f } );
+			hops.runner( 90, { 2200.0f, 0.0f, 0.0f } );
+			hops.runner( 200, { 2200.0f, 0.0f, 0.0f } );
+			hops.flies( hops.m_runner, 1, 20 );
+			hops.flies( hops.m_runner, 31, 90 );
+			hops.pair( 50, -1 );
+			play_t hop( hops );
+			ok = ok && hop.tie( ).m_kind == tie_kind_t::sync && hop.tie( ).m_takeoff == 30;
+			for( std::int32_t runner = 2; runner < 20; ++runner )
+				ok = ok && hop.holds( 31, runner );
+			ok = ok && !hop.holds( 31, { 890.0f, 60.0f, 60.0f }, false );
+
 			// they made the touch before it got there.
 			play_t early( catch_run( ) );
 			early.holds( 20, elsewhere, true, true );

@@ -637,6 +637,21 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	namespace {
+		// how near the run's runner came to a place from one tick to another.
+		float nearest( const replay_demo_t& demo, std::int32_t from, std::int32_t to, const vector_t& place ) noexcept {
+			float found = std::numeric_limits< float >::max( );
+			for( std::int32_t tick = from; tick <= to; ++tick )
+				found = std::min( found, away_at( demo.m_runner_moments, tick, place ) );
+			return found;
+		}
+
+		// the runner is off on a sync's flight, not in a hop before it that comes by there.
+		bool took_off( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
+			return !runner.m_grounded && nearest( demo, tie.m_takeoff + 1, tie.m_touch.m_first, runner.m_position ) < nearest( demo, demo.m_run_start, tie.m_takeoff, runner.m_position );
+		}
+	}
+
 	bool of_runner( const replay_demo_t& demo, const touch_t& touch ) noexcept {
 		return touch.m_gates[ 0 ].m_owner != 0 && touch.m_gates[ 0 ].m_owner == 3 - portal_owner( demo.m_robot );
 	}
@@ -658,7 +673,7 @@ namespace p2sr::recorded_partner {
 			const std::int32_t at = state.m_along;
 			state.m_along         = along( demo.m_runner_moments, at < 0 ? first : at, at < 0 ? last : std::min( at + along_ahead, last ), runner.m_position );
 		};
-		if( tie.m_kind == tie_kind_t::sync && ( state.m_along >= 0 || !runner.m_grounded ) )
+		if( tie.m_kind == tie_kind_t::sync && ( state.m_along >= 0 || took_off( demo, tie, runner ) ) )
 			on( tie.m_takeoff, touch.m_first );
 		else if( tie.m_kind == tie_kind_t::keep && touching )
 			on( touch.m_first, touch.m_last );
