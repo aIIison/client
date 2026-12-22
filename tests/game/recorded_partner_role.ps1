@@ -15,6 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 $failed = $false
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
@@ -24,7 +25,9 @@ function Get-Matches([string[]]$lines, [string]$pattern) {
 }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path $data | Out-Null
+# the detail lines this test reads, over every level change; Exact, so the
+# partner moves on whatever the player does.
+Write-TestSettings $data "console_details = 1`nrecorded_partner_timing = `"strict`""
 # the row's value is the partner's robot: "blue" is You play Orange.
 $actions = foreach ($action in @(@(1, 'Play Orange', 'blue'), @(2, 'Play Blue', 'orange'))) {
     '{ "id": ' + $action[0] + ', "name": "' + $action[1] + '", "mode": "press", "steps": [ { "kind": "setting", "row": "recorded_partner_robot", "value": "' + $action[2] + '" } ] }'
