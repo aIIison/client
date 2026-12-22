@@ -175,6 +175,15 @@ namespace p2sr {
 		// with their own trees.
 		static bool cheat_marked( const sdk::key_symbols_t& symbols, const sdk::key_values_t* settings );
 
+		// how many coop maps this player's game has as complete: its
+		// MP.complete values (docs/re/coop.md, "Reading the progress"). -1
+		// when they can't be read.
+		std::int32_t maps_complete( ) const;
+
+		// the same from the values' description and the player that has
+		// them; tests call it with their own.
+		static std::int32_t maps_complete( const sdk::title_data_field_t* fields, sdk::IPlayerLocal* player );
+
 		// the reason text of the engine's OnEngineDisconnectReason, sorted
 		// (docs/re/coop_lobby.md); tests call it with the game's texts.
 		static disconnect_reason_t disconnect_reason( const char* text ) noexcept;

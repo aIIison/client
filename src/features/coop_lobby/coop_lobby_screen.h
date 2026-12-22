@@ -62,6 +62,8 @@ namespace p2sr::coop_lobby {
 		coop_partner_t ( *m_partner )( void* context );
 		bool ( *m_send_reset )( void* context, std::uint32_t request );
 		bool ( *m_reset_confirmed )( void* context, std::uint32_t request );
+		// this player's coop progress as the game keeps it (#1376).
+		coop_progress_t ( *m_progress )( void* context );
 	};
 
 	// the header and the two player cards.

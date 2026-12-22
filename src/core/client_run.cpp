@@ -139,6 +139,11 @@ namespace p2sr {
 		      // a coop run's progress reset (#1343), as the coop lobby's.
 		      { member_callback< &Client::run_command >, member_callback< &Client::m_engine, &EngineBridge::set_server_global >, this } },
 		};
+		// and what says that it arrived, before the course starts (#1376).
+		restart_sources.m_reset.m_coop_wait = { &coop_progress, member_callback< &Client::m_coop_link, &coop::Link::send_reset >,
+		                                        member_callback< &Client::m_coop_link, &coop::Link::reset_confirmed >, this };
+		restart_sources.m_reset.m_partner   = member_callback< &Client::m_engine, &EngineBridge::coop_partner >;
+
 		restart_sources.m_mode         = member_callback< &Client::mode >;
 		restart_sources.m_mode_context = this;
 		// a coop guest's run reset is asked of the host's client (#993).
@@ -944,6 +949,13 @@ namespace p2sr {
 			console_detail( "[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
 		else
 			console_print( "[p2sr] coop: the session's cheat mark couldn't be cleared; this level's end sends no result\n" );
+	}
+
+	coop_lobby::coop_progress_t Client::coop_progress( void* context ) {
+		const std::int32_t complete = static_cast< const Client* >( context )->m_match_lobby.maps_complete( );
+		if( complete < 0 )
+			return coop_lobby::coop_progress_t::unknown;
+		return complete ? coop_lobby::coop_progress_t::kept : coop_lobby::coop_progress_t::cleared;
 	}
 
 	void Client::level_started( const char* map ) {

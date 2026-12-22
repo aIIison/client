@@ -49,6 +49,62 @@ namespace p2sr::coop_lobby {
 	// alike: the two commands, then every global state back to 0.
 	reset_result_t reset_progress( const reset_calls_t& calls );
 
+	// this player's coop progress as the game keeps it (every map's
+	// MP.complete value, docs/re/coop.md).
+	enum class coop_progress_t : std::uint8_t {
+		unknown,  // the game's values can't be read
+		kept,     // at least one map is complete
+		cleared,  // no map is
+	};
+
+	// how a reset is seen to arrive (#1376); each may be null.
+	struct reset_wait_calls_t {
+		coop_progress_t ( *m_progress )( void* context );  // this player's, now
+		// the coop link: ask a partner on the client to confirm, then read its answer.
+		bool ( *m_send )( void* context, std::uint32_t request );
+		bool ( *m_confirmed )( void* context, std::uint32_t request );
+		void* m_context;
+	};
+
+	// the wait after reset_progress, the lobby's and Restart's alike (#1376):
+	// the commands reach the players' games as messages, and a level change
+	// or a disconnect right behind them drops those. it is over once this
+	// player's progress reads as cleared and a partner on the client has
+	// confirmed; the times below are the limit where nothing can answer.
+	class ResetWait {
+	public:
+		// the least it takes: a few server ticks, so the messages are out
+		// even when the progress was clear to begin with.
+		static constexpr float send_seconds{ 0.1f };
+		// how long the messages get where their arrival can't be read, and
+		// how long a partner on the client gets to confirm (longer than the
+		// coop link takes to know it, 10 s).
+		static constexpr float settle_seconds{ 1.0f };
+		static constexpr float confirm_seconds{ 12.0f };
+
+		// a new wait, right after reset_progress.
+		void begin( ) noexcept;
+
+		// one frame; true once the reset arrived, or its limit passed.
+		bool frame( const reset_wait_calls_t& calls, coop_partner_t partner, float frame_time );
+
+		// a partner on the client said its game has the reset.
+		bool confirmed( ) const noexcept {
+			return m_confirmed;
+		}
+
+		// the request the coop link carries for this wait; 0 before any.
+		std::uint32_t request( ) const noexcept {
+			return m_request;
+		}
+
+	private:
+		std::uint32_t m_request{ };
+		float         m_elapsed{ };
+		bool          m_sent{ };
+		bool          m_confirmed{ };
+	};
+
 	enum class reset_phase_t : std::uint8_t {
 		idle,
 		loading,   // waiting for a coop map this game hosts, with its partner in it
@@ -89,16 +145,14 @@ namespace p2sr::coop_lobby {
 		bool ( *m_send )( void* context, std::uint32_t request );
 		bool ( *m_confirmed )( void* context, std::uint32_t request );
 		void* m_context;
+		// this player's progress, read back; null waits a fixed time.
+		coop_progress_t ( *m_progress )( void* context ){ };
 	};
 
 	class ProgressReset {
 	public:
-		// how long the session may take to load, how long the commands get
-		// to reach the partner, and how long a partner on the client gets to
-		// confirm (longer than the coop link takes to know it, 10 s).
+		// how long the session may take to load, and the menu to come back.
 		static constexpr float load_seconds{ 90.0f };
-		static constexpr float settle_seconds{ 1.0f };
-		static constexpr float confirm_seconds{ 12.0f };
 		static constexpr float leave_seconds{ 30.0f };
 
 		void set_actions( const reset_actions_t& actions ) noexcept {
@@ -138,7 +192,7 @@ namespace p2sr::coop_lobby {
 
 		// the request the coop link carries for this pass; 0 before any.
 		std::uint32_t request( ) const noexcept {
-			return m_request;
+			return m_wait.request( );
 		}
 
 		// why the last pass failed; empty when it didn't.
@@ -160,9 +214,8 @@ namespace p2sr::coop_lobby {
 		reset_phase_t   m_phase{ reset_phase_t::idle };
 		reset_mark_t    m_you{ reset_mark_t::none };
 		reset_mark_t    m_partner{ reset_mark_t::none };
-		std::uint32_t   m_request{ };
+		ResetWait       m_wait{ };
 		float           m_elapsed{ };
-		bool            m_sent{ };
 		bool            m_dialogue_kept{ };
 		const char*     m_failure{ "" };
 	};
