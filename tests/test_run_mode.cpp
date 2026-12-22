@@ -411,6 +411,37 @@ namespace p2sr::tests {
 			return live && remembered && reset && finished && started && loaded && loading && across && switched;
 		}
 
+		// Practice's sv_cheats goes off a frame after the switch to Run, so the
+		// attempt going on is marked; the restart's new attempt isn't, even
+		// with a fullgame run going (#1639).
+		bool test_restart_forgets( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
+			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
+			const badge_t&            badge = rig.m_run_mode.badge( );
+			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
+			rig.m_events.dispatch( cm_start );
+			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			cheats.m_integer = 1;
+			rig.frames( 3 );
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			rig.frames( 1 );
+			cheats.m_integer = 0;
+			rig.frames( 3 );
+			const bool marked = badge.has( reason_t::cheats_earlier ) && !badge.has( reason_t::cheats );
+
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+			const bool waits = badge.has( reason_t::cheats_earlier );
+			rig.m_events.dispatch( cm_start );
+			return marked && waits && shows( badge, badge_level_t::legal, "Run \xC2\xB7 legal" );
+		}
+
 		// a Solo Co-op run keeps sv_cheats on (#401): its run remembers
 		// nothing, even when the allowance can't be told for a moment on a
 		// loading screen.
@@ -1167,6 +1198,7 @@ namespace p2sr::tests {
 		    { "run_mode_badge_changes", &test_badge_changes },
 		    { "run_mode_cheats_allowed", &test_cheats_allowed },
 		    { "run_mode_badge_remembers", &test_badge_remembers },
+		    { "run_mode_restart_forgets", &test_restart_forgets },
 		    { "run_mode_solo_coop_not_remembered", &test_solo_coop_not_remembered },
 		    { "run_mode_timer_reads_memory", &test_timer_reads_memory },
 		    { "run_mode_command", &test_mode_command },

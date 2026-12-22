@@ -49,6 +49,9 @@ namespace p2sr::preflight {
 		void*       m_context;
 		const char* m_target;  // a map or a save; may be null
 		const char* m_extra;   // may be null
+		// it goes on with the run that is going, so what that run had still
+		// holds it (#1639); any other start begins a new attempt.
+		bool m_run_goes_on{ };
 	};
 
 	class PreflightScreen {
@@ -141,7 +144,8 @@ namespace p2sr::preflight {
 		void print( print_fn_t print, void* context );
 
 	private:
-		void read( );
+		// the setup's lines; run_goes_on is the start's they are read for.
+		void read( bool run_goes_on = false );
 		void publish( );
 		void move_focus( std::int32_t step );
 		void release( );

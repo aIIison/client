@@ -40,6 +40,12 @@ namespace p2sr::preflight {
 		// m_rules names, and its value as the game started it (NaN: unknown).
 		std::array< float, run_mode::rule_count > m_rule_values;
 		std::array< float, run_mode::rule_count > m_rule_starts;
+		// what a start doesn't clear of the run so far (#1639): it goes on with
+		// that run, a development command's effect is still on, or the coop
+		// session keeps its own cheat mark.
+		bool m_run_goes_on{ };
+		bool m_development_on{ };
+		bool m_session_marked{ };
 	};
 
 	// one line: bound to the screen's lists as they are.
@@ -55,7 +61,7 @@ namespace p2sr::preflight {
 		char         m_when[ 24 ];  // in place of the button: when it clears ("Next start"); empty with a button
 		bool         m_counts;      // keeps an attempt from counting; else it only shows as not verified
 		bool         m_can_fix;     // its button can act now
-		bool         m_holds;       // a start waits at the check for it (#934); test mode's line doesn't
+		bool         m_holds;       // a start waits at the check for it (#934); not for test mode, nor for what the start itself clears (#1639)
 	};
 
 	// more than the badge can give: the counting reasons, the pending rows,

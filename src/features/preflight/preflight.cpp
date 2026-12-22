@@ -58,6 +58,15 @@ namespace p2sr::preflight {
 			copy_text( line->m_when, when );
 		}
 
+		// a line about the run so far. the next attempt starts without it, so it
+		// holds a start only when that start doesn't clear it (stays, #1639).
+		void add_earlier( writer_t& writer, const char* title, const char* note, bool stays ) noexcept {
+			line_t* line = writer.add( fix_t::none, true, title, "", "" );
+			wait( line, note, next_attempt );
+			if( line )
+				line->m_holds = stays;
+		}
+
 		// "Unverified fixes on" is any active pending row.
 		void add_fixes( const setup_t& setup, writer_t& writer ) {
 			const std::size_t before = writer.count( );
@@ -96,8 +105,7 @@ namespace p2sr::preflight {
 				run_mode::allowed_text( rule, start, allowed, sizeof( allowed ) );
 				if( earlier ) {
 					std::snprintf( title, sizeof( title ), "%s changed in this run", rule.m_name );
-					wait( writer.add( fix_t::none, true, title, "", "" ), "It was outside the rules during this run, so the run doesn't count even with it back now. Start a new attempt.",
-					      next_attempt );
+					add_earlier( writer, title, "It was outside the rules during this run, so the run doesn't count even with it back now. Start a new attempt.", setup.m_run_goes_on );
 					continue;
 				}
 				if( !run_mode::fixable( rule ) ) {
@@ -142,9 +150,9 @@ namespace p2sr::preflight {
 			writer.add( fix_t::timescale, true, "Game speed changed", "The game's host_timescale isn't 1, so no attempt counts.", "Set to 1" );
 		// settings already set back still mark the attempt or run they were on in.
 		if( badge.has( reason_t::cheats_earlier ) )
-			wait( writer.add( fix_t::none, true, "Cheats were on", "", "" ), "sv_cheats was on during this run, so it doesn't count even with cheats off now. Start a new attempt.", next_attempt );
+			add_earlier( writer, "Cheats were on", "sv_cheats was on during this run, so it doesn't count even with cheats off now. Start a new attempt.", setup.m_run_goes_on || setup.m_session_marked );
 		if( badge.has( reason_t::timescale_earlier ) )
-			wait( writer.add( fix_t::none, true, "Game speed was changed", "", "" ), "host_timescale wasn't 1 during this run, so it doesn't count even at 1 now. Start a new attempt.", next_attempt );
+			add_earlier( writer, "Game speed was changed", "host_timescale wasn't 1 during this run, so it doesn't count even at 1 now. Start a new attempt.", setup.m_run_goes_on );
 		if( badge.has( reason_t::game_unknown ) )
 			wait( writer.add( fix_t::none, true, "Game settings can't be read", "", "" ), "The client can't read sv_cheats or the timescale, so it can't vouch for a run. Restart the game to read them again.", next_start );
 		if( badge.has( reason_t::plugins ) )
@@ -167,8 +175,8 @@ namespace p2sr::preflight {
 			}
 		}
 		if( badge.has( reason_t::development ) )
-			wait( writer.add( fix_t::none, true, "Development command used", "", "" ),
-			      "A development command was used in Run mode, or was still on when it began, so this run doesn't count. Start a new attempt.", next_attempt );
+			add_earlier( writer, "Development command used", "A development command was used in Run mode, or was still on when it began, so this run doesn't count. Start a new attempt.",
+			             setup.m_run_goes_on || setup.m_development_on );
 		if( badge.has( reason_t::rules ) )
 			add_rules( setup, writer );
 		// a game test's session: nothing to fix, and no start waits for it.

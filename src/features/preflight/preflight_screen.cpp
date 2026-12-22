@@ -139,7 +139,7 @@ namespace p2sr::preflight {
 		const preflight_actions_t& actions = m_sources.m_actions;
 		const game_state_t*        state   = m_sources.m_state;
 		if( m_installed && !m_held.m_run ) {
-			read( );
+			read( start.m_run_goes_on );
 			if( check_first( m_mode, problem_key( m_lines.data( ), m_count ), m_accepted ) ) {
 				// in a running map the game pauses under it first, unless
 				// the pause menu already holds it.
@@ -168,8 +168,9 @@ namespace p2sr::preflight {
 			// another start while one waits takes its place.
 			copy_text( m_held_target, start.m_target );
 			copy_text( m_held_extra, start.m_extra );
-			m_held.m_run     = start.m_run;
-			m_held.m_context = start.m_context;
+			m_held.m_run         = start.m_run;
+			m_held.m_context     = start.m_context;
+			m_held.m_run_goes_on = start.m_run_goes_on;
 			return true;
 		}
 
@@ -181,7 +182,7 @@ namespace p2sr::preflight {
 			return false;
 
 		// what is left now is the set the player chose to play with.
-		read( );
+		read( m_held.m_run_goes_on );
 		m_accepted = problem_key( m_lines.data( ), m_count );
 		// the words outlive release( ), which clears the held start.
 		char target[ sizeof( m_held_target ) ];
@@ -275,11 +276,12 @@ namespace p2sr::preflight {
 		}
 	}
 
-	void PreflightScreen::read( ) {
+	void PreflightScreen::read( bool run_goes_on ) {
 		setup_t                    setup{ };
 		const preflight_actions_t& actions = m_sources.m_actions;
 		if( actions.m_read )
 			actions.m_read( actions.m_context, setup );
+		setup.m_run_goes_on = run_goes_on;
 
 		m_count            = build_lines( setup, m_lines.data( ), m_lines.size( ) );
 		m_counting_count   = 0;
