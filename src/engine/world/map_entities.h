@@ -55,5 +55,6 @@ namespace p2sr {
 	// collision box (turned by its yaw) when it has one of a sensible size,
 	// and the targets of every output field whose operations are outputs
 	// (embedded fields included). nothing for an entity with neither.
-	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs, map_entities_t& entities );
+	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs,
+	                      map_entities_t& entities );
 }

@@ -25,7 +25,8 @@ namespace p2sr {
 	std::atomic< CoopSpawn::packet_fn_t >   CoopSpawn::m_original_packet{ };
 
 	bool format_spawn_schedule( const spawn_schedule_t& schedule, char* buffer, std::size_t size ) noexcept {
-		const int written = std::snprintf( buffer, size, "schedule %d %d", schedule.m_first_command, schedule.m_start_tick );
+		const int written = std::snprintf( buffer, size, "schedule %d %d", schedule.m_first_command,
+		                                   schedule.m_start_tick );
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
@@ -152,7 +153,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool SpawnPacer::ran( std::int32_t tick, std::int32_t command_number, bool grounded, std::int32_t tick_base ) noexcept {
+	bool SpawnPacer::ran( std::int32_t tick, std::int32_t command_number, bool grounded,
+	                      std::int32_t tick_base ) noexcept {
 		m_last_command = command_number;
 		if( m_phase == phase_t::run )
 			++m_paced;
@@ -178,7 +180,8 @@ namespace p2sr {
 
 	// ---- the hold ------------------------------------------------------------------
 
-	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, std::int32_t noticed, float seconds ) noexcept {
+	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, std::int32_t noticed,
+	                                   float seconds ) noexcept {
 		if( holding ) {
 			if( !paused )
 				return spawn_hold_step_t::release;
@@ -205,7 +208,8 @@ namespace p2sr {
 		return server_tick >= schedule.m_start_tick + spawn_pace_ticks;
 	}
 
-	bool correct_acknowledged( const spawn_schedule_t& schedule, std::int32_t server_tick, std::int32_t last_ack, std::int32_t& ack ) noexcept {
+	bool correct_acknowledged( const spawn_schedule_t& schedule, std::int32_t server_tick, std::int32_t last_ack,
+	                           std::int32_t& ack ) noexcept {
 		if( schedule_over( schedule, server_tick ) )
 			return false;
 
@@ -229,22 +233,25 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool CoopSpawn::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces, ConsoleCommandRegistry& commands ) {
+	bool CoopSpawn::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
+	                         ConsoleCommandRegistry& commands ) {
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_server || !modules.m_engine || !modules.m_client || !game || !game->portal_player_constructor ||
-		    !game->client_state_acks || !interfaces.engine_server( ) || !interfaces.engine_client( ) )
+		if( m_instance || installed( ) || !modules.m_server || !modules.m_engine || !modules.m_client || !game ||
+		    !game->portal_player_constructor || !game->client_state_acks || !interfaces.engine_server( ) ||
+		    !interfaces.engine_client( ) )
 			return false;
 
-		const Address               constructor = modules.m_server.find( game->portal_player_constructor );
-		const Address               acks        = modules.m_engine.find( game->client_state_acks );
-		auto**                      vtable      = constructor ? constructor.operand< void** >( game->xref_portal_player_vtable ) : nullptr;
-		const Address               client      = acks.call_target( );
+		const Address constructor = modules.m_server.find( game->portal_player_constructor );
+		const Address acks        = modules.m_engine.find( game->client_state_acks );
+		auto**        vtable = constructor ? constructor.operand< void** >( game->xref_portal_player_vtable ) : nullptr;
+		const Address client = acks.call_target( );
 		const sdk::InterfaceFactory server_factory{ modules.m_server };
 		const sdk::InterfaceFactory client_factory{ modules.m_client };
-		auto*                       player_info = server_factory ? server_factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
-		void*                       prediction  = client_factory ? client_factory.get( game::client_prediction_interface ) : nullptr;
-		m_paused_image                          = commands.find_variable( paused_image_cvar );
-		if( !vtable || !modules.m_server.contains( Address{ vtable } ) || !client || !modules.m_engine.contains( client ) || !player_info || !prediction || !m_paused_image )
+		auto* player_info = server_factory ? server_factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
+		void* prediction  = client_factory ? client_factory.get( game::client_prediction_interface ) : nullptr;
+		m_paused_image    = commands.find_variable( paused_image_cvar );
+		if( !vtable || !modules.m_server.contains( Address{ vtable } ) || !client ||
+		    !modules.m_engine.contains( client ) || !player_info || !prediction || !m_paused_image )
 			return false;
 
 		m_globals = player_info->GetGlobalVars( );
@@ -257,19 +264,27 @@ namespace p2sr {
 		// the engine's own code must agree on where the client state's fields are.
 		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
 		if( acks.operand< std::int32_t >( game->xref_client_state_command_ack ) != engine.client_state_command_ack ||
-		    acks.operand< std::int32_t >( game->xref_client_state_last_command_ack ) != engine.client_state_last_command_ack ||
+		    acks.operand< std::int32_t >( game->xref_client_state_last_command_ack ) !=
+		        engine.client_state_last_command_ack ||
 		    acks.operand< std::int32_t >( game->xref_client_state_server_tick ) != engine.client_state_server_tick ) {
 			remove( );
 			return false;
 		}
 
 		m_instance = this;
-		m_original_simulate.store( reinterpret_cast< simulate_fn_t >( vtable[ game->player_physics_simulate_slot ] ), std::memory_order_release );
-		m_original_command.store( reinterpret_cast< command_fn_t >( vtable[ game->player_run_command_slot ] ), std::memory_order_release );
-		m_original_packet.store( vfunc< packet_fn_t >( prediction, static_cast< std::ptrdiff_t >( game->prediction_packet_slot ) ), std::memory_order_release );
-		if( !m_command.install( vtable + game->player_run_command_slot, reinterpret_cast< void* >( &PlayerRunCommand ) ) ||
-		    !m_packet.install( vmt_slot( prediction, game->prediction_packet_slot ), reinterpret_cast< void* >( &PreEntityPacketReceived ) ) ||
-		    !m_simulate.install( vtable + game->player_physics_simulate_slot, reinterpret_cast< void* >( &PhysicsSimulate ) ) ) {
+		m_original_simulate.store( reinterpret_cast< simulate_fn_t >( vtable[ game->player_physics_simulate_slot ] ),
+		                           std::memory_order_release );
+		m_original_command.store( reinterpret_cast< command_fn_t >( vtable[ game->player_run_command_slot ] ),
+		                          std::memory_order_release );
+		m_original_packet.store(
+		    vfunc< packet_fn_t >( prediction, static_cast< std::ptrdiff_t >( game->prediction_packet_slot ) ),
+		    std::memory_order_release );
+		if( !m_command.install( vtable + game->player_run_command_slot,
+		                        reinterpret_cast< void* >( &PlayerRunCommand ) ) ||
+		    !m_packet.install( vmt_slot( prediction, game->prediction_packet_slot ),
+		                       reinterpret_cast< void* >( &PreEntityPacketReceived ) ) ||
+		    !m_simulate.install( vtable + game->player_physics_simulate_slot,
+		                         reinterpret_cast< void* >( &PhysicsSimulate ) ) ) {
 			remove( );
 			return false;
 		}
@@ -301,7 +316,9 @@ namespace p2sr {
 	}
 
 	sdk::CBasePlayer* CoopSpawn::partner( ) const noexcept {
-		return m_follows && m_globals ? static_cast< sdk::CBasePlayer* >( sdk::edict_entity( *m_globals, partner_index ) ) : nullptr;
+		return m_follows && m_globals
+		           ? static_cast< sdk::CBasePlayer* >( sdk::edict_entity( *m_globals, partner_index ) )
+		           : nullptr;
 	}
 
 	std::int32_t CoopSpawn::waiting_commands( sdk::CBasePlayer& player ) const noexcept {
@@ -334,7 +351,8 @@ namespace p2sr {
 
 		++m_respawns;
 		// the game tests and the hand test read it.
-		console_detail( "[p2sr] coop_spawn_fix: orange respawned on server tick %d, its clock at %d\n", tick, m_pacer.think_tick( ) );
+		console_detail( "[p2sr] coop_spawn_fix: orange respawned on server tick %d, its clock at %d\n", tick,
+		                m_pacer.think_tick( ) );
 	}
 
 	spawn_simulate_t CoopSpawn::simulate( sdk::CBasePlayer* player ) {
@@ -352,7 +370,8 @@ namespace p2sr {
 			if( m_pacer.announce( tick, player->m_lifeState( ) ) ) {
 				char line[ 64 ];
 				// the test has no remote client to tell; its pacing shows in the log.
-				const bool sent = format_spawn_schedule( m_pacer.schedule( ), line, sizeof( line ) ) && ( send( line ) || m_test );
+				const bool sent = format_spawn_schedule( m_pacer.schedule( ), line, sizeof( line ) ) &&
+				                  ( send( line ) || m_test );
 				m_pacer.sent( sent );
 				if( sent )
 					++m_schedules;
@@ -385,7 +404,8 @@ namespace p2sr {
 		sim_ticks = saved;
 	}
 
-	void P2SR_THISCALL_HOOK CoopSpawn::PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command, void* move_helper ) {
+	void P2SR_THISCALL_HOOK CoopSpawn::PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command,
+	                                                     void* move_helper ) {
 		const command_fn_t original = m_original_command.load( std::memory_order_acquire );
 		CoopSpawn*         self     = m_instance;
 		if( !original )
@@ -412,7 +432,8 @@ namespace p2sr {
 		original( player, command, move_helper );
 		const bool grounded = ( player->m_fFlags( ) & sdk::entity_flag_on_ground ) != 0;
 		if( self->m_pacer.ran( self->m_globals->tickcount, command->command_number, grounded, tick_base ) )
-			console_detail( "[p2sr] coop_spawn_fix: orange landed %d server ticks after its respawn\n", self->m_pacer.drop_ticks( ) );
+			console_detail( "[p2sr] coop_spawn_fix: orange landed %d server ticks after its respawn\n",
+			                self->m_pacer.drop_ticks( ) );
 	}
 
 	void CoopSpawn::correct( int& acknowledged ) {
@@ -439,7 +460,8 @@ namespace p2sr {
 		++m_corrections;
 	}
 
-	void P2SR_THISCALL_HOOK CoopSpawn::PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged, int world_update, int ticks_elapsed ) {
+	void P2SR_THISCALL_HOOK CoopSpawn::PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged,
+	                                                            int world_update, int ticks_elapsed ) {
 		const packet_fn_t original = m_original_packet.load( std::memory_order_acquire );
 		if( CoopSpawn* self = m_instance; self && self->m_enabled.load( std::memory_order_relaxed ) )
 			self->correct( acknowledged );
@@ -487,8 +509,7 @@ namespace p2sr {
 
 			bool follows{ };
 			if( enabled && remote && role == coop_role_t::host ) {
-				const char* value = m_test ? "1" : m_link.m_partner ? m_link.m_partner( m_link.m_context )
-				                                                    : "";
+				const char* value = m_test ? "1" : m_link.m_partner ? m_link.m_partner( m_link.m_context ) : "";
 				follows           = value && std::strcmp( value, "1" ) == 0;
 			}
 			if( m_follows && !follows )
@@ -539,7 +560,8 @@ namespace p2sr {
 			m_holding      = true;
 			m_hold_seconds = 0.0f;
 			++m_holds;
-			console_detail( "[p2sr] coop_spawn_fix: holding the game for orange's full update (%.0f ms ping)\n", static_cast< double >( latency ) * 1000.0 );
+			console_detail( "[p2sr] coop_spawn_fix: holding the game for orange's full update (%.0f ms ping)\n",
+			                static_cast< double >( latency ) * 1000.0 );
 			break;
 		case spawn_hold_step_t::resume:
 			end_hold( true );
@@ -584,8 +606,10 @@ namespace p2sr {
 
 		char command[ 64 ];
 		if( hidden ) {
-			const int written = std::snprintf( m_image_value, sizeof( m_image_value ), "%s", m_paused_image->value_text( ) );
-			if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( m_image_value ) || !format_cvar_command( paused_image_cvar, "0", command, sizeof( command ) ) )
+			const int written = std::snprintf( m_image_value, sizeof( m_image_value ), "%s",
+			                                   m_paused_image->value_text( ) );
+			if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( m_image_value ) ||
+			    !format_cvar_command( paused_image_cvar, "0", command, sizeof( command ) ) )
 				return;
 		} else if( !format_cvar_command( paused_image_cvar, m_image_value, command, sizeof( command ) ) ) {
 			return;
@@ -596,13 +620,15 @@ namespace p2sr {
 	}
 
 	bool CoopSpawn::receive( std::int32_t count, const char* const* arguments ) {
-		if( !installed( ) || !m_enabled.load( std::memory_order_relaxed ) || m_role != coop_role_t::guest || count < 1 || !arguments || !arguments[ 0 ] )
+		if( !installed( ) || !m_enabled.load( std::memory_order_relaxed ) || m_role != coop_role_t::guest ||
+		    count < 1 || !arguments || !arguments[ 0 ] )
 			return false;
 
 		const char* kind = arguments[ 0 ];
 		if( std::strcmp( kind, "schedule" ) == 0 && count == 3 ) {
 			spawn_schedule_t schedule{ };
-			if( !parse_whole( arguments[ 1 ], schedule.m_first_command ) || !parse_whole( arguments[ 2 ], schedule.m_start_tick ) || schedule.m_first_command <= 0 )
+			if( !parse_whole( arguments[ 1 ], schedule.m_first_command ) ||
+			    !parse_whole( arguments[ 2 ], schedule.m_start_tick ) || schedule.m_first_command <= 0 )
 				return false;
 			m_schedule  = schedule;
 			m_following = true;
@@ -613,7 +639,8 @@ namespace p2sr {
 			m_following = false;
 			return true;
 		}
-		if( std::strcmp( kind, "hold" ) == 0 && count == 2 && ( std::strcmp( arguments[ 1 ], "1" ) == 0 || std::strcmp( arguments[ 1 ], "0" ) == 0 ) ) {
+		if( std::strcmp( kind, "hold" ) == 0 && count == 2 &&
+		    ( std::strcmp( arguments[ 1 ], "1" ) == 0 || std::strcmp( arguments[ 1 ], "0" ) == 0 ) ) {
 			const bool hold = arguments[ 1 ][ 0 ] == '1';
 			set_paused_image( hold );
 			if( hold )
@@ -624,11 +651,13 @@ namespace p2sr {
 	}
 
 	void CoopSpawn::describe( char* out, std::size_t size ) const {
-		const char* role = m_role == coop_role_t::host    ? ( m_follows ? "hosting a partner that follows" : "hosting a partner that doesn't follow (stock)" )
+		const char* role = m_role == coop_role_t::host    ? ( m_follows ? "hosting a partner that follows"
+		                                                                : "hosting a partner that doesn't follow (stock)" )
 		                   : m_role == coop_role_t::guest ? "orange"
 		                                                  : "not in online coop";
-		std::snprintf( out, size, "%s%s; %u respawns, %u schedules, %u holds, %u corrections, last drop %d ticks", role, m_test ? " (test)" : "", m_respawns, m_schedules,
-		               m_holds, m_corrections, m_pacer.drop_ticks( ) );
+		std::snprintf( out, size, "%s%s; %u respawns, %u schedules, %u holds, %u corrections, last drop %d ticks", role,
+		               m_test ? " (test)" : "", m_respawns, m_schedules, m_holds, m_corrections,
+		               m_pacer.drop_ticks( ) );
 	}
 
 }

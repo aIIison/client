@@ -19,29 +19,15 @@ namespace p2sr {
 		// what it does, and that it replaces Low latency's pacing rather
 		// than adding to it, within the Video page's description (under 160
 		// bytes). both apply at once.
-		m_reflex   = find_or_add( config, { reflex_setting,
-		                                    "client",
-		                                    section,
-		                                    "NVIDIA Reflex",
-		                                    "Starts frames just in time so input shows sooner; Boost also keeps clocks up. Replaces Low latency's pacing (stacked, both add delay).",
-		                                    setting_type_t::choice,
-		                                    0.0,
-		                                    0.0,
-		                                    0.0,
-		                                    "off",
-		                                    m_reflex_choices,
+		m_reflex   = find_or_add( config, { reflex_setting, "client", section, "NVIDIA Reflex",
+		                                    "Starts frames just in time so input shows sooner; Boost also keeps clocks "
+		                                      "up. Replaces Low latency's pacing (stacked, both add delay).",
+		                                    setting_type_t::choice, 0.0, 0.0, 0.0, "off", m_reflex_choices,
 		                                    std::size( m_reflex_choices ) } );
-		m_anti_lag = find_or_add( config, { anti_lag_setting,
-		                                    "client",
-		                                    section,
-		                                    "AMD Anti-Lag 2",
-		                                    "Starts frames just in time so input shows sooner. Replaces Low latency's pacing (stacked, both only add delay).",
-		                                    setting_type_t::choice,
-		                                    0.0,
-		                                    0.0,
-		                                    0.0,
-		                                    "off",
-		                                    m_anti_lag_choices,
+		m_anti_lag = find_or_add( config, { anti_lag_setting, "client", section, "AMD Anti-Lag 2",
+		                                    "Starts frames just in time so input shows sooner. Replaces Low latency's "
+		                                    "pacing (stacked, both only add delay).",
+		                                    setting_type_t::choice, 0.0, 0.0, 0.0, "off", m_anti_lag_choices,
 		                                    std::size( m_anti_lag_choices ) } );
 		return m_reflex != invalid_setting && m_anti_lag != invalid_setting;
 	}

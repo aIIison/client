@@ -92,8 +92,8 @@ namespace p2sr {
 // comes first; it starts the client in the game and hands everything else to
 // the C library's own unchanged. the init, fini and rtld_fini arguments are
 // passed through as they are.
-extern "C" __attribute__( ( visibility( "default" ) ) ) int __libc_start_main( p2sr::main_fn_t main, int count, char** arguments, void* init, void* fini, void* rtld_fini,
-                                                                               void* stack_end ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) int __libc_start_main(
+    p2sr::main_fn_t main, int count, char** arguments, void* init, void* fini, void* rtld_fini, void* stack_end ) {
 	using start_main_fn_t      = int ( * )( p2sr::main_fn_t, int, char**, void*, void*, void*, void* );
 	static const auto original = reinterpret_cast< start_main_fn_t >( dlsym( RTLD_NEXT, "__libc_start_main" ) );
 	if( !original )
@@ -113,6 +113,7 @@ extern "C" __attribute__( ( visibility( "default" ) ) ) const char* p2sr_core_ve
 
 // the Vulkan loader's way into the client's layer: the layer's
 // manifest names this library.
-extern "C" __attribute__( ( visibility( "default" ) ) ) p2sr::vk::VkResult vkNegotiateLoaderLayerInterfaceVersion( p2sr::vk::VkNegotiateLayerInterface* version ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) p2sr::vk::VkResult vkNegotiateLoaderLayerInterfaceVersion(
+    p2sr::vk::VkNegotiateLayerInterface* version ) {
 	return p2sr::VulkanLayer::negotiate( version );
 }

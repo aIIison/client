@@ -38,7 +38,8 @@ namespace p2sr::restart {
 	// running time passed the PB's time plus the margin, or one of its
 	// splits came more than the margin after the PB's split of the same
 	// name. never without a PB (pb_ticks is no_time).
-	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits, std::size_t split_count, std::int32_t margin_ticks ) noexcept;
+	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits,
+	                  std::size_t split_count, std::int32_t margin_ticks ) noexcept;
 
 	// a margin in seconds as whole ticks (rounded to nearest), never negative.
 	std::int32_t margin_ticks( float seconds, float interval_per_tick ) noexcept;
@@ -72,7 +73,8 @@ namespace p2sr::restart {
 	// game (its guest asks the host), and a Solo Co-op one not yet.
 	// Without a fullgame timer (null category) only chambers
 	// restart.
-	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
+	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category,
+	                         const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 

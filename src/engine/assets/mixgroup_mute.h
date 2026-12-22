@@ -45,7 +45,8 @@ namespace p2sr {
 	};
 
 	// whether one of the channel's mix groups is in set.
-	bool channel_in_groups( const std::uint8_t* channel, const channel_layout_t& layout, const MixgroupSet& set ) noexcept;
+	bool channel_in_groups( const std::uint8_t* channel, const channel_layout_t& layout,
+	                        const MixgroupSet& set ) noexcept;
 
 	// the floats a mute took off some channels for one engine call, to put
 	// back right after it. no allocation: room for every channel.
@@ -58,8 +59,9 @@ namespace p2sr {
 		// channels, channel_count of them) that is playing and in set: keep
 		// the count floats at offset, then zero them. returns how many
 		// channels it silenced; an index out of range is skipped.
-		std::size_t silence( std::uint8_t* channels, std::size_t channel_count, const std::int16_t* indices, int index_count, const channel_layout_t& layout,
-		                     const MixgroupSet& set, std::ptrdiff_t offset, std::size_t count ) noexcept;
+		std::size_t silence( std::uint8_t* channels, std::size_t channel_count, const std::int16_t* indices,
+		                     int index_count, const channel_layout_t& layout, const MixgroupSet& set,
+		                     std::ptrdiff_t offset, std::size_t count ) noexcept;
 
 		// put the floats back into every channel still playing the sound it
 		// played at silence( ); a channel the engine freed meanwhile is left
@@ -129,12 +131,14 @@ namespace p2sr {
 		}
 
 	private:
-		using mix_fn_t        = void( P2SR_CDECL* )( void* list, std::uint32_t end_low, std::int32_t end_high, int kind, int rate, int divisor );
+		using mix_fn_t        = void( P2SR_CDECL* )( void* list, std::uint32_t end_low, std::int32_t end_high, int kind,
+                                              int rate, int divisor );
 		using duck_fn_t       = void( P2SR_CDECL* )( );
 		using find_group_fn_t = int( P2SR_CDECL* )( const char* name );
 		using mutex_fn_t      = void( P2SR_THISCALL* )( void* mutex );
 
-		static void P2SR_CDECL MixChannels( void* list, std::uint32_t end_low, std::int32_t end_high, int kind, int rate, int divisor );
+		static void P2SR_CDECL MixChannels( void* list, std::uint32_t end_low, std::int32_t end_high, int kind,
+		                                    int rate, int divisor );
 		static void P2SR_CDECL DuckUpdate( );
 
 		// looks the group names up; mixer mutex held.

@@ -30,7 +30,8 @@ namespace p2sr::viewsnaps {
 	// routes into folder as one <map>.viewsnaps.json per map, crediting
 	// commit, plus upstream::manifest_file. tools/viewsnaps_import and the
 	// online update both write the base set this way.
-	bool write_base( const std::vector< snap_route_t >& routes, const upstream::commit_t& commit, const std::string& folder );
+	bool write_base( const std::vector< snap_route_t >& routes, const upstream::commit_t& commit,
+	                 const std::string& folder );
 
 	// brings <user data>/viewsnaps/base/ up to the shipped set in shipped:
 	// when it differs (another commit, a file missing, changed or extra) it

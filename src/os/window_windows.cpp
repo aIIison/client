@@ -97,8 +97,9 @@ namespace p2sr::os {
 			case WM_RBUTTONDBLCLK:
 			case WM_MBUTTONDBLCLK:
 				event.m_kind   = input_kind_t::mouse_down;
-				event.m_button = ( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ) ? 0 : ( message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK ) ? 1
-				                                                                                                                                                 : 2;
+				event.m_button = ( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK )   ? 0
+				                 : ( message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK ) ? 1
+				                                                                                : 2;
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
 				return true;
@@ -106,8 +107,7 @@ namespace p2sr::os {
 			case WM_RBUTTONUP:
 			case WM_MBUTTONUP:
 				event.m_kind   = input_kind_t::mouse_up;
-				event.m_button = message == WM_LBUTTONUP ? 0 : message == WM_RBUTTONUP ? 1
-				                                                                       : 2;
+				event.m_button = message == WM_LBUTTONUP ? 0 : message == WM_RBUTTONUP ? 1 : 2;
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
 				return true;
@@ -157,23 +157,27 @@ namespace p2sr::os {
 		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
 			const input_fn_t listener = g_listener.load( std::memory_order_acquire );
 			input_event_t    event;
-			if( listener && translate( message, wparam, lparam, event ) && listener( g_context.load( std::memory_order_relaxed ), event ) && !always_reaches_game( event.m_kind ) )
+			if( listener && translate( message, wparam, lparam, event ) &&
+			    listener( g_context.load( std::memory_order_relaxed ), event ) && !always_reaches_game( event.m_kind ) )
 				return 0;
 
 			return CallWindowProcW( g_previous.load( std::memory_order_acquire ), window, message, wparam, lparam );
 		}
 
 		bool first( HWND window ) noexcept {
-			return IsWindow( window ) && GetWindowLongPtrW( window, GWLP_WNDPROC ) == reinterpret_cast< LONG_PTR >( &window_procedure );
+			return IsWindow( window ) &&
+			       GetWindowLongPtrW( window, GWLP_WNDPROC ) == reinterpret_cast< LONG_PTR >( &window_procedure );
 		}
 
 		// put ours first in the window's chain. SetWindowLongPtrW is safe
 		// from any thread of the owning process; the handler below is
 		// published before ours goes in, so a message in between finds it.
 		bool install( HWND window ) noexcept {
-			g_previous.store( reinterpret_cast< WNDPROC >( GetWindowLongPtrW( window, GWLP_WNDPROC ) ), std::memory_order_release );
+			g_previous.store( reinterpret_cast< WNDPROC >( GetWindowLongPtrW( window, GWLP_WNDPROC ) ),
+			                  std::memory_order_release );
 			SetLastError( 0 );
-			const LONG_PTR previous = SetWindowLongPtrW( window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( &window_procedure ) );
+			const LONG_PTR previous = SetWindowLongPtrW( window, GWLP_WNDPROC,
+			                                             reinterpret_cast< LONG_PTR >( &window_procedure ) );
 			if( !previous && GetLastError( ) != 0 )
 				return false;
 
@@ -209,7 +213,8 @@ namespace p2sr::os {
 		// restore only when we are still first; otherwise a later subclass
 		// chains through us, and ours stays as a pass-through.
 		if( !g_suspended && first( g_window ) )
-			SetWindowLongPtrW( g_window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( g_previous.load( std::memory_order_acquire ) ) );
+			SetWindowLongPtrW( g_window, GWLP_WNDPROC,
+			                   reinterpret_cast< LONG_PTR >( g_previous.load( std::memory_order_acquire ) ) );
 		g_window    = nullptr;
 		g_suspended = false;
 	}
@@ -220,7 +225,8 @@ namespace p2sr::os {
 		if( !g_window || g_suspended || !first( g_window ) )
 			return;
 
-		SetWindowLongPtrW( g_window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( g_previous.load( std::memory_order_acquire ) ) );
+		SetWindowLongPtrW( g_window, GWLP_WNDPROC,
+		                   reinterpret_cast< LONG_PTR >( g_previous.load( std::memory_order_acquire ) ) );
 		g_suspended = true;
 	}
 
@@ -257,7 +263,8 @@ namespace p2sr::os {
 
 			void*     pixels{ };
 			const HDC screen = GetDC( nullptr );
-			HBITMAP   colour = CreateDIBSection( screen, reinterpret_cast< const BITMAPINFO* >( &header ), DIB_RGB_COLORS, &pixels, nullptr, 0 );
+			HBITMAP colour = CreateDIBSection( screen, reinterpret_cast< const BITMAPINFO* >( &header ), DIB_RGB_COLORS,
+			                                   &pixels, nullptr, 0 );
 			ReleaseDC( nullptr, screen );
 			HBITMAP mask = CreateBitmap( app_icon_size, app_icon_size, 1, 1, nullptr );
 			if( !colour || !pixels || !mask ) {
@@ -299,9 +306,11 @@ namespace p2sr::os {
 		// the virtual key of a letter is its capital; lParam holds a repeat
 		// count of 1 and the scan code, and a release sets bits 30 and 31.
 		const WPARAM key  = static_cast< WPARAM >( letter - 'a' + 'A' );
-		const LPARAM down = 1 | static_cast< LPARAM >( MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC ) << 16 );
+		const LPARAM down = 1 | static_cast< LPARAM >( MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC )
+		                                               << 16 );
 		const LPARAM up   = down | static_cast< LPARAM >( 0xC0000000u );
-		return ( post == key_post_t::release || PostMessageW( static_cast< HWND >( window ), WM_KEYDOWN, key, down ) ) &&
+		return ( post == key_post_t::release ||
+		         PostMessageW( static_cast< HWND >( window ), WM_KEYDOWN, key, down ) ) &&
 		       ( post == key_post_t::press || PostMessageW( static_cast< HWND >( window ), WM_KEYUP, key, up ) );
 	}
 

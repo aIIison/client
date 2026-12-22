@@ -24,8 +24,7 @@ namespace p2sr::os {
 					WinHttpCloseHandle( m_handle );
 			}
 
-			explicit Handle( HINTERNET handle ) noexcept
-			    : m_handle{ handle } {
+			explicit Handle( HINTERNET handle ) noexcept : m_handle{ handle } {
 			}
 
 			Handle( const Handle& )            = delete;
@@ -46,12 +45,14 @@ namespace p2sr::os {
 		// a response header as text; empty when the server didn't send it.
 		std::wstring query_header( HINTERNET request, DWORD header ) {
 			DWORD size{ };
-			WinHttpQueryHeaders( request, header, WINHTTP_HEADER_NAME_BY_INDEX, WINHTTP_NO_OUTPUT_BUFFER, &size, WINHTTP_NO_HEADER_INDEX );
+			WinHttpQueryHeaders( request, header, WINHTTP_HEADER_NAME_BY_INDEX, WINHTTP_NO_OUTPUT_BUFFER, &size,
+			                     WINHTTP_NO_HEADER_INDEX );
 			if( GetLastError( ) != ERROR_INSUFFICIENT_BUFFER || size == 0 )
 				return { };
 
 			std::wstring value( size / sizeof( wchar_t ) + 1, L'\0' );
-			if( !WinHttpQueryHeaders( request, header, WINHTTP_HEADER_NAME_BY_INDEX, value.data( ), &size, WINHTTP_NO_HEADER_INDEX ) )
+			if( !WinHttpQueryHeaders( request, header, WINHTTP_HEADER_NAME_BY_INDEX, value.data( ), &size,
+			                          WINHTTP_NO_HEADER_INDEX ) )
 				return { };
 
 			value.resize( size / sizeof( wchar_t ) );
@@ -90,7 +91,8 @@ namespace p2sr::os {
 		parts.dwHostNameLength  = static_cast< DWORD >( -1 );
 		parts.dwUrlPathLength   = static_cast< DWORD >( -1 );
 		parts.dwExtraInfoLength = static_cast< DWORD >( -1 );
-		if( url.empty( ) || !WinHttpCrackUrl( url.c_str( ), 0, 0, &parts ) || ( parts.nScheme != INTERNET_SCHEME_HTTPS && parts.nScheme != INTERNET_SCHEME_HTTP ) ) {
+		if( url.empty( ) || !WinHttpCrackUrl( url.c_str( ), 0, 0, &parts ) ||
+		    ( parts.nScheme != INTERNET_SCHEME_HTTPS && parts.nScheme != INTERNET_SCHEME_HTTP ) ) {
 			response.m_error = "bad url";
 			return response;
 		}
@@ -102,7 +104,8 @@ namespace p2sr::os {
 			path = L"/";
 
 		const std::wstring agent = to_wide( request.m_user_agent ? request.m_user_agent : "" );
-		const Handle       session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0 ) };
+		const Handle session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+		                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0 ) };
 		if( !session )
 			return failure( response, "open" );
 
@@ -121,7 +124,8 @@ namespace p2sr::os {
 			return failure( response, "connect" );
 
 		const DWORD  flags = parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
-		const Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", path.c_str( ), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
+		const Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", path.c_str( ), nullptr, WINHTTP_NO_REFERER,
+		                                         WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
 		if( !handle )
 			return failure( response, "request" );
 
@@ -131,13 +135,16 @@ namespace p2sr::os {
 		if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] )
 			headers += L"If-Modified-Since: " + to_wide( request.m_if_modified_since ) + L"\r\n";
 
-		const BOOL sent = WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ), headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
+		const BOOL sent =
+		    WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ),
+		                        headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
 		if( !sent || !WinHttpReceiveResponse( handle.get( ), nullptr ) )
 			return failure( response, "send" );
 
 		DWORD code{ };
 		DWORD size{ sizeof( code ) };
-		WinHttpQueryHeaders( handle.get( ), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX );
+		WinHttpQueryHeaders( handle.get( ), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+		                     WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX );
 		response.m_code          = static_cast< std::int32_t >( code );
 		response.m_etag          = to_utf8( query_header( handle.get( ), WINHTTP_QUERY_ETAG ) );
 		response.m_last_modified = to_utf8( query_header( handle.get( ), WINHTTP_QUERY_LAST_MODIFIED ) );

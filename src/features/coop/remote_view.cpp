@@ -19,13 +19,17 @@ namespace p2sr::coop {
 		m_setting = config.find( setting );
 		if( m_setting == invalid_setting )
 			m_setting = config.add( { setting, "client", "Coop", "Always show partner's view",
-			                          "Keeps your coop partner's view open the whole time, as if you held the Remote view key; that key still works as usual.",
+			                          "Keeps your coop partner's view open the whole time, as if you held the Remote "
+			                          "view key; that key still works as usual.",
 			                          setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 
 		Events&    events = *sources.m_events;
-		const bool ok     = m_setting != invalid_setting && config.add_listener( &on_setting, this ) && events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
-		                events.add_listener< level_start_event_t >( &on_level_start, this ) && events.add_listener< player_spawn_event_t >( &on_spawn, this ) &&
-		                events.add_listener< restart_event_t >( &on_restart, this ) && events.add_listener< level_end_event_t >( &on_level_end, this );
+		const bool ok     = m_setting != invalid_setting && config.add_listener( &on_setting, this ) &&
+		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+		                events.add_listener< level_start_event_t >( &on_level_start, this ) &&
+		                events.add_listener< player_spawn_event_t >( &on_spawn, this ) &&
+		                events.add_listener< restart_event_t >( &on_restart, this ) &&
+		                events.add_listener< level_end_event_t >( &on_level_end, this );
 		m_installed = ok;
 		if( !ok )
 			remove( );
@@ -72,7 +76,8 @@ namespace p2sr::coop {
 		}
 	}
 
-	void RemoteView::status( std::uint32_t player_buttons, std::uint32_t partner_buttons, char* out, std::size_t size ) const {
+	void RemoteView::status( std::uint32_t player_buttons, std::uint32_t partner_buttons, char* out,
+	                         std::size_t size ) const {
 		if( !out || !size )
 			return;
 		if( !m_installed ) {
@@ -80,8 +85,9 @@ namespace p2sr::coop {
 			return;
 		}
 
-		std::snprintf( out, size, "%s, %s; remote view in the players' commands: %d %d", wanted( ) ? "on" : "off", m_held ? "held" : "not held",
-		               ( player_buttons & button_remote_view ) ? 1 : 0, ( partner_buttons & button_remote_view ) ? 1 : 0 );
+		std::snprintf( out, size, "%s, %s; remote view in the players' commands: %d %d", wanted( ) ? "on" : "off",
+		               m_held ? "held" : "not held", ( player_buttons & button_remote_view ) ? 1 : 0,
+		               ( partner_buttons & button_remote_view ) ? 1 : 0 );
 	}
 
 	void RemoteView::on_setting( void* context, setting_id_t changed ) {

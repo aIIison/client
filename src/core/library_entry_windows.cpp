@@ -42,7 +42,8 @@ extern "C" __declspec( dllexport ) const char* p2sr_core_version( ) {
 // manifest names this library. VKAPI_CALL is __stdcall here, whose name the
 // linker decorates; the loader asks for the plain one.
 #pragma comment( linker, "/EXPORT:vkNegotiateLoaderLayerInterfaceVersion=_vkNegotiateLoaderLayerInterfaceVersion@4" )
-extern "C" p2sr::vk::VkResult __stdcall vkNegotiateLoaderLayerInterfaceVersion( p2sr::vk::VkNegotiateLayerInterface* version ) {
+extern "C" p2sr::vk::VkResult __stdcall vkNegotiateLoaderLayerInterfaceVersion(
+    p2sr::vk::VkNegotiateLayerInterface* version ) {
 	return p2sr::VulkanLayer::negotiate( version );
 }
 
@@ -54,7 +55,8 @@ BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, LPVOID reserved ) {
 		p2sr::use_user_data( p2sr::launch_options( ) );
 		// p2sr.exe loads the core before launcher.dll; if engine.dll is
 		// already here, something else loaded us and the log says so.
-		p2sr::early_log( p2sr::os::find_module( "engine.dll" ) ? "[p2sr] loaded after engine" : "[p2sr] loaded before engine" );
+		p2sr::early_log( p2sr::os::find_module( "engine.dll" ) ? "[p2sr] loaded after engine"
+		                                                       : "[p2sr] loaded before engine" );
 	}
 
 	return TRUE;

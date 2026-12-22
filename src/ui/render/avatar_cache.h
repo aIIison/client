@@ -68,7 +68,8 @@ namespace p2sr {
 
 		// where pictures go: the UI's image store unless a test sets its own.
 		struct images_t {
-			bool ( *m_add )( void* context, const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba );
+			bool ( *m_add )( void* context, const char* name, std::int32_t width, std::int32_t height,
+			                 const std::uint8_t* rgba );
 			void ( *m_remove )( void* context, const char* name );
 			void* m_context;
 		};

@@ -75,14 +75,16 @@ namespace p2sr::sandbox {
 	class Timeline {
 	public:
 		// a target `@<screen> <name>` in pixels; false when it isn't there.
-		using resolve_fn_t = bool ( * )( void* context, const std::string& screen, const std::string& name, float& x, float& y );
+		using resolve_fn_t = bool ( * )( void* context, const std::string& screen, const std::string& name, float& x,
+		                                 float& y );
 		// probe: UiBackend::request_probe.
 		using probe_fn_t = void ( * )( void* context, const std::string& screen, const std::string& action );
 
 		bool load( const std::string& path, std::string& error );
 
 		// the events of frame (0 the first recorded) into events, in order.
-		void step( std::int32_t frame, resolve_fn_t resolve, probe_fn_t probe, void* context, std::vector< os::input_event_t >& events );
+		void step( std::int32_t frame, resolve_fn_t resolve, probe_fn_t probe, void* context,
+		           std::vector< os::input_event_t >& events );
 
 		// whether any step moves the pointer: the recording draws a cursor then.
 		bool moves_pointer( ) const noexcept;

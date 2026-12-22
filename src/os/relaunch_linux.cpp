@@ -42,7 +42,8 @@ namespace p2sr::os {
 			std::size_t                start = 0;
 			while( start <= joined.size( ) && !joined.empty( ) ) {
 				const std::size_t end = joined.find( argument_separator, start );
-				arguments.push_back( joined.substr( start, end == std::string::npos ? std::string::npos : end - start ) );
+				arguments.push_back(
+				    joined.substr( start, end == std::string::npos ? std::string::npos : end - start ) );
 				if( end == std::string::npos )
 					break;
 				start = end + 1;
@@ -156,7 +157,8 @@ namespace p2sr::os {
 		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::milliseconds{ timeout_ms };
 		while( !has_exited( static_cast< pid_t >( id ) ) ) {
 			if( std::chrono::steady_clock::now( ) >= deadline ) {
-				problem = "the game before the restart didn't close within " + std::to_string( timeout_ms / 1000 ) + " seconds";
+				problem = "the game before the restart didn't close within " + std::to_string( timeout_ms / 1000 ) +
+				          " seconds";
 				return false;
 			}
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 100 } );

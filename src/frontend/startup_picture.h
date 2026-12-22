@@ -62,9 +62,11 @@ namespace p2sr {
 		}
 
 	private:
-		using open_ex_fn_t = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags, const char* path_id, char** resolved );
+		using open_ex_fn_t = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags,
+		                                            const char* path_id, char** resolved );
 
-		static void* P2SR_THISCALL_HOOK OpenEx( void* self P2SR_EDX, const char* name, const char* options, unsigned flags, const char* path_id, char** resolved );
+		static void* P2SR_THISCALL_HOOK OpenEx( void* self P2SR_EDX, const char* name, const char* options,
+		                                        unsigned flags, const char* path_id, char** resolved );
 
 		void hook( );
 

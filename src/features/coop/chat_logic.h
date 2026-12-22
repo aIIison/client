@@ -62,7 +62,8 @@ namespace p2sr::chat {
 	// always shows unless it is one of SAR's sync lines (fixes/coop/hide_sar_chat's
 	// sar_chat_line, on the message part); a name change shows unless it
 	// names one of the client's names; the rest as the game's filters say.
-	verdict_t judge_line( std::int32_t player, std::int32_t filter, const char* text, const line_context_t& context ) noexcept;
+	verdict_t judge_line( std::int32_t player, std::int32_t filter, const char* text,
+	                      const line_context_t& context ) noexcept;
 
 	// the console line Enter runs: say "<text>" (say_team for the team box),
 	// the text trimmed, its double quotes made single so it stays one

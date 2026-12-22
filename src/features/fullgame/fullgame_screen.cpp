@@ -35,12 +35,14 @@ namespace p2sr::fullgame {
 		    { "rank", ui_value_t::text, offsetof( board_row_t, m_rank ), sizeof( board_row_t::m_rank ) },
 		    { "name", ui_value_t::text, offsetof( board_row_t, m_name ), sizeof( board_row_t::m_name ) },
 		    { "runner", ui_value_t::text, offsetof( board_row_t, m_runners ), sizeof( board_row_t::m_runners[ 0 ] ) },
-		    { "partner", ui_value_t::text, offsetof( board_row_t, m_runners ) + sizeof( board_row_t::m_runners[ 0 ] ), sizeof( board_row_t::m_runners[ 1 ] ) },
+		    { "partner", ui_value_t::text, offsetof( board_row_t, m_runners ) + sizeof( board_row_t::m_runners[ 0 ] ),
+		      sizeof( board_row_t::m_runners[ 1 ] ) },
 		    { "coop", ui_value_t::toggle, offsetof( board_row_t, m_coop ), 0 },
 		    { "time", ui_value_t::text, offsetof( board_row_t, m_time ), sizeof( board_row_t::m_time ) },
 		    { "date", ui_value_t::text, offsetof( board_row_t, m_date ), sizeof( board_row_t::m_date ) },
 		    { "demos", ui_value_t::integer, offsetof( board_row_t, m_demos ), 0 },
-		    { "demos_note", ui_value_t::text, offsetof( board_row_t, m_demos_note ), sizeof( board_row_t::m_demos_note ) },
+		    { "demos_note", ui_value_t::text, offsetof( board_row_t, m_demos_note ),
+		      sizeof( board_row_t::m_demos_note ) },
 		    { "has_video", ui_value_t::toggle, offsetof( board_row_t, m_has_video ), 0 },
 		};
 
@@ -71,7 +73,8 @@ namespace p2sr::fullgame {
 			for( const bool late : { false, true } ) {
 				for( std::size_t index = 0; index < category_count; ++index ) {
 					const category_t& category = categories[ index ];
-					if( category.m_experimental == late && offered( category, experimental ) && category_group( category ) == group )
+					if( category.m_experimental == late && offered( category, experimental ) &&
+					    category_group( category ) == group )
 						visit( index );
 				}
 			}
@@ -86,12 +89,14 @@ namespace p2sr::fullgame {
 			for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
 				bool holds = false;
 				for( std::size_t index = 0; index < game_map_count && !holds; ++index )
-					holds = cm::in_chapter( maps[ index ], chapter ) && std::strcmp( maps[ index ].m_file, category.m_first_map ) == 0;
+					holds = cm::in_chapter( maps[ index ], chapter ) &&
+					        std::strcmp( maps[ index ].m_file, category.m_first_map ) == 0;
 				if( !holds )
 					continue;
 
 				for( std::size_t index = 0; index < game_map_count; ++index ) {
-					if( cm::in_chapter( maps[ index ], chapter ) && chamber_picture( maps[ index ].m_file, picture, sizeof( picture ) ) )
+					if( cm::in_chapter( maps[ index ], chapter ) &&
+					    chamber_picture( maps[ index ].m_file, picture, sizeof( picture ) ) )
 						return maps[ index ].m_file;
 				}
 				return nullptr;
@@ -110,7 +115,8 @@ namespace p2sr::fullgame {
 		std::error_code             error;
 		fs::file_time_type          newest{ };
 		const fs::directory_options options = fs::directory_options::skip_permission_denied;
-		for( fs::recursive_directory_iterator it{ fs::u8path( folder ), options, error }, end; !error && it != end; it.increment( error ) ) {
+		for( fs::recursive_directory_iterator it{ fs::u8path( folder ), options, error }, end; !error && it != end;
+		     it.increment( error ) ) {
 			if( it.depth( ) > 1 ) {
 				it.disable_recursion_pending( );
 				continue;
@@ -147,7 +153,8 @@ namespace p2sr::fullgame {
 		if( category.m_coop )
 			return std::strcmp( category.m_first_map, coop_start.m_map ) == 0 ? group_t::full_game : group_t::courses;
 
-		const bool to_the_end = category.m_end_count > 0 && std::strcmp( category.m_ends[ category.m_end_count - 1 ].m_map, sp_end.m_map ) == 0;
+		const bool to_the_end = category.m_end_count > 0 &&
+		                        std::strcmp( category.m_ends[ category.m_end_count - 1 ].m_map, sp_end.m_map ) == 0;
 		return category.m_start_choice && to_the_end ? group_t::full_game : group_t::chapters;
 	}
 
@@ -160,14 +167,15 @@ namespace p2sr::fullgame {
 				continue;
 
 			std::error_code error;
-			found[ index ] = std::filesystem::is_regular_file( std::filesystem::u8path( run_saves ) / ( std::string{ save } + ".sav" ), error );
+			found[ index ] = std::filesystem::is_regular_file(
+			    std::filesystem::u8path( run_saves ) / ( std::string{ save } + ".sav" ), error );
 		}
 
 		return found;
 	}
 
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const save_t& save,
-	                      menu_view_t& view, bool bets, bool fly ) {
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start,
+	                      const saves_found_t& found, const save_t& save, menu_view_t& view, bool bets, bool fly ) {
 		view            = { };
 		view.m_category = -1;
 		view.m_group    = static_cast< std::int32_t >( category_group( current ) );
@@ -198,11 +206,12 @@ namespace p2sr::fullgame {
 			display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			std::array< split_t, max_store_splits > golds{ };
-			const std::size_t                       gold_count = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
+			const std::size_t gold_count = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
 			std::array< split_t, max_store_splits > route{ };  // the PB's splits
-			const std::size_t                       route_count = store.pb_splits( category.m_first_map, key, route.data( ), route.size( ) );
-			const std::int32_t                      sum_of_best = timer::sum_of_best( route.data( ), route_count, golds.data( ), gold_count );
-			view.m_has_sum_of_best                              = sum_of_best != no_time;
+			const std::size_t  route_count = store.pb_splits( category.m_first_map, key, route.data( ), route.size( ) );
+			const std::int32_t sum_of_best = timer::sum_of_best( route.data( ), route_count, golds.data( ),
+			                                                     gold_count );
+			view.m_has_sum_of_best         = sum_of_best != no_time;
 			display::format_time( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		} );
 
@@ -222,7 +231,8 @@ namespace p2sr::fullgame {
 				continue;
 
 			// only a build that skipped the bundling has none.
-			const int written = std::snprintf( view.m_start_note + used, sizeof( view.m_start_note ) - used, "%sThe %s is missing from this client: reinstall it to add it.",
+			const int written = std::snprintf( view.m_start_note + used, sizeof( view.m_start_note ) - used,
+			                                   "%sThe %s is missing from this client: reinstall it to add it.",
 			                                   used ? " " : "", choice.m_name );
 			used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 		}
@@ -233,7 +243,8 @@ namespace p2sr::fullgame {
 		if( save.m_found ) {
 			char ago[ 32 ]{ };
 			display::format_ago( save.m_age_seconds, ago, sizeof( ago ) );
-			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save_label( save.m_name ), ago );
+			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save_label( save.m_name ),
+			               ago );
 		} else {
 			copy_text( view.m_continue, "No save yet" );
 		}
@@ -263,33 +274,49 @@ namespace p2sr::fullgame {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		const auto list = [ & ]( const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows, std::size_t row_size, const std::size_t* count ) {
+		const auto list = [ & ]( const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows,
+		                         std::size_t row_size, const std::size_t* count ) {
 			return ui.bind_list( m_model, name, fields, field_count, rows, row_size, count );
 		};
 		menu_view_t& view  = m_view;
-		bool         bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "name", view.m_name, sizeof( view.m_name ) ) &&
-		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) ) &&
-		             ui.bind_toggle( m_model, "has_pb", &view.m_has_pb ) && ui.bind_toggle( m_model, "has_sum_of_best", &view.m_has_sum_of_best ) &&
-		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) && ui.bind_integer( m_model, "category", &view.m_category ) &&
-		             ui.bind_integer( m_model, "group", &view.m_group ) && ui.bind_toggle( m_model, "start_choice", &view.m_start_choice ) &&
-		             ui.bind_integer( m_model, "start", &view.m_start ) && ui.bind_toggle( m_model, "has_start_note", &view.m_has_start_note ) &&
-		             text( "start_note", view.m_start_note, sizeof( view.m_start_note ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		bool         bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
+		             text( "name", view.m_name, sizeof( view.m_name ) ) &&
+		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) &&
+		             text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) ) &&
+		             ui.bind_toggle( m_model, "has_pb", &view.m_has_pb ) &&
+		             ui.bind_toggle( m_model, "has_sum_of_best", &view.m_has_sum_of_best ) &&
+		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
+		             ui.bind_integer( m_model, "category", &view.m_category ) &&
+		             ui.bind_integer( m_model, "group", &view.m_group ) &&
+		             ui.bind_toggle( m_model, "start_choice", &view.m_start_choice ) &&
+		             ui.bind_integer( m_model, "start", &view.m_start ) &&
+		             ui.bind_toggle( m_model, "has_start_note", &view.m_has_start_note ) &&
+		             text( "start_note", view.m_start_note, sizeof( view.m_start_note ) ) &&
+		             ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
 		             text( "continue", view.m_continue, sizeof( view.m_continue ) ) &&
-		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
-		                   &view.m_category_count ) &&
-		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count ) &&
+		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ),
+		                   view.m_categories.data( ), sizeof( category_row_t ), &view.m_category_count ) &&
+		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ),
+		                   view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count ) &&
 		             m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model );
 
 		board_view_t& board = m_board;
-		bound               = bound && ui.bind_toggle( m_model, "board_shown", &m_board_shown ) && ui.bind_toggle( m_model, "board_offered", &board.m_offered ) &&
-		        ui.bind_toggle( m_model, "board_loading", &board.m_loading ) && text( "board_head", board.m_head, sizeof( board.m_head ) ) &&
-		        text( "board_note", board.m_note, sizeof( board.m_note ) ) && ui.bind_toggle( m_model, "downloading", &board.m_downloading ) &&
-		        ui.bind_integer( m_model, "download_percent", &board.m_download_percent ) && text( "download", board.m_download, sizeof( board.m_download ) ) &&
+		bound               = bound && ui.bind_toggle( m_model, "board_shown", &m_board_shown ) &&
+		        ui.bind_toggle( m_model, "board_offered", &board.m_offered ) &&
+		        ui.bind_toggle( m_model, "board_loading", &board.m_loading ) &&
+		        text( "board_head", board.m_head, sizeof( board.m_head ) ) &&
+		        text( "board_note", board.m_note, sizeof( board.m_note ) ) &&
+		        ui.bind_toggle( m_model, "downloading", &board.m_downloading ) &&
+		        ui.bind_integer( m_model, "download_percent", &board.m_download_percent ) &&
+		        text( "download", board.m_download, sizeof( board.m_download ) ) &&
 		        ui.bind_toggle( m_model, "can_practise_run", &board.m_can_practise_run ) &&
 		        ui.bind_toggle( m_model, "can_practise_partner", &board.m_can_practise_partner ) &&
-		        list( "board_rows", board_fields, sizeof( board_fields ) / sizeof( board_fields[ 0 ] ), board.m_rows.data( ), sizeof( board_row_t ), &board.m_count ) &&
-		        list( "board_window", window_fields, sizeof( window_fields ) / sizeof( window_fields[ 0 ] ), &m_window, sizeof( board_window_t ), &m_window_count ) &&
-		        ui.bind_toggle( m_model, "board_more", &board.m_more ) && ui.bind_toggle( m_model, "board_more_failed", &board.m_more_failed ) &&
+		        list( "board_rows", board_fields, sizeof( board_fields ) / sizeof( board_fields[ 0 ] ),
+		              board.m_rows.data( ), sizeof( board_row_t ), &board.m_count ) &&
+		        list( "board_window", window_fields, sizeof( window_fields ) / sizeof( window_fields[ 0 ] ), &m_window,
+		              sizeof( board_window_t ), &m_window_count ) &&
+		        ui.bind_toggle( m_model, "board_more", &board.m_more ) &&
+		        ui.bind_toggle( m_model, "board_more_failed", &board.m_more_failed ) &&
 		        ui.bind_integer( m_model, "board_more_row", &board.m_more_row );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -402,16 +429,18 @@ namespace p2sr::fullgame {
 
 	const category_t& FullgameScreen::current( ) const noexcept {
 		// the timer's own setting, so both always agree.
-		const Config*      config   = m_sources.m_config;
-		const setting_id_t setting  = config ? config->find( category_setting ) : invalid_setting;
-		const category_t*  category = setting != invalid_setting ? find_category( config->text( setting ), experimental( ) ) : nullptr;
+		const Config*      config  = m_sources.m_config;
+		const setting_id_t setting = config ? config->find( category_setting ) : invalid_setting;
+		const category_t*  category =
+            setting != invalid_setting ? find_category( config->text( setting ), experimental( ) ) : nullptr;
 		return category ? *category : categories[ 0 ];
 	}
 
 	const start_choice_t& FullgameScreen::start( ) const noexcept {
 		const Config*         config  = m_sources.m_config;
 		const setting_id_t    setting = config ? config->find( start_setting ) : invalid_setting;
-		const start_choice_t* choice  = setting != invalid_setting ? find_start_choice( config->text( setting ) ) : nullptr;
+		const start_choice_t* choice  = setting != invalid_setting ? find_start_choice( config->text( setting ) )
+		                                                           : nullptr;
 		return choice ? *choice : start_choices[ 0 ];
 	}
 
@@ -462,13 +491,15 @@ namespace p2sr::fullgame {
                 const setting_id_t setting = config ? config->find( name ) : invalid_setting;
                 return setting == invalid_setting || config->toggle( setting );
 			};
-			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view, on( betsrighter_setting ), on( fly_setting ) );
+			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view,
+			                 on( betsrighter_setting ), on( fly_setting ) );
 
 			// the stats are read only while the runs page shows, under the
 			// key the category's runs are kept under.
 			if( !m_board_shown ) {
 				char key[ max_store_category ]{ };
-				store_category( category, key, sizeof( key ), chapter_setup( category, on( betsrighter_setting ), on( fly_setting ) ) );
+				store_category( category, key, sizeof( key ),
+				                chapter_setup( category, on( betsrighter_setting ), on( fly_setting ) ) );
 				m_stats.show( category.m_first_map, key );
 			}
 		}
@@ -557,7 +588,8 @@ namespace p2sr::fullgame {
 		const category_t&         category = current( );
 		const start_choice_t&     choice   = start( );
 		if( category.m_session == session_t::splitscreen ) {
-			if( actions.m_splitscreen && actions.m_splitscreen( actions.m_context, start_plan( category, choice ).m_map, practice ) )
+			if( actions.m_splitscreen &&
+			    actions.m_splitscreen( actions.m_context, start_plan( category, choice ).m_map, practice ) )
 				return true;
 
 			notice( "The splitscreen game couldn't start" );
@@ -590,7 +622,8 @@ namespace p2sr::fullgame {
 			return false;
 		}
 		if( plan.m_session == session_t::coop ) {
-			if( actions.m_coop_lobby && actions.m_coop_lobby( actions.m_context, plan.m_map, category.m_name, practice ) )
+			if( actions.m_coop_lobby &&
+			    actions.m_coop_lobby( actions.m_context, plan.m_map, category.m_name, practice ) )
 				return true;
 
 			notice( cm::lobby_unavailable_text );
@@ -706,8 +739,9 @@ namespace p2sr::fullgame {
 			return;
 
 		m_window.m_first = std::clamp( first, 0, std::max( 0, total - m_window.m_capacity ) );
-		m_board.m_count  = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ), m_board.m_rows.size( ) );
-		if( const std::int32_t top = next_page( m_pages, m_runs.size( ), m_window.m_first + static_cast< std::int32_t >( m_board.m_count ) ) )
+		m_board.m_count = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ), m_board.m_rows.size( ) );
+		if( const std::int32_t top = next_page( m_pages, m_runs.size( ),
+		                                        m_window.m_first + static_cast< std::int32_t >( m_board.m_count ) ) )
 			ask_page( top );
 		show_more( );
 		publish_rows( );
@@ -753,12 +787,14 @@ namespace p2sr::fullgame {
 
 			// a later page appends; only the first sets the notes.
 			const bool first  = m_pages.m_top == 0;
-			const bool loaded = result.m_status == speedrun::status_t::ok || result.m_status == speedrun::status_t::stale;
+			const bool loaded = result.m_status == speedrun::status_t::ok ||
+			                    result.m_status == speedrun::status_t::stale;
 			m_board_request   = speedrun::invalid_request;
 			m_board.m_loading = false;
 			changed           = true;
 			take_page( m_pages, loaded ? &result.m_runs : nullptr, m_runs );
-			m_board.m_count = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ), m_board.m_rows.size( ) );
+			m_board.m_count = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ),
+			                                     m_board.m_rows.size( ) );
 			format_board_head( m_runs.size( ), m_board.m_head, sizeof( m_board.m_head ) );
 			show_more( );
 			if( !first )
@@ -768,19 +804,24 @@ namespace p2sr::fullgame {
 				m_board.m_note[ 0 ] = '\0';
 				if( result.m_status == speedrun::status_t::stale ) {
 					char ago[ 32 ]{ };
-					display::format_ago( static_cast< std::int64_t >( std::time( nullptr ) ) - result.m_fetched_at, ago, sizeof( ago ) );
+					display::format_ago( static_cast< std::int64_t >( std::time( nullptr ) ) - result.m_fetched_at, ago,
+					                     sizeof( ago ) );
 					std::snprintf( m_board.m_note, sizeof( m_board.m_note ), "Offline \xC2\xB7 last loaded %s", ago );
 				}
 			} else {
 				m_board.m_head[ 0 ] = '\0';
-				copy_text( m_board.m_note, result.m_status == speedrun::status_t::offline ? "speedrun.com couldn't be reached" : "speedrun.com's answer couldn't be read" );
+				copy_text( m_board.m_note, result.m_status == speedrun::status_t::offline
+				                               ? "speedrun.com couldn't be reached"
+				                               : "speedrun.com's answer couldn't be read" );
 			}
 		}
 		return changed;
 	}
 
 	const speedrun::run_t* FullgameScreen::row_run( std::int32_t row ) const noexcept {
-		return row >= 0 && static_cast< std::size_t >( row ) < m_runs.size( ) ? &m_runs[ static_cast< std::size_t >( row ) ] : nullptr;
+		return row >= 0 && static_cast< std::size_t >( row ) < m_runs.size( )
+		           ? &m_runs[ static_cast< std::size_t >( row ) ]
+		           : nullptr;
 	}
 
 	bool FullgameScreen::watch_run( std::int32_t row ) {
@@ -870,9 +911,12 @@ namespace p2sr::fullgame {
 			// what Watch plays, and where the run starts and ends in it.
 			if( m_after == after_fetch_t::watch && !m_fetch_cancel.load( std::memory_order_relaxed ) ) {
 				// the board's time, in ticks, ends the run where the board does.
-				const double board_ticks = static_cast< double >( m_fetch_run.m_time_ms ) / 1000.0 / default_interval_per_tick;
-				m_fetch_paths            = watch_paths( m_fetch_result.m_demos );
-				m_fetch_bounds           = watch_bounds( *m_fetch_category, m_fetch_paths, m_fetch_root, m_fetch_run.m_time_ms > 0 ? static_cast< std::int32_t >( std::llround( board_ticks ) ) : no_time );
+				const double board_ticks = static_cast< double >( m_fetch_run.m_time_ms ) / 1000.0 /
+				                           default_interval_per_tick;
+				m_fetch_paths  = watch_paths( m_fetch_result.m_demos );
+				m_fetch_bounds = watch_bounds(
+				    *m_fetch_category, m_fetch_paths, m_fetch_root,
+				    m_fetch_run.m_time_ms > 0 ? static_cast< std::int32_t >( std::llround( board_ticks ) ) : no_time );
 			}
 			m_fetch_done.store( true, std::memory_order_release );
 		} );
@@ -890,16 +934,18 @@ namespace p2sr::fullgame {
 			return true;
 		}
 
-		const std::uint64_t total   = m_fetch_total.load( std::memory_order_relaxed );
-		const std::uint64_t bytes   = m_fetch_bytes.load( std::memory_order_relaxed );
-		const std::int32_t  percent = total > 0 ? static_cast< std::int32_t >( ( bytes < total ? bytes : total ) * 100 / total ) : 0;
+		const std::uint64_t total = m_fetch_total.load( std::memory_order_relaxed );
+		const std::uint64_t bytes = m_fetch_bytes.load( std::memory_order_relaxed );
+		const std::int32_t  percent =
+            total > 0 ? static_cast< std::int32_t >( ( bytes < total ? bytes : total ) * 100 / total ) : 0;
 		if( percent == m_shown_percent )
 			return false;
 
 		m_shown_percent            = percent;
 		m_board.m_download_percent = percent;
 		if( total > 0 )
-			std::snprintf( m_board.m_download, sizeof( m_board.m_download ), "Downloading the run's demos \xC2\xB7 %d%%", static_cast< int >( percent ) );
+			std::snprintf( m_board.m_download, sizeof( m_board.m_download ),
+			               "Downloading the run's demos \xC2\xB7 %d%%", static_cast< int >( percent ) );
 		return true;
 	}
 
@@ -914,13 +960,16 @@ namespace p2sr::fullgame {
 		if( m_fetch_cancel.load( std::memory_order_relaxed ) || result.m_status == run_demos::status_t::cancelled )
 			return;
 		if( result.m_demos.empty( ) ) {
-			const char* reason = result.m_problems.empty( ) ? "the links held no demos" : result.m_problems.front( ).m_reason.c_str( );
-			std::snprintf( m_board.m_download, sizeof( m_board.m_download ), "The run's demos couldn't be downloaded: %s", reason );
+			const char* reason = result.m_problems.empty( ) ? "the links held no demos"
+			                                                : result.m_problems.front( ).m_reason.c_str( );
+			std::snprintf( m_board.m_download, sizeof( m_board.m_download ),
+			               "The run's demos couldn't be downloaded: %s", reason );
 			notice( m_board.m_download );
 			return;
 		}
 		if( result.m_status == run_demos::status_t::partial )
-			std::snprintf( m_board.m_download, sizeof( m_board.m_download ), "%u demos; some of the run's links couldn't be fetched",
+			std::snprintf( m_board.m_download, sizeof( m_board.m_download ),
+			               "%u demos; some of the run's links couldn't be fetched",
 			               static_cast< unsigned >( result.m_demos.size( ) ) );
 
 		const fullgame_actions_t& actions = m_sources.m_actions;
@@ -929,7 +978,8 @@ namespace p2sr::fullgame {
 			std::vector< std::string > paths;
 			for( const run_demos::demo_t& demo : result.m_demos )
 				paths.push_back( demo.m_path );
-			if( !actions.m_practise_run || !actions.m_practise_run( actions.m_context, m_fetch_run.m_id.c_str( ), paths ) )
+			if( !actions.m_practise_run ||
+			    !actions.m_practise_run( actions.m_context, m_fetch_run.m_id.c_str( ), paths ) )
 				notice( "The recorded partner couldn't start with this run" );
 			return;
 		}
@@ -944,7 +994,8 @@ namespace p2sr::fullgame {
 			notice( "The run's demos couldn't play" );
 	}
 
-	bool FullgameScreen::watch_list( const std::vector< std::string >& paths, const char* title, const watch_bounds_t& bounds ) {
+	bool FullgameScreen::watch_list( const std::vector< std::string >& paths, const char* title,
+	                                 const watch_bounds_t& bounds ) {
 		if( !m_watch.play_list( paths, title ) )
 			return false;
 		if( m_sources.m_timer )

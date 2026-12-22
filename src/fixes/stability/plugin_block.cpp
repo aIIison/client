@@ -46,17 +46,20 @@ namespace p2sr {
 			if( *at == '/' || *at == '\\' )
 				start = at + 1;
 		const char* const dot    = std::strrchr( start, '.' );
-		const std::size_t length = dot && dot != start ? static_cast< std::size_t >( dot - start ) : std::strlen( start );
+		const std::size_t length = dot && dot != start ? static_cast< std::size_t >( dot - start )
+		                                               : std::strlen( start );
 		std::snprintf( out, size, "%.*s", static_cast< int >( length ), start );
 	}
 
-	void plugin_block_status( const blocked_plugins_t& blocked, bool hooked, const char* problem, char* out, std::size_t size ) noexcept {
+	void plugin_block_status( const blocked_plugins_t& blocked, bool hooked, const char* problem, char* out,
+	                          std::size_t size ) noexcept {
 		if( !out || !size )
 			return;
 
 		const std::size_t count = blocked.m_count.load( std::memory_order_acquire );
 		if( !hooked && !count ) {
-			std::snprintf( out, size, "not blocked, %s; a plugin that loads makes the run unverified", problem ? problem : "waiting for the engine" );
+			std::snprintf( out, size, "not blocked, %s; a plugin that loads makes the run unverified",
+			               problem ? problem : "waiting for the engine" );
 			return;
 		}
 
@@ -66,10 +69,12 @@ namespace p2sr {
 		}
 
 		int written = std::snprintf( out, size, "blocked %u:", static_cast< unsigned >( count + blocked.m_dropped ) );
-		for( std::size_t index = 0; index < count && written > 0 && static_cast< std::size_t >( written ) < size; ++index ) {
+		for( std::size_t index = 0; index < count && written > 0 && static_cast< std::size_t >( written ) < size;
+		     ++index ) {
 			char name[ 64 ];
 			plugin_name( blocked.m_files[ index ], name, sizeof( name ) );
-			written += std::snprintf( out + written, size - static_cast< std::size_t >( written ), "%s %s (%s)", index ? "," : "", name, blocked.m_files[ index ] );
+			written += std::snprintf( out + written, size - static_cast< std::size_t >( written ), "%s %s (%s)",
+			                          index ? "," : "", name, blocked.m_files[ index ] );
 		}
 	}
 

@@ -12,7 +12,8 @@
 namespace p2sr::coop {
 	namespace {
 		bool plain_character( unsigned char value ) noexcept {
-			return ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) || ( value >= '0' && value <= '9' ) || value == '_' || value == '.' || value == '-';
+			return ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) ||
+			       ( value >= '0' && value <= '9' ) || value == '_' || value == '.' || value == '-';
 		}
 
 		int hex_value( char character ) noexcept {
@@ -56,7 +57,8 @@ namespace p2sr::coop {
 		}
 
 		// a whole number from minimum to maximum, nothing else around it.
-		bool parse_number( const char* text, std::int64_t minimum, std::int64_t maximum, std::int64_t& value ) noexcept {
+		bool parse_number( const char* text, std::int64_t minimum, std::int64_t maximum,
+		                   std::int64_t& value ) noexcept {
 			if( !text || !text[ 0 ] )
 				return false;
 
@@ -113,7 +115,8 @@ namespace p2sr::coop {
 			if( written < 0 || static_cast< std::size_t >( written ) >= limit )
 				return -1;
 
-			const std::size_t token = encode_token( text, buffer + written, limit - static_cast< std::size_t >( written ) );
+			const std::size_t token = encode_token( text, buffer + written,
+			                                        limit - static_cast< std::size_t >( written ) );
 			return token ? written + static_cast< int >( token ) : -1;
 		}
 	}
@@ -158,39 +161,50 @@ namespace p2sr::coop {
 		int               written = -1;
 		switch( line.m_kind ) {
 		case sync_kind_t::start:
-			written = std::snprintf( buffer, limit, "start %u %u %d %d", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_tick,
+			written = std::snprintf( buffer, limit, "start %u %u %d %d", static_cast< unsigned >( line.m_session ),
+			                         static_cast< unsigned >( line.m_attempt ), line.m_tick,
 			                         line_time( line.m_pb_ticks ) );
 			break;
 		case sync_kind_t::split:
-			written = std::snprintf( buffer, limit, "split %u %u %d %d %d ", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_index,
-			                         line.m_ticks, line_time( line.m_pb_ticks ) );
+			written = std::snprintf( buffer, limit, "split %u %u %d %d %d ", static_cast< unsigned >( line.m_session ),
+			                         static_cast< unsigned >( line.m_attempt ), line.m_index, line.m_ticks,
+			                         line_time( line.m_pb_ticks ) );
 			written = append_token( line.m_name, buffer, limit, written );
 			break;
 		case sync_kind_t::stop:
-			written = std::snprintf( buffer, limit, "stop %u %u %d %d %d", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_ticks,
-			                         line.m_finished ? 1 : 0, line.m_splits );
+			written = std::snprintf( buffer, limit, "stop %u %u %d %d %d", static_cast< unsigned >( line.m_session ),
+			                         static_cast< unsigned >( line.m_attempt ), line.m_ticks, line.m_finished ? 1 : 0,
+			                         line.m_splits );
 			break;
 		case sync_kind_t::fullgame_start:
-			written = std::snprintf( buffer, limit, "fullgame_start %u %u %d ", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_tick );
+			written = std::snprintf( buffer, limit, "fullgame_start %u %u %d ",
+			                         static_cast< unsigned >( line.m_session ),
+			                         static_cast< unsigned >( line.m_attempt ), line.m_tick );
 			written = append_token( line.m_name, buffer, limit, written );
 			break;
 		case sync_kind_t::fullgame_split:
-			written = std::snprintf( buffer, limit, "fullgame_split %u %u %d %d ", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_index,
-			                         line.m_ticks );
+			written = std::snprintf( buffer, limit, "fullgame_split %u %u %d %d ",
+			                         static_cast< unsigned >( line.m_session ),
+			                         static_cast< unsigned >( line.m_attempt ), line.m_index, line.m_ticks );
 			written = append_token( line.m_name, buffer, limit, written );
 			break;
 		case sync_kind_t::fullgame_level:
 		case sync_kind_t::fullgame_resume:
-			written = std::snprintf( buffer, limit, "%s %u %u %d %d %d ", line.m_kind == sync_kind_t::fullgame_level ? "fullgame_level" : "fullgame_resume",
-			                         static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_splits, line.m_ticks, line.m_tick );
+			written = std::snprintf( buffer, limit, "%s %u %u %d %d %d ",
+			                         line.m_kind == sync_kind_t::fullgame_level ? "fullgame_level" : "fullgame_resume",
+			                         static_cast< unsigned >( line.m_session ),
+			                         static_cast< unsigned >( line.m_attempt ), line.m_splits, line.m_ticks,
+			                         line.m_tick );
 			written = append_token( line.m_map, buffer, limit, written );
 			break;
 		case sync_kind_t::fullgame_stop:
-			written = std::snprintf( buffer, limit, "fullgame_stop %u %u %d %d %d", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ),
-			                         line.m_ticks, line.m_finished ? 1 : 0, line.m_splits );
+			written = std::snprintf(
+			    buffer, limit, "fullgame_stop %u %u %d %d %d", static_cast< unsigned >( line.m_session ),
+			    static_cast< unsigned >( line.m_attempt ), line.m_ticks, line.m_finished ? 1 : 0, line.m_splits );
 			break;
 		case sync_kind_t::reset_progress:
-			written = std::snprintf( buffer, limit, "reset_progress %u %u", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ) );
+			written = std::snprintf( buffer, limit, "reset_progress %u %u", static_cast< unsigned >( line.m_session ),
+			                         static_cast< unsigned >( line.m_attempt ) );
 			break;
 		}
 
@@ -219,35 +233,46 @@ namespace p2sr::coop {
 				return false;
 		} else if( std::strcmp( arguments[ 0 ], "split" ) == 0 ) {
 			parsed.m_kind = sync_kind_t::split;
-			if( count != 7 || !parse_int( arguments[ 3 ], 0, parsed.m_index ) || parsed.m_index >= static_cast< std::int32_t >( max_store_splits ) ||
+			if( count != 7 || !parse_int( arguments[ 3 ], 0, parsed.m_index ) ||
+			    parsed.m_index >= static_cast< std::int32_t >( max_store_splits ) ||
 			    !parse_int( arguments[ 4 ], 0, parsed.m_ticks ) || !parse_int( arguments[ 5 ], -1, pb ) ||
 			    !decode_token( arguments[ 6 ], parsed.m_name, sizeof( parsed.m_name ) ) || !parsed.m_name[ 0 ] )
 				return false;
 		} else if( std::strcmp( arguments[ 0 ], "stop" ) == 0 ) {
 			parsed.m_kind = sync_kind_t::stop;
-			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_ticks ) || !parse_int( arguments[ 4 ], 0, finished ) || finished > 1 ||
-			    !parse_int( arguments[ 5 ], 0, parsed.m_splits ) || parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) )
+			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_ticks ) ||
+			    !parse_int( arguments[ 4 ], 0, finished ) || finished > 1 ||
+			    !parse_int( arguments[ 5 ], 0, parsed.m_splits ) ||
+			    parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) )
 				return false;
 			parsed.m_finished = finished == 1;
 		} else if( std::strcmp( arguments[ 0 ], "fullgame_start" ) == 0 ) {
 			parsed.m_kind = sync_kind_t::fullgame_start;
-			if( count != 5 || !parse_int( arguments[ 3 ], 0, parsed.m_tick ) || !decode_token( arguments[ 4 ], parsed.m_name, sizeof( parsed.m_name ) ) || !parsed.m_name[ 0 ] )
+			if( count != 5 || !parse_int( arguments[ 3 ], 0, parsed.m_tick ) ||
+			    !decode_token( arguments[ 4 ], parsed.m_name, sizeof( parsed.m_name ) ) || !parsed.m_name[ 0 ] )
 				return false;
 		} else if( std::strcmp( arguments[ 0 ], "fullgame_split" ) == 0 ) {
 			parsed.m_kind = sync_kind_t::fullgame_split;
-			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_index ) || parsed.m_index >= static_cast< std::int32_t >( max_store_splits ) ||
-			    !parse_int( arguments[ 4 ], 0, parsed.m_ticks ) || !decode_token( arguments[ 5 ], parsed.m_name, sizeof( parsed.m_name ) ) || !parsed.m_name[ 0 ] )
+			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_index ) ||
+			    parsed.m_index >= static_cast< std::int32_t >( max_store_splits ) ||
+			    !parse_int( arguments[ 4 ], 0, parsed.m_ticks ) ||
+			    !decode_token( arguments[ 5 ], parsed.m_name, sizeof( parsed.m_name ) ) || !parsed.m_name[ 0 ] )
 				return false;
-		} else if( std::strcmp( arguments[ 0 ], "fullgame_level" ) == 0 || std::strcmp( arguments[ 0 ], "fullgame_resume" ) == 0 ) {
-			parsed.m_kind = std::strcmp( arguments[ 0 ], "fullgame_level" ) == 0 ? sync_kind_t::fullgame_level : sync_kind_t::fullgame_resume;
-			if( count != 7 || !parse_int( arguments[ 3 ], 0, parsed.m_splits ) || parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) ||
+		} else if( std::strcmp( arguments[ 0 ], "fullgame_level" ) == 0 ||
+		           std::strcmp( arguments[ 0 ], "fullgame_resume" ) == 0 ) {
+			parsed.m_kind = std::strcmp( arguments[ 0 ], "fullgame_level" ) == 0 ? sync_kind_t::fullgame_level
+			                                                                     : sync_kind_t::fullgame_resume;
+			if( count != 7 || !parse_int( arguments[ 3 ], 0, parsed.m_splits ) ||
+			    parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) ||
 			    !parse_int( arguments[ 4 ], 0, parsed.m_ticks ) || !parse_int( arguments[ 5 ], 0, parsed.m_tick ) ||
 			    !decode_token( arguments[ 6 ], parsed.m_map, sizeof( parsed.m_map ) ) || !parsed.m_map[ 0 ] )
 				return false;
 		} else if( std::strcmp( arguments[ 0 ], "fullgame_stop" ) == 0 ) {
 			parsed.m_kind = sync_kind_t::fullgame_stop;
-			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_ticks ) || !parse_int( arguments[ 4 ], 0, finished ) || finished > 1 ||
-			    !parse_int( arguments[ 5 ], 0, parsed.m_splits ) || parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) )
+			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_ticks ) ||
+			    !parse_int( arguments[ 4 ], 0, finished ) || finished > 1 ||
+			    !parse_int( arguments[ 5 ], 0, parsed.m_splits ) ||
+			    parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) )
 				return false;
 			parsed.m_finished = finished == 1;
 		} else if( std::strcmp( arguments[ 0 ], "reset_progress" ) == 0 ) {
@@ -263,14 +288,16 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	std::size_t format_pb_setting( const char* map, std::int32_t pb_ticks, const split_t* splits, std::size_t count, char* buffer, std::size_t size ) noexcept {
+	std::size_t format_pb_setting( const char* map, std::int32_t pb_ticks, const split_t* splits, std::size_t count,
+	                               char* buffer, std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return 0;
 
 		const std::size_t limit = size < max_pb_setting + 1 ? size : max_pb_setting + 1;
 		bool              whole{ };
 		std::size_t       written = encode( map, buffer, limit, whole );
-		const int         pb      = written && whole ? std::snprintf( buffer + written, limit - written, ",%d", line_time( pb_ticks ) ) : -1;
+		const int         pb =
+            written && whole ? std::snprintf( buffer + written, limit - written, ",%d", line_time( pb_ticks ) ) : -1;
 		if( pb < 0 || written + static_cast< std::size_t >( pb ) >= limit ) {
 			buffer[ 0 ] = '\0';
 			return 0;
@@ -289,7 +316,8 @@ namespace p2sr::coop {
 		return written;
 	}
 
-	bool parse_pb_setting( const char* value, const char* map, std::int32_t& pb_ticks, std::int32_t* splits, std::size_t capacity, std::size_t& count ) noexcept {
+	bool parse_pb_setting( const char* value, const char* map, std::int32_t& pb_ticks, std::int32_t* splits,
+	                       std::size_t capacity, std::size_t& count ) noexcept {
 		if( !value || !map || !map[ 0 ] )
 			return false;
 
@@ -345,7 +373,8 @@ namespace p2sr::coop {
 	}
 
 	bool parse_restart_answer( const char* text, restart_answer_t& answer ) noexcept {
-		constexpr restart_answer_t answers[]{ restart_answer_t::done, restart_answer_t::busy, restart_answer_t::refused };
+		constexpr restart_answer_t answers[]{ restart_answer_t::done, restart_answer_t::busy,
+		                                      restart_answer_t::refused };
 		for( const restart_answer_t candidate : answers ) {
 			if( text && std::strcmp( text, restart_answer_name( candidate ) ) == 0 ) {
 				answer = candidate;
@@ -375,8 +404,9 @@ namespace p2sr::coop {
 	}
 
 	bool parse_teleport_answer( const char* text, coop_teleport_answer_t& answer ) noexcept {
-		constexpr coop_teleport_answer_t answers[]{ coop_teleport_answer_t::done, coop_teleport_answer_t::refused, coop_teleport_answer_t::run_mode,
-		                                            coop_teleport_answer_t::off, coop_teleport_answer_t::busy, coop_teleport_answer_t::failed };
+		constexpr coop_teleport_answer_t answers[]{ coop_teleport_answer_t::done,     coop_teleport_answer_t::refused,
+		                                            coop_teleport_answer_t::run_mode, coop_teleport_answer_t::off,
+		                                            coop_teleport_answer_t::busy,     coop_teleport_answer_t::failed };
 		for( const coop_teleport_answer_t candidate : answers ) {
 			if( text && std::strcmp( text, teleport_answer_name( candidate ) ) == 0 ) {
 				answer = candidate;
@@ -386,15 +416,20 @@ namespace p2sr::coop {
 		return false;
 	}
 
-	std::size_t format_teleport_request( const char* id, const teleport_request_t& request, char* buffer, std::size_t size ) noexcept {
+	std::size_t format_teleport_request( const char* id, const teleport_request_t& request, char* buffer,
+	                                     std::size_t size ) noexcept {
 		const vector_t& position = request.m_position;
 		const vector_t& angles   = request.m_angles;
 		const vector_t& velocity = request.m_velocity;
-		const int       written  = std::snprintf( buffer, size, "%s %s %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f", teleport_line_kind, id ? id : "", static_cast< double >( position.m_x ),
-		                                          static_cast< double >( position.m_y ), static_cast< double >( position.m_z ), static_cast< double >( angles.m_x ),
-		                                          static_cast< double >( angles.m_y ), static_cast< double >( angles.m_z ), static_cast< double >( velocity.m_x ),
-		                                          static_cast< double >( velocity.m_y ), static_cast< double >( velocity.m_z ) );
-		if( !id || written <= 0 || static_cast< std::size_t >( written ) >= size || static_cast< std::size_t >( written ) > max_coop_line ) {
+		const int       written  = std::snprintf( buffer, size, "%s %s %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f",
+		                                          teleport_line_kind, id ? id : "", static_cast< double >( position.m_x ),
+		                                          static_cast< double >( position.m_y ), static_cast< double >( position.m_z ),
+		                                          static_cast< double >( angles.m_x ), static_cast< double >( angles.m_y ),
+		                                          static_cast< double >( angles.m_z ), static_cast< double >( velocity.m_x ),
+		                                          static_cast< double >( velocity.m_y ),
+		                                          static_cast< double >( velocity.m_z ) );
+		if( !id || written <= 0 || static_cast< std::size_t >( written ) >= size ||
+		    static_cast< std::size_t >( written ) > max_coop_line ) {
 			if( size > 0 )
 				buffer[ 0 ] = '\0';
 			return 0;
@@ -402,7 +437,8 @@ namespace p2sr::coop {
 		return static_cast< std::size_t >( written );
 	}
 
-	bool parse_teleport_request( std::int32_t count, const char* const* arguments, char* id, std::size_t id_size, teleport_request_t& request ) noexcept {
+	bool parse_teleport_request( std::int32_t count, const char* const* arguments, char* id, std::size_t id_size,
+	                             teleport_request_t& request ) noexcept {
 		if( count != 10 || !arguments || !arguments[ 0 ] || !id || id_size == 0 )
 			return false;
 
@@ -410,7 +446,9 @@ namespace p2sr::coop {
 		const char*       text   = arguments[ 0 ];
 		const std::size_t length = std::strlen( text );
 		const std::size_t before = std::strspn( text, "0123456789" );
-		if( before == 0 || text[ before ] != '.' || std::strspn( text + before + 1, "0123456789" ) != length - before - 1 || before + 1 == length || length >= id_size )
+		if( before == 0 || text[ before ] != '.' ||
+		    std::strspn( text + before + 1, "0123456789" ) != length - before - 1 || before + 1 == length ||
+		    length >= id_size )
 			return false;
 
 		float numbers[ 9 ]{ };
@@ -421,12 +459,15 @@ namespace p2sr::coop {
 				return false;
 			char* end{ };
 			numbers[ index ] = std::strtof( word, &end );
-			if( end == word || *end || !std::isfinite( numbers[ index ] ) || std::fabs( numbers[ index ] ) > max_teleport_value )
+			if( end == word || *end || !std::isfinite( numbers[ index ] ) ||
+			    std::fabs( numbers[ index ] ) > max_teleport_value )
 				return false;
 		}
 
 		std::memcpy( id, text, length + 1 );
-		request = { { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] }, { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] }, { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] } };
+		request = { { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] },
+		            { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] },
+		            { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] } };
 		return true;
 	}
 
@@ -438,7 +479,8 @@ namespace p2sr::coop {
 
 	bool Link::install( const link_sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_timer || !sources.m_role || !sources.m_partner || !sources.m_send || !sources.m_set_setting || !sources.m_partner_setting )
+		if( !sources.m_events || !sources.m_timer || !sources.m_role || !sources.m_partner || !sources.m_send ||
+		    !sources.m_set_setting || !sources.m_partner_setting )
 			return false;
 
 		m_sources = sources;
@@ -449,10 +491,14 @@ namespace p2sr::coop {
 		}
 
 		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
-		                   events.add_listener< level_end_event_t >( &on_level_end, this ) && events.add_listener< coop_level_resume_event_t >( &on_coop_resume, this ) &&
-		                   events.add_listener< timer_start_event_t >( &on_timer_start, this ) && events.add_listener< timer_split_event_t >( &on_timer_split, this ) &&
-		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) && events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) &&
+		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+		                   events.add_listener< level_start_event_t >( &on_level_start, this ) &&
+		                   events.add_listener< level_end_event_t >( &on_level_end, this ) &&
+		                   events.add_listener< coop_level_resume_event_t >( &on_coop_resume, this ) &&
+		                   events.add_listener< timer_start_event_t >( &on_timer_start, this ) &&
+		                   events.add_listener< timer_split_event_t >( &on_timer_split, this ) &&
+		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) &&
+		                   events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) &&
 		                   events.add_listener< frame_event_t >( &on_frame, this );
 		if( !added )
 			remove( );
@@ -507,7 +553,8 @@ namespace p2sr::coop {
 	}
 
 	bool Link::connected( coop_role_t role ) const {
-		return m_sources.m_events && m_sources.m_role( m_sources.m_context ) == role && m_sources.m_partner( m_sources.m_context ) == coop_partner_t::p2sr;
+		return m_sources.m_events && m_sources.m_role( m_sources.m_context ) == role &&
+		       m_sources.m_partner( m_sources.m_context ) == coop_partner_t::p2sr;
 	}
 
 	void Link::follow_role( ) {
@@ -569,7 +616,7 @@ namespace p2sr::coop {
 			line.m_kind                      = sync_kind_t::split;
 			line.m_index                     = static_cast< std::int32_t >( m_host.m_splits_sent );
 			line.m_ticks                     = split.m_split.m_ticks;
-			line.m_pb_ticks                  = split.m_pb_delta == no_time ? no_time : split.m_split.m_ticks - split.m_pb_delta;
+			line.m_pb_ticks = split.m_pb_delta == no_time ? no_time : split.m_split.m_ticks - split.m_pb_delta;
 			copy_text( line.m_name, split.m_split.m_name );
 			if( !host_send( line ) )
 				return;
@@ -630,7 +677,8 @@ namespace p2sr::coop {
 		}
 		// a host spawn line goes to the spawn fix as it is, the link on or not.
 		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], spawn_line_kind ) == 0 ) {
-			if( !connected( coop_role_t::guest ) || !m_spawn_listener || !m_spawn_listener( m_spawn_context, count - 1, arguments + 1 ) )
+			if( !connected( coop_role_t::guest ) || !m_spawn_listener ||
+			    !m_spawn_listener( m_spawn_context, count - 1, arguments + 1 ) )
 				return false;
 			++m_lines;
 			return true;
@@ -724,10 +772,13 @@ namespace p2sr::coop {
 		if( !attempt.m_start_applied )
 			return;
 
-		for( ; attempt.m_applied < attempt.m_splits.size( ) && attempt.m_splits[ attempt.m_applied ].m_received; ++attempt.m_applied )
-			timer.follow_split( attempt.m_splits[ attempt.m_applied ].m_name, attempt.m_splits[ attempt.m_applied ].m_ticks );
+		for( ; attempt.m_applied < attempt.m_splits.size( ) && attempt.m_splits[ attempt.m_applied ].m_received;
+		     ++attempt.m_applied )
+			timer.follow_split( attempt.m_splits[ attempt.m_applied ].m_name,
+			                    attempt.m_splits[ attempt.m_applied ].m_ticks );
 
-		if( attempt.m_stop && !attempt.m_stop_applied && attempt.m_applied >= static_cast< std::size_t >( attempt.m_stop_splits ) ) {
+		if( attempt.m_stop && !attempt.m_stop_applied &&
+		    attempt.m_applied >= static_cast< std::size_t >( attempt.m_stop_splits ) ) {
 			attempt.m_stop_applied = true;
 			timer.follow_stop( attempt.m_stop_ticks, attempt.m_stop_finished );
 		}
@@ -775,7 +826,8 @@ namespace p2sr::coop {
 	// the run's time and splits now, at tick on map: the next level or resume line.
 	void Link::host_fullgame_level( std::int32_t tick, const char* map, host_level_t& level ) {
 		const fullgame::Timer* timer = m_sources.m_fullgame;
-		if( m_role != coop_role_t::host || !m_host_fullgame.m_running || !timer || timer->state( ) != timer::timer_state_t::running )
+		if( m_role != coop_role_t::host || !m_host_fullgame.m_running || !timer ||
+		    timer->state( ) != timer::timer_state_t::running )
 			return;
 
 		level.m_set    = true;
@@ -866,7 +918,8 @@ namespace p2sr::coop {
 			// the same split (levels between chapter splits). a level's resume
 			// line has its level line's time.
 			if( static_cast< std::size_t >( line.m_splits ) < run.m_applied ||
-			    ( run.m_level && ( line.m_splits < run.m_level_splits || ( line.m_splits == run.m_level_splits && line.m_ticks < run.m_level_ticks ) ) ) ) {
+			    ( run.m_level && ( line.m_splits < run.m_level_splits ||
+			                       ( line.m_splits == run.m_level_splits && line.m_ticks < run.m_level_ticks ) ) ) ) {
 				++m_dropped;
 				return false;
 			}
@@ -984,7 +1037,8 @@ namespace p2sr::coop {
 		follow_role( );
 		char      text[ max_coop_line + 1 ];
 		const int written = std::snprintf( text, sizeof( text ), "%s %s", swap_line_kind, message );
-		if( !linked( coop_role_t::host ) || written <= 0 || static_cast< std::size_t >( written ) >= sizeof( text ) || !m_sources.m_send( m_sources.m_context, text ) )
+		if( !linked( coop_role_t::host ) || written <= 0 || static_cast< std::size_t >( written ) >= sizeof( text ) ||
+		    !m_sources.m_send( m_sources.m_context, text ) )
 			return false;
 
 		++m_lines;
@@ -997,7 +1051,8 @@ namespace p2sr::coop {
 
 		follow_role( );
 		const coop_role_t role = m_sources.m_role( m_sources.m_context );
-		return role != coop_role_t::none && linked( role ) && m_sources.m_set_setting( m_sources.m_context, swap_setting, value );
+		return role != coop_role_t::none && linked( role ) &&
+		       m_sources.m_set_setting( m_sources.m_context, swap_setting, value );
 	}
 
 	const char* Link::partner_swap( ) const {
@@ -1073,7 +1128,8 @@ namespace p2sr::coop {
 	}
 
 	bool Link::host_leads_mode( ) const {
-		return m_host_mode && m_sources.m_events && m_sources.m_role( m_sources.m_context ) == m_mode_role && connected( coop_role_t::guest );
+		return m_host_mode && m_sources.m_events && m_sources.m_role( m_sources.m_context ) == m_mode_role &&
+		       connected( coop_role_t::guest );
 	}
 
 	void Link::on_frame( void* context, const frame_event_t& event ) {
@@ -1106,7 +1162,8 @@ namespace p2sr::coop {
 			return false;
 
 		char id[ sizeof( m_restart_pending ) ];
-		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ), static_cast< unsigned >( m_restart_request + 1 ) );
+		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ),
+		               static_cast< unsigned >( m_restart_request + 1 ) );
 		if( !m_sources.m_set_setting( m_sources.m_context, restart_setting, id ) )
 			return false;
 
@@ -1150,21 +1207,26 @@ namespace p2sr::coop {
 		// each request is acted on once, whatever the answer.
 		copy_text( m_restart_seen, value );
 		const char* dot = std::strchr( value, '.' );
-		if( !dot || dot == value || !dot[ 1 ] || std::strspn( value, "0123456789." ) != std::strlen( value ) || std::strchr( dot + 1, '.' ) )
+		if( !dot || dot == value || !dot[ 1 ] || std::strspn( value, "0123456789." ) != std::strlen( value ) ||
+		    std::strchr( dot + 1, '.' ) )
 			return;
 
-		const restart_answer_t answer = m_restart_listener ? m_restart_listener( m_restart_context ) : restart_answer_t::refused;
+		const restart_answer_t answer = m_restart_listener ? m_restart_listener( m_restart_context )
+		                                                   : restart_answer_t::refused;
 		if( answer == restart_answer_t::done )
 			++m_restarts;
 		char      text[ 64 ];
-		const int written = std::snprintf( text, sizeof( text ), "%s %s %s", restart_line_kind, value, restart_answer_name( answer ) );
-		if( written > 0 && static_cast< std::size_t >( written ) < sizeof( text ) && m_sources.m_send( m_sources.m_context, text ) )
+		const int written = std::snprintf( text, sizeof( text ), "%s %s %s", restart_line_kind, value,
+		                                   restart_answer_name( answer ) );
+		if( written > 0 && static_cast< std::size_t >( written ) < sizeof( text ) &&
+		    m_sources.m_send( m_sources.m_context, text ) )
 			++m_lines;
 	}
 
 	bool Link::guest_take_restart( std::int32_t count, const char* const* arguments ) {
 		restart_answer_t answer{ };
-		if( count != 2 || !arguments[ 0 ] || !connected( coop_role_t::guest ) || !parse_restart_answer( arguments[ 1 ], answer ) )
+		if( count != 2 || !arguments[ 0 ] || !connected( coop_role_t::guest ) ||
+		    !parse_restart_answer( arguments[ 1 ], answer ) )
 			return false;
 		// only the latest request's answer counts, and only once.
 		if( !m_restart_pending[ 0 ] || std::strcmp( arguments[ 0 ], m_restart_pending ) != 0 )
@@ -1214,8 +1276,10 @@ namespace p2sr::coop {
 
 		char id[ sizeof( m_teleport_pending ) ];
 		char line[ max_coop_line + 1 ];
-		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ), static_cast< unsigned >( m_teleport_request + 1 ) );
-		if( !format_teleport_request( id, request, line, sizeof( line ) ) || !m_sources.m_ask( m_sources.m_context, line ) )
+		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ),
+		               static_cast< unsigned >( m_teleport_request + 1 ) );
+		if( !format_teleport_request( id, request, line, sizeof( line ) ) ||
+		    !m_sources.m_ask( m_sources.m_context, line ) )
 			return false;
 
 		++m_teleport_request;
@@ -1227,8 +1291,8 @@ namespace p2sr::coop {
 
 	bool Link::receive_ask( std::int32_t count, const char* const* arguments ) {
 		// only a guest of the teleport protocol asks; anything else is dropped.
-		if( !m_sources.m_events || !connected( coop_role_t::host ) || partner_protocol( ) < coop_teleport_protocol || count < 1 || !arguments || !arguments[ 0 ] ||
-		    std::strcmp( arguments[ 0 ], teleport_line_kind ) != 0 )
+		if( !m_sources.m_events || !connected( coop_role_t::host ) || partner_protocol( ) < coop_teleport_protocol ||
+		    count < 1 || !arguments || !arguments[ 0 ] || std::strcmp( arguments[ 0 ], teleport_line_kind ) != 0 )
 			return false;
 
 		teleport_follow_role( );
@@ -1237,19 +1301,23 @@ namespace p2sr::coop {
 		if( !parse_teleport_request( count - 1, arguments + 1, id, sizeof( id ), request ) )
 			return false;
 
-		const coop_teleport_answer_t answer = m_teleport_listener ? m_teleport_listener( m_teleport_context, request ) : coop_teleport_answer_t::off;
+		const coop_teleport_answer_t answer = m_teleport_listener ? m_teleport_listener( m_teleport_context, request )
+		                                                          : coop_teleport_answer_t::off;
 		if( answer == coop_teleport_answer_t::done )
 			++m_teleports;
 		char      text[ 64 ];
-		const int written = std::snprintf( text, sizeof( text ), "%s %s %s", teleport_line_kind, id, teleport_answer_name( answer ) );
-		if( written > 0 && static_cast< std::size_t >( written ) < sizeof( text ) && m_sources.m_send( m_sources.m_context, text ) )
+		const int written = std::snprintf( text, sizeof( text ), "%s %s %s", teleport_line_kind, id,
+		                                   teleport_answer_name( answer ) );
+		if( written > 0 && static_cast< std::size_t >( written ) < sizeof( text ) &&
+		    m_sources.m_send( m_sources.m_context, text ) )
 			++m_lines;
 		return true;
 	}
 
 	bool Link::guest_take_teleport( std::int32_t count, const char* const* arguments ) {
 		coop_teleport_answer_t answer{ };
-		if( count != 2 || !arguments[ 0 ] || !connected( coop_role_t::guest ) || !parse_teleport_answer( arguments[ 1 ], answer ) )
+		if( count != 2 || !arguments[ 0 ] || !connected( coop_role_t::guest ) ||
+		    !parse_teleport_answer( arguments[ 1 ], answer ) )
 			return false;
 		// only the latest request's answer counts, and only once.
 		teleport_follow_role( );
@@ -1271,7 +1339,8 @@ namespace p2sr::coop {
 		follow_role( );
 		char      text[ max_coop_line + 1 ];
 		const int written = std::snprintf( text, sizeof( text ), "%s %s", spawn_line_kind, message );
-		if( !connected( coop_role_t::host ) || written <= 0 || static_cast< std::size_t >( written ) >= sizeof( text ) || !m_sources.m_send( m_sources.m_context, text ) )
+		if( !connected( coop_role_t::host ) || written <= 0 ||
+		    static_cast< std::size_t >( written ) >= sizeof( text ) || !m_sources.m_send( m_sources.m_context, text ) )
 			return false;
 
 		++m_lines;
@@ -1284,7 +1353,8 @@ namespace p2sr::coop {
 
 		follow_role( );
 		const coop_role_t role = m_sources.m_role( m_sources.m_context );
-		return role != coop_role_t::none && connected( role ) && m_sources.m_set_setting( m_sources.m_context, spawn_setting, value );
+		return role != coop_role_t::none && connected( role ) &&
+		       m_sources.m_set_setting( m_sources.m_context, spawn_setting, value );
 	}
 
 	const char* Link::partner_spawn( ) const {
@@ -1304,7 +1374,8 @@ namespace p2sr::coop {
 			return;
 
 		char value[ max_pb_setting + 1 ];
-		if( !format_pb_setting( timer.map( ), timer.pb_ticks( ), timer.pb_splits( ), timer.pb_split_count( ), value, sizeof( value ) ) ||
+		if( !format_pb_setting( timer.map( ), timer.pb_ticks( ), timer.pb_splits( ), timer.pb_split_count( ), value,
+		                        sizeof( value ) ) ||
 		    std::strcmp( value, m_published ) == 0 )
 			return;
 		if( m_sources.m_set_setting( m_sources.m_context, pb_setting, value ) )
@@ -1318,7 +1389,8 @@ namespace p2sr::coop {
 
 		std::int32_t pb{ };
 		std::size_t  count{ };
-		if( parse_pb_setting( m_sources.m_partner_setting( m_sources.m_context, pb_setting ), timer.map( ), pb, m_partner_splits.data( ), m_partner_splits.size( ), count ) ) {
+		if( parse_pb_setting( m_sources.m_partner_setting( m_sources.m_context, pb_setting ), timer.map( ), pb,
+		                      m_partner_splits.data( ), m_partner_splits.size( ), count ) ) {
 			m_partner_pb          = pb;
 			m_partner_split_count = count;
 		} else {
@@ -1443,26 +1515,40 @@ namespace p2sr::coop {
 		if( role == coop_role_t::none )
 			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: not in coop" );
 		else if( partner != coop_partner_t::p2sr )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: partner %s, each player times alone", coop_partner_name( partner ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: partner %s, each player times alone",
+			               coop_partner_name( partner ) );
 		else if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: off, each player times alone" );
 		else if( role == coop_role_t::host )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: host, attempt %u, fullgame run %u, %u lines sent, partner PB %s", static_cast< unsigned >( m_host.m_attempt ),
-			               static_cast< unsigned >( m_host_fullgame.m_attempt ), static_cast< unsigned >( m_lines ), m_partner_pb == no_time ? "unknown" : "known" );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   coop link: host, attempt %u, fullgame run %u, %u lines sent, partner PB %s",
+			               static_cast< unsigned >( m_host.m_attempt ),
+			               static_cast< unsigned >( m_host_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
+			               m_partner_pb == no_time ? "unknown" : "known" );
 		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: guest, following the host's attempt %u and fullgame run %u, %u lines taken, %u stale, partner PB %s",
-			               static_cast< unsigned >( m_guest.m_attempt ), static_cast< unsigned >( m_guest_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   coop link: guest, following the host's attempt %u and fullgame run %u, %u lines "
+			               "taken, %u stale, partner PB %s",
+			               static_cast< unsigned >( m_guest.m_attempt ),
+			               static_cast< unsigned >( m_guest_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
 			               static_cast< unsigned >( m_dropped ), m_partner_pb == no_time ? "unknown" : "known" );
 		print( context, line );
 
 		// who restarts what: either player restarts a chamber through
 		// the host's server; a run only through the host's client.
 		if( role == coop_role_t::host && partner == coop_partner_t::p2sr )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop restart: the guest's Restart asks this client, %u taken", static_cast< unsigned >( m_restarts ) );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   coop restart: the guest's Restart asks this client, %u taken",
+			               static_cast< unsigned >( m_restarts ) );
 		else if( role == coop_role_t::guest && partner == coop_partner_t::p2sr )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop restart: a chamber through the host's server, a run asked of the host's client, %u asked", static_cast< unsigned >( m_restarts ) );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   coop restart: a chamber through the host's server, a run asked of the host's "
+			               "client, %u asked",
+			               static_cast< unsigned >( m_restarts ) );
 		else if( role == coop_role_t::guest )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop restart: a chamber through the host's server; only the host resets a run, their game doesn't run P2SR Client" );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   coop restart: a chamber through the host's server; only the host resets a run, "
+			               "their game doesn't run P2SR Client" );
 		else
 			return;
 		print( context, line );

@@ -36,8 +36,8 @@ namespace p2sr {
 
 	// one attempt, written once when it ends.
 	struct attempt_t {
-		char             m_map[ max_store_map ];            // map file name; for fullgame, the run's first map
-		char             m_category[ max_store_category ];  // "cm" for challenge mode, else the fullgame or trigger category
+		char m_map[ max_store_map ];            // map file name; for fullgame, the run's first map
+		char m_category[ max_store_category ];  // "cm" for challenge mode, else the fullgame or trigger category
 		attempt_result_t m_result;
 		std::int32_t     m_ticks;                   // final time, or the time at the reset
 		std::int64_t     m_started_at;              // when the attempt started
@@ -50,10 +50,10 @@ namespace p2sr {
 	// panel, the main menu and the HUD show. WR and board rank come from the
 	// leaderboard cache, not from here.
 	struct chamber_stats_t {
-		std::int32_t  m_pb_ticks;            // the better of m_local_pb_ticks and m_board_pb_ticks; no_time without either
-		std::uint32_t m_attempts;            // every attempt, finished or reset
-		std::uint32_t m_finished;            // finished attempts
-		std::int64_t  m_last_attempt_at;     // 0 when never played
+		std::int32_t  m_pb_ticks;         // the better of m_local_pb_ticks and m_board_pb_ticks; no_time without either
+		std::uint32_t m_attempts;         // every attempt, finished or reset
+		std::uint32_t m_finished;         // finished attempts
+		std::int64_t  m_last_attempt_at;  // 0 when never played
 		std::uint32_t m_session_attempts;    // attempts in the current session
 		std::int32_t  m_session_best_ticks;  // no_time without a finished attempt this session
 		std::int32_t  m_local_pb_ticks;      // the best finished run-mode attempt; no_time without one
@@ -162,11 +162,13 @@ namespace p2sr {
 		// reads from the cache. false or 0 when there is nothing.
 		bool        chamber( const char* map, const char* category, chamber_stats_t& stats ) const;
 		bool        session( session_stats_t& stats ) const;
-		std::size_t history( const char* map, const char* category, std::int32_t* ticks, std::size_t capacity ) const;  // last finished times, oldest first
+		std::size_t history( const char* map, const char* category, std::int32_t* ticks,
+		                     std::size_t capacity ) const;  // last finished times, oldest first
 		std::size_t pb_splits( const char* map, const char* category, split_t* splits, std::size_t capacity ) const;
 		std::size_t gold_splits( const char* map, const char* category, split_t* splits, std::size_t capacity ) const;
-		std::size_t recent_pbs( pb_t* pbs, std::size_t capacity ) const;                  // newest first
-		std::size_t demos( const char* map, demo_t* demos, std::size_t capacity ) const;  // newest first; null map lists every map
+		std::size_t recent_pbs( pb_t* pbs, std::size_t capacity ) const;  // newest first
+		std::size_t demos( const char* map, demo_t* demos,
+		                   std::size_t capacity ) const;  // newest first; null map lists every map
 
 		// a chamber's PBs, newest first: each with the time it replaced
 		// (no_time for the first) and when it was set. from the cache, like
@@ -180,7 +182,8 @@ namespace p2sr {
 		// add up to m_attempts - m_finished. from the cache; returns the number
 		// of counts filled (the furthest segment with a reset, plus one), 0
 		// without a reset. at most max_store_splits + 1 entries are kept.
-		std::size_t reset_segments( const char* map, const char* category, std::uint32_t* counts, std::size_t capacity ) const;
+		std::size_t reset_segments( const char* map, const char* category, std::uint32_t* counts,
+		                            std::size_t capacity ) const;
 
 		// the leaderboard cache: raw responses by request key. reading may
 		// block, so it is for the network worker, never the game thread.
@@ -207,8 +210,8 @@ namespace p2sr {
 		// and gold_splits( ) holds the imported golds. the board PB
 		// counts like set_board_pbs' times in chamber( ). queued like every
 		// write, in one transaction.
-		void import_board( const char* category, const board_pb_t* pbs, std::size_t pb_count, const pb_t* history, std::size_t history_count, const board_gold_t* golds,
-		                   std::size_t gold_count );
+		void import_board( const char* category, const board_pb_t* pbs, std::size_t pb_count, const pb_t* history,
+		                   std::size_t history_count, const board_gold_t* golds, std::size_t gold_count );
 
 		// a chamber's run history imported from another timer, kept
 		// on disk beside the player's own and marked with its source. it
@@ -220,7 +223,8 @@ namespace p2sr {
 		// pb_history( ) and recent_pbs( ) its PB history (pb_t's map and
 		// category are the import's). queued like every write, in one
 		// transaction.
-		void import_splits( const splits_import_t& import, const split_t* pb_splits, std::size_t pb_count, const split_t* golds, std::size_t gold_count, const pb_t* history,
+		void import_splits( const splits_import_t& import, const split_t* pb_splits, std::size_t pb_count,
+		                    const split_t* golds, std::size_t gold_count, const pb_t* history,
 		                    std::size_t history_count );
 
 		// removes what import_splits and import_attempts brought from
@@ -238,7 +242,8 @@ namespace p2sr {
 		// attempt that starts within import_overlap_seconds of one the
 		// player recorded here for the same chamber is that attempt and is
 		// left out. queued like every write, in one transaction; any thread.
-		void import_attempts( const char* source, const imported_attempt_t* attempts, std::size_t attempt_count, const split_t* splits, std::size_t split_count );
+		void import_attempts( const char* source, const imported_attempt_t* attempts, std::size_t attempt_count,
+		                      const split_t* splits, std::size_t split_count );
 
 	private:
 		// data/store.cpp: the implementing task owns this type, so the database

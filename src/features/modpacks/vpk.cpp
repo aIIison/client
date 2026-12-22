@@ -59,7 +59,8 @@ namespace p2sr::modpacks {
 	bool read_vpk_header( const std::string& bytes, vpk_header_t& header ) {
 		std::size_t   at{ };
 		std::uint32_t signature{ };
-		if( !read_value( bytes, at, signature ) || !read_value( bytes, at, header.m_version ) || !read_value( bytes, at, header.m_tree_size ) || signature != vpk_signature )
+		if( !read_value( bytes, at, signature ) || !read_value( bytes, at, header.m_version ) ||
+		    !read_value( bytes, at, header.m_tree_size ) || signature != vpk_signature )
 			return false;
 		if( header.m_version != 1 && header.m_version != 2 )
 			return false;
@@ -106,8 +107,9 @@ namespace p2sr::modpacks {
 					std::uint16_t archive{ };
 					std::uint32_t length{ };
 					std::uint16_t terminator{ };
-					if( !read_value( bytes, at, file.m_crc ) || !read_value( bytes, at, preload ) || !read_value( bytes, at, archive ) ||
-					    !read_value( bytes, at, file.m_offset ) || !read_value( bytes, at, length ) || !read_value( bytes, at, terminator ) ||
+					if( !read_value( bytes, at, file.m_crc ) || !read_value( bytes, at, preload ) ||
+					    !read_value( bytes, at, archive ) || !read_value( bytes, at, file.m_offset ) ||
+					    !read_value( bytes, at, length ) || !read_value( bytes, at, terminator ) ||
 					    terminator != entry_terminator || preload > end - at )
 						return false;
 
@@ -148,7 +150,8 @@ namespace p2sr::modpacks {
 				write_string( body, folder );
 				for( const vpk_file_t* file : entries ) {
 					const std::size_t slash = file->m_path.rfind( '/' );
-					const std::string leaf  = slash == std::string::npos ? file->m_path : file->m_path.substr( slash + 1 );
+					const std::string leaf  = slash == std::string::npos ? file->m_path
+					                                                     : file->m_path.substr( slash + 1 );
 					const std::size_t dot   = leaf.rfind( '.' );
 					write_string( body, dot == std::string::npos ? leaf : leaf.substr( 0, dot ) );
 					write_value< std::uint32_t >( body, file->m_crc );

@@ -90,7 +90,9 @@ int main( int count, char** arguments ) {
 	const int   position = options.m_hidden ? -32000 : CW_USEDEFAULT;
 	RECT        frame{ 0, 0, options.m_width, options.m_height };
 	AdjustWindowRectEx( &frame, style, FALSE, extended );
-	const HWND window = CreateWindowExW( extended, L"p2sr_ui_sandbox", L"P2SR UI sandbox", style, position, position, frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, window_class.hInstance, nullptr );
+	const HWND window = CreateWindowExW( extended, L"p2sr_ui_sandbox", L"P2SR UI sandbox", style, position, position,
+	                                     frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr,
+	                                     window_class.hInstance, nullptr );
 	if( !window )
 		return 1;
 
@@ -112,11 +114,15 @@ int main( int count, char** arguments ) {
 	parameters.hDeviceWindow        = window;
 	parameters.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 	IDirect3DDevice9* device{ };
-	const HRESULT     created = direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters, &device );
+	const HRESULT     created = direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window,
+	                                                    D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE,
+	                                                    &parameters, &device );
 	if( FAILED( created ) ) {
 		// a D3D9 device can't be made while another program (a game) holds
 		// the display in exclusive fullscreen; try again once it doesn't.
-		std::printf( created == D3DERR_DEVICELOST ? "couldn't create a D3D9 device: another program is in exclusive fullscreen\n" : "couldn't create a D3D9 device\n" );
+		std::printf( created == D3DERR_DEVICELOST
+		                 ? "couldn't create a D3D9 device: another program is in exclusive fullscreen\n"
+		                 : "couldn't create a D3D9 device\n" );
 		direct3d->Release( );
 		return 1;
 	}

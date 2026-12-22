@@ -37,7 +37,8 @@ namespace p2sr::game_options {
 
 		// per page: its id in Settings' navigation, its screen and its title.
 		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls" };
-		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls" };
+		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio",
+		                                                       "game_options_controls" };
 		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls" };
 
 		GameOptionsScreen( ) = default;

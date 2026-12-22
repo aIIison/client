@@ -17,7 +17,8 @@ namespace p2sr::boot {
 			if( os::find_module( path.c_str( ) ) == loaded )
 				return true;
 
-			problem = std::string{ "another " } + dxvk_module_name + " was loaded first, from " + os::module_path( loaded );
+			problem = std::string{ "another " } + dxvk_module_name + " was loaded first, from " +
+			          os::module_path( loaded );
 			return false;
 		}
 

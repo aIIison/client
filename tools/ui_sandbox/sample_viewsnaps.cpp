@@ -32,7 +32,9 @@ namespace p2sr::sandbox {
 
 	bool SampleViewsnaps::start( const std::string& state ) {
 		// the shipped base set; the sandbox's own routes stay in memory.
-		m_base_folder = ( std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "src" / "features" / "viewsnaps" / "base" ).u8string( );
+		m_base_folder = ( std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "src" /
+		                  "features" / "viewsnaps" / "base" )
+		                    .u8string( );
 		if( state == "menu" )
 			m_map.clear( );
 		if( state == "empty" )
@@ -43,7 +45,9 @@ namespace p2sr::sandbox {
 		if( page ) {
 			std::error_code error;
 			const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-			m_user_folder         = ( std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_viewsnaps_" + std::to_string( stamp ) ) ).u8string( );
+			m_user_folder         = ( std::filesystem::temp_directory_path( error ) /
+                              ( "p2sr_ui_sandbox_viewsnaps_" + std::to_string( stamp ) ) )
+			                    .u8string( );
 			for( const viewsnaps::route_file_t& file : viewsnaps::read_route_files( m_base_folder, true ) ) {
 				if( file.m_map != "sp_a3_crazy_box" )
 					continue;

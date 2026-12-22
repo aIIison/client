@@ -113,7 +113,8 @@ namespace p2sr::crosshair {
 	inline constexpr const char* map_lock_note{ "Locked while a map is loaded: change it from the main menu" };
 	// and for a whole Run mode attempt, its maps and the menu between them:
 	// what the first map had stays until the attempt ends.
-	inline constexpr const char* attempt_lock_note{ "Locked for the Run mode attempt: change it once the attempt ends" };
+	inline constexpr const char* attempt_lock_note{
+	    "Locked for the Run mode attempt: change it once the attempt ends" };
 
 	// split screen's slots, each with its own view and portal gun.
 	inline constexpr std::size_t split_slots{ 2 };
@@ -296,8 +297,8 @@ namespace p2sr::crosshair {
 		// the folder listed again into the choices; true when a list changed.
 		bool        scan( );
 		void        fill_lists( ) noexcept;
-		static void fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count, const picture_names_t& names, const char* prefix,
-		                          const char* kind ) noexcept;
+		static void fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count,
+		                          const picture_names_t& names, const char* prefix, const char* kind ) noexcept;
 		// loads the chosen pictures, the ones whose choice changed only;
 		// a picture that can't be used is toasted and the shapes stay.
 		void load_pictures( bool toast );
@@ -329,15 +330,17 @@ namespace p2sr::crosshair {
 		bool                m_resolution{ };  // Scale with resolution is on
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
-		bool                m_split{ };                                 // split screen: a set for each slot's view
-		bool                m_slot_draws[ split_slots ]{ true, true };  // whether each slot's HUD draws the crosshair; only the first outside split screen
-		bool                m_views_shown[ split_slots ]{ };            // split screen: each slot's view is on the screen
-		std::int32_t        m_centres[ split_slots ][ 2 ]{ };           // split screen: each view's centre from the screen's
-		quickhud_state_t    m_states[ split_slots ]{ };                 // each slot's; only the first outside split screen
-		rect_list_t         m_rects{ };
-		int                 m_preview{ -1 };  // which of the two preview names is shown; -1 none
+		bool                m_split{ };  // split screen: a set for each slot's view
+		bool                m_slot_draws[ split_slots ]{
+            true, true };  // whether each slot's HUD draws the crosshair; only the first outside split screen
+		bool             m_views_shown[ split_slots ]{ };   // split screen: each slot's view is on the screen
+		std::int32_t     m_centres[ split_slots ][ 2 ]{ };  // split screen: each view's centre from the screen's
+		quickhud_state_t m_states[ split_slots ]{ };        // each slot's; only the first outside split screen
+		rect_list_t      m_rects{ };
+		int              m_preview{ -1 };  // which of the two preview names is shown; -1 none
 
-		std::array< setting_id_t, option_count + 1 > m_settings{ };  // the options' and the size row's, to tell their changes from others'
+		std::array< setting_id_t, option_count + 1 >
+		    m_settings{ };  // the options' and the size row's, to tell their changes from others'
 
 		// the pictures: the folder, the lists the choices point into (a
 		// shapes entry first, then the names, then a null id), and what is

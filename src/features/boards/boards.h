@@ -146,7 +146,8 @@ namespace p2sr::boards {
 		// (kept, clamped to the board); asks like lookup. while comparison
 		// is the WR or a chosen board run, the panel says which run the
 		// timer compares against and how far its splits got.
-		void panel( const char* map, board_panel_t& panel, timer::comparison_t comparison = timer::comparison_t::personal_best );
+		void panel( const char* map, board_panel_t& panel,
+		            timer::comparison_t comparison = timer::comparison_t::personal_best );
 
 		// Compare against this run on a board place (a row's m_entry): its run
 		// becomes the chamber's chosen run, and its splits are fetched (the
@@ -190,14 +191,16 @@ namespace p2sr::boards {
 		// unknown without such a run (best_segments, or a board not known
 		// yet), downloading, no_demo, offline or download_failed.
 		// a coop run has a demo from each player: robot picks whose.
-		run_status_t run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size );
+		run_status_t run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
+		                       std::size_t size );
 
 		// the same for the recorded partner, with a download of its
 		// own so it never cancels the ghost's: the demo of the player who
 		// was robot in a board run. ticks, when not null, gets the run's
 		// final time in ticks while it is ready. each robot's has its own
 		// download, so the partner can have both halves of a run.
-		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
+		                           std::size_t size, std::int32_t* ticks );
 		// the partner demos' failed downloads are forgotten, so the next ask
 		// downloads it again (the Practice screen's Retry download);
 		// runs_revision( ) moves. nothing while none failed.
@@ -239,7 +242,8 @@ namespace p2sr::boards {
 		// the partner's side of the board run whose demo at path plays: what
 		// to call it ("Orange: hero") and how its download does (empty while
 		// there is nothing to say). false without one.
-		bool other_side( const char* path, char* label, std::size_t label_size, char* note, std::size_t note_size ) const;
+		bool other_side( const char* path, char* label, std::size_t label_size, char* note,
+		                 std::size_t note_size ) const;
 
 		// plays on from the partner's side, as soon as its demo is downloaded.
 		// false without one.
@@ -272,7 +276,8 @@ namespace p2sr::boards {
 
 		// tests and ui_sandbox: a chamber's board as if the leaderboard had
 		// answered.
-		void set_board( const char* map, std::vector< leaderboard::board_entry_t > entries, board_status_t status, leaderboard::source_t source, std::int64_t fetched_at );
+		void set_board( const char* map, std::vector< leaderboard::board_entry_t > entries, board_status_t status,
+		                leaderboard::source_t source, std::int64_t fetched_at );
 
 		// the player's times on every map and their changelog on one, as
 		// if the leaderboard had answered for the current Steam ID.
@@ -291,7 +296,7 @@ namespace p2sr::boards {
 			bool                                      m_known{ };       // an answer arrived
 			bool                                      m_cache_read{ };  // the cache was read
 			bool                                      m_wanted{ };      // the network is next, once the cache answered
-			std::int64_t                              m_first_ask{ };   // when the first answer was asked for; 0 once it is in
+			std::int64_t m_first_ask{ };  // when the first answer was asked for; 0 once it is in
 
 			// the player's changelog on this chamber, as PB records.
 			std::vector< cm::pb_record_t > m_changes;
@@ -359,13 +364,16 @@ namespace p2sr::boards {
 
 		// board_runs.cpp: which run a comparison measures against, and
 		// working out its splits.
-		bool                compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row, std::int32_t& ticks, bool& world_record );
-		bool                own_run( std::size_t index, run_key_t& key, board_row_t& row, std::int32_t& ticks ) const;
+		bool compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row,
+		                   std::int32_t& ticks, bool& world_record );
+		bool own_run( std::size_t index, run_key_t& key, board_row_t& row, std::int32_t& ticks ) const;
 		const cached_run_t* known_run( const run_key_t& key, run_fetch_t& fetch );
 		void                fetch_run( const run_key_t& key, run_fetch_t& fetch );
 		void                request_run( const run_key_t& key, bool segments, run_fetch_t& fetch );
-		void                fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run, run_fetch_t& fetch );
-		bool                find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own, run_fetch_t& compared );
+		void fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run,
+		               run_fetch_t& fetch );
+		bool find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own,
+		               run_fetch_t& compared );
 		// the slot a request belongs to; null for none.
 		run_fetch_t* run_fetch( board_request_id_t request ) noexcept;
 		void         finish_run_segments( board_result_t& result, run_fetch_t& fetch );
@@ -448,7 +456,8 @@ namespace p2sr::boards {
 			std::string        m_path;
 			run_status_t       m_failure{ run_status_t::ready };
 		};
-		run_status_t slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+		run_status_t slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot,
+		                        char* path, std::size_t size, std::int32_t* ticks );
 		void         finish_slot_demo( demo_slot_t& slot, const board_result_t& result );
 		void         cancel_slot( demo_slot_t& slot );
 

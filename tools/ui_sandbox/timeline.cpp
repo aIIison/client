@@ -30,14 +30,13 @@ namespace p2sr::sandbox {
 		// a button word: left (or none), right or middle.
 		bool button( const std::vector< std::string >& words, std::size_t at, std::int32_t& value ) {
 			const std::string word = at < words.size( ) ? words[ at ] : "left";
-			value                  = word == "left" ? 0 : word == "right" ? 1
-			                                          : word == "middle"  ? 2
-			                                                              : -1;
+			value                  = word == "left" ? 0 : word == "right" ? 1 : word == "middle" ? 2 : -1;
 			return value >= 0 && words.size( ) <= at + 1;
 		}
 
 		// the words from at on as a target: `x y` or `@<screen> <name...>`.
-		bool target( const std::vector< std::string >& words, std::size_t at, std::size_t& used, timeline_step_t& step ) {
+		bool target( const std::vector< std::string >& words, std::size_t at, std::size_t& used,
+		             timeline_step_t& step ) {
 			if( at < words.size( ) && words[ at ].size( ) > 1 && words[ at ][ 0 ] == '@' && at + 1 < words.size( ) ) {
 				step.m_screen = words[ at ].substr( 1 );
 				step.m_name   = words[ at + 1 ];
@@ -50,7 +49,8 @@ namespace p2sr::sandbox {
 		}
 
 		// one line's step; false with what's wrong.
-		bool parse_step( const std::vector< std::string >& words, const std::string& rest, timeline_step_t& step, std::string& error ) {
+		bool parse_step( const std::vector< std::string >& words, const std::string& rest, timeline_step_t& step,
+		                 std::string& error ) {
 			using kind_t           = timeline_step_t::kind_t;
 			const std::string what = words[ 1 ];
 			std::size_t       used{ };
@@ -60,7 +60,8 @@ namespace p2sr::sandbox {
 					return true;
 			} else if( what == "glide" || what == "drag" ) {
 				step.m_kind = what == "glide" ? kind_t::glide : kind_t::drag;
-				if( words.size( ) > 2 && whole( words[ 2 ], step.m_frames ) && step.m_frames > 0 && target( words, 3, used, step ) ) {
+				if( words.size( ) > 2 && whole( words[ 2 ], step.m_frames ) && step.m_frames > 0 &&
+				    target( words, 3, used, step ) ) {
 					bool good = true;
 					for( std::size_t at = 3 + used; at < words.size( ); ++at )
 						good = good && step.m_kind == kind_t::drag && add_modifier( words[ at ], step.m_modifiers );
@@ -68,8 +69,7 @@ namespace p2sr::sandbox {
 						return true;
 				}
 			} else if( what == "press" || what == "release" || what == "click" ) {
-				step.m_kind = what == "press" ? kind_t::press : what == "release" ? kind_t::release
-				                                                                  : kind_t::click;
+				step.m_kind = what == "press" ? kind_t::press : what == "release" ? kind_t::release : kind_t::click;
 				if( button( words, 2, step.m_button ) )
 					return true;
 			} else if( what == "wheel" ) {
@@ -130,7 +130,8 @@ namespace p2sr::sandbox {
 
 			timeline_step_t step;
 			const bool      relative = words[ 0 ][ 0 ] == '+';
-			if( words.size( ) < 2 || !whole( relative ? words[ 0 ].substr( 1 ) : words[ 0 ], step.m_frame ) || step.m_frame < 0 ) {
+			if( words.size( ) < 2 || !whole( relative ? words[ 0 ].substr( 1 ) : words[ 0 ], step.m_frame ) ||
+			    step.m_frame < 0 ) {
 				error = "line " + std::to_string( number ) + ": no frame and step";
 				return false;
 			}
@@ -151,9 +152,9 @@ namespace p2sr::sandbox {
 			steps.push_back( step );
 		}
 
-		std::stable_sort( steps.begin( ), steps.end( ), []( const timeline_step_t& left, const timeline_step_t& right ) {
-			return left.m_frame < right.m_frame;
-		} );
+		std::stable_sort(
+		    steps.begin( ), steps.end( ),
+		    []( const timeline_step_t& left, const timeline_step_t& right ) { return left.m_frame < right.m_frame; } );
 		return true;
 	}
 
@@ -169,14 +170,17 @@ namespace p2sr::sandbox {
 
 	bool Timeline::moves_pointer( ) const noexcept {
 		return std::any_of( m_steps.begin( ), m_steps.end( ), []( const timeline_step_t& step ) {
-			return step.m_kind == timeline_step_t::kind_t::move || step.m_kind == timeline_step_t::kind_t::glide || step.m_kind == timeline_step_t::kind_t::drag;
+			return step.m_kind == timeline_step_t::kind_t::move || step.m_kind == timeline_step_t::kind_t::glide ||
+			       step.m_kind == timeline_step_t::kind_t::drag;
 		} );
 	}
 
 	std::int32_t Timeline::end_frame( ) const noexcept {
 		std::int32_t end{ };
 		for( const timeline_step_t& step : m_steps ) {
-			const std::int32_t length = step.m_kind == timeline_step_t::kind_t::type ? static_cast< std::int32_t >( step.m_name.size( ) ) * type_frames : step.m_frames + click_frames;
+			const std::int32_t length = step.m_kind == timeline_step_t::kind_t::type
+			                                ? static_cast< std::int32_t >( step.m_name.size( ) ) * type_frames
+			                                : step.m_frames + click_frames;
 			end                       = std::max( end, step.m_frame + length + 1 );
 		}
 
@@ -194,15 +198,18 @@ namespace p2sr::sandbox {
 		events.push_back( move );
 	}
 
-	void Timeline::step( std::int32_t frame, resolve_fn_t resolve, probe_fn_t probe, void* context, std::vector< os::input_event_t >& events ) {
+	void Timeline::step( std::int32_t frame, resolve_fn_t resolve, probe_fn_t probe, void* context,
+	                     std::vector< os::input_event_t >& events ) {
 		using kind_t = timeline_step_t::kind_t;
 		events.clear( );
 
 		// the glide under way: this frame's point on it, and a drag's release at its end.
 		if( m_glide_from_frame >= 0 ) {
-			const float t = std::min( 1.0f, static_cast< float >( frame - m_glide_from_frame ) / static_cast< float >( m_glide_frames ) );
+			const float t = std::min( 1.0f, static_cast< float >( frame - m_glide_from_frame ) /
+			                                    static_cast< float >( m_glide_frames ) );
 			const float e = ease_in_out( t );
-			move_to( m_from_x + ( m_to_x - m_from_x ) * e, m_from_y + ( m_to_y - m_from_y ) * e, m_dragging ? m_drag_modifiers : 0u, events );
+			move_to( m_from_x + ( m_to_x - m_from_x ) * e, m_from_y + ( m_to_y - m_from_y ) * e,
+			         m_dragging ? m_drag_modifiers : 0u, events );
 			if( t >= 1.0f ) {
 				m_glide_from_frame = -1;
 				if( m_dragging ) {
@@ -231,13 +238,16 @@ namespace p2sr::sandbox {
 			const timeline_step_t& step = m_steps[ m_next ];
 			float                  x    = step.m_x;
 			float                  y    = step.m_y;
-			const bool             aims = step.m_kind == kind_t::move || step.m_kind == kind_t::glide || step.m_kind == kind_t::drag;
+			const bool             aims = step.m_kind == kind_t::move || step.m_kind == kind_t::glide ||
+			                  step.m_kind == kind_t::drag;
 			if( aims && !step.m_screen.empty( ) ) {
 				if( !resolve || !resolve( context, step.m_screen, step.m_name, x, y ) ) {
-					std::printf( "timeline frame %d: no @%s %s\n", static_cast< int >( frame ), step.m_screen.c_str( ), step.m_name.c_str( ) );
+					std::printf( "timeline frame %d: no @%s %s\n", static_cast< int >( frame ), step.m_screen.c_str( ),
+					             step.m_name.c_str( ) );
 					continue;
 				}
-				std::printf( "timeline frame %d: @%s %s at %.0f %.0f\n", static_cast< int >( frame ), step.m_screen.c_str( ), step.m_name.c_str( ), x, y );
+				std::printf( "timeline frame %d: @%s %s at %.0f %.0f\n", static_cast< int >( frame ),
+				             step.m_screen.c_str( ), step.m_name.c_str( ), x, y );
 			}
 
 			os::input_event_t event{ };

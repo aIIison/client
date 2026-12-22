@@ -62,7 +62,8 @@ namespace p2sr {
 	public:
 		// false, with problem set, when a piece isn't known on this OS or
 		// isn't found.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+		              const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
 		              sdk::IVModelRender* model_render, sdk::IMaterialSystem* material_system, const char*& problem );
 		void remove( );
 

@@ -70,7 +70,9 @@ namespace p2sr::update_check {
 			return { };
 
 		const std::size_t slash = url.find( '/', sizeof( loopback ) - 1 );
-		const std::string port  = url.substr( sizeof( loopback ) - 1, slash == std::string::npos ? std::string::npos : slash - ( sizeof( loopback ) - 1 ) );
+		const std::string port  = url.substr( sizeof( loopback ) - 1, slash == std::string::npos
+		                                                                  ? std::string::npos
+		                                                                  : slash - ( sizeof( loopback ) - 1 ) );
 		if( port.empty( ) || port.size( ) > 5 || port.find_first_not_of( "0123456789" ) != std::string::npos )
 			return { };
 
@@ -96,7 +98,8 @@ namespace p2sr::update_check {
 			const std::string line = trim( sums.substr( start, end - start ) );
 			start                  = end + 1;
 			// "<64 hex digits><space><space or *><name>".
-			if( line.size( ) < 67 || line[ 64 ] != ' ' || ( line[ 65 ] != ' ' && line[ 65 ] != '*' ) || line.compare( 66, std::string::npos, name ) != 0 )
+			if( line.size( ) < 67 || line[ 64 ] != ' ' || ( line[ 65 ] != ' ' && line[ 65 ] != '*' ) ||
+			    line.compare( 66, std::string::npos, name ) != 0 )
 				continue;
 
 			sha256_digest_t digest{ };
@@ -125,7 +128,8 @@ namespace p2sr::update_check {
 		const std::string            message = signature_prefix + sha256_hex( sums.data( ), sums.size( ) );
 		demos::signature::key_kind_t kind{ };
 
-		return demos::signature::check( parsed, keys, reinterpret_cast< const std::uint8_t* >( message.data( ) ), message.size( ), kind ) &&
+		return demos::signature::check( parsed, keys, reinterpret_cast< const std::uint8_t* >( message.data( ) ),
+		                                message.size( ), kind ) &&
 		       kind == demos::signature::key_kind_t::release;
 	}
 
@@ -179,7 +183,9 @@ namespace p2sr::update_check {
 		const std::size_t   trailer = archive.size( ) - 8;
 		const std::uint32_t size    = zip::u32_at( archive, trailer + 4 );
 		std::string         tar;
-		if( at > trailer || size > max_entry * 2u || !zip::inflate_raw( archive.data( ) + at, trailer - at, tar, size ) || crc32( tar.data( ), tar.size( ) ) != zip::u32_at( archive, trailer ) ) {
+		if( at > trailer || size > max_entry * 2u ||
+		    !zip::inflate_raw( archive.data( ) + at, trailer - at, tar, size ) ||
+		    crc32( tar.data( ), tar.size( ) ) != zip::u32_at( archive, trailer ) ) {
 			problem = "the package's .tar.gz is damaged";
 			return false;
 		}
@@ -205,14 +211,15 @@ namespace p2sr::update_check {
 
 			if( type == 'L' || type == 'x' ) {
 				const std::string records = tar.substr( data, static_cast< std::size_t >( length ) );
-				long_name                 = type == 'L' ? field_text( records.data( ), records.size( ) ) : pax_path( records );
+				long_name = type == 'L' ? field_text( records.data( ), records.size( ) ) : pax_path( records );
 				continue;
 			}
 			std::string path = long_name;
 			long_name.clear( );
 			if( path.empty( ) ) {
 				path                    = field_text( header, 100 );
-				const std::string first = std::memcmp( header + 257, "ustar", 5 ) == 0 ? field_text( header + 345, 155 ) : std::string{ };
+				const std::string first = std::memcmp( header + 257, "ustar", 5 ) == 0 ? field_text( header + 345, 155 )
+				                                                                       : std::string{ };
 				if( !first.empty( ) )
 					path = first + "/" + path;
 			}

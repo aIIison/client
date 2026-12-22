@@ -31,7 +31,8 @@ namespace p2sr {
 		};
 
 		constexpr std::size_t ortho_size      = 4 * sizeof( float );
-		constexpr std::size_t projection_size = offsetof( sdk::CViewSetup, m_unknown_bc ) - offsetof( sdk::CViewSetup, fov );
+		constexpr std::size_t projection_size = offsetof( sdk::CViewSetup, m_unknown_bc ) -
+		                                        offsetof( sdk::CViewSetup, fov );
 		append( &view.width, sizeof( view.width ) );
 		append( &view.height, sizeof( view.height ) );
 		append( &view.m_bOrtho, 1 );
@@ -121,7 +122,8 @@ namespace p2sr {
 		if( !entry.m_viewer || !m_viewer )
 			return false;
 
-		const frustum::camera_view_t camera{ light.origin, light.angles, light.zNear, light.zFar, light.fov, light.m_flAspectRatio };
+		const frustum::camera_view_t camera{ light.origin, light.angles, light.zNear,
+		                                     light.zFar,   light.fov,    light.m_flAspectRatio };
 		frustum::frustum_t           volume{ };
 		if( !frustum::camera_frustum( camera, volume ) )
 			return false;
@@ -139,7 +141,8 @@ namespace p2sr {
 			context->ClearColor3ub( 255, 255, 255 );
 	}
 
-	bool P2SR_THISCALL_HOOK ShadowDepthReuse::UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth, const sdk::CViewSetup* view ) {
+	bool P2SR_THISCALL_HOOK ShadowDepthReuse::UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth,
+	                                                                    const sdk::CViewSetup* view ) {
 		ShadowDepthReuse* reuse    = m_instance;
 		const auto        original = reuse ? reuse->m_update_depth.previous< update_depth_fn_t >( ) : nullptr;
 		if( !original )
@@ -159,9 +162,8 @@ namespace p2sr {
 		const Qpc::tick_t now   = Qpc::now( );
 		const int         frame = globals->framecount;
 		const key_t       key   = make_key( *view );
-		auto              entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ), [ depth ]( const entry_t& candidate ) {
-            return candidate.m_texture == depth;
-        } );
+		auto              entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ),
+		                                        [ depth ]( const entry_t& candidate ) { return candidate.m_texture == depth; } );
 
 		// the same light in the same texture: always reusable later in the same
 		// frame, and across frames while its refresh interval has not elapsed.
@@ -181,9 +183,9 @@ namespace p2sr {
 		// track every render, even while disabled, so the texture's contents
 		// are known when reuse is switched on mid-frame.
 		if( entry == reuse->m_entries.end( ) ) {
-			entry = std::min_element( reuse->m_entries.begin( ), reuse->m_entries.end( ), []( const entry_t& left, const entry_t& right ) {
-				return left.m_time < right.m_time;
-			} );
+			entry = std::min_element(
+			    reuse->m_entries.begin( ), reuse->m_entries.end( ),
+			    []( const entry_t& left, const entry_t& right ) { return left.m_time < right.m_time; } );
 		}
 		entry->m_texture    = depth;
 		entry->m_frame      = rendered ? frame : -1;
@@ -192,7 +194,10 @@ namespace p2sr {
 		entry->m_viewer     = reuse->m_viewer;
 		entry->m_viewer_eye = reuse->m_viewer_eye;
 
-		entry->m_view = { { view->origin.x, view->origin.y, view->origin.z }, { view->angles.x, view->angles.y, view->angles.z }, view->fov, entry->m_frame };
+		entry->m_view = { { view->origin.x, view->origin.y, view->origin.z },
+		                  { view->angles.x, view->angles.y, view->angles.z },
+		                  view->fov,
+		                  entry->m_frame };
 		return rendered;
 	}
 

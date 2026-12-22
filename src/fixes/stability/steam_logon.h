@@ -66,11 +66,13 @@ namespace p2sr {
 	private:
 		// CSteam3Server's helper: drop client for a deny reason, with Steam's
 		// text for a kick.
-		using server_deny_fn_t = void( P2SR_THISCALL* )( void* server, void* client, std::int32_t reason, const char* text );
+		using server_deny_fn_t = void( P2SR_THISCALL* )( void* server, void* client, std::int32_t reason,
+		                                                 const char* text );
 		// CCallback< CSteam3Client, ClientGameServerDeny_t >::Run( param ).
 		using callback_run_fn_t = void( P2SR_THISCALL* )( void* callback, sdk::ClientGameServerDeny_t* param );
 
-		static void P2SR_THISCALL_HOOK ServerDeny( void* server P2SR_EDX, void* client, std::int32_t reason, const char* text );
+		static void P2SR_THISCALL_HOOK ServerDeny( void* server P2SR_EDX, void* client, std::int32_t reason,
+		                                           const char* text );
 		static void P2SR_THISCALL_HOOK ClientDenyRun( void* callback P2SR_EDX, sdk::ClientGameServerDeny_t* param );
 
 		static SteamLogon* m_instance;

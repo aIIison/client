@@ -32,7 +32,8 @@ namespace p2sr::demos {
 		return odd( first_tick ) ? 1 : 0;
 	}
 
-	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity, std::int32_t total ) noexcept {
+	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity,
+	                           std::int32_t total ) noexcept {
 		const std::int32_t last = total > 0 ? total : INT32_MAX - 1;
 		std::int32_t       tick = std::clamp( target, 0, last );
 		if( parity < 0 || odd( tick ) == ( parity != 0 ) )
@@ -46,7 +47,8 @@ namespace p2sr::demos {
 	}
 
 	bool begin_jump( start_fix_t& fix, std::int32_t target ) noexcept {
-		const bool started = fix.m_phase == start_phase_t::playing || fix.m_phase == start_phase_t::jumping || ( fix.m_phase == start_phase_t::aligning && fix.m_again );
+		const bool started = fix.m_phase == start_phase_t::playing || fix.m_phase == start_phase_t::jumping ||
+		                     ( fix.m_phase == start_phase_t::aligning && fix.m_again );
 		if( !started )
 			return false;
 
@@ -182,7 +184,8 @@ namespace p2sr::demos {
 			// after the start, whether it helped shows once the demo runs on.
 			if( fix.m_again ) {
 				const std::uint32_t let_go = release_after[ ( fix.m_tries - 1 ) % std::size( release_after ) ];
-				if( !frame.m_skipping && fix.m_still < start_still_frames && fix.m_frames < start_hold_frames && ( let_go ? fix.m_frames < let_go : wrong ) )
+				if( !frame.m_skipping && fix.m_still < start_still_frames && fix.m_frames < start_hold_frames &&
+				    ( let_go ? fix.m_frames < let_go : wrong ) )
 					return start_action_t::none;
 				fix.m_phase = start_phase_t::playing;
 				return start_action_t::release;
@@ -250,7 +253,8 @@ namespace p2sr::demos {
 		StartFixEngine*   engine     = m_sources.m_engine;
 		const std::string prior      = engine && engine->ready( ) ? engine->alternate_ticks( ) : std::string( );
 		const bool        pairs      = !prior.empty( ) && prior != "0";
-		if( !pairs || !read_header( path, header ) || coop_map( header.m_map ) || !first_packet_tick_file( path, first_tick ) ) {
+		if( !pairs || !read_header( path, header ) || coop_map( header.m_map ) ||
+		    !first_packet_tick_file( path, first_tick ) ) {
 			if( m_sources.m_started )
 				m_sources.m_started( m_sources.m_context, path, 0 );
 			return;
@@ -260,7 +264,8 @@ namespace p2sr::demos {
 		m_prior = prior;
 		begin_start_fix( m_fix, first_tick );
 		block( true );
-		console_detail( "[p2sr] demo: aligning the start of %s (first packet tick %d)\n", header.m_map, static_cast< int >( first_tick ) );
+		console_detail( "[p2sr] demo: aligning the start of %s (first packet tick %d)\n", header.m_map,
+		                static_cast< int >( first_tick ) );
 	}
 
 	void DemoStart::end( ) {
@@ -333,7 +338,8 @@ namespace p2sr::demos {
 			console_detail( "[p2sr] demo: aligned again by tick %d\n", static_cast< int >( tick ) );
 			break;
 		case start_action_t::unaligned:
-			console_detail( "[p2sr] demo: started unaligned at tick %d: the held tick didn't show in %u frames\n", static_cast< int >( tick ), static_cast< unsigned >( start_hold_frames ) );
+			console_detail( "[p2sr] demo: started unaligned at tick %d: the held tick didn't show in %u frames\n",
+			                static_cast< int >( tick ), static_cast< unsigned >( start_hold_frames ) );
 			started( tick );
 			break;
 		case start_action_t::abandon:

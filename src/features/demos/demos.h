@@ -67,11 +67,13 @@ namespace p2sr::demos {
 	// in UTC, and its time as "9-42" or "1-35-13": no ':' (not allowed on
 	// Windows) and no '.', which playdemo would take as the extension.
 	// ticks < 0 means reset.
-	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
+	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks,
+	                           float interval_per_tick = default_interval_per_tick );
 
 	// <map>_<attempt_stamp>.dem. Demos recorded before #282 are named "9.42"
 	// or "1-35.13" and still play: the playdemo line keeps the .dem.
-	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
+	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks,
+	                       float interval_per_tick = default_interval_per_tick );
 
 	// true for a demo of an attempt that was reset (its name ends in _reset.dem).
 	bool reset_demo( const char* file ) noexcept;
@@ -81,7 +83,8 @@ namespace p2sr::demos {
 	// each demo numbered in play order, <nn>_<map>.dem. category is the
 	// store key "fullgame:<id>" or the bare id; anything in it but letters,
 	// digits, '_' and '-' becomes '_', so it always stays one folder.
-	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
+	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks,
+	                        float interval_per_tick = default_interval_per_tick );
 	std::string run_demo_name( std::uint32_t number, const char* map );
 
 	// the demos to delete so at most keep non-PB attempts remain: given the

@@ -84,7 +84,8 @@ namespace p2sr::modpacks {
 	// every path whose file the game would read from somewhere else, or
 	// changed, when before (in priority order, first wins) becomes after:
 	// what has to reload. sorted.
-	std::vector< std::string > changed_paths( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
+	std::vector< std::string > changed_paths( const std::vector< mount_t >& before,
+	                                          const std::vector< mount_t >& after );
 
 	// how a file whose winner changed reaches the running game
 	// (docs/re/modpacks.md, "Live, at the next load, or not at all").
@@ -125,8 +126,8 @@ namespace p2sr::modpacks {
 	// stream comes out, and models change only with the engine's model
 	// reload, and only as the level shuts down. a change that has to wait
 	// stays queued until it can apply.
-	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool loading, bool map_loaded,
-	                   bool models_reload );
+	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan,
+	                   const changes_t& changes, bool loading, bool map_loaded, bool models_reload );
 
 	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
 	// renderer's, e.g. .dx90.vtx), .ani or .phy (collision).
@@ -158,5 +159,6 @@ namespace p2sr::modpacks {
 
 	// the saved order with the modpacks found: those gone are left out, new
 	// ones join at the end, switched off.
-	std::vector< pack_order_t > merge_order( const std::vector< pack_order_t >& saved, const std::vector< std::string >& found );
+	std::vector< pack_order_t > merge_order( const std::vector< pack_order_t >& saved,
+	                                         const std::vector< std::string >&  found );
 }

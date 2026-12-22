@@ -50,7 +50,8 @@ namespace p2sr::fullgame {
 		const char* m_parameter;    // entity only; null: any parameter
 	};
 
-	inline constexpr rule_t input_rule( const char* map, const char* target_name, const char* input_name, const char* parameter = nullptr ) noexcept {
+	inline constexpr rule_t input_rule( const char* map, const char* target_name, const char* input_name,
+	                                    const char* parameter = nullptr ) noexcept {
 		return { rule_kind_t::entity, map, target_name, input_name, parameter };
 	}
 
@@ -81,16 +82,16 @@ namespace p2sr::fullgame {
 	// the timing section of rules.portal2.sr ("Portal 2", Timing) and
 	// srconfigs' chapter_cats/portal2.cfg (Unlicense).
 	struct category_t {
-		const char*                         m_id;         // the fullgame_category choice's id; the store key is "fullgame:<id>"
-		const char*                         m_name;       // the choice's label, after speedrun.com's category and level
-		const char*                         m_first_map;  // where the run starts; the store keeps it under this map
-		bool                                m_coop;       // played on the coop maps and timed as coop, Solo Co-op too
-		session_t                           m_session;
-		bool                                m_experimental;  // offered only with fullgame_experimental on
-		bool                                m_menu_timed;    // time spent at the main menu counts (SLA)
-		bool                                m_start_choice;  // starts as fullgame_start says (single player's three starts); else on m_start
-		rule_t                              m_start;
-		std::int32_t                        m_start_ticks;  // the run's time when m_start fires
+		const char*  m_id;         // the fullgame_category choice's id; the store key is "fullgame:<id>"
+		const char*  m_name;       // the choice's label, after speedrun.com's category and level
+		const char*  m_first_map;  // where the run starts; the store keeps it under this map
+		bool         m_coop;       // played on the coop maps and timed as coop, Solo Co-op too
+		session_t    m_session;
+		bool         m_experimental;  // offered only with fullgame_experimental on
+		bool         m_menu_timed;    // time spent at the main menu counts (SLA)
+		bool         m_start_choice;  // starts as fullgame_start says (single player's three starts); else on m_start
+		rule_t       m_start;
+		std::int32_t m_start_ticks;  // the run's time when m_start fires
 		std::array< rule_t, max_end_rules > m_ends;
 		std::size_t                         m_end_count;
 		bool                                m_every_end;  // the run ends once every end rule fired, at the last one
@@ -107,7 +108,8 @@ namespace p2sr::fullgame {
 	// in a new game too, about that long in, so the same rule in a new game
 	// gives the same legal time.
 	inline constexpr rule_t container_ride_start{ input_rule( "sp_a1_intro1", "camera_1", "TeleportPlayerToProxy" ) };
-	inline constexpr rule_t vault_start{ input_rule( "sp_a1_intro1", "@glados", "RunScriptCode", "GladosRelaxationVaultPowerUp()" ) };
+	inline constexpr rule_t vault_start{
+	    input_rule( "sp_a1_intro1", "@glados", "RunScriptCode", "GladosRelaxationVaultPowerUp()" ) };
 
 	// rules.portal2.sr, single player: timing ends when the player shoots the
 	// moon in Finale 4, on @glados.RunScriptCode(BBPortalPlaced()).
@@ -121,12 +123,14 @@ namespace p2sr::fullgame {
 	// rules.portal2.sr, cooperative: a run ending in course 5 ends when the
 	// cutscene starts, on vault-movie_outro.PlayMovieForAllPlayers (the
 	// course's last map, Vault Entrance).
-	inline constexpr rule_t coop_course_5_end{ input_rule( "mp_coop_paint_longjump_intro", "vault-movie_outro", "PlayMovieForAllPlayers" ) };
+	inline constexpr rule_t coop_course_5_end{
+	    input_rule( "mp_coop_paint_longjump_intro", "vault-movie_outro", "PlayMovieForAllPlayers" ) };
 
 	// rules.portal2.sr, cooperative: a run ending in course 6 ends when the
 	// cutscene starts, on movie_outro.PlayMovieForAllPlayers (the course's
 	// last map, Crazier Box).
-	inline constexpr rule_t coop_course_6_end{ input_rule( "mp_coop_paint_crazy_box", "movie_outro", "PlayMovieForAllPlayers" ) };
+	inline constexpr rule_t coop_course_6_end{
+	    input_rule( "mp_coop_paint_crazy_box", "movie_outro", "PlayMovieForAllPlayers" ) };
 
 	// chapter 6 starts after Long Fall, which the rules count as a fixed
 	// 4666 ticks (srconfigs' chapter_cats/portal2.cfg).
@@ -135,24 +139,64 @@ namespace p2sr::fullgame {
 	namespace detail {
 		// a single player full game category: started as fullgame_start says.
 		constexpr category_t sp_run( const char* id, const char* name, bool sla, const rule_t& end ) noexcept {
-			return { id, name, "sp_a1_intro1", false, session_t::single_player, sla, sla, true, sp_start, 0, { end }, 1, false };
+			return { id,      name, "sp_a1_intro1", false, session_t::single_player, sla, sla, true, sp_start, 0,
+			         { end }, 1,    false };
 		}
 
 		// a single player chapter from chapter 2 on: from its first map's load
 		// to its last map's end (chapter 9: the moon shot).
-		constexpr category_t sp_chapter( const char* id, const char* name, bool sla, const char* first_map, std::int32_t start_ticks, const rule_t& end ) noexcept {
-			return { id, name, first_map, false, session_t::single_player, sla, sla, false, load_rule( first_map ), start_ticks, { end }, 1, false };
+		constexpr category_t sp_chapter( const char* id, const char* name, bool sla, const char* first_map,
+		                                 std::int32_t start_ticks, const rule_t& end ) noexcept {
+			return { id,
+			         name,
+			         first_map,
+			         false,
+			         session_t::single_player,
+			         sla,
+			         sla,
+			         false,
+			         load_rule( first_map ),
+			         start_ticks,
+			         { end },
+			         1,
+			         false };
 		}
 
 		// a coop full game category, online or Solo Co-op.
-		constexpr category_t coop_run( const char* id, const char* name, bool solo, const rule_t& end, const rule_t& other_end, std::size_t end_count ) noexcept {
-			return { id, name, "mp_coop_start", true, solo ? session_t::splitscreen : session_t::coop, false, false, false, coop_start, 0, { end, other_end }, end_count, end_count > 1 };
+		constexpr category_t coop_run( const char* id, const char* name, bool solo, const rule_t& end,
+		                               const rule_t& other_end, std::size_t end_count ) noexcept {
+			return { id,
+			         name,
+			         "mp_coop_start",
+			         true,
+			         solo ? session_t::splitscreen : session_t::coop,
+			         false,
+			         false,
+			         false,
+			         coop_start,
+			         0,
+			         { end, other_end },
+			         end_count,
+			         end_count > 1 };
 		}
 
 		// a coop course, online or Solo Co-op: from its first map's load to
 		// its last map's end (courses 5 and 6: their outros).
-		constexpr category_t course( const char* id, const char* name, bool solo, const char* first_map, const rule_t& end ) noexcept {
-			return { id, name, first_map, true, solo ? session_t::splitscreen : session_t::coop, false, false, false, load_rule( first_map ), 0, { end }, 1, false };
+		constexpr category_t course( const char* id, const char* name, bool solo, const char* first_map,
+		                             const rule_t& end ) noexcept {
+			return { id,
+			         name,
+			         first_map,
+			         true,
+			         solo ? session_t::splitscreen : session_t::coop,
+			         false,
+			         false,
+			         false,
+			         load_rule( first_map ),
+			         0,
+			         { end },
+			         1,
+			         false };
 		}
 	}
 
@@ -175,38 +219,62 @@ namespace p2sr::fullgame {
 
 	    // chapter 1 starts as the full game does.
 	    detail::sp_run( "sp_ch1", "Chapter 1: The Courtesy Call", false, map_end_rule( "sp_a2_intro" ) ),
-	    detail::sp_chapter( "sp_ch2", "Chapter 2: The Cold Boot", false, "sp_a2_laser_intro", 0, map_end_rule( "sp_a2_fizzler_intro" ) ),
-	    detail::sp_chapter( "sp_ch3", "Chapter 3: The Return", false, "sp_a2_sphere_peek", 0, map_end_rule( "sp_a2_pull_the_rug" ) ),
-	    detail::sp_chapter( "sp_ch4", "Chapter 4: The Surprise", false, "sp_a2_column_blocker", 0, map_end_rule( "sp_a2_bts2" ) ),
+	    detail::sp_chapter( "sp_ch2", "Chapter 2: The Cold Boot", false, "sp_a2_laser_intro", 0,
+	                        map_end_rule( "sp_a2_fizzler_intro" ) ),
+	    detail::sp_chapter( "sp_ch3", "Chapter 3: The Return", false, "sp_a2_sphere_peek", 0,
+	                        map_end_rule( "sp_a2_pull_the_rug" ) ),
+	    detail::sp_chapter( "sp_ch4", "Chapter 4: The Surprise", false, "sp_a2_column_blocker", 0,
+	                        map_end_rule( "sp_a2_bts2" ) ),
 	    detail::sp_chapter( "sp_ch5", "Chapter 5: The Escape", false, "sp_a2_bts3", 0, map_end_rule( "sp_a2_core" ) ),
-	    detail::sp_chapter( "sp_ch6", "Chapter 6: The Fall", false, "sp_a3_01", long_fall_ticks, map_end_rule( "sp_a3_transition01" ) ),
-	    detail::sp_chapter( "sp_ch7", "Chapter 7: The Reunion", false, "sp_a3_speed_ramp", 0, map_end_rule( "sp_a3_end" ) ),
-	    detail::sp_chapter( "sp_ch8", "Chapter 8: The Itch", false, "sp_a4_intro", 0, map_end_rule( "sp_a4_jump_polarity" ) ),
+	    detail::sp_chapter( "sp_ch6", "Chapter 6: The Fall", false, "sp_a3_01", long_fall_ticks,
+	                        map_end_rule( "sp_a3_transition01" ) ),
+	    detail::sp_chapter( "sp_ch7", "Chapter 7: The Reunion", false, "sp_a3_speed_ramp", 0,
+	                        map_end_rule( "sp_a3_end" ) ),
+	    detail::sp_chapter( "sp_ch8", "Chapter 8: The Itch", false, "sp_a4_intro", 0,
+	                        map_end_rule( "sp_a4_jump_polarity" ) ),
 	    detail::sp_chapter( "sp_ch9", "Chapter 9: The Part Where He Kills You", false, "sp_a4_finale1", 0, sp_end ),
 
 	    detail::sp_run( "sp_sla_ch1", "Chapter 1 SLA: The Courtesy Call", true, map_end_rule( "sp_a2_intro" ) ),
-	    detail::sp_chapter( "sp_sla_ch2", "Chapter 2 SLA: The Cold Boot", true, "sp_a2_laser_intro", 0, map_end_rule( "sp_a2_fizzler_intro" ) ),
-	    detail::sp_chapter( "sp_sla_ch3", "Chapter 3 SLA: The Return", true, "sp_a2_sphere_peek", 0, map_end_rule( "sp_a2_pull_the_rug" ) ),
-	    detail::sp_chapter( "sp_sla_ch4", "Chapter 4 SLA: The Surprise", true, "sp_a2_column_blocker", 0, map_end_rule( "sp_a2_bts2" ) ),
-	    detail::sp_chapter( "sp_sla_ch5", "Chapter 5 SLA: The Escape", true, "sp_a2_bts3", 0, map_end_rule( "sp_a2_core" ) ),
-	    detail::sp_chapter( "sp_sla_ch6", "Chapter 6 SLA: The Fall", true, "sp_a3_01", long_fall_ticks, map_end_rule( "sp_a3_transition01" ) ),
-	    detail::sp_chapter( "sp_sla_ch7", "Chapter 7 SLA: The Reunion", true, "sp_a3_speed_ramp", 0, map_end_rule( "sp_a3_end" ) ),
-	    detail::sp_chapter( "sp_sla_ch8", "Chapter 8 SLA: The Itch", true, "sp_a4_intro", 0, map_end_rule( "sp_a4_jump_polarity" ) ),
-	    detail::sp_chapter( "sp_sla_ch9", "Chapter 9 SLA: The Part Where He Kills You", true, "sp_a4_finale1", 0, sp_end ),
+	    detail::sp_chapter( "sp_sla_ch2", "Chapter 2 SLA: The Cold Boot", true, "sp_a2_laser_intro", 0,
+	                        map_end_rule( "sp_a2_fizzler_intro" ) ),
+	    detail::sp_chapter( "sp_sla_ch3", "Chapter 3 SLA: The Return", true, "sp_a2_sphere_peek", 0,
+	                        map_end_rule( "sp_a2_pull_the_rug" ) ),
+	    detail::sp_chapter( "sp_sla_ch4", "Chapter 4 SLA: The Surprise", true, "sp_a2_column_blocker", 0,
+	                        map_end_rule( "sp_a2_bts2" ) ),
+	    detail::sp_chapter( "sp_sla_ch5", "Chapter 5 SLA: The Escape", true, "sp_a2_bts3", 0,
+	                        map_end_rule( "sp_a2_core" ) ),
+	    detail::sp_chapter( "sp_sla_ch6", "Chapter 6 SLA: The Fall", true, "sp_a3_01", long_fall_ticks,
+	                        map_end_rule( "sp_a3_transition01" ) ),
+	    detail::sp_chapter( "sp_sla_ch7", "Chapter 7 SLA: The Reunion", true, "sp_a3_speed_ramp", 0,
+	                        map_end_rule( "sp_a3_end" ) ),
+	    detail::sp_chapter( "sp_sla_ch8", "Chapter 8 SLA: The Itch", true, "sp_a4_intro", 0,
+	                        map_end_rule( "sp_a4_jump_polarity" ) ),
+	    detail::sp_chapter( "sp_sla_ch9", "Chapter 9 SLA: The Part Where He Kills You", true, "sp_a4_finale1", 0,
+	                        sp_end ),
 
-	    detail::course( "coop_c1", "Course 1: Team Building", false, "mp_coop_doors", map_end_rule( "mp_coop_teambts" ) ),
-	    detail::course( "coop_c2", "Course 2: Mass and Velocity", false, "mp_coop_fling_3", map_end_rule( "mp_coop_fan" ) ),
-	    detail::course( "coop_c3", "Course 3: Hard-Light Surfaces", false, "mp_coop_wall_intro", map_end_rule( "mp_coop_wall_5" ) ),
-	    detail::course( "coop_c4", "Course 4: Excursion Funnels", false, "mp_coop_tbeam_redirect", map_end_rule( "mp_coop_tbeam_end" ) ),
+	    detail::course( "coop_c1", "Course 1: Team Building", false, "mp_coop_doors",
+	                    map_end_rule( "mp_coop_teambts" ) ),
+	    detail::course( "coop_c2", "Course 2: Mass and Velocity", false, "mp_coop_fling_3",
+	                    map_end_rule( "mp_coop_fan" ) ),
+	    detail::course( "coop_c3", "Course 3: Hard-Light Surfaces", false, "mp_coop_wall_intro",
+	                    map_end_rule( "mp_coop_wall_5" ) ),
+	    detail::course( "coop_c4", "Course 4: Excursion Funnels", false, "mp_coop_tbeam_redirect",
+	                    map_end_rule( "mp_coop_tbeam_end" ) ),
 	    detail::course( "coop_c5", "Course 5: Mobility Gels", false, "mp_coop_paint_come_along", coop_course_5_end ),
 	    detail::course( "coop_c6", "Course 6: Art Therapy", false, "mp_coop_separation_1", coop_course_6_end ),
 
-	    detail::course( "solo_c1", "Solo Co-op Course 1: Team Building", true, "mp_coop_doors", map_end_rule( "mp_coop_teambts" ) ),
-	    detail::course( "solo_c2", "Solo Co-op Course 2: Mass and Velocity", true, "mp_coop_fling_3", map_end_rule( "mp_coop_fan" ) ),
-	    detail::course( "solo_c3", "Solo Co-op Course 3: Hard-Light Surfaces", true, "mp_coop_wall_intro", map_end_rule( "mp_coop_wall_5" ) ),
-	    detail::course( "solo_c4", "Solo Co-op Course 4: Excursion Funnels", true, "mp_coop_tbeam_redirect", map_end_rule( "mp_coop_tbeam_end" ) ),
-	    detail::course( "solo_c5", "Solo Co-op Course 5: Mobility Gels", true, "mp_coop_paint_come_along", coop_course_5_end ),
-	    detail::course( "solo_c6", "Solo Co-op Course 6: Art Therapy", true, "mp_coop_separation_1", coop_course_6_end ),
+	    detail::course( "solo_c1", "Solo Co-op Course 1: Team Building", true, "mp_coop_doors",
+	                    map_end_rule( "mp_coop_teambts" ) ),
+	    detail::course( "solo_c2", "Solo Co-op Course 2: Mass and Velocity", true, "mp_coop_fling_3",
+	                    map_end_rule( "mp_coop_fan" ) ),
+	    detail::course( "solo_c3", "Solo Co-op Course 3: Hard-Light Surfaces", true, "mp_coop_wall_intro",
+	                    map_end_rule( "mp_coop_wall_5" ) ),
+	    detail::course( "solo_c4", "Solo Co-op Course 4: Excursion Funnels", true, "mp_coop_tbeam_redirect",
+	                    map_end_rule( "mp_coop_tbeam_end" ) ),
+	    detail::course( "solo_c5", "Solo Co-op Course 5: Mobility Gels", true, "mp_coop_paint_come_along",
+	                    coop_course_5_end ),
+	    detail::course( "solo_c6", "Solo Co-op Course 6: Art Therapy", true, "mp_coop_separation_1",
+	                    coop_course_6_end ),
 	};
 
 	inline constexpr std::size_t category_count{ sizeof( categories ) / sizeof( categories[ 0 ] ) };
@@ -297,7 +365,8 @@ namespace p2sr::fullgame {
 
 	// the store key: "fullgame:<id>", then "_bets" and "_fly" for a chapter
 	// run's setups, so each board variable keeps its own PBs.
-	void store_category( const category_t& category, char* out, std::size_t size, const chapter_setup_t& setup = { } ) noexcept;
+	void store_category( const category_t& category, char* out, std::size_t size,
+	                     const chapter_setup_t& setup = { } ) noexcept;
 
 	// what a run of the category starts with: betsrighter for single player
 	// chapters 2 to 9, the fly for chapter 9, each when its setting is on;
@@ -312,11 +381,13 @@ namespace p2sr::fullgame {
 	// what a split is called: the map's display name, else its file name. A
 	// chapter split is named after the chapter, else after the map it started on.
 	void map_split_name( const char* map, char* out, std::size_t size ) noexcept;
-	void chapter_split_name( std::uint8_t chapter, bool coop, const char* first_map, char* out, std::size_t size ) noexcept;
+	void chapter_split_name( std::uint8_t chapter, bool coop, const char* first_map, char* out,
+	                         std::size_t size ) noexcept;
 
 	// a split name that isn't taken yet in splits: name, else "name (2)",
 	// "name (3)", ... (the coop lobby comes back between courses).
-	void unique_split_name( const timer::live_split_t* splits, std::size_t count, const char* name, char* out, std::size_t size ) noexcept;
+	void unique_split_name( const timer::live_split_t* splits, std::size_t count, const char* name, char* out,
+	                        std::size_t size ) noexcept;
 
 	// the triggers matcher's set for one rule on its map: one rule of the
 	// same kind that starts the matcher's run, which is how the matcher
@@ -665,32 +736,35 @@ namespace p2sr::fullgame {
 		rule_matcher_t m_end_matcher;
 
 		// the game.
-		char         m_map[ max_store_map ]{ };
-		float        m_interval{ default_interval_per_tick };
-		bool         m_challenge_mode{ };
-		bool         m_coop{ };
-		bool         m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
-		bool         m_practice_mode{ };
-		bool         m_in_level{ };      // the level counts: between level_start and level_end, or a coop level's resume and transition (coop_rules)
-		bool         m_resumed{ };       // this level's coop_level_resume came (on a followed run: or the host's, follow_resume)
+		char  m_map[ max_store_map ]{ };
+		float m_interval{ default_interval_per_tick };
+		bool  m_challenge_mode{ };
+		bool  m_coop{ };
+		bool  m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
+		bool  m_practice_mode{ };
+		bool
+		    m_in_level{ };  // the level counts: between level_start and level_end, or a coop level's resume and transition (coop_rules)
+		bool m_resumed{ };  // this level's coop_level_resume came (on a followed run: or the host's, follow_resume)
 		std::int32_t m_resume_tick{ };   // its tick, while m_resumed
 		bool         m_transitioned{ };  // this level's coop_level_transition came
-		std::int32_t m_level_base{ };    // the tick this level's counting starts from: its start, the start rule's, or its demo's first
-		bool         m_load_tail{ };     // the frame after a level start still spans the load
+		std::int32_t
+		    m_level_base{ };  // the tick this level's counting starts from: its start, the start rule's, or its demo's first
+		bool m_load_tail{ };  // the frame after a level start still spans the load
 
 		// the run.
 		timer::timer_state_t m_state{ timer::timer_state_t::idle };
 		std::int32_t         m_ticks{ };
-		std::int32_t         m_level_ticks{ };            // finished levels and the start time, in ticks
-		double               m_extra_seconds{ };          // loads (without load removal), the menu (SLA) and paused time on Wakeup, by frame time
-		double               m_wakeup_paused_seconds{ };  // the part of m_extra_seconds paused on sp_a1_wakeup
-		std::int64_t         m_started_at{ };
-		bool                 m_practice{ };
-		std::uint32_t        m_not_legal{ };  // every reason this run had (counts( ))
-		bool                 m_run_coop{ };
-		std::uint32_t        m_ends_fired{ };                    // bit per end rule
-		char                 m_segment_map[ max_store_map ]{ };  // where the current split began
-		std::uint8_t         m_segment_chapter{ };
+		std::int32_t         m_level_ticks{ };  // finished levels and the start time, in ticks
+		double
+		    m_extra_seconds{ };  // loads (without load removal), the menu (SLA) and paused time on Wakeup, by frame time
+		double        m_wakeup_paused_seconds{ };  // the part of m_extra_seconds paused on sp_a1_wakeup
+		std::int64_t  m_started_at{ };
+		bool          m_practice{ };
+		std::uint32_t m_not_legal{ };  // every reason this run had (counts( ))
+		bool          m_run_coop{ };
+		std::uint32_t m_ends_fired{ };                    // bit per end rule
+		char          m_segment_map[ max_store_map ]{ };  // where the current split began
+		std::uint8_t  m_segment_chapter{ };
 
 		// a map end rule's map ended: the run ends there if the next map is
 		// another one (the rule's index and the run's time at the end).

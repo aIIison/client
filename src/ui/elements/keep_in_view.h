@@ -22,5 +22,6 @@ namespace p2sr {
 	// button) while it fits above the view's bottom margin; else above the
 	// button, as far from it as below; else as low as fits, never above the
 	// top margin. anchor_top is the button's top.
-	float popup_top( float anchor_top, float below_top, float gap, float height, float view_height, float margin ) noexcept;
+	float popup_top( float anchor_top, float below_top, float gap, float height, float view_height,
+	                 float margin ) noexcept;
 }

@@ -44,8 +44,8 @@ namespace p2sr {
 		// console or its command, models_reload( ) is false.
 		// the sound reload is optional too: without the sound globals,
 		// sounds_reload( ) is false.
-		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const Module& engine,
-		              const game::engine_signatures_t& signatures );
+		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
+		              const Module& engine, const game::engine_signatures_t& signatures );
 
 		// unmounts every VPK it mounted, while the file system is still
 		// loaded (the bridge's remove_hooks); safe to call twice. it isn't

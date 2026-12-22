@@ -16,13 +16,15 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( row_menu_item_t, m_label ), sizeof( row_menu_item_t::m_label ) },
 		};
 
-		constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off, bind_kind_t::values, bind_kind_t::hold_second, bind_kind_t::hold_first };
+		constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on,     bind_kind_t::hold_off,
+		                               bind_kind_t::values, bind_kind_t::hold_second, bind_kind_t::hold_first };
 		static_assert( sizeof( kinds ) / sizeof( kinds[ 0 ] ) == bind_kind_count );
 
 		// the offer a row needs for a bind of kind.
 		std::uint32_t offer_of( bind_kind_t kind ) noexcept {
-			return kind == bind_kind_t::toggle ? row_offer::toggle_bind : number_bind( kind ) ? row_offer::value_bind
-			                                                                                  : row_offer::hold_binds;
+			return kind == bind_kind_t::toggle ? row_offer::toggle_bind
+			       : number_bind( kind )       ? row_offer::value_bind
+			                                   : row_offer::hold_binds;
 		}
 
 		RowMenu& menu_of( void* context ) {
@@ -30,7 +32,8 @@ namespace p2sr::settings {
 		}
 
 		// an event's argument as a whole number at or above 0.
-		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index, std::size_t position = 0 ) noexcept {
+		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index,
+		                     std::size_t position = 0 ) noexcept {
 			std::int32_t value{ };
 			if( !argument_number( arguments, count, value, position ) || value < 0 )
 				return false;
@@ -45,7 +48,8 @@ namespace p2sr::settings {
 		m_model = model;
 
 		bool bound = ui.bind_integer( model, "menu_owner", &m_owner ) &&
-		             ui.bind_list( model, "menu_items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ), sizeof( row_menu_item_t ), &m_count );
+		             ui.bind_list( model, "menu_items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ),
+		                           m_items.data( ), sizeof( row_menu_item_t ), &m_count );
 
 		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( model, name, callback, this );
@@ -90,13 +94,17 @@ namespace p2sr::settings {
 		m_count                       = 0;
 		const auto          setting   = static_cast< setting_id_t >( m_owner );
 		const std::uint32_t offers    = m_source.m_offers ? m_source.m_offers( m_source.m_context, setting ) : 0;
-		const condition_t   condition = m_source.m_condition ? m_source.m_condition( m_source.m_context, setting ) : only_in::anywhere;
+		const condition_t   condition = m_source.m_condition ? m_source.m_condition( m_source.m_context, setting )
+		                                                     : only_in::anywhere;
 		if( offers & row_offer::places ) {
 			add( action_t::heading, "By place" );
 			char        label[ sizeof( row_menu_item_t::m_label ) ];
 			std::size_t index = 0;
-			for( ; m_source.m_place && index < max_exceptions && m_source.m_place( m_source.m_context, setting, index, label, sizeof( label ) ); ++index )
-				add( action_t::place, label, only_in::anywhere, bind_kind_t::toggle, static_cast< std::int32_t >( index ) );
+			for( ; m_source.m_place && index < max_exceptions &&
+			       m_source.m_place( m_source.m_context, setting, index, label, sizeof( label ) );
+			     ++index )
+				add( action_t::place, label, only_in::anywhere, bind_kind_t::toggle,
+				     static_cast< std::int32_t >( index ) );
 			if( index < max_exceptions )
 				add( action_t::add_place, "Add a place\xE2\x80\xA6" );
 		}
@@ -120,7 +128,8 @@ namespace p2sr::settings {
 				if( !( offers & offer_of( kind ) ) )
 					continue;
 
-				bound[ index ] = m_source.m_bound && m_source.m_bound( m_source.m_context, setting, kind, keys[ index ], sizeof( keys[ index ] ) );
+				bound[ index ] = m_source.m_bound && m_source.m_bound( m_source.m_context, setting, kind, keys[ index ],
+				                                                       sizeof( keys[ index ] ) );
 				bound_count += bound[ index ] ? 1 : 0;
 				if( bound[ index ] )
 					std::snprintf( label, sizeof( label ), "%s (%s)", bind_kind_label( kind ), keys[ index ] );
@@ -133,7 +142,8 @@ namespace p2sr::settings {
 				if( !bound[ index ] )
 					continue;
 
-				std::snprintf( label, sizeof( label ), "Remove: %s on %s", bind_kind_label( kinds[ index ] ), keys[ index ] );
+				std::snprintf( label, sizeof( label ), "Remove: %s on %s", bind_kind_label( kinds[ index ] ),
+				               keys[ index ] );
 				add( action_t::unbind, label, only_in::anywhere, kinds[ index ] );
 			}
 			if( m_source.m_unbind && bound_count > 1 )
@@ -142,7 +152,8 @@ namespace p2sr::settings {
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const entry_t& entry       = m_entries[ index ];
-			m_items[ index ].m_checked = ( entry.m_action == action_t::anywhere && condition == only_in::anywhere ) || ( entry.m_action == action_t::condition && ( condition & entry.m_bit ) );
+			m_items[ index ].m_checked = ( entry.m_action == action_t::anywhere && condition == only_in::anywhere ) ||
+			                             ( entry.m_action == action_t::condition && ( condition & entry.m_bit ) );
 		}
 	}
 
@@ -227,7 +238,8 @@ namespace p2sr::settings {
 	}
 
 	void RowMenu::hover( std::size_t index ) {
-		if( m_owner == no_owner || index >= m_count || index == m_highlighted || m_entries[ index ].m_action == action_t::heading )
+		if( m_owner == no_owner || index >= m_count || index == m_highlighted ||
+		    m_entries[ index ].m_action == action_t::heading )
 			return;
 
 		m_highlighted = index;
@@ -247,8 +259,9 @@ namespace p2sr::settings {
 		// a condition flips and the menu stays, ticked as the row is now.
 		case action_t::anywhere:
 		case action_t::condition: {
-			const condition_t condition = m_source.m_condition ? m_source.m_condition( m_source.m_context, setting ) : only_in::anywhere;
-			const condition_t next      = entry.m_action == action_t::anywhere ? only_in::anywhere : condition ^ entry.m_bit;
+			const condition_t condition = m_source.m_condition ? m_source.m_condition( m_source.m_context, setting )
+			                                                   : only_in::anywhere;
+			const condition_t next = entry.m_action == action_t::anywhere ? only_in::anywhere : condition ^ entry.m_bit;
 			if( m_source.m_set_condition )
 				m_source.m_set_condition( m_source.m_context, setting, next );
 			m_highlighted = index;

@@ -15,8 +15,7 @@ namespace p2sr::sdk {
 		entity_field_t( ) = default;
 
 		// 0 or less: not found.
-		entity_field_t( std::ptrdiff_t offset ) noexcept
-		    : m_offset{ static_cast< std::int32_t >( offset ) } {
+		entity_field_t( std::ptrdiff_t offset ) noexcept : m_offset{ static_cast< std::int32_t >( offset ) } {
 		}
 
 		bool known( ) const noexcept {

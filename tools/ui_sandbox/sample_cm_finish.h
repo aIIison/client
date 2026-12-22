@@ -47,7 +47,8 @@ namespace p2sr::sandbox {
 			std::int32_t                            m_final{ no_time };
 		};
 
-		static std::size_t comparison( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks );
+		static std::size_t comparison( void* context, timer::comparison_t comparison, split_t* splits,
+		                               std::size_t capacity, std::int32_t& final_ticks );
 		void               build_comparisons( const cm::finish_input_t& input );
 
 		Config                                           m_config;

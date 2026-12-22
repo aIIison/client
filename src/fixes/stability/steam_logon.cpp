@@ -9,7 +9,8 @@ namespace p2sr {
 	std::atomic< SteamLogon::server_deny_fn_t > SteamLogon::m_server_original{ };
 
 	bool steam_logon_kept( std::int32_t reason ) noexcept {
-		return reason == steam_deny_connection_lost || reason == steam_deny_connection_error || reason == steam_deny_response_timed_out;
+		return reason == steam_deny_connection_lost || reason == steam_deny_connection_error ||
+		       reason == steam_deny_response_timed_out;
 	}
 
 	SteamLogon::~SteamLogon( ) {
@@ -18,8 +19,8 @@ namespace p2sr {
 
 	bool SteamLogon::install( const portal2_modules_t& modules ) {
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_server_deny.installed( ) || m_client_deny.installed( ) || !modules.m_engine || !game || !game->steam_server_deny ||
-		    !game->steam_client_deny_callback )
+		if( m_instance || m_server_deny.installed( ) || m_client_deny.installed( ) || !modules.m_engine || !game ||
+		    !game->steam_server_deny || !game->steam_client_deny_callback )
 			return false;
 
 		// the client callback's vtable belongs to that one callback type, so
@@ -27,17 +28,21 @@ namespace p2sr {
 		const Address server   = modules.m_engine.find( game->steam_server_deny );
 		const Address callback = modules.m_engine.find( game->steam_client_deny_callback );
 		void**        vtable   = callback ? callback.operand< void** >( game->xref_steam_client_deny_vtable ) : nullptr;
-		if( !server || !vtable || !modules.m_engine.contains( Address{ vtable }, sizeof( void* ) * ( game->steam_callback_run_slot + 1 ) ) )
+		if( !server || !vtable ||
+		    !modules.m_engine.contains( Address{ vtable }, sizeof( void* ) * ( game->steam_callback_run_slot + 1 ) ) )
 			return false;
 
 		m_kept.store( 0, std::memory_order_relaxed );
 		m_instance = this;
-		if( !m_server_deny.install( server.as< void* >( ), game->steam_server_deny_prologue, reinterpret_cast< void* >( &ServerDeny ) ) ) {
+		if( !m_server_deny.install( server.as< void* >( ), game->steam_server_deny_prologue,
+		                            reinterpret_cast< void* >( &ServerDeny ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
-		m_server_original.store( reinterpret_cast< server_deny_fn_t >( m_server_deny.trampoline( ) ), std::memory_order_release );
-		if( !m_client_deny.install( vtable + game->steam_callback_run_slot, reinterpret_cast< void* >( &ClientDenyRun ) ) ) {
+		m_server_original.store( reinterpret_cast< server_deny_fn_t >( m_server_deny.trampoline( ) ),
+		                         std::memory_order_release );
+		if( !m_client_deny.install( vtable + game->steam_callback_run_slot,
+		                            reinterpret_cast< void* >( &ClientDenyRun ) ) ) {
 			remove( );
 			return false;
 		}
@@ -58,11 +63,13 @@ namespace p2sr {
 
 		// a deny is rare: one line each, for the player and the tests.
 		m_kept.fetch_add( 1, std::memory_order_relaxed );
-		console_detail( "[p2sr] keep_steam_logon: Steam couldn't confirm a logon (reason %d); %s stays connected\n", reason, where );
+		console_detail( "[p2sr] keep_steam_logon: Steam couldn't confirm a logon (reason %d); %s stays connected\n",
+		                reason, where );
 		return true;
 	}
 
-	void P2SR_THISCALL_HOOK SteamLogon::ServerDeny( void* server P2SR_EDX, void* client, std::int32_t reason, const char* text ) {
+	void P2SR_THISCALL_HOOK SteamLogon::ServerDeny( void* server P2SR_EDX, void* client, std::int32_t reason,
+	                                                const char* text ) {
 		const server_deny_fn_t original = m_server_original.load( std::memory_order_acquire );
 		SteamLogon*            self     = m_instance;
 		if( self && self->keep( reason, "the player" ) )

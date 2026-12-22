@@ -79,7 +79,8 @@ namespace p2sr::practice {
 		// the engine, through the client.
 		bool ( *m_run )( void* context, const char* command );
 		// moves the local player; null arguments keep that part. null: no teleports.
-		bool ( *m_teleport )( void* context, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool ( *m_teleport )( void* context, const vector_t* position, const vector_t* angles,
+		                      const vector_t* velocity );
 		// an engine console variable as a number; false when it isn't there.
 		bool ( *m_cvar )( void* context, const char* name, float& value );
 		void ( *m_toast )( void* context, const char* text );  // may be null
@@ -122,7 +123,8 @@ namespace p2sr::practice {
 		// refuses its guest's.
 		const char* ( *m_host_problem )(void* context){ };
 		bool ( *m_ask_host )( void* context, const bookmark_t& bookmark ){ };
-		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles, const vector_t* velocity ){ };
+		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles,
+		                            const vector_t* velocity ){ };
 	};
 
 	class Practice {
@@ -271,9 +273,10 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
-		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };                                                // #1040
-		setting_id_t       m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting, invalid_setting };  // #1102, #1212: the tool rows
-		std::size_t        m_host_load_slot{ };                                                                         // the guest's load its host hasn't answered; 0: none
+		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };  // #1040
+		setting_id_t       m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting,
+		                                         invalid_setting };  // #1102, #1212: the tool rows
+		std::size_t        m_host_load_slot{ };  // the guest's load its host hasn't answered; 0: none
 
 		// each instant savestate's map, timer and split triggers.
 		struct instant_slot_t {

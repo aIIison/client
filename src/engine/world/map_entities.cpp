@@ -38,7 +38,8 @@ namespace p2sr {
 
 		// every output field of map and its base maps, at base (the entity,
 		// or an embedded field inside it).
-		void add_outputs( const std::uint8_t* base, const sdk::datamap_t* map, const void* outputs, map_entities_t& entities, std::size_t depth ) {
+		void add_outputs( const std::uint8_t* base, const sdk::datamap_t* map, const void* outputs,
+		                  map_entities_t& entities, std::size_t depth ) {
 			for( ; map && depth < max_depth; map = map->baseMap, ++depth ) {
 				const std::int32_t count = field_count( map );
 				for( std::int32_t index = 0; index < count; ++index ) {
@@ -54,12 +55,14 @@ namespace p2sr {
 
 		// the field called name, length characters long, in map or its base
 		// maps, when it has that type.
-		const sdk::typedescription_t* find_field( const sdk::datamap_t* map, const char* name, std::size_t length, sdk::field_type_t type ) noexcept {
+		const sdk::typedescription_t* find_field( const sdk::datamap_t* map, const char* name, std::size_t length,
+		                                          sdk::field_type_t type ) noexcept {
 			for( std::size_t depth = 0; map && depth < max_depth; map = map->baseMap, ++depth ) {
 				const std::int32_t count = field_count( map );
 				for( std::int32_t index = 0; index < count; ++index ) {
 					const sdk::typedescription_t& field = map->dataDesc[ index ];
-					if( field.fieldName && std::strncmp( field.fieldName, name, length ) == 0 && field.fieldName[ length ] == '\0' )
+					if( field.fieldName && std::strncmp( field.fieldName, name, length ) == 0 &&
+					    field.fieldName[ length ] == '\0' )
 						return field.fieldType == type ? &field : nullptr;
 				}
 			}
@@ -95,7 +98,8 @@ namespace p2sr {
 
 		std::ptrdiff_t start = 0;
 		while( const char* dot = std::strchr( name, '.' ) ) {
-			const sdk::typedescription_t* embedded = find_field( map, name, static_cast< std::size_t >( dot - name ), sdk::field_type_t::embedded_type );
+			const sdk::typedescription_t* embedded = find_field( map, name, static_cast< std::size_t >( dot - name ),
+			                                                     sdk::field_type_t::embedded_type );
 			if( !embedded )
 				return -1;
 			start += embedded->fieldOffset;
@@ -107,7 +111,8 @@ namespace p2sr {
 		return field ? start + field->fieldOffset : -1;
 	}
 
-	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs, map_entities_t& entities ) {
+	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs,
+	                      map_entities_t& entities ) {
 		if( !entity )
 			return;
 
@@ -119,17 +124,19 @@ namespace p2sr {
 		const vector_t mins = entity->m_vecMins( );
 		const vector_t maxs = entity->m_vecMaxs( );
 		added.m_size        = { maxs.m_x - mins.m_x, maxs.m_y - mins.m_y, maxs.m_z - mins.m_z };
-		added.m_bounds      = sensible( added.m_size.m_x ) && sensible( added.m_size.m_y ) && sensible( added.m_size.m_z );
+		added.m_bounds = sensible( added.m_size.m_x ) && sensible( added.m_size.m_y ) && sensible( added.m_size.m_z );
 		if( added.m_bounds ) {
 			const vector_t origin = entity->m_vecAbsOrigin( );
 			const vector_t angles = entity->m_angAbsRotation( );
-			const vector_t middle{ ( mins.m_x + maxs.m_x ) / 2.0f, ( mins.m_y + maxs.m_y ) / 2.0f, ( mins.m_z + maxs.m_z ) / 2.0f };
+			const vector_t middle{ ( mins.m_x + maxs.m_x ) / 2.0f, ( mins.m_y + maxs.m_y ) / 2.0f,
+			                       ( mins.m_z + maxs.m_z ) / 2.0f };
 			const float    yaw    = std::isfinite( angles.m_y ) ? angles.m_y : 0.0f;
 			const float    radian = yaw * 3.14159265f / 180.0f;
 			const float    cosine = std::cos( radian );
 			const float    sine   = std::sin( radian );
 			added.m_yaw           = yaw;
-			added.m_center        = { origin.m_x + middle.m_x * cosine - middle.m_y * sine, origin.m_y + middle.m_x * sine + middle.m_y * cosine, origin.m_z + middle.m_z };
+			added.m_center        = { origin.m_x + middle.m_x * cosine - middle.m_y * sine,
+			                          origin.m_y + middle.m_x * sine + middle.m_y * cosine, origin.m_z + middle.m_z };
 		}
 
 		const std::size_t first = entities.m_outputs.size( );

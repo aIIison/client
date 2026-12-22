@@ -23,8 +23,8 @@ namespace p2sr::os {
 			std::uint32_t ( *m_get_window_id )( void* window );
 			void ( *m_get_window_size )( void* window, int* width, int* height );
 			// optional: only the window icon needs them.
-			void* ( *m_create_surface_from )( void* pixels, int width, int height, int depth, int pitch, std::uint32_t r, std::uint32_t g, std::uint32_t b,
-			                                  std::uint32_t a );
+			void* ( *m_create_surface_from )( void* pixels, int width, int height, int depth, int pitch,
+			                                  std::uint32_t r, std::uint32_t g, std::uint32_t b, std::uint32_t a );
 			void ( *m_set_window_icon )( void* window, void* surface );
 			void ( *m_free_surface )( void* surface );
 			// optional: only post_letter_key (game tests) needs it.
@@ -50,14 +50,21 @@ namespace p2sr::os {
 				return false;
 
 			sdl_t sdl{ };
-			sdl.m_set_event_filter    = reinterpret_cast< decltype( sdl.m_set_event_filter ) >( dlsym( library, "SDL_SetEventFilter" ) );
-			sdl.m_get_event_filter    = reinterpret_cast< decltype( sdl.m_get_event_filter ) >( dlsym( library, "SDL_GetEventFilter" ) );
-			sdl.m_get_window_id       = reinterpret_cast< decltype( sdl.m_get_window_id ) >( dlsym( library, "SDL_GetWindowID" ) );
-			sdl.m_get_window_size     = reinterpret_cast< decltype( sdl.m_get_window_size ) >( dlsym( library, "SDL_GetWindowSize" ) );
-			sdl.m_create_surface_from = reinterpret_cast< decltype( sdl.m_create_surface_from ) >( dlsym( library, "SDL_CreateRGBSurfaceFrom" ) );
-			sdl.m_set_window_icon     = reinterpret_cast< decltype( sdl.m_set_window_icon ) >( dlsym( library, "SDL_SetWindowIcon" ) );
-			sdl.m_free_surface        = reinterpret_cast< decltype( sdl.m_free_surface ) >( dlsym( library, "SDL_FreeSurface" ) );
-			sdl.m_push_event          = reinterpret_cast< decltype( sdl.m_push_event ) >( dlsym( library, "SDL_PushEvent" ) );
+			sdl.m_set_event_filter =
+			    reinterpret_cast< decltype( sdl.m_set_event_filter ) >( dlsym( library, "SDL_SetEventFilter" ) );
+			sdl.m_get_event_filter =
+			    reinterpret_cast< decltype( sdl.m_get_event_filter ) >( dlsym( library, "SDL_GetEventFilter" ) );
+			sdl.m_get_window_id =
+			    reinterpret_cast< decltype( sdl.m_get_window_id ) >( dlsym( library, "SDL_GetWindowID" ) );
+			sdl.m_get_window_size =
+			    reinterpret_cast< decltype( sdl.m_get_window_size ) >( dlsym( library, "SDL_GetWindowSize" ) );
+			sdl.m_create_surface_from = reinterpret_cast< decltype( sdl.m_create_surface_from ) >(
+			    dlsym( library, "SDL_CreateRGBSurfaceFrom" ) );
+			sdl.m_set_window_icon =
+			    reinterpret_cast< decltype( sdl.m_set_window_icon ) >( dlsym( library, "SDL_SetWindowIcon" ) );
+			sdl.m_free_surface =
+			    reinterpret_cast< decltype( sdl.m_free_surface ) >( dlsym( library, "SDL_FreeSurface" ) );
+			sdl.m_push_event = reinterpret_cast< decltype( sdl.m_push_event ) >( dlsym( library, "SDL_PushEvent" ) );
 
 			// the game keeps SDL loaded for its whole life, so the reference
 			// NOLOAD took is simply never released.
@@ -75,7 +82,9 @@ namespace p2sr::os {
 				const int     count    = decode_sdl_event( event, g_window_id, events, 8 );
 				bool          consumed = false;
 				for( int index = 0; index < count; ++index )
-					consumed = ( g_listener( g_context, events[ index ] ) && !always_reaches_game( events[ index ].m_kind ) ) || consumed;
+					consumed = ( g_listener( g_context, events[ index ] ) &&
+					             !always_reaches_game( events[ index ].m_kind ) ) ||
+					           consumed;
 				if( consumed )
 					return 0;
 			}
@@ -140,14 +149,16 @@ namespace p2sr::os {
 	}
 
 	bool set_window_icon( void* window ) noexcept {
-		if( !window || !load_sdl( ) || !g_sdl.m_create_surface_from || !g_sdl.m_set_window_icon || !g_sdl.m_free_surface )
+		if( !window || !load_sdl( ) || !g_sdl.m_create_surface_from || !g_sdl.m_set_window_icon ||
+		    !g_sdl.m_free_surface )
 			return false;
 
 		// SDL copies the pixels into the window's icon, so the surface over
 		// the embedded bytes is freed at once. the masks read the bytes as
 		// R, G, B, A in memory (little-endian).
-		void* surface = g_sdl.m_create_surface_from( const_cast< std::uint8_t* >( app_icon_rgba ), app_icon_size, app_icon_size, 32, app_icon_size * 4, 0x000000ffu,
-		                                             0x0000ff00u, 0x00ff0000u, 0xff000000u );
+		void* surface = g_sdl.m_create_surface_from( const_cast< std::uint8_t* >( app_icon_rgba ), app_icon_size,
+		                                             app_icon_size, 32, app_icon_size * 4, 0x000000ffu, 0x0000ff00u,
+		                                             0x00ff0000u, 0xff000000u );
 		if( !surface )
 			return false;
 
@@ -180,7 +191,8 @@ namespace p2sr::os {
             std::memcpy( event + 20, &keycode, sizeof( keycode ) );
             return g_sdl.m_push_event( event ) == 1;
 		};
-		return window_id != 0 && ( post == key_post_t::release || push( 0x300, 1 ) ) && ( post == key_post_t::press || push( 0x301, 0 ) );
+		return window_id != 0 && ( post == key_post_t::release || push( 0x300, 1 ) ) &&
+		       ( post == key_post_t::press || push( 0x301, 0 ) );
 	}
 
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {

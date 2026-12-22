@@ -66,7 +66,8 @@ namespace p2sr {
 		// two lines at a corner close it. false without room for
 		// line_triangles.
 		inline constexpr std::size_t line_triangles{ 6 };
-		bool                         add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour, const line_depth_t* depth = nullptr ) noexcept;
+		bool add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour,
+		               const line_depth_t* depth = nullptr ) noexcept;
 
 		// a point on a convex outline and the way it faces (outward, unit length).
 		struct edge_point_t {
@@ -80,7 +81,8 @@ namespace p2sr {
 		// left corner; radius is cut to half the shorter side.
 		inline constexpr std::size_t corner_steps{ 6 };
 		inline constexpr std::size_t rounded_points{ 4 * ( corner_steps + 1 ) };
-		void                         rounded_outline( float left, float top, float right, float bottom, float radius, edge_point_t ( &points )[ rounded_points ] ) noexcept;
+		void                         rounded_outline( float left, float top, float right, float bottom, float radius,
+		                                              edge_point_t ( &points )[ rounded_points ] ) noexcept;
 
 		// a circle's outline of count points.
 		void circle_outline( float x, float y, float radius, edge_point_t* points, std::size_t count ) noexcept;
@@ -94,7 +96,8 @@ namespace p2sr {
 		}
 		// depth: the depth buffer's value across the whole shape (a handle
 		// in the world faces the camera).
-		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill, std::uint32_t border, float border_width, float depth = 0.0f ) noexcept;
+		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill,
+		                std::uint32_t border, float border_width, float depth = 0.0f ) noexcept;
 
 		// a label's box on the screen: m_x, m_y its top left where it wants
 		// to be. layout_labels sets m_shift (how far up it moved) and

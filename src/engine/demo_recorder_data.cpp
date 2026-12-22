@@ -29,7 +29,8 @@ namespace p2sr {
 			if( !variable || !variable->m_name || ( variable->m_flags & cvar_flag_dont_record ) )
 				return nullptr;
 
-			return variable->m_default && std::strcmp( variable->value_text( ), variable->m_default ) == 0 ? nullptr : variable;
+			return variable->m_default && std::strcmp( variable->value_text( ), variable->m_default ) == 0 ? nullptr
+			                                                                                               : variable;
 		}
 	}
 
@@ -158,7 +159,8 @@ namespace p2sr {
 		    []( void* context, const char* name, const char*, int ) {
 			    const auto& walk = *static_cast< const walk_t* >( context );
 			    // a command isn't a variable: FindVar gives null for it.
-			    if( const con_var_t* variable = recorded_variable( static_cast< const con_var_t* >( walk.m_cvar->FindVar( name ) ) ) )
+			    if( const con_var_t* variable =
+			            recorded_variable( static_cast< const con_var_t* >( walk.m_cvar->FindVar( name ) ) ) )
 				    walk.m_visit( walk.m_context, variable->m_name, variable->value_text( ) );
 		    },
 		    &walk );
@@ -177,7 +179,8 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_THISCALL_HOOK DemoRecorderData::RecordCustomData( void* self P2SR_EDX, int callback, const void* data, unsigned long size ) {
+	void P2SR_THISCALL_HOOK DemoRecorderData::RecordCustomData( void* self P2SR_EDX, int callback, const void* data,
+	                                                            unsigned long size ) {
 		// callback 0 with 8 bytes is the radial menu's own cursor; a write
 		// of ours (longer) leads with it again.
 		DemoRecorderData* recorder = m_instance;

@@ -78,15 +78,17 @@ namespace p2sr::viewsnaps {
 	// what the HUD hint shows, a card of rows: the title, then one row per
 	// instruction, each empty for none. m_shown false holds it hidden.
 	struct hint_view_t {
-		bool        m_shown{ };
-		std::string m_title;    // the armed snap's kind ("Snap", "Mini-snap"), "Armed", or the route's name before its first snap
+		bool m_shown{ };
+		std::string
+		    m_title;  // the armed snap's kind ("Snap", "Mini-snap"), "Armed", or the route's name before its first snap
 		std::size_t m_step{ };  // the armed snap, from 1, of m_steps; 0 for none
 		std::size_t m_steps{ };
 		std::string m_label;  // the first row's: "Move", "Setup" (the route's intro), "Reset"
-		std::string m_move;   // what to do: which way ("1 up 1 right") or the route's own hint ("1 down, then Arm next snap")
-		std::string m_aim;    // a mini-snap's rough turn, aimed by eye (mini_aim)
-		std::string m_lock;   // the axis held still: "Pitch locked" (lock_hint)
-		std::string m_note;   // one short warning: mouse smoothing or zoom
+		std::string
+		    m_move;  // what to do: which way ("1 up 1 right") or the route's own hint ("1 down, then Arm next snap")
+		std::string m_aim;   // a mini-snap's rough turn, aimed by eye (mini_aim)
+		std::string m_lock;  // the axis held still: "Pitch locked" (lock_hint)
+		std::string m_note;  // one short warning: mouse smoothing or zoom
 	};
 
 	struct sources_t {
@@ -287,24 +289,25 @@ namespace p2sr::viewsnaps {
 		static void on_reset( void* context, const event_type& event );
 		static void on_first_frame( void* context, const frame_event_t& event );
 
-		sources_t                   m_sources{ };
-		std::vector< snap_route_t > m_routes;  // in use: m_user, then m_base's for the maps without a set of the player's
-		const snap_route_t*         m_route{ };
-		std::int32_t                m_armed{ -1 };  // the step armed; -1 for none
-		snap_step_t                 m_step{ };      // the armed step, and the values it set
-		snap_values_t               m_values{ };
-		axis_dividers_t             m_dividers{ };  // the divider the armed step set
-		bool                        m_enabled{ };
-		bool                        m_installed{ };
-		bool                        m_ready{ };       // the first frame came: the console takes commands
-		bool                        m_load_armed{ };  // this load's map_loaded armed the snap; its level start hasn't come
-		bool                        m_from_load{ };   // the step armed was armed by a map load (p2sr_viewsnap status)
-		bool                        m_saved_on{ };
-		saved_mouse_t               m_saved{ };
-		saved_mouse_t               m_put_back{ };     // the values the last restore queued
-		bool                        m_put_back_on{ };  // no arm read the values since
-		bool                        m_applying{ };     // our own setting writes, which the listener ignores
-		hint_view_t                 m_view;
+		sources_t m_sources{ };
+		std::vector< snap_route_t >
+		                    m_routes;  // in use: m_user, then m_base's for the maps without a set of the player's
+		const snap_route_t* m_route{ };
+		std::int32_t        m_armed{ -1 };  // the step armed; -1 for none
+		snap_step_t         m_step{ };      // the armed step, and the values it set
+		snap_values_t       m_values{ };
+		axis_dividers_t     m_dividers{ };  // the divider the armed step set
+		bool                m_enabled{ };
+		bool                m_installed{ };
+		bool                m_ready{ };       // the first frame came: the console takes commands
+		bool                m_load_armed{ };  // this load's map_loaded armed the snap; its level start hasn't come
+		bool                m_from_load{ };   // the step armed was armed by a map load (p2sr_viewsnap status)
+		bool                m_saved_on{ };
+		saved_mouse_t       m_saved{ };
+		saved_mouse_t       m_put_back{ };     // the values the last restore queued
+		bool                m_put_back_on{ };  // no arm read the values since
+		bool                m_applying{ };     // our own setting writes, which the listener ignores
+		hint_view_t         m_view;
 		std::vector< snap_route_t > m_base;       // the base set, every map
 		std::vector< snap_route_t > m_user;       // the player's sets, every map
 		std::vector< std::string >  m_user_maps;  // the maps with a file of the player's (an empty set too)

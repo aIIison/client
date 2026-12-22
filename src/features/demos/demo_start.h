@@ -128,7 +128,8 @@ namespace p2sr::demos {
 	// parity (0 even, 1 odd; -1 any), moved to the nearest tick of it in the
 	// jump's direction: up going forward (direction > 0), down going back or
 	// nowhere. at an end the nearest tick of the parity inside the demo.
-	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity, std::int32_t total ) noexcept;
+	std::int32_t aligned_tick( std::int32_t target, std::int32_t direction, std::int32_t parity,
+	                           std::int32_t total ) noexcept;
 
 	// a jump to target starts, in a demo the fix started (or is aligning
 	// again after a seek): true when it should hold; false while the start

@@ -314,7 +314,8 @@ namespace p2sr {
 			for( std::size_t slot = 0; slot < m_used[ index ]; ++slot ) {
 				const listener_t listener = listeners[ slot ];
 				if( listener.m_function )
-					reinterpret_cast< listener_fn_t< event_payload_t > >( listener.m_function )( listener.m_context, event );
+					reinterpret_cast< listener_fn_t< event_payload_t > >( listener.m_function )( listener.m_context,
+					                                                                             event );
 			}
 		}
 
@@ -339,8 +340,8 @@ namespace p2sr {
 		void remove( event_t event, raw_fn_t function, void* context ) noexcept;
 
 		std::array< std::array< listener_t, max_listeners >, event_count > m_listeners{ };
-		std::array< std::size_t, event_count >                             m_used{ };  // slots in use, removed ones included
-		std::array< bool, event_count >                                    m_available{ };
+		std::array< std::size_t, event_count > m_used{ };  // slots in use, removed ones included
+		std::array< bool, event_count >        m_available{ };
 	};
 
 }

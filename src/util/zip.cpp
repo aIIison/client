@@ -16,8 +16,8 @@ namespace p2sr::zip {
 	std::uint32_t u32_at( const std::string& data, std::size_t at ) noexcept {
 		const auto* bytes = reinterpret_cast< const unsigned char* >( data.data( ) ) + at;
 
-		return static_cast< std::uint32_t >( bytes[ 0 ] ) | static_cast< std::uint32_t >( bytes[ 1 ] ) << 8 | static_cast< std::uint32_t >( bytes[ 2 ] ) << 16 |
-		       static_cast< std::uint32_t >( bytes[ 3 ] ) << 24;
+		return static_cast< std::uint32_t >( bytes[ 0 ] ) | static_cast< std::uint32_t >( bytes[ 1 ] ) << 8 |
+		       static_cast< std::uint32_t >( bytes[ 2 ] ) << 16 | static_cast< std::uint32_t >( bytes[ 3 ] ) << 24;
 	}
 
 	bool inflate_raw( const char* data, std::size_t length, std::string& out, std::uint32_t size ) {
@@ -27,7 +27,8 @@ namespace p2sr::zip {
 		if( length > INT_MAX || size > INT_MAX )
 			return false;
 
-		return stbi_zlib_decode_noheader_buffer( out.data( ), static_cast< int >( size ), data, static_cast< int >( length ) ) == static_cast< int >( size );
+		return stbi_zlib_decode_noheader_buffer( out.data( ), static_cast< int >( size ), data,
+		                                         static_cast< int >( length ) ) == static_cast< int >( size );
 	}
 
 	bool safe_path( std::string path, std::string& out ) {
@@ -61,10 +62,12 @@ namespace p2sr::zip {
 		return size >= 4 && head[ 0 ] == 'P' && head[ 1 ] == 'K' && head[ 2 ] == 3 && head[ 3 ] == 4;
 	}
 
-	bool read( const std::string& archive, entry_fn_t visit, void* context, std::string& problem, std::uint32_t max_entry, want_fn_t want ) {
+	bool read( const std::string& archive, entry_fn_t visit, void* context, std::string& problem,
+	           std::uint32_t max_entry, want_fn_t want ) {
 		// the end of central directory record: 22 bytes, then a comment of
 		// at most 64 KB.
-		constexpr std::uint32_t end_signature{ 0x06054b50 }, entry_signature{ 0x02014b50 }, local_signature{ 0x04034b50 };
+		constexpr std::uint32_t end_signature{ 0x06054b50 }, entry_signature{ 0x02014b50 },
+		    local_signature{ 0x04034b50 };
 		if( archive.size( ) < 22 ) {
 			problem = "it isn't a zip";
 			return false;
@@ -130,7 +133,8 @@ namespace p2sr::zip {
 				return false;
 			}
 
-			const bool read = method == 0 ? ( entry.m_data.assign( archive, data, size ), true ) : inflate_raw( archive.data( ) + data, packed, entry.m_data, size );
+			const bool read = method == 0 ? ( entry.m_data.assign( archive, data, size ), true )
+			                              : inflate_raw( archive.data( ) + data, packed, entry.m_data, size );
 			if( !read || crc32( entry.m_data.data( ), entry.m_data.size( ) ) != crc ) {
 				problem = "the zip's " + entry.m_path + " is damaged";
 				return false;

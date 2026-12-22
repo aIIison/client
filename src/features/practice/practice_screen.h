@@ -227,25 +227,25 @@ namespace p2sr::practice {
 		std::size_t                                        m_chapter{ };
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
-		std::int32_t                                       m_partner{ };      // 1: the selected map offers a recorded partner
-		partner_run_t                                      m_partner_run{ };
-		std::uint32_t                                      m_partner_revision{ };
-		bool                                               m_player_orange{ };  // You play
-		bool                                               m_partner_timed{ };
-		bool                                               m_partner_known{ };   // the run's runners are known
-		std::int32_t                                       m_partner_state{ };   // m_partner_run.m_demo, bound
-		std::int32_t                                       m_with_partner{ };    // the start choice: 1 with a recorded partner
-		bool                                               m_partner_usable{ };  // its demo isn't missing or failed
-		bool                                               m_timing_offered{ };  // the partner's Partner timing setting is there
-		bool                                               m_partner_exact{ };   // and Exact
-		char                                               m_partner_time[ 16 ]{ };
-		char                                               m_partner_demo[ 64 ]{ };
-		bool                                               m_challenge{ };  // the Challenge mode switch
-		char                                               m_subtitle[ 96 ]{ };
-		char                                               m_name[ 48 ]{ };
-		char                                               m_file[ 48 ]{ };
-		char                                               m_where[ 64 ]{ };  // "Chamber 03 · Chapter 1"
-		screen_badge_t                                     m_badge;
-		ChamberBackdrop                                    m_backdrop;  // the selected map's picture
+		std::int32_t    m_partner{ };  // 1: the selected map offers a recorded partner
+		partner_run_t   m_partner_run{ };
+		std::uint32_t   m_partner_revision{ };
+		bool            m_player_orange{ };  // You play
+		bool            m_partner_timed{ };
+		bool            m_partner_known{ };   // the run's runners are known
+		std::int32_t    m_partner_state{ };   // m_partner_run.m_demo, bound
+		std::int32_t    m_with_partner{ };    // the start choice: 1 with a recorded partner
+		bool            m_partner_usable{ };  // its demo isn't missing or failed
+		bool            m_timing_offered{ };  // the partner's Partner timing setting is there
+		bool            m_partner_exact{ };   // and Exact
+		char            m_partner_time[ 16 ]{ };
+		char            m_partner_demo[ 64 ]{ };
+		bool            m_challenge{ };  // the Challenge mode switch
+		char            m_subtitle[ 96 ]{ };
+		char            m_name[ 48 ]{ };
+		char            m_file[ 48 ]{ };
+		char            m_where[ 64 ]{ };  // "Chamber 03 · Chapter 1"
+		screen_badge_t  m_badge;
+		ChamberBackdrop m_backdrop;  // the selected map's picture
 	};
 }

@@ -23,12 +23,15 @@ namespace p2sr::sdk {
 		// player, not placed in the world: what the stock menus' sounds are.
 		// it is local to this game, never sent to a server or written into
 		// a demo, and follows the game's master volume.
-		void EmitAmbientSound( const char* sample, float volume, int pitch = pitch_normal, int flags = 0, float sound_time = 0.0f ) {
-			call_virtual< void, const char*, float, int, int, float >( this, emit_ambient_sound_slot, sample, volume, pitch, flags, sound_time );
+		void EmitAmbientSound( const char* sample, float volume, int pitch = pitch_normal, int flags = 0,
+		                       float sound_time = 0.0f ) {
+			call_virtual< void, const char*, float, int, int, float >( this, emit_ambient_sound_slot, sample, volume,
+			                                                           pitch, flags, sound_time );
 		}
 
 		void StopAllSounds( bool clear_buffer ) {
-			call_virtual< void, bool >( this, game::portal2_engine_signatures( ).engine_sound_stop_all_slot, clear_buffer );
+			call_virtual< void, bool >( this, game::portal2_engine_signatures( ).engine_sound_stop_all_slot,
+			                            clear_buffer );
 		}
 
 		Address EmitAmbientSoundAddress( ) const noexcept {

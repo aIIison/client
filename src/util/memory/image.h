@@ -106,8 +106,9 @@ namespace p2sr::image {
 	inline constexpr std::uint32_t pe_section_execute{ 0x20000000 };  // IMAGE_SCN_MEM_EXECUTE
 	inline constexpr std::uint32_t pe_section_read{ 0x40000000 };     // IMAGE_SCN_MEM_READ
 	inline constexpr std::uint32_t pe_section_write{ 0x80000000 };    // IMAGE_SCN_MEM_WRITE
-	inline constexpr std::uint32_t pe_import_directory{ 104 };        // DataDirectory[ IMAGE_DIRECTORY_ENTRY_IMPORT ] in the optional header
-	inline constexpr std::uint32_t pe_import_ordinal{ 0x80000000 };   // IMAGE_ORDINAL_FLAG32
+	inline constexpr std::uint32_t pe_import_directory{
+	    104 };  // DataDirectory[ IMAGE_DIRECTORY_ENTRY_IMPORT ] in the optional header
+	inline constexpr std::uint32_t pe_import_ordinal{ 0x80000000 };  // IMAGE_ORDINAL_FLAG32
 	inline constexpr std::uint8_t  elf_magic[ 4 ]{ 0x7f, 'E', 'L', 'F' };
 	inline constexpr std::uint8_t  elf_class32{ 1 };  // ELFCLASS32
 	inline constexpr std::uint32_t elf_load{ 1 };     // PT_LOAD
@@ -144,8 +145,9 @@ namespace p2sr::image {
 
 	inline os::protection_t protection( bool read, bool write, bool execute ) noexcept {
 		if( execute )
-			return write ? os::protection_t::read_write_execute : read ? os::protection_t::read_execute
-			                                                           : os::protection_t::execute;
+			return write  ? os::protection_t::read_write_execute
+			       : read ? os::protection_t::read_execute
+			              : os::protection_t::execute;
 		if( write )
 			return os::protection_t::read_write;
 
@@ -160,7 +162,8 @@ namespace p2sr::image {
 		const auto* dos = module.as< const pe_dos_header_t* >( );
 		if( dos->m_magic == pe_dos_magic ) {
 			const auto* nt = module.add( dos->m_nt_headers ).as< const pe_nt_headers_t* >( );
-			return nt->m_signature == pe_nt_signature && nt->m_optional.m_magic == pe_optional_magic32 ? format_t::pe : format_t::none;
+			return nt->m_signature == pe_nt_signature && nt->m_optional.m_magic == pe_optional_magic32 ? format_t::pe
+			                                                                                           : format_t::none;
 		}
 
 		const auto* elf = module.as< const elf_header_t* >( );
@@ -223,11 +226,12 @@ namespace p2sr::image {
 		out = { };
 		switch( format( module ) ) {
 		case format_t::pe: {
-			const auto* dos     = module.as< const pe_dos_header_t* >( );
-			const auto* nt      = module.add( dos->m_nt_headers ).as< const pe_nt_headers_t* >( );
-			const auto* headers = Address{ nt }
-			                          .add( offsetof( pe_nt_headers_t, m_optional ) + nt->m_file.m_optional_header_size )
-			                          .as< const pe_section_header_t* >( );
+			const auto* dos = module.as< const pe_dos_header_t* >( );
+			const auto* nt  = module.add( dos->m_nt_headers ).as< const pe_nt_headers_t* >( );
+			const auto* headers =
+			    Address{ nt }
+			        .add( offsetof( pe_nt_headers_t, m_optional ) + nt->m_file.m_optional_header_size )
+			        .as< const pe_section_header_t* >( );
 			if( nt->m_file.m_section_count > max_sections )
 				return false;
 
@@ -237,7 +241,8 @@ namespace p2sr::image {
 				std::memcpy( section.m_name, header.m_name, sizeof( header.m_name ) );
 				section.m_base       = module.add( header.m_virtual_address );
 				section.m_size       = header.m_virtual_size ? header.m_virtual_size : header.m_raw_size;
-				section.m_protection = protection( ( header.m_characteristics & pe_section_read ) != 0, ( header.m_characteristics & pe_section_write ) != 0,
+				section.m_protection = protection( ( header.m_characteristics & pe_section_read ) != 0,
+				                                   ( header.m_characteristics & pe_section_write ) != 0,
 				                                   ( header.m_characteristics & pe_section_execute ) != 0 );
 			}
 			return true;
@@ -260,7 +265,9 @@ namespace p2sr::image {
 				section_t& section   = out.m_sections[ out.m_count++ ];
 				section.m_base       = module.add( header.m_virtual_address - first );
 				section.m_size       = header.m_memory_size;
-				section.m_protection = protection( ( header.m_flags & elf_read ) != 0, ( header.m_flags & elf_write ) != 0, ( header.m_flags & elf_execute ) != 0 );
+				section.m_protection = protection( ( header.m_flags & elf_read ) != 0,
+				                                   ( header.m_flags & elf_write ) != 0,
+				                                   ( header.m_flags & elf_execute ) != 0 );
 			}
 			return true;
 		}
@@ -284,18 +291,21 @@ namespace p2sr::image {
 		if( nt->m_file.m_optional_header_size < pe_import_directory + 2 * sizeof( std::uint32_t ) )
 			return nullptr;
 
-		const std::uint32_t directory = *Address{ &nt->m_optional }.add( pe_import_directory ).as< const std::uint32_t* >( );
+		const std::uint32_t directory =
+		    *Address{ &nt->m_optional }.add( pe_import_directory ).as< const std::uint32_t* >( );
 		if( !directory )
 			return nullptr;
 
-		for( const auto* library = module.add( directory ).as< const pe_import_descriptor_t* >( ); library->m_library; ++library ) {
+		for( const auto* library = module.add( directory ).as< const pe_import_descriptor_t* >( ); library->m_library;
+		     ++library ) {
 			if( !library->m_names || !library->m_slots )
 				continue;
 
 			const auto* names = module.add( library->m_names ).as< const std::uint32_t* >( );
 			for( std::size_t index = 0; names[ index ]; ++index ) {
 				// past the name's two-byte hint.
-				if( !( names[ index ] & pe_import_ordinal ) && std::strcmp( module.add( names[ index ] + 2 ).as< const char* >( ), function ) == 0 )
+				if( !( names[ index ] & pe_import_ordinal ) &&
+				    std::strcmp( module.add( names[ index ] + 2 ).as< const char* >( ), function ) == 0 )
 					return module.add( library->m_slots + index * sizeof( std::uint32_t ) ).as< void** >( );
 			}
 		}

@@ -30,16 +30,19 @@ namespace p2sr::boards {
 	// a chamber's changelog (newest first, as the boards send it) as its PB
 	// history from the boards: each run with the time it replaced, newest
 	// first.
-	void import_history( const char* map, const std::vector< leaderboard::change_t >& changes, std::vector< pb_t >& out );
+	void import_history( const char* map, const std::vector< leaderboard::change_t >& changes,
+	                     std::vector< pb_t >& out );
 
 	// a board run's segments matched to the chamber's split rules
 	// (match_segments), folded into golds: the best segment per split name
 	// of that chamber, in the order the splits first came.
-	void import_golds( const triggers::trigger_set_t& set, const char* map, const leaderboard::segment_t* segments, std::size_t count, std::vector< board_gold_t >& golds );
+	void import_golds( const triggers::trigger_set_t& set, const char* map, const leaderboard::segment_t* segments,
+	                   std::size_t count, std::vector< board_gold_t >& golds );
 
 	// "Imported from the boards: 54 PBs, 120 golds and 310 PB history
 	// entries".
-	void format_import_summary( std::size_t pbs, std::size_t golds, std::size_t history, char* buffer, std::size_t size ) noexcept;
+	void format_import_summary( std::size_t pbs, std::size_t golds, std::size_t history, char* buffer,
+	                            std::size_t size ) noexcept;
 
 	enum class import_state_t : std::uint8_t {
 		idle,     // never started

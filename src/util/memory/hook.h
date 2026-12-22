@@ -95,7 +95,8 @@ namespace p2sr {
 
 		// install or remove this in-place patch. expected must match exactly;
 		// as VmtHook, removing it from an unloaded image writes nothing.
-		bool install( void* address, const std::vector< std::uint8_t >& expected, const std::vector< std::uint8_t >& replacement );
+		bool install( void* address, const std::vector< std::uint8_t >& expected,
+		              const std::vector< std::uint8_t >& replacement );
 		bool remove( );
 
 		bool installed( ) const noexcept {

@@ -152,7 +152,8 @@ namespace p2sr {
 		// reading a session's settings into state, without the game; tests
 		// call it with their own trees. system is the session's system
 		// data, settings its settings; either may be null.
-		static void read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system, const sdk::key_values_t* settings, lobby_state_t& state );
+		static void read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system,
+		                          const sdk::key_values_t* settings, lobby_state_t& state );
 
 		// the session's cheat mark (docs/re/coop.md): the game's match
 		// title puts game/sv_cheats in the session's settings once sv_cheats
@@ -209,7 +210,8 @@ namespace p2sr {
 
 		static void P2SR_THISCALL_HOOK         OnEvent( void* self P2SR_EDX, sdk::key_values_t* event );
 		static void P2SR_THISCALL_HOOK         RunInvite( void* self P2SR_EDX, void* data );
-		static void P2SR_THISCALL_HOOK         RunInviteResult( void* self P2SR_EDX, void* data, bool io_failure, std::uint64_t call );
+		static void P2SR_THISCALL_HOOK         RunInviteResult( void* self P2SR_EDX, void* data, bool io_failure,
+		                                                        std::uint64_t call );
 		static std::int32_t P2SR_THISCALL_HOOK InviteSize( void* self P2SR_EDX );
 		static void                            run_invite( void* self, const void* data );
 		static void                            on_frame( void* context, const frame_event_t& event );

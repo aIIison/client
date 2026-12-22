@@ -51,7 +51,8 @@ namespace p2sr::boot {
 	// only a version the player chose (mark_staged), whatever its number;
 	// anything else waits. Also finishes what an interrupted swap left and
 	// clears the last swap's backup.
-	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core, std::string& version, std::string& problem );
+	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core,
+	                      std::string& version, std::string& problem );
 
 	// the last swap's outcome, written by apply_update.
 	struct update_result_t {

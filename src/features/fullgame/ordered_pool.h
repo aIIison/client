@@ -13,5 +13,6 @@ namespace p2sr::run_demos {
 	// width results wait at once. work or done returning false stops it: no
 	// job starts after, done isn't called for that job or any later one, and
 	// the running ones are waited for. true when every job was done.
-	bool run_ordered( std::size_t count, std::size_t width, bool ( *work )( void* context, std::size_t index ), bool ( *done )( void* context, std::size_t index ), void* context );
+	bool run_ordered( std::size_t count, std::size_t width, bool ( *work )( void* context, std::size_t index ),
+	                  bool ( *done )( void* context, std::size_t index ), void* context );
 }

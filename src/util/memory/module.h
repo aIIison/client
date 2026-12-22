@@ -18,13 +18,11 @@ namespace p2sr {
 		Module( ) noexcept = default;
 
 		// the loaded image with this file name, e.g. "engine.dll" or "engine.so".
-		explicit Module( const char* name ) noexcept
-		    : Module{ Address{ name ? os::find_module( name ) : 0 } } {
+		explicit Module( const char* name ) noexcept : Module{ Address{ name ? os::find_module( name ) : 0 } } {
 		}
 
 		// the image whose headers are mapped at base.
-		explicit Module( Address base ) noexcept
-		    : m_base{ base }, m_size{ pattern::image_size( m_base ) } {
+		explicit Module( Address base ) noexcept : m_base{ base }, m_size{ pattern::image_size( m_base ) } {
 		}
 
 		// find the image that owns one address without changing its reference count.
@@ -93,7 +91,8 @@ namespace p2sr {
 				const image::section_t& section = sections.m_sections[ index ];
 				const std::uintptr_t    first   = address.as< std::uintptr_t >( );
 				const std::uintptr_t    begin   = section.m_base.as< std::uintptr_t >( );
-				if( os::writable( section.m_protection ) && first >= begin && length <= section.m_size && first - begin <= section.m_size - length )
+				if( os::writable( section.m_protection ) && first >= begin && length <= section.m_size &&
+				    first - begin <= section.m_size - length )
 					return true;
 			}
 			return false;

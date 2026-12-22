@@ -19,39 +19,52 @@ namespace p2sr {
 		    // 1: the run history. attempts keep their splits; pbs points at the
 		    // attempt that holds the PB splits; golds are best segments by name.
 		    "create table sessions ( id integer primary key, started_at integer not null );"
-		    "create table attempts ( id integer primary key, session_id integer references sessions( id ), map text not null, category text not null,"
-		    " result integer not null, ticks integer not null, started_at integer not null, coop integer not null, practice integer not null, demo text not null );"
+		    "create table attempts ( id integer primary key, session_id integer references sessions( id ), map text "
+		    "not null, category text not null,"
+		    " result integer not null, ticks integer not null, started_at integer not null, coop integer not null, "
+		    "practice integer not null, demo text not null );"
 		    "create index attempts_by_chamber on attempts( map, category, id );"
 		    "create index attempts_by_session on attempts( session_id );"
-		    "create table attempt_splits ( attempt_id integer not null references attempts( id ) on delete cascade, position integer not null,"
+		    "create table attempt_splits ( attempt_id integer not null references attempts( id ) on delete cascade, "
+		    "position integer not null,"
 		    " name text not null, ticks integer not null, primary key ( attempt_id, position ) ) without rowid;"
-		    "create table pbs ( map text not null, category text not null, attempt_id integer not null references attempts( id ), ticks integer not null,"
+		    "create table pbs ( map text not null, category text not null, attempt_id integer not null references "
+		    "attempts( id ), ticks integer not null,"
 		    " set_at integer not null, primary key ( map, category ) ) without rowid;"
-		    "create table pb_history ( id integer primary key, map text not null, category text not null, ticks integer not null,"
+		    "create table pb_history ( id integer primary key, map text not null, category text not null, ticks "
+		    "integer not null,"
 		    " previous_ticks integer not null, set_at integer not null, session_id integer references sessions( id ) );"
-		    "create table golds ( map text not null, category text not null, name text not null, position integer not null, ticks integer not null,"
+		    "create table golds ( map text not null, category text not null, name text not null, position integer not "
+		    "null, ticks integer not null,"
 		    " primary key ( map, category, name ) ) without rowid;",
 		    // 2: the demo index, the leaderboard cache and each mod's values.
-		    "create table demos ( file text primary key, map text not null, ticks integer not null, recorded_at integer not null, pb integer not null );"
+		    "create table demos ( file text primary key, map text not null, ticks integer not null, recorded_at "
+		    "integer not null, pb integer not null );"
 		    "create index demos_by_map on demos( map, recorded_at );"
 		    "create table board_cache ( key text primary key, body blob not null, fetched_at integer not null );"
-		    "create table mod_values ( mod_id text not null, key text not null, value text not null, primary key ( mod_id, key ) ) without rowid;",
+		    "create table mod_values ( mod_id text not null, key text not null, value text not null, primary key ( "
+		    "mod_id, key ) ) without rowid;",
 		    // 3: the player's own data imported from the boards. source
 		    // says where a PB history row or a gold came from: 0 a run played
 		    // here, 1 the boards. board_pbs holds the imported board PB per
 		    // chamber, which has no attempt behind it.
 		    "alter table pb_history add column source integer not null default 0;"
 		    "alter table golds add column source integer not null default 0;"
-		    "create table board_pbs ( map text not null, category text not null, ticks integer not null, set_at integer not null,"
+		    "create table board_pbs ( map text not null, category text not null, ticks integer not null, set_at "
+		    "integer not null,"
 		    " primary key ( map, category ) ) without rowid;",
 		    // 4: run histories imported from another timer, apart from
 		    // the player's own rows. split_imports holds a chamber's PB and
 		    // attempt counts per source; split_import_rows its PB splits (kind
 		    // 0), golds (1) and PB history (2, without a name).
-		    "create table split_imports ( source text not null, map text not null, category text not null, pb_ticks integer not null,"
-		    " attempts integer not null, finished integer not null, primary key ( source, map, category ) ) without rowid;"
-		    "create table split_import_rows ( source text not null, map text not null, category text not null, kind integer not null,"
-		    " position integer not null, name text not null, ticks integer not null, previous_ticks integer not null, set_at integer not null,"
+		    "create table split_imports ( source text not null, map text not null, category text not null, pb_ticks "
+		    "integer not null,"
+		    " attempts integer not null, finished integer not null, primary key ( source, map, category ) ) without "
+		    "rowid;"
+		    "create table split_import_rows ( source text not null, map text not null, category text not null, kind "
+		    "integer not null,"
+		    " position integer not null, name text not null, ticks integer not null, previous_ticks integer not null, "
+		    "set_at integer not null,"
 		    " primary key ( source, map, category, kind, position ) ) without rowid;",
 		    // 5: attempts imported from another timer: source names the
 		    // timer on an attempt and on the sessions made for its attempts;
@@ -60,7 +73,8 @@ namespace p2sr {
 		    "alter table sessions add column source text not null default '';"
 		    "create index attempts_by_source on attempts( source, category ) where source <> '';",
 		};
-		static_assert( sizeof( migrations ) / sizeof( migrations[ 0 ] ) == store_schema_version, "one migration per schema version" );
+		static_assert( sizeof( migrations ) / sizeof( migrations[ 0 ] ) == store_schema_version,
+		               "one migration per schema version" );
 
 		std::mutex  g_recovery_mutex;
 		std::string g_recovery;
@@ -68,16 +82,16 @@ namespace p2sr {
 		int read_version( sqlite3* database, std::uint32_t& version ) {
 			version = 0;
 			Statement select{ database, "pragma user_version" };
-			const int result = each_row( select, [ & ]( const Statement& row ) {
-				version = static_cast< std::uint32_t >( row.integer( 0 ) );
-			} );
+			const int result = each_row(
+			    select, [ & ]( const Statement& row ) { version = static_cast< std::uint32_t >( row.integer( 0 ) ); } );
 			return result;
 		}
 
 		int migrate( sqlite3* database, std::uint32_t from, std::uint32_t to ) {
 			for( std::uint32_t version = from; version < to; ++version ) {
 				char set_version[ 64 ]{ };
-				std::snprintf( set_version, sizeof( set_version ), "pragma user_version = %u", static_cast< unsigned >( version + 1 ) );
+				std::snprintf( set_version, sizeof( set_version ), "pragma user_version = %u",
+				               static_cast< unsigned >( version + 1 ) );
 
 				int result = exec( database, "begin immediate" );
 				if( result == SQLITE_OK )
@@ -105,7 +119,7 @@ namespace p2sr {
 		open_result_t open_database( const std::string& path, std::uint32_t version, sqlite3*& database ) {
 			database = nullptr;
 			sqlite3* handle{ };
-			int      result = sqlite3_open_v2( path.c_str( ), &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr );
+			int result = sqlite3_open_v2( path.c_str( ), &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr );
 			if( result != SQLITE_OK ) {
 				sqlite3_close_v2( handle );
 				return classify( result );

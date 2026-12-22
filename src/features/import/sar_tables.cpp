@@ -59,7 +59,8 @@ namespace p2sr::sar_import {
 			for( std::size_t index = 0; index < row.m_value_count; ++index ) {
 				const sar_value_t& pair = row.m_values[ index ];
 				double             listed{ };
-				if( equal_without_case( value, pair.m_sar ) || ( numeric && parse_decimal( pair.m_sar, listed ) && listed == number ) ) {
+				if( equal_without_case( value, pair.m_sar ) ||
+				    ( numeric && parse_decimal( pair.m_sar, listed ) && listed == number ) ) {
 					out = pair.m_row;
 					return true;
 				}

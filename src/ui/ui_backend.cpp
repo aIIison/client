@@ -35,11 +35,15 @@
 
 namespace p2sr {
 	// screen_input.h spells RmlUi's key identifiers without its headers.
-	static_assert( ui_key::space == Rml::Input::KI_SPACE && ui_key::digit_0 == Rml::Input::KI_0 && ui_key::digit_9 == Rml::Input::KI_9 && ui_key::a == Rml::Input::KI_A &&
-	               ui_key::v == Rml::Input::KI_V && ui_key::x == Rml::Input::KI_X && ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
-	               ui_key::numpad_enter == Rml::Input::KI_NUMPADENTER && ui_key::tab == Rml::Input::KI_TAB && ui_key::enter == Rml::Input::KI_RETURN &&
-	               ui_key::escape == Rml::Input::KI_ESCAPE && ui_key::page_up == Rml::Input::KI_PRIOR && ui_key::page_down == Rml::Input::KI_NEXT &&
-	               ui_key::end == Rml::Input::KI_END && ui_key::home == Rml::Input::KI_HOME && ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
+	static_assert( ui_key::space == Rml::Input::KI_SPACE && ui_key::digit_0 == Rml::Input::KI_0 &&
+	               ui_key::digit_9 == Rml::Input::KI_9 && ui_key::a == Rml::Input::KI_A &&
+	               ui_key::v == Rml::Input::KI_V && ui_key::x == Rml::Input::KI_X && ui_key::z == Rml::Input::KI_Z &&
+	               ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
+	               ui_key::numpad_enter == Rml::Input::KI_NUMPADENTER && ui_key::tab == Rml::Input::KI_TAB &&
+	               ui_key::enter == Rml::Input::KI_RETURN && ui_key::escape == Rml::Input::KI_ESCAPE &&
+	               ui_key::page_up == Rml::Input::KI_PRIOR && ui_key::page_down == Rml::Input::KI_NEXT &&
+	               ui_key::end == Rml::Input::KI_END && ui_key::home == Rml::Input::KI_HOME &&
+	               ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
 	               ui_key::left == Rml::Input::KI_LEFT && ui_key::right == Rml::Input::KI_RIGHT );
 
 	namespace {
@@ -48,8 +52,7 @@ namespace p2sr {
 		// RmlUi's system interface: a clock and the log.
 		class SystemInterface final : public Rml::SystemInterface {
 		public:
-			explicit SystemInterface( std::atomic< std::uint32_t >* warnings ) noexcept
-			    : m_warnings{ warnings } {
+			explicit SystemInterface( std::atomic< std::uint32_t >* warnings ) noexcept : m_warnings{ warnings } {
 			}
 
 			double GetElapsedTime( ) override {
@@ -85,7 +88,8 @@ namespace p2sr {
 			}
 
 			Rml::FileHandle Open( const Rml::String& path ) override {
-				auto* file = new std::ifstream( std::filesystem::u8path( ui_file_path( m_root, path ) ), std::ios::binary );
+				auto* file = new std::ifstream( std::filesystem::u8path( ui_file_path( m_root, path ) ),
+				                                std::ios::binary );
 				if( !*file ) {
 					delete file;
 					return 0;
@@ -108,8 +112,9 @@ namespace p2sr {
 			bool Seek( Rml::FileHandle handle, long offset, int origin ) override {
 				auto* file = reinterpret_cast< std::ifstream* >( handle );
 				file->clear( );
-				const std::ios::seekdir direction = origin == SEEK_SET ? std::ios::beg : origin == SEEK_CUR ? std::ios::cur
-				                                                                                            : std::ios::end;
+				const std::ios::seekdir direction = origin == SEEK_SET   ? std::ios::beg
+				                                    : origin == SEEK_CUR ? std::ios::cur
+				                                                         : std::ios::end;
 				file->seekg( offset, direction );
 
 				return static_cast< bool >( *file );
@@ -134,8 +139,10 @@ namespace p2sr {
 		// z-index keeps toasts above the screens, which come to the front
 		// as they open. Its width is toast_stack::width_dp.
 		constexpr const char* toast_rml{
-		    "<rml><head><link type=\"text/rcss\" href=\"theme/theme.rcss\"/><link type=\"text/rcss\" href=\"theme/components.rcss\"/>"
-		    "<style>body { background-color: transparent; pointer-events: none; z-index: 1000; } #toasts { width: 420dp; } .toast-text { flex: 0 1 auto; }</style></head>"
+		    "<rml><head><link type=\"text/rcss\" href=\"theme/theme.rcss\"/><link type=\"text/rcss\" "
+		    "href=\"theme/components.rcss\"/>"
+		    "<style>body { background-color: transparent; pointer-events: none; z-index: 1000; } #toasts { width: "
+		    "420dp; } .toast-text { flex: 0 1 auto; }</style></head>"
 		    "<body class=\"hud\"><div id=\"toasts\" class=\"toasts\"/></body></rml>" };
 
 		constexpr const char* toast_classes[]{ "toast", "toast success", "toast warning", "toast error" };
@@ -162,7 +169,8 @@ namespace p2sr {
 	bool save_back_buffer( IDirect3DDevice9* device, const char* path ) {
 		com_ptr< IDirect3DSurface9 > back_buffer;
 		D3DSURFACE_DESC              description{ };
-		if( !device || !path || FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( back_buffer->GetDesc( &description ) ) )
+		if( !device || !path || FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) ||
+		    FAILED( back_buffer->GetDesc( &description ) ) )
 			return false;
 		if( description.Format != D3DFMT_X8R8G8B8 && description.Format != D3DFMT_A8R8G8B8 )
 			return false;
@@ -172,7 +180,8 @@ namespace p2sr {
 		IDirect3DSurface9*           source = back_buffer.get( );
 		com_ptr< IDirect3DSurface9 > resolved;
 		if( description.MultiSampleType != D3DMULTISAMPLE_NONE ) {
-			if( FAILED( device->CreateRenderTarget( description.Width, description.Height, description.Format, D3DMULTISAMPLE_NONE, 0, FALSE, resolved.put( ), nullptr ) ) ||
+			if( FAILED( device->CreateRenderTarget( description.Width, description.Height, description.Format,
+			                                        D3DMULTISAMPLE_NONE, 0, FALSE, resolved.put( ), nullptr ) ) ||
 			    FAILED( device->StretchRect( back_buffer.get( ), nullptr, resolved.get( ), nullptr, D3DTEXF_NONE ) ) )
 				return false;
 			source = resolved.get( );
@@ -180,15 +189,18 @@ namespace p2sr {
 
 		com_ptr< IDirect3DSurface9 > copy;
 		D3DLOCKED_RECT               locked{ };
-		if( FAILED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format, D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
-		    FAILED( device->GetRenderTargetData( source, copy.get( ) ) ) || FAILED( copy->LockRect( &locked, nullptr, D3DLOCK_READONLY ) ) )
+		if( FAILED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format,
+		                                                 D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
+		    FAILED( device->GetRenderTargetData( source, copy.get( ) ) ) ||
+		    FAILED( copy->LockRect( &locked, nullptr, D3DLOCK_READONLY ) ) )
 			return false;
 
 		// a name ending in .png gets a PNG; anything else a BMP.
 		const std::size_t length = std::strlen( path );
 		if( length >= 4 && starts_without_case( path + length - 4, ".png" ) ) {
-			const std::string png = encode_png( static_cast< const std::uint8_t* >( locked.pBits ), static_cast< std::int32_t >( description.Width ), static_cast< std::int32_t >( description.Height ),
-			                                    static_cast< std::size_t >( locked.Pitch ) );
+			const std::string png = encode_png(
+			    static_cast< const std::uint8_t* >( locked.pBits ), static_cast< std::int32_t >( description.Width ),
+			    static_cast< std::int32_t >( description.Height ), static_cast< std::size_t >( locked.Pitch ) );
 			copy->UnlockRect( );
 			return !png.empty( ) && write_file( path, png );
 		}
@@ -214,7 +226,8 @@ namespace p2sr {
 		std::string image( reinterpret_cast< const char* >( header ), sizeof( header ) );
 		image.reserve( sizeof( header ) + pixels );
 		for( std::uint32_t y = 0; y < height; ++y )
-			image.append( static_cast< const char* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch, static_cast< std::size_t >( width ) * 4 );
+			image.append( static_cast< const char* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch,
+			              static_cast< std::size_t >( width ) * 4 );
 		copy->UnlockRect( );
 
 		return write_file( path, image );
@@ -285,8 +298,7 @@ namespace p2sr {
 			return event.m_button >= 0 && event.m_button <= 4;
 		case os::input_kind_t::mouse_wheel:
 			// m_wheel is positive away from the user: up.
-			capture.m_wheel = event.m_wheel > 0.0f ? -1 : event.m_wheel < 0.0f ? 1
-			                                                                   : 0;
+			capture.m_wheel = event.m_wheel > 0.0f ? -1 : event.m_wheel < 0.0f ? 1 : 0;
 			return capture.m_wheel != 0;
 		default:
 			return false;
@@ -350,8 +362,8 @@ namespace p2sr {
 		// a command about one HUD element, named by its id.
 		bool hud_command( ui_command_t::kind_t kind ) noexcept {
 			using kind_t = ui_command_t::kind_t;
-			return kind == kind_t::add_hud || kind == kind_t::remove_hud || kind == kind_t::hud_visible || kind == kind_t::hud_position || kind == kind_t::hud_anchor ||
-			       kind == kind_t::hud_style;
+			return kind == kind_t::add_hud || kind == kind_t::remove_hud || kind == kind_t::hud_visible ||
+			       kind == kind_t::hud_position || kind == kind_t::hud_anchor || kind == kind_t::hud_style;
 		}
 	}
 
@@ -453,7 +465,8 @@ namespace p2sr {
 		m_window = window;
 		os::set_window_icon( window );
 		os::subscribe_window_input(
-		    window, []( void* context, const os::input_event_t& event ) {
+		    window,
+		    []( void* context, const os::input_event_t& event ) {
 			    return static_cast< UiBackend* >( context )->push_input( event );
 		    },
 		    this );
@@ -543,7 +556,8 @@ namespace p2sr {
 			if( screen.m_id != m_traced_screen || !screen.m_open || !screen.m_document )
 				continue;
 			const float opacity = screen.m_fading ? screen.m_fade.opacity( m_fade_now ) : 1.0f;
-			return opacity >= 1.0f ? PresentTrace::covered : static_cast< std::uint16_t >( opacity <= 0.0f ? 0.0f : opacity * 1000.0f );
+			return opacity >= 1.0f ? PresentTrace::covered
+			                       : static_cast< std::uint16_t >( opacity <= 0.0f ? 0.0f : opacity * 1000.0f );
 		}
 
 		return 0;
@@ -565,7 +579,9 @@ namespace p2sr {
 		m_still_wanted     = false;
 		const auto started = std::chrono::steady_clock::now( );
 		const bool taken   = m_render->capture_still( );
-		m_still_us.store( static_cast< std::uint32_t >( std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( ) ),
+		m_still_us.store( static_cast< std::uint32_t >( std::chrono::duration_cast< std::chrono::microseconds >(
+		                                                    std::chrono::steady_clock::now( ) - started )
+		                                                    .count( ) ),
 		                  std::memory_order_relaxed );
 		m_fade_now = ui_clock( );
 		for( screen_t& screen : m_screens ) {
@@ -618,7 +634,8 @@ namespace p2sr {
 		{
 			com_ptr< IDirect3DSurface9 > back_buffer;
 			D3DSURFACE_DESC              description{ };
-			if( SUCCEEDED( m_render->device( )->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) && SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
+			if( SUCCEEDED( m_render->device( )->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) &&
+			    SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
 				width  = static_cast< std::int32_t >( description.Width );
 				height = static_cast< std::int32_t >( description.Height );
 			}
@@ -695,8 +712,9 @@ namespace p2sr {
 		// still walk every element of every shown document. With a
 		// screen open everything updates, as a screen's elements may.
 		const double rml_now = Rml::GetSystemInterface( )->GetElapsedTime( );
-		const bool   idle    = !has_commands && !input && !dirty && !toasts && !resized && m_fading == 0 && m_hud_fading == 0 &&
-		                  m_open_screens.load( std::memory_order_relaxed ) == 0 && rml_now < m_update_due;
+		const bool   idle    = !has_commands && !input && !dirty && !toasts && !resized && m_fading == 0 &&
+		                  m_hud_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 &&
+		                  rml_now < m_update_due;
 		if( documents && !idle ) {
 			if( m_fading > 0 || m_hud_fading > 0 )
 				update_fades( );
@@ -721,7 +739,9 @@ namespace p2sr {
 				m_backdrop_wanted  = false;
 				const auto started = std::chrono::steady_clock::now( );
 				m_render->capture_backdrop( );
-				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( );
+				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >(
+				                          std::chrono::steady_clock::now( ) - started )
+				                          .count( );
 				m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
 			}
 			// while a screen fades in over a still, the still is what is
@@ -743,16 +763,18 @@ namespace p2sr {
 			}
 			m_render->end_frame( );
 			if( m_test_pointer.shown( ) )
-				m_cursor.draw( m_render->device( ), m_test_pointer.x( ), m_test_pointer.y( ), m_test_pointer.down( ), height );
+				m_cursor.draw( m_render->device( ), m_test_pointer.x( ), m_test_pointer.y( ), m_test_pointer.down( ),
+				               height );
 			covered = documents && m_present_trace.armed( ) ? traced_screen_opacity( ) : 0;
 			stilled = still;
 		}
 
 		if( timed ) {
 			const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
-			const auto             now     = std::chrono::steady_clock::now( );
-			const auto             cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - before ).count( );
-			if( lock.owns_lock( ) && !m_captures.empty( ) && m_captures.front( ).m_due == std::chrono::steady_clock::time_point{ } )
+			const auto             now = std::chrono::steady_clock::now( );
+			const auto cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - before ).count( );
+			if( lock.owns_lock( ) && !m_captures.empty( ) &&
+			    m_captures.front( ).m_due == std::chrono::steady_clock::time_point{ } )
 				m_captures.front( ).m_due = now + m_captures.front( ).m_delay;
 			if( lock.owns_lock( ) && !m_captures.empty( ) && now >= m_captures.front( ).m_due ) {
 				save_back_buffer( m_render->device( ), m_captures.front( ).m_path.c_str( ) );
@@ -760,8 +782,10 @@ namespace p2sr {
 				// what the UI laid out against, next to the image.
 				const Rml::Vector2i dimensions = m_context->GetDimensions( );
 				char                info[ 160 ]{ };
-				std::snprintf( info, sizeof( info ), "back buffer %dx%d, context %dx%d, dp ratio %.3f, ui frame %lld us", width, height, dimensions.x, dimensions.y,
-				               m_context->GetDensityIndependentPixelRatio( ), static_cast< long long >( cost_us ) );
+				std::snprintf( info, sizeof( info ),
+				               "back buffer %dx%d, context %dx%d, dp ratio %.3f, ui frame %lld us", width, height,
+				               dimensions.x, dimensions.y, m_context->GetDensityIndependentPixelRatio( ),
+				               static_cast< long long >( cost_us ) );
 				write_file( m_captures.front( ).m_path + ".txt", std::string( info ) + "\n" );
 				m_captures.erase( m_captures.begin( ) );
 				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
@@ -780,13 +804,16 @@ namespace p2sr {
 		class FadeFilter final : public Rml::Filter {
 		public:
 			Rml::CompiledFilter CompileFilter( Rml::Element* element ) const override {
-				return element->GetRenderManager( )->CompileFilter( D3d9RenderInterface::fade_filter, Rml::Dictionary{ { "document", Rml::Variant( static_cast< void* >( element ) ) } } );
+				return element->GetRenderManager( )->CompileFilter(
+				    D3d9RenderInterface::fade_filter,
+				    Rml::Dictionary{ { "document", Rml::Variant( static_cast< void* >( element ) ) } } );
 			}
 		};
 
 		class FadeFilterInstancer final : public Rml::FilterInstancer {
 		public:
-			Rml::SharedPtr< Rml::Filter > InstanceFilter( const Rml::String&, const Rml::PropertyDictionary& ) override {
+			Rml::SharedPtr< Rml::Filter > InstanceFilter( const Rml::String&,
+			                                              const Rml::PropertyDictionary& ) override {
 				static const Rml::SharedPtr< Rml::Filter > filter = std::make_shared< FadeFilter >( );
 				return filter;
 			}
@@ -796,7 +823,8 @@ namespace p2sr {
 		const Rml::Property& fade_property( ) {
 			static FadeFilterInstancer instancer;
 			static const Rml::Property property{
-			    Rml::FiltersPtr{ std::make_shared< const Rml::FilterDeclarationList >( Rml::FilterDeclarationList{ { { D3d9RenderInterface::fade_filter, &instancer, {} } }, D3d9RenderInterface::fade_filter } ) },
+			    Rml::FiltersPtr{ std::make_shared< const Rml::FilterDeclarationList >( Rml::FilterDeclarationList{
+			        { { D3d9RenderInterface::fade_filter, &instancer, {} } }, D3d9RenderInterface::fade_filter } ) },
 			    Rml::Unit::FILTER };
 
 			return property;
@@ -915,7 +943,8 @@ namespace p2sr {
 			if( takes && blocked )
 				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
 			else if( !takes && !blocked )
-				screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
+				screen.m_document->SetProperty( Rml::PropertyId::PointerEvents,
+				                                Rml::Property( Rml::Style::PointerEvents::None ) );
 		}
 	}
 
@@ -952,7 +981,8 @@ namespace p2sr {
 	void UiBackend::end_fade( screen_t& screen ) {
 		screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
 		if( !screen.m_open ) {
-			screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
+			screen.m_document->SetProperty( Rml::PropertyId::Visibility,
+			                                Rml::Property( Rml::Style::Visibility::Hidden ) );
 			screen.m_fade.settle( 0.0f, m_fade_now );
 		}
 		screen.m_fading = false;
@@ -972,7 +1002,8 @@ namespace p2sr {
 			if( !element.m_fading )
 				continue;
 
-			if( element.m_fade.done( m_fade_now ) && element.m_scale.done( m_fade_now ) && element.m_opacity.done( m_fade_now ) )
+			if( element.m_fade.done( m_fade_now ) && element.m_scale.done( m_fade_now ) &&
+			    element.m_opacity.done( m_fade_now ) )
 				end_fade( element );
 			else if( !element.m_scale.done( m_fade_now ) )
 				scale_hud( element );
@@ -1113,9 +1144,12 @@ namespace p2sr {
 			return;
 		}
 
-		element.m_document->SetProperty( Rml::PropertyId::TransformOriginX, Rml::Property( element.m_anchor_x * element.m_width, Rml::Unit::PX ) );
-		element.m_document->SetProperty( Rml::PropertyId::TransformOriginY, Rml::Property( element.m_anchor_y * element.m_height, Rml::Unit::PX ) );
-		element.m_document->SetProperty( Rml::PropertyId::Transform, Rml::Transform::MakeProperty( { Rml::Transforms::Scale2D( scale ) } ) );
+		element.m_document->SetProperty( Rml::PropertyId::TransformOriginX,
+		                                 Rml::Property( element.m_anchor_x * element.m_width, Rml::Unit::PX ) );
+		element.m_document->SetProperty( Rml::PropertyId::TransformOriginY,
+		                                 Rml::Property( element.m_anchor_y * element.m_height, Rml::Unit::PX ) );
+		element.m_document->SetProperty( Rml::PropertyId::Transform,
+		                                 Rml::Transform::MakeProperty( { Rml::Transforms::Scale2D( scale ) } ) );
 		element.m_scaled = true;
 	}
 
@@ -1193,7 +1227,8 @@ namespace p2sr {
 			if( lock.owns_lock( ) ) {
 				m_sizes.clear( );
 				for( const hud_t& element : m_hud )
-					m_sizes.push_back( { element.m_id, element.m_width * element.m_scale.m_to, element.m_height * element.m_scale.m_to } );
+					m_sizes.push_back( { element.m_id, element.m_width * element.m_scale.m_to,
+					                     element.m_height * element.m_scale.m_to } );
 				m_size_width  = m_width;
 				m_size_height = m_height;
 				m_sizes_stale = false;
@@ -1203,7 +1238,8 @@ namespace p2sr {
 		return moved;
 	}
 
-	bool UiBackend::hud_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const {
+	bool UiBackend::hud_size( const char* id, float& width, float& height, float& screen_width,
+	                          float& screen_height ) const {
 		const std::lock_guard lock{ m_size_mutex };
 		for( const hud_size_t& size : m_sizes ) {
 			if( size.m_id == id && size.m_width > 0.0f && size.m_height > 0.0f ) {
@@ -1256,7 +1292,8 @@ namespace p2sr {
 	}
 
 	namespace {
-		void clickable_elements( Rml::Element* element, std::vector< Rml::Element* >& found, const char* attribute = "data-event-click" ) {
+		void clickable_elements( Rml::Element* element, std::vector< Rml::Element* >& found,
+		                         const char* attribute = "data-event-click" ) {
 			if( !element->IsVisible( ) )
 				return;
 
@@ -1271,8 +1308,9 @@ namespace p2sr {
 		// screen point into the layout, which for a 2D transform is affine,
 		// so three points give the map to invert.
 		Rml::Vector2f screen_centre( Rml::Element* element ) {
-			const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) + element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
-			Rml::Vector2f       origin{ 0.0f, 0.0f }, right{ 1.0f, 0.0f }, down{ 0.0f, 1.0f };
+			const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) +
+			                             element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
+			Rml::Vector2f origin{ 0.0f, 0.0f }, right{ 1.0f, 0.0f }, down{ 0.0f, 1.0f };
 			if( !element->Project( origin ) || !element->Project( right ) || !element->Project( down ) )
 				return centre;
 
@@ -1286,9 +1324,8 @@ namespace p2sr {
 	}
 
 	bool UiBackend::clickable_centre( const char* screen, const char* action, std::size_t nth, float& x, float& y ) {
-		const auto open = std::find_if( m_screens.begin( ), m_screens.end( ), [ & ]( const screen_t& entry ) {
-			return entry.m_id == screen;
-		} );
+		const auto open = std::find_if( m_screens.begin( ), m_screens.end( ),
+		                                [ & ]( const screen_t& entry ) { return entry.m_id == screen; } );
 		if( !m_context || !action || open == m_screens.end( ) || !open->m_open || !open->m_document )
 			return false;
 
@@ -1307,9 +1344,8 @@ namespace p2sr {
 		// "<action>~<text>": only elements whose content has that text (spaces
 		// and case don't count), for list rows that share their action.
 		const auto lower = []( std::string value ) {
-			std::transform( value.begin( ), value.end( ), value.begin( ), []( unsigned char letter ) {
-				return static_cast< char >( std::tolower( letter ) );
-			} );
+			std::transform( value.begin( ), value.end( ), value.begin( ),
+			                []( unsigned char letter ) { return static_cast< char >( std::tolower( letter ) ); } );
 			return value;
 		};
 		std::string       text;
@@ -1345,9 +1381,12 @@ namespace p2sr {
 	// first, then each clickable element of the screen and what the point
 	// at its centre hits. render thread, test runs only.
 	void UiBackend::probe( const std::string& id, const std::string& click ) {
-		std::string report = "[p2sr] ui probe " + id + ": input " + ( wants_input( ) ? "to the UI" : "to the game" ) + ", " +
-		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open, backdrop " +
-		                     ( m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us" : std::string( "none" ) ) + "\n";
+		std::string report = "[p2sr] ui probe " + id + ": input " + ( wants_input( ) ? "to the UI" : "to the game" ) +
+		                     ", " + std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) +
+		                     " screens open, backdrop " +
+		                     ( m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us"
+		                                                   : std::string( "none" ) ) +
+		                     "\n";
 		const auto name = [ & ]( const Rml::ElementDocument* document ) -> std::string {
 			for( const screen_t& screen : m_screens ) {
 				if( screen.m_document == document )
@@ -1358,8 +1397,7 @@ namespace p2sr {
 					return "hud " + element.m_id + ( element.m_visible ? "" : " (hidden)" );
 			}
 
-			return document == m_toast_document ? "toasts" : document ? document->GetSourceURL( )
-			                                                          : "nothing";
+			return document == m_toast_document ? "toasts" : document ? document->GetSourceURL( ) : "nothing";
 		};
 
 		m_context->Update( );
@@ -1369,9 +1407,8 @@ namespace p2sr {
 				report += "[p2sr] ui probe   shown: " + name( document ) + "\n";
 		}
 
-		const auto screen = std::find_if( m_screens.begin( ), m_screens.end( ), [ & ]( const screen_t& entry ) {
-			return entry.m_id == id;
-		} );
+		const auto screen = std::find_if( m_screens.begin( ), m_screens.end( ),
+		                                  [ & ]( const screen_t& entry ) { return entry.m_id == id; } );
 		if( screen == m_screens.end( ) || !screen->m_open || !screen->m_document ) {
 			report += "[p2sr] ui probe   " + id + " isn't open\n";
 		} else {
@@ -1398,15 +1435,21 @@ namespace p2sr {
 					inside = parent == element;
 				reached += inside ? 1 : 0;
 				const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
-				report += "[p2sr] ui probe   " + action + ( inside ? ": reached" : ": blocked by " + name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " + ( hit ? hit->GetAddress( ) : "" ) ) + "\n";
+				report += "[p2sr] ui probe   " + action +
+				          ( inside ? ": reached"
+				                   : ": blocked by " + name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " +
+				                         ( hit ? hit->GetAddress( ) : "" ) ) +
+				          "\n";
 				// the first copy of the action the mouse reaches (a list's
 				// rows sit in page order, not on screen), else the first.
-				if( !target_reached && !action_wanted.empty( ) && action == action_wanted && ( target.x < 0.0f || inside ) ) {
+				if( !target_reached && !action_wanted.empty( ) && action == action_wanted &&
+				    ( target.x < 0.0f || inside ) ) {
 					target         = centre;
 					target_reached = inside;
 				}
 			}
-			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
+			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) +
+			          " clickable elements reached\n";
 			report += probe_text_fields( screen->m_document, click );
 
 			// the element with that action, clicked where the mouse would.
@@ -1437,7 +1480,8 @@ namespace p2sr {
 	void UiBackend::queue( ui_command_t command ) {
 		// the model's events still queued for the game thread are dropped
 		// from now on (run_events), whether or not the command fits.
-		if( command.m_kind == ui_command_t::kind_t::destroy_model && command.m_model != invalid_model && command.m_model <= max_models )
+		if( command.m_kind == ui_command_t::kind_t::destroy_model && command.m_model != invalid_model &&
+		    command.m_model <= max_models )
 			m_models[ command.m_model - 1 ].m_generation.fetch_add( 1, std::memory_order_relaxed );
 
 		{
@@ -1450,11 +1494,15 @@ namespace p2sr {
 			// never one, as in the tests): drop what was queued for it and
 			// free its slot now, so models that come and go never run out.
 			if( command.m_kind == ui_command_t::kind_t::destroy_model ) {
-				const auto created = std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
-					return queued.m_kind == ui_command_t::kind_t::create_model && queued.m_model == command.m_model;
-				} );
+				const auto created =
+				    std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
+					    return queued.m_kind == ui_command_t::kind_t::create_model && queued.m_model == command.m_model;
+				    } );
 				if( created != m_commands.end( ) ) {
-					m_commands.erase( std::remove_if( created, m_commands.end( ), [ & ]( const ui_command_t& queued ) { return queued.m_model == command.m_model; } ),
+					m_commands.erase( std::remove_if( created, m_commands.end( ),
+					                                  [ & ]( const ui_command_t& queued ) {
+						                                  return queued.m_model == command.m_model;
+					                                  } ),
 					                  m_commands.end( ) );
 					m_models[ command.m_model - 1 ].m_variable_count.store( 0, std::memory_order_relaxed );
 					m_models[ command.m_model - 1 ].m_used.store( false, std::memory_order_release );
@@ -1464,11 +1512,16 @@ namespace p2sr {
 			// the same for a HUD element removed before it was ever added, so
 			// elements that come and go never fill the queue.
 			if( command.m_kind == ui_command_t::kind_t::remove_hud ) {
-				const auto added = std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
-					return queued.m_kind == ui_command_t::kind_t::add_hud && queued.m_name == command.m_name;
-				} );
+				const auto added =
+				    std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
+					    return queued.m_kind == ui_command_t::kind_t::add_hud && queued.m_name == command.m_name;
+				    } );
 				if( added != m_commands.end( ) ) {
-					m_commands.erase( std::remove_if( added, m_commands.end( ), [ & ]( const ui_command_t& queued ) { return hud_command( queued.m_kind ) && queued.m_name == command.m_name; } ),
+					m_commands.erase( std::remove_if( added, m_commands.end( ),
+					                                  [ & ]( const ui_command_t& queued ) {
+						                                  return hud_command( queued.m_kind ) &&
+						                                         queued.m_name == command.m_name;
+					                                  } ),
 					                  m_commands.end( ) );
 					return;
 				}
@@ -1533,10 +1586,13 @@ namespace p2sr {
 	}
 
 	std::uint32_t UiBackend::model_generation( ui_model_t model ) const noexcept {
-		return model != invalid_model && model <= max_models ? m_models[ model - 1 ].m_generation.load( std::memory_order_relaxed ) : 0;
+		return model != invalid_model && model <= max_models
+		           ? m_models[ model - 1 ].m_generation.load( std::memory_order_relaxed )
+		           : 0;
 	}
 
-	bool UiBackend::raise_event( const ui_event_binding_t& binding, const char* const* arguments, std::size_t count, bool holds ) noexcept {
+	bool UiBackend::raise_event( const ui_event_binding_t& binding, const char* const* arguments, std::size_t count,
+	                             bool holds ) noexcept {
 		if( !binding.m_callback || binding.m_model == invalid_model || binding.m_model > max_models )
 			return false;
 
@@ -1585,7 +1641,8 @@ namespace p2sr {
 		if( !listener || ( event.m_kind != os::input_kind_t::key_down && event.m_kind != os::input_kind_t::key_up ) )
 			return false;
 
-		return listener( m_shortcut_listener_context.load( std::memory_order_relaxed ), rml_key( event.m_key ), event.m_kind == os::input_kind_t::key_down );
+		return listener( m_shortcut_listener_context.load( std::memory_order_relaxed ), rml_key( event.m_key ),
+		                 event.m_kind == os::input_kind_t::key_down );
 	}
 
 	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept {
@@ -1602,7 +1659,8 @@ namespace p2sr {
 	void UiBackend::to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept {
 		std::int32_t client_width{ };
 		std::int32_t client_height{ };
-		if( !os::window_client_size( m_window, client_width, client_height ) || client_width <= 0 || client_height <= 0 || m_width <= 0 || m_height <= 0 )
+		if( !os::window_client_size( m_window, client_width, client_height ) || client_width <= 0 ||
+		    client_height <= 0 || m_width <= 0 || m_height <= 0 )
 			return;
 
 		x = static_cast< std::int32_t >( static_cast< std::int64_t >( x ) * m_width / client_width );
@@ -1638,7 +1696,8 @@ namespace p2sr {
 		// single producer (the window thread), single consumer (the frame).
 		if( os::input_event_t* scaled = m_input.reserve( ) ) {
 			*scaled = event;
-			if( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down || event.m_kind == os::input_kind_t::mouse_up )
+			if( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down ||
+			    event.m_kind == os::input_kind_t::mouse_up )
 				to_back_buffer( scaled->m_x, scaled->m_y );
 			m_input.publish( );
 		}
@@ -1672,8 +1731,9 @@ namespace p2sr {
 			// its edit before the capture hears of it.
 			Rml::Element* focus = m_context->GetFocusElement( );
 			bool          typed = false;
-			for( Rml::Element* parent = focus && focus->GetTagName( ) == "input" ? focus : nullptr; parent && !typed; parent = parent->GetParentNode( ) )
-				typed = parent == element;
+			for( Rml::Element* parent = focus && focus->GetTagName( ) == "input" ? focus : nullptr; parent && !typed;
+			     parent               = parent->GetParentNode( ) )
+                typed = parent == element;
 			if( typed && capture.m_key_identifier != 0 )
 				return false;
 			if( typed && capture.m_button >= 0 )
@@ -1717,8 +1777,10 @@ namespace p2sr {
 		}
 		if( !m_test_pointer.idle( ) ) {
 			m_pointer_events.clear( );
-			const auto resolve = []( void* context, const std::string& screen, const std::string& action, std::size_t nth, float& x, float& y ) {
-				return static_cast< UiBackend* >( context )->clickable_centre( screen.c_str( ), action.c_str( ), nth, x, y );
+			const auto resolve = []( void* context, const std::string& screen, const std::string& action,
+			                         std::size_t nth, float& x, float& y ) {
+				return static_cast< UiBackend* >( context )->clickable_centre( screen.c_str( ), action.c_str( ), nth, x,
+				                                                               y );
 			};
 			m_test_pointer.advance( ui_clock( ), m_pointer_events, resolve, this );
 			for( const os::input_event_t& event : m_pointer_events )
@@ -1747,7 +1809,9 @@ namespace p2sr {
 			// on to its element, whose click acts, and the drawer stays in
 			// front until its owner closes it.
 			const Rml::Element* focus = m_context->GetFocusElement( );
-			if( top && ( !focus || !focus->GetOwnerDocument( ) || ( focus->GetOwnerDocument( ) != top->m_document && top->m_document->HasAttribute( "pass-under" ) ) ) )
+			if( top &&
+			    ( !focus || !focus->GetOwnerDocument( ) ||
+			      ( focus->GetOwnerDocument( ) != top->m_document && top->m_document->HasAttribute( "pass-under" ) ) ) )
 				top->m_document->Focus( );
 			break;
 		}
@@ -1778,11 +1842,14 @@ namespace p2sr {
 			// a text field's change the game thread hasn't run yet: its
 			// values stay marked dirty until it has, so the field never
 			// shows a value from before what was typed since.
-			if( !model.m_used.load( std::memory_order_acquire ) || !model.m_handle || model.m_held.load( std::memory_order_acquire ) != 0 )
+			if( !model.m_used.load( std::memory_order_acquire ) || !model.m_handle ||
+			    model.m_held.load( std::memory_order_acquire ) != 0 )
 				continue;
 
-			Rml::DataModelHandle handle     = static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
-			Rml::DataModelHandle hud_handle = static_cast< Rml::DataModelConstructor* >( model.m_hud_handle )->GetModelHandle( );
+			Rml::DataModelHandle handle =
+			    static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
+			Rml::DataModelHandle hud_handle =
+			    static_cast< Rml::DataModelConstructor* >( model.m_hud_handle )->GetModelHandle( );
 			if( model.m_all_dirty.exchange( false, std::memory_order_acq_rel ) ) {
 				handle.DirtyAllVariables( );
 				hud_handle.DirtyAllVariables( );
@@ -1838,11 +1905,15 @@ namespace p2sr {
 		using kind_t = ui_command_t::kind_t;
 		// a model's constructors: the screens' context's and the HUD's.
 		const auto constructors = []( const model_t& model ) {
-			return std::array< Rml::DataModelConstructor*, 2 >{ static_cast< Rml::DataModelConstructor* >( model.m_handle ), static_cast< Rml::DataModelConstructor* >( model.m_hud_handle ) };
+			return std::array< Rml::DataModelConstructor*, 2 >{
+			    static_cast< Rml::DataModelConstructor* >( model.m_handle ),
+			    static_cast< Rml::DataModelConstructor* >( model.m_hud_handle ) };
 		};
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
-			put_screen( m_screens, screen_t{ command.m_name, resolve( command.m_text ), nullptr, false, nullptr, { }, false }, [ this ]( screen_t& old ) { drop_screen( old ); } );
+			put_screen( m_screens,
+			            screen_t{ command.m_name, resolve( command.m_text ), nullptr, false, nullptr, { }, false },
+			            [ this ]( screen_t& old ) { drop_screen( old ); } );
 			break;
 		case kind_t::remove_screen:
 			erase_screen( m_screens, command.m_name, [ this ]( screen_t& old ) { drop_screen( old ); } );
@@ -1926,12 +1997,17 @@ namespace p2sr {
 			if( !model.m_handle )
 				break;
 
-			auto list = std::make_shared< UiListDefinition >( command.m_pointer, command.m_row_size, command.m_row_count );
+			auto list = std::make_shared< UiListDefinition >( command.m_pointer, command.m_row_size,
+			                                                  command.m_row_count );
 			for( const ui_command_t::field_t& field : command.m_fields )
-				list->m_row.m_members.push_back( { field.m_name, field.m_offset, std::make_unique< UiFieldDefinition >( field.m_type, field.m_capacity ) } );
+				list->m_row.m_members.push_back(
+				    { field.m_name, field.m_offset,
+				      std::make_unique< UiFieldDefinition >( field.m_type, field.m_capacity ) } );
 			bool bound = false;
 			for( Rml::DataModelConstructor* constructor : constructors( model ) )
-				bound = constructor->BindCustomDataVariable( command.m_name, Rml::DataVariable( list.get( ), list.get( ) ) ) || bound;
+				bound = constructor->BindCustomDataVariable( command.m_name,
+				                                             Rml::DataVariable( list.get( ), list.get( ) ) ) ||
+				        bound;
 			if( bound )
 				model.m_lists.push_back( std::move( list ) );
 			break;
@@ -1943,18 +2019,21 @@ namespace p2sr {
 
 			// RmlUi calls this where it handles input; the callback runs on
 			// the game thread (raise_event).
-			const ui_event_binding_t binding{ command.m_event, command.m_pointer, command.m_model, command.m_generation };
+			const ui_event_binding_t binding{ command.m_event, command.m_pointer, command.m_model,
+			                                  command.m_generation };
 			for( Rml::DataModelConstructor* constructor : constructors( model ) ) {
-				constructor->BindEventCallback( command.m_name, [ this, binding ]( Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList& arguments ) {
-					std::array< Rml::String, ui_event_t::max_arguments > texts;
-					const char*                                          pointers[ ui_event_t::max_arguments ]{ };
-					const std::size_t                                    count = std::min( arguments.size( ), ui_event_t::max_arguments );
-					for( std::size_t index = 0; index < count; ++index ) {
-						texts[ index ]    = arguments[ index ].Get< Rml::String >( );
-						pointers[ index ] = texts[ index ].c_str( );
-					}
-					raise_event( binding, pointers, count, keeps_own_value( event.GetTargetElement( ) ) );
-				} );
+				constructor->BindEventCallback(
+				    command.m_name,
+				    [ this, binding ]( Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList& arguments ) {
+					    std::array< Rml::String, ui_event_t::max_arguments > texts;
+					    const char*                                          pointers[ ui_event_t::max_arguments ]{ };
+					    const std::size_t count = std::min( arguments.size( ), ui_event_t::max_arguments );
+					    for( std::size_t index = 0; index < count; ++index ) {
+						    texts[ index ]    = arguments[ index ].Get< Rml::String >( );
+						    pointers[ index ] = texts[ index ].c_str( );
+					    }
+					    raise_event( binding, pointers, count, keeps_own_value( event.GetTargetElement( ) ) );
+				    } );
 			}
 			break;
 		}
@@ -1974,7 +2053,8 @@ namespace p2sr {
 			// click it took would focus it and pull it in front of the
 			// screens.
 			if( element.m_document ) {
-				element.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
+				element.m_document->SetProperty( Rml::PropertyId::PointerEvents,
+				                                 Rml::Property( Rml::Style::PointerEvents::None ) );
 				element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
 			}
 			m_hud.push_back( std::move( element ) );
@@ -2033,9 +2113,9 @@ namespace p2sr {
 			if( !sheet )
 				break;
 
-			const auto same = std::find_if( m_stylesheets.begin( ), m_stylesheets.end( ), [ & ]( const stylesheet_t& added ) {
-				return added.m_id == command.m_name;
-			} );
+			const auto same =
+			    std::find_if( m_stylesheets.begin( ), m_stylesheets.end( ),
+			                  [ & ]( const stylesheet_t& added ) { return added.m_id == command.m_name; } );
 			if( same != m_stylesheets.end( ) )
 				same->m_sheet = std::move( sheet );
 			else
@@ -2044,9 +2124,9 @@ namespace p2sr {
 			break;
 		}
 		case kind_t::remove_stylesheet: {
-			const auto same = std::find_if( m_stylesheets.begin( ), m_stylesheets.end( ), [ & ]( const stylesheet_t& added ) {
-				return added.m_id == command.m_name;
-			} );
+			const auto same =
+			    std::find_if( m_stylesheets.begin( ), m_stylesheets.end( ),
+			                  [ & ]( const stylesheet_t& added ) { return added.m_id == command.m_name; } );
 			if( same == m_stylesheets.end( ) )
 				break;
 
@@ -2097,7 +2177,8 @@ namespace p2sr {
 	void UiBackend::preload_next( bool busy, double now ) {
 		if( busy || m_fading > 0 )
 			m_busy_at = now;
-		if( m_preload.empty( ) || m_open_screens.load( std::memory_order_relaxed ) == 0 || now - m_busy_at < 0.25 || Rml::HiddenRowsPending( ) )
+		if( m_preload.empty( ) || m_open_screens.load( std::memory_order_relaxed ) == 0 || now - m_busy_at < 0.25 ||
+		    Rml::HiddenRowsPending( ) )
 			return;
 
 		while( !m_preload.empty( ) ) {
@@ -2186,15 +2267,19 @@ namespace p2sr {
 		m_toast_document->UpdateDocument( );
 		const Rml::Property empty( 0.0f, Rml::Unit::PX );
 		const float         grown = toast->GetBox( ).GetSize( Rml::BoxArea::Margin ).y;
-		slot->Animate( Rml::PropertyId::Height, Rml::Property( grown, Rml::Unit::PX ), toast_stack::move_seconds, toast_tween, 1, false, 0.0f, &empty );
-		m_toasts.push_back( { slot, toast, now + toast_stack::seconds( static_cast< p2sr::toast_t >( index ) ), grown, false } );
+		slot->Animate( Rml::PropertyId::Height, Rml::Property( grown, Rml::Unit::PX ), toast_stack::move_seconds,
+		               toast_tween, 1, false, 0.0f, &empty );
+		m_toasts.push_back(
+		    { slot, toast, now + toast_stack::seconds( static_cast< p2sr::toast_t >( index ) ), grown, false } );
 		// the first toast of a stack starts where it belongs, without moving there.
 		place_toasts( first );
 	}
 
 	void UiBackend::leave_toast( toast_t& toast, double now ) {
 		static_cast< Rml::Element* >( toast.m_toast )->SetClass( "leaving", true );
-		static_cast< Rml::Element* >( toast.m_element )->Animate( Rml::PropertyId::Height, Rml::Property( 0.0f, Rml::Unit::PX ), toast_stack::move_seconds, toast_tween, 1, false );
+		static_cast< Rml::Element* >( toast.m_element )
+		    ->Animate( Rml::PropertyId::Height, Rml::Property( 0.0f, Rml::Unit::PX ), toast_stack::move_seconds,
+		               toast_tween, 1, false );
 		toast.m_leaving = true;
 		toast.m_expires = now + toast_stack::fade_seconds;
 	}
@@ -2234,7 +2319,8 @@ namespace p2sr {
 		void clear_marked( Rml::Element* element, const clear_t& clear ) {
 			if( !element->IsVisible( ) )
 				return;
-			if( std::any_of( std::begin( clear_classes ), std::end( clear_classes ), [ & ]( const Rml::String& name ) { return element->IsClassSet( name ); } ) ) {
+			if( std::any_of( std::begin( clear_classes ), std::end( clear_classes ),
+			                 [ & ]( const Rml::String& name ) { return element->IsClassSet( name ); } ) ) {
 				clear( element, element->GetBox( ).GetSize( Rml::BoxArea::Border ) );
 				return;
 			}
@@ -2255,11 +2341,14 @@ namespace p2sr {
 		// a toast laid out again at a new size or dp: its slot tweens to fit,
 		// so the toast is never clipped.
 		for( toast_t& toast : m_toasts ) {
-			const float fitted = static_cast< Rml::Element* >( toast.m_toast )->GetBox( ).GetSize( Rml::BoxArea::Margin ).y;
+			const float fitted =
+			    static_cast< Rml::Element* >( toast.m_toast )->GetBox( ).GetSize( Rml::BoxArea::Margin ).y;
 			if( toast.m_leaving || !toast_stack::refit( toast.m_height, fitted ) )
 				continue;
 			toast.m_height = fitted;
-			static_cast< Rml::Element* >( toast.m_element )->Animate( Rml::PropertyId::Height, Rml::Property( fitted, Rml::Unit::PX ), toast_stack::move_seconds, toast_tween, 1, false );
+			static_cast< Rml::Element* >( toast.m_element )
+			    ->Animate( Rml::PropertyId::Height, Rml::Property( fitted, Rml::Unit::PX ), toast_stack::move_seconds,
+			               toast_tween, 1, false );
 		}
 
 		const float dp     = m_context->GetDensityIndependentPixelRatio( );
@@ -2268,7 +2357,7 @@ namespace p2sr {
 		float       bottom = toast_stack::margin_dp * dp;
 		const auto  clear  = [ & ]( Rml::Element* element, const Rml::Vector2f& size ) {
             const Rml::Vector2f offset = element->GetAbsoluteOffset( Rml::BoxArea::Border );
-            bottom                     = toast_stack::clear( bottom, { offset.x, offset.y, size.x, size.y }, width, height, dp );
+            bottom = toast_stack::clear( bottom, { offset.x, offset.y, size.x, size.y }, width, height, dp );
 		};
 		if( m_hud_visible.load( std::memory_order_relaxed ) ) {
 			for( const hud_t& element : m_hud ) {

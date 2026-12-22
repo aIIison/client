@@ -66,16 +66,26 @@ namespace p2sr {
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
-		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov ) || index == static_cast< std::size_t >( feature_t::hide_coop_score ) ||
-		       index == static_cast< std::size_t >( feature_t::hide_sar_chat ) || index == static_cast< std::size_t >( feature_t::ugc_download_guard ) ||
-		       index == static_cast< std::size_t >( feature_t::stock_cm_timer ) || index == static_cast< std::size_t >( feature_t::no_weapon_sway ) ||
-		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) || index == static_cast< std::size_t >( feature_t::fix_viewmodel ) ||
-		       index == static_cast< std::size_t >( feature_t::send_heavy_entities ) || index == static_cast< std::size_t >( feature_t::keep_steam_logon ) ||
-		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
-		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
-		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) || index == static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ||
-		       index == static_cast< std::size_t >( feature_t::crosshair_pixels ) || index == static_cast< std::size_t >( feature_t::dialogue_mute ) ||
-		       index == static_cast< std::size_t >( feature_t::no_minor_angle_decay ) || index == static_cast< std::size_t >( feature_t::no_small_angle_decay );
+		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov ) ||
+		       index == static_cast< std::size_t >( feature_t::hide_coop_score ) ||
+		       index == static_cast< std::size_t >( feature_t::hide_sar_chat ) ||
+		       index == static_cast< std::size_t >( feature_t::ugc_download_guard ) ||
+		       index == static_cast< std::size_t >( feature_t::stock_cm_timer ) ||
+		       index == static_cast< std::size_t >( feature_t::no_weapon_sway ) ||
+		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ||
+		       index == static_cast< std::size_t >( feature_t::fix_viewmodel ) ||
+		       index == static_cast< std::size_t >( feature_t::send_heavy_entities ) ||
+		       index == static_cast< std::size_t >( feature_t::keep_steam_logon ) ||
+		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) ||
+		       index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
+		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) ||
+		       index == static_cast< std::size_t >( feature_t::frametime_uncap ) ||
+		       index == static_cast< std::size_t >( feature_t::coop_spawn_fix ) ||
+		       index == static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ||
+		       index == static_cast< std::size_t >( feature_t::crosshair_pixels ) ||
+		       index == static_cast< std::size_t >( feature_t::dialogue_mute ) ||
+		       index == static_cast< std::size_t >( feature_t::no_minor_angle_decay ) ||
+		       index == static_cast< std::size_t >( feature_t::no_small_angle_decay );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -104,10 +114,14 @@ namespace p2sr {
 			Client*              m_client;           // its rows, which p2sr_performance reads and sets
 			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
 			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
-			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
-			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h): whether a load runs. may be null
-			display_handed_fn_t  m_display_handed;   // after a hand-over later than install_game_thread, to read available( ) again; problem says why partner_view_fps stays off, or null
-			development_fn_t     m_development;      // asked before p2sr_coop_spawn_test turns on; false refuses it. may be null
+			FrameMetrics*
+			    m_metrics;  // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
+			LoadHooks*
+			    m_load_hooks;  // the engine's load calls (frontend/load_hooks.h): whether a load runs. may be null
+			display_handed_fn_t
+			    m_display_handed;  // after a hand-over later than install_game_thread, to read available( ) again; problem says why partner_view_fps stays off, or null
+			development_fn_t
+			    m_development;  // asked before p2sr_coop_spawn_test turns on; false refuses it. may be null
 		};
 
 		~Fixes( );

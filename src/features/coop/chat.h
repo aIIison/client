@@ -110,8 +110,8 @@ namespace p2sr::chat {
 		// selections as a drag makes them: in the lines shown above the box
 		// from a row's byte offset to another's (rows count from the oldest
 		// shown), and in the line.
-		void        select_history( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset );
-		void        select_input( std::size_t from, std::size_t to );
+		void select_history( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset );
+		void select_input( std::size_t from, std::size_t to );
 		std::string input( ) const;
 		bool        input_selection( std::size_t& start, std::size_t& end ) const;
 		bool        team( ) const noexcept {

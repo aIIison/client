@@ -33,7 +33,7 @@ namespace p2sr::sar_import {
 	struct bind_change_t {
 		std::int32_t               m_code{ };
 		std::string                m_before;
-		std::vector< std::string > m_parts;         // the new bind's ';' parts; an action's part is empty until it has an id
+		std::vector< std::string > m_parts;  // the new bind's ';' parts; an action's part is empty until it has an id
 		std::int32_t               m_action{ -1 };  // the plan's action whose bind takes the empty part
 		std::string                m_what;          // what the key does now, for the review: "Fullbright · Toggle"
 		std::string                m_file;          // the cfg that binds the key; empty for the game's own bind
@@ -51,8 +51,9 @@ namespace p2sr::sar_import {
 		std::string            m_before;  // the value now, as the row takes it
 		std::string            m_before_label;
 		std::string            m_after_label;
-		bool                   m_follows{ };  // a row that works with another (Fullbright's brightness): stored even while that one is off
-		std::string            m_from;
+		bool
+		    m_follows{ };  // a row that works with another (Fullbright's brightness): stored even while that one is off
+		std::string m_from;
 	};
 
 	// a custom action the import makes; its id comes when it is added.
@@ -75,14 +76,16 @@ namespace p2sr::sar_import {
 		std::vector< triggers::trigger_set_t > m_triggers;
 		std::vector< place_change_t >          m_places;
 		std::vector< skip_t >                  m_skipped;
-		std::vector< std::string >             m_notes;  // for the review: each file that binds imported keys again, and that the client keeps them
-		std::vector< file_read_t >             m_files;
-		std::size_t                            m_kept{ };  // game cvars the cfgs set themselves, which keep working
-		bool                                   m_srconfigs{ };
+		std::vector< std::string >
+		    m_notes;  // for the review: each file that binds imported keys again, and that the client keeps them
+		std::vector< file_read_t > m_files;
+		std::size_t                m_kept{ };  // game cvars the cfgs set themselves, which keep working
+		bool                       m_srconfigs{ };
 
 		// nothing would change.
 		bool empty( ) const noexcept {
-			return m_binds.empty( ) && m_settings.empty( ) && m_actions.empty( ) && m_triggers.empty( ) && m_places.empty( );
+			return m_binds.empty( ) && m_settings.empty( ) && m_actions.empty( ) && m_triggers.empty( ) &&
+			       m_places.empty( );
 		}
 	};
 

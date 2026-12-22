@@ -107,7 +107,8 @@ namespace p2sr {
 
 		// kept for a while yet: the game may run faster until shortly before.
 		bool hurries( std::int32_t tick ) const noexcept {
-			return m_rules && m_wanted != ( std::numeric_limits< std::int32_t >::max )( ) && m_wanted - tick > unhurried_ticks;
+			return m_rules && m_wanted != ( std::numeric_limits< std::int32_t >::max )( ) &&
+			       m_wanted - tick > unhurried_ticks;
 		}
 
 		// the run is to start later: the timer counts since the first player
@@ -277,7 +278,8 @@ namespace p2sr {
 	// count newest commands first, then total - count backups of older ones;
 	// the newest and, after dropped packets, that many backups are the ones
 	// the server runs. none while paused: the server clears their buttons.
-	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept;
+	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total,
+	                             std::int32_t dropped, bool paused ) noexcept;
 
 	// ---- a player's commands from a feature ------------------------------
 
@@ -306,7 +308,8 @@ namespace p2sr {
 	// included: their numbers, ticks and random seeds stay, so the server
 	// still orders and drops them as before. the commands the source
 	// refuses are left alone.
-	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source, void* context ) noexcept;
+	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source,
+	                       void* context ) noexcept;
 
 	// ---- a server entity for a feature -----------------------------------
 
@@ -334,7 +337,8 @@ namespace p2sr {
 	// the video mode a material system config holds: its size, whether the
 	// game runs windowed, and whether that window has no border (only ever
 	// true while windowed). false while the size isn't set.
-	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept;
+	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height,
+	                             bool& windowed, bool& borderless ) noexcept;
 
 	// ---- a server entity's data map field by name -----------------------
 
@@ -349,7 +353,8 @@ namespace p2sr {
 		// entity_field_value reads: from the cache, or looked up and kept.
 		// false for none. never allocates; once the cache is full, or for a
 		// name too long to keep, it looks the field up every time.
-		bool find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type, std::ptrdiff_t& offset ) noexcept;
+		bool find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type,
+		           std::ptrdiff_t& offset ) noexcept;
 
 	private:
 		struct slot_t {
@@ -367,7 +372,8 @@ namespace p2sr {
 	// boolean, short or character widened, a float rounded (as a demo gate's
 	// value), an entity handle as its entity's index (-1 for none).
 	// false for a null entity or any other type.
-	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept;
+	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset,
+	                         std::int64_t& value ) noexcept;
 
 	// ---- a box moved through the world (docs/re/traces.md) ---------------
 
@@ -382,7 +388,8 @@ namespace p2sr {
 	};
 
 	// the engine's ray for the box mins to maxs moved between two places.
-	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) noexcept;
+	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins,
+	                      const vector_t& maxs ) noexcept;
 
 	// which entities a sweep meets: with only, the count listed ones and
 	// nothing else; without, everything but skip, or with a count only the

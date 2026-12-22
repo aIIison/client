@@ -44,7 +44,8 @@ namespace p2sr::hud {
 	inline constexpr std::size_t  graph_columns_per_second{ 30 };
 	inline constexpr std::int32_t min_graph_seconds{ 2 };
 	inline constexpr std::int32_t max_graph_seconds{ 10 };
-	inline constexpr std::size_t  max_graph_columns{ graph_columns_per_second * static_cast< std::size_t >( max_graph_seconds ) };
+	inline constexpr std::size_t  max_graph_columns{ graph_columns_per_second *
+                                                    static_cast< std::size_t >( max_graph_seconds ) };
 
 	// the last capacity values pushed, in a fixed array: pushing never
 	// allocates, and the oldest drops out.
@@ -115,7 +116,8 @@ namespace p2sr::hud {
 	// the stats of the newest frames: the average over the frames that make
 	// up average_window seconds, the rest over stats_window seconds (each
 	// window takes the frame that crosses it, so one frame at least).
-	frame_stats_t frame_stats( const frame_ring_t& frames, double average_window = average_seconds, double stats_window = stats_seconds ) noexcept;
+	frame_stats_t frame_stats( const frame_ring_t& frames, double average_window = average_seconds,
+	                           double stats_window = stats_seconds ) noexcept;
 
 	// one column of the graphs: the slowest frame that ended in it, and the
 	// average time of those frames; both in seconds.
@@ -158,7 +160,8 @@ namespace p2sr::hud {
 	// not there yet, or with a negative slowest frame (no input delay), is
 	// graph_no_point. shown is capped to what fits in size
 	// and to max_graph_columns.
-	void graph_points( const column_ring_t& columns, std::size_t shown, graph_kind_t kind, float top, char* out, std::size_t size ) noexcept;
+	void graph_points( const column_ring_t& columns, std::size_t shown, graph_kind_t kind, float top, char* out,
+	                   std::size_t size ) noexcept;
 
 	// which parts of the overlay show, and its graphs' length and scale: the
 	// element's options.
@@ -205,14 +208,15 @@ namespace p2sr::hud {
 
 	// the numbers, fps to render, come before the graphs.
 	inline constexpr std::size_t perf_number_count{ static_cast< std::size_t >( perf_value_t::render ) + 1 };
-	inline constexpr std::size_t perf_graph_count{ static_cast< std::size_t >( perf_value_t::count ) - perf_number_count };
+	inline constexpr std::size_t perf_graph_count{ static_cast< std::size_t >( perf_value_t::count ) -
+	                                               perf_number_count };
 
 	// what the overlay's numbers show: one row, which the HUD's model binds
 	// as a list so they take one of its values.
 	struct perf_row_t {
-		std::array< readout_axis_t, perf_number_count > m_numbers{ };       // in perf_value_t's order
-		bool                                            m_to_screen{ };     // the input delay runs to the display, else to the present
-		bool                                            m_render_known{ };  // the render time has a source
+		std::array< readout_axis_t, perf_number_count > m_numbers{ };  // in perf_value_t's order
+		bool m_to_screen{ };     // the input delay runs to the display, else to the present
+		bool m_render_known{ };  // the render time has a source
 	};
 
 	// the overlay's state: the rings and the text bound to the HUD's model.

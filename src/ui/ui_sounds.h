@@ -92,9 +92,7 @@ namespace p2sr {
 		}
 
 		void set_volume( float volume ) noexcept {
-			m_volume.store( volume < 0.0f ? 0.0f : volume > 1.0f ? 1.0f
-			                                                     : volume,
-			                std::memory_order_relaxed );
+			m_volume.store( volume < 0.0f ? 0.0f : volume > 1.0f ? 1.0f : volume, std::memory_order_relaxed );
 		}
 
 		float volume( ) const noexcept {

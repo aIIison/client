@@ -28,7 +28,8 @@ namespace p2sr::share {
 		    { "triggers", "trigger set", "the trigger editor", ".p2sr-triggers.txt" },
 		    { "viewsnaps", "viewsnap routes", "the viewsnap route editor", ".p2sr-viewsnaps.txt" },
 		};
-		static_assert( sizeof( kinds ) / sizeof( kinds[ 0 ] ) == static_cast< std::size_t >( kind_t::count ), "one entry per kind" );
+		static_assert( sizeof( kinds ) / sizeof( kinds[ 0 ] ) == static_cast< std::size_t >( kind_t::count ),
+		               "one entry per kind" );
 
 		const kind_info_t* info( kind_t kind ) noexcept {
 			const auto index = static_cast< std::size_t >( kind );
@@ -73,7 +74,8 @@ namespace p2sr::share {
 
 		std::string check_text( const std::string& payload ) {
 			char text[ 16 ];
-			std::snprintf( text, sizeof( text ), "%08x", static_cast< unsigned >( crc32( payload.data( ), payload.size( ) ) ) );
+			std::snprintf( text, sizeof( text ), "%08x",
+			               static_cast< unsigned >( crc32( payload.data( ), payload.size( ) ) ) );
 			return text;
 		}
 
@@ -144,10 +146,12 @@ namespace p2sr::share {
 		if( !name )
 			return { };
 
-		return std::string{ prefix } + "." + name + "." + std::to_string( version ) + "." + base64_encode( payload ) + "." + check_text( payload );
+		return std::string{ prefix } + "." + name + "." + std::to_string( version ) + "." + base64_encode( payload ) +
+		       "." + check_text( payload );
 	}
 
-	decode_t decode( const std::string& text, kind_t kind, std::int32_t version, std::string& payload, kind_t& found_kind, std::int32_t& found_version ) {
+	decode_t decode( const std::string& text, kind_t kind, std::int32_t version, std::string& payload,
+	                 kind_t& found_kind, std::int32_t& found_version ) {
 		payload.clear( );
 		found_kind    = kind_t::count;
 		found_version = 0;
@@ -200,10 +204,12 @@ namespace p2sr::share {
 			return "That isn't a " + label + " code. Copy the whole code and try again.";
 		case decode_t::wrong_kind:
 			if( found )
-				return "That's a " + std::string{ found->m_label } + ", not a " + label + ". Import it in " + found->m_editor + ".";
+				return "That's a " + std::string{ found->m_label } + ", not a " + label + ". Import it in " +
+				       found->m_editor + ".";
 			return "That isn't a " + label + " code. Copy the whole code and try again.";
 		case decode_t::newer:
-			return upper_first( "this " + label ) + " comes from a newer version of the client. Update the client to import it.";
+			return upper_first( "this " + label ) +
+			       " comes from a newer version of the client. Update the client to import it.";
 		case decode_t::damaged:
 			return "This code is cut short or was changed. Copy the whole code again.";
 		}
@@ -227,8 +233,9 @@ namespace p2sr::share {
 			if( stem.size( ) >= max_stem )
 				break;
 
-			const bool kept = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) || character == ' ' ||
-			                  character == '-' || character == '_' || character == '(' || character == ')';
+			const bool kept = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
+			                  ( character >= '0' && character <= '9' ) || character == ' ' || character == '-' ||
+			                  character == '_' || character == '(' || character == ')';
 			stem += kept ? character : '_';
 		}
 
@@ -240,7 +247,8 @@ namespace p2sr::share {
 		return stem.substr( first, stem.find_last_not_of( ' ' ) - first + 1 );
 	}
 
-	bool save_file( const char* user_data, kind_t kind, const std::string& name, const std::string& code, std::string& path ) {
+	bool save_file( const char* user_data, kind_t kind, const std::string& name, const std::string& code,
+	                std::string& path ) {
 		path.clear( );
 		const char* suffix = file_suffix( kind );
 		if( !user_data || !user_data[ 0 ] || !suffix )
@@ -252,7 +260,8 @@ namespace p2sr::share {
 
 		const std::string stem = file_stem( name );
 		for( int number = 1; number < 1000; ++number ) {
-			const std::string candidate = shared + "/" + stem + ( number > 1 ? " " + std::to_string( number ) : "" ) + suffix;
+			const std::string candidate = shared + "/" + stem + ( number > 1 ? " " + std::to_string( number ) : "" ) +
+			                              suffix;
 			if( fs::exists( fs::u8path( candidate ), error ) )
 				continue;
 			if( !write_file( candidate, code + "\n" ) )
@@ -274,7 +283,8 @@ namespace p2sr::share {
 		std::error_code              error;
 		const std::string            ending{ suffix };
 		const fs::directory_iterator end;
-		for( fs::directory_iterator entry{ fs::u8path( folder( user_data ) ), error }; !error && entry != end; entry.increment( error ) ) {
+		for( fs::directory_iterator entry{ fs::u8path( folder( user_data ) ), error }; !error && entry != end;
+		     entry.increment( error ) ) {
 			if( !entry->is_regular_file( error ) )
 				continue;
 
@@ -283,7 +293,8 @@ namespace p2sr::share {
 				continue;
 
 			const auto written = entry->last_write_time( error );
-			files.push_back( { name.substr( 0, name.size( ) - ending.size( ) ), entry->path( ).u8string( ), error ? 0 : static_cast< std::int64_t >( written.time_since_epoch( ).count( ) ) } );
+			files.push_back( { name.substr( 0, name.size( ) - ending.size( ) ), entry->path( ).u8string( ),
+			                   error ? 0 : static_cast< std::int64_t >( written.time_since_epoch( ).count( ) ) } );
 		}
 
 		std::sort( files.begin( ), files.end( ), []( const file_t& a, const file_t& b ) {

@@ -81,7 +81,8 @@ namespace p2sr {
 
 		// a list of rows (the CM chamber table, the attempt history bars): an
 		// array of plain structs described by fields, with a live row count.
-		bool bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows, std::size_t row_size, const std::size_t* row_count );
+		bool bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count,
+		                const void* rows, std::size_t row_size, const std::size_t* row_count );
 
 		bool bind_event( ui_model_t model, const char* name, ui_event_fn_t callback, void* context );
 
@@ -138,7 +139,8 @@ namespace p2sr {
 		// screen's, in pixels, as of the last frame drawn while a screen was
 		// open (the editor is one). false
 		// for an unknown id, or before such a frame laid the element out.
-		bool hud_element_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const;
+		bool hud_element_size( const char* id, float& width, float& height, float& screen_width,
+		                       float& screen_height ) const;
 
 	private:
 		// ui/ui.cpp: the implementing task owns this type.

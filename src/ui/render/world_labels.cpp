@@ -85,7 +85,8 @@ namespace p2sr {
 
 	float WorldLabels::text_width( const char* text ) const noexcept {
 		float width = 0;
-		for( auto at = reinterpret_cast< const unsigned char* >( text ); const std::uint32_t character = next_character( at ); ) {
+		for( auto                at        = reinterpret_cast< const unsigned char* >( text );
+		     const std::uint32_t character = next_character( at ); ) {
 			if( const glyph_t* found = glyph( character ) )
 				width += found->m_advance;
 		}
@@ -121,7 +122,7 @@ namespace p2sr {
 
 				const FT_GlyphSlot slot   = face->glyph;
 				const FT_Bitmap&   bitmap = slot->bitmap;
-				const int          width = static_cast< int >( bitmap.width ), height = static_cast< int >( bitmap.rows );
+				const int width = static_cast< int >( bitmap.width ), height = static_cast< int >( bitmap.rows );
 				out.m_advance = static_cast< float >( ( slot->advance.x + 32 ) >> 6 );
 				if( width == 0 || height == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY )
 					continue;
@@ -136,7 +137,8 @@ namespace p2sr {
 				}
 				for( int row = 0; row < height; ++row ) {
 					for( int column = 0; column < width; ++column )
-						alpha[ static_cast< std::size_t >( y + row ) * atlas_width + x + column ] = bitmap.buffer[ row * bitmap.pitch + column ];
+						alpha[ static_cast< std::size_t >( y + row ) * atlas_width + x + column ] =
+						    bitmap.buffer[ row * bitmap.pitch + column ];
 				}
 				out.m_u0     = static_cast< float >( x ) / atlas_width;
 				out.m_v0     = static_cast< float >( y ) / atlas_height;
@@ -180,7 +182,8 @@ namespace p2sr {
 		m_pixels = 0;
 	}
 
-	void WorldLabels::draw( D3d9RenderInterface& render, const screen_label_t* labels, std::size_t count, std::int32_t height ) {
+	void WorldLabels::draw( D3d9RenderInterface& render, const screen_label_t* labels, std::size_t count,
+	                        std::int32_t height ) {
 		const double now     = ui_clock( );
 		float        elapsed = static_cast< float >( now - m_last );
 		elapsed              = elapsed < 0.0f || elapsed > 0.25f ? 1.0f / 60.0f : elapsed;
@@ -225,7 +228,13 @@ namespace p2sr {
 		for( std::size_t index = 0; index < count; ++index ) {
 			const screen_label_t& label = labels[ order[ index ] ];
 			const float           width = std::round( padding + dot + gap + text_width( label.m_text ) + padding );
-			boxes[ index ]              = { std::round( label.m_x - width / 2.0f ), std::round( label.m_y - lift * scale - pill ), width, pill, 0.0f, false, label.m_view };
+			boxes[ index ]              = { std::round( label.m_x - width / 2.0f ),
+			                                std::round( label.m_y - lift * scale - pill ),
+			                                width,
+			                                pill,
+			                                0.0f,
+			                                false,
+			                                label.m_view };
 		}
 		overlay::layout_labels( boxes, count, space, 3.0f * ( pill + space ) );
 		// in split screen a pill stays inside its view: one that would cross
@@ -234,7 +243,8 @@ namespace p2sr {
 			const screen_label_t& label = labels[ order[ index ] ];
 			overlay::label_box_t& box   = boxes[ index ];
 			const float           top   = box.m_y - box.m_shift;
-			if( label.m_view != 0 && ( box.m_x < label.m_area.m_x || top < label.m_area.m_y || box.m_x + box.m_width > label.m_area.m_x + label.m_area.m_width ||
+			if( label.m_view != 0 && ( box.m_x < label.m_area.m_x || top < label.m_area.m_y ||
+			                           box.m_x + box.m_width > label.m_area.m_x + label.m_area.m_width ||
 			                           top + box.m_height > label.m_area.m_y + label.m_area.m_height ) )
 				box.m_placed = false;
 		}
@@ -301,12 +311,14 @@ namespace p2sr {
 				if( opacity <= 0.004f )
 					continue;
 
-				const overlay::label_box_t& box  = boxes[ index ];
-				const float                 left = box.m_x, top = std::round( box.m_y - state->m_shift ), right = left + box.m_width, bottom = top + box.m_height;
-				const std::size_t           first = sink.m_count;
+				const overlay::label_box_t& box = boxes[ index ];
+				const float left = box.m_x, top = std::round( box.m_y - state->m_shift ), right = left + box.m_width,
+				            bottom      = top + box.m_height;
+				const std::size_t first = sink.m_count;
 				// pushed up: a leader down to its point, and a dot on it.
 				if( state->m_shift > 1.0f ) {
-					overlay::add_line( sink, label.m_x, label.m_y, label.m_x, bottom, std::fmax( scale, 1.0f ), scale_alpha( leader_colour, opacity ) );
+					overlay::add_line( sink, label.m_x, label.m_y, label.m_x, bottom, std::fmax( scale, 1.0f ),
+					                   scale_alpha( leader_colour, opacity ) );
 					overlay::edge_point_t anchor[ dot_points ];
 					overlay::circle_outline( label.m_x, label.m_y, anchor_size * scale, anchor, dot_points );
 					overlay::add_shape( sink, anchor, dot_points, scale_alpha( label.m_colour, opacity ), 0, 0.0f );
@@ -315,7 +327,8 @@ namespace p2sr {
 				const std::uint32_t   border = label.m_focus ? accent : overlay::over( hairline, ground );
 				overlay::edge_point_t outline[ overlay::rounded_points ];
 				overlay::rounded_outline( left, top, right, bottom, pill_radius * scale, outline );
-				overlay::add_shape( sink, outline, overlay::rounded_points, scale_alpha( ground, opacity ), scale_alpha( border, opacity ),
+				overlay::add_shape( sink, outline, overlay::rounded_points, scale_alpha( ground, opacity ),
+				                    scale_alpha( border, opacity ),
 				                    label.m_focus ? std::fmax( std::round( 1.5f * scale ), 1.0f ) : 1.0f );
 				overlay::edge_point_t mark[ dot_points ];
 				overlay::circle_outline( left + padding + dot / 2.0f, top + pill / 2.0f, dot / 2.0f, mark, dot_points );
@@ -326,7 +339,8 @@ namespace p2sr {
 				const std::uint32_t colour   = scale_alpha( label.m_focus ? strong_colour : text_colour, opacity );
 				const float         baseline = top + pill / 2.0f + m_baseline;
 				float               pen      = left + padding + dot + gap;
-				for( auto at = reinterpret_cast< const unsigned char* >( label.m_text ); const std::uint32_t character = next_character( at ); ) {
+				for( auto                at        = reinterpret_cast< const unsigned char* >( label.m_text );
+				     const std::uint32_t character = next_character( at ); ) {
 					const glyph_t* found = glyph( character );
 					if( !found )
 						continue;

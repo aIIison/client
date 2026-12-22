@@ -58,7 +58,8 @@ namespace p2sr::demos {
 			return false;
 		out.m_tick = static_cast< std::int32_t >( value );
 
-		for( float* angle : { &out.m_angles.m_x, &out.m_angles.m_y, &out.m_angles.m_z, &out.m_forward, &out.m_side, &out.m_up } ) {
+		for( float* angle :
+		     { &out.m_angles.m_x, &out.m_angles.m_y, &out.m_angles.m_z, &out.m_forward, &out.m_side, &out.m_up } ) {
 			if( !bits.field_float( *angle ) )
 				return false;
 		}
@@ -131,10 +132,11 @@ namespace p2sr::demos {
 		return read_usercmds( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), commands );
 	}
 
-	const demo_usercmd_t* usercmd_at( const std::vector< demo_usercmd_t >& commands, std::int32_t tick, std::uint8_t slot ) noexcept {
-		auto after = std::upper_bound( commands.begin( ), commands.end( ), tick, []( std::int32_t wanted, const demo_usercmd_t& command ) {
-			return wanted < command.m_tick;
-		} );
+	const demo_usercmd_t* usercmd_at( const std::vector< demo_usercmd_t >& commands, std::int32_t tick,
+	                                  std::uint8_t slot ) noexcept {
+		auto after = std::upper_bound(
+		    commands.begin( ), commands.end( ), tick,
+		    []( std::int32_t wanted, const demo_usercmd_t& command ) { return wanted < command.m_tick; } );
 		while( after != commands.begin( ) ) {
 			--after;
 			if( after->m_slot == slot )

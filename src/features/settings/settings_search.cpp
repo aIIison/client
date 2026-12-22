@@ -36,8 +36,10 @@ namespace p2sr::settings {
 
 	void SettingsSearch::put( std::size_t index, const search_result_t& row ) noexcept {
 		search_result_t& kept    = m_results[ index ];
-		const bool       changed = kept.m_kind != row.m_kind || kept.m_page != row.m_page || kept.m_section_index != row.m_section_index || kept.m_item != row.m_item ||
-		                     std::strcmp( kept.m_label, row.m_label ) != 0 || std::strcmp( kept.m_description, row.m_description ) != 0;
+		const bool       changed = kept.m_kind != row.m_kind || kept.m_page != row.m_page ||
+		                     kept.m_section_index != row.m_section_index || kept.m_item != row.m_item ||
+		                     std::strcmp( kept.m_label, row.m_label ) != 0 ||
+		                     std::strcmp( kept.m_description, row.m_description ) != 0;
 		if( !changed )
 			return;
 
@@ -50,7 +52,8 @@ namespace p2sr::settings {
 		kept.m_turned     = row.m_kind == static_cast< std::int32_t >( result_kind_t::none ) ? turned : !turned;
 	}
 
-	bool SettingsSearch::push( result_kind_t kind, const char* label, const char* description, const search_entry_t* entry ) {
+	bool SettingsSearch::push( result_kind_t kind, const char* label, const char* description,
+	                           const search_entry_t* entry ) {
 		if( m_count >= max_results )
 			return false;
 
@@ -69,15 +72,18 @@ namespace p2sr::settings {
 
 	void SettingsSearch::add( void* sink, const search_entry_t& entry ) {
 		auto&             search = *static_cast< SettingsSearch* >( sink );
-		const char* const texts[]{ entry.m_label, entry.m_description, entry.m_section, entry.m_keywords, search.m_page->m_label, entry.m_places };
+		const char* const texts[]{ entry.m_label,    entry.m_description,    entry.m_section,
+		                           entry.m_keywords, search.m_page->m_label, entry.m_places };
 		const bool        placed = entry.m_places && entry.m_places[ 0 ];
-		if( !entry.m_label || !matches( search.m_query, texts, sizeof( texts ) / sizeof( texts[ 0 ] ) ) || ( search.m_by_place && !placed ) )
+		if( !entry.m_label || !matches( search.m_query, texts, sizeof( texts ) / sizeof( texts[ 0 ] ) ) ||
+		    ( search.m_by_place && !placed ) )
 			return;
 
 		++search.m_matches;
 		// a match keeps its headings with it: room for both, or none of them.
-		const bool new_section = entry.m_section && entry.m_section[ 0 ] && std::strcmp( entry.m_section, search.m_section ) != 0;
-		const auto needed      = 1 + ( search.m_page_heading ? 0 : 1 ) + ( new_section ? 1 : 0 );
+		const bool new_section = entry.m_section && entry.m_section[ 0 ] &&
+		                         std::strcmp( entry.m_section, search.m_section ) != 0;
+		const auto needed = 1 + ( search.m_page_heading ? 0 : 1 ) + ( new_section ? 1 : 0 );
 		if( search.m_count + static_cast< std::size_t >( needed ) > max_results ) {
 			search.m_truncated = true;
 			return;
@@ -91,7 +97,8 @@ namespace p2sr::settings {
 			search.push( result_kind_t::section, entry.m_section, nullptr, &entry );
 			copy_text( search.m_section, entry.m_section );
 		}
-		search.push( result_kind_t::match, entry.m_label, search.m_by_place ? entry.m_places : entry.m_description, &entry );
+		search.push( result_kind_t::match, entry.m_label, search.m_by_place ? entry.m_places : entry.m_description,
+		             &entry );
 	}
 
 	void SettingsSearch::run( const char* query, const search_page_t* pages, std::size_t page_count, bool by_place ) {
@@ -156,7 +163,9 @@ namespace p2sr::settings {
 	}
 
 	const search_result_t* SettingsSearch::match( std::size_t index ) const noexcept {
-		return index < m_count && m_results[ index ].m_kind == static_cast< std::int32_t >( result_kind_t::match ) ? &m_results[ index ] : nullptr;
+		return index < m_count && m_results[ index ].m_kind == static_cast< std::int32_t >( result_kind_t::match )
+		           ? &m_results[ index ]
+		           : nullptr;
 	}
 
 	const search_result_t* SettingsSearch::first_match( ) const noexcept {

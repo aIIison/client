@@ -18,13 +18,15 @@
 
 namespace p2sr::hud {
 	namespace {
-		bool measure_ui( void* context, const char* id, float& width, float& height, float& screen_width, float& screen_height ) {
+		bool measure_ui( void* context, const char* id, float& width, float& height, float& screen_width,
+		                 float& screen_height ) {
 			return static_cast< Ui* >( context )->hud_element_size( id, width, height, screen_width, screen_height );
 		}
 
 		bool same( const editor_item_t& a, const editor_item_t& b ) noexcept {
-			return a.m_index == b.m_index && std::strcmp( a.m_label, b.m_label ) == 0 && a.m_left == b.m_left && a.m_top == b.m_top && a.m_width == b.m_width && a.m_height == b.m_height &&
-			       a.m_shown == b.m_shown && a.m_selected == b.m_selected && a.m_measured == b.m_measured;
+			return a.m_index == b.m_index && std::strcmp( a.m_label, b.m_label ) == 0 && a.m_left == b.m_left &&
+			       a.m_top == b.m_top && a.m_width == b.m_width && a.m_height == b.m_height && a.m_shown == b.m_shown &&
+			       a.m_selected == b.m_selected && a.m_measured == b.m_measured;
 		}
 
 		// a frame's width or height after the UI's measure: a new measure
@@ -51,9 +53,11 @@ namespace p2sr::hud {
 		}
 
 		// x and y, the event's first two arguments after skip.
-		bool point( const char* const* arguments, std::size_t count, float& x, float& y, std::size_t skip = 0 ) noexcept {
+		bool point( const char* const* arguments, std::size_t count, float& x, float& y,
+		            std::size_t skip = 0 ) noexcept {
 			std::int32_t left{ }, top{ };
-			if( !argument_number( arguments, count, left, skip ) || !argument_number( arguments, count, top, skip + 1 ) )
+			if( !argument_number( arguments, count, left, skip ) ||
+			    !argument_number( arguments, count, top, skip + 1 ) )
 				return false;
 
 			x = static_cast< float >( left );
@@ -79,16 +83,19 @@ namespace p2sr::hud {
 			const box_t& box = boxes[ index ];
 			if( !( box.m_width > 0.0f ) || !( box.m_height > 0.0f ) )
 				continue;
-			const float width = std::max( 0.0f, std::min( box.m_x + box.m_width, screen_width ) - std::max( box.m_x, 0.0f ) );
+			const float width = std::max( 0.0f,
+			                              std::min( box.m_x + box.m_width, screen_width ) - std::max( box.m_x, 0.0f ) );
 			top += width * std::max( 0.0f, std::min( box.m_y + box.m_height, strip ) - std::max( box.m_y, 0.0f ) );
-			bottom += width * std::max( 0.0f, std::min( box.m_y + box.m_height, screen_height ) - std::max( box.m_y, screen_height - strip ) );
+			bottom += width * std::max( 0.0f, std::min( box.m_y + box.m_height, screen_height ) -
+			                                      std::max( box.m_y, screen_height - strip ) );
 		}
 		return top > bottom;
 	}
 
 	bool editor_handle_hit( const box_t& box, float x, float y, float size ) noexcept {
 		const float right = box.m_x + box.m_width, bottom = box.m_y + box.m_height, half = size * 0.5f;
-		return box.m_width > 0.0f && box.m_height > 0.0f && std::fabs( x - right ) <= half && std::fabs( y - bottom ) <= half;
+		return box.m_width > 0.0f && box.m_height > 0.0f && std::fabs( x - right ) <= half &&
+		       std::fabs( y - bottom ) <= half;
 	}
 
 	bool editor_options_left( const box_t& element, float screen_width ) noexcept {
@@ -125,7 +132,8 @@ namespace p2sr::hud {
 		};
 		const ui_field_t option_fields[]{
 		    { "index", ui_value_t::integer, offsetof( editor_option_t, m_index ), 0 },
-		    { "heading", ui_value_t::text, offsetof( editor_option_t, m_heading ), sizeof( editor_option_t::m_heading ) },
+		    { "heading", ui_value_t::text, offsetof( editor_option_t, m_heading ),
+		      sizeof( editor_option_t::m_heading ) },
 		    { "label", ui_value_t::text, offsetof( editor_option_t, m_label ), sizeof( editor_option_t::m_label ) },
 		    { "type", ui_value_t::integer, offsetof( editor_option_t, m_type ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( editor_option_t, m_on ), 0 },
@@ -134,10 +142,14 @@ namespace p2sr::hud {
 		    { "highest", ui_value_t::toggle, offsetof( editor_option_t, m_highest ), 0 },
 		    { "choice", ui_value_t::integer, offsetof( editor_option_t, m_choice ), 0 },
 		    { "choice_count", ui_value_t::integer, offsetof( editor_option_t, m_choice_count ), 0 },
-		    { "choice_0", ui_value_t::text, offsetof( editor_option_t, m_choice_0 ), sizeof( editor_option_t::m_choice_0 ) },
-		    { "choice_1", ui_value_t::text, offsetof( editor_option_t, m_choice_1 ), sizeof( editor_option_t::m_choice_1 ) },
-		    { "choice_2", ui_value_t::text, offsetof( editor_option_t, m_choice_2 ), sizeof( editor_option_t::m_choice_2 ) },
-		    { "choice_3", ui_value_t::text, offsetof( editor_option_t, m_choice_3 ), sizeof( editor_option_t::m_choice_3 ) },
+		    { "choice_0", ui_value_t::text, offsetof( editor_option_t, m_choice_0 ),
+		      sizeof( editor_option_t::m_choice_0 ) },
+		    { "choice_1", ui_value_t::text, offsetof( editor_option_t, m_choice_1 ),
+		      sizeof( editor_option_t::m_choice_1 ) },
+		    { "choice_2", ui_value_t::text, offsetof( editor_option_t, m_choice_2 ),
+		      sizeof( editor_option_t::m_choice_2 ) },
+		    { "choice_3", ui_value_t::text, offsetof( editor_option_t, m_choice_3 ),
+		      sizeof( editor_option_t::m_choice_3 ) },
 		    { "focused", ui_value_t::toggle, offsetof( editor_option_t, m_focused ), 0 },
 		};
 		const ui_field_t picker_fields[]{
@@ -151,23 +163,35 @@ namespace p2sr::hud {
 		    { "vertical", ui_value_t::toggle, offsetof( editor_guide_t, m_vertical ), 0 },
 		    { "position", ui_value_t::decimal, offsetof( editor_guide_t, m_position ), 0 },
 		};
-		bool bound = ui.bind_list( m_model, "items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ), sizeof( editor_item_t ), &m_item_count ) &&
-		             ui.bind_list( m_model, "guides", guide_fields, sizeof( guide_fields ) / sizeof( guide_fields[ 0 ] ), m_guides.data( ), sizeof( editor_guide_t ), &m_guide_count ) &&
-		             ui.bind_list( m_model, "options", option_fields, sizeof( option_fields ) / sizeof( option_fields[ 0 ] ), m_options.data( ), sizeof( editor_option_t ), &m_option_count ) &&
-		             ui.bind_toggle( m_model, "options_shown", &m_options_shown ) && ui.bind_toggle( m_model, "options_left", &m_options_left ) &&
-		             ui.bind_integer( m_model, "options_serial", &m_options_serial ) &&
-		             ui.bind_toggle( m_model, "has_selection", &m_has_selection ) && ui.bind_toggle( m_model, "bar_bottom", &m_bar_bottom ) &&
-		             ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "bar_passive", &m_bar_passive ) &&
-		             ui.bind_integer( m_model, "layout", &m_layout ) && ui.bind_integer( m_model, "active_layout", &m_active_layout ) &&
-		             ui.bind_text( m_model, "selected_label", m_selected_label, sizeof( m_selected_label ) ) &&
-		             ui.bind_text( m_model, "selected_detail", m_selected_detail, sizeof( m_selected_detail ) ) &&
-		             ui.bind_list( m_model, "picker_rows", picker_fields, sizeof( picker_fields ) / sizeof( picker_fields[ 0 ] ), m_picker.rows( ), sizeof( picker_row_t ), m_picker.row_count( ) ) &&
-		             ui.bind_toggle( m_model, "picker_shown", &m_picker_shown ) && ui.bind_toggle( m_model, "all_layouts", &m_all_layouts ) &&
-		             ui.bind_toggle( m_model, "can_undo", &m_can_undo ) &&
-		             ui.bind_toggle( m_model, "picker_scrolls", &m_picker_scrolls ) &&
-		             ui.bind_toggle( m_model, "picker_empty", &m_picker_empty ) && ui.bind_decimal( m_model, "picker_thumb_top", &m_picker_thumb_top ) &&
-		             ui.bind_decimal( m_model, "picker_thumb_size", &m_picker_thumb_size ) && ui.bind_text( m_model, "picker_query", m_picker_query, sizeof( m_picker_query ) ) &&
-		             ui.bind_text( m_model, "picker_total", m_picker_total, sizeof( m_picker_total ) );
+		bool bound =
+		    ui.bind_list( m_model, "items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ),
+		                  m_items.data( ), sizeof( editor_item_t ), &m_item_count ) &&
+		    ui.bind_list( m_model, "guides", guide_fields, sizeof( guide_fields ) / sizeof( guide_fields[ 0 ] ),
+		                  m_guides.data( ), sizeof( editor_guide_t ), &m_guide_count ) &&
+		    ui.bind_list( m_model, "options", option_fields, sizeof( option_fields ) / sizeof( option_fields[ 0 ] ),
+		                  m_options.data( ), sizeof( editor_option_t ), &m_option_count ) &&
+		    ui.bind_toggle( m_model, "options_shown", &m_options_shown ) &&
+		    ui.bind_toggle( m_model, "options_left", &m_options_left ) &&
+		    ui.bind_integer( m_model, "options_serial", &m_options_serial ) &&
+		    ui.bind_toggle( m_model, "has_selection", &m_has_selection ) &&
+		    ui.bind_toggle( m_model, "bar_bottom", &m_bar_bottom ) &&
+		    ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) &&
+		    ui.bind_toggle( m_model, "bar_passive", &m_bar_passive ) &&
+		    ui.bind_integer( m_model, "layout", &m_layout ) &&
+		    ui.bind_integer( m_model, "active_layout", &m_active_layout ) &&
+		    ui.bind_text( m_model, "selected_label", m_selected_label, sizeof( m_selected_label ) ) &&
+		    ui.bind_text( m_model, "selected_detail", m_selected_detail, sizeof( m_selected_detail ) ) &&
+		    ui.bind_list( m_model, "picker_rows", picker_fields, sizeof( picker_fields ) / sizeof( picker_fields[ 0 ] ),
+		                  m_picker.rows( ), sizeof( picker_row_t ), m_picker.row_count( ) ) &&
+		    ui.bind_toggle( m_model, "picker_shown", &m_picker_shown ) &&
+		    ui.bind_toggle( m_model, "all_layouts", &m_all_layouts ) &&
+		    ui.bind_toggle( m_model, "can_undo", &m_can_undo ) &&
+		    ui.bind_toggle( m_model, "picker_scrolls", &m_picker_scrolls ) &&
+		    ui.bind_toggle( m_model, "picker_empty", &m_picker_empty ) &&
+		    ui.bind_decimal( m_model, "picker_thumb_top", &m_picker_thumb_top ) &&
+		    ui.bind_decimal( m_model, "picker_thumb_size", &m_picker_thumb_size ) &&
+		    ui.bind_text( m_model, "picker_query", m_picker_query, sizeof( m_picker_query ) ) &&
+		    ui.bind_text( m_model, "picker_total", m_picker_total, sizeof( m_picker_total ) );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -190,7 +214,8 @@ namespace p2sr::hud {
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			if( argument_number( arguments, count, key ) )
-				static_cast< HudEditor* >( context )->key( key, flag( arguments, count, 1 ), flag( arguments, count, 2 ) );
+				static_cast< HudEditor* >( context )->key( key, flag( arguments, count, 1 ),
+				                                           flag( arguments, count, 2 ) );
 		} );
 		event( "undo", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->undo( );
@@ -201,7 +226,8 @@ namespace p2sr::hud {
 		// the bar's Add element opens the picker, or closes it; picker('close') is the picker's own Close.
 		event( "picker", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* editor = static_cast< HudEditor* >( context );
-			if( editor->m_picker_open || ( count > 0 && arguments[ 0 ] && std::strcmp( arguments[ 0 ], "close" ) == 0 ) )
+			if( editor->m_picker_open ||
+			    ( count > 0 && arguments[ 0 ] && std::strcmp( arguments[ 0 ], "close" ) == 0 ) )
 				editor->close_picker( );
 			else
 				editor->open_picker( );
@@ -209,7 +235,8 @@ namespace p2sr::hud {
 		// picker_searching(focused): the picker's search took the focus (1) or lost it (0).
 		event( "picker_searching", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t focused{ };
-			static_cast< HudEditor* >( context )->searching( argument_number( arguments, count, focused ) && focused != 0 );
+			static_cast< HudEditor* >( context )->searching( argument_number( arguments, count, focused ) &&
+			                                                 focused != 0 );
 		} );
 		event( "picker_search", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< HudEditor* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
@@ -219,7 +246,8 @@ namespace p2sr::hud {
 			auto*        editor = static_cast< HudEditor* >( context );
 			std::int32_t element{ };
 			if( argument_number( arguments, count, element ) && element >= 0 )
-				editor->set_shown( static_cast< std::size_t >( element ), !editor->registry( ).visible( static_cast< std::size_t >( element ) ) );
+				editor->set_shown( static_cast< std::size_t >( element ),
+				                   !editor->registry( ).visible( static_cast< std::size_t >( element ) ) );
 		} );
 		// the bar's Edit all layouts switch.
 		event( "toggle_all_layouts", []( void* context, const char* const*, std::size_t ) {
@@ -233,8 +261,7 @@ namespace p2sr::hud {
 		event( "picker_scroll", []( void* context, const char* const* arguments, std::size_t count ) {
 			if( count > 0 && arguments[ 0 ] ) {
 				const float notches = std::strtof( arguments[ 0 ], nullptr );
-				static_cast< HudEditor* >( context )->scroll_picker( notches > 0.0f ? 2 : notches < 0.0f ? -2
-				                                                                                         : 0 );
+				static_cast< HudEditor* >( context )->scroll_picker( notches > 0.0f ? 2 : notches < 0.0f ? -2 : 0 );
 			}
 		} );
 		event( "reset", []( void* context, const char* const*, std::size_t ) {
@@ -256,21 +283,25 @@ namespace p2sr::hud {
 		event( "option_step", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t option{ };
 			if( argument_number( arguments, count, option ) && option >= 0 )
-				static_cast< HudEditor* >( context )->step_option( static_cast< std::size_t >( option ), argument_steps( arguments, count, 1 ) );
+				static_cast< HudEditor* >( context )->step_option( static_cast< std::size_t >( option ),
+				                                                   argument_steps( arguments, count, 1 ) );
 		} );
 		event( "option_set", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t option{ };
 			if( argument_number( arguments, count, option ) && option >= 0 && count > 1 )
-				static_cast< HudEditor* >( context )->type_option( static_cast< std::size_t >( option ), arguments[ 1 ] );
+				static_cast< HudEditor* >( context )->type_option( static_cast< std::size_t >( option ),
+				                                                   arguments[ 1 ] );
 		} );
 		event( "option_pick", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t option{ }, choice{ };
-			if( argument_number( arguments, count, option ) && argument_number( arguments, count, choice, 1 ) && option >= 0 )
+			if( argument_number( arguments, count, option ) && argument_number( arguments, count, choice, 1 ) &&
+			    option >= 0 )
 				static_cast< HudEditor* >( context )->pick_option( static_cast< std::size_t >( option ), choice );
 		} );
 		event( "pick_layout", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t layout{ };
-			if( argument_number( arguments, count, layout ) && layout >= 0 && static_cast< std::size_t >( layout ) < layout_count )
+			if( argument_number( arguments, count, layout ) && layout >= 0 &&
+			    static_cast< std::size_t >( layout ) < layout_count )
 				static_cast< HudEditor* >( context )->pick_layout( static_cast< layout_id_t >( layout ) );
 		} );
 		event( "toggle_bar", []( void* context, const char* const*, std::size_t ) {
@@ -283,7 +314,16 @@ namespace p2sr::hud {
 			static_cast< HudEditor* >( context )->cancel( );
 		} );
 
-		share::SharePanel::sources_t share_sources{ &ui, m_model, share::kind_t::hud_layout, share_version, sources.m_user_data, nullptr, nullptr, nullptr, { share_name, share_export, share_preview, share_keep, share_drop, share_opening, this } };
+		share::SharePanel::sources_t share_sources{
+		    &ui,
+		    m_model,
+		    share::kind_t::hud_layout,
+		    share_version,
+		    sources.m_user_data,
+		    nullptr,
+		    nullptr,
+		    nullptr,
+		    { share_name, share_export, share_preview, share_keep, share_drop, share_opening, this } };
 		bound = bound && m_share.bind( share_sources );
 
 		bound       = bound && ui.add_screen( screen_id, document );
@@ -486,8 +526,10 @@ namespace p2sr::hud {
 			return shown;
 
 		const std::int32_t index = m_items[ slot ].m_index;
-		const layout_t     place = m_dragging && index == m_selected ? m_live : registry( ).layout( static_cast< std::size_t >( index ) );
-		return layout_box( place, m_sizes[ slot ].m_width.m_to, m_sizes[ slot ].m_height.m_to, m_screen_width, m_screen_height );
+		const layout_t     place =
+            m_dragging && index == m_selected ? m_live : registry( ).layout( static_cast< std::size_t >( index ) );
+		return layout_box( place, m_sizes[ slot ].m_width.m_to, m_sizes[ slot ].m_height.m_to, m_screen_width,
+		                   m_screen_height );
 	}
 
 	bool HudEditor::gather( ) {
@@ -550,8 +592,10 @@ namespace p2sr::hud {
 
 			// a hidden element's frame stays where it was while it fades out.
 			float width{ }, height{ }, screen_width{ }, screen_height{ };
-			if( item.m_shown && ( m_measure ? m_measure( m_measure_context, element->m_id.c_str( ), width, height, screen_width, screen_height )
-			                                : measure_ui( m_sources.m_ui, element->m_id.c_str( ), width, height, screen_width, screen_height ) ) ) {
+			if( item.m_shown && ( m_measure ? m_measure( m_measure_context, element->m_id.c_str( ), width, height,
+			                                             screen_width, screen_height )
+			                                : measure_ui( m_sources.m_ui, element->m_id.c_str( ), width, height,
+			                                              screen_width, screen_height ) ) ) {
 				// the UI measures the element as drawn, scaled by its size
 				// option about its anchor, which layout_box keeps in place;
 				// so a size between two is the drawn box while the scale
@@ -579,7 +623,8 @@ namespace p2sr::hud {
 				}
 				follow( size.m_width, size.m_measured_width, width, now );
 				follow( size.m_height, size.m_measured_height, height, now );
-				const box_t box = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ), screen_width, screen_height );
+				const box_t box = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ),
+				                              screen_width, screen_height );
 				item.m_left     = box.m_x;
 				item.m_top      = box.m_y;
 				item.m_width    = box.m_width;
@@ -629,8 +674,9 @@ namespace p2sr::hud {
 		const editor_item_t& item  = m_items[ frame ];
 		const layout_t       place = m_dragging ? m_live : registry( ).layout( index );
 		copy_text( m_selected_label, item.m_label );
-		std::snprintf( m_selected_detail, sizeof( m_selected_detail ), "%s \xC2\xB7 %+.0f, %+.0f px%s", anchor_label( place.m_anchor ), place.m_x * m_screen_width,
-		               place.m_y * m_screen_height, m_all_layouts ? " \xC2\xB7 all layouts" : "" );
+		std::snprintf( m_selected_detail, sizeof( m_selected_detail ), "%s \xC2\xB7 %+.0f, %+.0f px%s",
+		               anchor_label( place.m_anchor ), place.m_x * m_screen_width, place.m_y * m_screen_height,
+		               m_all_layouts ? " \xC2\xB7 all layouts" : "" );
 
 		m_bar_bottom   = editor_bar_bottom( item_box( frame ), m_screen_width, m_screen_height );
 		m_bar_passive  = m_dragging || m_bar_hidden;
@@ -664,7 +710,8 @@ namespace p2sr::hud {
 			if( element->m_practice_only && !practice )
 				continue;
 
-			entries.push_back( { element->m_source.empty( ) ? client_source : element->m_source, element->m_label, index, elements.visible( index ) } );
+			entries.push_back( { element->m_source.empty( ) ? client_source : element->m_source, element->m_label,
+			                     index, elements.visible( index ) } );
 		}
 		m_picker.set_entries( std::move( entries ) );
 	}
@@ -714,7 +761,8 @@ namespace p2sr::hud {
 	bool HudEditor::set_shown( std::size_t index, bool shown ) {
 		if( m_all_layouts )
 			return set_shown_all( index, shown );
-		if( !m_open || m_dragging || index >= registry( ).count( ) || registry( ).visible( index ) == shown || !registry( ).set_visible( index, shown ) )
+		if( !m_open || m_dragging || index >= registry( ).count( ) || registry( ).visible( index ) == shown ||
+		    !registry( ).set_visible( index, shown ) )
 			return false;
 
 		show_element( index );
@@ -744,7 +792,8 @@ namespace p2sr::hud {
 	}
 
 	bool HudEditor::apply_all( ) {
-		if( !m_open || m_dragging || m_selected < 0 || static_cast< std::size_t >( m_selected ) >= registry( ).count( ) )
+		if( !m_open || m_dragging || m_selected < 0 ||
+		    static_cast< std::size_t >( m_selected ) >= registry( ).count( ) )
 			return false;
 
 		const auto index = static_cast< std::size_t >( m_selected );
@@ -905,7 +954,8 @@ namespace p2sr::hud {
 			row.m_lowest       = info.m_type == option_type_t::number && step_value( info, value, -1 ) == value;
 			row.m_highest      = info.m_type == option_type_t::number && step_value( info, value, 1 ) == value;
 			row.m_choice       = value;
-			row.m_choice_count = static_cast< std::int32_t >( info.m_type == option_type_t::choice ? info.m_choice_count : 0 );
+			row.m_choice_count = static_cast< std::int32_t >( info.m_type == option_type_t::choice ? info.m_choice_count
+			                                                                                       : 0 );
 			row.m_focused      = static_cast< std::int32_t >( option ) == m_focused_option;
 			char* const choices[]{ row.m_choice_0, row.m_choice_1, row.m_choice_2, row.m_choice_3 };
 			static_assert( sizeof( choices ) / sizeof( choices[ 0 ] ) == max_option_choices, "one label per choice" );
@@ -933,8 +983,9 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::type_option( std::size_t option, const char* text ) {
-		const option_t* info = m_selected >= 0 ? registry( ).options( static_cast< std::size_t >( m_selected ) ).at( option ) : nullptr;
-		std::int32_t    value{ };
+		const option_t* info =
+		    m_selected >= 0 ? registry( ).options( static_cast< std::size_t >( m_selected ) ).at( option ) : nullptr;
+		std::int32_t value{ };
 		if( info && parse_number( *info, text, value ) )
 			set_option( option, value );
 		else
@@ -1007,7 +1058,8 @@ namespace p2sr::hud {
 
 		// the selected element's resize handle, over everything.
 		const std::int32_t selected = m_selected >= 0 ? slot( static_cast< std::size_t >( m_selected ) ) : -1;
-		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y, editor_handle_dp * ui_hud_dp_ratio( m_screen_height ) ) ) {
+		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y,
+		                                        editor_handle_dp * ui_hud_dp_ratio( m_screen_height ) ) ) {
 			const box_t& box = boxes[ static_cast< std::size_t >( selected ) ];
 			m_dragging       = true;
 			m_resizing       = true;
@@ -1058,8 +1110,10 @@ namespace p2sr::hud {
 
 		const float  margin   = free ? 0.0f : safe_margin_share * m_screen_height;
 		const float  distance = free ? 0.0f : snap_distance_share * m_screen_height;
-		const snap_t snap     = snap_box( moved, others.data( ), other_count, m_screen_width, m_screen_height, margin, distance );
-		m_live                = box_layout( snap.m_box, nearest_anchor( snap.m_box, m_screen_width, m_screen_height ), m_screen_width, m_screen_height );
+		const snap_t snap     = snap_box( moved, others.data( ), other_count, m_screen_width, m_screen_height, margin,
+		                                  distance );
+		m_live = box_layout( snap.m_box, nearest_anchor( snap.m_box, m_screen_width, m_screen_height ), m_screen_width,
+		                     m_screen_height );
 		registry( ).show( index, m_live, true );
 
 		m_items[ frame ].m_left = snap.m_box.m_x;
@@ -1080,7 +1134,8 @@ namespace p2sr::hud {
 		const box_t box   = item_box( static_cast< std::size_t >( slot( index ) ) );
 		if( m_resizing ) {
 			// the size the handle left, saved with the place that keeps its corner.
-			const std::int32_t size = nearest_value( *common_options( ), m_resize_size * box.m_width / m_resize_from.m_width );
+			const std::int32_t size = nearest_value( *common_options( ),
+			                                         m_resize_size * box.m_width / m_resize_from.m_width );
 			if( registry( ).set_value( index, option_size, size ) )
 				spread_option( index, option_size );
 		}
@@ -1106,21 +1161,27 @@ namespace p2sr::hud {
 		}
 
 		// the scale within the size option's range, on its whole percents.
-		const option_t&    size_option = *common_options( );
-		const float        least       = static_cast< float >( size_option.m_minimum ) / static_cast< float >( m_resize_size );
-		const float        most        = static_cast< float >( size_option.m_maximum ) / static_cast< float >( m_resize_size );
-		const float        margin      = free ? 0.0f : safe_margin_share * m_screen_height;
-		const float        distance    = free ? 0.0f : snap_distance_share * m_screen_height;
-		const snap_t       snap        = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ), other_count, m_screen_width, m_screen_height, margin, distance );
-		const std::int32_t size        = nearest_value( size_option, m_resize_size * snap.m_box.m_width / m_resize_from.m_width );
-		const float        scale       = static_cast< float >( size ) / static_cast< float >( m_resize_size );
-		const box_t        box{ m_resize_from.m_x, m_resize_from.m_y, m_resize_from.m_width * scale, m_resize_from.m_height * scale };
+		const option_t& size_option = *common_options( );
+		const float     least  = static_cast< float >( size_option.m_minimum ) / static_cast< float >( m_resize_size );
+		const float     most   = static_cast< float >( size_option.m_maximum ) / static_cast< float >( m_resize_size );
+		const float     margin = free ? 0.0f : safe_margin_share * m_screen_height;
+		const float     distance = free ? 0.0f : snap_distance_share * m_screen_height;
+		const snap_t    snap     = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ),
+		                                        other_count, m_screen_width, m_screen_height, margin, distance );
+		const std::int32_t size  = nearest_value( size_option,
+		                                          m_resize_size * snap.m_box.m_width / m_resize_from.m_width );
+		const float        scale = static_cast< float >( size ) / static_cast< float >( m_resize_size );
+		const box_t        box{ m_resize_from.m_x, m_resize_from.m_y, m_resize_from.m_width * scale,
+                         m_resize_from.m_height * scale };
 
 		// shown at once: the place that keeps the corner, and the scale.
 		const option_values_t values = registry( ).values( index );
-		m_live                       = box_layout( box, nearest_anchor( box, m_screen_width, m_screen_height ), m_screen_width, m_screen_height );
+		m_live = box_layout( box, nearest_anchor( box, m_screen_width, m_screen_height ), m_screen_width,
+		                     m_screen_height );
 		registry( ).show( index, m_live, true );
-		m_sources.m_ui->set_hud_element_style( registry( ).element( index )->m_id.c_str( ), static_cast< float >( size ) / 100.0f, opacity_of( values ), panel_of( values ) );
+		m_sources.m_ui->set_hud_element_style( registry( ).element( index )->m_id.c_str( ),
+		                                       static_cast< float >( size ) / 100.0f, opacity_of( values ),
+		                                       panel_of( values ) );
 
 		const double now = m_sources.m_hud->clock( );
 		m_sizes[ frame ].m_width.settle( box.m_width, now );
@@ -1138,7 +1199,8 @@ namespace p2sr::hud {
 
 	void HudEditor::commit( std::size_t index, const box_t& box ) {
 		const box_t inside = clamp_box( box, m_screen_width, m_screen_height );
-		registry( ).set_layout( index, box_layout( inside, nearest_anchor( inside, m_screen_width, m_screen_height ), m_screen_width, m_screen_height ) );
+		registry( ).set_layout( index, box_layout( inside, nearest_anchor( inside, m_screen_width, m_screen_height ),
+		                                           m_screen_width, m_screen_height ) );
 		spread_place( index );
 		show_element( index );
 		refresh( );
@@ -1155,7 +1217,8 @@ namespace p2sr::hud {
 	void HudEditor::resize( std::size_t index, float scale_before ) {
 		const float        scale = scale_of( registry( ).values( index ) );
 		const std::int32_t at    = slot( index );
-		if( scale == scale_before || at < 0 || item_box( static_cast< std::size_t >( at ) ).m_width <= 0.0f || scale_before <= 0.0f )
+		if( scale == scale_before || at < 0 || item_box( static_cast< std::size_t >( at ) ).m_width <= 0.0f ||
+		    scale_before <= 0.0f )
 			return;
 
 		const double  now  = m_sources.m_hud->clock( );
@@ -1164,9 +1227,9 @@ namespace p2sr::hud {
 		size.m_width.tween( size.m_width.m_to * grow, now );
 		size.m_height.tween( size.m_height.m_to * grow, now );
 
-		const layout_t place  = registry( ).layout( index );
-		const box_t    box    = layout_box( place, size.m_width.m_to, size.m_height.m_to, m_screen_width, m_screen_height );
-		const box_t    inside = clamp_box( box, m_screen_width, m_screen_height );
+		const layout_t place = registry( ).layout( index );
+		const box_t box = layout_box( place, size.m_width.m_to, size.m_height.m_to, m_screen_width, m_screen_height );
+		const box_t inside = clamp_box( box, m_screen_width, m_screen_height );
 		if( inside.m_x == box.m_x && inside.m_y == box.m_y )
 			return;
 
@@ -1317,7 +1380,8 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	bool HudEditor::share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error ) {
+	bool HudEditor::share_preview( void* context, const std::string& payload, std::string& name, std::string& summary,
+	                               std::string& error ) {
 		auto*           editor = static_cast< HudEditor* >( context );
 		shared_layout_t shared;
 		if( !read_shared( payload, shared, error ) ) {
@@ -1340,7 +1404,8 @@ namespace p2sr::hud {
 		display::format_count( result.m_shown, result.m_placed, shown, sizeof( shown ) );
 		summary = std::string{ shown } + " of its elements show in the " + layout_label( layout ) + " layout.";
 		if( result.m_unknown > 0 )
-			summary += " " + std::to_string( result.m_unknown ) + ( result.m_unknown == 1 ? " element" : " elements" ) + " from mods you don't have are left out.";
+			summary += " " + std::to_string( result.m_unknown ) + ( result.m_unknown == 1 ? " element" : " elements" ) +
+			           " from mods you don't have are left out.";
 		if( result.m_held > 0 )
 			summary += " Practice-only elements stay hidden outside the Practice layout.";
 

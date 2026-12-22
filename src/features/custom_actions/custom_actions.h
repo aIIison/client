@@ -42,13 +42,14 @@ namespace p2sr::custom_actions {
 		setting,      // a Settings row, by its setting's name
 		option,       // a game option (Video, Audio, Controls), by its variable
 		game_action,  // one of the game's + actions, by its command ("+duck")
-		key_remap,    // a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
+		key_remap,  // a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
 	};
 
 	struct step_t {
 		step_kind_t m_kind{ };
-		std::string m_row;    // the setting, variable or command; for a key remap the key
-		std::string m_value;  // as the row takes it typed: "1", "60", a choice's id; empty for a game action; a key remap's command
+		std::string m_row;  // the setting, variable or command; for a key remap the key
+		std::string
+		    m_value;  // as the row takes it typed: "1", "60", a choice's id; empty for a game action; a key remap's command
 	};
 
 	struct action_t {
@@ -130,7 +131,8 @@ namespace p2sr::custom_actions {
 		static constexpr std::size_t  max_name{ 47 };  // bytes
 
 		// why a step can't be added.
-		static constexpr const char* one_game_action{ "One game action per custom action: the rules allow one action command per key press." };
+		static constexpr const char* one_game_action{
+		    "One game action per custom action: the rules allow one action command per key press." };
 		static constexpr const char* full_steps{ "An action has 12 steps at most." };
 		static constexpr const char* same_row{ "That row is a step of this action already." };
 		static constexpr const char* same_key{ "That key is remapped by this action already." };

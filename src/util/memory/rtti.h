@@ -42,21 +42,24 @@ namespace p2sr::rtti {
 
 		const std::size_t    length     = std::strlen( type_name ) + 1;
 		const std::uintptr_t descriptor = detail::scan( module, 1, [ & ]( std::uintptr_t address ) {
-			return *reinterpret_cast< const char* >( address + 8 ) == type_name[ 0 ] && std::memcmp( reinterpret_cast< const void* >( address + 8 ), type_name, length ) == 0;
+			return *reinterpret_cast< const char* >( address + 8 ) == type_name[ 0 ] &&
+			       std::memcmp( reinterpret_cast< const void* >( address + 8 ), type_name, length ) == 0;
 		} );
 		if( !descriptor )
 			return nullptr;
 
 		const std::uintptr_t locator = detail::scan( module, 4, [ & ]( std::uintptr_t address ) {
 			const auto* fields = reinterpret_cast< const std::uint32_t* >( address );
-			return fields[ 0 ] == 0 && fields[ 1 ] == 0 && fields[ 3 ] == descriptor && module.contains( Address{ static_cast< std::uintptr_t >( fields[ 4 ] ) } );
+			return fields[ 0 ] == 0 && fields[ 1 ] == 0 && fields[ 3 ] == descriptor &&
+			       module.contains( Address{ static_cast< std::uintptr_t >( fields[ 4 ] ) } );
 		} );
 		if( !locator )
 			return nullptr;
 
 		const std::uintptr_t before = detail::scan( module, 4, [ & ]( std::uintptr_t address ) {
 			return *reinterpret_cast< const std::uint32_t* >( address ) == locator &&
-			       module.contains( Address{ static_cast< std::uintptr_t >( *reinterpret_cast< const std::uint32_t* >( address + 4 ) ) } );
+			       module.contains( Address{
+			           static_cast< std::uintptr_t >( *reinterpret_cast< const std::uint32_t* >( address + 4 ) ) } );
 		} );
 		return before ? reinterpret_cast< void** >( before + 4 ) : nullptr;
 	}
@@ -87,14 +90,16 @@ namespace p2sr::rtti {
 
 		const std::uintptr_t before = detail::scan( module, 4, [ & ]( std::uintptr_t address ) {
 			const auto* fields = reinterpret_cast< const std::uint32_t* >( address );
-			return fields[ 0 ] == 0 && fields[ 1 ] == info && module.contains( Address{ static_cast< std::uintptr_t >( fields[ 2 ] ) } );
+			return fields[ 0 ] == 0 && fields[ 1 ] == info &&
+			       module.contains( Address{ static_cast< std::uintptr_t >( fields[ 2 ] ) } );
 		} );
 		return before ? reinterpret_cast< void** >( before + 8 ) : nullptr;
 	}
 
 	// either, by the name's form.
 	inline void** find_vtable( const Module& module, const char* type_name ) noexcept {
-		return type_name && type_name[ 0 ] == '.' ? find_msvc_vtable( module, type_name ) : find_gcc_vtable( module, type_name );
+		return type_name && type_name[ 0 ] == '.' ? find_msvc_vtable( module, type_name )
+		                                          : find_gcc_vtable( module, type_name );
 	}
 
 	// the first object in the image's writable sections whose vtable pointer

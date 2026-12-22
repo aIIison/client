@@ -61,8 +61,7 @@ namespace p2sr::livesplit_import {
 
 		class Reader {
 		public:
-			explicit Reader( std::string_view text ) noexcept
-			    : m_text{ text } {
+			explicit Reader( std::string_view text ) noexcept : m_text{ text } {
 			}
 
 			// the document's root element.
@@ -82,7 +81,8 @@ namespace p2sr::livesplit_import {
 			}
 
 			void skip_space( ) noexcept {
-				while( m_at < m_text.size( ) && ( m_text[ m_at ] == ' ' || m_text[ m_at ] == '\t' || m_text[ m_at ] == '\r' || m_text[ m_at ] == '\n' ) )
+				while( m_at < m_text.size( ) && ( m_text[ m_at ] == ' ' || m_text[ m_at ] == '\t' ||
+				                                  m_text[ m_at ] == '\r' || m_text[ m_at ] == '\n' ) )
 					++m_at;
 			}
 
@@ -115,8 +115,9 @@ namespace p2sr::livesplit_import {
 			}
 
 			static bool name_character( char character ) noexcept {
-				return ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) || character == '_' ||
-				       character == '-' || character == '.' || character == ':';
+				return ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
+				       ( character >= '0' && character <= '9' ) || character == '_' || character == '-' ||
+				       character == '.' || character == ':';
 			}
 
 			bool name( std::string& out ) {
@@ -386,7 +387,8 @@ namespace p2sr::livesplit_import {
 			return false;
 
 		char iso[ 20 ]{ };
-		std::snprintf( iso, sizeof( iso ), "%.4s-%.2s-%.2s %.8s", text.data( ) + 6, text.data( ), text.data( ) + 3, text.data( ) + 11 );
+		std::snprintf( iso, sizeof( iso ), "%.4s-%.2s-%.2s %.8s", text.data( ) + 6, text.data( ), text.data( ) + 3,
+		               text.data( ) + 11 );
 		seconds = leaderboard::timestamp_seconds( iso );
 		return seconds > 0;
 	}
@@ -416,7 +418,8 @@ namespace p2sr::livesplit_import {
 		// Game Time when any PB split, best segment or attempt has one.
 		const node_t* history = root.child( "AttemptHistory" );
 		for( const node_t& segment : segments->m_children )
-			run.m_game_time = run.m_game_time || has_game_time( personal_best( segment ) ) || has_game_time( segment.child( "BestSegmentTime" ) );
+			run.m_game_time = run.m_game_time || has_game_time( personal_best( segment ) ) ||
+			                  has_game_time( segment.child( "BestSegmentTime" ) );
 		for( std::size_t index = 0; history && index < history->m_children.size( ); ++index )
 			run.m_game_time = run.m_game_time || has_game_time( &history->m_children[ index ] );
 
@@ -445,7 +448,9 @@ namespace p2sr::livesplit_import {
 			const node_t* split_times = segment.child( "SplitTimes" );
 			for( std::size_t index = 0; split_times && index < split_times->m_children.size( ); ++index ) {
 				const std::string* name = split_times->m_children[ index ].attribute( "name" );
-				if( name && *name != "Personal Best" && std::find( run.m_comparisons.begin( ), run.m_comparisons.end( ), *name ) == run.m_comparisons.end( ) )
+				if( name && *name != "Personal Best" &&
+				    std::find( run.m_comparisons.begin( ), run.m_comparisons.end( ), *name ) ==
+				        run.m_comparisons.end( ) )
 					run.m_comparisons.push_back( *name );
 			}
 		}
@@ -506,7 +511,8 @@ namespace p2sr::livesplit_import {
 
 			const std::string* game     = file->attribute( "gameName" );
 			const std::string* category = file->attribute( "categoryName" );
-			recent.push_back( { std::string{ path }, game ? *game : std::string{ }, category ? *category : std::string{} } );
+			recent.push_back(
+			    { std::string{ path }, game ? *game : std::string{ }, category ? *category : std::string{} } );
 		}
 		return true;
 	}

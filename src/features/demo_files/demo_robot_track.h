@@ -79,12 +79,15 @@ namespace p2sr::demos {
 		std::vector< track_moment_t > m_moments;   // by tick
 		std::vector< track_gap_t >    m_gaps;      // by tick; only from entities
 		std::vector< track_portal_t > m_portals;   // by tick
-		std::vector< press_change_t > m_presses;   // by tick: the buttons it went nearest to as they went down, and up again
-		std::vector< track_ground_t > m_grounds;   // by tick: each change of what it stands on, while in view
-		std::vector< track_parent_t > m_parents;   // of what it stood on
-		std::vector< track_ground_t > m_funnels;   // by tick: each change of the funnel it rides (m_hTractorBeam, a trigger), while in view
-		std::vector< std::int32_t >   m_trips;     // the ticks its m_iEntityPortalledNetworkMessageCount went up: a portal trip
-		std::vector< std::int32_t >   m_deaths;    // the ticks its m_lifeState left alive
+		std::vector< press_change_t >
+		    m_presses;  // by tick: the buttons it went nearest to as they went down, and up again
+		std::vector< track_ground_t > m_grounds;  // by tick: each change of what it stands on, while in view
+		std::vector< track_parent_t > m_parents;  // of what it stood on
+		std::vector< track_ground_t >
+		    m_funnels;  // by tick: each change of the funnel it rides (m_hTractorBeam, a trigger), while in view
+		std::vector< std::int32_t >
+		    m_trips;  // the ticks its m_iEntityPortalledNetworkMessageCount went up: a portal trip
+		std::vector< std::int32_t > m_deaths;  // the ticks its m_lifeState left alive
 	};
 
 	// what a track's robot stood on at a tick: -1 for nothing, or before

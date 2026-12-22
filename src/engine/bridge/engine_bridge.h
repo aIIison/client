@@ -375,7 +375,8 @@ namespace p2sr {
 		// or the slot is unknown. it changes gameplay: only practice_only
 		// features may call it, and they check the mode, not this. game
 		// thread only.
-		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles,
+		               const vector_t* velocity );
 		// a player put at a position with a velocity: the server's
 		// SetAbsOrigin and SetAbsVelocity, which keep its interpolation, so
 		// a placement every tick draws smoothly where teleport stands it
@@ -428,8 +429,8 @@ namespace p2sr {
 		// of those two. false, and out untouched, when the engine's trace
 		// isn't known on this OS or the server doesn't run in this process
 		// (a coop guest). no hook, never allocates. game thread only.
-		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
-		            sweep_t& out ) const noexcept;
+		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
+		            const std::int32_t* only, std::size_t count, std::int32_t skip, sweep_t& out ) const noexcept;
 
 		// whether the game's movement lets one robot block the other
 		// (docs/re/traces.md): off only while the server's
@@ -441,7 +442,8 @@ namespace p2sr {
 		// (CBaseEntity::Teleport, which moves a physics object too): null
 		// arguments keep that part. false as teleport. it changes gameplay:
 		// only practice_only features may call it. game thread only.
-		bool move_entity( std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool move_entity( std::int32_t index, const vector_t* position, const vector_t* angles,
+		                  const vector_t* velocity );
 
 		// a feature's inputs for one player (0 the local player, 1 the
 		// partner) in place of the ones its client sends
@@ -702,23 +704,28 @@ namespace p2sr {
 		static constexpr int frame_render_start{ 5 };
 		static constexpr int frame_render_end{ 6 };
 
-		using frame_stage_notify_fn_t    = void( P2SR_THISCALL* )( void* self, int stage );
-		using client_void_fn_t           = void( P2SR_THISCALL* )( void* self );
-		using game_frame_fn_t            = void( P2SR_THISCALL* )( void* self, bool simulating );
-		using level_init_fn_t            = bool( P2SR_THISCALL* )( void* self, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game,
+		using frame_stage_notify_fn_t = void( P2SR_THISCALL* )( void* self, int stage );
+		using client_void_fn_t        = void( P2SR_THISCALL* )( void* self );
+		using game_frame_fn_t         = void( P2SR_THISCALL* )( void* self, bool simulating );
+		using level_init_fn_t         = bool( P2SR_THISCALL* )( void* self, const char* map, const char* entities,
+                                                        const char* old_level, const char* landmark, bool load_game,
                                                         bool background );
-		using start_recording_fn_t       = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
-		using stop_recording_fn_t        = void( P2SR_THISCALL* )( void* self );
-		using set_signon_state_fn_t      = void( P2SR_THISCALL* )( void* self, int state );
-		using accept_input_fn_t          = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
-		using accept_input_pointer_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
-		using coop_start_fn_t            = void( P2SR_THISCALL* )( void* self );
-		using portal_placement_fn_t      = void( P2SR_THISCALL* )( void* self );
-		using end_touch_fn_t             = void( P2SR_THISCALL* )( void* self, void* other );
-		using ui_game_data_fn_t          = void*(P2SR_CDECL*)( );
-		using find_sound_fn_t            = void*(P2SR_CDECL*)( const char* sample );
-		using start_single_player_fn_t   = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
-		using process_usercmds_fn_t      = void( P2SR_THISCALL* )( void* self, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
+		using start_recording_fn_t    = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
+		using stop_recording_fn_t     = void( P2SR_THISCALL* )( void* self );
+		using set_signon_state_fn_t   = void( P2SR_THISCALL* )( void* self, int state );
+		using accept_input_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller,
+		                                                  sdk::variant_t value, int output );
+		using accept_input_pointer_fn_t = bool( P2SR_THISCALL* )(
+		    void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
+		using coop_start_fn_t          = void( P2SR_THISCALL* )( void* self );
+		using portal_placement_fn_t    = void( P2SR_THISCALL* )( void* self );
+		using end_touch_fn_t           = void( P2SR_THISCALL* )( void* self, void* other );
+		using ui_game_data_fn_t        = void*(P2SR_CDECL*)( );
+		using find_sound_fn_t          = void*(P2SR_CDECL*)( const char* sample );
+		using start_single_player_fn_t = void( P2SR_THISCALL* )( void* self, const char* map, const char* save,
+		                                                         const char* play );
+		using process_usercmds_fn_t = void( P2SR_THISCALL* )( void* self, sdk::CUserCmd* commands, int count, int total,
+		                                                      int dropped, bool paused );
 		using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
 		using should_draw_fn_t           = bool( P2SR_THISCALL* )( void* self );
 
@@ -750,22 +757,27 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK LevelInitPostEntity( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK LevelShutdown( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK GameFrame( void* self P2SR_EDX, bool simulating );
-		static bool P2SR_THISCALL_HOOK LevelInit( void* self P2SR_EDX, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game,
+		static bool P2SR_THISCALL_HOOK LevelInit( void* self P2SR_EDX, const char* map, const char* entities,
+		                                          const char* old_level, const char* landmark, bool load_game,
 		                                          bool background );
-		static int P2SR_THISCALL_HOOK  StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name, bool continuously );
+		static int P2SR_THISCALL_HOOK  StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name,
+		                                               bool continuously );
 		static void P2SR_THISCALL_HOOK StopRecording( sdk::CDemoRecorder* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state );
-		static bool P2SR_THISCALL_HOOK AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
+		static bool P2SR_THISCALL_HOOK AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator,
+		                                            void* caller, sdk::variant_t value, int output );
 		// the same, for a game that passes variant_t by a hidden pointer (GCC).
-		static bool P2SR_THISCALL_HOOK AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
+		static bool P2SR_THISCALL_HOOK AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input,
+		                                                   void* activator, void* caller, const sdk::variant_t* value,
 		                                                   int output );
-		static void                    report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
+		static void report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
 		static void P2SR_THISCALL_HOOK CoopStart( void* self P2SR_EDX );
 		// the wait for a run's start goes by at ten times the speed.
 		void                           hurry( bool on ) noexcept;
 		static void P2SR_THISCALL_HOOK PortalPlacement( sdk::CProp_Portal* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
-		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
+		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count,
+		                                                int total, int dropped, bool paused );
 		static bool P2SR_THISCALL_HOOK DispatchUserMessage( void* self P2SR_EDX, int type, void* data );
 		static bool P2SR_THISCALL_HOOK CrosshairShouldDraw( void* self P2SR_EDX );
 
@@ -856,24 +868,25 @@ namespace p2sr {
 		};
 
 		struct client_fields_t {
-			const sdk::client_class_t*           m_base_animating{ };
-			const sdk::client_class_t*           m_portal{ };
-			sdk::entity_field_t< float >         m_seconds_taken;     // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
-			sdk::entity_field_t< std::int32_t >  m_portals_placed;    // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
-			sdk::entity_field_t< std::int32_t >  m_team;              // CPortal_Player m_iTeamNum
-			sdk::entity_field_t< std::uint8_t >  m_skin;              // CBaseAnimating m_nSkin
-			sdk::entity_field_t< std::int16_t >  m_model_index;       // CBaseAnimating m_nModelIndex
-			sdk::entity_field_t< vector_t >      m_portal_origin;     // CProp_Portal m_ptOrigin, its place in the world: m_vecOrigin is from a panel it stands on
+			const sdk::client_class_t*          m_base_animating{ };
+			const sdk::client_class_t*          m_portal{ };
+			sdk::entity_field_t< float >        m_seconds_taken;   // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
+			sdk::entity_field_t< std::int32_t > m_portals_placed;  // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
+			sdk::entity_field_t< std::int32_t > m_team;            // CPortal_Player m_iTeamNum
+			sdk::entity_field_t< std::uint8_t > m_skin;            // CBaseAnimating m_nSkin
+			sdk::entity_field_t< std::int16_t > m_model_index;     // CBaseAnimating m_nModelIndex
+			sdk::entity_field_t< vector_t >
+			    m_portal_origin;  // CProp_Portal m_ptOrigin, its place in the world: m_vecOrigin is from a panel it stands on
 			sdk::entity_field_t< std::uint8_t >  m_portal_secondary;  // CProp_Portal m_bIsPortal2
 			sdk::entity_field_t< std::uint8_t >  m_portal_activated;  // CProp_Portal m_bActivated
 			sdk::entity_field_t< std::uint32_t > m_portal_fired_by;   // CProp_Portal m_hFiredByPlayer
 			sdk::entity_field_t< vector_t >      m_local_origin;      // CPortal_Player portallocaldata.m_vecOrigin
 			sdk::entity_field_t< vector_t >      m_other_origin;      // CPortal_Player portalnonlocaldata.m_vecOrigin
-			sdk::entity_field_t< vector_t >      m_velocity;          // CPortal_Player m_vecVelocity[0], the local player's
-			sdk::entity_field_t< std::uint32_t > m_flags;             // CPortal_Player m_fFlags
-			sdk::entity_field_t< float >         m_eye_pitch;         // CPortal_Player m_angEyeAngles[0]
-			sdk::entity_field_t< float >         m_eye_yaw;           // CPortal_Player m_angEyeAngles[1]
-			sdk::entity_field_t< vector_t >      m_view_offset;       // CPortal_Player m_vecViewOffset[0], the local player's
+			sdk::entity_field_t< vector_t >      m_velocity;   // CPortal_Player m_vecVelocity[0], the local player's
+			sdk::entity_field_t< std::uint32_t > m_flags;      // CPortal_Player m_fFlags
+			sdk::entity_field_t< float >         m_eye_pitch;  // CPortal_Player m_angEyeAngles[0]
+			sdk::entity_field_t< float >         m_eye_yaw;    // CPortal_Player m_angEyeAngles[1]
+			sdk::entity_field_t< vector_t > m_view_offset;     // CPortal_Player m_vecViewOffset[0], the local player's
 			// the portal gun the player holds (docs/re/crosshair.md)
 			const sdk::client_class_t*           m_portalgun{ };     // CWeaponPortalgun
 			sdk::entity_field_t< std::uint32_t > m_active_weapon;    // CPortal_Player m_hActiveWeapon
@@ -908,7 +921,8 @@ namespace p2sr {
 		void* client_entity( std::int32_t index ) const noexcept;
 		// runs act with the engine acting for a split-screen player (0, 1),
 		// then for the one before again (engine_bridge.cpp).
-		bool         act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ), void* context ) noexcept;
+		bool         act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
+		                      void*        context ) noexcept;
 		std::int32_t end_node_model( ) const noexcept;
 		void         reset_guest( ) noexcept;
 		void         print_coop_status( print_fn_t print, void* context ) const;
@@ -940,40 +954,40 @@ namespace p2sr {
 		const char*                m_problems[ max_problems ]{ };
 		std::atomic< std::size_t > m_problem_count{ };
 
-		portal2_modules_t                   m_modules;
-		Portal2Interfaces                   m_interfaces;
-		ConsoleCommandRegistry              m_commands;
-		ConsoleCapture                      m_console_capture;
-		EngineModConsole                    m_mod_console{ m_commands };
-		WorldDraw                           m_world_draw;
-		bool                                m_debug_draw{ };  // p2sr_debug_draw
-		development_gate_fn_t               m_development_gate{ };
-		void*                               m_development_gate_context{ };
-		variable_fn_t                       m_variable_listener{ };
-		void*                               m_variable_context{ };
-		std::uint32_t                       m_variable_thread{ };    // the game thread: the only one the listener hears
-		bool                                m_variable_callback{ };  // VariableChanged is installed
-		ScreenLines*                        m_screen_lines{ };       // after m_commands: it removes its commands first
-		SceneDepth                          m_scene_depth;
-		std::uint64_t                       m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
-		std::uint8_t                        m_scene_view{ };                    // the views SceneFrame projected in it
-		std::uint8_t                        m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged
-		std::uint32_t                       m_scene_views{ };                   // SceneDepth::views( ) at the last frame
-		std::uint32_t                       m_scene_quiet{ };                   // frames since a view reached it, up to 2
-		sdk::IVEngineClient*                m_engine_client{ };
-		SteamUser                           m_steam_user;
-		sdk::IMaterialSystem*               m_material_system{ };
-		sdk::server_globals_t*              m_server_globals{ };
-		sdk::client_globals_t**             m_client_globals{ };
-		con_var_t*                          m_bonus_challenge{ };
-		con_var_t*                          m_timescale{ };            // host_timescale: hurry( )
-		con_var_t*                          m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		con_var_t*                          m_player_avoidance{ };     // portal_use_player_avoidance: on, the robots pass through each other
-		con_var_t*                          m_cheats_flagged{ };       // sv_cheats_flagged: the session's cheat mark follows it
-		ui_game_data_fn_t                   m_ui_game_data{ };         // CUIGameData::Get
+		portal2_modules_t       m_modules;
+		Portal2Interfaces       m_interfaces;
+		ConsoleCommandRegistry  m_commands;
+		ConsoleCapture          m_console_capture;
+		EngineModConsole        m_mod_console{ m_commands };
+		WorldDraw               m_world_draw;
+		bool                    m_debug_draw{ };  // p2sr_debug_draw
+		development_gate_fn_t   m_development_gate{ };
+		void*                   m_development_gate_context{ };
+		variable_fn_t           m_variable_listener{ };
+		void*                   m_variable_context{ };
+		std::uint32_t           m_variable_thread{ };    // the game thread: the only one the listener hears
+		bool                    m_variable_callback{ };  // VariableChanged is installed
+		ScreenLines*            m_screen_lines{ };       // after m_commands: it removes its commands first
+		SceneDepth              m_scene_depth;
+		std::uint64_t           m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
+		std::uint8_t            m_scene_view{ };                    // the views SceneFrame projected in it
+		std::uint8_t            m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged
+		std::uint32_t           m_scene_views{ };                   // SceneDepth::views( ) at the last frame
+		std::uint32_t           m_scene_quiet{ };                   // frames since a view reached it, up to 2
+		sdk::IVEngineClient*    m_engine_client{ };
+		SteamUser               m_steam_user;
+		sdk::IMaterialSystem*   m_material_system{ };
+		sdk::server_globals_t*  m_server_globals{ };
+		sdk::client_globals_t** m_client_globals{ };
+		con_var_t*              m_bonus_challenge{ };
+		con_var_t*              m_timescale{ };   // host_timescale: hurry( )
+		con_var_t*              m_cheats{ };      // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		con_var_t*        m_player_avoidance{ };  // portal_use_player_avoidance: on, the robots pass through each other
+		con_var_t*        m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
+		ui_game_data_fn_t m_ui_game_data{ };      // CUIGameData::Get
 		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
-		find_sound_fn_t                     m_find_sound{ };           // the engine's find-or-precache of a sound: its CSfxTable
-		ChallengeStart                      m_challenge_start;         // a chamber that starts once the game is at its menu
+		find_sound_fn_t                     m_find_sound{ };  // the engine's find-or-precache of a sound: its CSfxTable
+		ChallengeStart                      m_challenge_start;  // a chamber that starts once the game is at its menu
 		con_var_t*                          m_forward_speed{ };
 		con_var_t*                          m_side_speed{ };
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
@@ -1047,14 +1061,15 @@ namespace p2sr {
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
-		bool                                  m_server_seen{ };    // GameFrame ran since the client connected: the role is host
-		coop_role_t                           m_role{ coop_role_t::none };
-		player_state_t                        m_server_players[ 2 ]{ };
-		bool                                  m_alive[ 2 ]{ };
-		CrouchFlyTracker                      m_crouch_fly[ 2 ]{ };
-		sdk::entity_field_t< tractor_beam_t > m_tractor_beam;           // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
-		sdk::entity_field_t< vector_t >       m_view_offset;            // the player's m_vecViewOffset; unknown until looked for
-		bool                                  m_view_offset_looked{ };  // looked for once, with the first player asked about
+		bool             m_server_seen{ };  // GameFrame ran since the client connected: the role is host
+		coop_role_t      m_role{ coop_role_t::none };
+		player_state_t   m_server_players[ 2 ]{ };
+		bool             m_alive[ 2 ]{ };
+		CrouchFlyTracker m_crouch_fly[ 2 ]{ };
+		sdk::entity_field_t< tractor_beam_t >
+		    m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
+		sdk::entity_field_t< vector_t > m_view_offset;  // the player's m_vecViewOffset; unknown until looked for
+		bool                            m_view_offset_looked{ };  // looked for once, with the first player asked about
 		using set_vector_fn_t = void( P2SR_THISCALL* )( void* self, const vector_t& value );
 		set_vector_fn_t m_set_abs_origin{ };    // CBaseEntity::SetAbsOrigin; null when not found
 		set_vector_fn_t m_set_abs_velocity{ };  // CBaseEntity::SetAbsVelocity; null when not found
@@ -1083,7 +1098,7 @@ namespace p2sr {
 		// allocates only when an area has more texels than any before.
 		mutable utl_vector_t< std::uint8_t > m_paint_colors{ };
 		bool                                 m_flags_touched[ 2 ]{ };
-		std::uint32_t                        m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
+		std::uint32_t m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		struct command_source_t {
 			command_source_fn_t m_source;
 			void*               m_context;
@@ -1112,17 +1127,17 @@ namespace p2sr {
 		sdk::IClientEntityList*               m_entity_list{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
 		client_fields_t                       m_client_fields;
-		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again
-		bool                                  m_guest_primed{ };           // the guest's portal count was read this level
-		std::int32_t                          m_guest_portals{ };          // the local player's portals placed, last seen
-		std::int32_t                          m_guest_pending_portals{ };  // placements whose portal wasn't seen moving yet
-		std::uint32_t                         m_guest_pending_frames{ };
-		seen_portal_t                         m_seen_portals[ 4 ]{ };
-		std::int32_t                          m_end_node_index{ -1 };
-		const void*                           m_end_node{ };
-		std::uint32_t                         m_end_node_search{ };        // frames until the next search
-		std::int32_t                          m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
-		std::int32_t                          m_scoreboard_centiseconds{ -1 };
+		std::uint32_t                         m_host_poll{ };  // server ticks until the guest's setting is read again
+		bool                                  m_guest_primed{ };   // the guest's portal count was read this level
+		std::int32_t                          m_guest_portals{ };  // the local player's portals placed, last seen
+		std::int32_t  m_guest_pending_portals{ };                  // placements whose portal wasn't seen moving yet
+		std::uint32_t m_guest_pending_frames{ };
+		seen_portal_t m_seen_portals[ 4 ]{ };
+		std::int32_t  m_end_node_index{ -1 };
+		const void*   m_end_node{ };
+		std::uint32_t m_end_node_search{ };        // frames until the next search
+		std::int32_t  m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
+		std::int32_t  m_scoreboard_centiseconds{ -1 };
 
 		// coop level timing (coop_bridge.cpp).
 		CoopLevelTracker m_coop_level;

@@ -18,7 +18,8 @@ namespace p2sr::sandbox {
 		constexpr sample_command_t commands[]{
 		    { "sv_cheats", "0", "Allow cheats on server" },
 		    { "sv_gravity", "600", "World gravity." },
-		    { "sv_maxvelocity", "3500", "Maximum speed any ballistically moving object is allowed to attain per axis." },
+		    { "sv_maxvelocity", "3500",
+		      "Maximum speed any ballistically moving object is allowed to attain per axis." },
 		    { "sv_portal_placement_debug", "0", "Show the portal placement checks." },
 		    { "sv_player_collide_with_laser", "1", "Lasers hurt players." },
 		    { "cl_showpos", "0", "Draw current position at top of screen" },
@@ -49,26 +50,32 @@ namespace p2sr::sandbox {
 			log.append( console_kind_t::normal, 0, "Loading the game's settings from config.cfg\n" );
 			log.append( console_kind_t::developer, 0, "Mounting search path: portal2_dlc2\n" );
 			log.append( console_kind_t::developer, 0, "Mounting search path: portal2_dlc1\n" );
-			log.append( console_kind_t::colored, 0x5B9DFF, "[p2sr] client 0.1.0 started; the console key opens the client's console\n" );
+			log.append( console_kind_t::colored, 0x5B9DFF,
+			            "[p2sr] client 0.1.0 started; the console key opens the client's console\n" );
 			log.append( console_kind_t::normal, 0, "Unknown command \"joy_advancedupdate\"\n" );
-			log.append( console_kind_t::colored, 0xFF9A4D, "Warning: the material \"models/props/glados_damage\" is missing a texture\n" );
+			log.append( console_kind_t::colored, 0xFF9A4D,
+			            "Warning: the material \"models/props/glados_damage\" is missing a texture\n" );
 			for( int line = 0; line < 30; ++line ) {
 				char text[ 96 ];
 				std::snprintf( text, sizeof( text ), "Precaching sound\t\"portal2/world/ambience_%02d.wav\"\n", line );
 				log.append( line % 3 == 0 ? console_kind_t::developer : console_kind_t::normal, 0, text );
 			}
 			log.append( console_kind_t::normal, 0, "Map: sp_a1_intro3\nPlayers: 1 (1 max)\n" );
-			log.append( console_kind_t::colored, 0x7FD1B9, "[p2sr] cm timer: 0:24.400 on sp_a1_intro3, a new personal best\n" );
+			log.append( console_kind_t::colored, 0x7FD1B9,
+			            "[p2sr] cm timer: 0:24.400 on sp_a1_intro3, a new personal best\n" );
 			log.append( console_kind_t::colored, 0xFF5C5C, "Error: the portal couldn't be placed on that surface\n" );
-			log.append( console_kind_t::normal, 0,
-			            "A long line from the game's console, which wraps on the screen rather than running off its edge, to show how the lines of the output fold when "
-			            "they are longer than the window is wide: sv_portal_placement_debug 1 prints lines like this one.\n" );
-			log.append( console_kind_t::normal, 0, "] sv_gravity\n\"sv_gravity\" = \"600\" ( def. \"600\" ) notify replicated\n - World gravity.\n" );
+			log.append(
+			    console_kind_t::normal, 0,
+			    "A long line from the game's console, which wraps on the screen rather than running off its edge, to "
+			    "show how the lines of the output fold when "
+			    "they are longer than the window is wide: sv_portal_placement_debug 1 prints lines like this one.\n" );
+			log.append(
+			    console_kind_t::normal, 0,
+			    "] sv_gravity\n\"sv_gravity\" = \"600\" ( def. \"600\" ) notify replicated\n - World gravity.\n" );
 		}
 	}
 
-	SampleConsole::SampleConsole( Ui& ui )
-	    : m_ui( ui ) {
+	SampleConsole::SampleConsole( Ui& ui ) : m_ui( ui ) {
 	}
 
 	SampleConsole::~SampleConsole( ) {
@@ -91,7 +98,8 @@ namespace p2sr::sandbox {
 		if( !command )
 			std::snprintf( answer, sizeof( answer ), "Unknown command \"%s\"\n", name );
 		else if( command->m_value )
-			std::snprintf( answer, sizeof( answer ), "\"%s\" = \"%s\"\n - %s\n", command->m_name, command->m_value, command->m_help );
+			std::snprintf( answer, sizeof( answer ), "\"%s\" = \"%s\"\n - %s\n", command->m_name, command->m_value,
+			               command->m_help );
 		else
 			std::snprintf( answer, sizeof( answer ), "%s: the sandbox has no game to run it in\n", command->m_name );
 		sample.m_log.append( command ? console_kind_t::normal : console_kind_t::colored, 0xFF9A4D, answer );
@@ -105,9 +113,7 @@ namespace p2sr::sandbox {
 		sources.m_events  = &m_events;
 		sources.m_config  = &m_config;
 		sources.m_context = this;
-		sources.m_log     = []( void* context ) -> ConsoleLog* {
-            return &static_cast< SampleConsole* >( context )->m_log;
-		};
+		sources.m_log = []( void* context ) -> ConsoleLog* { return &static_cast< SampleConsole* >( context )->m_log; };
 		sources.m_commands = []( void*, console_command_visit_fn_t visit, void* visit_context ) {
 			for( const sample_command_t& command : commands )
 				visit( visit_context, command.m_name, command.m_help, 0 );
@@ -165,8 +171,7 @@ namespace p2sr::sandbox {
 	void SampleConsole::edge( ) {
 		constexpr std::int32_t x{ 800 };
 		constexpr std::int32_t on_edge{ 356 };
-		const std::int32_t     to = m_edge == edge_t::tall ? 890 : m_edge == edge_t::low ? 20
-		                                                                                 : on_edge;
+		const std::int32_t     to = m_edge == edge_t::tall ? 890 : m_edge == edge_t::low ? 20 : on_edge;
 		struct step_t {
 			std::uint32_t    m_frame;
 			os::input_kind_t m_kind;
@@ -191,7 +196,8 @@ namespace p2sr::sandbox {
 			UiBackend::instance( ).push_input( event );
 		}
 		if( m_frames == 20 )
-			std::printf( "console edge: height %.2f%%, saved %d%%\n", m_console.height( ), m_config.integer( m_config.find( console::Console::height_setting ) ) );
+			std::printf( "console edge: height %.2f%%, saved %d%%\n", m_console.height( ),
+			             m_config.integer( m_config.find( console::Console::height_setting ) ) );
 	}
 
 	// --console drag: a press on the red error line, a drag down to the
@@ -206,18 +212,12 @@ namespace p2sr::sandbox {
 			std::int32_t     m_button;  // 0 left, 1 right
 		};
 		constexpr step_t steps[]{
-		    { 10, os::input_kind_t::mouse_move, 100, 172, 0 },
-		    { 11, os::input_kind_t::mouse_down, 100, 172, 0 },
-		    { 12, os::input_kind_t::mouse_move, 200, 200, 0 },
-		    { 13, os::input_kind_t::mouse_move, 300, 229, 0 },
-		    { 14, os::input_kind_t::mouse_up, 300, 229, 0 },
-		    { 16, os::input_kind_t::mouse_move, 150, 303, 0 },
-		    { 17, os::input_kind_t::mouse_down, 150, 303, 0 },
-		    { 18, os::input_kind_t::mouse_move, 60, 303, 0 },
-		    { 19, os::input_kind_t::mouse_up, 60, 303, 0 },
-		    { 20, os::input_kind_t::mouse_move, 400, 191, 0 },
-		    { 20, os::input_kind_t::mouse_down, 400, 191, 1 },
-		    { 21, os::input_kind_t::mouse_up, 400, 191, 1 },
+		    { 10, os::input_kind_t::mouse_move, 100, 172, 0 }, { 11, os::input_kind_t::mouse_down, 100, 172, 0 },
+		    { 12, os::input_kind_t::mouse_move, 200, 200, 0 }, { 13, os::input_kind_t::mouse_move, 300, 229, 0 },
+		    { 14, os::input_kind_t::mouse_up, 300, 229, 0 },   { 16, os::input_kind_t::mouse_move, 150, 303, 0 },
+		    { 17, os::input_kind_t::mouse_down, 150, 303, 0 }, { 18, os::input_kind_t::mouse_move, 60, 303, 0 },
+		    { 19, os::input_kind_t::mouse_up, 60, 303, 0 },    { 20, os::input_kind_t::mouse_move, 400, 191, 0 },
+		    { 20, os::input_kind_t::mouse_down, 400, 191, 1 }, { 21, os::input_kind_t::mouse_up, 400, 191, 1 },
 		};
 		for( const step_t& step : steps ) {
 			if( step.m_frame != m_frames )

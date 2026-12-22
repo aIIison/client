@@ -112,7 +112,8 @@ namespace p2sr::practice {
 	// the start and end zone rules of a loop between splits. start and end
 	// are rule names (any case) or the choices above; false when either isn't
 	// a zone rule of set, or both are the same zone.
-	bool pick_split_zones( const triggers::trigger_set_t& set, const char* start, const char* end, const triggers::rule_t*& first, const triggers::rule_t*& second ) noexcept;
+	bool pick_split_zones( const triggers::trigger_set_t& set, const char* start, const char* end,
+	                       const triggers::rule_t*& first, const triggers::rule_t*& second ) noexcept;
 
 	// the current map's split zones as the two choice lists the settings
 	// show. the config reads the lists live, so they stay where they are and

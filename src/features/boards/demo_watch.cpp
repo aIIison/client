@@ -131,7 +131,9 @@ namespace p2sr::boards {
 		const bool menu_before = watch->m_at_menu;
 		watch->m_at_menu       = at_menu;
 		const bool ended       = at_menu && menu_before && watch->m_played;
-		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->m_sources.m_demo_ends && watch->m_sources.m_demo_ends( watch->m_sources.m_context ) != watch->m_ends && watch->play_from( watch->m_index + 1 ) ) {
+		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->m_sources.m_demo_ends &&
+		    watch->m_sources.m_demo_ends( watch->m_sources.m_context ) != watch->m_ends &&
+		    watch->play_from( watch->m_index + 1 ) ) {
 			watch->keep( );
 			return;
 		}

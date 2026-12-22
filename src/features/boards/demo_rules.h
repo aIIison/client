@@ -34,7 +34,8 @@ namespace p2sr::boards {
 
 	// each rule of set's judgement, in the set's order, for map (null: no
 	// map file, so only positions judge). coop: a coop run's demo.
-	void judge_rules( const demos::map_io_t* map, const triggers::trigger_set_t& set, bool coop, std::vector< judgement_t >& judged );
+	void judge_rules( const demos::map_io_t* map, const triggers::trigger_set_t& set, bool coop,
+	                  std::vector< judgement_t >& judged );
 
 	// whether the splits of the rules judged are right: every rule that
 	// starts, pauses or resumes the run is judged, and the unjudged ones
@@ -60,13 +61,16 @@ namespace p2sr::boards {
 
 	// the judged rules' events (their inputs, and the portals placed), in
 	// tick order, for triggers::replay_splits.
-	void rule_events( const demos::map_io_t& map, const triggers::trigger_set_t& set, const std::vector< judgement_t >& judged, const demo_shows_t& shows,
+	void rule_events( const demos::map_io_t& map, const triggers::trigger_set_t& set,
+	                  const std::vector< judgement_t >& judged, const demo_shows_t& shows,
 	                  std::vector< triggers::replay_event_t >& events );
 
 	// all of the above for one demo file's bytes, of map, with the map's file
 	// under game_root (demos::map_file; null or "": positions only judge):
 	// each rule's judgement and the judged rules' events, on the demo's
 	// positions (read_positions, or the run's part of them).
-	void demo_rule_events( const std::uint8_t* bytes, std::size_t size, const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set, const char* map,
-	                       const char* game_root, std::vector< judgement_t >& judged, std::vector< triggers::replay_event_t >& events );
+	void demo_rule_events( const std::uint8_t* bytes, std::size_t size,
+	                       const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set,
+	                       const char* map, const char* game_root, std::vector< judgement_t >& judged,
+	                       std::vector< triggers::replay_event_t >& events );
 }

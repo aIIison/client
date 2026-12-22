@@ -7,7 +7,8 @@
 namespace p2sr::find_field {
 	namespace {
 		bool filled( const Rml::Element* element ) {
-			return element && element->HasAttribute( attribute ) && !element->GetAttribute< Rml::String >( "value", "" ).empty( );
+			return element && element->HasAttribute( attribute ) &&
+			       !element->GetAttribute< Rml::String >( "value", "" ).empty( );
 		}
 
 		// the first find field that shows; a part that fades out (the theme's

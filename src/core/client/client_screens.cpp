@@ -104,28 +104,38 @@ namespace p2sr {
 		// start without instant savestates has no savestates: their
 		// heading offers the restart that brings them (practice_headings,
 		// #1019, #1218).
-		row_tool_t savestates{ practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } };
+		row_tool_t savestates{ practice::savestate_slot_setting,      nullptr, nullptr, nullptr, { "save", "export" },
+		                       { "Save savestate", "Load savestate" } };
 		savestates.m_act = []( void* context, std::int32_t action ) {
-			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_savestate" : "load_savestate" );
+			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_savestate"
+			                                                                        : "load_savestate" );
 		};
-		row_tool_t bookmarks{ practice::bookmark_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } };
+		row_tool_t bookmarks{ practice::bookmark_slot_setting,     nullptr, nullptr, nullptr, { "save", "export" },
+		                      { "Save bookmark", "Load bookmark" } };
 		bookmarks.m_act = []( void* context, std::int32_t action ) {
-			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_bookmark" : "load_bookmark" );
+			static_cast< Client* >( context )->m_practice_tools.action( action == 0 ? "save_bookmark"
+			                                                                        : "load_bookmark" );
 		};
-		row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" }, { "Set slot serial" } };
+		row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" },
+		                   { "Set slot serial" } };
 		serial.m_act = []( void* context, std::int32_t ) {
 			static_cast< Client* >( context )->m_practice_tools.action( "slot_serial" );
 		};
 
 		bool ok = true;
-		for( row_tool_t* tool : { &noclip, &timescale, &loop, &bookmark_loop, &partner, &savestates, &bookmarks, &serial } ) {
+		for( row_tool_t* tool :
+		     { &noclip, &timescale, &loop, &bookmark_loop, &partner, &savestates, &bookmarks, &serial } ) {
 			tool->m_context = this;
 			ok              = ok && m_settings.set_row_tool( *tool );
 		}
 		// Restart segment is a button on the Segment loops heading, as its bind is a key.
-		return ok && m_settings.set_heading_button( settings::segment_section, "Restart segment", []( void* context ) {
-			static_cast< Client* >( context )->m_practice_tools.action( "restart_segment" );
-			return true; }, this );
+		return ok && m_settings.set_heading_button(
+		                 settings::segment_section, "Restart segment",
+		                 []( void* context ) {
+			                 static_cast< Client* >( context )->m_practice_tools.action( "restart_segment" );
+			                 return true;
+		                 },
+		                 this );
 	}
 
 	namespace {
@@ -153,7 +163,9 @@ namespace p2sr {
 			sources.m_demo_player_context = &client;
 			sources.m_demo_player         = []( void* context ) {
                 auto& client = *static_cast< Client* >( context );
-                return client.m_playback.own_demo( ) ? client.m_demo_values.at( client.m_demo_start_engine.playback_tick( ) ) : player_state_t{ };
+                return client.m_playback.own_demo( )
+				                   ? client.m_demo_values.at( client.m_demo_start_engine.playback_tick( ) )
+				                   : player_state_t{ };
 			};
 			// the position's eye: the view offset of the player it shows.
 			sources.m_view_offset         = member_callback< &Client::m_engine, &EngineBridge::player_view_offset >;
@@ -162,41 +174,44 @@ namespace p2sr {
 			// input delay and the Vulkan layer's render time, timed only
 			// while the overlay shows them.
 			sources.m_latency_context = &client;
-			sources.m_latency         = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) {
-                FrameMetrics* metrics = static_cast< Client* >( context )->m_frame_metrics.get( );
-                if( metrics )
-                    metrics->set_live( delay );
-                vulkan_layer( ).set_live_timings( render );
-                const std::size_t count = metrics && delay ? metrics->take_latencies( out, max ) : 0;
-                return count + ( render ? vulkan_layer( ).take_render_times( out + count, max - count ) : 0 );
+			sources.m_latency = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) {
+				FrameMetrics* metrics = static_cast< Client* >( context )->m_frame_metrics.get( );
+				if( metrics )
+					metrics->set_live( delay );
+				vulkan_layer( ).set_live_timings( render );
+				const std::size_t count = metrics && delay ? metrics->take_latencies( out, max ) : 0;
+				return count + ( render ? vulkan_layer( ).take_render_times( out + count, max - count ) : 0 );
 			};
 			return client.m_hud.install( sources );
 		} );
 
 		// the fullgame timer's own HUD element joins the HUD's registry.
 		if( feature_available( feature_t::hud ) && feature_available( feature_t::autosplitter ) )
-			require( m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
+			require( m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ),
+			         "the fullgame HUD element couldn't start: the UI refused its document or data" );
 
 		// the viewsnap hint joins the HUD's registry.
 		if( feature_available( feature_t::hud ) )
-			require( m_viewsnap_hud.install( m_ui, m_hud.registry( ) ), "the viewsnap hint couldn't start: the UI refused its document or data" );
+			require( m_viewsnap_hud.install( m_ui, m_hud.registry( ) ),
+			         "the viewsnap hint couldn't start: the UI refused its document or data" );
 
 		// the settings screen lists every setting the features above added;
 		// each edit saves config.ini.
-		require_ui( feature_t::settings_screen, settings::SettingsScreen::document, []( Client& client ) {
-			return client.m_settings.install( );
-		} );
+		require_ui( feature_t::settings_screen, settings::SettingsScreen::document,
+		            []( Client& client ) { return client.m_settings.install( ); } );
 
 		// the HUD layout editor moves the HUD's elements, mods' included;
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
 		if( feature_available( feature_t::hud ) ) {
-			require( m_hud_editor.install( { &m_ui, &m_events, &m_hud, m_user_data.c_str( ) } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
+			require( m_hud_editor.install( { &m_ui, &m_events, &m_hud, m_user_data.c_str( ) } ),
+			         "the HUD layout editor couldn't start: the UI refused its document or data" );
 			m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Client::open_hud_editor >, this );
 		}
 
 		// Leaderboards imports the player's own data from the boards again.
 		if( feature_available( feature_t::leaderboards ) )
-			m_settings.set_heading_button( "Leaderboards", "Import my times", member_callback< &Client::m_boards, &boards::Boards::import_again >, this );
+			m_settings.set_heading_button( "Leaderboards", "Import my times",
+			                               member_callback< &Client::m_boards, &boards::Boards::import_again >, this );
 	}
 
 	// the menus' sounds: the UI asks for them as it is used, and the
@@ -212,9 +227,10 @@ namespace p2sr {
 			    // a game test reads the sounds from the console log.
 			    if( client.m_test_mode )
 				    console_detail( "[p2sr] ui sound %s: %s at %.2f%s\n", ui_sound_name( sound ), file, volume,
-				                    !played                                     ? ", not played: no engine sound interface"
-				                    : !client.m_engine.ui_sound_plays_paused( ) ? ", held while paused: no UI sound mark"
-				                                                                : "" );
+				                    !played ? ", not played: no engine sound interface"
+				                    : !client.m_engine.ui_sound_plays_paused( )
+				                        ? ", held while paused: no UI sound mark"
+				                        : "" );
 		    },
 		    this );
 	}
@@ -239,7 +255,8 @@ namespace p2sr {
 			if( engine.video_mode( mode.m_width, mode.m_height, windowed, borderless ) ) {
 				mode.m_display = game_options::display_mode_t::fullscreen;
 				if( windowed )
-					mode.m_display = borderless ? game_options::display_mode_t::borderless : game_options::display_mode_t::windowed;
+					mode.m_display = borderless ? game_options::display_mode_t::borderless
+					                            : game_options::display_mode_t::windowed;
 				return true;
 			}
 
@@ -249,13 +266,15 @@ namespace p2sr {
 			if( !engine.view( matrix, width, height ) )
 				return false;
 
-			mode = { static_cast< std::int32_t >( width ), static_cast< std::int32_t >( height ), game_options::display_mode_t::unknown };
+			mode = { static_cast< std::int32_t >( width ), static_cast< std::int32_t >( height ),
+			         game_options::display_mode_t::unknown };
 			return true;
 		};
 		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		options.m_changed = member_callback< &Client::option_changed >;
 		// a Settings row's binds show its label and description.
-		options.m_setting_text = []( void* context, const char* setting, const char*& label, const char*& description ) {
+		options.m_setting_text = []( void* context, const char* setting, const char*& label,
+		                             const char*& description ) {
 			const Config&         config = static_cast< Client* >( context )->m_config;
 			const setting_info_t* info   = config.info( config.find( setting ) );
 			if( !info )
@@ -271,7 +290,8 @@ namespace p2sr {
 			return info ? settings::shown_section( *info ) : nullptr;
 		};
 		// the player's custom actions get a key row each.
-		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
+		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size,
+		                              char* name, std::size_t name_size ) {
 			const auto& actions = static_cast< Client* >( context )->m_custom_actions.actions( );
 			if( index >= actions.size( ) )
 				return false;
@@ -281,20 +301,24 @@ namespace p2sr {
 		};
 		// their "Key does..." steps join Your keys, which can move one.
 		options.m_key_remap = []( void* context, std::size_t index, game_options::key_remap_t& remap ) {
-			return game_options::remap_at( static_cast< Client* >( context )->m_custom_actions.actions( ), index, remap );
+			return game_options::remap_at( static_cast< Client* >( context )->m_custom_actions.actions( ), index,
+			                               remap );
 		};
 		options.m_remap_key = []( void* context, std::uint32_t action, std::size_t step, std::int32_t code ) {
 			custom_actions::CustomActions& actions = static_cast< Client* >( context )->m_custom_actions;
-			return code == settings::key_none ? actions.remove_step( action, step ) : actions.set_remap_key( action, step, code );
+			return code == settings::key_none ? actions.remove_step( action, step )
+			                                  : actions.set_remap_key( action, step, code );
 		};
 		options.m_context = this;
-		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
+		require( m_game_options.install( options, m_ui, m_settings ),
+		         "the game options pages couldn't start: the UI refused their document or data" );
 		// Your keys' Go to opens the Settings row or custom action behind a key.
 		game_options::owners_t owners{ };
 		owners.m_setting = []( void* context, const char* name ) {
 			return static_cast< Client* >( context )->m_config.find( name );
 		};
-		owners.m_action  = member_callback< &Client::m_custom_actions_page, &custom_actions::CustomActionsPage::show_action >;
+		owners.m_action =
+		    member_callback< &Client::m_custom_actions_page, &custom_actions::CustomActionsPage::show_action >;
 		owners.m_context = this;
 		m_game_options.set_owners( owners );
 
@@ -312,12 +336,17 @@ namespace p2sr {
 		actions.m_keys = []( void* context, const char* command ) {
 			return static_cast< Client* >( context )->m_game_options.model( ).key_labels_of( command );
 		};
-		actions.m_capture = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
-		actions.m_unbind  = member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
-		require( m_custom_actions_page.install( actions ), "the Custom actions page couldn't start: the UI refused its document or data" );
+		actions.m_capture =
+		    member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >;
+		actions.m_unbind =
+		    member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::clear_setting_bind >;
+		require( m_custom_actions_page.install( actions ),
+		         "the Custom actions page couldn't start: the UI refused its document or data" );
 		// the viewsnap route editor panel (docs/viewsnaps-plan.md): the routes and Record
 		// snap from this view; Edit viewsnaps on Session settings' Practice tools heading opens it.
-		require( m_viewsnaps_panel.install( { &m_ui, &m_viewsnaps, member_callback< &Client::m_engine, &EngineBridge::key_binding >, this, m_user_data.c_str( ) } ),
+		require( m_viewsnaps_panel.install( { &m_ui, &m_viewsnaps,
+		                                      member_callback< &Client::m_engine, &EngineBridge::key_binding >, this,
+		                                      m_user_data.c_str( ) } ),
 		         "the viewsnap route editor couldn't start: the UI refused its document or data" );
 		// the Viewsnaps page, like the Triggers page: the viewsnap rows, then every map's routes.
 		if( feature_available( feature_t::settings_screen ) ) {
@@ -333,9 +362,11 @@ namespace p2sr {
 			page.m_state       = &m_game_state;
 			page.m_edit        = member_callback< &Client::open_viewsnap_editor >;
 			page.m_context     = this;
-			require( m_viewsnaps_page.install( page ), "the Viewsnaps page couldn't start: the UI refused its document or data" );
+			require( m_viewsnaps_page.install( page ),
+			         "the Viewsnaps page couldn't start: the UI refused its document or data" );
 		}
-		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ), "a key with several actions keeps some of them held: no room for its frame listener" );
+		require( m_events.add_listener< frame_event_t >( &held_keys_frame, this ),
+		         "a key with several actions keeps some of them held: no room for its frame listener" );
 
 		// the Mods page joins the settings screen's navigation.
 		const std::string    mods_folder = m_user_data + "/mods";
@@ -351,7 +382,8 @@ namespace p2sr {
 		// a mod's switch applies at the next start: the page offers to quit.
 		mods_sources.m_quit         = member_callback< &Client::quit_game >;
 		mods_sources.m_quit_context = this;
-		require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
+		require( m_mods_screen.install( mods_sources ),
+		         "the Mods page couldn't start: the UI refused its document or data" );
 
 		// the Modpacks page, after Mods; it says why modpacks are off.
 		if( feature_available( feature_t::modpacks ) ) {
@@ -368,7 +400,8 @@ namespace p2sr {
 					return "Modpacks aren't available: the client's status lists why.";
 				return "Modpacks are switched off for this client.";
 			};
-			require( m_modpacks_page.install( modpacks ), "the Modpacks page couldn't start: the UI refused its document or data" );
+			require( m_modpacks_page.install( modpacks ),
+			         "the Modpacks page couldn't start: the UI refused its document or data" );
 		}
 	}
 
@@ -377,7 +410,8 @@ namespace p2sr {
 	// 450 ms in the game. The UI loads them while the menu sits still.
 	void Client::install_preload( ) {
 		if( feature_available( feature_t::settings_screen ) )
-			require( m_events.add_listener< frame_event_t >( &preload_frame, this ), "Settings' pages load when first opened: no room for their frame listener" );
+			require( m_events.add_listener< frame_event_t >( &preload_frame, this ),
+			         "Settings' pages load when first opened: no room for their frame listener" );
 	}
 
 	void Client::preload_frame( void* context, const frame_event_t& ) {
@@ -396,7 +430,8 @@ namespace p2sr {
 
 	void Client::install_about_page( ) {
 		if( feature_available( feature_t::settings_screen ) )
-			require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );
+			require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ),
+			         "the About page couldn't start: the UI refused its document or data" );
 
 		// at every start on the leaderboard's worker; the toast and the About line
 		// come back on a frame. a development build never checks, only reads
@@ -415,11 +450,13 @@ namespace p2sr {
 		// staged, and the package of the OS the core was built for.
 		const std::string client_folder = core_folder( );
 		update.m_client_folder          = client_folder.c_str( );
-		update.m_package                = &update_check::package_for( os::module_path( os::module_containing( reinterpret_cast< const void* >( &core_folder ) ) ) );
-		update.m_test_mode              = m_test_mode;
-		update.m_now                    = unix_time( );
-		update.m_log                    = &console_detail_line;
-		require( m_update_check.install( update ), "the update check couldn't start: the board worker isn't running or its setting couldn't be added" );
+		update.m_package                = &update_check::package_for(
+            os::module_path( os::module_containing( reinterpret_cast< const void* >( &core_folder ) ) ) );
+		update.m_test_mode = m_test_mode;
+		update.m_now       = unix_time( );
+		update.m_log       = &console_detail_line;
+		require( m_update_check.install( update ),
+		         "the update check couldn't start: the board worker isn't running or its setting couldn't be added" );
 	}
 
 	// the pause menu: Esc in a level opens it instead of the game's own,
@@ -488,7 +525,8 @@ namespace p2sr {
 			actions.m_practice_session = []( void* context ) {
 				const auto&         client = *static_cast< const Client* >( context );
 				const game_state_t& state  = client.m_game_state;
-				return client.m_cm_finish.chamber_list( ) == cm::chamber_list_t::practice && client.m_mode == run_mode_t::practice &&
+				return client.m_cm_finish.chamber_list( ) == cm::chamber_list_t::practice &&
+				       client.m_mode == run_mode_t::practice &&
 				       ( state.m_coop_role == coop_role_t::none || state.m_splitscreen );
 			};
 			actions.m_back_to_practice = []( void* context ) {
@@ -561,8 +599,8 @@ namespace p2sr {
 			// delayed activation included.
 			takeover.m_keep_closed = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
-				return client.m_cm_finish.holding( ) || client.m_preflight.holding_game( ) || client.m_console_takeover.activating( ) ||
-				       client.m_console.holding_pause( );
+				return client.m_cm_finish.holding( ) || client.m_preflight.holding_game( ) ||
+				       client.m_console_takeover.activating( ) || client.m_console.holding_pause( );
 			};
 			// found out on the game thread: the row goes off, and p2sr_status says why.
 			takeover.m_failed = &row_failed< feature_t::pause_menu >;
@@ -581,8 +619,10 @@ namespace p2sr {
 		std::error_code error;
 		if( !m_render.installed( ) )
 			return;
-		if( !std::filesystem::is_regular_file( std::filesystem::u8path( m_ui_folder ) / preflight::PreflightScreen::document, error ) ) {
-			m_errors.emplace_back( std::string{ "the pre-run check is unavailable: ui/" } + preflight::PreflightScreen::document + " is missing" );
+		if( !std::filesystem::is_regular_file(
+		        std::filesystem::u8path( m_ui_folder ) / preflight::PreflightScreen::document, error ) ) {
+			m_errors.emplace_back( std::string{ "the pre-run check is unavailable: ui/" } +
+			                       preflight::PreflightScreen::document + " is missing" );
 			return;
 		}
 
@@ -614,7 +654,8 @@ namespace p2sr {
             setup.m_development_on   = client.m_run_mode.development_on( );
             // the host's client clears the session's cheat mark at a level start
             // (clear_session_cheats); a host without it leaves it to its guest.
-            setup.m_session_marked = client.m_game_state.m_coop_role == coop_role_t::guest && !client.m_coop_link.host_leads_mode( ) && client.m_match_lobby.cheat_marked( );
+            setup.m_session_marked = client.m_game_state.m_coop_role == coop_role_t::guest &&
+                                     !client.m_coop_link.host_leads_mode( ) && client.m_match_lobby.cheat_marked( );
             for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
                 setup.m_rule_values[ index ] = client.m_run_mode.rule_value( index );
                 setup.m_rule_starts[ index ] = client.m_run_mode.rule_start( index );
@@ -686,7 +727,8 @@ namespace p2sr {
 			return;
 		}
 
-		g_badge_click = { member_callback< &Client::m_preflight, &preflight::PreflightScreen::open >, this, member_callback< &Client::restart_game > };
+		g_badge_click = { member_callback< &Client::m_preflight, &preflight::PreflightScreen::open >, this,
+		                  member_callback< &Client::restart_game > };
 	}
 
 	// the coop lobby: the CM browser's coop Play and Practice and a
@@ -725,9 +767,11 @@ namespace p2sr {
 			if( client.feature_available( feature_t::coop_link ) ) {
 				actions.m_send_reset      = member_callback< &Client::m_coop_link, &coop::Link::send_reset >;
 				actions.m_reset_confirmed = member_callback< &Client::m_coop_link, &coop::Link::reset_confirmed >;
-				client.m_coop_link.set_reset_listener( member_callback< &Client::m_coop_lobby, &coop_lobby::CoopLobbyScreen::reset_by_host >, &client );
+				client.m_coop_link.set_reset_listener(
+				    member_callback< &Client::m_coop_lobby, &coop_lobby::CoopLobbyScreen::reset_by_host >, &client );
 			}
-			if( !client.m_coop_lobby.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions, &client.m_config } ) )
+			if( !client.m_coop_lobby.install(
+			        { &client.m_ui, &client.m_events, &client.m_game_state, actions, &client.m_config } ) )
 				return false;
 
 			MatchLobby::sources_t sources{ };
@@ -741,7 +785,8 @@ namespace p2sr {
 			// host swap moves both players itself.
 			sources.m_disconnected = []( void* context, disconnect_reason_t reason, const lobby_state_t& before ) {
 				auto& client = *static_cast< Client* >( context );
-				client.m_coop_lobby.disconnected( reason, before, client.m_host_swap.phase( ) != coop::swap_phase_t::idle );
+				client.m_coop_lobby.disconnected( reason, before,
+				                                  client.m_host_swap.phase( ) != coop::swap_phase_t::idle );
 			};
 			if( !client.m_match_lobby.install( sources ) )
 				return false;
@@ -772,9 +817,7 @@ namespace p2sr {
 			return id ? id : engine.local_steam_id( );
 		};
 		// a host's fullgame run ends as a reset; a CM attempt ends with its level.
-		actions.m_end_run = []( void* context ) {
-			static_cast< Client* >( context )->m_fullgame.reset_run( );
-		};
+		actions.m_end_run    = []( void* context ) { static_cast< Client* >( context )->m_fullgame.reset_run( ); };
 		actions.m_leave      = member_callback< &Client::m_match_lobby, &MatchLobby::leave >;
 		actions.m_disconnect = member_callback< &Client::leave_map >;
 		actions.m_host       = member_callback< &Client::m_match_lobby, &MatchLobby::host >;
@@ -785,12 +828,11 @@ namespace p2sr {
             static_cast< Client* >( context )->m_ui.toast( text );
 		};
 		// the new session's lobby opens, where the new host starts the map.
-		actions.m_hosting = []( void* context ) {
-			static_cast< Client* >( context )->m_coop_lobby.open( );
-		};
+		actions.m_hosting = []( void* context ) { static_cast< Client* >( context )->m_coop_lobby.open( ); };
 		m_host_swap.set_actions( actions );
 		m_coop_link.set_swap_listener( member_callback< &Client::m_host_swap, &coop::HostSwap::receive >, this );
-		require( m_events.add_listener< frame_event_t >( &host_swap_frame, this ), "the coop host swap isn't offered: no room for its frame listener" );
+		require( m_events.add_listener< frame_event_t >( &host_swap_frame, this ),
+		         "the coop host swap isn't offered: no room for its frame listener" );
 	}
 
 	// what the swap sees of the game each frame: a few fields, no allocation.
@@ -844,13 +886,15 @@ namespace p2sr {
 			sources.m_pause = []( void* context ) {
 				auto&               client = *static_cast< Client* >( context );
 				const game_state_t& state  = client.m_game_state;
-				return state.m_map[ 0 ] && !state.m_loading && !client.m_pause_takeover.game_ui_visible( ) && client.m_console_takeover.pause_game( );
+				return state.m_map[ 0 ] && !state.m_loading && !client.m_pause_takeover.game_ui_visible( ) &&
+				       client.m_console_takeover.pause_game( );
 			};
 			// HideGameUI at once, as the stock panel's own close runs
 			// gameui_hide at once; queued only without the slot.
 			sources.m_resume = []( void* context ) {
 				auto& client = *static_cast< Client* >( context );
-				if( client.m_pause_takeover.game_ui_visible( ) && !client.m_pause.showing( ) && !client.m_console_takeover.resume_game( ) )
+				if( client.m_pause_takeover.game_ui_visible( ) && !client.m_pause.showing( ) &&
+				    !client.m_console_takeover.resume_game( ) )
 					client.resume_game( );
 			};
 			// in a running level with no screen up, the console key's own
@@ -859,8 +903,9 @@ namespace p2sr {
 			sources.m_key_to_game = []( void* context ) {
 				auto&               client = *static_cast< Client* >( context );
 				const game_state_t& state  = client.m_game_state;
-				return state.m_map[ 0 ] && !state.m_loading && client.feature_active( feature_t::console ) && client.m_console_takeover.hooked( ) &&
-				       !UiBackend::instance( ).wants_input( ) && !client.m_pause_takeover.game_ui_visible( );
+				return state.m_map[ 0 ] && !state.m_loading && client.feature_active( feature_t::console ) &&
+				       client.m_console_takeover.hooked( ) && !UiBackend::instance( ).wants_input( ) &&
+				       !client.m_pause_takeover.game_ui_visible( );
 			};
 			sources.m_history_path = client.m_user_data + "/console_history.txt";
 			if( !client.m_console.install( sources ) )
@@ -868,7 +913,8 @@ namespace p2sr {
 
 			UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &client.m_console );
 			if( !ConsoleTakeover::supported( ) ) {
-				client.m_errors.emplace_back( "console: the game's console panel can't be hidden on this OS yet; the console key opens the client's console" );
+				client.m_errors.emplace_back( "console: the game's console panel can't be hidden on this OS yet; the "
+				                              "console key opens the client's console" );
 				return true;
 			}
 
@@ -889,9 +935,7 @@ namespace p2sr {
 			takeover.m_holding = []( void* context ) {
 				return static_cast< Client* >( context )->m_console.holding_pause( );
 			};
-			takeover.m_hide = []( void* context ) {
-				static_cast< Client* >( context )->m_console.close_for_game( );
-			};
+			takeover.m_hide = []( void* context ) { static_cast< Client* >( context )->m_console.close_for_game( ); };
 			return client.m_console_takeover.install( takeover );
 		} );
 	}
@@ -930,7 +974,8 @@ namespace p2sr {
 			ChatTakeover::sources_t takeover{ };
 			takeover.m_events  = &client.m_events;
 			takeover.m_context = &client;
-			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text, const void* source ) {
+			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text,
+                                  const void* source ) {
                 auto& client = *static_cast< Client* >( context );
                 return client.m_chat.receive( player, filter, text, source );
 			};
@@ -962,7 +1007,8 @@ namespace p2sr {
 	}
 
 	bool Client::timer_running( ) const noexcept {
-		return m_timer.state( ) == timer::timer_state_t::running || m_fullgame.state( ) == timer::timer_state_t::running;
+		return m_timer.state( ) == timer::timer_state_t::running ||
+		       m_fullgame.state( ) == timer::timer_state_t::running;
 	}
 
 	bool Client::open_hud_editor( ) {

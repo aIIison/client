@@ -33,7 +33,8 @@ namespace p2sr::boards {
 	// the speeds the controls step through.
 	inline constexpr float        playback_speeds[]{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
 	inline constexpr std::int32_t normal_speed{ 2 };
-	inline constexpr std::int32_t speed_count{ static_cast< std::int32_t >( sizeof( playback_speeds ) / sizeof( playback_speeds[ 0 ] ) ) };
+	inline constexpr std::int32_t speed_count{
+	    static_cast< std::int32_t >( sizeof( playback_speeds ) / sizeof( playback_speeds[ 0 ] ) ) };
 
 	// how far one seek step jumps, in ticks (5 seconds).
 	inline constexpr std::int32_t seek_step_ticks{ 5 * 60 };
@@ -85,7 +86,8 @@ namespace p2sr::boards {
 	// demos on one map), with the last split that ends in them; under a map
 	// with several demos, one row each, in order. current marks the playing
 	// demo. how many rows were written.
-	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows, std::size_t capacity ) noexcept;
+	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows,
+	                       std::size_t capacity ) noexcept;
 
 	class PlaybackControls {
 	public:
@@ -118,7 +120,8 @@ namespace p2sr::boards {
 			// the coop partner's side of the playing run (Boards::other_side,
 			// switch_side), asked for again when the revision moves. null: no demo
 			// has one.
-			bool ( *m_other_side )( void* context, const char* path, char* label, std::size_t label_size, char* note, std::size_t note_size ){ };
+			bool ( *m_other_side )( void* context, const char* path, char* label, std::size_t label_size, char* note,
+			                        std::size_t note_size ){ };
 			bool ( *m_switch_side )( void* context, const char* path ){ };
 			std::uint32_t ( *m_boards_revision )( void* context ){ };
 			// how many demos played to their stop frame (EngineBridge::

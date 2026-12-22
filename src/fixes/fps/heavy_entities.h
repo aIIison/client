@@ -63,7 +63,8 @@ namespace p2sr {
 		}
 
 		bool active( ) const noexcept {
-			return heavy_entities_active( m_enabled.load( std::memory_order_relaxed ), m_role.load( std::memory_order_relaxed ) );
+			return heavy_entities_active( m_enabled.load( std::memory_order_relaxed ),
+			                              m_role.load( std::memory_order_relaxed ) );
 		}
 
 		bool installed( ) const noexcept {

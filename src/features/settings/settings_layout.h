@@ -17,7 +17,8 @@ namespace p2sr::settings {
 	struct layout_page_t {
 		const char* m_id;     // stable, for the navigation and the sandbox
 		const char* m_label;  // as the navigation shows it
-		bool        m_game;   // a page with its own document, which shows its rows itself (SettingsScreen::show_page_rows): the game's own and Mods
+		bool
+		    m_game;  // a page with its own document, which shows its rows itself (SettingsScreen::show_page_rows): the game's own and Mods
 	};
 
 	// the list's pages, in the list's own order (the navigation's is
@@ -58,21 +59,8 @@ namespace p2sr::settings {
 	// so a page is put in its place by adding its id here. A page with no
 	// id here goes before About. An id with no page is skipped.
 	inline constexpr const char* nav_order[]{
-	    "video",
-	    "audio",
-	    "controls",
-	    "hud",
-	    "timer",
-	    "demos",
-	    "practice",
-	    "triggers",
-	    "custom_actions",
-	    "performance",
-	    "viewsnaps",
-	    "mods",
-	    "modpacks",
-	    "general",
-	    "about",
+	    "video",          "audio",       "controls",  "hud",  "timer",    "demos",   "practice", "triggers",
+	    "custom_actions", "performance", "viewsnaps", "mods", "modpacks", "general", "about",
 	};
 	inline constexpr std::size_t nav_count{ sizeof( nav_order ) / sizeof( nav_order[ 0 ] ) };
 

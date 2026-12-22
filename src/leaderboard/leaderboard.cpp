@@ -57,7 +57,8 @@ namespace p2sr {
 				const std::size_t take = std::min( size, sizeof( sink->m_head ) - sink->m_head_size );
 				std::memcpy( sink->m_head + sink->m_head_size, bytes, take );
 				sink->m_head_size += take;
-				if( sink->m_head_size == sizeof( sink->m_head ) && !leaderboard::demo_header_valid( sink->m_head, sink->m_head_size ) ) {
+				if( sink->m_head_size == sizeof( sink->m_head ) &&
+				    !leaderboard::demo_header_valid( sink->m_head, sink->m_head_size ) ) {
 					sink->m_bad_header = true;
 					return false;
 				}
@@ -86,7 +87,8 @@ namespace p2sr {
 			char          head[ sizeof( demos::demo_magic ) ]{ };
 			file.read( head, sizeof( head ) );
 
-			return file.gcount( ) == static_cast< std::streamsize >( sizeof( head ) ) && leaderboard::demo_header_valid( head, sizeof( head ) );
+			return file.gcount( ) == static_cast< std::streamsize >( sizeof( head ) ) &&
+			       leaderboard::demo_header_valid( head, sizeof( head ) );
 		}
 
 		// keep the demo cache under its limit, least recently used first.
@@ -102,7 +104,8 @@ namespace p2sr {
 				if( error )
 					continue;
 
-				files.push_back( { path_text( it->path( ) ), size, static_cast< std::int64_t >( used.time_since_epoch( ).count( ) ) } );
+				files.push_back( { path_text( it->path( ) ), size,
+				                   static_cast< std::int64_t >( used.time_since_epoch( ).count( ) ) } );
 			}
 
 			for( const std::string& path : leaderboard::files_to_evict( std::move( files ), limit, path_text( keep ) ) )
@@ -111,7 +114,8 @@ namespace p2sr {
 
 		// only http and https bases are used; anything else falls back.
 		bool usable_base( const char* base ) noexcept {
-			return base && ( std::strncmp( base, "https://", 8 ) == 0 || std::strncmp( base, "http://", 7 ) == 0 ) && std::strlen( base ) > 8;
+			return base && ( std::strncmp( base, "https://", 8 ) == 0 || std::strncmp( base, "http://", 7 ) == 0 ) &&
+			       std::strlen( base ) > 8;
 		}
 	}
 
@@ -130,9 +134,7 @@ namespace p2sr {
 		if( !m_transport )
 			m_transport = system_transport;
 		if( !m_clock )
-			m_clock = []( void* ) {
-				return unix_time( );
-			};
+			m_clock = []( void* ) { return unix_time( ); };
 
 		setting_info_t base{ };
 		// where the boards live is no player's choice: the '.' keeps it off
@@ -148,14 +150,15 @@ namespace p2sr {
 		m_base_url_setting  = config.add( base );
 
 		setting_info_t fallback{ };
-		fallback.m_name        = "leaderboard_old_fallback";
-		fallback.m_owner       = "client";
-		fallback.m_section     = "Leaderboards";
-		fallback.m_label       = "Use the old boards when offline";
-		fallback.m_description = "When the boards can't be reached, read single player times and demos from board.portal2.sr instead.";
-		fallback.m_type        = setting_type_t::toggle;
-		fallback.m_default     = 1;
-		m_fallback_setting     = config.add( fallback );
+		fallback.m_name    = "leaderboard_old_fallback";
+		fallback.m_owner   = "client";
+		fallback.m_section = "Leaderboards";
+		fallback.m_label   = "Use the old boards when offline";
+		fallback.m_description =
+		    "When the boards can't be reached, read single player times and demos from board.portal2.sr instead.";
+		fallback.m_type    = setting_type_t::toggle;
+		fallback.m_default = 1;
+		m_fallback_setting = config.add( fallback );
 
 		setting_info_t limit{ };
 		limit.m_name          = "leaderboard_demo_cache_mb";
@@ -180,9 +183,7 @@ namespace p2sr {
 		}
 
 		try {
-			m_worker = std::thread{ [ this ] {
-				run( );
-			} };
+			m_worker = std::thread{ [ this ] { run( ); } };
 		} catch( ... ) {
 			return false;
 		}
@@ -222,22 +223,29 @@ namespace p2sr {
 	}
 
 	board_request_id_t Leaderboard::request_sp_board( const char* map ) {
-		return leaderboard::sp_board_url( "x://", map ).empty( ) ? invalid_board_request : queue( board_request_t::sp_board, map, leaderboard::source_t::new_boards );
+		return leaderboard::sp_board_url( "x://", map ).empty( )
+		           ? invalid_board_request
+		           : queue( board_request_t::sp_board, map, leaderboard::source_t::new_boards );
 	}
 
 	board_request_id_t Leaderboard::request_coop_board( const char* map ) {
-		return leaderboard::coop_board_url( "x://", map ).empty( ) ? invalid_board_request : queue( board_request_t::coop_board, map, leaderboard::source_t::new_boards );
+		return leaderboard::coop_board_url( "x://", map ).empty( )
+		           ? invalid_board_request
+		           : queue( board_request_t::coop_board, map, leaderboard::source_t::new_boards );
 	}
 
 	board_request_id_t Leaderboard::request_cached_board( const char* map, bool coop ) {
 		if( leaderboard::sp_board_url( "x://", map ).empty( ) )
 			return invalid_board_request;
 
-		return queue( coop ? board_request_t::coop_board : board_request_t::sp_board, map, leaderboard::source_t::new_boards, true );
+		return queue( coop ? board_request_t::coop_board : board_request_t::sp_board, map,
+		              leaderboard::source_t::new_boards, true );
 	}
 
 	board_request_id_t Leaderboard::request_scores( const char* profile ) {
-		return leaderboard::scores_url( "x://", profile ).empty( ) ? invalid_board_request : queue( board_request_t::scores, profile, leaderboard::source_t::new_boards );
+		return leaderboard::scores_url( "x://", profile ).empty( )
+		           ? invalid_board_request
+		           : queue( board_request_t::scores, profile, leaderboard::source_t::new_boards );
 	}
 
 	// the key carries both ids as "<profile>/<map>"; both are digits only.
@@ -245,18 +253,22 @@ namespace p2sr {
 		if( leaderboard::changelog_url( "x://", profile, map ).empty( ) )
 			return invalid_board_request;
 
-		return queue( board_request_t::changelog, std::string{ profile } + "/" + map, leaderboard::source_t::new_boards );
+		return queue( board_request_t::changelog, std::string{ profile } + "/" + map,
+		              leaderboard::source_t::new_boards );
 	}
 
 	board_request_id_t Leaderboard::request_segments( std::int64_t changelog_id ) {
-		return changelog_id > 0 ? queue( board_request_t::segments, std::to_string( changelog_id ), leaderboard::source_t::new_boards ) : invalid_board_request;
+		return changelog_id > 0 ? queue( board_request_t::segments, std::to_string( changelog_id ),
+		                                 leaderboard::source_t::new_boards )
+		                        : invalid_board_request;
 	}
 
 	board_request_id_t Leaderboard::request_demo( std::int64_t demo_id, leaderboard::source_t source ) {
 		return demo_id > 0 ? queue( board_request_t::demo, std::to_string( demo_id ), source ) : invalid_board_request;
 	}
 
-	board_request_id_t Leaderboard::queue( board_request_t request, std::string key, leaderboard::source_t source, bool cache_only ) {
+	board_request_id_t Leaderboard::queue( board_request_t request, std::string key, leaderboard::source_t source,
+	                                       bool cache_only ) {
 		if( !m_installed )
 			return invalid_board_request;
 
@@ -269,7 +281,8 @@ namespace p2sr {
 		const char* base       = m_config->text( m_base_url_setting );
 		job.m_base_url         = usable_base( base ) ? base : default_base_url;
 		job.m_old_fallback     = m_fallback_setting == invalid_setting || m_config->toggle( m_fallback_setting );
-		const std::int32_t mb  = m_cache_limit_setting == invalid_setting ? 1024 : m_config->integer( m_cache_limit_setting );
+		const std::int32_t mb  = m_cache_limit_setting == invalid_setting ? 1024
+		                                                                  : m_config->integer( m_cache_limit_setting );
 		job.m_demo_cache_limit = static_cast< std::uint64_t >( mb > 0 ? mb : 1024 ) * 1024 * 1024;
 
 		{
@@ -351,9 +364,7 @@ namespace p2sr {
 			job_t job;
 			{
 				std::unique_lock lock{ m_mutex };
-				m_wake.wait( lock, [ this ] {
-					return m_stop || !m_jobs.empty( );
-				} );
+				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
 				if( m_stop )
 					return;
 
@@ -397,50 +408,62 @@ namespace p2sr {
 		const char* base = job.m_base_url.c_str( );
 		switch( job.m_request ) {
 		case board_request_t::sp_board:
-			fetch( job, "sp/" + job.m_key, leaderboard::sp_board_url( base, job.m_key.c_str( ) ), board_ttl, result, leaderboard::source_t::new_boards );
+			fetch( job, "sp/" + job.m_key, leaderboard::sp_board_url( base, job.m_key.c_str( ) ), board_ttl, result,
+			       leaderboard::source_t::new_boards );
 
 			// the old boards answer single player boards when the new ones
 			// can't; coop has no old-board equivalent the client reads.
-			if( job.m_old_fallback && ( result.m_status == board_status_t::offline || result.m_status == board_status_t::bad_response || result.m_status == board_status_t::stale ) ) {
+			if( job.m_old_fallback &&
+			    ( result.m_status == board_status_t::offline || result.m_status == board_status_t::bad_response ||
+			      result.m_status == board_status_t::stale ) ) {
 				board_result_t old = result;
-				fetch( job, "old_sp/" + job.m_key, leaderboard::old_chamber_url( old_base_url, job.m_key.c_str( ) ), board_ttl, old, leaderboard::source_t::old_boards );
-				if( old.m_status == board_status_t::ok || ( old.m_status == board_status_t::stale && old.m_fetched_at > result.m_fetched_at ) )
+				fetch( job, "old_sp/" + job.m_key, leaderboard::old_chamber_url( old_base_url, job.m_key.c_str( ) ),
+				       board_ttl, old, leaderboard::source_t::old_boards );
+				if( old.m_status == board_status_t::ok ||
+				    ( old.m_status == board_status_t::stale && old.m_fetched_at > result.m_fetched_at ) )
 					result = std::move( old );
 			}
 			break;
 		case board_request_t::coop_board:
-			fetch( job, "coop/" + job.m_key, leaderboard::coop_board_url( base, job.m_key.c_str( ) ), board_ttl, result, leaderboard::source_t::new_boards );
+			fetch( job, "coop/" + job.m_key, leaderboard::coop_board_url( base, job.m_key.c_str( ) ), board_ttl, result,
+			       leaderboard::source_t::new_boards );
 			break;
 		case board_request_t::demo:
 			download( job, result );
 			break;
 		case board_request_t::scores:
-			fetch( job, "scores/" + job.m_key, leaderboard::scores_url( base, job.m_key.c_str( ) ), profile_ttl, result, leaderboard::source_t::new_boards );
+			fetch( job, "scores/" + job.m_key, leaderboard::scores_url( base, job.m_key.c_str( ) ), profile_ttl, result,
+			       leaderboard::source_t::new_boards );
 			break;
 		case board_request_t::changelog: {
 			const std::size_t slash = job.m_key.find( '/' );
 			const std::string profile{ job.m_key.substr( 0, slash ) };
 			const std::string map{ slash == std::string::npos ? std::string{ } : job.m_key.substr( slash + 1 ) };
-			fetch( job, "changelog/" + job.m_key, leaderboard::changelog_url( base, profile.c_str( ), map.c_str( ) ), profile_ttl, result, leaderboard::source_t::new_boards );
+			fetch( job, "changelog/" + job.m_key, leaderboard::changelog_url( base, profile.c_str( ), map.c_str( ) ),
+			       profile_ttl, result, leaderboard::source_t::new_boards );
 			break;
 		}
 		case board_request_t::segments:
-			fetch( job, "segments/" + job.m_key, leaderboard::segments_url( base, std::atoll( job.m_key.c_str( ) ) ), segments_ttl, result, leaderboard::source_t::new_boards );
+			fetch( job, "segments/" + job.m_key, leaderboard::segments_url( base, std::atoll( job.m_key.c_str( ) ) ),
+			       segments_ttl, result, leaderboard::source_t::new_boards );
 			break;
 		}
 
 		return result;
 	}
 
-	void Leaderboard::fetch( const job_t& job, const std::string& cache_key, const std::string& url, std::int64_t ttl, board_result_t& result, leaderboard::source_t source ) {
+	void Leaderboard::fetch( const job_t& job, const std::string& cache_key, const std::string& url, std::int64_t ttl,
+	                         board_result_t& result, leaderboard::source_t source ) {
 		result.m_source            = source;
 		const std::int64_t current = now( );
 
 		// a fresh cached answer means no request at all.
 		std::string  cached;
 		std::int64_t cached_at{ };
-		const bool   have_cache = m_store && m_store->opened( ) && m_store->cached_response( cache_key.c_str( ), cached, cached_at );
-		if( have_cache && leaderboard::cache_fresh( cached_at, current, ttl ) && parse( job.m_request, source, cached, result ) ) {
+		const bool   have_cache = m_store && m_store->opened( ) &&
+		                        m_store->cached_response( cache_key.c_str( ), cached, cached_at );
+		if( have_cache && leaderboard::cache_fresh( cached_at, current, ttl ) &&
+		    parse( job.m_request, source, cached, result ) ) {
 			result.m_status     = board_status_t::ok;
 			result.m_fetched_at = cached_at;
 			return;
@@ -470,17 +493,21 @@ namespace p2sr {
 			request.m_if_modified_since = known->m_last_modified.c_str( );
 		}
 
-		const os::http_response_t response = url.empty( ) ? os::http_response_t{ } : m_transport( m_transport_context, request );
+		const os::http_response_t response = url.empty( ) ? os::http_response_t{ }
+		                                                  : m_transport( m_transport_context, request );
 		if( response.m_status == os::http_status_t::cancelled ) {
 			result.m_status = board_status_t::cancelled;
 			return;
 		}
 
-		const bool reached = response.m_status == os::http_status_t::ok || response.m_status == os::http_status_t::not_modified || response.m_status == os::http_status_t::http_error;
+		const bool reached = response.m_status == os::http_status_t::ok ||
+		                     response.m_status == os::http_status_t::not_modified ||
+		                     response.m_status == os::http_status_t::http_error;
 		m_online.store( reached, std::memory_order_relaxed );
 
 		// unchanged since the cached answer: use it and restart its clock.
-		if( response.m_status == os::http_status_t::not_modified && have_cache && parse( job.m_request, source, cached, result ) ) {
+		if( response.m_status == os::http_status_t::not_modified && have_cache &&
+		    parse( job.m_request, source, cached, result ) ) {
 			if( m_store )
 				m_store->cache_response( cache_key.c_str( ), cached.data( ), cached.size( ), current );
 			result.m_status     = board_status_t::ok;
@@ -507,7 +534,8 @@ namespace p2sr {
 		}
 
 		// the board answered, but not with something usable.
-		const bool bad = response.m_status == os::http_status_t::ok || response.m_status == os::http_status_t::http_error;
+		const bool bad = response.m_status == os::http_status_t::ok ||
+		                 response.m_status == os::http_status_t::http_error;
 
 		// an old answer beats none; the UI marks it as stale.
 		if( have_cache && parse( job.m_request, source, cached, result ) ) {
@@ -519,12 +547,15 @@ namespace p2sr {
 		result.m_status = bad ? board_status_t::bad_response : board_status_t::offline;
 	}
 
-	bool Leaderboard::parse( board_request_t request, leaderboard::source_t source, const std::string& body, board_result_t& result ) const {
+	bool Leaderboard::parse( board_request_t request, leaderboard::source_t source, const std::string& body,
+	                         board_result_t& result ) const {
 		const char*       data = body.data( );
 		const std::size_t size = body.size( );
 		switch( request ) {
 		case board_request_t::sp_board:
-			return source == leaderboard::source_t::old_boards ? leaderboard::parse_old_chamber( data, size, result.m_entries ) : leaderboard::parse_sp_board( data, size, result.m_entries );
+			return source == leaderboard::source_t::old_boards
+			           ? leaderboard::parse_old_chamber( data, size, result.m_entries )
+			           : leaderboard::parse_sp_board( data, size, result.m_entries );
 		case board_request_t::coop_board:
 			return leaderboard::parse_coop_board( data, size, result.m_entries );
 		case board_request_t::scores:
@@ -554,7 +585,8 @@ namespace p2sr {
 			return;
 		}
 
-		const std::string url = old ? leaderboard::old_demo_url( old_base_url, id ) : leaderboard::demo_url( job.m_base_url.c_str( ), id );
+		const std::string url = old ? leaderboard::old_demo_url( old_base_url, id )
+		                            : leaderboard::demo_url( job.m_base_url.c_str( ), id );
 		demo_sink_t       sink;
 		sink.m_file.open( part, std::ios::binary | std::ios::trunc );
 		if( url.empty( ) || !sink.m_file ) {
@@ -579,15 +611,19 @@ namespace p2sr {
 
 		const os::http_response_t response = m_transport( m_transport_context, request );
 		sink.m_file.close( );
-		m_online.store( response.m_status == os::http_status_t::ok || response.m_status == os::http_status_t::http_error, std::memory_order_relaxed );
+		m_online.store( response.m_status == os::http_status_t::ok ||
+		                    response.m_status == os::http_status_t::http_error,
+		                std::memory_order_relaxed );
 
-		const bool complete = response.m_status == os::http_status_t::ok && !sink.m_bad_header && sink.m_head_size == sizeof( sink.m_head );
+		const bool complete = response.m_status == os::http_status_t::ok && !sink.m_bad_header &&
+		                      sink.m_head_size == sizeof( sink.m_head );
 		if( !complete ) {
 			fs::remove( part, error );
 			result.m_demo_path.clear( );
 			if( response.m_status == os::http_status_t::cancelled && !sink.m_bad_header )
 				result.m_status = board_status_t::cancelled;
-			else if( sink.m_bad_header || response.m_status == os::http_status_t::ok || response.m_status == os::http_status_t::http_error )
+			else if( sink.m_bad_header || response.m_status == os::http_status_t::ok ||
+			         response.m_status == os::http_status_t::http_error )
 				result.m_status = board_status_t::bad_response;
 			else
 				result.m_status = board_status_t::offline;

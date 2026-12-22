@@ -107,12 +107,14 @@ namespace p2sr::coop {
 
 	// the guest's request line with id "<session>.<request>"; 0 when it
 	// doesn't fit max_coop_line.
-	std::size_t format_teleport_request( const char* id, const teleport_request_t& request, char* buffer, std::size_t size ) noexcept;
+	std::size_t format_teleport_request( const char* id, const teleport_request_t& request, char* buffer,
+	                                     std::size_t size ) noexcept;
 
 	// the host's reading of it, the words after its kind. strict: false
 	// unless they are an id of digits around one dot and nine numbers, each
 	// finite and within max_teleport_value.
-	bool parse_teleport_request( std::int32_t count, const char* const* arguments, char* id, std::size_t id_size, teleport_request_t& request ) noexcept;
+	bool parse_teleport_request( std::int32_t count, const char* const* arguments, char* id, std::size_t id_size,
+	                             teleport_request_t& request ) noexcept;
 
 	// ---- sync lines ----------------------------------------------------------
 
@@ -162,15 +164,18 @@ namespace p2sr::coop {
 	struct sync_line_t {
 		sync_kind_t   m_kind;
 		std::uint32_t m_session;
-		std::uint32_t m_attempt;                       // reset_progress: the host's request
-		std::int32_t  m_tick;                          // start: the server tick the attempt started on; fullgame_level, fullgame_resume: the tick its time is at
-		std::int32_t  m_index;                         // split: 0 for the attempt's first
-		std::int32_t  m_ticks;                         // split: the run's time at it; stop: the final time; fullgame_level, fullgame_resume: the run's time at m_tick
-		std::int32_t  m_pb_ticks;                      // start: the host's PB; split: the host's PB time at this split; no_time without
-		std::int32_t  m_splits;                        // stop: how many splits the attempt had; fullgame_level, fullgame_resume: splits before it
-		bool          m_finished;                      // stop: reached the end
-		char          m_name[ max_store_split_name ];  // split; fullgame_start: the category's id
-		char          m_map[ max_store_map ];          // fullgame_level, fullgame_resume
+		std::uint32_t m_attempt;  // reset_progress: the host's request
+		std::int32_t
+		    m_tick;  // start: the server tick the attempt started on; fullgame_level, fullgame_resume: the tick its time is at
+		std::int32_t m_index;  // split: 0 for the attempt's first
+		std::int32_t
+		    m_ticks;  // split: the run's time at it; stop: the final time; fullgame_level, fullgame_resume: the run's time at m_tick
+		std::int32_t m_pb_ticks;  // start: the host's PB; split: the host's PB time at this split; no_time without
+		std::int32_t
+		     m_splits;    // stop: how many splits the attempt had; fullgame_level, fullgame_resume: splits before it
+		bool m_finished;  // stop: reached the end
+		char m_name[ max_store_split_name ];  // split; fullgame_start: the category's id
+		char m_map[ max_store_map ];          // fullgame_level, fullgame_resume
 	};
 
 	// text as one console token: letters, digits, '_', '.' and '-' stay,
@@ -196,11 +201,13 @@ namespace p2sr::coop {
 
 	// a PB for pb_setting: the chamber, its time and its splits' times in
 	// order, as many as fit max_pb_setting. 0 when even the map doesn't fit.
-	std::size_t format_pb_setting( const char* map, std::int32_t pb_ticks, const split_t* splits, std::size_t count, char* buffer, std::size_t size ) noexcept;
+	std::size_t format_pb_setting( const char* map, std::int32_t pb_ticks, const split_t* splits, std::size_t count,
+	                               char* buffer, std::size_t size ) noexcept;
 
 	// the partner's PB from its setting, only when it is for this map.
 	// split times beyond capacity are dropped.
-	bool parse_pb_setting( const char* value, const char* map, std::int32_t& pb_ticks, std::int32_t* splits, std::size_t capacity, std::size_t& count ) noexcept;
+	bool parse_pb_setting( const char* value, const char* map, std::int32_t& pb_ticks, std::int32_t* splits,
+	                       std::size_t capacity, std::size_t& count ) noexcept;
 
 	// ---- the link ----------------------------------------------------------------
 

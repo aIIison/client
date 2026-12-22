@@ -30,9 +30,10 @@ namespace p2sr::tests {
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
 			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
-			setup.m_badge            = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run", reasons, rules ? 1u : 0u, 0u };
-			setup.m_mode             = run_mode_t::run;
-			setup.m_values           = default_features( );
+			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run",
+			                  reasons, rules ? 1u : 0u, 0u };
+			setup.m_mode   = run_mode_t::run;
+			setup.m_values = default_features( );
 			setup.m_available.fill( true );
 			setup.m_rule_starts.fill( std::nanf( "" ) );
 			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
@@ -59,8 +60,11 @@ namespace p2sr::tests {
 				std::size_t count  = lines_for( stock_setup( bit( reason ) ), lines );
 				bool        usable = count > 0;
 				for( std::size_t at = 0; at < count; ++at ) {
-					usable = usable && ( lines[ at ].m_can_fix || lines[ at ].m_when[ 0 ] || reason == reason_t::fixes ) && lines[ at ].m_title[ 0 ] && lines[ at ].m_note[ 0 ];
-					usable = usable && lines[ at ].m_counts == ( run_mode::counting_reasons( bit( reason ) ) != 0 ) && lines[ at ].m_index == static_cast< std::int32_t >( at );
+					usable = usable &&
+					         ( lines[ at ].m_can_fix || lines[ at ].m_when[ 0 ] || reason == reason_t::fixes ) &&
+					         lines[ at ].m_title[ 0 ] && lines[ at ].m_note[ 0 ];
+					usable = usable && lines[ at ].m_counts == ( run_mode::counting_reasons( bit( reason ) ) != 0 ) &&
+					         lines[ at ].m_index == static_cast< std::int32_t >( at );
 				}
 				if( !usable )
 					std::printf( "[preflight] reason %zu has no usable line\n", index );
@@ -70,12 +74,16 @@ namespace p2sr::tests {
 			// each reason's own fix.
 			const auto fix_of = [ & ]( reason_t reason ) {
 				line_t lines[ preflight::max_lines ]{ };
-				return lines_for( stock_setup( bit( reason ) ), lines ) ? static_cast< fix_t >( lines[ 0 ].m_fix ) : fix_t::none;
+				return lines_for( stock_setup( bit( reason ) ), lines ) ? static_cast< fix_t >( lines[ 0 ].m_fix )
+				                                                        : fix_t::none;
 			};
-			return ok && fix_of( reason_t::practice ) == fix_t::run_mode && fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
-			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none && fix_of( reason_t::mods ) == fix_t::mods_off &&
-			       fix_of( reason_t::fixes ) == fix_t::none && fix_of( reason_t::modpacks ) == fix_t::modpacks_off && fix_of( reason_t::test_mode ) == fix_t::none &&
-			       fix_of( reason_t::development ) == fix_t::none && fix_of( reason_t::rules ) == fix_t::rule_value;
+			return ok && fix_of( reason_t::practice ) == fix_t::run_mode &&
+			       fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
+			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none &&
+			       fix_of( reason_t::mods ) == fix_t::mods_off && fix_of( reason_t::fixes ) == fix_t::none &&
+			       fix_of( reason_t::modpacks ) == fix_t::modpacks_off &&
+			       fix_of( reason_t::test_mode ) == fix_t::none && fix_of( reason_t::development ) == fix_t::none &&
+			       fix_of( reason_t::rules ) == fix_t::rule_value;
 		}
 
 		// instant savestates' line counts and holds a start; its button
@@ -86,8 +94,11 @@ namespace p2sr::tests {
 			setup.m_badge.m_restart  = run_mode::restart_offer_t::for_runs;
 			line_t            lines[ preflight::max_lines ]{ };
 			const std::size_t count   = lines_for( setup, lines );
-			const bool        offered = count == 1 && static_cast< fix_t >( lines[ 0 ].m_fix ) == fix_t::restart && lines[ 0 ].m_can_fix && lines[ 0 ].m_counts && lines[ 0 ].m_holds &&
-			                     text_is( lines[ 0 ].m_title, "Instant savestates on" ) && text_is( lines[ 0 ].m_button, "Restart for runs" ) && preflight::problem_key( lines, count ) != 0;
+			const bool        offered = count == 1 && static_cast< fix_t >( lines[ 0 ].m_fix ) == fix_t::restart &&
+			                     lines[ 0 ].m_can_fix && lines[ 0 ].m_counts && lines[ 0 ].m_holds &&
+			                     text_is( lines[ 0 ].m_title, "Instant savestates on" ) &&
+			                     text_is( lines[ 0 ].m_button, "Restart for runs" ) &&
+			                     preflight::problem_key( lines, count ) != 0;
 
 			setup.m_badge.m_restart = run_mode::restart_offer_t::none;
 			const std::size_t waits = lines_for( setup, lines );
@@ -98,7 +109,8 @@ namespace p2sr::tests {
 		// sets the nearest allowed value; test mode's line is there but never
 		// holds a start (#978).
 		bool test_rule_lines( ) {
-			static_assert( run_mode::rules[ 0 ].m_max == 999.0f && run_mode::rules[ 1 ].m_max == 140.0f, "fps_max, then cl_fov" );
+			static_assert( run_mode::rules[ 0 ].m_max == 999.0f && run_mode::rules[ 1 ].m_max == 140.0f,
+			               "fps_max, then cl_fov" );
 			preflight::setup_t setup = stock_setup( bit( reason_t::rules ) );
 			setup.m_badge.m_rules    = 3u;
 			setup.m_rule_values[ 1 ] = 150.0f;
@@ -107,18 +119,23 @@ namespace p2sr::tests {
 			const bool        rules = count == 2 && text_is( lines[ 0 ].m_title, "fps_max is outside the rules" ) &&
 			                   text_is( lines[ 0 ].m_note, "The rules allow 30\xE2\x80\x93"
 			                                               "999, so no attempt counts." ) &&
-			                   text_is( lines[ 0 ].m_button, "Set to 999" ) &&
-			                   lines[ 0 ].m_rule == 0 && lines[ 0 ].m_value == 999.0f && lines[ 0 ].m_counts && lines[ 0 ].m_can_fix && text_is( lines[ 1 ].m_title, "cl_fov is outside the rules" ) &&
+			                   text_is( lines[ 0 ].m_button, "Set to 999" ) && lines[ 0 ].m_rule == 0 &&
+			                   lines[ 0 ].m_value == 999.0f && lines[ 0 ].m_counts && lines[ 0 ].m_can_fix &&
+			                   text_is( lines[ 1 ].m_title, "cl_fov is outside the rules" ) &&
 			                   text_is( lines[ 1 ].m_button, "Set to 140" ) && lines[ 1 ].m_value == 140.0f;
 
 			// test mode alone holds no start; beside practice, the key is practice's.
 			line_t            tested[ preflight::max_lines ]{ };
 			line_t            practice[ preflight::max_lines ]{ };
-			const std::size_t alone     = lines_for( stock_setup( bit( reason_t::test_mode ) ), tested );
-			const bool        no_hold   = alone == 1 && !tested[ 0 ].m_holds && !tested[ 0 ].m_can_fix && preflight::problem_key( tested, alone ) == 0;
-			const std::size_t both      = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ), tested );
+			const std::size_t alone   = lines_for( stock_setup( bit( reason_t::test_mode ) ), tested );
+			const bool        no_hold = alone == 1 && !tested[ 0 ].m_holds && !tested[ 0 ].m_can_fix &&
+			                     preflight::problem_key( tested, alone ) == 0;
+			const std::size_t both = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ),
+			                                    tested );
 			const std::size_t practices = lines_for( stock_setup( bit( reason_t::practice ) ), practice );
-			const bool        same_key  = both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) && preflight::problem_key( practice, practices ) != 0;
+			const bool        same_key =
+			    both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) &&
+			    preflight::problem_key( practice, practices ) != 0;
 
 			return rules && no_hold && same_key;
 		}
@@ -157,14 +174,23 @@ namespace p2sr::tests {
 			const line_t& earlier     = lines[ 1 ];
 			const line_t& rates       = lines[ 2 ];
 			const line_t& ticks       = lines[ 3 ];
-			const bool    ok          = text_is( sensitivity.m_title, "sensitivity isn't a number" ) && text_is( sensitivity.m_button, "Set to 3" ) && sensitivity.m_value == 3.0f &&
-			                text_is( earlier.m_title, "cl_interp changed in this run" ) && !earlier.m_can_fix && text_is( earlier.m_when, "Next attempt" ) && earlier.m_counts &&
-			                text_is( rates.m_title, "rate was changed" ) && text_is( rates.m_note, "The rules ban changing it from the game's 30000, so no attempt counts." ) &&
-			                text_is( rates.m_button, "Set to 30000" ) && rates.m_value == 30000.0f && static_cast< fix_t >( rates.m_fix ) == fix_t::rule_value &&
-			                text_is( ticks.m_title, "Tickrate changed" ) && !ticks.m_can_fix && text_is( ticks.m_when, "Next start" ) &&
-			                text_is( ticks.m_note, "The game runs at 100 ticks a second; the rules keep it at 60. Start the game without -tickrate." );
+			const bool    ok =
+			    text_is( sensitivity.m_title, "sensitivity isn't a number" ) &&
+			    text_is( sensitivity.m_button, "Set to 3" ) && sensitivity.m_value == 3.0f &&
+			    text_is( earlier.m_title, "cl_interp changed in this run" ) && !earlier.m_can_fix &&
+			    text_is( earlier.m_when, "Next attempt" ) && earlier.m_counts &&
+			    text_is( rates.m_title, "rate was changed" ) &&
+			    text_is( rates.m_note, "The rules ban changing it from the game's 30000, so no attempt counts." ) &&
+			    text_is( rates.m_button, "Set to 30000" ) && rates.m_value == 30000.0f &&
+			    static_cast< fix_t >( rates.m_fix ) == fix_t::rule_value &&
+			    text_is( ticks.m_title, "Tickrate changed" ) && !ticks.m_can_fix &&
+			    text_is( ticks.m_when, "Next start" ) &&
+			    text_is(
+			        ticks.m_note,
+			        "The game runs at 100 ticks a second; the rules keep it at 60. Start the game without -tickrate." );
 			if( !ok )
-				std::printf( "  [%s|%s] [%s] [%s|%s|%s] [%s|%s]\n", sensitivity.m_title, sensitivity.m_button, earlier.m_title, rates.m_title, rates.m_note, rates.m_button, ticks.m_title,
+				std::printf( "  [%s|%s] [%s] [%s|%s|%s] [%s|%s]\n", sensitivity.m_title, sensitivity.m_button,
+				             earlier.m_title, rates.m_title, rates.m_note, rates.m_button, ticks.m_title,
 				             ticks.m_note );
 
 			return ok;
@@ -178,12 +204,15 @@ namespace p2sr::tests {
 
 			// a modpack Run mode doesn't allow is named; the attempt still
 			// counts (#1455).
-			preflight::setup_t setup = stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) | bit( reason_t::fixes ) | bit( reason_t::cheats ) );
+			preflight::setup_t setup = stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) |
+			                                        bit( reason_t::fixes ) | bit( reason_t::cheats ) );
 			copy_text( setup.m_modpack, "textures" );
 			const std::size_t count = lines_for( setup, lines );
-			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) && text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
+			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) &&
+			       text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
 			       text_is( lines[ 2 ].m_title, "Unverified modpack loaded" ) && !lines[ 2 ].m_counts &&
-			       text_is( lines[ 2 ].m_note, "textures changes files outside the allowed textures and isn't approved. The run shows as unverified. Times still count." ) &&
+			       text_is( lines[ 2 ].m_note, "textures changes files outside the allowed textures and isn't "
+			                                   "approved. The run shows as unverified. Times still count." ) &&
 			       text_is( lines[ 3 ].m_title, "Unverified fixes on" ) && !lines[ 3 ].m_counts;
 		}
 
@@ -196,11 +225,12 @@ namespace p2sr::tests {
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
-			bool        ok    = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && lines[ 0 ].m_feature == -1;
+			bool ok = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && lines[ 0 ].m_feature == -1;
 
 			setup = stock_setup( bit( reason_t::fixes ) );
 			count = lines_for( setup, lines );
-			ok    = ok && count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix && lines[ 0 ].m_feature == -1;
+			ok    = ok && count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && !lines[ 0 ].m_can_fix &&
+			     lines[ 0 ].m_feature == -1;
 
 			// in practice mode practice_only rows don't count as pending.
 			setup = stock_setup( bit( reason_t::practice ) );
@@ -213,17 +243,19 @@ namespace p2sr::tests {
 			preflight::setup_t setup = stock_setup( bit( reason_t::mods ) | bit( reason_t::modpacks ) );
 			line_t             lines[ preflight::max_lines ]{ };
 			std::size_t        count = lines_for( setup, lines );
-			bool               ok    = count == 2 && lines[ 0 ].m_can_fix && lines[ 1 ].m_can_fix && !lines[ 0 ].m_when[ 0 ];
+			bool ok = count == 2 && lines[ 0 ].m_can_fix && lines[ 1 ].m_can_fix && !lines[ 0 ].m_when[ 0 ];
 
 			setup.m_mods_next_off    = true;
 			setup.m_modpacks_leaving = true;
 			count                    = lines_for( setup, lines );
-			ok                       = ok && count == 2 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) && text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) && !lines[ 1 ].m_can_fix &&
+			ok = ok && count == 2 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" ) &&
+			     text_is( lines[ 0 ].m_title, "Unverified mods loaded" ) && !lines[ 1 ].m_can_fix &&
 			     text_is( lines[ 1 ].m_when, "Leaving the map" );
 
 			// too little room drops the rest, never writes past it.
 			line_t one[ 1 ]{ };
-			return ok && preflight::build_lines( setup, one, 1 ) == 1 && preflight::build_lines( setup, nullptr, 4 ) == 0;
+			return ok && preflight::build_lines( setup, one, 1 ) == 1 &&
+			       preflight::build_lines( setup, nullptr, 4 ) == 0;
 		}
 
 		// what the screen's fixes did, and the setup they change.
@@ -241,7 +273,8 @@ namespace p2sr::tests {
 			preflight::PreflightScreen m_screen;
 
 			bool start( ) {
-				m_log.m_setup = stock_setup( bit( reason_t::practice ) | bit( reason_t::plugins ) | bit( reason_t::modpacks ) );
+				m_log.m_setup =
+				    stock_setup( bit( reason_t::practice ) | bit( reason_t::plugins ) | bit( reason_t::modpacks ) );
 				preflight::preflight_actions_t actions{ };
 				actions.m_context = &m_log;
 				actions.m_read    = []( void* context, preflight::setup_t& setup ) {
@@ -264,9 +297,7 @@ namespace p2sr::tests {
 					log.m_log += "other;";
 					return false;
 				};
-				actions.m_paused = []( void* context ) {
-					return static_cast< const log_t* >( context )->m_paused;
-				};
+				actions.m_paused = []( void* context ) { return static_cast< const log_t* >( context )->m_paused; };
 				// a setting set back inside the rules clears its line.
 				actions.m_set_variable = []( void* context, const char* name, float value ) {
 					auto& log = *static_cast< log_t* >( context );
@@ -296,19 +327,23 @@ namespace p2sr::tests {
 				return false;
 
 			preflight::PreflightScreen& screen = rig.m_screen;
-			const bool                  opened = screen.open( ) && screen.showing( ) && rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 1;
+			const bool                  opened = screen.open( ) && screen.showing( ) &&
+			                    rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 1;
 			// practice (fix), plugins (next start), modpacks (fix).
-			const bool lines = screen.line_count( ) == 3 && screen.focus( ) == 0 && !screen.legal( ) && !screen.line( 1 ).m_can_fix;
+			const bool lines = screen.line_count( ) == 3 && screen.focus( ) == 0 && !screen.legal( ) &&
+			                   !screen.line( 1 ).m_can_fix;
 
 			screen.key( ui_key::enter );
-			const bool run = rig.m_log.m_log == "run;" && screen.line_count( ) == 2 && text_is( screen.line( 0 ).m_title, "A server plugin is loaded" ) && screen.focus( ) == 1;
+			const bool run = rig.m_log.m_log == "run;" && screen.line_count( ) == 2 &&
+			                 text_is( screen.line( 0 ).m_title, "A server plugin is loaded" ) && screen.focus( ) == 1;
 
 			// down from the last fix stays; up skips the plugin line, which has none.
 			screen.key( ui_key::down );
 			screen.key( ui_key::up );
 			const bool stays = screen.focus( ) == 1;
-			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;packs;" && screen.line_count( ) == 1 && screen.focus( ) == -1;
-			const bool none  = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;packs;";
+			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;packs;" && screen.line_count( ) == 1 &&
+			                   screen.focus( ) == -1;
+			const bool none = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;packs;";
 
 			// nothing left: Run Â· legal.
 			rig.m_log.m_setup = stock_setup( 0 );
@@ -316,7 +351,8 @@ namespace p2sr::tests {
 			const bool legal = screen.legal( ) && screen.line_count( ) == 0;
 
 			screen.key( ui_key::escape );
-			const bool closed = !screen.showing( ) && !rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 0;
+			const bool closed = !screen.showing( ) && !rig.m_ui.showing( preflight::PreflightScreen::screen_id ) &&
+			                    rig.listeners( ) == 0;
 			screen.remove( );
 			return opened && lines && run && stays && fixed && none && legal && closed && !screen.open( );
 		}
@@ -331,7 +367,7 @@ namespace p2sr::tests {
 			rig.m_log.m_setup                  = stock_setup( bit( reason_t::rules ) );
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
-			const bool                  fixed  = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
+			const bool                  fixed = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
 			screen.remove( );
 			return opened && fixed;
 		}
@@ -378,9 +414,11 @@ namespace p2sr::tests {
 			line_t              both[ preflight::max_lines ]{ };
 			const std::size_t   one  = lines_for( stock_setup( bit( reason_t::cheats ) ), cheats );
 			const std::size_t   same = lines_for( stock_setup( bit( reason_t::cheats ) ), again );
-			const std::size_t   two  = lines_for( stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) ), both );
+			const std::size_t   two  = lines_for( stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) ),
+			                                      both );
 			const std::uint64_t key  = preflight::problem_key( cheats, one );
-			const bool          keys = key != 0 && key == preflight::problem_key( again, same ) && key != preflight::problem_key( both, two ) && preflight::problem_key( cheats, 0 ) == 0 &&
+			const bool          keys = key != 0 && key == preflight::problem_key( again, same ) &&
+			                  key != preflight::problem_key( both, two ) && preflight::problem_key( cheats, 0 ) == 0 &&
 			                  preflight::problem_key( nullptr, 3 ) == 0;
 
 			std::uint64_t accepted{ };
@@ -388,7 +426,8 @@ namespace p2sr::tests {
 			const bool    first    = preflight::check_first( run_mode_t::run, key, accepted );
 			accepted               = key;
 			const bool repeat      = !preflight::check_first( run_mode_t::run, key, accepted );
-			const bool changed     = preflight::check_first( run_mode_t::run, preflight::problem_key( both, two ), accepted );
+			const bool changed     = preflight::check_first( run_mode_t::run, preflight::problem_key( both, two ),
+			                                                 accepted );
 			const bool clean       = !preflight::check_first( run_mode_t::run, 0, accepted ) && accepted == 0;
 			const bool back        = preflight::check_first( run_mode_t::run, key, accepted );
 			return keys && practice && first && repeat && changed && clean && back;
@@ -405,7 +444,8 @@ namespace p2sr::tests {
 
 		bool run_start( void* context, const char* target, const char* extra ) {
 			auto& starts = *static_cast< starts_t* >( context );
-			starts.m_log += std::string{ "start " } + ( target ? target : "" ) + ( extra && extra[ 0 ] ? std::string{ " " } + extra : "" ) + ";";
+			starts.m_log += std::string{ "start " } + ( target ? target : "" ) +
+			                ( extra && extra[ 0 ] ? std::string{ " " } + extra : "" ) + ";";
 			return true;
 		}
 
@@ -435,18 +475,14 @@ namespace p2sr::tests {
 				log.m_log += "cheats;";
 				return true;
 			};
-			actions.m_paused = []( void* context ) {
-				return static_cast< const log_t* >( context )->m_paused;
-			};
-			actions.m_menu_up = []( void* ) {
-				return g_starts.m_menu_up;
-			};
-			actions.m_pause = []( void* context ) {
-				if( !g_starts.m_can_pause )
-					return false;
+			actions.m_paused  = []( void* context ) { return static_cast< const log_t* >( context )->m_paused; };
+			actions.m_menu_up = []( void* ) { return g_starts.m_menu_up; };
+			actions.m_pause   = []( void* context ) {
+                if( !g_starts.m_can_pause )
+                    return false;
 
-				static_cast< log_t* >( context )->m_log += "pause;";
-				return true;
+                static_cast< log_t* >( context )->m_log += "pause;";
+                return true;
 			};
 			actions.m_resume = []( void* context ) {
 				static_cast< log_t* >( context )->m_log += "resume;";
@@ -464,7 +500,8 @@ namespace p2sr::tests {
 				return false;
 
 			preflight::PreflightScreen& screen = rig.m_screen;
-			const bool                  held   = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) && g_starts.m_log.empty( ) && rig.m_log.m_log.empty( );
+			const bool held = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) &&
+			                  g_starts.m_log.empty( ) && rig.m_log.m_log.empty( );
 			// Turn cheats off, then Play anyway's stop below it.
 			const bool focus = screen.focus( ) == 0;
 			screen.key( ui_key::down );
@@ -475,7 +512,8 @@ namespace p2sr::tests {
 			const bool played = g_starts.m_log == "start sp_a1_intro2;" && !screen.showing( ) && !screen.holding( );
 
 			// a quick restart with the same problem: no check.
-			const bool repeat = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) && g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro2;";
+			const bool repeat = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) &&
+			                    g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro2;";
 
 			// another problem joins: the check again.
 			rig.m_log.m_setup  = stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) );
@@ -494,23 +532,28 @@ namespace p2sr::tests {
 			preflight::PreflightScreen& screen = rig.m_screen;
 			rig.m_log.m_setup                  = stock_setup( bit( reason_t::practice ) | bit( reason_t::cheats ) );
 			rig.m_log.m_setup.m_mode           = run_mode_t::practice;
-			const bool practice                = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) && g_starts.m_log == "start sp_a1_intro2;";
+			const bool practice                = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) &&
+			                      g_starts.m_log == "start sp_a1_intro2;";
 
 			rig.m_log.m_setup = stock_setup( 0 );
-			const bool clean  = screen.start( chamber( "sp_a1_intro3" ) ) && !screen.showing( ) && g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
+			const bool clean  = screen.start( chamber( "sp_a1_intro3" ) ) && !screen.showing( ) &&
+			                   g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
 
 			// Cancel: nothing starts, and the next start asks again.
 			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
 			screen.start( chamber( "sp_a1_intro4" ) );
 			screen.key( ui_key::escape );
-			const bool cancelled = !screen.showing( ) && !screen.holding( ) && g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
-			const bool asks      = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
+			const bool cancelled = !screen.showing( ) && !screen.holding( ) &&
+			                       g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
+			const bool asks = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 
 			// fixed on the screen, Play starts it and forgets the set.
 			screen.key( ui_key::enter );
-			const bool fixed = rig.m_log.m_log == "cheats;" && screen.legal( ) && screen.focus( ) == preflight::PreflightScreen::play_focus;
+			const bool fixed = rig.m_log.m_log == "cheats;" && screen.legal( ) &&
+			                   screen.focus( ) == preflight::PreflightScreen::play_focus;
 			screen.key( ui_key::enter );
-			const bool played = g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;start sp_a1_intro4;" && !screen.showing( );
+			const bool played = g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;start sp_a1_intro4;" &&
+			                    !screen.showing( );
 			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
 			const bool again  = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 			screen.remove( );
@@ -528,7 +571,8 @@ namespace p2sr::tests {
 			preflight::PreflightScreen& screen = rig.m_screen;
 			copy_text( rig.m_state.m_map, "sp_a1_intro2" );
 			rig.m_log.m_paused = false;
-			const bool held    = screen.start( chamber( "restart" ) ) && screen.holding_game( ) && rig.m_log.m_log == "pause;";
+			const bool held    = screen.start( chamber( "restart" ) ) && screen.holding_game( ) &&
+			                  rig.m_log.m_log == "pause;";
 			// the pause comes a frame later; until then it stays.
 			rig.frame( );
 			const bool waits   = screen.showing( );
@@ -539,15 +583,18 @@ namespace p2sr::tests {
 
 			// over the pause menu: no pause of its own, Play anyway starts it.
 			g_starts.m_menu_up = true;
-			const bool menu    = screen.start( chamber( "restart" ) ) && screen.holding( ) && !screen.holding_game( ) && rig.m_log.m_log == "pause;resume;";
-			const bool played  = screen.play( ) && g_starts.m_log == "start restart;" && rig.m_log.m_log == "pause;resume;";
+			const bool menu    = screen.start( chamber( "restart" ) ) && screen.holding( ) && !screen.holding_game( ) &&
+			                  rig.m_log.m_log == "pause;resume;";
+			const bool played = screen.play( ) && g_starts.m_log == "start restart;" &&
+			                    rig.m_log.m_log == "pause;resume;";
 
 			// a changed set where the game can't pause: the restart runs.
 			g_starts.m_menu_up   = false;
 			g_starts.m_can_pause = false;
 			rig.m_log.m_paused   = false;
 			rig.m_log.m_setup    = stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) );
-			const bool runs      = screen.start( chamber( "restart" ) ) && !screen.showing( ) && g_starts.m_log == "start restart;start restart;";
+			const bool runs      = screen.start( chamber( "restart" ) ) && !screen.showing( ) &&
+			                  g_starts.m_log == "start restart;start restart;";
 			screen.remove( );
 			return held && waits && cancelled && menu && played && runs;
 		}
@@ -592,9 +639,11 @@ namespace p2sr::tests {
 				setup.m_session_marked = entry.m_session_marked;
 				line_t            lines[ preflight::max_lines ]{ };
 				const std::size_t count = lines_for( setup, lines );
-				const bool        right = count == 1 && lines[ 0 ].m_counts && ( preflight::problem_key( lines, count ) != 0 ) == entry.m_holds;
+				const bool        right = count == 1 && lines[ 0 ].m_counts &&
+				                   ( preflight::problem_key( lines, count ) != 0 ) == entry.m_holds;
 				if( !right )
-					std::printf( "  %s: goes on %d, development %d, session %d\n", lines[ 0 ].m_title, entry.m_run_goes_on, entry.m_development_on, entry.m_session_marked );
+					std::printf( "  %s: goes on %d, development %d, session %d\n", lines[ 0 ].m_title,
+					             entry.m_run_goes_on, entry.m_development_on, entry.m_session_marked );
 				ok = ok && right;
 			}
 
@@ -616,14 +665,17 @@ namespace p2sr::tests {
 
 			preflight::PreflightScreen& screen = rig.m_screen;
 			rig.m_log.m_setup                  = stock_setup( bit( reason_t::cheats_earlier ) );
-			const bool restarted               = screen.start( chamber( "restart" ) ) && !screen.showing( ) && g_starts.m_log == "start restart;";
-			const bool listed                  = screen.open( ) && screen.line_count( ) == 1 && text_is( screen.line( 0 ).m_title, "Cheats were on" );
+			const bool restarted               = screen.start( chamber( "restart" ) ) && !screen.showing( ) &&
+			                       g_starts.m_log == "start restart;";
+			const bool listed = screen.open( ) && screen.line_count( ) == 1 &&
+			                    text_is( screen.line( 0 ).m_title, "Cheats were on" );
 			screen.close( );
 
 			preflight::start_t goes_on = chamber( "save" );
 			goes_on.m_run_goes_on      = true;
-			const bool held            = screen.start( goes_on ) && screen.holding( ) && g_starts.m_log == "start restart;";
-			const bool played          = screen.play( ) && screen.start( goes_on ) && !screen.showing( ) && g_starts.m_log == "start restart;start save;start save;";
+			const bool held   = screen.start( goes_on ) && screen.holding( ) && g_starts.m_log == "start restart;";
+			const bool played = screen.play( ) && screen.start( goes_on ) && !screen.showing( ) &&
+			                    g_starts.m_log == "start restart;start save;start save;";
 
 			// cheats still on hold the restart.
 			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );

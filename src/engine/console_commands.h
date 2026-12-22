@@ -63,7 +63,8 @@ namespace p2sr {
 
 		// the variable the engine's IConVar is part of: its second VMT.
 		static const con_var_t* of( const void* iconvar ) noexcept {
-			return reinterpret_cast< const con_var_t* >( static_cast< const std::uint8_t* >( iconvar ) - sizeof( con_command_base_t ) );
+			return reinterpret_cast< const con_var_t* >( static_cast< const std::uint8_t* >( iconvar ) -
+			                                             sizeof( con_command_base_t ) );
 		}
 
 		float value_float( ) const noexcept {
@@ -106,7 +107,8 @@ namespace p2sr {
 		using completion_fn_t = con_command_t::completion_callback_fn_t;
 		bool connect( sdk::ICvar* cvar );
 		// flags are cvar_flag_* values; none by default.
-		bool add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr, int flags = 0 );
+		bool add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr,
+		          int flags = 0 );
 		bool remove_flags( const char* name, int flags );
 		// unregisters and frees one command this registry added; false when it
 		// added none of that name.

@@ -18,7 +18,8 @@ namespace p2sr::menu {
 		}
 	}
 
-	void build_view( const Store& store, const char* last_map, std::int64_t now, std::int32_t world_record_ticks, menu_view_t& view ) {
+	void build_view( const Store& store, const char* last_map, std::int64_t now, std::int32_t world_record_ticks,
+	                 menu_view_t& view ) {
 		view = { };
 		copy_text( view.m_pb, display::missing_text );
 		copy_text( view.m_world_record, display::missing_text );
@@ -34,7 +35,9 @@ namespace p2sr::menu {
 			const cm_map_t* chamber = find_cm_map( last_map );
 			char            where[ 48 ]{ };
 			if( chamber )
-				std::snprintf( where, sizeof( where ), "%s · Chapter %u", chamber->m_mode == cm_mode_t::coop ? "Coop" : "Challenge mode", static_cast< unsigned >( chamber->m_chapter ) );
+				std::snprintf( where, sizeof( where ), "%s · Chapter %u",
+				               chamber->m_mode == cm_mode_t::coop ? "Coop" : "Challenge mode",
+				               static_cast< unsigned >( chamber->m_chapter ) );
 			else
 				copy_text( where, "Map" );
 
@@ -45,9 +48,11 @@ namespace p2sr::menu {
 				if( stats.m_last_attempt_at > 0 ) {
 					char ago[ 32 ]{ };
 					display::format_ago( now - stats.m_last_attempt_at, ago, sizeof( ago ) );
-					std::snprintf( view.m_continue_detail, sizeof( view.m_continue_detail ), "%s · last attempt %s", where, ago );
+					std::snprintf( view.m_continue_detail, sizeof( view.m_continue_detail ), "%s · last attempt %s",
+					               where, ago );
 				}
-				display::format_gap( stats.m_pb_ticks, world_record_ticks, view.m_gap, sizeof( view.m_gap ), view.m_gap_behind );
+				display::format_gap( stats.m_pb_ticks, world_record_ticks, view.m_gap, sizeof( view.m_gap ),
+				                     view.m_gap_behind );
 			}
 			if( !view.m_continue_detail[ 0 ] )
 				copy_text( view.m_continue_detail, where );
@@ -78,18 +83,23 @@ namespace p2sr::menu {
 				continue;
 
 			chamber_stats_t    stats{ };
-			const std::int32_t board = store.chamber( pb.m_map, pb.m_category, stats ) ? stats.m_board_pb_ticks : no_time;
+			const std::int32_t board = store.chamber( pb.m_map, pb.m_category, stats ) ? stats.m_board_pb_ticks
+			                                                                           : no_time;
 			if( timer::board_pb_wins( pb.m_ticks, board ) )
 				continue;
 
-			const std::int32_t previous = board != no_time && board != pb.m_ticks && ( pb.m_previous_ticks == no_time || board < pb.m_previous_ticks ) ? board : pb.m_previous_ticks;
+			const std::int32_t previous = board != no_time && board != pb.m_ticks &&
+			                                      ( pb.m_previous_ticks == no_time || board < pb.m_previous_ticks )
+			                                  ? board
+			                                  : pb.m_previous_ticks;
 			recent_pb_t&       row      = view.m_recent[ view.m_recent_count ];
 			row.m_index                 = static_cast< std::int32_t >( view.m_recent_count++ );
 			copy_text( row.m_map, pb.m_map );
 			copy_text( row.m_name, chamber_name( pb.m_map ) );
 			const std::int32_t chamber = cm::map_index( pb.m_map );
 			if( chamber >= 0 )
-				display::format_chamber_number( cm::chamber_number( static_cast< std::size_t >( chamber ) ), row.m_number, sizeof( row.m_number ) );
+				display::format_chamber_number( cm::chamber_number( static_cast< std::size_t >( chamber ) ),
+				                                row.m_number, sizeof( row.m_number ) );
 			display::format_ago( now - pb.m_set_at, row.m_ago, sizeof( row.m_ago ) );
 			timer::format_time( pb.m_ticks, row.m_time, sizeof( row.m_time ) );
 			std::int64_t delta{ };

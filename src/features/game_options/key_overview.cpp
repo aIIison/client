@@ -29,7 +29,9 @@ namespace p2sr::game_options {
 			if( !named.m_own && settings::parse_setting_bind( part.c_str( ), kind, setting ) ) {
 				settings::value_pair_t pair;
 				job.m_source = key_source_t::setting;
-				job.m_target = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) ? pair.m_name : setting;
+				job.m_target = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair )
+				                   ? pair.m_name
+				                   : setting;
 				job.m_where  = named.m_where.empty( ) ? "Settings" : named.m_where;
 			} else if( !named.m_own && custom_actions::parse_action_bind( part.c_str( ), job.m_action ) ) {
 				job.m_source = key_source_t::action;
@@ -53,7 +55,8 @@ namespace p2sr::game_options {
 				if( index-- > 0 )
 					continue;
 
-				remap = { settings::key_named( found.m_row.c_str( ) ), found.m_value, action.m_id, step, action.m_name };
+				remap = { settings::key_named( found.m_row.c_str( ) ), found.m_value, action.m_id, step,
+				          action.m_name };
 				return true;
 			}
 		}
@@ -74,12 +77,14 @@ namespace p2sr::game_options {
 		return code >= settings::key_mouse_1 && code <= settings::key_wheel_down ? 3 : 2;
 	}
 
-	std::vector< bound_key_t > bound_keys( const bind_table_t& binds, const std::vector< key_remap_t >& remaps, key_text_fn_t text, void* context ) {
+	std::vector< bound_key_t > bound_keys( const bind_table_t& binds, const std::vector< key_remap_t >& remaps,
+	                                       key_text_fn_t text, void* context ) {
 		std::vector< bound_key_t > keys;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			bound_key_t key;
 			key.m_code = code;
-			for( const std::string& part : settings::bind_parts( binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) )
+			for( const std::string& part :
+			     settings::bind_parts( binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) )
 				key.m_jobs.push_back( bind_job( part, text, context ) );
 			const std::size_t parts = key.m_jobs.size( );
 			std::size_t       actions{ };
@@ -93,7 +98,9 @@ namespace p2sr::game_options {
 				job.m_command = remap.m_command;
 				job.m_action  = remap.m_action;
 				job.m_step    = remap.m_step;
-				job.m_what    = text && text( context, remap.m_command, named ) && !named.m_label.empty( ) ? named.m_label : remap.m_command;
+				job.m_what    = text && text( context, remap.m_command, named ) && !named.m_label.empty( )
+				                    ? named.m_label
+				                    : remap.m_command;
 				job.m_where   = remap.m_name;
 				key.m_jobs.push_back( std::move( job ) );
 				++actions;
@@ -105,18 +112,22 @@ namespace p2sr::game_options {
 			for( std::size_t index = 0; index < parts; ++index ) {
 				const key_job_t& job  = key.m_jobs[ index ];
 				const bool       last = index + 1 == parts || key.m_jobs[ index + 1 ].m_where != job.m_where;
-				key.m_what += job.m_what + ( last ? " \xC2\xB7 " + job.m_where + ( index + 1 < parts ? ", " : "" ) : ", " );
+				key.m_what += job.m_what +
+				              ( last ? " \xC2\xB7 " + job.m_where + ( index + 1 < parts ? ", " : "" ) : ", " );
 			}
 			for( std::size_t index = parts; index < key.m_jobs.size( ); ++index ) {
 				const key_job_t& job = key.m_jobs[ index ];
-				key.m_what += ( key.m_what.empty( ) ? "" : "; " ) + job.m_where + " makes it " + job.m_what + " while on";
+				key.m_what += ( key.m_what.empty( ) ? "" : "; " ) + job.m_where + " makes it " + job.m_what +
+				              " while on";
 			}
 
 			// several jobs on one press, or several actions taking the key.
 			if( parts > 1 )
-				key.m_note = parts == 2 ? "Both run on each press" : "All " + std::to_string( parts ) + " run on each press";
+				key.m_note = parts == 2 ? "Both run on each press"
+				                        : "All " + std::to_string( parts ) + " run on each press";
 			if( actions > 1 )
-				key.m_note += ( key.m_note.empty( ) ? "" : ". " ) + std::to_string( actions ) + " custom actions remap it: the one turned on last wins";
+				key.m_note += ( key.m_note.empty( ) ? "" : ". " ) + std::to_string( actions ) +
+				              " custom actions remap it: the one turned on last wins";
 			keys.push_back( std::move( key ) );
 		}
 		std::stable_sort( keys.begin( ), keys.end( ), []( const bound_key_t& left, const bound_key_t& right ) {

@@ -100,7 +100,7 @@ namespace p2sr::demos {
 		std::string                m_version;         // the client's version
 		std::vector< std::string > m_binaries;        // the client's own files, for their checksum
 		std::string                m_client_library;  // the core library: the record lists it as client_name
-		JobQueue*                  m_files{ };        // where signatures are appended (Demos' worker); null: the stamps' own
+		JobQueue*                  m_files{ };  // where signatures are appended (Demos' worker); null: the stamps' own
 		// the Portal 2 folder, empty until the game's engine is loaded; the
 		// worker asks again until it knows. null: no game files are checked.
 		std::string ( *m_game_root )( ){ };

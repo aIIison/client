@@ -48,46 +48,91 @@ namespace p2sr::settings {
 		    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
 		    { feature_t::load_removal, "Fullgame", "Load removal" },
 		    { feature_t::ss_fullscreen_active, "Fullgame", "Solo Co-op: only your robot's view" },
-		    { feature_t::triggers, "Triggers", "Split triggers", "Split challenge mode chambers at custom points, from the trigger sets on the Triggers page." },
+		    { feature_t::triggers, "Triggers", "Split triggers",
+		      "Split challenge mode chambers at custom points, from the trigger sets on the Triggers page." },
 		    { feature_t::trigger_view, "Triggers", "Show triggers" },
 		    { feature_t::hud, "HUD", "HUD" },
-		    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair", "Draw your own crosshair in place of the game's dots, as the rows below set it." },
+		    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair",
+		      "Draw your own crosshair in place of the game's dots, as the rows below set it." },
 		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator",
-		      "Draw your own portal indicator in place of the game's brackets: a side for each portal, filled while it is placed, as the rows below set it." },
+		      "Draw your own portal indicator in place of the game's brackets: a side for each portal, filled while it "
+		      "is placed, as the rows below set it." },
 		    { feature_t::crosshair_pixels, "Crosshair", "Crosshair size",
-		      "How many pixels across the game's crosshair and a crosshair picture are drawn; 21 is the game's stock size. 0 leaves the game's crosshair as it is." },
-		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals", "Eases you into a portal you walk toward, as the game does. Practice mode and challenge mode runs can switch it off; a fullgame run keeps it on." },
-		    { feature_t::dialogue_mute, "Volume", "Mute dialogue", "Silences GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato, and keeps other sounds from ducking under them. Their lines still play on in silence: switching it off mid-line brings back the rest of the line." },
+		      "How many pixels across the game's crosshair and a crosshair picture are drawn; 21 is the game's stock "
+		      "size. 0 leaves the game's crosshair as it is." },
+		    { feature_t::funnel_into_portals, "Movement", "Funnel into portals",
+		      "Eases you into a portal you walk toward, as the game does. Practice mode and challenge mode runs can "
+		      "switch it off; a fullgame run keeps it on." },
+		    { feature_t::dialogue_mute, "Volume", "Mute dialogue",
+		      "Silences GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato, and keeps other "
+		      "sounds from ducking under them. Their lines still play on in silence: switching it off mid-line brings "
+		      "back the rest of the line." },
 		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
-		    { feature_t::viewsnaps, "Viewsnaps", "Viewsnaps", "Arms a map's viewsnaps with the Arm next snap key: one count up and one right lands the view on the shot. Reset mouse puts your sensitivity back." },
+		    { feature_t::viewsnaps, "Viewsnaps", "Viewsnaps",
+		      "Arms a map's viewsnaps with the Arm next snap key: one count up and one right lands the view on the "
+		      "shot. Reset mouse puts your sensitivity back." },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },
 		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
-		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM", "Makes entity handle misinterpretation (EHM) impossible, so it can't happen by accident." },
-		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused", "Keeps the game at full speed while another window has the focus, instead of slowing it down to save power." },
-		    { feature_t::keep_steam_logon, "Fixes", "Keep partners when Steam logon fails", "Keeps a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon." },
-		    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps", "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run ahead of real time." },
-		    { feature_t::no_minor_angle_decay, "Fixes", "No minor angle decay", "Keeps the view from slowly drifting off the pitch limit while you look straight up or down, as SAR's minor angle decay patch does." },
-		    { feature_t::no_small_angle_decay, "Fixes", "No small angle decay", "Keeps the view from drifting while the mouse is still, as SAR's small angle decay patch does." },
+		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM",
+		      "Makes entity handle misinterpretation (EHM) impossible, so it can't happen by accident." },
+		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused",
+		      "Keeps the game at full speed while another window has the focus, instead of slowing it down to save "
+		      "power." },
+		    { feature_t::keep_steam_logon, "Fixes", "Keep partners when Steam logon fails",
+		      "Keeps a coop partner connected when Steam fails to confirm their logon or answers too late, instead of "
+		      "dropping them with No Steam logon." },
+		    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps",
+		      "Above 1000 fps, counts each frame as the time that really passed, so game time and physics don't run "
+		      "ahead of real time." },
+		    { feature_t::no_minor_angle_decay, "Fixes", "No minor angle decay",
+		      "Keeps the view from slowly drifting off the pitch limit while you look straight up or down, as SAR's "
+		      "minor angle decay patch does." },
+		    { feature_t::no_small_angle_decay, "Fixes", "No small angle decay",
+		      "Keeps the view from drifting while the mouse is still, as SAR's small angle decay patch does." },
 
-		    { feature_t::frame_limiter, "Frame rate & latency", "Steadier frame limiter", "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
-		    { feature_t::low_latency, "Frame rate & latency", "Low latency", "Starts each frame just in time when it would wait for the graphics card or display (no cap, or vsync), so input shows sooner. Game time is unchanged. Steps aside for Reflex or Anti-Lag 2." },
-		    { feature_t::frame_queue_depth, "Frame rate & latency", "Render queue depth", "How many frames the renderer may work behind the game. 1, the default, is the game's own; 2 can be smoother." },
-		    { feature_t::shadow_cache, "Rendering", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
-		    { feature_t::multicore, "Rendering", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },
-		    { feature_t::flashlight_flush, "Rendering", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." },
-		    { feature_t::occlusion_skip, "Rendering", "Skip empty occlusion pass", "Skips a hidden-object check on maps that have nothing to hide behind." },
-		    { feature_t::vgui_shadow_skip, "Rendering", "No shadows from in-world screens", "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." },
-		    { feature_t::shadow_depth_reuse, "Rendering", "Reuse shadow depth maps", "Reuses shadow work the game already did this frame instead of doing it again." },
-		    { feature_t::shadow_depth_fps, "Rendering", "Shadow depth refresh rate", "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. Runs allow 0 or 30 and up." },
-		    { feature_t::partner_view_fps, "Rendering", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame. Runs allow 0 or 30 and up." },
-		    { feature_t::newer_dxvk, "Rendering", "Newer DXVK", "Renders through DXVK 3.0.2, the tested build that comes with the client, instead of the game's older one. Takes effect at the next start; the game's own file stays as it is." },
-		    { feature_t::raw_mouse_thread, "Input", "Mouse on its own thread", "Reads the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer lowers the frame rate. Aiming, clicks and the wheel stay the same, on the same frames." },
-		    { feature_t::xinput_throttle, "Input", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
-		    { feature_t::load_screen_delays, "Loading", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
-		    { feature_t::load_uncap, "Loading", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
+		    { feature_t::frame_limiter, "Frame rate & latency", "Steadier frame limiter",
+		      "Runs the game at your frame cap, timing each frame from when the last one was due, and waits on a "
+		      "precise timer instead of keeping a CPU core busy. No extra frames run to catch up." },
+		    { feature_t::low_latency, "Frame rate & latency", "Low latency",
+		      "Starts each frame just in time when it would wait for the graphics card or display (no cap, or vsync), "
+		      "so input shows sooner. Game time is unchanged. Steps aside for Reflex or Anti-Lag 2." },
+		    { feature_t::frame_queue_depth, "Frame rate & latency", "Render queue depth",
+		      "How many frames the renderer may work behind the game. 1, the default, is the game's own; 2 can be "
+		      "smoother." },
+		    { feature_t::shadow_cache, "Rendering", "Shadow receiver cache",
+		      "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
+		    { feature_t::multicore, "Rendering", "Keep multicore rendering",
+		      "Keeps multicore rendering on where the game would turn it off." },
+		    { feature_t::flashlight_flush, "Rendering", "Faster flashlight flush",
+		      "Speeds up drawing lit surfaces in rooms with many lights." },
+		    { feature_t::occlusion_skip, "Rendering", "Skip empty occlusion pass",
+		      "Skips a hidden-object check on maps that have nothing to hide behind." },
+		    { feature_t::vgui_shadow_skip, "Rendering", "No shadows from in-world screens",
+		      "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." },
+		    { feature_t::shadow_depth_reuse, "Rendering", "Reuse shadow depth maps",
+		      "Reuses shadow work the game already did this frame instead of doing it again." },
+		    { feature_t::shadow_depth_fps, "Rendering", "Shadow depth refresh rate",
+		      "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. "
+		      "Runs allow 0 or 30 and up." },
+		    { feature_t::partner_view_fps, "Rendering", "Partner view rate",
+		      "How often per second your coop partner's view (the picture-in-picture, or the other half in split "
+		      "screen) is drawn. Lower is faster; 0 draws it every frame. Runs allow 0 or 30 and up." },
+		    { feature_t::newer_dxvk, "Rendering", "Newer DXVK",
+		      "Renders through DXVK 3.0.2, the tested build that comes with the client, instead of the game's older "
+		      "one. Takes effect at the next start; the game's own file stays as it is." },
+		    { feature_t::raw_mouse_thread, "Input", "Mouse on its own thread",
+		      "Reads the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer lowers the frame rate. "
+		      "Aiming, clicks and the wheel stay the same, on the same frames." },
+		    { feature_t::xinput_throttle, "Input", "Fewer controller probes",
+		      "Looks for newly plugged-in controllers once a second instead of on every frame." },
+		    { feature_t::load_screen_delays, "Loading", "Skip loading screen delays",
+		      "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
+		    { feature_t::load_uncap, "Loading", "Uncapped frame rate during loads",
+		      "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
 		    { feature_t::load_delay, "Coop", "Load delay",
-		      "Waits this many milliseconds at the end of every coop load, as SAR's sar_load_delay does. Coop runners use it to choose where Bridge Testing's ball cycle is when they start. 0: no wait." },
+		      "Waits this many milliseconds at the end of every coop load, as SAR's sar_load_delay does. Coop runners "
+		      "use it to choose where Bridge Testing's ball cycle is when they start. 0: no wait." },
 		};
 
 		// switches that stand for several rows: fixes that do one
@@ -107,12 +152,15 @@ namespace p2sr::settings {
 		constexpr group_row_t group_rows[]{
 		    { "performance_rendering",
 		      "Faster rendering",
-		      "Skips shadow and lighting work that wouldn't change the picture and keeps multicore rendering on, for a higher frame rate in lit rooms.",
-		      { feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse },
+		      "Skips shadow and lighting work that wouldn't change the picture and keeps multicore rendering on, for a "
+		      "higher frame rate in lit rooms.",
+		      { feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush, feature_t::occlusion_skip,
+		        feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse },
 		      6 },
 		    { "performance_loading",
 		      "Faster loads",
-		      "Skips the loading screen's fade-in and minimum time and lifts the frame cap while a level loads, so map changes and restarts are quicker. Your cap comes back after.",
+		      "Skips the loading screen's fade-in and minimum time and lifts the frame cap while a level loads, so map "
+		      "changes and restarts are quicker. Your cap comes back after.",
 		      { feature_t::load_screen_delays, feature_t::load_uncap },
 		      2 },
 		};
@@ -141,7 +189,8 @@ namespace p2sr::settings {
 		// a row's tag: its first exception as "CM: 60", and how many more
 		// (" Â· +2").
 		std::string places_tag( const std::vector< exception_t >& exceptions, const setting_info_t& info ) {
-			std::string tag = place_label( exceptions.front( ).m_place, true ) + ": " + SettingsModel::value_text( info, exceptions.front( ).m_value );
+			std::string tag = place_label( exceptions.front( ).m_place, true ) + ": " +
+			                  SettingsModel::value_text( info, exceptions.front( ).m_value );
 			if( exceptions.size( ) > 1 )
 				tag += " \xC2\xB7 +" + std::to_string( exceptions.size( ) - 1 );
 
@@ -162,7 +211,8 @@ namespace p2sr::settings {
 		// rows that say how much is kept on disk: a stand-in value, lower than
 		// the player's, would delete demos.
 		bool keeps_files( const char* setting ) noexcept {
-			return std::strcmp( setting, "demos_keep" ) == 0 || std::strcmp( setting, "leaderboard_demo_cache_mb" ) == 0;
+			return std::strcmp( setting, "demos_keep" ) == 0 ||
+			       std::strcmp( setting, "leaderboard_demo_cache_mb" ) == 0;
 		}
 
 		// a row that only acts while another is on: its setting, the row it
@@ -174,11 +224,13 @@ namespace p2sr::settings {
 		};
 
 		constexpr dependent_t dependents[]{
-		    { game_options::CvarRows::brightness_setting, game_options::CvarRows::fullbright_setting, "Turn Fullbright on to set its brightness" },
+		    { game_options::CvarRows::brightness_setting, game_options::CvarRows::fullbright_setting,
+		      "Turn Fullbright on to set its brightness" },
 		};
 
 		// the funnel row in a fullgame run, which keeps the game's.
-		constexpr const char funnel_note[]{ "A fullgame run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
+		constexpr const char funnel_note[]{
+		    "A fullgame run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
 
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
 
@@ -210,7 +262,8 @@ namespace p2sr::settings {
 		};
 
 		// once under a Settings section with practice-only rows, in Run mode.
-		constexpr const char practice_note[]{ "These work in Practice mode. In Run mode they keep their values and can't be changed." };
+		constexpr const char practice_note[]{
+		    "These work in Practice mode. In Run mode they keep their values and can't be changed." };
 
 		// what the config keeps a pointer to for as long as it lives: the
 		// setting names ("feature_<row>") and the descriptions (the row's own,
@@ -219,13 +272,16 @@ namespace p2sr::settings {
 		char descriptions[ feature_count ][ 256 ]{ };
 
 		void fill_texts( std::size_t index, const char* description ) noexcept {
-			std::snprintf( setting_names[ index ], sizeof( setting_names[ index ] ), "feature_%s", feature_table[ index ].m_name );
+			std::snprintf( setting_names[ index ], sizeof( setting_names[ index ] ), "feature_%s",
+			               feature_table[ index ].m_name );
 			if( description ) {
 				copy_text( descriptions[ index ], description );
 				return;
 			}
-			std::snprintf( descriptions[ index ], sizeof( descriptions[ index ] ), "%s.", feature_table[ index ].m_help );
-			descriptions[ index ][ 0 ] = static_cast< char >( std::toupper( static_cast< unsigned char >( descriptions[ index ][ 0 ] ) ) );
+			std::snprintf( descriptions[ index ], sizeof( descriptions[ index ] ), "%s.",
+			               feature_table[ index ].m_help );
+			descriptions[ index ][ 0 ] =
+			    static_cast< char >( std::toupper( static_cast< unsigned char >( descriptions[ index ][ 0 ] ) ) );
 		}
 
 		// a reason's length without a closing "unavailable" ("optional
@@ -294,7 +350,11 @@ namespace p2sr::settings {
 	void FeatureSettings::use_session( SessionRows* session ) noexcept {
 		m_session = session;
 		if( m_session )
-			m_session->set_arbiter( []( void* context, setting_id_t setting ) { static_cast< FeatureSettings* >( context )->apply_session( setting ); }, this );
+			m_session->set_arbiter(
+			    []( void* context, setting_id_t setting ) {
+				    static_cast< FeatureSettings* >( context )->apply_session( setting );
+			    },
+			    this );
 	}
 
 	// a session row's value changed: a plain row's stand-in is worked out with
@@ -321,7 +381,8 @@ namespace p2sr::settings {
 
 		for( const group_row_t& group : group_rows ) {
 			for( std::size_t member = 0; member < group.m_count; ++member ) {
-				if( std::strcmp( setting + sizeof( prefix ) - 1, feature_info( group.m_members[ member ] ).m_name ) == 0 )
+				if( std::strcmp( setting + sizeof( prefix ) - 1, feature_info( group.m_members[ member ] ).m_name ) ==
+				    0 )
 					return true;
 			}
 		}
@@ -371,21 +432,26 @@ namespace p2sr::settings {
 			const auto            index = static_cast< std::size_t >( label.m_feature );
 			const feature_info_t& row   = feature_table[ index ];
 			// the switch for every performance row leads their section.
-			if( performance_row( label.m_feature ) && m_performance == invalid_setting && m_sources.m_set_performance ) {
+			if( performance_row( label.m_feature ) && m_performance == invalid_setting &&
+			    m_sources.m_set_performance ) {
 				m_performance = config.find( performance_setting );
 				if( m_performance == invalid_setting )
-					m_performance = config.add( { performance_setting, "client", label.m_section, "All performance fixes",
-					                              "Switches every performance fix on this page off, or back on, at once. Newer DXVK and the rows under Fixes keep their own switches.",
-					                              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+					m_performance =
+					    config.add( { performance_setting, "client", label.m_section, "All performance fixes",
+					                  "Switches every performance fix on this page off, or back on, at once. Newer "
+					                  "DXVK and the rows under Fixes keep their own switches.",
+					                  setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 				ok = ok && m_performance != invalid_setting;
 			}
 
 			// a group's row leads its members, in their section.
-			if( const group_row_t* group = group_of( label.m_feature ); group && group->m_members[ 0 ] == label.m_feature ) {
+			if( const group_row_t* group = group_of( label.m_feature );
+			    group && group->m_members[ 0 ] == label.m_feature ) {
 				const auto   slot    = static_cast< std::size_t >( group - group_rows );
 				setting_id_t setting = config.find( group->m_setting );
 				if( setting == invalid_setting )
-					setting = config.add( { group->m_setting, "client", label.m_section, group->m_label, group->m_description, setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+					setting = config.add( { group->m_setting, "client", label.m_section, group->m_label,
+					                        group->m_description, setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 				m_groups[ slot ] = setting;
 				ok               = ok && setting != invalid_setting;
 			}
@@ -427,7 +493,9 @@ namespace p2sr::settings {
 		// across starts, until the mod is back. empty, they're in no file.
 		const auto old = [ &config ]( const char* name, const char* label ) {
 			const setting_id_t found = config.find( name );
-			setting_info_t     info{ name, "client", "Settings", label, "Moved into each row's values by place.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr };
+			setting_info_t     info{
+                name, "client", "Settings", label,  "Moved into each row's values by place.", setting_type_t::text,
+                0.0,  0.0,      0.0,        nullptr };
 			info.m_store = setting_store_t::state;
 			return found != invalid_setting ? found : config.add( info );
 		};
@@ -463,11 +531,13 @@ namespace p2sr::settings {
 	}
 
 	int FeatureSettings::value( std::size_t index ) const noexcept {
-		return feature_table[ index ].m_maximum <= 1 ? ( m_config->toggle( m_ids[ index ] ) ? 1 : 0 ) : m_config->integer( m_ids[ index ] );
+		return feature_table[ index ].m_maximum <= 1 ? ( m_config->toggle( m_ids[ index ] ) ? 1 : 0 )
+		                                             : m_config->integer( m_ids[ index ] );
 	}
 
 	int FeatureSettings::effective( std::size_t index ) const noexcept {
-		return effective_value( static_cast< feature_t >( index ), value( index ), holding_of( setting_names[ index ] ), m_holds[ index ] );
+		return effective_value( static_cast< feature_t >( index ), value( index ), holding_of( setting_names[ index ] ),
+		                        m_holds[ index ] );
 	}
 
 	void FeatureSettings::apply( std::size_t index, bool chosen ) {
@@ -495,7 +565,9 @@ namespace p2sr::settings {
 
 		std::vector< exception_t > exceptions;
 		setting_variant_t          variant{ };
-		for( std::size_t index = 0; info->m_type != setting_type_t::text && info->m_type != setting_type_t::choice && m_config->variant( setting, index, variant ); ++index ) {
+		for( std::size_t index = 0; info->m_type != setting_type_t::text && info->m_type != setting_type_t::choice &&
+		                            m_config->variant( setting, index, variant );
+		     ++index ) {
 			exception_t exception{ parse_place( variant.m_place ), variant.m_value };
 			if( !exception.m_place.empty( ) && exceptions.size( ) < max_exceptions )
 				exceptions.push_back( std::move( exception ) );
@@ -540,11 +612,14 @@ namespace p2sr::settings {
 
 	bool FeatureSettings::plain_row( setting_id_t setting ) const {
 		const setting_info_t* info = m_config->info( setting );
-		if( !info || setting == m_performance || group_index( setting ) != max_groups || feature_of( setting ) != feature_t::count ||
-		    ( !SettingsModel::listed( *info ) && !held_row( info->m_name ) && !kept_option( info->m_name ) ) || keeps_files( info->m_name ) )
+		if( !info || setting == m_performance || group_index( setting ) != max_groups ||
+		    feature_of( setting ) != feature_t::count ||
+		    ( !SettingsModel::listed( *info ) && !held_row( info->m_name ) && !kept_option( info->m_name ) ) ||
+		    keeps_files( info->m_name ) )
 			return false;
 
-		return info->m_type == setting_type_t::toggle || info->m_type == setting_type_t::integer || info->m_type == setting_type_t::decimal;
+		return info->m_type == setting_type_t::toggle || info->m_type == setting_type_t::integer ||
+		       info->m_type == setting_type_t::decimal;
 	}
 
 	hold_t FeatureSettings::plain_hold( setting_id_t setting ) const noexcept {
@@ -557,7 +632,8 @@ namespace p2sr::settings {
 	}
 
 	bool FeatureSettings::gameplay_row( const char* setting ) noexcept {
-		return setting && ( std::strcmp( setting, game_options::CvarRows::slow_walk_setting ) == 0 || std::strcmp( setting, game_options::CvarRows::slow_speed_setting ) == 0 );
+		return setting && ( std::strcmp( setting, game_options::CvarRows::slow_walk_setting ) == 0 ||
+		                    std::strcmp( setting, game_options::CvarRows::slow_speed_setting ) == 0 );
 	}
 
 	const here_t& FeatureSettings::here_of( const char* setting ) const noexcept {
@@ -637,7 +713,8 @@ namespace p2sr::settings {
 		apply_plain_rows( );
 	}
 
-	std::vector< FeatureSettings::place_change_t > FeatureSettings::set_context( condition_t possible, const char* map, bool gameplay_free ) {
+	std::vector< FeatureSettings::place_change_t > FeatureSettings::set_context( condition_t possible, const char* map,
+	                                                                             bool gameplay_free ) {
 		std::vector< place_change_t > changes;
 		if( !m_installed )
 			return changes;
@@ -777,9 +854,10 @@ namespace p2sr::settings {
 			return false;
 
 		exceptions.push_back( { { condition, {} }, now } );
-		const bool stored = info.m_type == setting_type_t::toggle    ? m_config->set_toggle( setting, false )
-		                    : info.m_type == setting_type_t::integer ? m_config->set_integer( setting, static_cast< std::int32_t >( std::lround( off ) ) )
-		                                                             : m_config->set_decimal( setting, static_cast< float >( off ) );
+		const bool stored = info.m_type == setting_type_t::toggle ? m_config->set_toggle( setting, false )
+		                    : info.m_type == setting_type_t::integer
+		                        ? m_config->set_integer( setting, static_cast< std::int32_t >( std::lround( off ) ) )
+		                        : m_config->set_decimal( setting, static_cast< float >( off ) );
 		return set_places( setting, exceptions ) && stored;
 	}
 
@@ -793,7 +871,8 @@ namespace p2sr::settings {
 			return nullptr;
 
 		const setting_info_t* info = m_config->info( setting );
-		return info && info->m_section && std::strcmp( info->m_section, m_locked_section ) == 0 ? m_locked_note : nullptr;
+		return info && info->m_section && std::strcmp( info->m_section, m_locked_section ) == 0 ? m_locked_note
+		                                                                                        : nullptr;
 	}
 
 	void FeatureSettings::heading_state( void* context, const char* section, char* note, std::size_t size ) {
@@ -814,11 +893,14 @@ namespace p2sr::settings {
 		}
 	}
 
-	bool place_item( const std::vector< exception_t >& exceptions, const setting_info_t& info, std::size_t index, char* label, std::size_t size ) {
+	bool place_item( const std::vector< exception_t >& exceptions, const setting_info_t& info, std::size_t index,
+	                 char* label, std::size_t size ) {
 		if( index >= exceptions.size( ) )
 			return false;
 
-		copy_text( label, size, place_label( exceptions[ index ].m_place ) + ": " + SettingsModel::value_text( info, exceptions[ index ].m_value ) );
+		copy_text( label, size,
+		           place_label( exceptions[ index ].m_place ) + ": " +
+		               SettingsModel::value_text( info, exceptions[ index ].m_value ) );
 		return true;
 	}
 
@@ -838,7 +920,8 @@ namespace p2sr::settings {
 	bool FeatureSettings::practice_locked( setting_id_t setting ) const {
 		const setting_info_t* info  = m_installed ? m_config->info( setting ) : nullptr;
 		const feature_t       owner = info ? owner_of( info->m_name ) : feature_t::count;
-		return owner != feature_t::count && feature_info( owner ).m_run_status == run_status_t::practice_only && run_mode( );
+		return owner != feature_t::count && feature_info( owner ).m_run_status == run_status_t::practice_only &&
+		       run_mode( );
 	}
 
 	std::size_t FeatureSettings::practice_sections( const char** sections, std::size_t capacity ) const {
@@ -872,10 +955,10 @@ namespace p2sr::settings {
 
 		const feature_t which = feature_of( setting );
 		if( which == feature_t::count ) {
-			m_plain_holds.erase( std::remove_if( m_plain_holds.begin( ), m_plain_holds.end( ), [ & ]( const plain_hold_t& held ) {
-				                     return held.m_setting == setting;
-			                     } ),
-			                     m_plain_holds.end( ) );
+			m_plain_holds.erase(
+			    std::remove_if( m_plain_holds.begin( ), m_plain_holds.end( ),
+			                    [ & ]( const plain_hold_t& held ) { return held.m_setting == setting; } ),
+			    m_plain_holds.end( ) );
 			if( hold != hold_t::none )
 				m_plain_holds.push_back( { setting, hold } );
 			apply_plain( setting );
@@ -913,7 +996,8 @@ namespace p2sr::settings {
 				return 0;
 
 			const bool toggle = feature_info( which ).m_maximum <= 1;
-			return row_offer::places | ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : row_offer::value_bind );
+			return row_offer::places |
+			       ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : row_offer::value_bind );
 		}
 
 		// the switch for all performance rows has no value of its own to limit.
@@ -924,14 +1008,16 @@ namespace p2sr::settings {
 
 		const setting_type_t type   = m_config->info( setting )->m_type;
 		const bool           number = type == setting_type_t::integer || type == setting_type_t::decimal;
-		return row_offer::places | ( type == setting_type_t::toggle ? row_offer::toggle_bind | row_offer::hold_binds : number ? row_offer::value_bind
-		                                                                                                                      : 0u );
+		return row_offer::places | ( type == setting_type_t::toggle ? row_offer::toggle_bind | row_offer::hold_binds
+		                             : number                       ? row_offer::value_bind
+		                                                            : 0u );
 	}
 
 	std::uint32_t FeatureSettings::row_menu( void* context, setting_id_t setting, char* tag, std::size_t size ) {
 		const auto&                      self       = *static_cast< const FeatureSettings* >( context );
 		const std::vector< exception_t > exceptions = self.places( setting );
-		copy_text( tag, size, exceptions.empty( ) ? std::string{ } : places_tag( exceptions, *self.m_config->info( setting ) ) );
+		copy_text( tag, size,
+		           exceptions.empty( ) ? std::string{ } : places_tag( exceptions, *self.m_config->info( setting ) ) );
 		return self.offers( setting );
 	}
 
@@ -941,7 +1027,8 @@ namespace p2sr::settings {
 
 		bool on{ };
 		for( std::size_t index = 0; index < feature_count; ++index )
-			on = on || ( performance_row( static_cast< feature_t >( index ) ) && m_ids[ index ] != invalid_setting && value( index ) > row_minimum( static_cast< feature_t >( index ) ) );
+			on = on || ( performance_row( static_cast< feature_t >( index ) ) && m_ids[ index ] != invalid_setting &&
+			             value( index ) > row_minimum( static_cast< feature_t >( index ) ) );
 
 		m_writing          = true;
 		const bool written = m_config->toggle( m_performance ) != on && m_config->set_toggle( m_performance, on );
@@ -958,11 +1045,13 @@ namespace p2sr::settings {
 			bool on{ };
 			for( std::size_t member = 0; member < group_rows[ slot ].m_count; ++member ) {
 				const auto index = static_cast< std::size_t >( group_rows[ slot ].m_members[ member ] );
-				on               = on || ( m_ids[ index ] != invalid_setting && value( index ) > row_minimum( group_rows[ slot ].m_members[ member ] ) );
+				on               = on || ( m_ids[ index ] != invalid_setting &&
+                             value( index ) > row_minimum( group_rows[ slot ].m_members[ member ] ) );
 			}
 
 			m_writing = true;
-			written   = ( m_config->toggle( m_groups[ slot ] ) != on && m_config->set_toggle( m_groups[ slot ], on ) ) || written;
+			written = ( m_config->toggle( m_groups[ slot ] ) != on && m_config->set_toggle( m_groups[ slot ], on ) ) ||
+			          written;
 			m_writing = false;
 		}
 
@@ -979,7 +1068,7 @@ namespace p2sr::settings {
 		const int  stored  = std::max< int >( value, row_minimum( which ) );
 		const bool session = m_session && m_session->session( m_ids[ index ] );
 		m_writing          = true;
-		const bool ok      = session                                 ? m_session->set( m_ids[ index ], stored )
+		const bool ok      = session ? m_session->set( m_ids[ index ], stored )
 		                     : feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], stored != 0 )
 		                                                             : m_config->set_integer( m_ids[ index ], stored );
 		m_writing          = false;
@@ -1042,7 +1131,8 @@ namespace p2sr::settings {
             const char* reason = sources.m_reason ? sources.m_reason( sources.m_context, which ) : nullptr;
             if( !reason || !reason[ 0 ] )
                 reason = "it couldn't start in this game session";
-            std::snprintf( note, size, "Unavailable: %.*s", static_cast< int >( without_unavailable( reason ) ), reason );
+            std::snprintf( note, size, "Unavailable: %.*s", static_cast< int >( without_unavailable( reason ) ),
+			                     reason );
             return true;
 		};
 
@@ -1050,7 +1140,8 @@ namespace p2sr::settings {
 		if( setting == self.m_performance && setting != invalid_setting ) {
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const auto which = static_cast< feature_t >( index );
-				if( performance_row( which ) && self.m_ids[ index ] != invalid_setting && ( !sources.m_available || sources.m_available( sources.m_context, which ) ) )
+				if( performance_row( which ) && self.m_ids[ index ] != invalid_setting &&
+				    ( !sources.m_available || sources.m_available( sources.m_context, which ) ) )
 					return false;
 			}
 
@@ -1065,8 +1156,8 @@ namespace p2sr::settings {
 			bool               pending{ };
 			for( std::size_t member = 0; member < group.m_count; ++member ) {
 				const feature_t which = group.m_members[ member ];
-				works                 = works || !sources.m_available || sources.m_available( sources.m_context, which );
-				pending               = pending || feature_info( which ).m_run_status == run_status_t::pending_approval;
+				works   = works || !sources.m_available || sources.m_available( sources.m_context, which );
+				pending = pending || feature_info( which ).m_run_status == run_status_t::pending_approval;
 			}
 			if( !works )
 				return unavailable( group.m_members[ 0 ] );
@@ -1082,19 +1173,19 @@ namespace p2sr::settings {
 			if( !place || !info )
 				return false;
 
-			copy_text( note, size, place_label( place->m_place ) + " here: " + SettingsModel::value_text( *info, place->m_value ) );
+			copy_text( note, size,
+			           place_label( place->m_place ) + " here: " + SettingsModel::value_text( *info, place->m_value ) );
 			return true;
 		};
 
 		// a locked section: the row keeps the value it has and only
 		// fades; the note is once under the heading (heading_state).
-		const auto section_locked = [ & ] {
-			return self.section_lock( setting ) != nullptr;
-		};
+		const auto section_locked = [ & ] { return self.section_lock( setting ) != nullptr; };
 
 		// what a feature that works still needs.
 		const auto needs = [ & ]( feature_t owner ) {
-			const char* need = owner != feature_t::count && sources.m_need ? sources.m_need( sources.m_context, owner ) : nullptr;
+			const char* need = owner != feature_t::count && sources.m_need ? sources.m_need( sources.m_context, owner )
+			                                                               : nullptr;
 			if( !need || !need[ 0 ] )
 				return false;
 			copy_text( note, size, need );
@@ -1108,7 +1199,8 @@ namespace p2sr::settings {
 			if( section_locked( ) || self.practice_locked( setting ) )
 				return true;
 			const setting_info_t* info = self.m_config->info( setting );
-			if( const char* lock = info && sources.m_locked ? sources.m_locked( sources.m_context, info->m_name ) : nullptr ) {
+			if( const char* lock = info && sources.m_locked ? sources.m_locked( sources.m_context, info->m_name )
+			                                                : nullptr ) {
 				copy_text( note, size, lock );
 				return true;
 			}
@@ -1117,7 +1209,8 @@ namespace p2sr::settings {
 			// a row that follows another says so while that one is off.
 			for( const dependent_t& dependent : dependents ) {
 				const setting_id_t parent = self.m_config->find( dependent.m_parent );
-				if( info && std::strcmp( info->m_name, dependent.m_setting ) == 0 && parent != invalid_setting && !self.m_config->toggle( parent ) ) {
+				if( info && std::strcmp( info->m_name, dependent.m_setting ) == 0 && parent != invalid_setting &&
+				    !self.m_config->toggle( parent ) ) {
 					copy_text( note, size, dependent.m_note );
 					return true;
 				}
@@ -1150,7 +1243,8 @@ namespace p2sr::settings {
 		// row is off in Run mode, and the note says so there.
 		const int minimum = feature_info( which ).m_run_minimum;
 		if( minimum > 0 && mode == run_mode_t::run ) {
-			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off", minimum, minimum - 1 );
+			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off", minimum,
+			               minimum - 1 );
 			return false;
 		}
 		if( status == run_status_t::pending_approval )

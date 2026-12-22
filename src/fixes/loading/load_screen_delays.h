@@ -17,7 +17,8 @@ namespace p2sr {
 	    "ui_loadingscreen_transition_time",
 	    "ui_loadingscreen_mintransition_time",
 	};
-	inline constexpr std::size_t load_screen_delay_count{ sizeof( load_screen_delay_cvars ) / sizeof( load_screen_delay_cvars[ 0 ] ) };
+	inline constexpr std::size_t load_screen_delay_count{ sizeof( load_screen_delay_cvars ) /
+	                                                      sizeof( load_screen_delay_cvars[ 0 ] ) };
 
 	// "<name> <value>", the console line that sets one; false when it doesn't fit.
 	bool format_cvar_command( const char* name, const char* value, char* out, std::size_t size ) noexcept;

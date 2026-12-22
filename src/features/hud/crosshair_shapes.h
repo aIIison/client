@@ -89,8 +89,9 @@ namespace p2sr::crosshair {
 		bool m_placed[ 2 ]{ };
 
 		bool operator==( const quickhud_state_t& other ) const noexcept {
-			return m_held == other.m_held && m_can_fire[ 0 ] == other.m_can_fire[ 0 ] && m_can_fire[ 1 ] == other.m_can_fire[ 1 ] &&
-			       m_placed[ 0 ] == other.m_placed[ 0 ] && m_placed[ 1 ] == other.m_placed[ 1 ];
+			return m_held == other.m_held && m_can_fire[ 0 ] == other.m_can_fire[ 0 ] &&
+			       m_can_fire[ 1 ] == other.m_can_fire[ 1 ] && m_placed[ 0 ] == other.m_placed[ 0 ] &&
+			       m_placed[ 1 ] == other.m_placed[ 1 ];
 		}
 		bool operator!=( const quickhud_state_t& other ) const noexcept {
 			return !( *this == other );
@@ -113,7 +114,8 @@ namespace p2sr::crosshair {
 	// hidden or no portal gun is held; a side for each portal the gun can fire, filled
 	// while that portal is placed and an outline while it isn't. brackets
 	// show an unplaced portal at a third of its alpha.
-	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale, rect_list_t& out ) noexcept;
+	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale,
+	                     rect_list_t& out ) noexcept;
 
 	// a colour setting's text (util/colour.h's parse_hex_colour: "#RRGGBB",
 	// with two more digits for its alpha, "#RRGGBBAA", or the short

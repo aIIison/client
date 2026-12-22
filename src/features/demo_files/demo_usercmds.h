@@ -58,5 +58,6 @@ namespace p2sr::demos {
 
 	// the last command of a slot recorded on or before a demo tick; null
 	// before the first. commands is in file order, so ticks don't go down.
-	const demo_usercmd_t* usercmd_at( const std::vector< demo_usercmd_t >& commands, std::int32_t tick, std::uint8_t slot = 0 ) noexcept;
+	const demo_usercmd_t* usercmd_at( const std::vector< demo_usercmd_t >& commands, std::int32_t tick,
+	                                  std::uint8_t slot = 0 ) noexcept;
 }

@@ -180,7 +180,8 @@ namespace p2sr::console {
 		// it, each by name. once a space follows the word only the entry
 		// that is exactly it matches, so its help stays up while the
 		// arguments are typed. nothing for blank input.
-		std::size_t match( const char* typed, const command_entry_t** out, std::size_t max, std::size_t first = 0 ) const;
+		std::size_t match( const char* typed, const command_entry_t** out, std::size_t max,
+		                   std::size_t first = 0 ) const;
 
 		// how many entries match typed, as match lists them.
 		std::size_t total( const char* typed ) const;
@@ -260,7 +261,8 @@ namespace p2sr::console {
 	// line), oldest first. each line ends in '\n' but the last; a long
 	// print's continuation follows the slot before it without one.
 	// the number of lines it takes goes into lines.
-	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection, std::size_t& lines );
+	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection,
+	                            std::size_t& lines );
 
 	// one shown line of the log, as the screen binds it: its whole text, and
 	// the same split around the selected part.

@@ -118,7 +118,8 @@ namespace p2sr::recorded_partner {
 		// the recorded partner: the player it drives (-1 none), and its run's
 		// clock on a map (false while it plays none there).
 		std::int32_t ( *m_partner_slot )( void* context );
-		bool ( *m_partner_clock )( void* context, const char* map, std::int32_t& run_start, std::int32_t& timer_seen, std::int32_t& last_command );
+		bool ( *m_partner_clock )( void* context, const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
+		                           std::int32_t& last_command );
 		// the game's root an adapting drive's links come from (adapt( ), #1499),
 		// asked at each load, as the partner's (optional).
 		std::string ( *m_game_root )( );
@@ -138,7 +139,8 @@ namespace p2sr::recorded_partner {
 		// start of its map; run_ticks is the run's time, 0 when not known, other
 		// the other robot's demo of the run, empty for none.
 		// false, saying why, when slot isn't 0 or 1 or there is no such file.
-		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks, const std::string& other = { } );
+		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks,
+		            const std::string& other = { } );
 
 		// player slot's run waits ticks server ticks at into ticks into the
 		// run: a player slower than the run, for the recorded

@@ -91,7 +91,8 @@ namespace p2sr::game_options {
 		// the player's custom actions, for their section on Controls:
 		// the index'th one's bind command and name; false past the last.
 		// null for none.
-		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size );
+		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size,
+		                           char* name, std::size_t name_size );
 
 		// the custom actions' "Key does..." steps, for Your keys:
 		// the index'th one; false past the last. null for none.
@@ -123,23 +124,25 @@ namespace p2sr::game_options {
 		// row's place in the sub-sections, the keyboard's order and the
 		// search, and the page shows the row itself in Settings' own row
 		// markup (SettingsScreen::show_page_rows).
-		bool         m_client;
-		std::int32_t m_seg;         // the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
-		bool         m_on;          // a toggle's value
-		bool         m_capturing;   // a key row waiting for a key
-		bool         m_owned;       // a Your keys entry with a row or custom action to go to
-		bool         m_conflict;    // a note that needs reading
-		bool         m_disabled;    // can't change right now (m_note says why)
-		bool         m_resettable;  // has a default: Reset, and Restore defaults, set it
-		bool         m_at_default;  // holds its default (Reset has nothing to do)
-		float        m_number;      // a number's value, as the game holds it
-		float        m_minimum;
-		float        m_maximum;
-		char         m_label[ 48 ];
-		char         m_description[ 160 ];
-		char         m_value[ 48 ];                  // what the control shows
-		char         m_range[ 32 ];                  // a number's range, as on Settings' rows: "0% to 100%"
-		char         m_note[ 96 ];                   // why the row can't change, a key it couldn't add, or under a heading what an empty sub-section is for
+		bool m_client;
+		std::int32_t
+		    m_seg;  // the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
+		bool  m_on;          // a toggle's value
+		bool  m_capturing;   // a key row waiting for a key
+		bool  m_owned;       // a Your keys entry with a row or custom action to go to
+		bool  m_conflict;    // a note that needs reading
+		bool  m_disabled;    // can't change right now (m_note says why)
+		bool  m_resettable;  // has a default: Reset, and Restore defaults, set it
+		bool  m_at_default;  // holds its default (Reset has nothing to do)
+		float m_number;      // a number's value, as the game holds it
+		float m_minimum;
+		float m_maximum;
+		char  m_label[ 48 ];
+		char  m_description[ 160 ];
+		char  m_value[ 48 ];  // what the control shows
+		char  m_range[ 32 ];  // a number's range, as on Settings' rows: "0% to 100%"
+		char  m_note
+		    [ 96 ];  // why the row can't change, a key it couldn't add, or under a heading what an empty sub-section is for
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
@@ -178,7 +181,8 @@ namespace p2sr::game_options {
 	// first or last row when focus isn't one of them. -1 when there are none.
 	inline constexpr std::int32_t focus_first{ -2 };
 	inline constexpr std::int32_t focus_last{ 2 };
-	std::int32_t                  next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section, std::int32_t focus, std::int32_t move ) noexcept;
+	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section,
+	                         std::int32_t focus, std::int32_t move ) noexcept;
 
 	// a resolution as the list shows it: "1920 Ã— 1080 (16:9)"; an unusual
 	// ratio shows reduced when its terms are small ("1280 Ã— 768 (5:3)").
@@ -290,7 +294,7 @@ namespace p2sr::game_options {
 		// the game holds (choice_count( ) for none, e.g. a custom value).
 		// choose applies an entry as step( ) does.
 		std::size_t choice_count( std::size_t option ) const noexcept;
-		bool        choice_label( std::size_t option, std::size_t index, char* buffer, std::size_t size ) const noexcept;
+		bool choice_label( std::size_t option, std::size_t index, char* buffer, std::size_t size ) const noexcept;
 		std::size_t current_choice( std::size_t option ) const noexcept;
 		bool        choose( std::size_t option, std::size_t index );
 
@@ -545,16 +549,16 @@ namespace p2sr::game_options {
 		// binds command to code too, after what the key does already.
 		bool also_bind( std::int32_t code, const char* command );
 
-		sources_t                                                                          m_sources{ };
-		std::array< value_t, max_options >                                                 m_values{ };
-		video_mode_t                                                                       m_video{ };
-		bool                                                                               m_video_known{ };
-		std::array< os::display_size_t, os::max_display_sizes >                            m_display_sizes{ };
-		std::size_t                                                                        m_display_size_count{ };
-		std::array< os::display_size_t, os::max_display_sizes + 1 >                        m_resolutions{ };
-		std::size_t                                                                        m_resolution_count{ };
-		display_mode_t                                                                     m_display{ display_mode_t::unknown };  // picked here when the engine can't say
-		bind_table_t                                                                       m_binds{ };
+		sources_t                                                   m_sources{ };
+		std::array< value_t, max_options >                          m_values{ };
+		video_mode_t                                                m_video{ };
+		bool                                                        m_video_known{ };
+		std::array< os::display_size_t, os::max_display_sizes >     m_display_sizes{ };
+		std::size_t                                                 m_display_size_count{ };
+		std::array< os::display_size_t, os::max_display_sizes + 1 > m_resolutions{ };
+		std::size_t                                                 m_resolution_count{ };
+		display_mode_t m_display{ display_mode_t::unknown };  // picked here when the engine can't say
+		bind_table_t   m_binds{ };
 		std::array< setting_bind_row_t, max_setting_binds >                                m_setting_binds{ };
 		std::size_t                                                                        m_setting_bind_count{ };
 		std::array< custom_action_row_t, max_custom_actions >                              m_custom_actions{ };
@@ -568,18 +572,18 @@ namespace p2sr::game_options {
 		std::array< std::array< settings::page_slot_t, max_client_sections >, page_count > m_slots{ };
 		std::array< std::size_t, page_count >                                              m_slot_count{ };
 		std::size_t                                                                        m_capturing{ no_option };
-		std::array< char, 96 >                                                             m_last_note{ };  // why the last key couldn't be added
-		std::size_t                                                                        m_last_option{ no_option };
-		std::array< option_row_t, max_rows >                                               m_rows{ };
-		std::size_t                                                                        m_count{ };
-		std::array< option_section_t, max_sections >                                       m_sections{ };
-		std::size_t                                                                        m_section_count{ };
-		std::vector< value_change_t >                                                      m_undo_values;
-		std::vector< bind_change_t >                                                       m_undo_binds;
-		std::array< char, 96 >                                                             m_undo_text{ };
-		std::uint32_t                                                                      m_undo_serial{ };
-		bool                                                                               m_trial{ };
-		std::uint32_t                                                                      m_trial_serial{ };
-		video_mode_t                                                                       m_trial_from{ };  // the mode before the trial
+		std::array< char, 96 >                       m_last_note{ };  // why the last key couldn't be added
+		std::size_t                                  m_last_option{ no_option };
+		std::array< option_row_t, max_rows >         m_rows{ };
+		std::size_t                                  m_count{ };
+		std::array< option_section_t, max_sections > m_sections{ };
+		std::size_t                                  m_section_count{ };
+		std::vector< value_change_t >                m_undo_values;
+		std::vector< bind_change_t >                 m_undo_binds;
+		std::array< char, 96 >                       m_undo_text{ };
+		std::uint32_t                                m_undo_serial{ };
+		bool                                         m_trial{ };
+		std::uint32_t                                m_trial_serial{ };
+		video_mode_t                                 m_trial_from{ };  // the mode before the trial
 	};
 }

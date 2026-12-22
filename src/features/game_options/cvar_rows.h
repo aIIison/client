@@ -106,7 +106,8 @@ namespace p2sr::game_options {
 		bool           m_ready{ };
 		bool           m_installed{ };
 		group_t        m_walk{ { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" }, 3, 175.0f, { }, 0.0f, false };
-		group_t        m_light{ { "mat_ambient_light_r", "mat_ambient_light_g", "mat_ambient_light_b" }, 3, 0.0f, { }, 0.0f, false };
-		group_t        m_funnel{ { "sv_player_funnel_into_portals" }, 1, 1.0f, { }, 0.0f, false };
+		group_t        m_light{
+		           { "mat_ambient_light_r", "mat_ambient_light_g", "mat_ambient_light_b" }, 3, 0.0f, { }, 0.0f, false };
+		group_t m_funnel{ { "sv_player_funnel_into_portals" }, 1, 1.0f, { }, 0.0f, false };
 	};
 }

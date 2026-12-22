@@ -30,8 +30,8 @@ namespace p2sr {
 	// reads them only from a guest of that protocol or later.
 	inline constexpr std::int32_t                 coop_settings_protocol{ 3 };
 	inline constexpr const char*                  coop_setting_none{ "0" };
-	inline constexpr std::array< const char*, 5 > coop_link_settings{ "p2sr_coop_pb", "p2sr_coop_reset", "p2sr_coop_spawn", "p2sr_coop_restart",
-	                                                                  "p2sr_coop_swap" };
+	inline constexpr std::array< const char*, 5 > coop_link_settings{
+	    "p2sr_coop_pb", "p2sr_coop_reset", "p2sr_coop_spawn", "p2sr_coop_restart", "p2sr_coop_swap" };
 
 	// a coop guest's bookmarks: only the host's server can move a
 	// player, so a guest asks a host of protocol 4 or later to move its own,
@@ -110,7 +110,8 @@ namespace p2sr {
 	// ping on the way out, the loss on the way in, and the choke on the
 	// server's way out (the host's outgoing flow, the guest's incoming one).
 	// a number that isn't finite reads 0; the shares stay in 0 to 1.
-	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen, sdk::INetChannelInfo* channel ) noexcept;
+	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen,
+	                                        sdk::INetChannelInfo* channel ) noexcept;
 
 	// which teams touched the end flags, from the end node's skin: 3 none,
 	// 2 the second team only, 1 the first only, 0 both. false for any
@@ -158,7 +159,8 @@ namespace p2sr {
 	// videos"): the movies the game plays over a coop level change through
 	// playvideo_end_level_transition. the client's loading screen covers the
 	// load instead, so these never start. any other video plays as before.
-	inline constexpr const char* coop_loading_videos[]{ "coop_bots_load", "coop_bots_load_wave", "coop_bluebot_load", "coop_orangebot_load" };
+	inline constexpr const char* coop_loading_videos[]{ "coop_bots_load", "coop_bots_load_wave", "coop_bluebot_load",
+	                                                    "coop_orangebot_load" };
 	bool                         coop_loading_video( const char* name ) noexcept;
 
 	// the AMC intro (docs/re/coop.md "The AMC intro"): mp_coop_start's
@@ -265,14 +267,10 @@ namespace p2sr {
 		std::uint32_t m_bit;
 	};
 	inline constexpr client_button_t client_buttons[ client_button_count ]{
-	    { "attack", button_attack },
-	    { "jump", button_jump },
-	    { "duck", button_duck },
-	    { "forward", button_forward },
-	    { "back", button_back },
-	    { "use", button_use },
-	    { "moveleft", button_move_left },
-	    { "moveright", button_move_right },
+	    { "attack", button_attack },      { "jump", button_jump },
+	    { "duck", button_duck },          { "forward", button_forward },
+	    { "back", button_back },          { "use", button_use },
+	    { "moveleft", button_move_left }, { "moveright", button_move_right },
 	    { "attack2", button_attack2 },
 	};
 

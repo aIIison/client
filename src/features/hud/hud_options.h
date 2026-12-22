@@ -33,8 +33,9 @@ namespace p2sr::hud {
 		std::int32_t            m_step;     // number only: what - and + move it by, and the values it takes
 		const setting_choice_t* m_choices;  // choice only: ids saved, labels shown
 		std::size_t             m_choice_count;
-		const char*             m_unit;   // number only, after the value ("%", "u/s"); null for none
-		const char*             m_group;  // a heading over this option that starts a group of the ones after it ("Graphs"); null for none
+		const char*             m_unit;  // number only, after the value ("%", "u/s"); null for none
+		const char*
+		    m_group;  // a heading over this option that starts a group of the ones after it ("Graphs"); null for none
 	};
 
 	// an element's own options at most, and the choices one may offer (the
@@ -120,8 +121,10 @@ namespace p2sr::hud {
 	// parse_setting is false, and leaves both alone, for a placement it
 	// can't read; a setting from before the options reads as every
 	// option at its default.
-	std::string format_setting( const placement_t& placement, const option_table_t& table, const option_values_t& values );
-	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement, option_values_t& values );
+	std::string format_setting( const placement_t& placement, const option_table_t& table,
+	                            const option_values_t& values );
+	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement,
+	                           option_values_t& values );
 
 	// how the editor shows a value: "120%", "500 u/s", a choice's label, "On" or "Off".
 	void format_value( const option_t& option, std::int32_t value, char* buffer, std::size_t size ) noexcept;

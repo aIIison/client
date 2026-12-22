@@ -11,7 +11,8 @@
 
 namespace p2sr::demos {
 	namespace {
-		constexpr setting_choice_t mode_choices[]{ { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
+		constexpr setting_choice_t mode_choices[]{
+		    { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
 
 		bool space( char c ) noexcept {
 			return std::isspace( static_cast< unsigned char >( c ) ) != 0;
@@ -59,7 +60,8 @@ namespace p2sr::demos {
 		std::vector< std::string > list;
 		std::string                entry;
 		const auto                 add = [ & ] {
-            if( !entry.empty( ) && entry.front( ) != '+' && entry.front( ) != '-' && std::find( list.begin( ), list.end( ), entry ) == list.end( ) )
+            if( !entry.empty( ) && entry.front( ) != '+' && entry.front( ) != '-' &&
+                std::find( list.begin( ), list.end( ), entry ) == list.end( ) )
                 list.push_back( entry );
             entry.clear( );
 		};
@@ -74,7 +76,8 @@ namespace p2sr::demos {
 		return list;
 	}
 
-	bool command_blocked( command_block_t mode, const std::vector< std::string >& list, std::string_view statement ) noexcept {
+	bool command_blocked( command_block_t mode, const std::vector< std::string >& list,
+	                      std::string_view statement ) noexcept {
 		const std::string_view name = name_of( statement );
 		if( mode == command_block_t::off || name.empty( ) || input_command( name ) )
 			return false;
@@ -93,7 +96,8 @@ namespace p2sr::demos {
 		return false;
 	}
 
-	std::size_t filter_command_line( command_block_t mode, const std::vector< std::string >& list, const char* line, char* out, std::size_t size ) noexcept {
+	std::size_t filter_command_line( command_block_t mode, const std::vector< std::string >& list, const char* line,
+	                                 char* out, std::size_t size ) noexcept {
 		if( !out || size == 0 )
 			return 0;
 
@@ -154,13 +158,16 @@ namespace p2sr::demos {
 		remove( );
 		m_mode_id = config.find( mode_setting );
 		if( m_mode_id == invalid_setting )
-			m_mode_id = config.add( { mode_setting, "client", "Demos", "Block demo commands",
-			                          "Stops commands a demo carries from changing your setup as it plays: the ones on the list, or all. Its input commands, and the ones coop timing needs, still run.",
-			                          setting_type_t::choice, 0.0, 0.0, 0.0, "all", mode_choices, std::size( mode_choices ) } );
+			m_mode_id =
+			    config.add( { mode_setting, "client", "Demos", "Block demo commands",
+			                  "Stops commands a demo carries from changing your setup as it plays: the ones on the "
+			                  "list, or all. Its input commands, and the ones coop timing needs, still run.",
+			                  setting_type_t::choice, 0.0, 0.0, 0.0, "all", mode_choices, std::size( mode_choices ) } );
 		m_list_id = config.find( list_setting );
 		if( m_list_id == invalid_setting )
 			m_list_id = config.add( { list_setting, "client", "Demos", "Blocked demo commands",
-			                          "Command names, or the start of names (m_ is every mouse setting), separated by commas. Used when Block demo commands is set to the list.",
+			                          "Command names, or the start of names (m_ is every mouse setting), separated by "
+			                          "commas. Used when Block demo commands is set to the list.",
 			                          setting_type_t::text, 0.0, 0.0, 0.0, default_blocked_commands } );
 		if( m_mode_id == invalid_setting || m_list_id == invalid_setting || !config.add_listener( &on_change, this ) ) {
 			m_mode_id = m_list_id = invalid_setting;
@@ -183,8 +190,9 @@ namespace p2sr::demos {
 
 	void CommandBlock::read( ) {
 		const char* mode = m_config->text( m_mode_id );
-		m_mode           = std::strcmp( mode, "off" ) == 0 ? command_block_t::off : std::strcmp( mode, "all" ) == 0 ? command_block_t::all
-		                                                                                                            : command_block_t::list;
+		m_mode           = std::strcmp( mode, "off" ) == 0   ? command_block_t::off
+		                   : std::strcmp( mode, "all" ) == 0 ? command_block_t::all
+		                                                     : command_block_t::list;
 		m_list           = parse_command_list( m_config->text( m_list_id ) );
 	}
 
@@ -195,10 +203,12 @@ namespace p2sr::demos {
 	}
 
 	const char* CommandBlock::filter( const char* line ) noexcept {
-		if( m_mode == command_block_t::off || !line || filter_command_line( m_mode, m_list, line, m_line, sizeof( m_line ) ) == 0 )
+		if( m_mode == command_block_t::off || !line ||
+		    filter_command_line( m_mode, m_list, line, m_line, sizeof( m_line ) ) == 0 )
 			return line;
 
-		console_detail( "[p2sr] demo: blocked its command \"%s\"%s%s%s\n", line, m_line[ 0 ] ? ", running \"" : "", m_line, m_line[ 0 ] ? "\"" : "" );
+		console_detail( "[p2sr] demo: blocked its command \"%s\"%s%s%s\n", line, m_line[ 0 ] ? ", running \"" : "",
+		                m_line, m_line[ 0 ] ? "\"" : "" );
 		return m_line;
 	}
 
@@ -206,13 +216,16 @@ namespace p2sr::demos {
 		return static_cast< CommandBlock* >( context )->filter( line );
 	}
 
-	bool read_console_commands( const std::uint8_t* bytes, std::size_t size, std::vector< console_command_t >& commands ) {
+	bool read_console_commands( const std::uint8_t* bytes, std::size_t size,
+	                            std::vector< console_command_t >& commands ) {
 		commands.clear( );
 		demo_header_t header{ };
-		return parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+		return parse_header( bytes, size, header ) &&
+		       walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
 			       if( frame.m_command == command_console && frame.m_body_size > 0 ) {
 				       const auto* text = reinterpret_cast< const char* >( frame.m_body );
-				       commands.push_back( { frame.m_tick, std::string( text, std::find( text, text + frame.m_body_size, '\0' ) ) } );
+				       commands.push_back(
+				           { frame.m_tick, std::string( text, std::find( text, text + frame.m_body_size, '\0' ) ) } );
 			       }
 			       return true;
 		       } );

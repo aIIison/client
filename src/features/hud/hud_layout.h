@@ -101,7 +101,8 @@ namespace p2sr::hud {
 	};
 
 	// the element's box for a layout, its size and the screen's.
-	box_t layout_box( const layout_t& layout, float width, float height, float screen_width, float screen_height ) noexcept;
+	box_t layout_box( const layout_t& layout, float width, float height, float screen_width,
+	                  float screen_height ) noexcept;
 
 	// the layout that puts a box where it is, measured from the given anchor.
 	layout_t box_layout( const box_t& box, anchor_t anchor, float screen_width, float screen_height ) noexcept;
@@ -155,7 +156,8 @@ namespace p2sr::hud {
 	// (margin pixels), and the edges and centres of the other boxes. the
 	// guides are every target line the snapped box lines up with. distance 0
 	// snaps nothing (Alt while dragging) and shows no guides.
-	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width, float screen_height, float margin, float distance ) noexcept;
+	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width,
+	                 float screen_height, float margin, float distance ) noexcept;
 
 	// a box resized by a handle at its bottom-right corner held at x, y,
 	// its top-left corner staying put. it keeps its shape (the size
@@ -165,6 +167,7 @@ namespace p2sr::hud {
 	// stays between least and most of the box's, and the box on the screen.
 	// the guides are what the final box lines up with; distance 0 snaps
 	// nothing and shows no guides.
-	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others, std::size_t other_count, float screen_width, float screen_height, float margin,
+	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others,
+	                    std::size_t other_count, float screen_width, float screen_height, float margin,
 	                    float distance ) noexcept;
 }

@@ -9,8 +9,10 @@ namespace p2sr {
 	    : m_name{ command_name }, m_help{ command_help }, m_flags{ command_flags } {
 	}
 
-	con_command_t::con_command_t( const char* command_name, const char* command_help, callback_fn_t command_callback, int command_flags )
-	    : con_command_base_t{ command_name, command_help, command_flags }, m_callback{ command_callback }, m_callback_flags{ new_callback } {
+	con_command_t::con_command_t( const char* command_name, const char* command_help, callback_fn_t command_callback,
+	                              int command_flags )
+	    : con_command_base_t{ command_name, command_help, command_flags }, m_callback{ command_callback },
+	      m_callback_flags{ new_callback } {
 	}
 
 	bool ConsoleCommandRegistry::connect( sdk::ICvar* cvar ) {
@@ -31,7 +33,8 @@ namespace p2sr {
 		return m_command_vmt != nullptr;
 	}
 
-	bool ConsoleCommandRegistry::add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion, int flags ) {
+	bool ConsoleCommandRegistry::add( const char* name, const char* help, callback_fn_t callback,
+	                                  completion_fn_t completion, int flags ) {
 		// Source expects the object layout declared in console_commands.h.
 		if( !m_cvar || !m_command_vmt || !callback )
 			return false;
@@ -114,10 +117,12 @@ namespace p2sr {
 		// only a command that takes a CCommand, no callback interface, and
 		// whose callback is in executable memory: a ConVar's VMT at that
 		// offset is in read-only data.
-		if( !( command->m_callback_flags & con_command_t::new_callback ) || ( command->m_callback_flags & con_command_t::callback_interface ) || !command->m_callback )
+		if( !( command->m_callback_flags & con_command_t::new_callback ) ||
+		    ( command->m_callback_flags & con_command_t::callback_interface ) || !command->m_callback )
 			return nullptr;
 		os::region_t region{ };
-		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) || !os::executable( region.m_protection ) )
+		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) ||
+		    !os::executable( region.m_protection ) )
 			return nullptr;
 		return command;
 	}

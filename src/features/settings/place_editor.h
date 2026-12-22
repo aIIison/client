@@ -71,7 +71,8 @@ namespace p2sr::settings {
 		// the rows behind it (FeatureSettings::places, set_places).
 		struct source_t {
 			std::vector< exception_t > ( *m_places )( void* context, setting_id_t setting ){ };
-			bool ( *m_set_places )( void* context, setting_id_t setting, const std::vector< exception_t >& exceptions ){ };
+			bool ( *m_set_places )( void* context, setting_id_t setting,
+			                        const std::vector< exception_t >& exceptions ){ };
 			void* m_context{ };
 		};
 
@@ -171,10 +172,10 @@ namespace p2sr::settings {
 		ui_model_t                 m_model{ invalid_model };
 		std::vector< exception_t > m_exceptions;  // the row's list as last read, then the draft
 
-		static constexpr std::size_t                   bit_count{ sizeof( condition_names ) / sizeof( condition_names[ 0 ] ) };
-		std::array< place_bit_t, bit_count >           m_bits{ };         // in condition_names' order, group by group
-		std::array< std::size_t, 3 >                   m_group_sizes{ };  // each group's bits
-		std::array< std::size_t, 3 >                   m_group_shown{ };  // the same while a line is picked, else 0
+		static constexpr std::size_t         bit_count{ sizeof( condition_names ) / sizeof( condition_names[ 0 ] ) };
+		std::array< place_bit_t, bit_count > m_bits{ };         // in condition_names' order, group by group
+		std::array< std::size_t, 3 >         m_group_sizes{ };  // each group's bits
+		std::array< std::size_t, 3 >         m_group_shown{ };  // the same while a line is picked, else 0
 		std::array< place_line_t, max_exceptions + 1 > m_lines{ };
 		std::size_t                                    m_line_count{ };
 		std::vector< map_t >                           m_map_list;  // made on the first search

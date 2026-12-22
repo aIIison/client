@@ -24,7 +24,8 @@ namespace p2sr::coop_lobby {
 		case reset_mark_t::reset:
 			return online ? "Coop progress reset for both of you" : "Coop progress reset for both players";
 		case reset_mark_t::unconfirmed:
-			return "Coop progress reset. Your partner doesn't run the client: the game reset theirs too, but their game can't confirm it";
+			return "Coop progress reset. Your partner doesn't run the client: the game reset theirs too, but their "
+			       "game can't confirm it";
 		default:
 			return "Your coop progress is reset. Reset again once your partner is in, for both of you";
 		}
@@ -127,7 +128,8 @@ namespace p2sr::coop_lobby {
 	// the game's own commands, on this game's server: they reach every
 	// player in it; the dialogue flags are the server's own.
 	void ProgressReset::run( ) {
-		const reset_result_t result = reset_progress( { m_actions.m_command, m_actions.m_set_global, m_actions.m_context } );
+		const reset_result_t result =
+		    reset_progress( { m_actions.m_command, m_actions.m_set_global, m_actions.m_context } );
 		if( result == reset_result_t::refused ) {
 			fail( "The reset couldn't run: the game refused its command" );
 			return;
@@ -141,7 +143,9 @@ namespace p2sr::coop_lobby {
 
 	void ProgressReset::settle( const reset_frame_t& frame ) {
 		const coop_partner_t partner = frame.m_partner;
-		const bool           arrived = m_wait.frame( { m_actions.m_progress, m_actions.m_send, m_actions.m_confirmed, m_actions.m_context }, partner, frame.m_frame_time );
+		const bool           arrived =
+		    m_wait.frame( { m_actions.m_progress, m_actions.m_send, m_actions.m_confirmed, m_actions.m_context },
+		                  partner, frame.m_frame_time );
 		if( frame.m_host_in_map && !arrived )
 			return;
 

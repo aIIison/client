@@ -69,7 +69,8 @@ namespace p2sr::coop {
 	};
 
 	// the message with separator between its words; 0 when it doesn't fit.
-	std::size_t format_swap_message( const swap_message_t& message, char separator, char* buffer, std::size_t size ) noexcept;
+	std::size_t format_swap_message( const swap_message_t& message, char separator, char* buffer,
+	                                 std::size_t size ) noexcept;
 
 	// a host line as the guest gets it, the words after swap_line_kind.
 	// strict: false for a wrong count, an unknown word or a bad number.

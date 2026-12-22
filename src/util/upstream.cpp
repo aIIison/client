@@ -33,11 +33,14 @@ namespace p2sr::upstream {
 				}
 				return value;
 			};
-			if( text.size( ) != 20 || text[ 4 ] != '-' || text[ 7 ] != '-' || text[ 10 ] != 'T' || text[ 13 ] != ':' || text[ 16 ] != ':' || text[ 19 ] != 'Z' )
+			if( text.size( ) != 20 || text[ 4 ] != '-' || text[ 7 ] != '-' || text[ 10 ] != 'T' || text[ 13 ] != ':' ||
+			    text[ 16 ] != ':' || text[ 19 ] != 'Z' )
 				return 0;
 
-			const int year = number( 0, 4 ), month = number( 5, 2 ), day = number( 8, 2 ), hour = number( 11, 2 ), minute = number( 14, 2 ), second = number( 17, 2 );
-			if( year < 1970 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 60 )
+			const int year = number( 0, 4 ), month = number( 5, 2 ), day = number( 8, 2 ), hour = number( 11, 2 ),
+			          minute = number( 14, 2 ), second = number( 17, 2 );
+			if( year < 1970 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 ||
+			    minute > 59 || second < 0 || second > 60 )
 				return 0;
 
 			// days since 1970-01-01 in the proleptic Gregorian calendar.
@@ -76,8 +79,8 @@ namespace p2sr::upstream {
 		out = { };
 		std::string   text;
 		json::value_t root;
-		if( !read_file( ( fs::u8path( folder ) / manifest_file ).u8string( ), text ) || !json::parse( text.data( ), text.size( ), root ) ||
-		    json::text( root, "upstream" ) != ( repo ? repo : "" ) )
+		if( !read_file( ( fs::u8path( folder ) / manifest_file ).u8string( ), text ) ||
+		    !json::parse( text.data( ), text.size( ), root ) || json::text( root, "upstream" ) != ( repo ? repo : "" ) )
 			return false;
 
 		commit_t read{ json::text( root, "commit" ), json::integer( root, "committed_at" ) };
@@ -90,8 +93,9 @@ namespace p2sr::upstream {
 
 	std::string write_manifest( const char* repo, const commit_t& commit ) {
 		// a repo is owner/name and a commit 40 hex digits, so nothing here needs escaping.
-		return std::string{ "{\n  \"version\": 1,\n  \"upstream\": \"" } + ( repo ? repo : "" ) + "\",\n  \"commit\": \"" + commit.m_commit + "\",\n  \"committed_at\": " +
-		       std::to_string( commit.m_committed_at ) + "\n}\n";
+		return std::string{ "{\n  \"version\": 1,\n  \"upstream\": \"" } + ( repo ? repo : "" ) +
+		       "\",\n  \"commit\": \"" + commit.m_commit +
+		       "\",\n  \"committed_at\": " + std::to_string( commit.m_committed_at ) + "\n}\n";
 	}
 
 	bool cancelled( const options_t& options ) noexcept {
@@ -108,13 +112,15 @@ namespace p2sr::upstream {
 		request.m_sink_context = &received;
 		request.m_cancel       = options.m_cancel;
 
-		const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request ) : os::http_get( request );
+		const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request )
+		                                                     : os::http_get( request );
 		if( received.m_too_big ) {
 			problem = url + ": the answer is too large";
 			return false;
 		}
 		if( response.m_status != os::http_status_t::ok ) {
-			problem = url + ": " + os::http_status_name( response.m_status ) + ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
+			problem = url + ": " + os::http_status_name( response.m_status ) +
+			          ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
 			return false;
 		}
 
@@ -134,8 +140,9 @@ namespace p2sr::upstream {
 		if( path.empty( ) || path.front( ) == '/' || path.find( ".." ) != std::string::npos )
 			return false;
 		for( const char character : path ) {
-			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) ||
-			                   character == '_' || character == '-' || character == '.' || character == '/';
+			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
+			                   ( character >= '0' && character <= '9' ) || character == '_' || character == '-' ||
+			                   character == '.' || character == '/';
 			if( !plain )
 				return false;
 		}
@@ -143,8 +150,10 @@ namespace p2sr::upstream {
 		return true;
 	}
 
-	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old, std::string& problem ) {
-		const fs::path  target_path = fs::u8path( target ), fresh_path = fs::u8path( fresh ), old_path = fs::u8path( old );
+	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old,
+	                     std::string& problem ) {
+		const fs::path target_path = fs::u8path( target ), fresh_path = fs::u8path( fresh ),
+		               old_path = fs::u8path( old );
 		std::error_code error_code;
 		remove_folder( old_path );
 		const bool had_target = fs::exists( target_path, error_code );
@@ -168,7 +177,8 @@ namespace p2sr::upstream {
 		return true;
 	}
 
-	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options, result_t& result ) {
+	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options,
+	             result_t& result ) {
 		result               = { };
 		const fs::path root  = fs::u8path( folder );
 		const fs::path base  = root / "base";
@@ -197,9 +207,10 @@ namespace p2sr::upstream {
 		json::value_t commit;
 		if( !fetch( options, api_url( repo, "commits/HEAD" ), text, result.m_problem ) )
 			return false;
-		const json::value_t* details   = json::parse( text.data( ), text.size( ), commit ) ? json::member( commit, "commit" ) : nullptr;
+		const json::value_t* details =
+		    json::parse( text.data( ), text.size( ), commit ) ? json::member( commit, "commit" ) : nullptr;
 		const json::value_t* committer = details ? json::member( *details, "committer" ) : nullptr;
-		commit_t             latest{ json::text( commit, "sha" ), committer ? parse_utc( json::text( *committer, "date" ) ) : 0 };
+		commit_t latest{ json::text( commit, "sha" ), committer ? parse_utc( json::text( *committer, "date" ) ) : 0 };
 		if( !is_commit( latest.m_commit ) || latest.m_committed_at <= 0 ) {
 			result.m_problem = "GitHub's answer about the latest upstream commit is unreadable";
 			return false;
@@ -214,7 +225,8 @@ namespace p2sr::upstream {
 		remove_folder( fresh );
 		fs::create_directories( staging, error_code );
 		const bool ok = convert( options, latest, staging.u8string( ), fresh.u8string( ), result.m_problem ) &&
-		                replace_folder( base.u8string( ), fresh.u8string( ), ( root / "base.old" ).u8string( ), result.m_problem );
+		                replace_folder( base.u8string( ), fresh.u8string( ), ( root / "base.old" ).u8string( ),
+		                                result.m_problem );
 		remove_folder( staging );
 		remove_folder( fresh );
 		if( !ok )
@@ -229,7 +241,8 @@ namespace p2sr::upstream {
 		stop( );
 	}
 
-	bool Installer::start( install_fn_t install, update_fn_t update_fn, const char* shipped, const char* user_data, const options_t* update ) {
+	bool Installer::start( install_fn_t install, update_fn_t update_fn, const char* shipped, const char* user_data,
+	                       const options_t* update ) {
 		if( m_thread.joinable( ) )
 			return false;
 

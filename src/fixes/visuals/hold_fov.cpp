@@ -22,7 +22,8 @@ namespace p2sr {
 
 		// [address, address + size) lies inside [begin, end).
 		bool inside( std::uintptr_t address, std::size_t size, Address begin, Address end ) noexcept {
-			return address >= begin.as< std::uintptr_t >( ) && address <= end.as< std::uintptr_t >( ) && size <= end.as< std::uintptr_t >( ) - address;
+			return address >= begin.as< std::uintptr_t >( ) && address <= end.as< std::uintptr_t >( ) &&
+			       size <= end.as< std::uintptr_t >( ) - address;
 		}
 	}
 
@@ -47,7 +48,8 @@ namespace p2sr {
 		         signatures.fov_write_skip };
 	}
 
-	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& skip ) {
+	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original,
+	                       std::vector< std::uint8_t >& skip ) {
 		original.clear( );
 		skip.clear( );
 		if( !write.m_write || !write.m_skip || write.m_call < 0 )
@@ -68,7 +70,8 @@ namespace p2sr {
 		return true;
 	}
 
-	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length, const cvar_write_t& write ) noexcept {
+	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length,
+	                         const cvar_write_t& write ) noexcept {
 		if( !function || !write.m_name || !write.m_cvar_ref || !write.m_write || search_length <= 0 )
 			return { };
 
@@ -81,7 +84,8 @@ namespace p2sr {
 		const std::size_t name_size = std::strlen( write.m_name ) + 1;
 		const auto        named     = [ & ]( Address match ) {
             const auto name = match.operand< std::uintptr_t >( write.m_xref_name );
-            return inside( name, name_size, image_begin, image_end ) && std::memcmp( reinterpret_cast< const void* >( name ), write.m_name, name_size ) == 0;
+            return inside( name, name_size, image_begin, image_end ) &&
+                   std::memcmp( reinterpret_cast< const void* >( name ), write.m_name, name_size ) == 0;
 		};
 		Address construct{ };
 		Address call_site{ };
@@ -94,7 +98,7 @@ namespace p2sr {
 					construct = match;
 				}
 				const std::size_t used = match.as< std::uintptr_t >( ) - function.as< std::uintptr_t >( ) + 1;
-				match                  = used < length ? pattern::find( match.add( 1 ), length - used, bytes ) : Address{ };
+				match = used < length ? pattern::find( match.add( 1 ), length - used, bytes ) : Address{ };
 			}
 			call_site = find_once( function, length, write.m_write );
 		} catch( ... ) {
@@ -105,7 +109,8 @@ namespace p2sr {
 
 		// and the SetValue goes through that same ConVarRef.
 		const auto reference = construct.operand< std::uintptr_t >( write.m_xref_ref );
-		if( !inside( reference, sizeof( void* ), image_begin, image_end ) || call_site.operand< std::uintptr_t >( write.m_xref_write_ref ) != reference )
+		if( !inside( reference, sizeof( void* ), image_begin, image_end ) ||
+		    call_site.operand< std::uintptr_t >( write.m_xref_write_ref ) != reference )
 			return { };
 
 		std::vector< std::uint8_t > original, skip;
@@ -116,7 +121,8 @@ namespace p2sr {
 			return { };
 		}
 		const Address call = call_site.add( write.m_call );
-		if( !inside( call.as< std::uintptr_t >( ), original.size( ), image_begin, image_end ) || std::memcmp( call.as< const void* >( ), original.data( ), original.size( ) ) != 0 )
+		if( !inside( call.as< std::uintptr_t >( ), original.size( ), image_begin, image_end ) ||
+		    std::memcmp( call.as< const void* >( ), original.data( ), original.size( ) ) != 0 )
 			return { };
 
 		return call;
@@ -146,7 +152,8 @@ namespace p2sr {
 		for( const char* layout : layouts ) {
 			if( !layout )
 				continue;
-			sites[ count ] = cvar_write_call( client.find( layout ), client.base( ), client.end( ), game->fov_search_length, write );
+			sites[ count ] = cvar_write_call( client.find( layout ), client.base( ), client.end( ),
+			                                  game->fov_search_length, write );
 			if( !sites[ count++ ] )
 				return false;
 		}

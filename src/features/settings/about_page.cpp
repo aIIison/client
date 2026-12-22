@@ -23,8 +23,10 @@ namespace p2sr::settings {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_text( m_model, "version", m_version, sizeof( m_version ) ) && ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
-		             ui.bind_text( m_model, "update", m_update, sizeof( m_update ) ) && ui.bind_toggle( m_model, "has_update", &m_has_update ) &&
+		bool bound = ui.bind_text( m_model, "version", m_version, sizeof( m_version ) ) &&
+		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
+		             ui.bind_text( m_model, "update", m_update, sizeof( m_update ) ) &&
+		             ui.bind_toggle( m_model, "has_update", &m_has_update ) &&
 		             ui.bind_toggle( m_model, "has_page", &m_has_page );
 		bound = bound && ui.bind_event(
 		                     m_model, "open_release",
@@ -43,10 +45,15 @@ namespace p2sr::settings {
 		                     },
 		                     this );
 		bound = bound && ui.bind_event(
-		                     m_model, "close", []( void* context, const char* const*, std::size_t ) { static_cast< AboutPage* >( context )->close( ); }, this );
+		                     m_model, "close",
+		                     []( void* context, const char* const*, std::size_t ) {
+			                     static_cast< AboutPage* >( context )->close( );
+		                     },
+		                     this );
 
 		// the page sits in Settings' navigation, which its document shows too.
-		bound = bound && settings.bind_navigation( m_model ) && settings.add_page( page_id, "About", screen_id ) && ui.add_screen( screen_id, document );
+		bound = bound && settings.bind_navigation( m_model ) && settings.add_page( page_id, "About", screen_id ) &&
+		        ui.add_screen( screen_id, document );
 
 		return bound;
 	}

@@ -174,7 +174,8 @@ namespace p2sr::boards {
 	// unless it was for this Steam ID already, or one runs.
 	void Boards::first_import( ) {
 		Config* config = m_sources.m_config;
-		if( !m_sources.m_first_import || m_import.running( ) || !config || m_imported_setting == invalid_setting || std::strcmp( config->text( m_imported_setting ), m_profile ) == 0 )
+		if( !m_sources.m_first_import || m_import.running( ) || !config || m_imported_setting == invalid_setting ||
+		    std::strcmp( config->text( m_imported_setting ), m_profile ) == 0 )
 			return;
 
 		start_import( );
@@ -186,7 +187,9 @@ namespace p2sr::boards {
 			return false;
 
 		cancel_import( );
-		m_import.start( m_profile, m_sources.m_user_data, m_sources.m_import_interval_ms > 0 ? m_sources.m_import_interval_ms : BoardImport::request_interval_ms );
+		m_import.start( m_profile, m_sources.m_user_data,
+		                m_sources.m_import_interval_ms > 0 ? m_sources.m_import_interval_ms
+		                                                   : BoardImport::request_interval_ms );
 		toast( "Importing your times from the boards", toast_t::info );
 		++m_revision;
 		return true;
@@ -196,7 +199,8 @@ namespace p2sr::boards {
 		if( m_import.running( ) ) {
 			char text[ 96 ];
 			if( m_import.chamber_count( ) > 0 )
-				std::snprintf( text, sizeof( text ), "Importing your times from the boards: %u / %u chambers", static_cast< unsigned >( m_import.chambers_done( ) ),
+				std::snprintf( text, sizeof( text ), "Importing your times from the boards: %u / %u chambers",
+				               static_cast< unsigned >( m_import.chambers_done( ) ),
 				               static_cast< unsigned >( m_import.chamber_count( ) ) );
 			else
 				copy_text( text, "Importing your times from the boards" );
@@ -227,7 +231,8 @@ namespace p2sr::boards {
 	void Boards::finish_import( import_state_t state ) {
 		++m_revision;
 		if( state == import_state_t::failed ) {
-			toast( "Your times couldn't be imported: the boards can't be reached. The next start tries again", toast_t::warning );
+			toast( "Your times couldn't be imported: the boards can't be reached. The next start tries again",
+			       toast_t::warning );
 			return;
 		}
 
@@ -236,7 +241,8 @@ namespace p2sr::boards {
 			config->set_text( m_imported_setting, m_import.profile( ) );
 
 		char text[ 128 ];
-		format_import_summary( m_import.pb_count( ), m_import.gold_count( ), m_import.history_count( ), text, sizeof( text ) );
+		format_import_summary( m_import.pb_count( ), m_import.gold_count( ), m_import.history_count( ), text,
+		                       sizeof( text ) );
 		toast( text, toast_t::success );
 	}
 
@@ -263,7 +269,8 @@ namespace p2sr::boards {
 		Leaderboard* source = m_sources.m_leaderboard;
 		if( !m_installed || !m_enabled || !source )
 			return;
-		if( cache_only ? board.m_cache_read || board.m_known : board.m_asked_at != 0 && now( ) - board.m_asked_at < Leaderboard::board_ttl )
+		if( cache_only ? board.m_cache_read || board.m_known
+		               : board.m_asked_at != 0 && now( ) - board.m_asked_at < Leaderboard::board_ttl )
 			return;
 
 		if( !board.m_known && board.m_first_ask == 0 )
@@ -274,8 +281,9 @@ namespace p2sr::boards {
 
 		const char* id         = board_map_id( cm_maps[ index ].m_file );
 		const bool  read_cache = !board.m_known && !board.m_cache_read;
-		board.m_request        = read_cache ? source->request_cached_board( id, coop_map( index ) ) : coop_map( index ) ? source->request_coop_board( id )
-		                                                                                                                : source->request_sp_board( id );
+		board.m_request        = read_cache          ? source->request_cached_board( id, coop_map( index ) )
+		                         : coop_map( index ) ? source->request_coop_board( id )
+		                                             : source->request_sp_board( id );
 		if( board.m_request == invalid_board_request ) {
 			board.m_wanted    = false;
 			board.m_first_ask = 0;
@@ -294,7 +302,8 @@ namespace p2sr::boards {
 	// the worker answers one request after another, so a chapter takes as long
 	// as it takes; a board that can't be reached holds nothing up for long.
 	bool Boards::waiting_since( std::int64_t first_ask ) const {
-		return first_ask != 0 && now( ) - ( first_ask > m_last_answer ? first_ask : m_last_answer ) < first_answer_limit;
+		return first_ask != 0 &&
+		       now( ) - ( first_ask > m_last_answer ? first_ask : m_last_answer ) < first_answer_limit;
 	}
 
 	bool Boards::pending( const char* map, bool changes ) const {
@@ -304,7 +313,8 @@ namespace p2sr::boards {
 
 		const map_board_t& board = m_boards[ index ];
 		return waiting_since( board.m_first_ask ) || waiting_since( m_scores_first_ask ) ||
-		       ( changes && board.m_changes_request != invalid_board_request && waiting_since( board.m_changes_asked_at ) );
+		       ( changes && board.m_changes_request != invalid_board_request &&
+		         waiting_since( board.m_changes_asked_at ) );
 	}
 
 	void Boards::hold( bool hold ) {
@@ -343,7 +353,8 @@ namespace p2sr::boards {
 	void Boards::ask_changes( std::size_t index ) {
 		map_board_t& board  = m_boards[ index ];
 		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !m_enabled || !source || !m_profile[ 0 ] || board.m_changes_request != invalid_board_request )
+		if( !m_installed || !m_enabled || !source || !m_profile[ 0 ] ||
+		    board.m_changes_request != invalid_board_request )
 			return;
 		if( board.m_changes_asked_at != 0 && now( ) - board.m_changes_asked_at < Leaderboard::profile_ttl )
 			return;
@@ -399,7 +410,8 @@ namespace p2sr::boards {
 			return false;
 
 		const std::int32_t you     = find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile );
-		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, default_interval_per_tick );
+		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score,
+		                                                      default_interval_per_tick );
 		entry.m_rank               = you >= 0 ? board.m_entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
 		return true;
 	}
@@ -452,7 +464,8 @@ namespace p2sr::boards {
 		panel.m_own              = -1;
 		map_board_t* board       = m_enabled ? find_board( map ) : nullptr;
 		if( !board ) {
-			copy_text( panel.m_note, m_enabled ? "This chamber has no board" : "The boards are switched off (Settings, leaderboards)" );
+			copy_text( panel.m_note, m_enabled ? "This chamber has no board"
+			                                   : "The boards are switched off (Settings, leaderboards)" );
 			return;
 		}
 
@@ -464,7 +477,9 @@ namespace p2sr::boards {
 			panel.m_downloading      = downloading( );
 			panel.m_download_percent = m_download_percent;
 			if( panel.m_downloading )
-				std::snprintf( panel.m_download, sizeof( panel.m_download ), m_download_percent > 0 ? "Downloading the demo \xC2\xB7 %d%%" : "Downloading the demo", static_cast< int >( m_download_percent ) );
+				std::snprintf( panel.m_download, sizeof( panel.m_download ),
+				               m_download_percent > 0 ? "Downloading the demo \xC2\xB7 %d%%" : "Downloading the demo",
+				               static_cast< int >( m_download_percent ) );
 			else
 				copy_text( panel.m_download, m_download_note );
 		}
@@ -479,12 +494,15 @@ namespace p2sr::boards {
 
 		const leaderboard::board_entry_t* entries = board->m_entries.data( );
 		const std::size_t                 count   = board->m_entries.size( );
-		panel.m_count                             = build_window( entries, count, m_profile, panel.m_first, panel.m_rows.data( ), panel.m_rows.size( ) );
-		panel.m_total                             = static_cast< std::int32_t >( count );
-		const std::int32_t you                    = find_entry( entries, count, m_profile );
-		panel.m_own                               = you;
-		format_rank( you >= 0 ? entries[ static_cast< std::size_t >( you ) ].m_rank : 0, count, m_profile[ 0 ] != '\0', panel.m_rank, sizeof( panel.m_rank ) );
-		format_note( board->m_status, board->m_source, count > 0, now( ) - board->m_fetched_at, panel.m_note, sizeof( panel.m_note ) );
+		panel.m_count          = build_window( entries, count, m_profile, panel.m_first, panel.m_rows.data( ),
+		                                       panel.m_rows.size( ) );
+		panel.m_total          = static_cast< std::int32_t >( count );
+		const std::int32_t you = find_entry( entries, count, m_profile );
+		panel.m_own            = you;
+		format_rank( you >= 0 ? entries[ static_cast< std::size_t >( you ) ].m_rank : 0, count, m_profile[ 0 ] != '\0',
+		             panel.m_rank, sizeof( panel.m_rank ) );
+		format_note( board->m_status, board->m_source, count > 0, now( ) - board->m_fetched_at, panel.m_note,
+		             sizeof( panel.m_note ) );
 		if( count == 0 && board->m_status == board_status_t::ok )
 			copy_text( panel.m_note, "No runs on this board yet" );
 		compare_panel( index, comparison, panel );
@@ -495,7 +513,9 @@ namespace p2sr::boards {
 		if( !board || !board->m_known || row < 0 || runner < 0 || runner > 1 )
 			return false;
 
-		return static_cast< std::size_t >( row ) < board->m_entries.size( ) && start_watch( static_cast< std::size_t >( board - m_boards.data( ) ), row, static_cast< std::size_t >( runner ), false );
+		return static_cast< std::size_t >( row ) < board->m_entries.size( ) &&
+		       start_watch( static_cast< std::size_t >( board - m_boards.data( ) ), row,
+		                    static_cast< std::size_t >( runner ), false );
 	}
 
 	const std::vector< leaderboard::board_entry_t >* Boards::entries( const char* map ) {
@@ -512,17 +532,20 @@ namespace p2sr::boards {
 
 		const std::size_t index = static_cast< std::size_t >( board - m_boards.data( ) );
 		const auto*       entry = demo_entry( index, demo );
-		return entry && start_watch( index, static_cast< std::int32_t >( entry - board->m_entries.data( ) ), entry->m_runners[ 0 ].m_demo_id == demo ? 0 : 1, false );
+		return entry && start_watch( index, static_cast< std::int32_t >( entry - board->m_entries.data( ) ),
+		                             entry->m_runners[ 0 ].m_demo_id == demo ? 0 : 1, false );
 	}
 
 	bool Boards::watch_own( const char* map, std::int32_t local_ticks ) {
 		map_board_t*       board = m_enabled ? find_board( map ) : nullptr;
-		const std::int32_t you   = board && board->m_known ? find_entry( board->m_entries.data( ), board->m_entries.size( ), m_profile ) : -1;
+		const std::int32_t you =
+		    board && board->m_known ? find_entry( board->m_entries.data( ), board->m_entries.size( ), m_profile ) : -1;
 		if( you < 0 )
 			return false;
 
 		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( you ) ];
-		if( local_ticks != no_time && ticks_from_centiseconds( entry.m_score, default_interval_per_tick ) >= local_ticks )
+		if( local_ticks != no_time &&
+		    ticks_from_centiseconds( entry.m_score, default_interval_per_tick ) >= local_ticks )
 			return false;
 
 		const std::size_t side = std::strcmp( entry.m_runners[ 0 ].m_profile, m_profile ) == 0 ? 0 : 1;
@@ -539,10 +562,12 @@ namespace p2sr::boards {
 		// the run's segments, new boards only: asked for first, so the
 		// leaderboard's one worker answers them before the demo.
 		const leaderboard::runner_t* timed    = demo_runner( entry );
-		const board_request_id_t     segments = board.m_source == leaderboard::source_t::new_boards && timed && timed->m_changelog_id > 0
+		const board_request_id_t     segments = board.m_source == leaderboard::source_t::new_boards && timed &&
+                                                    timed->m_changelog_id > 0
 		                                            ? m_sources.m_leaderboard->request_segments( timed->m_changelog_id )
 		                                            : invalid_board_request;
-		const board_request_id_t     request  = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id, board.m_source );
+		const board_request_id_t     request = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id,
+		                                                                              board.m_source );
 		if( request == invalid_board_request ) {
 			m_sources.m_leaderboard->cancel( segments );
 			return false;
@@ -566,7 +591,9 @@ namespace p2sr::boards {
 		m_watched_side   = side;
 		m_watched_source = board.m_source;
 		m_watched_ticks  = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
-		m_watched_run    = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " + ( own ? "your PB on the boards" : picked.m_name ) + " \xC2\xB7 " + picked.m_time + " (" + picked.m_rank + ")";
+		m_watched_run    = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " +
+		                ( own ? "your PB on the boards" : picked.m_name ) + " \xC2\xB7 " + picked.m_time + " (" +
+		                picked.m_rank + ")";
 		for( std::size_t player = 0; player < m_watched.size( ); ++player ) {
 			m_watched[ player ]         = { };
 			m_watched[ player ].m_demo  = entry.m_runners[ player ].m_demo_id;
@@ -588,15 +615,18 @@ namespace p2sr::boards {
 
 	std::string Boards::watched_title( ) const {
 		const watched_demo_t& side = m_watched[ m_watched_side ];
-		return side.m_name[ 0 ] ? m_watched_run + " \xC2\xB7 " + side_label( side.m_robot, side.m_name ) : m_watched_run;
+		return side.m_name[ 0 ] ? m_watched_run + " \xC2\xB7 " + side_label( side.m_robot, side.m_name )
+		                        : m_watched_run;
 	}
 
 	const Boards::watched_demo_t* Boards::watched_partner( const char* path ) const noexcept {
 		const watched_demo_t& partner = m_watched[ 1 - m_watched_side ];
-		return path && path[ 0 ] && m_watched[ m_watched_side ].m_path == path && partner.m_demo > 0 ? &partner : nullptr;
+		return path && path[ 0 ] && m_watched[ m_watched_side ].m_path == path && partner.m_demo > 0 ? &partner
+		                                                                                             : nullptr;
 	}
 
-	bool Boards::other_side( const char* path, char* label, std::size_t label_size, char* note, std::size_t note_size ) const {
+	bool Boards::other_side( const char* path, char* label, std::size_t label_size, char* note,
+	                         std::size_t note_size ) const {
 		const watched_demo_t* partner = watched_partner( path );
 		copy_text( label, label_size, partner ? side_label( partner->m_robot, partner->m_name ).c_str( ) : "" );
 		copy_text( note, note_size, partner ? m_partner_note : "" );
@@ -621,14 +651,17 @@ namespace p2sr::boards {
 		if( partner->m_path.empty( ) ) {
 			m_partner_wanted = true;
 			fetch_partner( );
-			copy_text( m_partner_note, m_partner_download != invalid_board_request ? "Downloading the other side's demo" : "The other side's demo can't be downloaded" );
+			copy_text( m_partner_note, m_partner_download != invalid_board_request
+			                               ? "Downloading the other side's demo"
+			                               : "The other side's demo can't be downloaded" );
 			return true;
 		}
 
 		m_partner_wanted    = false;
 		m_partner_note[ 0 ] = '\0';
 		m_watched_side      = 1 - m_watched_side;
-		if( m_sources.m_actions.m_switch( m_sources.m_actions.m_context, partner->m_path.c_str( ), watched_title( ).c_str( ) ) )
+		if( m_sources.m_actions.m_switch( m_sources.m_actions.m_context, partner->m_path.c_str( ),
+		                                  watched_title( ).c_str( ) ) )
 			return true;
 
 		m_watched_side = 1 - m_watched_side;
@@ -653,7 +686,9 @@ namespace p2sr::boards {
 		++m_revision;
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) ) {
 			if( wanted )
-				copy_text( m_partner_note, result.m_status == board_status_t::offline ? "The other side's demo couldn't be downloaded: offline" : "The board didn't send the other side's demo" );
+				copy_text( m_partner_note, result.m_status == board_status_t::offline
+				                               ? "The other side's demo couldn't be downloaded: offline"
+				                               : "The board didn't send the other side's demo" );
 			return;
 		}
 
@@ -671,7 +706,8 @@ namespace p2sr::boards {
 			return false;
 
 		char url[ 160 ];
-		if( !video_url( board->m_entries[ static_cast< std::size_t >( row ) ], static_cast< std::size_t >( runner ), url, sizeof( url ) ) )
+		if( !video_url( board->m_entries[ static_cast< std::size_t >( row ) ], static_cast< std::size_t >( runner ),
+		                url, sizeof( url ) ) )
 			return false;
 
 		return m_sources.m_actions.m_open_url( m_sources.m_actions.m_context, url );
@@ -777,7 +813,8 @@ namespace p2sr::boards {
 			--m_pending;
 		m_scores_first_ask = 0;
 		++m_revision;
-		if( result.m_key != m_profile || ( result.m_status != board_status_t::ok && result.m_status != board_status_t::stale ) )
+		if( result.m_key != m_profile ||
+		    ( result.m_status != board_status_t::ok && result.m_status != board_status_t::stale ) )
 			return;
 
 		if( m_hold )
@@ -797,7 +834,8 @@ namespace p2sr::boards {
 
 			const char*       map = cm_maps[ static_cast< std::size_t >( &board - m_boards.data( ) ) ].m_file;
 			const std::string key = std::string{ m_profile } + "/" + board_map_id( map );
-			if( result.m_key == key && ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) )
+			if( result.m_key == key &&
+			    ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) )
 				set_changes( map, result.m_changes );
 			else
 				++m_revision;
@@ -813,10 +851,14 @@ namespace p2sr::boards {
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) ) {
 			const bool              offline = result.m_status == board_status_t::offline;
 			const boards_actions_t& actions = m_sources.m_actions;
-			if( m_download_own && actions.m_play_local_pb && actions.m_play_local_pb( actions.m_context, cm_maps[ m_download_map ].m_file ) )
-				toast( offline ? "The boards are offline: playing your PB from this computer" : "The boards didn't send your PB: playing the one from this computer", toast_t::info );
+			if( m_download_own && actions.m_play_local_pb &&
+			    actions.m_play_local_pb( actions.m_context, cm_maps[ m_download_map ].m_file ) )
+				toast( offline ? "The boards are offline: playing your PB from this computer"
+				               : "The boards didn't send your PB: playing the one from this computer",
+				       toast_t::info );
 			else
-				copy_text( m_download_note, offline ? "The demo couldn't be downloaded: the boards are offline" : "The board didn't send a playable demo" );
+				copy_text( m_download_note, offline ? "The demo couldn't be downloaded: the boards are offline"
+				                                    : "The board didn't send a playable demo" );
 			return;
 		}
 
@@ -827,23 +869,28 @@ namespace p2sr::boards {
 			learn_robots( m_download_map, watched.m_demo, watched.m_path );
 			watched.m_robot = demos::recorded_robot_file( watched.m_path );
 			if( watched.m_robot != robot_t::none )
-				m_watched[ 1 - m_watched_side ].m_robot = watched.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+				m_watched[ 1 - m_watched_side ].m_robot = watched.m_robot == robot_t::blue ? robot_t::orange
+				                                                                           : robot_t::blue;
 		}
 
 		const boards_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_play || !actions.m_play( actions.m_context, watched.m_path.c_str( ), watched_title( ).c_str( ) ) )
+		if( !actions.m_play ||
+		    !actions.m_play( actions.m_context, watched.m_path.c_str( ), watched_title( ).c_str( ) ) )
 			copy_text( m_download_note, "The demo couldn't play" );
 		else
 			fetch_partner( );
 	}
 
 	void Boards::poll( ) {
-		Leaderboard* source   = m_sources.m_leaderboard;
-		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request ||
-		                      m_view_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
-		                      m_partner_demo[ 0 ].m_request != invalid_board_request || m_partner_demo[ 1 ].m_request != invalid_board_request ||
-		                      m_role_demo.m_request != invalid_board_request || m_watched_fetch != invalid_board_request;
-		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
+		Leaderboard* source = m_sources.m_leaderboard;
+		const bool   runs_out =
+		    m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request ||
+		    m_view_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
+		    m_partner_demo[ 0 ].m_request != invalid_board_request ||
+		    m_partner_demo[ 1 ].m_request != invalid_board_request || m_role_demo.m_request != invalid_board_request ||
+		    m_watched_fetch != invalid_board_request;
+		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request &&
+		                 !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
 			return;
 
 		// a board run's splits the worker worked out.
@@ -908,8 +955,10 @@ namespace p2sr::boards {
 
 		// the import's next request, once its interval passed; its end.
 		if( m_import.running( ) && m_sources.m_store ) {
-			const std::int64_t   now_ms = std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
-			const import_state_t state  = m_import.step( *source, *m_sources.m_store, now_ms );
+			const std::int64_t now_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
+			                                std::chrono::steady_clock::now( ).time_since_epoch( ) )
+			                                .count( );
+			const import_state_t state = m_import.step( *source, *m_sources.m_store, now_ms );
 			if( state != import_state_t::running )
 				finish_import( state );
 		}
@@ -927,7 +976,8 @@ namespace p2sr::boards {
 		}
 	}
 
-	void Boards::set_board( const char* map, std::vector< leaderboard::board_entry_t > entries, board_status_t status, leaderboard::source_t source, std::int64_t fetched_at ) {
+	void Boards::set_board( const char* map, std::vector< leaderboard::board_entry_t > entries, board_status_t status,
+	                        leaderboard::source_t source, std::int64_t fetched_at ) {
 		map_board_t* board = find_board( map );
 		if( !board )
 			return;
@@ -971,7 +1021,8 @@ namespace p2sr::boards {
 
 		board->m_changes.clear( );
 		for( const leaderboard::change_t& change : changes )
-			board->m_changes.push_back( { ticks_from_centiseconds( change.m_score, default_interval_per_tick ), leaderboard::timestamp_seconds( change.m_timestamp ), true, false } );
+			board->m_changes.push_back( { ticks_from_centiseconds( change.m_score, default_interval_per_tick ),
+			                              leaderboard::timestamp_seconds( change.m_timestamp ), true, false } );
 		board->m_changes_asked_at = now( );
 		++m_revision;
 	}

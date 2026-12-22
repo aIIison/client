@@ -42,7 +42,8 @@ namespace p2sr {
 	// the call a HoldFov skips and what replaces it: the call is write's
 	// bytes from m_call to its end, all fixed; m_skip has as many bytes.
 	// false when they don't fit.
-	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& skip );
+	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original,
+	                       std::vector< std::uint8_t >& skip );
 
 	// the call a HoldFov skips in one copy of the split-screen layout
 	// update, whose code starts at function: m_write found exactly once in
@@ -51,7 +52,8 @@ namespace p2sr {
 	// other ConVarRefs too; exactly one match must carry the name. null when
 	// any of it doesn't hold. [image_begin, image_end) is the module the copy
 	// and the name must lie in.
-	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length, const cvar_write_t& write ) noexcept;
+	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length,
+	                         const cvar_write_t& write ) noexcept;
 
 	// hold_fov and hold_viewmodel_fov: the FOV the player sets
 	// (cl_fov, the Video page's Field of view; cl_viewmodelfov, its Portal

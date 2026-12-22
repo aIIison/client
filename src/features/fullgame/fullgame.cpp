@@ -88,15 +88,18 @@ namespace p2sr::fullgame {
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
-	void store_category( const category_t& category, char* out, std::size_t size, const chapter_setup_t& setup ) noexcept {
+	void store_category( const category_t& category, char* out, std::size_t size,
+	                     const chapter_setup_t& setup ) noexcept {
 		if( out && size > 0 )
-			std::snprintf( out, size, "fullgame:%s%s%s", category.m_id, setup.m_betsrighter ? "_bets" : "", setup.m_fly ? "_fly" : "" );
+			std::snprintf( out, size, "fullgame:%s%s%s", category.m_id, setup.m_betsrighter ? "_bets" : "",
+			               setup.m_fly ? "_fly" : "" );
 	}
 
 	chapter_setup_t Timer::setup( ) const noexcept {
 		const Config* config = m_sources.m_config;
-		const bool    bets   = !config || m_betsrighter_setting == invalid_setting || config->toggle( m_betsrighter_setting );
-		const bool    fly    = !config || m_fly_setting == invalid_setting || config->toggle( m_fly_setting );
+		const bool    bets   = !config || m_betsrighter_setting == invalid_setting ||
+		                  config->toggle( m_betsrighter_setting );
+		const bool fly = !config || m_fly_setting == invalid_setting || config->toggle( m_fly_setting );
 		return chapter_setup( *m_category, bets, fly );
 	}
 
@@ -118,11 +121,11 @@ namespace p2sr::fullgame {
 	void map_split_name( const char* map, char* out, std::size_t size ) noexcept {
 		const cm_map_t*         chamber    = find_cm_map( map );
 		const transition_map_t* transition = chamber ? nullptr : find_transition_map( map );
-		copy_text( out, size, chamber ? chamber->m_name : transition ? transition->m_name
-		                                                             : map );
+		copy_text( out, size, chamber ? chamber->m_name : transition ? transition->m_name : map );
 	}
 
-	void chapter_split_name( std::uint8_t chapter, bool coop, const char* first_map, char* out, std::size_t size ) noexcept {
+	void chapter_split_name( std::uint8_t chapter, bool coop, const char* first_map, char* out,
+	                         std::size_t size ) noexcept {
 		const char* name = cm_chapter_name( coop ? cm_mode_t::coop : cm_mode_t::single_player, chapter );
 		if( name )
 			copy_text( out, size, name );
@@ -130,7 +133,8 @@ namespace p2sr::fullgame {
 			map_split_name( first_map, out, size );
 	}
 
-	void unique_split_name( const timer::live_split_t* splits, std::size_t count, const char* name, char* out, std::size_t size ) noexcept {
+	void unique_split_name( const timer::live_split_t* splits, std::size_t count, const char* name, char* out,
+	                        std::size_t size ) noexcept {
 		const auto taken = [ & ]( const char* candidate ) {
 			for( std::size_t index = 0; index < count; ++index ) {
 				if( std::strncmp( splits[ index ].m_split.m_name, candidate, max_store_split_name ) == 0 )
@@ -160,7 +164,8 @@ namespace p2sr::fullgame {
 			if( rule.m_parameter )
 				matched.m_parameter = rule.m_parameter;
 		} else {
-			matched.m_kind = rule.m_kind == rule_kind_t::load ? triggers::rule_kind_t::load : triggers::rule_kind_t::end;
+			matched.m_kind = rule.m_kind == rule_kind_t::load ? triggers::rule_kind_t::load
+			                                                  : triggers::rule_kind_t::end;
 		}
 		set.m_rules.push_back( matched );
 
@@ -251,7 +256,8 @@ namespace p2sr::fullgame {
 			                       static_cast< Timer* >( context )->on_frame( *event.m_state, event.m_frame_time );
 		                       },
 		                       this ) &&
-		                   m_start_matcher.m_matcher.install( events, start_listener ) && m_end_matcher.m_matcher.install( events, end_listener );
+		                   m_start_matcher.m_matcher.install( events, start_listener ) &&
+		                   m_end_matcher.m_matcher.install( events, end_listener );
 		if( !added ) {
 			remove( );
 			return false;
@@ -263,24 +269,34 @@ namespace p2sr::fullgame {
 				return existing != invalid_setting ? existing : config->add( info );
 			};
 			offer_categories( false );
-			m_category_setting     = setting( { category_setting, "client", "Fullgame", "Category", "The category runs are timed and kept under.", setting_type_t::choice, 0.0,
-			                                    0.0, 0.0, default_category, category_choices.data( ), category_choices.size( ) } );
-			m_chapters_setting     = setting( { chapter_splits_setting, "client", "Fullgame", "Split per chapter", "Splits once per chapter instead of on every map change.",
-			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			m_experimental_setting = setting( { experimental_setting, "client", "Fullgame", "Experimental categories",
-			                                    "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's.",
-			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			m_start_setting        = setting( { start_setting, "client", "Fullgame", "Single player start",
-			                                    "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.",
-			                                    setting_type_t::choice, 0.0, 0.0, 0.0, default_start, start_choice_items.data( ), start_choice_items.size( ) } );
+			m_category_setting =
+			    setting( { category_setting, "client", "Fullgame", "Category",
+			               "The category runs are timed and kept under.", setting_type_t::choice, 0.0, 0.0, 0.0,
+			               default_category, category_choices.data( ), category_choices.size( ) } );
+			m_chapters_setting = setting( { chapter_splits_setting, "client", "Fullgame", "Split per chapter",
+			                                "Splits once per chapter instead of on every map change.",
+			                                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			m_experimental_setting =
+			    setting( { experimental_setting, "client", "Fullgame", "Experimental categories",
+			               "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the "
+			               "client's own menu makes those times differ from the stock game's.",
+			               setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			m_start_setting = setting( { start_setting, "client", "Fullgame", "Single player start",
+			                             "How Single Player and chapter 1 runs start: a new game, or the Container "
+			                             "Ride or Vault save with the time the rules give it.",
+			                             setting_type_t::choice, 0.0, 0.0, 0.0, default_start,
+			                             start_choice_items.data( ), start_choice_items.size( ) } );
 			// on by default, as srconfigs has them.
-			m_betsrighter_setting = setting( { betsrighter_setting, "client", "Fullgame", "Chapter runs start with betsrighter",
-			                                   "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable on speedrun.com.",
-			                                   setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			m_fly_setting         = setting( { fly_setting, "client", "Fullgame", "Chapter 9 starts with crouch fly",
-			                                   "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board variable on speedrun.com.",
-			                                   setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			m_listening           = config->add_listener( &on_setting, this );
+			m_betsrighter_setting =
+			    setting( { betsrighter_setting, "client", "Fullgame", "Chapter runs start with betsrighter",
+			               "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board "
+			               "variable on speedrun.com.",
+			               setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			m_fly_setting = setting( { fly_setting, "client", "Fullgame", "Chapter 9 starts with crouch fly",
+			                           "Chapter 9 starts with the funnel crouch fly carried over from Repulsion "
+			                           "Polarity. A board variable on speedrun.com.",
+			                           setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			m_listening   = config->add_listener( &on_setting, this );
 		}
 		read_settings( );
 
@@ -310,7 +326,8 @@ namespace p2sr::fullgame {
 
 	void Timer::on_setting( void* context, setting_id_t setting ) {
 		auto* timer = static_cast< Timer* >( context );
-		if( setting == timer->m_category_setting || setting == timer->m_chapters_setting || setting == timer->m_experimental_setting || setting == timer->m_start_setting ||
+		if( setting == timer->m_category_setting || setting == timer->m_chapters_setting ||
+		    setting == timer->m_experimental_setting || setting == timer->m_start_setting ||
 		    setting == timer->m_betsrighter_setting || setting == timer->m_fly_setting )
 			timer->read_settings( );
 	}
@@ -372,9 +389,11 @@ namespace p2sr::fullgame {
 
 	const char* Timer::problem( ) const noexcept {
 		if( m_guest && !m_following )
-			return "a coop guest's rules don't run, so runs start and end only when a host on the client sends its run (coop link)";
+			return "a coop guest's rules don't run, so runs start and end only when a host on the client sends its run "
+			       "(coop link)";
 		if( m_sources.m_events && !m_sources.m_events->available( event_t::entity_input ) && !m_following )
-			return "entity inputs unavailable, so runs can't start or end (a coop guest doesn't see them) unless a host on the client sends its run (coop link)";
+			return "entity inputs unavailable, so runs can't start or end (a coop guest doesn't see them) unless a "
+			       "host on the client sends its run (coop link)";
 
 		return nullptr;
 	}
@@ -408,7 +427,8 @@ namespace p2sr::fullgame {
 
 		// a chapter's first map with no run going: the run that starts here
 		// gets its setups once the player spawns in it. never mid-run.
-		m_setup_pending = m_state != timer::timer_state_t::running && !m_following && m_map[ 0 ] && std::strcmp( m_map, m_category->m_first_map ) == 0 && setup( ).any( );
+		m_setup_pending = m_state != timer::timer_state_t::running && !m_following && m_map[ 0 ] &&
+		                  std::strcmp( m_map, m_category->m_first_map ) == 0 && setup( ).any( );
 
 		// the map an end rule waited on ended with a change to another map.
 		const bool ended = m_end_pending && changed && m_map[ 0 ];
@@ -502,13 +522,15 @@ namespace p2sr::fullgame {
 			m_ticks = m_level_ticks + extra_ticks( );
 			// what the run counted paused on Wakeup, for verifiers.
 			if( m_wakeup_paused_seconds > 0.0 && std::strcmp( m_map, wakeup_map ) == 0 )
-				console_print( "[p2sr] fullgame: %d paused ticks on sp_a1_wakeup are timed (the run's time %d ticks)\n", static_cast< int >( wakeup_paused_ticks( ) ), static_cast< int >( m_ticks ) );
+				console_print( "[p2sr] fullgame: %d paused ticks on sp_a1_wakeup are timed (the run's time %d ticks)\n",
+				               static_cast< int >( wakeup_paused_ticks( ) ), static_cast< int >( m_ticks ) );
 		}
 		m_in_level = false;
 
 		// a map end rule's map ended: the run ends here once the next map
 		// turns out to be another one (on_map_loaded).
-		const std::int32_t end = m_state == timer::timer_state_t::running && m_map[ 0 ] && !m_guest ? end_rule_on( *m_category, m_map ) : -1;
+		const std::int32_t end =
+		    m_state == timer::timer_state_t::running && m_map[ 0 ] && !m_guest ? end_rule_on( *m_category, m_map ) : -1;
 		if( end >= 0 && m_category->m_ends[ static_cast< std::size_t >( end ) ].m_kind == rule_kind_t::end ) {
 			m_end_pending       = true;
 			m_end_pending_index = static_cast< std::size_t >( end );
@@ -522,7 +544,8 @@ namespace p2sr::fullgame {
 		// recorder waits for a full update): those ticks are in no demo, so
 		// the level counts from the demo's first tick. a followed run is the
 		// host's time, and a coop level by the rules counts from its resume.
-		if( m_state == timer::timer_state_t::running && !m_following && !coop_rules( ) && m_in_level && tick > m_level_base )
+		if( m_state == timer::timer_state_t::running && !m_following && !coop_rules( ) && m_in_level &&
+		    tick > m_level_base )
 			m_level_base = tick;
 	}
 
@@ -576,7 +599,8 @@ namespace p2sr::fullgame {
 
 	bool Timer::coop_events( ) const noexcept {
 		const Events* events = m_sources.m_events;
-		return events && events->available( event_t::coop_level_resume ) && events->available( event_t::coop_level_transition );
+		return events && events->available( event_t::coop_level_resume ) &&
+		       events->available( event_t::coop_level_transition );
 	}
 
 	bool Timer::coop_rules( ) const noexcept {
@@ -633,7 +657,8 @@ namespace p2sr::fullgame {
 		// paused on sp_a1_wakeup in a single player run: the rules time it.
 		// paused ticks don't move the game's tick, so the frame
 		// time counts, as for a load; anywhere else a pause adds nothing.
-		else if( !between && state.m_paused && !state.m_loading && !m_category->m_coop && frame_time > 0.0f && std::strcmp( state.m_map, wakeup_map ) == 0 ) {
+		else if( !between && state.m_paused && !state.m_loading && !m_category->m_coop && frame_time > 0.0f &&
+		         std::strcmp( state.m_map, wakeup_map ) == 0 ) {
 			m_extra_seconds += frame_time;
 			m_wakeup_paused_seconds += frame_time;
 		}
@@ -649,11 +674,15 @@ namespace p2sr::fullgame {
 	}
 
 	std::int32_t Timer::extra_ticks( ) const noexcept {
-		return m_interval > 0.0f ? static_cast< std::int32_t >( std::llround( m_extra_seconds / static_cast< double >( m_interval ) ) ) : 0;
+		return m_interval > 0.0f ? static_cast< std::int32_t >(
+		                               std::llround( m_extra_seconds / static_cast< double >( m_interval ) ) )
+		                         : 0;
 	}
 
 	std::int32_t Timer::wakeup_paused_ticks( ) const noexcept {
-		return m_interval > 0.0f ? static_cast< std::int32_t >( std::llround( m_wakeup_paused_seconds / static_cast< double >( m_interval ) ) ) : 0;
+		return m_interval > 0.0f ? static_cast< std::int32_t >(
+		                               std::llround( m_wakeup_paused_seconds / static_cast< double >( m_interval ) ) )
+		                         : 0;
 	}
 
 	std::int32_t Timer::followed_ticks( std::int32_t tick ) const noexcept {
@@ -699,15 +728,16 @@ namespace p2sr::fullgame {
 		m_level_ticks           = at;
 		m_extra_seconds         = 0.0;
 		m_wakeup_paused_seconds = 0.0;
-		m_in_level              = !coop_rules( ) || ( m_resumed && !m_transitioned );  // a coop level before its resume counts from it
-		m_level_base            = tick;
-		m_load_tail             = false;
-		m_split_count           = 0;
-		m_ends_fired            = 0;
-		m_started_at            = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
-		m_practice              = m_practice_mode;
-		m_not_legal             = 0;
-		m_run_coop              = m_coop;
+		m_in_level              = !coop_rules( ) ||
+		             ( m_resumed && !m_transitioned );  // a coop level before its resume counts from it
+		m_level_base  = tick;
+		m_load_tail   = false;
+		m_split_count = 0;
+		m_ends_fired  = 0;
+		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
+		m_practice    = m_practice_mode;
+		m_not_legal   = 0;
+		m_run_coop    = m_coop;
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
 
@@ -716,7 +746,8 @@ namespace p2sr::fullgame {
 		if( m_sources.m_events ) {
 			char key[ max_store_category ];
 			store_category( *m_category, key, sizeof( key ), m_run_setup );
-			m_sources.m_events->dispatch( timer_start_event_t{ timer_kind_t::fullgame, m_category->m_first_map, key, tick } );
+			m_sources.m_events->dispatch(
+			    timer_start_event_t{ timer_kind_t::fullgame, m_category->m_first_map, key, tick } );
 		}
 	}
 
@@ -732,7 +763,8 @@ namespace p2sr::fullgame {
 			chamber_stats_t stats{ };
 			if( store->chamber( m_category->m_first_map, key, stats ) )
 				m_pb_ticks = stats.m_pb_ticks;
-			m_pb_split_count = store->pb_splits( m_category->m_first_map, key, m_pb_splits.data( ), m_pb_splits.size( ) );
+			m_pb_split_count = store->pb_splits( m_category->m_first_map, key, m_pb_splits.data( ),
+			                                     m_pb_splits.size( ) );
 			m_gold_count     = store->gold_splits( m_category->m_first_map, key, m_golds.data( ), m_golds.size( ) );
 		}
 	}
@@ -760,7 +792,8 @@ namespace p2sr::fullgame {
 		if( m_watch_end != no_time )
 			segment_split( bounds.m_start_ticks + m_watch_end );
 		if( m_split_count > splits )
-			m_watch_splits[ static_cast< std::size_t >( bounds.m_end_demo ) ] = m_splits[ m_split_count - 1 ].m_split.m_ticks;
+			m_watch_splits[ static_cast< std::size_t >( bounds.m_end_demo ) ] =
+			    m_splits[ m_split_count - 1 ].m_split.m_ticks;
 		m_watch_map[ 0 ] = '\0';
 		m_watch_end      = no_time;
 		m_watch_ended    = false;
@@ -840,11 +873,13 @@ namespace p2sr::fullgame {
 	// each split's time goes to the demo it ends in (watched_split).
 	void Timer::replay_watch( std::size_t demo ) {
 		const watch_bounds_t& bounds = m_watch_bounds;
-		const std::size_t     end    = bounds.m_end_demo >= 0 ? static_cast< std::size_t >( bounds.m_end_demo ) : bounds.m_times.size( );
+		const std::size_t     end    = bounds.m_end_demo >= 0 ? static_cast< std::size_t >( bounds.m_end_demo )
+		                                                      : bounds.m_times.size( );
 		m_split_count                = 0;
 		m_watch_map[ 0 ]             = '\0';
 		m_watch_ended                = false;
-		m_watch_end                  = demo > end && end < bounds.m_times.size( ) ? bounds.m_times[ end ].m_before + bounds.m_end_tick : no_time;
+		m_watch_end = demo > end && end < bounds.m_times.size( ) ? bounds.m_times[ end ].m_before + bounds.m_end_tick
+		                                                         : no_time;
 		for( std::size_t at = 0; at <= demo && at <= end && at < bounds.m_times.size( ); ++at ) {
 			const demo_time_t& time = bounds.m_times[ at ];
 			if( time.m_map.empty( ) || time.m_map == m_watch_map )
@@ -995,16 +1030,21 @@ namespace p2sr::fullgame {
 		// fullgame splits come from map or chapter changes, never from split
 		// triggers. a watched run's are never sent.
 		if( m_sources.m_events && !m_watching )
-			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::fullgame, live.m_split.m_name, static_cast< std::int32_t >( m_split_count - 1 ), ticks, live.m_segment, false } );
+			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::fullgame, live.m_split.m_name,
+			                                                   static_cast< std::int32_t >( m_split_count - 1 ), ticks,
+			                                                   live.m_segment, false } );
 	}
 
 	std::int32_t Timer::sum_of_best( ) const noexcept {
 		// the PB's splits are the route; a first run's own once it finished.
 		const std::size_t counted = counts( ) ? m_split_count : 0;
 		if( m_pb_split_count > 0 )
-			return timer::sum_of_best( m_pb_splits.data( ), m_pb_split_count, m_golds.data( ), m_gold_count, m_splits.data( ), counted );
+			return timer::sum_of_best( m_pb_splits.data( ), m_pb_split_count, m_golds.data( ), m_gold_count,
+			                           m_splits.data( ), counted );
 
-		return m_state == timer::timer_state_t::finished ? timer::finished_sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), counted ) : no_time;
+		return m_state == timer::timer_state_t::finished
+		           ? timer::finished_sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), counted )
+		           : no_time;
 	}
 
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
@@ -1031,7 +1071,9 @@ namespace p2sr::fullgame {
 
 		if( Events* events = m_sources.m_events ) {
 			if( result == attempt_result_t::finished )
-				events->dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, m_interval, static_cast< double >( ticks ) * static_cast< double >( m_interval ) } );
+				events->dispatch(
+				    timer_finish_event_t{ timer_kind_t::fullgame, ticks, m_interval,
+				                          static_cast< double >( ticks ) * static_cast< double >( m_interval ) } );
 			else
 				events->dispatch( timer_reset_event_t{ timer_kind_t::fullgame, ticks } );
 		}
@@ -1052,7 +1094,8 @@ namespace p2sr::fullgame {
 			const timer::live_split_t& split = m_splits[ m_split_count - 1 ];
 			char                       at[ 16 ];
 			timer::format_time( split.m_split.m_ticks, at, sizeof( at ), m_interval );
-			std::snprintf( last, sizeof( last ), ", last %s at %s (%d ticks)", split.m_split.m_name, at, static_cast< int >( split.m_split.m_ticks ) );
+			std::snprintf( last, sizeof( last ), ", last %s at %s (%d ticks)", split.m_split.m_name, at,
+			               static_cast< int >( split.m_split.m_ticks ) );
 		}
 
 		char starts[ 80 ]{ };
@@ -1061,15 +1104,20 @@ namespace p2sr::fullgame {
 		// a chapter run's setups: the run's while one goes, else the next one's.
 		const chapter_setup_t shown = m_state == timer::timer_state_t::running ? m_run_setup : setup( );
 		if( shown.any( ) )
-			std::snprintf( starts, sizeof( starts ), ", setups%s%s", shown.m_betsrighter ? " betsrighter" : "", shown.m_fly ? " crouch fly" : "" );
+			std::snprintf( starts, sizeof( starts ), ", setups%s%s", shown.m_betsrighter ? " betsrighter" : "",
+			               shown.m_fly ? " crouch fly" : "" );
 
 		char paused[ 48 ]{ };
 		if( m_wakeup_paused_seconds > 0.0 )
-			std::snprintf( paused, sizeof( paused ), ", %d paused ticks on Wakeup", static_cast< int >( wakeup_paused_ticks( ) ) );
+			std::snprintf( paused, sizeof( paused ), ", %d paused ticks on Wakeup",
+			               static_cast< int >( wakeup_paused_ticks( ) ) );
 
 		char line[ 448 ];
-		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s", m_category->m_name, m_category->m_id, starts,
-		               m_watching ? "watching a run's demos" : states[ static_cast< std::size_t >( m_state ) ], time, static_cast< int >( m_ticks ), static_cast< unsigned >( m_split_count ), last,
+		std::snprintf( line, sizeof( line ),
+		               "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s",
+		               m_category->m_name, m_category->m_id, starts,
+		               m_watching ? "watching a run's demos" : states[ static_cast< std::size_t >( m_state ) ], time,
+		               static_cast< int >( m_ticks ), static_cast< unsigned >( m_split_count ), last,
 		               m_chapter_splits ? "chapter" : "map", m_load_removal ? "removed" : "counted", paused );
 		print( context, line );
 		if( const char* why = problem( ) ) {
@@ -1078,7 +1126,8 @@ namespace p2sr::fullgame {
 		}
 		// a followed run's counts are the host's.
 		if( m_category->m_coop && !m_following && !coop_events( ) )
-			print( context, "[p2sr]   fullgame: coop times aren't exact to the rules: the coop level resume and transition events are unavailable, so each level counts from its start to its end, "
+			print( context, "[p2sr]   fullgame: coop times aren't exact to the rules: the coop level resume and "
+			                "transition events are unavailable, so each level counts from its start to its end, "
 			                "transition videos included" );
 	}
 }

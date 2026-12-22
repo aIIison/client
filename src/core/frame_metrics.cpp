@@ -180,11 +180,13 @@ namespace p2sr {
 	void FrameMetrics::attach_live( const present_t& present ) noexcept {
 		// the same spans as sample_t's input_to_present_ms and input_to_display_ms.
 		const live_frame_t& frame = m_live_frames[ present.m_frame % live_frames ];
-		if( frame.m_frame != present.m_frame || !frame.m_input || present.m_returned < frame.m_input || m_live_count >= live_readings )
+		if( frame.m_frame != present.m_frame || !frame.m_input || present.m_returned < frame.m_input ||
+		    m_live_count >= live_readings )
 			return;
 
 		const latency_kind_t kind         = present.m_called ? latency_kind_t::to_present : latency_kind_t::to_screen;
-		m_live_readings[ m_live_count++ ] = { static_cast< float >( Qpc::milliseconds( present.m_returned - frame.m_input ) ), kind };
+		m_live_readings[ m_live_count++ ] = {
+		    static_cast< float >( Qpc::milliseconds( present.m_returned - frame.m_input ) ), kind };
 	}
 
 	void FrameMetrics::attach( const present_t& present, bool tracing ) noexcept {
@@ -237,14 +239,17 @@ namespace p2sr {
 		if( !output )
 			return false;
 
-		output << "qpc,frame_ms,shadow_ms,shadow_updates,shadow_cache_hits,simulating,coop,frame,frame_start_qpc,input_qpc,render_end_qpc,present_qpc,presented_qpc,input_to_present_ms,"
+		output << "qpc,frame_ms,shadow_ms,shadow_updates,shadow_cache_hits,simulating,coop,frame,frame_start_qpc,input_"
+		          "qpc,render_end_qpc,present_qpc,presented_qpc,input_to_present_ms,"
 		          "mouse_messages,displayed_qpc,input_to_display_ms\n"
 		       << std::fixed << std::setprecision( 6 );
 		for( const sample_t& sample : samples ) {
-			output << sample.m_qpc << ',' << sample.m_frame_ms << ',' << sample.m_shadow_ms << ',' << sample.m_shadow_updates << ',' << sample.m_shadow_hits << ','
-			       << ( sample.m_simulating ? 1 : 0 ) << ',' << ( sample.m_coop ? 1 : 0 ) << ',' << sample.m_frame << ',' << sample.m_start_qpc << ',' << sample.m_input_qpc << ','
-			       << sample.m_render_end_qpc << ',' << sample.m_present_qpc << ',' << sample.m_presented_qpc << ',' << sample.input_to_present_ms( ) << ','
-			       << sample.m_mouse_messages << ',' << sample.m_displayed_qpc << ',' << sample.input_to_display_ms( ) << '\n';
+			output << sample.m_qpc << ',' << sample.m_frame_ms << ',' << sample.m_shadow_ms << ','
+			       << sample.m_shadow_updates << ',' << sample.m_shadow_hits << ',' << ( sample.m_simulating ? 1 : 0 )
+			       << ',' << ( sample.m_coop ? 1 : 0 ) << ',' << sample.m_frame << ',' << sample.m_start_qpc << ','
+			       << sample.m_input_qpc << ',' << sample.m_render_end_qpc << ',' << sample.m_present_qpc << ','
+			       << sample.m_presented_qpc << ',' << sample.input_to_present_ms( ) << ',' << sample.m_mouse_messages
+			       << ',' << sample.m_displayed_qpc << ',' << sample.input_to_display_ms( ) << '\n';
 		}
 		return output.good( );
 	}
@@ -282,7 +287,8 @@ namespace p2sr {
 			}
 		}
 
-		return summarize_frames( std::move( frame_ms ), std::move( latency_ms ), std::move( display_ms ), mouse_messages );
+		return summarize_frames( std::move( frame_ms ), std::move( latency_ms ), std::move( display_ms ),
+		                         mouse_messages );
 	}
 
 }

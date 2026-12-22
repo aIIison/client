@@ -49,7 +49,7 @@ namespace p2sr {
 	// frame times in ms; input to present and input to display in ms, one per
 	// frame that has it; mouse messages, one per counted frame. any may be
 	// empty. the vectors are taken by value: they are sorted here.
-	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms, std::vector< double > display_ms,
-	                                  const std::vector< unsigned >& mouse_messages );
+	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms,
+	                                  std::vector< double > display_ms, const std::vector< unsigned >& mouse_messages );
 
 }

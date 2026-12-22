@@ -36,7 +36,8 @@ namespace p2sr {
 		bool          m_grounded;
 		bool          m_ducked;
 		bool          m_known;
-		std::uint32_t m_buttons_seen;  // button_* bits held in any user command since the last snapshot, m_buttons included
+		std::uint32_t
+		    m_buttons_seen;  // button_* bits held in any user command since the last snapshot, m_buttons included
 	};
 
 	// our side of a coop session.

@@ -75,10 +75,11 @@ namespace p2sr {
 	}
 
 	bool QueuedFrames::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		auto*                           materials = static_cast< sdk::CMaterialSystem* >( interfaces.material_system( ) );
-		const game::fixes_signatures_t* game      = game::fixes( );
-		if( m_instance || m_end_frame.installed( ) || !modules.m_material_system || !modules.m_tier0 || !materials || !game || !game->materials_end_frame ||
-		    !game::portal2_engine_signatures( ).materials_layout || !complete( sdk::materials_layout( ) ) )
+		auto* materials                      = static_cast< sdk::CMaterialSystem* >( interfaces.material_system( ) );
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( m_instance || m_end_frame.installed( ) || !modules.m_material_system || !modules.m_tier0 || !materials ||
+		    !game || !game->materials_end_frame || !game::portal2_engine_signatures( ).materials_layout ||
+		    !complete( sdk::materials_layout( ) ) )
 			return false;
 		const layout_t& layout = sdk::materials_layout( );
 		const bool      gcc    = layout.build == build_t::gcc;
@@ -104,18 +105,21 @@ namespace p2sr {
 		const Module& module       = modules.m_material_system;
 		const Address end_frame    = module.find( game->materials_end_frame );
 		const Address begin_frame  = module.find( game->materials_begin_frame );
-		const Address ctor         = layout.vmt_materials_create_context ? Address{ } : module.find( game->materials_queued_context_ctor );
+		const Address ctor         = layout.vmt_materials_create_context ? Address{ }
+		                                                                 : module.find( game->materials_queued_context_ctor );
 		const Address lock_data    = module.find( game->materials_lock_render_data );
 		const Address stack_init   = module.find( game->materials_memory_stack_init );
 		const Address stack_term   = module.find( game->materials_memory_stack_term );
 		const Address force_single = module.find( game->materials_force_single_threaded );
-		if( !end_frame || !begin_frame || ( !ctor && !layout.vmt_materials_create_context ) || !lock_data || !stack_init || !stack_term || !force_single )
+		if( !end_frame || !begin_frame || ( !ctor && !layout.vmt_materials_create_context ) || !lock_data ||
+		    !stack_init || !stack_term || !force_single )
 			return false;
 
 		const Address render_data_index  = lock_data.operand( layout.lock_render_data_index );
 		const Address render_data_stacks = lock_data.operand( layout.lock_render_data_stacks );
 		if( !module.contains( render_data_index, sizeof( int ) ) ||
-		    !module.contains( render_data_stacks, static_cast< std::size_t >( layout.third_render_data_stack + layout.render_data_buffer_size ) ) )
+		    !module.contains( render_data_stacks, static_cast< std::size_t >( layout.third_render_data_stack +
+		                                                                      layout.render_data_buffer_size ) ) )
 			return false;
 
 		// the live object's table may be a copy another plugin installed, so
@@ -137,7 +141,8 @@ namespace p2sr {
 				return false;
 		}
 
-		const Address in_main_thread = gcc ? rel32_target( end_frame, layout.op_in_main_thread ) : imported( layout, end_frame, layout.op_in_main_thread );
+		const Address in_main_thread = gcc ? rel32_target( end_frame, layout.op_in_main_thread )
+		                                   : imported( layout, end_frame, layout.op_in_main_thread );
 		const Address thread_pool    = imported( layout, end_frame, layout.op_thread_pool );
 		const Address vprof          = imported( layout, end_frame, layout.op_vprof );
 		if( !modules.m_tier0.contains( in_main_thread ) || !thread_pool )
@@ -152,8 +157,8 @@ namespace p2sr {
 			const Address got              = immediate< Address >( end_frame, layout.op_tls );
 			if( got != next_instruction )
 				return false;
-			const Address entry =
-			    got.add( immediate< std::int32_t >( end_frame, layout.op_tls_got ) ).add( immediate< std::int32_t >( end_frame, layout.op_tls_index ) );
+			const Address entry = got.add( immediate< std::int32_t >( end_frame, layout.op_tls_got ) )
+			                          .add( immediate< std::int32_t >( end_frame, layout.op_tls_index ) );
 			if( !module.contains( entry, 2 * sizeof( std::uint32_t ) ) )
 				return false;
 			m_tls_index_entry = entry.as< void* >( );
@@ -182,10 +187,11 @@ namespace p2sr {
 		m_materials          = materials;
 
 		// every code target and vtable must be material-system code or data.
-		std::array< const void*, 12 > targets{ reinterpret_cast< const void* >( m_begin_queue ), reinterpret_cast< const void* >( m_end_queue ),
-		                                       reinterpret_cast< const void* >( m_context_shutdown ), reinterpret_cast< const void* >( m_allocate ),
-		                                       reinterpret_cast< const void* >( m_thread_execute ) };
-		std::size_t                   count = 5;
+		std::array< const void*, 12 > targets{
+		    reinterpret_cast< const void* >( m_begin_queue ), reinterpret_cast< const void* >( m_end_queue ),
+		    reinterpret_cast< const void* >( m_context_shutdown ), reinterpret_cast< const void* >( m_allocate ),
+		    reinterpret_cast< const void* >( m_thread_execute ) };
+		std::size_t count = 5;
 		if( gcc ) {
 			m_event_construct      = rel32_target( end_frame, layout.op_event_construct ).as< event_construct_fn_t >( );
 			m_job_pool             = rel32_target( end_frame, layout.op_job_pool ).as< job_pool_fn_t >( );
@@ -239,14 +245,16 @@ namespace p2sr {
 		}
 		// without the drain before ForceSingleThreaded a save can leave a
 		// frame in the private context, so the ring needs both.
-		if( !m_force_single.install( force_single.as< void* >( ), game->materials_force_single_threaded_prologue, reinterpret_cast< void* >( &ForceSingleThreaded ) ) ) {
+		if( !m_force_single.install( force_single.as< void* >( ), game->materials_force_single_threaded_prologue,
+		                             reinterpret_cast< void* >( &ForceSingleThreaded ) ) ) {
 			m_begin_frame.remove( );
 			m_end_frame.remove( );
 			m_instance  = nullptr;
 			m_materials = nullptr;
 			return false;
 		}
-		m_force_single_original.store( reinterpret_cast< void_fn_t >( m_force_single.trampoline( ) ), std::memory_order_release );
+		m_force_single_original.store( reinterpret_cast< void_fn_t >( m_force_single.trampoline( ) ),
+		                               std::memory_order_release );
 		return true;
 	}
 
@@ -353,9 +361,11 @@ namespace p2sr {
 		if( layout.vmt_materials_create_context ) {
 			context = materials->CreateRenderContext( );
 		} else {
-			context = static_cast< sdk::CMatQueuedRenderContext* >( ::operator new( static_cast< std::size_t >( layout.queued_context_size ), context_alignment, std::nothrow ) );
+			context = static_cast< sdk::CMatQueuedRenderContext* >( ::operator new(
+			    static_cast< std::size_t >( layout.queued_context_size ), context_alignment, std::nothrow ) );
 			if( context ) {
-				std::memset( static_cast< void* >( context ), 0, static_cast< std::size_t >( layout.queued_context_size ) );
+				std::memset( static_cast< void* >( context ), 0,
+				             static_cast< std::size_t >( layout.queued_context_size ) );
 				m_context_construct( context );
 				m_context_init( context, materials, materials->hardware_context( ) );
 			}
@@ -370,7 +380,9 @@ namespace p2sr {
 	// the engine's two stacks are an array; the third overlays the buffer
 	// after them.
 	void* QueuedFrames::render_data_stack( std::size_t index ) const noexcept {
-		const std::ptrdiff_t offset = index < 2 ? static_cast< std::ptrdiff_t >( index ) * m_layout->render_data_stack_size : m_layout->third_render_data_stack;
+		const std::ptrdiff_t offset = index < 2
+		                                  ? static_cast< std::ptrdiff_t >( index ) * m_layout->render_data_stack_size
+		                                  : m_layout->third_render_data_stack;
 		return m_render_data_stacks + offset;
 	}
 
@@ -381,7 +393,8 @@ namespace p2sr {
 		const auto* engine_stack = static_cast< const sdk::CMemoryStack* >( render_data_stack( 0 ) );
 		void*       stack        = render_data_stack( 2 );
 		std::memset( stack, 0, static_cast< std::size_t >( m_layout->render_data_stack_size ) );
-		if( !m_stack_init( stack, nullptr, engine_stack->m_maxSize, engine_stack->commit_size( ), 0, engine_stack->m_alignment ) )
+		if( !m_stack_init( stack, nullptr, engine_stack->m_maxSize, engine_stack->commit_size( ), 0,
+		                   engine_stack->m_alignment ) )
 			return false;
 		m_third_stack = true;
 		return true;
@@ -673,7 +686,8 @@ namespace p2sr {
 		const int park     = target == 2 ? landing : ( recorded == 2 ? before : -1 );
 
 		std::uint8_t* const third = static_cast< std::uint8_t* >( ring->render_data_stack( 2 ) );
-		std::uint8_t* const slot  = park >= 0 ? static_cast< std::uint8_t* >( ring->render_data_stack( park ) ) : nullptr;
+		std::uint8_t* const slot  = park >= 0 ? static_cast< std::uint8_t* >( ring->render_data_stack( park ) )
+		                                      : nullptr;
 		const std::size_t   size  = static_cast< std::size_t >( ring->m_layout->render_data_stack_size );
 		std::uint8_t        engine_stack[ max_render_data_stack_size ];
 		if( slot ) {

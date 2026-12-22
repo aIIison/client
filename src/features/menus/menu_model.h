@@ -49,5 +49,6 @@ namespace p2sr::menu {
 	// fills the view from the store. last_map is the chamber Continue offers
 	// (empty for none); now is the current unix time, for "2 min ago".
 	// world_record_ticks is the boards' world record, no_time when unknown.
-	void build_view( const Store& store, const char* last_map, std::int64_t now, std::int32_t world_record_ticks, menu_view_t& view );
+	void build_view( const Store& store, const char* last_map, std::int64_t now, std::int32_t world_record_ticks,
+	                 menu_view_t& view );
 }

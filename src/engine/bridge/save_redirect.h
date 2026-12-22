@@ -51,7 +51,8 @@ namespace p2sr {
 		// of the file system already, or it refuses to write there. false,
 		// with nothing hooked, when a slot is unknown on this OS or doesn't point
 		// into the file system's module.
-		bool install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures, const char* run_saves );
+		bool install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures,
+		              const char* run_saves );
 		void remove( );
 
 		bool installed( ) const noexcept {
@@ -61,10 +62,13 @@ namespace p2sr {
 		static constexpr std::size_t max_path{ 260 };
 
 	private:
-		using open_ex_fn_t     = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags, const char* path_id, char** resolved );
-		using remove_fn_t      = bool( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
-		using rename_fn_t      = bool( P2SR_THISCALL* )( void* self, const char* old_name, const char* new_name, const char* path_id );
-		using async_write_fn_t = int( P2SR_THISCALL* )( void* self, const char* name, const void* source, int bytes, bool free_memory, bool append, void** control );
+		using open_ex_fn_t = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags,
+		                                            const char* path_id, char** resolved );
+		using remove_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
+		using rename_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* old_name, const char* new_name,
+                                                    const char* path_id );
+		using async_write_fn_t = int( P2SR_THISCALL* )( void* self, const char* name, const void* source, int bytes,
+		                                                bool free_memory, bool append, void** control );
 		using size_fn_t        = unsigned( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
 		using exists_fn_t      = bool( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
 
@@ -81,10 +85,13 @@ namespace p2sr {
 		static std::atomic< size_fn_t >        m_original_size;
 		static std::atomic< exists_fn_t >      m_original_exists;
 
-		static void* P2SR_THISCALL_HOOK    OpenEx( void* self P2SR_EDX, const char* name, const char* options, unsigned flags, const char* path_id, char** resolved );
-		static bool P2SR_THISCALL_HOOK     RemoveFile( void* self P2SR_EDX, const char* name, const char* path_id );
-		static bool P2SR_THISCALL_HOOK     RenameFile( void* self P2SR_EDX, const char* old_name, const char* new_name, const char* path_id );
-		static int P2SR_THISCALL_HOOK      AsyncWrite( void* self P2SR_EDX, const char* name, const void* source, int bytes, bool free_memory, bool append, void** control );
+		static void* P2SR_THISCALL_HOOK OpenEx( void* self P2SR_EDX, const char* name, const char* options,
+		                                        unsigned flags, const char* path_id, char** resolved );
+		static bool P2SR_THISCALL_HOOK  RemoveFile( void* self P2SR_EDX, const char* name, const char* path_id );
+		static bool P2SR_THISCALL_HOOK  RenameFile( void* self P2SR_EDX, const char* old_name, const char* new_name,
+		                                            const char* path_id );
+		static int P2SR_THISCALL_HOOK AsyncWrite( void* self P2SR_EDX, const char* name, const void* source, int bytes,
+		                                          bool free_memory, bool append, void** control );
 		static unsigned P2SR_THISCALL_HOOK Size( void* self P2SR_EDX, const char* name, const char* path_id );
 		static bool P2SR_THISCALL_HOOK     FileExists( void* self P2SR_EDX, const char* name, const char* path_id );
 

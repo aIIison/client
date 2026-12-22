@@ -25,7 +25,8 @@ namespace p2sr {
 	public:
 		// false, with the reason in problem, when the list isn't known on
 		// this OS or wasn't found.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, const char*& problem ) noexcept;
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+		              const char*& problem ) noexcept;
 
 		// for the tests: the address of a list's head.
 		void attach( cmd_alias_t* const* head ) noexcept {
@@ -54,5 +55,6 @@ namespace p2sr {
 	// visits command, or, when its first word names an alias, each command
 	// that alias runs, through aliases inside it up to max_alias_depth deep.
 	// nothing here allocates.
-	void expand_aliases( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit, void* visit_context ) noexcept;
+	void expand_aliases( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit,
+	                     void* visit_context ) noexcept;
 }

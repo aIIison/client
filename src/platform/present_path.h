@@ -43,5 +43,6 @@ namespace p2sr {
 	// fifo_possible whether the swapchain may switch to FIFO. e.g.
 	// "presented in FIFO (mat_vsync in a window, through the client's
 	// Vulkan layer)".
-	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text, std::size_t size ) noexcept;
+	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text,
+	                              std::size_t size ) noexcept;
 }

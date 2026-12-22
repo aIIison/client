@@ -14,7 +14,8 @@
 namespace p2sr::boards {
 	namespace {
 		bool id_character( char character ) noexcept {
-			return ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) || character == '_' || character == '-';
+			return ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
+			       ( character >= '0' && character <= '9' ) || character == '_' || character == '-';
 		}
 
 		// a video id: id characters up to the end or to stop. returns its length, 0 when it isn't one.
@@ -49,14 +50,16 @@ namespace p2sr::boards {
 			return false;
 		}
 
-		void fill_row( const leaderboard::board_entry_t& entry, std::int32_t index, bool you, board_row_t& row ) noexcept {
+		void fill_row( const leaderboard::board_entry_t& entry, std::int32_t index, bool you,
+		               board_row_t& row ) noexcept {
 			row         = { };
 			row.m_entry = index;
 			display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
 			row.m_coop  = entry.m_runner_count > 1;
 			row.m_roles = entry.m_roles;
 			if( row.m_coop )
-				std::snprintf( row.m_name, sizeof( row.m_name ), "%s & %s", entry.m_runners[ 0 ].m_name, entry.m_runners[ 1 ].m_name );
+				std::snprintf( row.m_name, sizeof( row.m_name ), "%s & %s", entry.m_runners[ 0 ].m_name,
+				               entry.m_runners[ 1 ].m_name );
 			else
 				copy_text( row.m_name, entry.m_runners[ 0 ].m_name );
 			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
@@ -70,7 +73,8 @@ namespace p2sr::boards {
 				row.m_demos[ runner ]     = std::max< std::int64_t >( entry.m_runners[ runner ].m_demo_id, 0 );
 				row.m_has_demo[ runner ]  = row.m_demos[ runner ] > 0;
 				row.m_has_video[ runner ] = video_url( entry, runner, url, sizeof( url ) );
-				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count && all_digits( entry.m_runners[ runner ].m_profile ) )
+				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count &&
+				    all_digits( entry.m_runners[ runner ].m_profile ) )
 					row.m_ids[ runner ] = std::strtoull( entry.m_runners[ runner ].m_profile, nullptr, 10 );
 			}
 		}
@@ -89,7 +93,8 @@ namespace p2sr::boards {
 		return row;
 	}
 
-	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile ) noexcept {
+	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count,
+	                         const char* profile ) noexcept {
 		if( !entries || !profile || !profile[ 0 ] )
 			return -1;
 
@@ -101,7 +106,8 @@ namespace p2sr::boards {
 		return -1;
 	}
 
-	std::size_t build_window( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile, std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept {
+	std::size_t build_window( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile,
+	                          std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept {
 		const auto total = static_cast< std::int32_t >( entries ? count : 0 );
 		first            = std::clamp( first, 0, std::max( 0, total - static_cast< std::int32_t >( capacity ) ) );
 		if( !entries || !rows )
@@ -112,7 +118,8 @@ namespace p2sr::boards {
 		std::size_t        built = 0;
 		for( ; built < capacity && start + built < count; ++built ) {
 			const auto index = static_cast< std::int32_t >( start + built );
-			fill_row( entries[ start + built ], index, index == you, rows[ row_window_slot( index, static_cast< std::int32_t >( capacity ) ) ] );
+			fill_row( entries[ start + built ], index, index == you,
+			          rows[ row_window_slot( index, static_cast< std::int32_t >( capacity ) ) ] );
 		}
 
 		return built;
@@ -128,7 +135,8 @@ namespace p2sr::boards {
 		return entry.m_runners[ 0 ].m_changelog_id > 0 ? &entry.m_runners[ 0 ] : nullptr;
 	}
 
-	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer, std::size_t size ) noexcept {
+	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer,
+	                std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return false;
 
@@ -143,11 +151,13 @@ namespace p2sr::boards {
 		if( length > 0 ) {
 			const char* rest = youtube + length;
 			if( rest[ 0 ] == '\0' ) {
-				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s", static_cast< int >( length ), youtube );
+				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s", static_cast< int >( length ),
+				               youtube );
 				return true;
 			}
 			if( std::strncmp( rest, "?start=", 7 ) == 0 && all_digits( rest + 7 ) ) {
-				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s&t=%ss", static_cast< int >( length ), youtube, rest + 7 );
+				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s&t=%ss", static_cast< int >( length ),
+				               youtube, rest + 7 );
 				return true;
 			}
 		}
@@ -160,16 +170,20 @@ namespace p2sr::boards {
 		return false;
 	}
 
-	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer, std::size_t size ) noexcept {
+	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,
+	                  std::size_t size ) noexcept {
 		if( !known_profile )
 			copy_text( buffer, size, "Load a map once to show your place" );
 		else if( rank <= 0 )
-			std::snprintf( buffer, size, "%u %s, none of them yours", static_cast< unsigned >( count ), count == 1 ? "run" : "runs" );
+			std::snprintf( buffer, size, "%u %s, none of them yours", static_cast< unsigned >( count ),
+			               count == 1 ? "run" : "runs" );
 		else
-			std::snprintf( buffer, size, "%u %s on the board", static_cast< unsigned >( count ), count == 1 ? "run" : "runs" );
+			std::snprintf( buffer, size, "%u %s on the board", static_cast< unsigned >( count ),
+			               count == 1 ? "run" : "runs" );
 	}
 
-	void format_note( board_status_t status, leaderboard::source_t source, bool have_entries, std::int64_t age, char* buffer, std::size_t size ) noexcept {
+	void format_note( board_status_t status, leaderboard::source_t source, bool have_entries, std::int64_t age,
+	                  char* buffer, std::size_t size ) noexcept {
 		char ago[ 32 ];
 		display::format_ago( age, ago, sizeof( ago ) );
 		switch( status ) {
@@ -180,7 +194,9 @@ namespace p2sr::boards {
 			std::snprintf( buffer, size, "Offline \xC2\xB7 last loaded %s", ago );
 			break;
 		case board_status_t::bad_response:
-			copy_text( buffer, size, have_entries ? "The board answered oddly; showing what it had" : "The board can't be read right now" );
+			copy_text( buffer, size,
+			           have_entries ? "The board answered oddly; showing what it had"
+			                        : "The board can't be read right now" );
 			break;
 		default:
 			copy_text( buffer, size, have_entries ? "Offline" : "The boards are offline" );

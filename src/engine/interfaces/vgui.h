@@ -46,23 +46,28 @@ namespace p2sr::sdk {
 		static constexpr const char* version{ "VGUI_Panel009" };
 
 		void SetVisible( VPANEL panel, bool visible ) {
-			call_virtual< void, VPANEL, bool >( this, game::portal2_engine_signatures( ).panel_set_visible_slot, panel, visible );
+			call_virtual< void, VPANEL, bool >( this, game::portal2_engine_signatures( ).panel_set_visible_slot, panel,
+			                                    visible );
 		}
 
 		bool IsVisible( VPANEL panel ) {
-			return call_virtual< bool, VPANEL >( this, game::portal2_engine_signatures( ).panel_is_visible_slot, panel );
+			return call_virtual< bool, VPANEL >( this, game::portal2_engine_signatures( ).panel_is_visible_slot,
+			                                     panel );
 		}
 
 		int GetChildCount( VPANEL panel ) {
-			return call_virtual< int, VPANEL >( this, game::portal2_engine_signatures( ).panel_get_child_count_slot, panel );
+			return call_virtual< int, VPANEL >( this, game::portal2_engine_signatures( ).panel_get_child_count_slot,
+			                                    panel );
 		}
 
 		VPANEL GetChild( VPANEL panel, int index ) {
-			return call_virtual< VPANEL, VPANEL, int >( this, game::portal2_engine_signatures( ).panel_get_child_slot, panel, index );
+			return call_virtual< VPANEL, VPANEL, int >( this, game::portal2_engine_signatures( ).panel_get_child_slot,
+			                                            panel, index );
 		}
 
 		const char* GetName( VPANEL panel ) {
-			return call_virtual< const char*, VPANEL >( this, game::portal2_engine_signatures( ).panel_get_name_slot, panel );
+			return call_virtual< const char*, VPANEL >( this, game::portal2_engine_signatures( ).panel_get_name_slot,
+			                                            panel );
 		}
 	};
 
@@ -98,7 +103,8 @@ namespace p2sr::sdk {
 		}
 
 		void DrawTexturedSubRect( int x0, int y0, int x1, int y1, float u0, float v0, float u1, float v1 ) {
-			call_virtual< void, int, int, int, int, float, float, float, float >( this, draw_textured_sub_rect_slot, x0, y0, x1, y1, u0, v0, u1, v1 );
+			call_virtual< void, int, int, int, int, float, float, float, float >( this, draw_textured_sub_rect_slot, x0,
+			                                                                      y0, x1, y1, u0, v0, u1, v1 );
 		}
 
 		// IMatSystemSurface::DrawSetTextureMaterial.
@@ -112,12 +118,16 @@ namespace p2sr::sdk {
 
 		glyph_metrics_t GetKernedCharWidth( unsigned long font, wchar_t character, wchar_t previous, wchar_t next ) {
 			glyph_metrics_t result;
-			call_virtual< void, unsigned long, wchar_t, wchar_t, wchar_t, float&, float&, float& >( this, get_kerned_char_width_slot, font, character, previous, next, result.advance, result.before, result.after );
+			call_virtual< void, unsigned long, wchar_t, wchar_t, wchar_t, float&, float&, float& >(
+			    this, get_kerned_char_width_slot, font, character, previous, next, result.advance, result.before,
+			    result.after );
 			return result;
 		}
 
-		int DrawColoredText( unsigned long font, int x, int y, int red, int green, int blue, int alpha, const char* text ) {
-			using function_t = int( P2SR_CDECL* )( void*, unsigned long, int, int, int, int, int, int, const char*, ... );
+		int DrawColoredText( unsigned long font, int x, int y, int red, int green, int blue, int alpha,
+		                     const char* text ) {
+			using function_t = int( P2SR_CDECL* )( void*, unsigned long, int, int, int, int, int, int, const char*,
+			                                       ... );
 			auto target      = DrawColoredTextAddress( ).as< function_t >( );
 			return target( this, font, x, y, red, green, blue, alpha, "%s", text );
 		}

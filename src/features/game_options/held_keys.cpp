@@ -41,7 +41,8 @@ namespace p2sr::game_options {
 			char number[ 16 ]{ };
 			if( coded && rest.empty( ) )
 				std::snprintf( number, sizeof( number ), " %d", code );
-			const int written = std::snprintf( line + length, size - length, "%s-%.*s%s", length ? ";" : "", static_cast< int >( part.size( ) - 1 ), part.data( ) + 1, number );
+			const int written = std::snprintf( line + length, size - length, "%s-%.*s%s", length ? ";" : "",
+			                                   static_cast< int >( part.size( ) - 1 ), part.data( ) + 1, number );
 			if( written < 0 || static_cast< std::size_t >( written ) >= size - length ) {
 				line[ length ] = '\0';
 				break;
@@ -69,7 +70,8 @@ namespace p2sr::game_options {
 			if( !pressed && first ) {
 				// the game's release: the first command with '-' for its '+'.
 				char release[ 64 ]{ };
-				std::snprintf( release, sizeof( release ), "-%.*s", static_cast< int >( part.size( ) - 1 ), part.data( ) + 1 );
+				std::snprintf( release, sizeof( release ), "-%.*s", static_cast< int >( part.size( ) - 1 ),
+				               part.data( ) + 1 );
 				visit( context, release );
 			} else
 				visit( context, part );

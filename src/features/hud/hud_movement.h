@@ -122,5 +122,6 @@ namespace p2sr::hud {
 	// for none): speeds in whole units, distance and height to a tenth.
 	// true when anything shown changed (everything is formatted with force).
 	// each value's width follows its text, at now; at once with force.
-	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force, double now = 0.0 ) noexcept;
+	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force,
+	                    double now = 0.0 ) noexcept;
 }

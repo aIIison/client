@@ -16,21 +16,18 @@ namespace p2sr {
 
 	public:
 		// default ctor.
-		P2SR_FORCEINLINE Address( ) noexcept
-		    : m_addr{ } {
+		P2SR_FORCEINLINE Address( ) noexcept : m_addr{ } {
 		}
 
 		// native address ctors.
-		P2SR_FORCEINLINE Address( std::uintptr_t address ) noexcept
-		    : m_addr{ address } {
+		P2SR_FORCEINLINE Address( std::uintptr_t address ) noexcept : m_addr{ address } {
 		}
 		P2SR_FORCEINLINE Address( const void* address ) noexcept
 		    : m_addr{ reinterpret_cast< std::uintptr_t >( address ) } {
 		}
 
 		template < typename t, std::enable_if_t< std::is_pointer_v< t >, int > = 0 >
-		P2SR_FORCEINLINE Address( t address ) noexcept
-		    : m_addr{ reinterpret_cast< std::uintptr_t >( address ) } {
+		P2SR_FORCEINLINE Address( t address ) noexcept : m_addr{ reinterpret_cast< std::uintptr_t >( address ) } {
 		}
 
 		// native conversions.

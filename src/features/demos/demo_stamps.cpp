@@ -17,7 +17,9 @@ namespace p2sr::demos {
 		namespace fs = std::filesystem;
 
 		std::int64_t system_milliseconds( ) {
-			return std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::system_clock::now( ).time_since_epoch( ) ).count( );
+			return std::chrono::duration_cast< std::chrono::milliseconds >(
+			           std::chrono::system_clock::now( ).time_since_epoch( ) )
+			    .count( );
 		}
 
 		bool ends_with( const std::string& text, const char* suffix ) noexcept {
@@ -43,10 +45,12 @@ namespace p2sr::demos {
 
 		// the base game's and the two shipped DLCs' directories hold every
 		// stock map's CRC; any other DLC folder is a mod's, whole.
-		if( ends_with( lower, "/portal2/pak01_dir.vpk" ) || ends_with( lower, "/portal2_dlc1/pak01_dir.vpk" ) || ends_with( lower, "/portal2_dlc2/pak01_dir.vpk" ) )
+		if( ends_with( lower, "/portal2/pak01_dir.vpk" ) || ends_with( lower, "/portal2_dlc1/pak01_dir.vpk" ) ||
+		    ends_with( lower, "/portal2_dlc2/pak01_dir.vpk" ) )
 			return true;
 		const std::size_t dlc = lower.find( "/portal2_dlc" );
-		return dlc != std::string::npos && lower.find( "/portal2_dlc1/" ) == std::string::npos && lower.find( "/portal2_dlc2/" ) == std::string::npos;
+		return dlc != std::string::npos && lower.find( "/portal2_dlc1/" ) == std::string::npos &&
+		       lower.find( "/portal2_dlc2/" ) == std::string::npos;
 	}
 
 	std::vector< std::string > run_files( const std::string& game_root ) {
@@ -58,8 +62,10 @@ namespace p2sr::demos {
 			if( !folder->is_directory( error ) || ( name.rfind( "portal2", 0 ) != 0 && name != "update" ) )
 				continue;
 
-			for( fs::recursive_directory_iterator entry{ folder->path( ), fs::directory_options::skip_permission_denied, error }, last; !error && entry != last;
-			     entry.increment( error ) ) {
+			for( fs::recursive_directory_iterator
+			         entry{ folder->path( ), fs::directory_options::skip_permission_denied, error },
+			     last;
+			     !error && entry != last; entry.increment( error ) ) {
 				if( !entry->is_regular_file( error ) )
 					continue;
 				// relative to the game folder: a demo never carries where
@@ -77,8 +83,7 @@ namespace p2sr::demos {
 	}
 
 	void feature_text( char* out, std::size_t size, feature_t which, const stamp_feature_t& feature ) noexcept {
-		const char*        state  = !feature.m_available ? "unavailable" : feature.m_active ? "active"
-		                                                                                    : "off";
+		const char*        state  = !feature.m_available ? "unavailable" : feature.m_active ? "active" : "off";
 		const run_status_t status = feature.m_run_allowed ? run_status_t::allowed : feature_info( which ).m_run_status;
 		std::snprintf( out, size, "%d %s %s", feature.m_value, state, run_status_name( status ) );
 	}
@@ -87,7 +92,8 @@ namespace p2sr::demos {
 		std::string text;
 		for( std::uint32_t reason = 0; reason < static_cast< std::uint32_t >( run_mode::reason_t::count ); ++reason ) {
 			if( reasons >> reason & 1u )
-				text += std::string{ text.empty( ) ? "" : "; " } + run_mode::reason_text( static_cast< run_mode::reason_t >( reason ) );
+				text += std::string{ text.empty( ) ? "" : "; " } +
+				        run_mode::reason_text( static_cast< run_mode::reason_t >( reason ) );
 		}
 
 		return text.empty( ) ? "none" : text;
@@ -109,7 +115,8 @@ namespace p2sr::demos {
 		// path's part below folder (both folded), with '/': false when path
 		// isn't inside folder.
 		bool inside( const std::string& folded, const std::string& folder, const char* path, std::string& below ) {
-			if( folder.empty( ) || folded.size( ) <= folder.size( ) + 1 || folded.compare( 0, folder.size( ), folder ) != 0 || folded[ folder.size( ) ] != '/' )
+			if( folder.empty( ) || folded.size( ) <= folder.size( ) + 1 ||
+			    folded.compare( 0, folder.size( ), folder ) != 0 || folded[ folder.size( ) ] != '/' )
 				return false;
 			below = std::string( path ).substr( folder.size( ) + 1 );
 			std::replace( below.begin( ), below.end( ), '\\', '/' );
@@ -132,10 +139,12 @@ namespace p2sr::demos {
 		}
 
 		const auto name = where.m_names.find( folded );
-		if( folded == where.m_client_library || std::find( where.m_mods.begin( ), where.m_mods.end( ), folded ) != where.m_mods.end( ) ) {
+		if( folded == where.m_client_library ||
+		    std::find( where.m_mods.begin( ), where.m_mods.end( ), folded ) != where.m_mods.end( ) ) {
 			out.m_kind = stamp::kind_registered;
-			out.m_name = folded == where.m_client_library ? stamp::client_name : name != where.m_names.end( ) ? name->second
-			                                                                                                  : std::string{ };
+			out.m_name = folded == where.m_client_library ? stamp::client_name
+			             : name != where.m_names.end( )   ? name->second
+			                                              : std::string{ };
 			return true;
 		}
 
@@ -143,7 +152,8 @@ namespace p2sr::demos {
 		// DXVK, helper libraries): part of the client, under no name, by its
 		// path in that folder.
 		const std::size_t client_slash = where.m_client_library.rfind( '/' );
-		if( client_slash != std::string::npos && inside( folded, where.m_client_library.substr( 0, client_slash ), path, out.m_file ) ) {
+		if( client_slash != std::string::npos &&
+		    inside( folded, where.m_client_library.substr( 0, client_slash ), path, out.m_file ) ) {
 			out.m_kind = stamp::kind_registered;
 			return true;
 		}
@@ -172,9 +182,12 @@ namespace p2sr::demos {
 			m_sources.m_unix_milliseconds = &system_milliseconds;
 
 		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< frame_event_t >( &on_frame, this ) && events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
-		                   events.add_listener< timer_start_event_t >( &on_timer_start, this ) && events.add_listener< timer_split_event_t >( &on_timer_split, this ) &&
-		                   events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) && events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) &&
+		const bool added  = events.add_listener< frame_event_t >( &on_frame, this ) &&
+		                   events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+		                   events.add_listener< timer_start_event_t >( &on_timer_start, this ) &&
+		                   events.add_listener< timer_split_event_t >( &on_timer_split, this ) &&
+		                   events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) &&
+		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) &&
 		                   events.add_listener< cm_timer_stop_event_t >( &on_cm_timer_stop, this ) &&
 		                   events.add_listener< restart_event_t >(
 		                       []( void* context, const restart_event_t& ) {
@@ -211,20 +224,16 @@ namespace p2sr::demos {
 
 		StampSink::file_listener_t listener{ };
 		listener.m_context = this;
-		listener.m_ready   = []( void* context ) {
-            static_cast< DemoStamps* >( context )->file_ready( );
-		};
-		listener.m_closed = []( void* context, const char* path, bool continues ) {
-			static_cast< DemoStamps* >( context )->file_closed( path, continues );
+		listener.m_ready   = []( void* context ) { static_cast< DemoStamps* >( context )->file_ready( ); };
+		listener.m_closed  = []( void* context, const char* path, bool continues ) {
+            static_cast< DemoStamps* >( context )->file_closed( path, continues );
 		};
 		m_sources.m_sink->set_file_listener( listener );
 
 		m_stop      = false;
 		m_installed = true;
 		m_hashing.start( );
-		m_hashing.post( [ this ] {
-			hash_files( );
-		} );
+		m_hashing.post( [ this ] { hash_files( ); } );
 		return true;
 	}
 
@@ -334,8 +343,9 @@ namespace p2sr::demos {
 
 		os::for_each_module(
 		    []( const os::module_info_t& module, void* data ) {
-			    auto&          context       = *static_cast< context_t* >( data );
-			    const bool     server_plugin = context.m_stamps->m_sources.m_server_plugin && context.m_stamps->m_sources.m_server_plugin( module.m_base );
+			    auto&      context       = *static_cast< context_t* >( data );
+			    const bool server_plugin = context.m_stamps->m_sources.m_server_plugin &&
+			                               context.m_stamps->m_sources.m_server_plugin( module.m_base );
 			    stamp_module_t found{ };
 			    if( classify( context.m_where, module.m_path, server_plugin, found ) )
 				    context.m_modules.push_back( std::move( found ) );
@@ -344,9 +354,8 @@ namespace p2sr::demos {
 		    &context );
 
 		// the client's own entry first: its messages come under its name.
-		std::stable_partition( context.m_modules.begin( ), context.m_modules.end( ), []( const stamp_module_t& module ) {
-			return module.m_name == stamp::client_name;
-		} );
+		std::stable_partition( context.m_modules.begin( ), context.m_modules.end( ),
+		                       []( const stamp_module_t& module ) { return module.m_name == stamp::client_name; } );
 		// one that can't be hashed stays listed, its hash zeros.
 		std::vector< stamp::plugin_entry_t > entries;
 		m_missing.clear( );
@@ -435,17 +444,19 @@ namespace p2sr::demos {
 			write( stamp::text_message( stamp::message_mode, run_mode_name( state.m_mode ) ) );
 		if( all || state.m_run_status != m_state.m_run_status )
 			write( stamp::text_message( stamp::message_run_status, run_status_name( state.m_run_status ) ) );
-		if( all || !m_badge_written || state.m_badge.m_level != m_badge_level || state.m_badge.m_reasons != m_badge_reasons ) {
+		if( all || !m_badge_written || state.m_badge.m_level != m_badge_level ||
+		    state.m_badge.m_reasons != m_badge_reasons ) {
 			m_badge_written = true;
 			m_badge_level   = state.m_badge.m_level;
 			m_badge_reasons = state.m_badge.m_reasons;
-			write( stamp::pair_message( stamp::message_badge, run_mode::level_class( m_badge_level ), badge_reasons( m_badge_reasons ).c_str( ) ) );
+			write( stamp::pair_message( stamp::message_badge, run_mode::level_class( m_badge_level ),
+			                            badge_reasons( m_badge_reasons ).c_str( ) ) );
 		}
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			const stamp_feature_t& now    = state.m_features[ index ];
 			const stamp_feature_t& before = m_state.m_features[ index ];
-			if( !all && now.m_value == before.m_value && now.m_available == before.m_available && now.m_active == before.m_active &&
-			    now.m_run_allowed == before.m_run_allowed )
+			if( !all && now.m_value == before.m_value && now.m_available == before.m_available &&
+			    now.m_active == before.m_active && now.m_run_allowed == before.m_run_allowed )
 				continue;
 
 			char value[ 64 ]{ };
@@ -514,9 +525,12 @@ namespace p2sr::demos {
 
 		StampSink& sink = *m_sources.m_sink;
 		write( stamp::timestamp( m_sources.m_unix_milliseconds( ) / 1000 ) );
-		write( stamp::client( binaries_checksum( ), signature::release_build( ) ? "release" : "development", m_sources.m_version.c_str( ) ) );
+		write( stamp::client( binaries_checksum( ), signature::release_build( ) ? "release" : "development",
+		                      m_sources.m_version.c_str( ) ) );
 		write_state( true );
-		write( stamp::text_message( stamp::message_test_mode, m_sources.m_test_mode && m_sources.m_test_mode( m_sources.m_context ) ? "on" : "off" ) );
+		write( stamp::text_message( stamp::message_test_mode,
+		                            m_sources.m_test_mode && m_sources.m_test_mode( m_sources.m_context ) ? "on"
+		                                                                                                  : "off" ) );
 		sink.visit_variables(
 		    []( void* context, const char* name, const char* value ) {
 			    static_cast< DemoStamps* >( context )->write( stamp::variable( name, value ) );
@@ -596,7 +610,9 @@ namespace p2sr::demos {
 			const std::int64_t now = stamps->m_sources.m_unix_milliseconds( );
 			// the ticks the timer added for the pause, by its own count:
 			// the records add up to its total.
-			const std::int32_t counted = stamps->m_sources.m_timed_pause_ticks ? stamps->m_sources.m_timed_pause_ticks( stamps->m_sources.m_context ) : 0;
+			const std::int32_t counted = stamps->m_sources.m_timed_pause_ticks
+			                                 ? stamps->m_sources.m_timed_pause_ticks( stamps->m_sources.m_context )
+			                                 : 0;
 			if( state.m_paused ) {
 				stamps->m_paused_at      = now;
 				stamps->m_paused_counted = counted;
@@ -608,7 +624,8 @@ namespace p2sr::demos {
 				std::snprintf( fields, sizeof( fields ), "%u", static_cast< unsigned >( ticks ) );
 				stamps->timer_entry( "resume", fields );
 				// a run started during the pause counts from 0.
-				const std::int32_t added = counted >= stamps->m_paused_counted ? counted - stamps->m_paused_counted : counted;
+				const std::int32_t added = counted >= stamps->m_paused_counted ? counted - stamps->m_paused_counted
+				                                                               : counted;
 				stamps->write( stamp::pause( ticks, static_cast< std::uint32_t >( added ) ) );
 			}
 		}
@@ -629,19 +646,22 @@ namespace p2sr::demos {
 		stamps->m_start_tick    = event.m_tick;
 
 		char fields[ 200 ]{ };
-		std::snprintf( fields, sizeof( fields ), "%s %d %s %s", timer_name( event.m_timer ), static_cast< int >( event.m_tick ), event.m_category ? event.m_category : "",
+		std::snprintf( fields, sizeof( fields ), "%s %d %s %s", timer_name( event.m_timer ),
+		               static_cast< int >( event.m_tick ), event.m_category ? event.m_category : "",
 		               event.m_map ? event.m_map : "" );
 		stamps->timer_entry( "start", fields );
 
 		// a save start: which, its ticks and the save's hash, here and in
 		// every later file of the run.
 		stamp_run_save_t save{ };
-		stamps->m_has_run_save = event.m_timer == timer_kind_t::fullgame && stamps->m_sources.m_run_save && stamps->m_sources.m_run_save( stamps->m_sources.m_context, save );
+		stamps->m_has_run_save = event.m_timer == timer_kind_t::fullgame && stamps->m_sources.m_run_save &&
+		                         stamps->m_sources.m_run_save( stamps->m_sources.m_context, save );
 		if( !stamps->m_has_run_save )
 			return;
 		blake3_digest_t digest{ };
 		stamps->hash( save.m_path, digest );
-		stamps->m_run_save = stamp::run_save( save.m_start, save.m_ticks, fs::u8path( save.m_path ).filename( ).u8string( ).c_str( ), digest );
+		stamps->m_run_save = stamp::run_save( save.m_start, save.m_ticks,
+		                                      fs::u8path( save.m_path ).filename( ).u8string( ).c_str( ), digest );
 		stamps->write( stamps->m_run_save );
 	}
 
@@ -655,7 +675,8 @@ namespace p2sr::demos {
 		}
 
 		char fields[ 160 ]{ };
-		std::snprintf( fields, sizeof( fields ), "%s %d %d %d %s", timer_name( event.m_timer ), static_cast< int >( event.m_index ), static_cast< int >( event.m_ticks ),
+		std::snprintf( fields, sizeof( fields ), "%s %d %d %d %s", timer_name( event.m_timer ),
+		               static_cast< int >( event.m_index ), static_cast< int >( event.m_ticks ),
 		               static_cast< int >( event.m_segment ), event.m_name ? event.m_name : "" );
 		stamps->timer_entry( "split", fields );
 	}

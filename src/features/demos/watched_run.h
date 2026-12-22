@@ -66,7 +66,8 @@ namespace p2sr::demos {
 		// the time of a board run's demo, as the board has it, and the run's
 		// segments on the boards (none when they have none); no_time, and no
 		// segments, for any other. null: none is known.
-		std::int32_t ( *m_board_run )( void* context, const char* path, std::vector< leaderboard::segment_t >& segments ){ };
+		std::int32_t ( *m_board_run )( void* context, const char* path,
+		                               std::vector< leaderboard::segment_t >& segments ){ };
 		void* m_context{ };
 	};
 

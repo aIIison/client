@@ -33,9 +33,11 @@ namespace p2sr {
 		};
 
 		// textures are A8R8G8B8: BGRA bytes in memory.
-		IDirect3DTexture9* create_texture( IDirect3DDevice9* device, const std::uint8_t* rgba, std::int32_t width, std::int32_t height ) {
+		IDirect3DTexture9* create_texture( IDirect3DDevice9* device, const std::uint8_t* rgba, std::int32_t width,
+		                                   std::int32_t height ) {
 			IDirect3DTexture9* texture{ };
-			if( FAILED( device->CreateTexture( static_cast< UINT >( width ), static_cast< UINT >( height ), 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr ) ) )
+			if( FAILED( device->CreateTexture( static_cast< UINT >( width ), static_cast< UINT >( height ), 1, 0,
+			                                   D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr ) ) )
 				return nullptr;
 
 			D3DLOCKED_RECT locked{ };
@@ -46,7 +48,8 @@ namespace p2sr {
 
 			for( std::int32_t y = 0; y < height; ++y ) {
 				const std::uint8_t* source = rgba + static_cast< std::size_t >( y ) * width * 4;
-				auto*               target = static_cast< std::uint8_t* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch;
+				auto*               target = static_cast< std::uint8_t* >( locked.pBits ) +
+				               static_cast< std::size_t >( y ) * locked.Pitch;
 				for( std::int32_t x = 0; x < width; ++x ) {
 					target[ x * 4 + 0 ] = source[ x * 4 + 2 ];
 					target[ x * 4 + 1 ] = source[ x * 4 + 1 ];
@@ -112,7 +115,8 @@ namespace p2sr {
 
 	bool D3d9RenderInterface::device_alive( ) const noexcept {
 		// the device's vtable lives in the module that made it.
-		return !m_shutting_down || !m_device || os::module_containing( *reinterpret_cast< void* const* >( m_device ) ) != 0;
+		return !m_shutting_down || !m_device ||
+		       os::module_containing( *reinterpret_cast< void* const* >( m_device ) ) != 0;
 	}
 
 	void D3d9RenderInterface::set_device( IDirect3DDevice9* device ) noexcept {
@@ -136,17 +140,17 @@ namespace p2sr {
 	}
 
 	RECT D3d9RenderInterface::intersect( const RECT& a, const RECT& b ) noexcept {
-		RECT area{ a.left > b.left ? a.left : b.left, a.top > b.top ? a.top : b.top, a.right < b.right ? a.right : b.right, a.bottom < b.bottom ? a.bottom : b.bottom };
+		RECT area{ a.left > b.left ? a.left : b.left, a.top > b.top ? a.top : b.top,
+		           a.right < b.right ? a.right : b.right, a.bottom < b.bottom ? a.bottom : b.bottom };
 		if( area.right <= area.left || area.bottom <= area.top )
 			area = { };
 		return area;
 	}
 
 	RECT D3d9RenderInterface::view_rect( const screen_view_t& view ) noexcept {
-		const auto pixel = []( float value ) {
-			return static_cast< LONG >( std::lround( value ) );
-		};
-		return { pixel( view.m_x ), pixel( view.m_y ), pixel( view.m_x + view.m_width ), pixel( view.m_y + view.m_height ) };
+		const auto pixel = []( float value ) { return static_cast< LONG >( std::lround( value ) ); };
+		return { pixel( view.m_x ), pixel( view.m_y ), pixel( view.m_x + view.m_width ),
+		         pixel( view.m_y + view.m_height ) };
 	}
 
 	void D3d9RenderInterface::mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept {
@@ -213,7 +217,8 @@ namespace p2sr {
 		m_still_ready = false;
 		if( !m_still || m_still_width != m_width || m_still_height != m_height ) {
 			release_still( );
-			if( FAILED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, m_still.put( ), nullptr ) ) ) {
+			if( FAILED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1, 0,
+			                                     D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, m_still.put( ), nullptr ) ) ) {
 				release_still( );
 				return false;
 			}
@@ -229,8 +234,11 @@ namespace p2sr {
 		com_ptr< IDirect3DSurface9 >   copy;
 		com_ptr< IDirect3DSurface9 >   level;
 		if( FAILED( m_device->GetSwapChain( 0, chain.put( ) ) ) ||
-		    FAILED( m_device->CreateOffscreenPlainSurface( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
-		    FAILED( chain->GetFrontBufferData( copy.get( ) ) ) || FAILED( m_still->GetSurfaceLevel( 0, level.put( ) ) ) ||
+		    FAILED( m_device->CreateOffscreenPlainSurface( static_cast< UINT >( m_width ),
+		                                                   static_cast< UINT >( m_height ), D3DFMT_A8R8G8B8,
+		                                                   D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
+		    FAILED( chain->GetFrontBufferData( copy.get( ) ) ) ||
+		    FAILED( m_still->GetSurfaceLevel( 0, level.put( ) ) ) ||
 		    FAILED( m_device->UpdateSurface( copy.get( ), nullptr, level.get( ), nullptr ) ) )
 			return false;
 
@@ -258,8 +266,9 @@ namespace p2sr {
 		if( !m_backdrop[ 0 ] || small_width != m_backdrop_width || small_height != m_backdrop_height ) {
 			release_backdrop( );
 			for( com_ptr< IDirect3DTexture9 >& texture : m_backdrop ) {
-				if( FAILED( m_device->CreateTexture( static_cast< UINT >( small_width ), static_cast< UINT >( small_height ), 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
-				                                     D3DPOOL_DEFAULT, texture.put( ), nullptr ) ) ) {
+				if( FAILED( m_device->CreateTexture( static_cast< UINT >( small_width ),
+				                                     static_cast< UINT >( small_height ), 1, D3DUSAGE_RENDERTARGET,
+				                                     D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, texture.put( ), nullptr ) ) ) {
 					release_backdrop( );
 					return false;
 				}
@@ -279,11 +288,14 @@ namespace p2sr {
 			D3DSURFACE_DESC description{ };
 			if( FAILED( back_buffer->GetDesc( &description ) ) )
 				return false;
-			if( !m_backdrop_resolve && FAILED( m_device->CreateRenderTarget( description.Width, description.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
-			                                                                 m_backdrop_resolve.put( ), nullptr ) ) )
+			if( !m_backdrop_resolve && FAILED( m_device->CreateRenderTarget(
+			                               description.Width, description.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE,
+			                               0, FALSE, m_backdrop_resolve.put( ), nullptr ) ) )
 				return false;
-			if( FAILED( m_device->StretchRect( back_buffer, nullptr, m_backdrop_resolve.get( ), nullptr, D3DTEXF_NONE ) ) ||
-			    FAILED( m_device->StretchRect( m_backdrop_resolve.get( ), nullptr, first.get( ), nullptr, D3DTEXF_LINEAR ) ) )
+			if( FAILED(
+			        m_device->StretchRect( back_buffer, nullptr, m_backdrop_resolve.get( ), nullptr, D3DTEXF_NONE ) ) ||
+			    FAILED( m_device->StretchRect( m_backdrop_resolve.get( ), nullptr, first.get( ), nullptr,
+			                                   D3DTEXF_LINEAR ) ) )
 				return false;
 		}
 
@@ -292,9 +304,11 @@ namespace p2sr {
 		m_device->SetRenderState( D3DRS_SRCBLEND, D3DBLEND_ONE );
 		m_device->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ONE );
 		m_device->SetPixelShader( m_textured_shader.get( ) );
-		const D3DVIEWPORT9 small_viewport{ 0, 0, static_cast< DWORD >( small_width ), static_cast< DWORD >( small_height ), 0.0f, 1.0f };
+		const D3DVIEWPORT9 small_viewport{
+		    0, 0, static_cast< DWORD >( small_width ), static_cast< DWORD >( small_height ), 0.0f, 1.0f };
 		m_device->SetViewport( &small_viewport );
-		const D3DMATRIX small_projection = ui_projection( static_cast< float >( small_width ), static_cast< float >( small_height ) );
+		const D3DMATRIX small_projection = ui_projection( static_cast< float >( small_width ),
+		                                                  static_cast< float >( small_height ) );
 		m_device->SetVertexShaderConstantF( 0, &small_projection._11, 4 );
 		const float no_offset[ 4 ]{ };
 		m_device->SetVertexShaderConstantF( 4, no_offset, 1 );
@@ -308,7 +322,8 @@ namespace p2sr {
 
 		// back to the frame: the back buffer, its size and RmlUi's blending.
 		set_target( 0 );
-		const D3DVIEWPORT9 viewport{ 0, 0, static_cast< DWORD >( m_width ), static_cast< DWORD >( m_height ), 0.0f, 1.0f };
+		const D3DVIEWPORT9 viewport{ 0,    0,   static_cast< DWORD >( m_width ), static_cast< DWORD >( m_height ),
+		                             0.0f, 1.0f };
 		m_device->SetViewport( &viewport );
 		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
 		m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
@@ -353,9 +368,7 @@ namespace p2sr {
 		if( m_vertex_shader )
 			return true;
 
-		const auto tokens = []( const std::uint32_t* code ) {
-			return reinterpret_cast< const DWORD* >( code );
-		};
+		const auto tokens = []( const std::uint32_t* code ) { return reinterpret_cast< const DWORD* >( code ); };
 		if( SUCCEEDED( m_device->CreateVertexShader( tokens( ui_vertex_shader ), m_vertex_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_textured_shader ), m_textured_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) &&
@@ -464,7 +477,8 @@ namespace p2sr {
 		m_in_frame = false;
 	}
 
-	Rml::CompiledGeometryHandle D3d9RenderInterface::CompileGeometry( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) {
+	Rml::CompiledGeometryHandle D3d9RenderInterface::CompileGeometry( Rml::Span< const Rml::Vertex > vertices,
+	                                                                  Rml::Span< const int >         indices ) {
 		if( !m_device || vertices.empty( ) || indices.empty( ) )
 			return 0;
 
@@ -483,8 +497,10 @@ namespace p2sr {
 		const UINT vertex_bytes = static_cast< UINT >( vertices.size( ) * sizeof( ui_vertex_t ) );
 		const UINT index_bytes  = static_cast< UINT >( indices.size( ) * sizeof( std::uint32_t ) );
 		void*      data{ };
-		if( FAILED( m_device->CreateVertexBuffer( vertex_bytes, D3DUSAGE_WRITEONLY, vertex_format, D3DPOOL_MANAGED, geometry->m_vertices.put( ), nullptr ) ) ||
-		    FAILED( m_device->CreateIndexBuffer( index_bytes, D3DUSAGE_WRITEONLY, D3DFMT_INDEX32, D3DPOOL_MANAGED, geometry->m_indices.put( ), nullptr ) ) ) {
+		if( FAILED( m_device->CreateVertexBuffer( vertex_bytes, D3DUSAGE_WRITEONLY, vertex_format, D3DPOOL_MANAGED,
+		                                          geometry->m_vertices.put( ), nullptr ) ) ||
+		    FAILED( m_device->CreateIndexBuffer( index_bytes, D3DUSAGE_WRITEONLY, D3DFMT_INDEX32, D3DPOOL_MANAGED,
+		                                         geometry->m_indices.put( ), nullptr ) ) ) {
 			delete geometry;
 			return 0;
 		}
@@ -493,7 +509,13 @@ namespace p2sr {
 			auto* target = static_cast< ui_vertex_t* >( data );
 			for( std::size_t index = 0; index < vertices.size( ); ++index ) {
 				const Rml::Vertex& vertex = vertices[ index ];
-				target[ index ]           = { vertex.position.x, vertex.position.y, 0.0f, to_d3d_colour( vertex.colour.red, vertex.colour.green, vertex.colour.blue, vertex.colour.alpha ), vertex.tex_coord.x, vertex.tex_coord.y };
+				target[ index ]           = {
+                    vertex.position.x,
+                    vertex.position.y,
+                    0.0f,
+                    to_d3d_colour( vertex.colour.red, vertex.colour.green, vertex.colour.blue, vertex.colour.alpha ),
+                    vertex.tex_coord.x,
+                    vertex.tex_coord.y };
 			}
 			geometry->m_vertices->Unlock( );
 		}
@@ -515,13 +537,15 @@ namespace p2sr {
 		triangles = triangles < ScreenLines::triangle_capacity ? triangles : ScreenLines::triangle_capacity;
 		for( std::size_t index = 0; index < triangles * 3; ++index ) {
 			const shape_vertex_t& vertex = vertices[ index ];
-			m_vertices[ index ]          = { vertex.m_x, vertex.m_y, vertex.m_z, line_colour( vertex.m_colour ), vertex.m_u, vertex.m_v };
+			m_vertices[ index ]          = { vertex.m_x, vertex.m_y, vertex.m_z, line_colour( vertex.m_colour ),
+			                                 vertex.m_u, vertex.m_v };
 		}
 
 		return triangles;
 	}
 
-	void D3d9RenderInterface::draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture, const screen_view_t* clip ) {
+	void D3d9RenderInterface::draw_shapes( const shape_vertex_t* vertices, std::size_t triangles,
+	                                       Rml::TextureHandle texture, const screen_view_t* clip ) {
 		if( !m_in_frame || !vertices || triangles == 0 )
 			return;
 
@@ -550,21 +574,25 @@ namespace p2sr {
 			const std::size_t count = world_vertices( vertices + done * 3, triangles - done );
 			if( count == 0 )
 				return;
-			m_device->DrawPrimitiveUP( D3DPT_TRIANGLELIST, static_cast< UINT >( count ), m_vertices.get( ), sizeof( ui_vertex_t ) );
+			m_device->DrawPrimitiveUP( D3DPT_TRIANGLELIST, static_cast< UINT >( count ), m_vertices.get( ),
+			                           sizeof( ui_vertex_t ) );
 			done += count;
 		}
 	}
 
 	bool D3d9RenderInterface::scene_target( UINT width, UINT height, D3DMULTISAMPLE_TYPE samples, DWORD quality ) {
-		if( m_scene_texture && width == m_scene_width && height == m_scene_height && samples == m_scene_samples && quality == m_scene_quality )
+		if( m_scene_texture && width == m_scene_width && height == m_scene_height && samples == m_scene_samples &&
+		    quality == m_scene_quality )
 			return true;
 
 		// a render target drawn with a depth stencil must have its samples.
 		release_scene( );
-		if( FAILED( m_device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, m_scene_texture.put( ), nullptr ) ) ||
+		if( FAILED( m_device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
+		                                     m_scene_texture.put( ), nullptr ) ) ||
 		    FAILED( m_scene_texture->GetSurfaceLevel( 0, m_scene_level.put( ) ) ) ||
 		    ( samples != D3DMULTISAMPLE_NONE &&
-		      FAILED( m_device->CreateRenderTarget( width, height, D3DFMT_A8R8G8B8, samples, quality, FALSE, m_scene_multisampled.put( ), nullptr ) ) ) ) {
+		      FAILED( m_device->CreateRenderTarget( width, height, D3DFMT_A8R8G8B8, samples, quality, FALSE,
+		                                            m_scene_multisampled.put( ), nullptr ) ) ) ) {
 			release_scene( );
 			return false;
 		}
@@ -597,25 +625,30 @@ namespace p2sr {
 		D3DSURFACE_DESC              depth_description{ };
 		D3DSURFACE_DESC              back_description{ };
 		D3DVIEWPORT9                 viewport{ };
-		if( FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( back_buffer->GetDesc( &back_description ) ) ||
-		    FAILED( m_device->GetViewport( &viewport ) ) )
+		if( FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) ||
+		    FAILED( back_buffer->GetDesc( &back_description ) ) || FAILED( m_device->GetViewport( &viewport ) ) )
 			return false;
-		const bool has_depth = SUCCEEDED( m_device->GetDepthStencilSurface( depth.put( ) ) ) && depth && SUCCEEDED( depth->GetDesc( &depth_description ) );
+		const bool has_depth = SUCCEEDED( m_device->GetDepthStencilSurface( depth.put( ) ) ) && depth &&
+		                       SUCCEEDED( depth->GetDesc( &depth_description ) );
 		if( !has_depth && !split )
 			return false;
 		const UINT width  = back_description.Width;
 		const UINT height = back_description.Height;
-		const RECT area   = split ? view_rect( frame.m_area ) : RECT{ 0, 0, static_cast< LONG >( width ), static_cast< LONG >( height ) };
-		const bool tested = has_depth && depth_description.Width == width && depth_description.Height == height && static_cast< LONG >( viewport.X ) == area.left &&
-		                    static_cast< LONG >( viewport.Y ) == area.top && static_cast< LONG >( viewport.Width ) == area.right - area.left &&
+		const RECT area   = split ? view_rect( frame.m_area )
+		                          : RECT{ 0, 0, static_cast< LONG >( width ), static_cast< LONG >( height ) };
+		const bool tested = has_depth && depth_description.Width == width && depth_description.Height == height &&
+		                    static_cast< LONG >( viewport.X ) == area.left &&
+		                    static_cast< LONG >( viewport.Y ) == area.top &&
+		                    static_cast< LONG >( viewport.Width ) == area.right - area.left &&
 		                    static_cast< LONG >( viewport.Height ) == area.bottom - area.top;
 		if( !tested && !split )
 			return false;
 		// a target drawn with the depth takes its samples; without it, the
 		// picture keeps the ones it has.
 		const bool                kept_target = m_scene_texture && m_scene_width == width && m_scene_height == height;
-		const D3DMULTISAMPLE_TYPE samples     = tested ? depth_description.MultiSampleType : ( kept_target ? m_scene_samples : D3DMULTISAMPLE_NONE );
-		const DWORD               quality     = tested ? depth_description.MultiSampleQuality : ( kept_target ? m_scene_quality : 0 );
+		const D3DMULTISAMPLE_TYPE samples     = tested ? depth_description.MultiSampleType
+		                                               : ( kept_target ? m_scene_samples : D3DMULTISAMPLE_NONE );
+		const DWORD quality = tested ? depth_description.MultiSampleQuality : ( kept_target ? m_scene_quality : 0 );
 		if( !scene_target( width, height, samples, quality ) )
 			return false;
 
@@ -653,7 +686,8 @@ namespace p2sr {
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 		// the dash in dp, as the world drawing's weights (world_draw.cpp).
 		const float dp = static_cast< float >( height ) / 900.0f;
-		const float look[ 4 ]{ overlay::dash_period * dp, overlay::dash_length * dp, overlay::hidden_fill, overlay::hidden_edge };
+		const float look[ 4 ]{ overlay::dash_period * dp, overlay::dash_length * dp, overlay::hidden_fill,
+		                       overlay::hidden_edge };
 		m_device->SetPixelShaderConstantF( 0, look, 1 );
 
 		// what the scene hides first, then what it doesn't: each pixel is
@@ -683,7 +717,8 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::composite_scene( ) {
-		if( !m_in_frame || !m_scene_shown || !m_scene_texture || m_scene_width != static_cast< UINT >( m_width ) || m_scene_height != static_cast< UINT >( m_height ) )
+		if( !m_in_frame || !m_scene_shown || !m_scene_texture || m_scene_width != static_cast< UINT >( m_width ) ||
+		    m_scene_height != static_cast< UINT >( m_height ) )
 			return;
 
 		draw_texture_quad( m_scene_texture.get( ), to_d3d_colour( 255, 255, 255, 255 ) );
@@ -692,7 +727,10 @@ namespace p2sr {
 	void D3d9RenderInterface::draw_texture_quad( IDirect3DTexture9* texture, D3DCOLOR colour ) {
 		const float       right  = static_cast< float >( m_width );
 		const float       bottom = static_cast< float >( m_height );
-		const ui_vertex_t quad[ 4 ]{ { 0.0f, 0.0f, 0.0f, colour, 0.0f, 0.0f }, { right, 0.0f, 0.0f, colour, 1.0f, 0.0f }, { 0.0f, bottom, 0.0f, colour, 0.0f, 1.0f }, { right, bottom, 0.0f, colour, 1.0f, 1.0f } };
+		const ui_vertex_t quad[ 4 ]{ { 0.0f, 0.0f, 0.0f, colour, 0.0f, 0.0f },
+		                             { right, 0.0f, 0.0f, colour, 1.0f, 0.0f },
+		                             { 0.0f, bottom, 0.0f, colour, 0.0f, 1.0f },
+		                             { right, bottom, 0.0f, colour, 1.0f, 1.0f } };
 		const float       offset[ 4 ]{ };
 
 		m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
@@ -705,7 +743,8 @@ namespace p2sr {
 		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
 	}
 
-	void D3d9RenderInterface::RenderGeometry( Rml::CompiledGeometryHandle handle, Rml::Vector2f translation, Rml::TextureHandle texture ) {
+	void D3d9RenderInterface::RenderGeometry( Rml::CompiledGeometryHandle handle, Rml::Vector2f translation,
+	                                          Rml::TextureHandle texture ) {
 		auto* geometry = reinterpret_cast< geometry_t* >( handle );
 		if( !m_in_frame || !geometry )
 			return;
@@ -746,9 +785,12 @@ namespace p2sr {
 		// a layer remembers where it was drawn on; under a transform the
 		// extent isn't known here, so it counts as everywhere.
 		if( top_layer( ) != 0 ) {
-			const RECT area = m_transform_set ? whole( )
-			                                  : RECT{ static_cast< LONG >( std::floor( geometry->m_left + translation.x ) ), static_cast< LONG >( std::floor( geometry->m_top + translation.y ) ),
-			                                          static_cast< LONG >( std::ceil( geometry->m_right + translation.x ) ), static_cast< LONG >( std::ceil( geometry->m_bottom + translation.y ) ) };
+			const RECT area = m_transform_set
+			                      ? whole( )
+			                      : RECT{ static_cast< LONG >( std::floor( geometry->m_left + translation.x ) ),
+			                              static_cast< LONG >( std::floor( geometry->m_top + translation.y ) ),
+			                              static_cast< LONG >( std::ceil( geometry->m_right + translation.x ) ),
+			                              static_cast< LONG >( std::ceil( geometry->m_bottom + translation.y ) ) };
 			mark_drawn( top_layer( ), m_scissor_enabled ? intersect( area, m_scissor ) : area );
 		}
 	}
@@ -763,7 +805,8 @@ namespace p2sr {
 		delete geometry;
 	}
 
-	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) {
+	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i&     texture_dimensions,
+	                                                     const Rml::String& source ) {
 		// the backdrop's handle stands for whatever texture holds it now.
 		// RmlUi passes the path without its leading slash.
 		const char*       name   = backdrop_source + 1;
@@ -778,7 +821,8 @@ namespace p2sr {
 		bool    nearest{ };
 		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
 			texture_dimensions               = { image.m_width, image.m_height };
-			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) }, texture_dimensions );
+			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
+			                                                    texture_dimensions );
 			return texture && nearest ? texture | nearest_bit : texture;
 		}
 
@@ -792,7 +836,10 @@ namespace p2sr {
 		files->Close( file );
 
 		if( read != bytes.size( ) || !decode_image( bytes.data( ), bytes.size( ), image ) ) {
-			Rml::Log::Message( Rml::Log::LT_WARNING, "can't load image %s: only PNG, TGA (uncompressed or RLE) and baseline JPEG files are supported", source.c_str( ) );
+			Rml::Log::Message(
+			    Rml::Log::LT_WARNING,
+			    "can't load image %s: only PNG, TGA (uncompressed or RLE) and baseline JPEG files are supported",
+			    source.c_str( ) );
 			return 0;
 		}
 
@@ -801,11 +848,14 @@ namespace p2sr {
 		return GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) }, texture_dimensions );
 	}
 
-	Rml::TextureHandle D3d9RenderInterface::GenerateTexture( Rml::Span< const Rml::byte > source, Rml::Vector2i source_dimensions ) {
-		if( !m_device || source_dimensions.x <= 0 || source_dimensions.y <= 0 || source.size( ) < static_cast< std::size_t >( source_dimensions.x ) * source_dimensions.y * 4 )
+	Rml::TextureHandle D3d9RenderInterface::GenerateTexture( Rml::Span< const Rml::byte > source,
+	                                                         Rml::Vector2i                source_dimensions ) {
+		if( !m_device || source_dimensions.x <= 0 || source_dimensions.y <= 0 ||
+		    source.size( ) < static_cast< std::size_t >( source_dimensions.x ) * source_dimensions.y * 4 )
 			return 0;
 
-		return reinterpret_cast< Rml::TextureHandle >( create_texture( m_device, source.data( ), source_dimensions.x, source_dimensions.y ) );
+		return reinterpret_cast< Rml::TextureHandle >(
+		    create_texture( m_device, source.data( ), source_dimensions.x, source_dimensions.y ) );
 	}
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
@@ -872,8 +922,10 @@ namespace p2sr {
 		Rml::LayerHandle layer = top_layer( );
 		if( m_in_frame && m_depth < max_layers ) {
 			layer_t& slot = m_layers[ m_depth ];
-			if( !slot.m_texture && SUCCEEDED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
-			                                                           D3DPOOL_DEFAULT, slot.m_texture.put( ), nullptr ) ) ) {
+			if( !slot.m_texture &&
+			    SUCCEEDED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1,
+			                                        D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
+			                                        slot.m_texture.put( ), nullptr ) ) ) {
 				slot.m_texture->GetSurfaceLevel( 0, slot.m_surface.put( ) );
 				slot.m_drawn = whole( );  // what a new texture holds is undefined
 			}
@@ -902,7 +954,9 @@ namespace p2sr {
 		return layer;
 	}
 
-	void D3d9RenderInterface::CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode, Rml::Span< const Rml::CompiledFilterHandle > filters ) {
+	void D3d9RenderInterface::CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination,
+	                                           Rml::BlendMode                               blend_mode,
+	                                           Rml::Span< const Rml::CompiledFilterHandle > filters ) {
 		// a layer that couldn't be made was drawn into its destination already.
 		if( !m_in_frame || source == 0 || source == destination )
 			return;
@@ -911,10 +965,10 @@ namespace p2sr {
 		for( const Rml::CompiledFilterHandle handle : filters ) {
 			const auto* filter = reinterpret_cast< const filter_t* >( handle );
 			if( filter )
-				opacity *= filter->m_document ? ( m_fade ? m_fade( m_fade_context, filter->m_document ) : 1.0f ) : filter->m_opacity;
+				opacity *= filter->m_document ? ( m_fade ? m_fade( m_fade_context, filter->m_document ) : 1.0f )
+				                              : filter->m_opacity;
 		}
-		opacity = opacity < 0.0f ? 0.0f : opacity > 1.0f ? 1.0f
-		                                                 : opacity;
+		opacity = opacity < 0.0f ? 0.0f : opacity > 1.0f ? 1.0f : opacity;
 
 		set_target( destination );
 		// blended, only what was drawn on the layer can change the target;
@@ -951,14 +1005,16 @@ namespace p2sr {
 			set_target( top_layer( ) );
 	}
 
-	Rml::CompiledFilterHandle D3d9RenderInterface::CompileFilter( const Rml::String& name, const Rml::Dictionary& parameters ) {
+	Rml::CompiledFilterHandle D3d9RenderInterface::CompileFilter( const Rml::String&     name,
+	                                                              const Rml::Dictionary& parameters ) {
 		const auto value = parameters.find( name == fade_filter ? "document" : "value" );
 		if( value == parameters.end( ) )
 			return 0;
 		if( name == fade_filter )
 			return reinterpret_cast< Rml::CompiledFilterHandle >( new filter_t{ 1.0f, value->second.Get< void* >( ) } );
 		if( name == "opacity" )
-			return reinterpret_cast< Rml::CompiledFilterHandle >( new filter_t{ value->second.Get< float >( ), nullptr } );
+			return reinterpret_cast< Rml::CompiledFilterHandle >(
+			    new filter_t{ value->second.Get< float >( ), nullptr } );
 
 		return 0;
 	}

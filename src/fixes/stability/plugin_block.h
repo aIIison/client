@@ -31,7 +31,8 @@ namespace p2sr {
 	void plugin_name( const char* file, char* out, std::size_t size ) noexcept;
 
 	// the p2sr_status text: what was blocked, or why nothing can be.
-	void plugin_block_status( const blocked_plugins_t& blocked, bool hooked, const char* problem, char* out, std::size_t size ) noexcept;
+	void plugin_block_status( const blocked_plugins_t& blocked, bool hooked, const char* problem, char* out,
+	                          std::size_t size ) noexcept;
 
 	// keeps other server plugins (SourceAutoRecord and the like) out of the
 	// game (docs/re/server_plugins.md). the engine loads every plugin

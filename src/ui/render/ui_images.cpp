@@ -20,7 +20,8 @@ namespace p2sr {
 			std::size_t length = 0;
 			for( ; name[ length ]; ++length ) {
 				const char value = name[ length ];
-				if( !( ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) || ( value >= '0' && value <= '9' ) || value == '-' || value == '_' ) )
+				if( !( ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) ||
+				       ( value >= '0' && value <= '9' ) || value == '-' || value == '_' ) )
 					return false;
 			}
 
@@ -55,9 +56,11 @@ namespace p2sr {
 		return true;
 	}
 
-	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba, bool nearest ) {
+	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
+	                   bool nearest ) {
 		char source[ 64 ];
-		if( !rgba || width <= 0 || height <= 0 || width > max_ui_image_side || height > max_ui_image_side || !ui_image_source( name, source, sizeof( source ) ) )
+		if( !rgba || width <= 0 || height <= 0 || width > max_ui_image_side || height > max_ui_image_side ||
+		    !ui_image_source( name, source, sizeof( source ) ) )
 			return false;
 
 		image_t           image{ width, height, {} };

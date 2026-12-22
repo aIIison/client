@@ -56,8 +56,7 @@ namespace p2sr::settings {
 
 		// the group a bit is in: who plays, which colour, which kind of game.
 		std::int32_t group_of( condition_t bit ) noexcept {
-			return ( bit & only_in::players ) ? 0 : ( bit & only_in::colours ) ? 1
-			                                                                   : 2;
+			return ( bit & only_in::players ) ? 0 : ( bit & only_in::colours ) ? 1 : 2;
 		}
 
 		// "Chapter 1: The Courtesy Call", "Course 1: Team Building", as the
@@ -66,14 +65,16 @@ namespace p2sr::settings {
 			const bool coop = map.m_mode == cm_mode_t::coop;
 			for( const cm_chapter_t& chapter : cm_chapters ) {
 				if( chapter.m_mode == map.m_mode && chapter.m_number == map.m_chapter )
-					return std::string{ coop ? "Course " : "Chapter " } + std::to_string( chapter.m_number ) + ": " + chapter.m_name;
+					return std::string{ coop ? "Course " : "Chapter " } + std::to_string( chapter.m_number ) + ": " +
+					       chapter.m_name;
 			}
 
 			return coop ? "Coop" : "Single player";
 		}
 
 		bool same( const exception_t& a, const exception_t& b ) {
-			return a.m_value == b.m_value && a.m_place.m_where == b.m_place.m_where && a.m_place.m_maps == b.m_place.m_maps;
+			return a.m_value == b.m_value && a.m_place.m_where == b.m_place.m_where &&
+			       a.m_place.m_maps == b.m_place.m_maps;
 		}
 
 		// the places that name something: what the row's list keeps.
@@ -97,8 +98,7 @@ namespace p2sr::settings {
 		}
 	}
 
-	PlaceEditor::PlaceEditor( Config& config )
-	    : m_config( config ) {
+	PlaceEditor::PlaceEditor( Config& config ) : m_config( config ) {
 		for( std::size_t index = 0; index < bit_count; ++index ) {
 			place_bit_t& bit = m_bits[ index ];
 			bit.m_index      = static_cast< std::int32_t >( index );
@@ -113,17 +113,26 @@ namespace p2sr::settings {
 		m_ui    = &ui;
 		m_model = model;
 
-		bool bound = ui.bind_toggle( model, "place_shown", &m_shown ) && ui.bind_integer( model, "place_owner", &m_owner ) &&
+		bool bound = ui.bind_toggle( model, "place_shown", &m_shown ) &&
+		             ui.bind_integer( model, "place_owner", &m_owner ) &&
 		             ui.bind_text( model, "place_own", m_own, sizeof( m_own ) ) &&
 		             ui.bind_integer( model, "place_type", &m_type ) &&
-		             ui.bind_list( model, "place_lines", line_fields, std::size( line_fields ), m_lines.data( ), sizeof( place_line_t ), &m_line_count ) &&
+		             ui.bind_list( model, "place_lines", line_fields, std::size( line_fields ), m_lines.data( ),
+		                           sizeof( place_line_t ), &m_line_count ) &&
 		             ui.bind_toggle( model, "place_full", &m_full ) &&
-		             ui.bind_list( model, "place_players", bit_fields, std::size( bit_fields ), m_bits.data( ), sizeof( place_bit_t ), &m_group_shown[ 0 ] ) &&
-		             ui.bind_list( model, "place_colours", bit_fields, std::size( bit_fields ), m_bits.data( ) + m_group_sizes[ 0 ], sizeof( place_bit_t ), &m_group_shown[ 1 ] ) &&
-		             ui.bind_list( model, "place_modes", bit_fields, std::size( bit_fields ), m_bits.data( ) + m_group_sizes[ 0 ] + m_group_sizes[ 1 ], sizeof( place_bit_t ), &m_group_shown[ 2 ] ) &&
-		             ui.bind_text( model, "place_map_text", m_map_text, sizeof( m_map_text ) ) && ui.bind_toggle( model, "place_any_map", &m_any_map ) &&
-		             ui.bind_toggle( model, "place_choosing", &m_choosing ) && ui.bind_text( model, "place_map_query", m_map_query, sizeof( m_map_query ) ) &&
-		             ui.bind_list( model, "place_maps", map_fields, std::size( map_fields ), m_maps.data( ), sizeof( place_map_t ), &m_map_count ) &&
+		             ui.bind_list( model, "place_players", bit_fields, std::size( bit_fields ), m_bits.data( ),
+		                           sizeof( place_bit_t ), &m_group_shown[ 0 ] ) &&
+		             ui.bind_list( model, "place_colours", bit_fields, std::size( bit_fields ),
+		                           m_bits.data( ) + m_group_sizes[ 0 ], sizeof( place_bit_t ), &m_group_shown[ 1 ] ) &&
+		             ui.bind_list( model, "place_modes", bit_fields, std::size( bit_fields ),
+		                           m_bits.data( ) + m_group_sizes[ 0 ] + m_group_sizes[ 1 ], sizeof( place_bit_t ),
+		                           &m_group_shown[ 2 ] ) &&
+		             ui.bind_text( model, "place_map_text", m_map_text, sizeof( m_map_text ) ) &&
+		             ui.bind_toggle( model, "place_any_map", &m_any_map ) &&
+		             ui.bind_toggle( model, "place_choosing", &m_choosing ) &&
+		             ui.bind_text( model, "place_map_query", m_map_query, sizeof( m_map_query ) ) &&
+		             ui.bind_list( model, "place_maps", map_fields, std::size( map_fields ), m_maps.data( ),
+		                           sizeof( place_map_t ), &m_map_count ) &&
 		             ui.bind_text( model, "place_note", m_note, sizeof( m_note ) );
 
 		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -134,20 +143,16 @@ namespace p2sr::settings {
 			if( index_argument( arguments, count, line ) )
 				editor_of( context ).pick( line );
 		} );
-		event( "place_add", []( void* context, const char* const*, std::size_t ) {
-			editor_of( context ).add( );
-		} );
+		event( "place_add", []( void* context, const char* const*, std::size_t ) { editor_of( context ).add( ); } );
 		event( "place_bit", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( index_argument( arguments, count, index ) )
 				editor_of( context ).flip( index );
 		} );
-		event( "place_maps_open", []( void* context, const char* const*, std::size_t ) {
-			editor_of( context ).open_maps( );
-		} );
-		event( "place_maps_close", []( void* context, const char* const*, std::size_t ) {
-			editor_of( context ).close_maps( );
-		} );
+		event( "place_maps_open",
+		       []( void* context, const char* const*, std::size_t ) { editor_of( context ).open_maps( ); } );
+		event( "place_maps_close",
+		       []( void* context, const char* const*, std::size_t ) { editor_of( context ).close_maps( ); } );
 		event( "place_maps_search", []( void* context, const char* const* arguments, std::size_t count ) {
 			editor_of( context ).search_maps( text_argument( arguments, count ) );
 		} );
@@ -156,9 +161,7 @@ namespace p2sr::settings {
 			if( index_argument( arguments, count, index ) )
 				editor_of( context ).toggle_map( index );
 		} );
-		event( "place_any", []( void* context, const char* const*, std::size_t ) {
-			editor_of( context ).any_map( );
-		} );
+		event( "place_any", []( void* context, const char* const*, std::size_t ) { editor_of( context ).any_map( ); } );
 		event( "place_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t line{ };
 			if( index_argument( arguments, count, line ) )
@@ -185,9 +188,7 @@ namespace p2sr::settings {
 			if( index_argument( arguments, count, line ) )
 				editor_of( context ).remove( line );
 		} );
-		event( "place_close", []( void* context, const char* const*, std::size_t ) {
-			editor_of( context ).close( );
-		} );
+		event( "place_close", []( void* context, const char* const*, std::size_t ) { editor_of( context ).close( ); } );
 
 		return bound;
 	}
@@ -197,7 +198,9 @@ namespace p2sr::settings {
 	}
 
 	std::vector< exception_t > PlaceEditor::stored( ) const {
-		return m_source.m_places && m_owner >= 0 ? m_source.m_places( m_source.m_context, static_cast< setting_id_t >( m_owner ) ) : std::vector< exception_t >{ };
+		return m_source.m_places && m_owner >= 0
+		           ? m_source.m_places( m_source.m_context, static_cast< setting_id_t >( m_owner ) )
+		           : std::vector< exception_t >{ };
 	}
 
 	exception_t* PlaceEditor::line_of( std::size_t line ) noexcept {
@@ -206,7 +209,10 @@ namespace p2sr::settings {
 
 	bool PlaceEditor::open( setting_id_t setting, std::int32_t index ) {
 		const setting_info_t* row = m_config.info( setting );
-		if( !row || ( row->m_type != setting_type_t::toggle && row->m_type != setting_type_t::integer && row->m_type != setting_type_t::decimal ) || !m_source.m_places )
+		if( !row ||
+		    ( row->m_type != setting_type_t::toggle && row->m_type != setting_type_t::integer &&
+		      row->m_type != setting_type_t::decimal ) ||
+		    !m_source.m_places )
 			return false;
 
 		const std::vector< exception_t > exceptions = m_source.m_places( m_source.m_context, setting );
@@ -245,7 +251,8 @@ namespace p2sr::settings {
 		// now; the places being made here stay while it is the same.
 		const std::vector< exception_t > now       = stored( );
 		const std::vector< exception_t > kept      = named( m_exceptions );
-		const bool                       same_list = now.size( ) == kept.size( ) && std::equal( now.begin( ), now.end( ), kept.begin( ), same );
+		const bool                       same_list = now.size( ) == kept.size( ) &&
+		                       std::equal( now.begin( ), now.end( ), kept.begin( ), same );
 		if( !same_list ) {
 			m_exceptions = now;
 			m_choosing   = false;
@@ -338,7 +345,8 @@ namespace p2sr::settings {
 
 	void PlaceEditor::move( std::size_t line, std::int32_t places ) {
 		const std::int64_t to = static_cast< std::int64_t >( line ) + places;
-		if( !line_of( line ) || places == 0 || to < 0 || to >= static_cast< std::int64_t >( m_exceptions.size( ) ) || !m_source.m_set_places )
+		if( !line_of( line ) || places == 0 || to < 0 || to >= static_cast< std::int64_t >( m_exceptions.size( ) ) ||
+		    !m_source.m_set_places )
 			return;
 
 		// the first that holds wins (after those that name maps).
@@ -432,7 +440,10 @@ namespace p2sr::settings {
 
 	void PlaceEditor::publish_maps( ) {
 		m_map_count                  = 0;
-		const exception_t* exception = m_selected >= 0 && static_cast< std::size_t >( m_selected ) < m_exceptions.size( ) ? &m_exceptions[ static_cast< std::size_t >( m_selected ) ] : nullptr;
+		const exception_t* exception = m_selected >= 0 &&
+		                                       static_cast< std::size_t >( m_selected ) < m_exceptions.size( )
+		                                   ? &m_exceptions[ static_cast< std::size_t >( m_selected ) ]
+		                                   : nullptr;
 		if( !m_choosing || !exception )
 			return;
 
@@ -448,15 +459,17 @@ namespace p2sr::settings {
 
 		for( std::size_t index = 0; index < m_map_list.size( ) && m_map_count < m_maps.size( ); ++index ) {
 			const map_t& map = m_map_list[ index ];
-			if( !contains_without_case( map.m_name.c_str( ), m_map_query ) && !contains_without_case( map.m_file.c_str( ), m_map_query ) && !contains_without_case( map.m_where.c_str( ), m_map_query ) )
+			if( !contains_without_case( map.m_name.c_str( ), m_map_query ) &&
+			    !contains_without_case( map.m_file.c_str( ), m_map_query ) &&
+			    !contains_without_case( map.m_where.c_str( ), m_map_query ) )
 				continue;
 
 			place_map_t& row = m_maps[ m_map_count++ ];
 			row              = { };
 			row.m_index      = static_cast< std::int32_t >( index );
-			row.m_checked    = std::any_of( exception->m_place.m_maps.begin( ), exception->m_place.m_maps.end( ), [ & ]( const std::string& file ) {
-                return equal_without_case( file, map.m_file.c_str( ) );
-            } );
+			row.m_checked    = std::any_of(
+                exception->m_place.m_maps.begin( ), exception->m_place.m_maps.end( ),
+                [ & ]( const std::string& file ) { return equal_without_case( file, map.m_file.c_str( ) ); } );
 			copy_text( row.m_name, map.m_name );
 			copy_text( row.m_where, map.m_where );
 		}
@@ -467,9 +480,9 @@ namespace p2sr::settings {
 		m_line_count              = 0;
 		m_group_shown             = { };
 		if( row ) {
-			m_type = row->m_type == setting_type_t::toggle ? 0 : row->m_type == setting_type_t::integer ? 1
-			                                                                                            : 2;
-			copy_text( m_own, SettingsModel::value_text( *row, m_config.saved( static_cast< setting_id_t >( m_owner ) ) ) );
+			m_type = row->m_type == setting_type_t::toggle ? 0 : row->m_type == setting_type_t::integer ? 1 : 2;
+			copy_text( m_own,
+			           SettingsModel::value_text( *row, m_config.saved( static_cast< setting_id_t >( m_owner ) ) ) );
 			m_full = m_exceptions.size( ) >= max_exceptions;
 
 			for( std::size_t index = 0; index < m_exceptions.size( ) && index < m_lines.size( ); ++index ) {
@@ -484,12 +497,16 @@ namespace p2sr::settings {
 				line.m_at_maximum            = exception.m_value >= row->m_maximum;
 				line.m_first                 = index == 0;
 				line.m_last                  = index + 1 == m_exceptions.size( );
-				copy_text( line.m_place, line.m_draft ? std::string{ "New place" } : place_label( exception.m_place, false ) );
+				copy_text( line.m_place,
+				           line.m_draft ? std::string{ "New place" } : place_label( exception.m_place, false ) );
 				copy_text( line.m_value, SettingsModel::value_text( *row, exception.m_value ) );
 			}
 
 			// the picked line's place.
-			const exception_t* picked = m_selected >= 0 && static_cast< std::size_t >( m_selected ) < m_exceptions.size( ) ? &m_exceptions[ static_cast< std::size_t >( m_selected ) ] : nullptr;
+			const exception_t* picked = m_selected >= 0 &&
+			                                    static_cast< std::size_t >( m_selected ) < m_exceptions.size( )
+			                                ? &m_exceptions[ static_cast< std::size_t >( m_selected ) ]
+			                                : nullptr;
 			if( picked ) {
 				const place_t& place = picked->m_place;
 				m_group_shown        = m_group_sizes;
@@ -513,7 +530,8 @@ namespace p2sr::settings {
 		if( !m_ui || m_model == invalid_model )
 			return;
 
-		for( const char* name : { "place_shown", "place_owner", "place_own", "place_type", "place_lines", "place_full", "place_players", "place_colours", "place_modes", "place_map_text", "place_any_map",
+		for( const char* name : { "place_shown", "place_owner", "place_own", "place_type", "place_lines", "place_full",
+		                          "place_players", "place_colours", "place_modes", "place_map_text", "place_any_map",
 		                          "place_choosing", "place_map_query", "place_maps", "place_note" } )
 			m_ui->dirty( m_model, name );
 	}

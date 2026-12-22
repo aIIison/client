@@ -8,7 +8,9 @@
 namespace p2sr {
 	// the clock traces and the loading screen's timing read, in microseconds.
 	inline std::int64_t steady_us( ) noexcept {
-		return std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+		return std::chrono::duration_cast< std::chrono::microseconds >(
+		           std::chrono::steady_clock::now( ).time_since_epoch( ) )
+		    .count( );
 	}
 
 	// one present of a trace, for the frame-by-frame log.
@@ -21,9 +23,10 @@ namespace p2sr {
 
 	// what a trace saw: every present between arm( ) and read( ).
 	struct present_stats_t {
-		std::uint32_t m_presents;           // presents seen
-		std::uint32_t m_uncovered;          // of them, without the traced screen drawn fully opaque or over a still (gap frames)
-		std::uint32_t m_stilled;            // of them, with the screen fading in over a still
+		std::uint32_t m_presents;  // presents seen
+		std::uint32_t
+		    m_uncovered;          // of them, without the traced screen drawn fully opaque or over a still (gap frames)
+		std::uint32_t m_stilled;  // of them, with the screen fading in over a still
 		std::uint32_t m_other_thread;       // of them, from a thread other than the one that armed it
 		std::int64_t  m_first_us;           // from arming to the first present; -1 without one
 		std::int64_t  m_first_covered_us;   // from arming to the first covered present; -1 without one
@@ -81,7 +84,9 @@ namespace p2sr {
 			const bool          other = thread != m_thread.load( std::memory_order_relaxed );
 			const std::uint32_t index = m_presents.fetch_add( 1, std::memory_order_relaxed );
 			if( index < max_frames )
-				m_frames[ index ] = { static_cast< std::int32_t >( since ), opacity, static_cast< std::uint8_t >( still ? 1 : 0 ), static_cast< std::uint8_t >( other ? 1 : 0 ) };
+				m_frames[ index ] = { static_cast< std::int32_t >( since ), opacity,
+				                      static_cast< std::uint8_t >( still ? 1 : 0 ),
+				                      static_cast< std::uint8_t >( other ? 1 : 0 ) };
 			if( still )
 				m_stilled.fetch_add( 1, std::memory_order_relaxed );
 			if( opacity < covered && !still )

@@ -11,12 +11,7 @@ namespace p2sr::dialogue_mute {
 	// engine's mixer mutes them while the row is on (engine/assets/mixgroup_mute.h);
 	// a mod without one of them leaves that name unfound.
 	inline constexpr const char* mixgroups[]{
-	    "potatosVO",
-	    "gladosVO",
-	    "announcerVO",
-	    "wheatleyVO",
-	    "caveVO",
-	    "coreVO",
+	    "potatosVO", "gladosVO", "announcerVO", "wheatleyVO", "caveVO", "coreVO",
 	};
 	inline constexpr std::size_t mixgroup_count{ sizeof( mixgroups ) / sizeof( mixgroups[ 0 ] ) };
 

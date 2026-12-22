@@ -111,8 +111,8 @@ namespace p2sr::mods {
 		bool         m_practice_only;              // off in Run mode
 		bool         m_enabled;                    // the switch now: what the next start does
 		bool         m_enabled_at_start;           // the switch when this start read it
-		bool         m_first_party;                // native: its library's hash is on the build's list; content: in the client's folder
-		std::string  m_sha256;                     // a native mod's library hash, as hex; empty for content or an unreadable library
+		bool m_first_party;    // native: its library's hash is on the build's list; content: in the client's folder
+		std::string m_sha256;  // a native mod's library hash, as hex; empty for content or an unreadable library
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
 	};
@@ -187,11 +187,11 @@ namespace p2sr::mods {
 		friend struct api_access_t;
 
 		std::unique_ptr< instance_t >& add_instance( );
-		void                           load( const std::string& root, const std::string& folder_name, bool client_folder );
-		void                           unload( instance_t& instance );
-		void                           update_listeners( );
-		bool                           allowed( const instance_t& instance ) const noexcept;
-		void                           deliver( p2sr_event_t event, const void* payload ) const;
+		void load( const std::string& root, const std::string& folder_name, bool client_folder );
+		void unload( instance_t& instance );
+		void update_listeners( );
+		bool allowed( const instance_t& instance ) const noexcept;
+		void deliver( p2sr_event_t event, const void* payload ) const;
 
 		template < typename event_payload_t >
 		static void on_event( void* context, const event_payload_t& event );

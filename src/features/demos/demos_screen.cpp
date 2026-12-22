@@ -30,7 +30,8 @@ namespace p2sr::demos {
 
 		const ui_field_t map_row_fields[]{
 		    { "id", ui_value_t::integer, offsetof( DemosScreen::map_row_t, m_id ), 0 },
-		    { "value", ui_value_t::text, offsetof( DemosScreen::map_row_t, m_value ), sizeof( DemosScreen::map_row_t::m_value ) },
+		    { "value", ui_value_t::text, offsetof( DemosScreen::map_row_t, m_value ),
+		      sizeof( DemosScreen::map_row_t::m_value ) },
 		};
 
 		// what the card's verification lines say while the file is read.
@@ -52,8 +53,7 @@ namespace p2sr::demos {
 		// -1, 0 or 1: where left goes against right, from the top.
 		template < typename value_t >
 		int three_way( value_t left, value_t right ) noexcept {
-			return left < right ? -1 : right < left ? 1
-			                                        : 0;
+			return left < right ? -1 : right < left ? 1 : 0;
 		}
 
 		void set_lines( stamp_summary_t& summary, const char* text ) noexcept {
@@ -95,7 +95,8 @@ namespace p2sr::demos {
 		return sort == sort_t::date || sort == sort_t::size;
 	}
 
-	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const row_filter_t& filter, demo_row_t* rows, std::size_t capacity ) {
+	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count,
+	                        const row_filter_t& filter, demo_row_t* rows, std::size_t capacity ) {
 		const bool  by_map = filter.m_map && filter.m_map[ 0 ];
 		const char* search = filter.m_search && filter.m_search[ 0 ] ? filter.m_search : nullptr;
 		std::size_t built{ };
@@ -107,7 +108,8 @@ namespace p2sr::demos {
 			// the file's name holds the map's file name.
 			const char* name     = map_display_name( demo.m_map );
 			const char* category = demo_category( demo.m_map );
-			if( search && !contains_without_case( name, search ) && !contains_without_case( category, search ) && !contains_without_case( demo.m_file, search ) )
+			if( search && !contains_without_case( name, search ) && !contains_without_case( category, search ) &&
+			    !contains_without_case( demo.m_file, search ) )
 				continue;
 
 			demo_row_t& row = rows[ built++ ];
@@ -125,7 +127,8 @@ namespace p2sr::demos {
 		return built;
 	}
 
-	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort, bool descending ) noexcept {
+	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort,
+	                bool descending ) noexcept {
 		if( !rows || count < 2 )
 			return;
 
@@ -135,7 +138,8 @@ namespace p2sr::demos {
 			const demo_t& second = index[ right.m_index ];
 			switch( sort ) {
 			case sort_t::map:
-				return left.m_map_order != right.m_map_order ? three_way( left.m_map_order, right.m_map_order ) : three_way( std::strcmp( first.m_map, second.m_map ), 0 );
+				return left.m_map_order != right.m_map_order ? three_way( left.m_map_order, right.m_map_order )
+				                                             : three_way( std::strcmp( first.m_map, second.m_map ), 0 );
 			case sort_t::category:
 				// "Challenge mode", "Coop", "Other".
 				return three_way( std::strcmp( left.m_category, right.m_category ), 0 );
@@ -248,13 +252,11 @@ namespace p2sr::demos {
 
 		m_watch.install( { m_sources.m_events,
 		                   []( void* context, const char* path, const char* title ) {
-			                   const demos_actions_t& actions = static_cast< DemosScreen* >( context )->m_sources.m_actions;
+			                   const demos_actions_t& actions =
+			                       static_cast< DemosScreen* >( context )->m_sources.m_actions;
 			                   return actions.m_play && actions.m_play( actions.m_context, path, title );
 		                   },
-		                   []( void* context ) {
-			                   static_cast< DemosScreen* >( context )->open( );
-		                   },
-		                   this } );
+		                   []( void* context ) { static_cast< DemosScreen* >( context )->open( ); }, this } );
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -264,19 +266,30 @@ namespace p2sr::demos {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
-		             ui.bind_integer( m_model, "map_filter", &m_map_filter ) && text( "search", m_search, sizeof( m_search ) ) &&
-		             ui.bind_integer( m_model, "sort", &m_sort ) && ui.bind_toggle( m_model, "descending", &m_descending ) && text( "rename_name", m_rename, sizeof( m_rename ) ) &&
-		             ui.bind_toggle( m_model, "rename_focus", &m_rename_focus ) && ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
-		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) && text( "name", m_name, sizeof( m_name ) ) &&
-		             text( "file", m_file, sizeof( m_file ) ) && text( "category", m_category, sizeof( m_category ) ) && text( "time", m_time, sizeof( m_time ) ) &&
-		             text( "date", m_date, sizeof( m_date ) ) && text( "file_size", m_size, sizeof( m_size ) ) && ui.bind_toggle( m_model, "pb", &m_pb ) &&
-		             ui.bind_toggle( m_model, "missing", &m_missing ) && ui.bind_integer( m_model, "stamp_verdict", &m_stamp.m_verdict ) &&
-		             text( "stamp_plugins", m_stamp.m_plugins, sizeof( m_stamp.m_plugins ) ) && text( "stamp_client", m_stamp.m_client, sizeof( m_stamp.m_client ) ) &&
-		             text( "stamp_settings", m_stamp.m_settings, sizeof( m_stamp.m_settings ) ) && text( "stamp_files", m_stamp.m_files, sizeof( m_stamp.m_files ) ) &&
-		             text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) && ui.bind_integer( m_model, "stamp_signed", &m_stamp.m_signed ) &&
-		             text( "stamp_signature", m_stamp.m_signature, sizeof( m_stamp.m_signature ) ) &&
-		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( demo_row_t ), &m_row_count );
+		bool bound =
+		    m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
+		    text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		    ui.bind_integer( m_model, "map_filter", &m_map_filter ) && text( "search", m_search, sizeof( m_search ) ) &&
+		    ui.bind_integer( m_model, "sort", &m_sort ) && ui.bind_toggle( m_model, "descending", &m_descending ) &&
+		    text( "rename_name", m_rename, sizeof( m_rename ) ) &&
+		    ui.bind_toggle( m_model, "rename_focus", &m_rename_focus ) &&
+		    ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) &&
+		    ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "confirm", &m_confirm ) &&
+		    ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) &&
+		    text( "name", m_name, sizeof( m_name ) ) && text( "file", m_file, sizeof( m_file ) ) &&
+		    text( "category", m_category, sizeof( m_category ) ) && text( "time", m_time, sizeof( m_time ) ) &&
+		    text( "date", m_date, sizeof( m_date ) ) && text( "file_size", m_size, sizeof( m_size ) ) &&
+		    ui.bind_toggle( m_model, "pb", &m_pb ) && ui.bind_toggle( m_model, "missing", &m_missing ) &&
+		    ui.bind_integer( m_model, "stamp_verdict", &m_stamp.m_verdict ) &&
+		    text( "stamp_plugins", m_stamp.m_plugins, sizeof( m_stamp.m_plugins ) ) &&
+		    text( "stamp_client", m_stamp.m_client, sizeof( m_stamp.m_client ) ) &&
+		    text( "stamp_settings", m_stamp.m_settings, sizeof( m_stamp.m_settings ) ) &&
+		    text( "stamp_files", m_stamp.m_files, sizeof( m_stamp.m_files ) ) &&
+		    text( "stamp_timer", m_stamp.m_timer, sizeof( m_stamp.m_timer ) ) &&
+		    ui.bind_integer( m_model, "stamp_signed", &m_stamp.m_signed ) &&
+		    text( "stamp_signature", m_stamp.m_signature, sizeof( m_stamp.m_signature ) ) &&
+		    ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ),
+		                  sizeof( demo_row_t ), &m_row_count );
 
 		// the map filter: a dropdown of every map with demos, All maps first.
 		Dropdown::source_t maps{ };
@@ -284,7 +297,8 @@ namespace p2sr::demos {
 			const auto* screen = static_cast< DemosScreen* >( context );
 			list.add( "All maps", screen->m_map_filter < 0 );
 			for( std::size_t map = 0; map < screen->m_maps.size( ); ++map )
-				list.add( map_display_name( screen->m_maps[ map ].c_str( ) ), static_cast< std::int32_t >( map ) == screen->m_map_filter );
+				list.add( map_display_name( screen->m_maps[ map ].c_str( ) ),
+				          static_cast< std::int32_t >( map ) == screen->m_map_filter );
 			return true;
 		};
 		maps.m_pick = []( void* context, std::int32_t, std::size_t index ) {
@@ -294,7 +308,10 @@ namespace p2sr::demos {
 			static_cast< DemosScreen* >( context )->key( direction < 0 ? ui_key::left : ui_key::right );
 		};
 		maps.m_context = this;
-		bound          = bound && ui.bind_list( m_model, "map_rows", map_row_fields, sizeof( map_row_fields ) / sizeof( map_row_fields[ 0 ] ), &m_map_row, sizeof( map_row_t ), &m_map_row_count ) &&
+		bound          = bound &&
+		        ui.bind_list( m_model, "map_rows", map_row_fields,
+		                      sizeof( map_row_fields ) / sizeof( map_row_fields[ 0 ] ), &m_map_row, sizeof( map_row_t ),
+		                      &m_map_row_count ) &&
 		        m_map_list.bind( ui, m_model, maps );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
@@ -311,11 +328,13 @@ namespace p2sr::demos {
 		// the search field's focus: while it has it, letters are its own.
 		event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t focused{ };
-			static_cast< DemosScreen* >( context )->m_searching = argument_number( arguments, count, focused ) && focused != 0;
+			static_cast< DemosScreen* >( context )->m_searching = argument_number( arguments, count, focused ) &&
+			                                                      focused != 0;
 		} );
 		event( "sort", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t column{ };
-			if( argument_number( arguments, count, column ) && column >= 0 && column < static_cast< std::int32_t >( sort_t::count ) )
+			if( argument_number( arguments, count, column ) && column >= 0 &&
+			    column < static_cast< std::int32_t >( sort_t::count ) )
 				static_cast< DemosScreen* >( context )->sort_by( static_cast< sort_t >( column ) );
 		} );
 		event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -412,12 +431,15 @@ namespace p2sr::demos {
 	// the store's index and each file's size; the map filter stays when its
 	// map still has demos.
 	void DemosScreen::read_index( ) {
-		const std::string filter = m_map_filter >= 0 && static_cast< std::size_t >( m_map_filter ) < m_maps.size( ) ? m_maps[ static_cast< std::size_t >( m_map_filter ) ] : std::string{ };
-		m_index_count            = m_sources.m_store ? m_sources.m_store->demos( nullptr, m_index.data( ), m_index.size( ) ) : 0;
+		const std::string filter = m_map_filter >= 0 && static_cast< std::size_t >( m_map_filter ) < m_maps.size( )
+		                               ? m_maps[ static_cast< std::size_t >( m_map_filter ) ]
+		                               : std::string{ };
+		m_index_count = m_sources.m_store ? m_sources.m_store->demos( nullptr, m_index.data( ), m_index.size( ) ) : 0;
 		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
 			std::error_code      error;
-			const std::uintmax_t bytes = std::filesystem::file_size( std::filesystem::u8path( m_folder + "/" + m_index[ entry ].m_file ), error );
-			m_sizes[ entry ]           = error ? missing_file : static_cast< std::int64_t >( bytes );
+			const std::uintmax_t bytes = std::filesystem::file_size(
+			    std::filesystem::u8path( m_folder + "/" + m_index[ entry ].m_file ), error );
+			m_sizes[ entry ] = error ? missing_file : static_cast< std::int64_t >( bytes );
 		}
 
 		m_maps.clear( );
@@ -432,15 +454,18 @@ namespace p2sr::demos {
 		} );
 
 		const auto found = std::find( m_maps.begin( ), m_maps.end( ), filter );
-		m_map_filter     = !filter.empty( ) && found != m_maps.end( ) ? static_cast< std::int32_t >( found - m_maps.begin( ) ) : -1;
+		m_map_filter =
+		    !filter.empty( ) && found != m_maps.end( ) ? static_cast< std::int32_t >( found - m_maps.begin( ) ) : -1;
 	}
 
 	// the filtered, sorted rows and the selection's card; the selection
 	// stays when it passes the filters, else the top row.
 	void DemosScreen::build( ) {
 		const char* map = m_map_filter >= 0 ? m_maps[ static_cast< std::size_t >( m_map_filter ) ].c_str( ) : nullptr;
-		m_row_count     = build_rows( m_index.data( ), m_sizes.data( ), m_index_count, { map, m_pbs_only, m_search }, m_rows.data( ), m_rows.size( ) );
-		sort_rows( m_rows.data( ), m_row_count, m_index.data( ), m_sizes.data( ), static_cast< sort_t >( m_sort ), m_descending );
+		m_row_count     = build_rows( m_index.data( ), m_sizes.data( ), m_index_count, { map, m_pbs_only, m_search },
+		                              m_rows.data( ), m_rows.size( ) );
+		sort_rows( m_rows.data( ), m_row_count, m_index.data( ), m_sizes.data( ), static_cast< sort_t >( m_sort ),
+		           m_descending );
 		m_total = static_cast< std::int32_t >( m_index_count );
 		copy_text( m_map_row.m_value, map ? map_display_name( map ) : "All maps" );
 
@@ -450,7 +475,8 @@ namespace p2sr::demos {
 		if( m_index_count == 0 )
 			copy_text( m_subtitle, "No demos recorded yet" );
 		else
-			std::snprintf( m_subtitle, sizeof( m_subtitle ), "%u demos \xC2\xB7 %u personal bests", static_cast< unsigned >( m_index_count ), static_cast< unsigned >( pbs ) );
+			std::snprintf( m_subtitle, sizeof( m_subtitle ), "%u demos \xC2\xB7 %u personal bests",
+			               static_cast< unsigned >( m_index_count ), static_cast< unsigned >( pbs ) );
 
 		std::size_t row = 0;
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
@@ -608,7 +634,8 @@ namespace p2sr::demos {
 		char              title[ 128 ];
 		char              time[ 24 ];
 		format_demo_time( demo, time, sizeof( time ) );
-		std::snprintf( title, sizeof( title ), demo.m_pb ? "%s \xC2\xB7 %s \xC2\xB7 personal best" : "%s \xC2\xB7 %s", map_display_name( demo.m_map ), time );
+		std::snprintf( title, sizeof( title ), demo.m_pb ? "%s \xC2\xB7 %s \xC2\xB7 personal best" : "%s \xC2\xB7 %s",
+		               map_display_name( demo.m_map ), time );
 		if( !m_watch.play( path.c_str( ), title ) ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The demo couldn't play", toast_t::info );
@@ -648,9 +675,14 @@ namespace p2sr::demos {
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
 		// rows are in index order: the one after moves up a place, the one before stays.
-		const std::int32_t next = row + 1 < m_row_count ? m_rows[ row + 1 ].m_index - 1 : ( row > 0 ? m_rows[ row - 1 ].m_index : -1 );
-		std::move( m_index.begin( ) + static_cast< std::ptrdiff_t >( selected ) + 1, m_index.begin( ) + static_cast< std::ptrdiff_t >( m_index_count ), m_index.begin( ) + static_cast< std::ptrdiff_t >( selected ) );
-		std::move( m_sizes.begin( ) + static_cast< std::ptrdiff_t >( selected ) + 1, m_sizes.begin( ) + static_cast< std::ptrdiff_t >( m_index_count ), m_sizes.begin( ) + static_cast< std::ptrdiff_t >( selected ) );
+		const std::int32_t next = row + 1 < m_row_count ? m_rows[ row + 1 ].m_index - 1
+		                                                : ( row > 0 ? m_rows[ row - 1 ].m_index : -1 );
+		std::move( m_index.begin( ) + static_cast< std::ptrdiff_t >( selected ) + 1,
+		           m_index.begin( ) + static_cast< std::ptrdiff_t >( m_index_count ),
+		           m_index.begin( ) + static_cast< std::ptrdiff_t >( selected ) );
+		std::move( m_sizes.begin( ) + static_cast< std::ptrdiff_t >( selected ) + 1,
+		           m_sizes.begin( ) + static_cast< std::ptrdiff_t >( m_index_count ),
+		           m_sizes.begin( ) + static_cast< std::ptrdiff_t >( selected ) );
 		--m_index_count;
 		m_selected = next;
 		build( );
@@ -706,7 +738,8 @@ namespace p2sr::demos {
 
 	void DemosScreen::key( std::int32_t key, bool shift ) {
 		// typing in the search field: its letters and caret keys are its own.
-		if( m_searching && key != ui_key::up && key != ui_key::down && key != ui_key::page_up && key != ui_key::page_down && key != ui_key::enter && key != ui_key::escape )
+		if( m_searching && key != ui_key::up && key != ui_key::down && key != ui_key::page_up &&
+		    key != ui_key::page_down && key != ui_key::enter && key != ui_key::escape )
 			return;
 
 		switch( key ) {
@@ -738,7 +771,8 @@ namespace p2sr::demos {
 			m_map_list.open( 0 );
 			break;
 		case ui_key::s:
-			sort_by( shift ? static_cast< sort_t >( m_sort ) : static_cast< sort_t >( ( m_sort + 1 ) % static_cast< std::int32_t >( sort_t::count ) ) );
+			sort_by( shift ? static_cast< sort_t >( m_sort )
+			               : static_cast< sort_t >( ( m_sort + 1 ) % static_cast< std::int32_t >( sort_t::count ) ) );
 			break;
 		case ui_key::p:
 			set_pbs_only( !m_pbs_only );

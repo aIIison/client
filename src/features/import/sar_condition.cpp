@@ -68,8 +68,7 @@ namespace p2sr::sar_import {
 
 		class Parser {
 		public:
-			explicit Parser( std::vector< std::string > tokens )
-			    : m_tokens( std::move( tokens ) ) {
+			explicit Parser( std::vector< std::string > tokens ) : m_tokens( std::move( tokens ) ) {
 			}
 
 			bool parse( node_t& out ) {
@@ -159,7 +158,8 @@ namespace p2sr::sar_import {
 				out = { };
 				if( next_is( "=" ) ) {
 					++m_at;
-					if( m_at >= m_tokens.size( ) || operator_token( m_tokens[ m_at ] ) || !test_name( word, out.m_name ) )
+					if( m_at >= m_tokens.size( ) || operator_token( m_tokens[ m_at ] ) ||
+					    !test_name( word, out.m_name ) )
 						return false;
 					out.m_kind  = kind_t::test;
 					out.m_value = m_tokens[ m_at++ ];
@@ -216,7 +216,8 @@ namespace p2sr::sar_import {
 				holds = false;
 				return true;
 			}
-			if( node.m_name == "map" || node.m_name == "prev_map" || node.m_name == "steamid" || node.m_name == "?category" )
+			if( node.m_name == "map" || node.m_name == "prev_map" || node.m_name == "steamid" ||
+			    node.m_name == "?category" )
 				return false;
 
 			condition_world_t at_load = world;

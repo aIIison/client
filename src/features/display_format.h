@@ -17,12 +17,14 @@ namespace p2sr::display {
 
 	// a time as the timer shows it ("9.42", "1:35.13"), or missing_text for
 	// no_time.
-	void format_time( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick = default_interval_per_tick ) noexcept;
+	void format_time( std::int32_t ticks, char* buffer, std::size_t size,
+	                  float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// a time against another ("+0.59", "-0.14"), behind when it is slower;
 	// missing_text and false when either is no_time. the gap to the WR, the
 	// delta to the PB.
-	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind ) noexcept;
+	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size,
+	                 bool& behind ) noexcept;
 
 	// a chamber's number within its chapter or course, two digits: "01", "12".
 	void format_chamber_number( std::size_t number, char* buffer, std::size_t size ) noexcept;

@@ -31,7 +31,8 @@
 namespace p2sr {
 	// rows of 32-bit BGRX pixels (a back buffer's X8R8G8B8, pitch bytes apart)
 	// as a QOI image (qoiformat.org, RGB, alpha ignored), appended to out.
-	void encode_qoi( const void* pixels, std::uint32_t width, std::uint32_t height, std::int32_t pitch, std::vector< std::uint8_t >& out );
+	void encode_qoi( const void* pixels, std::uint32_t width, std::uint32_t height, std::int32_t pitch,
+	                 std::vector< std::uint8_t >& out );
 
 	// the step of a recording due at elapsed seconds after its start.
 	inline std::int64_t record_step( double elapsed, double fps ) noexcept {

@@ -71,12 +71,12 @@ namespace p2sr::run_mode {
 		bool m_cheats_seen{ };
 		bool m_timescale_seen{ };
 
-		bool          m_test_mode{ };           // -p2sr_test: for the whole session
-		bool          m_development_build{ };   // the client is a development build: for the whole session
-		bool          m_instant_savestates{ };  // the session started with instant savestates' hooks: for the whole session
-		bool          m_restart_possible{ };    // the client can restart the game by itself on this OS
-		bool          m_development{ };         // a development command was refused, or was on when Run mode began
-		std::uint32_t m_rules{ };               // one bit per entry of rules[] whose value is outside it
+		bool m_test_mode{ };           // -p2sr_test: for the whole session
+		bool m_development_build{ };   // the client is a development build: for the whole session
+		bool m_instant_savestates{ };  // the session started with instant savestates' hooks: for the whole session
+		bool m_restart_possible{ };    // the client can restart the game by itself on this OS
+		bool m_development{ };         // a development command was refused, or was on when Run mode began
+		std::uint32_t m_rules{ };      // one bit per entry of rules[] whose value is outside it
 		// one bit per entry of rules[] that was outside it at some point while
 		// a map was played in the attempt or run going on.
 		std::uint32_t m_rules_seen{ };
@@ -123,7 +123,9 @@ namespace p2sr::run_mode {
 	// so does a modpack Run mode doesn't allow: the run
 	// finishes and submits, unverified.
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) |
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) |
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
 	}
 
@@ -133,17 +135,14 @@ namespace p2sr::run_mode {
 	// makes it "Unverified fixes on". the modpacks row is allowed, but
 	// a pack counts only by what is mounted: one Run mode doesn't allow
 	// makes the run unverified, never not legal; allowed ones leave it legal.
-	badge_t make_badge( run_mode_t              mode,
-	                    const feature_values_t& values,
-	                    const feature_flags_t&  available,
-	                    bool                    unverified_mods,
-	                    bool                    unapproved_modpack,
-	                    const game_setup_t&     game ) noexcept;
+	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available,
+	                    bool unverified_mods, bool unapproved_modpack, const game_setup_t& game ) noexcept;
 
 	// the strictest run status of this setup, what Client::run_status( )
 	// gives: the strictest status in the feature table (modpacks count by
 	// what is mounted, on the badge: #464, #1338).
-	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) noexcept;
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values,
+	                               const feature_flags_t& available ) noexcept;
 
 	// one sentence per reason, for p2sr_status and p2sr_mode.
 	const char* reason_text( reason_t reason ) noexcept;
@@ -201,8 +200,8 @@ namespace p2sr::run_mode {
 		static constexpr std::uint32_t check_interval_frames{ 1 };
 
 		struct sources_t {
-			Events*       m_events;                                    // null: no game settings, no p2sr_mode
-			EngineBridge* m_engine;                                    // null: the same; the console and plugins come from it
+			Events*       m_events;  // null: no game settings, no p2sr_mode
+			EngineBridge* m_engine;  // null: the same; the console and plugins come from it
 			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
 			void ( *m_badge )( void* context, const badge_t& badge );  // the badge changed
 			void* m_context;

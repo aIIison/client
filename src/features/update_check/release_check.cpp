@@ -100,7 +100,8 @@ namespace p2sr::update_check {
 
 		// one GET into out, at most limit bytes; false with the reason. with
 		// a conditional, a "not modified" is true with out empty.
-		bool download( const check_options_t& options, const std::string& url, std::size_t limit, std::string& out, std::string& problem, conditional_t* conditional = nullptr ) {
+		bool download( const check_options_t& options, const std::string& url, std::size_t limit, std::string& out,
+		               std::string& problem, conditional_t* conditional = nullptr ) {
 			http_body_t        received{ limit };
 			os::http_request_t request{ };
 			request.m_url           = url.c_str( );
@@ -111,7 +112,8 @@ namespace p2sr::update_check {
 			request.m_sink_context  = &received;
 			request.m_cancel        = options.m_cancel;
 
-			const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request ) : os::http_get( request );
+			const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request )
+			                                                     : os::http_get( request );
 			out                                = std::move( received.m_text );
 			if( received.m_too_big ) {
 				problem = "the answer is too large";
@@ -126,9 +128,11 @@ namespace p2sr::update_check {
 			if( response.m_status != os::http_status_t::ok ) {
 				// GitHub answers 403 or 429 once a network used its 60 requests an hour.
 				if( response.m_code == 403 || response.m_code == 429 )
-					problem = "GitHub's request limit for this network is used up (http error " + std::to_string( response.m_code ) + "); it asks again at the next start";
+					problem = "GitHub's request limit for this network is used up (http error " +
+					          std::to_string( response.m_code ) + "); it asks again at the next start";
 				else
-					problem = std::string{ os::http_status_name( response.m_status ) } + ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
+					problem = std::string{ os::http_status_name( response.m_status ) } +
+					          ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
 				return false;
 			}
 
@@ -137,14 +141,16 @@ namespace p2sr::update_check {
 
 		// the releases into the cache; false with the reason when they
 		// didn't give one with a version.
-		bool fetch_releases( const std::string& saved, const check_options_t& options, cache_t& cache, release_t& release ) {
+		bool fetch_releases( const std::string& saved, const check_options_t& options, cache_t& cache,
+		                     release_t& release ) {
 			// asked with the last answer's ETag while that answer is still kept.
 			std::string   body;
 			std::string   kept;
 			conditional_t conditional;
 			if( !cache.m_etag.empty( ) && read_file( saved, kept ) && !kept.empty( ) )
 				conditional.m_if_none_match = cache.m_etag.c_str( );
-			if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, cache.m_problem, &conditional ) ) {
+			if( !download( options, options.m_url ? options.m_url : releases_url, max_body, body, cache.m_problem,
+			               &conditional ) ) {
 				if( cache.m_problem == "the answer is too large" )
 					cache.m_problem = "the releases answer is too large";
 				return false;
@@ -179,7 +185,8 @@ namespace p2sr::update_check {
 				return false;
 			// the boot binary and install.sh stay executable on Linux.
 			if( file.m_executable )
-				fs::permissions( target, fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec, fs::perm_options::add, error );
+				fs::permissions( target, fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec,
+				                 fs::perm_options::add, error );
 
 			return !error;
 		}
@@ -214,7 +221,8 @@ namespace p2sr::update_check {
 
 			const json::value_t* assets = json::member( entry, "assets" );
 			const std::string    wanted = package ? package_name( *package, out.m_version ) : std::string{ };
-			for( std::size_t index = 0; assets && assets->m_type == json::type_t::array && index < assets->m_items.size( ); ++index ) {
+			for( std::size_t index = 0;
+			     assets && assets->m_type == json::type_t::array && index < assets->m_items.size( ); ++index ) {
 				const json::value_t& asset = assets->m_items[ index ];
 				const std::string    name  = json::text( asset, "name" );
 				const std::string    url   = json::text( asset, "browser_download_url" );
@@ -230,7 +238,8 @@ namespace p2sr::update_check {
 		return found;
 	}
 
-	bool stage_release( const check_options_t& options, const release_t& release, std::string& problem, bool& cancelled ) {
+	bool stage_release( const check_options_t& options, const release_t& release, std::string& problem,
+	                    bool& cancelled ) {
 		problem.clear( );
 		cancelled = false;
 		if( !options.m_client_folder || !options.m_package ) {
@@ -259,7 +268,8 @@ namespace p2sr::update_check {
 		const auto  stopped = [ &options ] {
             return options.m_cancel && options.m_cancel->load( std::memory_order_relaxed );
 		};
-		if( !download( options, release.m_signature_url, 4096, signature, reason ) || !download( options, release.m_sums_url, 64 * 1024, sums, reason ) ) {
+		if( !download( options, release.m_signature_url, 4096, signature, reason ) ||
+		    !download( options, release.m_sums_url, 64 * 1024, sums, reason ) ) {
 			cancelled = stopped( );
 			problem   = "its checksums couldn't be downloaded (" + reason + ")";
 			return false;
@@ -295,7 +305,8 @@ namespace p2sr::update_check {
 			return false;
 		}
 		const bool zip = std::strcmp( options.m_package->m_extension, ".zip" ) == 0;
-		if( !( zip ? read_zip( package, &write_package_file, &unpack, problem ) : read_tar_gz( package, &write_package_file, &unpack, problem ) ) ) {
+		if( !( zip ? read_zip( package, &write_package_file, &unpack, problem )
+		           : read_tar_gz( package, &write_package_file, &unpack, problem ) ) ) {
 			boot::discard_staged( folder );
 			return false;
 		}
@@ -303,7 +314,8 @@ namespace p2sr::update_check {
 
 		std::string version;
 		read_file( ( unpack.m_root / "version.txt" ).u8string( ), version, 256 );
-		if( trim( version ) != release.m_version || !fs::is_regular_file( unpack.m_root / options.m_package->m_boot, error ) ||
+		if( trim( version ) != release.m_version ||
+		    !fs::is_regular_file( unpack.m_root / options.m_package->m_boot, error ) ||
 		    !fs::is_regular_file( unpack.m_root / options.m_package->m_core, error ) ) {
 			problem = "the package isn't version " + release.m_version + " of the client";
 			boot::discard_staged( folder );
@@ -373,8 +385,9 @@ namespace p2sr::update_check {
 
 		version_t  latest;
 		const bool newer = parse_version( cache.m_latest.c_str( ), latest ) && compare_versions( latest, current ) > 0;
-		result.m_state   = newer ? update_state_t::newer : cache.m_reached ? update_state_t::current
-		                                                                   : update_state_t::unreachable;
+		result.m_state   = newer             ? update_state_t::newer
+		                   : cache.m_reached ? update_state_t::current
+		                                     : update_state_t::unreachable;
 		result.m_latest  = cache.m_latest;
 		result.m_page    = cache.m_page;
 		result.m_problem = cache.m_reached ? std::string{ } : cache.m_problem;
@@ -388,7 +401,8 @@ namespace p2sr::update_check {
 			if( boot::take_update_result( folder, last ) ) {
 				result.m_updated = last.m_applied && last.m_version == options.m_current;
 				if( !last.m_applied && last.m_version == cache.m_latest )
-					result.m_apply_problem = last.m_problem.empty( ) ? std::string{ "the files couldn't be swapped" } : last.m_problem;
+					result.m_apply_problem = last.m_problem.empty( ) ? std::string{ "the files couldn't be swapped" }
+					                                                 : last.m_problem;
 			}
 			if( boot::staged_version( folder, staged ) && !newer_version( staged.c_str( ), options.m_current ) ) {
 				boot::discard_staged( folder );

@@ -24,7 +24,7 @@ namespace p2sr::settings {
 		const char*  m_keywords;       // more text that finds it (a variable's name); may be null
 		std::int32_t m_section_index;  // that sub-section's place on its page
 		std::int32_t m_item;           // the row on its page: a setting id, an option id
-		const char*  m_places{ };      // its values by place, as its tag says them ("CM: 60 · +2"); null or empty for none
+		const char*  m_places{ };  // its values by place, as its tag says them ("CM: 60 · +2"); null or empty for none
 	};
 
 	using search_add_fn_t = void ( * )( void* sink, const search_entry_t& entry );

@@ -46,8 +46,8 @@ namespace p2sr::frustum {
 		const float   fov    = view.fov;
 		const float   aspect = view.aspect_ratio;
 		if( !origin.finite( ) || !angles.finite( ) || !std::isfinite( near_z ) || !std::isfinite( far_z ) ||
-		    !std::isfinite( fov ) || !std::isfinite( aspect ) || near_z <= 0.0f || far_z <= near_z ||
-		    fov <= 0.0f || fov >= 179.0f || aspect <= 0.0f )
+		    !std::isfinite( fov ) || !std::isfinite( aspect ) || near_z <= 0.0f || far_z <= near_z || fov <= 0.0f ||
+		    fov >= 179.0f || aspect <= 0.0f )
 			return false;
 
 		const float pitch        = angles.x * pi / 180.0f;
@@ -83,7 +83,7 @@ namespace p2sr::frustum {
 			for( size_t y_index = 0; y_index < 2; ++y_index ) {
 				const float y_scale = y_index == 0 ? -distance * tangent_y : distance * tangent_y;
 				for( size_t x_index = 0; x_index < 2; ++x_index ) {
-					const float x_scale                           = x_index == 0 ? -distance * tangent_x : distance * tangent_x;
+					const float x_scale = x_index == 0 ? -distance * tangent_x : distance * tangent_x;
 					output[ z_index * 4 + y_index * 2 + x_index ] = center + right * x_scale + up * y_scale;
 				}
 			}
@@ -129,12 +129,14 @@ namespace p2sr::frustum {
 
 	bool frusta_intersect( const frustum_t& left, const frustum_t& right ) noexcept {
 		for( const auto& face : frustum_faces ) {
-			const vec3_t normal = ( left[ face[ 1 ] ] - left[ face[ 0 ] ] ).cross( left[ face[ 2 ] ] - left[ face[ 0 ] ] );
+			const vec3_t normal =
+			    ( left[ face[ 1 ] ] - left[ face[ 0 ] ] ).cross( left[ face[ 2 ] ] - left[ face[ 0 ] ] );
 			if( separated_on_axis( left, right, normal ) )
 				return false;
 		}
 		for( const auto& face : frustum_faces ) {
-			const vec3_t normal = ( right[ face[ 1 ] ] - right[ face[ 0 ] ] ).cross( right[ face[ 2 ] ] - right[ face[ 0 ] ] );
+			const vec3_t normal =
+			    ( right[ face[ 1 ] ] - right[ face[ 0 ] ] ).cross( right[ face[ 2 ] ] - right[ face[ 0 ] ] );
 			if( separated_on_axis( left, right, normal ) )
 				return false;
 		}

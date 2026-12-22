@@ -55,7 +55,8 @@ namespace p2sr::sandbox {
 		// grow: --hud long; compare: the --compare comparison (pb, best,
 		// wr), empty keeps the setting's; layout: cm, fullgame or practice,
 		// empty for cm.
-		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare, const std::string& layout );
+		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare,
+		            const std::string& layout );
 		void tick( );
 
 		// --hud-editor [drag|top|hidden|nobar|options|picker|search|picker-edit|picker-edit-right|resize]: the HUD layout editor

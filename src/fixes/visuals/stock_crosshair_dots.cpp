@@ -22,7 +22,8 @@ namespace p2sr {
 
 		m_instance = this;
 		m_reported = false;
-		if( !m_dots.install( dots.as< void* >( ), game->crosshair_dots_prologue, reinterpret_cast< void* >( &Dots ) ) ) {
+		if( !m_dots.install( dots.as< void* >( ), game->crosshair_dots_prologue,
+		                     reinterpret_cast< void* >( &Dots ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}

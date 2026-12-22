@@ -80,7 +80,8 @@ namespace p2sr {
 		const double magnitude = std::fabs( value );
 		double       size      = policy.m_size;
 		if( magnitude > policy.m_size && magnitude > 0.0 )
-			size = std::max( policy.m_size, policy.m_share * decade( magnitude, ( value > 0.0 ) != ( direction > 0.0 ) ) );
+			size = std::max( policy.m_size,
+			                 policy.m_share * decade( magnitude, ( value > 0.0 ) != ( direction > 0.0 ) ) );
 
 		return policy.m_most > 0.0 ? std::min( size, policy.m_most ) : size;
 	}
@@ -88,7 +89,8 @@ namespace p2sr {
 	// the smallest of these that crosses a range in at most 30 presses,
 	// never finer than finest: an automatic control's largest step.
 	inline double range_step( double minimum, double maximum, double finest ) noexcept {
-		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0 };
+		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1,   0.2,   0.25,  0.5,    1.0,    2.0,   5.0,
+		                          10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0 };
 		constexpr double most{ 30.0 };
 		for( const double size : sizes ) {
 			if( size >= finest * ( 1.0 - 1e-9 ) && ( maximum - minimum ) / size <= most )
@@ -102,7 +104,8 @@ namespace p2sr {
 	// automatic one made scaled, with range_step its most; a scaled one's
 	// least filled in. A scaled control's least is its finest value, or 0.1
 	// for a decimal one (less for a range under 1).
-	inline step_policy_t resolved_steps( const step_policy_t& policy, double minimum, double maximum, double finest ) noexcept {
+	inline step_policy_t resolved_steps( const step_policy_t& policy, double minimum, double maximum,
+	                                     double finest ) noexcept {
 		const double  range = maximum - minimum;
 		const double  least = range > 0.0 ? std::max( finest, std::min( 0.1, decade( range, false ) / 10.0 ) ) : finest;
 		step_policy_t steps = policy;
@@ -137,8 +140,7 @@ namespace p2sr {
 		argument_number( arguments, count, shift, index + 1 );
 		argument_number( arguments, count, alt, index + 2 );
 
-		return direction * ( shift != 0 ? large_steps : alt != 0 ? fine_steps
-		                                                         : 1.0 );
+		return direction * ( shift != 0 ? large_steps : alt != 0 ? fine_steps : 1.0 );
 	}
 
 	// value moved by steps of size, on the grid of steps from origin, so
@@ -150,7 +152,8 @@ namespace p2sr {
 		const double whole  = std::max( count, 1.0 );
 		const double offset = ( value - origin ) / grid;
 
-		return origin + grid * ( steps < 0.0 ? std::ceil( offset - 1e-3 ) - whole : std::floor( offset + 1e-3 ) + whole );
+		return origin +
+		       grid * ( steps < 0.0 ? std::ceil( offset - 1e-3 ) - whole : std::floor( offset + 1e-3 ) + whole );
 	}
 
 	// from value, the next of values (ascending) in the steps' direction,
@@ -177,7 +180,8 @@ namespace p2sr {
 	// Alt) under policy, within minimum and maximum. finest is the smallest
 	// difference the control keeps (1 for whole numbers). The one path every
 	// number control steps through.
-	inline double step_number( double value, double steps, const step_policy_t& policy, double minimum, double maximum, double finest ) noexcept {
+	inline double step_number( double value, double steps, const step_policy_t& policy, double minimum, double maximum,
+	                           double finest ) noexcept {
 		if( steps == 0.0 )
 			return value;
 

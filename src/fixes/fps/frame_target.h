@@ -41,7 +41,8 @@ namespace p2sr {
 	// stuttered or ran well below the display.
 	//   warning: average below 90% of the target, or any dropped frame.
 	//   bad:     average below 75% of the target, or more than two dropped frames.
-	inline frame_grade_t grade_frames( double average_ms, unsigned int dropped_frames, const frame_target_t& target ) noexcept {
+	inline frame_grade_t grade_frames( double average_ms, unsigned int dropped_frames,
+	                                   const frame_target_t& target ) noexcept {
 		const double share = average_ms > 0.0 ? target.frame_ms( ) / average_ms : 0.0;
 		if( share < 0.75 || dropped_frames > 2 )
 			return frame_grade_t::bad;

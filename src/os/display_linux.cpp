@@ -34,7 +34,8 @@ namespace p2sr::os {
 		const int modes = mode_count && mode_at ? mode_count( 0 ) : 0;
 		for( int index = 0; index < modes; ++index ) {
 			sdl_display_mode_t mode{ };
-			if( mode_at( 0, index, &mode ) == 0 && mode.m_width >= min_display_width && mode.m_height >= min_display_height )
+			if( mode_at( 0, index, &mode ) == 0 && mode.m_width >= min_display_width &&
+			    mode.m_height >= min_display_height )
 				add_display_size( sizes, capacity, count, mode.m_width, mode.m_height );
 		}
 		dlclose( sdl );

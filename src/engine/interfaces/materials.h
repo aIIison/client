@@ -60,7 +60,8 @@ namespace p2sr::sdk {
 
 		// returns null when the material has no such parameter.
 		IMaterialVar* FindVarFast( const char* name, material_var_token_t* token ) {
-			return call_virtual< IMaterialVar*, const char*, material_var_token_t* >( this, find_var_fast_slot, name, token );
+			return call_virtual< IMaterialVar*, const char*, material_var_token_t* >( this, find_var_fast_slot, name,
+			                                                                          token );
 		}
 
 		const char* GetShaderName( ) {
@@ -69,7 +70,8 @@ namespace p2sr::sdk {
 
 		// IMaterialInternal's: it only counts a change, whatever the var.
 		void ReportVarChanged( IMaterialVar* var ) {
-			call_virtual< void, IMaterialVar* >( this, game::portal2_engine_signatures( ).material_report_var_changed_slot, var );
+			call_virtual< void, IMaterialVar* >(
+			    this, game::portal2_engine_signatures( ).material_report_var_changed_slot, var );
 		}
 
 		void IncrementReferenceCount( ) {
@@ -152,19 +154,23 @@ namespace p2sr::sdk {
 		}
 
 		void ClearColor3ub( unsigned char red, unsigned char green, unsigned char blue ) {
-			call_virtual< void, unsigned char, unsigned char, unsigned char >( this, clear_color3_slot, red, green, blue );
+			call_virtual< void, unsigned char, unsigned char, unsigned char >( this, clear_color3_slot, red, green,
+			                                                                   blue );
 		}
 
 		void ClearColor4ub( unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha ) {
-			call_virtual< void, unsigned char, unsigned char, unsigned char, unsigned char >( this, clear_color4_slot, red, green, blue, alpha );
+			call_virtual< void, unsigned char, unsigned char, unsigned char, unsigned char >( this, clear_color4_slot,
+			                                                                                  red, green, blue, alpha );
 		}
 
 		void OverrideDepthEnable( bool enable, bool depth_enable, bool depth_test ) {
-			call_virtual< void, bool, bool, bool >( this, override_depth_enable_slot, enable, depth_enable, depth_test );
+			call_virtual< void, bool, bool, bool >( this, override_depth_enable_slot, enable, depth_enable,
+			                                        depth_test );
 		}
 
 		void PushRenderTargetAndViewport( ITexture* texture, int x, int y, int width, int height ) {
-			call_virtual< void, void*, int, int, int, int >( this, push_render_target_slot, texture, x, y, width, height );
+			call_virtual< void, void*, int, int, int, int >( this, push_render_target_slot, texture, x, y, width,
+			                                                 height );
 		}
 
 		void PopRenderTargetAndViewport( ) {
@@ -183,13 +189,16 @@ namespace p2sr::sdk {
 				return false;
 
 			const auto* bytes     = function.as< const std::uint8_t* >( );
-			const bool  immediate = ( bytes[ 0 ] == 0x33 || bytes[ 0 ] == 0x31 ) && bytes[ 1 ] == 0xc0 && bytes[ 2 ] == 0xc3;
+			const bool  immediate = ( bytes[ 0 ] == 0x33 || bytes[ 0 ] == 0x31 ) && bytes[ 1 ] == 0xc0 &&
+			                       bytes[ 2 ] == 0xc3;
 			if( immediate )
 				return true;
 
-			const bool queued_msvc = module.contains( function, 7 ) && bytes[ 0 ] == 0x8d && bytes[ 1 ] == 0x81 && bytes[ 6 ] == 0xc3;
-			const bool queued_gcc  = module.contains( function, 10 ) && bytes[ 0 ] == 0x8b && bytes[ 1 ] == 0x44 && bytes[ 2 ] == 0x24 && bytes[ 3 ] == 0x04 &&
-			                        bytes[ 4 ] == 0x05 && bytes[ 9 ] == 0xc3;
+			const bool queued_msvc = module.contains( function, 7 ) && bytes[ 0 ] == 0x8d && bytes[ 1 ] == 0x81 &&
+			                         bytes[ 6 ] == 0xc3;
+			const bool queued_gcc = module.contains( function, 10 ) && bytes[ 0 ] == 0x8b && bytes[ 1 ] == 0x44 &&
+			                        bytes[ 2 ] == 0x24 && bytes[ 3 ] == 0x04 && bytes[ 4 ] == 0x05 &&
+			                        bytes[ 9 ] == 0xc3;
 			return queued_msvc || queued_gcc;
 		}
 	};
@@ -255,11 +264,16 @@ namespace p2sr::sdk {
 		}
 
 		IMaterial* FindMaterial( const char* name, const char* group, bool complain, const char* filter ) {
-			return call_virtual< IMaterial*, const char*, const char*, bool, const char* >( this, find_material_slot, name, group, complain, filter );
+			return call_virtual< IMaterial*, const char*, const char*, bool, const char* >(
+			    this, find_material_slot, name, group, complain, filter );
 		}
 
-		ITexture* CreateNamedRenderTargetTextureEx2( const char* name, int width, int height, int size_mode, int format, int depth, unsigned int texture_flags, unsigned int target_flags ) {
-			return call_virtual< ITexture*, const char*, int, int, int, int, int, unsigned int, unsigned int >( this, create_named_render_target_slot, name, width, height, size_mode, format, depth, texture_flags, target_flags );
+		ITexture* CreateNamedRenderTargetTextureEx2( const char* name, int width, int height, int size_mode, int format,
+		                                             int depth, unsigned int texture_flags,
+		                                             unsigned int target_flags ) {
+			return call_virtual< ITexture*, const char*, int, int, int, int, int, unsigned int, unsigned int >(
+			    this, create_named_render_target_slot, name, width, height, size_mode, format, depth, texture_flags,
+			    target_flags );
 		}
 
 		void ReloadTextures( ) {
@@ -271,24 +285,29 @@ namespace p2sr::sdk {
 		}
 
 		void ReloadFilesInList( FileList* files ) {
-			call_virtual< void, FileList* >( this, game::portal2_engine_signatures( ).material_system_reload_files_slot, files );
+			call_virtual< void, FileList* >( this, game::portal2_engine_signatures( ).material_system_reload_files_slot,
+			                                 files );
 		}
 
 		// every material: from FirstMaterial through NextMaterial to InvalidMaterial.
 		material_handle_t FirstMaterial( ) {
-			return call_virtual< material_handle_t >( this, game::portal2_engine_signatures( ).material_system_first_material_slot );
+			return call_virtual< material_handle_t >(
+			    this, game::portal2_engine_signatures( ).material_system_first_material_slot );
 		}
 
 		material_handle_t NextMaterial( material_handle_t handle ) {
-			return call_virtual< material_handle_t, material_handle_t >( this, game::portal2_engine_signatures( ).material_system_next_material_slot, handle );
+			return call_virtual< material_handle_t, material_handle_t >(
+			    this, game::portal2_engine_signatures( ).material_system_next_material_slot, handle );
 		}
 
 		material_handle_t InvalidMaterial( ) {
-			return call_virtual< material_handle_t >( this, game::portal2_engine_signatures( ).material_system_invalid_material_slot );
+			return call_virtual< material_handle_t >(
+			    this, game::portal2_engine_signatures( ).material_system_invalid_material_slot );
 		}
 
 		IMaterial* GetMaterial( material_handle_t handle ) {
-			return call_virtual< IMaterial*, material_handle_t >( this, game::portal2_engine_signatures( ).material_system_get_material_slot, handle );
+			return call_virtual< IMaterial*, material_handle_t >(
+			    this, game::portal2_engine_signatures( ).material_system_get_material_slot, handle );
 		}
 
 		IMatRenderContext* GetRenderContext( ) {

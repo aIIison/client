@@ -179,7 +179,8 @@ namespace p2sr::triggers {
 	// files only exec the others) through import_sar, each set's source filled
 	// with base_upstream, commit and the file's path in the checkout. false
 	// with the file and the message for the first file that doesn't import.
-	bool import_upstream( const char* checkout, const char* commit, std::vector< trigger_set_t >& sets, std::string& error );
+	bool import_upstream( const char* checkout, const char* commit, std::vector< trigger_set_t >& sets,
+	                      std::string& error );
 
 	// the upstream commit a base folder holds, kept as upstream_file next to
 	// its map files (util/upstream.h).
@@ -196,7 +197,8 @@ namespace p2sr::triggers {
 	// upstream_file. false with the reason for a map with two categories
 	// or a file that can't be written. shared by tools/triggers_import and
 	// the online update.
-	bool write_base( const std::vector< trigger_set_t >& sets, const upstream_commit_t& commit, const std::string& folder, std::string& error );
+	bool write_base( const std::vector< trigger_set_t >& sets, const upstream_commit_t& commit,
+	                 const std::string& folder, std::string& error );
 
 	// what install_base did.
 	using base_install_t = upstream::install_t;
@@ -277,7 +279,8 @@ namespace p2sr::triggers {
 	// skipped, since the run's final time comes from the boards. returns the
 	// split count, 0 when the set never starts. loads the set: not for the
 	// frame path.
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity );
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
+	                           std::size_t count, split_t* splits, std::size_t capacity );
 
 	// whether replay_splits can judge every rule of the set from positions,
 	// so a run's demo gives its exact split times.
@@ -297,8 +300,9 @@ namespace p2sr::triggers {
 	// the point of their tick. every rule is matched: a rule nothing judges
 	// (judged_rule) never fires, so the caller decides whether that leaves
 	// the splits right (demo_rules.h).
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, const replay_event_t* events,
-	                           std::size_t events_count, split_t* splits, std::size_t capacity );
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
+	                           std::size_t count, const replay_event_t* events, std::size_t events_count,
+	                           split_t* splits, std::size_t capacity );
 
 	// whether positions alone judge rule: a load or zone rule, or a flags
 	// or end rule that only stops the run (skipped: the boards have the

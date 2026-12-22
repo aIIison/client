@@ -28,8 +28,9 @@ namespace p2sr::os {
 			const bool write   = permissions[ 1 ] == 'w';
 			const bool execute = permissions[ 2 ] == 'x';
 			if( execute )
-				return write ? protection_t::read_write_execute : read ? protection_t::read_execute
-				                                                       : protection_t::execute;
+				return write  ? protection_t::read_write_execute
+				       : read ? protection_t::read_execute
+				              : protection_t::execute;
 			if( write )
 				return protection_t::read_write;
 
@@ -80,7 +81,8 @@ namespace p2sr::os {
 				if( std::sscanf( line, "%lx-%lx %4s", &begin, &end, permissions ) != 3 )
 					continue;
 
-				const mapping_t mapping{ static_cast< std::uintptr_t >( begin ), static_cast< std::uintptr_t >( end ), from_permissions( permissions ) };
+				const mapping_t mapping{ static_cast< std::uintptr_t >( begin ), static_cast< std::uintptr_t >( end ),
+				                         from_permissions( permissions ) };
 				if( !visit( mapping ) )
 					break;
 			}
@@ -138,8 +140,7 @@ namespace p2sr::os {
 
 				    // the main program comes first and has no name of its own.
 				    const bool main_program = state.m_objects.empty( ) && ( !info->dlpi_name || !info->dlpi_name[ 0 ] );
-				    object.m_path           = main_program ? state.m_executable : info->dlpi_name ? info->dlpi_name
-				                                                                                  : "";
+				    object.m_path = main_program ? state.m_executable : info->dlpi_name ? info->dlpi_name : "";
 				    state.m_objects.push_back( std::move( object ) );
 				    return 0;
 			    },
@@ -181,7 +182,8 @@ namespace p2sr::os {
 
 		// past the last mapping, the rest of the address space is unmapped.
 		if( !found )
-			region = { previous_end, ( std::numeric_limits< std::uintptr_t >::max )( ) - previous_end, protection_t::none };
+			region = { previous_end, ( std::numeric_limits< std::uintptr_t >::max )( ) - previous_end,
+			           protection_t::none };
 
 		return true;
 	}
@@ -297,7 +299,8 @@ namespace p2sr::os {
 			    for( Elf32_Half index = 0; index < info->dlpi_phnum; ++index ) {
 				    const Elf32_Phdr&    header = info->dlpi_phdr[ index ];
 				    const std::uintptr_t begin  = info->dlpi_addr + header.p_vaddr;
-				    if( header.p_type != PT_LOAD || state.m_address < begin || state.m_address - begin >= header.p_memsz )
+				    if( header.p_type != PT_LOAD || state.m_address < begin ||
+				        state.m_address - begin >= header.p_memsz )
 					    continue;
 
 				    std::size_t size{ };
@@ -336,7 +339,8 @@ namespace p2sr::os {
 		// RTLD_NOLOAD only finds an object that is already loaded; the matching
 		// dlclose drops the reference it added. the main program comes first,
 		// and dlopen( nullptr ) is its handle.
-		void* handle = index == 0 ? dlopen( nullptr, RTLD_LAZY ) : dlopen( loaded[ index ].m_path.c_str( ), RTLD_LAZY | RTLD_NOLOAD );
+		void* handle = index == 0 ? dlopen( nullptr, RTLD_LAZY )
+		                          : dlopen( loaded[ index ].m_path.c_str( ), RTLD_LAZY | RTLD_NOLOAD );
 		if( !handle )
 			return nullptr;
 

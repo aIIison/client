@@ -102,7 +102,8 @@ namespace p2sr::livesplit_import {
 		static constexpr std::int32_t segment_id_base{ 1 };
 
 		// os::pick_files for the splits files, os::pick_file for LiveSplit's settings.
-		using pick_fn_t = std::shared_ptr< const os::file_pick_t > ( * )( const char* title, const char* filter_label, const char* extension );
+		using pick_fn_t = std::shared_ptr< const os::file_pick_t > ( * )( const char* title, const char* filter_label,
+		                                                                  const char* extension );
 
 		struct sources_t {
 			Ui*       m_ui;      // null: no screen (the tests); review( ) still fills the model

@@ -86,8 +86,7 @@ namespace p2sr {
 		static constexpr std::uint32_t none{ 0x80008000u };
 
 		static std::uint32_t pack( std::int32_t value ) noexcept {
-			const std::int32_t clamped = value < -32767 ? -32767 : value > 32767 ? 32767
-			                                                                     : value;
+			const std::int32_t clamped = value < -32767 ? -32767 : value > 32767 ? 32767 : value;
 			return static_cast< std::uint16_t >( static_cast< std::int16_t >( clamped ) );
 		}
 
@@ -285,7 +284,8 @@ namespace p2sr {
 		// documents until it ran; a value the handler hasn't caught up on
 		// yet would overwrite what was typed since. false, dropping it and
 		// counting a warning, when the queue is full.
-		bool raise_event( const ui_event_binding_t& binding, const char* const* arguments, std::size_t count, bool holds ) noexcept;
+		bool raise_event( const ui_event_binding_t& binding, const char* const* arguments, std::size_t count,
+		                  bool holds ) noexcept;
 
 		// the game thread, once a frame (ui_sandbox: its loop): run every
 		// event raised since, oldest first; how many ran. two atomic loads
@@ -448,8 +448,8 @@ namespace p2sr {
 			std::atomic< std::size_t >              m_variable_count{ };
 			std::array< variable_t, max_variables > m_variables;
 			std::string                             m_name;
-			void*                                   m_handle{ };      // Rml::DataModelConstructor, render thread only
-			void*                                   m_hud_handle{ };  // the same model in the HUD's context (m_hud_context)
+			void*                                   m_handle{ };  // Rml::DataModelConstructor, render thread only
+			void* m_hud_handle{ };                                // the same model in the HUD's context (m_hud_context)
 
 			// what RmlUi reads bound lists through; kept until the model goes.
 			// render thread only.
@@ -623,17 +623,17 @@ namespace p2sr {
 		std::size_t                 m_fading{ };      // screens fading in or out
 		std::size_t                 m_hud_fading{ };  // HUD elements fading in or out
 		double                      m_fade_now{ };    // seconds, read by fade_opacity( )
-		double                      m_update_due{ };  // RmlUi seconds: when the context next needs an update with nothing new
-		std::vector< std::string >  m_preload;        // screens to load ahead (preload), first first
-		double                      m_busy_at{ };     // RmlUi seconds: the last frame with a command, input or fade
-		std::vector< hud_t >        m_hud;
-		std::vector< toast_t >      m_toasts;
-		float                       m_toast_bottom{ };  // the stack's bottom offset, in pixels
-		std::string                 m_folder;
-		void*                       m_window{ };
-		std::int32_t                m_width{ };
-		std::int32_t                m_height{ };
-		bool                        m_rml_started{ };
+		double m_update_due{ };                // RmlUi seconds: when the context next needs an update with nothing new
+		std::vector< std::string > m_preload;  // screens to load ahead (preload), first first
+		double                     m_busy_at{ };  // RmlUi seconds: the last frame with a command, input or fade
+		std::vector< hud_t >       m_hud;
+		std::vector< toast_t >     m_toasts;
+		float                      m_toast_bottom{ };  // the stack's bottom offset, in pixels
+		std::string                m_folder;
+		void*                      m_window{ };
+		std::int32_t               m_width{ };
+		std::int32_t               m_height{ };
+		bool                       m_rml_started{ };
 
 		// a screen opened or the size changed while one is open: the next
 		// frame copies and blurs the game's frame for documents that show

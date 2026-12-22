@@ -37,7 +37,8 @@ namespace p2sr::tests {
 			       && !behind_pace( 100, 600, ahead, 2, 30 )       // splits within the margin
 			       && behind_pace( 100, 600, behind, 2, 30 )       // a split further behind
 			       && !behind_pace( 100, 600, unknown, 1, 30 )     // a split the PB doesn't have
-			       && margin_ticks( 0.5f, 1.0f / 60.0f ) == 30 && margin_ticks( -1.0f, 1.0f / 60.0f ) == 0 && margin_ticks( 1.0f, 0.0f ) == 0;
+			       && margin_ticks( 0.5f, 1.0f / 60.0f ) == 30 && margin_ticks( -1.0f, 1.0f / 60.0f ) == 0 &&
+			       margin_ticks( 1.0f, 0.0f ) == 0;
 		}
 
 		// the client's parts restart needs, with commands collected instead of run.
@@ -70,8 +71,8 @@ namespace p2sr::tests {
 					static_cast< rig_t* >( context )->m_toasts.emplace_back( text );
 				};
 				sources.m_toast_context = this;
-				return m_store.open( folder ) && m_config.load( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) &&
-				       m_restart.install( sources );
+				return m_store.open( folder ) && m_config.load( folder ) &&
+				       m_timer.install( { &m_events, &m_store, nullptr } ) && m_restart.install( sources );
 			}
 
 			void settle( ) {
@@ -108,7 +109,8 @@ namespace p2sr::tests {
 			// a guest (#993): the host's server takes the same command, and
 			// the guest waits for the level to end.
 			rig.m_state.m_coop_role = coop_role_t::guest;
-			if( !rig.m_restart.request( ) || rig.m_commands.size( ) != 3 || rig.m_commands.back( ) != "mp_restart_level" || !rig.m_restart.waiting( ) )
+			if( !rig.m_restart.request( ) || rig.m_commands.size( ) != 3 ||
+			    rig.m_commands.back( ) != "mp_restart_level" || !rig.m_restart.waiting( ) )
 				return false;
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 1 } );
 			if( rig.m_restart.waiting( ) || !rig.m_toasts.empty( ) )
@@ -158,23 +160,26 @@ namespace p2sr::tests {
 				return false;
 
 			const auto is = []( const reset_plan_t& plan, reset_kind_t kind, const char* target ) {
-				return plan.m_kind == kind && ( target ? plan.m_target && std::string{ plan.m_target } == target : !plan.m_target );
+				return plan.m_kind == kind &&
+				       ( target ? plan.m_target && std::string{ plan.m_target } == target : !plan.m_target );
 			};
 			game_state_t chamber{ };
 			copy_text( chamber.m_map, "sp_a1_intro3" );
 			chamber.m_challenge_mode = true;
-			bool ok                  = is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "restart_level" ) && is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" );
-			chamber.m_coop_role      = coop_role_t::host;
-			ok                       = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "mp_restart_level" );
+			bool ok = is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "restart_level" ) &&
+			          is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" );
+			chamber.m_coop_role = coop_role_t::host;
+			ok = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "mp_restart_level" );
 			// a guest asks the host's server (#993).
 			chamber.m_coop_role = coop_role_t::guest;
-			ok                  = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::host_level, "mp_restart_level" ) &&
+			ok = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::host_level, "mp_restart_level" ) &&
 			     is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::host_level, "mp_restart_level" );
 
 			game_state_t level{ };
 			copy_text( level.m_map, "sp_a2_laser_stairs" );
 			ok = ok && is( plan_reset( level, nullptr, nullptr ), reset_kind_t::unavailable, nullptr );
-			ok = ok && is( plan_reset( level, full, fresh ), reset_kind_t::start_map, fullgame::start_plan( *full, *fresh ).m_map );
+			ok = ok && is( plan_reset( level, full, fresh ), reset_kind_t::start_map,
+			               fullgame::start_plan( *full, *fresh ).m_map );
 			ok = ok && is( plan_reset( level, full, vault ), reset_kind_t::load_save, "p2sr_vault" );
 			ok = ok && is( plan_reset( level, full, ride ), reset_kind_t::load_save, "p2sr_containerride" );
 			// a chapter starts on its first map, whatever the start choice.
@@ -188,10 +193,12 @@ namespace p2sr::tests {
 			copy_text( coop.m_map, "mp_coop_doors" );
 			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::unavailable, nullptr );
 			coop.m_coop_role = coop_role_t::host;
-			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::coop_map, fullgame::start_plan( *amc, *fresh ).m_map );
+			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::coop_map,
+			                             fullgame::start_plan( *amc, *fresh ).m_map );
 			ok               = ok && is( plan_reset( coop, solo, fresh ), reset_kind_t::unavailable, nullptr );
 			coop.m_coop_role = coop_role_t::guest;
-			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::host_run, nullptr ) && is( plan_reset( coop, nullptr, nullptr ), reset_kind_t::unavailable, nullptr );
+			ok               = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::host_run, nullptr ) &&
+			     is( plan_reset( coop, nullptr, nullptr ), reset_kind_t::unavailable, nullptr );
 
 			// #832: in practice any map restarts as a level, out of challenge
 			// mode too, with or without a fullgame timer; a coop host for
@@ -201,11 +208,11 @@ namespace p2sr::tests {
 			     is( plan_reset( level, nullptr, nullptr, true ), reset_kind_t::chamber, "restart_level" ) &&
 			     is( plan_reset( chamber, full, fresh, true ), reset_kind_t::host_level, "mp_restart_level" );
 			coop.m_coop_role = coop_role_t::host;
-			ok               = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::chamber, "mp_restart_level" );
+			ok = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::chamber, "mp_restart_level" );
 			coop.m_coop_role = coop_role_t::guest;
-			ok               = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::host_level, "mp_restart_level" );
+			ok = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::host_level, "mp_restart_level" );
 			coop.m_coop_role = coop_role_t::none;
-			ok               = ok && is( plan_reset( coop, solo, fresh, true ), reset_kind_t::chamber, "restart_level" );
+			ok = ok && is( plan_reset( coop, solo, fresh, true ), reset_kind_t::chamber, "restart_level" );
 			return ok && is( plan_reset( menu, chapter, fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
@@ -237,17 +244,18 @@ namespace p2sr::tests {
 
 			bool install( const char* folder ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
-				restart_sources_t sources{ &m_events,
-				                           &m_config,
-				                           &m_timer,
-				                           &m_state,
-				                           []( void* context, const char* command ) {
-					                           static_cast< reset_rig_t* >( context )->m_commands.emplace_back( command );
-					                           return true;
-				                           },
-				                           this,
-				                           nullptr,
-				                           nullptr };
+				restart_sources_t sources{
+				    &m_events,
+				    &m_config,
+				    &m_timer,
+				    &m_state,
+				    []( void* context, const char* command ) {
+					    static_cast< reset_rig_t* >( context )->m_commands.emplace_back( command );
+					    return true;
+				    },
+				    this,
+				    nullptr,
+				    nullptr };
 				sources.m_fullgame          = &m_fullgame;
 				sources.m_reset             = { []( void* context, const char* save ) {
                                        auto& rig = *static_cast< reset_rig_t* >( context );
@@ -266,26 +274,29 @@ namespace p2sr::tests {
                                          return true;
                                      },
 				                                  []( void* context, const char* name, std::int32_t counter ) {
-                                          static_cast< reset_rig_t* >( context )->m_globals.emplace_back( std::string{ name } + "=" + std::to_string( counter ) );
+                                          static_cast< reset_rig_t* >( context )->m_globals.emplace_back(
+                                              std::string{ name } + "=" + std::to_string( counter ) );
                                           return true;
                                       },
 				                                  this } };
-				sources.m_reset.m_coop_wait = { []( void* context ) { return static_cast< reset_rig_t* >( context )->m_progress; }, nullptr, nullptr, this };
-				sources.m_reset.m_partner   = []( void* ) {
-                    return coop_partner_t::splitscreen;
-				};
-				sources.m_ask_host = []( void* context ) {
-					auto& rig = *static_cast< reset_rig_t* >( context );
-					rig.m_asked += rig.m_p2sr_host ? 1 : 0;
-					return rig.m_p2sr_host;
+				sources.m_reset.m_coop_wait = {
+				    []( void* context ) { return static_cast< reset_rig_t* >( context )->m_progress; }, nullptr,
+				    nullptr, this };
+				sources.m_reset.m_partner = []( void* ) { return coop_partner_t::splitscreen; };
+				sources.m_ask_host        = []( void* context ) {
+                    auto& rig = *static_cast< reset_rig_t* >( context );
+                    rig.m_asked += rig.m_p2sr_host ? 1 : 0;
+                    return rig.m_p2sr_host;
 				};
 				sources.m_ask_context = this;
 				sources.m_toast       = []( void* context, const char* text ) {
                     static_cast< reset_rig_t* >( context )->m_toasts.emplace_back( text );
 				};
 				sources.m_toast_context = this;
-				return m_store.open( folder ) && m_config.load( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) &&
-				       m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) && m_restart.install( sources ) &&
+				return m_store.open( folder ) && m_config.load( folder ) &&
+				       m_timer.install( { &m_events, &m_store, nullptr } ) &&
+				       m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) &&
+				       m_restart.install( sources ) &&
 				       m_events.add_listener< timer_reset_event_t >(
 				           []( void* context, const timer_reset_event_t& event ) {
 					           if( event.m_timer == timer_kind_t::fullgame )
@@ -312,7 +323,8 @@ namespace p2sr::tests {
 			rig.m_fullgame.start( 100 );
 			if( rig.m_fullgame.state( ) != timer::timer_state_t::running || !rig.m_restart.request( ) )
 				return false;
-			const bool chapter = rig.m_fullgame.state( ) == timer::timer_state_t::idle && rig.m_resets == 1 && rig.m_started == std::vector< std::string >{ "sp_a2_laser_intro" } &&
+			const bool chapter = rig.m_fullgame.state( ) == timer::timer_state_t::idle && rig.m_resets == 1 &&
+			                     rig.m_started == std::vector< std::string >{ "sp_a2_laser_intro" } &&
 			                     rig.m_commands.empty( );
 
 			// the full game from the Vault save: it loads again; without the
@@ -336,13 +348,16 @@ namespace p2sr::tests {
 			for( const char* name : coop_lobby::reset_progress_globals )
 				cleared.emplace_back( std::string{ name } + "=0" );
 			const std::size_t started = rig.m_started.size( );
-			const bool        sent    = rig.m_restart.request( ) && rig.m_restart.resetting( ) && rig.m_commands == reset_commands && rig.m_globals == cleared;
+			const bool        sent    = rig.m_restart.request( ) && rig.m_restart.resetting( ) &&
+			                  rig.m_commands == reset_commands && rig.m_globals == cleared;
 			rig.frames( 20 );
 			// the key again meanwhile resets nothing twice.
-			const bool waits = rig.m_restart.request( ) && rig.m_commands == reset_commands && rig.m_started.size( ) == started;
-			rig.m_progress   = coop_lobby::coop_progress_t::cleared;
+			const bool waits = rig.m_restart.request( ) && rig.m_commands == reset_commands &&
+			                   rig.m_started.size( ) == started;
+			rig.m_progress = coop_lobby::coop_progress_t::cleared;
 			rig.frames( 1 );
-			const bool starts = !rig.m_restart.resetting( ) && rig.m_started.size( ) == started + 1 && rig.m_started.back( ) == "mp_coop_doors";
+			const bool starts = !rig.m_restart.resetting( ) && rig.m_started.size( ) == started + 1 &&
+			                    rig.m_started.back( ) == "mp_coop_doors";
 			rig.frames( 90 );
 			// a level that ends meanwhile takes the start with it.
 			rig.m_progress = coop_lobby::coop_progress_t::kept;
@@ -359,24 +374,30 @@ namespace p2sr::tests {
 			// is told when it answers busy or not at all.
 			rig.m_state.m_coop_role  = coop_role_t::guest;
 			const std::size_t before = rig.m_started.size( );
-			const bool        stock  = !rig.m_restart.request( ) && rig.m_asked == 0 && rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].find( "host" ) != std::string::npos;
-			rig.m_p2sr_host          = true;
-			const bool asked         = rig.m_restart.request( ) && rig.m_asked == 1 && rig.m_restart.waiting( );
+			const bool        stock  = !rig.m_restart.request( ) && rig.m_asked == 0 && rig.m_toasts.size( ) == 1 &&
+			                   rig.m_toasts[ 0 ].find( "host" ) != std::string::npos;
+			rig.m_p2sr_host  = true;
+			const bool asked = rig.m_restart.request( ) && rig.m_asked == 1 && rig.m_restart.waiting( );
 			rig.m_restart.host_answered( coop::restart_answer_t::busy );
-			const bool busy = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 2 && rig.m_toasts[ 1 ].find( "menu" ) != std::string::npos;
+			const bool busy = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 2 &&
+			                  rig.m_toasts[ 1 ].find( "menu" ) != std::string::npos;
 			rig.m_restart.host_answered( coop::restart_answer_t::refused );
 			const bool once = rig.m_toasts.size( ) == 2;
 			// no answer for about a second: told once.
 			rig.m_restart.request( );
 			for( std::int32_t frame = 0; frame < 120; ++frame )
-				rig.m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( frame ), 1.0f / 60.0f, &rig.m_state } );
-			const bool silent = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 3 && rig.m_toasts[ 2 ].find( "didn't answer" ) != std::string::npos;
+				rig.m_events.dispatch(
+				    frame_event_t{ static_cast< std::uint64_t >( frame ), 1.0f / 60.0f, &rig.m_state } );
+			const bool silent = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 3 &&
+			                    rig.m_toasts[ 2 ].find( "didn't answer" ) != std::string::npos;
 			// done: nothing to say.
 			rig.m_restart.request( );
 			rig.m_restart.host_answered( coop::restart_answer_t::done );
 			const bool done  = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 3;
-			const bool guest = stock && asked && busy && once && silent && done && rig.m_started.size( ) == before && rig.m_commands.size( ) == reset_commands.size( ) &&
-			                   rig.m_globals.size( ) == cleared.size( ) && rig.m_fullgame.state( ) == timer::timer_state_t::idle;
+			const bool guest = stock && asked && busy && once && silent && done && rig.m_started.size( ) == before &&
+			                   rig.m_commands.size( ) == reset_commands.size( ) &&
+			                   rig.m_globals.size( ) == cleared.size( ) &&
+			                   rig.m_fullgame.state( ) == timer::timer_state_t::idle;
 			return chapter && vault && missing && host && guest;
 		}
 
@@ -400,9 +421,12 @@ namespace p2sr::tests {
 			written.m_player_count = 2;
 
 			game_restart::resume_t read{ };
-			const bool             same = game_restart::put( temp.path( ), written ) && game_restart::take( temp.path( ), 1010, read ) && read.m_instant && read.m_mode == run_mode_t::practice &&
-			                  read.m_map == written.m_map && read.m_challenge && read.m_screen == written.m_screen && read.m_chamber == written.m_chamber &&
-			                  read.m_coop == game_restart::coop_t::splitscreen && read.m_test_script == written.m_test_script && read.m_written == 1000;
+			const bool             same = game_restart::put( temp.path( ), written ) &&
+			                  game_restart::take( temp.path( ), 1010, read ) && read.m_instant &&
+			                  read.m_mode == run_mode_t::practice && read.m_map == written.m_map && read.m_challenge &&
+			                  read.m_screen == written.m_screen && read.m_chamber == written.m_chamber &&
+			                  read.m_coop == game_restart::coop_t::splitscreen &&
+			                  read.m_test_script == written.m_test_script && read.m_written == 1000;
 			const auto same_vector = []( const vector_t& a, const vector_t& b ) {
 				return a.m_x == b.m_x && a.m_y == b.m_y && a.m_z == b.m_z;
 			};
@@ -410,16 +434,19 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; players && index < 2; ++index ) {
 				const game_restart::player_t& a = read.m_players[ index ];
 				const game_restart::player_t& b = written.m_players[ index ];
-				players                         = same_vector( a.m_position, b.m_position ) && same_vector( a.m_angles, b.m_angles ) && same_vector( a.m_velocity, b.m_velocity );
+				players = same_vector( a.m_position, b.m_position ) && same_vector( a.m_angles, b.m_angles ) &&
+				          same_vector( a.m_velocity, b.m_velocity );
 			}
 			// used once: the file is gone.
-			const bool once = !std::filesystem::exists( std::filesystem::u8path( std::string{ temp.path( ) } + "/" + game_restart::file_name ) ) &&
+			const bool once = !std::filesystem::exists( std::filesystem::u8path( std::string{ temp.path( ) } + "/" +
+			                                                                     game_restart::file_name ) ) &&
 			                  !game_restart::take( temp.path( ), 1010, read );
 			// one from a restart that never started is ignored, and goes too.
-			const bool stale = game_restart::put( temp.path( ), written ) && !game_restart::take( temp.path( ), 1000 + game_restart::max_age_seconds + 1, read ) &&
+			const bool stale = game_restart::put( temp.path( ), written ) &&
+			                   !game_restart::take( temp.path( ), 1000 + game_restart::max_age_seconds + 1, read ) &&
 			                   !game_restart::take( temp.path( ), 1010, read );
 			game_restart::resume_t junk{ };
-			const bool             refused = !game_restart::parse( "{}", junk ) && !game_restart::parse( "not json", junk );
+			const bool refused = !game_restart::parse( "{}", junk ) && !game_restart::parse( "not json", junk );
 			return same && players && once && stale && refused;
 		}
 
@@ -428,25 +455,30 @@ namespace p2sr::tests {
 		// with a note for online coop, which one game can't resume.
 		bool test_resume_plan( ) {
 			game_restart::resume_t at{ };
-			const bool             menu = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && !game_restart::plan( at ).m_note;
-			at.m_screen                 = "challenge_mode";
-			const bool screen           = game_restart::plan( at ).m_action == game_restart::action_t::open_screen;
-			at.m_screen                 = "hud_editor";
-			const bool unknown          = game_restart::plan( at ).m_action == game_restart::action_t::main_menu;
-			at.m_map                    = "sp_a1_intro3";
-			const bool map              = game_restart::plan( at ).m_action == game_restart::action_t::start_map && !game_restart::plan( at ).m_note && !game_restart::plan( at ).m_place;
+			const bool             menu = game_restart::plan( at ).m_action == game_restart::action_t::main_menu &&
+			                  !game_restart::plan( at ).m_note;
+			at.m_screen        = "challenge_mode";
+			const bool screen  = game_restart::plan( at ).m_action == game_restart::action_t::open_screen;
+			at.m_screen        = "hud_editor";
+			const bool unknown = game_restart::plan( at ).m_action == game_restart::action_t::main_menu;
+			at.m_map           = "sp_a1_intro3";
+			const bool map     = game_restart::plan( at ).m_action == game_restart::action_t::start_map &&
+			                 !game_restart::plan( at ).m_note && !game_restart::plan( at ).m_place;
 			// runs start the map from its start; Practice goes back to the spot.
 			at.m_player_count    = 1;
 			const bool run_start = !game_restart::plan( at ).m_place;
 			at.m_mode            = run_mode_t::practice;
 			const bool spot      = game_restart::plan( at ).m_place;
 			at.m_coop            = game_restart::coop_t::online;
-			const bool online    = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note;
-			at.m_coop            = game_restart::coop_t::splitscreen;
-			at.m_player_count    = 2;
-			const bool split     = game_restart::plan( at ).m_action == game_restart::action_t::start_map && game_restart::plan( at ).m_place && !game_restart::plan( at ).m_note;
+			const bool online    = game_restart::plan( at ).m_action == game_restart::action_t::main_menu &&
+			                    game_restart::plan( at ).m_note;
+			at.m_coop         = game_restart::coop_t::splitscreen;
+			at.m_player_count = 2;
+			const bool split  = game_restart::plan( at ).m_action == game_restart::action_t::start_map &&
+			                   game_restart::plan( at ).m_place && !game_restart::plan( at ).m_note;
 			at.m_map.clear( );
-			const bool split_no_map = game_restart::plan( at ).m_action == game_restart::action_t::main_menu && game_restart::plan( at ).m_note &&
+			const bool split_no_map = game_restart::plan( at ).m_action == game_restart::action_t::main_menu &&
+			                          game_restart::plan( at ).m_note &&
 			                          std::strstr( game_restart::plan( at ).m_note, "Split screen" ) != nullptr;
 			return menu && screen && unknown && map && run_start && spot && online && split && split_no_map;
 		}
@@ -458,13 +490,17 @@ namespace p2sr::tests {
 		bool test_instant_launch( ) {
 			const TempFolder  temp{ "instant_launch" };
 			const std::string folder = temp.path( );
-			bool              files  = write_file( folder + "/" + config_file_name, "version = 2\ninstant_savestates = 1\nmod.speedometer.size = 2\n" );
+			bool              files  = write_file( folder + "/" + config_file_name,
+			                                       "version = 2\ninstant_savestates = 1\nmod.speedometer.size = 2\n" );
 			{
 				Config config;
-				files = files && config.load( temp.path( ) ) && config.find( "instant_savestates" ) == invalid_setting && config.save( );
+				files = files && config.load( temp.path( ) ) &&
+				        config.find( "instant_savestates" ) == invalid_setting && config.save( );
 			}
 			std::string text;
-			files = files && read_file( folder + "/" + settings_file_name, text ) && text.find( "instant_savestates" ) == std::string::npos && text.find( "mod.speedometer.size = 2" ) != std::string::npos;
+			files = files && read_file( folder + "/" + settings_file_name, text ) &&
+			        text.find( "instant_savestates" ) == std::string::npos &&
+			        text.find( "mod.speedometer.size = 2" ) != std::string::npos;
 
 			static int                    asked;
 			static game_restart::answer_t answer;
@@ -480,29 +516,36 @@ namespace p2sr::tests {
 			// after a game without them: no question.
 			asked                                      = 0;
 			const game_restart::launch_choice_t quiet  = choose( false, "", game_restart::answer_t::with );
-			const bool                          silent = !quiet.m_instant && !quiet.m_asked && asked == 0 && !game_restart::ran_with_instant( folder );
+			const bool                          silent = !quiet.m_instant && !quiet.m_asked && asked == 0 &&
+			                    !game_restart::ran_with_instant( folder );
 
 			// after one with them: the player's answer, for this start only.
-			const bool                          marked  = game_restart::mark_instant( folder, true ) && game_restart::ran_with_instant( folder );
+			const bool marked = game_restart::mark_instant( folder, true ) && game_restart::ran_with_instant( folder );
 			const game_restart::launch_choice_t with    = choose( false, "", game_restart::answer_t::with );
 			const game_restart::launch_choice_t without = choose( false, "", game_restart::answer_t::without );
 			const game_restart::launch_choice_t none    = choose( false, "", game_restart::answer_t::unavailable );
-			const bool                          answers = with.m_instant && with.m_asked && !without.m_instant && without.m_asked && !none.m_instant && none.m_asked && asked == 3 && game_restart::ran_with_instant( folder );
+			const bool answers = with.m_instant && with.m_asked && !without.m_instant && without.m_asked &&
+			                     !none.m_instant && none.m_asked && asked == 3 &&
+			                     game_restart::ran_with_instant( folder );
 
 			// a test run's answer stands in for the dialog; only in a test run.
 			asked                                     = 0;
 			const game_restart::launch_choice_t test  = choose( true, "with", game_restart::answer_t::without );
 			const game_restart::launch_choice_t plain = choose( false, "with", game_restart::answer_t::without );
-			const bool                          tests = test.m_instant && asked == 1 && !plain.m_instant && game_restart::parse_answer( "" ) == game_restart::answer_t::unavailable &&
-			                   std::strstr( game_restart::question_without, "Start for runs" ) == game_restart::question_without;
+			const bool                          tests = test.m_instant && asked == 1 && !plain.m_instant &&
+			                   game_restart::parse_answer( "" ) == game_restart::answer_t::unavailable &&
+			                   std::strstr( game_restart::question_without, "Start for runs" ) ==
+			                       game_restart::question_without;
 
 			// a restart's resume file decides, so a restart never asks.
 			asked = 0;
 			game_restart::resume_t into{ };
 			into.m_instant     = true;
 			into.m_written     = 1000;
-			const bool restart = game_restart::put( folder, into ) && !choose( false, "", game_restart::answer_t::with ).m_asked && asked == 0;
-			const bool gone    = game_restart::take( folder, 1010, into ) && game_restart::mark_instant( folder, false ) && !game_restart::ran_with_instant( folder ) &&
+			const bool restart = game_restart::put( folder, into ) &&
+			                     !choose( false, "", game_restart::answer_t::with ).m_asked && asked == 0;
+			const bool gone = game_restart::take( folder, 1010, into ) && game_restart::mark_instant( folder, false ) &&
+			                  !game_restart::ran_with_instant( folder ) &&
 			                  !choose( false, "", game_restart::answer_t::with ).m_asked && asked == 0;
 			return files && silent && marked && answers && tests && restart && gone;
 		}

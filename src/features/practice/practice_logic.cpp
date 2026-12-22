@@ -33,7 +33,8 @@ namespace p2sr::practice {
 		if( segment.m_end_is_zone )
 			return triggers::in_zone( segment.m_zone, point );
 
-		const float x = point.m_x - segment.m_end.m_x, y = point.m_y - segment.m_end.m_y, z = point.m_z - segment.m_end.m_z;
+		const float x = point.m_x - segment.m_end.m_x, y = point.m_y - segment.m_end.m_y,
+		            z = point.m_z - segment.m_end.m_z;
 		return x * x + y * y + z * z <= segment_end_radius * segment_end_radius;
 	}
 
@@ -57,7 +58,8 @@ namespace p2sr::practice {
 		return true;
 	}
 
-	bool pick_split_zones( const triggers::trigger_set_t& set, const char* start, const char* end, const triggers::rule_t*& first, const triggers::rule_t*& second ) noexcept {
+	bool pick_split_zones( const triggers::trigger_set_t& set, const char* start, const char* end,
+	                       const triggers::rule_t*& first, const triggers::rule_t*& second ) noexcept {
 		first  = nullptr;
 		second = nullptr;
 		if( !start || !end )
@@ -68,7 +70,8 @@ namespace p2sr::practice {
 			if( !triggers::has_zone( rule.m_kind ) )
 				continue;
 
-			if( !first && ( std::strcmp( start, first_zone_choice ) == 0 || equal_without_case( rule.m_name.c_str( ), start ) ) )
+			if( !first &&
+			    ( std::strcmp( start, first_zone_choice ) == 0 || equal_without_case( rule.m_name.c_str( ), start ) ) )
 				first = &rule;
 			else if( first && !second && std::strcmp( end, next_zone_choice ) == 0 )
 				second = &rule;
@@ -78,7 +81,8 @@ namespace p2sr::practice {
 
 		if( !second ) {
 			for( const triggers::rule_t& rule : set.m_rules ) {
-				if( triggers::has_zone( rule.m_kind ) && ( std::strcmp( end, first_zone_choice ) == 0 || equal_without_case( rule.m_name.c_str( ), end ) ) ) {
+				if( triggers::has_zone( rule.m_kind ) && ( std::strcmp( end, first_zone_choice ) == 0 ||
+				                                           equal_without_case( rule.m_name.c_str( ), end ) ) ) {
 					second = &rule;
 					break;
 				}
@@ -88,8 +92,7 @@ namespace p2sr::practice {
 		return second && second != first;
 	}
 
-	SplitZones::SplitZones( )
-	    : m_lists{ std::make_unique< lists_t >( ) } {
+	SplitZones::SplitZones( ) : m_lists{ std::make_unique< lists_t >( ) } {
 		clear( );
 	}
 
@@ -106,7 +109,8 @@ namespace p2sr::practice {
 		for( const triggers::rule_t& rule : set.m_rules ) {
 			if( m_count == max_split_zones )
 				break;
-			if( !triggers::has_zone( rule.m_kind ) || rule.m_name.empty( ) || rule.m_name.size( ) >= split_zone_name_length )
+			if( !triggers::has_zone( rule.m_kind ) || rule.m_name.empty( ) ||
+			    rule.m_name.size( ) >= split_zone_name_length )
 				continue;
 
 			char* name = m_lists->m_names[ m_count ];

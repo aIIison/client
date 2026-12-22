@@ -66,9 +66,11 @@ namespace p2sr::cm {
 	// what the screen asks of the client. any may be null; false (or null)
 	// shows a notice instead.
 	struct finish_actions_t {
-		bool ( *m_restart )( void* context );                // a new attempt, like the restart key
-		bool ( *m_next )( void* context, const char* map );  // start this chamber from the menu, like the browser's Play
-		bool ( *m_leave )( void* context );                  // leave the map; at the menu the screen starts the chamber it was asked for
+		bool ( *m_restart )( void* context );  // a new attempt, like the restart key
+		bool ( *m_next )( void*       context,
+		                  const char* map );  // start this chamber from the menu, like the browser's Play
+		bool ( *m_leave )(
+		    void* context );  // leave the map; at the menu the screen starts the chamber it was asked for
 		// play this attempt's demo, with the title the playback controls
 		// show; asked at the menu, after the screen left the map.
 		bool ( *m_watch )( void* context, const char* title );
@@ -88,10 +90,11 @@ namespace p2sr::cm {
 		// splits and final time for the finished chamber, as the timer
 		// builds them (Timer::comparison_splits); never waits. null: every
 		// comparison time is a dash.
-		std::size_t ( *m_comparison )( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) = nullptr;
-		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids )                                                                       = nullptr;
-		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo )                                                                     = nullptr;
-		AvatarCache::load_fn_t m_avatar                                                                                                                  = nullptr;
+		std::size_t ( *m_comparison )( void* context, timer::comparison_t comparison, split_t* splits,
+		                               std::size_t capacity, std::int32_t& final_ticks ) = nullptr;
+		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids )       = nullptr;
+		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo )     = nullptr;
+		AvatarCache::load_fn_t m_avatar                                                  = nullptr;
 	};
 
 	class CmFinishScreen {
@@ -101,8 +104,8 @@ namespace p2sr::cm {
 		static constexpr const char* document   = "screens/cm_finish/cm_finish.rml";
 
 		struct sources_t {
-			Ui*              m_ui;
-			Events*          m_events;  // may be null: it never closes by itself, and a chamber can't start from the menu
+			Ui*     m_ui;
+			Events* m_events;  // may be null: it never closes by itself, and a chamber can't start from the menu
 			finish_actions_t m_actions;
 			// the level select's times and the board column's boards: the
 			// browser's own sources. both may be empty: no times, and the
@@ -322,14 +325,14 @@ namespace p2sr::cm {
 
 		// Next chamber, Main menu or Watch: waiting for the menu, then a
 		// frame more so the main menu opens first (as boards::DemoWatch does).
-		bool           m_leaving{ };
-		bool           m_at_menu{ };                       // the last frame was at the menu
-		bool           m_left{ };                          // the map was left since
-		std::int32_t   m_after_leave{ menu_after_leave };  // the chamber to start at the menu, or one of the three above
-		std::int32_t   m_watch_map{ -1 };
-		std::int64_t   m_watch_demo{ };
-		std::int64_t   m_practice_demo{ };  // practice waits for this demo's player's robot
-		std::int32_t   m_practice_map{ -1 };
+		bool         m_leaving{ };
+		bool         m_at_menu{ };                       // the last frame was at the menu
+		bool         m_left{ };                          // the map was left since
+		std::int32_t m_after_leave{ menu_after_leave };  // the chamber to start at the menu, or one of the three above
+		std::int32_t m_watch_map{ -1 };
+		std::int64_t m_watch_demo{ };
+		std::int64_t m_practice_demo{ };  // practice waits for this demo's player's robot
+		std::int32_t m_practice_map{ -1 };
 		chamber_list_t m_chamber_list{ chamber_list_t::browser };
 		chamber_list_t m_watch_list{ chamber_list_t::browser };  // after the demo this screen played
 
@@ -342,51 +345,51 @@ namespace p2sr::cm {
 		bool          m_has_eyebrow{ };
 		bool          m_has_fix{ };
 
-		std::int32_t                                            m_column{ static_cast< std::int32_t >( finish_column_t::summary ) };
-		std::int32_t                                            m_chapter{ };
-		std::int32_t                                            m_cursor{ -1 };
-		std::int32_t                                            m_current{ -1 };  // the chamber just run
-		std::array< chamber_row_t, max_rows >                   m_levels{ };
-		std::size_t                                             m_level_count{ };
-		Dropdown                                                m_dropdown;
-		choice_row_t                                            m_choice{ chapter_owner, { }, 0 };
-		std::size_t                                             m_choice_count{ 1 };
-		char                                                    m_picked[ 48 ]{ };
-		bool                                                    m_picking{ };
-		bool                                                    m_details{ };
-		std::int32_t                                            m_split_cursor{ };
-		std::int32_t                                            m_comparison{ };  // a timer::comparison_t
-		choice_row_t                                            m_compare_row{ compare_owner, { }, 0 };
-		std::size_t                                             m_compare_count{ 1 };
-		bool                                                    m_compare_turned{ };  // flips with each pick, so the columns fade in again
-		std::vector< std::uint64_t >                            m_friends;
-		AvatarCache                                             m_avatars;
-		bool                                                    m_steam{ };
-		setting_id_t                                            m_start{ invalid_setting };
-		finish_list_t                                           m_list;
-		bool                                                    m_friends_only{ };
-		bool                                                    m_start_wr{ };
-		bool                                                    m_has_pb{ };
-		bool                                                    m_can_wr{ };
-		std::uint32_t                                           m_cache_revision{ };
-		bool                                                    m_nearest{ };
-		std::int32_t                                            m_serial{ };
-		std::int32_t                                            m_first{ };
-		std::int32_t                                            m_total{ };
-		std::int32_t                                            m_capacity{ static_cast< std::int32_t >( max_finish_board_rows ) };
-		std::int32_t                                            m_pb{ no_time };
-		std::int32_t                                            m_board_tab{ };
-		std::int32_t                                            m_board_cursor{ };
+		std::int32_t                          m_column{ static_cast< std::int32_t >( finish_column_t::summary ) };
+		std::int32_t                          m_chapter{ };
+		std::int32_t                          m_cursor{ -1 };
+		std::int32_t                          m_current{ -1 };  // the chamber just run
+		std::array< chamber_row_t, max_rows > m_levels{ };
+		std::size_t                           m_level_count{ };
+		Dropdown                              m_dropdown;
+		choice_row_t                          m_choice{ chapter_owner, { }, 0 };
+		std::size_t                           m_choice_count{ 1 };
+		char                                  m_picked[ 48 ]{ };
+		bool                                  m_picking{ };
+		bool                                  m_details{ };
+		std::int32_t                          m_split_cursor{ };
+		std::int32_t                          m_comparison{ };  // a timer::comparison_t
+		choice_row_t                          m_compare_row{ compare_owner, { }, 0 };
+		std::size_t                           m_compare_count{ 1 };
+		bool                         m_compare_turned{ };  // flips with each pick, so the columns fade in again
+		std::vector< std::uint64_t > m_friends;
+		AvatarCache                  m_avatars;
+		bool                         m_steam{ };
+		setting_id_t                 m_start{ invalid_setting };
+		finish_list_t                m_list;
+		bool                         m_friends_only{ };
+		bool                         m_start_wr{ };
+		bool                         m_has_pb{ };
+		bool                         m_can_wr{ };
+		std::uint32_t                m_cache_revision{ };
+		bool                         m_nearest{ };
+		std::int32_t                 m_serial{ };
+		std::int32_t                 m_first{ };
+		std::int32_t                 m_total{ };
+		std::int32_t                 m_capacity{ static_cast< std::int32_t >( max_finish_board_rows ) };
+		std::int32_t                 m_pb{ no_time };
+		std::int32_t                 m_board_tab{ };
+		std::int32_t                 m_board_cursor{ };
 		std::array< finish_board_row_t, max_finish_board_rows > m_board_rows{ };
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
-		char                                                    m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
-		bool                                                    m_has_board{ };
-		std::int32_t                                            m_run_rank{ };
-		std::array< finish_bar_t, max_pb_bars >                 m_spark{ };
-		std::size_t                                             m_spark_count{ };
-		char                                                    m_spark_note[ 64 ]{ };  // "12 PBs · 24.85 to 24.40"
-		bool                                                    m_has_spark{ };
-		std::uint32_t                                           m_built_revision{ };
+		char                                    m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
+		bool                                    m_has_board{ };
+		std::int32_t                            m_run_rank{ };
+		std::array< finish_bar_t, max_pb_bars > m_spark{ };
+		std::size_t                             m_spark_count{ };
+		char                                    m_spark_note[ 64 ]{ };  // "12 PBs · 24.85 to 24.40"
+		bool                                    m_has_spark{ };
+		std::uint32_t                           m_built_revision{ };
 	};
 }

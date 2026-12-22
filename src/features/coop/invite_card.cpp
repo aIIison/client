@@ -11,13 +11,13 @@ namespace p2sr::coop_lobby {
 	}
 
 	bool InviteCard::bind( Ui& ui, ui_model_t model ) {
-		const auto free_slot = std::find_if( m_bound.begin( ), m_bound.end( ), []( const bound_t& bound ) {
-			return bound.m_model == invalid_model;
-		} );
+		const auto free_slot = std::find_if( m_bound.begin( ), m_bound.end( ),
+		                                     []( const bound_t& bound ) { return bound.m_model == invalid_model; } );
 		if( model == invalid_model || free_slot == m_bound.end( ) )
 			return false;
 
-		const bool bound = ui.bind_toggle( model, "invite_shown", &m_shown ) && ui.bind_text( model, "invite_name", m_name, sizeof( m_name ) ) &&
+		const bool bound = ui.bind_toggle( model, "invite_shown", &m_shown ) &&
+		                   ui.bind_text( model, "invite_name", m_name, sizeof( m_name ) ) &&
 		                   ui.bind_event(
 		                       model, "invite_accept",
 		                       []( void* context, const char* const*, std::size_t ) {
@@ -44,7 +44,8 @@ namespace p2sr::coop_lobby {
 
 	bool InviteCard::refresh( ) {
 		lobby_invite_t    invites[ 8 ]{ };
-		const std::size_t count = m_sources.m_invites ? m_sources.m_invites( m_sources.m_context, invites, std::size( invites ) ) : 0;
+		const std::size_t count =
+		    m_sources.m_invites ? m_sources.m_invites( m_sources.m_context, invites, std::size( invites ) ) : 0;
 
 		// newest first: the first invite of a friend is their newest, and an
 		// older one from them never shows.
@@ -54,7 +55,8 @@ namespace p2sr::coop_lobby {
 			bool                  newer_from_friend = false;
 			for( std::size_t later = index + 1; later < count; ++later )
 				newer_from_friend = newer_from_friend || invites[ later ].m_from == invite.m_from;
-			const bool dismissed = std::find( m_dismissed.begin( ), m_dismissed.begin( ) + m_dismissed_count, invite.m_lobby ) != m_dismissed.begin( ) + m_dismissed_count;
+			const bool dismissed = std::find( m_dismissed.begin( ), m_dismissed.begin( ) + m_dismissed_count,
+			                                  invite.m_lobby ) != m_dismissed.begin( ) + m_dismissed_count;
 			if( !newer_from_friend && !dismissed )
 				pick = &invite;
 		}

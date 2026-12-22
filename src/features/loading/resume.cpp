@@ -49,7 +49,9 @@ namespace p2sr::game_restart {
 					return false;
 				numbers[ index ] = static_cast< float >( value.m_items[ index ].m_number );
 			}
-			out = { { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] }, { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] }, { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] } };
+			out = { { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] },
+			        { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] },
+			        { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] } };
 			return true;
 		}
 	}
@@ -60,15 +62,20 @@ namespace p2sr::game_restart {
 			players += ( index ? "," : "" ) + player_json( resume.m_players[ index ] );
 		players += "]";
 
-		return std::string{ "{\"instant\":" } + ( resume.m_instant ? "true" : "false" ) + ",\"mode\":" + ( resume.m_mode == run_mode_t::practice ? "\"practice\"" : "\"run\"" ) +
-		       ",\"map\":" + json::quoted( resume.m_map ) + ",\"challenge\":" + ( resume.m_challenge ? "true" : "false" ) + ",\"screen\":" + json::quoted( resume.m_screen ) +
-		       ",\"chamber\":" + json::quoted( resume.m_chamber ) + ",\"coop\":\"" + coop_name( resume.m_coop ) + "\",\"players\":" + players + ",\"test_script\":" + json::quoted( resume.m_test_script ) +
+		return std::string{ "{\"instant\":" } + ( resume.m_instant ? "true" : "false" ) +
+		       ",\"mode\":" + ( resume.m_mode == run_mode_t::practice ? "\"practice\"" : "\"run\"" ) +
+		       ",\"map\":" + json::quoted( resume.m_map ) +
+		       ",\"challenge\":" + ( resume.m_challenge ? "true" : "false" ) +
+		       ",\"screen\":" + json::quoted( resume.m_screen ) + ",\"chamber\":" + json::quoted( resume.m_chamber ) +
+		       ",\"coop\":\"" + coop_name( resume.m_coop ) + "\",\"players\":" + players +
+		       ",\"test_script\":" + json::quoted( resume.m_test_script ) +
 		       ",\"written\":" + std::to_string( resume.m_written ) + "}\n";
 	}
 
 	bool parse( const std::string& text, resume_t& out ) {
 		json::value_t root;
-		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object || !json::member( root, "written" ) )
+		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object ||
+		    !json::member( root, "written" ) )
 			return false;
 
 		resume_t resume{ };
@@ -79,11 +86,12 @@ namespace p2sr::game_restart {
 		resume.m_screen      = json::text( root, "screen" );
 		resume.m_chamber     = json::text( root, "chamber" );
 		const std::string co = json::text( root, "coop" );
-		resume.m_coop        = co == "online" ? coop_t::online : co == "splitscreen" ? coop_t::splitscreen
-		                                                                             : coop_t::none;
-		if( const json::value_t* players = json::member( root, "players" ); players && players->m_type == json::type_t::array ) {
+		resume.m_coop = co == "online" ? coop_t::online : co == "splitscreen" ? coop_t::splitscreen : coop_t::none;
+		if( const json::value_t* players = json::member( root, "players" );
+		    players && players->m_type == json::type_t::array ) {
 			for( const json::value_t& player : players->m_items ) {
-				if( resume.m_player_count == max_players || !read_player( player, resume.m_players[ resume.m_player_count ] ) )
+				if( resume.m_player_count == max_players ||
+				    !read_player( player, resume.m_players[ resume.m_player_count ] ) )
 					break;
 				++resume.m_player_count;
 			}
@@ -127,9 +135,11 @@ namespace p2sr::game_restart {
 		// an online session needs the other game: it doesn't come back by
 		// itself. split screen comes back on its map, both players in this game.
 		if( resume.m_coop == coop_t::online )
-			return { action_t::main_menu, false, "Coop doesn't carry over a restart: start the session with your partner again." };
+			return { action_t::main_menu, false,
+			         "Coop doesn't carry over a restart: start the session with your partner again." };
 		if( resume.m_coop == coop_t::splitscreen && resume.m_map.empty( ) )
-			return { action_t::main_menu, false, "Split screen doesn't carry over a restart: start it again with the second player." };
+			return { action_t::main_menu, false,
+			         "Split screen doesn't carry over a restart: start it again with the second player." };
 		// a switch into Practice comes back to the very spot; runs start
 		// the map from its start.
 		if( !resume.m_map.empty( ) )

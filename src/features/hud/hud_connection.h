@@ -28,12 +28,12 @@ namespace p2sr::hud {
 
 	// what the element shows: one row, which the HUD's model binds as a list.
 	struct connection_view_t {
-		char           m_status[ 24 ]{ };  // "Good", "Lagging", "Split screen", "No partner" or the editor's "Coop only"
-		readout_axis_t m_ping{ };          // whole milliseconds; the em dash without a channel
-		readout_axis_t m_loss{ };          // whole percent
-		readout_axis_t m_choke{ };         // whole percent
-		bool           m_warning{ };       // the status warns
-		bool           m_ping_high{ };     // the value is at or past its warning
+		char m_status[ 24 ]{ };         // "Good", "Lagging", "Split screen", "No partner" or the editor's "Coop only"
+		readout_axis_t m_ping{ };       // whole milliseconds; the em dash without a channel
+		readout_axis_t m_loss{ };       // whole percent
+		readout_axis_t m_choke{ };      // whole percent
+		bool           m_warning{ };    // the status warns
+		bool           m_ping_high{ };  // the value is at or past its warning
 		bool           m_loss_high{ };
 		bool           m_choke_high{ };
 	};

@@ -131,8 +131,8 @@ namespace p2sr::recorded_partner {
 	// shortcut: a wall bounce (sideways) isn't found, no demo had one to measure; add a
 	// rule when a chamber's partner waits on one.
 	// allocates: the loader thread's.
-	void gel_moves( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, const demos::map_io_t& io, std::int32_t from,
-	                std::vector< gel_move_t >& out );
+	void gel_moves( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track,
+	                const demos::map_io_t& io, std::int32_t from, std::vector< gel_move_t >& out );
 
 	// the link's kind as a word: portal, gate, press, object, gel.
 	const char* link_kind_name( link_kind_t kind ) noexcept;
@@ -158,14 +158,18 @@ namespace p2sr::recorded_partner {
 	// ---- shared with the partner's clock and its relations (partner_clock.cpp, partner_relations.cpp) ----
 
 	// owner's portal up at tick nearest to at, within gate_reach; null for none.
-	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick, const vector_t& at ) noexcept;
+	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick,
+	                                  const vector_t& at ) noexcept;
 	// an entity's gate of a kind, open at a tick; null for none.
-	const demos::gate_t* gate_of( const std::vector< demos::gate_t >& gates, demos::gate_kind_t kind, std::int32_t entity, std::int32_t tick ) noexcept;
+	const demos::gate_t* gate_of( const std::vector< demos::gate_t >& gates, demos::gate_kind_t kind,
+	                              std::int32_t entity, std::int32_t tick ) noexcept;
 	// the other portal of a portal's owner, open at a tick; null for none.
-	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one, std::int32_t tick ) noexcept;
+	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one,
+	                             std::int32_t tick ) noexcept;
 	// the robot's moment at or before tick, null before the first or in a gap
 	// of the track (max_moment_gap).
-	const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept;
+	const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments,
+	                                        std::int32_t                                tick ) noexcept;
 	// the partner's press of a button that did what the demo has at tick: the
 	// command of the last one in [tick - outcome_early - shot_span, tick];
 	// tick - outcome_early without one.
@@ -187,11 +191,13 @@ namespace p2sr::recorded_partner {
 	// inputs (a visited list, max_depth): a source ends its way back.
 	std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate );
 	// a button (by name or place) is one of a gate's sources (behind).
-	bool leads_to( const demos::map_io_t& io, const std::vector< std::size_t >& sources, const char* name, const vector_t& position ) noexcept;
+	bool leads_to( const demos::map_io_t& io, const std::vector< std::size_t >& sources, const char* name,
+	               const vector_t& position ) noexcept;
 	// the first tick from from on (to before until, -1: no end) that a
 	// track's hull meets the volume; -1 for none.
 	template < typename moment_t >
-	std::int32_t first_meet( const std::vector< moment_t >& moments, const volume_t& volume, std::int32_t from, std::int32_t until ) noexcept {
+	std::int32_t first_meet( const std::vector< moment_t >& moments, const volume_t& volume, std::int32_t from,
+	                         std::int32_t until ) noexcept {
 		for( const moment_t& moment : moments ) {
 			if( until >= 0 && moment.m_tick >= until )
 				break;

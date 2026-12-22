@@ -40,7 +40,8 @@ namespace p2sr {
 
 			template < typename return_t, typename... args_t >
 			static return_t call( void* context, args_t... arguments ) {
-				return static_cast< return_t >( call_member< first, rest... >( *static_cast< owner_t* >( context ), std::forward< args_t >( arguments )... ) );
+				return static_cast< return_t >( call_member< first, rest... >(
+				    *static_cast< owner_t* >( context ), std::forward< args_t >( arguments )... ) );
 			}
 
 			template < typename return_t, typename... args_t >

@@ -65,7 +65,8 @@ namespace p2sr::hud {
 		if( m_jumping && player.m_grounded ) {
 			m_jumping   = false;
 			m_landed    = true;
-			m_last      = { m_takeoff_speed, m_air_speed - m_takeoff_speed, horizontal_distance( m_takeoff, player.m_position ), std::max( m_peak - m_takeoff.m_z, 0.0f ) };
+			m_last      = { m_takeoff_speed, m_air_speed - m_takeoff_speed,
+			                horizontal_distance( m_takeoff, player.m_position ), std::max( m_peak - m_takeoff.m_z, 0.0f ) };
 			m_last_sync = m_sync;
 			return true;
 		}
@@ -124,10 +125,12 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force, double now ) noexcept {
+	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force,
+	                    double now ) noexcept {
 		const bool  known = jump != nullptr;
-		const float values[ jump_value_count ]{ known ? jump->m_gain : 0.0f, known ? jump->m_takeoff_speed : 0.0f, known ? jump->m_distance : 0.0f, known ? jump->m_height : 0.0f };
-		bool        changed = false;
+		const float values[ jump_value_count ]{ known ? jump->m_gain : 0.0f, known ? jump->m_takeoff_speed : 0.0f,
+		                                        known ? jump->m_distance : 0.0f, known ? jump->m_height : 0.0f };
+		bool changed = false;
 		if( read_gain( view.m_jump[ 0 ], values[ 0 ], known, force ) ) {
 			changed          = true;
 			view.m_gain_up   = view.m_jump[ 0 ].m_steps > 0;

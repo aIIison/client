@@ -64,7 +64,8 @@ namespace p2sr {
 			m_problem = "the client's folder path is too long";
 			return false;
 		}
-		if( !game::portal2_engine_signatures( ).file_system_module || !game::portal2_engine_signatures( ).file_system_open_ex_slot ) {
+		if( !game::portal2_engine_signatures( ).file_system_module ||
+		    !game::portal2_engine_signatures( ).file_system_open_ex_slot ) {
 			m_problem = "the file system's open isn't known on this OS yet";
 			return false;
 		}
@@ -99,8 +100,9 @@ namespace p2sr {
 	void StartupPicture::hook( ) {
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 		const Module                     module{ signatures.file_system_module };
-		sdk::IFileSystem* const          file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( ) : nullptr;
-		void** const                     slot        = file_system ? vmt_slot( file_system, signatures.file_system_open_ex_slot ) : nullptr;
+		sdk::IFileSystem* const file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( )
+		                                             : nullptr;
+		void** const slot = file_system ? vmt_slot( file_system, signatures.file_system_open_ex_slot ) : nullptr;
 		if( !slot || !module.contains( Address{ slot } ) || !module.contains( Address{ *slot } ) ) {
 			m_problem = "the file system's open wasn't found";
 			m_done    = true;
@@ -114,7 +116,8 @@ namespace p2sr {
 		}
 	}
 
-	void* P2SR_THISCALL_HOOK StartupPicture::OpenEx( void* self P2SR_EDX, const char* name, const char* options, unsigned flags, const char* path_id, char** resolved ) {
+	void* P2SR_THISCALL_HOOK StartupPicture::OpenEx( void* self P2SR_EDX, const char* name, const char* options,
+	                                                 unsigned flags, const char* path_id, char** resolved ) {
 		const startup_picture_t picture = startup_picture_of( name );
 		if( picture != startup_picture_t::none ) {
 			m_redirected.fetch_add( 1, std::memory_order_relaxed );

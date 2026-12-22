@@ -157,7 +157,8 @@ namespace p2sr {
 		// the snapshot the engine bridge refreshes every tick.
 		// client.cpp: a row's value by place as a demo records it:
 		// its value now, the place holding (null: none) and what made it.
-		static demos::stamp::place_t place_stamp( const Config& config, const settings::FeatureSettings& rows, setting_id_t setting, const settings::exception_t* place,
+		static demos::stamp::place_t place_stamp( const Config& config, const settings::FeatureSettings& rows,
+		                                          setting_id_t setting, const settings::exception_t* place,
 		                                          const std::string& trigger );
 
 		const game_state_t& game_state( ) const noexcept {
@@ -168,7 +169,8 @@ namespace p2sr {
 		// challenge mode, with a Solo Co-op category chosen.
 		bool solo_coop_run( ) const noexcept {
 			return m_game_state.m_map[ 0 ] && !m_game_state.m_challenge_mode && cm::coop_map( m_game_state.m_map ) &&
-			       m_engine.coop_partner( ) == coop_partner_t::splitscreen && m_fullgame.category( ).m_session == fullgame::session_t::splitscreen;
+			       m_engine.coop_partner( ) == coop_partner_t::splitscreen &&
+			       m_fullgame.category( ).m_session == fullgame::session_t::splitscreen;
 		}
 
 		run_mode_t mode( ) const noexcept {
@@ -458,11 +460,11 @@ namespace p2sr {
 
 		// client_import.cpp: the SAR setup import: its review, the
 		// Import section's rows, the kept binds and p2sr_import_sar.
-		void                        install_imports( );      // Settings > General > Import: the SAR setup and LiveSplit imports
-		void                        refresh_import( );       // m_import from the snapshot: at start, after Apply and Undo
-		void                        keep_imported_binds( );  // the import's binds over a cfg's that bound them again
-		static std::string          cfg_folder( );
-		sar_import::plan_t          import_plan( const std::string& folder, const std::vector< sar_import::cfg_file_t >& files );
+		void               install_imports( );      // Settings > General > Import: the SAR setup and LiveSplit imports
+		void               refresh_import( );       // m_import from the snapshot: at start, after Apply and Undo
+		void               keep_imported_binds( );  // the import's binds over a cfg's that bound them again
+		static std::string cfg_folder( );
+		sar_import::plan_t import_plan( const std::string& folder, const std::vector< sar_import::cfg_file_t >& files );
 		sar_import::apply_targets_t import_targets( );
 		bool                        undo_import( );
 		void                        import_command( const char* action, const char* folder );
@@ -521,11 +523,12 @@ namespace p2sr {
 		// the viewsnap route editor panel, over the running game, in Run mode as in Practice.
 		bool open_viewsnap_editor( );
 
-		std::string  m_user_data;
-		bool         m_safe_mode{ };
-		bool         m_test_mode{ };
-		bool         m_crosshair_lock{ true };  // the Crosshair section locks while a map is loaded and for a Run mode attempt; off only for game tests
-		bool         m_old_keys_moved{ };       // the old key settings became game binds this session
+		std::string m_user_data;
+		bool        m_safe_mode{ };
+		bool        m_test_mode{ };
+		bool        m_crosshair_lock{
+            true };  // the Crosshair section locks while a map is loaded and for a Run mode attempt; off only for game tests
+		bool         m_old_keys_moved{ };  // the old key settings became game binds this session
 		Events       m_events;
 		Config       m_config;
 		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details
@@ -594,17 +597,17 @@ namespace p2sr {
 		// the switchable feature rows as settings rows, saved with the config.
 		settings::FeatureSettings m_feature_settings;
 		menu::MenuScreen          m_menu;
-		cm::CmScreen              m_cm;                  // the challenge mode browser the menu opens
-		cm::CmFinishScreen        m_cm_finish;           // the run-finished panel
-		fullgame::FullgameScreen  m_fullgame_menu;       // the Fullgame screen the menu opens
-		practice::PracticeScreen  m_practice;            // the Practice screen the menu opens
-		practice::Practice        m_practice_tools;      // bookmarks, savestates, noclip, timescale, segment loops (3.6)
-		std::string               m_instant_problem;     // why instant savestates are off in this run; empty while they're on
-		bool                      m_instant_start{ };    // this start was asked for them: a restart's or the boot step's
-		bool                      m_instant_session{ };  // this start installed their hooks: never legal
-		game_restart::resume_t    m_resume;              // the restart this start came from
-		bool                      m_resumed{ };          // m_resume holds one, not yet gone back to
-		std::uint32_t             m_resume_frames{ };    // frames the main menu has been up, before going back
+		cm::CmScreen              m_cm;              // the challenge mode browser the menu opens
+		cm::CmFinishScreen        m_cm_finish;       // the run-finished panel
+		fullgame::FullgameScreen  m_fullgame_menu;   // the Fullgame screen the menu opens
+		practice::PracticeScreen  m_practice;        // the Practice screen the menu opens
+		practice::Practice        m_practice_tools;  // bookmarks, savestates, noclip, timescale, segment loops (3.6)
+		std::string            m_instant_problem;  // why instant savestates are off in this run; empty while they're on
+		bool                   m_instant_start{ };    // this start was asked for them: a restart's or the boot step's
+		bool                   m_instant_session{ };  // this start installed their hooks: never legal
+		game_restart::resume_t m_resume;              // the restart this start came from
+		bool                   m_resumed{ };          // m_resume holds one, not yet gone back to
+		std::uint32_t          m_resume_frames{ };    // frames the main menu has been up, before going back
 		// a restart on its way out: the switching screen fades in,
 		// its frame is saved for the cover, the boot step starts, and this
 		// game quits once the cover shows.
@@ -614,15 +617,15 @@ namespace p2sr {
 			saving,
 			covering
 		};
-		switch_step_t          m_switch_step{ switch_step_t::none };
-		bool                   m_switch_instant{ };
-		std::uint32_t          m_switch_process{ };              // the boot step started again
-		float                  m_switch_seconds{ };              // in this step
-		std::string            m_switch_picture;                 // the switching screen's frame, for the cover
-		bool                   m_cover_gone{ };                  // this start's first frame closed any cover the boot screen didn't take
-		std::string            m_restart_script;                 // p2sr_test_restart's script for the next start (test mode)
-		demos::DemosScreen     m_demos_screen;                   // the Demos screen the menu opens
-		attempts::SessionStats m_attempts;                       // this session's attempts, for the HUD and the CM browser
+		switch_step_t      m_switch_step{ switch_step_t::none };
+		bool               m_switch_instant{ };
+		std::uint32_t      m_switch_process{ };  // the boot step started again
+		float              m_switch_seconds{ };  // in this step
+		std::string        m_switch_picture;     // the switching screen's frame, for the cover
+		bool               m_cover_gone{ };   // this start's first frame closed any cover the boot screen didn't take
+		std::string        m_restart_script;  // p2sr_test_restart's script for the next start (test mode)
+		demos::DemosScreen m_demos_screen;    // the Demos screen the menu opens
+		attempts::SessionStats m_attempts;    // this session's attempts, for the HUD and the CM browser
 		char                   m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool                   m_start_challenge{ };             // and whether it is in challenge mode
 		// Practice's Edit triggers: that editor opens once this map starts.
@@ -672,7 +675,7 @@ namespace p2sr {
 		viewsnaps::ViewsnapHud    m_viewsnap_hud;
 		viewsnaps::ViewsnapsPanel m_viewsnaps_panel;
 		viewsnaps::ViewsnapsPage  m_viewsnaps_page;
-		bool                      m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
+		bool m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 
 		// the recorded partner's waits in the level, for the run-finished panel.
 		partner_sync::log_t m_partner_waits;

@@ -55,7 +55,8 @@ namespace p2sr::console {
 		bool ( *m_commands )( void* context, console_command_visit_fn_t visit, void* visit_context );
 		// the game's own completion of a command's arguments: each
 		// whole line it offers for what's typed. null: names only.
-		bool ( *m_arguments )( void* context, const char* line, console_argument_visit_fn_t visit, void* visit_context );
+		bool ( *m_arguments )( void* context, const char* line, console_argument_visit_fn_t visit,
+		                       void* visit_context );
 		// a variable's value; null for a command.
 		const char* ( *m_value )( void* context, const char* name );
 		// what an engine key code is bound to; null for nothing.

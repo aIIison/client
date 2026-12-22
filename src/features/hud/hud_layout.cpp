@@ -48,7 +48,8 @@ namespace p2sr::hud {
 
 		// calls visit( position, source ) for every target line on the axis.
 		template < typename visit_t >
-		void for_each_target( const axis_t& axis, const box_t* others, std::size_t other_count, float margin, visit_t&& visit ) {
+		void for_each_target( const axis_t& axis, const box_t* others, std::size_t other_count, float margin,
+		                      visit_t&& visit ) {
 			visit( 0.0f, guide_source_t::screen_edge );
 			visit( axis.m_screen, guide_source_t::screen_edge );
 			visit( axis.m_screen * 0.5f, guide_source_t::screen_center );
@@ -70,7 +71,8 @@ namespace p2sr::hud {
 		}
 
 		// the box's start moved so its nearest line within distance sits on a target.
-		float snap_axis( const axis_t& axis, const box_t* others, std::size_t other_count, float margin, float distance ) {
+		float snap_axis( const axis_t& axis, const box_t* others, std::size_t other_count, float margin,
+		                 float distance ) {
 			const float lines[]{ axis.m_start, axis.m_start + axis.m_length * 0.5f, axis.m_start + axis.m_length };
 			float       best = distance;
 			float       shift{ };
@@ -90,7 +92,8 @@ namespace p2sr::hud {
 		}
 
 		// every target line the box lines up with on this axis, once each.
-		void add_guides( const axis_t& axis, const box_t* others, std::size_t other_count, float margin, snap_t& snap ) {
+		void add_guides( const axis_t& axis, const box_t* others, std::size_t other_count, float margin,
+		                 snap_t& snap ) {
 			const float lines[]{ axis.m_start, axis.m_start + axis.m_length * 0.5f, axis.m_start + axis.m_length };
 			for_each_target( axis, others, other_count, margin, [ & ]( float target, guide_source_t source ) {
 				bool lined_up{ };
@@ -189,14 +192,15 @@ namespace p2sr::hud {
 	}
 
 	bool same_placement( const placement_t& a, const placement_t& b ) noexcept {
-		return a.m_visible == b.m_visible && a.m_layout.m_anchor == b.m_layout.m_anchor && std::fabs( a.m_layout.m_x - b.m_layout.m_x ) < 1e-4f &&
+		return a.m_visible == b.m_visible && a.m_layout.m_anchor == b.m_layout.m_anchor &&
+		       std::fabs( a.m_layout.m_x - b.m_layout.m_x ) < 1e-4f &&
 		       std::fabs( a.m_layout.m_y - b.m_layout.m_y ) < 1e-4f;
 	}
 
 	std::string format_placement( const placement_t& placement ) {
 		const char* anchor = anchor_name( placement.m_layout.m_anchor );
-		return std::string{ placement.m_visible ? "1 " : "0 " } + ( anchor ? anchor : "top_left" ) + " " + format_decimal( placement.m_layout.m_x ) + " " +
-		       format_decimal( placement.m_layout.m_y );
+		return std::string{ placement.m_visible ? "1 " : "0 " } + ( anchor ? anchor : "top_left" ) + " " +
+		       format_decimal( placement.m_layout.m_x ) + " " + format_decimal( placement.m_layout.m_y );
 	}
 
 	bool parse_placement( const char* text, placement_t& placement ) {
@@ -219,8 +223,8 @@ namespace p2sr::hud {
 
 		placement_t parsed{ };
 		double      x{ }, y{ };
-		if( !anchor_named( words[ 1 ].c_str( ), parsed.m_layout.m_anchor ) || !parse_decimal( words[ 2 ], x ) || !parse_decimal( words[ 3 ], y ) || std::fabs( x ) > 1.0 ||
-		    std::fabs( y ) > 1.0 )
+		if( !anchor_named( words[ 1 ].c_str( ), parsed.m_layout.m_anchor ) || !parse_decimal( words[ 2 ], x ) ||
+		    !parse_decimal( words[ 3 ], y ) || std::fabs( x ) > 1.0 || std::fabs( y ) > 1.0 )
 			return false;
 
 		parsed.m_visible    = words[ 0 ] == "1";
@@ -230,10 +234,12 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	box_t layout_box( const layout_t& layout, float width, float height, float screen_width, float screen_height ) noexcept {
+	box_t layout_box( const layout_t& layout, float width, float height, float screen_width,
+	                  float screen_height ) noexcept {
 		const float x = anchor_x( layout.m_anchor );
 		const float y = anchor_y( layout.m_anchor );
-		return { ( x + layout.m_x ) * screen_width - x * width, ( y + layout.m_y ) * screen_height - y * height, width, height };
+		return { ( x + layout.m_x ) * screen_width - x * width, ( y + layout.m_y ) * screen_height - y * height, width,
+		         height };
 	}
 
 	layout_t box_layout( const box_t& box, anchor_t anchor, float screen_width, float screen_height ) noexcept {
@@ -245,7 +251,8 @@ namespace p2sr::hud {
 		const float x = anchor_x( anchor );
 		const float y = anchor_y( anchor );
 
-		return { anchor, ( box.m_x + x * box.m_width ) / screen_width - x, ( box.m_y + y * box.m_height ) / screen_height - y };
+		return { anchor, ( box.m_x + x * box.m_width ) / screen_width - x,
+		         ( box.m_y + y * box.m_height ) / screen_height - y };
 	}
 
 	anchor_t nearest_anchor( const box_t& box, float screen_width, float screen_height ) noexcept {
@@ -256,37 +263,44 @@ namespace p2sr::hud {
 	}
 
 	box_t clamp_box( const box_t& box, float screen_width, float screen_height ) noexcept {
-		return { clamp_axis( box.m_x, box.m_width, screen_width ), clamp_axis( box.m_y, box.m_height, screen_height ), box.m_width, box.m_height };
+		return { clamp_axis( box.m_x, box.m_width, screen_width ), clamp_axis( box.m_y, box.m_height, screen_height ),
+		         box.m_width, box.m_height };
 	}
 
 	std::int32_t hit_box( const box_t* boxes, std::size_t count, float x, float y ) noexcept {
 		for( std::size_t index = count; boxes && index > 0; --index ) {
 			const box_t& box = boxes[ index - 1 ];
-			if( box.m_width > 0.0f && box.m_height > 0.0f && x >= box.m_x && x < box.m_x + box.m_width && y >= box.m_y && y < box.m_y + box.m_height )
+			if( box.m_width > 0.0f && box.m_height > 0.0f && x >= box.m_x && x < box.m_x + box.m_width &&
+			    y >= box.m_y && y < box.m_y + box.m_height )
 				return static_cast< std::int32_t >( index - 1 );
 		}
 
 		return -1;
 	}
 
-	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width, float screen_height, float margin, float distance ) noexcept {
+	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width,
+	                 float screen_height, float margin, float distance ) noexcept {
 		snap_t snap{ box };
 		if( distance > 0.0f ) {
-			snap.m_box.m_x = snap_axis( { box.m_x, box.m_width, screen_width, true }, others, other_count, margin, distance );
-			snap.m_box.m_y = snap_axis( { box.m_y, box.m_height, screen_height, false }, others, other_count, margin, distance );
+			snap.m_box.m_x = snap_axis( { box.m_x, box.m_width, screen_width, true }, others, other_count, margin,
+			                            distance );
+			snap.m_box.m_y = snap_axis( { box.m_y, box.m_height, screen_height, false }, others, other_count, margin,
+			                            distance );
 		}
 		snap.m_box = clamp_box( snap.m_box, screen_width, screen_height );
 
 		// the guides show what the final box lines up with, clamping included.
 		if( distance > 0.0f ) {
 			add_guides( { snap.m_box.m_x, snap.m_box.m_width, screen_width, true }, others, other_count, margin, snap );
-			add_guides( { snap.m_box.m_y, snap.m_box.m_height, screen_height, false }, others, other_count, margin, snap );
+			add_guides( { snap.m_box.m_y, snap.m_box.m_height, screen_height, false }, others, other_count, margin,
+			            snap );
 		}
 
 		return snap;
 	}
 
-	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others, std::size_t other_count, float screen_width, float screen_height, float margin,
+	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others,
+	                    std::size_t other_count, float screen_width, float screen_height, float margin,
 	                    float distance ) noexcept {
 		snap_t snap{ box };
 		if( !( box.m_width > 0.0f ) || !( box.m_height > 0.0f ) )
@@ -301,24 +315,27 @@ namespace p2sr::hud {
 				const float start  = vertical ? box.m_x : box.m_y;
 				const float length = vertical ? box.m_width : box.m_height;
 				const float edge   = start + length * scale;
-				for_each_target( { start, length * scale, vertical ? screen_width : screen_height, vertical }, others, other_count, margin, [ & ]( float target, guide_source_t ) {
-					const float gap = std::fabs( target - edge );
-					if( gap <= best && target > start ) {
-						best    = gap;
-						snapped = ( target - start ) / length;
-					}
-				} );
+				for_each_target( { start, length * scale, vertical ? screen_width : screen_height, vertical }, others,
+				                 other_count, margin, [ & ]( float target, guide_source_t ) {
+					                 const float gap = std::fabs( target - edge );
+					                 if( gap <= best && target > start ) {
+						                 best    = gap;
+						                 snapped = ( target - start ) / length;
+					                 }
+				                 } );
 			}
 			scale = snapped;
 		}
 
 		// within its range, and never past the screen's right or bottom edge.
-		const float room = std::min( ( screen_width - box.m_x ) / box.m_width, ( screen_height - box.m_y ) / box.m_height );
+		const float room = std::min( ( screen_width - box.m_x ) / box.m_width,
+		                             ( screen_height - box.m_y ) / box.m_height );
 		scale            = std::max( least, std::min( { scale, most, room } ) );
 		snap.m_box       = { box.m_x, box.m_y, box.m_width * scale, box.m_height * scale };
 		if( distance > 0.0f ) {
 			add_guides( { snap.m_box.m_x, snap.m_box.m_width, screen_width, true }, others, other_count, margin, snap );
-			add_guides( { snap.m_box.m_y, snap.m_box.m_height, screen_height, false }, others, other_count, margin, snap );
+			add_guides( { snap.m_box.m_y, snap.m_box.m_height, screen_height, false }, others, other_count, margin,
+			            snap );
 		}
 
 		return snap;

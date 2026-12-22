@@ -115,7 +115,8 @@ namespace p2sr::demos {
 		std::unordered_map< std::int32_t, place_t > m_places;
 	};
 
-	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );
+	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop,
+	                                    const prop_value_t& value );
 	// an entity left the client's view (deleted when gone for good).
 	using entity_leave_fn_t = void ( * )( void* context, std::int32_t entity, bool deleted );
 
@@ -187,16 +188,16 @@ namespace p2sr::demos {
 		std::vector< std::vector< const send_prop_t* > > m_flat;
 		std::vector< bool >                              m_flat_built;
 		std::vector< std::int32_t >                      m_entity_classes;
-		std::unordered_map< std::uint32_t, std::string > m_baselines;             // each class's baseline props
-		std::vector< std::string >                       m_baseline_keys;         // the instancebaseline table's, by entry
-		std::int32_t                                     m_string_tables{ };      // created so far
-		std::int32_t                                     m_baseline_table{ -1 };  // the instancebaseline table's place among them
-		std::uint32_t                                    m_baseline_entry_bits{ };
-		std::int32_t                                     m_followed{ -1 };
-		prop_visit_fn_t                                  m_visit{ };
-		entity_leave_fn_t                                m_leave{ };
-		void*                                            m_context{ };
-		bool                                             m_from_baseline{ };
+		std::unordered_map< std::uint32_t, std::string > m_baselines;         // each class's baseline props
+		std::vector< std::string >                       m_baseline_keys;     // the instancebaseline table's, by entry
+		std::int32_t                                     m_string_tables{ };  // created so far
+		std::int32_t      m_baseline_table{ -1 };  // the instancebaseline table's place among them
+		std::uint32_t     m_baseline_entry_bits{ };
+		std::int32_t      m_followed{ -1 };
+		prop_visit_fn_t   m_visit{ };
+		entity_leave_fn_t m_leave{ };
+		void*             m_context{ };
+		bool              m_from_baseline{ };
 	};
 
 	// once a packet's entities are read, with the server's tick it holds.
@@ -205,5 +206,6 @@ namespace p2sr::demos {
 	// walks a demo's frames with entities, which follow( ) set up: its
 	// tables, then each packet's entities, and packet after each. false when
 	// the demo or its entities can't be read to the end.
-	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities, entity_packet_fn_t packet, void* context );
+	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities,
+	                          entity_packet_fn_t packet, void* context );
 }

@@ -30,7 +30,8 @@ namespace p2sr::share {
 		// shows a payload instead of what the editor showed. false with the
 		// reason the player reads when it can't be used, and nothing
 		// changes; else name is its name and summary what it holds.
-		bool ( *m_preview )( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		bool ( *m_preview )( void* context, const std::string& payload, std::string& name, std::string& summary,
+		                     std::string& error );
 		// keeps what is previewed, under name; false with the reason.
 		bool ( *m_keep )( void* context, const std::string& name, std::string& error );
 		// drops what is previewed: what the editor showed before comes back.

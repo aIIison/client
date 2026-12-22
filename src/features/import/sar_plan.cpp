@@ -65,7 +65,8 @@ namespace p2sr::sar_import {
 			if( left.size( ) != right.size( ) )
 				return false;
 			for( std::size_t index = 0; index < left.size( ); ++index ) {
-				if( left[ index ].m_kind != right[ index ].m_kind || left[ index ].m_name != right[ index ].m_name || left[ index ].m_value != right[ index ].m_value )
+				if( left[ index ].m_kind != right[ index ].m_kind || left[ index ].m_name != right[ index ].m_name ||
+				    left[ index ].m_value != right[ index ].m_value )
 					return false;
 			}
 
@@ -203,7 +204,8 @@ namespace p2sr::sar_import {
 			// ---- cvars to rows ------------------------------------------------
 
 			// the client steps for a cvar set to a value; false with why.
-			bool map_cvar( const std::string& name, const std::string& value, std::vector< mapped_t >& out, std::string& why ) const {
+			bool map_cvar( const std::string& name, const std::string& value, std::vector< mapped_t >& out,
+			               std::string& why ) const {
 				double     number{ };
 				const bool numeric = parse_decimal( value, number );
 				// SAR's own, sar_ and the few it names otherwise (cl_crosshairalpha).
@@ -224,7 +226,8 @@ namespace p2sr::sar_import {
 						why = "The client's row for it isn't available here.";
 						return false;
 					}
-					if( !sar_cvar_value( *known, value, { target->m_minimum, target->m_maximum, target->m_whole }, mapped ) ) {
+					if( !sar_cvar_value( *known, value, { target->m_minimum, target->m_maximum, target->m_whole },
+					                     mapped ) ) {
 						why = "This value sets nothing in the client.";
 						return false;
 					}
@@ -236,7 +239,9 @@ namespace p2sr::sar_import {
 					out.push_back( { { step_kind_t::setting, funnel_row, number != 0.0 ? "1" : "0" }, false } );
 					return true;
 				}
-				if( ( name == "mat_ambient_light_r" || name == "mat_ambient_light_g" || name == "mat_ambient_light_b" ) && numeric ) {
+				if( ( name == "mat_ambient_light_r" || name == "mat_ambient_light_g" ||
+				      name == "mat_ambient_light_b" ) &&
+				    numeric ) {
 					out.push_back( { { step_kind_t::setting, fullbright_row, number > 0.0 ? "1" : "0" }, false } );
 					if( number > 0.0 && number <= 1.0 )
 						out.push_back( { { step_kind_t::setting, brightness_row, number_text( number ) }, true } );
@@ -245,9 +250,11 @@ namespace p2sr::sar_import {
 				// Slow walk has no row of its own, only its key: its step
 				// makes a bind (one_row) and is no plain change.
 				if( ( name == "cl_forwardspeed" || name == "cl_backspeed" || name == "cl_sidespeed" ) && numeric ) {
-					out.push_back( { { step_kind_t::setting, slow_walk_row, number < normal_speed ? "1" : "0" }, false } );
+					out.push_back(
+					    { { step_kind_t::setting, slow_walk_row, number < normal_speed ? "1" : "0" }, false } );
 					if( number < normal_speed && number >= 0.0 )
-						out.push_back( { { step_kind_t::setting, slow_speed_row, number_text( std::round( number ) ) }, true } );
+						out.push_back(
+						    { { step_kind_t::setting, slow_speed_row, number_text( std::round( number ) ) }, true } );
 					return true;
 				}
 				if( row( step_kind_t::option, name ) ) {
@@ -299,7 +306,10 @@ namespace p2sr::sar_import {
 								out.m_unmapped = "It binds " + effect.m_name + ", a key the client doesn't know.";
 							continue;
 						}
-						merge_steps( { { { step_kind_t::key_remap, settings::engine_key_name( code ), trim( effect.m_value ) }, false } }, out );
+						merge_steps(
+						    { { { step_kind_t::key_remap, settings::engine_key_name( code ), trim( effect.m_value ) },
+						        false } },
+						    out );
 						continue;
 					}
 					if( effect.m_kind == effect_t::kind_t::command ) {
@@ -307,10 +317,12 @@ namespace p2sr::sar_import {
 							out.m_presses.push_back( effect.m_name );
 						else if( effect.m_name[ 0 ] == '-' )
 							out.m_releases.push_back( effect.m_name );
-						else if( starts_with( effect.m_name, "sar_" ) || starts_with( effect.m_name, "svar_" ) || starts_with( effect.m_name, "ghost_" ) || starts_with( effect.m_name, "cond" ) )
+						else if( starts_with( effect.m_name, "sar_" ) || starts_with( effect.m_name, "svar_" ) ||
+						         starts_with( effect.m_name, "ghost_" ) || starts_with( effect.m_name, "cond" ) )
 							out.m_unmapped = "Runs a SAR command the client has nothing like (" + effect.m_name + ").";
 						else if( !cvar_with_more( effect, out ) )
-							out.m_commands.push_back( effect.m_value.empty( ) ? effect.m_name : effect.m_name + " " + effect.m_value );
+							out.m_commands.push_back( effect.m_value.empty( ) ? effect.m_name
+							                                                  : effect.m_name + " " + effect.m_value );
 						continue;
 					}
 
@@ -387,7 +399,9 @@ namespace p2sr::sar_import {
 							break;
 						case part_t::kind_t::skip:
 							change.m_parts.push_back( join_cfg_words( command.m_words ) );
-							skip( std::string{ "Key " } + settings::key_display_name( key.m_code ) + ": " + join_cfg_words( command.m_words ), part.m_why, key.m_file.empty( ) ? "Game binds" : key.m_file );
+							skip( std::string{ "Key " } + settings::key_display_name( key.m_code ) + ": " +
+							          join_cfg_words( command.m_words ),
+							      part.m_why, key.m_file.empty( ) ? "Game binds" : key.m_file );
 							skipped = true;
 							break;
 						case part_t::kind_t::replace:
@@ -397,7 +411,9 @@ namespace p2sr::sar_import {
 							break;
 						case part_t::kind_t::action:
 							if( change.m_action >= 0 ) {
-								skip( std::string{ "Key " } + settings::key_display_name( key.m_code ) + ": " + join_cfg_words( command.m_words ), "A key starts one custom action.", key.m_file );
+								skip( std::string{ "Key " } + settings::key_display_name( key.m_code ) + ": " +
+								          join_cfg_words( command.m_words ),
+								      "A key starts one custom action.", key.m_file );
 								change.m_parts.push_back( join_cfg_words( command.m_words ) );
 								break;
 							}
@@ -413,9 +429,9 @@ namespace p2sr::sar_import {
 						continue;
 
 					// a held command goes last: the engine runs its release from the bind's start.
-					std::stable_partition( change.m_parts.begin( ), change.m_parts.end( ), []( const std::string& part ) {
-						return !part.empty( ) && part[ 0 ] != '+';
-					} );
+					std::stable_partition(
+					    change.m_parts.begin( ), change.m_parts.end( ),
+					    []( const std::string& part ) { return !part.empty( ) && part[ 0 ] != '+'; } );
 					for( std::size_t index = 0; index < whats.size( ); ++index )
 						change.m_what += ( index ? "; " : "" ) + whats[ index ];
 					if( skipped )
@@ -441,10 +457,12 @@ namespace p2sr::sar_import {
 				return part;
 			}
 
-			part_t action_part( const std::string& name, custom_actions::mode_t mode, std::vector< step_t > steps, const std::string& from ) const {
+			part_t action_part( const std::string& name, custom_actions::mode_t mode, std::vector< step_t > steps,
+			                    const std::string& from ) const {
 				for( const step_t& step : steps ) {
 					if( step.m_kind == step_kind_t::setting && step.m_row == slow_walk_row )
-						return skipped( "The client's Slow walk is a key of its own on Controls; a custom action can't hold it." );
+						return skipped(
+						    "The client's Slow walk is a key of its own on Controls; a custom action can't hold it." );
 				}
 
 				part_t part;
@@ -466,7 +484,8 @@ namespace p2sr::sar_import {
 					case step_kind_t::key_remap: {
 						const std::int32_t code  = settings::key_named( step.m_row.c_str( ) );
 						const char*        label = settings::key_display_name( code );
-						out += std::string{ label ? label : step.m_row.c_str( ) } + " does " + action_label( step.m_value );
+						out += std::string{ label ? label : step.m_row.c_str( ) } + " does " +
+						       action_label( step.m_value );
 						break;
 					}
 					case step_kind_t::game_action:
@@ -474,7 +493,8 @@ namespace p2sr::sar_import {
 						break;
 					default: {
 						const step_row_t* found = row( step.m_kind, step.m_row );
-						out += found ? found->m_label + " " + custom_actions::value_label( *found, step.m_value ) : step.m_row + " " + step.m_value;
+						out += found ? found->m_label + " " + custom_actions::value_label( *found, step.m_value )
+						             : step.m_row + " " + step.m_value;
 						break;
 					}
 					}
@@ -503,7 +523,8 @@ namespace p2sr::sar_import {
 			}
 
 			// a number toggling or held between its value now and another.
-			part_t values_part( settings::bind_kind_t kind, const std::string& name, const std::string& now, const std::string& other ) const {
+			part_t values_part( settings::bind_kind_t kind, const std::string& name, const std::string& now,
+			                    const std::string& other ) const {
 				double first{ }, second{ };
 				if( !any_row( name ) )
 					return skipped( "The client has no row for " + name + "." );
@@ -515,7 +536,8 @@ namespace p2sr::sar_import {
 
 			// the bind's place, the srconfigs words and SAR's own words, then
 			// what an alias or function does when pressed.
-			part_t convert( const std::vector< std::string >& words, std::int32_t code, settings::condition_t place, std::size_t depth ) {
+			part_t convert( const std::vector< std::string >& words, std::int32_t code, settings::condition_t place,
+			                std::size_t depth ) {
 				if( words.empty( ) || depth > 8 )
 					return skipped( "Too many words wrapped round each other to follow." );
 
@@ -534,7 +556,8 @@ namespace p2sr::sar_import {
 					condition_world_t world;
 					world.m_svars = &m_script.m_svars;
 					world.m_cvars = &m_script.m_cvars;
-					if( !parse_condition( words[ 1 ], node ) || !condition_scope( node, world, scope ) || !scope.m_maps.empty( ) )
+					if( !parse_condition( words[ 1 ], node ) || !condition_scope( node, world, scope ) ||
+					    !scope.m_maps.empty( ) )
 						return skipped( "Its condition says more than where you play, which a key can't." );
 					const auto inner = split_cfg( cfg_body( words, 2 ) );
 					if( inner.size( ) != 1 )
@@ -543,9 +566,11 @@ namespace p2sr::sar_import {
 				}
 
 				// sar_alias cm_only cond "cm": a place to put before a command.
-				if( found != m_script.m_definitions.end( ) && found->second.m_sar && !found->second.m_function && words.size( ) >= 2 ) {
+				if( found != m_script.m_definitions.end( ) && found->second.m_sar && !found->second.m_function &&
+				    words.size( ) >= 2 ) {
 					const std::vector< cfg_command_t > body = split_cfg( found->second.m_body );
-					if( body.size( ) == 1 && body[ 0 ].m_words.size( ) == 2 && equal_without_case( body[ 0 ].m_words[ 0 ], "cond" ) ) {
+					if( body.size( ) == 1 && body[ 0 ].m_words.size( ) == 2 &&
+					    equal_without_case( body[ 0 ].m_words[ 0 ], "cond" ) ) {
 						std::vector< std::string > inner = body[ 0 ].m_words;
 						inner.insert( inner.end( ), words.begin( ) + 1, words.end( ) );
 						return convert( inner, code, place, depth + 1 );
@@ -554,7 +579,8 @@ namespace p2sr::sar_import {
 				if( found != m_script.m_definitions.end( ) )
 					return placed( definition_part( words, code ), place );
 
-				if( starts_with( word, "sar_" ) || starts_with( word, "svar_" ) || word == "conds" || starts_with( word, "ghost_" ) )
+				if( starts_with( word, "sar_" ) || starts_with( word, "svar_" ) || word == "conds" ||
+				    starts_with( word, "ghost_" ) )
 					return skipped( "A SAR command the client has nothing like." );
 
 				// a game command: as it is, or in a custom action for its place.
@@ -585,9 +611,10 @@ namespace p2sr::sar_import {
 				part_t                out;
 				if( settings::parse_setting_bind( part.m_text.c_str( ), kind, setting ) ) {
 					settings::value_pair_t pair;
-					const bool             number = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
+					const bool number = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
 					const std::string      name   = number ? pair.m_name : setting;
-					const step_kind_t      target = row( step_kind_t::setting, name ) ? step_kind_t::setting : step_kind_t::option;
+					const step_kind_t      target = row( step_kind_t::setting, name ) ? step_kind_t::setting
+					                                                                  : step_kind_t::option;
 					custom_actions::mode_t mode{ custom_actions::mode_t::toggle };
 					std::string            value;
 					switch( kind ) {
@@ -617,9 +644,11 @@ namespace p2sr::sar_import {
 					out = action_part( row_label( name ), mode, { { target, name, value } }, { } );
 				} else if( part.m_text[ 0 ] == '+' && split_cfg( part.m_text ).size( ) == 1 ) {
 					const std::string action = split_cfg( part.m_text )[ 0 ].m_words[ 0 ];
-					out                      = action_part( action_label( action ), custom_actions::mode_t::press, { { step_kind_t::game_action, action, {} } }, { } );
+					out                      = action_part( action_label( action ), custom_actions::mode_t::press,
+					                                        { { step_kind_t::game_action, action, {} } }, { } );
 				} else {
-					return skipped( std::string{ "Only in " } + tag + " can't hold a game command; a custom action holds settings and one game action." );
+					return skipped( std::string{ "Only in " } + tag +
+					                " can't hold a game command; a custom action holds settings and one game action." );
 				}
 
 				out.m_side                        = part.m_side;
@@ -630,7 +659,8 @@ namespace p2sr::sar_import {
 
 			// ---- srconfigs ----------------------------------------------------
 
-			part_t srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words, std::int32_t code, settings::condition_t& place, std::size_t depth ) {
+			part_t srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words,
+			                       std::int32_t code, settings::condition_t& place, std::size_t depth ) {
 				using settings::bind_kind_t;
 				const std::vector< std::string > arguments( words.begin( ) + 1, words.end( ) );
 				const std::string                argument  = arguments.empty( ) ? std::string{ } : arguments[ 0 ];
@@ -642,9 +672,11 @@ namespace p2sr::sar_import {
 
 				switch( alias.m_kind ) {
 				case srconfigs_word_t::scroll_up:
-					return replaced( invert && swap_up ? "+use" : "+jump", action_label( invert && swap_up ? "+use" : "+jump" ) );
+					return replaced( invert && swap_up ? "+use" : "+jump",
+					                 action_label( invert && swap_up ? "+use" : "+jump" ) );
 				case srconfigs_word_t::scroll_down:
-					return replaced( invert && swap_down ? "+use" : "+jump", action_label( invert && swap_down ? "+use" : "+jump" ) );
+					return replaced( invert && swap_down ? "+use" : "+jump",
+					                 action_label( invert && swap_down ? "+use" : "+jump" ) );
 
 				case srconfigs_word_t::dialogue_toggle:
 					return needs( dialogue_row, setting_part( bind_kind_t::toggle, dialogue_row ) );
@@ -657,7 +689,11 @@ namespace p2sr::sar_import {
 
 				case srconfigs_word_t::fullbright_toggle:
 				case srconfigs_word_t::fullbright_hold: {
-					part_t part = needs( fullbright_row, setting_part( alias.m_kind == srconfigs_word_t::fullbright_toggle ? bind_kind_t::toggle : bind_kind_t::hold_on, fullbright_row ) );
+					part_t part =
+					    needs( fullbright_row,
+					           setting_part( alias.m_kind == srconfigs_word_t::fullbright_toggle ? bind_kind_t::toggle
+					                                                                             : bind_kind_t::hold_on,
+					                         fullbright_row ) );
 					side( part, brightness_row, svar( fullbright_amount_svar ), "srconfigs' fullbright_amount" );
 					return part;
 				}
@@ -666,24 +702,31 @@ namespace p2sr::sar_import {
 				case srconfigs_word_t::sens_hold:
 				case srconfigs_word_t::lowsens_toggle:
 				case srconfigs_word_t::lowsens_hold: {
-					const bool        low   = alias.m_kind == srconfigs_word_t::lowsens_toggle || alias.m_kind == srconfigs_word_t::lowsens_hold;
-					const bool        hold  = alias.m_kind == srconfigs_word_t::sens_hold || alias.m_kind == srconfigs_word_t::lowsens_hold;
+					const bool low = alias.m_kind == srconfigs_word_t::lowsens_toggle ||
+					                 alias.m_kind == srconfigs_word_t::lowsens_hold;
+					const bool hold = alias.m_kind == srconfigs_word_t::sens_hold ||
+					                  alias.m_kind == srconfigs_word_t::lowsens_hold;
 					const std::string other = low ? std::string{ "0.01" } : argument;
 					if( other.empty( ) )
 						return skipped( "It needs the sensitivity to switch to." );
-					return values_part( hold ? bind_kind_t::hold_second : bind_kind_t::values, "sensitivity", cvar_now( "sensitivity" ), other );
+					return values_part( hold ? bind_kind_t::hold_second : bind_kind_t::values, "sensitivity",
+					                    cvar_now( "sensitivity" ), other );
 				}
 
 				case srconfigs_word_t::fps30_toggle:
 				case srconfigs_word_t::fps30_hold:
-					return values_part( alias.m_kind == srconfigs_word_t::fps30_hold ? bind_kind_t::hold_second : bind_kind_t::values, "fps_max", cvar_now( "fps_max" ), "30" );
+					return values_part( alias.m_kind == srconfigs_word_t::fps30_hold ? bind_kind_t::hold_second
+					                                                                 : bind_kind_t::values,
+					                    "fps_max", cvar_now( "fps_max" ), "30" );
 
 				case srconfigs_word_t::contimes_toggle:
 				case srconfigs_word_t::contimes_hold: {
 					double lines{ };
 					if( !parse_decimal( current( notify_row ), lines ) || lines <= 0.0 )
 						lines = 6.0;
-					return values_part( alias.m_kind == srconfigs_word_t::contimes_hold ? bind_kind_t::hold_second : bind_kind_t::values, notify_row, "0", number_text( lines ) );
+					return values_part( alias.m_kind == srconfigs_word_t::contimes_hold ? bind_kind_t::hold_second
+					                                                                    : bind_kind_t::values,
+					                    notify_row, "0", number_text( lines ) );
 				}
 
 				case srconfigs_word_t::slowwalk_toggle:
@@ -696,7 +739,8 @@ namespace p2sr::sar_import {
 				}
 
 				case srconfigs_word_t::toggleduck:
-					return action_part( "Toggle duck", custom_actions::mode_t::toggle, { { step_kind_t::game_action, "+duck", {} } }, "srconfigs' toggleduck" );
+					return action_part( "Toggle duck", custom_actions::mode_t::toggle,
+					                    { { step_kind_t::game_action, "+duck", {} } }, "srconfigs' toggleduck" );
 
 				case srconfigs_word_t::swapsplit: {
 					part_t            part       = replaced( "p2sr_switch_robot", "Switch robot" );
@@ -724,15 +768,19 @@ namespace p2sr::sar_import {
 				case srconfigs_word_t::saveload:
 					if( argument.empty( ) )
 						return skipped( "It needs a save's name." );
-					return replaced( "save " + cfg_word( argument ) + "; load " + cfg_word( argument ), "Save and load " + argument );
+					return replaced( "save " + cfg_word( argument ) + "; load " + cfg_word( argument ),
+					                 "Save and load " + argument );
 
 				case srconfigs_word_t::useswap_toggle:
 				case srconfigs_word_t::useswap_hold:
 				case srconfigs_word_t::supershoot_toggle:
 				case srconfigs_word_t::supershoot_hold: {
-					const bool                  useswap = alias.m_kind == srconfigs_word_t::useswap_toggle || alias.m_kind == srconfigs_word_t::useswap_hold;
-					const bool                  hold    = alias.m_kind == srconfigs_word_t::useswap_hold || alias.m_kind == srconfigs_word_t::supershoot_hold;
-					std::string                 does    = useswap ? ( invert ? "+jump" : "+use" ) : ( svar( "supershoot_use_orange" ) == "1" ? "+attack2" : "+attack" );
+					const bool useswap = alias.m_kind == srconfigs_word_t::useswap_toggle ||
+					                     alias.m_kind == srconfigs_word_t::useswap_hold;
+					const bool hold = alias.m_kind == srconfigs_word_t::useswap_hold ||
+					                  alias.m_kind == srconfigs_word_t::supershoot_hold;
+					std::string                 does = useswap ? ( invert ? "+jump" : "+use" )
+					                                           : ( svar( "supershoot_use_orange" ) == "1" ? "+attack2" : "+attack" );
 					std::vector< std::int32_t > keys;
 					if( !useswap || swap_up )
 						keys = keys_with( "+scrollup" );
@@ -748,7 +796,9 @@ namespace p2sr::sar_import {
 						if( steps.size( ) < custom_actions::CustomActions::max_steps )
 							steps.push_back( { step_kind_t::key_remap, settings::engine_key_name( key ), does } );
 					}
-					return action_part( useswap ? "Use-swap" : "Supershoot", hold ? custom_actions::mode_t::hold : custom_actions::mode_t::toggle, steps, std::string{ "srconfigs' " } + alias.m_word );
+					return action_part( useswap ? "Use-swap" : "Supershoot",
+					                    hold ? custom_actions::mode_t::hold : custom_actions::mode_t::toggle, steps,
+					                    std::string{ "srconfigs' " } + alias.m_word );
 				}
 
 				case srconfigs_word_t::cm_only:
@@ -768,7 +818,8 @@ namespace p2sr::sar_import {
 						return skipped( "It wraps no command." );
 
 					// +cm_only jump is cm_only +jump.
-					std::vector< std::string > inner( words.begin( ) + static_cast< std::ptrdiff_t >( first ), words.end( ) );
+					std::vector< std::string > inner( words.begin( ) + static_cast< std::ptrdiff_t >( first ),
+					                                  words.end( ) );
 					if( words[ 0 ][ 0 ] == '+' )
 						inner[ 0 ] = "+" + inner[ 0 ];
 					place |= where;
@@ -788,11 +839,15 @@ namespace p2sr::sar_import {
 			// SAR switch for it comes over as that key, and the review says so.
 			part_t slow_walk_part( bool switched ) const {
 				const std::string bind = settings::setting_bind( settings::bind_kind_t::hold_on, slow_walk_row );
-				return needs( slow_speed_row, replaced( bind, switched ? "Slow walk \xC2\xB7 held, as the client has no switch for it" : "Slow walk \xC2\xB7 On while held" ) );
+				return needs( slow_speed_row,
+				              replaced( bind, switched ? "Slow walk \xC2\xB7 held, as the client has no switch for it"
+				                                       : "Slow walk \xC2\xB7 On while held" ) );
 			}
 
 			part_t needs( const char* setting, part_t part ) const {
-				return row( step_kind_t::setting, setting ) ? part : skipped( "The client's row for it isn't available here." );
+				return row( step_kind_t::setting, setting )
+				           ? part
+				           : skipped( "The client's row for it isn't available here." );
 			}
 
 			// a plain setting that goes with a bind (Fullbright's brightness).
@@ -852,18 +907,23 @@ namespace p2sr::sar_import {
 				return replaced( text, text );
 			}
 
-			part_t press_part( const std::string& name, const outcome_t& outcome, bool sar, const std::string& from ) const {
+			part_t press_part( const std::string& name, const outcome_t& outcome, bool sar,
+			                   const std::string& from ) const {
 				const std::vector< mapped_t > steps = primary( outcome );
 				if( !sar && steps.empty( ) )
 					return { };
 				if( !outcome.m_unmapped.empty( ) )
 					return skipped( outcome.m_unmapped );
 				if( remaps( outcome ) )
-					return skipped( "It rebinds a key for good; a client bind changes another key only while held or switched on." );
+					return skipped( "It rebinds a key for good; a client bind changes another key only while held or "
+					                "switched on." );
 				if( steps.empty( ) )
-					return outcome.m_commands.empty( ) && outcome.m_presses.empty( ) ? skipped( "It does nothing the client can do." ) : commands_part( outcome );
+					return outcome.m_commands.empty( ) && outcome.m_presses.empty( )
+					           ? skipped( "It does nothing the client can do." )
+					           : commands_part( outcome );
 				if( !outcome.m_commands.empty( ) || outcome.m_presses.size( ) > 1 )
-					return skipped( "It mixes settings with game commands; a custom action holds settings and one game action." );
+					return skipped(
+					    "It mixes settings with game commands; a custom action holds settings and one game action." );
 
 				std::vector< step_t > out;
 				for( const mapped_t& step : outcome.m_steps )
@@ -873,7 +933,8 @@ namespace p2sr::sar_import {
 				return action_part( name, custom_actions::mode_t::press, out, from );
 			}
 
-			part_t toggle_part( const std::string& name, const outcome_t& on, const outcome_t& off, bool sar, const std::string& from ) const {
+			part_t toggle_part( const std::string& name, const outcome_t& on, const outcome_t& off, bool sar,
+			                    const std::string& from ) const {
 				const std::vector< mapped_t > steps = primary( on );
 				const std::vector< mapped_t > back  = primary( off );
 				if( !sar && steps.empty( ) )
@@ -887,7 +948,8 @@ namespace p2sr::sar_import {
 					return skipped( why );
 
 				// one row: the row's own toggle or two values.
-				if( steps.size( ) == 1 && back.size( ) == 1 && on.m_presses.empty( ) && !remaps( on ) && steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
+				if( steps.size( ) == 1 && back.size( ) == 1 && on.m_presses.empty( ) && !remaps( on ) &&
+				    steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
 					part_t part = one_row( steps[ 0 ].m_step, back[ 0 ].m_step.m_value, false );
 					add_sides( part, on );
 					return part;
@@ -905,7 +967,8 @@ namespace p2sr::sar_import {
 				return action_part( name, custom_actions::mode_t::toggle, out, from );
 			}
 
-			part_t hold_part( const std::string& name, const outcome_t& down, const outcome_t& up, bool sar, const std::string& from ) const {
+			part_t hold_part( const std::string& name, const outcome_t& down, const outcome_t& up, bool sar,
+			                  const std::string& from ) const {
 				const std::vector< mapped_t > steps = primary( down );
 				const std::vector< mapped_t > back  = primary( up );
 				if( !sar && steps.empty( ) )
@@ -921,7 +984,8 @@ namespace p2sr::sar_import {
 				// only a game action: that action itself.
 				if( steps.empty( ) && down.m_presses.size( ) == 1 )
 					return replaced( down.m_presses[ 0 ], action_label( down.m_presses[ 0 ] ) );
-				if( steps.size( ) == 1 && back.size( ) == 1 && down.m_presses.empty( ) && !remaps( down ) && steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
+				if( steps.size( ) == 1 && back.size( ) == 1 && down.m_presses.empty( ) && !remaps( down ) &&
+				    steps[ 0 ].m_step.m_row == back[ 0 ].m_step.m_row ) {
 					part_t part = one_row( steps[ 0 ].m_step, back[ 0 ].m_step.m_value, true );
 					add_sides( part, down );
 					return part;
@@ -982,8 +1046,10 @@ namespace p2sr::sar_import {
 							back = trim( undo.m_step.m_value );
 					}
 					if( !equal_without_case( back, own.c_str( ) ) ) {
-						why = "It binds " + step.m_step.m_row + " back to " + ( back.empty( ) ? std::string{ "nothing" } : back ) + ", not to its own bind (" +
-						      ( own.empty( ) ? std::string{ "nothing" } : own ) + "); a client action puts a key's own bind back.";
+						why = "It binds " + step.m_step.m_row + " back to " +
+						      ( back.empty( ) ? std::string{ "nothing" } : back ) + ", not to its own bind (" +
+						      ( own.empty( ) ? std::string{ "nothing" } : own ) +
+						      "); a client action puts a key's own bind back.";
 						return false;
 					}
 				}
@@ -995,17 +1061,21 @@ namespace p2sr::sar_import {
 			part_t one_row( const step_t& step, const std::string& back, bool hold ) const {
 				using settings::bind_kind_t;
 				if( step.m_kind == step_kind_t::setting && step.m_row == slow_walk_row )
-					return step.m_value == "1" ? slow_walk_part( !hold ) : skipped( "The client's Slow walk is a key that walks slowly while held." );
+					return step.m_value == "1"
+					           ? slow_walk_part( !hold )
+					           : skipped( "The client's Slow walk is a key that walks slowly while held." );
 				const step_row_t* found = row( step.m_kind, step.m_row );
 				if( !found )
 					return skipped( "The client has no row for " + step.m_row + "." );
 				if( found->m_value_kind == value_kind_t::toggle ) {
 					if( !hold )
 						return setting_part( bind_kind_t::toggle, step.m_row );
-					return setting_part( step.m_value == "1" ? bind_kind_t::hold_on : bind_kind_t::hold_off, step.m_row );
+					return setting_part( step.m_value == "1" ? bind_kind_t::hold_on : bind_kind_t::hold_off,
+					                     step.m_row );
 				}
 				if( found->m_value_kind == value_kind_t::number )
-					return values_part( hold ? bind_kind_t::hold_second : bind_kind_t::values, step.m_row, back, step.m_value );
+					return values_part( hold ? bind_kind_t::hold_second : bind_kind_t::values, step.m_row, back,
+					                    step.m_value );
 
 				return skipped( "The client binds only on/off and number rows to a key." );
 			}
@@ -1055,10 +1125,14 @@ namespace p2sr::sar_import {
 				const std::string amount = player_svar( fullbright_amount_svar );
 				double            value{ };
 				double            number{ };
-				if( parse_decimal( amount, value ) && value >= 0.0 && value <= 1.0 && make_change( { step_kind_t::setting, brightness_row, number_text( value ) }, "srconfigs' fullbright_amount", change ) )
+				if( parse_decimal( amount, value ) && value >= 0.0 && value <= 1.0 &&
+				    make_change( { step_kind_t::setting, brightness_row, number_text( value ) },
+				                 "srconfigs' fullbright_amount", change ) )
 					add_change( change );
 				const std::string fullscreen = player_svar( solocoop_fullscreen_svar );
-				if( !fullscreen.empty( ) && make_change( { step_kind_t::setting, split_screen_row, fullscreen == "1" ? "1" : "0" }, "srconfigs' solocoop_fullscreen", change ) )
+				if( !fullscreen.empty( ) &&
+				    make_change( { step_kind_t::setting, split_screen_row, fullscreen == "1" ? "1" : "0" },
+				                 "srconfigs' solocoop_fullscreen", change ) )
 					add_change( change );
 
 				// the viewsnaps: the player's own values for srconfigs' svars.
@@ -1070,7 +1144,10 @@ namespace p2sr::sar_import {
 					}
 					if( !known.m_row ) {
 						if( !given.empty( ) )
-							skip( std::string{ "srconfigs' " } + known.m_svar, "Nothing to set: with Viewsnaps on, a challenge mode load always arms the first snap, and nothing else arms at a load.", "" );
+							skip( std::string{ "srconfigs' " } + known.m_svar,
+							      "Nothing to set: with Viewsnaps on, a challenge mode load always arms the first "
+							      "snap, and nothing else arms at a load.",
+							      "" );
 						continue;
 					}
 					const step_row_t* found = any_row( known.m_row );
@@ -1078,8 +1155,12 @@ namespace p2sr::sar_import {
 						continue;
 					if( !parse_decimal( given, number ) || ( known.m_number && number <= 0.0 ) )
 						continue;
-					const std::string text = known.m_number ? number_text( std::clamp( std::round( number ), found->m_minimum, found->m_maximum ) ) : ( number != 0.0 ? "1" : "0" );
-					if( make_change( { step_kind_t::setting, known.m_row, text }, std::string{ "srconfigs' " } + known.m_svar, change ) )
+					const std::string text =
+					    known.m_number
+					        ? number_text( std::clamp( std::round( number ), found->m_minimum, found->m_maximum ) )
+					        : ( number != 0.0 ? "1" : "0" );
+					if( make_change( { step_kind_t::setting, known.m_row, text },
+					                 std::string{ "srconfigs' " } + known.m_svar, change ) )
 						add_change( change );
 				}
 			}
@@ -1090,10 +1171,13 @@ namespace p2sr::sar_import {
 					return;
 				const std::string id = std::string{ svar } + "=" + lowercase( given );
 				for( const step_row_t& found : *m_sources.m_rows ) {
-					const bool offers = found.m_kind == step_kind_t::setting && settings::route_row( found.m_row.c_str( ) ) &&
-					                    std::any_of( found.m_choices.begin( ), found.m_choices.end( ), [ & ]( const custom_actions::row_choice_t& item ) { return item.m_id == id; } );
+					const bool offers =
+					    found.m_kind == step_kind_t::setting && settings::route_row( found.m_row.c_str( ) ) &&
+					    std::any_of( found.m_choices.begin( ), found.m_choices.end( ),
+					                 [ & ]( const custom_actions::row_choice_t& item ) { return item.m_id == id; } );
 					setting_change_t change;
-					if( offers && make_change( { step_kind_t::setting, found.m_row, id }, std::string{ "srconfigs' " } + svar, change ) )
+					if( offers && make_change( { step_kind_t::setting, found.m_row, id },
+					                           std::string{ "srconfigs' " } + svar, change ) )
 						add_change( change );
 				}
 			}
@@ -1115,13 +1199,17 @@ namespace p2sr::sar_import {
 					}
 					const std::string from = origin_text( load.m_origin );
 					if( load.m_command.find( "__viewsnap_" ) != std::string::npos ) {
-						skip( "sar_on_load " + load.m_command.substr( 0, 60 ), "A viewsnap route of your own: the client keeps srconfigs' routes built in, and a route you wrote has to be added in the viewsnap route editor.", from );
+						skip( "sar_on_load " + load.m_command.substr( 0, 60 ),
+						      "A viewsnap route of your own: the client keeps srconfigs' routes built in, and a route "
+						      "you wrote has to be added in the viewsnap route editor.",
+						      from );
 						continue;
 					}
 					for( const cfg_command_t& command : split_cfg( load.m_command ) ) {
 						std::vector< branch_t > branches;
 						if( !load_branches( command.m_words, branches ) ) {
-							skip( "sar_on_load " + join_cfg_words( command.m_words ), "SAR couldn't read its condition either.", from );
+							skip( "sar_on_load " + join_cfg_words( command.m_words ),
+							      "SAR couldn't read its condition either.", from );
 							continue;
 						}
 						for( const branch_t& branch : branches )
@@ -1131,8 +1219,10 @@ namespace p2sr::sar_import {
 
 				// a switch that is on only in a place is off elsewhere already.
 				for( const place_change_t& place : places ) {
-					const bool taken = std::find( conditioned.begin( ), conditioned.end( ), place.m_step.m_row ) != conditioned.end( );
-					if( !( taken && !place.m_normal_off && place.m_place.m_maps.empty( ) && place.m_step.m_value == "0" ) )
+					const bool taken = std::find( conditioned.begin( ), conditioned.end( ), place.m_step.m_row ) !=
+					                   conditioned.end( );
+					if( !( taken && !place.m_normal_off && place.m_place.m_maps.empty( ) &&
+					       place.m_step.m_value == "0" ) )
 						m_plan.m_places.push_back( place );
 				}
 			}
@@ -1178,13 +1268,15 @@ namespace p2sr::sar_import {
 				return true;
 			}
 
-			void load_branch( const branch_t& branch, const std::string& from, std::vector< place_change_t >& places, std::vector< std::string >& conditioned ) {
+			void load_branch( const branch_t& branch, const std::string& from, std::vector< place_change_t >& places,
+			                  std::vector< std::string >& conditioned ) {
 				condition_world_t world;
 				world.m_svars = &m_script.m_svars;
 				world.m_cvars = &m_script.m_cvars;
 				scope_t scope;
 				if( !condition_scope( branch.m_condition, world, scope ) ) {
-					skip( "sar_on_load " + branch.m_command, "Its condition says more than which maps or where you play.", from );
+					skip( "sar_on_load " + branch.m_command,
+					      "Its condition says more than which maps or where you play.", from );
 					return;
 				}
 
@@ -1196,11 +1288,13 @@ namespace p2sr::sar_import {
 					return;
 				}
 				if( !outcome.m_commands.empty( ) || !outcome.m_presses.empty( ) ) {
-					skip( "sar_on_load " + branch.m_command, "It runs game commands at each load, which the client doesn't.", from );
+					skip( "sar_on_load " + branch.m_command,
+					      "It runs game commands at each load, which the client doesn't.", from );
 					return;
 				}
 
-				const bool anywhere = scope.m_maps.empty( ) && scope.m_where == settings::only_in::anywhere && scope.m_category.empty( );
+				const bool anywhere = scope.m_maps.empty( ) && scope.m_where == settings::only_in::anywhere &&
+				                      scope.m_category.empty( );
 				for( const mapped_t& step : outcome.m_steps ) {
 					setting_change_t change;
 					if( !make_change( step.m_step, from, change ) )
@@ -1221,16 +1315,19 @@ namespace p2sr::sar_import {
 								placed = { step_kind_t::setting, kept.m_option->m_setting, placed.m_value };
 						}
 					}
-					const bool placeable = placed.m_kind == step_kind_t::setting && m_sources.m_placeable && m_sources.m_placeable( m_sources.m_context, placed.m_row.c_str( ) );
+					const bool placeable = placed.m_kind == step_kind_t::setting && m_sources.m_placeable &&
+					                       m_sources.m_placeable( m_sources.m_context, placed.m_row.c_str( ) );
 					if( !placeable ) {
-						skip( "sar_on_load " + branch.m_command, "The client has no row that changes by place for it; set it by hand.", from );
+						skip( "sar_on_load " + branch.m_command,
+						      "The client has no row that changes by place for it; set it by hand.", from );
 						continue;
 					}
 					const step_row_t* found = row( step.m_step.m_kind, step.m_step.m_row );
 					place_change_t    place;
-					place.m_place       = { scope.m_where, scope.m_maps };
-					place.m_step        = placed;
-					place.m_normal_off  = scope.m_maps.empty( ) && step.m_step.m_kind == step_kind_t::setting && found && found->m_value_kind == value_kind_t::toggle && step.m_step.m_value == "1";
+					place.m_place      = { scope.m_where, scope.m_maps };
+					place.m_step       = placed;
+					place.m_normal_off = scope.m_maps.empty( ) && step.m_step.m_kind == step_kind_t::setting && found &&
+					                     found->m_value_kind == value_kind_t::toggle && step.m_step.m_value == "1";
 					place.m_label       = change.m_label;
 					place.m_value_label = change.m_after_label;
 					place.m_from        = from;
@@ -1247,7 +1344,8 @@ namespace p2sr::sar_import {
 					return;
 
 				std::string error;
-				if( !triggers::import_sar( m_script.m_triggers.data( ), m_script.m_triggers.size( ), m_plan.m_triggers, error ) ) {
+				if( !triggers::import_sar( m_script.m_triggers.data( ), m_script.m_triggers.size( ), m_plan.m_triggers,
+				                           error ) ) {
 					m_plan.m_triggers.clear( );
 					skip( "Trigger sets", "They couldn't be read: " + error + ".", "sar_speedrun_cc_start" );
 				}
@@ -1261,7 +1359,10 @@ namespace p2sr::sar_import {
 						skip( note.m_what, note.m_reason, origin_text( note.m_origin ) );
 				}
 				if( m_srconfigs_skipped )
-					skip( "srconfigs' own setup (" + std::to_string( m_srconfigs_skipped ) + " lines)", "Category detection, toasts, ghost servers and demo names: the client does what runs need of these itself. Its viewsnap routes are built into the client.", "srconfigs/" );
+					skip( "srconfigs' own setup (" + std::to_string( m_srconfigs_skipped ) + " lines)",
+					      "Category detection, toasts, ghost servers and demo names: the client does what runs need of "
+					      "these itself. Its viewsnap routes are built into the client.",
+					      "srconfigs/" );
 				// srconfigs' mtriggers/ is a separate download the client ships already.
 				for( const file_read_t& file : m_script.m_files ) {
 					if( !file.m_found && !starts_without_case( file.m_name.c_str( ), "mtriggers/" ) )

@@ -81,10 +81,12 @@ namespace p2sr::demos {
 	// the rows of index (newest first) that pass the filter, in the index's
 	// order. sizes holds each entry's file size, missing_file when it isn't
 	// there. returns the row count.
-	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const row_filter_t& filter, demo_row_t* rows, std::size_t capacity );
+	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count,
+	                        const row_filter_t& filter, demo_row_t* rows, std::size_t capacity );
 
 	// sorts built rows by a column; rows that tie keep the index's order.
-	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort, bool descending ) noexcept;
+	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort,
+	                bool descending ) noexcept;
 
 	// the name the card's field shows for a file: its own name without the
 	// folder and ".dem".

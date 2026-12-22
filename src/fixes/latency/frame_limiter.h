@@ -39,7 +39,8 @@ namespace p2sr {
 	// until min_fresh_time of new time has passed since it, whatever
 	// the limiter's setting. 0 when nothing holds it: the engine's own check
 	// decides.
-	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval, float carried = 0.0f ) noexcept;
+	double frame_due( double now, float accumulated, float target, bool precise, double last_start,
+	                  double pace_interval, float carried = 0.0f ) noexcept;
 
 	// the time the game's outer loop takes between a "not yet" and the
 	// engine's next call (its messages and input), in seconds: the precise

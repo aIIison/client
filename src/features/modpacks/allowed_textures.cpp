@@ -89,8 +89,8 @@ namespace p2sr::modpacks {
 	}
 
 	bool allowed_texture( const std::string& path ) noexcept {
-		return std::binary_search( std::begin( allowed_list ), std::end( allowed_list ), path.c_str( ), []( const char* left, const char* right ) {
-			return std::strcmp( left, right ) < 0;
-		} );
+		return std::binary_search(
+		    std::begin( allowed_list ), std::end( allowed_list ), path.c_str( ),
+		    []( const char* left, const char* right ) { return std::strcmp( left, right ) < 0; } );
 	}
 }

@@ -25,7 +25,8 @@ namespace p2sr::viewsnaps {
 			files.clear( );
 			std::error_code error_code;
 			bool            ok = true;
-			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end; it.increment( error_code ) ) {
+			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
+			     it.increment( error_code ) ) {
 				if( !it->is_regular_file( ) )
 					continue;
 				std::string text;
@@ -44,14 +45,17 @@ namespace p2sr::viewsnaps {
 		}
 
 		// the latest commit's viewsnap.cfg converted into fresh; false with the reason.
-		bool download( const upstream::options_t& options, const upstream::commit_t& latest, const std::string&, const std::string& fresh, std::string& problem ) {
+		bool download( const upstream::options_t& options, const upstream::commit_t& latest, const std::string&,
+		               const std::string& fresh, std::string& problem ) {
 			std::string text;
-			if( !upstream::fetch( options, upstream::raw_url( base_upstream, latest.m_commit, upstream_cfg ), text, problem ) )
+			if( !upstream::fetch( options, upstream::raw_url( base_upstream, latest.m_commit, upstream_cfg ), text,
+			                      problem ) )
 				return false;
 
 			const std::vector< snap_route_t > routes = parse_srconfigs_routes( text );
 			if( routes.empty( ) ) {
-				problem = "upstream " + latest.m_commit.substr( 0, 7 ) + " doesn't convert: " + upstream_cfg + " has no viewsnap routes";
+				problem = "upstream " + latest.m_commit.substr( 0, 7 ) + " doesn't convert: " + upstream_cfg +
+				          " has no viewsnap routes";
 				return false;
 			}
 			if( !write_base( routes, latest, fresh ) ) {
@@ -71,16 +75,19 @@ namespace p2sr::viewsnaps {
 		upstream::commit_t shipped_commit, installed_commit;
 		const std::string  installed = installed_base( user_data );
 		upstream::read_manifest( shipped ? shipped : "", base_upstream, shipped_commit );
-		if( !upstream::read_manifest( installed, base_upstream, installed_commit ) || installed_commit.m_committed_at < shipped_commit.m_committed_at )
+		if( !upstream::read_manifest( installed, base_upstream, installed_commit ) ||
+		    installed_commit.m_committed_at < shipped_commit.m_committed_at )
 			return shipped ? shipped : "";
 
 		return installed;
 	}
 
-	bool write_base( const std::vector< snap_route_t >& routes, const upstream::commit_t& commit, const std::string& folder ) {
+	bool write_base( const std::vector< snap_route_t >& routes, const upstream::commit_t& commit,
+	                 const std::string& folder ) {
 		// the manifest goes last, so a half-written set is never taken for whole.
 		return write_route_folder( folder, routes, srconfigs_credit( commit.m_commit ) ) &&
-		       write_file( ( fs::u8path( folder ) / upstream::manifest_file ).u8string( ), upstream::write_manifest( base_upstream, commit ) );
+		       write_file( ( fs::u8path( folder ) / upstream::manifest_file ).u8string( ),
+		                   upstream::write_manifest( base_upstream, commit ) );
 	}
 
 	bool install_base( const char* shipped, const char* user_data, upstream::install_t& result ) {
@@ -100,16 +107,19 @@ namespace p2sr::viewsnaps {
 		const fs::path to = fs::u8path( installed_base( user_data ) );
 		folder_files( to, installed_files );
 		result.m_sets = static_cast< std::size_t >(
-		    std::count_if( shipped_files.begin( ), shipped_files.end( ), []( const auto& file ) { return file.first != upstream::manifest_file; } ) );
+		    std::count_if( shipped_files.begin( ), shipped_files.end( ),
+		                   []( const auto& file ) { return file.first != upstream::manifest_file; } ) );
 
 		// an online update from a later commit than the shipped one stays.
 		upstream::commit_t shipped_commit, installed_commit;
 		upstream::read_manifest( from.u8string( ), base_upstream, shipped_commit );
 		const bool installed_known = upstream::read_manifest( to.u8string( ), base_upstream, installed_commit );
 		result.m_commit            = shipped_commit.m_commit;
-		if( installed_known && installed_commit.m_commit != shipped_commit.m_commit && installed_commit.m_committed_at > shipped_commit.m_committed_at ) {
+		if( installed_known && installed_commit.m_commit != shipped_commit.m_commit &&
+		    installed_commit.m_committed_at > shipped_commit.m_committed_at ) {
 			result.m_sets = static_cast< std::size_t >(
-			    std::count_if( installed_files.begin( ), installed_files.end( ), []( const auto& file ) { return file.first != upstream::manifest_file; } ) );
+			    std::count_if( installed_files.begin( ), installed_files.end( ),
+			                   []( const auto& file ) { return file.first != upstream::manifest_file; } ) );
 			result.m_commit     = installed_commit.m_commit;
 			result.m_kept_newer = true;
 			return true;
@@ -134,7 +144,8 @@ namespace p2sr::viewsnaps {
 			}
 		}
 		std::string problem;
-		if( !upstream::replace_folder( to.u8string( ), fresh.u8string( ), ( root / "base.old" ).u8string( ), problem ) ) {
+		if( !upstream::replace_folder( to.u8string( ), fresh.u8string( ), ( root / "base.old" ).u8string( ),
+		                               problem ) ) {
 			fail( result, problem );
 			fs::remove_all( fresh, error_code );
 			return false;
@@ -152,8 +163,9 @@ namespace p2sr::viewsnaps {
 		setting_id_t updates = config.find( update_setting );
 		if( updates == invalid_setting )
 			updates = config.add( { update_setting, "client", section, "Update the community viewsnap routes",
-			                        "Once a day, download newer viewsnap routes from p2sr/srconfigs; your own routes in viewsnaps/user are never changed.", setting_type_t::toggle, 1.0,
-			                        0.0, 1.0, nullptr } );
+			                        "Once a day, download newer viewsnap routes from p2sr/srconfigs; your own routes "
+			                        "in viewsnaps/user are never changed.",
+			                        setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		return updates == invalid_setting || config.toggle( updates );
 	}
 }

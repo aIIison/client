@@ -25,7 +25,8 @@ namespace p2sr {
 	// replacing a picture of the same name. nearest: drawn scaled nearest
 	// pixel, crisp, instead of filtered. any thread; never per
 	// frame: it allocates and locks. false for a bad name or size.
-	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba, bool nearest = false );
+	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
+	                   bool nearest = false );
 
 	// drop the picture, and the texture the renderer made of it.
 	void remove_ui_image( const char* name );

@@ -23,11 +23,12 @@ namespace p2sr {
 	};
 
 	// a player at a row (timer::row_players) as its pill.
-	void pill_view( const timer::player_pill_t& pill, pill_view_t& view, float interval_per_tick = default_interval_per_tick ) noexcept;
+	void pill_view( const timer::player_pill_t& pill, pill_view_t& view,
+	                float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// a list row's pill fields for Ui::bind_list, from its two pills'
 	// offsets in the row: "blue", "blue_shown", "blue_reached",
 	// "blue_gold" and the same for "orange".
 	inline constexpr std::size_t pill_field_count{ 8 };
-	void                         pill_fields( std::size_t blue_offset, std::size_t orange_offset, ui_field_t* fields ) noexcept;
+	void pill_fields( std::size_t blue_offset, std::size_t orange_offset, ui_field_t* fields ) noexcept;
 }

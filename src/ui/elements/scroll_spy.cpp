@@ -9,7 +9,8 @@
 #include <cmath>
 
 namespace p2sr {
-	std::int32_t spied_section( const float* tops, std::size_t count, float scroll_top, float view_height, float content_height ) noexcept {
+	std::int32_t spied_section( const float* tops, std::size_t count, float scroll_top, float view_height,
+	                            float content_height ) noexcept {
 		if( !tops || count == 0 || content_height <= view_height + 1.0f )
 			return -1;
 
@@ -23,7 +24,8 @@ namespace p2sr {
 		return shown;
 	}
 
-	float jump_top( float heading_top, bool row, float row_top, float row_bottom, float view_height, float content_height ) noexcept {
+	float jump_top( float heading_top, bool row, float row_top, float row_bottom, float view_height,
+	                float content_height ) noexcept {
 		float top = heading_top;
 		// a row below the view's bottom from there: as far as shows it,
 		// keeping its own top in view.
@@ -73,8 +75,7 @@ namespace p2sr {
 
 		class ScrollSpyElement final : public Rml::Element {
 		public:
-			explicit ScrollSpyElement( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit ScrollSpyElement( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 		protected:
@@ -112,7 +113,8 @@ namespace p2sr {
 		private:
 			// a row's top in the list's content.
 			static float content_top( Rml::Element& list, Rml::Element& row ) {
-				return row.GetAbsoluteOffset( Rml::BoxArea::Border ).y - list.GetAbsoluteOffset( Rml::BoxArea::Padding ).y + list.GetScrollTop( );
+				return row.GetAbsoluteOffset( Rml::BoxArea::Border ).y -
+				       list.GetAbsoluteOffset( Rml::BoxArea::Padding ).y + list.GetScrollTop( );
 			}
 
 			// the section the list shows now, by its value; -1 for none.
@@ -130,7 +132,8 @@ namespace p2sr {
 					sections[ count++ ] = section;
 				}
 
-				const std::int32_t shown = spied_section( tops.data( ), count, list.GetScrollTop( ), list.GetClientHeight( ), list.GetScrollHeight( ) );
+				const std::int32_t shown = spied_section( tops.data( ), count, list.GetScrollTop( ),
+				                                          list.GetClientHeight( ), list.GetScrollHeight( ) );
 				return shown < 0 ? -1 : sections[ static_cast< std::size_t >( shown ) ];
 			}
 
@@ -159,10 +162,12 @@ namespace p2sr {
 				}
 
 				const float row_top = row ? content_top( list, *row ) : 0.0f;
-				const float target  = jump_top( content_top( list, *heading ), row != nullptr, row_top, row ? row_top + row->GetOffsetHeight( ) : 0.0f, list.GetClientHeight( ),
+				const float target  = jump_top( content_top( list, *heading ), row != nullptr, row_top,
+                                               row ? row_top + row->GetOffsetHeight( ) : 0.0f, list.GetClientHeight( ),
 				                                list.GetScrollHeight( ) );
 				m_spy.jump( target );
-				list.ScrollTo( { list.GetScrollLeft( ), target }, HasAttribute( "instant" ) ? Rml::ScrollBehavior::Instant : Rml::ScrollBehavior::Smooth );
+				list.ScrollTo( { list.GetScrollLeft( ), target },
+				               HasAttribute( "instant" ) ? Rml::ScrollBehavior::Instant : Rml::ScrollBehavior::Smooth );
 			}
 
 			ScrollSpy m_spy;

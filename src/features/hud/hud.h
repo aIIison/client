@@ -292,8 +292,8 @@ namespace p2sr::hud {
 		bool        migrate( entry_t& entry, const layout_t* old_default );
 		bool        migrate_single( entry_t& entry, const layout_t* old_default );
 		void        migrate_names( );
-		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
-		void        store( const entry_t& entry );
+		bool save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
+		void store( const entry_t& entry );
 
 		Ui*     m_ui{ };
 		Config* m_config{ };
@@ -374,8 +374,9 @@ namespace p2sr::hud {
 	// second, rounded, and the meter's fill in percent of full (the speed
 	// element's "Meter full at", meter_speed by default).
 	inline constexpr float meter_speed{ 500.0f };
-	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical, std::int32_t& fill, float full = meter_speed ) noexcept;
-	std::int32_t           meter_fill( double speed, float full ) noexcept;
+	void speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical,
+	                   std::int32_t& fill, float full = meter_speed ) noexcept;
+	std::int32_t meter_fill( double speed, float full ) noexcept;
 
 	// a time or delta as the timer formats it ("1:02.37", "-0.04") cut to
 	// decimals places ("1:02.3", "-0.0"); text without a '.' stays as it is.
@@ -397,7 +398,8 @@ namespace p2sr::hud {
 	// chamber's PB splits: "End" for the one after the last split, "Segment
 	// n" past that or without PB splits. none for a chamber without splits
 	// whose resets all came before any split: the total says it all.
-	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept;
+	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count,
+	                        reset_row_t* rows, std::size_t capacity ) noexcept;
 
 	// the session's finished attempts: "7 / 12 · 58%"; "—" without attempts.
 	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept;
@@ -425,7 +427,8 @@ namespace p2sr::hud {
 	// overlay shows (the input delay or its graph, the render time); the
 	// source times only those, and stops when both are false. it writes the
 	// readings since the last call, max at most.
-	using latency_fn_t = std::size_t ( * )( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max );
+	using latency_fn_t = std::size_t ( * )( void* context, bool delay, bool render, latency_reading_t* out,
+	                                        std::size_t max );
 	inline constexpr std::size_t max_latency_readings{ 96 };
 
 	struct hud_sources_t {
@@ -822,11 +825,11 @@ namespace p2sr::hud {
 
 		// readouts: the player's position, angles and velocity at the last
 		// frame shown, and each element's index in the registry.
-		std::array< readout_t, readout_count >   m_readouts{ };
-		std::array< vector_t, readout_count >    m_readings{ };
-		bool                                     m_reading_known{ };
-		vector_t                                 m_view_offset{ };  // the position's eye less its origin, read only while it shows the eye
-		bool                                     m_eye_known{ };
+		std::array< readout_t, readout_count > m_readouts{ };
+		std::array< vector_t, readout_count >  m_readings{ };
+		bool                                   m_reading_known{ };
+		vector_t m_view_offset{ };  // the position's eye less its origin, read only while it shows the eye
+		bool     m_eye_known{ };
 		std::array< std::size_t, readout_count > m_readout_index{ };
 
 		// the performance overlay, its index in the registry, and whether it

@@ -10,7 +10,8 @@ namespace p2sr::settings {
 	}
 
 	bool hidden_row( const char* name ) noexcept {
-		return name && ( std::strcmp( name, "viewsnap_crazy_box" ) == 0 || std::strcmp( name, "viewsnap_secret_panel" ) == 0 || route_row( name ) );
+		return name && ( std::strcmp( name, "viewsnap_crazy_box" ) == 0 ||
+		                 std::strcmp( name, "viewsnap_secret_panel" ) == 0 || route_row( name ) );
 	}
 
 	const session_row_t* find_session_row( const char* name ) noexcept {
@@ -40,7 +41,8 @@ namespace p2sr::settings {
 	namespace {
 		// what a stand-in can hold: on/off and numbers.
 		bool holds_stand_in( const setting_info_t& info ) noexcept {
-			return info.m_type == setting_type_t::toggle || info.m_type == setting_type_t::integer || info.m_type == setting_type_t::decimal;
+			return info.m_type == setting_type_t::toggle || info.m_type == setting_type_t::integer ||
+			       info.m_type == setting_type_t::decimal;
 		}
 
 		bool in_range( const setting_info_t& info, double value ) noexcept {
@@ -102,9 +104,8 @@ namespace p2sr::settings {
 	}
 
 	bool SessionRows::reset( setting_id_t setting ) {
-		const auto at = std::find_if( m_values.begin( ), m_values.end( ), [ setting ]( const entry_t& entry ) {
-			return entry.m_setting == setting;
-		} );
+		const auto at = std::find_if( m_values.begin( ), m_values.end( ),
+		                              [ setting ]( const entry_t& entry ) { return entry.m_setting == setting; } );
 		if( at == m_values.end( ) )
 			return false;
 
@@ -127,7 +128,8 @@ namespace p2sr::settings {
 	void SessionRows::start( ) {
 		for( const session_row_t& row : session_rows ) {
 			const setting_id_t setting = row.m_kept ? invalid_setting : m_config.find( row.m_name );
-			if( setting != invalid_setting && session( setting ) && m_config.saved( setting ) != m_config.info( setting )->m_default )
+			if( setting != invalid_setting && session( setting ) &&
+			    m_config.saved( setting ) != m_config.info( setting )->m_default )
 				m_config.reset( setting );
 		}
 	}

@@ -15,7 +15,8 @@
 namespace p2sr {
 	class MouseEvents final : public Rml::EventInstancer {
 	public:
-		Rml::EventPtr InstanceEvent( Rml::Element* target, Rml::EventId id, const Rml::String& type, const Rml::Dictionary& parameters, bool interruptible ) override;
+		Rml::EventPtr InstanceEvent( Rml::Element* target, Rml::EventId id, const Rml::String& type,
+		                             const Rml::Dictionary& parameters, bool interruptible ) override;
 		void          ReleaseEvent( Rml::Event* event ) override;
 
 	protected:

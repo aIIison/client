@@ -81,14 +81,18 @@ namespace p2sr {
 
 		using update_projected_fn_t   = void( P2SR_THISCALL* )( sdk::CClientShadowMgr*, unsigned int, bool );
 		using remove_dirty_fn_t       = void( P2SR_THISCALL* )( void*, unsigned int );
-		using build_active_depth_fn_t = int( P2SR_THISCALL* )( sdk::CClientShadowMgr*, const sdk::CViewSetup*, int, std::uint16_t*, int* );
+		using build_active_depth_fn_t = int( P2SR_THISCALL* )( sdk::CClientShadowMgr*, const sdk::CViewSetup*, int,
+		                                                       std::uint16_t*, int* );
 		using frame_stage_fn_t        = void( P2SR_THISCALL* )( void*, int );
 		using change_instance_fn_t    = bool( P2SR_THISCALL* )( void*, unsigned short, void* );
 		using destroy_shadow_fn_t     = void( P2SR_THISCALL* )( void*, unsigned int );
 
-		static void P2SR_THISCALL_HOOK UpdateProjected( sdk::CClientShadowMgr* self P2SR_EDX, unsigned int handle, bool force );
+		static void P2SR_THISCALL_HOOK UpdateProjected( sdk::CClientShadowMgr* self P2SR_EDX, unsigned int handle,
+		                                                bool force );
 		static void P2SR_THISCALL_HOOK DestroyShadow( void* self P2SR_EDX, unsigned int handle );
-		static int P2SR_THISCALL_HOOK  BuildActiveDepthList( sdk::CClientShadowMgr* self P2SR_EDX, const sdk::CViewSetup* view, int maximum, std::uint16_t* output, int* high_priority_count );
+		static int P2SR_THISCALL_HOOK  BuildActiveDepthList( sdk::CClientShadowMgr* self P2SR_EDX,
+		                                                     const sdk::CViewSetup* view, int maximum,
+		                                                     std::uint16_t* output, int* high_priority_count );
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static bool P2SR_THISCALL_HOOK ChangeInstance( void* self P2SR_EDX, unsigned short handle, void* renderable );
 		state_iterator_t               find_state( std::uint16_t handle ) noexcept;

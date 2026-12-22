@@ -243,7 +243,8 @@ namespace p2sr::settings {
 		// the rows' menus: each row's offers and tag
 		// (SettingsModel::set_row_menu, FeatureSettings), and what the menu
 		// changes. The game pages' rows too.
-		void set_row_menu( SettingsModel::row_menu_fn_t row_menu, void* context, const RowMenu::source_t& source ) noexcept {
+		void set_row_menu( SettingsModel::row_menu_fn_t row_menu, void* context,
+		                   const RowMenu::source_t& source ) noexcept {
 			m_model.set_row_menu( row_menu, context );
 			m_page_model.set_row_menu( row_menu, context );
 			m_menu.set_source( source );

@@ -30,7 +30,9 @@ namespace p2sr::cm {
 		bool                          m_has_friends{ };
 	};
 
-	void build_finish_list( finish_list_t& list, const std::vector< leaderboard::board_entry_t >& entries, const char* profile, const std::vector< std::uint64_t >& sorted_ids, std::int32_t pb, bool friends_only );
+	void build_finish_list( finish_list_t& list, const std::vector< leaderboard::board_entry_t >& entries,
+	                        const char* profile, const std::vector< std::uint64_t >& sorted_ids, std::int32_t pb,
+	                        bool friends_only );
 
 	// one place of the finish board, as RML binds it.
 	struct finish_board_row_t {
@@ -68,13 +70,15 @@ namespace p2sr::cm {
 
 	inline constexpr std::size_t max_finish_board_rows{ 24 };
 
-	finish_board_row_t finish_row( const finish_place_t& place, const std::vector< leaderboard::board_entry_t >& entries, std::int32_t pb ) noexcept;
+	finish_board_row_t finish_row( const finish_place_t&                            place,
+	                               const std::vector< leaderboard::board_entry_t >& entries, std::int32_t pb ) noexcept;
 
 	// the sparkline of a chamber's PB history (records newest first, as
 	// merge_history gives them): one bar per PB, oldest first, as tall (in
 	// percent of the sparkline) as its time against the others, with the time, the
 	// newest one marked. returns the bar count.
-	std::size_t build_pb_bars( const pb_record_t* records, std::size_t count, finish_bar_t* bars, std::size_t capacity ) noexcept;
+	std::size_t build_pb_bars( const pb_record_t* records, std::size_t count, finish_bar_t* bars,
+	                           std::size_t capacity ) noexcept;
 
 	// the bars at most.
 	inline constexpr std::size_t max_pb_bars{ 8 };

@@ -80,14 +80,15 @@ namespace p2sr::demos {
 		// a prop of an entity of a class, in the packet being read, maybe
 		// from its class's baseline; a later value of the same prop in it
 		// wins.
-		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value, bool from_baseline );
+		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value,
+		           bool from_baseline );
 		// the packet on a server tick is read: its changes go to changes.
 		void packet( std::int32_t tick, std::uint8_t seen, std::vector< gate_change_t >& changes );
 
 	private:
 		struct entity_t;
-		void add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value, std::int32_t tick, std::uint8_t seen,
-		          std::vector< gate_change_t >& changes ) const;
+		void add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value,
+		          std::int32_t tick, std::uint8_t seen, std::vector< gate_change_t >& changes ) const;
 
 		struct entity_t {
 			char         m_class[ 48 ]{ };
@@ -112,7 +113,8 @@ namespace p2sr::demos {
 	// a demo's gate changes in tick order, seen marked with seen (whose demo
 	// it is). false when the demo's entities can't be read to the end
 	// (changes then holds those read before).
-	bool read_gate_changes( const std::uint8_t* bytes, std::size_t size, std::uint8_t seen, std::vector< gate_change_t >& changes );
+	bool read_gate_changes( const std::uint8_t* bytes, std::size_t size, std::uint8_t seen,
+	                        std::vector< gate_change_t >& changes );
 
 	// the other demo's changes join changes: one of the same entity (index
 	// and name), prop and value within gate_merge_ticks is the same change,
@@ -124,9 +126,11 @@ namespace p2sr::demos {
 	// four panels, the exit door's two halves) are one gate: those whose
 	// names differ only after the last '-' (airlock_1-door1-...).
 	struct gate_t {
-		char         m_name[ 96 ];  // the door's (airlock_1-door1, @exit_door), the fizzler's, the moving part's; a portal's "blue portal 1"
-		gate_kind_t  m_kind;
-		std::int32_t m_open;      // the server's tick it opened: a door's first change, a fizzler off, a part moving, a portal placed
+		char m_name
+		    [ 96 ];  // the door's (airlock_1-door1, @exit_door), the fizzler's, the moving part's; a portal's "blue portal 1"
+		gate_kind_t m_kind;
+		std::int32_t
+		    m_open;  // the server's tick it opened: a door's first change, a fizzler off, a part moving, a portal placed
 		std::int32_t m_close;     // and closed again; -1 when it stayed open
 		vector_t     m_position;  // its middle at the opening: its entities' origins'
 		vector_t     m_angles;    // a portal's facing at the opening; zero for the rest

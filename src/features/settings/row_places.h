@@ -77,7 +77,8 @@ namespace p2sr::settings {
 	std::vector< row_places_t > parse_places( const char* text );
 
 	// the list with one row's exceptions replaced (none takes the row out).
-	std::vector< row_places_t > with_places( const std::vector< row_places_t >& rows, const char* setting, const std::vector< exception_t >& exceptions );
+	std::vector< row_places_t > with_places( const std::vector< row_places_t >& rows, const char* setting,
+	                                         const std::vector< exception_t >& exceptions );
 
 	// a place as the editor and a row's menu name it: "Challenge mode",
 	// "Coop · Orange · Portal Gun", "Fullgame · 3 maps". short_form, for a

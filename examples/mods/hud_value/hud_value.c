@@ -55,7 +55,8 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	}
 
 	// the HUD element itself is declared in mod.json, so the client adds it.
-	return api->add_listener( mod, P2SR_EVENT_FRAME, on_frame, NULL ) && api->add_listener( mod, P2SR_EVENT_LEVEL_START, on_attempt, NULL ) &&
+	return api->add_listener( mod, P2SR_EVENT_FRAME, on_frame, NULL ) &&
+	               api->add_listener( mod, P2SR_EVENT_LEVEL_START, on_attempt, NULL ) &&
 	               api->add_listener( mod, P2SR_EVENT_RESTART, on_attempt, NULL )
 	           ? P2SR_TRUE
 	           : P2SR_FALSE;

@@ -20,7 +20,7 @@ namespace p2sr {
 		m_vulkan                               = Module{ names.vulkan_module };
 		m_vstdlib                              = Module{ names.vstdlib_module };
 		m_tier0                                = Module{ names.tier0_module };
-		m_core                                 = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
+		m_core = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
 	}
 
 	void Portal2Interfaces::connect( const portal2_modules_t& modules ) noexcept {

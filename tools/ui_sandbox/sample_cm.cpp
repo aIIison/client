@@ -77,14 +77,16 @@ namespace p2sr::sandbox {
 		constexpr const char* sample_profile = "76561198000000042";
 
 		// made-up runners below the WR; none is a real player.
-		constexpr const char* runner_names[]{ "Aster", "Bramble", "Cobalt", "Dune", "Ember", "Fennel", "Garnet", "Hollow", "Indigo", "Juniper", "Kestrel", "Lumen" };
+		constexpr const char* runner_names[]{ "Aster",  "Bramble", "Cobalt", "Dune",    "Ember",   "Fennel",
+		                                      "Garnet", "Hollow",  "Indigo", "Juniper", "Kestrel", "Lumen" };
 
 		// the 16 finished attempts the chart draws; the 12th is the PB.
 		constexpr std::size_t finished_count = 16;
 		constexpr std::size_t pb_attempt     = 11;
 
 		std::int32_t ticks( double seconds ) {
-			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
+			return static_cast< std::int32_t >(
+			    std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
 
 		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t age = 0 ) {
@@ -98,8 +100,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleChambers::SampleChambers( Ui& ui )
-	    : m_ui( ui ) {
+	SampleChambers::SampleChambers( Ui& ui ) : m_ui( ui ) {
 	}
 
 	SampleChambers::~SampleChambers( ) {
@@ -116,7 +117,8 @@ namespace p2sr::sandbox {
 			m_longer = 5000.0;
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_cm_" + std::to_string( stamp ) );
+		const auto      path  = std::filesystem::temp_directory_path( error ) /
+		                  ( "p2sr_ui_sandbox_cm_" + std::to_string( stamp ) );
 		std::filesystem::create_directories( path, error );
 		m_folder = path.u8string( );
 		if( !m_store.open( m_folder.c_str( ) ) )
@@ -128,15 +130,23 @@ namespace p2sr::sandbox {
 		std::uint32_t total{ };
 		for( std::size_t index = 0; !imported && index < sizeof( chambers ) / sizeof( chambers[ 0 ] ); ++index ) {
 			const sample_chamber_t& chamber  = chambers[ index ];
-			const std::int32_t      finished = chamber.m_attempts < static_cast< std::int32_t >( finished_count ) ? chamber.m_attempts : static_cast< std::int32_t >( finished_count );
+			const std::int32_t      finished = chamber.m_attempts < static_cast< std::int32_t >( finished_count )
+			                                       ? chamber.m_attempts
+			                                       : static_cast< std::int32_t >( finished_count );
 			for( std::int32_t reset = 0; reset < chamber.m_attempts - finished; ++reset )
 				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::reset, 120 + reset ), nullptr, 0 );
 			for( std::int32_t run = 0; run < finished; ++run ) {
 				const double noise   = std::sin( ( run + 1 ) * 12.9898 + ( index + 1 ) * 78.233 ) * 43758.5453;
 				const double pb      = chamber.m_pb + m_longer;
 				const double spread  = std::min( 2.0, chamber.m_pb * 0.08 );
-				const double seconds = static_cast< std::size_t >( run ) == pb_attempt ? pb : pb + 0.05 + ( noise - std::floor( noise ) ) * spread;
-				m_store.record_attempt( attempt( chamber.m_map, attempt_result_t::finished, ticks( seconds ), static_cast< std::int64_t >( finished_count - static_cast< std::size_t >( run ) ) * 86400 ), nullptr, 0 );
+				const double seconds = static_cast< std::size_t >( run ) == pb_attempt
+				                           ? pb
+				                           : pb + 0.05 + ( noise - std::floor( noise ) ) * spread;
+				m_store.record_attempt(
+				    attempt( chamber.m_map, attempt_result_t::finished, ticks( seconds ),
+				             static_cast< std::int64_t >( finished_count - static_cast< std::size_t >( run ) ) *
+				                 86400 ),
+				    nullptr, 0 );
 			}
 			total += static_cast< std::uint32_t >( chamber.m_attempts );
 		}
@@ -148,8 +158,10 @@ namespace p2sr::sandbox {
 		chamber_stats_t         last{ };
 		if( imported )
 			import_times( );
-		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( incinerator.m_map, timer::cm_category, last ) ||
-		                                                         ( imported ? last.m_board_pb_ticks == no_time : last.m_attempts < static_cast< std::uint32_t >( incinerator.m_attempts ) ) ) )
+		while( std::chrono::steady_clock::now( ) < deadline &&
+		       ( !m_store.chamber( incinerator.m_map, timer::cm_category, last ) ||
+		         ( imported ? last.m_board_pb_ticks == no_time
+		                    : last.m_attempts < static_cast< std::uint32_t >( incinerator.m_attempts ) ) ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 		if( imported )
 			std::printf( "sample store: imported from the boards\n" );
@@ -176,20 +188,19 @@ namespace p2sr::sandbox {
 	}
 
 	cm::cm_actions_t SampleChambers::actions( ) {
-		cm::cm_actions_t actions{ nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, &pending, nullptr, this };
+		cm::cm_actions_t actions{ nullptr,      nullptr,  nullptr,    nullptr,      &board,  &feature,
+		                          &set_feature, &panel,   &watch_run, &watch_video, nullptr, &compare_run,
+		                          &revision,    &history, nullptr,    &pending,     nullptr, this };
 		// the sample knows every coop player's robot at once (#1100).
-		actions.m_partner_ready = []( void*, const char*, std::int64_t ) {
-			return cm::partner_ready_t::ready;
-		};
+		actions.m_partner_ready    = []( void*, const char*, std::int64_t ) { return cm::partner_ready_t::ready; };
 		actions.m_practice_partner = &practice_partner;
-		actions.m_partner_offered  = []( void* ) {
-            return true;
-		};
+		actions.m_partner_offered  = []( void* ) { return true; };
 		// a few runners on each board are Steam friends (the first places,
 		// the players of the sample finish screen's friends, and some partners).
 		actions.m_friend_ids = []( void*, std::vector< std::uint64_t >& ids ) {
-			ids = { 76561198000100001ull, 76561198000100003ull, 76561198000100005ull, 76561198000100014ull, 76561198000100055ull, 76561198000100080ull,
-			        76561198000200002ull, 76561198000200003ull, 76561198000200007ull, 76561198000200064ull };
+			ids = { 76561198000100001ull, 76561198000100003ull, 76561198000100005ull, 76561198000100014ull,
+			        76561198000100055ull, 76561198000100080ull, 76561198000200002ull, 76561198000200003ull,
+			        76561198000200007ull, 76561198000200064ull };
 			return true;
 		};
 		// every runner has a picture but the ninth, whose Steam has none.
@@ -203,8 +214,7 @@ namespace p2sr::sandbox {
 		return actions;
 	}
 
-	SampleCm::SampleCm( Ui& ui )
-	    : m_ui( ui ), m_chambers( ui ) {
+	SampleCm::SampleCm( Ui& ui ) : m_ui( ui ), m_chambers( ui ) {
 	}
 
 	SampleCm::~SampleCm( ) {
@@ -212,13 +222,15 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board, bool press_play ) {
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times,
+	                      bool loading, bool board, bool press_play ) {
 		if( !m_chambers.start( m_events, imported, long_times ) )
 			return false;
 
 		// the browser selects Portal Carousel: it is the chamber Continue offers.
 		Config&            config  = m_chambers.config( );
-		const setting_id_t chamber = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+		const setting_id_t chamber = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
+		                                           "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 		config.set_text( chamber, stats.empty( ) ? "sp_a1_intro2" : stats.c_str( ) );
 
 		cm::CmScreen::sources_t sources{ };
@@ -261,10 +273,11 @@ namespace p2sr::sandbox {
             feature_flags_t available{ };
             available.fill( true );
             run_mode::game_setup_t game{ };
-            game.m_cheats     = sample.m_cheats;
-            setup.m_values    = default_features( );
-            setup.m_badge     = run_mode::make_badge( run_mode_t::run, setup.m_values, available, false, sample.m_modpacks, game );
-            setup.m_mode      = run_mode_t::run;
+            game.m_cheats  = sample.m_cheats;
+            setup.m_values = default_features( );
+            setup.m_badge  = run_mode::make_badge( run_mode_t::run, setup.m_values, available, false, sample.m_modpacks,
+			                                          game );
+            setup.m_mode   = run_mode_t::run;
             setup.m_available = available;
 		};
 		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
@@ -296,7 +309,8 @@ namespace p2sr::sandbox {
 	// --cm play there is no check, and the start runs at once.
 	bool SampleCm::play( void* context, const char* map ) {
 		preflight::PreflightScreen* check = static_cast< SampleChambers* >( context )->check( );
-		return check ? check->start( { &start_chamber, context, map, nullptr } ) : start_chamber( context, map, nullptr );
+		return check ? check->start( { &start_chamber, context, map, nullptr } )
+		             : start_chamber( context, map, nullptr );
 	}
 
 	bool SampleCm::start_chamber( void* context, const char* map, const char* ) {
@@ -341,25 +355,33 @@ namespace p2sr::sandbox {
 				const double                share = places > 1 ? static_cast< double >( place ) / ( places - 1 ) : 0.0;
 				entry                             = { };
 				entry.m_rank                      = place + 1;
-				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? pb : record + ( slowest - record ) * std::pow( share, 0.6 ) ) * 100.0 ) );
-				entry.m_runner_count              = 1;
-				entry.m_portals                   = -1;
-				leaderboard::runner_t& runner     = entry.m_runners[ 0 ];
+				entry.m_score                     = static_cast< std::int32_t >(
+                    std::lround( ( you ? pb : record + ( slowest - record ) * std::pow( share, 0.6 ) ) * 100.0 ) );
+				entry.m_runner_count          = 1;
+				entry.m_portals               = -1;
+				leaderboard::runner_t& runner = entry.m_runners[ 0 ];
 				if( you ) {
 					copy_text( runner.m_profile, sample_profile );
 					copy_text( runner.m_name, "You" );
 				} else {
 					// made-up profiles, never the player's.
-					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800010%04d", static_cast< int >( place ) );
+					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800010%04d",
+					               static_cast< int >( place ) );
 					if( place == 0 )
 						copy_text( runner.m_name, chamber.m_holder );
 					else
-						std::snprintf( runner.m_name, sizeof( runner.m_name ), "%s %d", runner_names[ static_cast< std::size_t >( place ) % ( sizeof( runner_names ) / sizeof( runner_names[ 0 ] ) ) ], static_cast< int >( place + 1 ) );
+						std::snprintf( runner.m_name, sizeof( runner.m_name ), "%s %d",
+						               runner_names[ static_cast< std::size_t >( place ) %
+						                             ( sizeof( runner_names ) / sizeof( runner_names[ 0 ] ) ) ],
+						               static_cast< int >( place + 1 ) );
 				}
 				// most runs have a demo; some a video too.
 				runner.m_demo_id = place % 7 == 3 ? 0 : 100000 + place;
 				// the faster runs are the older ones.
-				std::snprintf( entry.m_timestamp, sizeof( entry.m_timestamp ), "%04u-%02u-%02uT18:00:00", ( 2026u - static_cast< unsigned >( place ) / 12u ) % 10000u, 12u - static_cast< unsigned >( place ) % 12u, 1u + static_cast< unsigned >( place ) * 7u % 28u );
+				std::snprintf( entry.m_timestamp, sizeof( entry.m_timestamp ), "%04u-%02u-%02uT18:00:00",
+				               ( 2026u - static_cast< unsigned >( place ) / 12u ) % 10000u,
+				               12u - static_cast< unsigned >( place ) % 12u,
+				               1u + static_cast< unsigned >( place ) * 7u % 28u );
 				// coop runs have two, whose host older ones don't name.
 				if( std::strncmp( chamber.m_map, "mp_", 3 ) == 0 ) {
 					entry.m_runner_count = 2;
@@ -367,28 +389,35 @@ namespace p2sr::sandbox {
 					if( place == 0 )
 						copy_text( entry.m_runners[ 1 ].m_name, coop_holder );
 					else
-						std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ), place == 1 ? "Partner with a very long name %d" : "Partner %d", static_cast< int >( place + 1 ) );
+						std::snprintf( entry.m_runners[ 1 ].m_name, sizeof( entry.m_runners[ 1 ].m_name ),
+						               place == 1 ? "Partner with a very long name %d" : "Partner %d",
+						               static_cast< int >( place + 1 ) );
 					// each player of a coop run has their own demo.
 					runner.m_demo_id               = 100000 + place;
 					entry.m_runners[ 1 ].m_demo_id = 200000 + place;
-					std::snprintf( entry.m_runners[ 1 ].m_profile, sizeof( entry.m_runners[ 1 ].m_profile ), "7656119800020%04d", static_cast< int >( place ) );
+					std::snprintf( entry.m_runners[ 1 ].m_profile, sizeof( entry.m_runners[ 1 ].m_profile ),
+					               "7656119800020%04d", static_cast< int >( place ) );
 					// some partners uploaded a video of their own (#1100).
 					if( place % 4 == 1 )
-						std::snprintf( entry.m_runners[ 1 ].m_youtube_id, sizeof( entry.m_runners[ 1 ].m_youtube_id ), "partner%04d", static_cast< int >( place ) );
+						std::snprintf( entry.m_runners[ 1 ].m_youtube_id, sizeof( entry.m_runners[ 1 ].m_youtube_id ),
+						               "partner%04d", static_cast< int >( place ) );
 				}
 				if( place % 3 == 0 )
-					std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d", static_cast< int >( place ) );
+					std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d",
+					               static_cast< int >( place ) );
 			}
 			// the player's own time keeps the board in order.
-			std::sort( entries.begin( ), entries.end( ), []( const leaderboard::board_entry_t& left, const leaderboard::board_entry_t& right ) {
-				return left.m_score < right.m_score;
-			} );
+			std::sort( entries.begin( ), entries.end( ),
+			           []( const leaderboard::board_entry_t& left, const leaderboard::board_entry_t& right ) {
+				           return left.m_score < right.m_score;
+			           } );
 			for( std::size_t place = 0; place < entries.size( ); ++place )
 				entries[ place ].m_rank = static_cast< std::int32_t >( place + 1 );
 
 			// Wakeup is shown as an old answer, the way an offline board reads.
 			const bool stale = std::strcmp( chamber.m_map, "sp_a1_wakeup" ) == 0;
-			m_boards.set_board( chamber.m_map, std::move( entries ), stale ? board_status_t::stale : board_status_t::ok, leaderboard::source_t::new_boards, unix_time( ) - ( stale ? 3 * 60 * 60 : 30 ) );
+			m_boards.set_board( chamber.m_map, std::move( entries ), stale ? board_status_t::stale : board_status_t::ok,
+			                    leaderboard::source_t::new_boards, unix_time( ) - ( stale ? 3 * 60 * 60 : 30 ) );
 		}
 		if( !own_times )
 			return;
@@ -427,7 +456,8 @@ namespace p2sr::sandbox {
 
 			leaderboard::score_t score{ };
 			copy_text( score.m_map, id );
-			std::snprintf( score.m_timestamp, sizeof( score.m_timestamp ), "2026-11-%02uT18:%02u:00", static_cast< unsigned >( 2 + index * 3 ), static_cast< unsigned >( index * 7 ) );
+			std::snprintf( score.m_timestamp, sizeof( score.m_timestamp ), "2026-11-%02uT18:%02u:00",
+			               static_cast< unsigned >( 2 + index * 3 ), static_cast< unsigned >( index * 7 ) );
 			score.m_score = static_cast< std::int32_t >( std::lround( chamber.m_pb * 100.0 ) );
 			scores.push_back( score );
 		}
@@ -445,14 +475,16 @@ namespace p2sr::sandbox {
 		std::vector< pb_t >       history;
 		boards::import_pbs( scores, pbs );
 		boards::import_history( "sp_a1_intro2", changes, history );
-		m_store.import_board( timer::cm_category, pbs.data( ), pbs.size( ), history.data( ), history.size( ), nullptr, 0 );
+		m_store.import_board( timer::cm_category, pbs.data( ), pbs.size( ), history.data( ), history.size( ), nullptr,
+		                      0 );
 	}
 
 	bool SampleChambers::pending( void* context, const char*, bool ) {
 		return static_cast< SampleChambers* >( context )->m_frames_left > 0;
 	}
 
-	std::size_t SampleChambers::history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
+	std::size_t SampleChambers::history( void* context, const char* map, cm::pb_record_t* records,
+	                                     std::size_t capacity ) {
 		return static_cast< SampleChambers* >( context )->m_boards.history( map, records, capacity );
 	}
 
@@ -506,7 +538,8 @@ namespace p2sr::sandbox {
 			return false;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", picked.m_runners[ runner ] );
+		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now",
+		               picked.m_runners[ runner ] );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}
@@ -522,7 +555,8 @@ namespace p2sr::sandbox {
 			return false;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", picked.m_coop ? picked.m_runners[ runner ] : picked.m_name );
+		std::snprintf( text, sizeof( text ), "The browser would open %s's video now",
+		               picked.m_coop ? picked.m_runners[ runner ] : picked.m_name );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
 	}

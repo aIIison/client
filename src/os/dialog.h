@@ -14,5 +14,6 @@ namespace p2sr::os {
 
 	// heading over text, then the two choices. a choice's first line is its
 	// button, a second line after '\n' the note under it. UTF-8.
-	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second, std::string& problem );
+	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second,
+	                  std::string& problem );
 }

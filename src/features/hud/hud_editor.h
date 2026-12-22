@@ -94,8 +94,9 @@ namespace p2sr::hud {
 
 	// one row of the options panel: an option of the selected element.
 	struct editor_option_t {
-		std::int32_t m_index;          // in the element's values (hud_options.h)
-		char         m_heading[ 16 ];  // "Look" over the common options, the group's (option_t::m_group) or "Content" over the element's; else ""
+		std::int32_t m_index;  // in the element's values (hud_options.h)
+		char         m_heading
+		    [ 16 ];  // "Look" over the common options, the group's (option_t::m_group) or "Content" over the element's; else ""
 		char         m_label[ 32 ];
 		std::int32_t m_type;         // option_type_t
 		bool         m_on;           // a toggle's value
@@ -136,7 +137,8 @@ namespace p2sr::hud {
 
 		// an element's content size and the screen's in pixels; false while
 		// it has none. Ui::hud_element_size unless a test sets its own.
-		using measure_fn_t = bool ( * )( void* context, const char* id, float& width, float& height, float& screen_width, float& screen_height );
+		using measure_fn_t = bool ( * )( void* context, const char* id, float& width, float& height,
+		                                 float& screen_width, float& screen_height );
 
 		// called once the editor closed; saved is false after Cancel.
 		using closed_fn_t = void ( * )( void* context, bool saved );
@@ -447,7 +449,8 @@ namespace p2sr::hud {
 		// the Share panel's actions (share::panel_actions_t).
 		static void share_name( void* context, std::string& name );
 		static bool share_export( void* context, const std::string& name, std::string& payload, std::string& error );
-		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary,
+		                           std::string& error );
 		static bool share_keep( void* context, const std::string& name, std::string& error );
 		static void share_drop( void* context );
 		static void share_opening( void* context );
@@ -521,17 +524,17 @@ namespace p2sr::hud {
 		bool                                       m_options_shown{ };
 		bool                                       m_options_left{ };
 		std::int32_t                               m_options_serial{ };
-		std::int32_t                               m_focused_option{ -1 };  // in the selected element's values; -1 for none
-		bool                                       m_has_selection{ };
-		bool                                       m_bar_bottom{ };
-		bool                                       m_bar_hidden{ };
-		bool                                       m_bar_passive{ };
-		std::int32_t                               m_layout{ };         // layout_id_t: the one edited
-		std::int32_t                               m_active_layout{ };  // layout_id_t: the one the mode uses
-		bool                                       m_all_layouts{ };    // Edit all layouts: edits land in every layout
-		bool                                       m_can_undo{ };
-		char                                       m_selected_label[ 48 ]{ };
-		char                                       m_selected_detail[ 64 ]{ };
+		std::int32_t m_focused_option{ -1 };  // in the selected element's values; -1 for none
+		bool         m_has_selection{ };
+		bool         m_bar_bottom{ };
+		bool         m_bar_hidden{ };
+		bool         m_bar_passive{ };
+		std::int32_t m_layout{ };         // layout_id_t: the one edited
+		std::int32_t m_active_layout{ };  // layout_id_t: the one the mode uses
+		bool         m_all_layouts{ };    // Edit all layouts: edits land in every layout
+		bool         m_can_undo{ };
+		char         m_selected_label[ 48 ]{ };
+		char         m_selected_detail[ 64 ]{ };
 
 		// the picker and its bound values.
 		ElementPicker m_picker;

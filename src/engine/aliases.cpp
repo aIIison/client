@@ -7,13 +7,16 @@
 
 namespace p2sr {
 
-	static_assert( sizeof( void* ) != 4 || offsetof( cmd_alias_t, m_value ) == 0x24, "cmdalias_t's value follows its 32-byte name (docs/re/console.md)" );
+	static_assert( sizeof( void* ) != 4 || offsetof( cmd_alias_t, m_value ) == 0x24,
+	               "cmdalias_t's value follows its 32-byte name (docs/re/console.md)" );
 
-	bool Aliases::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, const char*& problem ) noexcept {
+	bool Aliases::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+	                       const char*& problem ) noexcept {
 		problem = nullptr;
 		m_head  = nullptr;
 		if( !signatures.alias_command || !signatures.xref_alias_list ) {
-			problem = "aliases: the game's alias list isn't known on this OS; a key bound to an alias records no Action commands in a run's demo";
+			problem = "aliases: the game's alias list isn't known on this OS; a key bound to an alias records no "
+			          "Action commands in a run's demo";
 			return false;
 		}
 
@@ -21,7 +24,8 @@ namespace p2sr {
 		const Address command = modules.m_engine.find( signatures.alias_command );
 		const Address head    = command ? command.operand( signatures.xref_alias_list ) : Address{ };
 		if( !head || !modules.m_engine.contains( head, sizeof( void* ) ) ) {
-			problem = "aliases: the game's alias list wasn't found; a key bound to an alias records no Action commands in a run's demo";
+			problem = "aliases: the game's alias list wasn't found; a key bound to an alias records no Action commands "
+			          "in a run's demo";
 			return false;
 		}
 
@@ -55,12 +59,15 @@ namespace p2sr {
 			return text;
 		}
 
-		void expand( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit, void* visit_context, int depth ) noexcept {
+		void expand( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit,
+		             void* visit_context, int depth ) noexcept {
 			command = trimmed( command );
 			if( command.empty( ) )
 				return;
 
-			const char* runs = value && depth < max_alias_depth ? value( value_context, command.substr( 0, command.find_first_of( " \t" ) ) ) : nullptr;
+			const char* runs = value && depth < max_alias_depth
+			                       ? value( value_context, command.substr( 0, command.find_first_of( " \t" ) ) )
+			                       : nullptr;
 			if( !runs ) {
 				visit( visit_context, command );
 				return;
@@ -75,7 +82,8 @@ namespace p2sr {
 				if( letter == '"' )
 					quoted = !quoted;
 				else if( ( letter == ';' && !quoted ) || letter == '\n' || index == rest.size( ) ) {
-					expand( rest.substr( start, index - start ), value, value_context, visit, visit_context, depth + 1 );
+					expand( rest.substr( start, index - start ), value, value_context, visit, visit_context,
+					        depth + 1 );
 					start  = index + 1;
 					quoted = false;
 				}
@@ -83,7 +91,8 @@ namespace p2sr {
 		}
 	}
 
-	void expand_aliases( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit, void* visit_context ) noexcept {
+	void expand_aliases( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit,
+	                     void* visit_context ) noexcept {
 		expand( command, value, value_context, visit, visit_context, 0 );
 	}
 }

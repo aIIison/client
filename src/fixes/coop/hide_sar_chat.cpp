@@ -138,8 +138,8 @@ namespace p2sr {
 
 		// the sender's index and the chat flag, then the format and the name.
 		std::uint8_t byte{ };
-		return read_byte( reader, byte ) && read_byte( reader, byte ) && read_string( reader, nullptr, 0 ) && read_string( reader, nullptr, 0 ) &&
-		       read_string( reader, out, size );
+		return read_byte( reader, byte ) && read_byte( reader, byte ) && read_string( reader, nullptr, 0 ) &&
+		       read_string( reader, nullptr, 0 ) && read_string( reader, out, size );
 	}
 
 	HideSarChat::~HideSarChat( ) {
@@ -174,7 +174,8 @@ namespace p2sr {
 	// reads the message's text from a copy of the bf_read's state; a message
 	// that can't be read is shown, as the game would show it.
 	bool HideSarChat::hides( const sdk::bf_read& message ) const noexcept {
-		const bit_reader_t reader{ message.m_nInBufWord, message.m_nBitsAvail, message.m_pDataIn, message.m_pBufferEnd };
+		const bit_reader_t reader{ message.m_nInBufWord, message.m_nBitsAvail, message.m_pDataIn,
+		                           message.m_pBufferEnd };
 		char               text[ max_text ]{ };
 		return say_text2_text( reader, text, sizeof( text ) ) && sar_chat_line( text );
 	}
@@ -190,7 +191,8 @@ namespace p2sr {
 				// one line for the game's whole session, so the console stays
 				// free of SAR's traffic; the game tests read it.
 				if( hide->m_hidden.fetch_add( 1, std::memory_order_relaxed ) == 0 )
-					console_detail( "[p2sr] hide_sar_chat: a SourceAutoRecord sync line came in and was kept out of the chat; later ones are hidden without a line\n" );
+					console_detail( "[p2sr] hide_sar_chat: a SourceAutoRecord sync line came in and was kept out of "
+					                "the chat; later ones are hidden without a line\n" );
 				return;
 			}
 		}

@@ -80,7 +80,8 @@ namespace p2sr {
 
 		static LoadHooks* m_instance;
 
-		static void P2SR_THISCALL_HOOK OnLevelLoadingStarted( void* self P2SR_EDX, const char* level, bool local_server );
+		static void P2SR_THISCALL_HOOK OnLevelLoadingStarted( void* self P2SR_EDX, const char* level,
+		                                                      bool local_server );
 		static void P2SR_THISCALL_HOOK OnLevelLoadingFinished( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK UpdateProgressBar( void* self P2SR_EDX, std::int32_t stage );
 

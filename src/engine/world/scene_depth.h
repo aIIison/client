@@ -53,8 +53,9 @@ namespace p2sr {
 		// the call in client's RenderView, on the game thread. false (the
 		// overlay is drawn whole) without it, the material system's call
 		// queue or a drawer; problem says which.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::IMaterialSystem* materials, ScreenLines* lines,
-		              project_fn_t project, void* project_context, const char*& problem );
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+		              sdk::IMaterialSystem* materials, ScreenLines* lines, project_fn_t project, void* project_context,
+		              const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {

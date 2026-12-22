@@ -21,8 +21,10 @@ namespace p2sr {
 	};
 
 	// RmlUi's premultiplied RGBA colour to D3D9's ARGB.
-	inline D3DCOLOR to_d3d_colour( std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha ) noexcept {
-		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) | ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
+	inline D3DCOLOR to_d3d_colour( std::uint8_t red, std::uint8_t green, std::uint8_t blue,
+	                               std::uint8_t alpha ) noexcept {
+		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) |
+		       ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
 	}
 
 	// a world drawing colour (straight 0xAARRGGBB, shape_vertex_t) as D3D9's
@@ -32,7 +34,8 @@ namespace p2sr {
 		const auto          channel = [ alpha ]( std::uint32_t value ) {
             return static_cast< std::uint8_t >( ( value & 0xFFu ) * alpha / 255u );
 		};
-		return to_d3d_colour( channel( colour >> 16 ), channel( colour >> 8 ), channel( colour ), static_cast< std::uint8_t >( alpha ) );
+		return to_d3d_colour( channel( colour >> 16 ), channel( colour >> 8 ), channel( colour ),
+		                      static_cast< std::uint8_t >( alpha ) );
 	}
 
 	// the orthographic projection for a target of width x height pixels, with
@@ -74,7 +77,8 @@ namespace p2sr {
 		// for none) modulated by their colours, m_u and m_v its coordinates.
 		// the vertices go through a buffer made once. clip: only inside that
 		// rect (a split-screen view); null for anywhere.
-		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture, const screen_view_t* clip = nullptr );
+		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture,
+		                  const screen_view_t* clip = nullptr );
 
 		// the world overlay against the scene's depth, outside a
 		// frame, on the thread that renders, where the 3D view ended: the
@@ -150,14 +154,17 @@ namespace p2sr {
 		}
 
 		// Rml::RenderInterface
-		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) override;
-		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture ) override;
+		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices,
+		                                             Rml::Span< const int >         indices ) override;
+		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,
+		                                            Rml::TextureHandle texture ) override;
 		void                        ReleaseGeometry( Rml::CompiledGeometryHandle geometry ) override;
-		Rml::TextureHandle          LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) override;
-		Rml::TextureHandle          GenerateTexture( Rml::Span< const Rml::byte > source, Rml::Vector2i source_dimensions ) override;
-		void                        ReleaseTexture( Rml::TextureHandle texture ) override;
-		void                        EnableScissorRegion( bool enable ) override;
-		void                        SetScissorRegion( Rml::Rectanglei region ) override;
+		Rml::TextureHandle LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) override;
+		Rml::TextureHandle GenerateTexture( Rml::Span< const Rml::byte > source,
+		                                    Rml::Vector2i                source_dimensions ) override;
+		void               ReleaseTexture( Rml::TextureHandle texture ) override;
+		void               EnableScissorRegion( bool enable ) override;
+		void               SetScissorRegion( Rml::Rectanglei region ) override;
 		// transformed elements (the menu backgrounds' slow pan and zoom).
 		// clip masks aren't drawn, so a transformed element isn't clipped
 		// by an ancestor's overflow.
@@ -169,9 +176,10 @@ namespace p2sr {
 		// back buffer, made on first use and kept until a Reset or a resize;
 		// past max_layers deep, or if one can't be made, the content is
 		// drawn straight into the layer below.
-		Rml::LayerHandle          PushLayer( ) override;
-		void                      CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode, Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
-		void                      PopLayer( ) override;
+		Rml::LayerHandle PushLayer( ) override;
+		void CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode,
+		                      Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
+		void PopLayer( ) override;
 		Rml::CompiledFilterHandle CompileFilter( const Rml::String& name, const Rml::Dictionary& parameters ) override;
 		void                      ReleaseFilter( Rml::CompiledFilterHandle filter ) override;
 

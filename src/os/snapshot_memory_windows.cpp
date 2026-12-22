@@ -11,8 +11,8 @@ namespace p2sr::os {
 
 		bool writable_protection( DWORD protection ) noexcept {
 			const DWORD base = protection & 0xff;
-			return !( protection & PAGE_GUARD ) &&
-			       ( base == PAGE_READWRITE || base == PAGE_EXECUTE_READWRITE || base == PAGE_WRITECOPY || base == PAGE_EXECUTE_WRITECOPY );
+			return !( protection & PAGE_GUARD ) && ( base == PAGE_READWRITE || base == PAGE_EXECUTE_READWRITE ||
+			                                         base == PAGE_WRITECOPY || base == PAGE_EXECUTE_WRITECOPY );
 		}
 
 		// the threads suspend_other_threads stopped, until they are resumed.
@@ -23,7 +23,8 @@ namespace p2sr::os {
 		// NtGetNextThread walks the threads of one process. toolhelp walks
 		// every thread of the system and remaps its snapshot at each step,
 		// which takes tens of milliseconds with Steam and a browser open.
-		using next_thread_fn_t = LONG( NTAPI* )( HANDLE process, HANDLE thread, ACCESS_MASK access, ULONG attributes, ULONG flags, PHANDLE next );
+		using next_thread_fn_t = LONG( NTAPI* )( HANDLE process, HANDLE thread, ACCESS_MASK access, ULONG attributes,
+		                                         ULONG flags, PHANDLE next );
 
 		// where a thread's thread-local slots are (TlsAlloc): 64 in its TEB,
 		// the rest in a block made when one of them is first set. winternl.h
@@ -43,19 +44,23 @@ namespace p2sr::os {
 			LONG          m_priority;
 			LONG          m_base_priority;
 		};
-		using query_thread_fn_t = LONG( NTAPI* )( HANDLE thread, ULONG information, PVOID out, ULONG size, PULONG written );
+		using query_thread_fn_t = LONG( NTAPI* )( HANDLE thread, ULONG information, PVOID out, ULONG size,
+		                                          PULONG written );
 
 		std::uint8_t* teb_of( HANDLE thread ) noexcept {
-			static const auto          query = reinterpret_cast< query_thread_fn_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtQueryInformationThread" ) );
+			static const auto query = reinterpret_cast< query_thread_fn_t >(
+			    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtQueryInformationThread" ) );
 			thread_basic_information_t information{ };
-			return query && query( thread, 0, &information, sizeof( information ), nullptr ) >= 0 ? information.m_teb : nullptr;
+			return query && query( thread, 0, &information, sizeof( information ), nullptr ) >= 0 ? information.m_teb
+			                                                                                      : nullptr;
 		}
 
 		// visit( thread id, slot index, slot ) for every slot of the caller and
 		// the stopped threads that points into [start, end).
 		template < typename visit_t >
 		void each_thread_pointer( std::uintptr_t start, std::uintptr_t end, const visit_t& visit ) noexcept {
-			const auto each = [ & ]( std::uint32_t thread, std::uintptr_t* slots, std::size_t count, std::size_t first ) {
+			const auto each = [ & ]( std::uint32_t thread, std::uintptr_t* slots, std::size_t count,
+			                         std::size_t first ) {
 				for( std::size_t index = 0; index < count; ++index )
 					if( slots[ index ] >= start && slots[ index ] < end )
 						visit( thread, static_cast< std::uint32_t >( first + index ), slots[ index ] );
@@ -88,8 +93,9 @@ namespace p2sr::os {
 			ULONG                   m_size;
 		};
 
-		using dll_notification_fn_t          = VOID( CALLBACK* )( ULONG reason, const dll_notification_t* data, PVOID context );
-		using register_dll_notification_fn_t = LONG( NTAPI* )( ULONG flags, dll_notification_fn_t callback, PVOID context, PVOID* cookie );
+		using dll_notification_fn_t = VOID( CALLBACK* )( ULONG reason, const dll_notification_t* data, PVOID context );
+		using register_dll_notification_fn_t = LONG( NTAPI* )( ULONG flags, dll_notification_fn_t callback,
+		                                                       PVOID context, PVOID* cookie );
 		constexpr ULONG dll_loaded{ 1 };
 
 		// everyone watching, in the order they asked. they all ask before the
@@ -122,7 +128,8 @@ namespace p2sr::os {
 			}
 
 			for( std::size_t index = 0; index < watches; ++index )
-				g_library_watches[ index ].m_loaded( name, reinterpret_cast< std::uintptr_t >( data->m_base ), data->m_size, g_library_watches[ index ].m_context );
+				g_library_watches[ index ].m_loaded( name, reinterpret_cast< std::uintptr_t >( data->m_base ),
+				                                     data->m_size, g_library_watches[ index ].m_context );
 		}
 
 	}
@@ -135,8 +142,9 @@ namespace p2sr::os {
 		pages.m_base       = reinterpret_cast< std::uintptr_t >( info.BaseAddress );
 		pages.m_size       = info.RegionSize;
 		pages.m_allocation = reinterpret_cast< std::uintptr_t >( info.AllocationBase );
-		pages.m_state      = info.State == MEM_COMMIT ? page_state_t::committed : info.State == MEM_RESERVE ? page_state_t::reserved
-		                                                                                                    : page_state_t::free;
+		pages.m_state      = info.State == MEM_COMMIT    ? page_state_t::committed
+		                     : info.State == MEM_RESERVE ? page_state_t::reserved
+		                                                 : page_state_t::free;
 		pages.m_image      = info.Type == MEM_IMAGE;
 		pages.m_writable   = info.State == MEM_COMMIT && writable_protection( info.Protect );
 		return true;
@@ -154,11 +162,13 @@ namespace p2sr::os {
 		return true;
 	}
 
-	std::size_t written_pages( const void* start, std::size_t size, std::uintptr_t* out, std::size_t max, bool& overflow ) noexcept {
+	std::size_t written_pages( const void* start, std::size_t size, std::uintptr_t* out, std::size_t max,
+	                           bool& overflow ) noexcept {
 		ULONG_PTR count{ max };
 		DWORD     granularity{ };
 		overflow = false;
-		if( GetWriteWatch( 0, const_cast< void* >( start ), size, reinterpret_cast< PVOID* >( out ), &count, &granularity ) != 0 ) {
+		if( GetWriteWatch( 0, const_cast< void* >( start ), size, reinterpret_cast< PVOID* >( out ), &count,
+		                   &granularity ) != 0 ) {
 			overflow = true;
 			return 0;
 		}
@@ -173,7 +183,8 @@ namespace p2sr::os {
 	}
 
 	void* create_store( std::size_t size ) noexcept {
-		return CreateFileMappingA( INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, static_cast< DWORD >( size ), nullptr );
+		return CreateFileMappingA( INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, static_cast< DWORD >( size ),
+		                           nullptr );
 	}
 
 	void close_store( void* store ) noexcept {
@@ -197,8 +208,9 @@ namespace p2sr::os {
 	}
 
 	std::size_t suspend_other_threads( const std::uint32_t* keep, std::size_t keep_count ) noexcept {
-		static const auto next_thread = reinterpret_cast< next_thread_fn_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtGetNextThread" ) );
-		g_suspended_count             = 0;
+		static const auto next_thread = reinterpret_cast< next_thread_fn_t >(
+		    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtGetNextThread" ) );
+		g_suspended_count = 0;
 		if( !next_thread )
 			return 0;
 
@@ -248,7 +260,8 @@ namespace p2sr::os {
 		g_suspended_count = 0;
 	}
 
-	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out, std::size_t max ) noexcept {
+	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out,
+	                             std::size_t max ) noexcept {
 		std::size_t count = 0;
 		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
 			if( count < max )
@@ -257,7 +270,8 @@ namespace p2sr::os {
 		return count;
 	}
 
-	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved, std::size_t count ) noexcept {
+	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved,
+	                              std::size_t count ) noexcept {
 		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
 			std::uintptr_t then = 0;
 			for( std::size_t index = 0; index < count; ++index )
@@ -275,8 +289,9 @@ namespace p2sr::os {
 		// one notification for the life of the process, taken by the first
 		// watch; the later ones join its list.
 		if( !count ) {
-			const auto register_notification = reinterpret_cast< register_dll_notification_fn_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "LdrRegisterDllNotification" ) );
-			PVOID      cookie{ };
+			const auto register_notification = reinterpret_cast< register_dll_notification_fn_t >(
+			    GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "LdrRegisterDllNotification" ) );
+			PVOID cookie{ };
 			if( !register_notification || register_notification( 0, &on_dll_notification, nullptr, &cookie ) != 0 )
 				return false;
 		}
@@ -313,7 +328,7 @@ namespace p2sr::os {
 			std::size_t index   = 0;
 			for( ; index + 1 < size && name[ index ]; ++index ) {
 				const char character = name[ index ];
-				out[ index ]         = character >= 'A' && character <= 'Z' ? static_cast< char >( character + 32 ) : character;
+				out[ index ] = character >= 'A' && character <= 'Z' ? static_cast< char >( character + 32 ) : character;
 			}
 			out[ index ] = '\0';
 		} __except( EXCEPTION_EXECUTE_HANDLER ) {
@@ -326,7 +341,8 @@ namespace p2sr::os {
 		LARGE_INTEGER zero{ };
 		LARGE_INTEGER at{ };
 		LARGE_INTEGER length{ };
-		if( GetFileType( handle ) != FILE_TYPE_DISK || !GetFileSizeEx( handle, &length ) || !SetFilePointerEx( handle, zero, &at, FILE_CURRENT ) )
+		if( GetFileType( handle ) != FILE_TYPE_DISK || !GetFileSizeEx( handle, &length ) ||
+		    !SetFilePointerEx( handle, zero, &at, FILE_CURRENT ) )
 			return false;
 
 		position = at.QuadPart;

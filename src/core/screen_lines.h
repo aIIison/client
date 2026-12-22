@@ -67,7 +67,7 @@ namespace p2sr {
 		std::array< screen_label_t, label_capacity >        m_labels{ };
 		std::size_t                                         m_label_count{ };
 		screen_view_t                                       m_area{ };  // the view it was projected for
-		std::uint8_t                                        m_view{ };  // split screen: 1 + the view's index in its frame; 0 for the only view
+		std::uint8_t m_view{ };  // split screen: 1 + the view's index in its frame; 0 for the only view
 	};
 
 	// the world drawing's frames from the game thread (the engine bridge
@@ -98,7 +98,8 @@ namespace p2sr {
 		screen_frame_t* begin( ) noexcept {
 			for( std::size_t index = 0; index < frame_count; ++index ) {
 				std::uint8_t expected = state_free;
-				if( m_states[ index ].compare_exchange_strong( expected, state_used, std::memory_order_acquire, std::memory_order_relaxed ) ) {
+				if( m_states[ index ].compare_exchange_strong( expected, state_used, std::memory_order_acquire,
+				                                               std::memory_order_relaxed ) ) {
 					m_frames[ index ].m_triangles   = 0;
 					m_frames[ index ].m_label_count = 0;
 					return &m_frames[ index ];
@@ -131,7 +132,8 @@ namespace p2sr {
 		std::uint32_t index_of( const screen_frame_t* frame ) const noexcept {
 			const auto first   = reinterpret_cast< std::uintptr_t >( m_frames.data( ) );
 			const auto address = reinterpret_cast< std::uintptr_t >( frame );
-			if( address < first || ( address - first ) % sizeof( screen_frame_t ) != 0 || ( address - first ) / sizeof( screen_frame_t ) >= frame_count )
+			if( address < first || ( address - first ) % sizeof( screen_frame_t ) != 0 ||
+			    ( address - first ) / sizeof( screen_frame_t ) >= frame_count )
 				return none;
 
 			return static_cast< std::uint32_t >( ( address - first ) / sizeof( screen_frame_t ) );
@@ -143,7 +145,8 @@ namespace p2sr {
 		// the two views' labels show together, from the one frame kept.
 		void show( const screen_frame_t* frame, bool drawn ) noexcept {
 			const std::uint32_t index = index_of( frame );
-			if( index != none && frame->m_view > 1 && m_scene_ready && m_held_scene && m_held != none && m_held != index ) {
+			if( index != none && frame->m_view > 1 && m_scene_ready && m_held_scene && m_held != none &&
+			    m_held != index ) {
 				// the labels go to the frame with triangles, which the UI
 				// composites by; the other frame goes back.
 				screen_frame_t* kept  = &m_frames[ m_held ];
@@ -152,7 +155,8 @@ namespace p2sr {
 					kept  = other;
 					other = &m_frames[ m_held ];
 				}
-				for( std::size_t label = 0; label < other->m_label_count && kept->m_label_count < label_capacity; ++label )
+				for( std::size_t label = 0; label < other->m_label_count && kept->m_label_count < label_capacity;
+				     ++label )
 					kept->m_labels[ kept->m_label_count++ ] = other->m_labels[ label ];
 				if( kept == &m_frames[ index ] )
 					hold( index );  // lets the one held go
@@ -224,7 +228,7 @@ namespace p2sr {
 
 		std::array< screen_frame_t, frame_count >              m_frames{ };
 		std::array< std::atomic< std::uint8_t >, frame_count > m_states{ };
-		std::atomic< std::uint32_t >                           m_latest{ none };  // the newest published frame, not yet taken
+		std::atomic< std::uint32_t > m_latest{ none };  // the newest published frame, not yet taken
 
 		// the render thread's.
 		std::uint32_t m_held{ none };  // the frame on the screen

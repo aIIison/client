@@ -78,9 +78,9 @@ namespace p2sr::demos {
 			return;
 		}
 
-		const auto first = std::find_if( positions.begin( ), positions.end( ), [ start ]( const demo_position_t& position ) {
-			return position.m_tick > start;
-		} );
+		const auto first =
+		    std::find_if( positions.begin( ), positions.end( ),
+		                  [ start ]( const demo_position_t& position ) { return position.m_tick > start; } );
 		positions.erase( positions.begin( ), first - 1 );
 		positions.front( ).m_tick = start;
 	}
@@ -115,7 +115,8 @@ namespace p2sr::demos {
 		std::ifstream file{ std::filesystem::u8path( path ), std::ios::binary };
 		std::string   bytes( server_info_reach, '\0' );
 		file.read( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
-		return recorded_robot( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), static_cast< std::size_t >( file.gcount( ) ) );
+		return recorded_robot( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ),
+		                       static_cast< std::size_t >( file.gcount( ) ) );
 	}
 
 	bool packet_server_tick( const frame_t& frame, std::int32_t& tick ) noexcept {
@@ -127,11 +128,13 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks, bool every ) {
+	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks,
+	                        bool every ) {
 		ticks.clear( );
 		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
 			std::int32_t server{ };
-			if( frame.m_tick >= 0 && ( packet_server_tick( frame, server ) || ( every && any_server_tick( frame, server ) ) ) )
+			if( frame.m_tick >= 0 &&
+			    ( packet_server_tick( frame, server ) || ( every && any_server_tick( frame, server ) ) ) )
 				ticks.push_back( { frame.m_tick, server, frame.m_acknowledged } );
 			return true;
 		} );
@@ -174,7 +177,8 @@ namespace p2sr::demos {
 		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
 			if( frame.m_command == command_sync_tick )
 				synced = true;
-			else if( synced && frame.m_tick > 0 && ( frame.m_command == command_packet || frame.m_command == command_signon ) )
+			else if( synced && frame.m_tick > 0 &&
+			         ( frame.m_command == command_packet || frame.m_command == command_signon ) )
 				tick = frame.m_tick;
 			return tick < 0;
 		} );

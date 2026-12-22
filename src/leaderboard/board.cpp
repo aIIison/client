@@ -41,14 +41,15 @@ namespace p2sr::leaderboard {
 		}
 
 		void read_runner( const json::value_t& data, const char* suffix, runner_t& runner ) {
-			const auto key = [ suffix ]( const char* name ) {
-				return std::string{ name } + suffix;
-			};
+			const auto key = [ suffix ]( const char* name ) { return std::string{ name } + suffix; };
 
-			copy_text( runner.m_profile, sizeof( runner.m_profile ), json::text( data, key( "profile_number" ).c_str( ) ) );
+			copy_text( runner.m_profile, sizeof( runner.m_profile ),
+			           json::text( data, key( "profile_number" ).c_str( ) ) );
 			copy_text( runner.m_name, sizeof( runner.m_name ), json::text( data, key( "user_name" ).c_str( ) ) );
-			copy_text( runner.m_youtube_id, sizeof( runner.m_youtube_id ), json::text( data, key( "youtube_id" ).c_str( ) ) );
-			copy_text( runner.m_autorender_id, sizeof( runner.m_autorender_id ), json::text( data, key( "autorender_id" ).c_str( ) ) );
+			copy_text( runner.m_youtube_id, sizeof( runner.m_youtube_id ),
+			           json::text( data, key( "youtube_id" ).c_str( ) ) );
+			copy_text( runner.m_autorender_id, sizeof( runner.m_autorender_id ),
+			           json::text( data, key( "autorender_id" ).c_str( ) ) );
 			runner.m_demo_id = json::integer( data, key( "demo_id" ).c_str( ) );
 
 			// single player rows call it cl_id; coop rows number it cl_id1/2.
@@ -119,18 +120,21 @@ namespace p2sr::leaderboard {
 	}
 
 	std::string scores_url( const char* base, const char* profile ) {
-		return digits_only( profile ) ? joined( base, std::string{ "/api/v1/profile/scores/" } + profile ) : std::string{ };
+		return digits_only( profile ) ? joined( base, std::string{ "/api/v1/profile/scores/" } + profile )
+		                              : std::string{ };
 	}
 
 	std::string changelog_url( const char* base, const char* profile, const char* map ) {
 		if( !digits_only( profile ) || !digits_only( map ) )
 			return { };
 
-		return joined( base, std::string{ "/api/v1/changelog?profile_number=" } + profile + "&chamber=" + map + "&limit=" + std::to_string( max_changes ) );
+		return joined( base, std::string{ "/api/v1/changelog?profile_number=" } + profile + "&chamber=" + map +
+		                         "&limit=" + std::to_string( max_changes ) );
 	}
 
 	std::string segments_url( const char* base, std::int64_t changelog_id ) {
-		return changelog_id > 0 ? joined( base, "/api/v1/changelog/" + std::to_string( changelog_id ) + "/segments" ) : std::string{ };
+		return changelog_id > 0 ? joined( base, "/api/v1/changelog/" + std::to_string( changelog_id ) + "/segments" )
+		                        : std::string{ };
 	}
 
 	std::string old_chamber_url( const char* base, const char* map ) {
@@ -230,7 +234,8 @@ namespace p2sr::leaderboard {
 			change_t          change{ };
 			change.m_id    = json::integer( item, "id" );
 			change.m_score = static_cast< std::int32_t >( json::integer( item, "score", -1 ) );
-			if( !digits_only( map.c_str( ) ) || change.m_score < 0 || json::boolean( item, "banned" ) || !json::boolean( item, "verified", true ) )
+			if( !digits_only( map.c_str( ) ) || change.m_score < 0 || json::boolean( item, "banned" ) ||
+			    !json::boolean( item, "verified", true ) )
 				continue;
 
 			copy_text( change.m_map, sizeof( change.m_map ), map );
@@ -289,7 +294,8 @@ namespace p2sr::leaderboard {
 			return 0;
 		for( std::size_t index = 0; shape[ index ]; ++index ) {
 			const char character = timestamp[ index ];
-			if( shape[ index ] == '0' ? character < '0' || character > '9' : character != shape[ index ] && !( index == 10 && character == ' ' ) )
+			if( shape[ index ] == '0' ? character < '0' || character > '9'
+			                          : character != shape[ index ] && !( index == 10 && character == ' ' ) )
 				return 0;
 		}
 
@@ -307,7 +313,8 @@ namespace p2sr::leaderboard {
 		if( month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60 )
 			return 0;
 
-		return civil_days( static_cast< int >( number( 0, 4 ) ), month, day ) * 86400 + hour * 3600 + minute * 60 + second;
+		return civil_days( static_cast< int >( number( 0, 4 ) ), month, day ) * 86400 + hour * 3600 + minute * 60 +
+		       second;
 	}
 
 	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out ) {
@@ -337,7 +344,8 @@ namespace p2sr::leaderboard {
 			if( user )
 				copy_text( runner.m_name, sizeof( runner.m_name ), json::text( *user, "boardname" ) );
 			copy_text( runner.m_youtube_id, sizeof( runner.m_youtube_id ), json::text( *score, "youtubeID" ) );
-			copy_text( runner.m_autorender_id, sizeof( runner.m_autorender_id ), json::text( *score, "autorender_id" ) );
+			copy_text( runner.m_autorender_id, sizeof( runner.m_autorender_id ),
+			           json::text( *score, "autorender_id" ) );
 			// the old boards serve a run's demo by its changelog id.
 			runner.m_changelog_id = json::integer( *score, "changelogId" );
 			runner.m_demo_id      = runner.m_changelog_id;
@@ -359,21 +367,22 @@ namespace p2sr::leaderboard {
 	}
 
 	bool demo_header_valid( const void* data, std::size_t size ) noexcept {
-		return data && size >= sizeof( demos::demo_magic ) && std::memcmp( data, demos::demo_magic, sizeof( demos::demo_magic ) ) == 0;
+		return data && size >= sizeof( demos::demo_magic ) &&
+		       std::memcmp( data, demos::demo_magic, sizeof( demos::demo_magic ) ) == 0;
 	}
 
 	bool cache_fresh( std::int64_t fetched_at, std::int64_t now, std::int64_t ttl ) noexcept {
 		return fetched_at > 0 && fetched_at <= now && now - fetched_at < ttl;
 	}
 
-	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit, const std::string& keep ) {
+	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit,
+	                                           const std::string& keep ) {
 		std::uint64_t total{ };
 		for( const cached_file_t& file : files )
 			total += file.m_size;
 
-		std::sort( files.begin( ), files.end( ), []( const cached_file_t& left, const cached_file_t& right ) {
-			return left.m_used < right.m_used;
-		} );
+		std::sort( files.begin( ), files.end( ),
+		           []( const cached_file_t& left, const cached_file_t& right ) { return left.m_used < right.m_used; } );
 
 		std::vector< std::string > evict;
 		for( const cached_file_t& file : files ) {

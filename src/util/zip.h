@@ -22,7 +22,8 @@ namespace p2sr::zip {
 	// unpack; the rest are skipped without inflating them. false with the
 	// reason on anything it can't read.
 	using want_fn_t = bool ( * )( void* context, const std::string& path );
-	bool read( const std::string& archive, entry_fn_t visit, void* context, std::string& problem, std::uint32_t max_entry, want_fn_t want = nullptr );
+	bool read( const std::string& archive, entry_fn_t visit, void* context, std::string& problem,
+	           std::uint32_t max_entry, want_fn_t want = nullptr );
 
 	// whether bytes start like a zip (a local file header).
 	bool looks_like_zip( const void* bytes, std::size_t size ) noexcept;

@@ -44,31 +44,34 @@ namespace p2sr::cm {
 
 	// everything the panel is built from.
 	struct finish_input_t {
-		const char*                 m_map;
-		std::int32_t                m_ticks;        // the final time
-		std::int32_t                m_previous_pb;  // the PB before this attempt; no_time without one
-		const timer::live_split_t*  m_splits;       // this attempt's splits
-		std::size_t                 m_split_count;
-		const timer::row_players_t* m_players;      // each split's coop players (Timer::players), as many as m_splits; null for none
-		std::int32_t                m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
-		upload_check_t              m_check;
-		bool                        m_cheat_session;  // this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
-		bool                        m_saved;          // the timer stored the attempt
-		bool                        m_guarded;        // the game's upload goes through the guard
-		bool                        m_board_known;    // the boards know the chamber: m_board holds it
-		board_entry_t               m_board;
-		bool                        m_coop;            // finished in a coop session
-		bool                        m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber
-		std::int32_t                m_partner_waited;  // the ticks a recorded partner waited for the player in it; 0 for none
-		const partner_sync::log_t*  m_partner_sync;    // its waits; null without a recorded partner
+		const char*                m_map;
+		std::int32_t               m_ticks;        // the final time
+		std::int32_t               m_previous_pb;  // the PB before this attempt; no_time without one
+		const timer::live_split_t* m_splits;       // this attempt's splits
+		std::size_t                m_split_count;
+		const timer::row_players_t*
+		               m_players;      // each split's coop players (Timer::players), as many as m_splits; null for none
+		std::int32_t   m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
+		upload_check_t m_check;
+		bool
+		    m_cheat_session;  // this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
+		bool          m_saved;        // the timer stored the attempt
+		bool          m_guarded;      // the game's upload goes through the guard
+		bool          m_board_known;  // the boards know the chamber: m_board holds it
+		board_entry_t m_board;
+		bool          m_coop;            // finished in a coop session
+		bool          m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber
+		std::int32_t  m_partner_waited;  // the ticks a recorded partner waited for the player in it; 0 for none
+		const partner_sync::log_t* m_partner_sync;  // its waits; null without a recorded partner
 	};
 
 	// one of the attempt's splits on the panel: its time and whether
 	// it set a gold, which lights it up as the panel opens.
 	struct finish_split_t {
-		char         m_name[ max_store_split_name ];
-		char         m_split[ max_store_split_name ];  // the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
-		std::int32_t m_ticks;                          // this attempt's time at it
+		char m_name[ max_store_split_name ];
+		char m_split
+		    [ max_store_split_name ];  // the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
+		std::int32_t m_ticks;  // this attempt's time at it
 		char         m_time[ 16 ];
 		bool         m_gold;
 
@@ -150,5 +153,6 @@ namespace p2sr::cm {
 	// splits and final_ticks are timer::build_comparison's
 	// (Timer::comparison_splits); a split it lacks or has no time for shows
 	// display::missing_text, as on the HUD.
-	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count, std::int32_t final_ticks, finish_view_t& view ) noexcept;
+	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count,
+	                     std::int32_t final_ticks, finish_view_t& view ) noexcept;
 }

@@ -21,50 +21,16 @@ namespace p2sr::loading {
 		// engine.dll 0x10443c30: the server in this process (single player,
 		// a coop host).
 		constexpr stage_step_t local_steps[]{
-		    { 0, 0 },
-		    { 2, 5 },
-		    { 3, 8 },
-		    { 6, 12 },
-		    { 7, 15 },
-		    { 8, 16 },
-		    { 9, 20 },
-		    { 11, 50 },
-		    { 13, 51 },
-		    { 14, 55 },
-		    { 15, 56 },
-		    { 16, 58 },
-		    { 17, 60 },
-		    { 18, 63 },
-		    { 19, 80 },
-		    { 20, 81 },
-		    { 21, 83 },
-		    { 22, 85 },
-		    { 23, 86 },
-		    { 24, 87 },
-		    { 25, 95 },
-		    { 26, 100 },
+		    { 0, 0 },   { 2, 5 },   { 3, 8 },   { 6, 12 },  { 7, 15 },  { 8, 16 },   { 9, 20 },  { 11, 50 },
+		    { 13, 51 }, { 14, 55 }, { 15, 56 }, { 16, 58 }, { 17, 60 }, { 18, 63 },  { 19, 80 }, { 20, 81 },
+		    { 21, 83 }, { 22, 85 }, { 23, 86 }, { 24, 87 }, { 25, 95 }, { 26, 100 },
 		};
 
 		// engine.dll 0x10443d90: a client joining another server (a coop
 		// guest). connecting (stage 3) comes after the stages before it.
 		constexpr stage_step_t remote_steps[]{
-		    { 0, 0 },
-		    { 1, 1 },
-		    { 12, 5 },
-		    { 13, 10 },
-		    { 15, 11 },
-		    { 16, 12 },
-		    { 17, 15 },
-		    { 3, 20 },
-		    { 18, 30 },
-		    { 19, 60 },
-		    { 20, 64 },
-		    { 21, 65 },
-		    { 22, 85 },
-		    { 23, 86 },
-		    { 24, 87 },
-		    { 25, 95 },
-		    { 26, 100 },
+		    { 0, 0 },   { 1, 1 },   { 12, 5 },  { 13, 10 }, { 15, 11 }, { 16, 12 }, { 17, 15 }, { 3, 20 },   { 18, 30 },
+		    { 19, 60 }, { 20, 64 }, { 21, 65 }, { 22, 85 }, { 23, 86 }, { 24, 87 }, { 25, 95 }, { 26, 100 },
 		};
 
 		template < std::size_t count >
@@ -79,7 +45,8 @@ namespace p2sr::loading {
 		}
 
 		template < std::size_t count >
-		bool find_percent( const stage_step_t ( &steps )[ count ], std::int32_t stage, std::int32_t& percent ) noexcept {
+		bool find_percent( const stage_step_t ( &steps )[ count ], std::int32_t stage,
+		                   std::int32_t& percent ) noexcept {
 			for( const stage_step_t& step : steps ) {
 				if( step.m_stage == stage ) {
 					percent = step.m_percent;
@@ -137,10 +104,12 @@ namespace p2sr::loading {
 			copy_text( text.m_name, map.m_name );
 			// the coop hubs and the calibration course belong to no course.
 			const transition_map_t* transition = find_transition_map( file );
-			const cm_chapter_t*     chapter    = transition && transition->m_chapter == 0 ? nullptr : find_chapter( map.m_mode, map.m_chapter );
+			const cm_chapter_t*     chapter =
+                transition && transition->m_chapter == 0 ? nullptr : find_chapter( map.m_mode, map.m_chapter );
 			if( chapter )
-				std::snprintf( text.m_where, sizeof( text.m_where ), "%s %u \xC2\xB7 %s", map.m_mode == cm_mode_t::coop ? "Course" : "Chapter", static_cast< unsigned >( chapter->m_number ),
-				               chapter->m_name );
+				std::snprintf( text.m_where, sizeof( text.m_where ), "%s %u \xC2\xB7 %s",
+				               map.m_mode == cm_mode_t::coop ? "Course" : "Chapter",
+				               static_cast< unsigned >( chapter->m_number ), chapter->m_name );
 			return;
 		}
 
@@ -149,7 +118,8 @@ namespace p2sr::loading {
 
 	std::int32_t stage_percent( std::int32_t stage, bool local_server, std::int32_t previous ) noexcept {
 		std::int32_t percent = previous;
-		const bool   listed  = local_server ? find_percent( local_steps, stage, percent ) : find_percent( remote_steps, stage, percent );
+		const bool   listed  = local_server ? find_percent( local_steps, stage, percent )
+		                                    : find_percent( remote_steps, stage, percent );
 		return listed && percent > previous ? percent : previous;
 	}
 
@@ -190,9 +160,11 @@ namespace p2sr::loading {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) && text( "where", m_text.m_where, sizeof( m_text.m_where ) ) && text( "file", m_file, sizeof( m_file ) ) &&
-		              text( "run_time", m_run_time, sizeof( m_run_time ) ) &&
-		              m_badge.bind( ui, m_model ) && ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
+		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) &&
+		              text( "where", m_text.m_where, sizeof( m_text.m_where ) ) &&
+		              text( "file", m_file, sizeof( m_file ) ) &&
+		              text( "run_time", m_run_time, sizeof( m_run_time ) ) && m_badge.bind( ui, m_model ) &&
+		              ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
 
 		return m_installed;
@@ -243,7 +215,9 @@ namespace p2sr::loading {
 		} else {
 			m_motion.carry_on( m_start_us );
 		}
-		m_motion.reach( m_base, static_cast< float >( continued_percent( m_base, next_stage_percent( 0, local_server ) ) ), m_start_us );
+		m_motion.reach( m_base,
+		                static_cast< float >( continued_percent( m_base, next_stage_percent( 0, local_server ) ) ),
+		                m_start_us );
 		m_sources.m_ui->dirty_all( m_model );
 		if( m_open )
 			return true;
@@ -279,10 +253,15 @@ namespace p2sr::loading {
 		if( engine != m_engine ) {
 			m_engine   = engine;
 			m_progress = continued_percent( m_base, m_engine );
-			m_motion.reach( static_cast< float >( m_progress ), static_cast< float >( continued_percent( m_base, next_stage_percent( m_engine, m_local_server ) ) ), now );
+			m_motion.reach(
+			    static_cast< float >( m_progress ),
+			    static_cast< float >( continued_percent( m_base, next_stage_percent( m_engine, m_local_server ) ) ),
+			    now );
 		}
 		m_stage = stage;
-		advance( now, m_motion.due( now ) && m_sources.m_presents_seen ? m_sources.m_presents_seen( m_sources.m_context ) : uncounted_presents );
+		advance( now, m_motion.due( now ) && m_sources.m_presents_seen
+		                  ? m_sources.m_presents_seen( m_sources.m_context )
+		                  : uncounted_presents );
 		if( m_sources.m_present )
 			m_sources.m_present( m_sources.m_context );
 	}

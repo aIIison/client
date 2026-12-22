@@ -58,5 +58,6 @@ namespace p2sr::demos::signature {
 	signature_t sign( const seed_t& seed, const std::uint8_t* message, std::size_t size ) noexcept;
 
 	// the key that made signature over message, or false for none of them.
-	bool check( const signature_t& signature, const trusted_keys_t& keys, const std::uint8_t* message, std::size_t size, key_kind_t& kind ) noexcept;
+	bool check( const signature_t& signature, const trusted_keys_t& keys, const std::uint8_t* message, std::size_t size,
+	            key_kind_t& kind ) noexcept;
 }

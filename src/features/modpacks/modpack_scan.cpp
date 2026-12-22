@@ -37,7 +37,8 @@ namespace p2sr::modpacks {
 
 			for( std::size_t index = 0; index < left.size( ); ++index ) {
 				const file_state_t& file = right[ index ].m_state;
-				if( left[ index ].m_path != file.m_path || left[ index ].m_size != file.m_size || left[ index ].m_stamp != file.m_stamp )
+				if( left[ index ].m_path != file.m_path || left[ index ].m_size != file.m_size ||
+				    left[ index ].m_stamp != file.m_stamp )
 					return false;
 			}
 
@@ -89,7 +90,8 @@ namespace p2sr::modpacks {
 			std::sort( files.begin( ), files.end( ) );
 			std::vector< pack_vpk_t > vpks;
 			const auto                has_directory = [ &files ]( const std::string& base ) {
-                return std::any_of( files.begin( ), files.end( ), [ &base ]( const auto& file ) { return file.first == base + dir_suffix; } );
+                return std::any_of( files.begin( ), files.end( ),
+				                                   [ &base ]( const auto& file ) { return file.first == base + dir_suffix; } );
 			};
 			for( const auto& [ path, where ] : files ) {
 				if( ends_with( path, dir_suffix ) ) {
@@ -112,7 +114,8 @@ namespace p2sr::modpacks {
 		// apart) loses.
 		void sort_loose( std::vector< loose_file_t >& files ) {
 			std::sort( files.begin( ), files.end( ), []( const loose_file_t& left, const loose_file_t& right ) {
-				return left.m_state.m_path != right.m_state.m_path ? left.m_state.m_path < right.m_state.m_path : left.m_source < right.m_source;
+				return left.m_state.m_path != right.m_state.m_path ? left.m_state.m_path < right.m_state.m_path
+				                                                   : left.m_source < right.m_source;
 			} );
 			files.erase( std::unique( files.begin( ), files.end( ),
 			                          []( const loose_file_t& left, const loose_file_t& right ) {
@@ -137,7 +140,9 @@ namespace p2sr::modpacks {
 			pack_files_t                                      files;
 			std::vector< std::pair< std::string, fs::path > > top_vpks;
 			std::error_code                                   error;
-			for( fs::recursive_directory_iterator it{ folder, fs::directory_options::skip_permission_denied, error }, end; !error && it != end; it.increment( error ) ) {
+			for( fs::recursive_directory_iterator it{ folder, fs::directory_options::skip_permission_denied, error },
+			     end;
+			     !error && it != end; it.increment( error ) ) {
 				if( !it->is_regular_file( error ) )
 					continue;
 
@@ -160,7 +165,7 @@ namespace p2sr::modpacks {
 				}
 
 				std::error_code stamp_error;
-				loose_file_t    file{ relative, { path, it->file_size( stamp_error ), write_stamp( *it, stamp_error ) } };
+				loose_file_t file{ relative, { path, it->file_size( stamp_error ), write_stamp( *it, stamp_error ) } };
 				if( !stamp_error )
 					( sound ? files.m_sounds : files.m_loose ).push_back( std::move( file ) );
 			}
@@ -195,7 +200,7 @@ namespace p2sr::modpacks {
 		// a modpack that is one VPK at the top of the modpacks folder: the
 		// file, with its archives next to it when it is a directory file.
 		pack_files_t list_vpk_pack( const fs::path& packs, const fs::path& file, pack_info_t& info ) {
-			const std::string                                 path = normalize_path( file.filename( ).u8string( ).c_str( ) );
+			const std::string path = normalize_path( file.filename( ).u8string( ).c_str( ) );
 			std::vector< std::pair< std::string, fs::path > > top_vpks{ { path, file } };
 			if( ends_with( path, dir_suffix ) ) {
 				const std::string base = without_suffix( path, dir_suffix );
@@ -251,7 +256,8 @@ namespace p2sr::modpacks {
 				return false;
 			}
 			if( header.m_version != 1 )
-				error = name + " is a version " + std::to_string( header.m_version ) + " VPK: the game reads version 1 only";
+				error = name + " is a version " + std::to_string( header.m_version ) +
+				        " VPK: the game reads version 1 only";
 
 			mount           = { };
 			mount.m_pack    = pack;
@@ -265,13 +271,14 @@ namespace p2sr::modpacks {
 				std::error_code           stamp_error;
 				const fs::directory_entry entry{ part, stamp_error };
 				const auto                size = entry.file_size( stamp_error );
-				mount.m_stamp                  = mount.m_stamp * 31 + write_stamp( entry, stamp_error ) + static_cast< std::int64_t >( stamp_error ? 0 : size );
+				mount.m_stamp                  = mount.m_stamp * 31 + write_stamp( entry, stamp_error ) +
+				                static_cast< std::int64_t >( stamp_error ? 0 : size );
 			}
 			for( const vpk_file_t& file : files )
 				mount.m_files.push_back( { file.m_path, file.m_size, file.m_crc } );
-			std::sort( mount.m_files.begin( ), mount.m_files.end( ), []( const file_state_t& left, const file_state_t& right ) {
-				return left.m_path < right.m_path;
-			} );
+			std::sort(
+			    mount.m_files.begin( ), mount.m_files.end( ),
+			    []( const file_state_t& left, const file_state_t& right ) { return left.m_path < right.m_path; } );
 
 			return true;
 		}
@@ -282,21 +289,27 @@ namespace p2sr::modpacks {
 		// be changed or deleted while the game runs. the copy of a VPK
 		// mounted now is used again while it is unchanged. false, with
 		// error set and nothing left behind, when a file can't be copied.
-		bool copy_pack_vpk( const scan_job_t& job, const fs::path& cache, const pack_vpk_t& vpk, mount_t& mount, scan_result_t& result, std::string& error ) {
-			const auto copied = std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mounted ) {
-				return mounted.m_built && mounted.m_source == mount.m_source && mounted.m_stamp == mount.m_stamp && mounted.m_pack == mount.m_pack;
-			} );
+		bool copy_pack_vpk( const scan_job_t& job, const fs::path& cache, const pack_vpk_t& vpk, mount_t& mount,
+		                    scan_result_t& result, std::string& error ) {
+			const auto copied =
+			    std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mounted ) {
+				    return mounted.m_built && mounted.m_source == mount.m_source && mounted.m_stamp == mount.m_stamp &&
+				           mounted.m_pack == mount.m_pack;
+			    } );
 			if( copied != job.m_mounted.end( ) ) {
 				mount = *copied;
 				return true;
 			}
 
-			const std::string       base = ( cache / fs::u8path( mount.m_pack + "_" + std::to_string( ++result.m_generation ) ) ).generic_u8string( );
+			const std::string base =
+			    ( cache / fs::u8path( mount.m_pack + "_" + std::to_string( ++result.m_generation ) ) )
+			        .generic_u8string( );
 			std::vector< fs::path > made;
 			const auto              copy = [ & ]( const fs::path& from, const std::string& to ) {
                 std::error_code copy_error;
                 made.push_back( fs::u8path( to ) );
-                return fs::copy_file( from, made.back( ), fs::copy_options::overwrite_existing, copy_error ) && !copy_error;
+                return fs::copy_file( from, made.back( ), fs::copy_options::overwrite_existing, copy_error ) &&
+                       !copy_error;
 			};
 			bool ok = true;
 			if( vpk.m_single ) {
@@ -308,7 +321,8 @@ namespace p2sr::modpacks {
 				// "_000.vpk" and on, as the directory's tree numbers them.
 				for( const fs::path& archive : vpk.m_archives ) {
 					const std::string name = normalize_path( archive.filename( ).u8string( ).c_str( ) );
-					ok                     = ok && copy( archive, base + name.substr( name.size( ) - std::char_traits< char >::length( archive_suffix ) ) );
+					ok = ok && copy( archive, base + name.substr( name.size( ) - std::char_traits< char >::length(
+					                                                                 archive_suffix ) ) );
 				}
 			}
 			if( !ok ) {
@@ -330,14 +344,15 @@ namespace p2sr::modpacks {
 		std::string cached_hash( const scan_job_t& job, const fs::path& file, scan_result_t& result ) {
 			std::error_code           error;
 			const fs::directory_entry entry{ file, error };
-			hashed_file_t             hashed{ file.generic_u8string( ), entry.file_size( error ), write_stamp( entry, error ), {} };
+			hashed_file_t hashed{ file.generic_u8string( ), entry.file_size( error ), write_stamp( entry, error ), {} };
 			if( error )
 				return { };
 
-			const auto found = std::lower_bound( job.m_hashes.begin( ), job.m_hashes.end( ), hashed.m_file, []( const hashed_file_t& left, const std::string& right ) {
-				return left.m_file < right;
-			} );
-			if( found != job.m_hashes.end( ) && found->m_file == hashed.m_file && found->m_size == hashed.m_size && found->m_stamp == hashed.m_stamp )
+			const auto found = std::lower_bound(
+			    job.m_hashes.begin( ), job.m_hashes.end( ), hashed.m_file,
+			    []( const hashed_file_t& left, const std::string& right ) { return left.m_file < right; } );
+			if( found != job.m_hashes.end( ) && found->m_file == hashed.m_file && found->m_size == hashed.m_size &&
+			    found->m_stamp == hashed.m_stamp )
 				hashed.m_hash = found->m_hash;
 			else if( blake3_digest_t digest{ }; file_blake3( hashed.m_file, digest ) )
 				hashed.m_hash = blake3_hex( digest );
@@ -349,14 +364,17 @@ namespace p2sr::modpacks {
 		}
 
 		// a mounted modpack's manifest and whether it is approved.
-		void check_approval( const scan_job_t& job, const pack_files_t& files, pack_info_t& info, scan_result_t& result ) {
+		void check_approval( const scan_job_t& job, const pack_files_t& files, pack_info_t& info,
+		                     scan_result_t& result ) {
 			for( const auto& [ path, where ] : files.m_all )
 				info.m_manifest.push_back( { path, cached_hash( job, where, result ) } );
-			std::sort( info.m_manifest.begin( ), info.m_manifest.end( ), []( const manifest_file_t& left, const manifest_file_t& right ) {
-				return left.m_path < right.m_path;
-			} );
+			std::sort( info.m_manifest.begin( ), info.m_manifest.end( ),
+			           []( const manifest_file_t& left, const manifest_file_t& right ) {
+				           return left.m_path < right.m_path;
+			           } );
 			info.m_manifest_hash = manifest_hash( info.m_manifest );
-			info.m_approved      = approved( job.m_approved_list ? job.m_approved_list : approved_modpacks( ), info.m_name, info.m_manifest, info.m_approval );
+			info.m_approved = approved( job.m_approved_list ? job.m_approved_list : approved_modpacks( ), info.m_name,
+			                            info.m_manifest, info.m_approval );
 		}
 
 		// a file in the cache belongs to a mount at base: base itself (a
@@ -368,7 +386,8 @@ namespace p2sr::modpacks {
 				return false;
 
 			const std::string rest = path.substr( base.size( ) );
-			return rest == dir_suffix || ( rest.size( ) == std::char_traits< char >::length( archive_suffix ) && archive_base( "x" + rest ) == "x" );
+			return rest == dir_suffix || ( rest.size( ) == std::char_traits< char >::length( archive_suffix ) &&
+			                               archive_base( "x" + rest ) == "x" );
 		}
 
 		// the cache's files that belong to no mount in keep: VPKs built for
@@ -391,10 +410,12 @@ namespace p2sr::modpacks {
 	}
 
 	std::vector< std::string > find_packs( const std::string& folder ) {
-		std::vector< std::string >                           names;
-		std::vector< std::pair< std::string, std::string > > files;  // a top file's name as normalize_path spells it, and on disk
-		std::error_code                                      error;
-		for( fs::directory_iterator it{ fs::u8path( folder ), error }, end; !error && it != end; it.increment( error ) ) {
+		std::vector< std::string > names;
+		std::vector< std::pair< std::string, std::string > >
+		                files;  // a top file's name as normalize_path spells it, and on disk
+		std::error_code error;
+		for( fs::directory_iterator it{ fs::u8path( folder ), error }, end; !error && it != end;
+		     it.increment( error ) ) {
 			std::error_code   type_error;
 			const std::string name = it->path( ).filename( ).u8string( );
 			if( !valid_pack_name( name ) )
@@ -417,7 +438,8 @@ namespace p2sr::modpacks {
 		return names;
 	}
 
-	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base, std::string& error ) {
+	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base,
+	                std::string& error ) {
 		const fs::path archive_path   = fs::u8path( base + archive_suffix );
 		const fs::path directory_path = fs::u8path( base + dir_suffix );
 		const auto     fail           = [ & ]( std::string why ) {
@@ -442,7 +464,9 @@ namespace p2sr::modpacks {
 				if( offset + bytes.size( ) > std::numeric_limits< std::uint32_t >::max( ) )
 					return fail( "its loose files are more than 4 GB" );
 
-				entries.push_back( { file.m_state.m_path, crc32( bytes.data( ), bytes.size( ) ), static_cast< std::uint32_t >( bytes.size( ) ), static_cast< std::uint32_t >( offset ) } );
+				entries.push_back( { file.m_state.m_path, crc32( bytes.data( ), bytes.size( ) ),
+				                     static_cast< std::uint32_t >( bytes.size( ) ),
+				                     static_cast< std::uint32_t >( offset ) } );
 				archive.write( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
 				offset += bytes.size( );
 			}
@@ -464,15 +488,18 @@ namespace p2sr::modpacks {
 		// the VPK the client builds from one modpack's loose files (its
 		// materials and models, or its sounds: streams), the one mounted
 		// now when they are unchanged; appended to mounts.
-		void mount_loose( const scan_job_t& job, const fs::path& folder, const fs::path& cache, const std::vector< loose_file_t >& files, bool streams, pack_info_t& info,
+		void mount_loose( const scan_job_t& job, const fs::path& folder, const fs::path& cache,
+		                  const std::vector< loose_file_t >& files, bool streams, pack_info_t& info,
 		                  scan_result_t& result ) {
 			if( files.empty( ) )
 				return;
 
-			const auto built = std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mount ) {
-				return mount.m_built && mount.m_source.empty( ) && mount.m_streams == streams && mount.m_pack == info.m_name && same_files( mount.m_files, files );
-			} );
-			mount_t    mount;
+			const auto built =
+			    std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mount ) {
+				    return mount.m_built && mount.m_source.empty( ) && mount.m_streams == streams &&
+				           mount.m_pack == info.m_name && same_files( mount.m_files, files );
+			    } );
+			mount_t mount;
 			if( built != job.m_mounted.end( ) ) {
 				mount = *built;
 			} else {
@@ -480,7 +507,8 @@ namespace p2sr::modpacks {
 				mount.m_built   = true;
 				mount.m_streams = streams;
 				mount.m_stamp   = ++result.m_generation;
-				mount.m_base    = ( cache / fs::u8path( info.m_name + "_" + std::to_string( mount.m_stamp ) ) ).generic_u8string( );
+				mount.m_base =
+				    ( cache / fs::u8path( info.m_name + "_" + std::to_string( mount.m_stamp ) ) ).generic_u8string( );
 				for( const loose_file_t& file : files )
 					mount.m_files.push_back( file.m_state );
 				if( !build_vpk( folder.generic_u8string( ), files, mount.m_base, info.m_error ) )
@@ -517,7 +545,8 @@ namespace p2sr::modpacks {
 			const fs::path  folder = packs / fs::u8path( pack.m_name );
 			std::error_code type_error;
 			// a folder, or one VPK at the top of the modpacks folder.
-			const pack_files_t files = fs::is_regular_file( folder, type_error ) ? list_vpk_pack( packs, folder, info ) : list_pack( folder, info );
+			const pack_files_t files = fs::is_regular_file( folder, type_error ) ? list_vpk_pack( packs, folder, info )
+			                                                                     : list_pack( folder, info );
 
 			// its own VPKs, read for a pack that is off too: the page shows
 			// a refusal before the pack is switched on.
@@ -576,9 +605,8 @@ namespace p2sr::modpacks {
 			}
 			result.m_packs.push_back( std::move( info ) );
 		}
-		std::sort( result.m_hashes.begin( ), result.m_hashes.end( ), []( const hashed_file_t& left, const hashed_file_t& right ) {
-			return left.m_file < right.m_file;
-		} );
+		std::sort( result.m_hashes.begin( ), result.m_hashes.end( ),
+		           []( const hashed_file_t& left, const hashed_file_t& right ) { return left.m_file < right.m_file; } );
 
 		// what is mounted now stays until the game thread takes it out.
 		clean_cache( cache, { &job.m_mounted, &result.m_mounts } );

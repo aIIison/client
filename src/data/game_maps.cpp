@@ -21,7 +21,8 @@ namespace p2sr {
 			// the mode), each followed by its own.
 			void add_following( const char* after, cm_mode_t mode ) noexcept {
 				for( const transition_map_t& map : transition_maps ) {
-					const bool follows = after ? map.m_after && std::strcmp( map.m_after, after ) == 0 : !map.m_after && map.m_mode == mode;
+					const bool follows = after ? map.m_after && std::strcmp( map.m_after, after ) == 0
+					                           : !map.m_after && map.m_mode == mode;
 					if( !follows )
 						continue;
 

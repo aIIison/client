@@ -29,7 +29,9 @@ namespace p2sr::coop_lobby {
 
 	// the server's global states the game's commands leave: which
 	// lines GLaDOS has said, and the DLC course's reveal; 0 is never.
-	inline constexpr const char* reset_progress_globals[]{ "glados_spoken_flags0", "glados_spoken_flags1", "glados_spoken_flags2", "glados_spoken_flags3", "have_seen_dlc_tubes_reveal" };
+	inline constexpr const char* reset_progress_globals[]{ "glados_spoken_flags0", "glados_spoken_flags1",
+	                                                       "glados_spoken_flags2", "glados_spoken_flags3",
+	                                                       "have_seen_dlc_tubes_reveal" };
 
 	// how the host's server resets: a console line as the console runs it,
 	// and a global state's counter set (null: not known on this build).

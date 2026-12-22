@@ -99,17 +99,17 @@ namespace p2sr::fullgame {
 	saves_found_t find_run_saves( const char* run_saves );
 
 	struct menu_view_t {
-		std::int32_t                                  m_group;       // the selected category's group_t
-		std::array< category_row_t, category_count >  m_categories;  // the group's
-		std::size_t                                   m_category_count;
-		std::int32_t                                  m_category;  // into categories
-		char                                          m_name[ 64 ];
-		bool                                          m_has_pb;
-		char                                          m_pb[ 16 ];  // "—" without one
-		bool                                          m_has_sum_of_best;
-		char                                          m_sum_of_best[ 16 ];  // "—" without a gold for every split
-		std::int32_t                                  m_attempts;
-		bool                                          m_start_choice;  // the category starts as the start choice says, which then shows
+		std::int32_t                                 m_group;       // the selected category's group_t
+		std::array< category_row_t, category_count > m_categories;  // the group's
+		std::size_t                                  m_category_count;
+		std::int32_t                                 m_category;  // into categories
+		char                                         m_name[ 64 ];
+		bool                                         m_has_pb;
+		char                                         m_pb[ 16 ];  // "—" without one
+		bool                                         m_has_sum_of_best;
+		char                                         m_sum_of_best[ 16 ];  // "—" without a gold for every split
+		std::int32_t                                 m_attempts;
+		bool m_start_choice;  // the category starts as the start choice says, which then shows
 		std::array< start_row_t, start_choice_count > m_starts;
 		std::size_t                                   m_start_count;
 		std::int32_t                                  m_start;  // the chosen start, into start_choices
@@ -124,8 +124,9 @@ namespace p2sr::fullgame {
 	// current one's PB, sum of best and attempts, the start choice with the
 	// saves the client has (found), and the save Continue loads.
 	// a chapter's PB is its setups' variant's: bets and fly say which.
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const save_t& save,
-	                      menu_view_t& view, bool bets = true, bool fly = true );
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start,
+	                      const saves_found_t& found, const save_t& save, menu_view_t& view, bool bets = true,
+	                      bool fly = true );
 
 	// what the screen asks of the client. any may be null.
 	struct fullgame_actions_t {
@@ -177,7 +178,7 @@ namespace p2sr::fullgame {
 		bool                                         m_loading;     // nothing to show yet
 		char                                         m_head[ 64 ];  // "100 runs from speedrun.com"
 		char                                         m_note[ 96 ];  // "Offline · last loaded 3 h ago"; empty when fresh
-		std::array< board_row_t, board_window_rows > m_rows;        // the runs from the window's first on, by row_window_slot
+		std::array< board_row_t, board_window_rows > m_rows;  // the runs from the window's first on, by row_window_slot
 		std::size_t                                  m_count;
 		// the row under the runs while the next page loads; it stays
 		// at its row while it fades out.
@@ -198,12 +199,12 @@ namespace p2sr::fullgame {
 		static constexpr const char* document   = "screens/fullgame_menu/fullgame_menu.rml";
 
 		struct sources_t {
-			Ui*                m_ui;
-			Store*             m_store;      // may be null: no PB or sum of best
-			Config*            m_config;     // the category and start (the fullgame timer's settings); may be null: the defaults
-			Events*            m_events;     // may be null: it never closes by itself
-			const char*        m_saves;      // the game's save folder; null or empty: no Continue
-			const char*        m_run_saves;  // the bundled run saves' folder; null or empty: no save starts
+			Ui*         m_ui;
+			Store*      m_store;   // may be null: no PB or sum of best
+			Config*     m_config;  // the category and start (the fullgame timer's settings); may be null: the defaults
+			Events*     m_events;  // may be null: it never closes by itself
+			const char* m_saves;   // the game's save folder; null or empty: no Continue
+			const char* m_run_saves;  // the bundled run saves' folder; null or empty: no save starts
 			fullgame_actions_t m_actions;
 			// the fullgame timer: Play and Practice end the run going as a
 			// reset, since the category starts again, and a run's

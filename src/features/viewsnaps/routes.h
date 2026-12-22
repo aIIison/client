@@ -44,19 +44,20 @@ namespace p2sr::viewsnaps {
 		float       m_to_yaw{ };    // fixed: m_yaw
 		snap_kind_t m_kind{ snap_kind_t::snap };
 		axis_lock_t m_lock{ axis_lock_t::both };  // snap and mini only
-		float       m_turn{ };                    // turn: yaw per count, 0 for the player's own; mini: srconfigs' size, 0 for 2
-		std::string m_hint;                       // shown while armed, e.g. "1 up 1 right"
+		float       m_turn{ };  // turn: yaw per count, 0 for the player's own; mini: srconfigs' size, 0 for 2
+		std::string m_hint;     // shown while armed, e.g. "1 up 1 right"
 	};
 
 	struct snap_route_t {
-		settings::place_t          m_places;    // the map, and CM, not CM, a colour...
-		std::string                m_category;  // a srconfigs category the route needs ("solocoop"); empty for any
-		bool                       m_not_category{ };
-		std::string                m_choice;            // the srconfigs svar that picked the route ("viewsnap_crazy_box"), in its pick key; empty for none
-		std::string                m_variant;           // the svar's value for this route ("easy")
-		std::string                m_name;              // "Crazy Box"
-		std::string                m_intro;             // shown at the load before the first step, e.g. "do start, viewsnap_next"
-		bool                       m_auto_arm{ true };  // srconfigs arms the first step at a CM load; false where it shows m_intro instead
+		settings::place_t m_places;    // the map, and CM, not CM, a colour...
+		std::string       m_category;  // a srconfigs category the route needs ("solocoop"); empty for any
+		bool              m_not_category{ };
+		std::string
+		    m_choice;  // the srconfigs svar that picked the route ("viewsnap_crazy_box"), in its pick key; empty for none
+		std::string m_variant;    // the svar's value for this route ("easy")
+		std::string m_name;       // "Crazy Box"
+		std::string m_intro;      // shown at the load before the first step, e.g. "do start, viewsnap_next"
+		bool m_auto_arm{ true };  // srconfigs arms the first step at a CM load; false where it shows m_intro instead
 		std::vector< snap_step_t > m_steps;
 		bool                       m_builtin{ };  // from the base set, not the player's own file
 	};
@@ -143,14 +144,16 @@ namespace p2sr::viewsnaps {
 	// a map's own file in folder, with routes (none is a set too: the
 	// player's empty set still replaces the base one); false when it
 	// couldn't be written. remove_route_file deletes it (true when gone).
-	bool write_route_file( const std::string& folder, const std::string& map, const std::vector< snap_route_t >& routes );
+	bool write_route_file( const std::string& folder, const std::string& map,
+	                       const std::vector< snap_route_t >& routes );
 	bool remove_route_file( const std::string& folder, const std::string& map );
 
 	// routes into folder (created when missing): one file per route's first
 	// map, each with credit, and the files of maps with none left removed.
 	// false when a file couldn't be written or removed. The player's routes
 	// on each edit, and tools/viewsnaps_import's base set.
-	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes, const std::string& credit = { } );
+	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes,
+	                         const std::string& credit = { } );
 
 	// Record snap from this view: the step from the first view to the
 	// second, pitch held to the clamp and yaw wrapped, a snap, its hint the

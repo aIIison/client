@@ -24,7 +24,8 @@ namespace p2sr {
 	public:
 		// a formatted line from a chat HUD (source): true when the client's
 		// chat took it, so the game's feed doesn't print it.
-		using line_fn_t = bool ( * )( void* context, std::int32_t player, std::int32_t filter, const char* text, const void* source );
+		using line_fn_t = bool ( * )( void* context, std::int32_t player, std::int32_t filter, const char* text,
+		                              const void* source );
 
 		// a say (team: say_team) bind: true when the client's chat box opened.
 		using open_fn_t = bool ( * )( void* context, bool team );
@@ -74,14 +75,16 @@ namespace p2sr {
 		}
 
 	private:
-		using chat_printf_fn_t        = void( P2SR_CDECL* )( void* self, std::int32_t player, std::int32_t filter, const char* format, ... );
+		using chat_printf_fn_t        = void( P2SR_CDECL* )( void* self, std::int32_t player, std::int32_t filter,
+                                                      const char* format, ... );
 		using start_message_mode_fn_t = void( P2SR_THISCALL* )( void* self, std::int32_t mode );
 
 		static ChatTakeover*                          m_instance;
 		static std::atomic< chat_printf_fn_t >        m_original_chat_printf;
 		static std::atomic< start_message_mode_fn_t > m_original_start_message_mode;
 
-		static void P2SR_CDECL         ChatPrintf( void* self, std::int32_t player, std::int32_t filter, const char* format, ... );
+		static void P2SR_CDECL ChatPrintf( void* self, std::int32_t player, std::int32_t filter, const char* format,
+		                                   ... );
 		static void P2SR_THISCALL_HOOK StartMessageMode( void* self P2SR_EDX, std::int32_t mode );
 		static void                    on_frame( void* context, const frame_event_t& event );
 

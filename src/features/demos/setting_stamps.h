@@ -43,7 +43,8 @@ namespace p2sr::demos {
 	// setting's messages: its value, then a picture message for each file it
 	// draws (a file that can't be read has a zero hash). false for a setting
 	// recorded isn't covering.
-	bool setting_messages( const recorded_settings_t& recorded, setting_id_t setting, std::vector< stamp::MessageWriter >& out );
+	bool setting_messages( const recorded_settings_t& recorded, setting_id_t setting,
+	                       std::vector< stamp::MessageWriter >& out );
 
 	// every recorded setting's messages, in m_names' order.
 	void all_setting_messages( const recorded_settings_t& recorded, std::vector< stamp::MessageWriter >& out );

@@ -28,22 +28,33 @@ namespace p2sr::game_options {
 	};
 
 	// the field of view and the portal gun's.
-	inline constexpr remembered_cvar_t remembered_fov{ "cl_fov", "game_options.fov", "Remembered field of view", 45.0f, 140.0f };
-	inline constexpr remembered_cvar_t remembered_viewmodel_fov{ "cl_viewmodelfov", "game_options.viewmodel_fov", "Remembered portal gun field of view", 40.0f, 90.0f };
+	inline constexpr remembered_cvar_t remembered_fov{ "cl_fov", "game_options.fov", "Remembered field of view", 45.0f,
+	                                                   140.0f };
+	inline constexpr remembered_cvar_t remembered_viewmodel_fov{ "cl_viewmodelfov", "game_options.viewmodel_fov",
+	                                                             "Remembered portal gun field of view", 40.0f, 90.0f };
 
 	// the frame cap the client offers and keeps: 30 to 999, never
 	// uncapped. load_uncap's 0 during a load is outside it, so it is never kept.
-	inline constexpr remembered_cvar_t remembered_fps_max{ "fps_max", "game_options.fps_max", "Remembered FPS cap", 30.0f, 999.0f };
+	inline constexpr remembered_cvar_t remembered_fps_max{ "fps_max", "game_options.fps_max", "Remembered FPS cap",
+	                                                       30.0f, 999.0f };
 
 	// the display adjustments' rows: mat_viewportscale has no archive
 	// flag either, and r_intensity is the client's own command.
-	inline constexpr remembered_cvar_t remembered_render_scale{ "mat_viewportscale", "game_options.render_scale", "Remembered render scale", 0.25f, 1.0f };
-	inline constexpr remembered_cvar_t remembered_intensity{ "r_intensity", "game_options.intensity", "Remembered intensity", 0.2f, 2.0f };
+	inline constexpr remembered_cvar_t remembered_render_scale{ "mat_viewportscale", "game_options.render_scale",
+	                                                            "Remembered render scale", 0.25f, 1.0f };
+	inline constexpr remembered_cvar_t remembered_intensity{ "r_intensity", "game_options.intensity",
+	                                                         "Remembered intensity", 0.2f, 2.0f };
 
 	// the game's stock values (portal visibility sets on, a screenshot with
 	// every save) are the client's off; the Video page's two toggles.
-	inline constexpr remembered_cvar_t remembered_portal_pvs{ "r_portal_use_pvs_optimization", "game_options.portal_pvs", "Remembered portal visibility optimization", 0.0f, 1.0f, true };
-	inline constexpr remembered_cvar_t remembered_save_screenshot{ "save_screenshot", "game_options.save_screenshot", "Remembered screenshots with saves", 0.0f, 1.0f, true };
+	inline constexpr remembered_cvar_t remembered_portal_pvs{ "r_portal_use_pvs_optimization",
+	                                                          "game_options.portal_pvs",
+	                                                          "Remembered portal visibility optimization",
+	                                                          0.0f,
+	                                                          1.0f,
+	                                                          true };
+	inline constexpr remembered_cvar_t remembered_save_screenshot{
+	    "save_screenshot", "game_options.save_screenshot", "Remembered screenshots with saves", 0.0f, 1.0f, true };
 
 	// the options the client keeps, each with the row that holds it through
 	// loads: without that hold the game's next load resets the cvar anyway,
@@ -54,12 +65,9 @@ namespace p2sr::game_options {
 	};
 
 	inline constexpr kept_option_t kept_options[]{
-	    { &remembered_fov, feature_t::hold_fov },
-	    { &remembered_viewmodel_fov, feature_t::hold_viewmodel_fov },
-	    { &remembered_fps_max, feature_t::count },
-	    { &remembered_render_scale, feature_t::count },
-	    { &remembered_intensity, feature_t::count },
-	    { &remembered_portal_pvs, feature_t::count },
+	    { &remembered_fov, feature_t::hold_fov },          { &remembered_viewmodel_fov, feature_t::hold_viewmodel_fov },
+	    { &remembered_fps_max, feature_t::count },         { &remembered_render_scale, feature_t::count },
+	    { &remembered_intensity, feature_t::count },       { &remembered_portal_pvs, feature_t::count },
 	    { &remembered_save_screenshot, feature_t::count },
 	};
 	inline constexpr std::size_t kept_option_count{ std::size( kept_options ) };

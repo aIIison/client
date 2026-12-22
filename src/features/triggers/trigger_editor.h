@@ -52,7 +52,8 @@ namespace p2sr::triggers {
 
 	// the handle nearest the screen point x, y within radius pixels, as the
 	// view projects them; handle_t::count when none is that close.
-	handle_t pick_handle( const zone_t& zone, const view_matrix_t& view, float width, float height, float x, float y, float radius ) noexcept;
+	handle_t pick_handle( const zone_t& zone, const view_matrix_t& view, float width, float height, float x, float y,
+	                      float radius ) noexcept;
 
 	// how far along the ray (unit direction) the zone's box is, for picking it
 	// with the mouse: where the ray enters it, or where it leaves one the ray
@@ -65,7 +66,8 @@ namespace p2sr::triggers {
 	// (never thinner than min_zone_size); the centre moves in the horizontal
 	// plane through it. false, changing nothing, when the ray runs along the
 	// axis or misses the plane.
-	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept;
+	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin,
+	                  const vector_t& ray_direction ) noexcept;
 
 	// ---- the inputs that just fired -------------------------------------------------
 

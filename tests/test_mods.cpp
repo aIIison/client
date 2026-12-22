@@ -35,14 +35,16 @@ namespace p2sr::tests {
 		// the header compiles as C++17 and its structs are plain C data.
 		static_assert( std::is_standard_layout_v< p2sr_api_t > && std::is_trivially_copyable_v< p2sr_api_t > );
 		static_assert( std::is_standard_layout_v< p2sr_mod_t > && std::is_trivially_copyable_v< p2sr_mod_t > );
-		static_assert( std::is_standard_layout_v< p2sr_game_state_t > && std::is_trivially_copyable_v< p2sr_game_state_t > );
+		static_assert( std::is_standard_layout_v< p2sr_game_state_t > &&
+		               std::is_trivially_copyable_v< p2sr_game_state_t > );
 		static_assert( std::is_standard_layout_v< p2sr_frame_event_t > );
 
 		// the C mirrors use the client's own numbering, so the loader (#23)
 		// converts by casting. a change to either side breaks the build here.
 		// client_shutdown (#234), the coop level timing events (#392) and
 		// crouch_fly (#692) after it are internal and not mirrored.
-		static_assert( P2SR_EVENT_COUNT == static_cast< int >( event_t::client_shutdown ) && event_count == P2SR_EVENT_COUNT + 4 );
+		static_assert( P2SR_EVENT_COUNT == static_cast< int >( event_t::client_shutdown ) &&
+		               event_count == P2SR_EVENT_COUNT + 4 );
 		static_assert( P2SR_EVENT_MAP_LOADED == static_cast< int >( event_t::map_loaded ) );
 		static_assert( P2SR_EVENT_LEVEL_START == static_cast< int >( event_t::level_start ) );
 		static_assert( P2SR_EVENT_LEVEL_END == static_cast< int >( event_t::level_end ) );
@@ -88,8 +90,10 @@ namespace p2sr::tests {
 		static_assert( P2SR_TOAST_ERROR == static_cast< int >( toast_t::error ) );
 
 		static_assert( P2SR_MAX_MAP_NAME == max_map_name );
-		static_assert( P2SR_BUTTON_ATTACK == button_attack && P2SR_BUTTON_JUMP == button_jump && P2SR_BUTTON_DUCK == button_duck );
-		static_assert( P2SR_BUTTON_FORWARD == button_forward && P2SR_BUTTON_BACK == button_back && P2SR_BUTTON_USE == button_use );
+		static_assert( P2SR_BUTTON_ATTACK == button_attack && P2SR_BUTTON_JUMP == button_jump &&
+		               P2SR_BUTTON_DUCK == button_duck );
+		static_assert( P2SR_BUTTON_FORWARD == button_forward && P2SR_BUTTON_BACK == button_back &&
+		               P2SR_BUTTON_USE == button_use );
 		static_assert( P2SR_BUTTON_MOVE_LEFT == button_move_left && P2SR_BUTTON_MOVE_RIGHT == button_move_right );
 		static_assert( P2SR_BUTTON_ATTACK2 == button_attack2 );
 
@@ -140,12 +144,15 @@ namespace p2sr::tests {
 		// same major and a newer or equal client minor loads; anything else
 		// is refused.
 		bool test_compatibility( ) {
-			if( !compatible( version_of( 1, 5 ), version_of( 1, 2 ) ) || !compatible( version_of( 1, 2 ), version_of( 1, 2 ) ) )
+			if( !compatible( version_of( 1, 5 ), version_of( 1, 2 ) ) ||
+			    !compatible( version_of( 1, 2 ), version_of( 1, 2 ) ) )
 				return false;
-			if( compatible( version_of( 1, 0 ), version_of( 1, 2 ) ) || compatible( version_of( 2, 0 ), version_of( 1, 2 ) ) )
+			if( compatible( version_of( 1, 0 ), version_of( 1, 2 ) ) ||
+			    compatible( version_of( 2, 0 ), version_of( 1, 2 ) ) )
 				return false;
 
-			return !compatible( version_of( 1, 2 ), version_of( 2, 0 ) ) && compatible( P2SR_API_VERSION, P2SR_API_VERSION );
+			return !compatible( version_of( 1, 2 ), version_of( 2, 0 ) ) &&
+			       compatible( P2SR_API_VERSION, P2SR_API_VERSION );
 		}
 
 		// a struct filled by an older side reports only the fields it knew.
@@ -162,7 +169,8 @@ namespace p2sr::tests {
 			p2sr_mod_t mod{ };
 			mod.m_size = static_cast< std::uint32_t >( offsetof( p2sr_mod_t, m_api_version ) );
 
-			return !P2SR_HAS_FIELD( p2sr_mod_t, &mod, m_api_version ) && P2SR_HAS_FIELD( p2sr_mod_t, &mod, m_data_folder );
+			return !P2SR_HAS_FIELD( p2sr_mod_t, &mod, m_api_version ) &&
+			       P2SR_HAS_FIELD( p2sr_mod_t, &mod, m_data_folder );
 		}
 
 		// the game state mirror carries the same data as the client's snapshot:
@@ -178,7 +186,8 @@ namespace p2sr::tests {
 			std::memcpy( mirror.m_map, state.m_map, sizeof( mirror.m_map ) );
 			mirror.m_player.m_buttons = state.m_player.m_buttons;
 
-			return std::strcmp( mirror.m_map, "sp_a2_bts1" ) == 0 && ( mirror.m_player.m_buttons & P2SR_BUTTON_JUMP ) && ( mirror.m_player.m_buttons & P2SR_BUTTON_DUCK );
+			return std::strcmp( mirror.m_map, "sp_a2_bts1" ) == 0 && ( mirror.m_player.m_buttons & P2SR_BUTTON_JUMP ) &&
+			       ( mirror.m_player.m_buttons & P2SR_BUTTON_DUCK );
 		}
 
 		// the entry point's name and type are what the loader looks up.
@@ -295,7 +304,8 @@ namespace p2sr::tests {
 				const fs::path  target = m_root / "mods" / "test_mod";
 				fs::create_directories( target, error );
 				for( const char* file : { "mod.json", "panel.rml", "counter.rml" } )
-					fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file, fs::copy_options::overwrite_existing, error );
+					fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file,
+					               fs::copy_options::overwrite_existing, error );
 				const fs::path library = fs::u8path( P2SR_TEST_MOD_LIBRARY );
 				fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
 				return !error;
@@ -305,7 +315,8 @@ namespace p2sr::tests {
 			bool install( const char* laid_out ) const {
 				std::error_code error;
 				const fs::path  source = fs::u8path( laid_out );
-				fs::copy( source, m_root / "mods" / source.filename( ), fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
+				fs::copy( source, m_root / "mods" / source.filename( ),
+				          fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
 				return !error;
 			}
 
@@ -320,23 +331,34 @@ namespace p2sr::tests {
 		}
 
 		std::string manifest( const char* id, const char* extra ) {
-			return std::string( R"({ "id": ")" ) + id + R"(", "name": "x", "version": "1.0.0", "author": "a", "api_version": "1.0", "platforms": ["windows", "linux"], "run_status": "allowed")" + extra + " }";
+			return std::string( R"({ "id": ")" ) + id +
+			       R"(", "name": "x", "version": "1.0.0", "author": "a", "api_version": "1.0", "platforms": ["windows", "linux"], "run_status": "allowed")" +
+			       extra + " }";
 		}
 
 		bool test_manifest( ) {
 			std::string          error;
 			mods::mod_manifest_t read;
-			const std::string    good = manifest( "jump_counter", R"(, "native": { "windows": "bin/a.dll", "linux": "bin/a.so" }, "hud_elements": [ { "id": "count", "document": "count.rml", "label": "Count", "x": 0.5 } ], "stylesheets": ["theme.rcss"])" );
-			const bool           ok   = mods::parse_manifest( good.data( ), good.size( ), read, error ) && read.m_id == "jump_counter" && read.m_api_major == 1 && read.m_windows && read.m_linux &&
-			                read.native( ) && read.m_hud_elements.size( ) == 1 && read.m_hud_elements[ 0 ].m_x == 0.5f && read.m_stylesheets.size( ) == 1;
+			const std::string    good = manifest(
+                "jump_counter",
+                R"(, "native": { "windows": "bin/a.dll", "linux": "bin/a.so" }, "hud_elements": [ { "id": "count", "document": "count.rml", "label": "Count", "x": 0.5 } ], "stylesheets": ["theme.rcss"])" );
+			const bool ok = mods::parse_manifest( good.data( ), good.size( ), read, error ) &&
+			                read.m_id == "jump_counter" && read.m_api_major == 1 && read.m_windows && read.m_linux &&
+			                read.native( ) && read.m_hud_elements.size( ) == 1 &&
+			                read.m_hud_elements[ 0 ].m_x == 0.5f && read.m_stylesheets.size( ) == 1;
 
 			const auto fails = [ & ]( const std::string& text, const char* expected ) {
-				return !mods::parse_manifest( text.data( ), text.size( ), read, error ) && error.find( expected ) != std::string::npos;
+				return !mods::parse_manifest( text.data( ), text.size( ), read, error ) &&
+				       error.find( expected ) != std::string::npos;
 			};
-			return ok && fails( manifest( "X", "" ), "\"id\"" ) && fails( manifest( "ok_id", R"(, "native": { "windows": "a.dll" })" ), "every OS" ) &&
-			       fails( manifest( "ok_id", R"(, "native": { "windows": "../a.dll", "linux": "a.so" })" ), "inside the mod folder" ) && fails( manifest( "ok_id", R"(, "extra": 1)" ), "unknown key" ) &&
-			       fails( "{", "JSON" ) && fails( R"({ "id": "ok_id" })", "missing" ) &&
-			       fails( manifest( "ok_id", R"(, "screens": [ { "id": "s", "document": "s.html", "title": "S" } ])" ), ".rml" );
+			return ok && fails( manifest( "X", "" ), "\"id\"" ) &&
+			       fails( manifest( "ok_id", R"(, "native": { "windows": "a.dll" })" ), "every OS" ) &&
+			       fails( manifest( "ok_id", R"(, "native": { "windows": "../a.dll", "linux": "a.so" })" ),
+			              "inside the mod folder" ) &&
+			       fails( manifest( "ok_id", R"(, "extra": 1)" ), "unknown key" ) && fails( "{", "JSON" ) &&
+			       fails( R"({ "id": "ok_id" })", "missing" ) &&
+			       fails( manifest( "ok_id", R"(, "screens": [ { "id": "s", "document": "s.html", "title": "S" } ])" ),
+			              ".rml" );
 		}
 
 		std::string stored( Store& store, const char* key ) {
@@ -350,12 +372,19 @@ namespace p2sr::tests {
 			if( !folder.install_test_mod( ) )
 				return false;
 			folder.write( "broken", "mod.json", "{ not json" );
-			folder.write( "future", "mod.json", manifest( "future", "" ).replace( manifest( "future", "" ).find( "\"1.0\"" ), 5, "\"2.0\"" ) );
-			folder.write( "no_library", "mod.json", manifest( "no_library", R"(, "native": { "windows": "gone.dll", "linux": "gone.so" })" ) );
+			folder.write(
+			    "future", "mod.json",
+			    manifest( "future", "" ).replace( manifest( "future", "" ).find( "\"1.0\"" ), 5, "\"2.0\"" ) );
+			folder.write( "no_library", "mod.json",
+			              manifest( "no_library", R"(, "native": { "windows": "gone.dll", "linux": "gone.so" })" ) );
 			folder.write( "wrong_name", "mod.json", manifest( "other_name", "" ) );
 			folder.write( "hud", "mod.json", manifest( "hud", "" ) );
 			folder.write( "settings", "mod.json", manifest( "settings", "" ) );
-			folder.write( "theme", "mod.json", manifest( "theme", R"(, "screens": [ { "id": "about", "document": "about.rml", "title": "About" } ], "stylesheets": ["accent.rcss"], "fonts": ["fonts/face.ttf"])" ) );
+			folder.write(
+			    "theme", "mod.json",
+			    manifest(
+			        "theme",
+			        R"(, "screens": [ { "id": "about", "document": "about.rml", "title": "About" } ], "stylesheets": ["accent.rcss"], "fonts": ["fonts/face.ttf"])" ) );
 			folder.write( "theme", "accent.rcss", ".button.primary { background-color: #FF9A4D; }" );
 			folder.write( "theme", "fonts/face.ttf", "not a real font: the UI isn't drawing in tests" );
 			folder.write( "no_style", "mod.json", manifest( "no_style", R"(, "stylesheets": ["gone.rcss"])" ) );
@@ -397,11 +426,18 @@ namespace p2sr::tests {
                         return &entry;
                 return nullptr;
 			};
-			const bool statuses = status.size( ) == 9 && find( "test_mod" ) && find( "test_mod" )->m_loaded && find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
-			                      !find( "broken" )->m_loaded && find( "broken" )->m_error.find( "JSON" ) != std::string::npos && find( "future" )->m_error.find( "2.0" ) != std::string::npos &&
-			                      find( "no_library" )->m_error.find( "missing" ) != std::string::npos && find( "wrong_name" )->m_error.find( "folder" ) != std::string::npos &&
-			                      find( "hud" )->m_error.find( "reserved" ) != std::string::npos && find( "settings" )->m_error.find( "reserved" ) != std::string::npos &&
-			                      find( "theme" )->m_loaded && !find( "theme" )->m_native && find( "no_style" )->m_error == "the file gone.rcss is missing" && loader.unverified_loaded( );
+			const bool statuses = status.size( ) == 9 && find( "test_mod" ) && find( "test_mod" )->m_loaded &&
+			                      find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
+			                      !find( "broken" )->m_loaded &&
+			                      find( "broken" )->m_error.find( "JSON" ) != std::string::npos &&
+			                      find( "future" )->m_error.find( "2.0" ) != std::string::npos &&
+			                      find( "no_library" )->m_error.find( "missing" ) != std::string::npos &&
+			                      find( "wrong_name" )->m_error.find( "folder" ) != std::string::npos &&
+			                      find( "hud" )->m_error.find( "reserved" ) != std::string::npos &&
+			                      find( "settings" )->m_error.find( "reserved" ) != std::string::npos &&
+			                      find( "theme" )->m_loaded && !find( "theme" )->m_native &&
+			                      find( "no_style" )->m_error == "the file gone.rcss is missing" &&
+			                      loader.unverified_loaded( );
 			if( !statuses ) {
 				for( const mods::mod_status_t& entry : status )
 					std::printf( "  %s loaded=%d %s\n", entry.m_id.c_str( ), entry.m_loaded, entry.m_error.c_str( ) );
@@ -412,12 +448,17 @@ namespace p2sr::tests {
 			// registrations carry the mod id. jumps sets m_per_profile, which
 			// is ignored: it registers as one value like any setting.
 			const setting_id_t jumps = config.find( "test_mod_jumps" );
-			const bool         init  = stored( store, "init_failures" ) == "0" && console.m_commands.count( "test_mod_count" ) == 1 && console.m_cvars[ "test_mod_speed" ] == "7" &&
-			                  jumps != invalid_setting && config.integer( jumps ) == 5 && std::strcmp( config.info( jumps )->m_owner, "test_mod" ) == 0 && stored( store, "hello" ) == "world" &&
-			                  stored( store, "removed" ) == "(none)" && stored( store, "run_mode" ) == "0" && ui.showing( "test_mod_about" ) == false &&
-			                  log.find( "[p2sr:test_mod] init" ) != std::string::npos && log.find( "every call answered as expected" ) != std::string::npos &&
-			                  stored( store, "demo_data_name" ) == "1" && demo_data.m_names == 1 && demo_data.m_name == "TestMod" &&
-			                  demo_data.m_library.find( "test_mod" ) != std::string::npos && demo_data.m_start && demo_data.m_changes >= 1;
+			const bool         init =
+			    stored( store, "init_failures" ) == "0" && console.m_commands.count( "test_mod_count" ) == 1 &&
+			    console.m_cvars[ "test_mod_speed" ] == "7" && jumps != invalid_setting &&
+			    config.integer( jumps ) == 5 && std::strcmp( config.info( jumps )->m_owner, "test_mod" ) == 0 &&
+			    stored( store, "hello" ) == "world" && stored( store, "removed" ) == "(none)" &&
+			    stored( store, "run_mode" ) == "0" && ui.showing( "test_mod_about" ) == false &&
+			    log.find( "[p2sr:test_mod] init" ) != std::string::npos &&
+			    log.find( "every call answered as expected" ) != std::string::npos &&
+			    stored( store, "demo_data_name" ) == "1" && demo_data.m_names == 1 && demo_data.m_name == "TestMod" &&
+			    demo_data.m_library.find( "test_mod" ) != std::string::npos && demo_data.m_start &&
+			    demo_data.m_changes >= 1;
 			if( !init ) {
 				std::printf( "  init_failures=%s\n%s", stored( store, "init_failures" ).c_str( ), log.c_str( ) );
 				return false;
@@ -429,8 +470,10 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 10 } );
 			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
 			console.run( "test_mod_count", "a" );
-			const bool off = stored( store, "last_map" ) == "(none)" && stored( store, "frames" ) == "(none)" && stored( store, "commands" ) == "(none)" &&
-			                 log.find( "off in Run mode" ) != std::string::npos && events.listener_count( event_t::frame ) == 1 &&
+			const bool off = stored( store, "last_map" ) == "(none)" && stored( store, "frames" ) == "(none)" &&
+			                 stored( store, "commands" ) == "(none)" &&
+			                 log.find( "off in Run mode" ) != std::string::npos &&
+			                 events.listener_count( event_t::frame ) == 1 &&
 			                 events.listener_count( event_t::entity_input ) == 1;
 
 			// in practice mode it gets everything.
@@ -445,13 +488,16 @@ namespace p2sr::tests {
 			events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 33 } );
 			console.run( "test_mod_count", "hello" );
 			config.set_integer( jumps, 7 );
-			bool on = stored( store, "mode" ) == "1" && stored( store, "last_map" ) == "sp_a1_intro1" && stored( store, "frames" ) == "1" && stored( store, "frame_tick" ) == "77" &&
-			          stored( store, "stop_ticks" ) == "80" && stored( store, "stop_finished" ) == "1" && stored( store, "commands" ) == "1" &&
-			          stored( store, "command_argument" ) == "hello" && stored( store, "setting_changes" ) != "(none)";
+			bool on = stored( store, "mode" ) == "1" && stored( store, "last_map" ) == "sp_a1_intro1" &&
+			          stored( store, "frames" ) == "1" && stored( store, "frame_tick" ) == "77" &&
+			          stored( store, "stop_ticks" ) == "80" && stored( store, "stop_finished" ) == "1" &&
+			          stored( store, "commands" ) == "1" && stored( store, "command_argument" ) == "hello" &&
+			          stored( store, "setting_changes" ) != "(none)";
 
 			// the timer events arrive converted (1.1), and set_status shows on the mod's line.
-			on = on && stored( store, "timer_start" ) == "1 sp_a1_intro1 fullgame:sp 12" && stored( store, "timer_split" ) == "0 Door 1 300 120 1" &&
-			     stored( store, "timer_reset" ) == "1 45" && stored( store, "timer_finish" ) == "0 600 10.000 0" && stored( store, "last_input" ) == "door Open 33";
+			on = on && stored( store, "timer_start" ) == "1 sp_a1_intro1 fullgame:sp 12" &&
+			     stored( store, "timer_split" ) == "0 Door 1 300 120 1" && stored( store, "timer_reset" ) == "1 45" &&
+			     stored( store, "timer_finish" ) == "0 600 10.000 0" && stored( store, "last_input" ) == "door Open 33";
 			for( const mods::mod_status_t& entry : loader.status( ) )
 				on = on && ( entry.m_id != "test_mod" || ( entry.m_active && entry.m_status_text == "ready" ) );
 			std::string printed;
@@ -466,8 +512,10 @@ namespace p2sr::tests {
 			// screen too: removed, not only closed (#762).
 			const bool opened = ui.open( "test_mod_panel" ) && ui.showing( "test_mod_panel" );
 			loader.stop( );
-			const bool stopped = stored( store, "shutdown" ) == "1" && console.m_commands.empty( ) && console.m_cvars.empty( ) && events.listener_count( event_t::frame ) == 0 &&
-			                     events.listener_count( event_t::level_start ) == 0 && events.listener_count( event_t::entity_input ) == 0 && !loader.unverified_loaded( ) &&
+			const bool stopped = stored( store, "shutdown" ) == "1" && console.m_commands.empty( ) &&
+			                     console.m_cvars.empty( ) && events.listener_count( event_t::frame ) == 0 &&
+			                     events.listener_count( event_t::level_start ) == 0 &&
+			                     events.listener_count( event_t::entity_input ) == 0 && !loader.unverified_loaded( ) &&
 			                     !ui.showing( "test_mod_panel" );
 
 			// loaded again, it adds the screen again (the backend replaces the
@@ -492,7 +540,8 @@ namespace p2sr::tests {
 			}
 			const std::string expected = "open remove add open close remove ";
 			const bool        screens  = opened && restarted && screen_steps.size( ) >= expected.size( ) &&
-			                     screen_steps.compare( screen_steps.size( ) - expected.size( ), expected.size( ), expected ) == 0;
+			                     screen_steps.compare( screen_steps.size( ) - expected.size( ), expected.size( ),
+			                                           expected ) == 0;
 			if( !screens )
 				std::printf( "  opened=%d restarted=%d screen steps: %s\n", opened, restarted, screen_steps.c_str( ) );
 			store.close( );
@@ -516,18 +565,22 @@ namespace p2sr::tests {
 			services.m_safe_mode      = true;
 
 			mods::ModLoader loader;
-			const bool      safe = loader.start( services ) && loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded &&
-			                  loader.status( )[ 0 ].m_off.find( "safe mode" ) != std::string::npos && console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
+			const bool      safe = loader.start( services ) && loader.status( ).size( ) == 1 &&
+			                  !loader.status( )[ 0 ].m_loaded &&
+			                  loader.status( )[ 0 ].m_off.find( "safe mode" ) != std::string::npos &&
+			                  console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
 			loader.stop( );
 
 			mods::ModLoader none;
 			services.m_safe_mode = false;
 			services.m_user_data = nullptr;
 			// no mod listens to entity inputs, so the loader doesn't either (#761).
-			const bool empty = none.start( services ) && none.status( ).empty( ) && events.listener_count( event_t::frame ) == 0 &&
+			const bool empty = none.start( services ) && none.status( ).empty( ) &&
+			                   events.listener_count( event_t::frame ) == 0 &&
 			                   events.listener_count( event_t::entity_input ) == 0;
 
-			return safe && empty && none.api( ).m_version == P2SR_API_VERSION && none.api( ).m_size == sizeof( p2sr_api_t ) && none.api( ).store_get != nullptr;
+			return safe && empty && none.api( ).m_version == P2SR_API_VERSION &&
+			       none.api( ).m_size == sizeof( p2sr_api_t ) && none.api( ).store_get != nullptr;
 		}
 
 		// the examples as the SDK's helper laid them out: the content mod and
@@ -574,8 +627,10 @@ namespace p2sr::tests {
 					return false;
 				}
 			}
-			const bool kinds = !status[ 0 ].m_native && status[ 1 ].m_native && loader.unverified_loaded( ) && registry.count( ) == 2 &&
-			                   config.find( "hud_hud_value_top_speed_visible" ) != invalid_setting && config.find( "hud_hud_theme_big_timer_x" ) != invalid_setting &&
+			const bool kinds = !status[ 0 ].m_native && status[ 1 ].m_native && loader.unverified_loaded( ) &&
+			                   registry.count( ) == 2 &&
+			                   config.find( "hud_hud_value_top_speed_visible" ) != invalid_setting &&
+			                   config.find( "hud_hud_theme_big_timer_x" ) != invalid_setting &&
 			                   config.find( "mods.hud_value" ) != invalid_setting;
 
 			// #586: the HUD document loads when it is added, so the data model
@@ -584,9 +639,11 @@ namespace p2sr::tests {
 			const auto  queued   = UiBackend::instance( ).queued_commands( );
 			std::size_t model_at = queued.size( ), element_at = queued.size( );
 			for( std::size_t index = first_queued; index < queued.size( ); ++index ) {
-				if( queued[ index ].first == ui_command_t::kind_t::create_model && queued[ index ].second == "hud_value" && model_at == queued.size( ) )
+				if( queued[ index ].first == ui_command_t::kind_t::create_model &&
+				    queued[ index ].second == "hud_value" && model_at == queued.size( ) )
 					model_at = index;
-				if( queued[ index ].first == ui_command_t::kind_t::add_hud && queued[ index ].second == "hud_value_top_speed" && element_at == queued.size( ) )
+				if( queued[ index ].first == ui_command_t::kind_t::add_hud &&
+				    queued[ index ].second == "hud_value_top_speed" && element_at == queued.size( ) )
 					element_at = index;
 			}
 			std::ifstream      markup{ std::string( P2SR_HUD_VALUE_FOLDER ) + "/top_speed.rml" };
@@ -619,7 +676,8 @@ namespace p2sr::tests {
 				return loader.value_text( "hud_value", "top_speed", text ) ? text : std::string( "(none)" );
 			};
 			events.dispatch( level_start_event_t{ "sp_a2_bts1", 1 } );
-			const bool speed = top_after( 3.0f, 4.0f ) == "5" && top_after( 0.0f, 0.0f ) == "5" && top_after( 300.0f, 400.0f ) == "500";
+			const bool speed = top_after( 3.0f, 4.0f ) == "5" && top_after( 0.0f, 0.0f ) == "5" &&
+			                   top_after( 300.0f, 400.0f ) == "500";
 			events.dispatch( restart_event_t{ "sp_a2_bts1", 2 } );
 			const bool restarted = top_after( 0.0f, 1.0f ) == "1";
 
@@ -630,13 +688,16 @@ namespace p2sr::tests {
 				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
 			    },
 			    &lines );
-			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos && lines.find( "hud_theme" ) != std::string::npos &&
+			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos &&
+			                     lines.find( "hud_theme" ) != std::string::npos &&
 			                     lines.find( "native   loaded (unverified)" ) != std::string::npos;
 
 			// unloading takes the elements back out of the registry.
 			loader.stop( );
 			if( !kinds || !bound || !speed || !restarted || !printed )
-				std::printf( "  kinds=%d bound=%d (model %zu, element %zu, bindings %zu) speed=%d restarted=%d printed=%d\n%s", kinds, bound, model_at, element_at, bindings, speed, restarted, printed, lines.c_str( ) );
+				std::printf(
+				    "  kinds=%d bound=%d (model %zu, element %zu, bindings %zu) speed=%d restarted=%d printed=%d\n%s",
+				    kinds, bound, model_at, element_at, bindings, speed, restarted, printed, lines.c_str( ) );
 
 			return kinds && bound && speed && restarted && printed && registry.count( ) == 0;
 		}
@@ -659,21 +720,24 @@ namespace p2sr::tests {
 
 			mods::ModLoader loader;
 			loader.start( services );
-			const setting_id_t on       = config.find( "mods.theme" );
-			const bool         loaded   = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
-			const bool         switched = config.set_toggle( on, false ) && mods::switch_pending( loader.status( )[ 0 ] ) && !loader.status( )[ 0 ].m_enabled;
+			const setting_id_t on     = config.find( "mods.theme" );
+			const bool         loaded = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
+			const bool switched = config.set_toggle( on, false ) && mods::switch_pending( loader.status( )[ 0 ] ) &&
+			                      !loader.status( )[ 0 ].m_enabled;
 
 			// the next start reads it.
 			loader.start( services );
 			const mods::mod_status_t off  = loader.status( )[ 0 ];
-			const bool               kept = mods::mod_state( off ) == mods::mod_state_t::off && off.m_off.find( "switched off" ) != std::string::npos && !mods::switch_pending( off ) &&
+			const bool               kept = mods::mod_state( off ) == mods::mod_state_t::off &&
+			                  off.m_off.find( "switched off" ) != std::string::npos && !mods::switch_pending( off ) &&
 			                  config.find( "mods.theme" ) == on;
 			config.set_toggle( on, true );
 			const bool back = mods::switch_pending( loader.status( )[ 0 ] ) && loader.status( )[ 0 ].m_enabled;
 			loader.stop( );
 
 			// the settings list leaves out the mod switches: one section, one setting.
-			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.",
+			              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			settings::SettingsModel list( config );
 			list.rebuild( );
 			bool hidden = *list.section_count( ) == 1 && *list.row_count( ) == 2;
@@ -707,22 +771,25 @@ namespace p2sr::tests {
 			mods::ModLoader loader;
 			if( !loader.start( services ) )
 				return false;
-			const std::vector< mods::mod_status_t > all  = loader.status( );
-			const auto                              find = [ & ]( const char* id, bool first_party ) -> const mods::mod_status_t* {
-                for( const mods::mod_status_t& mod : all ) {
-                    if( mod.m_id == id && mod.m_first_party == first_party )
-                        return &mod;
-                }
-                return nullptr;
+			const std::vector< mods::mod_status_t > all = loader.status( );
+			const auto find = [ & ]( const char* id, bool first_party ) -> const mods::mod_status_t* {
+				for( const mods::mod_status_t& mod : all ) {
+					if( mod.m_id == id && mod.m_first_party == first_party )
+						return &mod;
+				}
+				return nullptr;
 			};
 			const mods::mod_status_t* builtin = find( "builtin", true );
 			const mods::mod_status_t* shared  = find( "shared", true );
 			const mods::mod_status_t* clash   = find( "shared", false );
 			const mods::mod_status_t* own     = find( "own", false );
-			const bool                loaded  = all.size( ) == 4 && builtin && builtin->m_loaded && shared && shared->m_loaded && own && own->m_loaded;
-			const bool                refused = clash && !clash->m_loaded && mods::mod_state( *clash ) == mods::mod_state_t::failed &&
-			                     clash->m_error.find( "ships with the client" ) != std::string::npos && clash->m_switch == invalid_setting;
-			const bool switchable = builtin && builtin->m_switch != invalid_setting && config.find( "mods.builtin" ) == builtin->m_switch;
+			const bool loaded = all.size( ) == 4 && builtin && builtin->m_loaded && shared && shared->m_loaded && own &&
+			                    own->m_loaded;
+			const bool refused = clash && !clash->m_loaded && mods::mod_state( *clash ) == mods::mod_state_t::failed &&
+			                     clash->m_error.find( "ships with the client" ) != std::string::npos &&
+			                     clash->m_switch == invalid_setting;
+			const bool switchable = builtin && builtin->m_switch != invalid_setting &&
+			                        config.find( "mods.builtin" ) == builtin->m_switch;
 
 			// the Mods page shows it as built in.
 			mods::mod_row_t row{ };
@@ -761,18 +828,21 @@ namespace p2sr::tests {
 			bare.m_client_folder    = native_path.c_str( );
 			bare.m_first_party_mods = list;
 			loader.start( bare );
-			const bool         no_data = loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded && loader.status( )[ 0 ].m_error.find( "user data" ) != std::string::npos;
+			const bool no_data = loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded &&
+			                     loader.status( )[ 0 ].m_error.find( "user data" ) != std::string::npos;
 			const mod_folder_t empty_user;
 			const std::string  empty_path = empty_user.path( );
 			bare.m_user_data              = empty_path.c_str( );
 			loader.start( bare );
-			const bool verified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded && loader.status( )[ 0 ].m_first_party && !loader.unverified_loaded( );
+			const bool verified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded &&
+			                      loader.status( )[ 0 ].m_first_party && !loader.unverified_loaded( );
 			loader.stop( );
 			bare.m_client_folder    = nullptr;
 			bare.m_user_data        = native_path.c_str( );
 			bare.m_first_party_mods = none;
 			loader.start( bare );
-			const bool unverified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded && loader.unverified_loaded( );
+			const bool unverified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded &&
+			                        loader.unverified_loaded( );
 			loader.stop( );
 
 			return loaded && refused && switchable && shown && only_user && no_data && verified && unverified;
@@ -792,7 +862,8 @@ namespace p2sr::tests {
 			std::string       hash;
 			if( !file_sha256( library, hash ) || hash.size( ) != 64 )
 				return false;
-			const mods::first_party_mod_t list[]{ { "livesplit", "00" }, { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
+			const mods::first_party_mod_t list[]{
+			    { "livesplit", "00" }, { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
 			const mods::first_party_mod_t others[]{ { "livesplit", hash.c_str( ) }, { nullptr, nullptr } };
 
 			Events               events;
@@ -812,8 +883,9 @@ namespace p2sr::tests {
                 mods::mod_row_t                         row{ };
                 if( all.size( ) == 1 )
                     mods::mod_row( all[ 0 ], row );
-                return all.size( ) == 1 && all[ 0 ].m_loaded && all[ 0 ].m_first_party == first_party && loader.unverified_loaded( ) != first_party &&
-                       row.m_unverified != first_party && row.m_first_party == first_party && native.size( ) == 1 && native[ 0 ].m_id == "test_mod" &&
+                return all.size( ) == 1 && all[ 0 ].m_loaded && all[ 0 ].m_first_party == first_party &&
+                       loader.unverified_loaded( ) != first_party && row.m_unverified != first_party &&
+                       row.m_first_party == first_party && native.size( ) == 1 && native[ 0 ].m_id == "test_mod" &&
                        native[ 0 ].m_sha256 == all[ 0 ].m_sha256 && native[ 0 ].m_first_party == first_party;
 			};
 
@@ -849,7 +921,8 @@ namespace p2sr::tests {
 			services.m_client_folder       = content_path.c_str( );
 			loader.start( services );
 			const std::vector< mods::mod_status_t > themes = loader.status( );
-			const bool                              plain  = themes.size( ) == 1 && themes[ 0 ].m_loaded && themes[ 0 ].m_sha256.empty( ) && loader.native_mods( ).empty( ) && !loader.unverified_loaded( );
+			const bool plain = themes.size( ) == 1 && themes[ 0 ].m_loaded && themes[ 0 ].m_sha256.empty( ) &&
+			                   loader.native_mods( ).empty( ) && !loader.unverified_loaded( );
 			loader.stop( );
 
 			return matched && changed && unlisted && plain;
@@ -862,7 +935,8 @@ namespace p2sr::tests {
 			std::string          text;
 			mods::mod_manifest_t manifest;
 			std::string          error;
-			if( !read_file( ( folder / "mod.json" ).u8string( ), text ) || !mods::parse_manifest( text.data( ), text.size( ), manifest, error ) )
+			if( !read_file( ( folder / "mod.json" ).u8string( ), text ) ||
+			    !mods::parse_manifest( text.data( ), text.size( ), manifest, error ) )
 				return false;
 			std::string hash;
 			if( !file_sha256( ( folder / fs::u8path( mods::native_library( manifest ) ) ).u8string( ), hash ) )
@@ -873,7 +947,8 @@ namespace p2sr::tests {
 			for( const mods::first_party_mod_t* entry = list; entry->m_id; ++entry )
 				++count;
 
-			return count >= 1 && mods::first_party( list, "livesplit", hash ) && !mods::first_party( list, "livesplit", std::string( 64, '0' ) ) &&
+			return count >= 1 && mods::first_party( list, "livesplit", hash ) &&
+			       !mods::first_party( list, "livesplit", std::string( 64, '0' ) ) &&
 			       !mods::first_party( list, "test_mod", hash ) && !mods::first_party( nullptr, "livesplit", hash );
 		}
 
@@ -912,23 +987,28 @@ namespace p2sr::tests {
 			sources.m_settings = &settings;
 			sources.m_folder   = "C:/user data/mods";
 			sources.m_context  = &config;
-			sources.m_status   = []( void* context ) {
-                return sample_status( *static_cast< Config* >( context ) );
-			};
+			sources.m_status   = []( void* context ) { return sample_status( *static_cast< Config* >( context ) ); };
 			if( !screen.install( sources ) ) {
 				return false;
 			}
 
 			const mods::mod_row_t* rows  = screen.rows( );
-			const bool             shown = screen.row_count( ) == 3 && rows[ 0 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::loaded ) && rows[ 0 ].m_native &&
-			                   rows[ 1 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::off_in_run ) && std::strstr( rows[ 1 ].m_detail, "Practice" ) &&
-			                   rows[ 2 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::failed ) && std::strcmp( rows[ 2 ].m_detail, "mod.json isn't valid JSON" ) == 0 &&
-			                   !rows[ 2 ].m_switchable && std::strcmp( screen.status_text( ), "2 loaded, 1 failed" ) == 0;
+			const bool             shown = screen.row_count( ) == 3 &&
+			                   rows[ 0 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::loaded ) &&
+			                   rows[ 0 ].m_native &&
+			                   rows[ 1 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::off_in_run ) &&
+			                   std::strstr( rows[ 1 ].m_detail, "Practice" ) &&
+			                   rows[ 2 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::failed ) &&
+			                   std::strcmp( rows[ 2 ].m_detail, "mod.json isn't valid JSON" ) == 0 &&
+			                   !rows[ 2 ].m_switchable &&
+			                   std::strcmp( screen.status_text( ), "2 loaded, 1 failed" ) == 0;
 			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
 
 			// switching the loaded mod off waits for the next start; the broken one has no switch.
-			const bool toggled = screen.toggle( 0 ) && !config.toggle( config.find( "mods.jumps" ) ) && screen.rows( )[ 0 ].m_pending &&
-			                     std::strstr( screen.rows( )[ 0 ].m_note, "next start" ) && !screen.toggle( 2 ) && !screen.toggle( 9 );
+			const bool toggled = screen.toggle( 0 ) && !config.toggle( config.find( "mods.jumps" ) ) &&
+			                     screen.rows( )[ 0 ].m_pending &&
+			                     std::strstr( screen.rows( )[ 0 ].m_note, "next start" ) && !screen.toggle( 2 ) &&
+			                     !screen.toggle( 9 );
 
 			// installing again (a client restart) keeps one page.
 			screen.remove( );
@@ -956,19 +1036,18 @@ namespace p2sr::tests {
 			sources.m_settings = &settings;
 			sources.m_folder   = "C:/user data/mods";
 			sources.m_context  = &config;
-			sources.m_status   = []( void* context ) {
-                return sample_status( *static_cast< Config* >( context ) );
-			};
-			sources.m_quit = []( void* context ) {
-				++*static_cast< std::size_t* >( context );
-				return true;
+			sources.m_status   = []( void* context ) { return sample_status( *static_cast< Config* >( context ) ); };
+			sources.m_quit     = []( void* context ) {
+                ++*static_cast< std::size_t* >( context );
+                return true;
 			};
 			sources.m_quit_context = &quits;
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
 			const mods::mod_row_t* rows  = screen.rows( );
-			const bool             words = std::strcmp( rows[ 0 ].m_state_name, "Loaded" ) == 0 && std::strcmp( rows[ 1 ].m_state_name, "Off in Run mode" ) == 0 &&
+			const bool             words = std::strcmp( rows[ 0 ].m_state_name, "Loaded" ) == 0 &&
+			                   std::strcmp( rows[ 1 ].m_state_name, "Off in Run mode" ) == 0 &&
 			                   std::strcmp( rows[ 2 ].m_state_name, "Error" ) == 0;
 
 			// the first press shows the focus, the next ones move it; End and Home go to the ends.
@@ -998,23 +1077,28 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool quit = quits == 1 && !screen.confirming( ) && !rows[ 0 ].m_enabled;
 			screen.key( ui_key::enter );
-			const bool on = config.toggle( jumps ) && !screen.rows( )[ 0 ].m_pending && !screen.quit( ) && !screen.confirming( );
+			const bool on = config.toggle( jumps ) && !screen.rows( )[ 0 ].m_pending && !screen.quit( ) &&
+			                !screen.confirming( );
 
 			// the search lists a mod under the page; opening it focuses that mod.
 			settings.set_query( "noclip" );
 			const settings::search_result_t* match = settings.search( ).first_match( );
-			const bool                       found = match && std::strcmp( match->m_label, "noclip_helper" ) == 0 && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
+			const bool                       found = match && std::strcmp( match->m_label, "noclip_helper" ) == 0 &&
+			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
 			                   screen.focused( ) == 1 && ui.showing( mods::ModsScreen::screen_id );
 
 			// Page Up finds no page before Mods; Page Down turns to General,
 			// which always has the Interface scale row (#1075).
 			screen.key( ui_key::page_up );
-			const bool first = ui.showing( mods::ModsScreen::screen_id ) && !ui.showing( settings::SettingsScreen::screen_id );
+			const bool first = ui.showing( mods::ModsScreen::screen_id ) &&
+			                   !ui.showing( settings::SettingsScreen::screen_id );
 			screen.key( ui_key::page_down );
-			const bool turned = first && !ui.showing( mods::ModsScreen::screen_id ) && ui.showing( settings::SettingsScreen::screen_id );
+			const bool turned = first && !ui.showing( mods::ModsScreen::screen_id ) &&
+			                    ui.showing( settings::SettingsScreen::screen_id );
 			screen.remove( );
 
-			return words && shown && moved && end && stays && home && kept && off && asked && backed && quit && on && found && turned;
+			return words && shown && moved && end && stays && home && kept && off && asked && backed && quit && on &&
+			       found && turned;
 		}
 
 		// a page row of the shown mod's settings, by its label; null for none.
@@ -1041,9 +1125,14 @@ namespace p2sr::tests {
 				return false;
 
 			// what the loader adds for a mod's own settings: "jumps" has two, the others none.
-			const setting_id_t shown = config.add( { "jumps_shown", "jumps", "Display", "Show the jumps", "Counts the jumps.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			const setting_id_t size  = config.add( { "jumps_size", "jumps", "Display", "Counter size", "How big the count is.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr } );
-			config.add( { "jumps_reset", "jumps", "Binds", "Reset the count", "Starts at zero.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
+			const setting_id_t shown =
+			    config.add( { "jumps_shown", "jumps", "Display", "Show the jumps", "Counts the jumps.",
+			                  setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t size =
+			    config.add( { "jumps_size", "jumps", "Display", "Counter size", "How big the count is.",
+			                  setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr } );
+			config.add( { "jumps_reset", "jumps", "Binds", "Reset the count", "Starts at zero.", setting_type_t::key,
+			              0.0, 0.0, 0.0, nullptr } );
 
 			mods::mods_sources_t sources{ };
 			sources.m_ui       = &ui;
@@ -1051,36 +1140,41 @@ namespace p2sr::tests {
 			sources.m_settings = &settings;
 			sources.m_folder   = "C:/user data/mods";
 			sources.m_context  = &config;
-			sources.m_status   = []( void* context ) {
-                return sample_status( *static_cast< Config* >( context ) );
-			};
+			sources.m_status   = []( void* context ) { return sample_status( *static_cast< Config* >( context ) ); };
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
 			// no Mod settings page anywhere in Settings: the list has none, the navigation lists Mods.
 			bool listed = false;
 			for( std::size_t page = 0; page < settings.model( ).page_count( ); ++page )
-				listed = listed || std::strcmp( settings.model( ).pages( )[ page ].m_id, "mod_settings" ) == 0 || std::strcmp( settings.model( ).pages( )[ page ].m_id, "mods" ) == 0;
-			const bool gone = !listed && settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
+				listed = listed || std::strcmp( settings.model( ).pages( )[ page ].m_id, "mod_settings" ) == 0 ||
+				         std::strcmp( settings.model( ).pages( )[ page ].m_id, "mods" ) == 0;
+			const bool gone = !listed && settings.page_count( ) == 1 &&
+			                  std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
 
 			// only the mod with settings offers them.
 			const mods::mod_row_t* rows    = screen.rows( );
-			const bool             buttons = rows[ 0 ].m_settings && !rows[ 1 ].m_settings && !rows[ 2 ].m_settings && !screen.open_settings( 1 ) && !screen.open_settings( 2 ) &&
+			const bool             buttons = rows[ 0 ].m_settings && !rows[ 1 ].m_settings && !rows[ 2 ].m_settings &&
+			                     !screen.open_settings( 1 ) && !screen.open_settings( 2 ) &&
 			                     !screen.open_settings( 9 ) && screen.viewing( ) == -1;
 
 			// the navigation opens them: that mod's rows only, under its sections.
 			screen.pick( 0 );
-			const bool picked = screen.viewing( ) == 0 && mod_settings_row( settings, "Show the jumps" ) && mod_settings_row( settings, "Reset the count" ) &&
-			                    mod_settings_row( settings, "Display" ) && !mod_settings_row( settings, "Show the timer" ) && settings.highlight( ) == -1;
+			const bool picked = screen.viewing( ) == 0 && mod_settings_row( settings, "Show the jumps" ) &&
+			                    mod_settings_row( settings, "Reset the count" ) &&
+			                    mod_settings_row( settings, "Display" ) &&
+			                    !mod_settings_row( settings, "Show the timer" ) && settings.highlight( ) == -1;
 
 			// Back returns to the list at that mod.
 			screen.back( );
-			const bool back = screen.viewing( ) == -1 && screen.focused( ) == 0 && ui.showing( mods::ModsScreen::screen_id );
+			const bool back = screen.viewing( ) == -1 && screen.focused( ) == 0 &&
+			                  ui.showing( mods::ModsScreen::screen_id );
 
 			// the settings button does the same; Esc goes back, the ring on the mod.
 			const bool button = screen.open_settings( 0 ) && screen.viewing( ) == 0;
 			screen.key( ui_key::escape );
-			const bool escaped = screen.viewing( ) == -1 && screen.focused( ) == 0 && rows[ 0 ].m_focused && ui.showing( mods::ModsScreen::screen_id );
+			const bool escaped = screen.viewing( ) == -1 && screen.focused( ) == 0 && rows[ 0 ].m_focused &&
+			                     ui.showing( mods::ModsScreen::screen_id );
 
 			// a mod without settings in the navigation: its row, in the list.
 			screen.open_settings( 0 );
@@ -1095,7 +1189,8 @@ namespace p2sr::tests {
 			screen.key( ui_key::left );
 			screen.key( ui_key::down );
 			screen.key( ui_key::right );
-			const bool worked = !config.toggle( shown ) && settings.page_model( ).focused( ) == size && config.decimal( size ) > 1.0f && ui.showing( mods::ModsScreen::screen_id );
+			const bool worked = !config.toggle( shown ) && settings.page_model( ).focused( ) == size &&
+			                    config.decimal( size ) > 1.0f && ui.showing( mods::ModsScreen::screen_id );
 			screen.key( ui_key::escape );
 			const bool left = screen.viewing( ) == -1 && ui.showing( mods::ModsScreen::screen_id );
 
@@ -1103,15 +1198,19 @@ namespace p2sr::tests {
 			// settings there, the row highlighted; from the list's page too.
 			settings.set_query( "counter size" );
 			const settings::search_result_t* match = settings.search( ).first_match( );
-			const bool                       found = match && std::strcmp( match->m_label, "Counter size" ) == 0 && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                   screen.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) && ui.showing( mods::ModsScreen::screen_id );
+			const bool                       found = match && std::strcmp( match->m_label, "Counter size" ) == 0 &&
+			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
+			                   screen.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) &&
+			                   ui.showing( mods::ModsScreen::screen_id );
 			screen.back( );
 			const bool cleared = settings.highlight( ) == -1;
 			settings.show( -1 );
 			settings.set_query( "show the jumps" );
 			match                = settings.search( ).first_match( );
-			const bool from_list = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) && screen.viewing( ) == 0 &&
-			                       settings.highlight( ) == static_cast< std::int32_t >( shown ) && ui.showing( mods::ModsScreen::screen_id ) &&
+			const bool from_list = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
+			                       screen.viewing( ) == 0 &&
+			                       settings.highlight( ) == static_cast< std::int32_t >( shown ) &&
+			                       ui.showing( mods::ModsScreen::screen_id ) &&
 			                       !ui.showing( settings::SettingsScreen::screen_id );
 
 			// closing the page leaves a mod's settings.
@@ -1119,7 +1218,8 @@ namespace p2sr::tests {
 			const bool closed = screen.viewing( ) == -1 && !ui.showing( mods::ModsScreen::screen_id );
 			screen.remove( );
 
-			return gone && buttons && picked && back && button && escaped && row && keyed && worked && left && found && cleared && from_list && closed;
+			return gone && buttons && picked && back && button && escaped && row && keyed && worked && left && found &&
+			       cleared && from_list && closed;
 		}
 
 		// every name the client binds is reserved, whole ids and a mod's "<id>_<name>" screens alike.
@@ -1131,8 +1231,9 @@ namespace p2sr::tests {
 
 			// a mod "main" with a screen "menu" would shadow the main menu, and a mod
 			// "game_options" with "video" the first game options page.
-			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_video" ) && mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) &&
-			     mods::client_id( "trigger_editor" ) && mods::client_id( "hud" ) && mods::client_id( "settings" );
+			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_video" ) &&
+			     mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
+			     mods::client_id( "hud" ) && mods::client_id( "settings" );
 			return ok && !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );
 		}
 

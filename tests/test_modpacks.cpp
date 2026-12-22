@@ -41,7 +41,8 @@ namespace p2sr::tests {
 			return write_file( folder.file( name ), text );
 		}
 
-		mount_t make_mount( const char* pack, const char* base, std::int64_t stamp, std::vector< file_state_t > files ) {
+		mount_t make_mount( const char* pack, const char* base, std::int64_t stamp,
+		                    std::vector< file_state_t > files ) {
 			mount_t mount;
 			mount.m_pack  = pack;
 			mount.m_base  = base;
@@ -56,17 +57,21 @@ namespace p2sr::tests {
 		// that pick how it mixes in front, as a file in the game's layout;
 		// and what the header cache rebuilds it as.
 		bool test_sound_names( ) {
-			const bool paths = sound_file_path( "player/Jump1.wav" ) == "sound/player/jump1.wav" && sound_file_path( "*#)music\\A.MP3" ) == "sound/music/a.mp3" &&
-			                   sound_file_path( "^}$!?@(><ambient/x.wav" ) == "sound/ambient/x.wav" && sound_file_path( "*#" ).empty( ) && sound_file_path( "" ).empty( ) &&
+			const bool paths = sound_file_path( "player/Jump1.wav" ) == "sound/player/jump1.wav" &&
+			                   sound_file_path( "*#)music\\A.MP3" ) == "sound/music/a.mp3" &&
+			                   sound_file_path( "^}$!?@(><ambient/x.wav" ) == "sound/ambient/x.wav" &&
+			                   sound_file_path( "*#" ).empty( ) && sound_file_path( "" ).empty( ) &&
 			                   sound_file_path( nullptr ).empty( );
-			const bool types = sound_source_type( "sound/a.wav" ) == 1 && sound_source_type( "sound/a.mp3" ) == 2 && sound_source_type( "sound/a.ogg" ) == 0;
+			const bool types = sound_source_type( "sound/a.wav" ) == 1 && sound_source_type( "sound/a.mp3" ) == 2 &&
+			                   sound_source_type( "sound/a.ogg" ) == 0;
 			return paths && types;
 		}
 
 		bool test_crc( ) {
 			const char* text = "123456789";
 			const auto  half = crc32( text, 4 );
-			return crc32( text, 9 ) == 0xCBF43926u && crc32( text + 4, 5, half ) == 0xCBF43926u && crc32( text, 0 ) == 0;
+			return crc32( text, 9 ) == 0xCBF43926u && crc32( text + 4, 5, half ) == 0xCBF43926u &&
+			       crc32( text, 0 ) == 0;
 		}
 
 		// a written directory reads back with every path, CRC, size and
@@ -85,20 +90,25 @@ namespace p2sr::tests {
 			for( const vpk_file_t& file : files ) {
 				bool found = false;
 				for( const vpk_file_t& other : read )
-					found = found || ( other.m_path == file.m_path && other.m_crc == file.m_crc && other.m_size == file.m_size && other.m_offset == file.m_offset );
+					found = found || ( other.m_path == file.m_path && other.m_crc == file.m_crc &&
+					                   other.m_size == file.m_size && other.m_offset == file.m_offset );
 				ok = ok && found;
 			}
 
 			std::vector< vpk_file_t > ignored;
-			const bool                refused = !read_vpk_directory( bytes.substr( 0, bytes.size( ) - 3 ), ignored ) && !read_vpk_directory( "not a vpk at all", ignored ) &&
-			                     write_vpk_directory( { { "", 0, 0, 0 } } ).empty( ) && write_vpk_directory( { { "materials/", 0, 0, 0 } } ).empty( );
+			const bool                refused = !read_vpk_directory( bytes.substr( 0, bytes.size( ) - 3 ), ignored ) &&
+			                     !read_vpk_directory( "not a vpk at all", ignored ) &&
+			                     write_vpk_directory( { { "", 0, 0, 0 } } ).empty( ) &&
+			                     write_vpk_directory( { { "materials/", 0, 0, 0 } } ).empty( );
 			return ok && refused;
 		}
 
 		bool test_names_and_paths( ) {
-			const bool names = valid_pack_name( "HD Textures_2.1-final" ) && !valid_pack_name( "" ) && !valid_pack_name( ".hidden" ) && !valid_pack_name( "a/b" ) &&
+			const bool names = valid_pack_name( "HD Textures_2.1-final" ) && !valid_pack_name( "" ) &&
+			                   !valid_pack_name( ".hidden" ) && !valid_pack_name( "a/b" ) &&
 			                   !valid_pack_name( "a:b" ) && !valid_pack_name( std::string( 49, 'a' ) );
-			const bool paths = normalize_path( "./Materials\\Foo//Bar.VTF" ) == "materials/foo/bar.vtf" && normalize_path( "/materials/x.vmt" ) == "materials/x.vmt" &&
+			const bool paths = normalize_path( "./Materials\\Foo//Bar.VTF" ) == "materials/foo/bar.vtf" &&
+			                   normalize_path( "/materials/x.vmt" ) == "materials/x.vmt" &&
 			                   normalize_path( nullptr ).empty( );
 			return names && paths;
 		}
@@ -108,22 +118,36 @@ namespace p2sr::tests {
 		// files through the model reload, sounds when first played, a
 		// the rest later.
 		bool test_classify( ) {
-			const bool kinds = reload_kind( "materials/a.vtf" ) == reload_t::material && reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
-			                   reload_kind( "materials/a.txt" ) == reload_t::later && reload_kind( "models/a/b.mdl" ) == reload_t::model &&
-			                   reload_kind( "models/a.dx90.vtx" ) == reload_t::model && reload_kind( "models/a.vvd" ) == reload_t::model && reload_kind( "models/a.ani" ) == reload_t::model &&
-			                   reload_kind( "models/a.phy" ) == reload_t::model && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::sound &&
-			                   reload_kind( "sound/music/b.mp3" ) == reload_t::sound && reload_kind( "sound/a.txt" ) == reload_t::later && reload_kind( "a.wav" ) == reload_t::later &&
-			                   reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
-			const bool packed = packed_loose( "materials/a.txt" ) && model_file( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
-			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) && !packed_loose( "sound/a.wav" ) && !packed_loose( "maps/a.bsp" ) &&
-			                    !packed_loose( "modelsx/a.mdl" ) && sound_file( "sound/a/b.wav" ) && sound_file( "sound/b.mp3" ) && !sound_file( "sound/a.txt" ) &&
+			const bool kinds =
+			    reload_kind( "materials/a.vtf" ) == reload_t::material &&
+			    reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
+			    reload_kind( "materials/a.txt" ) == reload_t::later &&
+			    reload_kind( "models/a/b.mdl" ) == reload_t::model &&
+			    reload_kind( "models/a.dx90.vtx" ) == reload_t::model &&
+			    reload_kind( "models/a.vvd" ) == reload_t::model && reload_kind( "models/a.ani" ) == reload_t::model &&
+			    reload_kind( "models/a.phy" ) == reload_t::model && reload_kind( "models/a.txt" ) == reload_t::later &&
+			    reload_kind( "sound/a.wav" ) == reload_t::sound &&
+			    reload_kind( "sound/music/b.mp3" ) == reload_t::sound &&
+			    reload_kind( "sound/a.txt" ) == reload_t::later && reload_kind( "a.wav" ) == reload_t::later &&
+			    reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
+			const bool packed = packed_loose( "materials/a.txt" ) && model_file( "models/a.phy" ) &&
+			                    packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
+			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) &&
+			                    !packed_loose( "sound/a.wav" ) && !packed_loose( "maps/a.bsp" ) &&
+			                    !packed_loose( "modelsx/a.mdl" ) && sound_file( "sound/a/b.wav" ) &&
+			                    sound_file( "sound/b.mp3" ) && !sound_file( "sound/a.txt" ) &&
 			                    !sound_file( "soundx/a.wav" ) && !sound_file( "materials/a.wav" );
 
-			const changes_t sorted = sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/b.wav", "sound/a.mp3", "models/a.vvd", "scripts/x.txt" } );
-			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 3 &&
-			                   sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } && sorted.m_later == 1;
+			const changes_t sorted =
+			    sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/b.wav",
+			                    "sound/a.mp3", "models/a.vvd", "scripts/x.txt" } );
+			const bool split =
+			    sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } &&
+			    sorted.m_models == 3 && sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } &&
+			    sorted.m_later == 1;
 			const changes_t none = sort_changes( { } );
-			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_sounds.empty( ) && none.m_later == 0;
+			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 &&
+			       none.m_sounds.empty( ) && none.m_later == 0;
 		}
 
 		// when a change of mounts may happen in a loaded map: nothing that
@@ -146,23 +170,29 @@ namespace p2sr::tests {
 			model.m_models = 1;
 
 			// a material edit in front of a streaming VPK that stays.
-			const bool edit = apply_wait( { materials, sounds }, { edited, sounds }, some, false, true, false ) == wait_t::none;
+			const bool edit = apply_wait( { materials, sounds }, { edited, sounds }, some, false, true, false ) ==
+			                  wait_t::none;
 			// the edited sounds: their VPK comes out.
-			const bool sound = apply_wait( { materials, sounds }, { materials, new_sound }, some, false, true, false ) == wait_t::streaming &&
-			                   apply_wait( { materials, sounds }, { materials, new_sound }, some, false, false, false ) == wait_t::none;
+			const bool sound = apply_wait( { materials, sounds }, { materials, new_sound }, some, false, true,
+			                               false ) == wait_t::streaming &&
+			                   apply_wait( { materials, sounds }, { materials, new_sound }, some, false, false,
+			                               false ) == wait_t::none;
 			// a modpack's own VPK switched on in front: only added; off: out.
-			const bool added = apply_wait( { materials }, { own, materials }, some, false, true, false ) == wait_t::none &&
-			                   apply_wait( { own, materials }, { materials }, some, false, true, false ) == wait_t::streaming;
+			const bool added =
+			    apply_wait( { materials }, { own, materials }, some, false, true, false ) == wait_t::none &&
+			    apply_wait( { own, materials }, { materials }, some, false, true, false ) == wait_t::streaming;
 			// a streaming VPK behind a changed one that must come out first.
-			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, false, true, false ) == wait_t::streaming;
+			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, false, true, false ) ==
+			                    wait_t::streaming;
 			// models: in a map with the reload only as the level shuts down
 			// (#606), at once without a map; a streaming VPK that comes out
 			// still waits for no map.
-			const bool models = apply_wait( { materials }, { edited }, model, false, true, false ) == wait_t::models &&
-			                    apply_wait( { materials }, { edited }, model, false, true, true ) == wait_t::level_end &&
-			                    apply_wait( { materials }, { edited }, model, false, false, false ) == wait_t::none &&
-			                    apply_wait( { materials }, { edited }, model, false, false, true ) == wait_t::none &&
-			                    apply_wait( { own, materials }, { edited }, model, false, true, true ) == wait_t::streaming;
+			const bool models =
+			    apply_wait( { materials }, { edited }, model, false, true, false ) == wait_t::models &&
+			    apply_wait( { materials }, { edited }, model, false, true, true ) == wait_t::level_end &&
+			    apply_wait( { materials }, { edited }, model, false, false, false ) == wait_t::none &&
+			    apply_wait( { materials }, { edited }, model, false, false, true ) == wait_t::none &&
+			    apply_wait( { own, materials }, { edited }, model, false, true, true ) == wait_t::streaming;
 			// #488: nothing changes while a load runs, in a map or not, even
 			// what would apply at once otherwise; it waits for the load.
 			const bool loading = apply_wait( { materials }, { }, some, true, false, true ) == wait_t::loading &&
@@ -174,21 +204,26 @@ namespace p2sr::tests {
 		// the saved order keeps what parses, once; the folders found decide
 		// which are listed, new ones last and off.
 		bool test_order( ) {
-			const std::vector< pack_order_t > order  = parse_order( "b:1,a:0,bad/name:1,b:0,c:x,,d:1" );
-			const bool                        parsed = order.size( ) == 3 && order[ 0 ].m_name == "b" && order[ 0 ].m_enabled && order[ 1 ].m_name == "a" && !order[ 1 ].m_enabled && order[ 2 ].m_name == "d" &&
+			const std::vector< pack_order_t > order = parse_order( "b:1,a:0,bad/name:1,b:0,c:x,,d:1" );
+			const bool parsed = order.size( ) == 3 && order[ 0 ].m_name == "b" && order[ 0 ].m_enabled &&
+			                    order[ 1 ].m_name == "a" && !order[ 1 ].m_enabled && order[ 2 ].m_name == "d" &&
 			                    format_order( order ) == "b:1,a:0,d:1" && parse_order( nullptr ).empty( );
 
 			const std::vector< pack_order_t > merged = merge_order( order, { "a", "c", "d" } );
-			const bool                        kept   = merged.size( ) == 3 && merged[ 0 ].m_name == "a" && merged[ 1 ].m_name == "d" && merged[ 1 ].m_enabled && merged[ 2 ].m_name == "c" && !merged[ 2 ].m_enabled;
+			const bool kept = merged.size( ) == 3 && merged[ 0 ].m_name == "a" && merged[ 1 ].m_name == "d" &&
+			                  merged[ 1 ].m_enabled && merged[ 2 ].m_name == "c" && !merged[ 2 ].m_enabled;
 			return parsed && kept;
 		}
 
 		// only the paths the game would now read from elsewhere, or whose
 		// file changed, reload; the mounts at the end that stay are kept.
 		bool test_changes( ) {
-			const mount_t first  = make_mount( "one", "cache/one_1", 1, { { "materials/a.vtf", 10, 1 }, { "materials/b.vmt", 5, 1 } } );
-			const mount_t second = make_mount( "two", "cache/two_2", 2, { { "materials/a.vtf", 20, 7 }, { "materials/c.vtf", 3, 1 } } );
-			const mount_t edited = make_mount( "one", "cache/one_3", 3, { { "materials/a.vtf", 10, 1 }, { "materials/b.vmt", 6, 2 } } );
+			const mount_t first  = make_mount( "one", "cache/one_1", 1,
+			                                   { { "materials/a.vtf", 10, 1 }, { "materials/b.vmt", 5, 1 } } );
+			const mount_t second = make_mount( "two", "cache/two_2", 2,
+			                                   { { "materials/a.vtf", 20, 7 }, { "materials/c.vtf", 3, 1 } } );
+			const mount_t edited = make_mount( "one", "cache/one_3", 3,
+			                                   { { "materials/a.vtf", 10, 1 }, { "materials/b.vmt", 6, 2 } } );
 
 			// one switched on in front of two: a.vtf comes from one now, b.vmt is new.
 			const auto on = changed_paths( { second }, { first, second } );
@@ -197,10 +232,16 @@ namespace p2sr::tests {
 			// everything out.
 			const auto off = changed_paths( { first, second }, { } );
 
-			const bool paths = on == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt" } && edit == std::vector< std::string >{ "materials/b.vmt" } &&
-			                   off == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt", "materials/c.vtf" } && changed_paths( { first }, { first } ).empty( );
-			const bool tails = kept_tail( { second }, { first, second } ) == 1 && kept_tail( { first, second }, { second, first } ) == 0 &&
-			                   kept_tail( { first, second }, { edited, second } ) == 1 && kept_tail( { }, { first } ) == 0 && same_mount( first, first ) && !same_mount( first, edited );
+			const bool paths = on == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt" } &&
+			                   edit == std::vector< std::string >{ "materials/b.vmt" } &&
+			                   off == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt",
+			                                                      "materials/c.vtf" } &&
+			                   changed_paths( { first }, { first } ).empty( );
+			const bool tails = kept_tail( { second }, { first, second } ) == 1 &&
+			                   kept_tail( { first, second }, { second, first } ) == 0 &&
+			                   kept_tail( { first, second }, { edited, second } ) == 1 &&
+			                   kept_tail( { }, { first } ) == 0 && same_mount( first, first ) &&
+			                   !same_mount( first, edited );
 			return paths && tails;
 		}
 
@@ -212,16 +253,19 @@ namespace p2sr::tests {
 		bool test_scan( ) {
 			const TempFolder folder{ "modpacks" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
-			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) && write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
+			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) &&
+			          write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
 			          write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
-			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) && write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" );
+			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
+			          write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" );
 
 			// beta's own VPK, built the same way, from a folder outside modpacks.
 			std::string     error;
 			std::error_code made;
 			fs::create_directories( fs::u8path( folder.file( "modpacks/beta" ) ), made );
 			ok = ok && write_in( folder, "source/materials/beta.vtf", "beta" ) &&
-			     build_vpk( folder.file( "source" ), { { "materials/beta.vtf", { "materials/beta.vtf", 4, 0 } } }, folder.file( "modpacks/beta/pak01" ), error );
+			     build_vpk( folder.file( "source" ), { { "materials/beta.vtf", { "materials/beta.vtf", 4, 0 } } },
+			                folder.file( "modpacks/beta/pak01" ), error );
 
 			scan_job_t job;
 			job.m_packs_folder = folder.file( "modpacks" );
@@ -231,10 +275,13 @@ namespace p2sr::tests {
 			ok                        = ok && write_in( folder, "modpacks/alpha/scripts/x.txt", "script" );
 			const scan_result_t first = scan( job );
 
-			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
-			     first.m_packs[ 0 ].m_models == 1 && first.m_packs[ 0 ].m_sounds == 1 && first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 &&
-			     first.m_mounts.size( ) == 2 && first.m_mounts[ 0 ].m_built && !first.m_mounts[ 0 ].m_streams && first.m_mounts[ 1 ].m_built && first.m_mounts[ 1 ].m_streams &&
-			     first.m_mounts[ 1 ].m_files.size( ) == 1 && first.m_mounts[ 1 ].m_files[ 0 ].m_path == "sound/s.wav" && first.m_generation == 2;
+			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" &&
+			     first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
+			     first.m_packs[ 0 ].m_models == 1 && first.m_packs[ 0 ].m_sounds == 1 &&
+			     first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 && first.m_mounts.size( ) == 2 &&
+			     first.m_mounts[ 0 ].m_built && !first.m_mounts[ 0 ].m_streams && first.m_mounts[ 1 ].m_built &&
+			     first.m_mounts[ 1 ].m_streams && first.m_mounts[ 1 ].m_files.size( ) == 1 &&
+			     first.m_mounts[ 1 ].m_files[ 0 ].m_path == "sound/s.wav" && first.m_generation == 2;
 			if( !ok )
 				return false;
 
@@ -244,25 +291,30 @@ namespace p2sr::tests {
 			std::string               directory;
 			std::string               archive;
 			std::vector< vpk_file_t > files;
-			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) && files.size( ) == 3 &&
+			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) &&
+			     read_vpk_directory( directory, files ) && files.size( ) == 3 &&
 			     archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" );
 			for( const vpk_file_t& file : files )
-				ok = ok && ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" || file.m_path == "models/m.mdl" ) &&
-				     file.m_offset + file.m_size <= archive.size( ) && crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc;
+				ok = ok &&
+				     ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" ||
+				       file.m_path == "models/m.mdl" ) &&
+				     file.m_offset + file.m_size <= archive.size( ) &&
+				     crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc;
 
 			// unchanged: the same VPK.
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
-			ok                         = ok && second.m_mounts.size( ) == 2 && same_mount( second.m_mounts[ 0 ], built ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
-			     second.m_generation == 2;
+			ok = ok && second.m_mounts.size( ) == 2 && same_mount( second.m_mounts[ 0 ], built ) &&
+			     same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == 2;
 
 			// one texture changed: a new VPK of the materials, the sounds' kept,
 			// and only that path differs.
-			ok                        = ok && write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1200, 'w' ) );
+			ok = ok && write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1200, 'w' ) );
 			const scan_result_t third = scan( job );
-			ok                        = ok && third.m_mounts.size( ) == 2 && !same_mount( third.m_mounts[ 0 ], built ) && same_mount( third.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
-			     third.m_generation == 3 && changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
+			ok = ok && third.m_mounts.size( ) == 2 && !same_mount( third.m_mounts[ 0 ], built ) &&
+			     same_mount( third.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && third.m_generation == 3 &&
+			     changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
 
 			// beta on, in front: its own VPK, from a copy in the cache (#606);
 			// the first build's VPK, mounted no more, leaves the cache.
@@ -270,14 +322,20 @@ namespace p2sr::tests {
 			job.m_generation           = third.m_generation;
 			job.m_order                = parse_order( "beta:1,alpha:1" );
 			const scan_result_t fourth = scan( job );
-			ok                         = ok && fourth.m_mounts.size( ) == 3 && fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
-			     fourth.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/beta/pak01_dir.vpk" ) ).generic_u8string( ) &&
-			     fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "cache/beta_4" ) ).generic_u8string( ) && fourth.m_mounts[ 0 ].m_files.size( ) == 1 &&
-			     fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" && same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] ) && same_mount( fourth.m_mounts[ 2 ], third.m_mounts[ 1 ] );
+			ok = ok && fourth.m_mounts.size( ) == 3 && fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
+			     fourth.m_mounts[ 0 ].m_source ==
+			         fs::u8path( folder.file( "modpacks/beta/pak01_dir.vpk" ) ).generic_u8string( ) &&
+			     fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "cache/beta_4" ) ).generic_u8string( ) &&
+			     fourth.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			     fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" &&
+			     same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] ) &&
+			     same_mount( fourth.m_mounts[ 2 ], third.m_mounts[ 1 ] );
 			std::error_code exists_error;
-			ok = ok && !fs::exists( fs::u8path( built.m_base + "_dir.vpk" ), exists_error ) && fs::exists( fs::u8path( third.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error ) &&
+			ok = ok && !fs::exists( fs::u8path( built.m_base + "_dir.vpk" ), exists_error ) &&
+			     fs::exists( fs::u8path( third.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error ) &&
 			     fs::exists( fs::u8path( third.m_mounts[ 1 ].m_base + "_dir.vpk" ), exists_error ) &&
-			     fs::exists( fs::u8path( fourth.m_mounts[ 0 ].m_base + "_dir.vpk" ), exists_error ) && fs::exists( fs::u8path( fourth.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error );
+			     fs::exists( fs::u8path( fourth.m_mounts[ 0 ].m_base + "_dir.vpk" ), exists_error ) &&
+			     fs::exists( fs::u8path( fourth.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error );
 
 			// a list-only read builds and mounts nothing.
 			job.m_list_only            = true;
@@ -306,11 +364,16 @@ namespace p2sr::tests {
 			const TempFolder                folder{ "modpacks_vpks" };
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
 			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
-			bool                            ok = write_in( folder, "modpacks/single/Keel.VPK", write_vpk_directory( one ) + "one" ) && write_in( folder, "modpacks/single/readme.txt", "hi" ) &&
-			          write_in( folder, "modpacks/single/deep/inner.vpk", write_vpk_directory( two ) ) && write_in( folder, "modpacks/set/pak01_dir.vpk", write_vpk_directory( two ) ) &&
-			          write_in( folder, "modpacks/set/PAK01_000.vpk", "twooo" ) && write_in( folder, "modpacks/set/pak01_001.vpk", "more" ) &&
-			          write_in( folder, "modpacks/set/stray_000.vpk", write_vpk_directory( one ) ) && write_in( folder, "modpacks/newer/new.vpk", version_2( write_vpk_directory( one ) ) ) &&
-			          write_in( folder, "modpacks/newphy/new_dir.vpk", version_2( write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) );
+			bool ok = write_in( folder, "modpacks/single/Keel.VPK", write_vpk_directory( one ) + "one" ) &&
+			          write_in( folder, "modpacks/single/readme.txt", "hi" ) &&
+			          write_in( folder, "modpacks/single/deep/inner.vpk", write_vpk_directory( two ) ) &&
+			          write_in( folder, "modpacks/set/pak01_dir.vpk", write_vpk_directory( two ) ) &&
+			          write_in( folder, "modpacks/set/PAK01_000.vpk", "twooo" ) &&
+			          write_in( folder, "modpacks/set/pak01_001.vpk", "more" ) &&
+			          write_in( folder, "modpacks/set/stray_000.vpk", write_vpk_directory( one ) ) &&
+			          write_in( folder, "modpacks/newer/new.vpk", version_2( write_vpk_directory( one ) ) ) &&
+			          write_in( folder, "modpacks/newphy/new_dir.vpk",
+			                    version_2( write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) );
 
 			scan_job_t job;
 			job.m_packs_folder        = folder.file( "modpacks" );
@@ -318,7 +381,8 @@ namespace p2sr::tests {
 			job.m_order               = parse_order( "single:1,set:1,newer:1,newphy:1" );
 			const scan_result_t first = scan( job );
 			const auto          find  = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
-                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
+				                                [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
 			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
 			std::error_code   error;
@@ -327,16 +391,21 @@ namespace p2sr::tests {
 			};
 			// single: Keel.VPK alone (the nested VPK isn't one of its own);
 			// set: pak01 with both archives, and stray_000.vpk alone.
-			ok = ok && first.m_packs.size( ) == 4 && find( first, "single" ).m_vpks == 1 && find( first, "single" ).m_unused == 1 && find( first, "set" ).m_vpks == 2 &&
-			     first.m_mounts.size( ) == 3 && first.m_mounts[ 0 ].m_pack == "single" && first.m_mounts[ 0 ].m_base == cache + "/single_1.vpk" &&
-			     first.m_mounts[ 0 ].m_built && first.m_mounts[ 0 ].m_streams && first.m_mounts[ 0 ].m_files.size( ) == 1 && first.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/one.vmt" &&
-			     first.m_mounts[ 1 ].m_base == cache + "/set_2" && first.m_mounts[ 1 ].m_files.size( ) == 2 && first.m_mounts[ 2 ].m_base == cache + "/set_3.vpk" &&
-			     exists( cache + "/single_1.vpk" ) && exists( cache + "/set_2_dir.vpk" ) && exists( cache + "/set_2_000.vpk" ) && exists( cache + "/set_2_001.vpk" ) &&
-			     exists( cache + "/set_3.vpk" );
+			ok = ok && first.m_packs.size( ) == 4 && find( first, "single" ).m_vpks == 1 &&
+			     find( first, "single" ).m_unused == 1 && find( first, "set" ).m_vpks == 2 &&
+			     first.m_mounts.size( ) == 3 && first.m_mounts[ 0 ].m_pack == "single" &&
+			     first.m_mounts[ 0 ].m_base == cache + "/single_1.vpk" && first.m_mounts[ 0 ].m_built &&
+			     first.m_mounts[ 0 ].m_streams && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			     first.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/one.vmt" &&
+			     first.m_mounts[ 1 ].m_base == cache + "/set_2" && first.m_mounts[ 1 ].m_files.size( ) == 2 &&
+			     first.m_mounts[ 2 ].m_base == cache + "/set_3.vpk" && exists( cache + "/single_1.vpk" ) &&
+			     exists( cache + "/set_2_dir.vpk" ) && exists( cache + "/set_2_000.vpk" ) &&
+			     exists( cache + "/set_2_001.vpk" ) && exists( cache + "/set_3.vpk" );
 			// the game reads version 1 only: version 2 doesn't mount, and says
 			// why; what it holds still names the first file that isn't an
 			// allowed texture.
-			ok = ok && find( first, "newer" ).m_error == "new.vpk is a version 2 VPK: the game reads version 1 only" && find( first, "newer" ).m_unlisted == "materials/one.vmt" &&
+			ok = ok && find( first, "newer" ).m_error == "new.vpk is a version 2 VPK: the game reads version 1 only" &&
+			     find( first, "newer" ).m_unlisted == "materials/one.vmt" &&
 			     find( first, "newphy" ).m_unlisted == "models/x.phy";
 			if( !ok )
 				return false;
@@ -345,19 +414,22 @@ namespace p2sr::tests {
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
-			ok                         = ok && second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
+			ok = ok && second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
+			     same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
 			     same_mount( second.m_mounts[ 2 ], first.m_mounts[ 2 ] ) && second.m_generation == first.m_generation;
 
 			// an archive of the set changed: a new copy of the set; the old
 			// one leaves the cache once nothing mounts it.
 			ok                        = ok && write_in( folder, "modpacks/set/pak01_001.vpk", "more and more" );
 			const scan_result_t third = scan( job );
-			ok                        = ok && third.m_mounts.size( ) == 3 && same_mount( third.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && third.m_mounts[ 1 ].m_base == cache + "/set_4" &&
-			     exists( cache + "/set_2_dir.vpk" ) && exists( cache + "/set_4_001.vpk" );
+			ok = ok && third.m_mounts.size( ) == 3 && same_mount( third.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
+			     third.m_mounts[ 1 ].m_base == cache + "/set_4" && exists( cache + "/set_2_dir.vpk" ) &&
+			     exists( cache + "/set_4_001.vpk" );
 			job.m_mounted             = third.m_mounts;
 			job.m_generation          = third.m_generation;
 			const scan_result_t after = scan( job );
-			return ok && after.m_mounts.size( ) == 3 && !exists( cache + "/set_2_dir.vpk" ) && !exists( cache + "/set_2_000.vpk" ) && exists( cache + "/set_4_dir.vpk" ) &&
+			return ok && after.m_mounts.size( ) == 3 && !exists( cache + "/set_2_dir.vpk" ) &&
+			       !exists( cache + "/set_2_000.vpk" ) && exists( cache + "/set_4_dir.vpk" ) &&
 			       exists( cache + "/set_4_000.vpk" ) && exists( cache + "/single_1.vpk" );
 		}
 
@@ -369,16 +441,20 @@ namespace p2sr::tests {
 			const TempFolder                folder{ "modpacks_top_vpks" };
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
 			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
-			bool                            ok = write_in( folder, "modpacks/Hats.VPK", write_vpk_directory( one ) + "one" ) && write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( two ) ) &&
-			          write_in( folder, "modpacks/pack_000.vpk", "twooo" ) && write_in( folder, "modpacks/pack_001.vpk", "more" ) &&
-			          write_in( folder, "modpacks/lost_000.vpk", write_vpk_directory( one ) ) && write_in( folder, "modpacks/readme.txt", "hi" ) &&
+			bool ok = write_in( folder, "modpacks/Hats.VPK", write_vpk_directory( one ) + "one" ) &&
+			          write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( two ) ) &&
+			          write_in( folder, "modpacks/pack_000.vpk", "twooo" ) &&
+			          write_in( folder, "modpacks/pack_001.vpk", "more" ) &&
+			          write_in( folder, "modpacks/lost_000.vpk", write_vpk_directory( one ) ) &&
+			          write_in( folder, "modpacks/readme.txt", "hi" ) &&
 			          write_in( folder, "modpacks/bad.vpk", write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) &&
 			          write_in( folder, "modpacks/loose/materials/l.vmt", "\"LightmappedGeneric\" {}" );
 
 			// the folder and every VPK modpack; pack's archives aren't, an
 			// archive without its directory file is, other files aren't.
 			const std::vector< std::string > names = find_packs( folder.file( "modpacks" ) );
-			ok                                     = ok && names == std::vector< std::string >{ "Hats.VPK", "bad.vpk", "loose", "lost_000.vpk", "pack_dir.vpk" };
+			ok                                     = ok &&
+			     names == std::vector< std::string >{ "Hats.VPK", "bad.vpk", "loose", "lost_000.vpk", "pack_dir.vpk" };
 
 			scan_job_t job;
 			job.m_packs_folder        = folder.file( "modpacks" );
@@ -386,7 +462,8 @@ namespace p2sr::tests {
 			job.m_order               = parse_order( "Hats.VPK:1,pack_dir.vpk:1,lost_000.vpk:0,bad.vpk:1,loose:1" );
 			const scan_result_t first = scan( job );
 			const auto          find  = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
-                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
+				                                [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
 			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
 			std::error_code   error;
@@ -396,12 +473,16 @@ namespace p2sr::tests {
 			// in their order: Hats.VPK, then pack with both archives, then
 			// bad (more than allowed textures, which Practice mode loads),
 			// then the folder's loose file; lost is off.
-			ok = ok && first.m_packs.size( ) == 5 && find( first, "Hats.VPK" ).m_vpks == 1 && find( first, "pack_dir.vpk" ).m_vpks == 1 &&
-			     find( first, "lost_000.vpk" ).m_vpks == 1 && find( first, "bad.vpk" ).m_unlisted == "models/x.phy" && first.m_mounts.size( ) == 4 &&
-			     first.m_mounts[ 2 ].m_pack == "bad.vpk" && !first.m_mounts[ 2 ].m_run_allowed && first.m_mounts[ 0 ].m_pack == "Hats.VPK" && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
-			     first.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/Hats.VPK" ) ).generic_u8string( ) && exists( first.m_mounts[ 0 ].m_base ) &&
-			     first.m_mounts[ 1 ].m_pack == "pack_dir.vpk" && first.m_mounts[ 1 ].m_files.size( ) == 2 && exists( first.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
-			     exists( first.m_mounts[ 1 ].m_base + "_000.vpk" ) && exists( first.m_mounts[ 1 ].m_base + "_001.vpk" ) && first.m_mounts[ 3 ].m_pack == "loose" &&
+			ok = ok && first.m_packs.size( ) == 5 && find( first, "Hats.VPK" ).m_vpks == 1 &&
+			     find( first, "pack_dir.vpk" ).m_vpks == 1 && find( first, "lost_000.vpk" ).m_vpks == 1 &&
+			     find( first, "bad.vpk" ).m_unlisted == "models/x.phy" && first.m_mounts.size( ) == 4 &&
+			     first.m_mounts[ 2 ].m_pack == "bad.vpk" && !first.m_mounts[ 2 ].m_run_allowed &&
+			     first.m_mounts[ 0 ].m_pack == "Hats.VPK" && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			     first.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/Hats.VPK" ) ).generic_u8string( ) &&
+			     exists( first.m_mounts[ 0 ].m_base ) && first.m_mounts[ 1 ].m_pack == "pack_dir.vpk" &&
+			     first.m_mounts[ 1 ].m_files.size( ) == 2 && exists( first.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
+			     exists( first.m_mounts[ 1 ].m_base + "_000.vpk" ) &&
+			     exists( first.m_mounts[ 1 ].m_base + "_001.vpk" ) && first.m_mounts[ 3 ].m_pack == "loose" &&
 			     first.m_mounts[ 0 ].m_base.compare( 0, cache.size( ), cache ) == 0;
 			if( !ok )
 				return false;
@@ -410,18 +491,23 @@ namespace p2sr::tests {
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
-			return second.m_mounts.size( ) == 4 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
-			       second.m_generation == first.m_generation;
+			return second.m_mounts.size( ) == 4 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
+			       same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == first.m_generation;
 		}
 
 		// #1338: the rules' allowed textures, by exact path as normalize_path
 		// spells it; .vtf only.
 		bool test_allowed_textures( ) {
-			return allowed_texture( "materials/models/props/metal_box.vtf" ) && allowed_texture( "materials/models/weapons/v_models/v_portalgun/potatos_vmodel.vtf" ) &&
-			       allowed_texture( "materials/vgui/spinner.vtf" ) && allowed_texture( "materials/skybox/moon_card_1a.vtf" ) &&
-			       allowed_texture( "materials/models/props_underground/underground_weighted_cube.vtf" ) && !allowed_texture( "materials/models/props/metal_box.vmt" ) &&
-			       !allowed_texture( "materials/models/props/metal_box" ) && !allowed_texture( "models/props/metal_box.vtf" ) &&
-			       !allowed_texture( "materials/models/props/metal_box.vtf2" ) && !allowed_texture( "materials/models/props/Metal_Box.vtf" ) && !allowed_texture( "" );
+			return allowed_texture( "materials/models/props/metal_box.vtf" ) &&
+			       allowed_texture( "materials/models/weapons/v_models/v_portalgun/potatos_vmodel.vtf" ) &&
+			       allowed_texture( "materials/vgui/spinner.vtf" ) &&
+			       allowed_texture( "materials/skybox/moon_card_1a.vtf" ) &&
+			       allowed_texture( "materials/models/props_underground/underground_weighted_cube.vtf" ) &&
+			       !allowed_texture( "materials/models/props/metal_box.vmt" ) &&
+			       !allowed_texture( "materials/models/props/metal_box" ) &&
+			       !allowed_texture( "models/props/metal_box.vtf" ) &&
+			       !allowed_texture( "materials/models/props/metal_box.vtf2" ) &&
+			       !allowed_texture( "materials/models/props/Metal_Box.vtf" ) && !allowed_texture( "" );
 		}
 
 		// #1338: a modpack loads in Run mode without approval only while
@@ -438,14 +524,23 @@ namespace p2sr::tests {
 			std::error_code  made;
 			fs::create_directories( fs::u8path( folder.file( "modpacks/packed" ) ), made );
 			fs::create_directories( fs::u8path( folder.file( "modpacks/mixed" ) ), made );
-			bool ok = write_in( folder, "modpacks/textures/Materials/Models/Props/Metal_Box.VTF", "x" ) && write_in( folder, "modpacks/textures/materials/signage/coop_animals.vtf", "x" ) &&
-			          write_in( folder, "modpacks/textures/readme.txt", "x" ) && write_in( folder, "modpacks/vmt/materials/models/props/metal_box.vtf", "x" ) &&
-			          write_in( folder, "modpacks/vmt/materials/models/props/metal_box.vmt", "x" ) && write_in( folder, "modpacks/unlisted/materials/other/wall.vtf", "x" ) &&
-			          write_in( folder, "modpacks/stray/scripts/a.nut", "x" ) && write_in( folder, "modpacks/broken/bad.vpk", "not a vpk" ) &&
-			          write_in( folder, "modpacks/mixed/materials/vgui/portal2logo.vtf", "x" ) && write_in( folder, "source/materials/vgui/spinner.vtf", "x" ) &&
+			bool ok = write_in( folder, "modpacks/textures/Materials/Models/Props/Metal_Box.VTF", "x" ) &&
+			          write_in( folder, "modpacks/textures/materials/signage/coop_animals.vtf", "x" ) &&
+			          write_in( folder, "modpacks/textures/readme.txt", "x" ) &&
+			          write_in( folder, "modpacks/vmt/materials/models/props/metal_box.vtf", "x" ) &&
+			          write_in( folder, "modpacks/vmt/materials/models/props/metal_box.vmt", "x" ) &&
+			          write_in( folder, "modpacks/unlisted/materials/other/wall.vtf", "x" ) &&
+			          write_in( folder, "modpacks/stray/scripts/a.nut", "x" ) &&
+			          write_in( folder, "modpacks/broken/bad.vpk", "not a vpk" ) &&
+			          write_in( folder, "modpacks/mixed/materials/vgui/portal2logo.vtf", "x" ) &&
+			          write_in( folder, "source/materials/vgui/spinner.vtf", "x" ) &&
 			          write_in( folder, "source/models/c.phy", "x" ) &&
-			          build_vpk( folder.file( "source" ), { { "materials/vgui/spinner.vtf", { "materials/vgui/spinner.vtf", 1, 0 } } }, folder.file( "modpacks/packed/pak01" ), error ) &&
-			          build_vpk( folder.file( "source" ), { { "materials/vgui/spinner.vtf", { "materials/vgui/spinner.vtf", 1, 0 } }, { "models/c.phy", { "models/c.phy", 1, 0 } } },
+			          build_vpk( folder.file( "source" ),
+			                     { { "materials/vgui/spinner.vtf", { "materials/vgui/spinner.vtf", 1, 0 } } },
+			                     folder.file( "modpacks/packed/pak01" ), error ) &&
+			          build_vpk( folder.file( "source" ),
+			                     { { "materials/vgui/spinner.vtf", { "materials/vgui/spinner.vtf", 1, 0 } },
+			                       { "models/c.phy", { "models/c.phy", 1, 0 } } },
 			                     folder.file( "modpacks/mixed/pak01" ), error );
 
 			scan_job_t job;
@@ -453,7 +548,8 @@ namespace p2sr::tests {
 			job.m_cache_folder = folder.file( "cache" );
 			job.m_order        = parse_order( "textures:1,vmt:1,unlisted:1,packed:1,mixed:1,stray:1,broken:1" );
 			const auto find    = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
-                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
+				                         [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
 			const auto packs = []( const std::vector< mount_t >& mounts ) {
 				std::string names;
@@ -467,11 +563,15 @@ namespace p2sr::tests {
 			// all that hold something mount; only textures and packed are
 			// allowed (stray and broken mount nothing).
 			const scan_result_t first = scan( job );
-			ok                        = ok && first.m_packs.size( ) == 7 && find( first, "textures" ).m_unlisted.empty( ) && run_allowed( find( first, "textures" ) ) &&
-			     find( first, "vmt" ).m_unlisted == "materials/models/props/metal_box.vmt" && find( first, "unlisted" ).m_unlisted == "materials/other/wall.vtf" &&
-			     find( first, "packed" ).m_unlisted.empty( ) && find( first, "mixed" ).m_unlisted == "models/c.phy" && find( first, "stray" ).m_unlisted == "scripts/a.nut" &&
+			ok = ok && first.m_packs.size( ) == 7 && find( first, "textures" ).m_unlisted.empty( ) &&
+			     run_allowed( find( first, "textures" ) ) &&
+			     find( first, "vmt" ).m_unlisted == "materials/models/props/metal_box.vmt" &&
+			     find( first, "unlisted" ).m_unlisted == "materials/other/wall.vtf" &&
+			     find( first, "packed" ).m_unlisted.empty( ) && find( first, "mixed" ).m_unlisted == "models/c.phy" &&
+			     find( first, "stray" ).m_unlisted == "scripts/a.nut" &&
 			     find( first, "broken" ).m_unlisted == "bad.vpk" && !run_allowed( find( first, "broken" ) ) &&
-			     packs( first.m_mounts ) == "textures+,vmt,unlisted,packed+,mixed," && find( first, "mixed" ).m_physics_file == "models/c.phy" &&
+			     packs( first.m_mounts ) == "textures+,vmt,unlisted,packed+,mixed," &&
+			     find( first, "mixed" ).m_physics_file == "models/c.phy" &&
 			     find( first, "textures" ).m_physics_file.empty( );
 			if( !ok )
 				return false;
@@ -483,20 +583,23 @@ namespace p2sr::tests {
 			const approved_pack_t list[]{ { "unlisted", files.data( ), files.size( ) }, { nullptr, nullptr, 0 } };
 			job.m_approved_list         = list;
 			const scan_result_t approve = scan( job );
-			ok                          = ok && run_allowed( find( approve, "unlisted" ) ) && packs( approve.m_mounts ) == "textures+,vmt,unlisted+,packed+,mixed,";
+			ok                          = ok && run_allowed( find( approve, "unlisted" ) ) &&
+			     packs( approve.m_mounts ) == "textures+,vmt,unlisted+,packed+,mixed,";
 
 			// a mounted pack that gains another file is marked at the next scan.
-			job.m_approved_list        = nullptr;
-			job.m_mounted              = first.m_mounts;
-			ok                         = ok && write_in( folder, "modpacks/textures/materials/models/props/metal_box.vmt", "x" );
-			job.m_order                = parse_order( "textures:1" );
+			job.m_approved_list = nullptr;
+			job.m_mounted       = first.m_mounts;
+			ok          = ok && write_in( folder, "modpacks/textures/materials/models/props/metal_box.vmt", "x" );
+			job.m_order = parse_order( "textures:1" );
 			const scan_result_t gained = scan( job );
-			ok                         = ok && find( gained, "textures" ).m_unlisted == "materials/models/props/metal_box.vmt" && packs( gained.m_mounts ) == "textures,";
+			ok = ok && find( gained, "textures" ).m_unlisted == "materials/models/props/metal_box.vmt" &&
+			     packs( gained.m_mounts ) == "textures,";
 
 			// a list-only read finds it too.
 			job.m_list_only            = true;
 			const scan_result_t listed = scan( job );
-			return ok && find( listed, "textures" ).m_unlisted == "materials/models/props/metal_box.vmt" && listed.m_mounts.empty( );
+			return ok && find( listed, "textures" ).m_unlisted == "materials/models/props/metal_box.vmt" &&
+			       listed.m_mounts.empty( );
 		}
 
 		// the IFileList the material system's ReloadFilesInList calls through
@@ -542,7 +645,8 @@ namespace p2sr::tests {
 
 			static void P2SR_THISCALL_HOOK ReloadFiles( void* P2SR_EDX, void* list ) {
 				log += 'r';
-				for( const char* name : { "materials/wall.vmt", "materials/p2sr_test/solid.vtf", "materials/other.vtf" } ) {
+				for( const char* name :
+				     { "materials/wall.vmt", "materials/p2sr_test/solid.vtf", "materials/other.vtf" } ) {
 					if( call_virtual< bool, const char* >( list, 0, name ) )
 						listed.emplace_back( name );
 				}
@@ -617,11 +721,13 @@ namespace p2sr::tests {
 			{
 				AssetMounts mounts;
 				fake_materials_t::reset( );
-				ok = ok && mounts.install( file_system, materials, nullptr, Module{ }, marking ) && mounts.textures_reload( );
+				ok = ok && mounts.install( file_system, materials, nullptr, Module{ }, marking ) &&
+				     mounts.textures_reload( );
 				// reloads both, then marks every material once, after.
 				const std::vector< std::string > both{ "materials/wall.vmt", "materials/p2sr_test/solid.vtf" };
-				ok = ok && mounts.reload_files( contains, &changed ) == 0 && fake_materials_t::log == "rwmmm" && fake_materials_t::listed == both &&
-				     fake_materials_t::marked[ 0 ] == 1 && fake_materials_t::marked[ 1 ] == 1 && fake_materials_t::marked[ 2 ] == 1;
+				ok = ok && mounts.reload_files( contains, &changed ) == 0 && fake_materials_t::log == "rwmmm" &&
+				     fake_materials_t::listed == both && fake_materials_t::marked[ 0 ] == 1 &&
+				     fake_materials_t::marked[ 1 ] == 1 && fake_materials_t::marked[ 2 ] == 1;
 
 				// only a material's file: nothing to mark.
 				fake_materials_t::reset( );
@@ -637,10 +743,11 @@ namespace p2sr::tests {
 			{
 				AssetMounts mounts;
 				fake_materials_t::reset( );
-				ok = ok && mounts.install( file_system, materials, nullptr, Module{ }, signatures ) && !mounts.textures_reload( );
+				ok = ok && mounts.install( file_system, materials, nullptr, Module{ }, signatures ) &&
+				     !mounts.textures_reload( );
 				// the material reloads; the loaded texture stays, counted.
-				ok = ok && mounts.reload_files( contains, &changed ) == 1 && fake_materials_t::log == "r" && fake_materials_t::listed.size( ) == 1 &&
-				     fake_materials_t::listed[ 0 ] == "materials/wall.vmt";
+				ok = ok && mounts.reload_files( contains, &changed ) == 1 && fake_materials_t::log == "r" &&
+				     fake_materials_t::listed.size( ) == 1 && fake_materials_t::listed[ 0 ] == "materials/wall.vmt";
 
 				// the full reload leaves the textures too.
 				fake_materials_t::reset( );
@@ -662,9 +769,11 @@ namespace p2sr::tests {
 				return false;
 
 			// three saves 200 ms apart, then the quiet.
-			const bool burst = !debounce.update( 8, start ) && !debounce.update( 9, start + milliseconds{ 200 } ) && !debounce.update( 11, start + milliseconds{ 400 } );
+			const bool burst = !debounce.update( 8, start ) && !debounce.update( 9, start + milliseconds{ 200 } ) &&
+			                   !debounce.update( 11, start + milliseconds{ 400 } );
 			const bool early = !debounce.update( 11, start + milliseconds{ 899 } );
-			const bool once  = debounce.update( 11, start + milliseconds{ 900 } ) && !debounce.update( 11, start + milliseconds{ 2000 } );
+			const bool once  = debounce.update( 11, start + milliseconds{ 900 } ) &&
+			                  !debounce.update( 11, start + milliseconds{ 2000 } );
 			return burst && early && once && !debounce.active( 11 ) && debounce.active( 12 );
 		}
 
@@ -676,22 +785,26 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			const bool   menu = level_reload( state ) == level_reload_t::none;
 			copy_text( state.m_map, "sp_a1_intro3" );
-			const bool level        = level_reload( state ) == level_reload_t::level && text_is( level_reload_command( level_reload( state ) ), "restart_level" );
-			state.m_loading         = true;
-			const bool loading      = level_reload( state ) == level_reload_t::none;
-			state.m_loading         = false;
-			state.m_demo_playback   = true;
-			const bool demo         = level_reload( state ) == level_reload_t::none;
-			state.m_demo_playback   = false;
-			state.m_challenge_mode  = true;
-			const bool chamber      = level_reload( state ) == level_reload_t::chamber && !level_reload_command( level_reload_t::chamber );
+			const bool level = level_reload( state ) == level_reload_t::level &&
+			                   text_is( level_reload_command( level_reload( state ) ), "restart_level" );
+			state.m_loading        = true;
+			const bool loading     = level_reload( state ) == level_reload_t::none;
+			state.m_loading        = false;
+			state.m_demo_playback  = true;
+			const bool demo        = level_reload( state ) == level_reload_t::none;
+			state.m_demo_playback  = false;
+			state.m_challenge_mode = true;
+			const bool chamber     = level_reload( state ) == level_reload_t::chamber &&
+			                     !level_reload_command( level_reload_t::chamber );
 			state.m_coop_role       = coop_role_t::host;
 			const bool coop_chamber = level_reload( state ) == level_reload_t::chamber;
 			state.m_challenge_mode  = false;
 			copy_text( state.m_map, "mp_coop_doors" );
-			const bool coop   = level_reload( state ) == level_reload_t::coop && text_is( level_reload_command( level_reload( state ) ), "mp_restart_level" );
+			const bool coop = level_reload( state ) == level_reload_t::coop &&
+			                  text_is( level_reload_command( level_reload( state ) ), "mp_restart_level" );
 			state.m_coop_role = coop_role_t::guest;
-			const bool guest  = level_reload( state ) == level_reload_t::guest && !level_reload_command( level_reload_t::guest );
+			const bool guest  = level_reload( state ) == level_reload_t::guest &&
+			                   !level_reload_command( level_reload_t::guest );
 			return menu && level && loading && demo && chamber && coop_chamber && coop && guest;
 		}
 
@@ -714,9 +827,7 @@ namespace p2sr::tests {
 				sources.m_config        = &m_config;
 				sources.m_events        = &m_events;
 				sources.m_user_data     = folder;
-				sources.m_mounts        = []( void* context ) {
-                    return &static_cast< reload_rig_t* >( context )->m_mounts;
-				};
+				sources.m_mounts  = []( void* context ) { return &static_cast< reload_rig_t* >( context )->m_mounts; };
 				sources.m_context = this;
 				sources.m_restart = []( void* context ) {
 					++static_cast< reload_rig_t* >( context )->m_restarts;
@@ -771,9 +882,13 @@ namespace p2sr::tests {
 		// manifest; a rescan of unchanged files, cached or not, gives it again.
 		bool test_manifest_blake3( ) {
 			const TempFolder folder{ "modpacks_blake3" };
-			bool             ok = write_in( folder, "modpacks/loose/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/loose/readme.txt", "hello" ) &&
-			          write_in( folder, "modpacks/hats.vpk", write_vpk_directory( { { "materials/one.vmt", 1, 3, 0 } } ) + "one" ) &&
-			          write_in( folder, "modpacks/set_dir.vpk", write_vpk_directory( { { "materials/two.vtf", 2, 4, 0 } } ) ) && write_in( folder, "modpacks/set_000.vpk", "twooo" ) &&
+			bool             ok = write_in( folder, "modpacks/loose/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
+			          write_in( folder, "modpacks/loose/readme.txt", "hello" ) &&
+			          write_in( folder, "modpacks/hats.vpk",
+			                    write_vpk_directory( { { "materials/one.vmt", 1, 3, 0 } } ) + "one" ) &&
+			          write_in( folder, "modpacks/set_dir.vpk",
+			                    write_vpk_directory( { { "materials/two.vtf", 2, 4, 0 } } ) ) &&
+			          write_in( folder, "modpacks/set_000.vpk", "twooo" ) &&
 			          write_in( folder, "modpacks/set_001.vpk", "more" );
 
 			scan_job_t job;
@@ -781,7 +896,8 @@ namespace p2sr::tests {
 			job.m_cache_folder = folder.file( "cache" );
 			job.m_order        = parse_order( "loose:1,hats.vpk:1,set_dir.vpk:1" );
 			const auto find    = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
-                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
+				                         [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
 			const auto lines = []( const pack_info_t& pack ) {
 				std::string out;
@@ -792,15 +908,20 @@ namespace p2sr::tests {
 
 			const scan_result_t first = scan( job );
 			ok                        = ok && first.m_packs.size( ) == 3 && first.m_hashes.size( ) == 6 &&
-			     lines( find( first, "loose" ) ) == std::string{ "materials/a.vmt " } + unlit_vmt_blake3 + "\nreadme.txt " + hello_blake3 + "\n" &&
-			     find( first, "loose" ).m_manifest_hash == "1088896cd466acde1d9596820d0528977df5b25f863c0cf831a7bd24994e1b1f" &&
-			     lines( find( first, "hats.vpk" ) ) == "hats.vpk 3ebfede470ff0c8b39a7fe4569554df25e1edff0d64d65cac8aaf84d7f94e55b\n" &&
-			     find( first, "hats.vpk" ).m_manifest_hash == "8c8132b2b7ef1298d756e5e80950504040b13b072419b7575ef4ca27101d0618" &&
+			     lines( find( first, "loose" ) ) ==
+			         std::string{ "materials/a.vmt " } + unlit_vmt_blake3 + "\nreadme.txt " + hello_blake3 + "\n" &&
+			     find( first, "loose" ).m_manifest_hash ==
+			         "1088896cd466acde1d9596820d0528977df5b25f863c0cf831a7bd24994e1b1f" &&
+			     lines( find( first, "hats.vpk" ) ) ==
+			         "hats.vpk 3ebfede470ff0c8b39a7fe4569554df25e1edff0d64d65cac8aaf84d7f94e55b\n" &&
+			     find( first, "hats.vpk" ).m_manifest_hash ==
+			         "8c8132b2b7ef1298d756e5e80950504040b13b072419b7575ef4ca27101d0618" &&
 			     lines( find( first, "set_dir.vpk" ) ) ==
 			         "set_000.vpk b8e72dedf9de24eb511c3356e59612c4c42bc33eccbbc0504469201aaf77f970\n"
 			         "set_001.vpk 4acef841778fe6beaa09c57aab8bbc18dc3a3614934627f24bec7934d52fb23b\n"
 			         "set_dir.vpk da677ac0d8def71c9b013d5a6d4ca8749d513d2e5d94d0b3ad9acdc0f3399166\n" &&
-			     find( first, "set_dir.vpk" ).m_manifest_hash == "b4d4785e680f78cc17e6399b39c6b7aae1d03f0eeec7b64ce055ae5918115e01";
+			     find( first, "set_dir.vpk" ).m_manifest_hash ==
+			         "b4d4785e680f78cc17e6399b39c6b7aae1d03f0eeec7b64ce055ae5918115e01";
 			if( !ok )
 				return false;
 
@@ -820,7 +941,9 @@ namespace p2sr::tests {
 			ok                         = ok && write_in( folder, "modpacks/loose/readme.txt", "hello again" );
 			job.m_hashes               = first.m_hashes;
 			const scan_result_t edited = scan( job );
-			return ok && find( edited, "loose" ).m_manifest_hash == "76817995612fc9faec96d9a94276fb9103ad85a8b6d19e0923c8ae570cccf412" &&
+			return ok &&
+			       find( edited, "loose" ).m_manifest_hash ==
+			           "76817995612fc9faec96d9a94276fb9103ad85a8b6d19e0923c8ae570cccf412" &&
 			       find( edited, "set_dir.vpk" ).m_manifest_hash == find( first, "set_dir.vpk" ).m_manifest_hash;
 		}
 
@@ -834,52 +957,62 @@ namespace p2sr::tests {
 			const approved_pack_t empty[]{ { nullptr, nullptr, 0 } };
 			std::string           why;
 			const bool            same    = approved( list, "renamed", manifest, why ) && why.empty( );
-			const bool            unknown = !approved( empty, "textures", manifest, why ) && why == "it isn't on the approved list";
-			manifest_t            changed = manifest;
-			changed[ 1 ].m_hash           = "33";
-			const bool edited             = !approved( list, "textures", changed, why ) && why == "materials/b.vtf differs from the approved version" &&
+			const bool            unknown = !approved( empty, "textures", manifest, why ) &&
+			                     why == "it isn't on the approved list";
+			manifest_t changed  = manifest;
+			changed[ 1 ].m_hash = "33";
+			const bool edited   = !approved( list, "textures", changed, why ) &&
+			                    why == "materials/b.vtf differs from the approved version" &&
 			                    !approved( list, "other", changed, why ) && why == "it isn't on the approved list";
 			manifest_t added = manifest;
 			added.push_back( { "readme.txt", "44" } );
-			const bool more    = !approved( list, "textures", added, why ) && why == "readme.txt isn't in the approved version";
-			const bool missing = !approved( list, "textures", { manifest[ 1 ] }, why ) && why == "materials/a.vmt is missing from the approved version";
-			manifest_t unread  = manifest;
+			const bool more = !approved( list, "textures", added, why ) &&
+			                  why == "readme.txt isn't in the approved version";
+			const bool missing = !approved( list, "textures", { manifest[ 1 ] }, why ) &&
+			                     why == "materials/a.vmt is missing from the approved version";
+			manifest_t unread = manifest;
 			unread[ 0 ].m_hash.clear( );
-			const bool unreadable = !approved( list, "textures", unread, why ) && why == "materials/a.vmt couldn't be read";
+			const bool unreadable = !approved( list, "textures", unread, why ) &&
+			                        why == "materials/a.vmt couldn't be read";
 
 			// the hash names the content: BLAKE3 of "materials/a.vmt 11\nmaterials/b.vtf 22\n"
 			// (#1454, worked out apart from the client's BLAKE3); the list entry pastes back.
-			const bool hashed = manifest_hash( manifest ) == "2f5318e0bac7e5376e7a1a5eebfaac48cd87c457e55d7b0794b992d1dd706b7d" &&
+			const bool hashed = manifest_hash( manifest ) ==
+			                        "2f5318e0bac7e5376e7a1a5eebfaac48cd87c457e55d7b0794b992d1dd706b7d" &&
 			                    manifest_hash( manifest ) != manifest_hash( changed );
-			const std::vector< std::string > entry  = approved_entry( "My pack", manifest );
-			const bool                       pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" && entry[ 2 ] == "    { \"materials/a.vmt\", \"11\" }," &&
+			const std::vector< std::string > entry = approved_entry( "My pack", manifest );
+			const bool pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" &&
+			                    entry[ 2 ] == "    { \"materials/a.vmt\", \"11\" }," &&
 			                    entry[ 6 ] == "{ \"My pack\", pack_my_pack_files, std::size( pack_my_pack_files ) },";
 			// the client's own list is a valid, ended list.
-			const bool shipped = approved_modpacks( ) != nullptr && !approved( approved_modpacks( ), "textures", manifest, why );
+			const bool shipped = approved_modpacks( ) != nullptr &&
+			                     !approved( approved_modpacks( ), "textures", manifest, why );
 			return same && unknown && edited && more && missing && unreadable && hashed && pasted && shipped;
 		}
 
 		// #1013: a change that only takes mounts out takes just those out, in
 		// a map at once for those that don't stream.
 		bool test_removal( ) {
-			mount_t one                       = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
-			mount_t two                       = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
-			mount_t three                     = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
-			three.m_streams                   = true;
-			mount_t                      four = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
+			mount_t one     = make_mount( "alpha", "cache/alpha_1", 1, { { "materials/a.vtf", 10, 1 } } );
+			mount_t two     = make_mount( "beta", "cache/beta_2", 2, { { "materials/b.vtf", 10, 1 } } );
+			mount_t three   = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
+			three.m_streams = true;
+			mount_t four    = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
 			const std::vector< mount_t > all{ one, two, three, four };
 
-			const bool only = removal_only( all, { one, four } ) && removal_only( all, all ) && removal_only( all, { } ) && !removal_only( all, { four, one } ) &&
+			const bool only = removal_only( all, { one, four } ) && removal_only( all, all ) &&
+			                  removal_only( all, { } ) && !removal_only( all, { four, one } ) &&
 			                  !removal_only( { one }, { one, two } );
-			const bool out = leaving( all, { one, four } ) == std::vector< std::size_t >{ 1, 2 } && leaving( all, all ).empty( ) &&
+			const bool out = leaving( all, { one, four } ) == std::vector< std::size_t >{ 1, 2 } &&
+			                 leaving( all, all ).empty( ) &&
 			                 leaving( { one, two }, { four, two } ) == std::vector< std::size_t >{ 0 };
 			// a middle mount comes out alone: the one in front stays.
 			const changes_t some{ };
-			const bool      middle = apply_wait( all, { one, three, four }, some, false, true, false ) == wait_t::none &&
+			const bool middle = apply_wait( all, { one, three, four }, some, false, true, false ) == wait_t::none &&
 			                    apply_wait( all, { one, four }, some, false, true, false ) == wait_t::streaming;
-			const std::vector< mount_t > now     = removal_now( all, { one, four } );
-			const bool                   partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) && same_mount( now[ 2 ], four ) &&
-			                     removal_now( { one }, { two } ).size( ) == 1;
+			const std::vector< mount_t > now = removal_now( all, { one, four } );
+			const bool partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) &&
+			                     same_mount( now[ 2 ], four ) && removal_now( { one }, { two } ).size( ) == 1;
 			return only && out && middle && partial;
 		}
 
@@ -888,7 +1021,8 @@ namespace p2sr::tests {
 		// only while it is exactly as on the list.
 		bool test_scan_approval( ) {
 			const TempFolder folder{ "modpacks_approval" };
-			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
+			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
 			          write_in( folder, "modpacks/beta/materials/b.vmt", "beta" );
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 }, { "readme.txt", hello_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 2 }, { nullptr, nullptr, 0 } };
@@ -899,22 +1033,27 @@ namespace p2sr::tests {
 			job.m_order               = parse_order( "alpha:1,beta:1" );
 			job.m_approved_list       = list;
 			const scan_result_t first = scan( job );
-			ok                        = ok && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_approved && first.m_packs[ 0 ].m_manifest.size( ) == 2 &&
-			     first.m_packs[ 0 ].m_manifest_hash == manifest_hash( first.m_packs[ 0 ].m_manifest ) && !first.m_packs[ 1 ].m_approved &&
-			     first.m_packs[ 1 ].m_approval == "it isn't on the approved list" && first.m_mounts.size( ) == 2 && first.m_mounts[ 0 ].m_run_allowed && !first.m_mounts[ 1 ].m_run_allowed &&
-			     first.m_hashes.size( ) == 3;
+			ok                        = ok && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_approved &&
+			     first.m_packs[ 0 ].m_manifest.size( ) == 2 &&
+			     first.m_packs[ 0 ].m_manifest_hash == manifest_hash( first.m_packs[ 0 ].m_manifest ) &&
+			     !first.m_packs[ 1 ].m_approved && first.m_packs[ 1 ].m_approval == "it isn't on the approved list" &&
+			     first.m_mounts.size( ) == 2 && first.m_mounts[ 0 ].m_run_allowed &&
+			     !first.m_mounts[ 1 ].m_run_allowed && first.m_hashes.size( ) == 3;
 
 			// a pack that is off isn't read, nor approved.
 			job.m_order                  = parse_order( "alpha:1,beta:0" );
 			job.m_hashes                 = first.m_hashes;
 			const scan_result_t switched = scan( job );
-			ok                           = ok && switched.m_packs[ 0 ].m_approved && switched.m_packs[ 1 ].m_manifest.empty( ) && !switched.m_packs[ 1 ].m_approved && switched.m_hashes.size( ) == 2;
+			ok = ok && switched.m_packs[ 0 ].m_approved && switched.m_packs[ 1 ].m_manifest.empty( ) &&
+			     !switched.m_packs[ 1 ].m_approved && switched.m_hashes.size( ) == 2;
 
 			// the readme changed: no longer the approved modpack.
 			ok                         = ok && write_in( folder, "modpacks/alpha/readme.txt", "hello again" );
 			job.m_hashes               = switched.m_hashes;
 			const scan_result_t edited = scan( job );
-			return ok && !edited.m_packs[ 0 ].m_approved && edited.m_packs[ 0 ].m_approval == "readme.txt differs from the approved version" && !edited.m_mounts[ 0 ].m_run_allowed;
+			return ok && !edited.m_packs[ 0 ].m_approved &&
+			       edited.m_packs[ 0 ].m_approval == "readme.txt differs from the approved version" &&
+			       !edited.m_mounts[ 0 ].m_run_allowed;
 		}
 
 		// #1013, #1338, #1455, the whole path: every modpack stays mounted in
@@ -924,8 +1063,10 @@ namespace p2sr::tests {
 		// one and one of allowed textures only aren't named.
 		bool test_run_mode_modpacks( ) {
 			const TempFolder folder{ "modpacks_run_mode" };
-			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/beta/materials/b.vmt", "beta" ) &&
-			          write_in( folder, "modpacks/beta/sound/b.wav", "sound" ) && write_in( folder, "modpacks/beta/b.phy", "collision" ) &&
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
+			          write_in( folder, "modpacks/beta/materials/b.vmt", "beta" ) &&
+			          write_in( folder, "modpacks/beta/sound/b.wav", "sound" ) &&
+			          write_in( folder, "modpacks/beta/b.phy", "collision" ) &&
 			          write_in( folder, "modpacks/gamma/materials/models/props/metal_box.vtf", "gamma" );
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
@@ -938,15 +1079,18 @@ namespace p2sr::tests {
 			// Practice, in a map: all on and mounted, beta not approved.
 			rig.m_modpacks.set_enabled( true );
 			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
-			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "gamma", true ) && rig.settle( ) &&
-			     rig.m_modpacks.set_pack_enabled( "beta", true ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
+			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
+			     rig.m_modpacks.set_pack_enabled( "gamma", true ) && rig.settle( ) &&
+			     rig.m_modpacks.set_pack_enabled( "beta", true ) && rig.settle( ) &&
+			     rig.m_modpacks.unapproved_mounted( ) == "beta";
 			const std::size_t first_reloads = rig.reloads( );
 
 			// Run mode: nothing is taken out or reloaded; beta is noted.
 			rig.m_modpacks.set_approved_only( true );
 			for( int frame = 0; frame < 10; ++frame )
 				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
-			const bool kept = ok && rig.reloads( ) == first_reloads && !rig.m_modpacks.busy( ) && rig.m_modpacks.mounted( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
+			const bool kept = ok && rig.reloads( ) == first_reloads && !rig.m_modpacks.busy( ) &&
+			                  rig.m_modpacks.mounted( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
 			// beta is warned in Run mode and in Practice alike; alpha (approved) and gamma
 			// (allowed textures) never.
 			const auto warned = [ &rig ]( ) {
@@ -959,13 +1103,15 @@ namespace p2sr::tests {
 			const bool note = warned( ) == "beta,";
 
 			// a reload in Run mode keeps beta mounted.
-			const bool again = kept && note && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
+			const bool again = kept && note && rig.m_modpacks.reload( ) && rig.settle( ) &&
+			                   rig.m_modpacks.unapproved_mounted( ) == "beta";
 
 			// Practice again: still mounted and still warned.
 			rig.m_modpacks.set_approved_only( false );
 			ok = again && rig.m_modpacks.unapproved_mounted( ) == "beta" && warned( ) == "beta,";
 			if( !ok )
-				std::printf( "    modpacks run mode: reloads %d kept %d note %d again %d, unapproved %s, %d reloads\n", static_cast< int >( first_reloads ), kept, note, again,
+				std::printf( "    modpacks run mode: reloads %d kept %d note %d again %d, unapproved %s, %d reloads\n",
+				             static_cast< int >( first_reloads ), kept, note, again,
 				             rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
 			rig.m_modpacks.remove( );
 			return ok;
@@ -976,7 +1122,8 @@ namespace p2sr::tests {
 		// mode only. the other packs stay.
 		bool test_run_refuses_physics( ) {
 			const TempFolder folder{ "modpacks_physics" };
-			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/delta/models/d.mdl", "model" ) &&
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
+			          write_in( folder, "modpacks/delta/models/d.mdl", "model" ) &&
 			          write_in( folder, "modpacks/delta/models/props/d.phy", "collision" );
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
@@ -990,10 +1137,7 @@ namespace p2sr::tests {
 				static std::string names;
 				names.clear( );
 				rig.m_modpacks.visit_mounted(
-				    []( void*, const std::string& name, const std::string& ) {
-					    names += name + ",";
-				    },
-				    nullptr );
+				    []( void*, const std::string& name, const std::string& ) { names += name + ","; }, nullptr );
 				return names;
 			};
 			const auto refusal = [ &rig ]( ) {
@@ -1004,19 +1148,23 @@ namespace p2sr::tests {
 			};
 
 			rig.m_modpacks.set_enabled( true );
-			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "delta", true ) && rig.settle( ) &&
-			     mounted( ) == "alpha,delta," && refusal( ).empty( );
+			ok = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
+			     rig.m_modpacks.set_pack_enabled( "delta", true ) && rig.settle( ) && mounted( ) == "alpha,delta," &&
+			     refusal( ).empty( );
 
 			// Run mode: delta is out, alpha stays, and the row says why.
 			rig.m_modpacks.set_approved_only( true );
-			ok = ok && rig.settle( ) && mounted( ) == "alpha," && refusal( ) == "Not loaded in Run mode: changes physics (models/props/d.phy). It loads in Practice mode.";
+			ok = ok && rig.settle( ) && mounted( ) == "alpha," &&
+			     refusal( ) ==
+			         "Not loaded in Run mode: changes physics (models/props/d.phy). It loads in Practice mode.";
 
 			// a reload in Run mode keeps it out; Practice mounts it again.
 			ok = ok && rig.m_modpacks.reload( ) && rig.settle( ) && mounted( ) == "alpha,";
 			rig.m_modpacks.set_approved_only( false );
 			ok = ok && rig.settle( ) && mounted( ) == "alpha,delta," && refusal( ).empty( );
 			if( !ok )
-				std::printf( "    modpacks physics: mounted %s refusal %s\n", mounted( ).c_str( ), refusal( ).c_str( ) );
+				std::printf( "    modpacks physics: mounted %s refusal %s\n", mounted( ).c_str( ),
+				             refusal( ).c_str( ) );
 			rig.m_modpacks.remove( );
 			return ok;
 		}
@@ -1025,8 +1173,9 @@ namespace p2sr::tests {
 		// map only; an apply that changed nothing restarts nothing.
 		bool test_apply_reloads_level( ) {
 			const TempFolder folder{ "modpacks_reload" };
-			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
-			reload_rig_t     rig;
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
+			          write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
+			reload_rig_t rig;
 			ok = ok && rig.install( folder.path( ) );
 			if( !ok )
 				return false;
@@ -1037,28 +1186,31 @@ namespace p2sr::tests {
 
 			// in a single player map, the modpack goes on: two files, one restart.
 			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
-			ok = ok && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.mounted( ) && rig.m_commands.size( ) == 1 &&
-			     rig.m_commands[ 0 ] == "restart_level" && rig.m_restarts == 0 && rig.m_modpacks.state_text( ).find( "Restarted the level" ) != std::string::npos;
+			ok = ok && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.mounted( ) &&
+			     rig.m_commands.size( ) == 1 && rig.m_commands[ 0 ] == "restart_level" && rig.m_restarts == 0 &&
+			     rig.m_modpacks.state_text( ).find( "Restarted the level" ) != std::string::npos;
 
 			// Reload with nothing changed: no restart.
 			ok = ok && rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 1;
 
 			// both files changed in a chamber: the Restart key's path, once.
 			rig.m_state.m_challenge_mode = true;
-			ok                           = ok && write_in( folder, "modpacks/alpha/materials/a.vmt", "\"LightmappedGeneric\" {}" ) &&
-			     write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_restarts == 1 &&
-			     rig.m_commands.size( ) == 1;
+			ok = ok && write_in( folder, "modpacks/alpha/materials/a.vmt", "\"LightmappedGeneric\" {}" ) &&
+			     write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) ) &&
+			     rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_restarts == 1 && rig.m_commands.size( ) == 1;
 
 			// a coop guest: the host restarts it, the state says so.
 			rig.m_state.m_challenge_mode = false;
 			rig.m_state.m_coop_role      = coop_role_t::guest;
-			ok                           = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 300, 'c' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2 &&
+			ok = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 300, 'c' ) ) &&
+			     rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2 &&
 			     rig.m_modpacks.state_text( ).find( "host restarts the level" ) != std::string::npos;
 
 			// in the menu: a change and switching it off restart nothing.
 			rig.m_state = { };
-			ok          = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) &&
-			     rig.m_modpacks.set_pack_enabled( "alpha", false ) && rig.settle( ) && !rig.m_modpacks.mounted( ) && rig.reloads( ) == 2;
+			ok          = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) ) &&
+			     rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", false ) &&
+			     rig.settle( ) && !rig.m_modpacks.mounted( ) && rig.reloads( ) == 2;
 			rig.m_modpacks.remove( );
 			return ok;
 		}
@@ -1069,21 +1221,24 @@ namespace p2sr::tests {
 		// restarts it, and without a run the watch's change does too.
 		bool test_watch_waits_for_load( ) {
 			const TempFolder folder{ "modpacks_run" };
-			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
-			reload_rig_t     rig;
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
+			          write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
+			reload_rig_t rig;
 			ok = ok && rig.install( folder.path( ) );
 			if( !ok )
 				return false;
 
 			rig.m_modpacks.set_enabled( true );
 			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
-			ok = ok && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.reloads( ) == 1;
+			ok = ok && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
+			     rig.reloads( ) == 1;
 
 			// a run goes: the watch's change waits, nothing restarts.
 			rig.m_run_going = true;
 			ok              = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) );
 			rig.m_modpacks.reload_changed( );
-			const bool held = ok && rig.until_state( "Applies at the next load" ) && rig.m_modpacks.busy( ) && rig.reloads( ) == 1;
+			const bool held = ok && rig.until_state( "Applies at the next load" ) && rig.m_modpacks.busy( ) &&
+			                  rig.reloads( ) == 1;
 
 			// still waiting a while later, the run still going.
 			for( int frame = 0; frame < 30; ++frame )
@@ -1095,11 +1250,13 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
 			rig.m_state.m_loading = false;
 			copy_text( rig.m_state.m_map, "sp_a1_intro4" );
-			const bool applied = waits && rig.settle( ) && rig.reloads( ) == 1 && rig.m_modpacks.state_text( ).find( "Reloaded" ) != std::string::npos &&
+			const bool applied = waits && rig.settle( ) && rig.reloads( ) == 1 &&
+			                     rig.m_modpacks.state_text( ).find( "Reloaded" ) != std::string::npos &&
 			                     rig.m_modpacks.state_text( ).find( "Restarted" ) == std::string::npos;
 
 			// the player's own Reload during the run restarts the level, as ever.
-			ok = applied && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 300, 'c' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2;
+			ok = applied && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 300, 'c' ) ) &&
+			     rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2;
 
 			// no run: the watch's change restarts the level at once.
 			rig.m_run_going = false;

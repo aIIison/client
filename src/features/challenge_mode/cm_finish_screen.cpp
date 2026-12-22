@@ -21,7 +21,8 @@ namespace p2sr::cm {
 
 		void chapter_label( std::size_t index, char ( &label )[ 64 ] ) {
 			const auto& chapter = cm_chapters[ index ];
-			std::snprintf( label, sizeof( label ), "%u \xC2\xB7 %s", static_cast< unsigned >( chapter.m_number ), chapter.m_name );
+			std::snprintf( label, sizeof( label ), "%u \xC2\xB7 %s", static_cast< unsigned >( chapter.m_number ),
+			               chapter.m_name );
 		}
 
 		// where the mode's chapters start in cm_chapters.
@@ -40,11 +41,14 @@ namespace p2sr::cm {
 
 		const ui_field_t board_fields[]{
 		    { "gap", ui_value_t::text, offsetof( finish_board_row_t, m_gap ), sizeof( finish_board_row_t::m_gap ) },
-		    { "avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatar ), sizeof( finish_board_row_t::m_avatar ) },
+		    { "avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatar ),
+		      sizeof( finish_board_row_t::m_avatar ) },
 		    { "runner_friend", ui_value_t::toggle, offsetof( finish_board_row_t, m_friends[ 0 ] ), 0 },
 		    { "partner_friend", ui_value_t::toggle, offsetof( finish_board_row_t, m_friends[ 1 ] ), 0 },
-		    { "runner_avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 0 ] ), sizeof( finish_board_row_t::m_avatars[ 0 ] ) },
-		    { "partner_avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 1 ] ), sizeof( finish_board_row_t::m_avatars[ 1 ] ) },
+		    { "runner_avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 0 ] ),
+		      sizeof( finish_board_row_t::m_avatars[ 0 ] ) },
+		    { "partner_avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatars[ 1 ] ),
+		      sizeof( finish_board_row_t::m_avatars[ 1 ] ) },
 		    { "rank", ui_value_t::text, offsetof( finish_board_row_t, m_rank ), sizeof( finish_board_row_t::m_rank ) },
 		    { "name", ui_value_t::text, offsetof( finish_board_row_t, m_name ), sizeof( finish_board_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( finish_board_row_t, m_time ), sizeof( finish_board_row_t::m_time ) },
@@ -53,8 +57,10 @@ namespace p2sr::cm {
 		    { "has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_demo ), 0 },
 		    { "coop", ui_value_t::toggle, offsetof( finish_board_row_t, m_coop ), 0 },
 		    { "roles", ui_value_t::toggle, offsetof( finish_board_row_t, m_roles ), 0 },
-		    { "runner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 0 ] ), sizeof( finish_board_row_t::m_runners[ 0 ] ) },
-		    { "partner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 1 ] ), sizeof( finish_board_row_t::m_runners[ 1 ] ) },
+		    { "runner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 0 ] ),
+		      sizeof( finish_board_row_t::m_runners[ 0 ] ) },
+		    { "partner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 1 ] ),
+		      sizeof( finish_board_row_t::m_runners[ 1 ] ) },
 		    { "place", ui_value_t::integer, offsetof( finish_board_row_t, m_place ), 0 },
 		    { "runner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 1 ] ), 0 },
@@ -89,17 +95,28 @@ namespace p2sr::cm {
 			return false;
 
 		finish_view_t& view  = m_view;
-		bool           bound = ui.bind_toggle( m_model, "can_next", &m_can_next ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
-		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) && ui.bind_toggle( m_model, "has_fix", &m_has_fix ) &&
-		             ui.bind_integer( m_model, "column", &m_column ) && ui.bind_integer( m_model, "split_cursor", &m_split_cursor ) &&
-		             ui.bind_integer( m_model, "cursor", &m_cursor ) && ui.bind_integer( m_model, "current", &m_current ) &&
-		             ui.bind_integer( m_model, "board_tab", &m_board_tab ) && ui.bind_integer( m_model, "board_cursor", &m_board_cursor ) &&
-		             ui.bind_toggle( m_model, "has_board", &m_has_board ) && ui.bind_toggle( m_model, "has_spark", &m_has_spark ) &&
-		             ui.bind_list( m_model, "levels", chamber_row_fields, field_count( chamber_row_fields ), m_levels.data( ), sizeof( chamber_row_t ), &m_level_count ) &&
-		             ui.bind_list( m_model, "chapters", choice_fields, field_count( choice_fields ), &m_choice, sizeof( choice_row_t ), &m_choice_count ) &&
-		             ui.bind_list( m_model, "compare_rows", choice_fields, field_count( choice_fields ), &m_compare_row, sizeof( choice_row_t ), &m_compare_count ) &&
-		             ui.bind_list( m_model, "board_rows", board_fields, field_count( board_fields ), m_board_rows.data( ), sizeof( finish_board_row_t ), &m_board_count ) &&
-		             ui.bind_list( m_model, "bars", spark_fields, field_count( spark_fields ), m_spark.data( ), sizeof( finish_bar_t ), &m_spark_count );
+		bool           bound = ui.bind_toggle( m_model, "can_next", &m_can_next ) &&
+		             ui.bind_toggle( m_model, "can_watch", &m_can_watch ) &&
+		             ui.bind_toggle( m_model, "has_eyebrow", &m_has_eyebrow ) &&
+		             ui.bind_toggle( m_model, "has_fix", &m_has_fix ) &&
+		             ui.bind_integer( m_model, "column", &m_column ) &&
+		             ui.bind_integer( m_model, "split_cursor", &m_split_cursor ) &&
+		             ui.bind_integer( m_model, "cursor", &m_cursor ) &&
+		             ui.bind_integer( m_model, "current", &m_current ) &&
+		             ui.bind_integer( m_model, "board_tab", &m_board_tab ) &&
+		             ui.bind_integer( m_model, "board_cursor", &m_board_cursor ) &&
+		             ui.bind_toggle( m_model, "has_board", &m_has_board ) &&
+		             ui.bind_toggle( m_model, "has_spark", &m_has_spark ) &&
+		             ui.bind_list( m_model, "levels", chamber_row_fields, field_count( chamber_row_fields ),
+		                           m_levels.data( ), sizeof( chamber_row_t ), &m_level_count ) &&
+		             ui.bind_list( m_model, "chapters", choice_fields, field_count( choice_fields ), &m_choice,
+		                           sizeof( choice_row_t ), &m_choice_count ) &&
+		             ui.bind_list( m_model, "compare_rows", choice_fields, field_count( choice_fields ), &m_compare_row,
+		                           sizeof( choice_row_t ), &m_compare_count ) &&
+		             ui.bind_list( m_model, "board_rows", board_fields, field_count( board_fields ),
+		                           m_board_rows.data( ), sizeof( finish_board_row_t ), &m_board_count ) &&
+		             ui.bind_list( m_model, "bars", spark_fields, field_count( spark_fields ), m_spark.data( ),
+		                           sizeof( finish_bar_t ), &m_spark_count );
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			bound = bound && ui.bind_text( m_model, name, buffer, size );
 		};
@@ -117,8 +134,10 @@ namespace p2sr::cm {
 		toggle( "steam", &m_steam );
 		toggle( "nearest", &m_nearest );
 		toggle( "compare_turned", &m_compare_turned );
-		bound = bound && ui.bind_integer( m_model, "board_first", &m_first ) && ui.bind_integer( m_model, "board_total", &m_total ) &&
-		        ui.bind_integer( m_model, "board_serial", &m_serial ) && ui.bind_integer( m_model, "board_capacity", &m_capacity );
+		bound = bound && ui.bind_integer( m_model, "board_first", &m_first ) &&
+		        ui.bind_integer( m_model, "board_total", &m_total ) &&
+		        ui.bind_integer( m_model, "board_serial", &m_serial ) &&
+		        ui.bind_integer( m_model, "board_capacity", &m_capacity );
 		text( "board_note", m_board_note, sizeof( m_board_note ) );
 		text( "spark_note", m_spark_note, sizeof( m_spark_note ) );
 		text( "eyebrow", view.m_eyebrow, sizeof( view.m_eyebrow ) );
@@ -160,15 +179,19 @@ namespace p2sr::cm {
             { "ahead", ui_value_t::toggle, offsetof( finish_split_t, m_ahead ), 0 },
             { "behind", ui_value_t::toggle, offsetof( finish_split_t, m_behind ), 0 },
         };
-		pill_fields( offsetof( finish_split_t, m_blue ), offsetof( finish_split_t, m_orange ), split_fields + own_fields );
-		bound = bound && ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), view.m_splits, sizeof( finish_split_t ), &view.m_split_count );
+		pill_fields( offsetof( finish_split_t, m_blue ), offsetof( finish_split_t, m_orange ),
+		             split_fields + own_fields );
+		bound = bound &&
+		        ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ),
+		                      view.m_splits, sizeof( finish_split_t ), &view.m_split_count );
 		const ui_field_t wait_fields[]{
 		    { "name", ui_value_t::text, offsetof( finish_wait_t, m_name ), sizeof( finish_wait_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( finish_wait_t, m_time ), sizeof( finish_wait_t::m_time ) },
 		    { "waited", ui_value_t::text, offsetof( finish_wait_t, m_waited ), sizeof( finish_wait_t::m_waited ) },
 		};
 		bound = bound &&
-		        ui.bind_list( m_model, "waits", wait_fields, sizeof( wait_fields ) / sizeof( wait_fields[ 0 ] ), view.m_waits, sizeof( finish_wait_t ), &view.m_wait_count );
+		        ui.bind_list( m_model, "waits", wait_fields, sizeof( wait_fields ) / sizeof( wait_fields[ 0 ] ),
+		                      view.m_waits, sizeof( finish_wait_t ), &view.m_wait_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -186,11 +209,13 @@ namespace p2sr::cm {
 			const auto* screen = static_cast< CmFinishScreen* >( context );
 			if( owner == compare_owner ) {
 				for( std::size_t index = 0; index < timer::comparison_count; ++index )
-					list.add( timer::comparison_choices( )[ index ].m_label, index == static_cast< std::size_t >( screen->m_comparison ) );
+					list.add( timer::comparison_choices( )[ index ].m_label,
+					          index == static_cast< std::size_t >( screen->m_comparison ) );
 				return true;
 			}
 			const cm_mode_t mode = cm_chapters[ screen->chapter( ) ].m_mode;
-			for( std::size_t index = first_chapter( mode ); index < chapter_count && cm_chapters[ index ].m_mode == mode; ++index ) {
+			for( std::size_t index = first_chapter( mode );
+			     index < chapter_count && cm_chapters[ index ].m_mode == mode; ++index ) {
 				char label[ 64 ];
 				chapter_label( index, label );
 				list.add( label, index == screen->chapter( ) );
@@ -202,7 +227,8 @@ namespace p2sr::cm {
 			if( owner == compare_owner )
 				screen->choose_comparison( static_cast< std::int32_t >( index ) );
 			else
-				screen->select_chapter( static_cast< std::int32_t >( first_chapter( cm_chapters[ screen->chapter( ) ].m_mode ) + index ) );
+				screen->select_chapter(
+				    static_cast< std::int32_t >( first_chapter( cm_chapters[ screen->chapter( ) ].m_mode ) + index ) );
 		};
 		bound = bound && m_dropdown.bind( ui, m_model, dropdown );
 		event( "details", []( void* context, const char* const*, std::size_t ) {
@@ -351,7 +377,9 @@ namespace p2sr::cm {
 		// the level select opens at the chamber just run; Enter restarts it.
 		m_current = view.m_index;
 		m_cursor  = view.m_index;
-		m_chapter = view.m_index >= 0 ? static_cast< std::int32_t >( chapter_of( cm_maps[ view.m_index ].m_file ) ) : static_cast< std::int32_t >( first_chapter( view.m_coop ? cm_mode_t::coop : cm_mode_t::single_player ) );
+		m_chapter = view.m_index >= 0 ? static_cast< std::int32_t >( chapter_of( cm_maps[ view.m_index ].m_file ) )
+		                              : static_cast< std::int32_t >(
+		                                    first_chapter( view.m_coop ? cm_mode_t::coop : cm_mode_t::single_player ) );
 		m_column  = static_cast< std::int32_t >( finish_column_t::summary );
 		m_dropdown.close( );
 		m_details      = view.m_boards_problem;
@@ -360,12 +388,14 @@ namespace p2sr::cm {
 		// the Splits tab starts at the timer's comparison.
 		auto chosen = timer::comparison_t::personal_best;
 		if( m_sources.m_config )
-			timer::comparison_named( m_sources.m_config->text( m_sources.m_config->find( timer::compare_setting ) ), chosen );
+			timer::comparison_named( m_sources.m_config->text( m_sources.m_config->find( timer::compare_setting ) ),
+			                         chosen );
 		m_comparison = static_cast< std::int32_t >( chosen );
 		compare_splits( );
 		m_friends.clear( );
 		const auto& callbacks = m_sources.m_actions;
-		m_steam               = m_sources.m_boards && callbacks.m_friend_ids && callbacks.m_friend_ids( callbacks.m_context, m_friends );
+		m_steam               = m_sources.m_boards && callbacks.m_friend_ids &&
+		          callbacks.m_friend_ids( callbacks.m_context, m_friends );
 		std::sort( m_friends.begin( ), m_friends.end( ) );
 		const char* start   = m_sources.m_config ? m_sources.m_config->text( m_start ) : "pb";
 		m_start_wr          = std::strcmp( start, "wr" ) == 0;
@@ -374,7 +404,8 @@ namespace p2sr::cm {
 		m_built_revision    = revision( );
 		m_practice_demo     = 0;
 		const auto& browser = m_sources.m_browser;
-		m_can_practice      = !view.m_coop_guest && browser.m_partner_ready && browser.m_practice_partner && browser.m_partner_offered && browser.m_partner_offered( browser.m_context );
+		m_can_practice      = !view.m_coop_guest && browser.m_partner_ready && browser.m_practice_partner &&
+		                 browser.m_partner_offered && browser.m_partner_offered( browser.m_context );
 		build_levels( );
 		if( m_current < 0 )
 			m_cursor = -1;
@@ -444,7 +475,9 @@ namespace p2sr::cm {
 	void CmFinishScreen::build_levels( ) {
 		chapter_label( chapter( ), m_choice.m_value );
 		m_levels.fill( { } );
-		m_level_count = m_sources.m_store ? build_rows( *m_sources.m_store, static_cast< std::size_t >( m_chapter ), nullptr, { }, m_levels.data( ), m_levels.size( ) ) : 0;
+		m_level_count = m_sources.m_store ? build_rows( *m_sources.m_store, static_cast< std::size_t >( m_chapter ),
+		                                                nullptr, { }, m_levels.data( ), m_levels.size( ) )
+		                                  : 0;
 		bool found    = false;
 		for( std::size_t row = 0; row < m_level_count; ++row ) {
 			auto& level = m_levels[ row ];
@@ -483,7 +516,8 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::select_chapter( std::int32_t chapter ) {
-		if( chapter < 0 || static_cast< std::size_t >( chapter ) >= chapter_count || chapter == m_chapter || cm_chapters[ chapter ].m_mode != cm_chapters[ m_chapter ].m_mode )
+		if( chapter < 0 || static_cast< std::size_t >( chapter ) >= chapter_count || chapter == m_chapter ||
+		    cm_chapters[ chapter ].m_mode != cm_chapters[ m_chapter ].m_mode )
 			return;
 
 		m_chapter = chapter;
@@ -546,7 +580,10 @@ namespace p2sr::cm {
 		const finish_actions_t&                 actions    = m_sources.m_actions;
 		std::array< split_t, max_store_splits > splits{ };
 		std::int32_t                            final_ticks = no_time;
-		const std::size_t                       count       = actions.m_comparison ? actions.m_comparison( actions.m_context, comparison, splits.data( ), splits.size( ), final_ticks ) : 0;
+		const std::size_t                       count       = actions.m_comparison
+		                                                          ? actions.m_comparison( actions.m_context, comparison, splits.data( ),
+		                                                                                  splits.size( ), final_ticks )
+		                                                          : 0;
 		compare_finish( comparison, splits.data( ), count, final_ticks, m_view );
 		m_compare_row.m_entry = m_comparison;
 		copy_text( m_compare_row.m_value, timer::comparison_choices( )[ m_comparison ].m_label );
@@ -622,7 +659,10 @@ namespace p2sr::cm {
 	void CmFinishScreen::key( std::int32_t key ) {
 		switch( key ) {
 		case ui_key::space:
-			m_dropdown.open( m_column == static_cast< std::int32_t >( finish_column_t::board ) && board_tab( ) == finish_board_tab_t::splits ? compare_owner : chapter_owner );
+			m_dropdown.open( m_column == static_cast< std::int32_t >( finish_column_t::board ) &&
+			                         board_tab( ) == finish_board_tab_t::splits
+			                     ? compare_owner
+			                     : chapter_owner );
 			break;
 		case ui_key::i:
 			m_details = !m_details;
@@ -733,7 +773,8 @@ namespace p2sr::cm {
 
 	std::uint32_t CmFinishScreen::revision( ) const {
 		const auto& browser = m_sources.m_browser;
-		return ( browser.m_board_revision ? browser.m_board_revision( browser.m_context ) : 0 ) + ( m_sources.m_store ? m_sources.m_store->revision( ) : 0 );
+		return ( browser.m_board_revision ? browser.m_board_revision( browser.m_context ) : 0 ) +
+		       ( m_sources.m_store ? m_sources.m_store->revision( ) : 0 );
 	}
 
 	void CmFinishScreen::refresh_boards( ) {
@@ -760,7 +801,8 @@ namespace p2sr::cm {
 	void CmFinishScreen::video_board( std::int32_t place, std::int32_t runner ) {
 		const finish_board_row_t* row     = bound_place( place );
 		const cm_actions_t&       browser = m_sources.m_browser;
-		if( !row || row->m_entry < 0 || runner < 0 || runner > 1 || !row->m_has_runner_video[ runner ] || m_cursor < 0 || !browser.m_watch_video ||
+		if( !row || row->m_entry < 0 || runner < 0 || runner > 1 || !row->m_has_runner_video[ runner ] ||
+		    m_cursor < 0 || !browser.m_watch_video ||
 		    !browser.m_watch_video( browser.m_context, cm_maps[ m_cursor ].m_file, row->m_entry, runner ) ) {
 			notice( "The video couldn't be opened" );
 			return;
@@ -771,7 +813,8 @@ namespace p2sr::cm {
 
 	void CmFinishScreen::practice_board( std::int32_t place, std::int32_t runner ) {
 		const finish_board_row_t* row = bound_place( place );
-		if( !m_can_practice || !row || !row->m_coop || runner < 0 || runner > 1 || !row->m_has_runner_demo[ runner ] || m_cursor < 0 ) {
+		if( !m_can_practice || !row || !row->m_coop || runner < 0 || runner > 1 || !row->m_has_runner_demo[ runner ] ||
+		    m_cursor < 0 ) {
 			notice( "The chamber couldn't start with this partner" );
 			return;
 		}
@@ -865,7 +908,8 @@ namespace p2sr::cm {
 				screen->notice( "The next chamber couldn't start" );
 		} else if( next == watch_after_leave ) {
 			char title[ 128 ];
-			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", screen->m_view.m_name, screen->m_view.m_time );
+			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", screen->m_view.m_name,
+			               screen->m_view.m_time );
 			if( actions.m_watch && actions.m_watch( actions.m_context, title ) )
 				screen->m_watch_list = screen->m_chamber_list;
 			else
@@ -874,8 +918,10 @@ namespace p2sr::cm {
 			// the chamber list this screen goes back to stays its own.
 			const cm_actions_t&  browser = screen->m_sources.m_browser;
 			const chamber_list_t list    = screen->m_chamber_list;
-			const bool           started = browser.m_practice_partner && browser.m_practice_partner( browser.m_context, cm_maps[ screen->m_watch_map ].m_file, screen->m_watch_demo );
-			screen->m_chamber_list       = list;
+			const bool           started = browser.m_practice_partner &&
+			                     browser.m_practice_partner( browser.m_context, cm_maps[ screen->m_watch_map ].m_file,
+			                                                 screen->m_watch_demo );
+			screen->m_chamber_list = list;
 			if( !started )
 				screen->notice( "The chamber couldn't start with this partner" );
 		} else if( next == board_watch_after_leave ) {

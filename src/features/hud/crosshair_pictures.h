@@ -112,13 +112,15 @@ namespace p2sr::crosshair {
 	// centred and tinted by the crosshair's colour and opacity, so a white
 	// picture takes the colour and a white colour keeps the picture's own.
 	// How many layers there are.
-	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options, float scale, picture_layer_t* out ) noexcept;
+	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options,
+	                                      float scale, picture_layer_t* out ) noexcept;
 
 	// a picture (straight-alpha RGBA, width by height) multiplied by tint
 	// (0xAARRGGBB) and drawn over rgba (side by side pixels, straight alpha)
 	// at place, the centre pixel at side / 2 each way, nearest pixel when
 	// scaled; what falls outside is cut. The preview's counterpart of
 	// rasterize.
-	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height, const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
+	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height,
+	                   const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
 	                   std::uint32_t tint = 0xFFFFFFFFu ) noexcept;
 }

@@ -20,7 +20,8 @@ namespace p2sr {
 	// while rows visible to end (one past the last) are in view: first
 	// moved at most row_window_step rows toward the window centred on the
 	// view, or that window at once when first no longer covers the view.
-	std::int32_t row_window_first( std::int32_t count, std::int32_t capacity, std::int32_t first, std::int32_t visible, std::int32_t end ) noexcept;
+	std::int32_t row_window_first( std::int32_t count, std::int32_t capacity, std::int32_t first, std::int32_t visible,
+	                               std::int32_t end ) noexcept;
 
 	// the slot a window of capacity rows binds row in: a row keeps its slot
 	// while the window slides, so only the rows that come into it change.

@@ -9,7 +9,8 @@
 #include <algorithm>
 
 namespace p2sr {
-	float popup_top( float anchor_top, float below_top, float gap, float height, float view_height, float margin ) noexcept {
+	float popup_top( float anchor_top, float below_top, float gap, float height, float view_height,
+	                 float margin ) noexcept {
 		if( below_top + height <= view_height - margin )
 			return below_top;
 
@@ -35,8 +36,7 @@ namespace p2sr {
 
 		class KeepInView final : public Rml::Element {
 		public:
-			explicit KeepInView( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit KeepInView( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 		protected:
@@ -52,7 +52,8 @@ namespace p2sr {
 					return;
 
 				if( Rml::Element* row = GetParentNode( ) )
-					row->ScrollIntoView( { Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest, Rml::ScrollBehavior::Smooth, Rml::ScrollParentage::Closest } );
+					row->ScrollIntoView( { Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest,
+					                       Rml::ScrollBehavior::Smooth, Rml::ScrollParentage::Closest } );
 			}
 
 		private:
@@ -61,8 +62,7 @@ namespace p2sr {
 
 		class KeepOnScreen final : public Rml::Element {
 		public:
-			explicit KeepOnScreen( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit KeepOnScreen( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 		protected:
@@ -110,9 +110,11 @@ namespace p2sr {
 				const float below_top     = popup->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
 				const float height        = popup->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
 				const float margin        = edge_margin_dp * screen->GetDensityIndependentPixelRatio( );
-				const float top           = popup_top( anchor_top, below_top, below_top - anchor_bottom, height, static_cast< float >( screen->GetDimensions( ).y ), margin );
+				const float top           = popup_top( anchor_top, below_top, below_top - anchor_bottom, height,
+				                                       static_cast< float >( screen->GetDimensions( ).y ), margin );
 				if( top != below_top )
-					popup->SetProperty( Rml::PropertyId::Top, Rml::Property( popup->GetOffsetTop( ) + top - below_top, Rml::Unit::PX ) );
+					popup->SetProperty( Rml::PropertyId::Top,
+					                    Rml::Property( popup->GetOffsetTop( ) + top - below_top, Rml::Unit::PX ) );
 			}
 
 		private:

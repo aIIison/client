@@ -176,7 +176,8 @@ namespace p2sr::viewsnaps {
 		// the Share panel's actions (share::panel_actions_t).
 		static void share_name( void* context, std::string& name );
 		static bool share_export( void* context, const std::string& name, std::string& payload, std::string& error );
-		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary,
+		                           std::string& error );
 		static bool share_keep( void* context, const std::string& name, std::string& error );
 		static void share_drop( void* context );
 

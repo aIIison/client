@@ -137,7 +137,8 @@ namespace p2sr {
 		                      []( void* context ) {
 			                      auto&              client = *static_cast< Client* >( context );
 			                      const std::int32_t index  = client.m_cm_finish.view( ).m_index;
-			                      open_chamber_list( context, client.m_cm_finish.take_watch_list( ), index >= 0 ? cm_maps[ index ].m_file : nullptr );
+			                      open_chamber_list( context, client.m_cm_finish.take_watch_list( ),
+			                                         index >= 0 ? cm_maps[ index ].m_file : nullptr );
 		                      },
 		                      this, member_callback< &Client::m_engine, &EngineBridge::demo_ends > } );
 		// the controls show over any demo.
@@ -148,8 +149,9 @@ namespace p2sr {
 		playback_sources.m_context = this;
 		playback_sources.m_command = member_callback< &Client::run_command >;
 		// they wait for a demo's start to be aligned, and open at its tick.
-		playback_sources.m_starting        = member_callback< &Client::m_demo_start, &demos::DemoStart::starting >;
-		playback_sources.m_demo_tick       = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		playback_sources.m_starting = member_callback< &Client::m_demo_start, &demos::DemoStart::starting >;
+		playback_sources.m_demo_tick =
+		    member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
 		playback_sources.m_seek_parity     = member_callback< &Client::m_demo_start, &demos::DemoStart::seek_parity >;
 		playback_sources.m_jumping         = member_callback< &Client::m_demo_start, &demos::DemoStart::jump >;
 		playback_sources.m_other_side      = member_callback< &Client::m_boards, &boards::Boards::other_side >;
@@ -157,7 +159,8 @@ namespace p2sr {
 		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
 		playback_sources.m_demo_ends       = member_callback< &Client::m_engine, &EngineBridge::demo_ends >;
 		// a fullgame run's demos from the board: its maps, splits and jumps.
-		playback_sources.m_list = []( void* context, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) -> std::size_t {
+		playback_sources.m_list = []( void* context, boards::list_demo_t* demos, std::size_t capacity,
+		                              std::size_t& current ) -> std::size_t {
 			auto&                           client = *static_cast< Client* >( context );
 			const boards::DemoWatch&        watch  = client.m_fullgame_menu.watch( );
 			const fullgame::Timer&          timer  = client.m_fullgame;
@@ -166,7 +169,8 @@ namespace p2sr {
 				return 0;
 			const std::size_t count = std::min( capacity, bounds.m_times.size( ) );
 			for( std::size_t demo = 0; demo < count; ++demo ) {
-				fullgame::map_split_name( bounds.m_times[ demo ].m_map.c_str( ), demos[ demo ].m_map, sizeof( demos[ demo ].m_map ) );
+				fullgame::map_split_name( bounds.m_times[ demo ].m_map.c_str( ), demos[ demo ].m_map,
+				                          sizeof( demos[ demo ].m_map ) );
 				demos[ demo ].m_ticks = bounds.m_times[ demo ].m_ticks;
 				demos[ demo ].m_split = timer.watched_split( demo );
 			}
@@ -176,7 +180,8 @@ namespace p2sr {
 		playback_sources.m_list_play = []( void* context, std::size_t index ) {
 			return static_cast< Client* >( context )->m_fullgame_menu.watch( ).jump( index );
 		};
-		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
+		require( m_playback.install( playback_sources ),
+		         "the playback controls couldn't start: the UI refused their document or data" );
 
 		static constexpr auto start_partner = []( void* context, const char* map ) {
 			return static_cast< Client* >( context )->start_partner( map );
@@ -184,7 +189,8 @@ namespace p2sr {
 		// offered in run mode too: starting it switches to practice.
 		static constexpr auto partner_offered = []( void* context ) {
 			const auto& client = *static_cast< const Client* >( context );
-			return client.m_recorded_partner.installed( ) && client.feature_available( feature_t::recorded_partner ) && client.feature( feature_t::recorded_partner ) != 0;
+			return client.m_recorded_partner.installed( ) && client.feature_available( feature_t::recorded_partner ) &&
+			       client.feature( feature_t::recorded_partner ) != 0;
 		};
 
 		// every screen's Play (the challenge mode browser's and the Full game
@@ -231,9 +237,7 @@ namespace p2sr {
 			return client.m_preflight.start( { []( void* context, const char* target, const char* ) {
 				                                  return static_cast< Client* >( context )->m_coop_lobby.open( target );
 			                                  },
-			                                   context,
-			                                   map,
-			                                   nullptr } );
+			                                   context, map, nullptr } );
 		};
 		cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
 			const auto& client = *static_cast< const Client* >( context );
@@ -251,7 +255,8 @@ namespace p2sr {
 
 			demo_t     local{ };
 			const bool known = client.local_pb( map, local );
-			if( client.feature_active( feature_t::leaderboards ) && client.m_boards.watch_own( map, known ? local.m_ticks : no_time ) ) {
+			if( client.feature_active( feature_t::leaderboards ) &&
+			    client.m_boards.watch_own( map, known ? local.m_ticks : no_time ) ) {
 				client.m_ui.toast( "Getting your PB's demo from the boards", toast_t::info );
 				return true;
 			}
@@ -297,12 +302,14 @@ namespace p2sr {
 		cm_actions.m_practice_partner = []( void* context, const char* map, std::int64_t demo ) {
 			Client& client = *static_cast< Client* >( context );
 			robot_t partner{ };
-			if( client.m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready || !client.m_boards.compare_demo( map, demo ) )
+			if( client.m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready ||
+			    !client.m_boards.compare_demo( map, demo ) )
 				return false;
 
 			client.m_timer.set_comparison( timer::comparison_t::board_run );
 			client.m_recorded_partner.set_player_robot( partner == robot_t::blue ? robot_t::orange : robot_t::blue );
-			console_detail( "[p2sr] board: practice with the %s player of demo %lld on %s\n", partner == robot_t::blue ? "blue" : "orange", static_cast< long long >( demo ), map );
+			console_detail( "[p2sr] board: practice with the %s player of demo %lld on %s\n",
+			                partner == robot_t::blue ? "blue" : "orange", static_cast< long long >( demo ), map );
 			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
 			return start_partner( context, map );
 		};
@@ -323,7 +330,8 @@ namespace p2sr {
 		cm_sources.m_events   = &m_events;
 		cm_sources.m_attempts = &m_attempts;
 		cm_sources.m_actions  = cm_actions;
-		require( m_cm.install( cm_sources ), "the challenge mode browser couldn't start: the UI refused its document or data" );
+		require( m_cm.install( cm_sources ),
+		         "the challenge mode browser couldn't start: the UI refused its document or data" );
 
 		// the run-finished panel replaces the stock scoreboard,
 		// which hide_cm_popup keeps closed: it opens at each challenge
@@ -383,7 +391,8 @@ namespace p2sr {
 		finish_actions.m_comparison  = member_callback< &Client::m_timer, &timer::Timer::comparison_splits >;
 		finish_actions.m_friend_ids  = member_callback< &Client::m_match_lobby, &MatchLobby::friend_ids >;
 		finish_actions.m_avatar      = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
-		require( m_cm_finish.install( { &m_ui, &m_events, finish_actions, &m_store, m_cm.actions( ), &m_boards, &m_config } ) &&
+		require( m_cm_finish.install(
+		             { &m_ui, &m_events, finish_actions, &m_store, m_cm.actions( ), &m_boards, &m_config } ) &&
 		             m_events.add_listener< timer_finish_event_t >(
 		                 []( void* context, const timer_finish_event_t& event ) {
 			                 if( event.m_timer == timer_kind_t::challenge_mode )
@@ -421,7 +430,8 @@ namespace p2sr {
 		};
 		static constexpr auto load_run = []( void* context, const char* save, const char* ) {
 			char command[ 96 ];
-			return fullgame::load_line( save, command, sizeof( command ) ) && static_cast< Client* >( context )->run_command( command );
+			return fullgame::load_line( save, command, sizeof( command ) ) &&
+			       static_cast< Client* >( context )->run_command( command );
 		};
 		static constexpr auto coop_run = []( void* context, const char* map, const char* category ) {
 			auto& client = *static_cast< Client* >( context );
@@ -435,30 +445,32 @@ namespace p2sr {
 		static constexpr auto solo_coop_run = []( void* context, const char* map, const char* ) {
 			return static_cast< Client* >( context )->start_solo_coop( map );
 		};
-		fullgame_sources.m_actions = { []( void* context, const char* map, bool practice ) {
-			                              auto& client = *static_cast< Client* >( context );
-			                              if( practice )
-				                              client.set_mode( run_mode_t::practice );
-			                              return client.m_preflight.start( { start_run, context, map, nullptr } );
-		                              },
-		                               []( void* context, const char* save, bool practice ) {
-			                               auto& client = *static_cast< Client* >( context );
-			                               if( practice )
-				                               client.set_mode( run_mode_t::practice );
-			                               // Continue's save goes on with a run that is going; Play has
-			                               // reset it by now.
-			                               return client.m_preflight.start( { load_run, context, save, nullptr, client.m_fullgame.state( ) == timer::timer_state_t::running } );
-		                               },
-		                               []( void* context, const char* map, const char* category, bool practice ) {
-			                               auto& client = *static_cast< Client* >( context );
-			                               if( !practice )
-				                               return client.m_preflight.start( { coop_run, context, map, category } );
-			                               if( !coop_run( context, map, category ) )
-				                               return false;
-			                               client.set_mode( run_mode_t::practice );
-			                               return true;
-		                               },
-		                               this };
+		fullgame_sources.m_actions = {
+		    []( void* context, const char* map, bool practice ) {
+			    auto& client = *static_cast< Client* >( context );
+			    if( practice )
+				    client.set_mode( run_mode_t::practice );
+			    return client.m_preflight.start( { start_run, context, map, nullptr } );
+		    },
+		    []( void* context, const char* save, bool practice ) {
+			    auto& client = *static_cast< Client* >( context );
+			    if( practice )
+				    client.set_mode( run_mode_t::practice );
+			    // Continue's save goes on with a run that is going; Play has
+			    // reset it by now.
+			    return client.m_preflight.start(
+			        { load_run, context, save, nullptr, client.m_fullgame.state( ) == timer::timer_state_t::running } );
+		    },
+		    []( void* context, const char* map, const char* category, bool practice ) {
+			    auto& client = *static_cast< Client* >( context );
+			    if( !practice )
+				    return client.m_preflight.start( { coop_run, context, map, category } );
+			    if( !coop_run( context, map, category ) )
+				    return false;
+			    client.set_mode( run_mode_t::practice );
+			    return true;
+		    },
+		    this };
 
 		fullgame_sources.m_actions.m_run_mode = play_in_run_mode;
 
@@ -481,15 +493,15 @@ namespace p2sr {
 		fullgame_sources.m_game_root           = &Client::game_root;
 		fullgame_sources.m_actions.m_play_demo = member_callback< &Client::play_demo >;
 		fullgame_sources.m_actions.m_demo_ends = member_callback< &Client::m_engine, &EngineBridge::demo_ends >;
-		fullgame_sources.m_actions.m_demo_tick = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
-		fullgame_sources.m_actions.m_open_url  = []( void*, const char* url ) {
-            return os::open_url( url );
-		};
+		fullgame_sources.m_actions.m_demo_tick =
+		    member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		fullgame_sources.m_actions.m_open_url = []( void*, const char* url ) { return os::open_url( url ); };
 
 		// the bundled run saves; the screen keeps its own copy.
 		const std::string run_saves  = run_saves_folder( );
 		fullgame_sources.m_run_saves = run_saves.c_str( );
-		require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
+		require( m_fullgame_menu.install( fullgame_sources ),
+		         "the Fullgame screen couldn't start: the UI refused its document or data" );
 
 		practice::PracticeScreen::sources_t practice_sources{ };
 		practice_sources.m_ui     = &m_ui;
@@ -536,13 +548,16 @@ namespace p2sr {
 				copy_text( run.m_runners, board.m_label );
 			}
 		};
-		practice_sources.m_actions.m_set_player_robot = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::set_player_robot >;
-		practice_sources.m_actions.m_retry_partner    = member_callback< &Client::m_boards, &boards::Boards::retry_partner_demo >;
+		practice_sources.m_actions.m_set_player_robot =
+		    member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::set_player_robot >;
+		practice_sources.m_actions.m_retry_partner =
+		    member_callback< &Client::m_boards, &boards::Boards::retry_partner_demo >;
 		practice_sources.m_actions.m_partner_revision = []( void* context ) {
 			const auto& client = *static_cast< const Client* >( context );
 			return client.m_boards.revision( ) + client.m_boards.runs_revision( );
 		};
-		require( m_practice.install( practice_sources ), "the Practice screen couldn't start: the UI refused its document or data" );
+		require( m_practice.install( practice_sources ),
+		         "the Practice screen couldn't start: the UI refused its document or data" );
 
 		// the Demos screen lists the demo index; Play goes through the
 		// bridge's play_demo (an absolute path into user data) with the
@@ -554,12 +569,11 @@ namespace p2sr {
 		demos_sources.m_store   = &m_store;
 		demos_sources.m_events  = &m_events;
 		demos_sources.m_folder  = m_demo_folder.c_str( );
-		demos_sources.m_actions = { member_callback< &Client::play_demo >, member_callback< &Client::m_demos, &demos::Demos::delete_demo >,
-		                            []( void*, const char* folder ) {
-			                            return os::open_folder( folder );
-		                            },
-		                            this };
-		require( m_demos_screen.install( demos_sources ), "the Demos screen couldn't start: the UI refused its document or data" );
+		demos_sources.m_actions = { member_callback< &Client::play_demo >,
+		                            member_callback< &Client::m_demos, &demos::Demos::delete_demo >,
+		                            []( void*, const char* folder ) { return os::open_folder( folder ); }, this };
+		require( m_demos_screen.install( demos_sources ),
+		         "the Demos screen couldn't start: the UI refused its document or data" );
 	}
 
 	// the controls learn the demo's title and length before it plays, and
@@ -601,7 +615,8 @@ namespace p2sr {
 		char            title[ 128 ];
 		const cm_map_t* chamber = find_cm_map( map );
 		timer::format_time( demo.m_ticks, time, sizeof( time ) );
-		std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB on this computer \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
+		std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB on this computer \xC2\xB7 %s",
+		               chamber ? chamber->m_name : map, time );
 		return m_cm_watch.play( ( m_demo_folder + "/" + demo.m_file ).c_str( ), title );
 	}
 

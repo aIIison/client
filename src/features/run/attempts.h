@@ -44,7 +44,8 @@ namespace p2sr::attempts {
 	// are shown. heights run from the PB (or the fastest bar shown, when
 	// there is no PB or it is slower) to the slowest bar shown; when they are
 	// all the same every height is 0. false, with an empty graph, without times.
-	bool build_graph( const std::int32_t* ticks, std::size_t count, std::int32_t pb_ticks, history_graph_t& graph ) noexcept;
+	bool build_graph( const std::int32_t* ticks, std::size_t count, std::int32_t pb_ticks,
+	                  history_graph_t& graph ) noexcept;
 
 	// a chamber's graph from the store's cache: its history and its PB. call
 	// it when the store's revision changes, never per frame.
@@ -82,7 +83,8 @@ namespace p2sr::attempts {
 	void count_attempt( attempt_counts_t& counts, attempt_result_t result, std::size_t segment ) noexcept;
 
 	// the same for a chamber, with the final time of a finished attempt.
-	void count_attempt( chamber_session_t& chamber, attempt_result_t result, std::int32_t ticks, std::size_t segment ) noexcept;
+	void count_attempt( chamber_session_t& chamber, attempt_result_t result, std::int32_t ticks,
+	                    std::size_t segment ) noexcept;
 
 	// finished attempts in whole percent, rounded down so 100 means every
 	// one; 0 without attempts.

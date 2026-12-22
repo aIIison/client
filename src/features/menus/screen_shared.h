@@ -47,10 +47,14 @@ namespace p2sr {
 			const ui_event_fn_t restart = []( void* context, const char* const*, std::size_t ) {
 				const std::int32_t offer = static_cast< const screen_badge_t* >( context )->m_restart;
 				if( offer != 0 && g_badge_click.m_restart )
-					g_badge_click.m_restart( g_badge_click.m_context, offer == static_cast< std::int32_t >( run_mode::restart_offer_t::with_instant ) );
+					g_badge_click.m_restart(
+					    g_badge_click.m_context,
+					    offer == static_cast< std::int32_t >( run_mode::restart_offer_t::with_instant ) );
 			};
-			return ui.bind_text( model, "badge", m_text, sizeof( m_text ) ) && ui.bind_text( model, "badge_level", m_level, sizeof( m_level ) ) &&
-			       ui.bind_event( model, "check", check, nullptr ) && ui.bind_integer( model, "restart_offer", &m_restart ) &&
+			return ui.bind_text( model, "badge", m_text, sizeof( m_text ) ) &&
+			       ui.bind_text( model, "badge_level", m_level, sizeof( m_level ) ) &&
+			       ui.bind_event( model, "check", check, nullptr ) &&
+			       ui.bind_integer( model, "restart_offer", &m_restart ) &&
 			       ui.bind_event( model, "game_restart", restart, this );
 		}
 
@@ -58,7 +62,8 @@ namespace p2sr {
 		bool set( const run_mode::badge_t& badge ) noexcept {
 			const char*        level   = run_mode::level_class( badge.m_level );
 			const std::int32_t restart = static_cast< std::int32_t >( badge.m_restart );
-			if( !badge.m_text || ( std::strcmp( level, m_level ) == 0 && std::strcmp( badge.m_text, m_text ) == 0 && restart == m_restart ) )
+			if( !badge.m_text || ( std::strcmp( level, m_level ) == 0 && std::strcmp( badge.m_text, m_text ) == 0 &&
+			                       restart == m_restart ) )
 				return false;
 
 			copy_text( m_text, badge.m_text );
@@ -75,7 +80,8 @@ namespace p2sr {
 
 	// shows the UI screen and watches frames while it is open, so on_frame
 	// can close it; whether it is open now.
-	inline bool show_screen( Ui& ui, Events* events, const char* id, void ( *on_frame )( void*, const frame_event_t& ), void* context ) {
+	inline bool show_screen( Ui& ui, Events* events, const char* id, void ( *on_frame )( void*, const frame_event_t& ),
+	                         void* context ) {
 		const bool open = ui.open( id ) || ui.showing( id );
 		if( open && events )
 			events->add_listener< frame_event_t >( on_frame, context );
@@ -84,7 +90,8 @@ namespace p2sr {
 	}
 
 	// stops watching frames and closes the UI screen when ui is given.
-	inline void hide_screen( Ui* ui, Events* events, const char* id, void ( *on_frame )( void*, const frame_event_t& ), void* context ) {
+	inline void hide_screen( Ui* ui, Events* events, const char* id, void ( *on_frame )( void*, const frame_event_t& ),
+	                         void* context ) {
 		if( events )
 			events->remove_listener< frame_event_t >( on_frame, context );
 		if( ui )

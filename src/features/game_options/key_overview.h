@@ -41,13 +41,15 @@ namespace p2sr::game_options {
 
 	// one job of one key: a ';' part of its bind, or a remap.
 	struct key_job_t {
-		key_source_t  m_source{ };
-		std::string   m_command;    // the bind's part; a remap's game action
-		std::string   m_target;     // what Go to opens: a game bind's row (its command; empty for none), a setting bind's setting
+		key_source_t m_source{ };
+		std::string  m_command;  // the bind's part; a remap's game action
+		std::string
+		    m_target;  // what Go to opens: a game bind's row (its command; empty for none), a setting bind's setting
 		std::uint32_t m_action{ };  // a custom action's key or remap: the action
 		std::size_t   m_step{ };    // a remap: its step
 		std::string   m_what;       // "Jump", "Split per chapter: toggle", "Crouch toggle", a remap's "Duck"
-		std::string   m_where;      // "Controls", "Console or cfg", the setting's section ("Timer & splits"), "Custom action"; a remap: its action's name
+		std::string
+		    m_where;  // "Controls", "Console or cfg", the setting's section ("Timer & splits"), "Custom action"; a remap: its action's name
 	};
 
 	// whether Go to has something to open for a job: a row or an action.
@@ -65,9 +67,10 @@ namespace p2sr::game_options {
 
 	// how Controls names a command, as key_text fills it.
 	struct key_text_t {
-		std::string m_label;   // "Jump", "Fullbright: toggle", a custom action's name
-		std::string m_where;   // a setting bind's section; empty for "Settings"
-		bool        m_own{ };  // one of the page's own key rows has it (a setting bind with a row of its own, as Slow walk's, is set up there)
+		std::string m_label;  // "Jump", "Fullbright: toggle", a custom action's name
+		std::string m_where;  // a setting bind's section; empty for "Settings"
+		bool
+		    m_own{ };  // one of the page's own key rows has it (a setting bind with a row of its own, as Slow walk's, is set up there)
 	};
 
 	// false when no row of Controls has the command.
@@ -82,5 +85,6 @@ namespace p2sr::game_options {
 	// does several things on one press is a conflict; a custom action's
 	// remap of a key is listed with it but is meant, so it isn't one unless
 	// several actions remap the key.
-	std::vector< bound_key_t > bound_keys( const bind_table_t& binds, const std::vector< key_remap_t >& remaps, key_text_fn_t text, void* context );
+	std::vector< bound_key_t > bound_keys( const bind_table_t& binds, const std::vector< key_remap_t >& remaps,
+	                                       key_text_fn_t text, void* context );
 }

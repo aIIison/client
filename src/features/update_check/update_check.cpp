@@ -47,12 +47,17 @@ namespace p2sr::update_check {
 		// the three Updates rows, all on by default. pre-releases count
 		// until the first full release is out.
 		const setting_info_t rows[]{
-		    { setting_name, "client", "Updates", "Check for updates", "At every start, ask whether a newer P2SR Client is out and say so.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		    { setting_name, "client", "Updates", "Check for updates",
+		      "At every start, ask whether a newer P2SR Client is out and say so.", setting_type_t::toggle, 1.0, 0.0,
+		      1.0, nullptr },
 		    { prereleases_setting, "client", "Updates", "Include pre-releases",
-		      "Test versions that come out before a full release count as updates too. Turn it off to wait for full releases.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+		      "Test versions that come out before a full release count as updates too. Turn it off to wait for full "
+		      "releases.",
+		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { install_setting, "client", "Updates", "Install updates automatically",
-		      "Download a newer version in the background and install it the next time you start the game. When it is off, you're only told a new version is out.", setting_type_t::toggle, 1.0,
-		      0.0, 1.0, nullptr },
+		      "Download a newer version in the background and install it the next time you start the game. When it is "
+		      "off, you're only told a new version is out.",
+		      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		};
 		setting_id_t ids[ 3 ]{ };
 		for( std::size_t index = 0; index < 3; ++index ) {
@@ -133,7 +138,8 @@ namespace p2sr::update_check {
 
 	// the frame listener lives while the job runs; the worker takes it.
 	bool UpdateCheck::queue( job_t job ) {
-		if( m_listening || !m_sources.m_leaderboard || !m_sources.m_events || !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
+		if( m_listening || !m_sources.m_leaderboard || !m_sources.m_events ||
+		    !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
 			return false;
 		m_listening = true;
 		m_job       = job;
@@ -158,11 +164,14 @@ namespace p2sr::update_check {
 			return result.m_updated ? "Updated to this version. It is the latest." : "This is the latest version.";
 		case update_state_t::newer:
 			if( !result.m_install_problem.empty( ) )
-				return "Version " + result.m_latest + " is out, but it can't install itself: " + result.m_install_problem + ". Get it from its release page.";
+				return "Version " + result.m_latest +
+				       " is out, but it can't install itself: " + result.m_install_problem +
+				       ". Get it from its release page.";
 			return "Version " + result.m_latest + " is out.";
 		case update_state_t::staged:
 			if( !result.m_apply_problem.empty( ) )
-				return "Version " + result.m_latest + " couldn't be installed: " + result.m_apply_problem + ". It tries again the next time you start.";
+				return "Version " + result.m_latest + " couldn't be installed: " + result.m_apply_problem +
+				       ". It tries again the next time you start.";
 			return "Version " + result.m_latest + " is downloaded: it installs the next time you start.";
 		case update_state_t::unreachable:
 			return "The check couldn't reach the releases. It tries again tomorrow.";
@@ -171,9 +180,11 @@ namespace p2sr::update_check {
 		}
 	}
 
-	std::string UpdateCheck::dev_line( const std::string& staged, const std::string& problem, const std::string& apply_problem ) {
+	std::string UpdateCheck::dev_line( const std::string& staged, const std::string& problem,
+	                                   const std::string& apply_problem ) {
 		if( !apply_problem.empty( ) )
-			return "Version " + staged + " couldn't be installed: " + apply_problem + ". It tries again the next time you start.";
+			return "Version " + staged + " couldn't be installed: " + apply_problem +
+			       ". It tries again the next time you start.";
 		if( !problem.empty( ) )
 			return problem + ".";
 		if( !staged.empty( ) )
@@ -208,7 +219,9 @@ namespace p2sr::update_check {
 			m_choice = release->m_version;
 			show_button( );
 			if( m_sources.m_ui ) {
-				const std::string toast = "Version " + m_choice + " replaces this development build the next time you start. Press Confirm to download it.";
+				const std::string toast =
+				    "Version " + m_choice +
+				    " replaces this development build the next time you start. Press Confirm to download it.";
 				m_sources.m_ui->toast( toast.c_str( ), toast_t::info );
 			}
 			return true;
@@ -243,8 +256,9 @@ namespace p2sr::update_check {
 			return;
 
 		const release_t*  release = m_has_offers ? offer( m_offers, m_offer_pre ) : nullptr;
-		const std::string version = m_step != dev_install_t::idle ? m_choice : release && release->m_version != m_staged ? release->m_version
-		                                                                                                                 : std::string{ };
+		const std::string version = m_step != dev_install_t::idle               ? m_choice
+		                            : release && release->m_version != m_staged ? release->m_version
+		                                                                        : std::string{ };
 		const std::string label   = install_label( m_step, version );
 		if( label.empty( ) && !m_button )
 			return;
@@ -292,7 +306,8 @@ namespace p2sr::update_check {
 				result.m_read = read_offers( options, result.m_offers, problem );
 				boot::update_result_t last;
 				if( boot::take_update_result( folder, last ) && !last.m_applied )
-					result.m_apply_problem = last.m_problem.empty( ) ? std::string{ "the files couldn't be swapped" } : last.m_problem;
+					result.m_apply_problem = last.m_problem.empty( ) ? std::string{ "the files couldn't be swapped" }
+					                                                 : last.m_problem;
 				if( !boot::staged_version( folder, result.m_staged ) || !boot::staged_chosen( folder ) ) {
 					result.m_staged.clear( );
 					result.m_apply_problem.clear( );
@@ -304,7 +319,8 @@ namespace p2sr::update_check {
 				if( stage_release( options, self.m_chosen, problem, cancelled ) )
 					result.m_staged = self.m_chosen.m_version;
 				else
-					result.m_problem = "Version " + self.m_chosen.m_version + " couldn't be installed: " + ( cancelled ? std::string{ "the download stopped" } : problem );
+					result.m_problem = "Version " + self.m_chosen.m_version + " couldn't be installed: " +
+					                   ( cancelled ? std::string{ "the download stopped" } : problem );
 			}
 			const std::lock_guard lock{ self.m_mutex };
 			self.m_dev = std::move( result );
@@ -357,7 +373,8 @@ namespace p2sr::update_check {
 		if( !installed || !m_sources.m_ui )
 			return;
 		if( m_dev_problem.empty( ) ) {
-			const std::string toast = "Version " + m_staged + " downloaded: it replaces this development build the next time you start.";
+			const std::string toast = "Version " + m_staged +
+			                          " downloaded: it replaces this development build the next time you start.";
 			m_sources.m_ui->toast( toast.c_str( ), toast_t::success );
 		} else {
 			m_sources.m_ui->toast( ( m_dev_problem + "." ).c_str( ), toast_t::warning );
@@ -376,8 +393,8 @@ namespace p2sr::update_check {
 		show_about( );
 
 		char line[ 384 ];
-		std::snprintf( line, sizeof( line ), "[p2sr] update check: %s%s%s", about_line( m_shown, true ).c_str( ), m_shown.m_problem.empty( ) ? "" : " ",
-		               m_shown.m_problem.c_str( ) );
+		std::snprintf( line, sizeof( line ), "[p2sr] update check: %s%s%s", about_line( m_shown, true ).c_str( ),
+		               m_shown.m_problem.empty( ) ? "" : " ", m_shown.m_problem.c_str( ) );
 		if( m_sources.m_log )
 			m_sources.m_log( nullptr, line );
 
@@ -387,11 +404,14 @@ namespace p2sr::update_check {
 		if( m_shown.m_updated )
 			std::snprintf( toast, sizeof( toast ), "Updated to version %s.", m_version.c_str( ) );
 		else if( !m_shown.m_apply_problem.empty( ) )
-			std::snprintf( toast, sizeof( toast ), "Update %s couldn't be installed. Settings > About says why.", m_shown.m_latest.c_str( ) );
+			std::snprintf( toast, sizeof( toast ), "Update %s couldn't be installed. Settings > About says why.",
+			               m_shown.m_latest.c_str( ) );
 		else if( m_shown.m_staged_now )
-			std::snprintf( toast, sizeof( toast ), "Update %s downloaded: it installs the next time you start.", m_shown.m_latest.c_str( ) );
+			std::snprintf( toast, sizeof( toast ), "Update %s downloaded: it installs the next time you start.",
+			               m_shown.m_latest.c_str( ) );
 		else if( m_shown.m_notify )
-			std::snprintf( toast, sizeof( toast ), "Version %s is out. Settings > About links to it.", m_shown.m_latest.c_str( ) );
+			std::snprintf( toast, sizeof( toast ), "Version %s is out. Settings > About links to it.",
+			               m_shown.m_latest.c_str( ) );
 		else
 			return;
 
@@ -411,6 +431,7 @@ namespace p2sr::update_check {
 		const std::string line = m_enabled && !m_done ? std::string{ "Checking for updates." }
 		                         : dev                ? dev_line( m_staged, m_dev_problem, m_apply_problem )
 		                                              : about_line( m_shown, m_enabled );
-		m_sources.m_about->set_update( line.c_str( ), m_done && m_shown.m_state == update_state_t::newer ? m_shown.m_page.c_str( ) : "" );
+		m_sources.m_about->set_update(
+		    line.c_str( ), m_done && m_shown.m_state == update_state_t::newer ? m_shown.m_page.c_str( ) : "" );
 	}
 }

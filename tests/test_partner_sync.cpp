@@ -27,14 +27,16 @@ namespace p2sr::tests {
 			waited( 30, 150, wait_t::portal );
 			waited( partner_sync::min_wait_ticks - 1, 160, wait_t::door );
 			waited( 18, 400, wait_t::press );
-			const bool kept = log.m_wait_count == 2 && log.m_waits[ 1 ].m_wait == wait_t::press && log.m_waits[ 1 ].m_at == 400;
+			const bool kept = log.m_wait_count == 2 && log.m_waits[ 1 ].m_wait == wait_t::press &&
+			                  log.m_waits[ 1 ].m_at == 400;
 
 			partner_sync::record( log, { kind_t::rewind, 399 } );
 			const bool rewound = log.m_wait_count == 1 && log.m_waits[ 0 ].m_wait == wait_t::portal;
 
 			for( std::int32_t more = 0; more < 20; ++more )
 				waited( 30, 500 + more, wait_t::door );
-			const bool full = log.m_wait_count == partner_sync::max_waits && log.m_waits[ partner_sync::max_waits - 1 ].m_at == 500 + 14;
+			const bool full = log.m_wait_count == partner_sync::max_waits &&
+			                  log.m_waits[ partner_sync::max_waits - 1 ].m_at == 500 + 14;
 			if( !( started && kept && rewound && full ) )
 				std::printf( "    log: started %d kept %d rewound %d full %d\n", started, kept, rewound, full );
 			return started && kept && rewound && full;
@@ -56,11 +58,14 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 
 			const auto is = []( const cm::finish_wait_t& row, const char* name, const char* time, const char* waited ) {
-				return std::strcmp( row.m_name, name ) == 0 && std::strcmp( row.m_time, time ) == 0 && std::strcmp( row.m_waited, waited ) == 0;
+				return std::strcmp( row.m_name, name ) == 0 && std::strcmp( row.m_time, time ) == 0 &&
+				       std::strcmp( row.m_waited, waited ) == 0;
 			};
-			const bool rows = view.m_wait_count == 2 && is( view.m_waits[ 0 ], "Portal", "2.50", "0.50" ) && is( view.m_waits[ 1 ], "Hold", "6.66", "0.30" );
+			const bool rows = view.m_wait_count == 2 && is( view.m_waits[ 0 ], "Portal", "2.50", "0.50" ) &&
+			                  is( view.m_waits[ 1 ], "Hold", "6.66", "0.30" );
 			if( !rows )
-				std::printf( "    finish rows: %zu, %s %s %s\n", view.m_wait_count, view.m_waits[ 0 ].m_name, view.m_waits[ 0 ].m_time, view.m_waits[ 0 ].m_waited );
+				std::printf( "    finish rows: %zu, %s %s %s\n", view.m_wait_count, view.m_waits[ 0 ].m_name,
+				             view.m_waits[ 0 ].m_time, view.m_waits[ 0 ].m_waited );
 
 			input.m_partner_sync = nullptr;
 			cm::build_finish( input, view );
@@ -121,20 +126,25 @@ namespace p2sr::tests {
 			ok                      = ok && says( 1002, wait_t::door, false ) && !says( 1003, wait_t::way, false );
 			ok                      = ok && !says( 1003 + partner_sync::min_wait_ticks - 1, wait_t::way, false );
 			const std::int32_t next = 1008 + partner_sync::min_wait_ticks;
-			ok                      = ok && says( next, wait_t::way, false ) && says( next + 1, wait_t::way, true ) && !says( next + 2, wait_t::way, true );
-			ok                      = ok && !says( next + 3, wait_t::press, true );
+			ok                      = ok && says( next, wait_t::way, false ) && says( next + 1, wait_t::way, true ) &&
+			     !says( next + 2, wait_t::way, true );
+			ok = ok && !says( next + 3, wait_t::press, true );
 			lines.clear( );
 			ok = ok && says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0;
 
 			for( const std::int32_t player : { 1, 2 } ) {
 				chat::History      history;
 				static chat::row_t row{ };
-				ok = ok && chat::judge_line( player, 0, text, { chat::default_filter_flags, nullptr, 0 } ) == chat::verdict_t::shown && history.add( text, player, 1.0, nullptr );
+				ok = ok &&
+				     chat::judge_line( player, 0, text, { chat::default_filter_flags, nullptr, 0 } ) ==
+				         chat::verdict_t::shown &&
+				     history.add( text, player, 1.0, nullptr );
 				chat::make_row( history.newest( ), { }, row );
 				ok = ok && std::strcmp( row.m_name_before, "Nova" ) == 0 && row.m_player == player;
 			}
 			lines.clear( );
-			return ok && lines.say( "", wait_t::portal, true, text, sizeof( text ) ) && std::strcmp( text, "Partner: Fell, no portals" ) == 0;
+			return ok && lines.say( "", wait_t::portal, true, text, sizeof( text ) ) &&
+			       std::strcmp( text, "Partner: Fell, no portals" ) == 0;
 		}
 
 		constexpr test_t tests[]{

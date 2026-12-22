@@ -36,7 +36,8 @@ namespace p2sr {
 		// finds the demo player and patches the call that reads a demo's
 		// console commands. false, with problem set, when a piece isn't known
 		// on this OS or isn't found; nothing stays patched then.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::IVEngineClient* engine_client, const char*& problem );
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+		              sdk::IVEngineClient* engine_client, const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {

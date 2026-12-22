@@ -56,7 +56,8 @@ namespace p2sr::os {
 	// the pages of [start, start + size) written since the last reset, in
 	// out (at most max of them). overflow: the list is incomplete (more than
 	// max, or the query failed), and every page counts as written.
-	std::size_t written_pages( const void* start, std::size_t size, std::uintptr_t* out, std::size_t max, bool& overflow ) noexcept;
+	std::size_t written_pages( const void* start, std::size_t size, std::uintptr_t* out, std::size_t max,
+	                           bool& overflow ) noexcept;
 	void        reset_written( const void* start, std::size_t size ) noexcept;
 
 	// a block of page-file backed memory outside the address space, seen
@@ -86,10 +87,12 @@ namespace p2sr::os {
 
 	// the pointers into [start, end) in the thread-local slots of the caller
 	// and of the threads suspend_other_threads stopped, in out (at most max).
-	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out, std::size_t max ) noexcept;
+	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out,
+	                             std::size_t max ) noexcept;
 	// the same slots as they were when saved was read: one that points into
 	// [start, end) and isn't in saved becomes null.
-	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved, std::size_t count ) noexcept;
+	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved,
+	                              std::size_t count ) noexcept;
 
 	// loaded is called right after a module is mapped, before its own
 	// initialisation runs, with its lower-case file name. it runs under the

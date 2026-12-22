@@ -17,10 +17,12 @@ namespace p2sr::attempts {
 		if( count % 2 )
 			return sorted[ middle ];
 
-		return static_cast< std::int32_t >( ( static_cast< std::int64_t >( sorted[ middle - 1 ] ) + sorted[ middle ] + 1 ) / 2 );
+		return static_cast< std::int32_t >(
+		    ( static_cast< std::int64_t >( sorted[ middle - 1 ] ) + sorted[ middle ] + 1 ) / 2 );
 	}
 
-	bool build_graph( const std::int32_t* ticks, std::size_t count, std::int32_t pb_ticks, history_graph_t& graph ) noexcept {
+	bool build_graph( const std::int32_t* ticks, std::size_t count, std::int32_t pb_ticks,
+	                  history_graph_t& graph ) noexcept {
 		graph = { };
 		if( !ticks || count == 0 )
 			return false;
@@ -37,7 +39,8 @@ namespace p2sr::attempts {
 		for( std::size_t index = 0; index < shown; ++index ) {
 			graph_bar_t& bar = graph.m_bars[ index ];
 			bar.m_ticks      = first[ index ];
-			bar.m_height     = range > 0 ? static_cast< float >( bar.m_ticks - base ) / static_cast< float >( range ) : 0.0f;
+			bar.m_height     = range > 0 ? static_cast< float >( bar.m_ticks - base ) / static_cast< float >( range )
+			                             : 0.0f;
 
 			// a tie never beats the PB, so the oldest bar with its time is it.
 			bar.m_pb = !marked && bar.m_ticks == pb_ticks;
@@ -66,7 +69,8 @@ namespace p2sr::attempts {
 			++counts.m_resets[ std::min( segment, reset_segment_count - 1 ) ];
 	}
 
-	void count_attempt( chamber_session_t& chamber, attempt_result_t result, std::int32_t ticks, std::size_t segment ) noexcept {
+	void count_attempt( chamber_session_t& chamber, attempt_result_t result, std::int32_t ticks,
+	                    std::size_t segment ) noexcept {
 		count_attempt( chamber.m_counts, result, segment );
 		if( result != attempt_result_t::finished || ticks == no_time || ticks < 0 )
 			return;
@@ -82,7 +86,8 @@ namespace p2sr::attempts {
 		if( counts.m_attempts == 0 )
 			return 0;
 
-		return static_cast< std::uint32_t >( static_cast< std::uint64_t >( counts.m_finished ) * 100 / counts.m_attempts );
+		return static_cast< std::uint32_t >( static_cast< std::uint64_t >( counts.m_finished ) * 100 /
+		                                     counts.m_attempts );
 	}
 
 	std::int32_t mean_ticks( const chamber_session_t& chamber ) noexcept {
@@ -112,7 +117,8 @@ namespace p2sr::attempts {
 		m_chambers.assign( cm_map_count * 2, chamber_session_t{ } );
 
 		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< timer_finish_event_t >( &on_finish, this ) && events.add_listener< timer_reset_event_t >( &on_reset, this );
+		const bool added  = events.add_listener< timer_finish_event_t >( &on_finish, this ) &&
+		                   events.add_listener< timer_reset_event_t >( &on_reset, this );
 		if( !added )
 			remove( );
 

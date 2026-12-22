@@ -17,12 +17,14 @@ namespace p2sr {
 		if( m_instance || !modules.m_input_system )
 			return false;
 
-		auto* input_system = static_cast< void*** >( sdk::InterfaceFactory{ modules.m_input_system }.get( sdk::IInputSystem::version ) );
+		auto* input_system =
+		    static_cast< void*** >( sdk::InterfaceFactory{ modules.m_input_system }.get( sdk::IInputSystem::version ) );
 		if( !input_system || !*input_system )
 			return false;
 
 		void** slot = *input_system + sdk::IInputSystem::poll_input_state_slot;
-		if( !modules.m_input_system.contains( Address{ slot }, sizeof( void* ) ) || !modules.m_input_system.contains( Address{ *slot }, 1 ) )
+		if( !modules.m_input_system.contains( Address{ slot }, sizeof( void* ) ) ||
+		    !modules.m_input_system.contains( Address{ *slot }, 1 ) )
 			return false;
 
 		m_count    = 0;
@@ -59,12 +61,17 @@ namespace p2sr {
 			// a taken key's press and release become those of no key, before
 			// anything else (the game, the releases below) reads them.
 			const int type = events[ index ].m_nType;
-			if( releases->m_filter && ( type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released ) &&
-			    releases->m_filter( releases->m_filter_context, events[ index ].m_nData, type != sdk::InputEvent::button_released ) )
+			if( releases->m_filter &&
+			    ( type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked ||
+			      type == sdk::InputEvent::button_released ) &&
+			    releases->m_filter( releases->m_filter_context, events[ index ].m_nData,
+			                        type != sdk::InputEvent::button_released ) )
 				events[ index ].m_nData = 0;
-			const bool key = type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released;
+			const bool key = type == sdk::InputEvent::button_pressed ||
+			                 type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released;
 			if( key && releases->m_count < releases->m_keys.size( ) )
-				releases->m_keys[ releases->m_count++ ] = { events[ index ].m_nData, type != sdk::InputEvent::button_released };
+				releases->m_keys[ releases->m_count++ ] = { events[ index ].m_nData,
+				                                            type != sdk::InputEvent::button_released };
 		}
 	}
 

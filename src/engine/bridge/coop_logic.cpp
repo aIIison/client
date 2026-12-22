@@ -27,8 +27,7 @@ namespace p2sr {
 	}
 
 	const char* coop_role_name( coop_role_t role ) noexcept {
-		return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest"
-		                                                                       : "none";
+		return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest" : "none";
 	}
 
 	const char* coop_link_name( coop_link_t link ) noexcept {
@@ -52,7 +51,8 @@ namespace p2sr {
 		}
 	}
 
-	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen, sdk::INetChannelInfo* channel ) noexcept {
+	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen,
+	                                        sdk::INetChannelInfo* channel ) noexcept {
 		if( role == coop_role_t::none )
 			return { };
 
@@ -65,7 +65,8 @@ namespace p2sr {
 		const bool server   = role == coop_role_t::host && !splitscreen;
 		const int  updates  = server ? channel_t::flow_outgoing : channel_t::flow_incoming;
 		const auto infinity = ( std::numeric_limits< float >::max )( );
-		return { link, channel_value( channel->GetAvgLatency( channel_t::flow_outgoing ), infinity ), channel_value( channel->GetAvgLoss( channel_t::flow_incoming ), 1.0f ),
+		return { link, channel_value( channel->GetAvgLatency( channel_t::flow_outgoing ), infinity ),
+		         channel_value( channel->GetAvgLoss( channel_t::flow_incoming ), 1.0f ),
 		         channel_value( channel->GetAvgChoke( updates ), 1.0f ) };
 	}
 
@@ -87,7 +88,8 @@ namespace p2sr {
 
 		// a table's own fields first, then each nested table in order. the
 		// depth bound keeps a malformed table from recursing forever.
-		std::int32_t find_prop( const sdk::recv_table_t* table, const char* part, std::size_t length, std::int32_t depth, const sdk::recv_prop_t** found ) noexcept {
+		std::int32_t find_prop( const sdk::recv_table_t* table, const char* part, std::size_t length,
+		                        std::int32_t depth, const sdk::recv_prop_t** found ) noexcept {
 			if( !table || !table->m_pProps || table->m_nProps <= 0 || depth > 16 )
 				return -1;
 

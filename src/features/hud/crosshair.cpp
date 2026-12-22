@@ -53,24 +53,34 @@ namespace p2sr::crosshair {
 		// own (install adds those). The layout (settings_layout.cpp) puts
 		// them in their groups.
 		const setting_info_t option_settings[ option_count - 2 ]{
-		    { size_setting, "client", section, "Arm length", "How long each arm of the crosshair is, in pixels; fractions such as 2.5 are drawn smoothly.", setting_type_t::decimal,
-		      6.0, 0.0, 64.0, nullptr },
-		    { gap_setting, "client", section, "Gap", "How far the arms keep from the centre, in pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0, nullptr },
-		    { thickness_setting, "client", section, "Thickness", "How thick the arms and the dot are, in pixels.", setting_type_t::decimal, 2.0, thickness_step, 16.0, nullptr },
-		    { outline_setting, "client", section, "Outline", "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A picture gets it too.",
+		    { size_setting, "client", section, "Arm length",
+		      "How long each arm of the crosshair is, in pixels; fractions such as 2.5 are drawn smoothly.",
+		      setting_type_t::decimal, 6.0, 0.0, 64.0, nullptr },
+		    { gap_setting, "client", section, "Gap", "How far the arms keep from the centre, in pixels.",
+		      setting_type_t::decimal, 3.0, 0.0, 64.0, nullptr },
+		    { thickness_setting, "client", section, "Thickness", "How thick the arms and the dot are, in pixels.",
+		      setting_type_t::decimal, 2.0, thickness_step, 16.0, nullptr },
+		    { outline_setting, "client", section, "Outline",
+		      "A black border round the crosshair this many pixels wide, so it shows on any wall; 0 for none. A "
+		      "picture gets it too.",
 		      setting_type_t::decimal, 1.0, 0.0, 4.0, nullptr },
 		    { resolution_setting, "client", section, "Scale with resolution",
-		      "Off: every size here is exact screen pixels. On: every size is in 1080p pixels, scaled with the window's height, so it looks the same at any resolution.",
+		      "Off: every size here is exact screen pixels. On: every size is in 1080p pixels, scaled with the "
+		      "window's height, so it looks the same at any resolution.",
 		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
 		    { scaling_setting, "client", section, "Scaling",
-		      "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every edge on a whole pixel and scales pictures pixel by pixel.",
+		      "Smooth draws fractions of a pixel with soft edges and scales pictures smoothly. Point keeps every edge "
+		      "on a whole pixel and scales pictures pixel by pixel.",
 		      setting_type_t::choice, 0.0, 0.0, 0.0, smooth_choice, scalings, std::size( scalings ) },
 		    { colour_setting, "client", section, "Colour",
-		      "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF0080 is half-seen green. It tints a picture; white keeps the picture's own colours.",
+		      "The crosshair's colour as #RRGGBB, or #RRGGBBAA with its opacity: #00FF0080 is half-seen green. It "
+		      "tints a picture; white keeps the picture's own colours.",
 		      setting_type_t::text, 0.0, 0.0, 0.0, default_colour },
-		    { blue_setting, "client", section, "Blue portal colour", "The blue portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0, 0.0,
+		    { blue_setting, "client", section, "Blue portal colour",
+		      "The blue portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0, 0.0,
 		      default_blue },
-		    { orange_setting, "client", section, "Orange portal colour", "The orange portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0,
+		    { orange_setting, "client", section, "Orange portal colour",
+		      "The orange portal's side of the indicator, as #RRGGBB or #RRGGBBAA.", setting_type_t::text, 0.0, 0.0,
 		      0.0, default_orange },
 		};
 
@@ -79,22 +89,31 @@ namespace p2sr::crosshair {
 		// size mode as text, so a value no longer offered still reads; the
 		// thickness and the window height in their old ranges.
 		const setting_info_t old_settings[]{
-		    { old_thickness_setting, "client", section, "Thickness", "Folded into the thickness, in its steps.", setting_type_t::decimal, 2.0, 0.25, 16.0, nullptr },
-		    { size_mode_setting, "client", section, "Size mode", "Folded into Scale with resolution.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr },
-		    { scale_row, "client", section, "Window height", "Folded into the crosshair size.", setting_type_t::integer, 0.0, 0.0, 4320.0, nullptr },
-		    { alpha_setting, "client", section, "Opacity", "Folded into the colour.", setting_type_t::integer, 255.0, 0.0, 255.0, nullptr },
-		    { centre_dot_setting, "client", section, "Centre dot", "Folded into the style.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
-		    { hidden_setting, "client", section, "Hide the portal indicator", "Folded into the portal indicator style.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
-		    { picture_setting, "client", section, "Crosshair picture", "Folded into the style.", setting_type_t::text, 0.0, 0.0, 0.0, shapes_choice },
-		    { quickhud_picture_setting, "client", section, "Portal indicator pictures", "Folded into the portal indicator style.", setting_type_t::text, 0.0, 0.0, 0.0,
-		      shapes_choice },
-		    { settings_version_setting, "client", section, "Crosshair settings version", "How far the old settings are folded in.", setting_type_t::integer, 0.0, 0.0,
-		      1000.0, nullptr },
+		    { old_thickness_setting, "client", section, "Thickness", "Folded into the thickness, in its steps.",
+		      setting_type_t::decimal, 2.0, 0.25, 16.0, nullptr },
+		    { size_mode_setting, "client", section, "Size mode", "Folded into Scale with resolution.",
+		      setting_type_t::text, 0.0, 0.0, 0.0, nullptr },
+		    { scale_row, "client", section, "Window height", "Folded into the crosshair size.", setting_type_t::integer,
+		      0.0, 0.0, 4320.0, nullptr },
+		    { alpha_setting, "client", section, "Opacity", "Folded into the colour.", setting_type_t::integer, 255.0,
+		      0.0, 255.0, nullptr },
+		    { centre_dot_setting, "client", section, "Centre dot", "Folded into the style.", setting_type_t::toggle,
+		      0.0, 0.0, 0.0, nullptr },
+		    { hidden_setting, "client", section, "Hide the portal indicator", "Folded into the portal indicator style.",
+		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+		    { picture_setting, "client", section, "Crosshair picture", "Folded into the style.", setting_type_t::text,
+		      0.0, 0.0, 0.0, shapes_choice },
+		    { quickhud_picture_setting, "client", section, "Portal indicator pictures",
+		      "Folded into the portal indicator style.", setting_type_t::text, 0.0, 0.0, 0.0, shapes_choice },
+		    { settings_version_setting, "client", section, "Crosshair settings version",
+		      "How far the old settings are folded in.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr },
 		};
 
 		const ui_field_t picture_fields[]{
-		    { "source", ui_value_t::text, offsetof( Crosshair::picture_row_view_t, m_source ), sizeof( Crosshair::picture_row_view_t::m_source ) },
-		    { "colour", ui_value_t::text, offsetof( Crosshair::picture_row_view_t, m_colour ), sizeof( Crosshair::picture_row_view_t::m_colour ) },
+		    { "source", ui_value_t::text, offsetof( Crosshair::picture_row_view_t, m_source ),
+		      sizeof( Crosshair::picture_row_view_t::m_source ) },
+		    { "colour", ui_value_t::text, offsetof( Crosshair::picture_row_view_t, m_colour ),
+		      sizeof( Crosshair::picture_row_view_t::m_colour ) },
 		    { "left", ui_value_t::integer, offsetof( Crosshair::picture_row_view_t, m_left ), 0 },
 		    { "top", ui_value_t::integer, offsetof( Crosshair::picture_row_view_t, m_top ), 0 },
 		    { "width", ui_value_t::integer, offsetof( Crosshair::picture_row_view_t, m_width ), 0 },
@@ -119,7 +138,9 @@ namespace p2sr::crosshair {
 		}
 
 		scaling_t scaling_of( const Config& config ) noexcept {
-			return std::strcmp( text_or( config, scaling_setting, smooth_choice ), point_choice ) == 0 ? scaling_t::point : scaling_t::smooth;
+			return std::strcmp( text_or( config, scaling_setting, smooth_choice ), point_choice ) == 0
+			           ? scaling_t::point
+			           : scaling_t::smooth;
 		}
 
 		bool starts_with( const char* text, const char* prefix ) noexcept {
@@ -135,9 +156,10 @@ namespace p2sr::crosshair {
 		crosshair_options_t options{ };
 		// a picture's style draws the picture; the shapes under it aren't drawn.
 		const char* style         = text_or( config, style_setting, "classic" );
-		options.m_style           = std::strcmp( style, "t" ) == 0 || std::strcmp( style, "t_dot" ) == 0 ? crosshair_style_t::t_shape
-		                            : std::strcmp( style, "dot" ) == 0                                   ? crosshair_style_t::dot
-		                                                                                                 : crosshair_style_t::classic;
+		options.m_style           = std::strcmp( style, "t" ) == 0 || std::strcmp( style, "t_dot" ) == 0
+		                                ? crosshair_style_t::t_shape
+		                            : std::strcmp( style, "dot" ) == 0 ? crosshair_style_t::dot
+		                                                               : crosshair_style_t::classic;
 		options.m_centre_dot      = std::strcmp( style, "classic_dot" ) == 0 || std::strcmp( style, "t_dot" ) == 0;
 		options.m_size            = decimal_or( config, size_setting, options.m_size );
 		options.m_gap             = decimal_or( config, gap_setting, options.m_gap );
@@ -197,14 +219,16 @@ namespace p2sr::crosshair {
 
 	// a style's list: its shapes, then the pictures as prefix and name,
 	// labelled with what they are, then a null id.
-	void Crosshair::fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count, const picture_names_t& names, const char* prefix,
-	                              const char* kind ) noexcept {
+	void Crosshair::fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count,
+	                              const picture_names_t& names, const char* prefix, const char* kind ) noexcept {
 		std::size_t count = 0;
 		for( std::size_t index = 0; index < shape_count; ++index )
 			out.m_choices[ count++ ] = shapes[ index ];
 		for( std::size_t index = 0; index < names.m_count; ++index ) {
-			std::snprintf( out.m_ids[ index ].data( ), out.m_ids[ index ].size( ), "%s%s", prefix, names.m_names[ index ].data( ) );
-			std::snprintf( out.m_labels[ index ].data( ), out.m_labels[ index ].size( ), "%s (%s)", names.m_names[ index ].data( ), kind );
+			std::snprintf( out.m_ids[ index ].data( ), out.m_ids[ index ].size( ), "%s%s", prefix,
+			               names.m_names[ index ].data( ) );
+			std::snprintf( out.m_labels[ index ].data( ), out.m_labels[ index ].size( ), "%s (%s)",
+			               names.m_names[ index ].data( ), kind );
 			out.m_choices[ count++ ] = { out.m_ids[ index ].data( ), out.m_labels[ index ].data( ) };
 		}
 		while( count < out.m_choices.size( ) )
@@ -212,16 +236,21 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::fill_lists( ) noexcept {
-		fill_choices( m_style_choices, crosshair_styles, std::size( crosshair_styles ), m_files, picture_prefix, "picture" );
-		fill_choices( m_quickhud_choices, quickhud_styles, std::size( quickhud_styles ), m_sets, set_prefix, "pictures" );
+		fill_choices( m_style_choices, crosshair_styles, std::size( crosshair_styles ), m_files, picture_prefix,
+		              "picture" );
+		fill_choices( m_quickhud_choices, quickhud_styles, std::size( quickhud_styles ), m_sets, set_prefix,
+		              "pictures" );
 	}
 
 	bool Crosshair::install( const crosshair_sources_t& sources ) {
-		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_draw || !sources.m_portal_gun || !sources.m_window_height )
+		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_draw || !sources.m_portal_gun ||
+		    !sources.m_window_height )
 			return false;
 
 		m_sources = sources;
-		m_folder  = sources.m_user_data && sources.m_user_data[ 0 ] ? std::string( sources.m_user_data ) + "/" + pictures_folder : std::string( );
+		m_folder  = sources.m_user_data && sources.m_user_data[ 0 ]
+		                ? std::string( sources.m_user_data ) + "/" + pictures_folder
+		                : std::string( );
 		fill_lists( );
 		if( m_sources.m_ui && !m_folder.empty( ) ) {
 			std::error_code error;
@@ -231,30 +260,34 @@ namespace p2sr::crosshair {
 
 		// the styles list the folder's pictures and picture sets after their
 		// shapes; without the UI only the shapes.
-		const setting_info_t style_info{ style_setting,
-		                                 "client",
-		                                 section,
-		                                 "Crosshair style",
-		                                 "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG picture from the crosshairs folder (Open folder shows it).",
-		                                 setting_type_t::choice,
-		                                 0.0,
-		                                 0.0,
-		                                 0.0,
-		                                 "classic",
-		                                 m_style_choices.m_choices.data( ),
-		                                 m_style_choices.m_choices.size( ) };
-		const setting_info_t quickhud_info{ quickhud_style_setting,
-		                                    "client",
-		                                    section,
-		                                    "Portal indicator style",
-		                                    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set; or Hidden, which hides the game's too. Needs Custom portal indicator on.",
-		                                    setting_type_t::choice,
-		                                    0.0,
-		                                    0.0,
-		                                    0.0,
-		                                    "brackets",
-		                                    m_quickhud_choices.m_choices.data( ),
-		                                    m_quickhud_choices.m_choices.size( ) };
+		const setting_info_t style_info{
+		    style_setting,
+		    "client",
+		    section,
+		    "Crosshair style",
+		    "Four arms round a gap, with or without a centre dot; the same without the top arm; a dot; or a PNG "
+		    "picture from the crosshairs folder (Open folder shows it).",
+		    setting_type_t::choice,
+		    0.0,
+		    0.0,
+		    0.0,
+		    "classic",
+		    m_style_choices.m_choices.data( ),
+		    m_style_choices.m_choices.size( ) };
+		const setting_info_t quickhud_info{
+		    quickhud_style_setting,
+		    "client",
+		    section,
+		    "Portal indicator style",
+		    "Brackets like the game's, bars or squares, filled while the portal is placed; a picture set; or Hidden, "
+		    "which hides the game's too. Needs Custom portal indicator on.",
+		    setting_type_t::choice,
+		    0.0,
+		    0.0,
+		    0.0,
+		    "brackets",
+		    m_quickhud_choices.m_choices.data( ),
+		    m_quickhud_choices.m_choices.size( ) };
 
 		bool        ok   = true;
 		std::size_t slot = 0;
@@ -278,13 +311,16 @@ namespace p2sr::crosshair {
 		const auto picture_width = []( void* context, const char* name ) {
 			const auto& folder = static_cast< const Crosshair* >( context )->m_folder;
 			image_t     image{ };
-			return folder.empty( ) || load_picture( folder + "/" + name + ".png", image ) != picture_error_t::none ? 0 : image.m_width;
+			return folder.empty( ) || load_picture( folder + "/" + name + ".png", image ) != picture_error_t::none
+			           ? 0
+			           : image.m_width;
 		};
 		if( ok && migrate_settings( *sources.m_config, picture_width, this ) )
 			console_print( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
 		m_listening = sources.m_config->add_listener( &on_setting, this );
 		ok          = ok && m_listening && sources.m_events->add_listener< frame_event_t >( &on_frame, this ) &&
-		     sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) && sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
+		     sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+		     sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
 		m_installed = true;
 		if( !ok ) {
 			remove( );
@@ -308,7 +344,8 @@ namespace p2sr::crosshair {
 		m_model = ui->create_model( pictures_element );
 		if( m_model == invalid_model )
 			return;
-		if( !ui->bind_list( m_model, "pictures", picture_fields, std::size( picture_fields ), m_rows.data( ), sizeof( picture_row_view_t ), &m_row_count ) ||
+		if( !ui->bind_list( m_model, "pictures", picture_fields, std::size( picture_fields ), m_rows.data( ),
+		                    sizeof( picture_row_view_t ), &m_row_count ) ||
 		    !ui->add_hud_element( pictures_element, pictures_document ) ) {
 			ui->destroy_model( m_model );
 			m_model = invalid_model;
@@ -433,7 +470,9 @@ namespace p2sr::crosshair {
 				bool loaded = true;
 				for( int side = 0; side < 2 && loaded; ++side ) {
 					for( int placed = 0; placed < 2 && loaded; ++placed )
-						loaded = load_one( m_folder + "/" + m_set_choice + "/" + set_files[ side ][ placed ], m_set_choice.c_str( ), 1 + side * 2 + placed, m_set[ side ][ placed ], toast );
+						loaded = load_one( m_folder + "/" + m_set_choice + "/" + set_files[ side ][ placed ],
+						                   m_set_choice.c_str( ), 1 + side * 2 + placed, m_set[ side ][ placed ],
+						                   toast );
 				}
 				if( !loaded ) {
 					for( auto& side : m_set )
@@ -450,13 +489,15 @@ namespace p2sr::crosshair {
 		const picture_error_t error = load_picture( path, image );
 		char                  name[ 32 ]{ };
 		std::snprintf( name, sizeof( name ), "crosshair_picture_%u", static_cast< unsigned >( ++m_generation ) );
-		if( error == picture_error_t::none && add_ui_image( name, image.m_width, image.m_height, image.m_pixels.data( ), m_nearest ) &&
+		if( error == picture_error_t::none &&
+		    add_ui_image( name, image.m_width, image.m_height, image.m_pixels.data( ), m_nearest ) &&
 		    ui_image_source( name, out.m_source, sizeof( out.m_source ) ) ) {
 			std::snprintf( out.m_name, sizeof( out.m_name ), "%s", name );
 			out.m_width  = image.m_width;
 			out.m_height = image.m_height;
 			out.m_pixels = std::move( image.m_pixels );
-			console_detail( "[p2sr] custom_crosshair: picture %s (%s) is %dx%d\n", label, slot == 0 ? "crosshair" : "portal indicator", static_cast< int >( out.m_width ),
+			console_detail( "[p2sr] custom_crosshair: picture %s (%s) is %dx%d\n", label,
+			                slot == 0 ? "crosshair" : "portal indicator", static_cast< int >( out.m_width ),
 			                static_cast< int >( out.m_height ) );
 			return true;
 		}
@@ -510,11 +551,13 @@ namespace p2sr::crosshair {
 				const bool hidden     = self->quickhud_hidden( );
 				const bool resolution = self->m_resolution;
 				self->read_options( );
-				if( ( self->hiding_brackets( ) != hiding || self->m_resolution != resolution ) && self->m_sources.m_stock_changed )
+				if( ( self->hiding_brackets( ) != hiding || self->m_resolution != resolution ) &&
+				    self->m_sources.m_stock_changed )
 					self->m_sources.m_stock_changed( self->m_sources.m_context );
 				// one line when it is hidden or shown; the game tests read it.
 				if( self->quickhud_hidden( ) != hidden )
-					console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n", self->quickhud_hidden( ) ? "hidden" : "shown" );
+					console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n",
+					                self->quickhud_hidden( ) ? "hidden" : "shown" );
 				self->load_pictures( true );
 				self->m_dirty = true;
 				self->build_preview( );
@@ -542,7 +585,8 @@ namespace p2sr::crosshair {
 
 		// a picture put in the folder shows in Settings' lists within a
 		// second while Settings is open, from the main menu only.
-		if( ( self->m_crosshair || quickhud ) && !self->m_in_map && self->m_sources.m_settings_open && self->m_sources.m_settings_open( self->m_sources.m_context ) &&
+		if( ( self->m_crosshair || quickhud ) && !self->m_in_map && self->m_sources.m_settings_open &&
+		    self->m_sources.m_settings_open( self->m_sources.m_context ) &&
 		    seconds( ) - self->m_last_scan >= scan_interval && self->scan( ) ) {
 			self->load_pictures( true );
 			self->build_preview( );
@@ -564,8 +608,10 @@ namespace p2sr::crosshair {
 		const std::size_t slots      = split ? split_slots : 1;
 		bool              game_draws = false;
 		for( std::size_t slot = 0; slot < slots; ++slot ) {
-			const bool draws = !in_level || ( !state.m_paused && ( !self->m_sources.m_game_draws ||
-			                                                       self->m_sources.m_game_draws( self->m_sources.m_context, static_cast< std::int32_t >( slot ) ) ) );
+			const bool draws = !in_level || ( !state.m_paused &&
+			                                  ( !self->m_sources.m_game_draws ||
+			                                    self->m_sources.m_game_draws( self->m_sources.m_context,
+			                                                                  static_cast< std::int32_t >( slot ) ) ) );
 			game_draws       = game_draws || draws;
 			if( draws == self->m_slot_draws[ slot ] )
 				continue;
@@ -573,7 +619,8 @@ namespace p2sr::crosshair {
 			self->m_dirty              = true;
 			// one line when a view's answer changes; the game tests read it.
 			if( split )
-				console_detail( "[p2sr] custom_crosshair: slot %d: the game %s its crosshair\n", static_cast< int >( slot ), draws ? "draws" : "hides" );
+				console_detail( "[p2sr] custom_crosshair: slot %d: the game %s its crosshair\n",
+				                static_cast< int >( slot ), draws ? "draws" : "hides" );
 		}
 		if( game_draws != self->m_game_draws ) {
 			self->m_game_draws = game_draws;
@@ -592,7 +639,9 @@ namespace p2sr::crosshair {
 		}
 
 		// the sizes as they are, or with Scale with resolution with the window.
-		const float scale = resolution_scale( self->m_resolution, self->m_resolution ? self->m_sources.m_window_height( self->m_sources.m_context ) : 0.0f );
+		const float scale = resolution_scale(
+		    self->m_resolution,
+		    self->m_resolution ? self->m_sources.m_window_height( self->m_sources.m_context ) : 0.0f );
 		if( scale != self->m_scale ) {
 			self->m_scale = scale;
 			self->m_dirty = true;
@@ -604,28 +653,38 @@ namespace p2sr::crosshair {
 			std::int32_t centres[ split_slots ][ 2 ]{ };
 			for( std::size_t slot = 0; slot < split_slots; ++slot ) {
 				shown[ slot ] = self->m_sources.m_view_centre &&
-				                self->m_sources.m_view_centre( self->m_sources.m_context, static_cast< std::int32_t >( slot ), centres[ slot ][ 0 ], centres[ slot ][ 1 ] );
+				                self->m_sources.m_view_centre( self->m_sources.m_context,
+				                                               static_cast< std::int32_t >( slot ),
+				                                               centres[ slot ][ 0 ], centres[ slot ][ 1 ] );
 				if( !shown[ slot ] )
 					centres[ slot ][ 0 ] = centres[ slot ][ 1 ] = 0;
 			}
 			if( !shown[ 0 ] && !shown[ 1 ] )
-				shown[ self->m_sources.m_controlled_slot && self->m_sources.m_controlled_slot( self->m_sources.m_context ) == 1 ? 1 : 0 ] = true;
+				shown[ self->m_sources.m_controlled_slot &&
+				               self->m_sources.m_controlled_slot( self->m_sources.m_context ) == 1
+				           ? 1
+				           : 0 ] = true;
 			for( std::size_t slot = 0; slot < split_slots; ++slot ) {
-				if( shown[ slot ] == self->m_views_shown[ slot ] && centres[ slot ][ 0 ] == self->m_centres[ slot ][ 0 ] && centres[ slot ][ 1 ] == self->m_centres[ slot ][ 1 ] )
+				if( shown[ slot ] == self->m_views_shown[ slot ] &&
+				    centres[ slot ][ 0 ] == self->m_centres[ slot ][ 0 ] &&
+				    centres[ slot ][ 1 ] == self->m_centres[ slot ][ 1 ] )
 					continue;
 				self->m_views_shown[ slot ]  = shown[ slot ];
 				self->m_centres[ slot ][ 0 ] = centres[ slot ][ 0 ];
 				self->m_centres[ slot ][ 1 ] = centres[ slot ][ 1 ];
-				self->m_dirty                = self->m_dirty || ( self->m_crosshair && self->crosshair_picture( ) ) || ( quickhud && self->quickhud_pictures( ) );
+				self->m_dirty                = self->m_dirty || ( self->m_crosshair && self->crosshair_picture( ) ) ||
+				                ( quickhud && self->quickhud_pictures( ) );
 			}
 		}
 		if( quickhud ) {
 			// each robot's view shows its own gun.
 			// hud_quickinfo 0: the game draws no brackets, so no side shows.
-			const bool quickinfo = !self->m_sources.m_quickinfo || self->m_sources.m_quickinfo( self->m_sources.m_context );
+			const bool quickinfo = !self->m_sources.m_quickinfo ||
+			                       self->m_sources.m_quickinfo( self->m_sources.m_context );
 			for( std::size_t slot = 0; slot < slots; ++slot ) {
 				quickhud_state_t gun{ };
-				if( !quickinfo || !self->m_sources.m_portal_gun( self->m_sources.m_context, static_cast< std::int32_t >( slot ), gun ) )
+				if( !quickinfo || !self->m_sources.m_portal_gun( self->m_sources.m_context,
+				                                                 static_cast< std::int32_t >( slot ), gun ) )
 					gun = { };
 				if( gun == self->m_states[ slot ] )
 					continue;
@@ -633,11 +692,14 @@ namespace p2sr::crosshair {
 				self->m_dirty          = true;
 				// one line when the portals change; the game tests read it.
 				constexpr const char* slot_names[]{ "slot 0: ", "slot 1: " };
-				console_detail( "[p2sr] custom_quickhud: %sgun %s, blue %s, orange %s\n", split ? slot_names[ slot ] : "", gun.m_held ? "held" : "not held",
-				                !gun.m_can_fire[ 0 ] ? "can't fire" : gun.m_placed[ 0 ] ? "placed"
-				                                                                        : "not placed",
-				                !gun.m_can_fire[ 1 ] ? "can't fire" : gun.m_placed[ 1 ] ? "placed"
-				                                                                        : "not placed" );
+				console_detail( "[p2sr] custom_quickhud: %sgun %s, blue %s, orange %s\n",
+				                split ? slot_names[ slot ] : "", gun.m_held ? "held" : "not held",
+				                !gun.m_can_fire[ 0 ] ? "can't fire"
+				                : gun.m_placed[ 0 ]  ? "placed"
+				                                     : "not placed",
+				                !gun.m_can_fire[ 1 ] ? "can't fire"
+				                : gun.m_placed[ 1 ]  ? "placed"
+				                                     : "not placed" );
 			}
 		}
 		if( self->m_dirty || !self->m_shown )
@@ -656,8 +718,10 @@ namespace p2sr::crosshair {
                 return;
             picture_row_view_t& row = m_rows[ pictures++ ];
             std::snprintf( row.m_source, sizeof( row.m_source ), "%s", picture.m_source );
-            std::snprintf( row.m_colour, sizeof( row.m_colour ), "#%02X%02X%02X%02X", static_cast< unsigned >( ( tint >> 16 ) & 0xFF ), static_cast< unsigned >( ( tint >> 8 ) & 0xFF ),
-			                  static_cast< unsigned >( tint & 0xFF ), static_cast< unsigned >( tint >> 24 ) );
+            std::snprintf( row.m_colour, sizeof( row.m_colour ), "#%02X%02X%02X%02X",
+			                  static_cast< unsigned >( ( tint >> 16 ) & 0xFF ),
+			                  static_cast< unsigned >( ( tint >> 8 ) & 0xFF ), static_cast< unsigned >( tint & 0xFF ),
+			                  static_cast< unsigned >( tint >> 24 ) );
             row.m_left   = left + place.m_left;
             row.m_top    = top + place.m_top;
             row.m_width  = place.m_width;
@@ -666,7 +730,10 @@ namespace p2sr::crosshair {
 		const auto add_rects = [ & ]( std::uint8_t slot ) {
 			for( std::size_t index = 0; index < m_rects.m_count; ++index ) {
 				const rect_t& rect = m_rects.m_rects[ index ];
-				count += draw.add_screen_rect( draw_layer_t::crosshair, rect.m_x, rect.m_y, rect.m_width, rect.m_height, rect.m_colour, rect.m_key, slot ) ? 1 : 0;
+				count += draw.add_screen_rect( draw_layer_t::crosshair, rect.m_x, rect.m_y, rect.m_width, rect.m_height,
+				                               rect.m_colour, rect.m_key, slot )
+				             ? 1
+				             : 0;
 			}
 		};
 
@@ -683,7 +750,10 @@ namespace p2sr::crosshair {
 			if( m_crosshair ) {
 				if( crosshair_picture( ) ) {
 					picture_layer_t   layers[ max_picture_layers ];
-					const std::size_t layer_count = pictured ? crosshair_picture_layers( m_picture.m_width, m_picture.m_height, m_options, m_scale, layers ) : 0;
+					const std::size_t layer_count = pictured ? crosshair_picture_layers( m_picture.m_width,
+					                                                                     m_picture.m_height, m_options,
+					                                                                     m_scale, layers )
+					                                         : 0;
 					for( std::size_t index = 0; index < layer_count; ++index )
 						add_row( m_picture, layers[ index ].m_place, layers[ index ].m_tint );
 				} else {
@@ -729,7 +799,8 @@ namespace p2sr::crosshair {
 		if( !m_quickhud_options.m_hidden && quickhud_pictures( ) ) {
 			for( int side = 0; side < 2; ++side ) {
 				const picture_t& picture = m_set[ side ][ example.m_placed[ side ] ? 1 : 0 ];
-				draw_picture( picture.m_pixels.data( ), picture.m_width, picture.m_height, side_place( side, picture.m_width, picture.m_height, preview_scale ), preview_side,
+				draw_picture( picture.m_pixels.data( ), picture.m_width, picture.m_height,
+				              side_place( side, picture.m_width, picture.m_height, preview_scale ), preview_side,
 				              pixels.data( ) );
 			}
 		} else {
@@ -738,9 +809,11 @@ namespace p2sr::crosshair {
 		}
 		if( crosshair_picture( ) ) {
 			picture_layer_t   layers[ max_picture_layers ];
-			const std::size_t layer_count = crosshair_picture_layers( m_picture.m_width, m_picture.m_height, m_options, preview_scale, layers );
+			const std::size_t layer_count = crosshair_picture_layers( m_picture.m_width, m_picture.m_height, m_options,
+			                                                          preview_scale, layers );
 			for( std::size_t index = 0; index < layer_count; ++index )
-				draw_picture( m_picture.m_pixels.data( ), m_picture.m_width, m_picture.m_height, layers[ index ].m_place, preview_side, pixels.data( ), layers[ index ].m_tint );
+				draw_picture( m_picture.m_pixels.data( ), m_picture.m_width, m_picture.m_height,
+				              layers[ index ].m_place, preview_side, pixels.data( ), layers[ index ].m_tint );
 		} else {
 			crosshair_rects( m_options, preview_scale, rects );
 			rasterize( rects, preview_side, pixels.data( ) );
@@ -752,7 +825,9 @@ namespace p2sr::crosshair {
 		// the name not shown: its old texture goes with it.
 		remove_ui_image( name );
 		// Point scaling draws it nearest pixel, like the game's own crosshair.
-		if( !add_ui_image( name, preview_side, preview_side, pixels.data( ), m_options.m_scaling == scaling_t::point ) || !ui_image_source( name, source, sizeof( source ) ) )
+		if( !add_ui_image( name, preview_side, preview_side, pixels.data( ),
+		                   m_options.m_scaling == scaling_t::point ) ||
+		    !ui_image_source( name, source, sizeof( source ) ) )
 			return;
 		m_sources.m_set_preview( m_sources.m_context, source );
 		m_preview = next;

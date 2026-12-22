@@ -22,12 +22,14 @@ namespace p2sr {
 	// one above a line a third down the view, or at the end of the list the
 	// last one that shows, so short sections at the end are reached too. -1
 	// when the list doesn't scroll or has no sections.
-	std::int32_t spied_section( const float* tops, std::size_t count, float scroll_top, float view_height, float content_height ) noexcept;
+	std::int32_t spied_section( const float* tops, std::size_t count, float scroll_top, float view_height,
+	                            float content_height ) noexcept;
 
 	// the scroll top that puts a heading at the top, then moves on as far as
 	// needed for a row (row_top to row_bottom, when there is one) to show
 	// whole: kept within the list's range.
-	float jump_top( float heading_top, bool row, float row_top, float row_bottom, float view_height, float content_height ) noexcept;
+	float jump_top( float heading_top, bool row, float row_top, float row_bottom, float view_height,
+	                float content_height ) noexcept;
 
 	// what the element reports, update by update.
 	class ScrollSpy {

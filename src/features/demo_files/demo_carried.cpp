@@ -56,12 +56,16 @@ namespace p2sr::demos {
 			std::vector< std::size_t >                 m_settling;    // dropped, still moving
 		};
 
-		void object_event( reading_t& reading, std::int32_t entity, object_event_t event, const vector_t& position = { }, const vector_t& angles = { } ) {
-			constexpr const char* classes[]{ "CPropWeightedCube", "CPropMonsterBox", "CPropGlassFutbol", "CPropExplodingFutbol" };
+		void object_event( reading_t& reading, std::int32_t entity, object_event_t event,
+		                   const vector_t& position = { }, const vector_t& angles = { } ) {
+			constexpr const char* classes[]{ "CPropWeightedCube", "CPropMonsterBox", "CPropGlassFutbol",
+			                                 "CPropExplodingFutbol" };
 			if( !reading.m_objects || entity <= players || static_cast< std::size_t >( entity ) >= max_entities )
 				return;
 			const char* class_name = reading.m_states[ static_cast< std::size_t >( entity ) ].m_class;
-			if( !class_name || std::none_of( std::begin( classes ), std::end( classes ), [ class_name ]( const char* one ) { return std::strcmp( one, class_name ) == 0; } ) )
+			if( !class_name ||
+			    std::none_of( std::begin( classes ), std::end( classes ),
+			                  [ class_name ]( const char* one ) { return std::strcmp( one, class_name ) == 0; } ) )
 				return;
 			object_place_t object{ entity, event, {} };
 			object.m_place.m_tick = object.m_place.m_command_tick = reading.m_tick;
@@ -133,7 +137,8 @@ namespace p2sr::demos {
 				reading.m_entities.take_string_table( message );
 				break;
 			case net_packet_entities:
-				if( reading.m_player > 0 && reading.m_entities.has_tables( ) && !reading.m_entities.read_entities( message ) ) {
+				if( reading.m_player > 0 && reading.m_entities.has_tables( ) &&
+				    !reading.m_entities.read_entities( message ) ) {
 					reading.m_failed = true;
 					return false;
 				}
@@ -160,7 +165,8 @@ namespace p2sr::demos {
 		}
 
 		void settle( reading_t& reading, std::size_t index ) {
-			reading.m_settling.erase( std::remove( reading.m_settling.begin( ), reading.m_settling.end( ), index ), reading.m_settling.end( ) );
+			reading.m_settling.erase( std::remove( reading.m_settling.begin( ), reading.m_settling.end( ), index ),
+			                          reading.m_settling.end( ) );
 			( *reading.m_carried )[ index ].m_rest = reading.m_tick;
 		}
 
@@ -221,14 +227,16 @@ namespace p2sr::demos {
 							other.m_tick           = reading.m_tick;
 							other.m_dropped        = -1;
 							copy_text( other.m_class, sizeof( other.m_class ), class_name ? class_name : "" );
-							copy_text( other.m_name, sizeof( other.m_name ), reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
+							copy_text( other.m_name, sizeof( other.m_name ),
+							           reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
 							reading.m_others->push_back( other );
 						}
 					}
 					continue;
 				}
 
-				const std::int32_t held = reading.m_held >= 0 ? carried[ static_cast< std::size_t >( reading.m_held ) ].m_entity : -1;
+				const std::int32_t held =
+				    reading.m_held >= 0 ? carried[ static_cast< std::size_t >( reading.m_held ) ].m_entity : -1;
 				if( entity == held )
 					continue;
 				if( reading.m_held >= 0 ) {
@@ -245,8 +253,9 @@ namespace p2sr::demos {
 				copy_text( picked.m_class, sizeof( picked.m_class ), class_name ? class_name : "" );
 				picked.m_picked = picked.m_held = reading.m_tick;
 				picked.m_dropped = picked.m_rest = -1;
-				picked.m_moved                   = reading.m_states[ static_cast< std::size_t >( entity ) ].m_last_moved;
-				copy_text( picked.m_name, sizeof( picked.m_name ), reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
+				picked.m_moved = reading.m_states[ static_cast< std::size_t >( entity ) ].m_last_moved;
+				copy_text( picked.m_name, sizeof( picked.m_name ),
+				           reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
 				coming( reading.m_states[ static_cast< std::size_t >( entity ) ], reading.m_tick, picked.m_coming );
 				reading.m_held = static_cast< std::int32_t >( carried.size( ) );
 				carried.push_back( std::move( picked ) );
@@ -279,8 +288,9 @@ namespace p2sr::demos {
 				vector_t        at{ };
 				if( state.m_moved && reading.m_places.position( static_cast< std::int32_t >( entity ), at ) ) {
 					state.m_recent[ state.m_recent_next ] = { reading.m_tick, at };
-					state.m_recent_next                   = static_cast< std::uint8_t >( ( state.m_recent_next + 1 ) % recent_places );
-					object_event( reading, static_cast< std::int32_t >( entity ), object_event_t::moved, at, state.m_angles );
+					state.m_recent_next = static_cast< std::uint8_t >( ( state.m_recent_next + 1 ) % recent_places );
+					object_event( reading, static_cast< std::int32_t >( entity ), object_event_t::moved, at,
+					              state.m_angles );
 				}
 				if( state.m_moved )
 					state.m_last_moved = reading.m_tick;
@@ -289,7 +299,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others, std::vector< object_place_t >* objects ) {
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried,
+	                   std::vector< taken_t >* others, std::vector< object_place_t >* objects ) {
 		carried.clear( );
 		if( others )
 			others->clear( );
@@ -307,20 +318,21 @@ namespace p2sr::demos {
 		}
 
 		demo_header_t header{ };
-		const bool    walked = parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-                                if( frame.m_command == command_data_tables ) {
-                                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-                                        reading->m_failed = true;
-                                } else if( frame.m_command == command_string_table ) {
-                                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
-                                        reading->m_failed = true;
-                                } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-                                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
-                                        reading->m_failed = true;
-                                    take_packet( *reading );
-                                }
-                                return !reading->m_failed;
-                            } );
+		const bool    walked = parse_header( bytes, size, header ) &&
+		                    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			                    if( frame.m_command == command_data_tables ) {
+				                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
+					                    reading->m_failed = true;
+			                    } else if( frame.m_command == command_string_table ) {
+				                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
+					                    reading->m_failed = true;
+			                    } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
+					                    reading->m_failed = true;
+				                    take_packet( *reading );
+			                    }
+			                    return !reading->m_failed;
+		                    } );
 		if( !walked || reading->m_failed || reading->m_player < 0 ) {
 			carried.clear( );
 			if( others )

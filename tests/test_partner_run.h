@@ -26,7 +26,9 @@
 namespace p2sr::tests {
 	// ---- a run built in a test ---------------------------------------------------
 
-	inline recorded_partner::partner_outcome_t outcome( std::int32_t tick, recorded_partner::outcome_kind_t kind, const char* name, std::int32_t entity = -1, const vector_t& at = { } ) {
+	inline recorded_partner::partner_outcome_t outcome( std::int32_t tick, recorded_partner::outcome_kind_t kind,
+	                                                    const char* name, std::int32_t entity = -1,
+	                                                    const vector_t& at = { } ) {
 		recorded_partner::partner_outcome_t one{ };
 		one.m_tick     = tick;
 		one.m_kind     = kind;
@@ -36,7 +38,8 @@ namespace p2sr::tests {
 		return one;
 	}
 
-	inline demos::gate_t gate( const char* name, demos::gate_kind_t kind, std::int32_t open, std::int32_t close, const vector_t& at, std::int32_t owner = 0 ) {
+	inline demos::gate_t gate( const char* name, demos::gate_kind_t kind, std::int32_t open, std::int32_t close,
+	                           const vector_t& at, std::int32_t owner = 0 ) {
 		demos::gate_t one{ };
 		copy_text( one.m_name, sizeof( one.m_name ), name );
 		one.m_kind     = kind;
@@ -55,7 +58,8 @@ namespace p2sr::tests {
 		const char* m_parameter{ "" };
 	};
 
-	inline void add_entity( demos::map_io_t& io, const char* class_name, const char* name, const vector_t& origin, std::initializer_list< output_t > outputs = { } ) {
+	inline void add_entity( demos::map_io_t& io, const char* class_name, const char* name, const vector_t& origin,
+	                        std::initializer_list< output_t > outputs = { } ) {
 		demos::map_io_entity_t entity;
 		entity.m_class_name   = class_name;
 		entity.m_target_name  = name;
@@ -90,8 +94,8 @@ namespace p2sr::tests {
 
 	// a board pair read as Replay::load reads it, with its links
 	// built, and its map's entities; other "" for a run with only the partner's demo.
-	inline bool board_links( const char* id, const char* other, recorded_partner::replay_demo_t& demo, demos::robot_track_t& runner, demos::robot_track_t& partner,
-	                         demos::map_io_t& io ) {
+	inline bool board_links( const char* id, const char* other, recorded_partner::replay_demo_t& demo,
+	                         demos::robot_track_t& runner, demos::robot_track_t& partner, demos::map_io_t& io ) {
 		const std::string    folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 		const std::string    game   = os::environment_variable( "P2SR_TEST_GAME" );
 		std::string          bytes, other_bytes;
@@ -100,13 +104,16 @@ namespace p2sr::tests {
 			return false;
 		const robot_t robot  = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
 		const robot_t theirs = robot == robot_t::blue ? robot_t::orange : robot_t::blue;
-		if( !recorded_partner::read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0, demo ) ||
-		    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, partner ) || !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), theirs, runner ) )
+		if( !recorded_partner::read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0,
+		                                    demo ) ||
+		    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, partner ) ||
+		    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), theirs, runner ) )
 			return false;
 		if( other[ 0 ] && read_file( folder + "/board_" + other + ".dem", other_bytes, 64u << 20 ) ) {
 			demos::robot_track_t own;
 			recorded_partner::share_timer( bytes_of( other_bytes ), other_bytes.size( ), demo );
-			if( recorded_partner::share_gates( bytes_of( other_bytes ), other_bytes.size( ), demo ) && demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), theirs, own ) ) {
+			if( recorded_partner::share_gates( bytes_of( other_bytes ), other_bytes.size( ), demo ) &&
+			    demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), theirs, own ) ) {
 				demos::continue_track( own, runner );
 				seen   = std::move( runner );
 				runner = std::move( own );

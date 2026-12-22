@@ -17,12 +17,16 @@ namespace p2sr::triggers {
 
 		// the latest commit's category files into staging, converted into
 		// fresh; false with the reason.
-		bool download( const base_update_options_t& options, const upstream_commit_t& latest, const std::string& staging, const std::string& fresh, std::string& problem ) {
+		bool download( const base_update_options_t& options, const upstream_commit_t& latest,
+		               const std::string& staging, const std::string& fresh, std::string& problem ) {
 			std::string   text;
 			json::value_t tree;
-			if( !upstream::fetch( options, upstream::api_url( base_upstream, "git/trees/" + latest.m_commit + "?recursive=1" ), text, problem ) )
+			if( !upstream::fetch( options,
+			                      upstream::api_url( base_upstream, "git/trees/" + latest.m_commit + "?recursive=1" ),
+			                      text, problem ) )
 				return false;
-			if( !json::parse( text.data( ), text.size( ), tree ) || json::boolean( tree, "truncated" ) || !json::member( tree, "tree" ) ) {
+			if( !json::parse( text.data( ), text.size( ), tree ) || json::boolean( tree, "truncated" ) ||
+			    !json::member( tree, "tree" ) ) {
 				problem = "GitHub's file list for " + latest.m_commit.substr( 0, 7 ) + " is incomplete or unreadable";
 				return false;
 			}
@@ -30,7 +34,8 @@ namespace p2sr::triggers {
 			std::size_t files = 0;
 			for( const json::value_t& entry : json::member( tree, "tree" )->m_items ) {
 				const std::string path = json::text( entry, "path" );
-				if( json::text( entry, "type" ) != "blob" || fs::u8path( path ).extension( ) != ".cfg" || fs::u8path( path ).filename( ) == "mtriggers.cfg" )
+				if( json::text( entry, "type" ) != "blob" || fs::u8path( path ).extension( ) != ".cfg" ||
+				    fs::u8path( path ).filename( ) == "mtriggers.cfg" )
 					continue;
 				if( !upstream::safe_path( path ) || ++files > max_files ) {
 					problem = "upstream lists a file the client won't download (" + path + ")";
@@ -42,7 +47,8 @@ namespace p2sr::triggers {
 				}
 
 				std::string body;
-				if( !upstream::fetch( options, upstream::raw_url( base_upstream, latest.m_commit, path ), body, problem ) )
+				if( !upstream::fetch( options, upstream::raw_url( base_upstream, latest.m_commit, path ), body,
+				                      problem ) )
 					return false;
 				const fs::path  target = fs::u8path( staging ) / fs::u8path( path );
 				std::error_code error_code;
@@ -75,6 +81,7 @@ namespace p2sr::triggers {
 	}
 
 	bool update_base( const char* user_data, const base_update_options_t& options, base_update_t& result ) {
-		return upstream::update( ( fs::u8path( user_data ? user_data : "" ) / "triggers" ).u8string( ), base_upstream, &download, options, result );
+		return upstream::update( ( fs::u8path( user_data ? user_data : "" ) / "triggers" ).u8string( ), base_upstream,
+		                         &download, options, result );
 	}
 }

@@ -61,9 +61,12 @@ namespace p2sr::sdk {
 	// a value read without changing the node (KeyValues' own getters turn
 	// numbers into strings in place): text only from a string node, numbers
 	// from number nodes or parsed from a string one. fallback when missing.
-	const char*   key_text( const key_symbols_t& symbols, const key_values_t* node, const char* path, const char* fallback = "" ) noexcept;
-	std::int32_t  key_integer( const key_symbols_t& symbols, const key_values_t* node, const char* path, std::int32_t fallback = 0 ) noexcept;
-	std::uint64_t key_uint64( const key_symbols_t& symbols, const key_values_t* node, const char* path, std::uint64_t fallback = 0 ) noexcept;
+	const char*   key_text( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	                        const char* fallback = "" ) noexcept;
+	std::int32_t  key_integer( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	                           std::int32_t fallback = 0 ) noexcept;
+	std::uint64_t key_uint64( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	                          std::uint64_t fallback = 0 ) noexcept;
 
 	// a tree the client owns, built from KeyValues text ("system { network
 	// LIVE } options { action create }"), every value a string: what

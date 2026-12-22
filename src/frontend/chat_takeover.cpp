@@ -25,7 +25,8 @@ namespace p2sr {
 	}
 
 	bool ChatTakeover::install( const sources_t& sources ) {
-		if( !supported( ) || !sources.m_events || !sources.m_line || !sources.m_open || ( m_instance && m_instance != this ) )
+		if( !supported( ) || !sources.m_events || !sources.m_line || !sources.m_open ||
+		    ( m_instance && m_instance != this ) )
 			return false;
 
 		remove( );
@@ -67,7 +68,8 @@ namespace p2sr {
 		void** chat_printf        = vtable + names.chat_printf_slot;
 		void** start_message_mode = vtable + names.chat_start_message_mode_slot;
 		m_original_chat_printf.store( reinterpret_cast< chat_printf_fn_t >( *chat_printf ), std::memory_order_release );
-		m_original_start_message_mode.store( reinterpret_cast< start_message_mode_fn_t >( *start_message_mode ), std::memory_order_release );
+		m_original_start_message_mode.store( reinterpret_cast< start_message_mode_fn_t >( *start_message_mode ),
+		                                     std::memory_order_release );
 		if( !m_chat_printf.install( chat_printf, reinterpret_cast< void* >( &ChatPrintf ) ) ||
 		    !m_start_message_mode.install( start_message_mode, reinterpret_cast< void* >( &StartMessageMode ) ) ) {
 			m_start_message_mode.remove( );
@@ -96,7 +98,8 @@ namespace p2sr {
 
 	// formatted as the game's own does, into a buffer as large as its own;
 	// a line the client's chat doesn't take goes on to the game's as text.
-	void P2SR_CDECL ChatTakeover::ChatPrintf( void* self, std::int32_t player, std::int32_t filter, const char* format, ... ) {
+	void P2SR_CDECL ChatTakeover::ChatPrintf( void* self, std::int32_t player, std::int32_t filter, const char* format,
+	                                          ... ) {
 		char    text[ line_capacity ];
 		va_list arguments;
 		va_start( arguments, format );

@@ -38,8 +38,9 @@ namespace p2sr::coop_lobby {
 		// the lobby as the game's session has it; null while the lobby
 		// isn't connected to the game (the screen then doesn't open).
 		const lobby_state_t* ( *m_state )( void* context );
-		bool ( *m_host )( void* context, const char* map, lobby_mode_t mode );  // create the session on map, or change its map and mode
-		bool ( *m_start )( void* context );                                     // the host starts the map for both
+		bool ( *m_host )( void* context, const char* map,
+		                  lobby_mode_t mode );  // create the session on map, or change its map and mode
+		bool ( *m_start )( void* context );     // the host starts the map for both
 		bool ( *m_leave )( void* context );
 		bool ( *m_join )( void* context, std::uint64_t lobby );
 		bool ( *m_invite_overlay )( void* context );  // the Steam overlay's invite dialog
@@ -112,7 +113,8 @@ namespace p2sr::coop_lobby {
 	// the invite list's order: starred friends first, those in
 	// Portal 2 before the rest, then by name; then the others in Steam's
 	// order. places[ row ] is where friends[ row ] shows.
-	void order_friends( const lobby_friend_t* friends, const bool* starred, std::size_t count, std::int32_t* places ) noexcept;
+	void order_friends( const lobby_friend_t* friends, const bool* starred, std::size_t count,
+	                    std::int32_t* places ) noexcept;
 
 	struct invite_row_t {
 		char         m_name[ 64 ];
@@ -378,19 +380,19 @@ namespace p2sr::coop_lobby {
 		bool          m_reset_local{ };  // a splitscreen game of its own: no partner in it
 
 		// bound values.
-		lobby_view_t                                  m_view{ };
-		std::int32_t                                  m_course{ };
-		char                                          m_course_name[ 48 ]{ };
-		std::int32_t                                  m_selected{ -1 };
-		std::int32_t                                  m_mode{ };
-		bool                                          m_steam{ };
-		char                                          m_campaign_label[ 112 ]{ };  // "Campaign run: <category>"
-		char                                          m_reset_status[ 112 ]{ };    // the progress reset's state, in a campaign run
-		bool                                          m_can_reset{ };              // Reset progress acts
-		bool                                          m_confirm_reset{ };          // it was pressed once and asks
-		bool                                          m_resetting{ };
-		bool                                          m_you_reset{ };
-		std::int32_t                                  m_partner_reset{ };  // reset_mark_t
+		lobby_view_t m_view{ };
+		std::int32_t m_course{ };
+		char         m_course_name[ 48 ]{ };
+		std::int32_t m_selected{ -1 };
+		std::int32_t m_mode{ };
+		bool         m_steam{ };
+		char         m_campaign_label[ 112 ]{ };  // "Campaign run: <category>"
+		char         m_reset_status[ 112 ]{ };    // the progress reset's state, in a campaign run
+		bool         m_can_reset{ };              // Reset progress acts
+		bool         m_confirm_reset{ };          // it was pressed once and asks
+		bool         m_resetting{ };
+		bool         m_you_reset{ };
+		std::int32_t m_partner_reset{ };  // reset_mark_t
 		std::array< course_row_t, course_capacity >   m_courses{ };
 		std::size_t                                   m_course_count{ };
 		std::array< chamber_row_t, chamber_capacity > m_chambers{ };

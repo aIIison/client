@@ -64,10 +64,15 @@ namespace p2sr {
 				bits.code( 0xC0 + symbol - 280, 8 );
 		}
 
-		constexpr std::uint16_t length_base[]{ 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
-		constexpr std::uint8_t  length_extra[]{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
-		constexpr std::uint16_t distance_base[]{ 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
-		constexpr std::uint8_t  distance_extra[]{ 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
+		constexpr std::uint16_t length_base[]{ 3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
+		                                       31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
+		constexpr std::uint8_t  length_extra[]{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
+		                                        2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
+		constexpr std::uint16_t distance_base[]{ 1,    2,    3,    4,    5,    7,    9,    13,    17,    25,
+		                                         33,   49,   65,   97,   129,  193,  257,  385,   513,   769,
+		                                         1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
+		constexpr std::uint8_t  distance_extra[]{ 0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
+		                                          6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
 
 		void put_match( bit_writer_t& bits, std::uint32_t length, std::uint32_t distance ) {
 			std::uint32_t code = 28;
@@ -102,7 +107,9 @@ namespace p2sr {
 			std::vector< std::int32_t > head( std::size_t{ 1 } << hash_bits, -1 );
 			std::vector< std::int32_t > previous( window, -1 );
 			const auto                  hash = [ bytes ]( std::size_t at ) {
-                return ( ( static_cast< std::uint32_t >( bytes[ at ] ) << 10 ) ^ ( static_cast< std::uint32_t >( bytes[ at + 1 ] ) << 5 ) ^ bytes[ at + 2 ] ) & ( ( 1u << hash_bits ) - 1 );
+                return ( ( static_cast< std::uint32_t >( bytes[ at ] ) << 10 ) ^
+                         ( static_cast< std::uint32_t >( bytes[ at + 1 ] ) << 5 ) ^ bytes[ at + 2 ] ) &
+                       ( ( 1u << hash_bits ) - 1 );
 			};
 			const auto insert = [ & ]( std::size_t at ) {
 				if( at + 2 >= size )
@@ -119,7 +126,9 @@ namespace p2sr {
 				if( at + 2 < size ) {
 					std::int32_t      candidate = head[ hash( at ) ];
 					const std::size_t limit     = std::min( max_length, size - at );
-					for( int step = 0; step < chain && candidate >= 0 && at - static_cast< std::size_t >( candidate ) <= window; ++step ) {
+					for( int step = 0;
+					     step < chain && candidate >= 0 && at - static_cast< std::size_t >( candidate ) <= window;
+					     ++step ) {
 						const std::size_t from   = static_cast< std::size_t >( candidate );
 						std::size_t       length = 0;
 						while( length < limit && bytes[ from + length ] == bytes[ at + length ] )
@@ -135,7 +144,8 @@ namespace p2sr {
 				}
 
 				if( best_length >= 3 ) {
-					put_match( bits, static_cast< std::uint32_t >( best_length ), static_cast< std::uint32_t >( best_distance ) );
+					put_match( bits, static_cast< std::uint32_t >( best_length ),
+					           static_cast< std::uint32_t >( best_distance ) );
 					for( std::size_t offset = 0; offset < best_length; ++offset )
 						insert( at + offset );
 					at += best_length;
@@ -178,8 +188,9 @@ namespace p2sr {
 			const int to_left  = std::abs( estimate - left );
 			const int to_up    = std::abs( estimate - up );
 			const int to_both  = std::abs( estimate - up_left );
-			return static_cast< std::uint8_t >( to_left <= to_up && to_left <= to_both ? left : to_up <= to_both ? up
-			                                                                                                     : up_left );
+			return static_cast< std::uint8_t >( to_left <= to_up && to_left <= to_both ? left
+			                                    : to_up <= to_both                     ? up
+			                                                                           : up_left );
 		}
 	}
 
@@ -213,10 +224,11 @@ namespace p2sr {
 					const int  left             = index >= 3 ? current[ index - 3 ] : 0;
 					const int  up               = above[ index ];
 					const int  up_left          = index >= 3 ? above[ index - 3 ] : 0;
-					const int  predicted        = filter == 1 ? left : filter == 2 ? up
-					                                               : filter == 3   ? ( left + up ) / 2
-					                                               : filter == 4   ? paeth( left, up, up_left )
-					                                                               : 0;
+					const int  predicted        = filter == 1   ? left
+					                              : filter == 2 ? up
+					                              : filter == 3 ? ( left + up ) / 2
+					                              : filter == 4 ? paeth( left, up, up_left )
+					                                            : 0;
 					const auto value            = static_cast< std::uint8_t >( current[ index ] - predicted );
 					filtered[ filter ][ index ] = value;
 					cost += value < 128 ? value : 256 - value;
@@ -234,7 +246,8 @@ namespace p2sr {
 		std::string header;
 		put_be32( header, static_cast< std::uint32_t >( width ) );
 		put_be32( header, static_cast< std::uint32_t >( height ) );
-		header += std::string{ '\x08', '\x02', '\x00', '\x00', '\x00' };  // 8-bit RGB, deflate, adaptive filters, not interlaced
+		header += std::string{ '\x08', '\x02', '\x00', '\x00',
+		                       '\x00' };  // 8-bit RGB, deflate, adaptive filters, not interlaced
 
 		std::string png{ "\x89PNG\r\n\x1A\n", 8 };
 		put_chunk( png, "IHDR", header );

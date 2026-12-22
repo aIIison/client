@@ -27,7 +27,8 @@ namespace p2sr::sdk {
 
 		// a name's case-sensitive symbol; its case-insensitive symbol is written to case_insensitive.
 		std::int32_t GetSymbolForStringCaseSensitive( std::int32_t& case_insensitive, const char* name, bool create ) {
-			return call_virtual< std::int32_t, std::int32_t&, const char*, bool >( this, symbol_for_string_case_slot, case_insensitive, name, create );
+			return call_virtual< std::int32_t, std::int32_t&, const char*, bool >( this, symbol_for_string_case_slot,
+			                                                                       case_insensitive, name, create );
 		}
 	};
 

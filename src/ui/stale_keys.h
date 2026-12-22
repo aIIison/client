@@ -59,7 +59,8 @@ namespace p2sr {
 		void screen_opened( ) noexcept {
 			for( std::atomic< std::uint8_t >& key : m_keys ) {
 				std::uint8_t state = key.load( std::memory_order_relaxed );
-				while( ( state & held ) && !( state & stale ) && !key.compare_exchange_weak( state, state | stale, std::memory_order_relaxed ) ) {
+				while( ( state & held ) && !( state & stale ) &&
+				       !key.compare_exchange_weak( state, state | stale, std::memory_order_relaxed ) ) {
 				}
 			}
 		}

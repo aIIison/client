@@ -79,6 +79,6 @@ namespace p2sr::demos {
 	// what the other player picked up too, in order, and with objects, where
 	// every cube and ball went, by tick. false when the demo isn't a coop one that
 	// could be read to its end.
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others = nullptr,
-	                   std::vector< object_place_t >* objects = nullptr );
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried,
+	                   std::vector< taken_t >* others = nullptr, std::vector< object_place_t >* objects = nullptr );
 }

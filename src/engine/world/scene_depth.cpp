@@ -16,13 +16,15 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool SceneDepth::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::IMaterialSystem* materials, ScreenLines* lines,
-	                          project_fn_t project, void* project_context, const char*& problem ) {
+	bool SceneDepth::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+	                          sdk::IMaterialSystem* materials, ScreenLines* lines, project_fn_t project,
+	                          void* project_context, const char*& problem ) {
 		problem = nullptr;
 		if( m_instance || m_call.installed( ) )
 			return false;
 		if( !signatures.view_models_call ) {
-			problem = "world overlay: the end of the 3D view isn't known on this OS; what a wall hides is drawn like the rest";
+			problem = "world overlay: the end of the 3D view isn't known on this OS; what a wall hides is drawn like "
+			          "the rest";
 			return false;
 		}
 		if( !lines || !project || !m_draw || !materials || !modules.m_client ) {
@@ -35,7 +37,8 @@ namespace p2sr {
 		{
 			const sdk::RenderContextRef context{ materials };
 			if( !context || !context->CallQueueKnown( modules.m_material_system ) ) {
-				problem = "world overlay: the material system's call queue wasn't recognised; what a wall hides is drawn like the rest";
+				problem = "world overlay: the material system's call queue wasn't recognised; what a wall hides is "
+				          "drawn like the rest";
 				return false;
 			}
 		}
@@ -44,7 +47,8 @@ namespace p2sr {
 		const Address call   = site ? site.add( signatures.xref_view_models_call ) : Address{ };
 		const Address target = call ? call.call_target( ) : Address{ };
 		if( !site || !modules.m_client.contains( target ) ) {
-			problem = "world overlay: the end of the 3D view (DrawViewModels) wasn't found; what a wall hides is drawn like the rest";
+			problem = "world overlay: the end of the 3D view (DrawViewModels) wasn't found; what a wall hides is drawn "
+			          "like the rest";
 			return false;
 		}
 
@@ -57,7 +61,8 @@ namespace p2sr {
 		m_project_context = project_context;
 		m_instance        = this;
 		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &DrawViewModels ) ) ) {
-			problem = "world overlay: the end of the 3D view couldn't be patched; what a wall hides is drawn like the rest";
+			problem =
+			    "world overlay: the end of the 3D view couldn't be patched; what a wall hides is drawn like the rest";
 			remove( );
 			return false;
 		}
@@ -95,8 +100,10 @@ namespace p2sr {
 		m_views.fetch_add( 1, std::memory_order_relaxed );
 		// the view's rect before Render scale shrinks it (docs/re/world_overlay.md).
 		const auto*         view  = static_cast< const sdk::CViewSetup* >( setup );
-		const screen_view_t area  = view ? screen_view_t{ static_cast< float >( view->m_nUnscaledX ), static_cast< float >( view->m_nUnscaledY ),
-                                                         static_cast< float >( view->m_nUnscaledWidth ), static_cast< float >( view->m_nUnscaledHeight ) }
+		const screen_view_t area  = view ? screen_view_t{ static_cast< float >( view->m_nUnscaledX ),
+                                                         static_cast< float >( view->m_nUnscaledY ),
+                                                         static_cast< float >( view->m_nUnscaledWidth ),
+                                                         static_cast< float >( view->m_nUnscaledHeight ) }
 		                                 : screen_view_t{ };
 		screen_frame_t*     frame = m_project( m_project_context, area );
 		if( !frame )

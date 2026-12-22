@@ -44,7 +44,8 @@ namespace p2sr::sar_import {
 		// a Settings row's values by place (FeatureSettings::places,
 		// set_places); null: the places are left out.
 		std::vector< settings::exception_t > ( *m_places )( void* context, const char* setting ){ };
-		bool ( *m_set_places )( void* context, const char* setting, const std::vector< settings::exception_t >& exceptions ){ };
+		bool ( *m_set_places )( void* context, const char* setting,
+		                        const std::vector< settings::exception_t >& exceptions ){ };
 
 		custom_actions::CustomActions* m_actions{ };
 		std::string                    m_user_data;

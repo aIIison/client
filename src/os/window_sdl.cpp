@@ -108,8 +108,9 @@ namespace p2sr::os {
 		const auto*         bytes = static_cast< const std::uint8_t* >( event );
 		const Address       fields{ event };
 		const std::uint32_t type = fields.at< std::uint32_t >( 0 );
-		if( type != sdl_window_event && type != sdl_key_down && type != sdl_key_up && type != sdl_text_input && type != sdl_mouse_motion &&
-		    type != sdl_mouse_button_down && type != sdl_mouse_button_up && type != sdl_mouse_wheel )
+		if( type != sdl_window_event && type != sdl_key_down && type != sdl_key_up && type != sdl_text_input &&
+		    type != sdl_mouse_motion && type != sdl_mouse_button_down && type != sdl_mouse_button_up &&
+		    type != sdl_mouse_wheel )
 			return 0;
 
 		// every kind used here keeps its window id at offset 8.
@@ -139,10 +140,11 @@ namespace p2sr::os {
 			int                 count = 0;
 			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
 				const std::uint8_t lead   = text[ index ];
-				const std::size_t  length = lead < 0x80 ? 1 : ( lead >> 5 ) == 0x6 ? 2
-				                                          : ( lead >> 4 ) == 0xE   ? 3
-				                                          : ( lead >> 3 ) == 0x1E  ? 4
-				                                                                   : 0;
+				const std::size_t  length = lead < 0x80             ? 1
+				                            : ( lead >> 5 ) == 0x6  ? 2
+				                            : ( lead >> 4 ) == 0xE  ? 3
+				                            : ( lead >> 3 ) == 0x1E ? 4
+				                                                    : 0;
 				if( length == 0 || index + length > 32 )
 					break;
 
@@ -182,7 +184,8 @@ namespace p2sr::os {
 				return 0;
 
 			constexpr std::int32_t buttons[]{ 0, 2, 1, 3, 4 };
-			input_event_t          click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down : input_kind_t::mouse_up );
+			input_event_t          click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down
+			                                                                    : input_kind_t::mouse_up );
 			click.m_button               = buttons[ button - 1 ];
 			click.m_x                    = fields.at< std::int32_t >( 20 );
 			click.m_y                    = fields.at< std::int32_t >( 24 );
@@ -197,7 +200,8 @@ namespace p2sr::os {
 				return 0;
 
 			input_event_t wheel = blank( input_kind_t::mouse_wheel );
-			wheel.m_wheel       = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches : notches );
+			wheel.m_wheel       = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches
+			                                                                                                  : notches );
 			events[ 0 ]         = wheel;
 			return 1;
 		}

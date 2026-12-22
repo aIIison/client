@@ -119,5 +119,6 @@ namespace p2sr::modpacks {
 	// game's layout) into <base>_dir.vpk and <base>_000.vpk. false, with
 	// error set and nothing left behind, when a file can't be read or they
 	// don't fit one archive.
-	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base, std::string& error );
+	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base,
+	                std::string& error );
 }

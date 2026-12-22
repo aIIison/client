@@ -89,7 +89,8 @@ namespace p2sr::viewsnaps {
 		return coop ? "amc" : "fullgame";
 	}
 
-	const snap_route_t* route_for( const std::vector< snap_route_t >& routes, const settings::here_t& here, const std::string& category ) {
+	const snap_route_t* route_for( const std::vector< snap_route_t >& routes, const settings::here_t& here,
+	                               const std::string& category ) {
 		for( const snap_route_t& route : routes ) {
 			if( route_holds( route, here, category ) )
 				return &route;

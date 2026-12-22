@@ -33,7 +33,8 @@ namespace p2sr::coop {
 		bool parse_words( const char* const* words, swap_message_t& message ) noexcept {
 			std::uint64_t request{ };
 			std::uint64_t steam_id{ };
-			if( !parse_id( words[ 0 ], 0xffffffffu, request ) || !parse_id( words[ 3 ], ~std::uint64_t{ }, steam_id ) || !words[ 1 ] || !words[ 2 ] )
+			if( !parse_id( words[ 0 ], 0xffffffffu, request ) || !parse_id( words[ 3 ], ~std::uint64_t{ }, steam_id ) ||
+			    !words[ 1 ] || !words[ 2 ] )
 				return false;
 
 			swap_message_t parsed{ };
@@ -47,7 +48,8 @@ namespace p2sr::coop {
 				return false;
 
 			std::size_t step = 0;
-			while( step < sizeof( step_words ) / sizeof( step_words[ 0 ] ) && std::strcmp( words[ 2 ], step_words[ step ] ) != 0 )
+			while( step < sizeof( step_words ) / sizeof( step_words[ 0 ] ) &&
+			       std::strcmp( words[ 2 ], step_words[ step ] ) != 0 )
 				++step;
 			if( step == sizeof( step_words ) / sizeof( step_words[ 0 ] ) )
 				return false;
@@ -62,7 +64,8 @@ namespace p2sr::coop {
 		}
 	}
 
-	std::size_t format_swap_message( const swap_message_t& message, char separator, char* buffer, std::size_t size ) noexcept {
+	std::size_t format_swap_message( const swap_message_t& message, char separator, char* buffer,
+	                                 std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return 0;
 
@@ -70,8 +73,9 @@ namespace p2sr::coop {
 		int        written{ -1 };
 		if( message.m_request && message.m_steam_id && step < sizeof( step_words ) / sizeof( step_words[ 0 ] ) ) {
 			const char side = message.m_asker == swap_asker_t::host ? 'h' : 'g';
-			written         = std::snprintf( buffer, size, "%u%c%c%c%s%c%llu", static_cast< unsigned >( message.m_request ), separator, side, separator, step_words[ step ],
-			                                 separator, static_cast< unsigned long long >( message.m_steam_id ) );
+			written = std::snprintf( buffer, size, "%u%c%c%c%s%c%llu", static_cast< unsigned >( message.m_request ),
+			                         separator, side, separator, step_words[ step ], separator,
+			                         static_cast< unsigned long long >( message.m_steam_id ) );
 		}
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			buffer[ 0 ] = '\0';
@@ -115,7 +119,8 @@ namespace p2sr::coop {
 
 	bool HostSwap::complete( ) const noexcept {
 		const swap_actions_t& a = m_actions;
-		return a.m_send && a.m_post && a.m_read && a.m_steam_id && a.m_leave && a.m_host && a.m_invite && a.m_join && a.m_invites;
+		return a.m_send && a.m_post && a.m_read && a.m_steam_id && a.m_leave && a.m_host && a.m_invite && a.m_join &&
+		       a.m_invites;
 	}
 
 	bool HostSwap::linked( ) const noexcept {
@@ -216,7 +221,8 @@ namespace p2sr::coop {
 		if( !format_swap_message( { m_request, asker, step, own }, host ? ' ' : '.', text, sizeof( text ) ) )
 			return false;
 
-		return host ? m_actions.m_send && m_actions.m_send( m_actions.m_context, text ) : m_actions.m_post && m_actions.m_post( m_actions.m_context, text );
+		return host ? m_actions.m_send && m_actions.m_send( m_actions.m_context, text )
+		            : m_actions.m_post && m_actions.m_post( m_actions.m_context, text );
 	}
 
 	// a new link, or the link gone: the handshake starts over. a swap that
@@ -238,7 +244,8 @@ namespace p2sr::coop {
 		if( m_phase == swap_phase_t::agreed && m_frame.m_role == coop_role_t::none ) {
 			notice( "The host swap didn't get through: your partner hosts again and invites you back" );
 			start_joining( true );
-		} else if( m_phase == swap_phase_t::asking || m_phase == swap_phase_t::asked || m_phase == swap_phase_t::agreed )
+		} else if( m_phase == swap_phase_t::asking || m_phase == swap_phase_t::asked ||
+		           m_phase == swap_phase_t::agreed )
 			finish( "The host swap is off: the coop link to your partner dropped" );
 		// the host has the setting itself (the engine reads a guest's setting
 		// only for a name the host has); a guest clears a value of an older
@@ -299,7 +306,8 @@ namespace p2sr::coop {
 			enter( swap_phase_t::asked );
 			{
 				char text[ 160 ];
-				std::snprintf( text, sizeof( text ), "%s wants to swap who hosts: press Swap host in the pause menu too", partner_name( ) );
+				std::snprintf( text, sizeof( text ),
+				               "%s wants to swap who hosts: press Swap host in the pause menu too", partner_name( ) );
 				notice( text );
 			}
 			return;
@@ -312,7 +320,8 @@ namespace p2sr::coop {
 				start_hosting( false );
 			} else if( ours && ( message.m_step == swap_step_t::decline || message.m_step == swap_step_t::cancel ) ) {
 				char text[ 128 ];
-				std::snprintf( text, sizeof( text ), "The host swap is off: %s didn't press Swap host, or can't swap now", partner_name( ) );
+				std::snprintf( text, sizeof( text ),
+				               "The host swap is off: %s didn't press Swap host, or can't swap now", partner_name( ) );
 				finish( text );
 			} else if( message.m_step == swap_step_t::ask && message.m_asker == partner && own == swap_asker_t::host ) {
 				// both asked at once: both agree. the guest's ask goes on,
@@ -407,9 +416,8 @@ namespace p2sr::coop {
 	void HostSwap::set_target( ) {
 		const lobby_state_t* lobby     = m_frame.m_lobby;
 		const bool           challenge = lobby && std::strcmp( lobby->m_mode, "coop_challenge" ) == 0;
-		const char*          map       = m_frame.m_map && m_frame.m_map[ 0 ] ? m_frame.m_map : lobby ? lobby->m_map
-		                                                                                             : "";
-		m_mode                         = challenge ? lobby_mode_t::challenge : lobby_mode_t::campaign;
+		const char*          map = m_frame.m_map && m_frame.m_map[ 0 ] ? m_frame.m_map : lobby ? lobby->m_map : "";
+		m_mode                   = challenge ? lobby_mode_t::challenge : lobby_mode_t::campaign;
 		copy_text( m_map, challenge && map[ 0 ] ? map : "default" );
 	}
 
@@ -430,7 +438,8 @@ namespace p2sr::coop {
 
 		enter( swap_phase_t::handing_over );
 		char text[ 128 ];
-		std::snprintf( text, sizeof( text ), "Swapping hosts: %s hosts a new session and invites you", partner_name( ) );
+		std::snprintf( text, sizeof( text ), "Swapping hosts: %s hosts a new session and invites you",
+		               partner_name( ) );
 		notice( text );
 	}
 
@@ -446,7 +455,8 @@ namespace p2sr::coop {
 		leave( );
 		if( !fallback ) {
 			char text[ 128 ];
-			std::snprintf( text, sizeof( text ), "Swapping hosts: you host a new session and %s joins you", partner_name( ) );
+			std::snprintf( text, sizeof( text ), "Swapping hosts: you host a new session and %s joins you",
+			               partner_name( ) );
 			notice( text );
 		}
 	}
@@ -467,7 +477,8 @@ namespace p2sr::coop {
 	// engine says the player is off the server.
 	void HostSwap::leave( ) {
 		m_closing = m_frame.m_lobby && m_frame.m_lobby->m_role != lobby_role_t::none;
-		if( m_frame.m_role != coop_role_t::none && m_actions.m_disconnect && m_actions.m_disconnect( m_actions.m_context ) )
+		if( m_frame.m_role != coop_role_t::none && m_actions.m_disconnect &&
+		    m_actions.m_disconnect( m_actions.m_context ) )
 			return;
 		close_session( );
 	}
@@ -527,7 +538,8 @@ namespace p2sr::coop {
 				if( m_actions.m_hosting )
 					m_actions.m_hosting( m_actions.m_context );
 				if( !invited ) {
-					std::snprintf( text, sizeof( text ), "The invite to %s didn't go out: invite them from the coop lobby", partner_name( ) );
+					std::snprintf( text, sizeof( text ),
+					               "The invite to %s didn't go out: invite them from the coop lobby", partner_name( ) );
 					notice( text );
 				}
 				changed( );
@@ -538,13 +550,15 @@ namespace p2sr::coop {
 		default:
 			if( role == lobby_role_t::host && lobby->m_partner ) {
 				std::snprintf( text, sizeof( text ),
-				               m_fallback ? "The host swap didn't finish: you host again and %s joined you" : "You host now and %s joined you: start when you're both ready",
+				               m_fallback ? "The host swap didn't finish: you host again and %s joined you"
+				                          : "You host now and %s joined you: start when you're both ready",
 				               partner_name( ) );
 				finish( text );
 			} else if( role != lobby_role_t::host ) {
 				finish( "The host swap ended: the new session closed" );
 			} else if( m_elapsed >= join_seconds ) {
-				std::snprintf( text, sizeof( text ), "%s didn't join: invite them again from the coop lobby", partner_name( ) );
+				std::snprintf( text, sizeof( text ), "%s didn't join: invite them again from the coop lobby",
+				               partner_name( ) );
 				finish( text );
 			}
 			return;
@@ -556,11 +570,13 @@ namespace p2sr::coop {
 		// player takes its invite. the former host couldn't host again
 		// either: nothing more to try by itself.
 		if( m_fallback ) {
-			std::snprintf( text, sizeof( text ), "The host swap failed: create the lobby again and invite %s", partner_name( ) );
+			std::snprintf( text, sizeof( text ), "The host swap failed: create the lobby again and invite %s",
+			               partner_name( ) );
 			finish( text );
 			return;
 		}
-		std::snprintf( text, sizeof( text ), "Couldn't create the session: %s hosts again and invites you back", partner_name( ) );
+		std::snprintf( text, sizeof( text ), "Couldn't create the session: %s hosts again and invites you back",
+		               partner_name( ) );
 		notice( text );
 		start_joining( true );
 	}
@@ -578,7 +594,8 @@ namespace p2sr::coop {
 			const std::size_t count = m_actions.m_invites( m_actions.m_context, invites, invite_capacity );
 			// newest last: the newest from the partner that wasn't tried.
 			for( std::size_t index = count; index-- > 0; ) {
-				if( invites[ index ].m_from != m_partner_id || !invites[ index ].m_lobby || invites[ index ].m_lobby == m_tried )
+				if( invites[ index ].m_from != m_partner_id || !invites[ index ].m_lobby ||
+				    invites[ index ].m_lobby == m_tried )
 					continue;
 				if( m_actions.m_join( m_actions.m_context, invites[ index ].m_lobby ) ) {
 					m_tried = invites[ index ].m_lobby;
@@ -588,7 +605,10 @@ namespace p2sr::coop {
 			}
 		} else if( m_step == 1 ) {
 			if( role == lobby_role_t::guest ) {
-				std::snprintf( text, sizeof( text ), m_fallback ? "The host swap didn't finish: %s hosts again and you joined them" : "%s hosts now and you joined them", partner_name( ) );
+				std::snprintf( text, sizeof( text ),
+				               m_fallback ? "The host swap didn't finish: %s hosts again and you joined them"
+				                          : "%s hosts now and you joined them",
+				               partner_name( ) );
 				finish( text );
 				return;
 			}
@@ -600,13 +620,15 @@ namespace p2sr::coop {
 			return;
 
 		if( m_fallback ) {
-			std::snprintf( text, sizeof( text ), "The host swap failed: invite %s again from the coop lobby", partner_name( ) );
+			std::snprintf( text, sizeof( text ), "The host swap failed: invite %s again from the coop lobby",
+			               partner_name( ) );
 			finish( text );
 			return;
 		}
 		// the new session never came: this player hosts again and invites
 		// the partner back, so neither is left without a host.
-		std::snprintf( text, sizeof( text ), "%s's session didn't come: you host again and invite them back", partner_name( ) );
+		std::snprintf( text, sizeof( text ), "%s's session didn't come: you host again and invite them back",
+		               partner_name( ) );
 		notice( text );
 		start_hosting( true );
 	}
@@ -627,7 +649,8 @@ namespace p2sr::coop {
 		case swap_phase_t::asking:
 			if( m_elapsed >= ask_seconds ) {
 				speak( m_asker, swap_step_t::cancel );
-				std::snprintf( text, sizeof( text ), "%s didn't press Swap host: the host swap is off", partner_name( ) );
+				std::snprintf( text, sizeof( text ), "%s didn't press Swap host: the host swap is off",
+				               partner_name( ) );
 				finish( text );
 			}
 			break;
@@ -695,7 +718,10 @@ namespace p2sr::coop {
 			case swap_blocker_t::none:
 				view.m_shown   = true;
 				view.m_can_act = true;
-				std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s hosts instead once you both press it" : "You host instead once you and %s press it", partner_name( ) );
+				std::snprintf( view.m_note, sizeof( view.m_note ),
+				               host ? "%s hosts instead once you both press it"
+				                    : "You host instead once you and %s press it",
+				               partner_name( ) );
 				return;
 			// where a swap never can be, there is no entry.
 			case swap_blocker_t::not_coop:
@@ -738,20 +764,24 @@ namespace p2sr::coop {
 			view.m_shown   = true;
 			view.m_can_act = true;
 			copy_text( view.m_title, "Cancel host swap" );
-			std::snprintf( view.m_note, sizeof( view.m_note ), "Waiting for %s to press Swap host too", partner_name( ) );
+			std::snprintf( view.m_note, sizeof( view.m_note ), "Waiting for %s to press Swap host too",
+			               partner_name( ) );
 			return;
 		case swap_phase_t::asked:
 			view.m_shown   = true;
 			view.m_can_act = true;
 			copy_text( view.m_title, "Swap host" );
-			std::snprintf( view.m_note, sizeof( view.m_note ), host ? "%s pressed it: press it too and they host. The run ends" : "%s pressed it: press it too and you host. The run ends",
+			std::snprintf( view.m_note, sizeof( view.m_note ),
+			               host ? "%s pressed it: press it too and they host. The run ends"
+			                    : "%s pressed it: press it too and you host. The run ends",
 			               partner_name( ) );
 			return;
 		default:
 			view.m_shown   = true;
 			view.m_waiting = true;
 			copy_text( view.m_title, "Swapping hosts" );
-			copy_text( view.m_note, m_phase == swap_phase_t::agreed ? "Waiting for the host to start it" : "Both of you go to a new session" );
+			copy_text( view.m_note, m_phase == swap_phase_t::agreed ? "Waiting for the host to start it"
+			                                                        : "Both of you go to a new session" );
 			return;
 		}
 	}
@@ -760,11 +790,14 @@ namespace p2sr::coop {
 		if( !print )
 			return;
 
-		static constexpr const char* phases[]{ "idle", "asking", "asked", "agreed", "handing over", "hosting", "joining" };
+		static constexpr const char* phases[]{ "idle",         "asking",  "asked",  "agreed",
+		                                       "handing over", "hosting", "joining" };
 		const char*                  why = unavailable( );
 		char                         line[ 320 ];
-		std::snprintf( line, sizeof( line ), "[p2sr]   coop host swap: %s%s; %s%s", phases[ static_cast< std::size_t >( m_phase ) ], m_fallback ? " (falling back)" : "",
-		               why[ 0 ] ? "not offered: " : "offered: Swap host in the pause menu or p2sr_coop_swap_host", why );
+		std::snprintf( line, sizeof( line ), "[p2sr]   coop host swap: %s%s; %s%s",
+		               phases[ static_cast< std::size_t >( m_phase ) ], m_fallback ? " (falling back)" : "",
+		               why[ 0 ] ? "not offered: " : "offered: Swap host in the pause menu or p2sr_coop_swap_host",
+		               why );
 		print( context, line );
 		if( m_result[ 0 ] ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]     last host swap: %s", m_result );

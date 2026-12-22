@@ -27,7 +27,9 @@ namespace p2sr::cm {
 		    "this is a development build",
 		    "the game was started with instant savestates",
 		};
-		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a phrase" );
+		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) ==
+		                   static_cast< std::size_t >( run_mode::reason_t::count ),
+		               "every reason needs a phrase" );
 
 		// what clears each reason, in the same order: the pre-run check
 		// (the run badge) has a button for most of them.
@@ -48,7 +50,9 @@ namespace p2sr::cm {
 		    "Use a release build",
 		    "Restart for runs from the pre-run check",
 		};
-		static_assert( sizeof( fix_phrases ) / sizeof( fix_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a fix" );
+		static_assert( sizeof( fix_phrases ) / sizeof( fix_phrases[ 0 ] ) ==
+		                   static_cast< std::size_t >( run_mode::reason_t::count ),
+		               "every reason needs a fix" );
 
 		constexpr std::size_t no_reason = static_cast< std::size_t >( run_mode::reason_t::count );
 
@@ -66,7 +70,8 @@ namespace p2sr::cm {
 
 		constexpr const char* test_phrase    = "test runs never go to the boards";
 		constexpr const char* untimed_phrase = "the client didn't time this run";
-		constexpr const char* unblocked_text = "The game's own upload couldn't be blocked, so it may still submit this run";
+		constexpr const char* unblocked_text =
+		    "The game's own upload couldn't be blocked, so it may still submit this run";
 		constexpr const char* submitted_text = "The game submits it to the boards";
 		constexpr const char* marked_text    = "Not submitted: the game still counts this session as cheated";
 		constexpr const char* kept_back_text = "Not submitted to the boards";
@@ -155,8 +160,10 @@ namespace p2sr::cm {
 		view.m_previous_pb = input.m_previous_pb;
 		timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
 		display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
-		view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta, sizeof( view.m_delta ), view.m_behind );
-		view.m_new_pb    = counts && input.m_saved && ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
+		view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta,
+		                                        sizeof( view.m_delta ), view.m_behind );
+		view.m_new_pb    = counts && input.m_saved &&
+		                ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
 		// the PB that still stands is just "PB"; a new one makes it the previous.
 		copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
 
@@ -173,12 +180,16 @@ namespace p2sr::cm {
 		else if( !view.m_golds_shown )
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu split%s", input.m_split_count, plural );
 		else if( !counts || !input.m_saved )
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No golds saved \xC2\xB7 %zu split%s", input.m_split_count, plural );
+			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No golds saved \xC2\xB7 %zu split%s",
+			               input.m_split_count, plural );
 		else if( golds == 0 )
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s", input.m_split_count, plural );
+			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s",
+			               input.m_split_count, plural );
 		else
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds, golds == 1 ? "" : "s", input.m_split_count, plural );
-		display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds,
+			               golds == 1 ? "" : "s", input.m_split_count, plural );
+		display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best,
+		                      sizeof( view.m_sum_of_best ) );
 
 		// each split; a gold one only marked as such when the attempt counts,
 		// as only then is it kept. the golds themselves are the Best
@@ -236,7 +247,8 @@ namespace p2sr::cm {
 			copy_text( view.m_boards, kept_back_text );
 	}
 
-	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count, std::int32_t final_ticks, finish_view_t& view ) noexcept {
+	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count,
+	                     std::int32_t final_ticks, finish_view_t& view ) noexcept {
 		for( std::size_t index = 0; index < view.m_split_count; ++index ) {
 			finish_split_t&    row       = view.m_splits[ index ];
 			const split_t*     reference = splits ? timer::find_split( splits, count, row.m_split ) : nullptr;
@@ -252,7 +264,9 @@ namespace p2sr::cm {
 			row.m_behind = row.m_compared && centiseconds > 0;
 		}
 
-		std::snprintf( view.m_gap_label, sizeof( view.m_gap_label ), "Gap to %s", timer::comparison_short_label( comparison ) );
-		view.m_has_gap = display::format_gap( view.m_ticks, final_ticks, view.m_gap, sizeof( view.m_gap ), view.m_gap_behind );
+		std::snprintf( view.m_gap_label, sizeof( view.m_gap_label ), "Gap to %s",
+		               timer::comparison_short_label( comparison ) );
+		view.m_has_gap = display::format_gap( view.m_ticks, final_ticks, view.m_gap, sizeof( view.m_gap ),
+		                                      view.m_gap_behind );
 	}
 }

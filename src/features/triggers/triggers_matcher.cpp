@@ -25,9 +25,12 @@ namespace p2sr::triggers {
 		m_events   = &events;
 		m_listener = listener;
 
-		const bool added = events.add_listener< level_start_event_t >( &on_level_start_event, this ) && events.add_listener< level_end_event_t >( &on_level_end_event, this ) &&
-		                   events.add_listener< portal_placed_event_t >( &on_portal_event, this ) && events.add_listener< cm_flags_event_t >( &on_flags_event, this ) &&
-		                   events.add_listener< frame_event_t >( &on_frame_event, this ) && events.add_listener< crouch_fly_event_t >( &on_crouch_fly_event, this );
+		const bool added = events.add_listener< level_start_event_t >( &on_level_start_event, this ) &&
+		                   events.add_listener< level_end_event_t >( &on_level_end_event, this ) &&
+		                   events.add_listener< portal_placed_event_t >( &on_portal_event, this ) &&
+		                   events.add_listener< cm_flags_event_t >( &on_flags_event, this ) &&
+		                   events.add_listener< frame_event_t >( &on_frame_event, this ) &&
+		                   events.add_listener< crouch_fly_event_t >( &on_crouch_fly_event, this );
 		if( !added )
 			remove( );
 		else
@@ -103,7 +106,8 @@ namespace p2sr::triggers {
 
 	const char* finish_name( const trigger_set_t& set ) noexcept {
 		for( const rule_t& rule : set.m_rules ) {
-			if( ( rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action ) == action_t::stop && !rule.m_name.empty( ) )
+			if( ( rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action ) == action_t::stop &&
+			    !rule.m_name.empty( ) )
 				return rule.m_name.c_str( );
 		}
 
@@ -140,11 +144,14 @@ namespace p2sr::triggers {
 		}
 
 		if( !this->set( set, coop, category ) )
-			std::snprintf( m_status, sizeof( m_status ), "%s for %s has more than %u rules", set.m_name.c_str( ), map, static_cast< unsigned >( max_rules ) );
+			std::snprintf( m_status, sizeof( m_status ), "%s for %s has more than %u rules", set.m_name.c_str( ), map,
+			               static_cast< unsigned >( max_rules ) );
 		else if( !m_active )
-			std::snprintf( m_status, sizeof( m_status ), "%s for %s doesn't apply here (coop or category)", set.m_name.c_str( ), map );
+			std::snprintf( m_status, sizeof( m_status ), "%s for %s doesn't apply here (coop or category)",
+			               set.m_name.c_str( ), map );
 		else
-			std::snprintf( m_status, sizeof( m_status ), "%s for %s, %u rules", set.m_name.c_str( ), map, static_cast< unsigned >( set.m_rules.size( ) ) );
+			std::snprintf( m_status, sizeof( m_status ), "%s for %s, %u rules", set.m_name.c_str( ), map,
+			               static_cast< unsigned >( set.m_rules.size( ) ) );
 		return true;
 	}
 
@@ -275,7 +282,8 @@ namespace p2sr::triggers {
 
 		for( std::size_t index = 0; index < m_set.m_rules.size( ); ++index ) {
 			const rule_t& rule = m_set.m_rules[ index ];
-			if( rule.m_kind == rule_kind_t::portal && ( rule.m_portal == -1 || rule.m_portal == portal ) && eligible( index, player ) && in_zone( rule.m_zone, position ) )
+			if( rule.m_kind == rule_kind_t::portal && ( rule.m_portal == -1 || rule.m_portal == portal ) &&
+			    eligible( index, player ) && in_zone( rule.m_zone, position ) )
 				fire( index, tick );
 		}
 	}

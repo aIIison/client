@@ -51,7 +51,8 @@ namespace p2sr {
 
 		// IConsoleDisplayFunc, in its VMT order. color is a Source Color:
 		// red, green, blue, alpha bytes.
-		static void P2SR_THISCALL_HOOK ColorPrint( display_t* self P2SR_EDX, const std::uint8_t* color, const char* text );
+		static void P2SR_THISCALL_HOOK ColorPrint( display_t* self P2SR_EDX, const std::uint8_t* color,
+		                                           const char* text );
 		static void P2SR_THISCALL_HOOK Print( display_t* self P2SR_EDX, const char* text );
 		static void P2SR_THISCALL_HOOK DPrint( display_t* self P2SR_EDX, const char* text );
 		// the console's text for a dump; the capture keeps none for the engine.
@@ -76,6 +77,7 @@ namespace p2sr {
 	// completion function. game thread only: the function may look through
 	// the game's files, so only when the typed line changes.
 	using console_argument_visit_fn_t = void ( * )( void* context, const char* line );
-	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit, void* context );
+	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit,
+	                              void* context );
 
 }

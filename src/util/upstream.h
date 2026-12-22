@@ -65,7 +65,8 @@ namespace p2sr::upstream {
 
 	// fresh becomes target, the old target moved aside to old first and
 	// put back if that fails; false with the reason.
-	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old, std::string& problem );
+	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old,
+	                     std::string& problem );
 
 	// what install did.
 	struct install_t {
@@ -88,7 +89,8 @@ namespace p2sr::upstream {
 	// a feature's half of update: latest's files fetched (staging is an
 	// empty folder for them) and converted into fresh, a folder that
 	// doesn't exist yet, manifest included. false with the reason.
-	using convert_fn_t = bool ( * )( const options_t& options, const commit_t& latest, const std::string& staging, const std::string& fresh, std::string& problem );
+	using convert_fn_t = bool ( * )( const options_t& options, const commit_t& latest, const std::string& staging,
+	                                 const std::string& fresh, std::string& problem );
 
 	// at most once per update_interval (<folder>/update.json keeps the last
 	// check, failed ones too), asks GitHub for repo's latest commit; when it
@@ -96,7 +98,8 @@ namespace p2sr::upstream {
 	// beside it and it replaces <folder>/base as a whole. any failure leaves
 	// the installed set as it was. nothing else in folder is read or
 	// written. blocking: call it on a worker.
-	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options, result_t& result );
+	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options,
+	             result_t& result );
 
 	// runs a feature's install once on a worker, then its update when given
 	// options, so startup never waits on disk or the network.
@@ -112,7 +115,8 @@ namespace p2sr::upstream {
 
 		// false when the worker couldn't start (result( ) says why) or one
 		// still runs. update is copied; null makes no network request.
-		bool start( install_fn_t install, update_fn_t update_fn, const char* shipped, const char* user_data, const options_t* update );
+		bool start( install_fn_t install, update_fn_t update_fn, const char* shipped, const char* user_data,
+		            const options_t* update );
 
 		// cancels a download and waits for the worker; the results stay. safe to call twice.
 		void stop( );

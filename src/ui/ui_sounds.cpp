@@ -26,16 +26,7 @@ namespace p2sr {
 		};
 
 		constexpr const char* sound_names[ ui_sound_count ]{
-		    "error",
-		    "success",
-		    "back",
-		    "toggle_on",
-		    "toggle_off",
-		    "click",
-		    "step",
-		    "open",
-		    "close",
-		    "hover",
+		    "error", "success", "back", "toggle_on", "toggle_off", "click", "step", "open", "close", "hover",
 		};
 
 		// the click actions that leave or cancel.
@@ -79,8 +70,7 @@ namespace p2sr {
 		// before the click here.
 		class SoundListener final : public Rml::EventListener {
 		public:
-			explicit SoundListener( UiSounds& sounds )
-			    : m_sounds{ sounds } {
+			explicit SoundListener( UiSounds& sounds ) : m_sounds{ sounds } {
 			}
 
 			void ProcessEvent( Rml::Event& event ) override {
@@ -105,7 +95,9 @@ namespace p2sr {
 
 				const Rml::String   action = element->GetAttribute< Rml::String >( "data-event-click", "" );
 				const Rml::Element* toggle = toggle_of( element );
-				m_sounds.request( click_sound( action.c_str( ), toggle != nullptr, toggle && toggle->IsClassSet( "on" ) ), ui_clock( ) );
+				m_sounds.request(
+				    click_sound( action.c_str( ), toggle != nullptr, toggle && toggle->IsClassSet( "on" ) ),
+				    ui_clock( ) );
 			}
 
 			void OnDetach( Rml::Element* ) override {
@@ -202,7 +194,8 @@ namespace p2sr {
 
 		ui_sound_t      sound{ };
 		const play_fn_t player = m_player.load( std::memory_order_acquire );
-		if( !first_sound( m_pending.exchange( 0, std::memory_order_acquire ), sound ) || !player || !enabled( ) || volume( ) <= 0.0f )
+		if( !first_sound( m_pending.exchange( 0, std::memory_order_acquire ), sound ) || !player || !enabled( ) ||
+		    volume( ) <= 0.0f )
 			return;
 
 		player( m_context.load( std::memory_order_relaxed ), sound, ui_sound_file( sound ), volume( ) );

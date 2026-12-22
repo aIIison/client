@@ -42,7 +42,8 @@ namespace p2sr::demos {
 	// are fed by the reader (read_presses) and by the tests.
 	class PressTracker {
 	public:
-		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value, bool from_baseline );
+		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value,
+		           bool from_baseline );
 		// the packet on a server tick is read: its changes go to changes.
 		void packet( std::int32_t tick, std::vector< press_change_t >& changes );
 

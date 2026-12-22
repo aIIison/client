@@ -144,7 +144,8 @@ namespace p2sr::os {
 
 		for( HMODULE module : modules ) {
 			const std::string   path = file_name( module );
-			const module_info_t information{ reinterpret_cast< std::uintptr_t >( module ), image_size( module ), path.c_str( ) };
+			const module_info_t information{ reinterpret_cast< std::uintptr_t >( module ), image_size( module ),
+			                                 path.c_str( ) };
 			if( !callback( information, context ) )
 				return;
 		}
@@ -160,7 +161,9 @@ namespace p2sr::os {
 
 	std::uintptr_t module_containing( const void* address ) noexcept {
 		HMODULE module{ };
-		if( !address || !GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast< const wchar_t* >( address ), &module ) )
+		if( !address ||
+		    !GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+		                         static_cast< const wchar_t* >( address ), &module ) )
 			return 0;
 
 		return reinterpret_cast< std::uintptr_t >( module );

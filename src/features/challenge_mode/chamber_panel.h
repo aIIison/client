@@ -325,7 +325,8 @@ namespace p2sr::cm {
 		// whether a board row has a button, and its next one in the row's
 		// order from button (-1 before the first) by step; -1 when none.
 		bool         has_button( const boards::board_row_t& row, board_button_t button ) const noexcept;
-		std::int32_t next_button( const boards::board_row_t& row, std::int32_t button, std::int32_t step ) const noexcept;
+		std::int32_t next_button( const boards::board_row_t& row, std::int32_t button,
+		                          std::int32_t step ) const noexcept;
 		void         press( const boards::board_row_t& row, board_button_t button );
 		bool         start_practice( std::int64_t demo );
 		void         build_stats( );
@@ -352,25 +353,25 @@ namespace p2sr::cm {
 		detail_t                                                          m_detail{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
-		bool                                                              m_has_board{ };                    // the Board tab shows
-		bool                                                              m_can_compare{ };                  // its rows have Compare
-		bool                                                              m_can_practice{ };                 // its coop rows have Practice with this partner
-		std::int32_t                                                      m_tab{ };                          // a panel_tab_t
-		setting_id_t                                                      m_tab_setting{ invalid_setting };  // board_tab_setting
-		std::int32_t                                                      m_focus{ -1 };                     // a panel_focus_t
-		std::int32_t                                                      m_board_button{ };                 // a board_button_t, on a focused row
-		bool                                                              m_board_coop{ };                   // the board's runs are coop: its robots' key shows
-		std::int32_t                                                      m_waiting{ };                      // for the boards: 1 the PB history, 2 the numbers too
-		attempts::StatsView                                               m_stats;                           // built only while its tab shows
-		boards::board_panel_t                                             m_panel{ };
-		board_window_t                                                    m_window{ };
-		std::size_t                                                       m_window_count{ 1 };
-		bool                                                              m_fresh{ true };     // the board opens anew: around the player's place
-		std::int64_t                                                      m_practice_demo{ };  // practice_waiting
-		std::vector< std::uint64_t >                                      m_friends;           // sorted; read as the board opens
-		choice_row_t                                                      m_compare{ };
-		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists
-		Dropdown                                                          m_dropdown;
-		AvatarCache                                                       m_avatars;  // the board's runners' pictures, while the board shows
+		bool                                                              m_has_board{ };    // the Board tab shows
+		bool                                                              m_can_compare{ };  // its rows have Compare
+		bool                         m_can_practice{ };                 // its coop rows have Practice with this partner
+		std::int32_t                 m_tab{ };                          // a panel_tab_t
+		setting_id_t                 m_tab_setting{ invalid_setting };  // board_tab_setting
+		std::int32_t                 m_focus{ -1 };                     // a panel_focus_t
+		std::int32_t                 m_board_button{ };                 // a board_button_t, on a focused row
+		bool                         m_board_coop{ };  // the board's runs are coop: its robots' key shows
+		std::int32_t                 m_waiting{ };     // for the boards: 1 the PB history, 2 the numbers too
+		attempts::StatsView          m_stats;          // built only while its tab shows
+		boards::board_panel_t        m_panel{ };
+		board_window_t               m_window{ };
+		std::size_t                  m_window_count{ 1 };
+		bool                         m_fresh{ true };     // the board opens anew: around the player's place
+		std::int64_t                 m_practice_demo{ };  // practice_waiting
+		std::vector< std::uint64_t > m_friends;           // sorted; read as the board opens
+		choice_row_t                 m_compare{ };
+		std::size_t                  m_compare_count{ };  // 1 while the setting exists
+		Dropdown                     m_dropdown;
+		AvatarCache                  m_avatars;  // the board's runners' pictures, while the board shows
 	};
 }

@@ -20,18 +20,19 @@ namespace p2sr::viewsnaps {
 			char*       m_text;
 			std::size_t m_size;
 		} texts[]{
-		    { "title", m_title, sizeof( m_title ) },
-		    { "count", m_count, sizeof( m_count ) },
-		    { "label", m_label, sizeof( m_label ) },
-		    { "move", m_move, sizeof( m_move ) },
-		    { "aim", m_aim, sizeof( m_aim ) },
-		    { "lock", m_lock, sizeof( m_lock ) },
+		    { "title", m_title, sizeof( m_title ) }, { "count", m_count, sizeof( m_count ) },
+		    { "label", m_label, sizeof( m_label ) }, { "move", m_move, sizeof( m_move ) },
+		    { "aim", m_aim, sizeof( m_aim ) },       { "lock", m_lock, sizeof( m_lock ) },
 		    { "note", m_note, sizeof( m_note ) },
 		};
 		const struct {
 			const char* m_name;
 			bool*       m_value;
-		} toggles[]{ { "has_count", &m_has_count }, { "has_move", &m_has_move }, { "has_aim", &m_has_aim }, { "has_lock", &m_has_lock }, { "has_note", &m_has_note } };
+		} toggles[]{ { "has_count", &m_has_count },
+		             { "has_move", &m_has_move },
+		             { "has_aim", &m_has_aim },
+		             { "has_lock", &m_has_lock },
+		             { "has_note", &m_has_note } };
 		bool bound = true;
 		for( const auto& text : texts )
 			bound = bound && ui.bind_text( m_model, text.m_name, text.m_text, text.m_size );
@@ -39,7 +40,8 @@ namespace p2sr::viewsnaps {
 			bound = bound && ui.bind_toggle( m_model, toggle.m_name, toggle.m_value );
 
 		// the bottom left corner, in from the edges as the status chips are from theirs; a player who moved it keeps their place.
-		const hud::hud_element_t element{ element_id, document, "Viewsnap hint", hud::margin_x, -hud::margin_y, true, hud::anchor_t::bottom_left };
+		const hud::hud_element_t element{ element_id,     document, "Viewsnap hint",           hud::margin_x,
+		                                  -hud::margin_y, true,     hud::anchor_t::bottom_left };
 		if( !bound || !registry.add( element ) ) {
 			remove( );
 			return false;

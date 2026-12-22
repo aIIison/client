@@ -36,7 +36,8 @@ namespace p2sr::os {
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {
 		SYSTEMTIME time{ };
 		GetLocalTime( &time );
-		std::snprintf( out, sizeof( out ), "%02u:%02u:%02u.%03u", time.wHour, time.wMinute, time.wSecond, time.wMilliseconds );
+		std::snprintf( out, sizeof( out ), "%02u:%02u:%02u.%03u", time.wHour, time.wMinute, time.wSecond,
+		               time.wMilliseconds );
 	}
 
 	std::int64_t local_offset_seconds( std::int64_t unix_time ) noexcept {
@@ -50,12 +51,15 @@ namespace p2sr::os {
 	}
 
 	bool append_file( const std::string& path, const char* data, std::size_t size ) {
-		const HANDLE file = CreateFileW( to_wide_path( path ).c_str( ), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr );
+		const HANDLE file = CreateFileW( to_wide_path( path ).c_str( ), FILE_APPEND_DATA,
+		                                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
+		                                 FILE_ATTRIBUTE_NORMAL, nullptr );
 		if( file == INVALID_HANDLE_VALUE )
 			return false;
 
 		DWORD      written{ };
-		const bool ok = size == 0 || ( WriteFile( file, data, static_cast< DWORD >( size ), &written, nullptr ) && written == size );
+		const bool ok = size == 0 ||
+		                ( WriteFile( file, data, static_cast< DWORD >( size ), &written, nullptr ) && written == size );
 		CloseHandle( file );
 
 		return ok;
@@ -97,7 +101,8 @@ namespace p2sr::os {
 
 		// a TOKEN_MANDATORY_LABEL: the label's SID, whose last sub-authority
 		// is the integrity level.
-		alignas( TOKEN_MANDATORY_LABEL ) unsigned char label[ sizeof( TOKEN_MANDATORY_LABEL ) + SECURITY_MAX_SID_SIZE ]{ };
+		alignas(
+		    TOKEN_MANDATORY_LABEL ) unsigned char label[ sizeof( TOKEN_MANDATORY_LABEL ) + SECURITY_MAX_SID_SIZE ]{ };
 
 		DWORD      size{ };
 		const bool read = GetTokenInformation( token, TokenIntegrityLevel, label, sizeof( label ), &size ) != 0;

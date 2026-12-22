@@ -86,10 +86,12 @@ namespace p2sr::recorded_partner {
 		// the demo of the player who was robot in the map's chosen run (else
 		// its WR): path gets the file once ready, ticks the run's time. the
 		// first ask starts the download.
-		demo_state_t ( *m_demo )( void* context, const char* map, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+		demo_state_t ( *m_demo )( void* context, const char* map, robot_t robot, char* path, std::size_t size,
+		                          std::int32_t* ticks );
 		// the engine's command source and teleport for one player (0, 1).
 		bool ( *m_set_source )( void* context, std::int32_t player, command_source_fn_t source, void* source_context );
-		bool ( *m_teleport )( void* context, std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool ( *m_teleport )( void* context, std::int32_t player, const vector_t* position, const vector_t* angles,
+		                      const vector_t* velocity );
 		run_command_fn_t m_run;  // a console command
 		void ( *m_toast )( void* context, const char* text );
 		// the second splitscreen player's name on the coop scoreboard; null
@@ -99,7 +101,8 @@ namespace p2sr::recorded_partner {
 		// partner drops: optional; without them a dropped object goes
 		// where the inputs put it. problem says once why it can't be moved.
 		entity_fn_t m_entity;
-		bool ( *m_move )( void* context, std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool ( *m_move )( void* context, std::int32_t index, const vector_t* position, const vector_t* angles,
+		                  const vector_t* velocity );
 		void ( *m_problem )( void* context, const char* why );
 		void* m_context;
 		// the ticks our challenge mode timer has counted, -1 when it isn't
@@ -137,8 +140,9 @@ namespace p2sr::recorded_partner {
 		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
 		// the partner's body (EngineBridge::sweep, players_collide), as in
 		// replay_sources_t. optional: without the sweep the timing is Exact.
-		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
-		                   std::int32_t skip, sweep_t& out );
+		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                   const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
+		                   sweep_t& out );
 		bool ( *m_players_collide )( void* context );
 		// what may hurt a player (EngineBridge::set_player_damage), as in
 		// replay_sources_t. optional: without it the game can kill the partner.
@@ -206,7 +210,8 @@ namespace p2sr::recorded_partner {
 		// the partner on map, its demo taken: the run's server ticks of its
 		// start (its timer's, when the demo has it), of the last packet that had
 		// the timer (-1 for none) and of its last command. false otherwise.
-		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen, std::int32_t& last_command ) const noexcept;
+		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
+		                std::int32_t& last_command ) const noexcept;
 
 		// test mode: the partner in play stands ticks server ticks at into
 		// ticks into its run, slower than its run, so the player gets ahead

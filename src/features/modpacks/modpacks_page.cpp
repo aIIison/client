@@ -42,7 +42,8 @@ namespace p2sr::modpacks {
 				return;
 
 			char part[ 48 ];
-			std::snprintf( part, sizeof( part ), "%s%zu %s", text.empty( ) ? "" : ", ", count, count == 1 ? one : many );
+			std::snprintf( part, sizeof( part ), "%s%zu %s", text.empty( ) ? "" : ", ", count,
+			               count == 1 ? one : many );
 			text += part;
 		}
 	}
@@ -84,10 +85,13 @@ namespace p2sr::modpacks {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "modpacks", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) && ui.bind_toggle( m_model, "busy", &m_busy ) &&
-		             ui.bind_toggle( m_model, "watch", &m_watch ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
+		bool bound = ui.bind_list( m_model, "modpacks", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
+		                           m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
+		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		             ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
+		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
+		             ui.bind_toggle( m_model, "busy", &m_busy ) && ui.bind_toggle( m_model, "watch", &m_watch ) &&
+		             ui.bind_integer( m_model, "focus", &m_focus ) &&
 		             ui.bind_toggle( m_model, "focus_shown", &m_focus_shown );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -144,16 +148,20 @@ namespace p2sr::modpacks {
 		// the page sits in Settings' navigation and search, which its
 		// document shows too; the search finds the switch and each modpack.
 		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) && settings->add_page( page_id, "Modpacks", screen_id ) &&
+			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) &&
+			        settings->add_page( page_id, "Modpacks", screen_id ) &&
 			        settings->set_page_sections( page_id, section_count );
 
 			settings::search_source_t search{ };
 			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
 				const ModpacksPage& page  = *static_cast< ModpacksPage* >( context );
 				const char*         order = section_labels[ load_order ];
-				add( sink, { "Apply changes on their own", "Reloads a modpack a moment after a file in its folder changes.", order, "watch reload", load_order, 0 } );
+				add( sink,
+				     { "Apply changes on their own", "Reloads a modpack a moment after a file in its folder changes.",
+				       order, "watch reload", load_order, 0 } );
 				for( std::size_t index = 0; index < page.m_count; ++index )
-					add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_detail, order, nullptr, load_order, static_cast< std::int32_t >( index ) + 1 } );
+					add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_detail, order, nullptr, load_order,
+					             static_cast< std::int32_t >( index ) + 1 } );
 			};
 			search.m_show = []( void* context, std::int32_t section, std::int32_t item ) {
 				ModpacksPage&      page  = *static_cast< ModpacksPage* >( context );
@@ -219,7 +227,8 @@ namespace p2sr::modpacks {
 		else if( !modpacks.state_text( ).empty( ) )
 			copy_text( m_notice, modpacks.state_text( ) );
 		else
-			copy_text( m_notice, "The first modpack in the list wins where two hold the same file. Reload applies what changed without restarting the game." );
+			copy_text( m_notice, "The first modpack in the list wins where two hold the same file. Reload applies what "
+			                     "changed without restarting the game." );
 		m_busy  = modpacks.busy( );
 		m_watch = modpacks.watch_enabled( );
 		if( m_focus > static_cast< std::int32_t >( m_count ) )
@@ -301,8 +310,9 @@ namespace p2sr::modpacks {
 			}
 			std::int32_t row = m_focus;
 			if( m_focus_shown )
-				row = key == ui_key::home ? 0 : key == ui_key::end ? last
-				                                                   : std::clamp( m_focus + direction, std::int32_t{ 0 }, last );
+				row = key == ui_key::home  ? 0
+				      : key == ui_key::end ? last
+				                           : std::clamp( m_focus + direction, std::int32_t{ 0 }, last );
 			focus( row, true );
 			return;
 		}

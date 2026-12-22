@@ -9,16 +9,13 @@ namespace p2sr {
 	class Stack : public Address {
 	public:
 		// default ctor.
-		P2SR_FORCEINLINE Stack( ) noexcept
-		    : Address{ } {
+		P2SR_FORCEINLINE Stack( ) noexcept : Address{ } {
 		}
 
 		// frame ctors.
-		P2SR_FORCEINLINE Stack( Address base ) noexcept
-		    : Address{ base } {
+		P2SR_FORCEINLINE Stack( Address base ) noexcept : Address{ base } {
 		}
-		P2SR_FORCEINLINE Stack( const void* base ) noexcept
-		    : Address{ base } {
+		P2SR_FORCEINLINE Stack( const void* base ) noexcept : Address{ base } {
 		}
 
 		// get the saved return address.

@@ -27,8 +27,10 @@ namespace p2sr::cm {
 		if( Config* config = m_sources.m_config ) {
 			m_browsed = config->find( browsed_setting );
 			if( m_browsed == invalid_setting )
-				m_browsed = config->add( { browsed_setting, "client", "Menu", "Last browsed chamber", "The chamber the challenge mode browser showed last; it opens there.",
-				                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+				m_browsed =
+				    config->add( { browsed_setting, "client", "Menu", "Last browsed chamber",
+				                   "The chamber the challenge mode browser showed last; it opens there.",
+				                   setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		}
 
 		// the mode picks which session the panel shows; the frame listener
@@ -46,13 +48,20 @@ namespace p2sr::cm {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
-		             text( "search", m_search, sizeof( m_search ) ) && ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
-		             ui.bind_integer( m_model, "selected", &m_selected ) && text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
+		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
+		             text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		             text( "search", m_search, sizeof( m_search ) ) &&
+		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) &&
+		             ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
+		             ui.bind_integer( m_model, "selected", &m_selected ) &&
+		             text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
 		             text( "completed", m_summary.m_completed, sizeof( m_summary.m_completed ) ) &&
-		             ui.bind_list( m_model, "rows", chamber_row_fields, field_count( chamber_row_fields ), m_rows.data( ), sizeof( chamber_row_t ), &m_row_count ) &&
-		             ui.bind_list( m_model, "sp_chapters", chapter_tab_fields, field_count( chapter_tab_fields ), m_tabs.data( ), sizeof( chapter_tab_t ), &m_single_player_count ) &&
-		             ui.bind_list( m_model, "coop_chapters", chapter_tab_fields, field_count( chapter_tab_fields ), m_tabs.data( ) + m_single_player_count, sizeof( chapter_tab_t ), &m_coop_count );
+		             ui.bind_list( m_model, "rows", chamber_row_fields, field_count( chamber_row_fields ),
+		                           m_rows.data( ), sizeof( chamber_row_t ), &m_row_count ) &&
+		             ui.bind_list( m_model, "sp_chapters", chapter_tab_fields, field_count( chapter_tab_fields ),
+		                           m_tabs.data( ), sizeof( chapter_tab_t ), &m_single_player_count ) &&
+		             ui.bind_list( m_model, "coop_chapters", chapter_tab_fields, field_count( chapter_tab_fields ),
+		                           m_tabs.data( ) + m_single_player_count, sizeof( chapter_tab_t ), &m_coop_count );
 
 		// the selected chamber's panel, and what only the browser shows with it.
 		ChamberPanel::sources_t panel{ };
@@ -61,7 +70,9 @@ namespace p2sr::cm {
 		panel.m_config   = m_sources.m_config;
 		panel.m_attempts = m_sources.m_attempts;
 		panel.m_actions  = m_sources.m_actions;
-		bound            = bound && m_panel.bind( panel, m_model ) && ui.bind_toggle( m_model, "needs_partner", &m_needs_partner ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch );
+		bound            = bound && m_panel.bind( panel, m_model ) &&
+		        ui.bind_toggle( m_model, "needs_partner", &m_needs_partner ) &&
+		        ui.bind_toggle( m_model, "can_watch", &m_can_watch );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -81,11 +92,11 @@ namespace p2sr::cm {
 		} );
 		event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t focused{ };
-			static_cast< CmScreen* >( context )->m_searching = argument_number( arguments, count, focused ) && focused != 0;
+			static_cast< CmScreen* >( context )->m_searching = argument_number( arguments, count, focused ) &&
+			                                                   focused != 0;
 		} );
-		event( "play", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CmScreen* >( context )->play( );
-		} );
+		event( "play",
+		       []( void* context, const char* const*, std::size_t ) { static_cast< CmScreen* >( context )->play( ); } );
 		event( "practice", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CmScreen* >( context )->practice( );
 		} );
@@ -138,8 +149,9 @@ namespace p2sr::cm {
 		const Config*      config  = m_sources.m_config;
 		const setting_id_t last    = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
 		const char*        browsed = config && m_browsed != invalid_setting ? config->text( m_browsed ) : nullptr;
-		const char*        chamber = browsed && find_cm_map( browsed ) ? browsed : last != invalid_setting ? config->text( last )
-		                                                                                                   : nullptr;
+		const char*        chamber = browsed && find_cm_map( browsed ) ? browsed
+		                             : last != invalid_setting         ? config->text( last )
+		                                                               : nullptr;
 		if( chamber && find_cm_map( chamber ) && !m_search[ 0 ] ) {
 			m_chapter  = chapter_of( chamber );
 			m_selected = map_index( chamber );
@@ -197,7 +209,8 @@ namespace p2sr::cm {
 
 		for( std::size_t index = 0; index < cm_map_count; ++index ) {
 			const cm_map_t& map = cm_maps[ index ];
-			if( !( m_chapter > 0 && in_chapter( map, m_chapter - 1 ) ) && !( m_chapter + 1 < chapter_count && in_chapter( map, m_chapter + 1 ) ) )
+			if( !( m_chapter > 0 && in_chapter( map, m_chapter - 1 ) ) &&
+			    !( m_chapter + 1 < chapter_count && in_chapter( map, m_chapter + 1 ) ) )
 				continue;
 
 			board_entry_t entry{ };
@@ -216,7 +229,8 @@ namespace p2sr::cm {
 
 		const std::uint32_t revision       = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
 		const std::uint32_t board_revision = m_panel.board_revision( );
-		if( !m_built || revision != m_built_revision || board_revision != m_built_board_revision || m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) {
+		if( !m_built || revision != m_built_revision || board_revision != m_built_board_revision ||
+		    m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) {
 			m_built_revision       = revision;
 			m_built_board_revision = board_revision;
 			m_built_chapter        = m_chapter;
@@ -237,7 +251,8 @@ namespace p2sr::cm {
 		++m_builds;
 		m_chapter_value = static_cast< std::int32_t >( m_chapter );
 		if( m_sources.m_store ) {
-			m_row_count = build_rows( *m_sources.m_store, m_chapter, m_search, board( ), m_rows.data( ), m_rows.size( ) );
+			m_row_count = build_rows( *m_sources.m_store, m_chapter, m_search, board( ), m_rows.data( ),
+			                          m_rows.size( ) );
 			cm::build_summary( *m_sources.m_store, m_chapter, m_summary );
 		} else {
 			m_row_count = 0;
@@ -495,7 +510,8 @@ namespace p2sr::cm {
 			return;
 		}
 
-		const bool store_changed = screen->m_sources.m_store && screen->m_sources.m_store->revision( ) != screen->m_built_revision;
+		const bool store_changed = screen->m_sources.m_store &&
+		                           screen->m_sources.m_store->revision( ) != screen->m_built_revision;
 		if( store_changed || screen->m_panel.board_revision( ) != screen->m_built_board_revision )
 			screen->refresh( );
 		// a quick run of selections shows its last chamber's picture once it

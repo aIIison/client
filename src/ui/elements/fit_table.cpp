@@ -19,8 +19,7 @@ namespace p2sr {
 
 		class FitTable final : public Rml::Element {
 		public:
-			explicit FitTable( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit FitTable( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 		protected:
@@ -42,7 +41,7 @@ namespace p2sr {
 				Rml::Context* const context = GetContext( );
 				const float         ratio   = context ? context->GetDensityIndependentPixelRatio( ) : 1.0f;
 				const std::int32_t  rows    = GetAttribute< int >( "rows", 0 );
-				const float         height  = GetBox( ).GetSize( Rml::BoxArea::Content ).y / ( ratio > 0.0f ? ratio : 1.0f );
+				const float height = GetBox( ).GetSize( Rml::BoxArea::Content ).y / ( ratio > 0.0f ? ratio : 1.0f );
 				// before its first layout the list has no height: wait for it.
 				if( height <= 0.0f || ( rows == m_rows && height == m_height ) )
 					return;

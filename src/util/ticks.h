@@ -29,7 +29,8 @@ namespace p2sr {
 		if( rate >= 1.0 && std::fabs( rate * static_cast< double >( interval ) - 1.0 ) < 1e-6 )
 			centiseconds = whole * 100 / static_cast< std::int64_t >( rate );
 		else
-			centiseconds = static_cast< std::int64_t >( static_cast< double >( whole ) * static_cast< double >( interval ) * 100.0 );
+			centiseconds = static_cast< std::int64_t >( static_cast< double >( whole ) *
+			                                            static_cast< double >( interval ) * 100.0 );
 
 		return ticks < 0 ? -centiseconds : centiseconds;
 	}

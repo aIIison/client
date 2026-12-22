@@ -20,23 +20,30 @@ namespace p2sr::cm {
 		std::array< pb_t, max_history_sources >        local{ };
 		std::array< pb_record_t, max_history_sources > from_board{ };
 		std::array< pb_record_t, max_pb_bars + 1 >     merged{ };
-		const board_source_t                           source      = board( );
-		const std::size_t                              local_count = m_sources.m_store->pb_history( map.m_file, timer::cm_category, local.data( ), local.size( ) );
-		const std::size_t                              board_count = source.m_history ? source.m_history( source.m_context, map.m_file, from_board.data( ), from_board.size( ) ) : 0;
-		std::size_t                                    records     = merge_history( local.data( ), local_count, from_board.data( ), board_count, merged.data( ) + 1, merged.size( ) - 1 );
+		const board_source_t                           source = board( );
+		const std::size_t local_count = m_sources.m_store->pb_history( map.m_file, timer::cm_category, local.data( ),
+		                                                               local.size( ) );
+		const std::size_t board_count = source.m_history ? source.m_history( source.m_context, map.m_file,
+		                                                                     from_board.data( ), from_board.size( ) )
+		                                                 : 0;
+		std::size_t       records     = merge_history( local.data( ), local_count, from_board.data( ), board_count,
+		                                               merged.data( ) + 1, merged.size( ) - 1 );
 		// a new PB is the newest, whether or not the store has it yet.
 		if( m_view.m_new_pb && ( records == 0 || merged[ 1 ].m_ticks != m_view.m_ticks ) ) {
 			merged[ 0 ] = { m_view.m_ticks, 0, false, true };
 			++records;
 		} else {
-			std::copy( merged.begin( ) + 1, merged.begin( ) + 1 + static_cast< std::ptrdiff_t >( records ), merged.begin( ) );
+			std::copy( merged.begin( ) + 1, merged.begin( ) + 1 + static_cast< std::ptrdiff_t >( records ),
+			           merged.begin( ) );
 		}
 		m_spark_count = build_pb_bars( merged.data( ), records, m_spark.data( ), m_spark.size( ) );
 		m_has_spark   = m_spark_count > 1;
 		if( !m_has_spark )
 			return;
 
-		std::snprintf( m_spark_note, sizeof( m_spark_note ), "%u PBs \xC2\xB7 %s to %s", static_cast< unsigned >( m_spark_count ), m_spark[ 0 ].m_time, m_spark[ m_spark_count - 1 ].m_time );
+		std::snprintf( m_spark_note, sizeof( m_spark_note ), "%u PBs \xC2\xB7 %s to %s",
+		               static_cast< unsigned >( m_spark_count ), m_spark[ 0 ].m_time,
+		               m_spark[ m_spark_count - 1 ].m_time );
 	}
 
 	// The result remains the finished chamber even while the player browses.
@@ -81,7 +88,8 @@ namespace p2sr::cm {
 		}
 
 		chamber_stats_t stats{ };
-		m_pb = m_sources.m_store && m_sources.m_store->chamber( map, timer::cm_category, stats ) ? stats.m_pb_ticks : no_time;
+		m_pb = m_sources.m_store && m_sources.m_store->chamber( map, timer::cm_category, stats ) ? stats.m_pb_ticks
+		                                                                                         : no_time;
 		if( !m_picking ) {
 			const auto pb = m_view.m_new_pb ? m_view.m_ticks : m_view.m_previous_pb;
 			if( pb != no_time && ( m_pb == no_time || pb < m_pb ) )
@@ -141,7 +149,8 @@ namespace p2sr::cm {
 				row.m_has_demo = true;
 			}
 			for( std::size_t side = 0; m_steam && row.m_coop && side < 2; ++side )
-				row.m_friends[ side ] = row.m_ids[ side ] && std::binary_search( m_friends.begin( ), m_friends.end( ), row.m_ids[ side ] );
+				row.m_friends[ side ] = row.m_ids[ side ] &&
+				                        std::binary_search( m_friends.begin( ), m_friends.end( ), row.m_ids[ side ] );
 			if( m_steam ) {
 				if( !row.m_coop && row.m_profile && count < portraits.size( ) )
 					portraits[ count++ ] = row.m_profile;

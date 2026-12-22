@@ -18,7 +18,8 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
 			auto&       reading    = *static_cast< reading_t* >( context );
 			const char* class_name = reading.m_entities.entity_class( entity );
-			reading.m_tracker.prop( entity, class_name ? class_name : "", prop, value, reading.m_entities.from_baseline( ) );
+			reading.m_tracker.prop( entity, class_name ? class_name : "", prop, value,
+			                        reading.m_entities.from_baseline( ) );
 		}
 
 		void on_packet( void* context, std::int32_t tick ) {
@@ -39,7 +40,8 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	void PressTracker::prop( std::int32_t index, const char* class_name, const send_prop_t& prop, const prop_value_t& value, bool from_baseline ) {
+	void PressTracker::prop( std::int32_t index, const char* class_name, const send_prop_t& prop,
+	                         const prop_value_t& value, bool from_baseline ) {
 		entity_t& entity = m_entities[ index ];
 		// another entity in the same index starts afresh.
 		if( std::strcmp( entity.m_class, class_name ) != 0 ) {
@@ -86,7 +88,8 @@ namespace p2sr::demos {
 			} else if( entity.m_sent && ( entity.m_pending != entity.m_rest ) != entity.m_down ) {
 				entity.m_down = !entity.m_down;
 				change( entity.m_down );
-			} else if( std::strcmp( entity.m_class, "CPropFloorButton" ) == 0 && entity.m_started_before >= 0 && ( ( entity.m_started - entity.m_started_before ) & 7 ) == 2 ) {
+			} else if( std::strcmp( entity.m_class, "CPropFloorButton" ) == 0 && entity.m_started_before >= 0 &&
+			           ( ( entity.m_started - entity.m_started_before ) & 7 ) == 2 ) {
 				// down and up again since the last packet (or up and down): its
 				// animation is the same, but was started twice.
 				change( !entity.m_down );
@@ -106,9 +109,9 @@ namespace p2sr::demos {
 		reading->m_changes = &changes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 		const bool walked = walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
-		std::stable_sort( changes.begin( ), changes.end( ), []( const press_change_t& left, const press_change_t& right ) {
-			return left.m_tick < right.m_tick;
-		} );
+		std::stable_sort(
+		    changes.begin( ), changes.end( ),
+		    []( const press_change_t& left, const press_change_t& right ) { return left.m_tick < right.m_tick; } );
 		return walked;
 	}
 }

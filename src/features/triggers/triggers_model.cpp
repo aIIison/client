@@ -11,9 +11,15 @@ namespace p2sr::triggers {
 		constexpr const char* sar_kind_names[]{ "load", "entity", "zone", "portal", "flags", "end", "fly", "jump" };
 		constexpr const char* action_names[]{ "inherit", "start", "force_start", "split", "stop", "pause", "resume" };
 
-		static_assert( sizeof( kind_names ) / sizeof( kind_names[ 0 ] ) == static_cast< std::size_t >( rule_kind_t::count ), "a name per kind" );
-		static_assert( sizeof( sar_kind_names ) / sizeof( sar_kind_names[ 0 ] ) == static_cast< std::size_t >( rule_kind_t::count ), "a SAR name per kind" );
-		static_assert( sizeof( action_names ) / sizeof( action_names[ 0 ] ) == static_cast< std::size_t >( action_t::count ), "a name per action" );
+		static_assert( sizeof( kind_names ) / sizeof( kind_names[ 0 ] ) ==
+		                   static_cast< std::size_t >( rule_kind_t::count ),
+		               "a name per kind" );
+		static_assert( sizeof( sar_kind_names ) / sizeof( sar_kind_names[ 0 ] ) ==
+		                   static_cast< std::size_t >( rule_kind_t::count ),
+		               "a SAR name per kind" );
+		static_assert( sizeof( action_names ) / sizeof( action_names[ 0 ] ) ==
+		                   static_cast< std::size_t >( action_t::count ),
+		               "a name per action" );
 
 		constexpr double degrees_to_radians = 3.14159265358979323846 / 180.0;
 	}
@@ -72,7 +78,8 @@ namespace p2sr::triggers {
 		const double local_x = x * std::cos( angle ) - y * std::sin( angle );
 		const double local_y = x * std::sin( angle ) + y * std::cos( angle );
 
-		return std::fabs( local_x ) < zone.m_size.m_x / 2.0 && std::fabs( local_y ) < zone.m_size.m_y / 2.0 && std::fabs( z ) < zone.m_size.m_z / 2.0;
+		return std::fabs( local_x ) < zone.m_size.m_x / 2.0 && std::fabs( local_y ) < zone.m_size.m_y / 2.0 &&
+		       std::fabs( z ) < zone.m_size.m_z / 2.0;
 	}
 
 	bool name_matches( const std::string& pattern, const char* name ) noexcept {
@@ -127,15 +134,18 @@ namespace p2sr::triggers {
 				error = where + "player must be 0 or 1";
 				return false;
 			}
-			if( rule.m_kind == rule_kind_t::entity && ( rule.m_input_name.empty( ) || ( rule.m_target_name.empty( ) && rule.m_class_name.empty( ) ) ) ) {
+			if( rule.m_kind == rule_kind_t::entity &&
+			    ( rule.m_input_name.empty( ) || ( rule.m_target_name.empty( ) && rule.m_class_name.empty( ) ) ) ) {
 				error = where + "an entity rule needs an input name and a target or class name";
 				return false;
 			}
-			if( has_zone( rule.m_kind ) && ( !( rule.m_zone.m_size.m_x > 0.0f ) || !( rule.m_zone.m_size.m_y > 0.0f ) || !( rule.m_zone.m_size.m_z > 0.0f ) ) ) {
+			if( has_zone( rule.m_kind ) && ( !( rule.m_zone.m_size.m_x > 0.0f ) || !( rule.m_zone.m_size.m_y > 0.0f ) ||
+			                                 !( rule.m_zone.m_size.m_z > 0.0f ) ) ) {
 				error = where + "the zone needs a size above zero on every axis";
 				return false;
 			}
-			if( rule.m_portal < -1 || rule.m_portal > 1 || ( rule.m_portal != -1 && rule.m_kind != rule_kind_t::portal ) ) {
+			if( rule.m_portal < -1 || rule.m_portal > 1 ||
+			    ( rule.m_portal != -1 && rule.m_kind != rule_kind_t::portal ) ) {
 				error = where + "portal is 0 or 1, and only for portal rules";
 				return false;
 			}

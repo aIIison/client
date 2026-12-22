@@ -140,7 +140,8 @@ namespace p2sr::settings {
 
 		// the row's entries, as its offers and condition say now.
 		void fill( );
-		void add( action_t action, const char* label, condition_t bit = only_in::anywhere, bind_kind_t kind = bind_kind_t::toggle, std::int32_t place = -1 );
+		void add( action_t action, const char* label, condition_t bit = only_in::anywhere,
+		          bind_kind_t kind = bind_kind_t::toggle, std::int32_t place = -1 );
 
 		// the next entry that isn't a heading, from index in direction; index
 		// itself when there is none.
