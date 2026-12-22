@@ -6,6 +6,26 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.10
+
+**New**
+- The recorded partner plays like a real player. It has a body: what blocks a player blocks it, you
+  can block it, and it can block you.
+- It waits when something is missing (your portals, a door, a bridge, the floor) and the HUD says what
+  it waits for.
+- It keeps its portals, bridge or funnel until you have used them, and does what its run did during
+  your flight at the same point of yours.
+- A broken jump makes it fall for real. It stays down until you restart or load a savestate, and the
+  HUD says what was missing.
+
+**Changed**
+- Partner timing is Adaptive (now the default) or Exact, in place of Meeting points and Strict. Exact
+  is the old Strict: its recording, tick for tick.
+- The recorded partner can't be killed.
+- The Splits tab after a chamber lists the partner's waits: what for, when and how long.
+- Meeting points are gone, with their times on the HUD and in the Splits tab, the partner's catch up,
+  and Retry and Loop between meeting points.
+
 ## 0.1.0-beta.9
 
 **New**
