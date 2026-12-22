@@ -765,10 +765,6 @@ namespace p2sr::recorded_partner {
 		for( body_item_t& item : items )
 			item.m_verdict = verdict_of( demo, item, item.m_tick - 1, runner );
 
-		// outside a flight, trusted is what the runner made only as it got there.
-		for( body_item_t& item : items )
-			item.m_verdict = verdict_of( demo, item, item.m_tick - 1, runner );
-
 		for( flight_t& flight : demo.m_flights ) {
 			const auto from = [ & ]( std::int32_t tick ) {
 				return static_cast< std::size_t >( std::find_if( items.begin( ), items.end( ), [ & ]( const body_item_t& item ) {
