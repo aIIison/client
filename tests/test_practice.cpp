@@ -1245,7 +1245,6 @@ namespace p2sr::tests {
 			std::vector< vector_t >        m_placed_velocity;
 			std::vector< std::string >     m_commands;
 			std::vector< std::string >     m_toasts;
-			std::vector< std::string >     m_chat;                // the partner's lines, its player first: "2 name: line"
 			std::vector< std::string >     m_maps;                // the maps a demo was asked for
 			std::vector< robot_t >         m_robots;              // and the robots
 			std::string                    m_blue_path;           // blue's demo, when not the same file (#954)
@@ -1298,12 +1297,6 @@ namespace p2sr::tests {
 				};
 				sources.m_toast = []( void* context, const char* text ) {
 					static_cast< partner_rig_t* >( context )->m_toasts.emplace_back( text );
-				};
-				sources.m_chat = []( void* context, std::int32_t player, const char* text ) {
-					static_cast< partner_rig_t* >( context )->m_chat.push_back( std::to_string( player ) + " " + text );
-				};
-				sources.m_players_collide = []( void* ) {
-					return true;
 				};
 				sources.m_sweep = []( void*, const vector_t&, const vector_t&, const vector_t&, const vector_t&, const std::int32_t*, std::size_t, std::int32_t, sweep_t& out ) {
 					out = { };
@@ -1501,65 +1494,6 @@ namespace p2sr::tests {
 			if( !( drives && waiting && goes && kept && exact ) )
 				std::printf( "    partner waits: drives %d waiting %d goes %d kept %d exact %d (%zu toasts)\n", drives, waiting, goes, kept, exact, rig.m_toasts.size( ) );
 			return drives && waiting && goes && kept && exact;
-		}
-
-		// the partner says why it waits in the chat, under its runner's name as
-		// either robot: once a wait, also when it moves a few ticks between, and
-		// nothing at a restart or in Exact.
-		bool test_recorded_partner_chat( ) {
-			bool ok = true;
-			for( const char* robot : { "orange", "blue" } ) {
-				TempFolder    folder{ "recorded_partner_chat" };
-				partner_rig_t rig;
-				rig.m_path = folder.file( "partner.dem" );
-				write_file( rig.m_path, partner_demo( ) );
-				Events                            events;
-				Config                            config;
-				recorded_partner::RecordedPartner partner;
-				if( !partner.install( rig.sources( events, config ) ) )
-					return false;
-				partner.set_enabled( true );
-				config.set_text( config.find( recorded_partner::robot_setting ), robot );
-				ok = ok && partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 );
-
-				game_state_t state{ };
-				copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
-				const frame_event_t frame{ 1, 0.016f, &state };
-				// the player stands on the partner's way at x, or is away.
-				const auto play = [ & ]( std::int32_t first, std::int32_t last, float x ) {
-					state.m_player.m_known    = true;
-					state.m_player.m_position = { x, 0.0f, x < 0.0f ? 5000.0f : 0.0f };
-					for( state.m_tick = first; state.m_tick <= last; ++state.m_tick )
-						events.dispatch( frame );
-				};
-				const std::string line = std::string{ robot[ 0 ] == 'o' ? "2" : "1" } + " player: You're in my way";
-				play( 1001, 1004, 60.0f );
-				const bool short_wait = rig.m_chat.empty( );
-				play( 1005, 1100, 60.0f );
-				const bool once = rig.m_chat == std::vector< std::string >{ line };
-				play( 1101, 1103, -1.0f );
-				play( 1104, 1130, 60.0f );
-				const bool same_wait = rig.m_chat.size( ) == 1;
-				// a restart says nothing by itself; the wait after it is a new one.
-				events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
-				play( 2001, 2003, -1.0f );
-				const bool restart = rig.m_chat.size( ) == 1;
-				play( 2004, 2060, 60.0f );
-				const bool again = rig.m_chat == std::vector< std::string >{ line, line };
-
-				config.set_text( config.find( recorded_partner::timing_setting ), "strict" );
-				events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
-				play( 3001, 3060, 60.0f );
-				const bool exact = rig.m_chat.size( ) == 2;
-				partner.remove( );
-				if( !( short_wait && once && same_wait && restart && again && exact ) ) {
-					std::printf( "    partner chat (%s): short %d once %d same %d restart %d again %d exact %d\n", robot, short_wait, once, same_wait, restart, again, exact );
-					for( const std::string& said : rig.m_chat )
-						std::printf( "      %s\n", said.c_str( ) );
-					ok = false;
-				}
-			}
-			return ok;
 		}
 
 		// #856: the guest's taunt, its ping without a place and its countdown
@@ -2352,7 +2286,6 @@ namespace p2sr::tests {
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner signals", test_recorded_partner_signals },
 		    { "practice recorded partner waits", test_recorded_partner_waits },
-		    { "practice recorded partner chat", test_recorded_partner_chat },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },

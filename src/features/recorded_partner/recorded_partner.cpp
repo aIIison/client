@@ -235,14 +235,9 @@ namespace p2sr::recorded_partner {
 	// the partner says why it waits or fell, under its runner's name for
 	// either robot: each line once a wait.
 	void RecordedPartner::chat( partner_sync::wait_t wait, bool fell ) {
-		const std::uint32_t bit  = 1u << ( static_cast< std::uint32_t >( wait ) + ( fell ? 16u : 0u ) );
-		const char*         line = fell ? partner_sync::fell_line( wait ) : partner_sync::waits_line( wait );
-		if( !line || ( m_said & bit ) != 0 )
+		char text[ 160 ];
+		if( !m_lines.say( m_replay.demo( ).m_runner, wait, fell, text, sizeof( text ) ) )
 			return;
-		m_said |= bit;
-		const char* runner = m_replay.demo( ).m_runner;
-		char        text[ 160 ];
-		std::snprintf( text, sizeof( text ), "%s: %s", runner[ 0 ] ? runner : "Partner", line );
 		console_print( "[p2sr] recorded_partner: says \"%s\"\n", text );
 		if( m_sources.m_chat )
 			m_sources.m_chat( m_sources.m_context, slot( ) + 1, text );
@@ -450,7 +445,7 @@ namespace p2sr::recorded_partner {
 		partner.m_stand_cued                 = body_reason_t::none;
 		partner.m_run_origin                 = event.m_tick;
 		partner.m_rewound                    = false;
-		partner.m_said                       = 0;
+		partner.m_lines.clear( );
 		partner.sync( { partner_sync::kind_t::level } );
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
@@ -575,15 +570,11 @@ namespace p2sr::recorded_partner {
 		const std::int32_t ours = state.m_tick - m_run_origin;
 		if( m_rewound ) {
 			m_rewound = false;
-			m_said    = 0;
+			m_lines.clear( );
 			sync( { partner_sync::kind_t::rewind, ours } );
 		}
-		// one that goes on for less than a wait's length still waits.
-		if( m_replay.stand( ) != body_reason_t::none || m_replay.blocked_link( ) >= 0 ) {
-			if( state.m_tick - m_stood_at >= partner_sync::min_wait_ticks )
-				m_said = 0;
-			m_stood_at = state.m_tick;
-		}
+		if( m_replay.stand( ) != body_reason_t::none || m_replay.blocked_link( ) >= 0 )
+			m_lines.waits( state.m_tick );
 		cue_wait( ours );
 		cue_stand( ours );
 		if( did == follow_t::ended ) {

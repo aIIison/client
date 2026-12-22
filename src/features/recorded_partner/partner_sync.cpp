@@ -1,5 +1,7 @@
 #include "partner_sync.h"
 
+#include <cstdio>
+
 namespace p2sr::partner_sync {
 	const char* waits_line( wait_t wait ) noexcept {
 		switch( wait ) {
@@ -90,6 +92,22 @@ namespace p2sr::partner_sync {
 			return "Jump";
 		}
 		return "Wait";
+	}
+
+	void Lines::waits( std::int32_t tick ) noexcept {
+		if( tick - m_waited_at >= min_wait_ticks )
+			m_said = 0;
+		m_waited_at = tick;
+	}
+
+	bool Lines::say( const char* runner, wait_t wait, bool fell, char* text, std::size_t size ) noexcept {
+		const std::uint32_t bit  = 1u << ( static_cast< std::uint32_t >( wait ) + ( fell ? 16u : 0u ) );
+		const char*         line = fell ? fell_line( wait ) : waits_line( wait );
+		if( !line || ( m_said & bit ) != 0 )
+			return false;
+		m_said |= bit;
+		std::snprintf( text, size, "%s: %s", runner && runner[ 0 ] ? runner : "Partner", line );
+		return true;
 	}
 
 	void record( log_t& log, const event_t& event ) noexcept {

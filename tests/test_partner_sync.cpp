@@ -1,3 +1,4 @@
+#include "chat/chat_logic.h"
 #include "cm/cm_finish.h"
 #include "recorded_partner/partner_sync.h"
 #include "tests.h"
@@ -104,8 +105,41 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// each line once a wait, also when the partner goes on a few ticks
+		// between; again in the next wait; nothing by itself after a restart. the
+		// chat takes it as the runner's, for either robot.
+		bool test_lines( ) {
+			partner_sync::Lines lines;
+			char                text[ 160 ]{ };
+			const auto          says = [ & ]( std::int32_t tick, wait_t wait, bool fell ) {
+                lines.waits( tick );
+                return lines.say( "Nova", wait, fell, text, sizeof( text ) );
+			};
+			const bool first = says( 1000, wait_t::way, false ) && std::strcmp( text, "Nova: You're in my way" ) == 0;
+			bool       ok    = first && !says( 1001, wait_t::way, false );
+			// another reason in the same wait, and back.
+			ok                      = ok && says( 1002, wait_t::door, false ) && !says( 1003, wait_t::way, false );
+			ok                      = ok && !says( 1003 + partner_sync::min_wait_ticks - 1, wait_t::way, false );
+			const std::int32_t next = 1008 + partner_sync::min_wait_ticks;
+			ok                      = ok && says( next, wait_t::way, false ) && says( next + 1, wait_t::way, true ) && !says( next + 2, wait_t::way, true );
+			ok                      = ok && !says( next + 3, wait_t::press, true );
+			lines.clear( );
+			ok = ok && says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0;
+
+			for( const std::int32_t player : { 1, 2 } ) {
+				chat::History      history;
+				static chat::row_t row{ };
+				ok = ok && chat::judge_line( player, 0, text, { chat::default_filter_flags, nullptr, 0 } ) == chat::verdict_t::shown && history.add( text, player, 1.0, nullptr );
+				chat::make_row( history.newest( ), { }, row );
+				ok = ok && std::strcmp( row.m_name_before, "Nova" ) == 0 && row.m_player == player;
+			}
+			lines.clear( );
+			return ok && lines.say( "", wait_t::portal, true, text, sizeof( text ) ) && std::strcmp( text, "Partner: Fell, no portals" ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner sync words", test_words },
+		    { "partner sync lines", test_lines },
 		    { "partner sync log", test_log },
 		    { "partner sync finish rows", test_finish_rows },
 		};

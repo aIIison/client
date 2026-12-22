@@ -295,15 +295,12 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_cued{ -1 };  // the link whose wait was said
 		// the partner's sync (#1429): our server tick of the run's start, the
 		// link it stands at, and a savestate load not yet said.
-		std::int32_t  m_run_origin{ };
-		std::int32_t  m_wait_link{ -1 };
-		body_reason_t m_stand_cued{ body_reason_t::none };  // why its body stands, as said
-		bool          m_fell_cued{ };                       // and whether it was said as a fall
-		bool          m_rewound{ };
-		// the lines said in this wait, a bit each (chat), and the server tick
-		// it last stood at.
-		std::uint32_t m_said{ };
-		std::int32_t  m_stood_at{ };
+		std::int32_t        m_run_origin{ };
+		std::int32_t        m_wait_link{ -1 };
+		body_reason_t       m_stand_cued{ body_reason_t::none };  // why its body stands, as said
+		bool                m_fell_cued{ };                       // and whether it was said as a fall
+		bool                m_rewound{ };
+		partner_sync::Lines m_lines;  // said in the wait it is in
 		// the clock as each savestate slot saw it, and its map.
 		clock_save_t m_saved[ 9 ]{ };
 		char         m_saved_map[ 9 ][ max_map_name ]{ };
