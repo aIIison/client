@@ -50,6 +50,8 @@ namespace p2sr::sandbox {
 		}
 		if( !m_screen.install( sources ) )
 			return false;
+		// a partner needs challenge mode; --probe practice "toggle_challenge()" shows it off.
+		m_screen.set_challenge( !partner.empty( ) );
 
 		const run_mode_t        mode  = sample_mode( badge );
 		const run_mode::badge_t shown = sample_badge( badge, mode );

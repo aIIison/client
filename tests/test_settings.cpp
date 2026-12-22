@@ -192,6 +192,7 @@ namespace p2sr::tests {
 			std::array< int, feature_count > m_values{ };
 			run_mode_t                       m_mode{ run_mode_t::run };
 			int                              m_applied{ };
+			const char*                      m_locked{ "" };  // the tool row that can't be used here
 
 			FeatureSettings::sources_t sources( ) {
 				FeatureSettings::sources_t sources{ };
@@ -206,6 +207,9 @@ namespace p2sr::tests {
 				};
 				sources.m_mode = []( void* context ) {
 					return static_cast< fake_client_t* >( context )->m_mode;
+				};
+				sources.m_locked = []( void* context, const char* setting ) -> const char* {
+					return std::strcmp( setting, static_cast< fake_client_t* >( context )->m_locked ) == 0 ? "Not here" : nullptr;
 				};
 				return sources;
 			}
@@ -584,6 +588,13 @@ namespace p2sr::tests {
 			char none[ 160 ]{ };
 			FeatureSettings::heading_state( &rows, "Recorded partner", none, sizeof( none ) );
 			ok = ok && !model.locked( timescale ) && !model.locked( wait ) && model.step( timescale, 1.0 ) && config.decimal( timescale ) > 0.5 && none[ 0 ] == '\0';
+
+			// a tool that can't be used where the player is (the recorded
+			// partner out of challenge mode): its row alone is locked and says why.
+			client.m_locked = "tool_noclip";
+			ok              = ok && FeatureSettings::row_state( &rows, noclip, note, sizeof( note ) ) && text_is( note, "Not here" ) && !model.toggle( noclip ) && !model.locked( wait );
+			client.m_locked = "";
+			ok              = ok && !model.locked( noclip );
 			rows.remove( );
 			return ok;
 		}

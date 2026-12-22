@@ -1124,6 +1124,11 @@ namespace p2sr {
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
+		// a recorded partner's session doesn't go on out of challenge mode. a
+		// map started here gets it for sure only at its level start (level_started).
+		const bool started = map && std::strcmp( map, m_start_map ) == 0;
+		if( m_recorded_partner.session( ) && !( started ? m_start_challenge : m_game_state.m_challenge_mode ) )
+			m_recorded_partner.stop( );
 		// a cfg the player ran by hand bound imported keys again (#1243).
 		keep_imported_binds( );
 		const bool coop = m_game_state.m_coop_role != coop_role_t::none;

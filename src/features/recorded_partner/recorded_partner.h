@@ -55,6 +55,9 @@ namespace p2sr::recorded_partner {
 	// and starts or stops one; only the row's place, never read.
 	inline constexpr const char* row_setting{ "tool_recorded_partner" };
 
+	// why there is none outside challenge mode: the Practice screen and the row.
+	inline constexpr const char* needs_challenge_mode{ "A recorded partner needs challenge mode" };
+
 	// Partner timing (#1497), the Settings row and the Practice screen's:
 	// Adaptive, where the partner waits where its run needed the
 	// player and keeps what they still need, or Exact, where it

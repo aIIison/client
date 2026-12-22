@@ -474,8 +474,10 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
   A chamber without a demo of P's robot says so and plays without a partner.
 - **Next chamber** on the run-finished panel leaves the map for the menu first, which ends a session, so
   it starts the next chamber with a partner again (`left_to_menu`).
-- **It ends** when a single-player map or the menu loads, the mode goes to Run or the feature is turned
-  off.
+- **It needs challenge mode**, for now. With the Practice screen's Challenge mode switch off a coop
+  chamber starts alone, and nothing downloads. The Session settings switch is locked in such a chamber.
+- **It ends** when a single-player map, a level out of challenge mode or the menu loads, the mode goes to
+  Run or the feature is turned off.
 - **You play** (Blue or Orange): P plays the other robot. The setting holds P's robot
   (`recorded_partner_robot`; `orange`, the default, is You play Blue). Playing orange goes through
   `p2sr_switch_robot` at the level's start: the spawn, the triggers, the view and the ghost are orange's,
@@ -510,7 +512,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 - **Settings > Practice > Recorded partner:** You play, Partner timing. The
   Session settings have the partner's switch (`tool_recorded_partner`).
 - **The Practice screen** has a Recorded partner part on a coop map: You play, Partner timing, the run it
-  plays with its runners and time, and its demo's state. Showing it starts the download.
+  plays with its runners and time, and its demo's state. Showing it starts the download. With Challenge
+  mode off it only says that a partner needs it.
 - **A board row** of a coop run (Board tab, finish screen) has **Practice with this partner** for each
   player with a demo. It makes that run the chamber's chosen one, sets You play to the other robot and
   starts. Where the board doesn't say who was which robot, that demo's sign-on does

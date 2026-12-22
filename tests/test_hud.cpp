@@ -464,6 +464,54 @@ namespace p2sr::tests {
 			return cm && full && practice && light && corner;
 		}
 
+		// practice out of challenge mode has no chamber timer to run: the CM
+		// timer and the attempts stay away there, back in challenge mode and in
+		// the editor's preview, and the layout keeps them.
+		bool test_practice_out_of_challenge( ) {
+			Events             events;
+			Ui                 ui;
+			hud::Hud           hud;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_events = &events;
+			if( !hud.install( sources ) )
+				return false;
+
+			hud::HudRegistry& registry = hud.registry( );
+			std::size_t       attempt{ };
+			while( attempt < registry.count( ) && registry.element( attempt )->m_id != "attempt" )
+				++attempt;
+			registry.set_placement( attempt, hud::layout_id_t::practice, { registry.layout( attempt ), true } );
+
+			game_state_t state{ };
+			state.m_map[ 0 ] = 'x';
+			// frames past a layout switch's fade: 2 both drawn, 0 neither.
+			const auto drawn = [ & ] {
+				for( int step = 0; step < 20; ++step )
+					events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+				return static_cast< int >( registry.drawn( 0 ) ) + static_cast< int >( registry.drawn( attempt ) );
+			};
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const int story = drawn( );
+			hud.set_preview( true );
+			const int preview = drawn( );
+			hud.set_preview( false );
+			const int after        = drawn( );
+			state.m_challenge_mode = true;
+			const int challenge    = drawn( );
+			// a fullgame map in Run mode, and back to practice there.
+			state.m_challenge_mode = false;
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const int run = drawn( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const int  again = drawn( );
+			const bool kept  = registry.placement( 0, hud::layout_id_t::practice ).m_visible;
+			hud.remove( );
+			if( story != 0 || preview != 2 || after != 0 || challenge != 2 || run != 0 || again != 0 || !kept )
+				std::printf( "    practice out of challenge mode: story %d preview %d after %d challenge %d run %d again %d kept %d\n", story, preview, after, challenge, run, again, kept );
+			return story == 0 && preview == 2 && after == 0 && challenge == 2 && run == 0 && again == 0 && kept;
+		}
+
 		// a config from when the HUD had one layout: what the player changed
 		// moves into every layout, except an element stays hidden in a layout
 		// it is wrong for; an old default (#261) is no change; the old settings
@@ -3809,6 +3857,7 @@ namespace p2sr::tests {
 		    { "default_anchors", test_default_anchors },
 		    { "layout_choice", test_layout_choice },
 		    { "layout_defaults", test_layout_defaults },
+		    { "practice out of challenge mode shows no chamber timer", test_practice_out_of_challenge },
 		    { "single_layout_migration", test_single_layout_migration },
 		    { "layouts_file", test_layouts_file },
 		    { "layouts_migration", test_layouts_migration },

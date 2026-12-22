@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · Practice out of challenge mode is the plain chamber, without a recorded partner
+**Decision:** the Practice screen's Challenge mode switch has to do what it says: off starts the chamber
+as in the story. For now there is no recorded partner outside challenge mode.
+**Means:** with the switch off a coop chamber starts alone, whatever start was chosen before; that choice
+is kept and holds again once the switch is on. A start with a partner puts the switch on. Practice's HUD
+hides the challenge mode timer and the attempts on a map out of challenge mode, where they stood at zero.
+In such a chamber the Session settings' Recorded partner row is locked and says why, and a partner's
+session ends when a level loads out of challenge mode. This narrows the 2026-12-07 "Practice can start
+maps in challenge mode". [recorded_partner.md](recorded_partner.md) (The session) says so.
+
 ### 2026-12-22 · maintainer · The recorded partner makes its last shot for a late player
 **Decision:** a player who is a little late mustn't make the recorded partner miss a shot or fall. It
 adapts as a real partner would.

@@ -135,16 +135,18 @@ namespace p2sr::practice {
 		void select_chapter( std::size_t chapter );
 		void select_map( std::int32_t index );
 		// the selected map the way the start choice says: with a recorded
-		// partner when it is chosen and offered, else alone.
+		// partner when it is chosen and offered and the Challenge mode switch
+		// is on, else alone.
 		bool start( );
 		// the selected map alone, in practice.
 		bool start_alone( );
-		// the selected coop map with a recorded partner (#797).
+		// the selected coop map with a recorded partner (#797), in challenge
+		// mode: the switch goes on with it.
 		bool start_partner( );
 
 		// the start choice (#881): with a recorded partner or alone. the
-		// partner can't be chosen while its demo is missing or failed;
-		// false then.
+		// partner can't be chosen while its demo is missing or failed or the
+		// Challenge mode switch is off; false then.
 		bool set_start_partner( bool partner );
 		bool start_with_partner( ) const noexcept {
 			return m_with_partner != 0;
@@ -163,6 +165,7 @@ namespace p2sr::practice {
 		}
 
 		// the Challenge mode switch: maps start in challenge mode while on.
+		// off, coop maps start alone; the start choice comes back with it.
 		void set_challenge( bool challenge );
 		bool challenge( ) const noexcept {
 			return m_challenge;

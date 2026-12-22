@@ -1108,6 +1108,10 @@ namespace p2sr::settings {
 			if( section_locked( ) || self.practice_locked( setting ) )
 				return true;
 			const setting_info_t* info = self.m_config->info( setting );
+			if( const char* lock = info && sources.m_locked ? sources.m_locked( sources.m_context, info->m_name ) : nullptr ) {
+				copy_text( note, size, lock );
+				return true;
+			}
 			if( info && needs( owner_of( info->m_name ) ) )
 				return false;
 			// a row that follows another says so while that one is off.

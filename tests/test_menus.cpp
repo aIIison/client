@@ -895,6 +895,79 @@ namespace p2sr::tests {
 			return single && doors && orange && idle && ready && with_partner && failed && retried && kept && words;
 		}
 
+		// a recorded partner plays only in challenge mode: with the switch off a
+		// coop map starts alone by Start, Enter or Tab first, nothing asks for
+		// the partner's demo, and the remembered choice comes back with the switch.
+		bool test_practice_partner_needs_challenge( ) {
+			struct starts_t {
+				std::string   m_log;
+				int           m_asked{ };
+				std::uint32_t m_revision{ };
+			};
+			Ui       ui;
+			Config   config;
+			Events   events;
+			starts_t starts;
+
+			practice::PracticeScreen            screen;
+			practice::PracticeScreen::sources_t sources{ };
+			sources.m_ui                      = &ui;
+			sources.m_config                  = &config;
+			sources.m_events                  = &events;
+			sources.m_actions                 = { []( void* context, const char*, bool challenge ) {
+                                     static_cast< starts_t* >( context )->m_log += challenge ? "cm;" : "story;";
+                                     return true;
+                                 },
+			                                      &starts };
+			sources.m_actions.m_start_partner = []( void* context, const char* ) {
+				static_cast< starts_t* >( context )->m_log += "partner;";
+				return true;
+			};
+			sources.m_actions.m_partner_offered = []( void* ) {
+				return true;
+			};
+			sources.m_actions.m_partner_run = []( void* context, const char*, practice::partner_run_t& run ) {
+				++static_cast< starts_t* >( context )->m_asked;
+				run.m_demo = recorded_partner::demo_state_t::ready;
+			};
+			sources.m_actions.m_partner_revision = []( void* context ) {
+				return static_cast< starts_t* >( context )->m_revision;
+			};
+			if( !screen.install( sources ) )
+				return false;
+
+			// on: alone or with the partner, as chosen.
+			screen.set_challenge( true );
+			const bool on = screen.open_at( "mp_coop_doors" ) && screen.start( ) && screen.set_start_partner( true ) && screen.start( ) && starts.m_log == "cm;partner;";
+
+			// off: always alone and out of challenge mode; the choice is kept.
+			starts.m_log.clear( );
+			starts.m_asked = 0;
+			screen.set_challenge( false );
+			const bool refused = !screen.start_with_partner( ) && screen.start( ) && !screen.set_start_partner( true ) && screen.start( );
+			screen.key( ui_key::tab );
+			screen.key( ui_key::enter );
+			const bool   off = refused && !screen.start_with_partner( ) && starts.m_log == "story;story;story;" && config.toggle( config.find( practice::PracticeScreen::with_partner_setting ) );
+			game_state_t state{ };
+			++starts.m_revision;
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			screen.select_map( static_cast< std::int32_t >( game_index( "mp_coop_race_2" ) ) );
+			const bool quiet = starts.m_asked == 0;
+
+			// on again: the partner as it was, asked for now.
+			starts.m_log.clear( );
+			screen.set_challenge( true );
+			const bool back = screen.start_with_partner( ) && starts.m_asked == 1 && screen.start( ) && starts.m_log == "partner;";
+
+			// a start with the partner is one in challenge mode, so the switch says so.
+			screen.set_challenge( false );
+			const bool agrees = screen.start_map( "mp_coop_doors", true ) && screen.challenge( ) && starts.m_log == "partner;partner;";
+			screen.remove( );
+			if( !on || !off || !quiet || !back || !agrees )
+				std::printf( "    practice partner needs challenge: on %d off %d (%s) quiet %d back %d agrees %d\n", on, off, starts.m_log.c_str( ), quiet, back, agrees );
+			return on && off && quiet && back && agrees;
+		}
+
 		constexpr test_t tests[]{
 		    { "game maps", test_game_maps },
 		    { "practice rows", test_practice_rows },
@@ -912,6 +985,7 @@ namespace p2sr::tests {
 		    { "practice screen", test_practice_screen },
 		    { "practice screen return to its chamber", test_practice_return },
 		    { "practice screen partner card", test_practice_partner_card },
+		    { "practice partner needs challenge mode", test_practice_partner_needs_challenge },
 		};
 	}
 

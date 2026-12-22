@@ -317,7 +317,12 @@ namespace p2sr::practice {
 			return;
 
 		m_partner_revision = actions.m_partner_revision ? actions.m_partner_revision( actions.m_context ) : 0;
-		m_partner_run      = { robot_t::blue, recorded_partner::demo_state_t::unknown, no_time, {} };
+		// out of challenge mode there is no partner, and asking for its run would download its demo.
+		if( !m_challenge ) {
+			m_with_partner = 0;
+			return;
+		}
+		m_partner_run = { robot_t::blue, recorded_partner::demo_state_t::unknown, no_time, {} };
 		actions.m_partner_run( actions.m_context, game_maps( )[ m_selected ].m_file, m_partner_run );
 		m_partner_known = m_partner_run.m_runners[ 0 ] != 0;
 		if( !m_partner_known )
@@ -383,6 +388,7 @@ namespace p2sr::practice {
 		m_challenge = challenge;
 		if( m_sources.m_config && m_challenge_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_challenge_setting, challenge );
+		build_partner( );
 		publish( );
 	}
 
@@ -408,6 +414,8 @@ namespace p2sr::practice {
 			return false;
 		}
 
+		// it started in challenge mode, whatever the switch said.
+		set_challenge( true );
 		remember_map( );
 		return true;
 	}
@@ -425,6 +433,11 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::set_start_partner( bool partner ) {
+		if( partner && !m_challenge ) {
+			if( m_sources.m_ui )
+				m_sources.m_ui->toast( recorded_partner::needs_challenge_mode, toast_t::info );
+			return false;
+		}
 		if( partner && !m_partner_usable ) {
 			const bool failed = m_partner_state == static_cast< std::int32_t >( recorded_partner::demo_state_t::failed );
 			if( m_sources.m_ui )
@@ -454,7 +467,7 @@ namespace p2sr::practice {
 
 	void PracticeScreen::retry_partner( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
-		if( m_partner == 0 || !actions.m_retry_partner )
+		if( m_partner == 0 || !m_challenge || !actions.m_retry_partner )
 			return;
 
 		actions.m_retry_partner( actions.m_context );
