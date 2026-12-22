@@ -13,6 +13,8 @@ with it, and a tag without a section fails the release.
   courses, both numbered from 1.
 - A recorded partner needs challenge mode for now: with Challenge mode off, the Practice screen starts
   a coop chamber alone. Your choice of a partner comes back when you switch it on.
+- In Adaptive the recorded partner goes through your portals where they really are: one that stands further
+  along the same wall, floor or ceiling than in its run is fine if it can get there.
 
 **Fixed**
 - The recorded partner shoots, uses and jumps on the exact tick of its run, in Exact and Adaptive. As
