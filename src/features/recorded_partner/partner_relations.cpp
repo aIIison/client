@@ -627,7 +627,7 @@ namespace p2sr::recorded_partner {
 		};
 		if( tie.m_kind == tie_kind_t::sync && ( state.m_along >= 0 || took_off( demo, tie, runner ) ) )
 			on( tie.m_takeoff, touch.m_first );
-		else if( tie.m_kind == tie_kind_t::keep && touching )
+		else if( tie.m_kind == tie_kind_t::keep && touching && state.m_along < tie.m_block )
 			on( touch.m_first, tie.m_block );
 		// back at the takeoff, or never off it.
 		if( tie.m_kind == tie_kind_t::sync && runner.m_grounded && state.m_along >= 0 &&

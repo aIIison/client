@@ -186,12 +186,12 @@ namespace p2sr::recorded_partner {
 		m_session = m_session_started = m_left_to_menu = false;
 	}
 
-	// the partner in play goes; the session stays.
 	void RecordedPartner::hold_run_start( std::int32_t tick ) {
 		if( m_sources.m_set_run_start )
 			m_sources.m_set_run_start( m_sources.m_context, tick );
 	}
 
+	// the partner in play goes; the session stays.
 	void RecordedPartner::drop( ) {
 		m_replay.clear( );
 		hold_run_start( -1 );

@@ -851,6 +851,9 @@ namespace p2sr::tests {
 			for( int height = 60; height < 85; ++height )
 				ok = ok && still.holds( 99, { 0.0f, 0.0f, static_cast< float >( height ) }, false, true );
 			ok = ok && !still.holds( 99, { 0.0f, 0.0f, 86.0f }, false, true );
+			// and past it, still in it.
+			for( int height = 86; height < 300; ++height )
+				ok = ok && !still.holds( 99, { 0.0f, 0.0f, static_cast< float >( height ) }, false, true );
 			play_t quick( ride_run( 150 ) );
 			ok = ok && quick.holds( 99, elsewhere, false, true ) && !quick.holds( 99, elsewhere, false );
 

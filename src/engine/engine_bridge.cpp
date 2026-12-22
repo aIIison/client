@@ -1419,8 +1419,10 @@ namespace p2sr {
 	void EngineBridge::savestate_frame( bool in_map ) {
 		// the ghost's model is made again by the ghost: one the game's memory
 		// brings back would stand there with nobody to move it.
-		if( m_savestates.pending( ) )
+		if( m_savestates.pending( ) ) {
 			m_player_model.hide( );
+			hurry( false );  // a savestate never has the wait's speed
+		}
 
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( in_map, m_level.map( ), done ) )

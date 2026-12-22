@@ -740,6 +740,10 @@ namespace p2sr::recorded_partner {
 				m_command_tick = -1;
 				m_asked        = -1.0;
 				m_fell         = body_reason_t::none;
+				// back a tick or two, but no savestate: what it did stays done.
+				m_outcome_tick = std::min( m_outcome_tick, up );
+				m_signal_tick  = std::min( m_signal_tick, up );
+				m_drop_tick    = std::min( m_drop_tick, up );
 				set_stand( body_reason_t::none, server_tick );
 			}
 		}
@@ -888,6 +892,11 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < m_holds.size( ); ++index )
 			m_holds[ index ].m_state = save.m_holds[ index ];
 		m_tie_states = save.m_ties;
+		// the cubes are where the savestate has them.
+		for( partner_fall_t& fall : m_demo.m_falls )
+			fall.m_ours = -1;
+		m_seen_count  = 0;
+		m_seen_looked = -1;
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
 		m_last_tick = m_given_tick = m_given_server = m_newest_server = m_command_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;

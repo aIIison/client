@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <utility>
 
@@ -168,14 +169,22 @@ namespace p2sr::recorded_partner {
 
 			// a dropper can let several fall: the run's nearest in time.
 			partner_fall_t* way = nullptr;
-			std::int32_t    from{ };
+			std::int32_t    from{ }, below{ std::numeric_limits< std::int32_t >::max( ) };
 			for( partner_fall_t& one : falls ) {
-				const std::int32_t tick = one.m_ours >= 0 ? -1 : fall_tick( one, found.m_position, down );
+				if( one.m_ours >= 0 )
+					continue;
+				const demos::demo_moment_t& first = one.m_path.front( );
+				const std::int32_t          tick  = fall_tick( one, found.m_position, down );
 				if( tick >= 0 && ( !way || std::abs( tick - now ) < std::abs( from - now ) ) ) {
 					way  = &one;
 					from = tick;
-				}
+				} else if( tick < 0 && !one.m_lay && first.m_position.m_z < found.m_position.m_z &&
+				           std::hypot( first.m_position.m_x - found.m_position.m_x, first.m_position.m_y - found.m_position.m_y ) <= fall_reach )
+					below = std::min( below, std::abs( first.m_tick - now ) );
 			}
+			// one nearer in time was first seen further down: ours is on it once it is there.
+			if( way && std::abs( from - now ) > fall_look_ticks && below < std::abs( from - now ) )
+				continue;
 			// before the run's start it is the map's own clock, the same as in the run.
 			if( !way || ( server_tick < m_start_tick && std::abs( from - now ) > fall_look_ticks ) )
 				continue;

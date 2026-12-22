@@ -1861,9 +1861,43 @@ namespace p2sr::tests {
 			const vector_t met        = played( 1070, -1, under ).back( );
 			const bool     early      = played( 1020, -1, { }, true, starts_later ).back( ).m_x == 9.0f;  // before the start, and not at the run's time
 			const bool     left_alone = early && apart( held.back( ), held[ 15 ] ) == 0.0f && apart( held[ 14 ], way[ 14 ] ) == 0.0f && met.m_z > 340.0f + player_height;
-			if( !( matched && same && left_alone ) )
-				std::printf( "    falls: matched %d same %d left alone %d\n", matched, same, left_alone );
-			return matched && same && left_alone;
+
+			// of two down one shaft the nearer in time, though ours comes by where the
+			// other was first seen sooner; and a savestate from before the fall has ours
+			// where it lay.
+			replay_demo_t  shaft    = walking_run( );
+			partner_fall_t near_one = falls[ 0 ], far_one = falls[ 0 ];
+			near_one.m_lay = far_one.m_lay = false;
+			near_one.m_path.erase( near_one.m_path.begin( ), near_one.m_path.begin( ) + 8 );
+			far_one.m_path.erase( far_one.m_path.begin( ), far_one.m_path.begin( ) + 2 );
+			for( demos::demo_moment_t& place : far_one.m_path )
+				place.m_tick += 100;
+			shaft.m_falls = { near_one, far_one };
+			hold_rig_t rig( shaft, true );
+			rig.m_entities[ 9 ] = server_entity_t{ "prop_weighted_cube", { 0.0f, 0.0f, 500.0f }, { }, {} };
+			clock_save_t before{ };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1050 );
+			rig.m_replay.save_clock( before );
+			const auto went = [ & ]( std::size_t which ) {
+				return rig.m_replay.demo( ).m_falls[ which ].m_ours == 9;
+			};
+			bool far_taken{ };
+			for( std::int32_t into = 0; into <= 15; ++into ) {
+				if( !went( 0 ) && !far_taken )
+					rig.m_entities[ 9 ].m_position.m_z = height( into );
+				rig.follow( 1050 + into, 1050 + into );
+				far_taken = far_taken || went( 1 );
+			}
+			const bool     nearer          = went( 0 ) && !far_taken;
+			const vector_t rest            = { 0.0f, 0.0f, 500.0f };
+			rig.m_entities[ 9 ].m_position = rest;
+			rig.m_replay.load_clock( before );
+			rig.follow( 1051, 1060 );
+			const bool loaded = !went( 0 ) && !went( 1 ) && apart( rig.m_entities[ 9 ].m_position, rest ) == 0.0f;
+			if( !( matched && same && left_alone && nearer && loaded ) )
+				std::printf( "    falls: matched %d same %d left alone %d nearer %d loaded %d\n", matched, same, left_alone, nearer, loaded );
+			return matched && same && left_alone && nearer && loaded;
 		}
 
 		// #1026: a shot of its own waits while the other player is going into
@@ -2571,6 +2605,11 @@ namespace p2sr::tests {
 			bridge.m_verdict                                           = body_verdict_t::trusted;
 			bridge.m_trusted_until                                     = 682;
 			demo.m_items.push_back( bridge );
+			// said once, though it goes over that tick again.
+			partner_signal_t ping{ };
+			ping.m_tick    = 680;
+			ping.m_command = "landed";
+			demo.m_signals.push_back( ping );
 			hold_rig_t rig( std::move( demo ) );
 			rig.m_runner.m_known    = true;
 			rig.m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
@@ -2588,9 +2627,12 @@ namespace p2sr::tests {
 			rig.m_floor      = true;
 			rig.follow( tick + 6, tick + 6 );
 			const bool up = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) < 681.0;
-			if( !( released && stays && up ) )
-				std::printf( "    clock landing: released %d at %.1f (%d), stays %d, up %d at %.1f\n", released, away, static_cast< int >( rig.m_replay.fell( ) ), stays, up, rig.m_replay.track( ) );
-			return released && stays && up;
+			rig.follow( tick + 7, tick + 12 );
+			const auto said = std::count( rig.m_signals.begin( ), rig.m_signals.end( ), "landed" );
+			if( !( released && stays && up && said == 1 ) )
+				std::printf( "    clock landing: released %d at %.1f (%d), stays %d, up %d at %.1f, said %d\n", released, away, static_cast< int >( rig.m_replay.fell( ) ), stays, up,
+				             rig.m_replay.track( ), static_cast< int >( said ) );
+			return released && stays && up && said == 1;
 		}
 
 		// its way is shut as it leaves the ground: a body still on the ground stands
