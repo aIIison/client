@@ -1503,6 +1503,41 @@ namespace p2sr::tests {
 			const bool guest = screen.showing( ) && log.m_log.empty( );
 			screen.remove( );
 
+			// the chapters are the finished chamber's mode's only, numbered from 1,
+			// in the list and with Page Up and Page Down; an unlisted coop map
+			// has the courses too.
+			screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } );
+			const auto chapters = [ & ]( const char* map, bool in_coop, std::int32_t first, std::size_t count, const char* first_label, const char* last_label ) {
+				input.m_map        = map;
+				input.m_coop       = in_coop;
+				input.m_coop_guest = false;
+				cm::build_finish( input, view );
+				screen.open( view, true );
+				Dropdown& list = screen.dropdown( );
+				screen.key( ui_key::space );
+				const bool listed = list.showing( ) && list.count( ) == count && text_is( list.label( 0 ), first_label ) && text_is( list.label( count - 1 ), last_label );
+				list.captured( ui_key::end, -1, 0 );
+				list.captured( ui_key::enter, -1, 0 );
+				const auto last   = static_cast< std::size_t >( first ) + count - 1;
+				const bool picked = !list.showing( ) && screen.chapter( ) == last;
+				screen.key( ui_key::page_down );
+				const bool end = screen.chapter( ) == last;
+				screen.key( ui_key::space );
+				list.pick( 1 );
+				const bool second = screen.chapter( ) == static_cast< std::size_t >( first ) + 1 && cm::in_chapter( cm_maps[ screen.cursor( ) ], screen.chapter( ) );
+				screen.key( ui_key::page_up );
+				screen.key( ui_key::page_up );
+				const bool start = screen.chapter( ) == static_cast< std::size_t >( first );
+				screen.close( );
+				return listed && picked && end && second && start;
+			};
+			const bool sp_chapters   = chapters( "sp_a1_intro3", false, 0, 9, "1 \xC2\xB7 The Courtesy Call", "9 \xC2\xB7 The Part Where He Kills You" );
+			const bool coop_chapters = chapters( "mp_coop_doors", true, 9, 6, "1 \xC2\xB7 Team Building", "6 \xC2\xB7 Art Therapy" );
+			const bool unlisted      = chapters( "a_community_map", false, 0, 9, "1 \xC2\xB7 The Courtesy Call", "9 \xC2\xB7 The Part Where He Kills You" ) &&
+			                      chapters( "a_community_map", true, 9, 6, "1 \xC2\xB7 Team Building", "6 \xC2\xB7 Art Therapy" );
+			screen.remove( );
+			input.m_coop = false;
+
 			// without boards the column says why, and the rest works.
 			cm::CmFinishScreen bare;
 			if( !bare.install( { &ui, &events, actions, &store.m_store, {} } ) )
@@ -1517,7 +1552,7 @@ namespace p2sr::tests {
 			const bool bare_ok = none && bare.showing( ) && log.m_log.empty( );
 			bare.remove( );
 
-			const bool results[]{ opened, still, moved, loads, started, again, chapter, back, top, no_demo, watch_leaves, watched, guest, bare_ok };
+			const bool results[]{ opened, still, moved, loads, started, again, chapter, back, top, no_demo, watch_leaves, watched, guest, sp_chapters, coop_chapters, unlisted, bare_ok };
 			bool       all = true;
 			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
 				if( !results[ index ] )

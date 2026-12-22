@@ -125,6 +125,7 @@ namespace p2sr::cm {
 		view              = { };
 		view.m_index      = input.m_map ? map_index( input.m_map ) : -1;
 		view.m_next       = next_chamber( view.m_index );
+		view.m_coop       = input.m_coop;
 		view.m_coop_guest = input.m_coop_guest;
 		// a recorded partner that waited for the player (#974).
 		view.m_partner_waited = input.m_partner_waited > 0;
