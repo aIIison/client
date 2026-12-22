@@ -47,8 +47,8 @@ namespace p2sr::sar_import {
 		std::int32_t m_depth{ };   // a file's depth in the exec tree
 		bool         m_on{ };      // its switch, or the one it follows
 		bool         m_switch{ };  // it has a switch
-		bool
-		    m_follows{ };  // that switch is another's: a file under the one that runs it, a key whose custom action is left out
+		// that switch is another's: a file under the one that runs it, a key whose custom action is left out
+		bool m_follows{ };
 		bool m_branch{ };  // a file that runs others: it folds
 		bool m_open{ };
 		bool m_shown{ };  // it matches the search, or holds a match, and its tree is open

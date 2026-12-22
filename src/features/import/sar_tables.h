@@ -14,12 +14,13 @@
 namespace p2sr::sar_import {
 	// how a SAR cvar's value becomes its row's.
 	enum class value_map_t : std::uint8_t {
-		toggle,           // any value but 0 is on
-		positive,         // above 0 is on; 0 and below set nothing (SAR's off and "don't")
-		fast_load,        // a preset (full, normal, sla) is on, none is off
-		positive_number,  // above 0 the number as is, kept in the row's range; 0 and below set nothing (SAR's "not forced")
-		choice,           // value by value through m_values; a value not listed sets nothing
-		skip,             // nothing to set: m_note says why
+		toggle,     // any value but 0 is on
+		positive,   // above 0 is on; 0 and below set nothing (SAR's off and "don't")
+		fast_load,  // a preset (full, normal, sla) is on, none is off
+		// above 0 the number as is, kept in the row's range; 0 and below set nothing (SAR's "not forced")
+		positive_number,
+		choice,  // value by value through m_values; a value not listed sets nothing
+		skip,    // nothing to set: m_note says why
 	};
 
 	// one SAR value and the row's for it.

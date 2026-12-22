@@ -40,8 +40,9 @@ namespace p2sr::recorded_partner {
 		bool         m_hit;    // against it, not on, in or through it
 		std::int32_t m_first;  // k
 		std::int32_t m_last;   // k_end
-		std::int32_t
-		    m_made;  // the partner's act that made it, for its body the tick it came there; -1 not known, or the runner made it (its own pair: the gates' owner)
+		// the partner's act that made it, for its body the tick it came there; -1 not known, or the runner made it (its
+		// own pair: the gates' owner)
+		std::int32_t m_made;
 		std::int32_t m_end;  // the partner's act that ended it; -1 never
 		// what its live test needs: the pair's gates (a bridge's or funnel's
 		// source portal second), or the gate with its volume; the object's

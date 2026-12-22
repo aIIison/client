@@ -3530,6 +3530,7 @@ namespace p2sr::tests {
 		// and a movie the server had the player play (coop's outro, a
 		// command the demo keeps) judge the inputs they send and get.
 		bool test_demo_rules_portal_and_movie( ) {
+			// clang-format off: an entity lump as a map holds it.
 			constexpr char                          text[]{ "{ \"classname\" \"worldspawn\" }\n"
 			                                                                         "{ \"classname\" \"func_portal_detector\" \"model\" \"*1\" \"OnStartTouchPortal\" "
 			                                                                         "\"@glados\x1bRunScriptCode\x1b"
@@ -3537,10 +3538,12 @@ namespace p2sr::tests {
 			                                                                         "0\x1b-1\" }\n"
 			                                                                         "{ \"classname\" \"logic_script\" \"targetname\" \"@glados\" }\n"
 			                                                                         "{ \"classname\" \"logic_playmovie\" \"targetname\" \"movie_outro\" }\n" };
+			// clang-format on
 			const std::vector< demos::map_model_t > models{ { { 0, 0, 0 }, { 0, 0, 0 } },
 			                                                { { 900, -100, -100 }, { 1100, 100, 100 } } };
 			demos::map_io_t                         map;
 			triggers::trigger_set_t                 set;
+
 			if( !demos::parse_map_io( text, sizeof( text ) - 1, models, map ) ||
 			    !rules_set(
 			        R"rules({ "name": "Moon", "kind": "entity", "target_name": "@glados", "input": "RunScriptCode", "parameter": "BBPortalPlaced()", "action": "start"

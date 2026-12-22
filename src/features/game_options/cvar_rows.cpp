@@ -15,16 +15,18 @@ namespace p2sr::game_options {
 			return found != invalid_setting ? found : config.add( info );
 		};
 
-		m_slow_walk   = add( { slow_walk_setting, "client", movement_section, "Slow walk",
-		                       "Walks at Slow walk speed while its key is held.", setting_type_t::toggle, 0.0, 0.0, 0.0,
-		                       nullptr } );
-		m_slow_speed  = add( { slow_speed_setting, "client", movement_section, "Slow walk speed",
-		                       "How fast you move forward, back and sideways while the Slow walk key is held; 175 is "
-		                        "the game's normal speed.",
-		                       setting_type_t::integer, slow_walk_default, 0.0, slow_walk_normal, nullptr } );
+		m_slow_walk  = add( { slow_walk_setting, "client", movement_section, "Slow walk",
+		                      "Walks at Slow walk speed while its key is held.", setting_type_t::toggle, 0.0, 0.0, 0.0,
+		                      nullptr } );
+		m_slow_speed = add( { slow_speed_setting, "client", movement_section, "Slow walk speed",
+		                      "How fast you move forward, back and sideways while the Slow walk key is held; 175 is "
+		                      "the game's normal speed.",
+		                      setting_type_t::integer, slow_walk_default, 0.0, slow_walk_normal, nullptr } );
+
 		m_fullbright  = add( { fullbright_setting, "client", fullbright_section, "Fullbright",
-		                       "Lights every surface a little, so dark rooms are easier to see.", setting_type_t::toggle,
-		                       0.0, 0.0, 0.0, nullptr } );
+		                       "Lights every surface a little, so dark rooms are easier "
+		                        "to see.",
+		                       setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 		m_brightness  = add( { brightness_setting, "client", fullbright_section, "Fullbright brightness",
 		                       "How much light Fullbright adds to every surface.", setting_type_t::decimal,
 		                       fullbright_default, 0.0, 1.0, nullptr } );

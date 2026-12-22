@@ -452,7 +452,8 @@ namespace p2sr::settings {
 		bool                       in_section( const setting_info_t& info, const section_key_t& key ) const;
 		bool                       changed( bool result );
 		bool                       put( setting_id_t setting,
-		                                double       value );  // a switch or number row's new value, saved unless it is a session row
+		                                // a switch or number row's new value, saved unless it is a session row
+		                                double value );
 		void                       jump( std::int32_t section, std::int32_t row, bool instant );
 		void                       mark_focus( );  // each row's m_focused
 		void                       blank_rows( );  // the listed rows after the page's

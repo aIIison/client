@@ -2,10 +2,10 @@
 
 namespace p2sr::game {
 
-	// everything platform/ scans for: the renderer chain check, the present hook, window and input (task 1.2). the values for the running OS
-	// are in platform/signatures_windows.cpp and platform/signatures_linux.cpp; a
-	// null signature means unavailable on that OS, and whatever needs it stays
-	// off. every signature has a note in docs/re/. empty until its task adds
+	// everything platform/ scans for: the renderer chain check, the present hook, window and input (task 1.2). the
+	// values for the running OS are in platform/signatures_windows.cpp and platform/signatures_linux.cpp; a null
+	// signature means unavailable on that OS, and whatever needs it stays off. every signature has a note in docs/re/.
+	// empty until its task adds
 	// fields.
 	struct platform_signatures_t {
 		// the shader API materialsystem loads when the game is *not* on the

@@ -322,9 +322,10 @@ namespace p2sr::viewsnaps {
 			if( key.empty( ) && m_route && !m_route->m_places.m_maps.empty( ) &&
 			    m_route->m_places.m_maps.front( ) == row.m_map )
 				key = pick_key( *m_route );
-			const auto        found = std::find_if( row.m_keys.begin( ), row.m_keys.end( ),
-			                                        [ & ]( const std::string& each ) { return same_pick( each, key ); } );
-			const std::string id    = route_choice_id( found == row.m_keys.end( ) ? row.m_keys.front( ) : *found );
+
+			const auto        picked = [ & ]( const std::string& each ) { return same_pick( each, key ); };
+			const auto        found  = std::find_if( row.m_keys.begin( ), row.m_keys.end( ), picked );
+			const std::string id     = route_choice_id( found == row.m_keys.end( ) ? row.m_keys.front( ) : *found );
 			if( id != m_sources.m_config->text( row.m_setting ) )
 				m_sources.m_config->set_text( row.m_setting, id.c_str( ) );
 		}
@@ -535,9 +536,10 @@ namespace p2sr::viewsnaps {
 		                             [ setting ]( const route_row_t& each ) { return each.m_setting == setting; } );
 		           row != self.m_route_rows.end( ) ) {
 			// the row's pick: the key its id names.
-			const std::string id    = self.m_sources.m_config->text( setting );
-			const auto        found = std::find_if( row->m_keys.begin( ), row->m_keys.end( ),
-			                                        [ & ]( const std::string& key ) { return route_choice_id( key ) == id; } );
+			const std::string id = self.m_sources.m_config->text( setting );
+
+			const auto found = std::find_if( row->m_keys.begin( ), row->m_keys.end( ),
+			                                 [ & ]( const std::string& key ) { return route_choice_id( key ) == id; } );
 			if( found != row->m_keys.end( ) )
 				self.set_pick( row->m_map, *found );
 		} else if( setting == self.m_routes_setting ) {

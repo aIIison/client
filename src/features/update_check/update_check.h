@@ -116,8 +116,8 @@ namespace p2sr::update_check {
 		std::string    m_latest;         // the latest release's version, without the v; empty when unknown
 		std::string    m_page;           // its release page (https), empty when unknown
 		std::string    m_problem;        // why the releases couldn't be read, for p2sr_status
-		std::string
-		    m_install_problem;  // why m_latest isn't installing itself, in the player's words; empty when it is or may not
+		// why m_latest isn't installing itself, in the player's words; empty when it is or may not
+		std::string m_install_problem;
 		std::string
 		    m_apply_problem;  // why the boot couldn't install m_latest at this start; it tries again at the next
 		std::int64_t m_checked_at{ };  // the last time the check went online, unix seconds; 0 for never
@@ -126,10 +126,10 @@ namespace p2sr::update_check {
 	// asks m_url for the releases, picks the newest and compares it with
 	// m_current. a failed request (offline, a 404 while the repo is private)
 	// keeps the last answer known. when the newest is newer, m_install is set
-	// and the release is signed, it is downloaded and staged (stage_release). reads and writes <user data>/cache/update_check.json,
-	// which also remembers the version the toast was shown for, and takes
-	// the boot's word on the last update (boot/boot_update.h). blocking: call
-	// it on a worker. false only when the cache can't be written.
+	// and the release is signed, it is downloaded and staged (stage_release). reads and writes <user
+	// data>/cache/update_check.json, which also remembers the version the toast was shown for, and takes the boot's
+	// word on the last update (boot/boot_update.h). blocking: call it on a worker. false only when the cache can't be
+	// written.
 	bool check( const char* user_data, const check_options_t& options, check_result_t& result );
 
 	// one release from GitHub's answer, with the assets an update needs.

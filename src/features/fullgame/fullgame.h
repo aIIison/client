@@ -742,21 +742,21 @@ namespace p2sr::fullgame {
 		bool  m_coop{ };
 		bool  m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
 		bool  m_practice_mode{ };
-		bool
-		    m_in_level{ };  // the level counts: between level_start and level_end, or a coop level's resume and transition (coop_rules)
+		// the level counts: between level_start and level_end, or a coop level's resume and transition (coop_rules)
+		bool m_in_level{ };
 		bool m_resumed{ };  // this level's coop_level_resume came (on a followed run: or the host's, follow_resume)
 		std::int32_t m_resume_tick{ };   // its tick, while m_resumed
 		bool         m_transitioned{ };  // this level's coop_level_transition came
-		std::int32_t
-		    m_level_base{ };  // the tick this level's counting starts from: its start, the start rule's, or its demo's first
-		bool m_load_tail{ };  // the frame after a level start still spans the load
+		// the tick this level's counting starts from: its start, the start rule's, or its demo's first
+		std::int32_t m_level_base{ };
+		bool         m_load_tail{ };  // the frame after a level start still spans the load
 
 		// the run.
 		timer::timer_state_t m_state{ timer::timer_state_t::idle };
 		std::int32_t         m_ticks{ };
 		std::int32_t         m_level_ticks{ };  // finished levels and the start time, in ticks
-		double
-		    m_extra_seconds{ };  // loads (without load removal), the menu (SLA) and paused time on Wakeup, by frame time
+		// loads (without load removal), the menu (SLA) and paused time on Wakeup, by frame time
+		double        m_extra_seconds{ };
 		double        m_wakeup_paused_seconds{ };  // the part of m_extra_seconds paused on sp_a1_wakeup
 		std::int64_t  m_started_at{ };
 		bool          m_practice{ };

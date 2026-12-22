@@ -580,10 +580,11 @@ namespace p2sr::cm {
 		const finish_actions_t&                 actions    = m_sources.m_actions;
 		std::array< split_t, max_store_splits > splits{ };
 		std::int32_t                            final_ticks = no_time;
-		const std::size_t                       count       = actions.m_comparison
-		                                                          ? actions.m_comparison( actions.m_context, comparison, splits.data( ),
-		                                                                                  splits.size( ), final_ticks )
-		                                                          : 0;
+
+		const std::size_t count = actions.m_comparison
+		                              ? actions.m_comparison( actions.m_context, comparison, splits.data( ),
+		                                                      splits.size( ), final_ticks )
+		                              : 0;
 		compare_finish( comparison, splits.data( ), count, final_ticks, m_view );
 		m_compare_row.m_entry = m_comparison;
 		copy_text( m_compare_row.m_value, timer::comparison_choices( )[ m_comparison ].m_label );

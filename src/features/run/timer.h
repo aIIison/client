@@ -90,7 +90,8 @@ namespace p2sr::timer {
 	inline constexpr const char* compare_setting = "timer_compare";
 
 	enum class comparison_t : std::uint8_t {
-		personal_best,  // the PB run's splits and final time ("pb", the default): the faster of the local PB and the player's board run
+		// the PB run's splits and final time ("pb", the default): the faster of the local PB and the player's board run
+		personal_best,
 		best_segments,  // the golds added up split by split; the final is the sum of best ("best")
 		world_record,   // the WR on the chamber's board: its time, and its splits from the boards or its demo ("wr")
 		board_run,      // a run chosen on the chamber's Board tab, the same way ("run")
@@ -202,8 +203,8 @@ namespace p2sr::timer {
 	// a row's players: Blue (Atlas) first, then Orange (P-body). a row of
 	// no player's has neither.
 	struct row_players_t {
-		char m_name
-		    [ max_store_split_name ];  // the row as it reads: "Button" for one player's "Button Orange", whose pill names the player
+		// the row as it reads: "Button" for one player's "Button Orange", whose pill names the player
+		char          m_name[ max_store_split_name ];
 		player_pill_t m_players[ 2 ];
 	};
 

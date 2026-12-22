@@ -1270,9 +1270,10 @@ namespace p2sr::tests {
 				std::vector< std::uint8_t > body( 32, 0 );
 				std::size_t                 at{ };
 				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-                    for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                        body[ at / 8 ] = static_cast< std::uint8_t >( body[ at / 8 ] | ( ( value >> bit ) & 1u )
-						                                                                                    << ( at % 8 ) );
+                    for( std::size_t bit = 0; bit < count; ++bit, ++at ) {
+                        const std::uint32_t one = ( value >> bit ) & 1u;
+                        body[ at / 8 ] = static_cast< std::uint8_t >( body[ at / 8 ] | one << ( at % 8 ) );
+                    }
 				};
 				const float   yaw = static_cast< float >( made ), forward = 175.0f;
 				std::uint32_t yaw_bits{ }, forward_bits{ };

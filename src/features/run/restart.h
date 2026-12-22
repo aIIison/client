@@ -52,8 +52,9 @@ namespace p2sr::restart {
 		coop_map,     // a coop host: end it, reset both players' progress, start m_target for both
 		unavailable,  // nothing: m_why says why
 		// a coop guest, whose restart is the host's:
-		host_level,  // the host's server restarts the level for both: m_target is the command it takes from either player
-		host_run,    // the host's client resets the run for both, asked over the coop link (a stock host can't be)
+		// the host's server restarts the level for both: m_target is the command it takes from either player
+		host_level,
+		host_run,  // the host's client resets the run for both, asked over the coop link (a stock host can't be)
 	};
 
 	// how long a guest waits for its restart to show before it says the

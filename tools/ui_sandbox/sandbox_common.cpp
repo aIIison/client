@@ -170,7 +170,8 @@ namespace p2sr::sandbox {
 			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
 				// --fullgame-menu stats [many]: the runs page's stats; many has 1000 attempts.
-				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244, #1255).
+				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244,
+				// #1255).
 				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426);
 				// board-long | board-more | board-more-failed: its pages (#1510).
 				const std::string stage = index + 1 < count ? arguments[ index + 1 ] : "";
@@ -671,10 +672,9 @@ namespace p2sr::sandbox {
 			livesplit.m_labels[ 0 ] = "Import…";
 			livesplit.m_labels[ 1 ] = "Undo";
 			livesplit.m_act         = []( void* context, std::int32_t action ) {
-                static_cast< Sandbox* >( context )->m_ui.toast( action == 0
-				                                                            ? "The system's file picker would open now"
-				                                                            : "The game would undo the LiveSplit import now",
-                                                                toast_t::info );
+                const char* said = action == 0 ? "The system's file picker would open now"
+				                                       : "The game would undo the LiveSplit import now";
+                static_cast< Sandbox* >( context )->m_ui.toast( said, toast_t::info );
 			};
 			livesplit.m_note = []( void* ) { return "Imported 2026-12-16 15:12"; };
 			m_settings.set_row_tool( livesplit );
@@ -708,7 +708,8 @@ namespace p2sr::sandbox {
 			    !m_sar_import.start( m_options.m_sar_import_state, m_options.m_sar_import_query ) )
 				std::printf( "the SAR setup import's review couldn't start\n" );
 			show_by_place( );
-			// --scaling: the real Crosshair feature over the sample rows, so the preview under the heading is built by it.
+			// --scaling: the real Crosshair feature over the sample rows, so the preview under the heading is built by
+			// it.
 			if( !m_options.m_scaling.empty( ) ) {
 				crosshair::crosshair_sources_t sources{ };
 				sources.m_events        = &m_crosshair_events;

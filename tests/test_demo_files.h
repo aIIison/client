@@ -71,9 +71,10 @@ namespace p2sr::tests {
 		std::vector< std::uint8_t > message( 64, 0 );
 		std::size_t                 at{ };
 		const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-            for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u )
-				                                                                                          << ( at % 8 ) );
+            for( std::size_t bit = 0; bit < count; ++bit, ++at ) {
+                const std::uint32_t one = ( value >> bit ) & 1u;
+                message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | one << ( at % 8 ) );
+            }
 		};
 		put( 16, 6 );
 		put( 'H', 8 );

@@ -1132,6 +1132,7 @@ namespace p2sr::tests {
 			                                         { settings::key_named( "MWHEELDOWN" ), "+use", 3, 1, "Other" },
 			                                         { settings::key_named( "MWHEELDOWN" ), "+duck", 4, 0, "Third" } };
 			const auto                       text = []( void*, const std::string& command, key_text_t& named ) {
+                // clang-format off: a table.
                 const std::map< std::string, std::string > rows{
 				                          { "+jump", "Jump" },
 				                          { "+forward", "Move forward" },
@@ -1141,6 +1142,7 @@ namespace p2sr::tests {
 				                          { "+p2sr_action 2", "Crouch" },
 				                          { "+p2sr_setting_on slow_walk", "Slow walk" },
 				                          { "toggleconsole", "Console" } };
+                // clang-format on
                 const auto found = rows.find( command );
                 if( found == rows.end( ) )
                     return false;

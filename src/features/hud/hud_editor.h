@@ -95,8 +95,8 @@ namespace p2sr::hud {
 	// one row of the options panel: an option of the selected element.
 	struct editor_option_t {
 		std::int32_t m_index;  // in the element's values (hud_options.h)
-		char         m_heading
-		    [ 16 ];  // "Look" over the common options, the group's (option_t::m_group) or "Content" over the element's; else ""
+		// "Look" over the common options, the group's (option_t::m_group) or "Content" over the element's; else ""
+		char         m_heading[ 16 ];
 		char         m_label[ 32 ];
 		std::int32_t m_type;         // option_type_t
 		bool         m_on;           // a toggle's value

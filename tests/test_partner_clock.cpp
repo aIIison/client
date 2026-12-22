@@ -671,14 +671,13 @@ namespace p2sr::tests {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
 					if( !rig.m_trace )
 						return false;
-					out          = { };
-					out.m_hit    = only
-					                   ? std::find( only, only + count,
-                                                 maxs.m_x > recorded_partner::body_half ? rig.m_under
-					                                                                       : rig.m_in_way ) != only + count
-					                   : rig.m_floor && from.m_z >= rig.m_floor_from &&
-                                          maxs.m_z <= 1.0f;  // nothing but a floor is in the world
-					out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
+					out = { };
+
+					const auto sought = maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way;
+					out.m_hit         = only ? std::find( only, only + count, sought ) != only + count
+					                         : rig.m_floor && from.m_z >= rig.m_floor_from &&
+                                           maxs.m_z <= 1.0f;  // nothing but a floor is in the world
+					out.m_entity      = out.m_hit && only ? rig.m_in_way : 0;
 					return true;
 				};
 				sources.m_set_damage = []( void* context, std::int32_t player, std::uint8_t mode ) {

@@ -126,11 +126,11 @@ namespace p2sr::demos {
 	// four panels, the exit door's two halves) are one gate: those whose
 	// names differ only after the last '-' (airlock_1-door1-...).
 	struct gate_t {
-		char m_name
-		    [ 96 ];  // the door's (airlock_1-door1, @exit_door), the fizzler's, the moving part's; a portal's "blue portal 1"
+		// the door's (airlock_1-door1, @exit_door), the fizzler's, the moving part's; a portal's "blue portal 1"
+		char        m_name[ 96 ];
 		gate_kind_t m_kind;
-		std::int32_t
-		    m_open;  // the server's tick it opened: a door's first change, a fizzler off, a part moving, a portal placed
+		// the server's tick it opened: a door's first change, a fizzler off, a part moving, a portal placed
+		std::int32_t m_open;
 		std::int32_t m_close;     // and closed again; -1 when it stayed open
 		vector_t     m_position;  // its middle at the opening: its entities' origins'
 		vector_t     m_angles;    // a portal's facing at the opening; zero for the rest

@@ -3154,9 +3154,10 @@ namespace p2sr::tests {
 			                                 std::vector< demos::setting_file_t >& files ) {
 				if( std::strcmp( setting, "crosshair_picture" ) != 0 )
 					return;
-				const auto&       config = *static_cast< const Config* >( context );
-				const std::string name   = config.text( config.find( setting ) ) == std::string{ "cross" } ? "cross.png"
-				                                                                                           : "other.PNG";
+				const auto& config = *static_cast< const Config* >( context );
+
+				const std::string name = config.text( config.find( setting ) ) == std::string{ "cross" } ? "cross.png"
+				                                                                                         : "other.PNG";
 				files.push_back( { name, picture_folder + "/" + name } );
 			};
 			const bool installed = stamps.install( sources );
@@ -3600,9 +3601,10 @@ namespace p2sr::tests {
 				std::vector< std::uint8_t > message( 24, 0 );
 				std::size_t                 at{ };
 				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-                    for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                        message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u )
-						                                                                                          << ( at % 8 ) );
+                    for( std::size_t bit = 0; bit < count; ++bit, ++at ) {
+                        const std::uint32_t one = ( value >> bit ) & 1u;
+                        message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | one << ( at % 8 ) );
+                    }
 				};
 				for( const bool set : { true, true, true, false, false, true, false, false } ) {
 					put( set ? 1 : 0, 1 );

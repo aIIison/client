@@ -550,7 +550,8 @@ namespace p2sr::recorded_partner {
 
 		// a place in a sprayer's stream: ahead of it, within gate_reach of the
 		// line it aims along.
-		// shortcut: a straight line; blobs fall, so a portal far under the arc of a sprayer aimed across is missed. Follow the arc when a map needs it.
+		// shortcut: a straight line; blobs fall, so a portal far under the arc of a sprayer aimed across is missed.
+		// Follow the arc when a map needs it.
 		bool in_stream( const demos::map_io_entity_t& sprayer, const vector_t& place ) noexcept {
 			constexpr float    radians = 3.14159265f / 180.0f;
 			const std::string* angles  = demos::map_value( sprayer, "angles" );

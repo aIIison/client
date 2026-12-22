@@ -53,8 +53,8 @@ namespace p2sr::cm {
 		               m_players;      // each split's coop players (Timer::players), as many as m_splits; null for none
 		std::int32_t   m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
 		upload_check_t m_check;
-		bool
-		    m_cheat_session;  // this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
+		// this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
+		bool          m_cheat_session;
 		bool          m_saved;        // the timer stored the attempt
 		bool          m_guarded;      // the game's upload goes through the guard
 		bool          m_board_known;  // the boards know the chamber: m_board holds it
@@ -69,8 +69,8 @@ namespace p2sr::cm {
 	// it set a gold, which lights it up as the panel opens.
 	struct finish_split_t {
 		char m_name[ max_store_split_name ];
-		char m_split
-		    [ max_store_split_name ];  // the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
+		// the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
+		char         m_split[ max_store_split_name ];
 		std::int32_t m_ticks;  // this attempt's time at it
 		char         m_time[ 16 ];
 		bool         m_gold;

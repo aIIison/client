@@ -13,10 +13,9 @@ namespace p2sr {
 	class FrameMetrics;
 
 	// the keys that went down and up, for what the game leaves out of their
-	// binds and which key ran which game actions in a run. The game reads its input more often than it draws, and each read
-	// forgets the last one's events, so this listens to every read
-	// (docs/re/frontend.md, "Keys let go"). The frame trace times each read
-	// there too. Game thread only.
+	// binds and which key ran which game actions in a run. The game reads its input more often than it draws, and each
+	// read forgets the last one's events, so this listens to every read (docs/re/frontend.md, "Keys let go"). The frame
+	// trace times each read there too. Game thread only.
 	class KeyReleases {
 	public:
 		KeyReleases( ) = default;

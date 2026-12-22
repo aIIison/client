@@ -220,8 +220,9 @@ namespace p2sr::cm {
 
 			// from a value outside the list, Left goes to the last entry and Right to the first.
 			const std::size_t current = current_entry( *panel->m_sources.m_config, setting, *info );
-			const std::size_t next    = current == count ? ( direction < 0 ? count - 1 : 0 )
-			                                             : ( current + count + ( direction < 0 ? count - 1 : 1 ) ) % count;
+
+			const std::size_t next = current == count ? ( direction < 0 ? count - 1 : 0 )
+			                                          : ( current + count + ( direction < 0 ? count - 1 : 1 ) ) % count;
 			panel->choose_comparison( next );
 		};
 		dropdown.m_context = this;

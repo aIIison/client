@@ -893,11 +893,12 @@ namespace p2sr::tests {
 				                 wall, gate( "bounce", gate_kind_t::sprayer, 20, -1, { 500.0f, 0.0f, 400.0f } ) };
 				build_links( demo, &io, nullptr, &track );
 				const link_t* link = find_link( demo, link_kind_t::gel, link_side_t::wait );
-				ok                 = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 &&
-				                                      std::strcmp( link->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
-				                                      std::strcmp( link->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 &&
-				                                      link->m_made == 12 && link->m_lag == link->m_block - 12,
-				                                  "a speed run waits on its sprayer and the runner's pair its stream went through" ) &&
+
+				ok = expect_true( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 &&
+				                      std::strcmp( link->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
+				                      std::strcmp( link->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 &&
+				                      link->m_made == 12 && link->m_lag == link->m_block - 12,
+				                  "a speed run waits on its sprayer and the runner's pair its stream went through" ) &&
 				     ok;
 				// the floor portal off the stream: the sprayer alone.
 				demo.m_gates[ 1 ].m_position = { 700.0f, 0.0f, 0.0f };
@@ -936,12 +937,13 @@ namespace p2sr::tests {
 				demo.m_outcomes.push_back( outcome( 108, outcome_kind_t::use, "", 7, { 100.0f, 0.0f, 0.0f } ) );
 				build_links( demo, &io, &runner, &track );
 				const link_t* before = find_link( demo, link_kind_t::portal, link_side_t::wait );
-				ok                   = expect_true( before && before->m_used == 108 &&
-				                                        std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
-				                                        !before->m_gates[ 1 ].m_name[ 0 ] && before->m_made == 105 &&
-				                                        before->m_block >= 0 && before->m_block < 108 && before->m_reach < 0.0f,
-				                                    "the partner's press of the sprayer's button waits on the runner's first portal of "
-				                                                      "the stream" ) &&
+
+				ok = expect_true( before && before->m_used == 108 &&
+				                      std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
+				                      !before->m_gates[ 1 ].m_name[ 0 ] && before->m_made == 105 &&
+				                      before->m_block >= 0 && before->m_block < 108 && before->m_reach < 0.0f,
+				                  "the partner's press of the sprayer's button waits on the runner's first portal of "
+				                  "the stream" ) &&
 				     ok;
 				demo.m_gates[ 0 ].m_open = 109;
 				build_links( demo, &io, &runner, &track );

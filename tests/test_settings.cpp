@@ -1107,8 +1107,9 @@ namespace p2sr::tests {
 			FeatureSettings rows;
 			bool            ok   = rows.install( config, client.sources( ) );
 			const auto      rate = config.find( "feature_partner_view_fps" );
-			ok                   = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, {} }, 60.0 },
-			                                                      exception_t{ { only_in::anywhere, { "sp_a1_intro3" } }, 30.0 } } );
+
+			ok = ok && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, {} }, 60.0 },
+			                                    exception_t{ { only_in::anywhere, { "sp_a1_intro3" } }, 30.0 } } );
 
 			struct row_source_t {
 				FeatureSettings* m_rows;

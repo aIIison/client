@@ -39,7 +39,8 @@ namespace p2sr::viewsnaps {
 		for( const auto& toggle : toggles )
 			bound = bound && ui.bind_toggle( m_model, toggle.m_name, toggle.m_value );
 
-		// the bottom left corner, in from the edges as the status chips are from theirs; a player who moved it keeps their place.
+		// the bottom left corner, in from the edges as the status chips are from theirs; a player who moved it keeps
+		// their place.
 		const hud::hud_element_t element{ element_id,     document, "Viewsnap hint",           hud::margin_x,
 		                                  -hud::margin_y, true,     hud::anchor_t::bottom_left };
 		if( !bound || !registry.add( element ) ) {

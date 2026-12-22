@@ -125,32 +125,32 @@ namespace p2sr::game_options {
 		// search, and the page shows the row itself in Settings' own row
 		// markup (SettingsScreen::show_page_rows).
 		bool m_client;
-		std::int32_t
-		    m_seg;  // the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
-		bool  m_on;          // a toggle's value
-		bool  m_capturing;   // a key row waiting for a key
-		bool  m_owned;       // a Your keys entry with a row or custom action to go to
-		bool  m_conflict;    // a note that needs reading
-		bool  m_disabled;    // can't change right now (m_note says why)
-		bool  m_resettable;  // has a default: Reset, and Restore defaults, set it
-		bool  m_at_default;  // holds its default (Reset has nothing to do)
-		float m_number;      // a number's value, as the game holds it
-		float m_minimum;
-		float m_maximum;
-		char  m_label[ 48 ];
-		char  m_description[ 160 ];
-		char  m_value[ 48 ];  // what the control shows
-		char  m_range[ 32 ];  // a number's range, as on Settings' rows: "0% to 100%"
-		char  m_note
-		    [ 96 ];  // why the row can't change, a key it couldn't add, or under a heading what an empty sub-section is for
+		// the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
+		std::int32_t m_seg;
+		bool         m_on;          // a toggle's value
+		bool         m_capturing;   // a key row waiting for a key
+		bool         m_owned;       // a Your keys entry with a row or custom action to go to
+		bool         m_conflict;    // a note that needs reading
+		bool         m_disabled;    // can't change right now (m_note says why)
+		bool         m_resettable;  // has a default: Reset, and Restore defaults, set it
+		bool         m_at_default;  // holds its default (Reset has nothing to do)
+		float        m_number;      // a number's value, as the game holds it
+		float        m_minimum;
+		float        m_maximum;
+		char         m_label[ 48 ];
+		char         m_description[ 160 ];
+		char         m_value[ 48 ];  // what the control shows
+		char         m_range[ 32 ];  // a number's range, as on Settings' rows: "0% to 100%"
+		// why the row can't change, a key it couldn't add, or under a heading what an empty sub-section is for
+		char         m_note[ 96 ];
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
 		std::int32_t m_other_count;                  // what else those keys do, all of it
 		char         m_others[ row_others ][ 80 ];   // the first ones: "Space also does Use"
-		// an option the client keeps in a setting of its own (the FPS cap): that setting, whose values by place the row's tag sums up
-		// and the place editor under the row edits (GameOptionsScreen fills
-		// these); -1, empty and false for the others.
+		// an option the client keeps in a setting of its own (the FPS cap): that setting, whose values by place the
+		// row's tag sums up and the place editor under the row edits (GameOptionsScreen fills these); -1, empty and
+		// false for the others.
 		std::int32_t m_place;
 		bool         m_placing;  // the place editor is open under it
 		char         m_tag[ 96 ];

@@ -1068,10 +1068,11 @@ namespace p2sr::settings {
 		const int  stored  = std::max< int >( value, row_minimum( which ) );
 		const bool session = m_session && m_session->session( m_ids[ index ] );
 		m_writing          = true;
-		const bool ok      = session ? m_session->set( m_ids[ index ], stored )
-		                     : feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], stored != 0 )
-		                                                             : m_config->set_integer( m_ids[ index ], stored );
-		m_writing          = false;
+
+		const bool ok = session                                 ? m_session->set( m_ids[ index ], stored )
+		                : feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], stored != 0 )
+		                                                        : m_config->set_integer( m_ids[ index ], stored );
+		m_writing     = false;
 		follow_performance( );
 		follow_groups( );
 		// the client took the value as it is; where the row's exception or a

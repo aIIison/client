@@ -1284,10 +1284,9 @@ namespace p2sr::tests {
                         if( stands_in_air( pair.m_name, sides[ side ].m_demo, texts[ at ] ) )
                             good[ at ] = false;
                         for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
-                            const bool right = tie.m_kind == tie_kind_t::keep
-							                                        ? tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end
-							                                        : tie.m_block <= tie.m_end;
-                            good[ at ]       = good[ at ] && right;
+                            const bool inside = tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end;
+                            const bool right = tie.m_kind == tie_kind_t::keep ? inside : tie.m_block <= tie.m_end;
+                            good[ at ] = good[ at ] && right;
                         }
                     }
                 }

@@ -241,7 +241,8 @@ namespace p2sr::hud {
 		event( "picker_search", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< HudEditor* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
 		} );
-		// picker_toggle(element): an element row's switch, in the edited layout or, with Edit all layouts, in every one.
+		// picker_toggle(element): an element row's switch, in the edited layout or, with Edit all layouts, in every
+		// one.
 		event( "picker_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        editor = static_cast< HudEditor* >( context );
 			std::int32_t element{ };

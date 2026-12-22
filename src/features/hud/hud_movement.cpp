@@ -63,11 +63,13 @@ namespace p2sr::hud {
 
 		// back on the ground: the jump is done.
 		if( m_jumping && player.m_grounded ) {
-			m_jumping   = false;
-			m_landed    = true;
-			m_last      = { m_takeoff_speed, m_air_speed - m_takeoff_speed,
-			                horizontal_distance( m_takeoff, player.m_position ), std::max( m_peak - m_takeoff.m_z, 0.0f ) };
-			m_last_sync = m_sync;
+			m_jumping = false;
+			m_landed  = true;
+
+			const float height = std::max( m_peak - m_takeoff.m_z, 0.0f );
+			m_last             = { m_takeoff_speed, m_air_speed - m_takeoff_speed,
+			                       horizontal_distance( m_takeoff, player.m_position ), height };
+			m_last_sync        = m_sync;
 			return true;
 		}
 

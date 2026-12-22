@@ -526,8 +526,8 @@ namespace p2sr {
 		std::string m_user_data;
 		bool        m_safe_mode{ };
 		bool        m_test_mode{ };
-		bool        m_crosshair_lock{
-            true };  // the Crosshair section locks while a map is loaded and for a Run mode attempt; off only for game tests
+		// the Crosshair section locks while a map is loaded and for a Run mode attempt; off only for game tests
+		bool         m_crosshair_lock{ true };
 		bool         m_old_keys_moved{ };  // the old key settings became game binds this session
 		Events       m_events;
 		Config       m_config;

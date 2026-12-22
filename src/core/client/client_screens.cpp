@@ -45,12 +45,15 @@ namespace p2sr {
 		if( run && switch_listed )
 			return;
 		const bool restart = !run && can_restart( );
-		m_settings.set_heading_button( settings::savestate_section, m_instant_session ? "Restart for runs" : "Restart with instant savestates", restart ? []( void* context ) {
-			auto& client = *static_cast< Client* >( context );
-			return client.restart_game( !client.m_instant_session );
-		}
-		                                                                                                                                                : nullptr,
-		                               this );
+
+		const char* title = m_instant_session ? "Restart for runs" : "Restart with instant savestates";
+		settings::SettingsScreen::open_fn_t on_click{ };
+		if( restart )
+			on_click = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.restart_game( !client.m_instant_session );
+			};
+		m_settings.set_heading_button( settings::savestate_section, title, on_click, this );
 	}
 
 	bool Client::add_tool_rows( ) {

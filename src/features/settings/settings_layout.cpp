@@ -149,8 +149,9 @@ namespace p2sr::settings {
 		const std::size_t page    = shown_page( info );
 		const char*       section = shown_section( info );
 		const std::size_t rank    = std::min< std::size_t >( section_rank( section ), 0xFFFF );
-		place                     = { layout_pages[ page ].m_id, section,
-		                              static_cast< std::uint32_t >( nav_rank( layout_pages[ page ].m_id ) << 16 | rank ) };
+
+		place = { layout_pages[ page ].m_id, section,
+		          static_cast< std::uint32_t >( nav_rank( layout_pages[ page ].m_id ) << 16 | rank ) };
 		return true;
 	}
 

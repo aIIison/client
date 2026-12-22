@@ -19,13 +19,11 @@
 // attempt running ends as a reset at the swap, and the new session starts
 // in its lobby, so none of the swap counts as run time.
 //
-// both players press the same Swap host entry (or p2sr_coop_swap_host): the first press asks, the partner's press agrees, and not pressing
-// is no. the handshake goes over the coop link
-// (coop_link.h): the host's lines to its guest ("swap_host ..."), and the
-// guest's swap_setting, which the host reads. a partner whose client is
-// older than swap_protocol, a stock partner, splitscreen, or any piece
-// missing on this side and the action can't be taken (fail closed); the
-// entry still shows greyed with why, except with a stock partner and in
+// both players press the same Swap host entry (or p2sr_coop_swap_host): the first press asks, the partner's press
+// agrees, and not pressing is no. the handshake goes over the coop link (coop_link.h): the host's lines to its guest
+// ("swap_host ..."), and the guest's swap_setting, which the host reads. a partner whose client is older than
+// swap_protocol, a stock partner, splitscreen, or any piece missing on this side and the action can't be taken (fail
+// closed); the entry still shows greyed with why, except with a stock partner and in
 // splitscreen (swap_view_t).
 // whatever happens half way (no press in time, a session that can't be
 // created, the link dropping), both players end up with a working session:

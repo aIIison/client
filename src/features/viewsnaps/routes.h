@@ -52,8 +52,8 @@ namespace p2sr::viewsnaps {
 		settings::place_t m_places;    // the map, and CM, not CM, a colour...
 		std::string       m_category;  // a srconfigs category the route needs ("solocoop"); empty for any
 		bool              m_not_category{ };
-		std::string
-		    m_choice;  // the srconfigs svar that picked the route ("viewsnap_crazy_box"), in its pick key; empty for none
+		// the srconfigs svar that picked the route ("viewsnap_crazy_box"), in its pick key; empty for none
+		std::string m_choice;
 		std::string m_variant;    // the svar's value for this route ("easy")
 		std::string m_name;       // "Crazy Box"
 		std::string m_intro;      // shown at the load before the first step, e.g. "do start, viewsnap_next"

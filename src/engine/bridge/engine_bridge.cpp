@@ -1676,7 +1676,8 @@ namespace p2sr {
 
 		// the players come from the server's last tick. a coop guest doesn't
 		// see the server: its players come from the client's entities and
-		// its button commands instead, as do its events (coop_bridge.cpp). p2sr_debug_client_player reads a splitscreen slot that way.
+		// its button commands instead, as do its events (coop_bridge.cpp). p2sr_debug_client_player reads a splitscreen
+		// slot that way.
 		if( in_game && ( m_client_view_slot >= 0 || ( role == coop_role_t::guest && !m_server_active ) ) ) {
 			client_players( m_client_view_slot, state.m_player, state.m_partner );
 			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;

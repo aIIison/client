@@ -165,11 +165,11 @@ namespace p2sr::coop {
 		sync_kind_t   m_kind;
 		std::uint32_t m_session;
 		std::uint32_t m_attempt;  // reset_progress: the host's request
-		std::int32_t
-		    m_tick;  // start: the server tick the attempt started on; fullgame_level, fullgame_resume: the tick its time is at
+		// start: the server tick the attempt started on; fullgame_level, fullgame_resume: the tick its time is at
+		std::int32_t m_tick;
 		std::int32_t m_index;  // split: 0 for the attempt's first
-		std::int32_t
-		    m_ticks;  // split: the run's time at it; stop: the final time; fullgame_level, fullgame_resume: the run's time at m_tick
+		// split: the run's time at it; stop: the final time; fullgame_level, fullgame_resume: the run's time at m_tick
+		std::int32_t m_ticks;
 		std::int32_t m_pb_ticks;  // start: the host's PB; split: the host's PB time at this split; no_time without
 		std::int32_t
 		     m_splits;    // stop: how many splits the attempt had; fullgame_level, fullgame_resume: splits before it

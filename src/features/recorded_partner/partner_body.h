@@ -140,12 +140,13 @@ namespace p2sr::recorded_partner {
 		body_verdict_t   m_verdict{ body_verdict_t::ignored };  // of its flight, or of the step to it outside one
 		std::int32_t     m_tick;                                // the first step that needs it
 		std::int32_t     m_until;                               // the last
-		std::int32_t     m_gates[ 2 ]{
-            -1,
-            -1 };  // in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1 not known
+		// in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1
+		// not known
+		std::int32_t m_gates[ 2 ]{ -1, -1 };
 		std::int32_t m_carrier{ -1 };  // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
-		std::int32_t m_state{
-		    -1 };  // in m_gate_changes: the one that left the door as it went past it, or that set the moving part of a floor going
+		// in m_gate_changes: the one that left the door as it went past it, or that set the moving part of a floor
+		// going
+		std::int32_t m_state{ -1 };
 		std::int32_t
 		    m_state_age{ };  // how long it had been so on its flight's first step; 0 or under: it came then or later
 		std::int32_t m_state_end{ -1 };      // the tick of the door's next other state; -1 none
@@ -215,7 +216,8 @@ namespace p2sr::recorded_partner {
 
 	// fills the demo's m_on_ground, m_rests, m_flights, m_acts and m_items (by m_tick)
 	// and its portals' m_needed from its moments, commands, gates and their
-	// changes and carriers, the partner's own robot track and the runner's (null: nothing is trusted). allocates: the loader thread's.
+	// changes and carriers, the partner's own robot track and the runner's (null: nothing is trusted). allocates: the
+	// loader thread's.
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner );
 
 	// the recorded place at a tick, and where the partner is then: beside it by the world's m_aside.

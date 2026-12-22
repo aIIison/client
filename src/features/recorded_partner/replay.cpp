@@ -585,8 +585,8 @@ namespace p2sr::recorded_partner {
 	// isn't yet (Bridge Testing's orange at 1527), so the run's view
 	// at then isn't used.
 	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept {
-		const float    distance = apart( object,
-		                                 { then.m_position.m_x, then.m_position.m_y, then.m_position.m_z + eye_height } );
+		const vector_t eye{ then.m_position.m_x, then.m_position.m_y, then.m_position.m_z + eye_height };
+		const float    distance = apart( object, eye );
 		const vector_t forward  = view_basis( to.m_angles ).m_forward;
 		return { to.m_position.m_x + distance * forward.m_x, to.m_position.m_y + distance * forward.m_y,
 		         to.m_position.m_z + eye_height + distance * forward.m_z };

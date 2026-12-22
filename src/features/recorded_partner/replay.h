@@ -43,7 +43,8 @@
 // command, for its next step, crouch, view, shots and uses. Its pings and taunts are
 // sent and what it drops is put on the run's path. Without the engine's
 // placement it doesn't play at all (fail closed). Its owner says when the
-// level starts and when the challenge mode timer starts (the run's own start), and follows it once a frame. Nothing allocates per frame.
+// level starts and when the challenge mode timer starts (the run's own start), and follows it once a frame. Nothing
+// allocates per frame.
 namespace p2sr::recorded_partner {
 	// the buttons of a shot or use.
 	inline constexpr std::uint32_t fire_buttons{ button_attack | button_attack2 | button_use };
@@ -374,8 +375,8 @@ namespace p2sr::recorded_partner {
 		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn
 		std::int32_t   m_needed{
             -1 };  // a portal: the track tick of the first step that goes through it; -1 none (build_body)
-		vector_t
-		    m_beside{ };  // a portal: how far m_position is from the run's place, clear of a portal the partner still needs
+		// a portal: how far m_position is from the run's place, clear of a portal the partner still needs
+		vector_t     m_beside{ };
 		std::int32_t m_shot{ -1 };  // a portal: the run's tick our shot of it was made on; -1 not yet
 	};
 
@@ -553,8 +554,9 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::laser_strike_t >
 		                      m_strikes;  // both demos' lasers' strikes; on what it held, once loaded (strikes_on_held)
 		std::vector< link_t > m_links;    // by block tick (build_links, partner_links.h)
-		std::vector< bool >
-		    m_on_ground;  // on the ground or at rest in a funnel, so it can wait there, for each tick from 0 to its last moment (build_body, partner_body.h)
+		// on the ground or at rest in a funnel, so it can wait there, for each tick from 0 to its last moment
+		// (build_body, partner_body.h)
+		std::vector< bool >         m_on_ground;
 		std::vector< bool >         m_rests;    // of those, at rest in a funnel
 		std::vector< flight_t >     m_flights;  // off it, by tick (build_body)
 		std::vector< body_item_t >  m_items;    // what its path needs of the world, by first tick (build_body)

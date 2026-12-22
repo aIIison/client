@@ -525,12 +525,13 @@ namespace p2sr::modpacks {
 		// a change that only takes mounts out takes just those out;
 		// any other takes out everything in front of the ones that stay and
 		// mounts the plan's in front of them.
-		const std::vector< std::size_t > out          = leaving( m_mounted, m_plan );
-		const std::size_t                added        = removal_only( m_mounted, m_plan ) ? 0
-		                                                                                  : m_plan.size( ) - kept_tail( m_mounted, m_plan );
-		std::vector< std::string >&      reload_paths = m_changes.m_materials;
-		std::size_t                      textures_kept{ };
-		bool                             models_live{ };
+		const std::vector< std::size_t > out = leaving( m_mounted, m_plan );
+
+		const bool                  only_removes = removal_only( m_mounted, m_plan );
+		const std::size_t           added        = only_removes ? 0 : m_plan.size( ) - kept_tail( m_mounted, m_plan );
+		std::vector< std::string >& reload_paths = m_changes.m_materials;
+		std::size_t                 textures_kept{ };
+		bool                        models_live{ };
 		if( !out.empty( ) || added > 0 ) {
 			// as the file system does before it changes a search path.
 			mounts.settle( );

@@ -1485,8 +1485,10 @@ namespace p2sr::hud {
                 out.m_behind = centiseconds > 0;
             } else
                 copy_text( out.m_delta, display::missing_text );
-            partner_values( m_sources.m_link, timer, checkpoint_hit( timer, name ), out.m_partner_delta,
-			                     sizeof( out.m_partner_delta ), out.m_partner, out.m_partner_ahead, out.m_partner_behind );
+
+            const std::size_t delta_size = sizeof( out.m_partner_delta );
+            partner_values( m_sources.m_link, timer, checkpoint_hit( timer, name ), out.m_partner_delta, delta_size,
+			                     out.m_partner, out.m_partner_ahead, out.m_partner_behind );
 		};
 		const auto live_index = [ & ]( const char* name ) {
 			std::size_t index = 0;

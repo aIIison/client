@@ -64,20 +64,22 @@ namespace p2sr::demos::stamp {
 		message_test_mode   = 0x26,  // "on" or "off": the session is a game test run (-p2sr_test)
 		message_setting =
 		    0x27,  // name, value: a client setting outside the console, every one at the start, then each change
-		message_picture =
-		    0x28,  // setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
-		message_modpacks =
-		    0x29,  // u8 count, then modpacks (name, its manifest's BLAKE3 hash): every one mounted from here on, first wins
+		// setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws
+		message_picture = 0x28,
+		// u8 count, then modpacks (name, its manifest's BLAKE3 hash): every one mounted from here on, first wins
+		message_modpacks      = 0x29,
 		message_modpacks_more = 0x2a,  // u8 count, then modpacks: more of the list just before
 		message_hash_missing =
 		    0x2b,  // file (as its record entry names it), reason: a listed library whose hash couldn't be read
 		message_run_save =
 		    0x2c,  // start, u32 ticks, file, BLAKE3 (32 bytes, zeros: unreadable): the save a fullgame run started from
 		message_dropped = 0x2d,  // u32 count, from map, to map: messages the wait across a level change had no room for
-		message_input =
-		    0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one
-		message_place =
-		    0x31,  // setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the start, or set or taken back by the client
+		// "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran
+		// one
+		message_input = 0x30,
+		// setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the start,
+		// or set or taken back by the client
+		message_place = 0x31,
 	};
 
 	// what a loaded-plugin entry is.

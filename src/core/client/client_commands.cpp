@@ -424,7 +424,8 @@ namespace p2sr {
 				        key, half[ 0 ] ? half : "pressed" );
 			    } );
 		// p2sr_test_remap <hold|toggle|press> <key> <+action>: a custom action
-		// with one "Key does..." step, for the game tests (tests/game/key_remap.cfg); it prints the action's number for +p2sr_action.
+		// with one "Key does..." step, for the game tests (tests/game/key_remap.cfg); it prints the action's number for
+		// +p2sr_action.
 		if( client.m_test_mode )
 			client.m_engine.add_command(
 			    "p2sr_test_remap",
@@ -515,9 +516,10 @@ namespace p2sr {
 			    }
 
 			    const std::filesystem::path given = std::filesystem::u8path( file );
-			    const std::string           path =
-                    given.is_absolute( ) ? given.u8string( )
-			                                       : ( std::filesystem::u8path( g_client.m_demo_folder ) / given ).u8string( );
+
+			    const std::string path =
+			        given.is_absolute( ) ? given.u8string( )
+			                             : ( std::filesystem::u8path( g_client.m_demo_folder ) / given ).u8string( );
 			    demos::stamp::report_t report;
 			    if( !demos::stamp::read_file( path, report ) ) {
 				    console_print( "[p2sr] demo verify: %s couldn't be read as a demo\n", path.c_str( ) );
@@ -612,9 +614,10 @@ namespace p2sr {
 		    "the user data folder.",
 		    []( const sdk::CCommand& command ) {
 			    const std::filesystem::path file = std::filesystem::u8path( command.Arg( 1 ) );
-			    const std::string           path = file.is_absolute( )
-			                                           ? file.u8string( )
-			                                           : ( std::filesystem::u8path( g_client.m_user_data ) / file ).u8string( );
+
+			    const std::string path = file.is_absolute( )
+			                                 ? file.u8string( )
+			                                 : ( std::filesystem::u8path( g_client.m_user_data ) / file ).u8string( );
 			    console_print( command.Arg( 1 )[ 0 ] && g_client.m_cm_watch.play( path.c_str( ), command.Arg( 1 ) )
 			                       ? "[p2sr] demo watch: playing %s\n"
 			                       : "[p2sr] demo watch: %s couldn't play\n",
@@ -786,11 +789,12 @@ namespace p2sr {
 		// release that names no row lets go of every hold, so a release typed
 		// in the console still ends one.
 		constexpr auto hold_setting = []( const sdk::CCommand& command ) {
-			const char*        name    = command.Arg( 0 );
-			const bool         pressed = name[ 0 ] == '+';
-			const auto         kind = std::strcmp( name + 1, settings::hold_on_command + 1 ) == 0 ? settings::hold_t::on
-			                                                                                      : settings::hold_t::off;
-			const setting_id_t setting = g_client.m_config.find( command.Arg( 1 ) );
+			const char* name    = command.Arg( 0 );
+			const bool  pressed = name[ 0 ] == '+';
+
+			const bool         holds_on = std::strcmp( name + 1, settings::hold_on_command + 1 ) == 0;
+			const auto         kind     = holds_on ? settings::hold_t::on : settings::hold_t::off;
+			const setting_id_t setting  = g_client.m_config.find( command.Arg( 1 ) );
 			if( !pressed && setting == invalid_setting ) {
 				g_client.m_feature_settings.release_holds( );
 				console_print( "[p2sr] %s: every held row let go\n", name );
@@ -1239,11 +1243,11 @@ namespace p2sr {
 			                   g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down",
 			                   g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
 		    } );
-		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>]: the
-		// client's console's state after the action, for the game test
-		// (tests/game/console.cfg). type and submit go through the screen's
-		// own input, as typing and Enter do; showconsole opens it the way the
-		// console key's bind does.
+		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input
+		// <from> <to>|up|down|select_all|copy|cut|paste <text>]: the client's console's state after the action, for the
+		// game test (tests/game/console.cfg). type and submit go through the screen's own input, as typing and Enter
+		// do; showconsole opens it the way the console
+		// key's bind does.
 		client.m_engine.add_command(
 		    "p2sr_console",
 		    "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter "
@@ -1331,13 +1335,12 @@ namespace p2sr {
 			                   selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
 			                   input.substr( end ).c_str( ) );
 		    } );
-		// p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row> <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>]:
-		// the client's chat's state after the action, for the game test
-		// (tests/game/chat.cfg). type puts the line's text, key types text at
-		// the caret as typing does, submit is Enter; open and open_team open
-		// the box as the say and say_team binds do. copy, cut and paste work
-		// as in p2sr_console: what reached the clipboard is printed and the
-		// clipboard gets back what it held.
+		// p2sr_chat [open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row>
+		// <offset>|select_input <from> <to>|select_all|copy|cut|paste <text>]: the client's chat's state after the
+		// action, for the game test (tests/game/chat.cfg). type puts the line's text, key types text at the caret as
+		// typing does, submit is Enter; open and open_team open the box as the say and say_team binds do. copy, cut and
+		// paste work as in p2sr_console: what reached the clipboard is printed and the clipboard gets back what it
+		// held.
 		client.m_engine.add_command(
 		    "p2sr_chat",
 		    "Show the client's chat's state, or act on it: p2sr_chat [open|open_team|close|type <text>|key "

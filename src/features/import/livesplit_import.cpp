@@ -883,8 +883,9 @@ namespace p2sr::livesplit_import {
 		// the history: "412 attempts: 380 resets and 32 finished runs in 38
 		// sessions, 2019-04-02 to 2026-11-30", and what only counts.
 		const history_summary_t& history = page.m_history;
-		const std::uint32_t      total   = std::max< std::uint32_t >( run.m_attempt_count,
-		                                                              static_cast< std::uint32_t >( run.m_attempts.size( ) ) );
+
+		const std::uint32_t total = std::max< std::uint32_t >( run.m_attempt_count,
+		                                                       static_cast< std::uint32_t >( run.m_attempts.size( ) ) );
 		if( history.m_attempts ) {
 			char first[ 16 ], last[ 16 ];
 			format_day( history.m_first_at, first, sizeof( first ) );

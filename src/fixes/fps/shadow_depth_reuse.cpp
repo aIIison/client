@@ -162,8 +162,9 @@ namespace p2sr {
 		const Qpc::tick_t now   = Qpc::now( );
 		const int         frame = globals->framecount;
 		const key_t       key   = make_key( *view );
-		auto              entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ),
-		                                        [ depth ]( const entry_t& candidate ) { return candidate.m_texture == depth; } );
+
+		auto entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ),
+		                           [ depth ]( const entry_t& candidate ) { return candidate.m_texture == depth; } );
 
 		// the same light in the same texture: always reusable later in the same
 		// frame, and across frames while its refresh interval has not elapsed.

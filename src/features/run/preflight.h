@@ -34,8 +34,8 @@ namespace p2sr::preflight {
 		feature_values_t  m_values;
 		feature_flags_t   m_available;
 		bool              m_mods_next_off;  // every unverified mod is switched off: gone from the next start
-		bool
-		    m_modpacks_leaving;  // the modpack Run mode doesn't allow is switched off and on its way out: gone when the map ends
+		// the modpack Run mode doesn't allow is switched off and on its way out: gone when the map ends
+		bool m_modpacks_leaving;
 		char m_modpack[ 64 ]{ };  // the first mounted modpack Run mode doesn't allow
 		// the value of each run_mode::rules[] entry, for those the badge's
 		// m_rules names, and its value as the game started it (NaN: unknown).

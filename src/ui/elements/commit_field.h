@@ -58,11 +58,10 @@ namespace p2sr {
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );
 
-	// a commit field a key puts the focus in (the Demos card's name, F2): put <focus-field data-attrif-on="renaming"/> next to it. When
-	// the on attribute appears, the first commit field in the element around
-	// it takes the focus with its text selected, as a click on its row does;
-	// the screen clears the flag when the field loses the focus. makes the
-	// element known to RmlUi: once, after Rml::Initialise (ui_backend.cpp).
+	// a commit field a key puts the focus in (the Demos card's name, F2): put <focus-field data-attrif-on="renaming"/>
+	// next to it. When the on attribute appears, the first commit field in the element around it takes the focus with
+	// its text selected, as a click on its row does; the screen clears the flag when the field loses the focus. makes
+	// the element known to RmlUi: once, after Rml::Initialise (ui_backend.cpp).
 	void register_focus_field_element( );
 
 	// the UI probe's look at a screen's text fields (UiBackend::request_probe),

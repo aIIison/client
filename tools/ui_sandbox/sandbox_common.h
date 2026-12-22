@@ -74,7 +74,8 @@ namespace p2sr::sandbox {
 		std::string  m_unknown;  // the first flag the sandbox doesn't know (or that lacks its value)
 		bool         m_hud{ };
 		bool         m_invite{ };  // --invite: --menu and --pause show a friend's coop invite (#816)
-		int m_import_offer{ };  // --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
+		// --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
+		int         m_import_offer{ };
 		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list (#1113)
 		std::string m_pause_swap;         // --pause swap|swap-off: in online coop, Swap host offered or greyed (#1379)
 		int         m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first (#1113)
@@ -87,12 +88,13 @@ namespace p2sr::sandbox {
 		// option "visible" (1 or 0) shows or hides the element.
 		std::vector< std::string > m_hud_options;
 		bool                       m_settings{ };
-		std::string
-		    m_settings_section;  // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
+		// --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
+		std::string  m_settings_section;
 		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
-		std::string
-		    m_scaling;  // --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows (#1490)
-		bool m_in_map{ };  // --in-map: --settings as while a map is loaded, the Crosshair section locked (#1012)
+		// --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows
+		// (#1490)
+		std::string m_scaling;
+		bool        m_in_map{ };  // --in-map: --settings as while a map is loaded, the Crosshair section locked (#1012)
 		std::int32_t m_switch_page{
 		    -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
 
@@ -103,8 +105,9 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 		bool                                                 m_modpacks{ };
-		bool
-		    m_sar_import{ };  // --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review (#1243, #1254)
+		// --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review
+		// (#1243, #1254)
+		bool        m_sar_import{ };
 		std::string m_sar_import_state;  // and how it shows (sample_sar_import.h)
 		std::string m_sar_import_query;
 		bool        m_custom_actions{ };
@@ -123,16 +126,17 @@ namespace p2sr::sandbox {
 		bool m_fullgame_menu{ };
 		std::string m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats (#614)
 		bool        m_practice{ };
-		std::string
-		    m_practice_partner;  // --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
+		// --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
+		std::string m_practice_partner;
 		bool        m_demos{ };
 		bool        m_game_options{ };
 		std::string m_options_page;  // --options [video|audio|controls]
-		std::string
-		    m_gpu;  // --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has (#1180); none without
+		// --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has (#1180); none
+		// without
+		std::string m_gpu;
 		std::string m_gpu_value;  // and the shown row's value
-		bool
-		    m_all_available{ };  // --available: every feature row installed, none shown as Unavailable (pictures for the player guide)
+		// --available: every feature row installed, none shown as Unavailable (pictures for the player guide)
+		bool m_all_available{ };
 		bool m_triggers{ };
 		std::string
 		     m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
@@ -143,8 +147,9 @@ namespace p2sr::sandbox {
 		std::string
 		     m_session_place;  // --session [practice] [cm|partner|story|host|fullgame]: where the player is (#1212)
 		bool m_hud_editor{ };
-		std::string
-		    m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
+		// --hud-editor
+		// [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
+		std::string m_hud_editor_state;
 		bool        m_dropdown{ };  // --dropdown: --options and --settings open their first choice row's dropdown
 		std::string m_colour;       // --colour NAME: --settings opens that colour row's picker
 		bool        m_loading{ };
@@ -158,9 +163,11 @@ namespace p2sr::sandbox {
 		bool        m_chat{ };
 		std::string m_chat_state;  // --chat [feed|box|select|fade|partner]
 		bool        m_cm_finish{ };
-		std::string
-		    m_cm_finish_state;  // --cm-finish [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
-		std::string m_mid;      // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
+		// --cm-finish
+		// [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|
+		// browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
+		std::string m_cm_finish_state;
+		std::string m_mid;  // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
 		std::string
 		    m_toasts;  // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 

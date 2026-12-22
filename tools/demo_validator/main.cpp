@@ -89,9 +89,10 @@ namespace {
 			for( const stamp::plugin_entry_t& entry : report.m_summary ) {
 				if( !stamp::hash_available( entry ) )
 					continue;
-				const std::string hash  = blake3_hex( entry.m_hash );
-				const bool        known = std::any_of( approved->begin( ), approved->end( ),
-				                                       [ & ]( const approved_t& item ) { return item.m_hash == hash; } );
+				const std::string hash = blake3_hex( entry.m_hash );
+
+				const bool known = std::any_of( approved->begin( ), approved->end( ),
+				                                [ & ]( const approved_t& item ) { return item.m_hash == hash; } );
 				if( !known )
 					problems.push_back( "not approved: " + std::string( stamp::kind_name( entry.m_kind ) ) + " " +
 					                    ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " +

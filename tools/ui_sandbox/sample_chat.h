@@ -12,8 +12,8 @@
 // the game. feed shows the feed as it is during play; box opens the chat
 // box with a line typed; select selects across the box's lines and part of
 // the typed line; fade lets the feed's lines stay 2 seconds, so they fade
-// while it runs; partner is a recorded partner saying why it waits and fell. Enter in the box "sends" the line: it comes back as the
-// player's own line, as the game would echo it.
+// while it runs; partner is a recorded partner saying why it waits and fell. Enter in the box "sends" the line: it
+// comes back as the player's own line, as the game would echo it.
 namespace p2sr::sandbox {
 	class SampleChat {
 	public:

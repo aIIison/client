@@ -652,7 +652,8 @@ namespace p2sr {
 
 	void CoopSpawn::describe( char* out, std::size_t size ) const {
 		const char* role = m_role == coop_role_t::host    ? ( m_follows ? "hosting a partner that follows"
-		                                                                : "hosting a partner that doesn't follow (stock)" )
+		                                                                : "hosting a partner that doesn't follow "
+		                                                                  "(stock)" )
 		                   : m_role == coop_role_t::guest ? "orange"
 		                                                  : "not in online coop";
 		std::snprintf( out, size, "%s%s; %u respawns, %u schedules, %u holds, %u corrections, last drop %d ticks", role,

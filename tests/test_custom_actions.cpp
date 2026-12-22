@@ -49,11 +49,13 @@ namespace p2sr::tests {
 				sources.m_available = []( void*, feature_t ) { return true; };
 				sources.m_mode      = []( void* context ) { return static_cast< bench_t* >( context )->mode; };
 				bool ok             = rows.install( config, sources );
-				ok                  = ok && config.add( { "test_switch", "client", "HUD", "Test switch", "A switch.",
-				                                          setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok                  = ok && config.add( { "test_size", "client", "HUD", "Test size", "A number.",
-				                                          setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) != invalid_setting;
-				ok                  = ok &&
+
+				ok = ok && config.add( { "test_switch", "client", "HUD", "Test switch", "A switch.",
+				                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
+
+				ok = ok && config.add( { "test_size", "client", "HUD", "Test size", "A number.",
+				                         setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) != invalid_setting;
+				ok = ok &&
 				     config.add( { "test_colour", "client", "HUD", "Test colour", "A choice.", setting_type_t::choice,
 				                   0.0, 0.0, 0.0, "red", colours, 2 } ) != invalid_setting;
 				rows.rows_added( );
@@ -493,7 +495,8 @@ namespace p2sr::tests {
 			expect( !remap.event( settings::key_named( "k" ), true ) );
 			expect( sent( "" ) );
 
-			// let go of the action mid-press: the action lets go of its key at once, the key's own release is the game's.
+			// let go of the action mid-press: the action lets go of its key at once, the key's own release is the
+			// game's.
 			expect( remap.event( wheel, true ) );
 			expect( sent( "+jump 112;" ) );
 			expect( list.press( id, false ) == pressed_t::restored );

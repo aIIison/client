@@ -48,8 +48,9 @@ namespace p2sr::game_options {
 		std::uint32_t m_action{ };  // a custom action's key or remap: the action
 		std::size_t   m_step{ };    // a remap: its step
 		std::string   m_what;       // "Jump", "Split per chapter: toggle", "Crouch toggle", a remap's "Duck"
-		std::string
-		    m_where;  // "Controls", "Console or cfg", the setting's section ("Timer & splits"), "Custom action"; a remap: its action's name
+		// "Controls", "Console or cfg", the setting's section ("Timer & splits"), "Custom action"; a remap: its
+		// action's name
+		std::string m_where;
 	};
 
 	// whether Go to has something to open for a job: a row or an action.
@@ -69,8 +70,8 @@ namespace p2sr::game_options {
 	struct key_text_t {
 		std::string m_label;  // "Jump", "Fullbright: toggle", a custom action's name
 		std::string m_where;  // a setting bind's section; empty for "Settings"
-		bool
-		    m_own{ };  // one of the page's own key rows has it (a setting bind with a row of its own, as Slow walk's, is set up there)
+		// one of the page's own key rows has it (a setting bind with a row of its own, as Slow walk's, is set up there)
+		bool m_own{ };
 	};
 
 	// false when no row of Controls has the command.

@@ -17,7 +17,8 @@
 // drag does the same through the mouse, feeding a drag into the UI's own
 // input (never the desktop's), and prints what got selected; tall and short
 // drag the bottom edge past its limits the same way and print the height
-// left, and hover rests the mouse on that edge (#1228). Typed commands echo and answer as the game's console would, for the few
+// left, and hover rests the mouse on that edge (#1228). Typed commands echo and answer as the game's console would, for
+// the few
 // variables the sample knows.
 namespace p2sr::sandbox {
 	class SampleConsole {

@@ -200,12 +200,14 @@ namespace p2sr {
 		static vk::VkResult P2SR_STDCALL           CreateInstance( const void* create_info, const void* allocator,
 		                                                           vk::VkInstance* instance );
 		static void P2SR_STDCALL                   DestroyInstance( vk::VkInstance instance, const void* allocator );
-		static vk::VkResult P2SR_STDCALL           CreateDevice( vk::VkPhysicalDevice          physical,
-		                                                         const vk::VkDeviceCreateInfo* create_info, const void* allocator,
-		                                                         vk::VkDevice* device );
-		static void P2SR_STDCALL                   DestroyDevice( vk::VkDevice device, const void* allocator );
-		static vk::VkResult P2SR_STDCALL           CreateSwapchainKHR( vk::VkDevice device, const void* create_info,
-		                                                               const void* allocator, vk::VkSwapchainKHR* swapchain );
+
+		static vk::VkResult P2SR_STDCALL CreateDevice( vk::VkPhysicalDevice          physical,
+		                                               const vk::VkDeviceCreateInfo* create_info, const void* allocator,
+		                                               vk::VkDevice* device );
+		static void P2SR_STDCALL         DestroyDevice( vk::VkDevice device, const void* allocator );
+
+		static vk::VkResult P2SR_STDCALL CreateSwapchainKHR( vk::VkDevice device, const void* create_info,
+		                                                     const void* allocator, vk::VkSwapchainKHR* swapchain );
 		static void P2SR_STDCALL         DestroySwapchainKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
 		                                                      const void* allocator );
 		static vk::VkResult P2SR_STDCALL QueuePresentKHR( vk::VkQueue queue, const vk::VkPresentInfoKHR* present );

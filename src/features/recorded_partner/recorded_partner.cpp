@@ -142,10 +142,11 @@ namespace p2sr::recorded_partner {
 		robot.m_choice_count = std::size( robots );
 		m_robot_setting      = find_or_add( robot );
 		m_timing_setting     = find_or_add( timing_setting_info( ) );
-		m_row_setting        = find_or_add( { row_setting, "client", "Practice", "Recorded partner",
-		                                      "Replays a board run's partner as the other robot while on. Switching it on "
-		                                             "starts this coop chamber again with it.",
-		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+
+		m_row_setting = find_or_add( { row_setting, "client", "Practice", "Recorded partner",
+		                               "Replays a board run's partner as the other robot while on. Switching it on "
+		                               "starts this coop chamber again with it.",
+		                               setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 
 		Events&    events = *m_sources.m_events;
 		const bool ok     = m_robot_setting != invalid_setting && m_timing_setting != invalid_setting &&

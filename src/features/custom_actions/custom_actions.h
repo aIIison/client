@@ -25,7 +25,8 @@
 // instead of its own bind while the action is on, a remap in the key hook
 // (key_remaps.h) that never touches the binds; it presses nothing itself, so
 // it isn't the action's one game action, and in an Each press action it lasts
-// as long as the key is down, as that action's game action does. Actions run only on a key press, never at a load or on their own.
+// as long as the key is down, as that action's game action does. Actions run only on a key press, never at a load or on
+// their own.
 // Portable and UI-free; all calls on the game thread, never per frame.
 namespace p2sr::custom_actions {
 	// how an action's key acts.
@@ -42,14 +43,15 @@ namespace p2sr::custom_actions {
 		setting,      // a Settings row, by its setting's name
 		option,       // a game option (Video, Audio, Controls), by its variable
 		game_action,  // one of the game's + actions, by its command ("+duck")
-		key_remap,  // a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
+		// a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
+		key_remap,
 	};
 
 	struct step_t {
 		step_kind_t m_kind{ };
 		std::string m_row;  // the setting, variable or command; for a key remap the key
-		std::string
-		    m_value;  // as the row takes it typed: "1", "60", a choice's id; empty for a game action; a key remap's command
+		// as the row takes it typed: "1", "60", a choice's id; empty for a game action; a key remap's command
+		std::string m_value;
 	};
 
 	struct action_t {

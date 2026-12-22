@@ -200,9 +200,10 @@ namespace p2sr::os {
 				return 0;
 
 			input_event_t wheel = blank( input_kind_t::mouse_wheel );
-			wheel.m_wheel       = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches
-			                                                                                                  : notches );
-			events[ 0 ]         = wheel;
+
+			wheel.m_wheel = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches
+			                                                                                            : notches );
+			events[ 0 ]   = wheel;
 			return 1;
 		}
 

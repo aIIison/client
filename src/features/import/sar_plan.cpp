@@ -779,8 +779,9 @@ namespace p2sr::sar_import {
 					                     alias.m_kind == srconfigs_word_t::useswap_hold;
 					const bool hold = alias.m_kind == srconfigs_word_t::useswap_hold ||
 					                  alias.m_kind == srconfigs_word_t::supershoot_hold;
-					std::string                 does = useswap ? ( invert ? "+jump" : "+use" )
-					                                           : ( svar( "supershoot_use_orange" ) == "1" ? "+attack2" : "+attack" );
+
+					const bool  orange = !useswap && svar( "supershoot_use_orange" ) == "1";
+					std::string does   = useswap ? ( invert ? "+jump" : "+use" ) : ( orange ? "+attack2" : "+attack" );
 					std::vector< std::int32_t > keys;
 					if( !useswap || swap_up )
 						keys = keys_with( "+scrollup" );

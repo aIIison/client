@@ -909,7 +909,8 @@ namespace p2sr::tests {
 			                    rig.m_hud.split_count( ) == 3;
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
-			// a frame for each element shown (the readouts, the performance overlay, the movement stats, inputs, speed and attempt are off).
+			// a frame for each element shown (the readouts, the performance overlay, the movement stats, inputs, speed
+			// and attempt are off).
 			const bool measuring = rig.m_measured.m_calls > before &&
 			                       rig.m_editor.item_count( ) == rig.shown_count( ) &&
 			                       rig.shown_count( ) == hud::Hud::element_count + 1 - 9;
@@ -4083,8 +4084,9 @@ namespace p2sr::tests {
 			hud::option_values_t larger   = registry.values( timer, layout_id_t::challenge_mode );
 			larger[ hud::option_size ]    = 120;
 			larger[ hud::option_opacity ] = 80;
-			const bool edited             = registry.set_placement( timer, layout_id_t::challenge_mode,
-			                                                        { { hud::anchor_t::bottom_right, -0.03f, -0.07f }, true } ) &&
+
+			const bool edited = registry.set_placement( timer, layout_id_t::challenge_mode,
+			                                            { { hud::anchor_t::bottom_right, -0.03f, -0.07f }, true } ) &&
 			                    registry.set_values( timer, layout_id_t::challenge_mode, larger ) &&
 			                    registry.set_placement( chip, layout_id_t::challenge_mode,
 			                                            { { hud::anchor_t::center, 0.0f, 0.125f }, false } );

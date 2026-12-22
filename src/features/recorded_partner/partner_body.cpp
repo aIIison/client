@@ -953,7 +953,8 @@ namespace p2sr::recorded_partner {
 				continue;
 			const body_reason_t reason = missing( demo, item, item.m_tick, world );
 			// a moving part on its way since as long as the run's will be there.
-			// shortcut: ours is "moving" once away from where it started, so a part's second move isn't checked; compare its places if a run falls there.
+			// shortcut: ours is "moving" once away from where it started, so a part's second move isn't checked;
+			// compare its places if a run falls there.
 			if( reason == body_reason_t::none ||
 			    ( item.m_kind == body_item_kind_t::floor && item.m_state >= 0 &&
 			      as_in_run( demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], item.m_state_age,

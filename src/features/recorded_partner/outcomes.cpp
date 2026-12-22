@@ -566,10 +566,11 @@ namespace p2sr::recorded_partner {
 			const demos::gate_t* portal  = gate_of( m_demo.m_gates, demos::gate_kind_t::portal, recorded.m_used_through,
 			                                        tick );
 			const bool           swapped = portal && m_swap_portals && portal->m_owner - 1 == m_slot;
-			through                      = portal && portal->m_owner > 0
-			                                   ? live_portal( portal->m_owner - 1, swapped ? 3 - portal->m_portal : portal->m_portal,
-			                                                  m_last_tick )
-			                                   : -1;
+
+			through = portal && portal->m_owner > 0
+			              ? live_portal( portal->m_owner - 1, swapped ? 3 - portal->m_portal : portal->m_portal,
+			                             m_last_tick )
+			              : -1;
 			if( through < 0 )
 				return;
 		}

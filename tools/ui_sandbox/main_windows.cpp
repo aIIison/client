@@ -3,7 +3,9 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
+//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice |
+//   demo | nobar | clean | leave | leave-clean | maps | present] | --settings [section] | --menu] [--width W] [--height
+//   H] [--hidden] [--screenshot out.png] [--wait seconds]
 //
 // --hidden never shows the window (--screenshot and --record imply it); --screenshot saves the back buffer, as a
 // PNG for a name ending in .png and a BMP otherwise, after half a second, or
@@ -24,9 +26,9 @@
 // up,down,left,right,home,end,pageup,pagedown,delete,enter,escape,space,f2,s,m) about
 // 0.05 s before --screenshot, so the picture shows the transition on its way
 // (#331). --mid practice presses --session's Switch to Practice 1 s
-// before it, once its sections have faded in (#1219). --toasts [one | long | stack] shows toasts from the start, over any
-// screen or HUD: a one-line one, a two-line one, or (the default) a stack of
-// three with the two-line one in the middle, which --mid toast pushes a
+// before it, once its sections have faded in (#1219). --toasts [one | long | stack] shows toasts from the start, over
+// any screen or HUD: a one-line one, a two-line one, or (the default) a stack of three with the two-line one in the
+// middle, which --mid toast pushes a
 // fourth onto.
 //
 // --record <folder> [--frames N] [--fps F] [--warmup N] [--timeline file]

@@ -17,12 +17,11 @@
 // second press confirms). Each route opens under its row with its name and
 // steps, each step a row (from, to, kind, lock, hint) with its fields, Up,
 // Down and Remove. Share exports the set, or imports one for this map
-// (hud/share_panel.h). Which route a map arms isn't chosen here. Record snap from this view adds a step to the open route: the
-// first press keeps the view as the start, the second adds the step to the
-// view now. The panel moves to either side and folds to its title bar. It
-// opens from Edit viewsnaps on Session settings' Run heading (where the
-// viewsnap rows are) and on a chamber in Practice,
-// and the key bound to p2sr_viewsnap edit (Client::open_viewsnap_editor).
+// (hud/share_panel.h). Which route a map arms isn't chosen here. Record snap from this view adds a step to the open
+// route: the first press keeps the view as the start, the second adds the step to the view now. The panel moves to
+// either side and folds to its title bar. It opens from Edit viewsnaps on Session settings' Run heading (where the
+// viewsnap rows are) and on a chamber in Practice, and the key bound to p2sr_viewsnap edit
+// (Client::open_viewsnap_editor).
 // The "viewsnap_editor" data model. All calls on the game thread, when the
 // panel opens or the player acts there; never per frame.
 namespace p2sr::viewsnaps {

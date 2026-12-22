@@ -118,8 +118,9 @@ namespace p2sr {
 			    m_metrics;  // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
 			LoadHooks*
 			    m_load_hooks;  // the engine's load calls (frontend/load_hooks.h): whether a load runs. may be null
-			display_handed_fn_t
-			    m_display_handed;  // after a hand-over later than install_game_thread, to read available( ) again; problem says why partner_view_fps stays off, or null
+			// after a hand-over later than install_game_thread, to read available( ) again; problem says why
+			// partner_view_fps stays off, or null
+			display_handed_fn_t m_display_handed;
 			development_fn_t
 			    m_development;  // asked before p2sr_coop_spawn_test turns on; false refuses it. may be null
 		};

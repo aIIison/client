@@ -873,8 +873,8 @@ namespace p2sr {
 		// is fully opaque on the frame it opens. one that says "still" (the
 		// loading screen) fades in over a still of the frame that was
 		// on screen when it opened, since the frames under it then aren't
-		// the game's (a load's first ones show the stock loading screen): the still is taken at the next draw, before anything of
-		// ours. without one it opens as "instant" does. both fade out.
+		// the game's (a load's first ones show the stock loading screen): the still is taken at the next draw, before
+		// anything of ours. without one it opens as "instant" does. both fade out.
 		const Rml::String open = screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" );
 		if( open == "still" ) {
 			m_still_document = screen.m_document;

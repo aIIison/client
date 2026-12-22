@@ -896,7 +896,8 @@ namespace p2sr {
 			Statement         upsert{
                 m_database,
                 "insert into demos ( file, map, ticks, recorded_at, pb ) values ( ?, ?, ?, ?, ? ) on conflict ( file ) "
-			            "do update set map = excluded.map, ticks = excluded.ticks, recorded_at = excluded.recorded_at, pb = "
+			            "do update set map = excluded.map, ticks = excluded.ticks, recorded_at = excluded.recorded_at, "
+			            "pb = "
 			            "excluded.pb" };
 			upsert.bind( 1, file );
 			upsert.bind( 2, field( demo.m_map, sizeof( demo.m_map ) ) );
@@ -1152,8 +1153,9 @@ namespace p2sr {
 				const std::string category = field( attempt.m_category, sizeof( attempt.m_category ) );
 
 				const std::vector< std::int64_t >& times = own[ { map, category } ];
-				const auto                         near  = std::lower_bound( times.begin( ), times.end( ),
-				                                                             attempt.m_started_at - import_overlap_seconds );
+
+				const auto near = std::lower_bound( times.begin( ), times.end( ),
+				                                    attempt.m_started_at - import_overlap_seconds );
 				if( near != times.end( ) && *near <= attempt.m_started_at + import_overlap_seconds )
 					continue;
 
@@ -1615,12 +1617,13 @@ namespace p2sr {
 		// screens rebuild only when a time changed.
 		{
 			const std::lock_guard lock{ m_impl->m_cache_mutex };
-			const bool            same = std::equal( times.begin( ), times.end( ), m_impl->m_board_pbs.begin( ),
-			                                         m_impl->m_board_pbs.end( ),
-			                                         []( const impl_t::board_time_t& left, const impl_t::board_time_t& right ) {
-                                              return left.m_category == right.m_category && left.m_map == right.m_map &&
-                                                     left.m_ticks == right.m_ticks;
-                                          } );
+
+			const bool same = std::equal( times.begin( ), times.end( ), m_impl->m_board_pbs.begin( ),
+			                              m_impl->m_board_pbs.end( ),
+			                              []( const impl_t::board_time_t& left, const impl_t::board_time_t& right ) {
+				                              return left.m_category == right.m_category && left.m_map == right.m_map &&
+				                                     left.m_ticks == right.m_ticks;
+			                              } );
 			if( same )
 				return;
 

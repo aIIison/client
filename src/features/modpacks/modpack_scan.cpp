@@ -90,8 +90,9 @@ namespace p2sr::modpacks {
 			std::sort( files.begin( ), files.end( ) );
 			std::vector< pack_vpk_t > vpks;
 			const auto                has_directory = [ &files ]( const std::string& base ) {
-                return std::any_of( files.begin( ), files.end( ),
-				                                   [ &base ]( const auto& file ) { return file.first == base + dir_suffix; } );
+                const std::string directory = base + dir_suffix;
+                const auto        matches = [ &directory ]( const auto& file ) { return file.first == directory; };
+                return std::any_of( files.begin( ), files.end( ), matches );
 			};
 			for( const auto& [ path, where ] : files ) {
 				if( ends_with( path, dir_suffix ) ) {

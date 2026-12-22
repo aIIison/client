@@ -253,13 +253,14 @@ namespace p2sr::hud {
 		m_narrow_at = 0.0;
 		for( const perf_value_t value : fitted ) {
 			readout_axis_t& number = m_row.m_numbers[ static_cast< std::size_t >( value ) ];
-			const bool      text   = value == perf_value_t::min
-			                             ? ( changed & ( perf_bit( perf_value_t::min ) | perf_bit( perf_value_t::max ) ) ) != 0
-			                             : ( changed & perf_bit( value ) ) != 0;
-			const bool      moved  = text ? fit_length( number.m_fit,
+
+			const auto extremes = perf_bit( perf_value_t::min ) | perf_bit( perf_value_t::max );
+			const bool text     = value == perf_value_t::min ? ( changed & extremes ) != 0
+			                                                 : ( changed & perf_bit( value ) ) != 0;
+			const bool moved    = text ? fit_length( number.m_fit,
                                                   value == perf_value_t::min ? pair : text_length( number.m_text ),
-			                                            m_clock, at_once )
-			                              : settle_fit( number.m_fit, m_clock );
+			                                         m_clock, at_once )
+			                           : settle_fit( number.m_fit, m_clock );
 			if( moved )
 				m_widths |= perf_bit( value );
 			m_narrow_at = next_narrowing( m_narrow_at, number.m_fit );

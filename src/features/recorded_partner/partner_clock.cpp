@@ -948,11 +948,12 @@ namespace p2sr::recorded_partner {
                     console_details( ) ) {
                     const way_stop_t& stop = m_aside.m_stop;
                     char              why[ 96 ]{ };
+
+                    const double x = static_cast< double >( stop.m_at.m_x ), y = static_cast< double >( stop.m_at.m_y ),
+                                 z = static_cast< double >( stop.m_at.m_z );
                     if( !m_aside.m_free )
                         std::snprintf( why, sizeof( why ), "not free: %s at %d, %.0f %.0f %.0f, by %d", stop.m_why,
-						                            stop.m_tick, static_cast< double >( stop.m_at.m_x ),
-						                            static_cast< double >( stop.m_at.m_y ), static_cast< double >( stop.m_at.m_z ),
-						                            stop.m_entity );
+						                            stop.m_tick, x, y, z, stop.m_entity );
                     console_detail(
                         "[p2sr] %s: at track tick %d (server tick %d) its way through the portals %.0f and %.0f units "
 					                 "beside its trip at %d is %s (%.2f ms)\n",

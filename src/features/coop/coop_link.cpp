@@ -421,13 +421,14 @@ namespace p2sr::coop {
 		const vector_t& position = request.m_position;
 		const vector_t& angles   = request.m_angles;
 		const vector_t& velocity = request.m_velocity;
-		const int       written  = std::snprintf( buffer, size, "%s %s %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f",
-		                                          teleport_line_kind, id ? id : "", static_cast< double >( position.m_x ),
-		                                          static_cast< double >( position.m_y ), static_cast< double >( position.m_z ),
-		                                          static_cast< double >( angles.m_x ), static_cast< double >( angles.m_y ),
-		                                          static_cast< double >( angles.m_z ), static_cast< double >( velocity.m_x ),
-		                                          static_cast< double >( velocity.m_y ),
-		                                          static_cast< double >( velocity.m_z ) );
+
+		const int written = std::snprintf( buffer, size, "%s %s %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f",
+		                                   teleport_line_kind, id ? id : "", static_cast< double >( position.m_x ),
+		                                   static_cast< double >( position.m_y ), static_cast< double >( position.m_z ),
+		                                   static_cast< double >( angles.m_x ), static_cast< double >( angles.m_y ),
+		                                   static_cast< double >( angles.m_z ), static_cast< double >( velocity.m_x ),
+		                                   static_cast< double >( velocity.m_y ),
+		                                   static_cast< double >( velocity.m_z ) );
 		if( !id || written <= 0 || static_cast< std::size_t >( written ) >= size ||
 		    static_cast< std::size_t >( written ) > max_coop_line ) {
 			if( size > 0 )

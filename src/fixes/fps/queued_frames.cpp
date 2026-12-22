@@ -105,8 +105,8 @@ namespace p2sr {
 		const Module& module       = modules.m_material_system;
 		const Address end_frame    = module.find( game->materials_end_frame );
 		const Address begin_frame  = module.find( game->materials_begin_frame );
-		const Address ctor         = layout.vmt_materials_create_context ? Address{ }
-		                                                                 : module.find( game->materials_queued_context_ctor );
+		const bool    by_vmt       = layout.vmt_materials_create_context != 0;
+		const Address ctor         = by_vmt ? Address{ } : module.find( game->materials_queued_context_ctor );
 		const Address lock_data    = module.find( game->materials_lock_render_data );
 		const Address stack_init   = module.find( game->materials_memory_stack_init );
 		const Address stack_term   = module.find( game->materials_memory_stack_term );

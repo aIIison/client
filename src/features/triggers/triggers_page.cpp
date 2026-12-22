@@ -43,9 +43,10 @@ namespace p2sr::triggers {
 				if( name.size( ) <= length || name.compare( name.size( ) - length, length, set_extension ) != 0 )
 					continue;
 
-				const std::string map   = name.substr( 0, name.size( ) - length );
-				auto              found = std::find_if( entries.begin( ), entries.end( ),
-				                                        [ &map ]( const set_entry_t& entry ) { return entry.m_map == map; } );
+				const std::string map = name.substr( 0, name.size( ) - length );
+
+				auto found = std::find_if( entries.begin( ), entries.end( ),
+				                           [ &map ]( const set_entry_t& entry ) { return entry.m_map == map; } );
 				if( found == entries.end( ) ) {
 					entries.push_back( { map, false, false } );
 					found = entries.end( ) - 1;
