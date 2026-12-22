@@ -213,6 +213,21 @@ The open cases, each with 100 ms of lag, `full` (the first two in `replay` too, 
 | The guest moved a portal after the save | Both portals are back at their saved places on the guest, entity and picture |
 | The guest rides a funnel; loads while it rides, at its end, and once while it stands far away | It is back in the funnel each time and rides on. Its own view dips up to 14 units for about half a second |
 
+## The client's own test (#1624)
+
+`tests/game/coop_savestates.ps1`, two hidden copies over loopback, `net_fakelag 50` in both, `mp_coop_doors`,
+one savestate loaded every 1.5 s while the guest walks in a circle:
+
+| Connection | Loads | Full updates sent to the guest | Guest |
+|---|---|---|---|
+| 100 ms | 26, six of them in pairs 8 frames apart | 26 | connected, never stood still |
+| 100 ms, jitter 10, loss 3 | 26, six of them in pairs 8 frames apart | 26 | connected, never stood still |
+
+- The second load of a pair waited until the guest had the first one's full update.
+- The host's own client sometimes gets a second full update after a load (`can't find frame from tick`, its own
+  name). It isn't the guest's, and nothing was seen from it.
+- A load after the guest's game had ended was refused after two seconds, as it should be.
+
 ## The issue's other questions
 
 - **Agreement:** the engine needs none; the guest can't tell a load from a lost connection catching up.
