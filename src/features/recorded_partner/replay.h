@@ -366,7 +366,6 @@ namespace p2sr::recorded_partner {
 		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
 		std::int32_t   m_needed{ -1 };     // a portal: the track tick of the first step that goes through it; -1 none (build_body)
 		vector_t       m_beside{ };        // a portal: how far m_position is from the run's place, clear of a portal the partner still needs (#1606)
-		std::int32_t   m_held{ -1 };       // a portal: placed after this track tick, its last trip through the one in the way (#1606); -1 not held
 		std::int32_t   m_shot{ -1 };       // a portal: the run's tick our shot of it was made on; -1 not yet
 	};
 
@@ -1340,15 +1339,11 @@ namespace p2sr::recorded_partner {
 		std::int32_t     shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept;
 		bool             coming( const vector_t& place, float reach ) const;
 		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
-		// the shot that spares a portal it still goes through (#1606): the tick it was
-		// looked at for, how far its view is turned, and the buttons held back until
-		// the run lets go of them.
-		std::int32_t  m_spared_tick{ -1 };
-		vector_t      m_spared_turn{ };
-		std::uint32_t m_spared_buttons{ };
-		void          spare_portals( const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
-		bool          on_surface( const vector_t& place, const vector_t& angles ) const;
-		std::int32_t  last_trip( std::int32_t tick, const vector_t& place );
+		// a shot that spares a portal it still goes through (#1606).
+		void         spare_portals( std::int32_t tick, player_command_t& command );
+		void         move_beside( partner_outcome_t& outcome, std::int32_t tick );
+		bool         on_surface( const vector_t& place, const vector_t& angles ) const;
+		std::int32_t last_trip( std::int32_t tick, const vector_t& place );
 		// the run's portals the shots made on its tick are for (due_tick).
 		void shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept;
 

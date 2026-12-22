@@ -1005,16 +1005,15 @@ namespace p2sr::recorded_partner {
 		clear_aside( );
 		set_aside( save.m_off, false );
 		m_last_tick = m_given_tick = m_given_server = m_newest_server = m_command_tick = -1;
-		m_shot_from = m_shot_fire = m_shot_decided = m_spared_tick = -1;
-		m_spared_buttons                                           = 0;
-		m_blocked_link                                             = -1;
-		m_asked                                                    = -1.0;
-		m_stand                                                    = body_reason_t::none;
-		m_stood                                                    = 0;
-		m_floored                                                  = false;
-		m_runner_before_known                                      = false;
-		m_looked_up                                                = false;
-		m_keep_rest                                                = true;
+		m_shot_from = m_shot_fire = m_shot_decided = -1;
+		m_blocked_link                             = -1;
+		m_asked                                    = -1.0;
+		m_stand                                    = body_reason_t::none;
+		m_stood                                    = 0;
+		m_floored                                  = false;
+		m_runner_before_known                      = false;
+		m_looked_up                                = false;
+		m_keep_rest                                = true;
 		if( m_fell != body_reason_t::none )
 			hold_view( );
 		console_detail( "[p2sr] %s: the savestate's clock: track tick %.1f at server tick %d\n", m_name, track( ), m_track_tick );
