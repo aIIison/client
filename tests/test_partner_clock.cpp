@@ -546,8 +546,9 @@ namespace p2sr::tests {
 			// whether there is a floor under it.
 			std::int32_t m_in_way{ -1 };
 			bool         m_floor{ true };
-			bool         m_trace{ true };  // the game has the sweep
-			std::int32_t m_under{ -1 };    // what a sweep of the runner's wider body hits
+			float        m_floor_from{ -1e6f };  // nothing under this height
+			bool         m_trace{ true };        // the game has the sweep
+			std::int32_t m_under{ -1 };          // what a sweep of the runner's wider body hits
 			// off its track, where the game has the player and how fast.
 			player_state_t m_loose{ };
 			bool           m_grounded{ };  // on its run: our body is on the ground
@@ -618,13 +619,13 @@ namespace p2sr::tests {
 					value = rig.m_value;
 					return true;
 				};
-				sources.m_sweep = []( void* context, const vector_t&, const vector_t&, const vector_t&, const vector_t& maxs, const std::int32_t* only, std::size_t count,
+				sources.m_sweep = []( void* context, const vector_t& from, const vector_t&, const vector_t&, const vector_t& maxs, const std::int32_t* only, std::size_t count,
 				                      std::int32_t, sweep_t& out ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
 					if( !rig.m_trace )
 						return false;
 					out          = { };
-					out.m_hit    = only ? std::find( only, only + count, maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way ) != only + count : rig.m_floor && maxs.m_z <= 1.0f;  // nothing but a floor is in the world
+					out.m_hit    = only ? std::find( only, only + count, maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way ) != only + count : rig.m_floor && from.m_z >= rig.m_floor_from && maxs.m_z <= 1.0f;  // nothing but a floor is in the world
 					out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
 					return true;
 				};
@@ -2893,7 +2894,7 @@ namespace p2sr::tests {
 		// portal in the run and on it in our game, with a trip through that pair to come.
 		bool test_spares_portals( ) {
 			using namespace recorded_partner;
-			constexpr vector_t place{ 896.0f, 516.3f, -208.7f }, eye{ 50.0f, 0.0f, 64.0f };
+			constexpr vector_t place{ 896.0f, 516.3f, -208.7f }, eye{ 50.0f, 0.0f, 64.0f }, low{ 50.0f, 0.0f, 28.0f };
 			struct made_t {
 				std::uint32_t m_buttons;
 				vector_t      m_angles;
@@ -2901,7 +2902,12 @@ namespace p2sr::tests {
 			enum class run_t {
 				as_is,
 				took,
-				own_pair
+				moved,
+				own_pair,
+				over,
+				over_needed,
+				ducked,
+				driven
 			};
 			const auto play = [ & ]( const vector_t& theirs, bool room, bool trips, std::vector< std::string >& ran, run_t run = run_t::as_is ) {
 				replay_demo_t demo = walking_run( );
@@ -2914,11 +2920,11 @@ namespace p2sr::tests {
 					gate.m_open  = 610;
 					gate.m_close = -1;
 				}
-				if( run == run_t::took ) {
+				if( run == run_t::took || run == run_t::moved ) {
 					demo.m_gates.push_back( demo.m_gates[ 0 ] );
 					demo.m_gates.back( ).m_owner    = 3 - portal_owner( demo.m_robot );
 					demo.m_gates.back( ).m_open     = 620;
-					demo.m_gates.back( ).m_close    = 651;
+					demo.m_gates.back( ).m_close    = run == run_t::took ? 651 : 640;
 					demo.m_gates.back( ).m_position = theirs;
 				}
 				if( trips ) {
@@ -2937,14 +2943,20 @@ namespace p2sr::tests {
 				shot.m_portal   = 1;
 				shot.m_position = place;
 				shot.m_angles   = { 0.0f, 180.0f, 0.0f };
+				shot.m_needed   = run == run_t::over_needed ? 680 : -1;
 				demo.m_outcomes.push_back( shot );
+				if( run == run_t::ducked )
+					demo.m_runner_states = { { 600, -1.0f, true, true } };
 				for( std::size_t index = 50; index < 53; ++index ) {
 					demo.m_commands[ index ].m_command.m_buttons |= button_attack;
-					demo.m_commands[ index ].m_command.m_angles = facing( eye, place );
+					demo.m_commands[ index ].m_command.m_angles = facing( run == run_t::ducked ? low : eye, place );
 				}
 				hold_rig_t rig( std::move( demo ) );
+				rig.m_replay.set_gives_way( run != run_t::driven );
 				portal_world( rig, { 512.0f, 963.4f, -377.5f }, theirs, true );
 				rig.m_floor = room;
+				if( run == run_t::over || run == run_t::over_needed )
+					rig.m_floor_from = -200.0f;
 				rig.m_replay.start( 1000 );
 				made_t made{ };
 				for( std::int32_t tick = 1000; tick < 1090; ++tick ) {
@@ -2970,9 +2982,19 @@ namespace p2sr::tests {
 			// the run's own shot took theirs down there (Funnel Maze's 758); the trip is
 			// through its own pair (Maintenance's 1455).
 			const bool took = aims( play( on, true, true, ran, run_t::took ), place ) && aims( play( on, true, true, ran, run_t::own_pair ), place );
+			// it stood there in the run and a late player hasn't moved it yet; the player the
+			// test drives shoots as in the run.
+			const bool left = aims( play( on, true, true, ran, run_t::moved ), place ) && aims( play( on, true, true, ran, run_t::driven ), place );
+			// only over theirs is room, too far up for its own way through there later.
+			constexpr vector_t high{ 896.0f, 494.8f, -190.0f };
+			const bool         over = aims( play( high, true, true, ran, run_t::over ), { 896.0f, 516.3f, -77.0f } ) && aims( play( high, true, true, ran, run_t::over_needed ), place );
+			// crouched, from the crouched eye.
+			const bool crouched = view_apart( play( on, true, true, ran, run_t::ducked ).m_angles, facing( low, { 896.0f, 559.8f, -208.7f } ) ) < 0.02f;
+			if( !( left && over && crouched ) )
+				std::printf( "    spares portals: left alone %d over %d crouched %d\n", left, over, crouched );
 			if( !( beside && as_run && no_room && took ) )
 				std::printf( "    spares portals: beside %d as the run %d no room %d left alone %d\n", beside, as_run, no_room, took );
-			return beside && as_run && no_room && took;
+			return beside && as_run && no_room && took && left && over && crouched;
 		}
 
 		// the runner through their pair where it stands beside the recording's: it

@@ -321,6 +321,7 @@ namespace p2sr::recorded_partner {
 
 	// how high a player's eye and its middle are above its feet, standing.
 	inline constexpr float eye_height{ 64.0f };
+	inline constexpr float ducked_eye_height{ 28.0f };
 	inline constexpr float middle_height{ 36.0f };
 	// where an object the run's player at then held at object is held by a
 	// player at to: the same distance from its eye, along its view.

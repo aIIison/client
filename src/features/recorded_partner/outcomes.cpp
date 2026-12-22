@@ -566,7 +566,7 @@ namespace p2sr::recorded_partner {
 	void Replay::spare_portals( std::int32_t tick, player_command_t& command ) {
 		const std::uint32_t down = command.m_buttons & ( button_attack | button_attack2 );
 		path_t              path{ };
-		if( down == 0 || m_exact || !m_sources.m_entity || !path_at( m_demo.m_moments, tick, path ) )
+		if( down == 0 || m_exact || !m_gives_way || !m_sources.m_entity || !path_at( m_demo.m_moments, tick, path ) )
 			return;
 		// one made later than in the run (wait_shot) is still for that portal.
 		const std::int32_t first = tick == m_shot_fire ? m_shot_from : tick;
@@ -576,8 +576,9 @@ namespace p2sr::recorded_partner {
 		if( found == m_demo.m_outcomes.end( ) || found->m_tick > tick + outcome_late + shot_span )
 			return;
 		// through a portal it can't be turned.
-		const vector_t eye = raised( path.m_position, eye_height );
-		const vector_t was = facing( eye, offset_by( found->m_position, found->m_beside, -1.0f ) );
+		const demos::runner_state_t* state = demos::runner_at( m_demo.m_runner_states, tick );
+		const vector_t               eye   = raised( path.m_position, state && state->m_ducked ? ducked_eye_height : eye_height );
+		const vector_t               was   = facing( eye, offset_by( found->m_position, found->m_beside, -1.0f ) );
 		if( view_apart( was, command.m_angles ) > straight_shot )
 			return;
 		if( apart( found->m_beside, { } ) == 0.0f )
@@ -592,9 +593,9 @@ namespace p2sr::recorded_partner {
 		demos::gate_t gate{ };
 		gate.m_position = outcome.m_position;
 		gate.m_angles   = outcome.m_angles;
-		// the run's own shot took one of theirs down there.
+		// theirs stood there in the run too: its own shot took it down, or a late player is about to move it.
 		if( std::any_of( m_demo.m_gates.begin( ), m_demo.m_gates.end( ), [ & ]( const demos::gate_t& one ) {
-			    return one.m_owner == 3 - portal_owner( m_demo.m_robot ) && one.m_open <= tick && ( one.m_close < 0 || one.m_close > tick ) && serves( gate, one.m_position );
+			    return one.m_owner == 3 - portal_owner( m_demo.m_robot ) && one.m_open <= tick && serves( gate, one.m_position );
 		    } ) )
 			return;
 		// clear of theirs, and of its own other one.
@@ -616,7 +617,9 @@ namespace p2sr::recorded_partner {
 			return;
 		vector_t   place{ };
 		const auto usable = [ & ]( const vector_t& at ) {
-			return on_surface( at, outcome.m_angles );
+			// its own way through there follows a portal only so far.
+			vector_t shift{ };
+			return ( outcome.m_needed < 0 || portal_shift( gate, at, shift ) ) && on_surface( at, outcome.m_angles );
 		};
 		if( !place_clear( gate, live, usable, place ) )
 			return;

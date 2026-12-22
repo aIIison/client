@@ -491,9 +491,9 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
   shot lands; the shot would take it down. When P's track still goes through that pair, P aims at the
   nearest place on the same surface that overlaps none of R's portals or its own other one (`place_clear`:
   beside, over or under it, with something solid behind the whole portal), and that is then the run's place
-  for it. With no such place, or for a shot through a portal, P shoots as in the run. So it does when it
-  needs its own portal there before that trip, or when the run's shot took one of R's down there too (Funnel
-  Maze, Maintenance). Seen in Team Retrieval.
+  for it. With no such place, or for a shot through a portal, P shoots as in the run. So it does when R's
+  portal stood there in the run too (P's shot took it down, as on Funnel Maze and Maintenance, or a late R
+  is about to move it) or when P needs its own portal there before that trip. Seen in Team Retrieval.
 - **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
   whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
   last placed it. With neither it is missed, and logged.
