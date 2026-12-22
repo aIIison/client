@@ -120,7 +120,7 @@ start-up to the map: 1498 CRT blocks, each found by both, every one with 1 and 0
 return address; the panel's 15 blocks found by neither. Linux has no such scan (one shared C
 library). `tests/game/portal_panel.ps1` checks the panel's frames.
 
-**Thread-local pointers (Windows, #1638).** A thread's own slots (`TlsAlloc`) aren't game memory, but some
+**Thread-local pointers (Windows, #1638; Linux: #1646).** A thread's own slots (`TlsAlloc`) aren't game memory, but some
 point into it. The engine keeps each thread's active split screen player in a 4-byte block that the thread
 allocates the first time it asks (`engine.dll` `0x1009ec00`, the slot's index at `0x1050f844`). A pool worker that
 first asked after the save kept its pointer over the load, to memory that is free again in the restored heap.

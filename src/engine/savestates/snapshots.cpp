@@ -187,11 +187,11 @@ namespace p2sr::savestates {
 
 		// ---- savestates -----------------------------------------------------------
 
-		// one page-file backed store per savestate: the arena image from offset
-		// 0, then the segments back to back.
-		// a game has about 26 of them.
+		// the thread-local pointers one savestate notes: a game has about 26.
 		constexpr std::size_t max_thread_pointers{ 1024 };
 
+		// one page-file backed store per savestate: the arena image from offset
+		// 0, then the segments back to back.
 		struct slot_t {
 			bool            m_used;
 			void*           m_store;
