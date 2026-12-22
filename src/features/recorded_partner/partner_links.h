@@ -96,14 +96,13 @@ namespace p2sr::recorded_partner {
 		// what its check needs: a portal link's entry and exit, a gate link's
 		// gate (in m_gates[ 0 ]), a press with the runner's mover (twin
 		// levers), an object's place; the join's index into m_meetings
-		// (-1 for the rest); a press group's logic and window; the place the
+		// (-1 for the rest); what hears a press group's press; the place the
 		// runner's distance is taken from (the gate of a ready, the runner's
 		// next button of a press, the recording's runner at c of a contact)
 		// and that distance in the recording (-1 when not used).
 		demos::gate_t m_gates[ 2 ];
 		std::int32_t  m_meeting;
 		char          m_target[ 96 ];
-		float         m_window;
 		vector_t      m_place;
 		float         m_reach;
 		volume_t      m_volume;  // a gate link's gate's (kinds 3, 4, 5)
@@ -163,14 +162,15 @@ namespace p2sr::recorded_partner {
 
 	// a track's links (m_links), from its demo (moments, gates, carriers,
 	// outcomes, presses, held, taken and m_meetings, so after build_track), the map's
-	// meetings and entities (null: no kinds 3 to 7 and 11), the runner's robot track
+	// entities (null: no kinds 3, 4, 5, 7 and 11), the runner's robot track
 	// (null: no kinds 2, 4, 5, 7, 9; kind 3 without the runner's presses) and
 	// the partner's own (its ground entity for kinds 9 and 11; null: no contact
 	// with the partner on the runner or in the air, and no gel), and the
 	// runner as the partner's own demo saw it (null: runner is that), for the
 	// runner's place under the partner from the packets its ground came in.
 	// gel links only in a map with an info_paint_sprayer. sorted by m_block,
-	// committed links by m_used. allocates: the loader thread's.
+	// committed links by m_used. the meetings aren't read: the caller drops them
+	// with the meeting points (#1553). allocates: the loader thread's.
 	void build_links( replay_demo_t& demo, const meetings::meetings_t* meetings, const demos::map_io_t* io, const demos::robot_track_t* runner,
 	                  const demos::robot_track_t* partner = nullptr, const demos::robot_track_t* seen = nullptr );
 

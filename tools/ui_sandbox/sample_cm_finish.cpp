@@ -34,7 +34,7 @@ namespace p2sr::sandbox {
 
 		const bool guest = state == "guest";
 		// with a recorded partner that waited 12 s (#974); partner-splits: on
-		// the Splits tab, its meeting points against the recording (#1429).
+		// the Splits tab, the partner's waits under the splits (#1429).
 		const bool partner_splits = state == "partner-splits";
 		const bool partner        = state == "partner" || partner_splits;
 		const bool coop           = state == "coop";  // each player's splits against the PB's (#1101), on the Splits tab
@@ -93,21 +93,17 @@ namespace p2sr::sandbox {
 		input.m_board          = sample.m_board;
 		input.m_coop_guest     = guest;
 		input.m_partner_waited = partner ? 720 : 0;
-		// Doors with an orange partner: the runner 0.40 behind the recording
-		// at the team door after the partner waited for their portal and the
-		// door, 0.20 ahead of it at the exit after waiting for a press.
+		// Doors with a partner that waited for the runner's portal, the door
+		// and a press.
 		partner_sync::log_t partner_log{ };
 		if( partner ) {
 			using partner_sync::kind_t;
 			using partner_sync::wait_t;
 			const partner_sync::event_t said[]{
-			    { kind_t::level, 0, nullptr, 0, 0, { }, true },
 			    { kind_t::waited, 0, nullptr, 30, 150, wait_t::portal },
 			    { kind_t::waited, 0, nullptr, 7, 214, wait_t::door },
 			    { kind_t::waited, 0, nullptr, 4, 220, wait_t::portal },  // under 0.10: not shown
-			    { kind_t::meeting, 0, "Airlock", 260, 236 },
 			    { kind_t::waited, 0, nullptr, 18, 400, wait_t::press },
-			    { kind_t::meeting, 1, "Exit", 489, 501 },
 			};
 			for( const partner_sync::event_t& event : said )
 				partner_sync::record( partner_log, event );

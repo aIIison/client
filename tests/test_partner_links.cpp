@@ -461,14 +461,13 @@ namespace p2sr::tests {
 		}
 
 		bool test_press( ) {
-			demos::map_io_t      io;
-			meetings::meetings_t meetings;
-			meetings::meeting_t  group;
-			group.m_kind    = meetings::kind_t::both_press;
-			group.m_logic   = "manager";
-			group.m_window  = 1.0f;
-			group.m_presses = { { "b1", {} }, { "b2", { 500.0f, 0.0f, 0.0f } } };
-			meetings.m_meetings.push_back( group );
+			// two buttons that count for a second, both for the manager.
+			demos::map_io_t io;
+			add_entity( io, "prop_button", "b1", { }, { { "OnPressed", "manager", "SetStateATrue" }, { "OnButtonReset", "manager", "SetStateAFalse" } } );
+			io.m_entities.back( ).m_values.push_back( { "Delay", "1" } );
+			add_entity( io, "prop_button", "b2", { 500.0f, 0.0f, 0.0f }, { { "OnPressed", "manager", "SetStateBTrue" }, { "OnButtonReset", "manager", "SetStateBFalse" } } );
+			io.m_entities.back( ).m_values.push_back( { "Delay", "1" } );
+			add_entity( io, "logic_coop_manager", "manager", { }, { { "OnChangeToAllTrue", "door", "Open" } } );
 
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 1, 600, { }, { } );
@@ -478,7 +477,7 @@ namespace p2sr::tests {
 			walk( first, 1, 600, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
 			first.m_presses.push_back( press( 490, true, "b2" ) );
 			first.m_presses.push_back( press( 600, false, "b2" ) );
-			build_links( demo, &meetings, &io, &first );
+			build_links( demo, nullptr, &io, &first );
 			const link_t* down  = find_link( demo, link_kind_t::press, link_side_t::wait );
 			const bool    waits = down && down->m_used == 500 && down->m_made == 490 && down->m_block >= 0 && down->m_block < 500 && std::strcmp( down->m_target, "manager" ) == 0;
 
@@ -486,7 +485,7 @@ namespace p2sr::tests {
 			demos::robot_track_t after = runner_track( );
 			walk( after, 1, 600, { 300.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
 			after.m_presses.push_back( press( 540, true, "b2" ) );
-			build_links( demo, &meetings, &io, &after );
+			build_links( demo, nullptr, &io, &after );
 			const link_t* later   = find_link( demo, link_kind_t::press, link_side_t::wait );
 			const bool    follows = later && later->m_made == 540 && later->m_reach > 0.0f;
 
@@ -495,7 +494,7 @@ namespace p2sr::tests {
 			walk( early, 1, 600, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
 			early.m_presses.push_back( press( 300, true, "b2" ) );
 			early.m_presses.push_back( press( 310, false, "b2" ) );
-			build_links( demo, &meetings, &io, &early );
+			build_links( demo, nullptr, &io, &early );
 			const bool unfired = count( demo, link_kind_t::press, link_side_t::wait ) == 0;
 
 			const bool ok = waits && follows && unfired;
@@ -510,17 +509,14 @@ namespace p2sr::tests {
 			constexpr vector_t    places[]{ { }, { 500.0f, 0.0f, 0.0f }, { 1000.0f, 0.0f, 0.0f }, { 1500.0f, 0.0f, 0.0f } };
 			constexpr const char* branches[]{ "branch_1", "branch_2", "branch_3", "branch_4" };
 			demos::map_io_t       io;
-			meetings::meetings_t  meetings;
-			meetings::meeting_t   group;
-			group.m_kind   = meetings::kind_t::both_press;
-			group.m_logic  = "race";
-			group.m_window = -1.0f;
 			for( std::size_t index = 0; index < 4; ++index ) {
-				group.m_presses.push_back( { "race", places[ index ] } );
-				add_entity( io, "prop_button", "race", places[ index ], { { "OnPressed", "relay", "Trigger" }, { "OnPressed", branches[ index ], "SetValue" } } );
+				add_entity( io, "prop_button", "race", places[ index ],
+				            { { "OnPressed", "relay", "Trigger" }, { "OnPressed", branches[ index ], "SetValue", "1" }, { "OnButtonReset", branches[ index ], "SetValue", "0" } } );
 				io.m_entities.back( ).m_values.push_back( { "Delay", "8" } );
 			}
-			meetings.m_meetings.push_back( group );
+			add_entity( io, "logic_branch_listener", "", { }, { { "OnAllTrue", "race", "Lock" } } );
+			for( const char* branch : branches )
+				io.m_entities.back( ).m_values.push_back( { std::string{ "Branch0" } + branch[ 7 ], branch } );
 
 			const auto by_runner = [ & ]( std::int32_t tick, std::int32_t button ) {
 				demos::press_change_t one = press( tick, true, "race", 10 + button );
@@ -542,7 +538,7 @@ namespace p2sr::tests {
 			demo.m_outcomes.push_back( outcome( 600, outcome_kind_t::use, "race", 12, places[ 2 ] ) );
 			replay_demo_t late = demo;
 			replay_demo_t jump = demo;
-			build_links( demo, &meetings, &io, &runner );
+			build_links( demo, nullptr, &io, &runner );
 			const link_t* first  = find_link( demo, link_kind_t::press, link_side_t::wait );
 			const link_t* second = first && first + 1 < demo.m_links.data( ) + demo.m_links.size( ) ? first + 1 : nullptr;
 			const bool    heard  = count( demo, link_kind_t::press, link_side_t::wait ) == 2 && second && first->m_used == 500 && first->m_made == 490 && first->m_reach < 0.0f &&
@@ -550,7 +546,7 @@ namespace p2sr::tests {
 
 			// the runner's long run out at 1100.
 			late.m_outcomes = { outcome( 1100, outcome_kind_t::use, "race", 12, places[ 2 ] ) };
-			build_links( late, &meetings, &io, &runner );
+			build_links( late, nullptr, &io, &runner );
 			const bool ran_out = count( late, link_kind_t::press, link_side_t::wait ) == 0;
 
 			// off the ground from 540 on, before the runner's press at 560: the
@@ -558,7 +554,7 @@ namespace p2sr::tests {
 			jump.m_outcomes.erase( jump.m_outcomes.begin( ) );
 			for( demos::demo_moment_t& moment : jump.m_moments )
 				moment.m_position.m_z = moment.m_tick > 540 && moment.m_tick < 700 ? static_cast< float >( moment.m_tick - 540 ) * 5.0f : 0.0f;
-			build_links( jump, &meetings, &io, &runner );
+			build_links( jump, nullptr, &io, &runner );
 			const link_t* ahead = find_link( jump, link_kind_t::press, link_side_t::wait );
 			const bool    near  = ahead && ahead->m_made == 560 && ahead->m_block <= 540 && ahead->m_block > 530 && ahead->m_reach > 0.0f && ahead->m_place.m_x == 1500.0f;
 

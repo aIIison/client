@@ -321,7 +321,7 @@ P's acts that run out by themselves, and the few needs a body can't see.
 | gate | hold | **replaced** by Rule 5's keep (PB8) |
 | gate | ready | keep |
 | join | wait | **delete** (the shut door blocks: S2) |
-| press | wait | keep; a group's buttons may share one name (Buttons 1023 to 1118). The groups come from the meetings files: PB5 has to read them from the map's outputs before those go (`meetings_map.cpp` does it today) |
+| press | wait | keep; a group's buttons may share one name (Buttons 1023 to 1118). The groups are read from the map's outputs (`demos::press_groups`) |
 | object | wait | keep |
 | contact | wait | **delete** (S3 on R; a touch in the air is a sync tie, Rule 5) |
 | contact | hold | **replaced** by Rule 5's keep (PB8) |
@@ -610,13 +610,17 @@ last. Every PR targets
   deleted, hand it the `gel_move_t`s instead.
   Meeting points: delete Catch up and `next_meeting`, then the track's meetings, the folder, the
   importer and the 48 files. What reads the run's end from them (Exact's end, the CM end) takes it
-  from the recording. On screen the partner's waits stay: the HUD pill keeps what the partner waits
-  for and loses the meeting point with its delta; the Splits tab lists the partner's waits in order
-  and loses the meeting rows.
+  from the recording.
+- **Done ahead of the rest:** the press groups are read from the map's outputs
+  (`demos/map_presses.*`), so nothing kept reads a meetings file. The meeting points are gone from
+  the screen: the HUD pill keeps what the partner waits for, and the Splits tab lists its waits in
+  order. Left for this step: `build_links`' unread meetings argument, `Replay::arriving`,
+  `partner_sync::event_t::m_name`, and the tracing in `map_presses.h`, which only
+  `meetings_map.cpp` uses from outside.
 - **Acceptance:**
   - [ ] no code path builds or checks a deleted kind and side; `link_kind_t::join` is gone.
   - [ ] a search for `meeting` finds nothing in `src/`, `tests/`, `scripts/` and `tools/`.
-  - [ ] `ui_sandbox` captures of the HUD pill and the Splits tab without them.
+  - [x] `ui_sandbox` captures of the HUD pill and the Splits tab without them.
   - [ ] game: `partner_full_runs.ps1` and `partner_off_recording.ps1` pass as after PB4.
   - [ ] the PR lists the line counts of `partner_links.cpp` and `partner_clock.cpp` before and
         after.
@@ -652,7 +656,9 @@ last. Every PR targets
      needs from you, and you can block it. Exact: its recording, tick for tick."
   4. `docs/recorded_partner.md`: rewrite the timing parts to this plan. In
      `recorded-partner-plan.md` delete the sections this plan replaces. Delete this file.
-  5. Wiki: the page that describes Partner timing.
+  5. Wiki: the page that describes Partner timing; and what PB5 took off the screen, the meeting
+     points and "Partner in", on Coop, Practice-mode and the Timer page, with new pictures of the
+     HUD element and the Splits tab (`partner-sync-hud.png`, `partner-sync-finish.png`).
 - **Acceptance:**
   - [ ] the sweep's table (chamber, side, finished, ticks against the record) is in the PR.
   - [ ] every `body_reason_t` and every tie kind has a game run that reaches it and leaves it.
