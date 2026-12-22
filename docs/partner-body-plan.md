@@ -260,6 +260,9 @@ and within `jump_reach` (64) of where it is. Where the recording's robots touche
   damage in `m_DmgTake` and takes nothing, or
 - it goes through a portal for the second time: a loop doesn't end by itself.
 
+A known limit: one thrown for good from faith plate to faith plate, or riding something that never
+stops, does none of the three and isn't brought back. No chamber is known where it happens.
+
 Then:
 - The place is the last on-ground tick at or before the release whose floor is there now
   (`rejoin_tick`): the takeoff, unless its bridge or lift went. The run's start when there is none.
@@ -423,8 +426,6 @@ why.
   bigger than it), are read wrong. Every tie is logged with its kind and tick when it is built.
 - Lasers, turrets, crushers and goo don't hurt P: on its track it goes on. One that kills P in the
   recording does it by the track alone.
-- A released P that never comes to rest, takes no damage and meets no portal twice isn't brought
-  back (Rule 4): thrown for good from faith plate to faith plate, or riding something that never stops.
 - A door that never changed in the recording isn't a blocker.
 - P's own shots, uses, presses and held objects land as today (outcomes).
 - The gel under a move isn't checked at its exact spot (Rule 1): with none there, P moves as if
