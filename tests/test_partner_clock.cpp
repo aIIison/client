@@ -1862,13 +1862,15 @@ namespace p2sr::tests {
 			const bool     early      = played( 1020, -1, { }, true, starts_later ).back( ).m_x == 9.0f;  // before the start, and not at the run's time
 			const bool     left_alone = early && apart( held.back( ), held[ 15 ] ) == 0.0f && apart( held[ 14 ], way[ 14 ] ) == 0.0f && met.m_z > 340.0f + player_height;
 
-			// of two down one shaft the nearer in time, though ours comes by where the
-			// other was first seen sooner; and a savestate from before the fall has ours
-			// where it lay.
+			// of two down one shaft the nearer in time, though it was first seen further
+			// down than the other and slower there; and a savestate from before the fall
+			// has ours where it lay.
 			replay_demo_t  shaft    = walking_run( );
 			partner_fall_t near_one = falls[ 0 ], far_one = falls[ 0 ];
 			near_one.m_lay = far_one.m_lay = false;
-			near_one.m_path.erase( near_one.m_path.begin( ), near_one.m_path.begin( ) + 8 );
+			near_one.m_path.clear( );
+			for( std::int32_t into = 0; into <= 20; ++into )
+				near_one.m_path.push_back( placed( 20, 659 + into, 8.0f, 489.0f - static_cast< float >( into * into ) / 6.0f ).m_place );
 			far_one.m_path.erase( far_one.m_path.begin( ), far_one.m_path.begin( ) + 2 );
 			for( demos::demo_moment_t& place : far_one.m_path )
 				place.m_tick += 100;

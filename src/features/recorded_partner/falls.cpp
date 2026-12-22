@@ -178,11 +178,11 @@ namespace p2sr::recorded_partner {
 				if( tick >= 0 && ( !way || std::abs( tick - now ) < std::abs( from - now ) ) ) {
 					way  = &one;
 					from = tick;
-				} else if( tick < 0 && !one.m_lay && first.m_position.m_z < found.m_position.m_z &&
+				} else if( tick < 0 && !one.m_lay && one.m_path.back( ).m_position.m_z < found.m_position.m_z &&
 				           std::hypot( first.m_position.m_x - found.m_position.m_x, first.m_position.m_y - found.m_position.m_y ) <= fall_reach )
 					below = std::min( below, std::abs( first.m_tick - now ) );
 			}
-			// one nearer in time was first seen further down: ours is on it once it is there.
+			// one nearer in time was first seen further down, or fell slower at first: ours is on it further down.
 			if( way && std::abs( from - now ) > fall_look_ticks && below < std::abs( from - now ) )
 				continue;
 			// before the run's start it is the map's own clock, the same as in the run.
