@@ -780,6 +780,7 @@ namespace p2sr {
 			return;
 
 		fixes->m_load_trace.map_loaded( load_clock_ms( ), event.m_map, fixes->m_state ? fixes->m_state->m_tick : 0 );
+		fixes->m_raw_mouse.map_loaded( );
 
 		fixes->invalidate_render_caches( );
 		fixes->enforce_render_threading( );
