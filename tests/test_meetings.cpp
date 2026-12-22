@@ -1,5 +1,6 @@
 #include "cm_maps.h"
 #include "demos/map_io.h"
+#include "demos/map_presses.h"
 #include "meetings/meetings.h"
 #include "test_support.h"
 #include "text.h"
@@ -249,59 +250,6 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a nameless logic_branch_listener whose branches two self-resetting buttons set and
-		// clear is a both-press named by its first OnAllTrue target, with no window, met by the
-		// relay the map starts its response with (Buttons' race_buttons).
-		bool test_press_group( ) {
-			constexpr char    lump[] = R"({
-"classname" "prop_button"
-"targetname" "race_buttons"
-"origin" "1 2 3"
-"Delay" "8"
-"OnPressed" "branch_1,SetValue,1,0,-1"
-"OnButtonReset" "branch_1,SetValue,0,0,-1"
-}
-{
-"classname" "prop_button"
-"targetname" "race_buttons"
-"origin" "4 5 6"
-"Delay" "8"
-"OnPressed" "branch_2,SetValue,1,0,-1"
-"OnButtonReset" "branch_2,SetValue,0,0,-1"
-}
-{
-"classname" "logic_branch"
-"targetname" "branch_1"
-}
-{
-"classname" "logic_branch"
-"targetname" "branch_2"
-}
-{
-"classname" "logic_branch_listener"
-"Branch01" "branch_1"
-"Branch02" "branch_2"
-"OnAllTrue" "race_buttons,Lock,,0,1"
-"OnAllTrue" "dropper-proxy,OnProxyRelay1,,0,1"
-}
-{
-"classname" "func_instance_io_proxy"
-"targetname" "dropper-proxy"
-}
-)";
-			demos::map_io_t   io;
-			meetings_t        found, round;
-			std::string       error;
-			const std::string text  = ( demos::parse_map_io( lump, sizeof( lump ) - 1, { }, io ), derive_meetings( io, "press_group", nullptr, found ), write_meetings( found ) );
-			const meeting_t*  group = find( found, "race_buttons" );
-			const bool        ok    = group && group->m_kind == kind_t::both_press && group->m_presses.size( ) == 2 && group->m_window < 0.0f && group->m_target == "dropper-proxy" &&
-			                group->m_input == "OnProxyRelay1" && found.m_unclassified.empty( ) && text.find( "\"window\"" ) == std::string::npos &&
-			                read_meetings( text.data( ), text.size( ), round, error ) && write_meetings( round ) == text;
-			if( !ok )
-				std::printf( "  press group %d, %s\n", group != nullptr, error.c_str( ) );
-			return ok;
-		}
-
 		// every shipped file reads, is a coop map's and covers every coop
 		// challenge mode chamber with nothing left unclassified.
 		bool test_shipped( ) {
@@ -339,6 +287,26 @@ namespace p2sr::tests {
 			return ok && files > 0;
 		}
 
+		// the press groups the partner's links read from a map are its file's
+		// both-presses: the same logic, buttons and times.
+		bool same_presses( const demos::map_io_t& io, const meetings_t& shipped ) {
+			std::vector< const meeting_t* > filed;
+			for( const meeting_t& meeting : shipped.m_meetings ) {
+				if( meeting.m_kind == kind_t::both_press )
+					filed.push_back( &meeting );
+			}
+			const std::vector< demos::press_group_t > groups = demos::press_groups( demos::map_inputs_t{ io } );
+			return std::equal( filed.begin( ), filed.end( ), groups.begin( ), groups.end( ), [ & ]( const meeting_t* meeting, const demos::press_group_t& group ) {
+				const std::string& logic = io.m_entities[ group.m_entity ].m_target_name;
+				return ( logic.empty( ) || logic == meeting->m_logic ) &&
+				       std::equal( meeting->m_presses.begin( ), meeting->m_presses.end( ), group.m_presses.begin( ), group.m_presses.end( ),
+				                   [ & ]( const press_t& press, const demos::map_press_t& read ) {
+					                   return press.m_entity == read.m_entity && near( press.m_position.m_x, read.m_position.m_x ) && near( press.m_position.m_y, read.m_position.m_y ) &&
+					                          near( press.m_position.m_z, read.m_position.m_z ) && ( meeting->m_window < 0.0f || read.m_lasts >= meeting->m_window - 0.01f );
+				                   } );
+			} );
+		}
+
 		// the shipped files are what the reader makes of the installed maps
 		// with the files' own hand entries (P2SR_TEST_GAME, the game's
 		// folder; skipped without it). the maps are read where the game keeps
@@ -364,6 +332,10 @@ namespace p2sr::tests {
 					continue;
 				}
 				++read;
+				if( !same_presses( io, shipped ) ) {
+					std::printf( "  %s: the map's press groups aren't the shipped both-presses\n", map.m_file );
+					ok = false;
+				}
 				derive_meetings( io, map.m_file, &shipped, derived );
 				if( write_meetings( derived ) != write_meetings( shipped ) ) {
 					std::printf( "  %s: the shipped file isn't what the map gives; run scripts/meetings_base.ps1\n", map.m_file );
@@ -391,7 +363,6 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "meetings read from an entity lump", test_fixture },
 		    { "meetings boxes of turned brush entities", test_turned_box },
-		    { "meetings press group of a branch listener", test_press_group },
 		    { "meetings shipped files", test_shipped },
 		    { "meetings shipped files match the installed maps", test_installed_maps },
 		};

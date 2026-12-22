@@ -287,8 +287,8 @@ once that task is merged.
   recording's half on time sees the recording's partner tick for tick, because no link ever
   blocks. The other choice, **Exact playback**, never looks at links at all ("Settings").
   Meeting points as a mode goes.
-- Meeting points stay as the map's facts: they give the join links, the
-  sync pills and splits, and the places Catch up goes to.
+- Meeting points stay as the map's facts: they give the join links
+  and the places Catch up goes to.
 
 ### Why the meeting point clock was wrong
 
@@ -524,13 +524,12 @@ All positions are feet; a hull is 32 wide (`hull_half` 16) and `hull_height` 72 
 **7. Press, wait** (the partner's part of a press that needs every robot's).
 - *Found:* a **press group** is a logic entity that fires only when all its inputs are true
   (`logic_coop_manager`, `logic_branch_listener`) with the buttons whose outputs set those
-  inputs true and false again. RP1 lists each as a `both_press` meeting with every button in
-  `presses` (two or more), and twin levers stay (`press_pairs`). A link is a partner press of
+  inputs true and false again, two or more ([coop_presses.md](re/coop_presses.md)), and
+  twin levers stay (`press_pairs`). A link is a partner press of
   a group button at `q` when the group fired at or after `q` and the recording's runner
   pressed another of its buttons. The block tick is before `q`. Buttons are told apart by entity
   and place, not name (Buttons' four are all `race_buttons`); the runner's is its last one down at
-  `q`, else its first after. A press lasts as long as the group's window, or the button's own
-  `Delay` when the group has none.
+  `q`, else its first after. How long a press lasts is read from the map too.
 - *Live:* when the recording's runner had its button down at `q`: free while our logic has
   heard the runner's part and not its undoing (today's D3). A listener without a name is heard
   by the branch the runner's button sets (`SetValue` 1, undone by 0). When the recording's runner
@@ -815,9 +814,8 @@ As decided on 2026-12-19, restated on links: automatic, only at a join, with the
 
 ### What the runner sees (N7)
 
-Unchanged from #1429 except for the words: the join pills and splits, the countdown, "Partner
-caught up", and the wait pills, now one per link kind ("Waited 0.40 for your portal", "… for
-the door", "… to let you through"). A missed committed link shows "Partner didn't wait for
+Unchanged from #1429 except for the words: "Partner caught up" and the wait pills, now one
+per link kind ("Waited 0.40 for your portal", "… for the door", "… to let you through"). A missed committed link shows "Partner didn't wait for
 your portal" once.
 
 ### Settings

@@ -65,6 +65,7 @@ namespace p2sr::tests {
 	test_table_t sar_import_tests( ) noexcept;
 	test_table_t livesplit_import_tests( ) noexcept;
 	test_table_t viewsnaps_tests( ) noexcept;
+	test_table_t map_presses_tests( ) noexcept;
 	test_table_t meetings_tests( ) noexcept;
 	test_table_t run_demos_tests( ) noexcept;
 	test_table_t speedrun_tests( ) noexcept;

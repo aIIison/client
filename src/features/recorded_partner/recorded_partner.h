@@ -124,8 +124,8 @@ namespace p2sr::recorded_partner {
 		// fades a split-screen player's model on this client (Replay's
 		// catch up). optional: without it the partner never catches up.
 		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
-		// the partner's sync with the runner for the HUD (#1429): meeting
-		// points, the countdown, waits and catch ups. optional.
+		// the partner's sync with the runner for the HUD (#1429): waits and
+		// catch ups. optional.
 		void ( *m_sync )( void* context, const partner_sync::event_t& event );
 		// a server entity's data map field (EngineBridge::server_entity_field),
 		// for the gate links' live checks. optional.
@@ -249,8 +249,6 @@ namespace p2sr::recorded_partner {
 		void         fetch_other( );
 		void         take_loaded( );
 		void         cue_wait( std::int32_t ours );
-		void         cue_arriving( std::int32_t server_tick );
-		void         cue_meeting( const game_state_t& state, std::int32_t ours );
 		void         sync( const partner_sync::event_t& event );
 		bool         is_exact( ) const noexcept;
 		void         name_partner( );
@@ -283,15 +281,12 @@ namespace p2sr::recorded_partner {
 		bool         m_named{ };       // the scoreboard names the partner after its runner
 		bool         m_end_said{ };    // the time it waited was said this level
 		Replay       m_replay;
-		std::int32_t m_cued{ -1 };       // the link whose wait was said
-		std::int32_t m_countdown{ -1 };  // the meeting point whose countdown shows
+		std::int32_t m_cued{ -1 };  // the link whose wait was said
 		// the partner's sync (#1429): our server tick of the run's start, the
-		// link it stands at, the next meeting point the runner gets to, and a
-		// savestate load not yet said.
+		// link it stands at, and a savestate load not yet said.
 		std::int32_t        m_run_origin{ };
 		std::int32_t        m_wait_link{ -1 };
 		std::vector< char > m_told;  // per link: its missed notice was said
-		std::size_t         m_next_meeting{ };
 		bool                m_rewound{ };
 		// the clock as each savestate slot saw it, and its map.
 		clock_save_t m_saved[ 9 ]{ };

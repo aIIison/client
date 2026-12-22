@@ -36,6 +36,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/engine_demo_player.cpp
   src/features/demos/engine_demo_recorder.cpp
   src/features/demos/map_io.cpp
+  src/features/demos/map_presses.cpp
   src/features/demos/setting_stamps.cpp
   src/features/demos/stamp_format.cpp
   src/features/demos/stamp_summary.cpp

@@ -4,6 +4,9 @@
   "meetings": [
     { "name": "start", "kind": "start", "logic": "coop_man_spawn_area",
       "boxes": [ { "robot": "any", "mins": [ 2000, 1056, 0 ], "maxs": [ 2480, 1904, 112 ] } ] },
+    { "name": "split_counter", "kind": "both_press", "logic": "split_counter",
+      "presses": [ { "entity": "prop_floor_button", "position": [ 2112, 960, 8 ] }, { "entity": "prop_floor_button", "position": [ 2368, 960, 8 ] } ], "window": 0,
+      "met": { "target": "split_entrance_arms", "input": "SetAnimation", "delay": 0 } },
     { "name": "coopman_airlock_success", "kind": "airlock", "logic": "coopman_airlock_success",
       "boxes": [ { "robot": "any", "mins": [ 2248, -384, 0 ], "maxs": [ 2496, -128, 160 ] }, { "robot": "any", "mins": [ 1984, -384, 0 ], "maxs": [ 2232, -128, 160 ] } ],
       "met": { "target": "orange_door_1-proxy", "input": "OnProxyRelay1", "delay": 0 } },

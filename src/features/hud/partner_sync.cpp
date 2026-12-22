@@ -1,9 +1,5 @@
 #include "partner_sync.h"
 
-#include "text.h"
-
-#include <cstdio>
-
 namespace p2sr::partner_sync {
 	const char* waits_for( wait_t wait ) noexcept {
 		switch( wait ) {
@@ -69,61 +65,17 @@ namespace p2sr::partner_sync {
 		return "Wait";
 	}
 
-	void meeting_label( meetings::kind_t kind, std::size_t number, std::size_t of, char* buffer, std::size_t size ) noexcept {
-		const char* name = "Meeting point";
-		switch( kind ) {
-		case meetings::kind_t::airlock:
-			name = "Airlock";
-			break;
-		case meetings::kind_t::hub_door:
-			name = "Hub door";
-			break;
-		case meetings::kind_t::exit:
-			name = "Exit";
-			break;
-		default:
-			break;
-		}
-		if( of > 1 )
-			std::snprintf( buffer, size, "%s %u", name, static_cast< unsigned >( number ) );
-		else
-			copy_text( buffer, size, name );
-	}
-
 	void record( log_t& log, const event_t& event ) noexcept {
 		switch( event.m_kind ) {
 		case kind_t::level:
-			log          = { };
-			log.m_orange = event.m_orange;
+			log = { };
 			return;
-		case kind_t::meeting: {
-			std::size_t kept{ };
-			for( std::size_t index = 0; index < log.m_meeting_count; ++index ) {
-				if( log.m_meetings[ index ].m_index < event.m_index )
-					log.m_meetings[ kept++ ] = log.m_meetings[ index ];
-			}
-			log.m_meeting_count = kept;
-			if( kept == max_meetings )
-				return;
-			meeting_row_t& row = log.m_meetings[ log.m_meeting_count++ ];
-			row.m_index        = event.m_index;
-			copy_text( row.m_name, sizeof( row.m_name ), event.m_name ? event.m_name : "" );
-			row.m_ticks     = event.m_ticks;
-			row.m_reference = event.m_reference;
-			return;
-		}
 		case kind_t::waited:
 			if( event.m_ticks >= min_wait_ticks && log.m_wait_count < max_waits )
 				log.m_waits[ log.m_wait_count++ ] = { event.m_wait, event.m_ticks, event.m_reference };
 			return;
 		case kind_t::rewind: {
 			std::size_t kept{ };
-			for( std::size_t index = 0; index < log.m_meeting_count; ++index ) {
-				if( log.m_meetings[ index ].m_ticks <= event.m_ticks )
-					log.m_meetings[ kept++ ] = log.m_meetings[ index ];
-			}
-			log.m_meeting_count = kept;
-			kept                = 0;
 			for( std::size_t index = 0; index < log.m_wait_count; ++index ) {
 				if( log.m_waits[ index ].m_at <= event.m_ticks )
 					log.m_waits[ kept++ ] = log.m_waits[ index ];

@@ -51,6 +51,7 @@ namespace p2sr::tests {
 		const char* m_output;
 		const char* m_target;
 		const char* m_input;
+		const char* m_parameter{ "" };
 	};
 
 	inline void add_entity( demos::map_io_t& io, const char* class_name, const char* name, const vector_t& origin, std::initializer_list< output_t > outputs = { } ) {
@@ -61,9 +62,10 @@ namespace p2sr::tests {
 		entity.m_first_output = io.m_outputs.size( );
 		for( const output_t& output : outputs ) {
 			demos::map_io_output_t one;
-			one.m_output = output.m_output;
-			one.m_target = output.m_target;
-			one.m_input  = output.m_input;
+			one.m_output    = output.m_output;
+			one.m_target    = output.m_target;
+			one.m_input     = output.m_input;
+			one.m_parameter = output.m_parameter;
 			io.m_outputs.push_back( one );
 		}
 		entity.m_output_count = outputs.size( );
