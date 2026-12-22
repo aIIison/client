@@ -88,7 +88,7 @@ namespace p2sr::recorded_partner {
 	                      std::vector< untied_t >* untied = nullptr );
 
 	// ---- the ties, played (#1554, #1557, #1560) ---------------------------------------------
-	// no game in here: the clock and the tests' simulator run the same code. nothing
+	// no game in here: the clock and the unit tests run the same code. nothing
 	// allocates.
 
 	// how far ahead on the run's way a tie looks for where the runner is, in
