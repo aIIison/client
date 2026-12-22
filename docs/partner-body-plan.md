@@ -28,7 +28,7 @@ Delete this file when PB7 merges.
   portal is "missed" and the partner flies through the wall anyway.
 - **What is sound and stays:** the track and its placement, the partner's own shots, uses and
   presses (outcomes), reading both robots from the recording, live state checks instead of
-  events, one clock saved in savestates, the fade, and Exact playback.
+  events, one clock saved in savestates, and Exact playback.
 
 ## The design in one paragraph
 

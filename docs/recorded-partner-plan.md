@@ -262,7 +262,7 @@ the game folder:
 | E2. A player held by a sequence | `needs-re` `os:both` | how the server marks a player frozen or under a camera view (`m_fFlags` bits, the view entity), read through the existing data-map getter (`EngineBridge::server_entity`), and that placing such a player is skipped. Documented in `docs/re/coop_campaign.md` (RP3) |
 | E3. Coop progress for a hub visit | dropped | Starting points are course starts and levels only (decision of 2026-12-19), so nothing sets coop progress |
 | E4. The level change | `needs-re` `os:both` | what sends the coop level change after the exit's both-robots trigger, so that a placed partner standing in the box counts, and that a `restart_level` in the hub keeps the session's partner (RP3) |
-| E5. A fade of the partner's model | built | `EngineBridge::set_player_fade` ([re/coop_campaign.md](re/coop_campaign.md)) |
+| E5. A fade of the partner's model | removed | built in #1438 and removed again in #1553 with Catch up, its only use; the code and its RE note are in #1438's commit |
 
 E1, E2 and E4 come before the waves that use them. Every signature or field gets its note in
 `docs/re/`, per AGENTS.md. The feature code stays OS-free; the engine getters work on both OSes,

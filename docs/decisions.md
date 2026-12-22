@@ -549,6 +549,7 @@ local build, tests and format check pass, without waiting for CI.
 **Means:** #1419 stays open after the fade's PR for E2 and E4; the fade is
 `EngineBridge::set_player_fade` (docs/re/coop_campaign.md). PRs into `recorded-partner` merge on
 a passing local build; main still merges on passing CI.
+The fade and its note went again with Catch up, its only use (#1553).
 
 ### 2026-12-19 · maintainer · One colour picker for every colour row
 **Decision:** Every colour setting is picked the same way, through one shared theme component: a

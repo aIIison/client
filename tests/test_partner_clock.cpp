@@ -684,7 +684,7 @@ namespace p2sr::tests {
 				cube.m_entity = 32;
 				cube.m_from   = 652;
 				cube.m_to     = 690;
-				cube.m_path.push_back( { 652, { 60.0f, 0.0f, 40.0f } } );
+				cube.m_path.push_back( { 652, { 60.0f, 0.0f, 40.0f }, { }, { }, 0, 0, 652 } );
 				demo.m_held.push_back( cube );
 				hold_rig_t rig( std::move( demo ) );
 				rig.m_replay.set_swap_portals( swap );
