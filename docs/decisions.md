@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The recorded partner always pings and taunts
+**Decision:** Partner pings and taunts is no longer an option: the recorded partner always pings,
+counts down and taunts where its runner did.
+**Means:** the setting and its rows are gone, and a value left in an old settings file is dropped as
+it loads. [recorded_partner.md](recorded_partner.md) says so.
+
+### 2026-12-22 · maintainer · You play in Session settings takes effect in the running chamber
+**Decision:** changing You play (Blue or Orange) while a recorded partner is on has to switch the
+roles in the chamber being played, not only in the next one started.
+**Means:** the change starts the chamber again with the player as the other robot and the partner
+replaying the other side. Changed back before that, or with no partner on, nothing starts.
+[recorded_partner.md](recorded_partner.md) (The session) says so.
+
 ### 2026-12-21 · maintainer · Game tests run sped up, and several at once
 **Decision:** hidden game tests shouldn't run at the game's own speed one after another when their
 result doesn't depend on it.

@@ -864,9 +864,9 @@ namespace p2sr::recorded_partner {
 		// once per server tick (another call on the same tick does nothing):
 		// the run's signals and drops up to it, and the player placed where
 		// the run was after the last command the player ran (#919), clear of
-		// the other player (watch). signals off plays none. the first placement the game refuses
-		// stops it, saying why once (problem), and says failed.
-		follow_t follow( std::int32_t server_tick, const player_state_t& player, bool signals );
+		// the other player (watch). the first placement the game refuses stops
+		// it, saying why once (problem), and says failed.
+		follow_t follow( std::int32_t server_tick, const player_state_t& player );
 
 		// once per frame, with the seconds since the last one: the player's
 		// view on its client the run's at the moment the client draws it
@@ -1102,7 +1102,7 @@ namespace p2sr::recorded_partner {
 		// how far the game's ticks had it from its run, for the run's end
 		// line (the test runs' measure).
 		void report_off( );
-		void signal( std::int32_t tick, bool on );
+		void signal( std::int32_t tick );
 		void place_drops( std::int32_t tick );
 		void place( partner_drop_t& drop, std::int32_t tick );
 

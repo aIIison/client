@@ -1004,7 +1004,7 @@ namespace p2sr::recorded_partner {
 		m_asked        = -1.0;
 	}
 
-	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player, bool signals ) {
+	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player ) {
 		if( !ready( ) || m_start_tick < 0 || server_tick == m_last_tick )
 			return follow_t::none;
 		const std::int32_t ran = m_last_tick >= 0 ? std::max( server_tick - m_last_tick, 1 ) : 1;
@@ -1036,7 +1036,7 @@ namespace p2sr::recorded_partner {
 		// off its track the game moves it, and nothing of its run plays.
 		if( m_fell != body_reason_t::none )
 			return follow_t::none;
-		signal( tick, signals );
+		signal( tick );
 		place_drops( tick );
 		fly( tick );
 		press_together( tick, server_tick );
@@ -1193,7 +1193,7 @@ namespace p2sr::recorded_partner {
 	// the run's pings, countdowns and taunts up to its tick, each once; back
 	// in time (a savestate, a restart) they come again, and after a jump
 	// ahead the skipped ones don't.
-	void Replay::signal( std::int32_t tick, bool on ) {
+	void Replay::signal( std::int32_t tick ) {
 		const std::vector< partner_signal_t >& signals = m_demo.m_signals;
 		if( tick < m_signal_tick )
 			m_next_signal = first_signal( signals, tick );
@@ -1201,7 +1201,7 @@ namespace p2sr::recorded_partner {
 
 		while( m_next_signal < signals.size( ) && signals[ m_next_signal ].m_tick <= tick ) {
 			const partner_signal_t& played = signals[ m_next_signal++ ];
-			if( !on || tick - played.m_tick > signal_late_ticks )
+			if( tick - played.m_tick > signal_late_ticks )
 				continue;
 			m_sources.m_run( m_sources.m_context, played.m_command.c_str( ) );
 			console_detail( "[p2sr] %s: signal at run tick %d: %.40s\n", m_name, played.m_tick, played.m_command.c_str( ) );

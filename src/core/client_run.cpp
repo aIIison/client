@@ -258,6 +258,7 @@ namespace p2sr {
 		partner_sources.m_sweep           = member_callback< &Client::m_engine, &EngineBridge::sweep >;
 		partner_sources.m_players_collide = member_callback< &Client::m_engine, &EngineBridge::players_collide >;
 		partner_sources.m_set_damage      = member_callback< &Client::m_engine, &EngineBridge::set_player_damage >;
+		partner_sources.m_start           = member_callback< &Client::start_partner >;
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		// p2sr_test_drive (#915): a player driven from a demo the way the

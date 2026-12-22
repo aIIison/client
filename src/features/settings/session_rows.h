@@ -124,7 +124,6 @@ namespace p2sr::settings {
 	    { "tool_recorded_partner", "Recorded partner", false },
 	    { "recorded_partner_robot", "Recorded partner", true },
 	    { "recorded_partner_timing", "Recorded partner", true },
-	    { "recorded_partner_pings", "Recorded partner", true },
 	    { "coop_remote_view", "Coop", true, true },  // coop::RemoteView::setting
 	    // a coop session's own value, never saved (#1468); it waits only in coop.
 	    { "feature_load_delay", "Coop", false },

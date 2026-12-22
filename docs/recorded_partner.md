@@ -452,7 +452,7 @@ player's own command (docs/re/coop.md, "A partner's pings, countdowns and taunts
 | a plain ping: only its player's pointing condition | a `look` ping where the run's view points at that tick, found with a VScript trace from P's eye |
 | a taunt: the taunting condition and `m_szTauntForce` | `cmd<N> taunt <name>` |
 
-One more than 3 ticks late is skipped. The **Partner pings and taunts** row turns them off.
+One more than 3 ticks late is skipped.
 
 No board demo with a ping is at hand, so `tests/game/recorded_partner_pings.cfg` runs on a demo recorded
 here: a Solo Co-op run whose recording player is orange and pings and taunts, saved as the file the client
@@ -471,7 +471,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 - **You play** (Blue or Orange): P plays the other robot. The setting holds P's robot
   (`recorded_partner_robot`; `orange`, the default, is You play Blue). Playing orange goes through
   `p2sr_switch_robot` at the level's start: the spawn, the triggers, the view and the ghost are orange's,
-  the time and splits the run's.
+  the time and splits the run's. Changed while a session's chamber runs, it starts that chamber again
+  (`Client::start_partner`) with the robots swapped (`RecordedPartner::frame`).
 - **The scoreboard** shows an orange P under its runner's name, through the engine's `name2`, given back
   when the session ends ([re/coop.md](re/coop.md#the-second-players-name-855)). A blue P is the first
   player, whose name is the player's own Steam name: left alone.
@@ -494,7 +495,7 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 - **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands
   (keep: funnel)`), `released (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
   fall and jump taken up again with its track tick and server tick.
-- **Settings > Practice > Recorded partner:** You play, Partner pings and taunts, Partner timing. The
+- **Settings > Practice > Recorded partner:** You play, Partner timing. The
   Session settings have the partner's switch (`tool_recorded_partner`).
 - **The Practice screen** has a Recorded partner part on a coop map: You play, Partner timing, the run it
   plays with its runners and time, and its demo's state. Showing it starts the download.

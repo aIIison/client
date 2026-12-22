@@ -657,7 +657,7 @@ namespace p2sr::tests {
 					player.m_known = true;
 					if( m_runner.m_known )
 						m_replay.watch( m_runner );
-					m_replay.follow( tick, player, true );
+					m_replay.follow( tick, player );
 				}
 			}
 		};
@@ -734,7 +734,7 @@ namespace p2sr::tests {
                 player_state_t player{ };
                 player.m_known    = true;
                 player.m_position = { x, 0.0f, 0.0f };
-                return replay.follow( tick, player, false );
+                return replay.follow( tick, player );
 			};
 			bool walked = true;
 			for( std::int32_t tick = 1000; tick <= 1050; ++tick )
@@ -991,7 +991,7 @@ namespace p2sr::tests {
 				path_t at{ };
 				path_at( replay.demo( ).m_moments, replay.player_tick( tick ), at );
 				partner.m_position = at.m_position;
-				replay.follow( tick, partner, false );
+				replay.follow( tick, partner );
 			}
 			std::vector< std::string > done;
 			bool                       armed{ };
@@ -1141,7 +1141,7 @@ namespace p2sr::tests {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( played.player_tick( tick ) - 600 ), 0.0f, 0.0f };
-					played.follow( tick, partner, false );
+					played.follow( tick, partner );
 				}
 			};
 			follow( replay, start, start + 20 );
@@ -1333,7 +1333,7 @@ namespace p2sr::tests {
 				player_state_t partner{ };
 				partner.m_known    = true;
 				partner.m_position = world.m_partner;
-				replay.follow( tick, partner, false );
+				replay.follow( tick, partner );
 				// the run's ball was in the socket by 1531 and the door opened
 				// at 1535, a tick before the runner was at it: ours is put
 				// back at the socket at once after the teleport, in front of
@@ -1445,7 +1445,7 @@ namespace p2sr::tests {
 				player_state_t partner{ };
 				partner.m_known    = true;
 				partner.m_position = { static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
-				replay.follow( tick, partner, false );
+				replay.follow( tick, partner );
 			}
 			const auto               used = std::any_of( world.m_outcomes.m_lines.begin( ), world.m_outcomes.m_lines.end( ), [ above ]( const std::string& line ) {
                 return line.find( R"("Use","",0,)" ) != std::string::npos && line.find( above > match_reach ? "Vector(30.00,0.00,64.00)" : "Vector(30.00,0.00,84.00)" ) != std::string::npos;
@@ -1670,7 +1670,7 @@ namespace p2sr::tests {
 					partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
 
 					const std::int32_t moves = world.m_moves;
-					replay.follow( at, partner, false );
+					replay.follow( at, partner );
 					if( world.m_moves != moves && world.m_moved_at < 0 )
 						world.m_moved_at = replay.player_tick( at );
 				}
@@ -1809,7 +1809,7 @@ namespace p2sr::tests {
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( world.m_now - 600 ), 0.0f, 0.0f };
-					replay.follow( at, partner, false );
+					replay.follow( at, partner );
 					world.m_last = std::max( world.m_last, world.m_now );
 				}
 			};
@@ -2719,7 +2719,7 @@ namespace p2sr::tests {
 			const bool          last   = rig.m_moved_to.m_x == 99.0f && rig.m_velocity.m_x != 0.0f;
 			player_state_t      player{ };
 			player.m_known  = true;
-			const bool ends = replay.follow( 1100, player, true ) == follow_t::ended;
+			const bool ends = replay.follow( 1100, player ) == follow_t::ended;
 			replay.set_exact( false );
 			const bool kept = replay.exact( );
 			if( !( exact && played && last && ends && kept ) )

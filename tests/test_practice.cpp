@@ -1252,6 +1252,9 @@ namespace p2sr::tests {
 			std::vector< std::string >     m_names;               // the scoreboard's partner names; "" gave it back
 			std::int32_t                   m_partner_slot{ -1 };  // the recorded partner's player, for a test drive
 
+			recorded_partner::RecordedPartner* m_partner{ };  // armed by a chamber start it asks for, as the client does
+			std::vector< std::string >         m_starts;
+
 			recorded_partner::sources_t sources( Events& events, Config& config ) {
 				recorded_partner::sources_t sources{ };
 				sources.m_events = &events;
@@ -1302,6 +1305,11 @@ namespace p2sr::tests {
 				sources.m_name = []( void* context, const char* name ) {
 					static_cast< partner_rig_t* >( context )->m_names.emplace_back( name ? name : "" );
 					return true;
+				};
+				sources.m_start = []( void* context, const char* map ) {
+					auto& rig = *static_cast< partner_rig_t* >( context );
+					rig.m_starts.emplace_back( map );
+					return rig.m_partner && rig.m_partner->arm( map );
 				};
 				sources.m_context = this;
 				return sources;
@@ -1490,17 +1498,18 @@ namespace p2sr::tests {
 
 		// #856: the guest's taunt, its ping without a place and its countdown
 		// play as the second player's commands at the run's ticks, each once;
-		// a restart plays them again, unless the setting is off; after a jump
-		// ahead the skipped ones don't.
+		// a restart plays them again; after a jump ahead the skipped ones
+		// don't. an old file's switch for them is ignored.
 		bool test_recorded_partner_signals( ) {
 			TempFolder    folder{ "recorded_partner_signals" };
 			partner_rig_t rig;
 			rig.m_path = folder.file( "partner.dem" );
 			write_file( rig.m_path, partner_demo( true ) );
+			write_file( folder.file( "settings.ini" ), "version = 3\nrecorded_partner_pings = 0\n" );
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
-			if( !partner.install( rig.sources( events, config ) ) )
+			if( !config.load( folder.path( ) ) || !partner.install( rig.sources( events, config ) ) || config.find( "recorded_partner_pings" ) != invalid_setting )
 				return false;
 			partner.set_enabled( true );
 			partner.arm( "mp_coop_doors" );
@@ -1526,25 +1535,20 @@ namespace p2sr::tests {
 			                    rig.m_commands[ 1 ].find( R"("Command","signify look -1 0 ")" ) != std::string::npos &&
 			                    rig.m_commands[ 2 ] == "cmd2 signify countdown -1 3.00 -300.00 400.00 20.00 0.000 0.000 1.000";
 
-			// a restart: again; with the setting off, none.
+			// a restart: again.
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
 			play( 2001, 2045 );
 			const bool again = rig.m_commands.size( ) == 6 && rig.m_commands[ 3 ] == rig.m_commands[ 0 ];
-			config.set_toggle( config.find( recorded_partner::pings_setting ), false );
-			events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
-			play( 3001, 3045 );
-			const bool off = rig.m_commands.size( ) == 6;
 
-			// on again, a jump past the taunt and the point skips them.
-			config.set_toggle( config.find( recorded_partner::pings_setting ), true );
+			// a jump past the taunt and the point skips them.
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 4000 } );
 			play( 4001, 4001 );
 			play( 4035, 4045 );
 			const bool jumped = rig.m_commands.size( ) == 7 && rig.m_commands[ 6 ] == rig.m_commands[ 2 ];
 			partner.remove( );
-			if( !( early && played && again && off && jumped ) )
-				std::printf( "    partner signals: early %d played %d again %d off %d jumped %d (%zu commands)\n", early, played, again, off, jumped, rig.m_commands.size( ) );
-			return early && played && again && off && jumped;
+			if( !( early && played && again && jumped ) )
+				std::printf( "    partner signals: early %d played %d again %d jumped %d (%zu commands)\n", early, played, again, jumped, rig.m_commands.size( ) );
+			return early && played && again && jumped;
 		}
 
 		// #856: the console lines: a taunt and a whole ping as cmd<n>; a ping
@@ -1705,6 +1709,71 @@ namespace p2sr::tests {
 			return row && kept && named && restart && given_back && once;
 		}
 
+		// You play changed while a session's chamber runs starts it again, once,
+		// with the partner on the other robot; not when it is changed back
+		// before a frame, while loading, on another map or without a session.
+		bool test_recorded_partner_role_switch( ) {
+			TempFolder    folder{ "recorded_partner_role_switch" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+			if( !partner.install( rig.sources( events, config ) ) )
+				return false;
+			partner.set_enabled( true );
+			rig.m_partner = &partner;
+
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			state.m_tick     = 1010;
+			const auto frame = [ & ] {
+				events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			};
+
+			partner.set_player_robot( robot_t::orange );
+			frame( );
+			const bool no_session = rig.m_starts.empty( );
+			partner.set_player_robot( robot_t::blue );
+
+			const bool blue = partner.arm( "mp_coop_doors" ) && partner_drives( events, rig, "mp_coop_doors", 1000 ) && partner.slot( ) == 1 && rig.m_commands.empty( );
+			partner.set_player_robot( robot_t::orange );
+			partner.set_player_robot( robot_t::blue );
+			frame( );
+			const bool taken_back = blue && rig.m_starts.empty( ) && partner.slot( ) == 1;
+
+			partner.set_player_robot( robot_t::orange );
+			state.m_loading = true;
+			frame( );
+			const bool loading = rig.m_starts.empty( );
+			state.m_loading    = false;
+			frame( );
+			frame( );
+			const bool once   = rig.m_starts.size( ) == 1 && rig.m_starts[ 0 ] == "mp_coop_doors" && partner.session( ) && partner.slot( ) == 0;
+			const bool orange = partner_drives( events, rig, "mp_coop_doors", 2000 ) && rig.m_player == 0 && rig.m_commands.size( ) == 1 && rig.m_commands[ 0 ] == "p2sr_switch_robot";
+
+			// the next chamber keeps the new role without another start.
+			events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			const bool next = partner_drives( events, rig, "mp_coop_race_2", 3000 ) && rig.m_player == 0 && rig.m_starts.size( ) == 1;
+
+			// a run without the other robot's demo says so and starts no second time; the way back starts it again.
+			rig.m_no_demo = "mp_coop_race_2";
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_race_2" );
+			partner.set_player_robot( robot_t::blue );
+			frame( );
+			frame( );
+			const bool no_demo = rig.m_starts.size( ) == 2 && !rig.m_toasts.empty( ) && rig.m_toasts.back( ).find( "no demo" ) != std::string::npos && partner.session( );
+			rig.m_no_demo.clear( );
+			partner.set_player_robot( robot_t::orange );
+			frame( );
+			const bool back = rig.m_starts.size( ) == 3 && partner_drives( events, rig, "mp_coop_race_2", 4000 ) && rig.m_player == 0;
+			partner.remove( );
+			std::printf( "    recorded partner role switch: no session %d taken back %d loading %d once %d orange %d next %d no demo %d back %d\n", no_session, taken_back, loading,
+			             once, orange, next, no_demo, back );
+			return no_session && taken_back && loading && once && orange && next && no_demo && back;
+		}
+
 		// #857: the Practice screen's view: You play reads and writes the
 		// stored partner robot, and the demo is asked for the partner's side,
 		// except while the partner in play waits for another map's.
@@ -1805,8 +1874,8 @@ namespace p2sr::tests {
 			player_state_t strayed{ };
 			strayed.m_known    = true;
 			strayed.m_position = { 500.0f, 0.0f, 0.0f };
-			const bool moved   = first.follow( 1010, strayed, false ) == follow_t::none && rig.m_moved.size( ) == 1 && rig.m_moved[ 0 ] == 0 &&
-			                   second.follow( 2010, strayed, false ) == follow_t::none && rig.m_moved.size( ) == 2 && rig.m_moved[ 1 ] == 1 && first.jumps( ) == 1 && second.jumps( ) == 1;
+			const bool moved   = first.follow( 1010, strayed ) == follow_t::none && rig.m_moved.size( ) == 1 && rig.m_moved[ 0 ] == 0 &&
+			                   second.follow( 2010, strayed ) == follow_t::none && rig.m_moved.size( ) == 2 && rig.m_moved[ 1 ] == 1 && first.jumps( ) == 1 && second.jumps( ) == 1;
 
 			first.release( );
 			const bool released = !rig.m_source[ 0 ] && rig.m_source[ 1 ] && !first.started( ) && second.started( ) && first.ready( );
@@ -1936,12 +2005,12 @@ namespace p2sr::tests {
 			player_state_t player{ };
 			player.m_known    = true;
 			player.m_position = { 9.5f, 0.0f, 0.0f };
-			replay.follow( 1010, player, false );
+			replay.follow( 1010, player );
 			const bool placed = rig.m_placed.size( ) == 1 && rig.m_placed[ 0 ].m_x == 9.0f && rig.m_teleported.empty( );
 
 			// far off: a teleport, counted as a jump.
 			player.m_position     = { 500.0f, 0.0f, 0.0f };
-			const follow_t far    = replay.follow( 1011, player, false );
+			const follow_t far    = replay.follow( 1011, player );
 			const bool     jumped = far == follow_t::none && rig.m_teleported.size( ) == 1 && rig.m_teleported[ 0 ].m_x == 9.0f && replay.jumps( ) == 1;
 
 			// the other player where its run is: it is put beside them.
@@ -1950,7 +2019,7 @@ namespace p2sr::tests {
 			other.m_position = { 10.0f, 4.0f, 0.0f };
 			replay.watch( other );
 			player.m_position = { 10.0f, 0.0f, 0.0f };
-			replay.follow( 1012, player, false );
+			replay.follow( 1012, player );
 			const bool beside = rig.m_placed.size( ) == 2 && std::fabs( rig.m_placed[ 1 ].m_y + 28.05f ) < 0.001f && rig.m_placed[ 1 ].m_x == 9.0f;
 			replay.watch( player_state_t{ } );
 
@@ -1961,8 +2030,8 @@ namespace p2sr::tests {
 
 			// past the run's last command it ends, once, and isn't placed.
 			player.m_position = { 99.0f, 0.0f, 0.0f };
-			const bool ended  = replay.follow( 1105, player, false ) == follow_t::ended && rig.m_placed.size( ) == 2;
-			const bool once   = replay.follow( 1106, player, false ) == follow_t::none && rig.m_placed.size( ) == 2;
+			const bool ended  = replay.follow( 1105, player ) == follow_t::ended && rig.m_placed.size( ) == 2;
+			const bool once   = replay.follow( 1106, player ) == follow_t::none && rig.m_placed.size( ) == 2;
 			replay.release( );
 
 			// the game refuses to place it: it stops, its controls go back,
@@ -1970,8 +2039,8 @@ namespace p2sr::tests {
 			rig.m_refuse = true;
 			replay.start( 2000 );
 			player.m_position  = { 10.0f, 0.0f, 0.0f };
-			const bool refused = replay.follow( 2010, player, false ) == follow_t::failed && !replay.started( ) && rig.m_problems.size( ) == 1 &&
-			                     replay.follow( 2011, player, false ) == follow_t::none;
+			const bool refused = replay.follow( 2010, player ) == follow_t::failed && !replay.started( ) && rig.m_problems.size( ) == 1 &&
+			                     replay.follow( 2011, player ) == follow_t::none;
 			if( !( started && placed && jumped && beside && restarted && ended && once && refused ) )
 				std::printf( "    partner placed: started %d placed %d jumped %d beside %d restarted %d ended %d once %d refused %d\n", started, placed, jumped, beside, restarted,
 				             ended, once, refused );
@@ -2041,10 +2110,10 @@ namespace p2sr::tests {
 			player_state_t player{ };
 			player.m_known    = true;
 			player.m_position = { 9.0f, 0.0f, -4.0f };
-			replay.follow( 1010, player, false );
+			replay.follow( 1010, player );
 			player.m_position = { 11.0f, 0.0f, -2.0f };
 			const bool handed = rig.m_source( rig.m_source_context, 1011, command );
-			replay.follow( 1012, player, false );
+			replay.follow( 1012, player );
 			const bool placed = handed && rig.m_placed.size( ) == 2 && std::fabs( rig.m_placed[ 0 ].m_x - 9.0f ) < 1e-4f && rig.m_placed[ 0 ].m_z == 0.0f &&
 			                    std::fabs( rig.m_placed[ 1 ].m_x - 11.0f ) < 1e-4f && replay.player_tick( 1012 ) == 611;
 
@@ -2220,6 +2289,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner you play", test_recorded_partner_you_play },
+		    { "practice recorded partner role switch", test_recorded_partner_role_switch },
 		    { "practice recorded partner practice view", test_recorded_partner_practice_view },
 		    { "practice split zones", test_split_zones },
 		    { "practice split zone loop", test_practice_split_loop },
