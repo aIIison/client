@@ -17,6 +17,8 @@ with it, and a tag without a section fails the release.
   your flight at the same point of yours.
 - A broken jump makes it fall for real. It stays down until you restart or load a savestate, and it
   says in the chat what was missing.
+- The Full game board loads more places as you scroll, past the first 100.
+- Fullbright and its brightness are in Session settings too; the default brightness is now 0.05.
 
 **Changed**
 - Partner timing is Adaptive (now the default) or Exact, in place of Meeting points and Strict. Exact
@@ -27,6 +29,13 @@ with it, and a tag without a section fails the release.
 - The recorded partner always pings and taunts where its runner did; the setting for it is gone.
 - Meeting points are gone, with their times on the HUD and in the Splits tab, the partner's catch up,
   and Retry and Loop between meeting points.
+- A run's demos from a Drive folder download much faster, six at a time.
+
+**Fixed**
+- Starting a Solo Co-op chamber from inside another Solo Co-op chamber no longer hangs.
+- Restart in a coop fullgame run waits until the progress reset has arrived, so the progress is really cleared.
+- Linux: the game closes again after using savestates, a run's demos play one after another, and beta.9's
+  fix for the split-screen crash on Bridge Testing is there too.
 
 ## 0.1.0-beta.9
 
