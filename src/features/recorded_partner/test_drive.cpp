@@ -66,8 +66,14 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		m_sources = sources;
+		// a person walks round the partner: its body never stands for it, or
+		// the two could stand for each other for good.
+		replay_sources_t replay_sources  = sources.m_replay;
+		replay_sources.m_players_collide = []( void* ) {
+			return false;
+		};
 		for( drive_t& drive : m_drives ) {
-			drive.m_replay.set_sources( sources.m_replay, "test_drive" );
+			drive.m_replay.set_sources( replay_sources, "test_drive" );
 			drive.m_replay.set_gives_way( false );
 			// it stands in for a person: it plays its run, never waiting on
 			// links (unless told to adapt( )), but for the other player's

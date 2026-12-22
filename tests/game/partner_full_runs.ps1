@@ -25,11 +25,13 @@
 # chamber (#1565) and the partner still plays the record's: -Player <board demo id>[,<id>],
 # or all, for the runs in $others below. Only the record's route has to work: a run is then
 # - finished;
+# - fell: the partner's body fell (reason@track tick), which ends the run, on any route: nobody comes
+#   back from a fall. "test player: fell" is the driven player's own and doesn't count against it;
 # - split: the run is on another route ($otherRoute below) and the partner stands
 #   for something it needs that this run never gives it; the table says for what;
-# - FAIL: anything else (no finish on the record's route, a second fall for the
-#   same thing on another one, no stand, a crash). Only this one counts against the partner;
-# - look: no finish, and nobody has settled whether it is the record's route ($unsure below).
+# - FAIL: anything else (no finish on the record's route, no stand, a crash). This and
+#   fell count against the partner;
+# - look: no finish, and it isn't settled whose fault that is ($unsure below).
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -203,16 +205,19 @@ $Player = @($Player | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # those on another route than the record's (#1565): a portal, bridge or funnel one robot needs of
 # the other is never there in the other half, or the robots do each other's part.
 $otherRoute = -split @'
-27688 32079 36472 40199 42222 48704 53889 57746 58355 64224 64881 65041 65570 68709 72797 79737
-81520 81870 82129 82800 84603 84604 84637 85168 86458 86764 89964 91713 101150 104898 108475 110003
-111752 113983 114384 118646 119835 125302 128016 128017 128893 129604 129778 129984 131120 132060
-139328 139691 143144 147154 147155 149398 149847 150094 150171 150221 151356 152082 156952 157429
-157524 162162 162187 163823 163913 171283 173720 175594 185621 186322 187522 187707 187708
+27688 32079 32080 36472 40199 42222 42498 48704 53889 57746 58355 64224 64881 65041 65570 68709
+72797 79737 81520 81870 82129 82800 84603 84604 84637 85168 86458 86764 89964 91713 101150 104898
+108475 110003 111752 113983 114384 118646 119835 124629 125302 128016 128017 128893 129604 129778
+129984 131120 132060 137737 139328 139691 143144 147154 147155 149398 149847 150094 150171 150221
+151356 152082 156594 156952 157429 157524 162162 162187 162806 163823 163913 171283 173720 175594
+185621 186322 187192 187522 187707 187708
 '@
 # the same jobs, but one portal on another surface or far off: read the two demos before one that
-# doesn't finish is called another route.
+# doesn't finish is called another route. And three the driven player can't play: the cube in its
+# hands ends elsewhere than in its demo (53301, 147594), its floor is a swinging panel (53300).
 $unsure = -split @'
-40598 40599 42408 45515 85095 85096 104663 104664 108369 108370 120229 139159 151298 183687
+40598 40599 42408 45515 53300 53301 85095 85096 104663 104664 108369 108370 120229 139159 147594
+151298 183687
 '@
 # the games of a map: one a side, or one for each of -Player's runs of it.
 function Get-Games($run) {
@@ -288,13 +293,17 @@ function ConvertTo-Ticks([string]$time) {
 # how a game against another run ended. $stand is the link the partner stands at
 # for good ('gate wait @exit_door'), '' for none; its body's reason (#1551) comes before it.
 function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand, [string]$route) {
+    # a robot that falls stays down until the player resets, so the first fall before the finish ends the run.
+    foreach ($line in $lines) {
+        if ($line -match 'run finished: ') { break }
+        if ($line -match '(recorded_partner|test_drive): its body is released at track tick (\d+) \(server tick \d+\): (\w+)') {
+            return "$(if ($Matches[1] -eq 'test_drive') { 'test player: ' })fell $($Matches[3])@$($Matches[2])"
+        }
+    }
     if ($finished) { return 'finished' }
     if (-not $ended) { return 'FAIL: the game ended early' }
     $body = Get-Body $lines 'recorded_partner'
     $why = @($body.Now, $stand | Where-Object { $_ }) -join ', '
-    # it may jump once for something this run never gives it; a second fall for the same is a fault.
-    $again = @([regex]::Matches($body.Fell, '\w+@\d+') | Group-Object Value | Where-Object { $_.Count -gt 1 }).Count
-    if ($route -eq 'other' -and $again) { return "FAIL: fell $($body.Fell)" }
     if (-not $why) { return 'FAIL: no finish, and it stands for nothing' }
     if ($route -eq 'other') { return "split: $why" }
     $player = Get-Body $lines 'test_drive'
@@ -310,8 +319,9 @@ foreach ($case in @(
         @('FAIL: no finish, and it stands for nothing', @($stands, $goesOn), $false, $true, '', 'other'),
         @('split: portals', @($stands), $false, $true, '', 'other'),
         @('split: portals, gate wait a', @($stands), $false, $true, 'gate wait a', 'other'),
-        @('split: portals', @($falls, $stands), $false, $true, '', 'other'),
-        @('FAIL: fell bridge@7, bridge@7; back 0', @($falls, $falls, $stands), $false, $true, '', 'other'),
+        @('fell bridge@7', @($falls, 'run finished: Doors 9.00, x'), $true, $true, '', 'other'),
+        @('finished', @('run finished: Doors 9.00, x', $falls), $true, $true, '', 'record'),
+        @('test player: fell bridge@7', @(($falls -replace 'recorded_partner', 'test_drive'), $falls), $false, $true, '', 'record'),
         @("FAIL: stands for portals, the player's run at its end", @($stands, "test_drive: player 0's run has ended at 1 2 3"), $false, $true, '', 'record'),
         @("FAIL: stands for gate wait a, the player's body stands for door", @('test_drive: its body stands at track tick 5 (server tick 6): door'), $false, $true, 'gate wait a', 'record'),
         @("look: stands for portals, the player's run not at its end", @($stands), $false, $true, '', 'unsure'))) {
@@ -450,4 +460,4 @@ $table += $rows | ForEach-Object { '| ' + (($_.PSObject.Properties.Value) -join 
 $table | Set-Content -LiteralPath (Join-Path $Out 'table.md') -Encoding UTF8
 $table | ForEach-Object { Write-Host $_ }
 Write-Host "logs in $Out"
-if (@($rows | Where-Object { $_.Result -like 'FAIL*' }).Count) { exit 1 }
+if (@($rows | Where-Object { $_.Result -match '^(FAIL|fell)' }).Count) { exit 1 }

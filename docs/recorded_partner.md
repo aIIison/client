@@ -44,7 +44,7 @@ early).
 
 **Since #852:** the partner's command for a server tick is the recorded command whose
 `tick_count` is the same distance into the run. The run's start is on the server's clock too: the
-last packet's `NET_Tick` less the run's final time, as `WatchedRun`
+last packet's `NET_Tick` less the run's final time and the 16 ticks it records on, as `WatchedRun`
 (`src/features/demos/watched_run.cpp`) already counts a coop board run. In Solo Co-op the
 level's start is ours. Every recorded command then runs on the server tick it was made for, with
 no demo-tick conversion. Pull-backs use the same clock: a packet's position is keyed by the
@@ -992,12 +992,14 @@ player with someone else's slower run of the chamber while the partner plays the
 names two a chamber and side, at about 1.2 and 1.5 times the record's time, not by its players and
 with a recording that stops with the run; `-PlayerDemos` is the folder with their demos
 (`board_<id>.dem`, from the board's `/api/v1/demos/<id>/file`; never committed). Only the record's
-route has to work, and 73 of the 192 runs take another one: they are listed in the script
-(`$otherRoute`), sorted by comparing the two runs' portals, bridges, funnels and presses. For 14 more
-(`$unsure`) that isn't settled: one that doesn't finish ends as **look**. Every other game ends as
-**finished**, **split** (a run on another route, and the partner stands for something it never
-gives; the table names it) or **FAIL** (the record's route without a finish, a second fall for the
-same thing on another route, no stand, or a game that ended early). Only FAIL counts against the
+route has to work, and 80 of the 192 runs take another one: they are listed in the script
+(`$otherRoute`), sorted by comparing the two runs' portals, bridges, funnels and presses. For 14
+more (`$unsure`) that isn't settled, and three the driven player can't play: one of these that
+doesn't finish ends as **look**. Every other game ends as **finished**, **split** (a run on another
+route, and the partner stands for something it never gives; the table names it) or **FAIL** (the
+record's route without a finish, no stand, or a game that ended early). A robot that falls stays
+down until the player resets, so the first fall ends a run on any route: as **fell** for the
+partner, as **test player: fell** for the driven player. Only FAIL and fell count against the
 partner. The reason comes from the body's stand (#1551) and the partner's link in the log.
 
 **The driven player has a body too (#1565).** With `-Drive body`, the default
@@ -1008,6 +1010,7 @@ game as well. What it can't do:
 - It reads one demo, its own, so it knows of the other robot only what that demo saw.
 - It plays its run and nothing else: it doesn't look for another way, try a missed jump differently
   or step aside for the partner.
+- It walks through the partner where the two meet, as a person would walk round.
 - It gets no cube or turret that isn't where its run found it (Bridge Testing's come on a belt
   whose cycle differs from run to run).
 
