@@ -689,9 +689,9 @@ namespace p2sr::tests {
 
 			std::int32_t                m_server{ };
 			std::int32_t                m_ticks[ 2 ]{ };
-			std::vector< std::int32_t > m_since;          // the server tick each of the runner's was first there
-			std::int32_t                m_falls{ };       // the server ticks since the partner fell against the runner
-			std::int32_t                m_stood{ };       // how long it stands, and why; null while it goes on
+			std::vector< std::int32_t > m_since;     // the server tick each of the runner's was first there
+			std::int32_t                m_falls{ };  // the server ticks since the partner fell against the runner
+			std::int32_t                m_stood{ };  // how long it stands, and why; null while it goes on
 			const char*                 m_stand{ };
 			bool                        m_judged{ true };  // and whether the simulated world knows
 			std::int32_t                m_delayed{ };      // the runner's ticks of the delay so far
