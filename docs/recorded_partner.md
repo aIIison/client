@@ -186,9 +186,11 @@ have no name, so those are swept too.
   (`beside`), never up or down. R is in the way when P's step hits them where they are and still does with
   R's own move in the tick taken off its end: one who flies ahead as fast isn't, nor one who comes at P.
 - **The floor's slab** is as wide as the player and the track's error (19), moved from 18 above
-  (`floor_over`) to 8 (`floor_under`) under the lower end of the step: a plate that carries P up moves in
-  the same tick. Starting in something says nothing (the door beside it): then the player's own width
-  decides, then the sweep's. No deeper, as another floor lower down would hide a missing one.
+  (`floor_over`) to 18 under the lower end of the step: a plate that carries P up moves in the same tick,
+  and a hop that lands between two packets has none on the floor (Team Retrieval's 926 is 9 over it).
+  Starting in something says nothing (the door beside it): then the player's own width decides, then the
+  sweep's. A bridge is looked for only 8 deep (`floor_under`), as another one may lie 14 under a missing
+  one; one out of a portal is also there when that portal serves, as it lies as far off the run's as that.
 - **A floor P lands on** isn't checked on its first `max_step` steps unless it is a bridge: a moving part
   comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one.
 - **A floor beside a linked portal** (`portal_zone`, 72: a portal's half height, the hull's half width
@@ -319,6 +321,7 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
   to `t`, or behind it by less than the slack, the ticks between that and P's need. One who is behind
   and stands still where the run's R moved isn't on their way. And R has to have **got to** that place
   (`got_to`): one who was nearer to it in the second before only came by it.
+- **A keep of a pair ends** when the pair was up and R's own shot took it down.
 - **A tie ends too** when R did without it: they stand near where the run's R came only after the touch,
   and nowhere near where it was before.
 - **One try.** What P has ended it doesn't put back. In challenge mode the player resets.

@@ -2484,9 +2484,23 @@ namespace p2sr::tests {
 			unread.m_replay.start( 1000 );
 			unread.follow( 1000, 1080 );
 			const bool nothing = unread.m_replay.track( ) == 680.0;
-			if( !( tied && freed && loaded && again && linked && nothing ) )
-				std::printf( "    clock tie keep: tied %d freed %d loaded %d again %d linked %d unread %d (%.2f)\n", tied, freed, loaded, again, linked, nothing, unread.m_replay.track( ) );
-			return tied && freed && loaded && again && linked && nothing;
+
+			// the runner's shot takes a portal of its pair down: nothing to keep. one that
+			// never was up is still to come.
+			const auto without = [ & ]( bool was_up ) {
+				hold_rig_t taken( tied_run( { tie_at( thing_kind_t::portals, 650, 610 ) } ) );
+				portal_world( taken, { }, { }, was_up );
+				taken.m_replay.start( 1000 );
+				taken.follow( 1000, 1080 );
+				const bool stood                = taken.m_replay.track( ) == 650.0 && taken.m_replay.stand( ) == body_reason_t::keep;
+				taken.m_entities[ 23 ].m_placed = false;
+				taken.follow( 1081, 1090 );
+				return stood && ( taken.m_replay.track( ) > 655.0 ) == was_up;
+			};
+			const bool gone = without( true ) && without( false );
+			if( !( tied && freed && loaded && again && linked && nothing && gone ) )
+				std::printf( "    clock tie keep: tied %d freed %d loaded %d again %d linked %d unread %d (%.2f) gone %d\n", tied, freed, loaded, again, linked, nothing, unread.m_replay.track( ), gone );
+			return tied && freed && loaded && again && linked && nothing && gone;
 		}
 
 		// late behind a link, it skips its loitering before the next up to a tie on
