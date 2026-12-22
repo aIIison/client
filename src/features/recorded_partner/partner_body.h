@@ -179,9 +179,12 @@ namespace p2sr::recorded_partner {
 	// before it (the track starts in the air) isn't one: nothing took off.
 	void flights_from( const std::vector< bool >& on_ground, std::vector< flight_t >& out );
 
-	// fills the demo's m_on_ground, m_flights and m_items (by m_tick) from its
-	// moments, gates and their changes and carriers, the partner's own robot
-	// track and the runner's (null: nothing is trusted). allocates: the loader thread's.
+	// at rest in a funnel at a tick: not on a floor.
+	bool rests_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
+
+	// fills the demo's m_on_ground, m_rests, m_flights and m_items (by m_tick)
+	// and its portals' m_needed from its moments, commands, gates and their
+	// changes and carriers, the partner's own robot track and the runner's (null: nothing is trusted). allocates: the loader thread's.
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner );
 
 	// Rule 1: why the partner's body can't move from its place at tick - 1 to
@@ -206,9 +209,10 @@ namespace p2sr::recorded_partner {
 	// a track that ends there goes on.
 	body_step_t next_step( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// what the partner stands on at a tick of its track is there: the world
-	// always is. up to its takeoff, which step_blocked doesn't ask for (the
-	// recorded floor is late there): only of one that stands.
+	// what the partner stands on at a tick of its track is there, or the funnel
+	// it rests in, unless its way on is free: the world always is. up to its
+	// takeoff, which step_blocked doesn't ask for (the recorded floor is late
+	// there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 	// where one released in the air at a tick takes its jump up again: of the
 	// same flight, up to last, the tick whose place is the nearest to where it

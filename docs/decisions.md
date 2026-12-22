@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The recorded partner makes its last shot for a late player
+**Decision:** a player who is a little late mustn't make the recorded partner miss a shot or fall. It
+adapts as a real partner would.
+**Means:** two rules of [recorded_partner.md](recorded_partner.md). A partner at rest in a funnel can
+wait there like on the ground, so it waits next to its shot and not a jump before it. Its own portal is
+in place for its own next step through it, whether its shot waited for the player or went wide.
+
 ### 2026-12-22 · maintainer · The recorded partner says its waits and falls in the chat
 **Decision:** what the recorded partner waits for and why it fell are chat lines from the partner, like
 a player's, under its runner's name for either robot. There is no HUD element for it.

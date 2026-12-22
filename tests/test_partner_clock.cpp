@@ -1489,8 +1489,9 @@ namespace p2sr::tests {
 			                    !going_into( player_state_t{ }, floor );
 
 			// a run with orange's portal 2 shot at its 650 (a tick's press),
-			// the run's portal landing at landing (-1 none heard).
-			const auto shot_run = []( std::int32_t landing ) {
+			// the run's portal landing at landing (-1 none heard) and its player
+			// going through it at needed.
+			const auto shot_run = []( std::int32_t landing, std::int32_t needed = -1 ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_commands[ 50 ].m_command.m_buttons |= button_attack2;
 				if( landing >= 0 ) {
@@ -1499,12 +1500,13 @@ namespace p2sr::tests {
 					portal.m_kind   = outcome_kind_t::portal;
 					portal.m_entity = -1;
 					portal.m_portal = 2;
+					portal.m_needed = needed;
 					demo.m_outcomes.push_back( portal );
 				}
 				return demo;
 			};
-			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired, std::int32_t landing = -1 ) {
-				hold_rig_t rig( shot_run( landing ) );
+			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired, std::int32_t landing = -1, std::int32_t needed = -1 ) {
+				hold_rig_t rig( shot_run( landing, needed ) );
 				rig.m_replay.start( 1000 );
 				if( placed )
 					rig.m_replay.portal( { 0, 0, { 500.0f, 0.0f, 0.0f }, 1001 } );
@@ -1527,7 +1529,7 @@ namespace p2sr::tests {
 			// fires at once when the run's lands on the next tick (Lasers').
 			player_state_t staying = falling;
 			staying.m_position     = { 500.0f, 0.0f, 40.0f };
-			std::vector< std::int32_t > through, capped, clear, unplaced, stays, lands, next;
+			std::vector< std::int32_t > through, capped, clear, unplaced, stays, lands, next, needed, at_once;
 			played( falling, true, 1052, through );
 			played( falling, true, 1100, capped );
 			played( far, true, 1100, clear );
@@ -1535,9 +1537,13 @@ namespace p2sr::tests {
 			played( staying, true, 1100, stays );
 			played( staying, true, 1100, lands, 653 );
 			played( staying, true, 1100, next, 651 );
+			// its own step through the portal ends the wait (Funnel Catch's 713).
+			played( falling, true, 1100, needed, 651, 654 );
+			played( falling, true, 1100, at_once, 651, 653 );
 			const bool waited = through == std::vector< std::int32_t >{ 1052 } && capped == std::vector< std::int32_t >{ 1050 + shot_wait_most } &&
 			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 } && stays == std::vector< std::int32_t >{ 1050 } &&
-			                    lands == std::vector< std::int32_t >{ 1052 } && next == std::vector< std::int32_t >{ 1050 };
+			                    lands == std::vector< std::int32_t >{ 1052 } && next == std::vector< std::int32_t >{ 1050 } &&
+			                    needed == std::vector< std::int32_t >{ 1051 } && at_once == std::vector< std::int32_t >{ 1050 };
 
 			// a guest's shot its server had late: at the tick it ran on there.
 			replay_demo_t late                       = shot_run( -1 );
