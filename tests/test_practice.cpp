@@ -1874,8 +1874,8 @@ namespace p2sr::tests {
 			player_state_t strayed{ };
 			strayed.m_known    = true;
 			strayed.m_position = { 500.0f, 0.0f, 0.0f };
-			const bool moved   = first.follow( 1010, strayed, false ) == follow_t::none && rig.m_moved.size( ) == 1 && rig.m_moved[ 0 ] == 0 &&
-			                   second.follow( 2010, strayed, false ) == follow_t::none && rig.m_moved.size( ) == 2 && rig.m_moved[ 1 ] == 1 && first.jumps( ) == 1 && second.jumps( ) == 1;
+			const bool moved   = first.follow( 1010, strayed ) == follow_t::none && rig.m_moved.size( ) == 1 && rig.m_moved[ 0 ] == 0 &&
+			                   second.follow( 2010, strayed ) == follow_t::none && rig.m_moved.size( ) == 2 && rig.m_moved[ 1 ] == 1 && first.jumps( ) == 1 && second.jumps( ) == 1;
 
 			first.release( );
 			const bool released = !rig.m_source[ 0 ] && rig.m_source[ 1 ] && !first.started( ) && second.started( ) && first.ready( );
@@ -2005,12 +2005,12 @@ namespace p2sr::tests {
 			player_state_t player{ };
 			player.m_known    = true;
 			player.m_position = { 9.5f, 0.0f, 0.0f };
-			replay.follow( 1010, player, false );
+			replay.follow( 1010, player );
 			const bool placed = rig.m_placed.size( ) == 1 && rig.m_placed[ 0 ].m_x == 9.0f && rig.m_teleported.empty( );
 
 			// far off: a teleport, counted as a jump.
 			player.m_position     = { 500.0f, 0.0f, 0.0f };
-			const follow_t far    = replay.follow( 1011, player, false );
+			const follow_t far    = replay.follow( 1011, player );
 			const bool     jumped = far == follow_t::none && rig.m_teleported.size( ) == 1 && rig.m_teleported[ 0 ].m_x == 9.0f && replay.jumps( ) == 1;
 
 			// the other player where its run is: it is put beside them.
@@ -2019,7 +2019,7 @@ namespace p2sr::tests {
 			other.m_position = { 10.0f, 4.0f, 0.0f };
 			replay.watch( other );
 			player.m_position = { 10.0f, 0.0f, 0.0f };
-			replay.follow( 1012, player, false );
+			replay.follow( 1012, player );
 			const bool beside = rig.m_placed.size( ) == 2 && std::fabs( rig.m_placed[ 1 ].m_y + 28.05f ) < 0.001f && rig.m_placed[ 1 ].m_x == 9.0f;
 			replay.watch( player_state_t{ } );
 
@@ -2030,8 +2030,8 @@ namespace p2sr::tests {
 
 			// past the run's last command it ends, once, and isn't placed.
 			player.m_position = { 99.0f, 0.0f, 0.0f };
-			const bool ended  = replay.follow( 1105, player, false ) == follow_t::ended && rig.m_placed.size( ) == 2;
-			const bool once   = replay.follow( 1106, player, false ) == follow_t::none && rig.m_placed.size( ) == 2;
+			const bool ended  = replay.follow( 1105, player ) == follow_t::ended && rig.m_placed.size( ) == 2;
+			const bool once   = replay.follow( 1106, player ) == follow_t::none && rig.m_placed.size( ) == 2;
 			replay.release( );
 
 			// the game refuses to place it: it stops, its controls go back,
@@ -2039,8 +2039,8 @@ namespace p2sr::tests {
 			rig.m_refuse = true;
 			replay.start( 2000 );
 			player.m_position  = { 10.0f, 0.0f, 0.0f };
-			const bool refused = replay.follow( 2010, player, false ) == follow_t::failed && !replay.started( ) && rig.m_problems.size( ) == 1 &&
-			                     replay.follow( 2011, player, false ) == follow_t::none;
+			const bool refused = replay.follow( 2010, player ) == follow_t::failed && !replay.started( ) && rig.m_problems.size( ) == 1 &&
+			                     replay.follow( 2011, player ) == follow_t::none;
 			if( !( started && placed && jumped && beside && restarted && ended && once && refused ) )
 				std::printf( "    partner placed: started %d placed %d jumped %d beside %d restarted %d ended %d once %d refused %d\n", started, placed, jumped, beside, restarted,
 				             ended, once, refused );
@@ -2110,10 +2110,10 @@ namespace p2sr::tests {
 			player_state_t player{ };
 			player.m_known    = true;
 			player.m_position = { 9.0f, 0.0f, -4.0f };
-			replay.follow( 1010, player, false );
+			replay.follow( 1010, player );
 			player.m_position = { 11.0f, 0.0f, -2.0f };
 			const bool handed = rig.m_source( rig.m_source_context, 1011, command );
-			replay.follow( 1012, player, false );
+			replay.follow( 1012, player );
 			const bool placed = handed && rig.m_placed.size( ) == 2 && std::fabs( rig.m_placed[ 0 ].m_x - 9.0f ) < 1e-4f && rig.m_placed[ 0 ].m_z == 0.0f &&
 			                    std::fabs( rig.m_placed[ 1 ].m_x - 11.0f ) < 1e-4f && replay.player_tick( 1012 ) == 611;
 
