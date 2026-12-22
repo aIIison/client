@@ -8,6 +8,7 @@
 #include "interfaces/input_system.h"
 #include "pattern.h"
 #include "platform_signatures.h"
+#include "snapshot_memory.h"
 
 namespace p2sr {
 
@@ -31,6 +32,14 @@ namespace p2sr {
 				return false;
 
 			return pattern::find( Address{ *entry }, bytes.size( ), bytes ) == Address{ *entry };
+		}
+
+		// where the call inside a dropped read's signature returns to.
+		constexpr std::ptrdiff_t dropped_read_return{ 24 };
+
+		const void* dropped_read( const Module& client, const char* signature ) {
+			const Address read = client.find( signature );
+			return read ? read.add( dropped_read_return ).as< const void* >( ) : nullptr;
 		}
 	}
 
@@ -76,6 +85,8 @@ namespace p2sr {
 			remove( );
 			return false;
 		}
+		m_taken_return   = dropped_read( modules.m_client, game.mouse_taken_read );
+		m_cleared_return = dropped_read( modules.m_client, game.mouse_cleared_read );
 		return true;
 	}
 
@@ -102,9 +113,11 @@ namespace p2sr {
 		m_poll.remove( );
 		m_accumulators.remove( );
 		m_mouse_delta.remove( );
-		m_input     = nullptr;
-		m_cvar      = nullptr;
-		m_raw_input = nullptr;
+		m_input          = nullptr;
+		m_cvar           = nullptr;
+		m_raw_input      = nullptr;
+		m_taken_return   = nullptr;
+		m_cleared_return = nullptr;
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -173,21 +186,23 @@ namespace p2sr {
 	}
 
 	void P2SR_THISCALL_HOOK RawMouse::GetRawMouseAccumulators( void* self P2SR_EDX, int* x, int* y ) {
-		RawMouse*  mouse    = m_instance;
-		const auto original = mouse ? mouse->m_accumulators.previous< accumulators_fn_t >( ) : nullptr;
+		const void* const caller   = P2SR_RETURN_ADDRESS( );
+		RawMouse*         mouse    = m_instance;
+		const auto        original = mouse ? mouse->m_accumulators.previous< accumulators_fn_t >( ) : nullptr;
 		if( !original )
 			return;
 
 		// the game's own sums: reports its window got before the thread took
 		// the mouse, or after the game registered it again.
 		original( self, x, y );
-		++mouse->m_reads;
+		const bool dropped = caller == mouse->m_taken_return || caller == mouse->m_cleared_return;
+		if( !dropped )
+			++mouse->m_reads;
 		if( mouse->m_running && ( *x || *y ) && mouse->m_reads - mouse->m_reclaim_read >= reclaim_interval ) {
 			mouse->m_reclaim_read = mouse->m_reads;
 			mouse->m_thread.reclaim( );
 		}
-		mouse->m_latch.read( *x, *y );
-		mouse->m_divider.apply( *x, *y );
+		hand_out_mouse_read( mouse->m_latch, mouse->m_divider, *x, *y, dropped );
 	}
 
 	void P2SR_THISCALL_HOOK RawMouse::GetMouseDelta( void* self P2SR_EDX, int* x, int* y, bool ignore_next ) {

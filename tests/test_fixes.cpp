@@ -1862,6 +1862,34 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a read the game drops (it takes the mouse after a load, or clears it
+		// while leaving a level) empties the sums and leaves the divider's
+		// carry alone; the same read, not dropped, moves it.
+		bool test_dropped_mouse_read( ) {
+			for( const bool dropped : { true, false } ) {
+				os::RawMouseDeltas pending;
+				RawMouseLatch      latch;
+				CountDivider       divider;
+				divider.set( 100, 60 );
+				pending.add( 30, -20 );
+				latch.latch( pending );
+				int x{ 10 };  // the game's own sums
+				int y{ -5 };
+				hand_out_mouse_read( latch, divider, x, y, dropped );
+				if( !latch.empty( ) || divider.carry_x( ) != ( dropped ? 0 : 40 ) || divider.carry_y( ) != ( dropped ? 0 : -25 ) )
+					return false;
+
+				// the next read that turns the view: 45 counts is within half a
+				// bin of the middle, and past it only after the 40 above.
+				x = 45;
+				y = 0;
+				hand_out_mouse_read( latch, divider, x, y, false );
+				if( x != ( dropped ? 0 : 1 ) || y != 0 )
+					return false;
+			}
+			return true;
+		}
+
 		// the count divider (viewsnaps, #1283, #1296, #1396): at 1 1 the sums
 		// pass untouched; at n it is a coarser sensor: bins n raw counts wide
 		// with the hand in the middle of one at set( ), so the game counts
@@ -3150,6 +3178,7 @@ namespace p2sr::tests {
 		    { "fixes_angle_decay", test_angle_decay },
 		    { "fixes_raw_mouse_equality", test_raw_mouse_equality },
 		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
+		    { "fixes_dropped_mouse_read", test_dropped_mouse_read },
 		    { "fixes_count_divider", test_count_divider },
 		    { "fixes_raw_mouse_row", test_raw_mouse_row },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },
