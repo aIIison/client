@@ -201,6 +201,14 @@ namespace p2sr::cm {
 	// partner (coop_partner_ready), and a guest can't, as before.
 	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept;
 
+	// whether a level start in map clears the match session's cheat mark
+	// (docs/re/coop.md): in run mode with the server's sv_cheats at 0, for a
+	// coop host (#849) and for single player challenge mode (#1643), the only
+	// single player levels whose end sends a result. a guest and a demo don't
+	// run the server the mark counts for; m_server_visible can't tell yet, as
+	// the server's first tick comes after a single player level start.
+	bool clears_cheat_mark( run_mode_t mode, const game_state_t& state, const char* map, std::int32_t sv_cheats ) noexcept;
+
 	// what it says when the coop lobby can't open (its row is off, or it
 	// isn't connected to the game; p2sr_status says why).
 	inline constexpr const char* lobby_unavailable_text{ "A partner is needed, and the coop lobby isn't available: start coop from the game's own menu" };

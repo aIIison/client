@@ -52,9 +52,10 @@ namespace p2sr::cm {
 		const timer::row_players_t* m_players;      // each split's coop players (Timer::players), as many as m_splits; null for none
 		std::int32_t                m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
 		upload_check_t              m_check;
-		bool                        m_saved;        // the timer stored the attempt
-		bool                        m_guarded;      // the game's upload goes through the guard
-		bool                        m_board_known;  // the boards know the chamber: m_board holds it
+		bool                        m_cheat_session;  // this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
+		bool                        m_saved;          // the timer stored the attempt
+		bool                        m_guarded;        // the game's upload goes through the guard
+		bool                        m_board_known;    // the boards know the chamber: m_board holds it
 		board_entry_t               m_board;
 		bool                        m_coop;            // finished in a coop session
 		bool                        m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber

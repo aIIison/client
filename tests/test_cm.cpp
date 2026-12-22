@@ -458,6 +458,29 @@ namespace p2sr::tests {
 			return maps && host && refused && solo;
 		}
 
+		// which level starts clear the session's cheat mark (#849, #1643).
+		bool test_cm_cheat_mark( ) {
+			game_state_t single{ };
+			single.m_challenge_mode   = true;
+			game_state_t host         = single;
+			host.m_coop_role          = coop_role_t::host;
+			game_state_t guest        = single;
+			guest.m_coop_role         = coop_role_t::guest;
+			game_state_t campaign     = single;
+			campaign.m_challenge_mode = false;
+			game_state_t demo         = single;
+			demo.m_demo_playback      = true;
+			const auto clears         = []( const game_state_t& state, const char* map, run_mode_t mode = run_mode_t::run, std::int32_t cheats = 0 ) {
+                return cm::clears_cheat_mark( mode, state, map, cheats );
+			};
+			const bool cleared  = clears( single, "sp_a1_intro3" ) && clears( host, "mp_coop_doors" );
+			const bool cheats   = !clears( single, "sp_a1_intro3", run_mode_t::run, 1 ) && !clears( host, "mp_coop_doors", run_mode_t::run, 1 );
+			const bool practice = !clears( single, "sp_a1_intro3", run_mode_t::practice ) && !clears( host, "mp_coop_doors", run_mode_t::practice );
+			const bool others   = !clears( guest, "mp_coop_doors" ) && !clears( guest, "sp_a1_intro3" ) && !clears( single, "mp_coop_doors" ) && !clears( campaign, "sp_a1_intro3" ) &&
+			                    !clears( demo, "sp_a1_intro3" ) && !clears( single, nullptr );
+			return cleared && cheats && practice && others;
+		}
+
 		// every chamber's picture is shipped, decodes, and is named by its
 		// board id; anything else has none (#228).
 		bool test_chamber_pictures( ) {
@@ -826,6 +849,15 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool unguarded = view.m_boards_problem && text_is( view.m_boards, "The game's own upload couldn't be blocked, so it may still submit this run" );
 
+			// an attempt that counts in a session still marked as cheated (#1643): the game drops it.
+			input.m_guarded       = true;
+			input.m_saved         = true;
+			input.m_check         = { false, true, false, 0 };
+			input.m_cheat_session = true;
+			cm::build_finish( input, view );
+			const bool marked     = view.m_saved && !view.m_boards_problem && text_is( view.m_boards, "Not submitted: the game still counts this session as cheated" );
+			input.m_cheat_session = false;
+
 			// a legal test run is saved (in the test's own data) but never submitted.
 			input.m_guarded = true;
 			input.m_saved   = true;
@@ -856,7 +888,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool waited = view.m_partner_waited && text_is( view.m_partner_wait, "12.00" );
 
-			return pb && rows && compared && against_pb && practice && slower && first && cheated && unguarded && test && guest && last && workshop && no_wait && waited;
+			return pb && rows && compared && against_pb && practice && slower && first && cheated && unguarded && marked && test && guest && last && workshop && no_wait && waited;
 		}
 
 		// what the panel's buttons did, in order.
@@ -1762,6 +1794,7 @@ namespace p2sr::tests {
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },
 		    { "cm coop start", test_cm_coop_start },
+		    { "cm cheat mark", test_cm_cheat_mark },
 		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
 		    { "cm compare", test_cm_compare },

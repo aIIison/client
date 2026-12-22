@@ -336,4 +336,13 @@ namespace p2sr::cm {
 	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept {
 		return coop_map( map ) && role == coop_role_t::none;
 	}
+
+	bool clears_cheat_mark( run_mode_t mode, const game_state_t& state, const char* map, std::int32_t sv_cheats ) noexcept {
+		if( mode != run_mode_t::run || !map || sv_cheats != 0 )
+			return false;
+		if( coop_map( map ) )
+			return state.m_coop_role == coop_role_t::host;
+
+		return state.m_coop_role == coop_role_t::none && state.m_challenge_mode && !state.m_demo_playback;
+	}
 }
