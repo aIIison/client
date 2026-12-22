@@ -136,7 +136,8 @@ for good against a wall it only grazes. Loose objects don't block P (as today).
 - against R z starts at 0, or P coming down on R would be in their head before it counts; at
   `body_lift` when P's recorded ground at `t` is R. What is left of P's width, at most 3 units,
   is pushed sideways off R when P is placed (`beside`), never up or down: the game holds a player
-  another one is placed in.
+  another one is placed in. The end of the sweep is taken back by R's own move in the same tick:
+  one who flies ahead of P as fast isn't in its way (Behind the Scenes at 727).
 - floor: only entities, since the recorded ground is one: with the world, a hull as wide as the
   player would start in the wall P stands at. x and y the player's width and the track's error over
   it (19: its last unit on an edge holds it), z 0 to 1, moved from `p(t) + (0 0 floor_over)` (18,
@@ -169,6 +170,9 @@ Each server tick, for the track tick `T` P is on (`Replay::advance`, where the r
 
 1. A tie (Rule 5) or a kept link ("What stays of the links") says stand → stand.
 2. `T` is on the ground:
+   - `T`'s floor (S3) goes away under P → **release** at once, also while a tie or a kept link holds
+     it there. One that wasn't there yet since P came down on it (a lift the player's button starts)
+     is waited for, for `outcome_late` (6) ticks.
    - step `T+1` fails → **stand**, with that line as the reason.
    - `T+1` is not on the ground (takeoff) → Rule 3. It says stand, or go.
    - else go.
@@ -177,7 +181,9 @@ Each server tick, for the track tick `T` P is on (`Replay::advance`, where the r
    - else go.
 
 When the game ran several ticks in one frame, each step is checked in turn and P stops at the
-first one that fails.
+first one that fails. The step a tick ended on is asked for on that tick, as its command goes out
+then. It isn't asked again on the next: P's own shot in that command may have moved the pair it
+goes through.
 
 ## Rule 3: the jump check (at takeoff)
 
@@ -198,7 +204,7 @@ Each item gets one **verdict**, also at build, from the recording alone:
 | funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`, none when straight from the projector) and that portal's partner were placed at `a`, and its projector, if it changed, was on | trusted |
 | floor on R | the recording's R at `a` was within 32 units of where it was at `L` | trusted |
 | floor on anything else | never | ignored |
-| gate | its state there began at or before `a`. Ours is there when it has been in that state for as long as the run's had at `a`, less `max_step` ticks (a press and the packet that shows its door are that far off): a door that only begins to open has the same value, and is still in the way | ignored |
+| gate | its state there began at or before `a`. Ours is there when it has been in that state for as long as the run's had at `a + 1`, the first step, less `max_step` ticks (a press and the packet that shows its door are that far off): a door that only begins to open has the same value, and is still in the way | trusted; ignored when P's own press or use after `a` opened it |
 
 A pair of P's own whose last portal came after `a` is **ignored**: P places it itself in the
 air, so it neither can be there at the takeoff nor has anything to do with where R is.
@@ -213,6 +219,8 @@ At takeoff, with our game's state now:
   every place the recording's R had from `a` to the tick it had made the item (a floor on R: the
   item's own tick) → **stand**, reason "ready". One place, R's at `a`, isn't enough: the player
   waits where the act is done, not where the run's R was passing.
+- R stands still in our game in the way of a step of the flight, and not where the recording's R
+  stood at `a` → **stand**, reason "runner". One who moves will have moved on.
 - else **go**.
 
 **A gate passes** when ours has the value its recorded state has (a door's playback rate of 0
@@ -235,27 +243,38 @@ itself is part of the route (Bridge Repulsion's and Propulsion Crushers' blue di
 be back at the spawn). It is played like the rest of the track: P is placed where the run's was, the
 respawn included.
 
-**Release** when a step fails in a flight. Released:
-- P is not placed. Its commands are empty (no move, no buttons). Its outcomes don't fire. Its
-  clock stands.
+**Release** when a step fails in a flight, or the floor P stands on goes (Rule 2). Released:
+- P is not placed, from that tick on, so it keeps its speed. Its commands hold crouch and nothing
+  else, with the view it had. Its outcomes don't fire. Its clock stands.
 - The game moves it: it falls and slides.
 
-**Rejoin** when P is on the ground in our game (`player_state_t::m_grounded`) and slower
-than `standing_speed` for `rejoin_rest` (30) server ticks in a row:
-- fade P out (`m_fade`), put the clock back to the takeoff `a` of the flight
-  it was released in (released on the ground: the last on-ground tick at or before the release),
-  place it at `p(a)`, fade it in.
-- The clock is put back with `load_clock` from a `clock_save_t` taken with `save_clock` at each
-  takeoff, so P's shots and presses after `a` fire again.
+**Released by R alone**, it takes its track up again in the air as soon as its next step is free
+and within `jump_reach` (64) of where it is. Where the recording's robots touched in the air
+(their boxes within `robots_touch`, 8) R is in nobody's way: P flies on through.
+
+**Rejoin** once the fall is over:
+- P was slower than `standing_speed` for `rejoin_rest` (30) server ticks in a row, on the ground or
+  not (the end of a funnel holds it in the air), or
+- it took as much damage as its health since the release, so a player would have died there (goo, a
+  `trigger_hurt`, a crusher): while released its `m_takedamage` is 1, with which the game counts the
+  damage in `m_DmgTake` and takes nothing, or
+- it goes through a portal for the second time: a loop doesn't end by itself.
+
+Then:
+- The place is the last on-ground tick at or before the release whose floor is there now
+  (`rejoin_tick`): the takeoff, unless its bridge or lift went. The run's start when there is none.
+- R must not be in it, asked before the fade and again before it is put there. While they are, P
+  waits and says "runner".
+- Fade P out (`m_fade`), take the track back (`Replay::step_back`), fade it in. `step_back` puts P
+  at its place on a track tick, with the portals and the object the run had there, and clears its
+  outcomes, waits and presses from there on, so they come again. It isn't `load_clock`: the server's
+  tick goes on, and what R did since stays done.
 - From there Rules 2 and 3 run as always. Nothing is remembered about the failure: this only keeps
   P in the chamber. In challenge mode the player resets after a broken jump, so nothing is built to
   make the next try a better one.
 
 What counts is the first try. On the record's pace P never falls, and a player who is only late
 finds it standing at its takeoff, not falling: a fall there is a fault of the jump check (Rule 3).
-
-This replaces the death stand (`m_dead`, `partner_clock.cpp:537-552`) and the teleport back to
-where it died.
 
 ## Rule 5: relations
 
@@ -414,7 +433,7 @@ why.
   and every gate P goes past in its state now, one floor trace, and the four portals' fields. At a takeoff where P stands: the flight's items (a few), each
   tick it stands.
 - Flights, items and verdicts are built on the loader thread. Nothing allocates per tick.
-- `clock_save_t` gains: released, the stand reason, the rest counter, the takeoff save.
+- `clock_save_t` gains why P was released. A loaded one comes to rest anew.
 
 ## How it is tested
 
@@ -629,12 +648,11 @@ last. Every PR targets
 - **Steps:**
   1. P takes no damage: `m_takedamage` 0 while a Replay plays it, written again whenever the game
      set it back (a spawn does), and as it was once the partner is turned off. The write is
-     `give_chapter_setup`'s, for either robot. `Replay` takes a `clock_save_t` at each takeoff.
-  2. Release as Rule 4 says; `command_for` gives an empty command while released;
-     `Replay::place` and the outcomes return early.
+     `give_chapter_setup`'s, for either robot.
+  2. Release as Rule 4 says; `command_for` gives only crouch while released; `Replay::place` and the
+     outcomes return early.
   3. Rejoin as Rule 4 says, with the fade there is (`m_fade`).
-  4. Delete `m_dead` and the death stand (`partner_clock.cpp:537-552`), and every other rule for a
-     dead partner: nothing kills it.
+  4. Delete `m_dead` and the death stand, and every other rule for a dead partner: nothing kills it.
   5. `clock_save_t` gains the fields in "Performance and saving".
   6. Cue while released: "Partner fell. It comes back." Status: `partner body: released`.
 - **Acceptance:**

@@ -588,16 +588,17 @@ loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t
   drive's trips keep the portal one.
 - **Against the runner** it stops at their side and is pushed off the last units of its width
   (`beside`), so on the ground the two are never in each other.
-- **Nothing kills it**, in Exact too: its `m_takedamage` is 0 while its run plays
+- **Nothing kills it**, in Exact too: its `m_takedamage` is 0 while its run plays, and 1 off its track
   (`EngineBridge::set_player_damage`, as the chapter runs' betsrighter), and as it was once the partner
   is off. A turret's spread is random. A recording whose partner dies itself is played like any other:
   ours is placed on through it and at the respawn.
 - **In the air** it can't stand: when a step fails there it is **released** (`Replay::let_go`), as it is
   when what it stands on goes. The game moves it then, crouched and without its
   recording's commands, and its clock stands. Released because of the runner alone, it takes its track
-  up again in the air once they are out of the way (`takes_up`). Otherwise, after half a second at
-  rest or five seconds at the latest (`fall_most`: it sinks in goo without end, or falls round and
-  round through portals), it fades out and is back at its takeoff (`rejoin_tick`), or earlier when the floor there
+  up again in the air once they are out of the way (`takes_up`). Otherwise its fall ends (`fall`) once it
+  was at rest for half a second, once it took what would have killed a player (goo, a crusher: the game
+  counts the damage it doesn't take), or once it goes through a portal for the second time. Then it
+  fades out and is back at its takeoff (`rejoin_tick`), or earlier when the floor there
   is gone, with its own portals and the object it held as the run had them there, and its shots and
   presses come again (`step_back`). It isn't put into the runner: while they stand there it waits.
 - **Its reason** is in the HUD (above) and in `p2sr_status`: `partner body: on track`, `stands

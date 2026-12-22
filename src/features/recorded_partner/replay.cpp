@@ -17,7 +17,6 @@ namespace p2sr::recorded_partner {
 	namespace {
 		// the largest demo read: hours of coop.
 		constexpr std::size_t max_demo_bytes{ 256u * 1024u * 1024u };
-		constexpr float       ticks_per_second{ 60.0f };
 
 		// which robot's demo saw a gate change.
 		std::uint8_t seen_by( robot_t robot ) noexcept {
@@ -989,15 +988,17 @@ namespace p2sr::recorded_partner {
 		m_last_tick            = server_tick;
 		if( !player.m_known )
 			return follow_t::none;
-		// nothing hurts it. a spawn sets it afresh.
-		std::int64_t damage{ };
-		if( m_sources.m_set_damage && m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_takedamage", damage ) && damage != 0 &&
-		    m_sources.m_set_damage( m_sources.m_context, m_slot, 0 ) )
+		// nothing hurts it: it takes no damage, and off its track the game counts
+		// what it would have taken (1, fall). a spawn sets it afresh.
+		const std::uint8_t mode = m_fell == body_reason_t::none ? 0 : 1;
+		std::int64_t       damage{ };
+		if( m_sources.m_set_damage && m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_takedamage", damage ) && damage != mode &&
+		    m_sources.m_set_damage( m_sources.m_context, m_slot, mode ) && damage > 1 )
 			m_damage = static_cast< std::uint8_t >( damage );
 		if( m_ended )
 			return follow_t::none;
-		const float moved = apart( player.m_position, m_player_at );
-		m_player_at       = player.m_position;
+		const vector_t from = m_player_at;
+		m_player_at         = player.m_position;
 		if( !m_looked_up && !m_exact ) {
 			look_up( m_keep_rest );
 			look_up_body( m_keep_rest );
@@ -1016,7 +1017,7 @@ namespace p2sr::recorded_partner {
 			return follow_t::caught_up;
 		// off its track the game moves it, and nothing of its run plays.
 		if( m_fell != body_reason_t::none )
-			return fall( player, moved, ran, server_tick ) ? follow_t::none : fail( );
+			return fall( player, from, ran, server_tick ) ? follow_t::none : fail( );
 		signal( tick, signals );
 		place_drops( tick );
 		fly( tick );

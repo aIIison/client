@@ -17,8 +17,6 @@
 // game's state, catch up and savestates.
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr float ticks_per_second{ 60.0f };
-
 		std::int32_t delay_ticks( float seconds ) noexcept {
 			return seconds > 0.0f ? static_cast< std::int32_t >( std::ceil( seconds * ticks_per_second - 0.01f ) ) : 0;
 		}
@@ -635,9 +633,9 @@ namespace p2sr::recorded_partner {
 			return;
 		console_detail( "[p2sr] %s: its body is released at track tick %d (server tick %d): %s\n", m_name, static_cast< std::int32_t >( std::floor( track( ) ) ), server_tick,
 		                body_reason_name( reason ) );
-		m_fell = reason;
-		m_rest = m_loose = 0;
-		m_placed_known   = false;
+		m_fell         = reason;
+		m_fall         = { };
+		m_placed_known = false;
 		hold_view( );
 		end_fade( );
 		set_stand( body_reason_t::fell, server_tick );
@@ -747,14 +745,18 @@ namespace p2sr::recorded_partner {
 				gate_open( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], 0 );
 		}
 		// off its track (Rule 4): what it stood on went, also while a link holds
-		// it there. a lift that comes a few ticks later than the run's hasn't:
-		// the map's button that started it thinks every 6 (Propulsion Retrieval).
-		// released by the runner alone it goes on in the air once they are out
-		// of its way: that cost it some speed, not the jump.
-		const std::int32_t at    = static_cast< std::int32_t >( std::floor( track ) );
-		const body_world_t world = m_exact ? body_world_t{ } : body_world( );
-		m_floorless              = !m_exact && stood && m_fell == body_reason_t::none && !floor_there( m_demo, at, world ) ? m_floorless + ran : 0;
-		if( m_floorless > outcome_late )
+		// it there, or never came. a lift may come a few ticks later than the
+		// run's: the map's button that starts it thinks every 6 (Propulsion
+		// Retrieval). released by the runner alone it goes on in the air once
+		// they are out of its way: that cost it some speed, not the jump.
+		const std::int32_t at        = static_cast< std::int32_t >( std::floor( track ) );
+		const body_world_t world     = m_exact ? body_world_t{ } : body_world( );
+		const bool         on_track  = !m_exact && m_fell == body_reason_t::none;
+		const bool         floor     = !on_track || floor_there( m_demo, at, world );
+		const bool         on_ground = on_track && at >= 0 && static_cast< std::size_t >( at ) < m_demo.m_on_ground.size( ) && m_demo.m_on_ground[ static_cast< std::size_t >( at ) ];
+		m_floorless                  = floor || !stood ? 0 : m_floorless + ran;
+		m_floored                    = on_ground && ( floor || m_floored );
+		if( m_floorless > ( m_floored ? 0 : outcome_late ) )
 			let_go( body_reason_t::floor, server_tick );
 		else if( m_fell == body_reason_t::runner && !player.m_grounded && m_back_at < 0 && takes_up( m_demo, at, player.m_position, world ) ) {
 			m_fell = body_reason_t::none;
@@ -945,18 +947,41 @@ namespace p2sr::recorded_partner {
 		m_catch_at = m_back_at = -1;
 	}
 
-	// at rest: slower than standing_speed, on the ground or not (the end of a
-	// funnel holds it in the air). the top of an arc is that slow for a tick.
-	// some never are (fall_most).
-	bool Replay::fall( const player_state_t& player, float moved, std::int32_t ran, std::int32_t server_tick ) {
-		const bool still = apart( player.m_velocity, { } ) < standing_speed || moved * ticks_per_second < standing_speed * static_cast< float >( ran );
-		m_rest           = still ? m_rest + ran : 0;
-		m_loose += ran;
-		if( m_rest >= rejoin_rest || m_loose >= fall_most )
-			return go_back( rejoin_tick( m_demo, static_cast< std::int32_t >( std::floor( track( ) ) ), body_world( ) ), server_tick );
-		end_fade( );
-		m_in_way = false;
-		return true;
+	// its fall is over once it is at rest, once what it got into would have
+	// killed a player (goo, a crusher), or once it goes through a portal for the
+	// second time: falling round and round never ends by itself. at rest is
+	// slower than standing_speed, on the ground or not (the end of a funnel
+	// holds it in the air). the top of an arc is that slow for a tick.
+	// shortcut: faith plates that throw it to each other for good don't end it,
+	// count a plate's throws too when a chamber has two.
+	bool Replay::fall( const player_state_t& player, const vector_t& from, std::int32_t ran, std::int32_t server_tick ) {
+		const float moved = apart( player.m_position, from );
+		const bool  still = apart( player.m_velocity, { } ) < standing_speed || moved * ticks_per_second < standing_speed * static_cast< float >( ran );
+		m_fall.m_rest     = still ? m_fall.m_rest + ran : 0;
+
+		// off its track the game counts the damage it doesn't take (follow).
+		std::int64_t hurt{ }, health{ };
+		const bool   read = m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_DmgTake", hurt ) &&
+		                  m_sources.m_field( m_sources.m_context, m_slot + 1, "m_iHealth", health );
+		if( read && ( m_fall.m_hurt < 0 || hurt < m_fall.m_hurt ) )
+			m_fall.m_hurt = hurt;
+
+		std::int32_t portal{ -1 };
+		float        near{ };
+		for( std::int32_t index = 0; m_sources.m_entity && moved > jump_reach * static_cast< float >( ran ) && index < 4; ++index ) {
+			server_entity_t    entity{ };
+			const std::int32_t live = live_portal( index / 2, index % 2 + 1, server_tick );
+			if( live < 0 || !m_sources.m_entity( m_sources.m_context, live, entity ) || ( portal >= 0 && apart( entity.m_position, from ) >= near ) )
+				continue;
+			portal = index;
+			near   = apart( entity.m_position, from );
+		}
+		const bool again = portal >= 0 && m_fall.m_through[ portal ];
+		if( portal >= 0 )
+			m_fall.m_through[ portal ] = true;
+
+		m_fall.m_over = m_fall.m_over || m_fall.m_rest >= rejoin_rest || ( read && hurt - m_fall.m_hurt >= health ) || again;
+		return !m_fall.m_over || go_back( rejoin_tick( m_demo, static_cast< std::int32_t >( std::floor( track( ) ) ), body_world( ) ), server_tick );
 	}
 
 	bool Replay::go_back( std::int32_t tick, std::int32_t server_tick ) {
@@ -1102,11 +1127,12 @@ namespace p2sr::recorded_partner {
 		m_blocked_link                             = -1;
 		m_asked                                    = -1.0;
 		m_stand                                    = body_reason_t::none;
-		m_rest = m_loose      = 0;
-		m_in_way              = false;
-		m_runner_before_known = false;
-		m_looked_up           = false;
-		m_keep_rest           = true;
+		m_fall                                     = { };
+		m_floored                                  = false;
+		m_in_way                                   = false;
+		m_runner_before_known                      = false;
+		m_looked_up                                = false;
+		m_keep_rest                                = true;
 		if( m_fell != body_reason_t::none )
 			hold_view( );
 		console_detail( "[p2sr] %s: the savestate's clock: track tick %.1f at server tick %d\n", m_name, track( ), m_track_tick );

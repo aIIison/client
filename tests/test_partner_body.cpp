@@ -321,6 +321,23 @@ namespace p2sr::tests {
 			if( step( trip, 11, exit ) != body_reason_t::runner || exit.m_runner_moved != 0.0f || step( trip, 12, exit ) != body_reason_t::none )
 				return false;
 
+			// one ahead of it in the air, touching it at 25, moves on in the same tick.
+			run_t flies;
+			flies.jump( );
+			flies.build( );
+			for( const float speed : { 0.0f, 240.0f } ) {
+				game_t       game;
+				body_world_t world        = game.world( );
+				world.m_runner.m_velocity = { speed, 0.0f, 0.0f };
+				world.m_sweep             = []( void*, const vector_t&, const vector_t& to, const vector_t&, const vector_t&, const std::int32_t* only, std::size_t, std::int32_t, sweep_t& out ) {
+                    out       = { };
+                    out.m_hit = only && *only == runner_entity && to.m_x > 100.0f;
+                    return true;
+				};
+				if( step_blocked( flies.m_demo, 26, world ) != ( speed > 0.0f ? body_reason_t::none : body_reason_t::runner ) )
+					return false;
+			}
+
 			run_t under;
 			under.jump( runner_entity );
 			under.build( );
@@ -521,7 +538,7 @@ namespace p2sr::tests {
 			    !verdict_is( jump_onto( -1, -1 ), kind_t::floor, verdict_t::required ) || !verdict_is( jump_onto( -1, 25 ), kind_t::floor, verdict_t::trusted ) )
 				return false;
 			// a guest's packets have it on the bridge some ticks later.
-			run_t late = jump_onto( 70, 15 );
+			run_t late                         = jump_onto( 70, 15 );
 			late.m_demo.m_carriers[ 0 ].m_tick = 43;
 			late.build( );
 			if( !verdict_is( late, kind_t::floor, verdict_t::required ) )
@@ -714,17 +731,23 @@ namespace p2sr::tests {
 				if( flight_blocked( door.m_demo, door.m_demo.m_flights[ 0 ], world ) != one.m_reason )
 					return false;
 			}
-			// a door that only began to open: the run's had been at it for 5 ticks at the takeoff.
+			// a door that only began to open: the run's had been at it for 6 ticks as it
+			// took its first step off the ground.
 			run_t opening;
 			opening.jump( );
 			opening.door( { 118.0f, 0.0f, 40.0f }, 1, 15, 60 );
 			opening.build( );
-			for( const std::int32_t age : { 4, 5 } ) {
+			for( const std::int32_t age : { 5, 6 } ) {
 				game_t game;
 				game.m_gate_age = age;
 				game.m_inside   = door_entity;
-				if( takeoff( opening, game ) != ( age < 5 ? body_reason_t::door : body_reason_t::none ) )
+				if( takeoff( opening, game ) != ( age < 6 ? body_reason_t::door : body_reason_t::none ) )
 					return false;
+				// every step after it asks for one tick more, as the door gets one older.
+				for( std::int32_t tick = opening.m_demo.m_flights[ 0 ].m_takeoff + 1; age == 6 && tick < 30; ++tick, ++game.m_gate_age ) {
+					if( step( opening, tick, game ) != body_reason_t::none )
+						return false;
+				}
 			}
 			// a shut door is in the way on every step up to its middle, not on that one only.
 			for( const float before : { 81.0f, 100.0f } ) {

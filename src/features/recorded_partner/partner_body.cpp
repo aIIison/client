@@ -304,7 +304,7 @@ namespace p2sr::recorded_partner {
 				return true;
 			if( state.m_kind == demos::gate_kind_t::mover && item.m_landing )
 				return false;
-			for( std::int32_t tick = state.m_tick + std::max( item.m_state_age + 1, 0 ); tick <= item.m_tick; ++tick ) {
+			for( std::int32_t tick = state.m_tick + std::max( item.m_state_age, 0 ); tick <= item.m_tick; ++tick ) {
 				if( !can_sweep( demo, tick, world ) )
 					continue;
 				const way_t way = sweep_body( demo, tick, place_at( demo, tick - 1 ), place_at( demo, tick ), body_lift, world.m_gate_entities[ item.m_gates[ 0 ] ], world );
@@ -383,7 +383,8 @@ namespace p2sr::recorded_partner {
 		// too: only what the portal is on can't be swept there. they have no step
 		// to climb, so down to its feet, unless the run's partner stood on them.
 		// out of a portal it is there at once; else an overlap ends by the
-		// partner going on.
+		// partner going on. they move on in the same tick: one flying ahead as
+		// fast is in nobody's way.
 		bool runner_blocks( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
 			if( !world.m_players_collide || touched( demo, tick ) )
 				return false;
@@ -394,7 +395,9 @@ namespace p2sr::recorded_partner {
 				trips |= item.m_until >= tick && item.m_kind == body_item_kind_t::trip;
 				on_runner |= item.m_until >= tick && item.m_on_runner;
 			}
-			const vector_t to  = place_at( demo, tick );
+			const vector_t next  = place_at( demo, tick );
+			const vector_t moves = world.m_runner.m_velocity;
+			const vector_t to{ next.m_x - moves.m_x / ticks_per_second, next.m_y - moves.m_y / ticks_per_second, next.m_z - moves.m_z / ticks_per_second };
 			const way_t    way = sweep_body( demo, tick, trips ? to : place_at( demo, tick - 1 ), to, on_runner ? body_lift : 0.0f, { &world.m_runner_entity, 1 }, world );
 			return way.m_blocked || ( trips && way.m_solid );
 		}
@@ -546,7 +549,7 @@ namespace p2sr::recorded_partner {
 				body_item_t& item = items[ index ];
 				item.m_verdict    = verdict_of( demo, item, flight.m_takeoff, runner );
 				if( item.m_kind == body_item_kind_t::gate )
-					item.m_state_age = flight.m_takeoff - demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
+					item.m_state_age = flight.m_takeoff + 1 - demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
 				if( item.m_kind == body_item_kind_t::gate && flight.m_landing >= 0 )
 					item.m_landing = stood_on( partner, flight.m_landing ) == demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_entity;
 				if( item.m_verdict != body_verdict_t::trusted || there )

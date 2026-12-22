@@ -14,7 +14,6 @@
 // plan's order.
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr float        ticks_per_second{ 60.0f };
 		constexpr std::int32_t none{ -1 };
 
 		std::int32_t seconds_ticks( float seconds ) noexcept {

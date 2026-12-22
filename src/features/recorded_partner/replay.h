@@ -150,6 +150,7 @@ namespace p2sr::recorded_partner {
 	// frame (two ticks in single player), or its newest command behind the
 	// server's tick. a longer one was a hitch, not the game's pace.
 	inline constexpr std::int32_t max_step{ 4 };
+	inline constexpr float        ticks_per_second{ 60.0f };
 
 	// what the run's player saw at a tick of the run's clock (#916): the
 	// view of the packet after its command there, which has a portal's turn
@@ -641,6 +642,14 @@ namespace p2sr::recorded_partner {
 	// how many server ticks back the track's position is kept (command_for).
 	inline constexpr std::size_t track_history{ 16 };
 
+	// the partner off its track, since it was released (Replay::fall).
+	struct fall_t {
+		std::int32_t m_rest{ };          // server ticks in a row at rest
+		std::int64_t m_hurt{ -1 };       // its m_DmgTake at first; -1 not read
+		bool         m_through[ 4 ]{ };  // the live portals it went through, two for each robot
+		bool         m_over{ };          // it goes back
+	};
+
 	// the clock and the links' states as a savestate saw them, and why the
 	// partner was off its track (none: on it): a load puts them back. m_kept
 	// false: nothing saved.
@@ -1086,10 +1095,9 @@ namespace p2sr::recorded_partner {
 		// Rule 4: from now on the game moves it, with the view it had.
 		void let_go( body_reason_t reason, std::int32_t server_tick );
 		void hold_view( );
-		// a tick off its track, on which it moved some units: once it has come
-		// to rest, or after fall_most, it goes back. false when the game refuses
-		// to put it there.
-		bool fall( const player_state_t& player, float moved, std::int32_t ran, std::int32_t server_tick );
+		// a tick off its track, from a place: once its fall is over it goes back.
+		// false when the game refuses to put it there.
+		bool fall( const player_state_t& player, const vector_t& from, std::int32_t ran, std::int32_t server_tick );
 		// back to a tick of its track, unseen: called every server tick until it
 		// is there. false when the game refuses to put it there.
 		bool go_back( std::int32_t tick, std::int32_t server_tick );
@@ -1218,9 +1226,9 @@ namespace p2sr::recorded_partner {
 		std::uint8_t                   m_damage{ };                    // its m_takedamage as the game had it; 0 not changed
 		body_reason_t                  m_fell{ body_reason_t::none };  // why it is off its track; none on it
 		double                         m_asked{ -1.0 };                // m_into when its next step was asked for and its command given; -1 it wasn't
+		bool                           m_floored{ };                   // what it stands on has been there since it came onto it
 		std::int32_t                   m_floorless{ };                 // server ticks in a row it has stood on nothing
-		std::int32_t                   m_rest{ };                      // server ticks in a row it has been at rest off it
-		std::int32_t                   m_loose{ };                     // server ticks it has been off it
+		fall_t                         m_fall{ };                      // off it: how the fall goes
 		std::int32_t                   m_back_at{ -1 };                // the server tick it is out of sight at to go back; -1 not fading
 		bool                           m_in_way{ };                    // the runner is where it is to be put
 		std::vector< watched_t >       m_change_live;
