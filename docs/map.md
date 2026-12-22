@@ -1,0 +1,333 @@
+# Finding your way in the code
+
+For someone who has never seen this code. It says what lives where, what happens while the game
+runs, where to add something and where to look when something breaks. The rules for writing code are
+in [style.md](style.md); the headers you may not change without asking are in
+[contracts.md](contracts.md).
+
+## The idea in one minute
+
+- Portal 2 runs unchanged on disk. `p2sr.exe` starts it with our library, `p2sr_core`, already
+  loaded in the same process.
+- The library **hooks** the game: it replaces a pointer or patches a function in memory, so that our
+  function is called first and then calls the game's.
+- `EngineBridge` turns those hooks into **events** ("a map loaded", "a frame", "the challenge mode
+  timer stopped") and a snapshot of the game, `game_state_t`. Features listen to events and read the
+  snapshot. They never hook anything themselves.
+- `Client` (one object, `g_client`) owns every feature as a member. It creates them in a fixed order
+  and passes each one what it needs.
+- Screens and HUD elements are RML and RCSS files, close to HTML and CSS, drawn by RmlUi. The C++
+  side gives them values under a name, the **data model**.
+
+Two words you will meet everywhere: a feature has an `install( )` and a `remove( )`, and gets a
+`sources_t`, a struct with the objects and callbacks it may use. A callback is a plain function
+pointer with a `void*` context, which is nearly always the `Client`.
+
+## The folders
+
+```
+src/
+  boot/                p2sr.exe (p2sr on Linux): finds the game, applies updates, loads the core, starts the game
+  core/                the client itself: start-up, events, the feature table, the settings interface, frame traces
+    client/            the rest of the Client class: setting up each area, console commands, status
+  engine/              the game's interfaces, signatures and console; most of the code below uses it
+    bridge/            reads the running game and turns it into events and the snapshot, coop included
+    world/             drawing in the game's world, and what is read to draw it
+    assets/            mounting files into the game and making it load models and sounds again
+    interfaces/        the game's own classes, described so C++ can call them
+    savestates/        instant savestates
+  platform/            the graphics side: the hook on each picture shown, display settings, raw mouse, Vulkan layer
+  frontend/            hooks that hide or replace the game's own menus, popups, console, chat and loading screen
+  fixes/               Fixes, the class that owns every fix, and the signatures they need
+    fps/               less work per frame
+    latency/           when a frame starts and how long input waits
+    visuals/           view, weapon model, crosshair and the game's own panels
+    coop/              faults in online coop
+    loading/           faster loads, and a record of where a load's time goes
+    stability/         game faults that end a session, and other plugins
+  features/
+    run/               one attempt: challenge mode timer, restart, ghost, attempt stats, Run mode, pre-run check
+    fullgame/          the fullgame timer, its screen, and speedrun.com's boards and demos
+    challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
+    boards/            leaderboard data, watching a run from the boards, the playback controls
+    triggers/          split triggers: files, matching, editor, page and the sets we ship
+    viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
+    practice/          practice tools and the Practice screen
+    recorded_partner/  a coop partner replayed from a demo
+    coop/              the link between two clients, the lobby, host swap, robot switch, chat
+    demos/             recording, signing, stamping and playing demos, and the Demos screen
+    demo_files/        reading what a demo or a map file holds; changes nothing in the game
+    hud/               HUD elements, HUD editor, crosshair, share codes
+    menus/             main menu, pause menu and what the menu screens share
+    loading/           boot, loading and restart screens, and coming back after a restart
+    settings/          the Settings screen and its rows
+    game_options/      the game's own options as Settings pages
+    custom_actions/    the player's own actions and key remaps
+    import/            bringing over a SAR setup or LiveSplit splits
+    console/           the client's console
+    modpacks/          finding, checking and mounting modpacks
+    update_check/      looking for a newer release; the boot program uses it too
+  ui/                  the layer screens talk to (Ui), the code behind it, input and sounds
+    elements/          controls and list helpers a screen's RML can use
+    render/            drawing the UI: D3D9, fonts, pictures, world labels
+    screens/           one folder of RML and RCSS per screen; hud/ has the HUD elements
+    theme/             the look every screen shares, with a gallery of the components
+    shaders/           the UI's shaders
+    test/              documents for UI tests
+  data/                what is kept on disk: settings files, run history (SQLite), and the lists of maps
+  leaderboard/         downloading and caching the online boards
+  mods/                loading mods and giving them the public API
+  os/                  the only place with Windows or Linux code
+  util/                small helpers that know nothing about the client: text, files, hashes, JSON
+    memory/            pattern scans, hooks and detours
+```
+
+Outside `src/`: `tests/` has the unit tests and `tests/game/` the scripts that run in the real game;
+`tools/ui_sandbox/` shows screens without the game; `sdk/` is the header for mods; `docs/re/` says
+how each address in the game was found.
+
+**Includes** start at the area folder, not at `src/`: `src/features/run/timer.h` is
+`#include "run/timer.h"`. A new `.cpp` file must be added to the `sources.cmake` of its area.
+
+### Who owns what
+
+`Client` is declared in `src/core/client.h`, and every feature is a member of it. The order they start
+in is `Client::install_features( )` in `src/core/client.cpp`; the order they stop in is
+`Client::shutdown( )` in the same file. Both orders matter, and the comments there say why. The
+details of each area are in `src/core/client/`:
+
+| Looking for | File |
+|---|---|
+| renderer, engine bridge, fixes, demo recording, loading screens | `src/core/client/client_engine.cpp` |
+| timer, restart, triggers, ghost, coop link, fullgame, Run mode; starting a map | `src/core/client/client_run.cpp` |
+| main menu and the screens it opens | `src/core/client/client_menu.cpp` |
+| HUD, Settings pages, pause menu, pre-run check, coop lobby, console, chat | `src/core/client/client_screens.cpp` |
+| closing and starting the game again | `src/core/client/client_restart.cpp` |
+| SAR and LiveSplit imports | `src/core/client/client_import.cpp` |
+| console commands | `src/core/client/client_commands.cpp` |
+| what `p2sr_status` prints | `src/core/client/client_status.cpp` |
+
+## How it runs
+
+### From p2sr.exe to the first frame
+
+1. `wWinMain` in `src/boot/main_windows.cpp` installs a waiting update, finds the game and makes the
+   process look like `portal2.exe`. It loads `p2sr_core.dll`, calls `p2sr_core_start`, and only then
+   calls the game's own `LauncherMain`. On Linux `src/boot/main_linux.cpp` starts the game with the
+   core in `LD_PRELOAD`, and `src/core/library_entry_linux.cpp` runs before the game's `main`.
+2. `start_core( )` in `src/core/core_start.cpp` picks the user data folder and calls
+   `Client::startup( )`.
+3. `Client::install_features( )` loads the settings, opens the run history and installs every
+   feature. The game's modules aren't loaded yet, so most features only add their listeners here.
+4. Two threads now wait for the game. `RenderHook::watch( )` (`src/platform/render_hook.cpp`) waits
+   for the graphics device and hooks its `Present`, so the boot screen can be drawn while the engine
+   starts. `EngineBridge::watch( )` (`src/engine/bridge/engine_bridge.cpp`) waits for the game's
+   client module and hooks `FrameStageNotify`, which the engine calls several times a frame.
+5. The first `FrameStageNotify` runs `EngineBridge::install_game_thread( )`: it recognises the game
+   version, finds the interfaces and puts in the other hooks.
+6. The first frame event finishes the work that needed the engine: the window's input,
+   `Client::connect_console( )` adds the console commands, and `Fixes::install_game_thread( )`
+   (`src/fixes/fixes.cpp`) installs the fixes. `Client::fixes_installed( )` then switches on the rows
+   that worked.
+7. `MenuScreen::on_frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
+   opens the main menu.
+
+### One frame
+
+1. The engine calls `FrameStageNotify` with the frame-start stage, on the game thread.
+   `EngineBridge::on_frame( )` refreshes `game_state_t` (map, tick, players, paused, loading).
+2. If a level just began it sends `level_start_event_t`, with `restart_event_t` before it when it is the
+   same map again.
+3. It sends `frame_event_t`. Listeners run in the order they were added: clicks and keys from the UI
+   come early (`UiBackend::run_events( )`), so later listeners already see what they did. Among those
+   are the timer (`Timer::on_frame( )`) and the HUD (`Hud::on_frame( )`), which marks the values that
+   changed.
+4. Shapes that features put into the game's world, such as the ghost and trigger boxes, are turned
+   into lines on the screen after the listeners, by `src/engine/world/world_draw.cpp`.
+5. The game renders and presents the picture. `RenderHook::Present( )` draws the UI over it through
+   `UiBackend::frame( )` (`src/ui/ui_backend.cpp`), then lets the game's `Present` run. This can be
+   another thread, so features never touch RmlUi directly, only `Ui`.
+
+Server ticks are separate: a frame can have none or several. After each one
+`EngineBridge::on_game_frame( )` reads the players and the game's challenge mode timer, and sends the
+events that belong to an exact tick.
+
+### A map load
+
+1. The engine says a load starts. `LoadHooks` (`src/frontend/load_hooks.cpp`) passes that on, and
+   `LoadingScreen::begin( )` (`src/features/loading/loading_screen.cpp`) covers the picture. No
+   frames run during most of a load, so the load's progress calls move the bar and present it.
+2. If a map was running, `EngineBridge::LevelShutdown( )` sends `level_end_event_t`. Don't rely on
+   whether this or step 1 comes first.
+3. The new map's objects exist: `EngineBridge::LevelInitPostEntity( )` sends `map_loaded_event_t`.
+   `Client::map_loaded( )` reads the map's split triggers, and the timer looks up the chamber's PB.
+   Slow work such as reading a file belongs here, not in a frame.
+4. The load finishes, and `LoadingScreen::finish( )` lets the cover go.
+5. The first frame in the level sends `level_start_event_t`. `Client::level_started( )` puts the
+   player's options back, and `Demos::on_level_start( )` (`src/features/demos/demos.cpp`) starts
+   recording.
+
+### A challenge mode run, start to finish
+
+1. **Play** on a chamber calls `Client::play_chamber( )`. The pre-run check
+   (`PreflightScreen::start( )`, `src/features/run/preflight_screen.cpp`) holds the start if something
+   would keep the run from counting. Otherwise `Client::start_map( )` asks the bridge to start the
+   chamber the way the game's own menu does. The map loads as above.
+2. The game starts its own timer. The bridge notices at the next tick and sends
+   `cm_timer_start_event_t`; `Timer::start( )` (`src/features/run/timer.cpp`) begins the attempt and
+   sends `timer_start_event_t`.
+3. The player passes a split. `Matcher` (`src/features/triggers/triggers_matcher.cpp`) compares what
+   happens in the level with the map's rules and calls `Timer::split( )`, which sends
+   `timer_split_event_t`. The HUD shows the time against the PB.
+4. All the while `Timer::check_legal( )` asks `RunMode` (`src/features/run/run_mode.cpp`) whether
+   anything keeps the run from counting, and remembers it.
+5. The chamber is finished: the game stops its timer and the bridge sends `cm_timer_stop_event_t`.
+   First `Demos::on_timer_stop( )` ends the demo. Then `Timer::end( )` takes the game's own tick
+   count as the time, hands an attempt that counts to `Store::record_attempt( )`
+   (`src/data/store.cpp`, written to disk by a worker) and sends `timer_finish_event_t`.
+6. `Client::finish_opened( )` fills the run-finished panel
+   (`src/features/challenge_mode/cm_finish_screen.cpp`). `LeaderboardGuard`
+   (`src/frontend/leaderboard_guard.cpp`) lets the game upload the time only if the run counts.
+7. **Restart** calls `Client::request_restart( )`, then `Restart::request( )`
+   (`src/features/run/restart.cpp`). The level loads again. An attempt still running ends as a reset.
+
+A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`. It goes on across maps and
+splits when the map changes, and sends the same `timer_*` events with `timer_kind_t::fullgame`.
+
+## Adding something
+
+Build and test with `pwsh scripts/build.ps1`. If you add a file, list it in the area's `sources.cmake`.
+
+### A setting
+
+Example: "Auto-restart margin", `auto_restart_margin`.
+
+1. In the feature's `install( )`, fill a `setting_info_t` (name, section, label, description, type,
+   default, limits) and pass it to `Config::add( )`: `Restart::install( )` in
+   `src/features/run/restart.cpp`. Keep the id it returns.
+2. Read it with that id, `config.decimal( id )`. Saving is automatic.
+3. The row appears in Settings by itself, under its section. A new section needs a page in
+   `src/features/settings/settings_layout.cpp`; without one it lands on General.
+4. If it should also be in the pause menu's Session settings, add it to
+   `src/features/settings/session_rows.h`.
+5. Test it in the feature's test file, here `tests/test_restart.cpp`, or in `tests/test_settings.cpp`
+   for how the row shows.
+
+An on/off switch for a whole feature is a **feature row** instead. It also says whether the feature is
+allowed in Run mode. Append it to both lists in `src/core/feature_table.h`, give it a section and
+label in `src/features/settings/feature_settings.cpp`, and act on it in
+`Client::apply_enabled_state( )` (`src/core/client.cpp`).
+
+### A HUD element
+
+Example: the viewsnap hint, a card with a few lines of text.
+
+1. The document: `src/ui/screens/hud/viewsnap.rml`. Its `data-model` names the values it shows.
+2. The class: `src/features/viewsnaps/viewsnap_hud.h` and `src/features/viewsnaps/viewsnap_hud.cpp`.
+   `install( )` creates the model, binds the values and adds the element to the `HudRegistry`, which
+   gives it a place in the HUD editor. `show( )` changes the values and marks them dirty.
+3. The owner: a member in `src/core/client.h`, `install( )` in `Client::install_hud( )`
+   (`src/core/client/client_screens.cpp`), `remove( )` in `Client::shutdown( )`.
+4. The preview: `tools/ui_sandbox/sample_hud.cpp`, so it can be seen without the game.
+5. Tests: `tests/test_hud.cpp`.
+
+The built-in elements (timer, speed, inputs and so on) share one model and live in
+`src/features/hud/hud.cpp`. Copy those only if you need the same values.
+
+### A console command
+
+Example: `p2sr_preflight`, which prints the pre-run check.
+
+1. Put the work in a function of the feature: `PreflightScreen::print( )`.
+2. Add the command with `add_command( name, help, function )` in `Client::connect_console( )`,
+   `src/core/client/client_commands.cpp`. If only tests need it, add it under `m_test_mode` and call
+   it `p2sr_test_…`.
+3. Use it from a game script, as `tests/game/preflight.cfg` does.
+
+Commands are for development and tests. Whatever a player needs must also have a button, a setting
+or a key bind.
+
+### A fix
+
+Example: `xinput_throttle`, which stops the game from looking for missing controllers every frame.
+
+1. The class, in the folder of its kind: `src/fixes/fps/xinput_throttle.h` and
+   `src/fixes/fps/xinput_throttle.cpp`. `install( )` finds the place in the game and hooks it, and
+   returns false without changing anything if it isn't there.
+2. The place in the game: a field in `src/fixes/fixes_signatures.h`, its value in
+   `src/fixes/signatures_windows.cpp` and `src/fixes/signatures_linux.cpp`, and a note on how it was
+   found, here in `docs/re/fixes.md`.
+3. The row: append it to `src/core/feature_table.h`, with a label in
+   `src/features/settings/feature_settings.cpp` if players may switch it.
+4. The owner: a member in `src/fixes/fixes.h`, then five functions in `src/fixes/fixes.cpp`:
+   `install_fixes( )`, `remove_hooks( )`, `available( )`, `apply( )` and `describe( )`. A row outside
+   the performance group also goes into `fixes_row( )` in `src/fixes/fixes.h`.
+5. Tests: `tests/test_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.
+
+### A screen
+
+Example: the pre-run check.
+
+1. The document: `src/ui/screens/preflight/preflight.rml`. Build it from the components in
+   `src/ui/theme/`; `src/ui/theme/README.md` lists them.
+2. The logic without any UI, so it can be tested: `src/features/run/preflight.cpp`.
+3. The screen class: `src/features/run/preflight_screen.h` and
+   `src/features/run/preflight_screen.cpp`. `install( )` creates the model, binds values and button
+   events and calls `Ui::add_screen( )`. `open( )` and `close( )` use the helpers in
+   `src/features/menus/screen_shared.h`.
+4. The owner: a member in `src/core/client.h`, an install function in
+   `src/core/client/client_screens.cpp` that fills the screen's callbacks and is called from
+   `Client::install_features( )`, and `remove( )` in `Client::shutdown( )`.
+5. The preview: a sample in `tools/ui_sandbox/`. This one is in `tools/ui_sandbox/sample_pause.cpp`,
+   as the check opens over the pause menu.
+6. Tests: `tests/test_preflight.cpp`.
+
+## When something breaks
+
+**First, `p2sr_status`** in the console. It prints the version and mode, every feature with its value
+and state, what the main parts are doing, and at the end `issues:`, the reason for everything that
+couldn't start. A feature that fails to install stays off and says so there; it doesn't stop the
+game. The texts come from the `require( ok, "reason" )` calls, so searching the code for one leads to
+the line that failed.
+
+**Then the logs**, in `logs` of the user data folder (`p2sr_status` prints where that is):
+
+| File | What is in it |
+|---|---|
+| `p2sr.log` | the start: boot program, core, everything before the console exists |
+| `p2sr.previous.log` | the same from the run before, for a crash |
+| `ui.log` | whether the hook on the picture found the graphics device |
+| `test.log` | the result of a scripted game test |
+
+Messages while playing go to the console. *Show client details* in Settings adds more of them.
+
+**Which test covers what:**
+
+- `tests/test_<area>.cpp` are unit tests without the game, run by `scripts/build.ps1`. The names follow
+  the areas: `tests/test_timer.cpp`, `tests/test_triggers.cpp`, `tests/test_fixes.cpp`,
+  `tests/test_engine.cpp` (bridge and signatures), `tests/test_core.cpp` (`Client`, events and
+  feature table), `tests/test_ui.cpp`.
+- `ui_sandbox` shows a screen with sample data. `ui_sandbox --help` lists what it can open. Use it for
+  anything about looks, and when a document has an error: it prints RmlUi's warnings, which the game
+  sends only to a debugger.
+- `tests/game/*.cfg` run in the real game, hidden, with `pwsh scripts/game_test.ps1 -Script <file>`.
+  Start with `tests/game/smoke.cfg`; `tests/game/cm_timer.cfg`, `tests/game/restart.cfg`,
+  `tests/game/loading.cfg` and `tests/game/pause.cfg` cover what their names say. See
+  [testing.md](testing.md).
+
+| It looks like this | Look here |
+|---|---|
+| a feature is off or its row is greyed out | `issues:` in `p2sr_status` |
+| events stopped after a game update | the bridge's lines in `p2sr_status`, `src/engine/signatures_windows.cpp` |
+| no UI at all | the last lines of `issues:`, `ui.log`, `src/platform/render_hook.cpp` |
+| a value on a screen doesn't change | the `dirty( )` call after the value was set, and its name in the RML |
+| a run didn't count | the run badge (click it), `src/features/run/run_mode.cpp` |
+| a setting is back at its default | `settings.ini` in the user data folder, `src/data/config_file.cpp` |
+
+## Read on
+
+- [style.md](style.md): how code is written here.
+- [contracts.md](contracts.md): the shared headers and what each function promises.
+- [plan.md](plan.md): what is being built and why.
+- [performance.md](performance.md), [verification.md](verification.md), [modding.md](modding.md) and
+  [re/](re/README.md): performance, the speedrun rules, mods and reverse engineering.
