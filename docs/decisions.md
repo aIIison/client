@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · HUD readouts go to a float's full precision outside runs
+**Decision:** Position, Angles and Velocity keep their Run mode maximum of 2 decimals, but the setting
+itself goes as high as a float can meaningfully show, for routing outside runs.
+**Means:** #1631: the Decimals row goes up to 9 (2 stays the default). It replaces only the "Practice
+keeps up to 3" part of the [2026-12-03 entry](decisions-archive.md#2026-12-03--maintainer--hud-readouts-show-at-most-2-decimals-in-run-mode);
+`docs/verification.md` and the wiki's HUD page say so.
+
 ### 2026-12-22 · maintainer · Savestates come to online coop
 **Decision:** the research on savestates in online coop (#1227) showed they work, and they are to be built.
 **Means:** Practice only, for a host whose guest has the client too, on Windows first. Three parts, one after
