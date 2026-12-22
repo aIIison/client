@@ -514,6 +514,7 @@ namespace p2sr::recorded_partner {
 		std::vector< bool >                  m_rests;           // of those, at rest in a funnel
 		std::vector< flight_t >              m_flights;         // off it, by tick (build_body)
 		std::vector< body_item_t >           m_items;           // what its path needs of the world, by first tick (build_body)
+		std::vector< std::int32_t >          m_acts;            // the ticks before its shots and uses: it aims from there (build_body)
 		std::vector< tie_t >                 m_ties;            // by block tick (build_relations, partner_relations.h)
 		std::vector< demos::track_moment_t > m_runner_moments;  // where the run's runner was (build_body); none without their track
 		std::int32_t                         m_run_start{ -1 };
@@ -608,6 +609,9 @@ namespace p2sr::recorded_partner {
 	inline vector_t raised( const vector_t& at, float height ) noexcept {
 		return { at.m_x, at.m_y, at.m_z + height };
 	}
+	inline vector_t offset_by( const vector_t& at, const vector_t& way, float times = 1.0f ) noexcept {
+		return { at.m_x + way.m_x * times, at.m_y + way.m_y * times, at.m_z + way.m_z * times };
+	}
 	// how far apart two places are, in units.
 	inline float apart( const vector_t& one, const vector_t& other ) noexcept {
 		const float x = one.m_x - other.m_x, y = one.m_y - other.m_y, z = one.m_z - other.m_z;
@@ -626,6 +630,12 @@ namespace p2sr::recorded_partner {
 	// it needs is the runner's portal there, not at the run's exact spot. on
 	// Lasers blue's first portal 2, 108 units along the wall, isn't (#965).
 	bool serves( const demos::gate_t& gate, const vector_t& position ) noexcept;
+	// the way a portal's angles face.
+	vector_t forward_of( const vector_t& angles ) noexcept;
+	// how far a live portal stands beside the recorded one on the same wall, floor or
+	// ceiling (#1605): level, 0 within its reach (serves). false on any other
+	// surface, and on a slanted one, where a level step leaves the plane.
+	bool portal_shift( const demos::gate_t& gate, const vector_t& position, vector_t& shift ) noexcept;
 
 	// a robot going no faster than this, in units a second, stands.
 	inline constexpr float standing_speed{ 4.0f };
@@ -687,6 +697,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t                m_waited{ };
 		bool                        m_ended{ };
 		body_reason_t               m_fell{ body_reason_t::none };
+		vector_t                    m_off{ };  // how far beside its path it was (partner_aside.h)
 		std::vector< link_state_t > m_links;
 		std::vector< link_state_t > m_holds;
 		std::vector< tie_state_t >  m_ties;
@@ -1050,6 +1061,8 @@ namespace p2sr::recorded_partner {
 		// player slot's two live portals serve an entry and an exit gate,
 		// either way round; without an exit (no name), the entry alone.
 		bool portals_serve( std::int32_t slot, const demos::gate_t& entry, const demos::gate_t& exit );
+		// how far they stand beside the two on the same surfaces, the nearer way round.
+		bool portals_shift( std::int32_t slot, const demos::gate_t& entry, const demos::gate_t& exit, vector_t& in, vector_t& out );
 		// the ties (partner_relations.h), each server tick: what our runner does
 		// about each whose turn it is.
 		void watch_ties( std::int32_t server_tick );
@@ -1058,7 +1071,7 @@ namespace p2sr::recorded_partner {
 		// is on, in or against it, or has taken it. was: they did last tick, so
 		// a hop on it doesn't end the touch.
 		bool touches( const touch_t& touch, bool was, std::int32_t ran );
-		bool went_through( const touch_t& touch, std::int32_t ran ) const noexcept;
+		bool went_through( const touch_t& touch, std::int32_t slot, std::int32_t ran );
 		bool against_bridge( std::int32_t slot, bool was, std::int32_t ran );
 		bool in_funnel( std::int32_t slot );
 		bool against_partner( bool was ) const;
@@ -1091,6 +1104,16 @@ namespace p2sr::recorded_partner {
 		body_entities_t bridges( );
 		// our game as the body's rules read it, now.
 		body_world_t body_world( );
+		// where it is beside its path at a track tick, for the placements: written as the
+		// track comes to the tick and by each walking step.
+		struct aside_at_t {
+			std::int32_t m_tick;
+			vector_t     m_off;
+			vector_t     m_move;  // in its last tick; 0 through a portal
+		};
+		void       set_aside( const vector_t& off, bool moves );
+		aside_at_t aside_at( std::int32_t tick ) const noexcept;
+		void       clear_aside( );
 		// a door's part has the recorded change's value; a moving part has moved.
 		bool gate_open( const demos::gate_change_t& state, std::int32_t age );
 		// the portals a stretch came out of are served, its projector is on.
@@ -1193,10 +1216,12 @@ namespace p2sr::recorded_partner {
 		double                      m_stop{ };
 		double                      m_ring[ track_history ]{ };
 		std::int32_t                m_ring_ticks[ track_history ]{ };
-		std::vector< link_state_t > m_states;  // one for each of m_demo.m_links
-		std::vector< link_live_t >  m_live;    // and what its check found of our game
-		std::vector< watched_t >    m_lasers;  // our laser of each of m_demo.m_strikes
-		std::vector< test_hold_t >  m_holds;   // the tests' holds
+		aside_state_t               m_aside;
+		aside_at_t                  m_asides[ track_history ]{ };  // by track tick
+		std::vector< link_state_t > m_states;                      // one for each of m_demo.m_links
+		std::vector< link_live_t >  m_live;                        // and what its check found of our game
+		std::vector< watched_t >    m_lasers;                      // our laser of each of m_demo.m_strikes
+		std::vector< test_hold_t >  m_holds;                       // the tests' holds
 		std::int32_t                m_blocked_link{ -1 };
 		std::vector< tie_state_t >  m_tie_states;            // one for each of m_demo.m_ties
 		std::int32_t                m_stand_tie{ -1 };       // the one it stands at (stand_tie)

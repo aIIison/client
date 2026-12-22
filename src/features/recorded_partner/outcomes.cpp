@@ -815,7 +815,7 @@ namespace p2sr::recorded_partner {
 				continue;
 			const bool known        = !held.m_guessed && !jumped && !now.m_portal && !object.m_portal && tick <= held.m_path.back( ).m_tick;
 			now.m_position          = player.m_position;
-			const vector_t expected = known ? object.m_position : held_in_front( then, point->m_position, now );
+			const vector_t expected = known ? offset_by( object.m_position, aside_at( tick ).m_off ) : held_in_front( then, point->m_position, now );
 			if( held.m_ours == -2 ) {
 				held.m_ours = match_entity( held.m_entity, expected, m_sources.m_entity, m_sources.m_context );
 				if( held.m_ours < 0 )
