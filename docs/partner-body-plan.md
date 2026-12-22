@@ -117,7 +117,9 @@ stand there for good. The gel link waits for what brings the gel, and stays whol
    recorded opening and then count as already in it. Their entity indices are looked up by name
    once at level start, as `Replay::look_up` does for gate links today, with the
    `phys_bone_follower` entities they own: a door whose model moves collides through those alone,
-   and they have no name.
+   and they have no name. A door of ours that has been in that state for as long as the run's had
+   (give or take `max_step` ticks) isn't in the way: the run's partner went past it half open too,
+   and its track, filled in between packets, may graze a panel.
 
 Each of them is swept on its own. What P starts in never holds it (it could not get out), and
 doesn't hide the others.
@@ -137,10 +139,15 @@ for good against a wall it only grazes. Loose objects don't block P (as today).
   another one is placed in.
 - floor: only entities, since the recorded ground is one: with the world, a hull as wide as the
   player would start in the wall P stands at. x and y the player's width and the track's error over
-  it (19: its last unit on an edge holds it), z 0 to 1, moved from `p(t) + (0 0 floor_reach)` to
-  `p(t) - (0 0 floor_reach)` (18, the game's step height: on stairs the path is that far over the
-  step below), against everything but P. There is a floor when it hits. Starting in something says
-  nothing (a door beside it): then the sweep's own width decides, and starting in it counts too.
+  it (19: its last unit on an edge holds it), z 0 to 1, moved from `p(t) + (0 0 floor_over)` (18,
+  the game's step height) to `p(t) - (0 0 floor_under)` (8), against everything but P. There is a
+  floor when it hits. Starting in something says nothing (a door beside it, the column of the
+  button it stands on): then the player's own width (16) decides, then the sweep's, and starting in
+  that counts too. Not farther down: in Wall Block a bridge of P's own lies 14 under the one the
+  player hasn't made.
+- a floor P lands on from the air isn't checked on its first `max_step` steps, unless it is a
+  bridge: a moving part (Funnel Maze's ramp) comes a tick or two later or earlier than the run's,
+  and P would stand in the air for it. At the takeoff (Rule 3) it is asked as ever.
 - a floor's last `max_step` ticks aren't checked: without the host's demo, P may already be on the
   next one.
 - a floor P stood on within `portal_zone` of a linked pair's portal may be at the pair's other end,
@@ -186,7 +193,7 @@ Each item gets one **verdict**, also at build, from the recording alone:
 | funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`, none when straight from the projector) and that portal's partner were placed at `a`, and its projector, if it changed, was on | trusted |
 | floor on R | the recording's R at `a` was within 32 units of where it was at `L` | trusted |
 | floor on anything else | never | ignored |
-| gate | its state there began at or before `a`. Ours is there when it has been in that state for as long as the run's had at `a`: a door that only begins to open has the same value, and is still in the way | ignored |
+| gate | its state there began at or before `a`. Ours is there when it has been in that state for as long as the run's had at `a`, less `max_step` ticks (a press and the packet that shows its door are that far off): a door that only begins to open has the same value, and is still in the way | ignored |
 
 A pair of P's own whose last portal came after `a` is **ignored**: P places it itself in the
 air, so it neither can be there at the takeoff nor has anything to do with where R is.
@@ -204,8 +211,9 @@ At takeoff, with our game's state now:
 - else **go**.
 
 **A gate passes** when ours has the value its recorded state has (a door's playback rate of 0
-doesn't count: it is a shut door's as well as an open one's), or when the hull's sweep along P's
-step past it, against its entities alone, is free and doesn't start in one. So a door that is open
+doesn't count: it is a shut door's as well as an open one's), or when the hull's sweeps along P's
+steps up to and past it (from the tick the run's got into that state), against its entities alone,
+are free and the last one doesn't start in one. So a door that is open
 already, or that P only jumps by, doesn't hold P, and one still opening as in the run doesn't
 either. A mover's "has the value" is that it moved, and one P's flight lands on must have.
 
@@ -526,8 +534,8 @@ last. Every PR targets
   `tests/test_partner_body.cpp`; `src/features/sources.cmake`, `tests/tests.h`,
   `tests/test_main.cpp` (register only). No other file.
 - **Provides** (names fixed):
-  - constants: `body_half` 13, `body_lift` 19, `body_top` 71, `body_top_ducked` 35, `floor_reach`
-    18, `portal_zone` 72, `ready_reach` 128, `rejoin_rest` 30.
+  - constants: `body_half` 13, `body_lift` 19, `body_top` 71, `body_top_ducked` 35, `floor_over` 18,
+    `floor_under` 8, `portal_zone` 72, `ready_reach` 128, `rejoin_rest` 30.
   - `enum class body_reason_t { none, portals, runner, door, bridge, floor, funnel, ready }`.
   - `struct body_world_t`: function pointers plus a context, one per live read: `m_sweep` (as
     `EngineBridge::sweep`), `m_pair_serves( entry, exit )`, `m_carrier_serves( use )`,

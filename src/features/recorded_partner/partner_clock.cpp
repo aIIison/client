@@ -306,10 +306,10 @@ namespace p2sr::recorded_partner {
 		if( m_sources.m_field && m_sources.m_field( m_sources.m_context, 2 - m_slot, "m_hGroundEntity", ground ) && ground >= 0 && partners( static_cast< std::int32_t >( ground ) ) )
 			return true;
 		// one that jumps off it at once never has it as its ground: it is on
-		// one at its body or a step under it, too.
+		// one at its body or right under it, too.
 		if( !m_watched.m_known || !m_sources.m_sweep )
 			return false;
-		const vector_t        under{ m_watched.m_position.m_x, m_watched.m_position.m_y, m_watched.m_position.m_z - floor_reach };
+		const vector_t        under{ m_watched.m_position.m_x, m_watched.m_position.m_y, m_watched.m_position.m_z - floor_under };
 		const body_entities_t near = bridges( );
 		return std::any_of( near.m_indices, near.m_indices + near.m_count, [ & ]( const std::int32_t& bridge ) {
 			sweep_t hit{ };

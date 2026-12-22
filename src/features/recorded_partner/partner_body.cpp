@@ -331,7 +331,7 @@ namespace p2sr::recorded_partner {
 				// starting in something says nothing, that may be a door beside it
 				// or the column of the button it stands on: then a narrower one.
 				const vector_t feet = place_at( demo, tick );
-				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_reach }, to{ feet.m_x, feet.m_y, feet.m_z - floor_reach };
+				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_over }, to{ feet.m_x, feet.m_y, feet.m_z - floor_under };
 				sweep_t        hit{ };
 				reason = body_reason_t::floor;
 				for( const float half : { hull_half + ( hull_half - body_half ), hull_half, body_half } ) {
@@ -514,7 +514,11 @@ namespace p2sr::recorded_partner {
 			// a gate is only looked at before a jump: here its entities are in the way or not.
 			if( item.m_until < tick || item.m_kind == body_item_kind_t::gate )
 				continue;
-			const body_reason_t reason = missing( demo, item, tick, world );
+			// a moving floor it lands on may come a few ticks later than the
+			// run's (Funnel Maze's ramp). a bridge has to be there.
+			const bool lands = item.m_kind == body_item_kind_t::floor && item.m_carrier < 0 && tick < item.m_tick + max_step && item.m_tick > 0 &&
+			                   !demo.m_on_ground[ static_cast< std::size_t >( item.m_tick ) - 1 ];
+			const body_reason_t reason = lands ? body_reason_t::none : missing( demo, item, tick, world );
 			if( reason != body_reason_t::none )
 				return reason;
 			trips |= item.m_kind == body_item_kind_t::trip;

@@ -31,9 +31,11 @@ namespace p2sr::recorded_partner {
 	// its highest, standing and crouched: one under the player's.
 	inline constexpr float body_top{ 71.0f };
 	inline constexpr float body_top_ducked{ 35.0f };
-	// a floor is looked for this far over and under the feet: the game's step
-	// height. on stairs the filled in path is that far over the step below.
-	inline constexpr float floor_reach{ 18.0f };
+	// a floor is looked for from this far over the feet, the game's step
+	// height, to this far under them: another bridge may lie 14 under a
+	// missing one (Wall Block).
+	inline constexpr float floor_over{ 18.0f };
+	inline constexpr float floor_under{ 8.0f };
 	// a body this near a linked portal's middle may be partly in it, where a
 	// sweep means nothing: half a portal's height, the hull's half width, and 2.
 	inline constexpr float portal_zone{ 72.0f };

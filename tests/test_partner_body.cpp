@@ -134,7 +134,7 @@ namespace p2sr::tests {
                     if( !only ) {
                         ++game.m_floors;
                         out.m_start_solid = maxs.m_x >= game.m_floor_solid;
-                        out.m_hit         = out.m_start_solid || ( game.m_floor && maxs.m_x > game.m_floor_missed && skip == partner_entity && from.m_z - to.m_z == 2.0f * floor_reach );
+                        out.m_hit         = out.m_start_solid || ( game.m_floor && maxs.m_x > game.m_floor_missed && skip == partner_entity && from.m_z - to.m_z == floor_over + floor_under );
                         return true;
                     }
                     const bool runner = only[ 0 ] == runner_entity;
@@ -378,6 +378,18 @@ namespace p2sr::tests {
 					return false;
 				game.m_floor = false;
 				if( step( run, 15, game ) != body_reason_t::floor )
+					return false;
+			}
+			// one it lands on at 40 may come max_step ticks late, a bridge not.
+			for( const bool bridge : { false, true } ) {
+				run_t run;
+				run.jump( bridge_entity );
+				if( bridge )
+					run.m_demo.m_carriers.push_back( { 30, 60, partner_entity, demos::carrier_kind_t::bridge, -1, -1, -1 } );
+				run.build( );
+				game_t game;
+				game.m_floor = false;
+				if( step( run, 43, game ) != ( bridge ? body_reason_t::floor : body_reason_t::none ) || step( run, 44, game ) != body_reason_t::floor )
 					return false;
 			}
 			// in a portal it stands on what is at the pair's other end: the floor
