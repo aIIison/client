@@ -1,9 +1,9 @@
 #!/usr/bin/env pwsh
 # viewsnaps (#1378): runs tests/game/viewsnaps_first_input.cfg in one hidden
 # start (scripts/game_test.ps1) and checks the game's console log: the CM
-# load's snap set the count divider at the read count the menu had, before
-# the game's first read of the map (a hidden game may not read it at all),
-# and the snap was armed by the map load, not by the level start's frame.
+# load's snap set the count divider before the game's first read of the mouse
+# in the map (no later than the read count the map loaded with), and the snap
+# was armed by the map load, not by the level start's frame.
 # Windows and Linux (#1289). Exit code 0 when it holds.
 #
 #   powershell -File tests/game/viewsnaps_first_input.ps1
@@ -30,16 +30,15 @@ function Get-After([string]$Check, [string]$Pattern) {
     [regex]::Match($log.Substring($at), $Pattern)
 }
 
-$menu = Get-After 'menu' 'count divider: 1 \(off\), set at read \d+ of (\d+)'
-$level = Get-After 'level' 'count divider: (\d+) (\d+), carry -?\d+ -?\d+, set at read (\d+) of (\d+)'
+$level = Get-After 'level' 'count divider: (\d+) (\d+), carry -?\d+ -?\d+, set at read (\d+) of (\d+), map loaded at read (\d+)'
 $armed = Get-After 'level' 'armed 1 of 1, .*, armed at the map load'
-$ok = $menu -and $menu.Success -and $level -and $level.Success -and $armed -and $armed.Success
-if ($ok) {
-    $menuReads = [uint64]$menu.Groups[1].Value
+$ok = $level -and $level.Success -and $armed -and $armed.Success
+if ($level -and $level.Success) {
     $setAt = [uint64]$level.Groups[3].Value
     $reads = [uint64]$level.Groups[4].Value
-    Write-Host "menu reads $menuReads; divider $($level.Groups[1].Value) $($level.Groups[2].Value) set at read $setAt of $reads"
-    $ok = $setAt -eq $menuReads
+    $mapRead = [uint64]$level.Groups[5].Value
+    Write-Host "map loaded at read $mapRead; divider $($level.Groups[1].Value) $($level.Groups[2].Value) set at read $setAt of $reads; armed at the map load: $($armed.Success)"
+    $ok = $ok -and $setAt -le $mapRead
 }
 if ($ok) { Write-Host 'PASS: the snap was armed before the first read of the map'; exit 0 }
 Write-Host 'FAIL'

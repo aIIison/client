@@ -235,6 +235,16 @@ namespace p2sr {
 			return m_divider_read;
 		}
 
+		// the map loaded, no frame of it yet: the next read is its first.
+		void map_loaded( ) noexcept {
+			m_map_read = m_reads;
+		}
+
+		// reads( ) when the last map loaded.
+		std::uint64_t map_read( ) const noexcept {
+			return m_map_read;
+		}
+
 		const CountDivider& count_divider( ) const noexcept {
 			return m_divider;
 		}
@@ -274,6 +284,7 @@ namespace p2sr {
 		std::uint64_t m_reads{ };
 		std::uint64_t m_divider_read{ };
 		std::uint64_t m_reclaim_read{ };  // the read that last asked for a reclaim
+		std::uint64_t m_map_read{ };
 	};
 
 }

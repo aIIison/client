@@ -287,8 +287,9 @@ namespace p2sr {
 			else if( divider.divider_x( ) == 1 && divider.divider_y( ) == 1 )
 				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: 1 (off), set at read %llu of %llu", set_at, reads );
 			else
-				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: %u %u, carry %lld %lld, set at read %llu of %llu", static_cast< unsigned >( divider.divider_x( ) ),
-				               static_cast< unsigned >( divider.divider_y( ) ), static_cast< long long >( divider.carry_x( ) ), static_cast< long long >( divider.carry_y( ) ), set_at, reads );
+				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: %u %u, carry %lld %lld, set at read %llu of %llu, map loaded at read %llu", static_cast< unsigned >( divider.divider_x( ) ),
+				               static_cast< unsigned >( divider.divider_y( ) ), static_cast< long long >( divider.carry_x( ) ), static_cast< long long >( divider.carry_y( ) ), set_at, reads,
+				               static_cast< unsigned long long >( mouse.map_read( ) ) );
 			print( context, line );
 		}
 

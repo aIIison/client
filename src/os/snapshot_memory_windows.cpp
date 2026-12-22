@@ -25,6 +25,53 @@ namespace p2sr::os {
 		// which takes tens of milliseconds with Steam and a browser open.
 		using next_thread_fn_t = LONG( NTAPI* )( HANDLE process, HANDLE thread, ACCESS_MASK access, ULONG attributes, ULONG flags, PHANDLE next );
 
+		// where a thread's thread-local slots are (TlsAlloc): 64 in its TEB,
+		// the rest in a block made when one of them is first set. winternl.h
+		// names the first of both and leaves the offsets of the 32-bit TEB out.
+		constexpr std::size_t teb_slots{ 0xe10 };
+		constexpr std::size_t teb_slot_count{ 64 };
+		constexpr std::size_t teb_more_slots{ 0xf94 };
+		constexpr std::size_t more_slot_count{ 1024 };
+		static_assert( sizeof( void* ) == 4 );
+
+		struct thread_basic_information_t {
+			LONG          m_exit_status;
+			std::uint8_t* m_teb;
+			HANDLE        m_process;
+			HANDLE        m_thread;
+			ULONG_PTR     m_affinity;
+			LONG          m_priority;
+			LONG          m_base_priority;
+		};
+		using query_thread_fn_t = LONG( NTAPI* )( HANDLE thread, ULONG information, PVOID out, ULONG size, PULONG written );
+
+		std::uint8_t* teb_of( HANDLE thread ) noexcept {
+			static const auto          query = reinterpret_cast< query_thread_fn_t >( GetProcAddress( GetModuleHandleA( "ntdll.dll" ), "NtQueryInformationThread" ) );
+			thread_basic_information_t information{ };
+			return query && query( thread, 0, &information, sizeof( information ), nullptr ) >= 0 ? information.m_teb : nullptr;
+		}
+
+		// visit( thread id, slot index, slot ) for every slot of the caller and
+		// the stopped threads that points into [start, end).
+		template < typename visit_t >
+		void each_thread_pointer( std::uintptr_t start, std::uintptr_t end, const visit_t& visit ) noexcept {
+			const auto each = [ & ]( std::uint32_t thread, std::uintptr_t* slots, std::size_t count, std::size_t first ) {
+				for( std::size_t index = 0; index < count; ++index )
+					if( slots[ index ] >= start && slots[ index ] < end )
+						visit( thread, static_cast< std::uint32_t >( first + index ), slots[ index ] );
+			};
+			for( std::size_t index = 0; index <= g_suspended_count; ++index ) {
+				const bool          self = index == g_suspended_count;
+				std::uint8_t* const teb  = teb_of( self ? GetCurrentThread( ) : g_suspended[ index ] );
+				if( !teb )
+					continue;
+				const std::uint32_t thread = self ? GetCurrentThreadId( ) : GetThreadId( g_suspended[ index ] );
+				each( thread, reinterpret_cast< std::uintptr_t* >( teb + teb_slots ), teb_slot_count, 0 );
+				if( auto* const more = *reinterpret_cast< std::uintptr_t** >( teb + teb_more_slots ) )
+					each( thread, more, more_slot_count, teb_slot_count );
+			}
+		}
+
 		// ntdll's module load notifications (LdrRegisterDllNotification), as
 		// boot_log_windows.cpp reads them.
 		struct unicode_string_t {
@@ -199,6 +246,25 @@ namespace p2sr::os {
 		}
 
 		g_suspended_count = 0;
+	}
+
+	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out, std::size_t max ) noexcept {
+		std::size_t count = 0;
+		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
+			if( count < max )
+				out[ count++ ] = { thread, slot, value };
+		} );
+		return count;
+	}
+
+	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved, std::size_t count ) noexcept {
+		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
+			std::uintptr_t then = 0;
+			for( std::size_t index = 0; index < count; ++index )
+				if( saved[ index ].m_thread == thread && saved[ index ].m_slot == slot )
+					then = saved[ index ].m_value;
+			value = then;
+		} );
 	}
 
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept {

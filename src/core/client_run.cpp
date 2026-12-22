@@ -839,11 +839,13 @@ namespace p2sr {
 		input.m_players     = players.data( );
 		input.m_sum_of_best = m_timer.chamber_sum_of_best( );
 		input.m_check       = upload_check( );
-		input.m_saved       = m_timer.saved( );
-		input.m_guarded     = m_leaderboard_guard.hooked( );
-		input.m_board_known = feature_available( feature_t::leaderboards ) && m_boards.lookup( input.m_map, input.m_board );
-		input.m_coop        = m_game_state.m_coop_role != coop_role_t::none;
-		input.m_coop_guest  = m_timer.following( );
+		// only this game's server reads its session's mark; a guest's copy decides nothing.
+		input.m_cheat_session = m_game_state.m_server_visible && m_match_lobby.cheat_marked( );
+		input.m_saved         = m_timer.saved( );
+		input.m_guarded       = m_leaderboard_guard.hooked( );
+		input.m_board_known   = feature_available( feature_t::leaderboards ) && m_boards.lookup( input.m_map, input.m_board );
+		input.m_coop          = m_game_state.m_coop_role != coop_role_t::none;
+		input.m_coop_guest    = m_timer.following( );
 		// the recorded partner's wait for the player (#974).
 		input.m_partner_waited = m_recorded_partner.waited( );
 		// and each of its waits (#1429).
@@ -948,21 +950,18 @@ namespace p2sr {
 	// once sv_cheats was on in a match session, the game marks the session
 	// for good, and every later level end sends ChallengeModeCheatSession
 	// instead of the result (docs/re/coop.md, "The session's cheat mark").
-	// a level that starts in run mode with the host's sv_cheats off is a
+	// a level that starts in run mode with the server's sv_cheats off is a
 	// clean run, so the mark goes; sv_cheats going on again marks it again.
-	// read from the server's own cvar, so only where this game hosts.
+	// which levels: cm::clears_cheat_mark.
 	void Client::clear_session_cheats( const char* map ) {
-		if( m_mode != run_mode_t::run || !map || !cm::coop_map( map ) || m_game_state.m_coop_role != coop_role_t::host || !m_match_lobby.cheat_marked( ) )
-			return;
-
 		const con_var_t* cheats = m_engine.find_variable( "sv_cheats" );
-		if( !cheats || cheats->value_integer( ) != 0 )
+		if( !cheats || !cm::clears_cheat_mark( m_mode, m_game_state, map, cheats->value_integer( ) ) || !m_match_lobby.cheat_marked( ) )
 			return;
 
 		if( m_engine.clear_cheats_flagged( ) && m_match_lobby.clear_cheat_mark( ) )
-			console_detail( "[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
+			console_detail( "[p2sr] sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
 		else
-			console_print( "[p2sr] coop: the session's cheat mark couldn't be cleared; this level's end sends no result\n" );
+			console_print( "[p2sr] the session's cheat mark couldn't be cleared; this level's end sends no result\n" );
 	}
 
 	coop_lobby::coop_progress_t Client::coop_progress( void* context ) {

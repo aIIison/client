@@ -422,6 +422,15 @@ namespace p2sr::os {
 			sched_yield( );
 	}
 
+	// a thread's own values (pthread_setspecific) can only be read and set by
+	// the thread itself.
+	std::size_t thread_pointers( std::uintptr_t, std::uintptr_t, thread_pointer_t*, std::size_t ) noexcept {
+		return 0;
+	}
+
+	void restore_thread_pointers( std::uintptr_t, std::uintptr_t, const thread_pointer_t*, std::size_t ) noexcept {
+	}
+
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept {
 		const std::size_t count = g_library_watch_count.load( std::memory_order_relaxed );
 		if( !loaded || count == max_library_watches )

@@ -147,7 +147,15 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
   `+0x3dbc`/`+0x3dc0`; slot 50 is the one reader. `client.dll 0x1015a220` calls it at vtable
   offset 200 through the input system pointer `DAT_109a9284` when `m_rawinput` (`0x109e8040`) is
   set. (#1158 named `0x1015a610` as the caller; in this build that is the `m_rawinput 0` cursor
-  path.)
+  path.) Two more callers read it only to zero the sums, and drop what they got (#1640):
+  `0x10159a70`, which takes the mouse (sets the active flag, `+6`), and `0x1015a080`
+  (`in_mouse.cpp`), which clears both players' sums while it is active. `ev_c8bcbd353b4d`.
+- **Reads around a map load (#1640), from a log of every read with its call stack:** the menu's
+  mouse taken (`0x10159a70`); the menu's level shutdown and, in the same frame, one clear
+  (`0x1015a080`); about 3 s without a read; `LevelInitPostEntity`, where a challenge mode snap sets the
+  divider; the map's mouse taken (`0x10159a70`); then the reads that turn the view
+  (`0x1015a220`). So the map's first read comes after the divider. A hidden game with no focus never
+  takes the mouse and reads nothing; one on a desktop of its own does (#1391).
 - **Evidence:** `ev_0a96df759129`, `ev_94ce2b574006`.
 - **Confidence:** observed.
 - **Status:** verified; seen in game only as far as `p2sr_status` shows the row installed and the

@@ -68,6 +68,7 @@ namespace p2sr::cm {
 		constexpr const char* untimed_phrase = "the client didn't time this run";
 		constexpr const char* unblocked_text = "The game's own upload couldn't be blocked, so it may still submit this run";
 		constexpr const char* submitted_text = "The game submits it to the boards";
+		constexpr const char* marked_text    = "Not submitted: the game still counts this session as cheated";
 		constexpr const char* kept_back_text = "Not submitted to the boards";
 		constexpr const char* test_kept_text = "A test run: not submitted to the boards";
 	}
@@ -225,7 +226,7 @@ namespace p2sr::cm {
 
 		const char* why{ };
 		if( may_upload( input.m_check, why ) )
-			copy_text( view.m_boards, submitted_text );
+			copy_text( view.m_boards, input.m_cheat_session ? marked_text : submitted_text );
 		else if( !input.m_guarded ) {
 			copy_text( view.m_boards, unblocked_text );
 			view.m_boards_problem = true;
