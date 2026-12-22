@@ -384,7 +384,8 @@ namespace p2sr::recorded_partner {
 		// to climb, so down to its feet, unless the run's partner stood on them.
 		// out of a portal it is there at once; else an overlap ends by the
 		// partner going on. they move on in the same tick: one flying ahead as
-		// fast is in nobody's way.
+		// fast is in nobody's way. one who comes at it is, only where its own step
+		// goes into them.
 		bool runner_blocks( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
 			if( !world.m_players_collide || touched( demo, tick ) )
 				return false;
@@ -395,11 +396,12 @@ namespace p2sr::recorded_partner {
 				trips |= item.m_until >= tick && item.m_kind == body_item_kind_t::trip;
 				on_runner |= item.m_until >= tick && item.m_on_runner;
 			}
-			const vector_t next  = place_at( demo, tick );
-			const vector_t moves = world.m_runner.m_velocity;
-			const vector_t to{ next.m_x - moves.m_x / ticks_per_second, next.m_y - moves.m_y / ticks_per_second, next.m_z - moves.m_z / ticks_per_second };
-			const way_t    way = sweep_body( demo, tick, trips ? to : place_at( demo, tick - 1 ), to, on_runner ? body_lift : 0.0f, { &world.m_runner_entity, 1 }, world );
-			return way.m_blocked || ( trips && way.m_solid );
+			const auto hits = [ & ]( const vector_t& to ) {
+				const way_t way = sweep_body( demo, tick, trips ? to : place_at( demo, tick - 1 ), to, on_runner ? body_lift : 0.0f, { &world.m_runner_entity, 1 }, world );
+				return way.m_blocked || ( trips && way.m_solid );
+			};
+			const vector_t to = place_at( demo, tick ), moves = world.m_runner.m_velocity;
+			return hits( to ) && hits( { to.m_x - moves.m_x / ticks_per_second, to.m_y - moves.m_y / ticks_per_second, to.m_z - moves.m_z / ticks_per_second } );
 		}
 
 		// a light bridge is in the way of the body from one place to another, or

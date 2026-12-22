@@ -321,20 +321,26 @@ namespace p2sr::tests {
 			if( step( trip, 11, exit ) != body_reason_t::runner || exit.m_runner_moved != 0.0f || step( trip, 12, exit ) != body_reason_t::none )
 				return false;
 
-			// one ahead of it in the air, touching it at 25, moves on in the same tick.
+			// one ahead of it in the air, touching it at 25, moves on in the same tick;
+			// one who comes at it from farther away isn't in its step.
 			run_t flies;
 			flies.jump( );
 			flies.build( );
-			for( const float speed : { 0.0f, 240.0f } ) {
+			struct flight_case_t {
+				float         m_speed;
+				std::int32_t  m_tick;
+				body_reason_t m_reason;
+			};
+			for( const flight_case_t& one : { flight_case_t{ 0.0f, 26, body_reason_t::runner }, flight_case_t{ 240.0f, 26, body_reason_t::none }, flight_case_t{ -960.0f, 24, body_reason_t::none } } ) {
 				game_t       game;
 				body_world_t world        = game.world( );
-				world.m_runner.m_velocity = { speed, 0.0f, 0.0f };
+				world.m_runner.m_velocity = { one.m_speed, 0.0f, 0.0f };
 				world.m_sweep             = []( void*, const vector_t&, const vector_t& to, const vector_t&, const vector_t&, const std::int32_t* only, std::size_t, std::int32_t, sweep_t& out ) {
                     out       = { };
                     out.m_hit = only && *only == runner_entity && to.m_x > 100.0f;
                     return true;
 				};
-				if( step_blocked( flies.m_demo, 26, world ) != ( speed > 0.0f ? body_reason_t::none : body_reason_t::runner ) )
+				if( step_blocked( flies.m_demo, one.m_tick, world ) != one.m_reason )
 					return false;
 			}
 

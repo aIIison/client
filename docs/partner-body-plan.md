@@ -136,8 +136,9 @@ for good against a wall it only grazes. Loose objects don't block P (as today).
 - against R z starts at 0, or P coming down on R would be in their head before it counts; at
   `body_lift` when P's recorded ground at `t` is R. What is left of P's width, at most 3 units,
   is pushed sideways off R when P is placed (`beside`), never up or down: the game holds a player
-  another one is placed in. The end of the sweep is taken back by R's own move in the same tick:
-  one who flies ahead of P as fast isn't in its way (Behind the Scenes at 727).
+  another one is placed in. R moves on in the same tick: they are only in the way when P's step
+  hits them where they are and still does with its end taken back by R's own move. So one who flies
+  ahead of P as fast isn't (Behind the Scenes at 727), nor one who comes at P (Bridge Catch at 969).
 - floor: only entities, since the recorded ground is one: with the world, a hull as wide as the
   player would start in the wall P stands at. x and y the player's width and the track's error over
   it (19: its last unit on an edge holds it), z 0 to 1, moved from `p(t) + (0 0 floor_over)` (18,
