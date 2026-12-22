@@ -264,7 +264,7 @@ namespace p2sr::tests {
 			// the partner with the runner late by the delays; absent: they never move.
 			Simulation( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent )
 			    : m_pair{ pair }, m_partner{ pair.m_robots[ partner ] }, m_runner{ pair.m_robots[ 1 - partner ] }, m_own{ partner }, m_absent{ absent }, m_on_time{ delays.empty( ) && !absent },
-			      m_delay{ delays.begin( ) }, m_delays_end{ delays.end( ) }, m_ties( m_partner.m_demo.m_ties.size( ) ) {
+			      m_delays{ delays }, m_ties( m_partner.m_demo.m_ties.size( ) ) {
 				m_ticks[ 0 ] = m_ticks[ 1 ] = m_partner.m_demo.m_run_start;
 				m_bridges.reserve( m_partner.m_bridges.size( ) );
 				m_since.reserve( m_runner.m_demo.m_on_ground.size( ) );
@@ -274,7 +274,7 @@ namespace p2sr::tests {
 				std::int32_t idle{ };
 				for( ; m_ticks[ 0 ] < last_of( m_pair.m_robots[ 0 ] ) || m_ticks[ 1 ] < last_of( m_pair.m_robots[ 1 ] ); ++m_server ) {
 					const std::int32_t runner = runner_tick( ), partner = m_ticks[ m_own ];
-					const bool         late = m_delay != m_delays_end && m_delay->m_tick <= runner;
+					const bool         late = m_delay < m_delays.size( ) && m_delays[ m_delay ].m_tick <= runner;
 					// as Replay::follow: the partner's next step is decided on what the last
 					// server tick left, then both take theirs.
 					if( !partner_goes( ) || !runner_goes( late ) )
@@ -286,6 +286,19 @@ namespace p2sr::tests {
 					return m_faults;
 				}
 				return m_faults;
+			}
+
+			// the runner's delays without those that began in the partner's flight that
+			// failed: it couldn't wait any more, and a player who stops then has nobody
+			// else to blame. false when there are none.
+			bool take_back( std::vector< sim_delay_t >& delays ) const {
+				const std::int32_t takeoff = takeoff_of( m_partner.m_demo, m_failed );
+				delays.clear( );
+				for( std::size_t at = 0; at < m_delays.size( ); ++at ) {
+					if( takeoff < 0 || at >= m_stops.size( ) || m_stops[ at ] < takeoff || m_stops[ at ] > m_failed )
+						delays.push_back( m_delays[ at ] );
+				}
+				return delays.size( ) < m_delays.size( );
 			}
 
 		private:
@@ -300,7 +313,7 @@ namespace p2sr::tests {
 				if( late ) {
 					if( m_delayed == 0 )
 						m_stops.push_back( m_before );
-					if( ++m_delayed >= m_delay->m_ticks ) {
+					if( ++m_delayed >= m_delays[ m_delay ].m_ticks ) {
 						m_delayed = 0;
 						++m_delay;
 					}
@@ -308,7 +321,8 @@ namespace p2sr::tests {
 					sim_fault_kind_t gone{ };
 					wants = runner_wants( gone );
 					if( wants && gone == sim_fault_kind_t::ended ) {
-						fault( stopped_in( wants->m_until ) ? sim_fault_kind_t::stopped : gone, wants->m_judged, 0, wants->m_what + tied_by( *wants ) );
+						m_failed = wants->m_until;
+						fault( gone, wants->m_judged, 0, wants->m_what + tied_by( *wants ) );
 						return false;
 					}
 					if( wants && gone == sim_fault_kind_t::late ) {
@@ -337,15 +351,6 @@ namespace p2sr::tests {
 				       !runner_wants( gone );
 			}
 
-			// they stopped once the partner had taken off for the jump it is in at a
-			// tick: it couldn't wait any more.
-			bool stopped_in( std::int32_t tick ) const noexcept {
-				const std::int32_t takeoff = takeoff_of( m_partner.m_demo, tick );
-				return takeoff >= 0 && std::any_of( m_stops.begin( ), m_stops.end( ), [ & ]( std::int32_t stop ) {
-					       return stop >= takeoff && stop <= tick;
-				       } );
-			}
-
 			// the partner's: it falls, stands or takes its next step. false when a
 			// fault ends the run.
 			bool partner_goes( ) {
@@ -360,8 +365,6 @@ namespace p2sr::tests {
 				m_before = partner;
 				if( m_falls > 0 )
 					return falls( );
-				if( !floor_there( m_partner.m_demo, partner, world( ) ) )
-					return release( body_reason_t::floor, true );
 				const char* why    = partner_stands( );
 				bool        judged = true;
 				if( !why && partner < last_of( m_partner ) ) {
@@ -379,6 +382,8 @@ namespace p2sr::tests {
 					if( step.m_choice == body_choice_t::release )
 						return release( step.m_reason, judged );
 				}
+				if( why && !floor_there( m_partner.m_demo, partner, world( ) ) )
+					return release( body_reason_t::floor, true );
 				if( m_on_time && !why && m_stood > stand_most )
 					fault( sim_fault_kind_t::stood, m_judged, m_stood, m_stand );
 				m_stood  = why ? m_stood + 1 : 0;
@@ -394,7 +399,8 @@ namespace p2sr::tests {
 					m_falls = 1;
 					return true;
 				}
-				fault( stopped_in( m_ticks[ m_own ] ) ? sim_fault_kind_t::stopped : sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
+				m_failed = m_ticks[ m_own ];
+				fault( sim_fault_kind_t::broke, judged, 0, body_reason_name( reason ) );
 				return false;
 			}
 
@@ -709,20 +715,21 @@ namespace p2sr::tests {
 			bool               m_absent;
 			bool               m_on_time;  // the runner is never late
 
-			std::vector< sim_delay_t >::const_iterator m_delay;  // the runner's next
-			std::vector< sim_delay_t >::const_iterator m_delays_end;
-			std::vector< tie_state_t >                 m_ties;
-			std::vector< sim_fault_t >                 m_faults;
+			const std::vector< sim_delay_t >& m_delays;
+			std::size_t                       m_delay{ };  // the runner's next
+			std::vector< tie_state_t >        m_ties;
+			std::vector< sim_fault_t >        m_faults;
 
 			std::int32_t                m_server{ };
 			std::int32_t                m_ticks[ 2 ]{ };
 			std::int32_t                m_before{ };  // the partner's tick before this server tick
 			std::vector< std::int32_t > m_since;      // the server tick each packet of the runner's was first there
-			std::int32_t                m_falls{ };  // the server ticks since the partner fell against the runner
-			std::int32_t                m_stood{ };  // how long it stands, and why; null while it goes on
+			std::int32_t                m_falls{ };   // the server ticks since the partner fell against the runner
+			std::int32_t                m_stood{ };   // how long it stands, and why; null while it goes on
 			const char*                 m_stand{ };
 			bool                        m_judged{ true };  // and whether the simulated world knows
 			std::vector< std::int32_t > m_stops;           // the partner's tick at each of the runner's delays
+			std::int32_t                m_failed{ -1 };    // the partner's tick a thing ended or its jump broke at
 			std::int32_t                m_delayed{ };      // the runner's ticks of the delay so far
 			std::int32_t                m_waited{ };       // and of their wait, for what
 			const sim_need_t*           m_wants{ };
@@ -765,8 +772,6 @@ namespace p2sr::tests {
 			return "jump broke";
 		case sim_fault_kind_t::bumped:
 			return "fell against the runner";
-		case sim_fault_kind_t::stopped:
-			return "stopped in its flight";
 		case sim_fault_kind_t::ghosted:
 			return "through a shut door";
 		case sim_fault_kind_t::left:
@@ -776,6 +781,12 @@ namespace p2sr::tests {
 	}
 
 	std::vector< sim_fault_t > simulate( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent ) {
-		return Simulation( pair, partner, delays, absent ).run( );
+		Simulation                 played( pair, partner, delays, absent );
+		std::vector< sim_fault_t > faults = played.run( );
+		std::vector< sim_delay_t > left;
+		if( faults.empty( ) || !played.take_back( left ) )
+			return faults;
+		// with none left it is the run with nobody late.
+		return left.empty( ) ? std::vector< sim_fault_t >{ } : simulate( pair, partner, left, absent );
 	}
 }

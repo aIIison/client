@@ -82,11 +82,10 @@ namespace p2sr::tests {
 		late,      // the runner flew to what the partner hadn't made yet
 		broke,     // the partner's next step in the air couldn't be taken, or its floor went: it falls
 		bumped,    // it did against the runner: no fault, unless nobody was late
-		stopped,   // ended or broke, but the runner only stopped once the partner was in the air: no fault
 		ghosted,   // the partner went through a shut door
 		left,      // the partner stands for what the runner made and has ended since
 	};
-	inline constexpr std::size_t  sim_fault_kinds{ 10 };
+	inline constexpr std::size_t  sim_fault_kinds{ 9 };
 	inline constexpr std::int32_t stand_most{ 2 };
 	inline constexpr std::int32_t idle_most{ 600 };
 
@@ -102,7 +101,8 @@ namespace p2sr::tests {
 	};
 
 	// the partner (0 blue, 1 orange) with the other robot as the runner, late
-	// by the delays (by tick); absent: the runner never moves. in order: every
+	// by the delays (by tick), but for those that began in a flight of the partner's
+	// and made that one fail; absent: the runner never moves. in order: every
 	// stand that is too long without a delay, and the fault that ended the run,
 	// if one did.
 	std::vector< sim_fault_t > simulate( const sim_pair_t& pair, int partner, const std::vector< sim_delay_t >& delays, bool absent = false );
